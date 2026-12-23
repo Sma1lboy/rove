@@ -155,9 +155,11 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
       await put(work, sample, ++n)
       await quick(page, phone, `mix/${sample.name}`)
       await ready(page, sample.ready)
+      if (sample.ready === "audio" && !safari && !phone)
+        check(`${on}: ${sample.name} can be played before the connection is cut`, await until(() => panel(page).locator("audio").first().evaluate((el: HTMLAudioElement) => el.readyState > 0)))
       await offline(async () => {
         await page.waitForTimeout(1500)
-        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0 || (safari && sample.ready === "audio" && (await said(page)).includes("not connected")), await said(page))
+        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0 || (safari && sample.ready === "audio" && /not connected|connection lost/.test(await said(page))), await said(page))
         await put(work, sample, ++n)
       })
       const now = await until(() => sample.shows(page, n), 25_000)

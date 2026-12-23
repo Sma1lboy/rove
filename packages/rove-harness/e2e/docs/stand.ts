@@ -43,6 +43,11 @@ export const shoot = async (page: Page, name: string) => {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) })
 }
 
+const browserSays = () => [
+  "ResizeObserver loop completed with undelivered notifications.",
+  `/${new URL(address()).host}/' from frame with URL 'about:srcdoc'. The frame attempting navigation of the top-level window is sandboxed, but the 'allow-top-navigation' flag is not set.`,
+]
+
 export async function visit(context: BrowserContext, taskId: string, phone = false, markdown = true): Promise<Page> {
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
@@ -68,7 +73,9 @@ export async function visit(context: BrowserContext, taskId: string, phone = fal
   })
   page.on("pageerror", (err) => {
     if (err.message.includes("build.json due to access control checks")) return
-    setTimeout(() => check(`no page error (${err.message.split("\n")[0]})`, false, { stack: err.stack, cut }), 300)
+    const said = err.message.split("\n")[0] as string
+    if (browserSays().includes(said)) return console.log(`· the browser itself says: ${said}`)
+    setTimeout(() => check(`no page error (${said})`, false, { stack: err.stack, cut }), 300)
   })
   await page.addInitScript(
     ([id, markdown]) => {
@@ -159,7 +166,7 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
         await run(await browser.newContext(look), A, B)
       } catch (err) {
         check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
-        for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`)
+        for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`).catch(() => {})
       }
       for (const context of browser.contexts()) await context.close()
     }

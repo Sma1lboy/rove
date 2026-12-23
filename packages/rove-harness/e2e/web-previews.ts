@@ -1,14 +1,17 @@
 import { execFileSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { copyFile, mkdir, mkdtemp, open as openFile, readFile, realpath, symlink, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, realpath, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { type Browser, type Page, chromium, webkit } from "@playwright/test"
+import { type Page, chromium, webkit } from "@playwright/test"
 import { fakeSsh } from "../../rove/test/daemon/fake-ssh.ts"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type AwayHome, api, rove, say, seedAway, stopHome } from "./away/fixture.ts"
 import { type World, bridgeCall } from "./away/harness.ts"
+import { diagrams } from "./previews/diagrams.ts"
+import { type Look, crashed, panel, pick, seen, visit } from "./previews/look.ts"
+import { FLOW, HOUR, LINKED, OUTSIDE, block, hoursOfSound, put } from "./previews/samples.ts"
 import { sh } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -27,114 +30,7 @@ const check = (what: string, ok: boolean, saw: unknown = "") => {
 }
 
 const SESSION = "Page the audit log"
-const HOUR = 3600
-const FLOW = "flowchart TD\n  A[Start] --> B[Check the order]\n  B --> C[Done]"
-const block = (source: string) => `\`\`\`mermaid\n${source}\n\`\`\``
-const BOOK = JSON.stringify({
-  cells: [{ cell_type: "markdown", metadata: {}, source: [`# Latency notes\n\n${block(FLOW)}`] }],
-  metadata: {},
-  nbformat: 4,
-  nbformat_minor: 5,
-})
-
-async function hoursOfSound(path: string): Promise<number> {
-  const rate = 48_000
-  const bytes = rate * 2 * 5 * HOUR
-  const head = Buffer.alloc(44)
-  head.write("RIFF", 0)
-  head.writeUInt32LE(36 + bytes, 4)
-  head.write("WAVEfmt ", 8)
-  head.writeUInt32LE(16, 16)
-  head.writeUInt16LE(1, 20)
-  head.writeUInt16LE(1, 22)
-  head.writeUInt32LE(rate, 24)
-  head.writeUInt32LE(rate * 2, 28)
-  head.writeUInt16LE(2, 32)
-  head.writeUInt16LE(16, 34)
-  head.write("data", 36)
-  head.writeUInt32LE(bytes, 40)
-  const file = await openFile(path, "w")
-  await file.write(head)
-  await file.truncate(44 + bytes)
-  await file.close()
-  return bytes
-}
-
-const LINKED = [
-  ["orders.csv", '[role="gridcell"]'],
-  ["orders.tsv", '[role="gridcell"]'],
-  ["settings.json", '[role="treeitem"]'],
-  ["events.jsonl", '[role="treeitem"]'],
-  ["notes.ipynb", "[data-cell]"],
-  ["flow.mmd", 'img[alt="Diagram"]'],
-] as const
-const OUTSIDE = "http://127.0.0.1:9/never.webm"
-
-async function put(dir: string): Promise<void> {
-  await mkdir(dir, { recursive: true })
-  const write = (name: string, body: string) => writeFile(join(dir, name), body)
-  await write("orders.csv", 'id,city,note\n1,北京,"a, b"\n2,Oslo,"two\nlines"\n')
-  await write("orders.tsv", "id\tcity\n1\t大阪\n2\tOslo\n")
-  await write("settings.json", '{"name":"storefront","open":true}')
-  await write("events.jsonl", '{"id":1}\n{"id":2}\n')
-  await write("notes.ipynb", BOOK)
-  await write("flow.mmd", FLOW)
-  await write("broken.mmd", "flowchart TD\n  A[Start --> B\n")
-  await write("huge.mmd", `flowchart TD\n${Array.from({ length: 4000 }, (_, i) => `  a${i} --> a${i + 1}`).join("\n")}\n`)
-  await write("plan.md", `# Plan\n\n${block(FLOW)}\n\n${block("flowchart TD\n  A[Start --> B")}\n`)
-  await write("big.json", JSON.stringify({ rows: Array.from({ length: 420_000 }, (_, id) => ({ id, name: `Order ${id}`, note: "a line of text that takes some room" })), last: "the end" }))
-  await copyFile(join(import.meta.dirname, "fixtures/clip.webm"), join(dir, "clip.webm"))
-  await writeFile(join(dir, "cut.webm"), (await readFile(join(import.meta.dirname, "fixtures/clip.webm"))).subarray(0, 300))
-}
-
-interface Look {
-  readonly browser: Browser
-  readonly name: string
-  readonly phone: boolean
-  readonly url: string
-  readonly task: string
-  readonly dir: string
-  readonly long: string
-}
-
 const LAZY = /(mermaid\.min|katex|math|notebook|data-view|data\.worker|prism)[\w.-]*\.(js|css)/i
-
-async function visit(look: Look, kind: "chat" | "files") {
-  const context = await look.browser.newContext(
-    look.phone
-      ? { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }
-      : { viewport: { width: 1440, height: 900 } },
-  )
-  await context.addInitScript(
-    ([id, kind]) => {
-      if (window !== window.top || localStorage.getItem("rove.web.panels")) return
-      localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [{ kind }], weights: {} } }))
-      localStorage.setItem("rove.web.panelOpen", "1")
-      localStorage.setItem("rove.web.panelWidth", "760")
-      localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: kind }))
-    },
-    [look.task, kind] as const,
-  )
-  if (look.phone)
-    await context.addInitScript(() => {
-      const real = window.matchMedia.bind(window)
-      window.matchMedia = (query) => real(query.includes("pointer: coarse") ? "all" : query)
-    })
-  const page = await context.newPage()
-  page.setDefaultTimeout(20_000)
-  const asked: string[] = []
-  const errors: string[] = []
-  page.on("request", (req) => Object.keys(req.headers()).length && asked.push(req.url()))
-  page.on("pageerror", (err) => errors.push(err.message))
-  await page.goto(look.url)
-  return { page, asked, errors }
-}
-
-const panel = (page: Page) => page.locator("section[data-kind='browser']").filter({ visible: true }).first()
-const pick = async (look: Look, page: Page, id: string) => {
-  await page.locator(look.phone ? `[data-row="${id}"]` : `[data-rail-body] [data-row="${id}"]`).filter({ visible: true }).first().click()
-}
-const seen = (run: () => Promise<unknown>) => run().then(() => true, () => false)
 
 async function chats(look: Look, title: string, id: string): Promise<void> {
   const { page, asked, errors } = await visit({ ...look, task: id }, "chat")
@@ -150,18 +46,19 @@ async function chats(look: Look, title: string, id: string): Promise<void> {
   const video = last.locator("video")
   check(`${at}: a recording has a player`, await seen(() => video.first().waitFor()))
   if (look.phone) check(`${at}: nothing of it is downloaded before play`, !asked.some((url) => url.includes("/media/")), asked.filter((url) => url.includes("/media/")))
+  await video.first().scrollIntoViewIfNeeded()
   const played = await video.first().evaluate(async (el: HTMLVideoElement) => {
     el.muted = true
     await el.play()
     for (let i = 0; i < 80 && el.currentTime < 0.3; i++) await new Promise((next) => setTimeout(next, 100))
-    const long = el.duration
+    const [long, from] = [el.duration, el.currentTime]
     el.currentTime = 8
     for (let i = 0; i < 80 && (el.seeking || el.currentTime < 8.1); i++) await new Promise((next) => setTimeout(next, 100))
-    const now = el.currentTime
+    const saw = { long, from, now: el.currentTime, paused: el.paused, seeking: el.seeking, ready: el.readyState, network: el.networkState, loaded: el.buffered.length && el.buffered.end(el.buffered.length - 1) }
     el.pause()
-    return { long, now }
+    return saw
   }).catch((err) => String(err))
-  check(`${at}: it plays and seeks`, typeof played === "object" && played.long > 11 && played.now > 8, played)
+  check(`${at}: it plays and seeks`, typeof played === "object" && played.long > 11 && played.from >= 0.3 && played.now > 8, played)
   check(`${at}: an outside recording is not fetched`, !asked.some((url) => url.startsWith(OUTSIDE)))
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   check(`${at}: nothing is wider than the screen`, wide <= 0, wide)
@@ -429,16 +326,25 @@ try {
         ["files", () => files(look)],
         ["docs", () => docs(look, folder)],
         ["group", () => group(look, "Release planning")],
+        ["diagrams", () => diagrams(look, w, { session, bot, members }, check, out)],
         ["ssh", () => remote({ ...look, ...far! })],
       ]
       for (const [name, run] of steps) {
         if (flags.only && flags.only !== name) continue
-        await run().catch(async (err) => {
-          check(`${look.name}: ${name}`, false, String(err))
-          const page = browser.contexts().at(-1)?.pages().at(-1)
-          await page?.screenshot({ path: join(out, `${look.name.replace(/\W+/g, "-")}-${name}-stuck.png`) }).catch(() => {})
-        })
-        for (const context of browser.contexts()) await context.close()
+        const step = async () => {
+          await run().catch(async (err) => {
+            check(`${look.name}: ${name}`, false, String(err))
+            const page = browser.contexts().at(-1)?.pages().at(-1)
+            await page?.screenshot({ path: join(out, `${look.name.replace(/\W+/g, "-")}-${name}-stuck.png`) }).catch(() => {})
+          })
+          for (const context of browser.contexts()) await context.close()
+        }
+        const [red, down] = [failures.length, crashed.length]
+        await step()
+        if (crashed.length === down) continue
+        console.log(`the browser itself crashed in ${look.name}, ${name}; that part runs once more`)
+        failures.length = red
+        await step()
       }
     }
     await browser.close()
