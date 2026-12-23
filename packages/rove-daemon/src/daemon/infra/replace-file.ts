@@ -6,6 +6,7 @@ import {
   linkSync,
   lstatSync,
   mkdirSync,
+  readFileSync,
   readdirSync,
   renameSync,
   rmSync,
@@ -17,6 +18,8 @@ import { basename, dirname, extname, join } from "node:path"
 const LEFTOVER = /^\.rove-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}\.tmp$/
 const LEFTOVER_AFTER_MS = 3600_000
 const TAKEN = "old"
+const NOTE = "save.json"
+const NAME_MAX_BYTES = 200
 
 type Swap = (a: string, b: string) => boolean
 
@@ -47,18 +50,40 @@ export function swap(a: string, b: string): boolean {
 
 const codeOf = (err: unknown) => (err as NodeJS.ErrnoException).code
 
-function clearLeftovers(folder: string): void {
-  try {
-    for (const name of readdirSync(folder)) {
-      if (!LEFTOVER.test(name)) continue
-      const path = join(folder, name)
-      if (Date.now() - lstatSync(path).mtimeMs > LEFTOVER_AFTER_MS) closeRoom(path)
-    }
-  } catch {}
+export interface Versions {
+  readonly base: string
+  readonly mine: string
+  readonly of: (path: string) => string | null
 }
 
-export function openRoom(folder: string): string {
-  clearLeftovers(folder)
+function finishLeftover(room: string, folder: string, of: Versions["of"]): void {
+  const taken = join(room, TAKEN)
+  if (existsSync(taken)) {
+    const { name, base, mine } = JSON.parse(readFileSync(join(room, NOTE), "utf8")) as Record<string, string>
+    const path = join(folder, basename(name as string))
+    const rev = of(taken)
+    if (rev === mine || (rev === base && existsSync(path))) rmSync(taken)
+    else handBack(taken, path)
+  }
+  closeRoom(room)
+}
+
+function clearLeftovers(folder: string, of: Versions["of"]): void {
+  let names: string[] = []
+  try {
+    names = readdirSync(folder)
+  } catch {}
+  for (const name of names) {
+    if (!LEFTOVER.test(name)) continue
+    const path = join(folder, name)
+    try {
+      if (Date.now() - lstatSync(path).mtimeMs > LEFTOVER_AFTER_MS) finishLeftover(path, folder, of)
+    } catch {}
+  }
+}
+
+export function openRoom(folder: string, of: Versions["of"]): string {
+  clearLeftovers(folder, of)
   const room = join(folder, `.rove-${randomUUID()}.tmp`)
   mkdirSync(room, { mode: 0o700 })
   writeFileSync(join(room, ".gitignore"), "*\n")
@@ -86,16 +111,13 @@ export function placeNew(from: string, path: string): boolean {
 }
 
 function keepBeside(from: string, path: string): string {
-  const ending = extname(path)
-  const kept = join(dirname(path), `${basename(path, ending)}.rove-${randomUUID().slice(0, 8)}${ending}`)
+  const name = basename(path)
+  const long = Buffer.byteLength(name) > NAME_MAX_BYTES
+  const ending = long ? "" : extname(name)
+  const stem = long ? name.slice(0, NAME_MAX_BYTES / 4) : basename(name, ending)
+  const kept = join(dirname(path), `${stem}.rove-${randomUUID().slice(0, 8)}${ending}`)
   renameSync(from, kept)
   return kept
-}
-
-export interface Versions {
-  readonly base: string
-  readonly mine: string
-  readonly of: (path: string) => string | null
 }
 
 export type Replaced = { readonly done: true } | { readonly done: false; readonly kept?: string }
@@ -119,8 +141,9 @@ function putBack(taken: string, path: string, { mine, of }: Versions): Replaced 
 }
 
 export function replaceFile(room: string, next: string, path: string, versions: Versions): Replaced {
-  const { base, of } = versions
+  const { base, mine, of } = versions
   const old = join(room, TAKEN)
+  writeFileSync(join(room, NOTE), JSON.stringify({ name: basename(path), base, mine }), { mode: 0o600 })
   renameSync(next, old)
   if (swap(old, path)) {
     if (of(old) !== base) return putBack(old, path, versions)
@@ -143,6 +166,7 @@ export function replaceFile(room: string, next: string, path: string, versions: 
     if (back.kept) return back
     throw err
   }
+  if (!done) return { done, kept: keepBeside(old, path) }
   rmSync(old)
   return { done }
 }

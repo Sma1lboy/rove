@@ -39,17 +39,13 @@ async function race(): Promise<void> {
     running = false
   })
   const replaced: string[] = []
-  const writtenInTheGap: string[] = []
   let conflicts = 0
   while (running) {
     const disk = readTextAt(file)
     if (disk && !disk.text.startsWith("r:")) {
       const reply = writeTextAt(file, `r:${disk.text}`, disk.rev)
       if ("rev" in reply) replaced.push(disk.text)
-      else {
-        conflicts++
-        if (runtime === "gap") writtenInTheGap.push(disk.text)
-      }
+      else conflicts++
     }
     await new Promise((resolve) => setImmediate(resolve))
   }
@@ -58,7 +54,7 @@ async function race(): Promise<void> {
   const copies = readdirSync(dir)
     .filter((name) => /^n\.rove-[0-9a-f]{8}\.md$/.test(name))
     .map((name) => readFileSync(join(dir, name), "utf8"))
-  const found = new Set([...took, ...replaced, ...writtenInTheGap, ...copies, readFileSync(file, "utf8")])
+  const found = new Set([...took, ...replaced, ...copies, readFileSync(file, "utf8")])
   const lost = Array.from({ length: saves }, (_, n) => n + 1).filter((version) => !found.has(String(version)))
   const left = readdirSync(dir).filter((name) => name.startsWith(".rove-"))
   rmSync(dir, { recursive: true })

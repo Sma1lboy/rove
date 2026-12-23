@@ -378,3 +378,16 @@ test("a second change saved beside the file stays named until the conflict is se
   await doc.refresh()
   expect(now().conflict).toMatchObject({ disk: { text: "theirs 2" }, kept: file.keptAt })
 })
+
+test("Save anyway saves after a read-only file changed and the person kept their own text", async () => {
+  const { file, open } = setup("one")
+  const { doc } = await open()
+  file.locked = true
+  doc.edit("mine")
+  await doc.save()
+  file.text = "theirs"
+  await doc.refresh()
+  doc.keepMine()
+  await doc.saveAnyway()
+  expect(file.text).toBe("mine")
+})

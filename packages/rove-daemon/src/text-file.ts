@@ -154,7 +154,8 @@ function write(
   if (bytes.includes(0)) throw new TextFileError("BAD_ARGS", "text cannot hold a NUL byte")
   const rev = revOf(bytes)
   const path = find()
-  const room = openRoom(dirname(path))
+  const of = (at: string) => revAt(at, maxBytes)
+  const room = openRoom(dirname(path), of)
   try {
     const next = join(room, "next")
     writeFileSync(next, bytes, { flag: "wx", mode: 0o600 })
@@ -166,7 +167,7 @@ function write(
     if (now && !force && !writable(path)) throw new TextFileError("FILE_READ_ONLY", `${shown} is read-only`)
     chmodSync(next, now ? now.mode : 0o666 & ~process.umask())
     const placed: Replaced = now
-      ? replaceFile(room, next, path, { base: now.disk.rev, mine: rev, of: (at) => revAt(at, maxBytes) })
+      ? replaceFile(room, next, path, { base: now.disk.rev, mine: rev, of })
       : { done: placeNew(next, path) }
     if (placed.done) return { rev }
     const disk = readAt(path, shown, maxBytes)?.disk ?? null

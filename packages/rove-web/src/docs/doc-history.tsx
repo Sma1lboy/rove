@@ -5,7 +5,7 @@ import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import type { DocChanges, DocVersion, DocVersions, ListedHistory, RestoredText, TaskRow } from "rove-bridge/protocol"
-import type { TextDoc } from "../editor/text-doc.ts"
+import { type TextDoc, withKept } from "../editor/text-doc.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -55,7 +55,7 @@ async function putBack(
   })
   await doc.refresh()
   if ("conflict" in wrote) {
-    toast(t("docs.changedMeanwhile"), "error")
+    toast(withKept(t("docs.changedMeanwhile"), wrote.kept), "error")
     return null
   }
   return { undo: wrote.replaced, trash: wrote.trash }

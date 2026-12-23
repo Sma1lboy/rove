@@ -6,7 +6,7 @@ import { dialog, toast } from "../ui.ts"
 import { SAVE_NOTE } from "../ui/controls/editor.ts"
 import { PANEL_BANNER } from "../ui/shell/panel.ts"
 import { CompareDialog } from "./lazy-editor.ts"
-import { type TextDoc, unsaved } from "./text-doc.ts"
+import { type TextDoc, unsaved, withKept } from "./text-doc.ts"
 
 export function SaveNote({ doc }: { doc: TextDoc }) {
   useLocale()
@@ -50,10 +50,7 @@ export function ConflictBar({ doc }: { doc: TextDoc }) {
   return (
     <Arrive fresh plain leave={() => true}>
       <div className={PANEL_BANNER} role="alert" data-text-conflict="">
-        <span>
-          {t(disk ? "editor.conflict" : "editor.conflictGone")}
-          {conflict.kept && ` ${t("editor.keptCopy", { path: conflict.kept })}`}
-        </span>
+        <span>{withKept(t(disk ? "editor.conflict" : "editor.conflictGone"), conflict.kept)}</span>
         <div className="flex flex-wrap gap-1.5">
           {disk && !disk.readOnly && (
             <Button

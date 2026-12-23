@@ -1,10 +1,31 @@
-import { writeFileSync } from "node:fs"
+import { createHash } from "node:crypto"
+import { readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { openRoom, replaceFile } from "@sma1lboy/rove-daemon/daemon/infra/replace-file.ts"
+import { openRoom, replaceFile, swap } from "@sma1lboy/rove-daemon/daemon/infra/replace-file.ts"
 
-const file = process.argv[2] as string
-if (process.argv[3] === "gap") Object.defineProperty(process.versions, "bun", { value: undefined })
-const room = openRoom(dirname(file))
+const [file, runtime, then] = process.argv.slice(2) as [string, string, string]
+if (runtime === "gap") Object.defineProperty(process.versions, "bun", { value: undefined })
+const revOf = (text: string) => createHash("sha256").update(text).digest("hex")
+const of = (path: string) => revOf(readFileSync(path, "utf8"))
+const room = openRoom(dirname(file), of)
 const next = join(room, "next")
+const probe = join(room, "probe")
 writeFileSync(next, "mine")
-replaceFile(room, next, file, { base: "old", mine: "mine", of: () => process.exit(0) })
+writeFileSync(probe, "probe")
+const swaps = swap(next, probe) && swap(next, probe)
+let looked = false
+const reply = replaceFile(room, next, file, {
+  base: revOf("old"),
+  mine: revOf("mine"),
+  of: (path) => {
+    if (then === "killed") process.exit(0)
+    const rev = of(path)
+    if (!looked) writeFileSync(file, "second")
+    looked = true
+    return rev
+  },
+})
+const texts = readdirSync(dirname(file), { withFileTypes: true })
+  .filter((entry) => entry.isFile())
+  .map((entry) => readFileSync(join(dirname(file), entry.name), "utf8"))
+console.log(JSON.stringify({ swaps, reply, file: readFileSync(file, "utf8"), texts: texts.sort() }))

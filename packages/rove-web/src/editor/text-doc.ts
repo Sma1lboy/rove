@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from "react"
 import type { DiskText, TextWrite } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import { currentComputer } from "../machines/computers.ts"
@@ -58,6 +59,9 @@ export async function savedFirst(key: string): Promise<TextState | "draft" | nul
 
 export const unsaved = (s: TextState): boolean =>
   s.phase === "ready" && (s.conflict !== undefined || s.disk === null || (!s.disk.readOnly && s.text !== s.disk.text))
+
+export const withKept = (said: string, kept?: string): string =>
+  kept ? `${said} ${t("editor.keptCopy", { path: kept })}` : said
 
 export class TextDoc {
   readonly state = createStore<TextState>({
@@ -261,7 +265,7 @@ export class TextDoc {
 
   async saveAnyway(): Promise<void> {
     this.force = true
-    this.put({ locked: false })
+    this.put({ locked: false, held: false })
     await this.save()
   }
 

@@ -1,6 +1,7 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { HistoryFiles } from "@sma1lboy/rove-daemon/daemon/docs/history-index.ts"
 import { ProjectDocs, docProject } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
 import { readTextAt, readTextFile, writeTextAt, writeTextFile } from "@sma1lboy/rove-daemon/text-file.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
@@ -20,6 +21,15 @@ const codeOf = (run: () => unknown): string => {
   return "no error"
 }
 const revOf = (rel: string) => readTextFile(root, rel)?.rev ?? null
+
+test("a damaged stored version of a document is written again", () => {
+  const files = new HistoryFiles(root)
+  const rev = "a".repeat(64)
+  files.keep(rev, "one")
+  writeFileSync(join(files.dir, `${rev}.md`), Buffer.from([1, 0, 2]), { mode: 0o600 })
+  files.keep(rev, "one")
+  expect(readFileSync(join(files.dir, `${rev}.md`), "utf8")).toBe("one")
+})
 
 describe("writeTextFile", () => {
   test("saves over the version it was based on and hands back a newer one untouched", () => {

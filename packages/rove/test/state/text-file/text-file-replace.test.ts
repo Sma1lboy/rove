@@ -70,18 +70,54 @@ describe("a save never drops text it has not seen", () => {
     expect(reply.kept).toMatch(/\/n\.rove-[0-9a-f]{8}\.md$/)
   })
 
-  test("a save killed halfway leaves the text it took away on disk for good", () => {
-    for (const runtime of ["bun", "gap"]) {
+  const cut = (runtime: string, then: string) =>
+    execFileSync("bun", [join(import.meta.dirname, "text-file-cut.ts"), file, runtime, then], { encoding: "utf8" })
+
+  test("a save killed halfway: the text it took away comes back with the next save in that folder", () => {
+    for (const [runtime, found] of [
+      ["bun", ["mine", "next", "theirs"]],
+      ["gap", ["next", "theirs"]],
+    ] as const) {
       fs.writeFileSync(file, "theirs")
-      execFileSync("bun", [join(import.meta.dirname, "text-file-cut.ts"), file, runtime])
+      cut(runtime, "killed")
       const room = join(dir, entries().find((name) => name.startsWith(".rove-")) as string)
       const old = new Date(Date.now() - 2 * 3600_000)
       fs.utimesSync(room, old, old)
-      writeTextAt(join(dir, "other.md"), runtime, null)
-      expect(fs.readdirSync(room).map((name) => fs.readFileSync(join(room, name), "utf8"))).toContain("theirs")
-      fs.rmSync(room, { recursive: true })
-      fs.rmSync(join(dir, "other.md"))
+      writeTextAt(join(dir, "other.md"), "next", null)
+      expect(fs.existsSync(room)).toBe(false)
+      expect(
+        entries()
+          .map((name) => fs.readFileSync(join(dir, name), "utf8"))
+          .sort(),
+      ).toEqual(found)
+      for (const name of entries()) fs.rmSync(join(dir, name))
     }
+  })
+
+  test.skipIf(!["darwin", "linux"].includes(process.platform))("two files trade places in one step", () => {
+    fs.writeFileSync(file, "first")
+    expect(JSON.parse(cut("bun", "changed"))).toMatchObject({
+      swaps: true,
+      reply: { done: false, kept: expect.any(String) },
+      file: "second",
+      texts: ["first", "second"],
+    })
+  })
+
+  test("text added to a new file while the old one is away: both are kept", () => {
+    fs.writeFileSync(file, "old")
+    hooks.before.set("linkSync", () => fs.appendFileSync(file, "added"))
+    const reply = writeTextAt(file, "mine", revOf("old")) as Extract<TextWrite, { conflict: unknown }>
+    expect(reply.conflict?.text).toBe("added")
+    expect(fs.readFileSync(reply.kept as string, "utf8")).toBe("old")
+  })
+
+  test("a copy of a file with a very long name fits on the disk", () => {
+    file = join(dir, `${"n".repeat(250)}.md`)
+    fs.writeFileSync(file, "old")
+    hooks.before.set("linkSync", () => fs.writeFileSync(file, "theirs"))
+    const reply = writeTextAt(file, "mine", revOf("old")) as Extract<TextWrite, { conflict: unknown }>
+    expect(fs.readFileSync(reply.kept as string, "utf8")).toBe("old")
   })
 
   test("when nothing can be put back, the text is kept beside the file", () => {
@@ -169,8 +205,9 @@ test("while another program saves the same file without pause, every version it 
   for (const runtime of ["bun", "gap"]) {
     const out = execFileSync("bun", [race, ms, runtime], { encoding: "utf8" })
     if (process.env.ROVE_TEST_RACE_MS) console.log(runtime, out.trim())
-    const result = JSON.parse(out) as { saved: number; lost: number[]; left: string[] }
+    const result = JSON.parse(out) as { saved: number; conflicts: number; lost: number[]; left: string[] }
     expect(result).toMatchObject({ lost: [], left: [] })
     expect(result.saved).toBeGreaterThan(20)
+    expect(result.conflicts).toBeGreaterThan(0)
   }
 }, 90_000)
