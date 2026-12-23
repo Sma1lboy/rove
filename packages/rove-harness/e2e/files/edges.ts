@@ -75,8 +75,10 @@ export const LEAVING: readonly Scene[] = [
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
       return Object.keys(localStorage).some((key) => key.startsWith("rove.web.textDraft") && localStorage.getItem(key)?.includes("one two"))
     })
-    const cdp = await context.newCDPSession(page)
-    await cdp.send("Page.setWebLifecycleState", { state: "frozen" })
+    if (context.browser()?.browserType().name() === "chromium") {
+      const cdp = await context.newCDPSession(page)
+      await cdp.send("Page.setWebLifecycleState", { state: "frozen" })
+    }
     check("a phone in the background keeps the text", saved || (await holds(path, "one two", 1_000)))
     await page.close()
     const again = await openEditor(context, at, path)
@@ -379,9 +381,10 @@ export const SHAPES: readonly Scene[] = [
   ["close to 4 MB", async ({ browser, at, check }, file) => {
     const before = upTo(4 * 1024 * 1024 - 200, line).slice(0, -80)
     const path = await file("big.txt", before)
-    const { type, reload, shows, cut } = await openEditor(await browser.newContext(WIDE), at, path)
+    const { page, type, reload, shows, cut } = await openEditor(await browser.newContext(WIDE), at, path)
     await type("!")
     check("a file close to 4 MB keeps every byte", await until(async () => kept(before, (await bytes(path)) ?? "", "!"), 40_000), (await bytes(path))?.length)
+    await page.locator("output").getByText("Saved", { exact: true }).filter({ visible: true }).first().waitFor()
     await cut(true)
     await type(" two", "Home")
     await cut(false)

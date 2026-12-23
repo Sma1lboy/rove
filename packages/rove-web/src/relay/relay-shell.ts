@@ -8,6 +8,7 @@ import {
   rememberComputer,
   savedComputers,
 } from "../machines/computers.ts"
+import { appShell } from "../shell/app-shell.ts"
 import { claimPairCode } from "./pair-claim.ts"
 import { relayTransport } from "./relay-adapters.ts"
 import { CSS_ASSET, JS_ASSET, inlineAssets } from "./relay-assets.ts"
@@ -76,10 +77,6 @@ function mountSplashStatus() {
   })
 }
 
-function iosShell(): { postMessage(body: string): void } | undefined {
-  return Reflect.get(globalThis, "webkit")?.messageHandlers?.shell
-}
-
 function failureDetails(found: Pairing, err: unknown, diag: TunnelDiagEvent | null): string {
   const close = diag?.type === "disconnect" ? [diag.code, diag.reason].filter((v) => v !== null).join(" ") : ""
   const lines: [string, string][] = [
@@ -101,7 +98,7 @@ function desktopHome(): (() => Promise<boolean>) | undefined {
 }
 
 function showFailureActions(details: string): void {
-  const shell = iosShell()
+  const shell = appShell()
   const home = desktopHome()
   const switchEl = document.getElementById("relay-switch")
   if (switchEl && (shell || home)) {
@@ -304,8 +301,8 @@ async function boot(): Promise<void> {
   const stopThemeColor = syncThemeColor()
   const splash = mountSplashStatus()
   const found = pairing()
-  if (!found || (location.hash === PAIR_HASH && !iosShell())) {
-    if (iosShell()) splash.info(t("relay.unpaired"))
+  if (!found || (location.hash === PAIR_HASH && !appShell())) {
+    if (appShell()) splash.info(t("relay.unpaired"))
     else showPairForm(sayOnSplash)
     return
   }

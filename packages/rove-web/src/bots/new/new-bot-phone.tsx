@@ -7,7 +7,7 @@ import { bindLayer } from "@ui-sdk/core"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { BotAvatar } from "../../bot-avatar.tsx"
 import { t } from "../../i18n/index.ts"
-import { backPanel } from "../../shell/back-swipe.ts"
+import { backPanel } from "../../shell/back/back-swipe.ts"
 import { BOT_AVATAR_NEW } from "../../ui/chat/bot.ts"
 import {
   NB_FACE,

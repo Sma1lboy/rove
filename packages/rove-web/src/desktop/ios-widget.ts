@@ -3,6 +3,7 @@ import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { projectNamer } from "../rail/project-namer.ts"
 import { rowRepo, stateOf } from "../rail/rail-states.ts"
+import { appShell } from "../shell/app-shell.ts"
 
 export type WidgetState = "needs" | "error" | "running"
 
@@ -30,12 +31,8 @@ export function widgetSessions(tasks: readonly TaskRow[]): WidgetSession[] {
   })
 }
 
-function iosShell(): { postMessage(body: string): void } | undefined {
-  return Reflect.get(globalThis, "webkit")?.messageHandlers?.shell
-}
-
 export function followIosShell(model: AppModel): () => void {
-  const shell = iosShell()
+  const shell = appShell()
   if (!shell) return () => {}
   let last = ""
   const report = () => {
