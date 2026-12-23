@@ -107,9 +107,8 @@ export class Orchestrator {
     )
     this.tasksAcc = createStateCell<Task[]>(this.store.list())
     const persistedFocus = readLastActiveTaskId()
-    this.activeTaskAcc = createStateCell<string | null>(
-      persistedFocus && this.store.get(persistedFocus) ? persistedFocus : null,
-    )
+    const restored = persistedFocus ? this.store.get(persistedFocus) : undefined
+    this.activeTaskAcc = createStateCell<string | null>(restored && !restored.archived ? persistedFocus : null)
     this.unsubscribeStore = this.store.subscribe((snapshot) => {
       this.tasksAcc.set(snapshot.slice())
     })

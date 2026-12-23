@@ -29,4 +29,22 @@ describe("FocusProvider", () => {
     act(() => cycleFn?.(1))
     expect(await frame()).toContain("focused:sidebar")
   })
+  it("two moves in one tick end on the last one", async () => {
+    let setFocusedFn: ((pane: PaneId) => void) | undefined
+    function Driver() {
+      const focus = useFocus()
+      setFocusedFn = focus.setFocused
+      return <text>{`focused:${focus.focused}`}</text>
+    }
+    const { frame } = await renderComponent(
+      <FocusProvider initial="workspace">
+        <Driver />
+      </FocusProvider>,
+    )
+    act(() => {
+      setFocusedFn?.("sidebar")
+      setFocusedFn?.("workspace")
+    })
+    expect(await frame()).toContain("focused:workspace")
+  })
 })

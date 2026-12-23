@@ -116,12 +116,17 @@ export function SidebarTree(props: SidebarTreeProps) {
     const activeMoved = active !== prevActiveRef.current
     prevActiveRef.current = active
     const at = active === null ? -1 : ids.indexOf(active)
+    const unlisted = active !== null && at < 0 && !search.active
     if (activeMoved && at >= 0) {
       if (at !== cursorRef.current) setCursorIndex(at)
       return
     }
+    if (unlisted && (activeMoved || cursorRef.current < 0 || cursorRowIdRef.current === active)) {
+      setCursorIndex(-1)
+      return
+    }
     if (leavingSearch) {
-      setCursorIndex(at >= 0 ? at : 0)
+      setCursorIndex(at >= 0 ? at : unlisted ? -1 : 0)
       return
     }
     if (cursorRef.current >= ids.length) setCursorIndex(Math.max(0, ids.length - 1))

@@ -116,7 +116,8 @@ function reconcileSelectedTask(ctx: {
     ctx.onSelectedLeft?.()
     return
   }
-  if (selectedId && tasks.some((task) => task.id === selectedId && !task.deletion)) return
+  const chosen = ctx.userPickedRef.current || ctx.focusRestoredRef.current
+  if (selected && !selected.deletion && (chosen || !selected.archived)) return
   if (selectedId === null && ctx.parkedRef.current) return
   setSelectedId(firstSelectableTask(tasks, activeTaskId, readLastActiveTaskId())?.id ?? null)
 }
