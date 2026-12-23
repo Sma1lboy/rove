@@ -57,11 +57,11 @@ async function click(page: Page, label: string): Promise<void> {
     page.getByRole("menuitem", exact),
     page.getByRole("button", exact),
     page.getByRole("tab", exact),
-    page.getByRole("button", { name: label }),
+    page.getByRole("button", { name: new RegExp(`(?<!\\w)${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i") }),
     page.getByText(label, { exact: true }),
   ]
   const any = tries.reduce((all, one) => all.or(one))
-  await any.filter({ visible: true }).first().waitFor({ timeout: STEP_MS })
+  await any.filter({ visible: true }).first().waitFor()
   for (const target of tries) {
     const hit = target.filter({ visible: true }).first()
     if (!(await hit.count())) continue
