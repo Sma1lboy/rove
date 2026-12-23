@@ -61,6 +61,13 @@ export async function groupPull(browser: Browser, origin: string): Promise<strin
     await frame()
     if ((await below()) > 1)
       failures.push("group chat on a 390 phone: after going back to the latest message, new text is not followed")
+    const box = page.locator("[data-group-chat] [data-bot] textarea")
+    await box.fill("a line\n".repeat(6))
+    await frame()
+    await box.evaluate((el) => Promise.all(el.getAnimations().map((grow) => grow.finished)))
+    await frame()
+    if ((await below()) > 1)
+      failures.push(`group chat on a 390 phone: a taller message box covers ${await below()}px of the newest message`)
   } catch (err) {
     failures.push(`group chat on a 390 phone: ${String(err).split("\n")[0]}`)
   }

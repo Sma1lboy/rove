@@ -97,6 +97,7 @@ export function useGroupScroll(args: {
     if (!body) return
     const observer = new ResizeObserver(keepAtEnd)
     observer.observe(body)
+    if (scroll.current) observer.observe(scroll.current)
     return () => observer.disconnect()
   }, [])
 
