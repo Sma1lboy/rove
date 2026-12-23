@@ -377,7 +377,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   let disposed = false
   const cover = createGhosttyCover(gterm, el)
   if (o.snapshot) cover.raise(o.snapshot)
-  if (o.focusOnMount) gterm.focus()
+  if (o.focusOnMount()) gterm.focus()
 
   let lastState: TerminalBufferState | null = null
   let lastScrolled = -1

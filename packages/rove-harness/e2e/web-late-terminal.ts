@@ -1,0 +1,208 @@
+import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { basename, join, resolve } from "node:path"
+import { type Browser, type BrowserContextOptions, type Page, chromium } from "@playwright/test"
+import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
+import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
+import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const SHOTS = process.env.ROVE_LATE_TERMINAL_SHOTS
+const WIDE: BrowserContextOptions = { viewport: { width: 1440, height: 900 } }
+const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
+const failures: string[] = []
+const check = (what: string, ok: boolean, detail: unknown = "") => {
+  console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)?.slice(0, 300)}`}`)
+  if (!ok) failures.push(what)
+}
+const until = async (ready: () => boolean | Promise<boolean>, ms = 15_000): Promise<boolean> => {
+  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(100)) if (await ready()) return true
+  return ready()
+}
+
+const root = await mkdtemp(join(tmpdir(), PREFIX))
+await sweepStale(tmpdir(), console.log)
+claim(root)
+let home: Home | null = null
+let bridge: Bridge | null = null
+let browser: Browser | null = null
+
+interface Scene {
+  readonly page: Page
+  readonly task: string
+  readonly path: string
+  readonly start: (seen?: boolean) => Promise<void>
+  readonly agentGot: (word: string, ms?: number) => Promise<boolean>
+}
+
+async function open(look: BrowserContextOptions, task: string, path: string, site = ""): Promise<Scene> {
+  const context = await (browser as Browser).newContext(look)
+  await context.addInitScript(
+    ([task, path, site]) => {
+      if (window !== window.top || localStorage.getItem("rove.web.panels") || !(path || site)) return
+      const tab = { id: "t1", urls: [site || `file:${path}`], at: 0 }
+      const column = { kind: "browser", tabs: [tab], active: "t1", recent: ["t1"], next: 2 }
+      localStorage.setItem("rove.web.panels", JSON.stringify({ [task as string]: { columns: [column], weights: {} } }))
+      localStorage.setItem("rove.web.panelOpen", "1")
+      localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${task}::tab-1`]: "browser" }))
+      localStorage.setItem("rove.web.fileEditing", JSON.stringify({ [`${task}\0${path}`]: 1 }))
+    },
+    [task, path && basename(path), site],
+  )
+  let go = () => {}
+  const held = new Promise<void>((done) => {
+    go = done
+  })
+  let waits = 0
+  await context.route(/\.wasm(\?|$)/, async (route) => {
+    waits++
+    await held
+    await route.continue().catch(() => {})
+  })
+  const page = await context.newPage()
+  page.setDefaultTimeout(20_000)
+  await page.goto((bridge as Bridge).url)
+  const rail = look === WIDE ? "[data-rail-body] " : ""
+  await page.locator(`${rail}[data-row='${task}']`).filter({ visible: true }).first().click()
+  const started = () => page.locator("[data-term-ready='1']").count()
+  const screen = () =>
+    JSON.stringify(api(home as Home, ["read-output", "--task-id", task, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
+  return {
+    page,
+    task,
+    path,
+    async start(seen = true) {
+      check("the terminal is still held back", (await until(() => waits > 0)) && (await started()) === 0, waits)
+      go()
+      if (!seen) return page.waitForTimeout(3_000)
+      const ready = await until(async () => (await started()) > 0)
+      check("the terminal starts while the text is typed", ready)
+      await page.waitForTimeout(500)
+    },
+    agentGot: (word, ms = 1_500) => until(() => screen().includes(word), ms),
+  }
+}
+
+async function editor({ page, path, start, agentGot }: Scene, name: string, word: string, seen = true): Promise<void> {
+  const text = page.locator("[data-text-editor] .cm-content").filter({ visible: true })
+  await text.click({ position: { x: 60, y: 12 } })
+  await page.keyboard.press("ControlOrMeta+End")
+  await page.keyboard.type(` ${word}early`)
+  await start(seen)
+  await page.keyboard.type(` ${word}late`)
+  const onDisk = () => readFile(path, "utf8")
+  check(
+    `${name}: every letter typed in the editor is in the file`,
+    await until(async () => (await onDisk()) === `one ${word}early ${word}late`),
+    await onDisk(),
+  )
+  check(`${name}: and none is in the agent's prompt`, !(await agentGot(word)))
+}
+
+async function field({ page, start, agentGot }: Scene, name: string, word: string, selector: string): Promise<void> {
+  const input = page.locator(selector).filter({ visible: true }).first()
+  await input.click()
+  await page.keyboard.type(`${word}early`)
+  await start()
+  await page.keyboard.type(`${word}late`)
+  const got = await input.inputValue()
+  check(`${name}: every letter is in it`, got === `${word}early${word}late`, got)
+  check(`${name}: and none is in the agent's prompt`, !(await agentGot(word)))
+}
+
+const inTerminal = (page: Page) =>
+  until(() => page.evaluate(() => Boolean(document.activeElement?.closest(".gespenst, .xterm"))), 5_000)
+
+try {
+  const roveDir = join(REPO, "packages/rove")
+  const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
+  home = await seedHome("full", root, roveDir, version)
+  const { tasks } = api(home, ["list"]) as { tasks: { id: string; title: string }[] }
+  const idOf = (title: string) => tasks.find((one) => one.title === title)?.id as string
+  const task = idOf("Dark mode for settings page")
+  const other = idOf("Fix login redirect loop")
+  const dir = await worktree(home, task)
+  bridge = await startBridge(home)
+  browser = await chromium.launch()
+  if (SHOTS) await mkdir(SHOTS, { recursive: true })
+  const file = async (name: string) => {
+    await writeFile(join(dir, name), "one")
+    return join(dir, name)
+  }
+  const play = async (name: string, look: BrowserContextOptions, path: string, run: (scene: Scene) => Promise<void>, site?: string) => {
+    const before = failures.length
+    let scene: Scene | null = null
+    try {
+      scene = await open(look, task, path, site)
+      await run(scene)
+    } catch (err) {
+      check(name, false, err instanceof Error ? err.message.split("\n").slice(0, 4).join(" ") : String(err))
+    }
+    if (SHOTS && failures.length > before)
+      await scene?.page.screenshot({ path: join(SHOTS, `${name.replace(/\W+/g, "-")}.png`) }).catch(() => {})
+    await scene?.page.context().close()
+  }
+
+  await play("editor", WIDE, await file("desktop.txt"), (scene) => editor(scene, "editor", "zdesk"))
+  await play("editor on a phone", PHONE, await file("phone.txt"), (scene) => editor(scene, "editor on a phone", "zhand", false))
+  await play("session search", WIDE, "", async (scene) => {
+    await scene.page.locator(".rail").first().focus()
+    await scene.page.keyboard.press("/")
+    await field(scene, "session search", "zlook", ".rail input[type=text]")
+  })
+  await play("dialog", WIDE, "", async (scene) => {
+    await scene.page.locator(".rail").first().focus()
+    await scene.page.keyboard.press("Control+k")
+    await field(scene, "dialog", "zquiz", ".palette input")
+  })
+  await play("message box on a phone", PHONE, "", (scene) => field(scene, "message box on a phone", "zsay", "form[data-composer] textarea"))
+  const site = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: () => new Response("<!doctype html><input id=box autocomplete=off>", { headers: { "content-type": "text/html" } }),
+  })
+  await play("page in the side panel", WIDE, "", async ({ page, start, agentGot }) => {
+    const box = page.locator(".side-panel iframe").first().contentFrame().locator("#box")
+    await box.click()
+    await page.keyboard.type("zsiteearly")
+    await start()
+    await page.keyboard.type("zsitelate")
+    const got = await box.inputValue()
+    check("page in the side panel: every letter is in its field", got === "zsiteearlyzsitelate", got)
+    check("page in the side panel: and none is in the agent's prompt", !(await agentGot("zsite")))
+  }, `http://127.0.0.1:${site.port}/`)
+  await site.stop(true)
+  await play("split from the palette", WIDE, await file("split.txt"), async ({ page, start }) => {
+    await start()
+    await page.locator("[data-text-editor] .cm-content").filter({ visible: true }).click()
+    await page.keyboard.press("Control+k")
+    await page.locator(".palette input").fill("split right")
+    await page.locator(".palette input").press("Enter")
+    check("a split opens", await until(async () => (await page.locator(".split-leaf").count()) === 2))
+    check("a split opened from the palette gets the keyboard", await inTerminal(page))
+    await page.waitForTimeout(1_000)
+    check("and is the active pane", await page.evaluate(() => Boolean(document.activeElement?.closest(".split-leaf.is-active"))))
+  })
+  await play("terminal", WIDE, "", async (scene) => {
+    await scene.page.locator("[data-stream]").filter({ visible: true }).first().click()
+    await scene.start()
+    check("terminal: it has the keyboard once it is ready", await inTerminal(scene.page))
+    await scene.page.keyboard.type("typedhere")
+    check("terminal: what is typed then goes to the agent", await scene.agentGot("typedhere", 8_000))
+  })
+  await play("next session", WIDE, await file("next.txt"), async ({ page, start }) => {
+    await start()
+    await page.locator("[data-text-editor] .cm-content").filter({ visible: true }).click()
+    await page.locator(`[data-rail-body] [data-row='${other}']`).click()
+    check("a session opened from the list gives its terminal the keyboard", await inTerminal(page))
+  })
+} catch (err) {
+  check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
+} finally {
+  await browser?.close()
+  if (bridge) await stopBridge(bridge)
+  if (home) stopHome(home)
+  await release(root, false)
+}
+console.log(failures.length === 0 ? "late terminal: ok" : `late terminal: ${failures.length} failed`)
+process.exit(failures.length === 0 ? 0 : 1)

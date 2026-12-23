@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react"
+import { leaveField } from "../keys/esc-interrupt.ts"
 import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { type ComposerEngine, defaultEngineId, offeredEngines } from "../new-session/new-session.ts"
@@ -146,7 +147,9 @@ export async function openTab(
   }
   await model.refreshTabsNow(taskId)
   if (args.replaceTab) await termFor(streamKey(taskId, tabId))?.reattach()
-  if (!args.active || args.active()) model.select(taskId, tabId)
+  if (args.active && !args.active()) return
+  leaveField()
+  model.select(taskId, tabId)
 }
 
 export async function openScratchShell(model: AppModel): Promise<void> {

@@ -23,7 +23,7 @@ agent-browser --session "$session" eval --stdin <<'JS'
   };
   const handle = mountTerminal({ client, el, taskId: 'regression', tabId: 'tab-1',
     setNotice() {}, onScrolled() {}, onFocusChange() {}, onExit() {},
-    copyText: async () => true, pasteImage: async () => {}, focusOnMount: true });
+    copyText: async () => true, pasteImage: async () => {}, focusOnMount: () => true });
   const write = data => new Promise(resolve => handle.term.write(data, resolve));
   await new Promise(resolve => setTimeout(resolve, 1200));
   await write(Array.from({ length: 100 }, (_, i) => `line ${i}\r\n`).join(''));

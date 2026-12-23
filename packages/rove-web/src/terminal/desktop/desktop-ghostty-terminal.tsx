@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
+import { terminalMayFocus } from "../../keys/esc-interrupt.ts"
 import { terminalText } from "../../keys/keymap-text.ts"
 import { useEveryRow } from "../../lib/every-row.ts"
 import { tabAtMenu } from "../../split/tab-at-menu.ts"
@@ -80,6 +81,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     setNotice,
   })
 
+  const arrived = useRef(false)
   useEffect(() => {
     return () => {
       if (mouseRafRef.current) {
@@ -88,12 +90,16 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
       }
       pendingMouseRef.current = null
       lastMouseRef.current = null
+      arrived.current = false
     }
   }, [])
 
   const shouldFocus = props.focused === true && props.shown !== false && !quiet
   useEffect(() => {
+    const fresh = !arrived.current
+    arrived.current = true
     if (shouldFocus) {
+      if (fresh && !terminalMayFocus()) return
       if (imeRef.current && document.activeElement !== imeRef.current) {
         imeRef.current.focus({ preventScroll: true })
       }

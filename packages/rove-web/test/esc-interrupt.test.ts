@@ -5,6 +5,7 @@ import {
   type FocusProbe,
   escapeGoesToTerminal,
   focusOwner,
+  terminalMayFocus,
 } from "../src/keys/esc-interrupt.ts"
 
 function element(tagName: string, inside: readonly string[] = [], isContentEditable = false): FocusProbe {
@@ -53,6 +54,25 @@ describe("who holds focus", () => {
     expect(focusOwner(element("DIV", [".side-panel"]))).toBe("pane")
     expect(focusOwner(element("BUTTON", ["dialog"]))).toBe("pane")
     expect(focusOwner(element("DIV", ["[role=menu]"]))).toBe("pane")
+  })
+})
+
+describe("a terminal that is ready late", () => {
+  const shown = (tagName: string, inside: readonly string[] = [], editable = false, boxes = 1) =>
+    ({ ...element(tagName, inside, editable), getClientRects: () => ({ length: boxes }) }) as unknown as Element
+
+  test("leaves a field that is typed in alone: the letters would go to the agent", () => {
+    expect(terminalMayFocus(shown("DIV", [".side-panel"], true))).toBe(false)
+    expect(terminalMayFocus(shown("INPUT", [".rail"]))).toBe(false)
+    expect(terminalMayFocus(shown("TEXTAREA"))).toBe(false)
+    expect(terminalMayFocus(shown("IFRAME", [".side-panel"]))).toBe(false)
+  })
+
+  test("takes the keyboard from nothing, a button, a terminal and a field that went out of sight", () => {
+    expect(terminalMayFocus(null)).toBe(true)
+    expect(terminalMayFocus(shown("BUTTON", [".rail"]))).toBe(true)
+    expect(terminalMayFocus(shown("TEXTAREA", [".xterm"]))).toBe(true)
+    expect(terminalMayFocus(shown("TEXTAREA", [], false, 0))).toBe(true)
   })
 })
 

@@ -62,7 +62,7 @@ function lease(taskId: string, shown: boolean) {
       taskId,
       tabId: "tab-1",
       engine: "ghostty",
-      focusOnMount: false,
+      focusOnMount: () => false,
       shown: () => shown,
     },
     binding,

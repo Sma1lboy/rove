@@ -26,6 +26,7 @@ import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 import { dialog, openNewSessionFor, page, toast } from "../ui.ts"
 import { TextDialog } from "../ui/controls/dialogs.tsx"
 import { chordCandidates } from "./chord.ts"
+import { leaveField } from "./esc-interrupt.ts"
 
 export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -49,6 +50,7 @@ function go(model: AppModel, index: number): void {
   const { taskId, tabs } = current(model)
   const tab = tabs[index]
   if (!taskId || !tab) return
+  leaveField()
   model.select(taskId, tab.id)
 }
 
