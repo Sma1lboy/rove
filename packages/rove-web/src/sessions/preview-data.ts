@@ -24,7 +24,7 @@ import { foldedByDefault, shapeLine } from "../review/review-shape.ts"
 import { useStore } from "../store.ts"
 import { type Preview, toast } from "../ui.ts"
 import { useChangedLines } from "./file-mode.tsx"
-import { type Loaded, diffCacheId, diffParams, load } from "./preview-load.ts"
+import { type Loaded, diffCacheId, diffParams, load, readableSource } from "./preview-load.ts"
 
 const NO_ROWS: DiffRow[] = []
 const DIFF_FRESH_MS = 3_000
@@ -127,28 +127,30 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
       cacheId === view.taskId
         ? requestRemembered<unknown>(c, "diff.file", params, nonce === 0 ? { freshMs: DIFF_FRESH_MS } : undefined)
         : c.request<unknown>("diff.file", params).then((data) => remember(c, "diff.file", cached, data))
-    req.then(
-      (data) => {
-        if (!live) return
-        setConfirmed(asked)
-        setLoaded(load(data, view.path, foreign))
-        setTurnShown(data && typeof data === "object" && "turn" in data ? (data.turn as typeof turnShown) : null)
-      },
-      (err) => {
-        if (!live) return
-        setConfirmed(asked)
-        if (err instanceof BridgeRequestError && err.code === "NO_CHECKPOINT") {
-          setLoaded({ kind: "text", text: t("review.turnNone") })
-          return
-        }
-        if (custom && err instanceof BridgeRequestError && err.code === "BAD_REF") {
-          pickBase(null)
-          toast(err.message, "error")
-          return
-        }
-        setLoaded({ kind: "text", text: requestErrorText(err), error: true })
-      },
-    )
+    req
+      .then((data) => (file ? readableSource(c, view, data) : data))
+      .then(
+        (data) => {
+          if (!live) return
+          setConfirmed(asked)
+          setLoaded(load(data, view.path, foreign))
+          setTurnShown(data && typeof data === "object" && "turn" in data ? (data.turn as typeof turnShown) : null)
+        },
+        (err) => {
+          if (!live) return
+          setConfirmed(asked)
+          if (err instanceof BridgeRequestError && err.code === "NO_CHECKPOINT") {
+            setLoaded({ kind: "text", text: t("review.turnNone") })
+            return
+          }
+          if (custom && err instanceof BridgeRequestError && err.code === "BAD_REF") {
+            pickBase(null)
+            toast(err.message, "error")
+            return
+          }
+          setLoaded({ kind: "text", text: requestErrorText(err), error: true })
+        },
+      )
     return () => {
       live = false
     }

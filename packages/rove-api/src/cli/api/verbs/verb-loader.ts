@@ -53,6 +53,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   ...groupLoaders(loadReview, [
     "worktree-files",
     "worktree-file",
+    "worktree-file-part",
     "worktree-diff",
     "worktree-diff-file",
     "worktree-refs",

@@ -1,22 +1,25 @@
 import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
+import { type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { fill } from "../mods/pages-kit.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
-import { type ArtifactKind, blobType, bytesOf, textOf } from "./artifact.ts"
+import { type ArtifactKind, type DrawnKind, blobType, bytesOf, textOf } from "./artifact.ts"
 import { rereadEvery, useLiveReload } from "./live-reload.ts"
 import { type FileReply, type PageBundle, svgIsLive, svgPage } from "./page-bundle.ts"
 import { PageView } from "./page-view.tsx"
+import { readFailure } from "./read-failure.ts"
+
+const DataFileView = lazy(() => requireChunk(import("./data/data-view.tsx")).then((m) => ({ default: m.DataFileView })))
 
 type Load =
   | { readonly kind: "loading" }
@@ -26,20 +29,6 @@ type Load =
 const FILE_FRESH_MS = 5_000
 const FILE_ERRORS: readonly string[] = ["TOO_LARGE", "NOT_PREVIEWABLE", "NOT_FOUND"]
 const isFileError = (err: unknown): boolean => err instanceof BridgeRequestError && FILE_ERRORS.includes(err.code)
-
-function failure(err: unknown): string {
-  if (err instanceof BridgeRequestError) {
-    if (err.code === "TOO_LARGE") {
-      const size = err.detail?.size
-      return fill(t("artifact.tooLarge"), {
-        size: typeof size === "number" ? `${(size / 1_048_576).toFixed(1)} MB` : "5 MB+",
-      })
-    }
-    if (err.code === "NOT_PREVIEWABLE") return t("artifact.notPreviewable")
-    if (err.code === "NOT_FOUND") return t("artifact.gone")
-  }
-  return fill(t("artifact.failed"), { error: err instanceof Error ? err.message : String(err) })
-}
 
 function useFile(model: AppModel, taskId: string, path: string, reloadAt?: number | string): Load {
   const key = `${taskId}\0${path}`
@@ -81,7 +70,7 @@ function useFile(model: AppModel, taskId: string, path: string, reloadAt?: numbe
         setLoad((prev) =>
           prev.kind === "ready" && prev.key === key && !prev.stale && !isFileError(err)
             ? prev
-            : { kind: "failed", key, text: failure(err) },
+            : { kind: "failed", key, text: readFailure(err) },
         ),
     )
     return () => {
@@ -114,9 +103,16 @@ export function ArtifactView({
   ...props
 }: ViewProps & { notesTucked?: boolean; notesTo?: { readonly taskId: string; readonly path: string } }) {
   const box = useRef<HTMLDivElement>(null)
+  const { kind, taskId, path } = props
   return (
     <div ref={box} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <ArtifactBody {...props} box={box} />
+      {kind === "table" || kind === "json" ? (
+        <Suspense fallback={<Pending rows={6} className="px-3 py-2" />}>
+          <DataFileView key={`${taskId}\0${path}`} {...props} kind={kind} reloadAt={`${props.reloadAt}`} />
+        </Suspense>
+      ) : (
+        <ArtifactBody {...props} kind={kind} box={box} />
+      )}
       <ArtifactNotesBar model={props.model} taskId={props.taskId} path={props.path} to={notesTo} tucked={notesTucked} />
     </div>
   )
@@ -129,7 +125,7 @@ function ArtifactBody({
   kind,
   reloadAt,
   box,
-}: ViewProps & { box: RefObject<HTMLElement | null> }) {
+}: Omit<ViewProps, "kind"> & { kind: DrawnKind; box: RefObject<HTMLElement | null> }) {
   useLocale()
   const [every, setEvery] = useState(rereadEvery(0, 1))
   const cue = useLiveReload(model, taskId, kind === "html" || kind === "svg" ? every : null, box)

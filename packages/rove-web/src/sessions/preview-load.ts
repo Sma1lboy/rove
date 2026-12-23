@@ -1,8 +1,10 @@
 import type { PatchNote } from "@sma1lboy/rove-core/lib/pure/diff-patch.ts"
+import { artifactKind } from "../artifacts/artifact.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { type DiffRow, codeRows, parseUnifiedDiff } from "../diff/diff.ts"
 import { patchNoteText } from "../diff/patch-note.ts"
 import { t } from "../i18n/index.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import { rowOf } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { orderByGroup } from "../review/review-shape.ts"
@@ -81,5 +83,27 @@ export function diffParams(
     ...(ws ? { ignoreWhitespace: true } : {}),
     ...(base ? { base } : {}),
     ...(turn !== null ? { turn } : {}),
+  }
+}
+
+type PartReader = { request<T>(op: string, args?: Record<string, unknown>): Promise<T> }
+
+export async function readableSource(
+  client: PartReader,
+  { taskId, path }: { readonly taskId: string; readonly path: string },
+  data: unknown,
+): Promise<unknown> {
+  const got = data as { kind?: string; text?: string; image?: boolean } | null
+  const kind = artifactKind(path)
+  const garbled =
+    (got?.kind === "code" && got.text?.includes("\ufffd")) ||
+    (got?.kind === "binary" && !got.image && (kind === "table" || kind === "json"))
+  if (!garbled) return data
+  try {
+    const { sourceText } = await requireChunk(import("../artifacts/data/source-text.ts"))
+    const text = await sourceText(client, { taskId, path })
+    return text === null ? data : { kind: "code", text }
+  } catch {
+    return data
   }
 }

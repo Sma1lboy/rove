@@ -70,15 +70,17 @@ describe("file.read", () => {
     expect(calls).toHaveLength(1)
   })
 
-  test.each(["../a.md", "/etc/a.md", "a/../../b.md"])(
-    "a path that is not relative (%s) never reaches the verb",
-    async (path) => {
-      const { run } = setup()
-      const { api, calls } = fakeApi({})
-      await expect(run("file.read", { taskId: "t1", path }, api)).rejects.toThrow("relative")
-      expect(calls).toEqual([])
-    },
-  )
+  test("the owner's files outside the worktree are asked for by their whole path, at once or in parts", async () => {
+    const { run } = setup()
+    const { api, calls } = fakeApi({ "worktree-file": () => ({}), "worktree-file-part": () => ({}) })
+    await run("file.read", { taskId: "t1", path: "/tmp/a.md" }, api)
+    await run("file.part", { taskId: "t1", path: "/tmp/a.mp4", offset: 7, length: 3 }, api)
+    expect(calls.map((call) => call.payload)).toEqual([
+      ["--task-id=t1", "--path=/tmp/a.md"],
+      ["--task-id=t1", "--path=/tmp/a.mp4", "--offset=7", "--length=3"],
+    ])
+    await expect(run("file.part", { taskId: "t1", path: "a.mp4", offset: -1 }, api)).rejects.toThrow("offset")
+  })
 })
 
 describe("files.list", () => {

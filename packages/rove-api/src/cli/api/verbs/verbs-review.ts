@@ -1,3 +1,4 @@
+import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import {
   worktreeDiff,
@@ -63,7 +64,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     brief: "Read one previewable file of a task's worktree.",
     group: "read",
     summary:
-      "Read one previewable file of a task's worktree for a client to render: markdown, HTML, SVG, PNG/JPEG/GIF/WebP or PDF, plus the CSS, JS and font files (WOFF, WOFF2, TTF, OTF) an HTML page uses, at most 5 MB. Returns { path, mime, size, base64 }. Confined: a worktree-relative path whose real path (symlinks resolved) stays inside the worktree, else BAD_ARGS; any other type is NOT_PREVIEWABLE, a larger file TOO_LARGE. Runs where the worktree lives, so it reads a task on another registered machine too.",
+      "Read one previewable file on the computer a task's worktree is on, for a client to render: markdown, HTML, SVG, PNG/JPEG/GIF/WebP or PDF, plus the CSS, JS and font files (WOFF, WOFF2, TTF, OTF) an HTML page uses, at most 5 MB. Returns { path, mime, size, base64 }. A path is relative to the worktree or absolute; any other type is NOT_PREVIEWABLE, a larger file TOO_LARGE (read it with `worktree-file-part`). Runs where the worktree lives, so it reads a task on another registered machine too.",
     flags: [
       F.taskId(),
       {
@@ -71,11 +72,42 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         type: "string",
         required: true,
         placeholder: "PATH",
-        description: "Worktree-relative file path; absolute or `..` paths are refused.",
+        description: "File path, absolute or relative to the worktree.",
       },
     ],
     handler: (ctx) =>
       readWorktree(ctx, "worktree-file", ["path"], (wt) => readPreviewFile(wt.path, ctx.args.require("path"))),
+  },
+  {
+    name: "worktree-file-part",
+    brief: "Read part of a file, however large, on the task's computer.",
+    group: "read",
+    summary:
+      "Read one byte range of any file you can read on the computer a task's worktree is on, for a file too large to read at once. Returns { path, mime, size, offset, version, base64 }: `size` is the whole file, `base64` the bytes read, fewer than asked at the end and none past it. `version` changes when the file does; start again when two parts differ. A path is relative to the worktree or absolute.",
+    flags: [
+      F.taskId(),
+      {
+        name: "path",
+        type: "string",
+        required: true,
+        placeholder: "PATH",
+        description: "File path, absolute or relative to the worktree.",
+      },
+      { name: "offset", type: "uint", placeholder: "BYTES", description: "First byte to read. Default 0." },
+      {
+        name: "length",
+        type: "int",
+        placeholder: "BYTES",
+        description: "How many bytes to read, at most and by default 2097152 (2 MB).",
+      },
+    ],
+    handler: (ctx) => {
+      const offset = ctx.args.nonNegativeInt("offset")
+      const length = ctx.args.int("length")
+      return readWorktree(ctx, "worktree-file-part", ["path", "offset", "length"], (wt) =>
+        readFilePart(wt.path, ctx.args.require("path"), offset, length),
+      )
+    },
   },
   {
     name: "worktree-diff",
