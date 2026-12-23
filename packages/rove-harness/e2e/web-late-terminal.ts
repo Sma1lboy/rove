@@ -110,6 +110,21 @@ async function field({ page, start, agentGot }: Scene, name: string, word: strin
   check(`${name}: and none is in the agent's prompt`, !(await agentGot(word)))
 }
 
+const READ = "Ship the login fix first"
+const passage = (page: Page) => page.locator(".side-panel p", { hasText: READ }).filter({ visible: true })
+const chosen = (page: Page) => page.evaluate(() => String(getSelection()).trim())
+async function drag(page: Page, half?: () => Promise<void>): Promise<void> {
+  const box = await passage(page).boundingBox()
+  if (!box) throw new Error("the passage is not on screen")
+  const y = box.y + box.height / 2
+  await page.mouse.move(box.x + 1, y)
+  await page.mouse.down()
+  await page.mouse.move(box.x + 30, y, { steps: 5 })
+  await half?.()
+  await page.mouse.move(box.x + box.width - 2, y, { steps: 10 })
+  await page.mouse.up()
+}
+
 const inTerminal = (page: Page) =>
   until(() => page.evaluate(() => Boolean(document.activeElement?.closest(".gespenst, .xterm"))), 5_000)
 
@@ -183,6 +198,35 @@ try {
     check("page in the side panel: and none is in the agent's prompt", !(await agentGot("zsite")))
   }, `http://127.0.0.1:${site.port}/`)
   await site.stop(true)
+  await writeFile(join(dir, "read.md"), `# Plan\n\n${READ}\n`)
+  await play("selected text", WIDE, "", async ({ page, start }) => {
+    await drag(page)
+    check("selected text: a drag selects the passage", (await chosen(page)) === READ, await chosen(page))
+    await start()
+    check("selected text: it stays selected when the terminal is ready", (await chosen(page)) === READ, await chosen(page))
+    await page.locator(`[data-rail-body] [data-row='${other}']`).click()
+    check("selected text: the next session's terminal still gets the keyboard", await inTerminal(page))
+  }, "file:read.md")
+  await play("split with text selected", WIDE, "", async ({ page, start }) => {
+    await start()
+    await drag(page)
+    await page.keyboard.press("Control+\\")
+    check("split with text selected: it opens", await until(async () => (await page.locator(".split-leaf").count()) === 2))
+    check("split with text selected: it gets the keyboard", await inTerminal(page))
+    await page.waitForTimeout(1_000)
+    check("split with text selected: and is the active pane", await page.evaluate(() => Boolean(document.activeElement?.closest(".split-leaf.is-active"))))
+  }, "file:read.md")
+  await play("half-way through a drag", WIDE, "", async ({ page, start }) => {
+    await drag(page, start)
+    check("half-way through a drag: the drag goes on to the end", (await chosen(page)) === READ, await chosen(page))
+  }, "file:read.md")
+  await play("pressed, not moved yet", WIDE, "", async ({ page, start }) => {
+    await passage(page).hover()
+    await page.mouse.down()
+    await start()
+    check("pressed, not moved yet: the terminal waits", !(await page.evaluate(() => Boolean(document.activeElement?.closest(".gespenst, .xterm")))))
+    await page.mouse.up()
+  }, "file:read.md")
   await play("split from the palette", WIDE, await file("split.txt"), async ({ page, start }) => {
     await start()
     await page.locator("[data-text-editor] .cm-content").filter({ visible: true }).click()

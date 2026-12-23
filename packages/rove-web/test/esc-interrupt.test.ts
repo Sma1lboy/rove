@@ -5,6 +5,7 @@ import {
   type FocusProbe,
   escapeGoesToTerminal,
   focusOwner,
+  selectingText,
   terminalMayFocus,
 } from "../src/keys/esc-interrupt.ts"
 
@@ -68,11 +69,36 @@ describe("a terminal that is ready late", () => {
     expect(terminalMayFocus(shown("IFRAME", [".side-panel"]))).toBe(false)
   })
 
+  const idle = () => false
   test("takes the keyboard from nothing, a button, a terminal and a field that went out of sight", () => {
-    expect(terminalMayFocus(null)).toBe(true)
-    expect(terminalMayFocus(shown("BUTTON", [".rail"]))).toBe(true)
-    expect(terminalMayFocus(shown("TEXTAREA", [".xterm"]))).toBe(true)
-    expect(terminalMayFocus(shown("TEXTAREA", [], false, 0))).toBe(true)
+    expect(terminalMayFocus(null, idle)).toBe(true)
+    expect(terminalMayFocus(shown("BUTTON", [".rail"]), idle)).toBe(true)
+    expect(terminalMayFocus(shown("TEXTAREA", [".xterm"]), idle)).toBe(true)
+    expect(terminalMayFocus(shown("TEXTAREA", [], false, 0), idle)).toBe(true)
+  })
+
+  const page = (scene: { pressed?: boolean; collapsed?: boolean; leaving?: boolean; boxes?: number }) =>
+    ({
+      querySelector: () => (scene.pressed ? {} : null),
+      getSelection: () => ({
+        isCollapsed: scene.collapsed ?? false,
+        rangeCount: 1,
+        anchorNode: { parentElement: { closest: () => (scene.leaving ? {} : null) } },
+        getRangeAt: () => ({ getClientRects: () => ({ length: scene.boxes ?? 1 }) }),
+      }),
+    }) as unknown as Document
+
+  test("text counts as being selected while it is pressed or marked, not once it is out of sight", () => {
+    expect(selectingText(page({}))).toBe(true)
+    expect(selectingText(page({ pressed: true, collapsed: true }))).toBe(true)
+    expect(selectingText(page({ collapsed: true }))).toBe(false)
+    expect(selectingText(page({ leaving: true }))).toBe(false)
+    expect(selectingText(page({ boxes: 0 }))).toBe(false)
+  })
+
+  test("leaves text that is being selected alone", () => {
+    expect(terminalMayFocus(null, () => true)).toBe(false)
+    expect(terminalMayFocus(shown("BUTTON", [".side-panel"]), () => true)).toBe(false)
   })
 })
 
