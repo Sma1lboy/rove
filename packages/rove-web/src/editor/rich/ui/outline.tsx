@@ -6,6 +6,7 @@ import type { Editor } from "@tiptap/core"
 import { useRef } from "react"
 import { t } from "../../../i18n/index.ts"
 import { scrollToPos } from "../plugins/offscreen.ts"
+import { useTextEscape } from "./text-escape.ts"
 
 interface Heading {
   readonly pos: number
@@ -29,6 +30,11 @@ function go(editor: Editor, { pos }: Heading, focus: boolean): void {
   scrollToPos(editor.view, pos + 1, "start")
 }
 
+function TextEscape({ editor, close }: { editor: Editor; close: () => void }) {
+  useTextEscape(editor, "outline", close)
+  return null
+}
+
 export function Outline({ editor, className }: { editor: Editor; className: string }) {
   const typing = useRef(false)
   return (
@@ -49,6 +55,7 @@ export function Outline({ editor, className }: { editor: Editor; className: stri
         const here = rows.filter((row) => row.pos < from).length - 1
         return (
           <nav className={MENU} aria-label={t("rich.outline")}>
+            <TextEscape editor={editor} close={close} />
             {rows.length === 0 && <p className={`${EMPTY_NOTE} text-muted-foreground`}>{t("rich.noHeadings")}</p>}
             {rows.map((row, i) => (
               <Button

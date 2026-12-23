@@ -198,6 +198,7 @@ async function walk(browser: Browser, phone: boolean) {
   await (phone ? page.keyboard.press("Escape") : press("Outline"))
   await page.getByRole("navigation", { name: "Outline" }).waitFor({ state: "detached" })
   await outline(page, at, press, check)
+  await escapes(page, phone, at, press, check)
 
   await page.locator(`${TEXT} pre`).first().scrollIntoViewIfNeeded()
   check((await page.locator(`${TEXT} pre [class*=syntax]`).count()) > 3, "code is not coloured")
@@ -267,6 +268,72 @@ async function outline(page: Page, at: At, press: At, check: Check) {
   await page.keyboard.press("Enter")
   await heading.focus()
   await landsInText("picking a heading by keyboard", () => page.keyboard.press("Enter"))
+}
+
+async function escapes(page: Page, phone: boolean, at: At, press: At, check: Check) {
+  const panel = page.getByRole("navigation", { name: "Outline" })
+  const find = page.locator("[data-rich-find]")
+  const slash = page.locator("[data-slash-menu]")
+  const escape = async (what: string, open: string) => {
+    await page.keyboard.press("Escape")
+    await page.waitForTimeout(400)
+    const now: string[] = []
+    for (const [name, one] of [["slash", slash], ["find", find], ["outline", panel]] as const)
+      if (await one.count()) now.push(name)
+    check(now.join(" ") === open, `${what}: Escape in the text left "${now.join(" ")}" open, not "${open}"`)
+    const caret = await page.evaluate((text) => {
+      const sel = getSelection()
+      const said = sel?.isCollapsed ? sel.anchorNode?.textContent?.slice(0, sel.anchorOffset) : "a selection"
+      return document.activeElement?.matches(text) ? said : `the focus on ${document.activeElement?.tagName}`
+    }, TEXT)
+    check(/(Release plan|\/|\/usr)$/.test(caret ?? ""), `${what}: Escape moved the cursor to ${caret}`)
+  }
+  await press("Find in document")
+  await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
+  await at("Release plan")
+  await escape("find", "")
+  if (await find.count()) await find.getByRole("button", { name: "Close" }).click()
+  if (phone) return
+  await press("Find in document")
+  await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
+  const next = find.getByRole("button", { name: "Next match" })
+  await next.click()
+  await page.keyboard.press("Escape")
+  check((await find.count()) === 0, "Escape after a click on Next left the find bar open")
+  if (await find.count()) await find.getByRole("button", { name: "Close" }).click()
+  await press("Find in document")
+  await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
+  await next.focus()
+  await page.keyboard.press("Escape")
+  check((await find.count()) === 0, "Escape on the focused Next button left the find bar open")
+  if (await find.count()) await find.getByRole("button", { name: "Close" }).click()
+  await at("Release plan")
+  await press("Outline")
+  await panel.waitFor()
+  await escape("outline", "")
+  if (await panel.count()) await press("Outline")
+  await press("Find in document")
+  await at("Release plan")
+  await press("Outline")
+  await panel.waitFor()
+  await escape("find under the outline", "outline")
+  await escape("then the outline", "")
+  await at("Release plan")
+  await page.keyboard.press("End")
+  await page.keyboard.press("Enter")
+  await press("Outline")
+  await panel.waitFor()
+  await page.keyboard.type("/")
+  await slash.waitFor()
+  await escape("slash menu over the outline", "outline")
+  await escape("then the outline again", "")
+  await page.keyboard.press("Backspace")
+  await press("Outline")
+  await panel.waitFor()
+  await page.keyboard.type("/usr")
+  await slash.waitFor({ state: "detached" })
+  await escape("a slash with no match", "")
+  for (let i = 0; i < 5; i++) await page.keyboard.press("Backspace")
 }
 
 async function ime(cdp: CDPSession, page: Page, check: Check, at: At) {
