@@ -54,6 +54,7 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
   const folders = onPick !== undefined
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
+  const [entered, setEntered] = useState(false)
   const found = useFoundFiles(model.client, taskId, query, folders)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -73,6 +74,7 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
   const type = (next: string) => {
     setQuery(next)
     setSelected(0)
+    setEntered(false)
   }
   const take = (row: Row | undefined) => {
     if (!row) return
@@ -89,13 +91,19 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
       openFile(taskId, row.file.open, found.line)
     } else onPick?.(row.kind === "use" ? row.dir : null)
   }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the rows for the typed text are here
+  useEffect(() => {
+    if (!entered || found.waiting) return
+    setEntered(false)
+    take(rows[index])
+  }, [entered, found.waiting])
   const onKeyDown = (e: KeyboardEvent) => {
     if (composing(e)) return
     const row = rows[index]
     const n = rows.length
     if (e.key === "ArrowDown") setSelected(n === 0 ? 0 : (index + 1) % n)
     else if (e.key === "ArrowUp") setSelected(n === 0 ? 0 : (index - 1 + n) % n)
-    else if (e.key === "Enter") take(row)
+    else if (e.key === "Enter") found.waiting && selected === 0 ? setEntered(true) : take(row)
     else if (e.key === "Tab" && !e.shiftKey && row?.kind === "file" && row.file.folder) take(row)
     else return
     e.preventDefault()
