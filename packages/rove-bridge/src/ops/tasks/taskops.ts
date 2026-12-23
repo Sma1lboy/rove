@@ -6,7 +6,7 @@ import {
   type CIFailingChecksRead,
   buildCIPromptForWorktree,
 } from "@sma1lboy/rove-core/github/ci-prompt.ts"
-import { buildPRPrompt, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
+import { buildPRPrompt, severalReposNote, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import {
   expandHome,
   filterSubdirs,
@@ -26,8 +26,10 @@ import {
   detectWorktreeOpener,
   openWorktree,
 } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
+import type { SyncRepoResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { syncFailure } from "@sma1lboy/rove-daemon/daemon/worktree/sync-failure.ts"
 import { BridgeError, optStr } from "../../transport/protocol.ts"
 import { codeWorktree, flag, isAbsPath, oneOf, tabId, taskId } from "../args.ts"
 import { attempt, machineOf } from "../machines/machine-outcome.ts"
@@ -134,11 +136,20 @@ function clearable(args: Args, name: string, check: (a: Args, n: string) => stri
 async function codeOf(ctx: OpContext, id: string) {
   const { task, worktree, away } = await codeWorktree<{
     worktreePath?: string
+    repo?: string
     branch?: string
-    prStatus?: { number?: number; baseRef?: string }
+    extraRepos?: SerializedTask["extraRepos"]
+    prStatus?: SerializedTask["prStatus"]
   }>(ctx.api, id)
   const { branch = "", prStatus } = task
-  return { worktree, away, branch, prNumber: prStatus?.number, baseRef: prStatus?.baseRef }
+  return {
+    worktree,
+    away,
+    branch,
+    prNumber: prStatus?.number,
+    baseRef: prStatus?.baseRef,
+    repos: severalReposNote(task),
+  }
 }
 
 const PR_PROMPT_KINDS = ["commit", "createPR", "conflicts", "landConflicts", "comments", "behind"] as const
@@ -246,12 +257,12 @@ async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
 async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const id = taskId(a)
   const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
-  const { worktree, away, branch, prNumber, baseRef } = await codeOf(ctx, id)
+  const { worktree, away, branch, prNumber, baseRef, repos } = await codeOf(ctx, id)
   const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
   if (kind === "createPR") {
-    return { outcome: "ok", prompt: away ? unreadPRPrompt(branch) : await deps.prPrompt(worktree) }
+    return { outcome: "ok", prompt: (away ? unreadPRPrompt(branch) : await deps.prPrompt(worktree)) + repos }
   }
-  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT }
+  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT + repos }
   if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
   if (kind === "behind") return { outcome: "ok", prompt: behindPrompt(pr, baseRef || "its base branch") }
   if (kind === "landConflicts") return { outcome: "ok", prompt: await landConflictsPrompt(ctx, id) }
@@ -329,10 +340,10 @@ async function runRepoProbe(a: Args, api: BridgeApi) {
 
 async function runTaskSyncBase(a: Args, api: BridgeApi) {
   const res = await api.rpc<{
-    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly { ok: boolean; error?: string }[] }
+    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly SyncRepoResult[] }
   }>("task.syncBase", { taskId: taskId(a) })
-  const failed = res.result.repos?.find((r) => !r.ok)
-  if (failed) throw new Error(failed.error ?? "sync failed")
+  const failed = syncFailure(res.result.repos)
+  if (failed) throw new Error(failed.message)
   return { baseRef: res.result.baseRef, alreadyCurrent: res.result.alreadyCurrent === true }
 }
 

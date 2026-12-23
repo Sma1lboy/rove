@@ -66,12 +66,11 @@ it("a session in someone's own checkout there is not pushed or merged into", asy
   expect(sent().every(([verb]) => verb === "get-task")).toBe(true)
 })
 
-it("a session over several repositories, or whose files are on a third computer, is not half done", async () => {
+it("a session over several repositories is pushed from there; one whose files are on a third computer is not", async () => {
   there = { ...there, extraRepos: [{ name: "api" }] }
-  await expect(run("land")).rejects.toMatchObject({
-    code: "MACHINE_UNSUPPORTED",
-    message: expect.stringContaining("2"),
-  })
+  await run("land")
+  expect(sent().at(-1)).toEqual(["publish", { "task-id": "code" }])
+  forward.mockClear()
   await run("sync", "--repo", "api")
   expect(sent().at(-1)).toEqual(["sync", { "task-id": "code", repo: "api" }])
   there = { id: "code", branch: "", workspace: { backend: "remote", machine: "third", path: "/x" } }

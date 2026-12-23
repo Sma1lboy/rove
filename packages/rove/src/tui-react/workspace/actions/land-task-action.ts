@@ -1,5 +1,6 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { landConfirmText, landFiles, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
+import { landedText } from "@sma1lboy/rove-core/lib/pure/repo-results.ts"
 
 const LAND_CONFLICT_RE = /LAND_CONFLICT/
 const MAIN_DIRTY_RE = /MAIN_CHECKOUT_DIRTY/
@@ -43,7 +44,7 @@ export async function landTaskAction(deps: LandTaskDeps, taskId: string, branchL
   if (!(await deps.confirm(landConfirmText(t, preflight, branchLabel)))) return false
   try {
     const res = await deps.orchestrator.landTask(taskId, { callerCwd: deps.callerCwd })
-    deps.notifyInfo(t("worktrees.land.done", { branch: res.branch, landedOn: res.landedOn, commit: res.commit }))
+    deps.notifyInfo(landedText(t, res, res.branch))
     const cleanup = res.worktree
     if (cleanup && !cleanup.removed) {
       deps.notifyNeedsInput(t("worktrees.land.worktreeKept", { reason: cleanup.reason ?? "refused" }))

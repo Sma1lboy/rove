@@ -1,4 +1,5 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { severalReposNote } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import { useRef } from "react"
 import type { FocusContextValue } from "../../context/focus"
 import { useT } from "../../i18n"
@@ -57,7 +58,13 @@ export function useEditorHandles(opts: UseEditorHandlesOpts): UseEditorHandlesRe
 
   const selectedWorktreeRef = useLatest(worktree)
 
-  const createPR = useCreatePR({ worktree, sendToEngineFn, selectedWorktreeRef, notifyError })
+  const createPR = useCreatePR({
+    worktree,
+    sendToEngineFn,
+    selectedWorktreeRef,
+    notifyError,
+    reposNote: () => severalReposNote(selectedId === null ? undefined : orchestrator.getTask(selectedId)),
+  })
 
   const fixCI = useFixCI({
     worktree,

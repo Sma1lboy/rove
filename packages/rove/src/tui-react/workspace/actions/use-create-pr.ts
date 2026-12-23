@@ -7,6 +7,7 @@ export type CreatePRDeps = {
   sendToEngineFn: MutableRefObject<((text: string) => void) | null>
   selectedWorktreeRef: { readonly current: string | null }
   notifyError: (message: string) => void
+  reposNote?: () => string
   t: (key: string, params?: Record<string, string | number>) => string
   gather?: typeof gatherPRPromptState
   build?: typeof buildPRPrompt
@@ -24,7 +25,7 @@ export function createPRAction(deps: CreatePRDeps): () => Promise<void> {
       return deps.notifyError(deps.t("files.toast.prOnTargetBranch", { branch: state.branch }))
     const prompt = await build(wt, state)
     if (deps.selectedWorktreeRef.current !== wt || deps.sendToEngineFn.current !== send) return
-    send(prompt)
+    send(prompt + (deps.reposNote?.() ?? ""))
   }
 }
 

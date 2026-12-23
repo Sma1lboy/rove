@@ -78,7 +78,7 @@ describe("sync on a multi-repo task", () => {
     const err = await caught(() => invokeVerb("sync", ["--task-id", "t1"], { client, runtime: stubRuntime() }))
 
     expect(err.code).toBe("SYNC_CONFLICT")
-    expect(err.message).toBe("a.txt")
+    expect(err.message).toBe("web: a.txt")
     expect(err.data).toMatchObject({ failedRepo: "web", repos })
   })
 
