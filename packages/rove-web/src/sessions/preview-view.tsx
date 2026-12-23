@@ -1,14 +1,15 @@
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Fragment, useRef } from "react"
+import { Fragment, useMemo, useRef } from "react"
 import { DiffScopeMenu } from "../diff/diff-base-picker.tsx"
-import { DiffFileRow } from "../diff/diff-file-row.tsx"
+import { DiffFileRow, DiffStubRow } from "../diff/diff-file-row.tsx"
 import { DiffLine } from "../diff/diff-line.tsx"
 import { DiffOverlap } from "../diff/diff-overlap-strip.tsx"
 import { DiffRowActions } from "../diff/diff-row-actions.tsx"
 import { DiffSearchField } from "../diff/diff-search.tsx"
 import { DiffToolbar } from "../diff/diff-toolbar.tsx"
 import type { DiffRow } from "../diff/diff.ts"
+import { useDrawWindow, windowGroups } from "../diff/draw-window.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import { keptMap } from "../lib/kept/kept-map.ts"
@@ -19,7 +20,7 @@ import type { Note } from "../review/review-notes.ts"
 import { ReviewTray } from "../review/review-tray.tsx"
 import type { Preview } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
-import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
+import { HINT, PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { OtherViewLink } from "./file-mode.tsx"
 import { usePreviewControls } from "./preview-controls.ts"
 import { usePreviewData } from "./preview-data.ts"
@@ -30,17 +31,9 @@ const scrollMemory = keptMap("rove.web.previewScroll", 50, Number.isFinite as (v
 
 export const readPreviewScroll = (key: string): number => scrollMemory.get(key) ?? 0
 export const writePreviewScroll = scrollMemory.set
+const fromKey = (key: string): string => `${key}\0from`
+const readFrom = (key: string): number => readPreviewScroll(fromKey(key))
 export const clearPreviewScroll = scrollMemory.clear
-
-function byFile(rows: readonly DiffRow[], shown: readonly number[]): number[][] {
-  const groups: number[][] = []
-  for (const i of shown) {
-    const last = groups.at(-1)
-    if (!last || rows[i]?.kind === "file") groups.push([i])
-    else last.push(i)
-  }
-  return groups
-}
 
 function notEditing(notes: readonly Note[] | undefined, editing: ReadonlySet<string>): readonly Note[] | undefined {
   return notes?.some((note) => editing.has(note.id)) ? notes.filter((note) => !editing.has(note.id)) : notes
@@ -67,9 +60,24 @@ export function PreviewView({
   const scrollKey = `${view.taskId}\0${view.path}\0${view.scope}\0${view.file ? "file" : "diff"}`
   const data = usePreviewData(model, view, active, reloadAt)
   const controls = usePreviewControls({ model, view, data, touch, host, onClose })
-  const onScroll = useKeptScroll(scroller, scrollKey, data.loaded !== null, readPreviewScroll, writePreviewScroll)
+  const draw = useDrawWindow({
+    scroller,
+    shown: data.shown,
+    reach: data.shown.indexOf(controls.cursor),
+    viewKey: scrollKey,
+    readFrom,
+  })
+  const onScroll = useKeptScroll(scroller, scrollKey, data.loaded !== null, readPreviewScroll, (key, top) => {
+    writePreviewScroll(key, top)
+    if (draw.from !== readFrom(key)) writePreviewScroll(fromKey(key), draw.from)
+    draw.scrolled(top)
+  })
 
   const { composer } = controls
+  const listedOnly = useMemo(
+    () => (view.path === "." ? data.rows.filter((row) => row.stub && row.stub.kind !== "repo").length : 0),
+    [data.rows, view.path],
+  )
   const drawRow = (i: number) => {
     const row = data.rows[i] as DiffRow
     const inCursor = i >= controls.lo && i <= controls.hi
@@ -96,6 +104,11 @@ export function PreviewView({
           {boxes}
         </Fragment>
       )
+    }
+    if (row.stub) {
+      const path = row.stub.kind !== "repo" && row.path !== null ? row.path : null
+      const open = path ? () => openDiff({ taskId: view.taskId, path, scope: view.scope }) : undefined
+      return <DiffStubRow key={data.rowIds[i]} index={i} text={row.text} cursor={inCursor} onOpen={open} />
     }
     return (
       <DiffLine
@@ -194,12 +207,17 @@ export function PreviewView({
               ) : (
                 <p className={PLACEHOLDER_LINE}>{data.loaded.text}</p>
               ))}
-            {byFile(data.rows, data.shown.slice(0, controls.draw.count)).map((group) => (
+            {listedOnly > 0 && (
+              <p className={`${HINT} m-0 px-2.5 pb-1`}>
+                {listedOnly === 1 ? t("preview.listedOnlyOne") : t("preview.listedOnly", { count: listedOnly })}
+              </p>
+            )}
+            {windowGroups(data.rows, data.shown, draw.from, draw.to).map((group) => (
               <div key={data.rowIds[group[0] as number]}>{group.map(drawRow)}</div>
             ))}
           </div>
         )}
-        <div ref={controls.draw.end} />
+        <div ref={draw.end} />
         {data.loaded && controls.composer.boxes(null)}
       </div>
       {!view.borrowed && (

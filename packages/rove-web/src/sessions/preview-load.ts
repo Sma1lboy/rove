@@ -1,5 +1,7 @@
+import type { PatchNote } from "@sma1lboy/rove-core/lib/pure/diff-patch.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { type DiffRow, codeRows, parseUnifiedDiff } from "../diff/diff.ts"
+import { patchNoteText } from "../diff/patch-note.ts"
 import { t } from "../i18n/index.ts"
 import { rowOf } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
@@ -38,8 +40,14 @@ export function load(data: unknown, path: string, foreignBase: boolean): Loaded 
     case "error":
       out = { kind: "text", text: "message" in data ? String(data.message) : t("preview.unknown"), error: true }
       break
+    case "patch-note":
+      out = {
+        kind: "text",
+        text: "note" in data ? patchNoteText(data.note as PatchNote) : t("preview.unknown"),
+      }
+      break
     default:
-      out = { kind: "text", text: t("preview.noHunks", { kind: String(data.kind) }) }
+      out = { kind: "text", text: t("preview.unknown") }
       break
   }
   const map = byKey ?? new Map<string, Loaded>()

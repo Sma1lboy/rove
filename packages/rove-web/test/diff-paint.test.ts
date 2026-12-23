@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test"
-import { drawCount } from "../src/diff/diff-line.tsx"
 import { paint, pairRows, searchHits, wordRanges } from "../src/diff/diff-paint.ts"
 import { highlightLines } from "../src/diff/diff-syntax-prism.ts"
 import { syntaxJobs } from "../src/diff/diff-syntax.ts"
 import { parseUnifiedDiff } from "../src/diff/diff.ts"
+import { openWindow, windowFor, windowGroups } from "../src/diff/draw-window.ts"
 
 const DIFF = `diff --git a/src/a.ts b/src/a.ts
 @@ -1,4 +1,4 @@
@@ -58,10 +58,23 @@ describe("diff search", () => {
 })
 
 describe("large diffs", () => {
-  test("draws a page at first and always reaches the cursor", () => {
-    expect(drawCount(400, 50_000, 0)).toBe(400)
-    expect(drawCount(400, 50_000, 30_000)).toBeGreaterThan(30_000)
-    expect(drawCount(400, 120, 0)).toBe(120)
+  test("a jump far down draws the rows around the cursor, under their file's header, and not all the rows above", () => {
+    const body = Array.from({ length: 20_000 }, (_, i) => `+line ${i}`).join("\n")
+    const file = (name: string) => `diff --git a/${name} b/${name}\n@@ -0,0 +1,20000 @@\n${body}\n`
+    const all = parseUnifiedDiff(file("one.ts") + file("two.ts"))
+    const shown = all.map((_, i) => i)
+    const start = windowFor(openWindow("k", 0), all.length, 0)
+    expect(windowGroups(all, shown, start.from, start.to).flat()).toHaveLength(400)
+
+    const far = windowFor(start, all.length, 35_000)
+    const groups = windowGroups(all, shown, far.from, far.to)
+    expect(groups.flat()).toContain(35_000)
+    expect(all[groups[0]?.[0] as number]?.text).toBe("two.ts")
+    expect(groups.flat().length).toBeLessThan(1_000)
+
+    const near = windowFor(far, all.length, 35_250)
+    expect(near.from).toBe(far.from)
+    expect(windowFor(near, 30, 3)).toMatchObject({ from: 0, to: 30 })
   })
 
   test("highlights each file's sides as code, skipping files with no known language", () => {
