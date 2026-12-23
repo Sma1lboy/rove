@@ -1,3 +1,4 @@
+import { repoIdLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -12,6 +13,8 @@ interface ReposReply {
   readonly message?: string
 }
 
+const listedRepo = ({ id, primary, checkouts }: RemoteRepo) => ({ id, path: primary ?? checkouts[0] ?? "" })
+
 export function RepoList({ model, alias }: { model: AppModel; alias: string }) {
   const read = useRemembered<ReposReply>(model, "machines.repos", { machine: alias })
   const reply = read.value
@@ -21,11 +24,12 @@ export function RepoList({ model, alias }: { model: AppModel; alias: string }) {
     return <p className={MC_NOTE}>{t("machines.reposFailed", { message: reply.message ?? reply.reason })}</p>
   }
   if (reply.repos.length === 0) return <p className={MC_NOTE}>{t("machines.noRepos")}</p>
+  const listed = reply.repos.map(listedRepo)
   return (
     <Stale stale={read.stale} className="flex flex-col gap-1">
       {reply.repos.map((repo) => (
         <div key={repo.id} className={MC_ITEM}>
-          <span className={MC_ITEM_TITLE}>{repo.id}</span>
+          <span className={MC_ITEM_TITLE}>{repoIdLabel(listedRepo(repo), listed)}</span>
           <span className={MC_ITEM_META} title={repo.primary ?? repo.checkouts[0]}>
             {repo.primary ?? repo.checkouts[0] ?? ""}
           </span>

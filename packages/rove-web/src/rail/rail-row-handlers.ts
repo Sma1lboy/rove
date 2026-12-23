@@ -1,3 +1,4 @@
+import { repoFolder } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import type { MouseEvent } from "react"
 import { useCallback, useMemo, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -17,7 +18,6 @@ import { type MenuItem, openMenu, phoneRowMenu, startNewTask, tuckRare } from ".
 import { keepsUnderFold } from "./rail-glyphs.ts"
 import type { RailGroup } from "./rail-group.ts"
 import { openTaskRow, type useRailFilters, type useRailKeys } from "./rail-keys.ts"
-import { repoLabel } from "./rail-labels.ts"
 import { withPanes } from "./rail-panes.ts"
 import { pickClick, pickRowMenu } from "./rail-pick.tsx"
 import { railLatestRows, railStateRows, splitWorkspacesByState } from "./rail-states.ts"
@@ -104,7 +104,7 @@ export function buildRailModel(args: {
   const projectInfo = (repo: string): ProjectInfo => {
     const at = movable.indexOf(repo)
     return {
-      label: repoLabel(repo),
+      label: groups.find((group) => group.repo === repo)?.label ?? repoFolder(repo),
       local: at >= 0,
       top: at > 0 ? (movable[0] ?? null) : null,
       above: at > 0 ? (movable[at - 1] ?? null) : null,

@@ -1,9 +1,9 @@
+export { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { isBot } from "../bots/bots.ts"
 import { tuiCopy, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
-import { pathParts } from "../rail/rail-labels.ts"
 import { isNoProject } from "../rail/rail.ts"
 import { useStore } from "../store.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
@@ -58,13 +58,6 @@ export function errorMessage(err: unknown): string {
 
 export function repoKey(repo: string): string {
   return repo.replace(/^\/private\//, "/").replace(/\/+$/, "")
-}
-
-export function projectLabel(repo: string, all: readonly string[]): string {
-  const parts = pathParts(repo)
-  const base = parts[parts.length - 1] ?? repo
-  const clash = all.some((other) => other !== repo && pathParts(other).pop() === base)
-  return clash && parts.length > 1 ? `${parts[parts.length - 2]}/${base}` : base
 }
 
 export function mergeRepos(...lists: readonly (readonly string[])[]): string[] {

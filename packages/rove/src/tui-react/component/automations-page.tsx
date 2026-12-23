@@ -6,12 +6,12 @@ import { routineEngineText } from "@sma1lboy/rove-core/automations/automation-en
 import { routineTriggerSubtitle } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
+import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import {
   type Automation,
   type AutomationRunStatus,
   automationRunNeedsAttention,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
-import { pathSyntax } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { clampCursor } from "../../tui/component/new-task-dialog/state"
 import { useTheme } from "../context/theme"
@@ -28,10 +28,6 @@ import { formatWhen } from "./automations-format"
 import { runGlyph, runToneColor } from "./automations-runs"
 import { useAutomationActions, useAutomationRuns, useAutomationsList } from "./use-automations-page"
 
-function repoLabel(repo: string): string {
-  return pathSyntax(repo).basename(repo) || repo
-}
-
 export function routineMatches(query: string, fields: readonly (string | undefined)[]): boolean {
   const words = query.trim().split(/\s+/).filter(Boolean)
   return words.every((word) => fields.some((field) => field !== undefined && fuzzyMatch(word, field)))
@@ -39,6 +35,7 @@ export function routineMatches(query: string, fields: readonly (string | undefin
 
 function AutomationRowCard(props: {
   automation: Automation
+  project: string
   isCursor: boolean
   lastRun: AutomationRunStatus | undefined
   engineShort: string | undefined
@@ -74,13 +71,7 @@ function AutomationRowCard(props: {
         {dividerRule(props.width)}
       </text>
       <text fg={theme.textMuted} wrapMode="none" flexShrink={1}>
-        {[
-          automation.repo ? repoLabel(automation.repo) : t("automations.noProject"),
-          routineTriggerSubtitle(automation),
-          props.engineShort,
-        ]
-          .filter(Boolean)
-          .join(" · ")}
+        {[props.project, routineTriggerSubtitle(automation), props.engineShort].filter(Boolean).join(" · ")}
       </text>
       {automation.enabled ? null : (
         <text fg={theme.warning} wrapMode="none" flexShrink={0}>
@@ -117,6 +108,8 @@ export function AutomationsPage(props: {
   )
 
   const all = automations ?? []
+  const repos = all.flatMap((a) => a.repo ?? [])
+  const projectOf = (a: Automation) => (a.repo ? projectLabel(a.repo, repos) : t("automations.noProject"))
   const needAttention = all.filter((a) => {
     const status = lastRunStatus[a.id]
     return status !== undefined && automationRunNeedsAttention(status)
@@ -127,14 +120,7 @@ export function AutomationsPage(props: {
   const [kept, setKept] = useState("")
   const query = search.active ? search.query : kept
   const rows = query.trim()
-    ? all.filter((a) =>
-        routineMatches(query, [
-          a.name,
-          a.repo ? repoLabel(a.repo) : t("automations.noProject"),
-          routineTriggerSubtitle(a),
-          engineOf(a)?.short,
-        ]),
-      )
+    ? all.filter((a) => routineMatches(query, [a.name, projectOf(a), routineTriggerSubtitle(a), engineOf(a)?.short]))
     : all
   const [cursor, setCursor] = useState(0)
   useEffect(() => {
@@ -270,6 +256,7 @@ export function AutomationsPage(props: {
             <AutomationRowCard
               key={automation.id}
               automation={automation}
+              project={projectOf(automation)}
               isCursor={index === cursor}
               lastRun={lastRunStatus[automation.id]}
               engineShort={engineOf(automation)?.short}

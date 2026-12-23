@@ -1,6 +1,7 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
+import { projectNamer } from "../rail/project-namer.ts"
 import { rowRepo, stateOf } from "../rail/rail-states.ts"
 
 export type WidgetState = "needs" | "error" | "running"
@@ -22,9 +23,10 @@ export function widgetState(task: TaskRow): WidgetState | null {
 }
 
 export function widgetSessions(tasks: readonly TaskRow[]): WidgetSession[] {
+  const nameOf = projectNamer(tasks)
   return tasks.flatMap((task) => {
     const state = widgetState(task)
-    return state ? [{ id: task.id, title: task.title || task.label, state, project: rowRepo(task) }] : []
+    return state ? [{ id: task.id, title: task.title || task.label, state, project: rowRepo(task, nameOf) }] : []
   })
 }
 

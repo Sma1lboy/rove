@@ -12,6 +12,7 @@ import type { useEngineIcons } from "../sessions/engine-icons.ts"
 import { enterWorkspace } from "../shell/layout.ts"
 import { paneEdits } from "../split/split-actions.tsx"
 import { openMenu, startNewUngrouped } from "../ui.ts"
+import { projectNamer } from "./project-namer.ts"
 import { BotArrival } from "./rail-arrive.tsx"
 import { allTreeGuides } from "./rail-blocks.ts"
 import { dragRow, type useRowDrag } from "./rail-drag.ts"
@@ -86,6 +87,7 @@ export function RailRowList(props: {
   } = props
   const Row = narrow ? PhoneRailRow : RailRow
   const guidesByRow = useMemo(() => allTreeGuides(rows), [rows])
+  const nameOf = useMemo(() => projectNamer([...byId.values()]), [byId])
   const botAsks = useMemo(() => {
     const out = new Map<string, number>()
     for (const task of allTasks) {
@@ -105,7 +107,7 @@ export function RailRowList(props: {
         row={row}
         guides={row.kind === "task" && row.depth > 1 ? guidesByRow[i] : undefined}
         cloud={rowCloud(row, machines, words)}
-        repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task) : undefined}
+        repo={byState && row.kind === "task" && row.depth === 1 ? rowRepo(row.task, nameOf) : undefined}
         tabs={row.kind === "task" ? tabs[row.task.id] : undefined}
         engineIcon={row.kind === "task" ? engineIcons.get(row.task.engine?.id ?? "") : undefined}
         selected={row.id === activeTaskId}
@@ -147,7 +149,7 @@ export function RailRowList(props: {
           key={row.id}
           row={row}
           guides={row.depth > 1 ? guidesByRow[i] : undefined}
-          repo={byState && row.depth === 1 ? rowRepo(row.tasks[0]) : undefined}
+          repo={byState && row.depth === 1 ? rowRepo(row.tasks[0], nameOf) : undefined}
           cursor={row.id === cursor}
           place={place(row)}
           onClick={() => setCursor(row.id)}

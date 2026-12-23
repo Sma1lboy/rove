@@ -1,11 +1,11 @@
 import { descendantIds, loopsBack } from "@sma1lboy/rove-client/sidebar/tree-relations.ts"
 import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
 import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
+import { mergedProjectLabel, repoFolder } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
-import { mergedLabel, repoLabel } from "./rail-labels.ts"
 import { attemptLabels, roundKey, roundTitle, roundsAmong } from "./rail-rounds.ts"
 import type { RailState } from "./rail-states.ts"
 import type { WorkspaceViews } from "./rail-views.ts"
@@ -125,7 +125,7 @@ export const BOTS_KEY = "~bots"
 export const isNoProject = (task: TaskRow): boolean => isUngrouped(task)
 
 export const projectName = (task: Pick<TaskRow, "repo" | "connector">): string =>
-  isBot(task) ? t("bots.group") : repoLabel(task.repo)
+  isBot(task) ? t("bots.group") : repoFolder(task.repo)
 
 export function childrenFixed(sorted: readonly TaskRow[]): TaskRow[] {
   const ids = new Set(sorted.map((task) => task.id))
@@ -157,7 +157,7 @@ export function groupByProject(tasks: readonly TaskRow[], sort: SortMode = "defa
     const repoId = rows.find((task) => task.repoId)?.repoId
     return {
       repo: bucket,
-      label: repoLabel(bucket),
+      label: repoFolder(bucket),
       tasks: sorted,
       ...(repoId ? { repoId } : {}),
     }
@@ -391,7 +391,9 @@ export function railRows(input: RailInput): { rows: NavRow[]; groups: ProjectGro
   }
   const fixed = (project: Project): string | null => (project.noProject ? project.label : connectorLabel(project))
   const byDirectory = projects.filter((project) => fixed(project) === null)
-  const labels = new Map(projects.map((project) => [project, fixed(project) ?? mergedLabel(project, byDirectory)]))
+  const labels = new Map(
+    projects.map((project) => [project, fixed(project) ?? mergedProjectLabel(project, byDirectory)]),
+  )
   const labelled = projects.map((project) => ({ ...project, label: labels.get(project) ?? project.label }))
   const connectorOf = new Map<Project, number>()
   const newestOf = new Map<Project, number>()

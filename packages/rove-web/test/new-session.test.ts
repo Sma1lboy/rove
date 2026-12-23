@@ -104,6 +104,7 @@ describe("New session composer", () => {
     expect(repoChipLabel(["/w/app"], ["org/extra"])).toBe("app +1")
     expect(repoChipLabel([], ["org/first", "org/second"])).toBe("org/first +1")
     expect(repoChipLabel([])).toBe("")
+    expect(repoChipLabel(["/w/app"], [], ["/w/app", "/x/app", "github.com/acme/app"])).toBe("w/app")
   })
 
   test("Start spawns on the primary repo with the prompt, and pins only what was picked", () => {

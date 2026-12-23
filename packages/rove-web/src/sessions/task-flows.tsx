@@ -14,7 +14,7 @@ import { openTodos } from "../kanban/task-todos.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
-import { repoLabel } from "../rail/rail-labels.ts"
+import { projectNamer } from "../rail/project-namer.ts"
 import { codeHost } from "../review/code-home.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
@@ -213,8 +213,9 @@ function publishFlow(
   prs: readonly LandPr[] = [],
 ): void {
   const branch = task.branch || task.title
-  const row = everyRow(model).find((row) => row.id === task.id)
-  const repo = repoLabel(row?.repo ?? "")
+  const rows = everyRow(model)
+  const row = rows.find((row) => row.id === task.id)
+  const repo = row?.repo ? projectNamer(rows)(row) : ""
   const count = 1 + (row?.extraRepoCount ?? 0)
   const open = count === 1 && prs.length === 1 && prs[0]?.state === "open" ? prs[0] : undefined
   const ask =

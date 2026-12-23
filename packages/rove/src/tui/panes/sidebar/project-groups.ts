@@ -8,8 +8,8 @@ import {
   nameCollator,
   sidebarProjectKeyOfTask,
   sidebarProjectKeyResolver,
-  sidebarRepoLabel,
 } from "@sma1lboy/rove-client/sidebar/groups.ts"
+import { mergedProjectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/pure/worktree-only.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { workspaceBackendId } from "@sma1lboy/rove-daemon/workspace.ts"
@@ -110,7 +110,7 @@ export function buildSidebarGroups(input: SidebarGroupInput): SidebarGroup[] {
     return {
       key,
       repo: entry.repo,
-      label: sidebarRepoLabel(entry, projects),
+      label: mergedProjectLabel(entry, projects),
       machineId: entry.machineId,
       tasks: entry.tasks.sort(pinnedFirst),
       ...(connector ? { connector } : {}),

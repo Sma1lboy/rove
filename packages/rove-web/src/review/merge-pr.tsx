@@ -1,8 +1,9 @@
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { repoLabel } from "../rail/rail-labels.ts"
+import { projectNamer } from "../rail/project-namer.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { dialog, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
@@ -25,7 +26,7 @@ export function mergePrFlow(model: AppModel, task: TaskRow): void {
       title={t("mergePr.title", params)}
       body={[
         t("mergePr.body", { ...params, head: headSha.slice(0, 8) }),
-        ...(host ? [t("mergePr.there", { host, repo: repoLabel(task.repo) })] : []),
+        ...(host ? [t("mergePr.there", { host, repo: projectNamer(everyRow(model))(task) })] : []),
         ...(dirty || headDiffers(task) ? [t("mergePr.localWork")] : []),
       ].join("\n\n")}
       confirmLabel={t("mergePr.button")}

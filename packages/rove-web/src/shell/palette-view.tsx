@@ -11,6 +11,7 @@ import { prefixKey, userKeys } from "../keys/user-keys.ts"
 import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
 import type { AppModel } from "../model.ts"
+import { projectNamer } from "../rail/project-namer.ts"
 import { projectName } from "../rail/rail.ts"
 import { type IssuesSource, issuesSource } from "../review/review-queue.ts"
 import { useStore } from "../store.ts"
@@ -181,6 +182,7 @@ function PaletteDialog({
     () => [...(payload?.tasks ?? []), ...remote, ...(payload?.archived ?? [])],
     [payload?.tasks, remote, payload?.archived],
   )
+  const nameOf = useMemo(() => projectNamer(allTasks), [allTasks])
   const { tasks, bestScore: bestTaskScore } = useMemo(
     () => rankPaletteTasks(query, allTasks, visits),
     [query, allTasks, visits],
@@ -346,7 +348,7 @@ function PaletteDialog({
             key={task.id}
             id={rowId(i)}
             task={task}
-            repo={task.archived ? t("search.archived", { repo: projectName(task) }) : projectName(task)}
+            repo={task.archived ? t("search.archived", { repo: nameOf(task) }) : nameOf(task)}
             selected={i === index}
             onHover={() => hover(i)}
             onOpen={() => open({ kind: "task", task })}
@@ -405,7 +407,7 @@ function PaletteDialog({
                 key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}:${i}`}
                 id={rowId(i)}
                 hit={hit}
-                place={hitPlace(task, task && projectName(task))}
+                place={hitPlace(task, task && nameOf(task))}
                 query={said.kind === "done" ? said.query : ""}
                 selected={i === index}
                 onHover={() => hover(i)}

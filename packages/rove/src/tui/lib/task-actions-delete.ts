@@ -1,6 +1,5 @@
 import type { TaskDeleteReply } from "@sma1lboy/rove-client/client/remote-orchestrator-writes.ts"
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { removeBot } from "@sma1lboy/rove-core/bots/session.ts"
 import { BOT_CONNECTOR, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import {
@@ -11,6 +10,7 @@ import {
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { dirtyRefusalReason } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { childrenOf } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
@@ -62,7 +62,12 @@ export async function finishDeletedTaskFlow(opts: {
 export async function forgetProjectFlow(ctx: TaskActionContext, repo: string): Promise<void> {
   if (!ctx.orch) return
   const ok = await ctx.confirm({
-    title: t("tasks.confirm.forgetProjectTitle", { title: repoBasename(repo) }),
+    title: t("tasks.confirm.forgetProjectTitle", {
+      title: projectLabel(
+        repo,
+        ctx.tasks().map((task) => task.repo),
+      ),
+    }),
     body: t("tasks.confirm.forgetProjectBody"),
     cancelLabel: t("tasks.confirm.cancel"),
     confirmLabel: t("tasks.confirm.forgetProjectConfirm"),

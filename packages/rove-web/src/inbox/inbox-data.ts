@@ -6,7 +6,7 @@ import { t } from "../i18n/index.ts"
 import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel, Visit } from "../model.ts"
 import { openDiff } from "../panels/panel-state.ts"
-import { projectName } from "../rail/rail.ts"
+import { projectNamer } from "../rail/project-namer.ts"
 import { workToReview } from "../review/pr-strip.ts"
 import { enterWorkspace, isNarrow } from "../shell/layout.ts"
 import { scheduleWorkspaceFocus } from "../shell/pane-focus.ts"
@@ -49,10 +49,11 @@ export const PEEK_LABEL: Readonly<Record<PeekMode, string>> = {
 function identityOf(
   task: TaskRow | undefined,
   fallback: string,
-  bot?: TaskRow,
+  bot: TaskRow | undefined,
+  nameOf: (task: TaskRow) => string,
 ): Pick<Card, "project" | "label" | "bot" | "task"> {
   if (!task) return { project: "", label: fallback }
-  const project = bot && bot !== task ? bot.label : projectName(task)
+  const project = bot && bot !== task ? bot.label : nameOf(task)
   return { project, label: task.label, bot, task }
 }
 
@@ -63,6 +64,7 @@ function buildAttentionCards(
   owners: ReadonlyMap<string, TaskRow>,
   botId: string | undefined,
 ): Card[] {
+  const nameOf = projectNamer([...tasks.values()])
   const shownGroups = new Set<string>()
   const tabTitle = (taskId: string | null, tabId: string | null) =>
     (taskId && tabId && tabs[taskId]?.find((tab) => tab.id === tabId)?.title) || ""
@@ -82,7 +84,7 @@ function buildAttentionCards(
         section: "attention",
         taskId: row.taskId,
         tabId: row.tabId,
-        ...identityOf(task, row.label ?? row.taskId ?? "", bot),
+        ...identityOf(task, row.label ?? row.taskId ?? "", bot, nameOf),
         subtitle: gateOf(row)?.question || tabTitle(row.taskId, row.tabId) || task?.branch || "",
         at: row.at,
         attention: row,
@@ -100,6 +102,7 @@ function buildRecentCards(
   botId: string | undefined,
 ): Card[] {
   if (botId) return []
+  const nameOf = projectNamer([...tasks.values()])
   const pending = (v: Visit) =>
     attention.some((c) => c.taskId === v.taskId && (!c.tabId || !v.tabId || c.tabId === v.tabId))
   const tabTitle = (taskId: string | null, tabId: string | null) =>
@@ -115,7 +118,7 @@ function buildRecentCards(
       section: "recent",
       taskId: v.taskId,
       tabId: v.tabId,
-      ...identityOf(tasks.get(v.taskId), v.taskId, owners.get(v.taskId)),
+      ...identityOf(tasks.get(v.taskId), v.taskId, owners.get(v.taskId), nameOf),
       subtitle: tabTitle(v.taskId, v.tabId) || tasks.get(v.taskId)?.branch || "",
       at: v.at,
     }))
