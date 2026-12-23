@@ -14,7 +14,7 @@ beforeAll(() => {
 })
 afterAll(() => restore())
 
-async function open(text: string) {
+async function open(text: string, beginningFirst = false) {
   const disk: { text: string; rev: number; gone?: boolean; readOnly?: "too-large" } = { text, rev: 1 }
   const now = () => ({ text: disk.text, rev: String(disk.rev), ...(disk.readOnly && { readOnly: disk.readOnly }) })
   const source: TextSource = {
@@ -32,7 +32,7 @@ async function open(text: string) {
   doc.open()
   await doc.refresh()
   await Bun.sleep(0)
-  const { real, typing, sync } = mount(doc)
+  const { real, typing, sync } = mount(doc, beginningFirst)
   return {
     doc,
     sync,
@@ -257,4 +257,54 @@ test("only links that open a page or an address in the document are allowed", ()
     expect(safeHref(bad)).toBeNull()
   for (const good of ["https://a.b", "notes.md:12", "mailto:a@b.c", "./x.md", "/docs/x.md", "#part"])
     expect(safeHref(good)).toBe(good)
+})
+
+describe("a long document that shows its beginning first", () => {
+  const rows = (from: number, to: number) => Array.from({ length: to - from }, (_, i) => `- row ${from + i}\n`).join("")
+  const long = `# Long\n\nsee [a link][far] too\n\n${rows(0, 9000)}\n[far]: https://rove.run\n\nlast words\n`
+  const words = ({ real }: Awaited<ReturnType<typeof open>>) => real.state.doc.textContent
+
+  test("nothing can be written into the beginning or saved from it", async () => {
+    const at = await open(long, true)
+    expect(at.sync.whole).toBe(false)
+    expect(words(at)).toContain("row 9")
+    expect(words(at)).not.toContain("last words")
+    at.type("row 9", "lost")
+    expect(words(at)).not.toContain("lost")
+    at.sync.send(true)
+    at.doc.keepNow()
+    expect(await at.saved()).toBe(long)
+    at.sync.stop()
+    expect(at.doc.state.get().text).toBe(long)
+    expect(at.disk.rev).toBe(1)
+  })
+
+  test("the rest follows, and editing then saves all of it", async () => {
+    const at = await open(long, true)
+    at.sync.finish()
+    expect(words(at)).toContain("last words")
+    const plain = await open(long)
+    expect(at.real.state.doc.toJSON()).toEqual(plain.real.state.doc.toJSON())
+    expect(at.real.state.doc.child(1).child(1).type.name).toBe("chip")
+    at.type("row 9", "!")
+    expect(await at.saved()).toBe(long.replace("row 9\n", "row 9!\n"))
+  })
+
+  test("a change from outside in between is in the finished document", async () => {
+    const at = await open(long, true)
+    const next = long.replace("row 9\n", "row nine\n").replace("last words", "an agent's words")
+    await at.outside(next)
+    at.sync.arrive()
+    expect(at.sync.whole).toBe(false)
+    at.sync.finish()
+    expect(words(at)).toContain("row nine")
+    expect(words(at)).toContain("an agent's words")
+    at.type("row 10", "!")
+    expect(await at.saved()).toBe(next.replace("row 10\n", "row 10!\n"))
+  })
+
+  test("a short document, or one long line, opens whole", async () => {
+    expect((await open("# Short\n\nwords\n", true)).sync.whole).toBe(true)
+    expect((await open("word ".repeat(20_000), true)).sync.whole).toBe(true)
+  })
 })

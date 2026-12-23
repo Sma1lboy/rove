@@ -4,7 +4,7 @@ import { EditorState, Plugin, Selection, type Transaction } from "@tiptap/pm/sta
 import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from "@tiptap/pm/transform"
 import type { TextDoc } from "../text-doc.ts"
 import { plainText } from "./blocks.ts"
-import { MarkdownDocument } from "./markdown/document.ts"
+import { MarkdownDocument, childrenOf } from "./markdown/document.ts"
 import { replaceText, sizeOf } from "./patch.ts"
 import { beforeUpdate } from "./plugins/offscreen.ts"
 
@@ -114,37 +114,72 @@ function rehome(tr: Transaction, base: PmNode, { block, slice }: Homeless, gap: 
 
 const REMOTE = "rich-remote"
 const SEND_AFTER_MS = 150
+const FIRST_CHARS = 24_000
+
+function beginning(text: string): string {
+  if (text.length < FIRST_CHARS * 2) return text
+  return text.slice(0, text.lastIndexOf("\n", FIRST_CHARS) + 1) || text
+}
 
 export class RichSync {
-  readonly markdown: MarkdownDocument
-  private sent: string
+  markdown!: MarkdownDocument
+  whole: boolean
+  private sent = ""
   private local: Local[] = []
   private waiting = false
   private timer: ReturnType<typeof setTimeout> | undefined
+  private readonly plugins: Plugin[]
 
   constructor(
     private readonly editor: Editor,
     private readonly doc: TextDoc,
     private readonly scroller: () => HTMLElement | null,
+    beginningFirst = false,
   ) {
-    const { schema } = editor
-    this.markdown = new MarkdownDocument(schema)
-    this.sent = doc.state.get().text
-    const opened = this.markdown.open(this.sent)
-    const nodes = "nodes" in opened ? opened.nodes : []
+    const own = new Plugin({
+      historyPreserveItems: true,
+      filterTransaction: (tr) => this.whole || !tr.docChanged,
+    })
+    this.plugins = [...editor.state.plugins, own]
+    const { text } = doc.state.get()
+    const first = beginningFirst ? beginning(text) : text
+    this.whole = first === text
+    this.show(first)
+    editor.on("transaction", ({ transaction, appendedTransactions }) => {
+      for (const one of [transaction, ...appendedTransactions]) this.record(one)
+    })
+    editor.view.dom.addEventListener("compositionend", () => setTimeout(() => this.settled(), 60))
+  }
+
+  private show(text: string): void {
+    this.markdown = new MarkdownDocument(this.editor.schema)
+    this.sent = text
+    const opened = this.markdown.open(text)
+    this.put("nodes" in opened ? opened.nodes : [])
+  }
+
+  private put(nodes: readonly PmNode[]): void {
+    const { schema, view } = this.editor
     const content = nodes.length ? [...nodes] : [schema.nodes.paragraph?.create() as PmNode]
     const start = schema.topNodeType.create(null, content)
     const first = content.findIndex((node) => node.type.name !== "sourceBlock")
     const at = first < 0 ? 0 : sizeOf(content.slice(0, first))
     const selection = Selection.near(start.resolve(at))
-    const plugins = [...editor.state.plugins, new Plugin({ historyPreserveItems: true })]
-    const state = EditorState.create({ doc: start, selection, plugins })
-    beforeUpdate(editor.view, state)
-    editor.view.updateState(state)
-    editor.on("transaction", ({ transaction, appendedTransactions }) => {
-      for (const one of [transaction, ...appendedTransactions]) this.record(one)
-    })
-    editor.view.dom.addEventListener("compositionend", () => setTimeout(() => this.settled(), 60))
+    const state = EditorState.create({ doc: start, selection, plugins: this.plugins })
+    beforeUpdate(view, state)
+    view.updateState(state)
+  }
+
+  finish(inUse = false): void {
+    if (this.whole || this.editor.isDestroyed) return
+    const box = this.scroller()
+    const top = box?.scrollTop ?? 0
+    const { doc } = this.editor.state
+    const cutList = !inUse && /List$/.test(doc.lastChild?.type.name ?? "")
+    if (cutList) this.put(childrenOf(doc).slice(0, -1))
+    this.show(this.doc.state.get().text)
+    if (box && cutList && top > 0) box.scrollTop = top
+    this.whole = true
   }
 
   private record(tr: Transaction): void {
@@ -166,7 +201,8 @@ export class RichSync {
 
   send(force = false): void {
     clearTimeout(this.timer)
-    if (this.editor.isDestroyed || this.local.length === 0 || (this.editor.view.composing && !force)) return
+    if (!this.whole || this.editor.isDestroyed || this.local.length === 0) return
+    if (this.editor.view.composing && !force) return
     if (this.doc.state.get().phase === "gone") this.hold()
     else if (this.doc.state.get().text !== this.sent && !this.arrive(force)) return
     const text = this.markdown.save(this.editor.state.doc)
@@ -185,6 +221,7 @@ export class RichSync {
   }
 
   arrive(force = false): boolean {
+    if (!this.whole) return true
     const { text, phase } = this.doc.state.get()
     this.waiting = this.editor.view.composing && !force
     if (this.waiting || text === this.sent) return true

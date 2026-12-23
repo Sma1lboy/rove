@@ -10,7 +10,7 @@ export function fakeNavigator(): () => void {
   return () => void (before && Object.defineProperty(globalThis, "navigator", before))
 }
 
-export function mount(doc: TextDoc) {
+export function mount(doc: TextDoc, beginningFirst = false) {
   const real = new Editor({
     element: null,
     injectCSS: false,
@@ -43,6 +43,6 @@ export function mount(doc: TextDoc) {
       return real.state
     },
   }
-  const sync = new RichSync(editor as unknown as Editor, doc, () => null)
+  const sync = new RichSync(editor as unknown as Editor, doc, () => null, beginningFirst)
   return { real, typing, sync, composed: () => ended.map((run) => run()) }
 }

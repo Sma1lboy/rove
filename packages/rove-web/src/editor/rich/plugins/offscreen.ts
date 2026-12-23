@@ -12,6 +12,11 @@ interface Anchor {
   readonly scrolled: number
 }
 
+interface Space {
+  readonly margin: string
+  readonly number: string
+}
+
 const MANY = 200
 const SPARE_SCREENS = 1.5
 const KEEP_SCREENS = 0.5
@@ -41,14 +46,24 @@ export function merged(ranges: readonly Range[], length: number): Range[] {
   return out
 }
 
-const hide = (from: number, to: number): string =>
-  `:nth-child(n+${from + 1}):nth-child(-n+${to}){display:none!important}`
-
 const covers = (ranges: readonly Range[], wanted: readonly Range[]): boolean =>
   wanted.every(([from, to]) => ranges.some((one) => one[0] <= from && to <= one[1]))
 
+const sameRanges = (a: readonly Range[], b: readonly Range[]): boolean =>
+  a.length === b.length && a.every(([from, to], i) => from === b[i]?.[0] && to === b[i]?.[1])
+
+const styled = (el: Element, name: string, value: string): void => {
+  const { style } = el as HTMLElement
+  if (value) style.setProperty(name, value, "important")
+  else style.removeProperty(name)
+  if (!el.getAttribute("style")) el.removeAttribute("style")
+}
+
 class Offscreen {
   private readonly sheet = new CSSStyleSheet()
+  private rules = ""
+  private readonly hidden: Set<Element>
+  private readonly spaces: Map<Element, Space>
   private readonly name = `rich-${++count}`
   private readonly sizes = new WeakMap<Element, Size>()
   private shown = new Map<Element, { ranges: Range[]; length: number; at: number }>()
@@ -66,6 +81,11 @@ class Offscreen {
   constructor(private readonly view: EditorView) {
     const page = view.dom.ownerDocument
     page.adoptedStyleSheets = [...page.adoptedStyleSheets, this.sheet]
+    const before = held.get(view)
+    this.hidden = before?.hidden ?? new Set()
+    this.spaces = before?.spaces ?? new Map()
+    this.anchor = before?.anchor ?? null
+    this.stale = this.hidden.size + this.spaces.size > 0
     held.set(view, this)
     this.attach()
     this.hideEarly(view.state, true)
@@ -77,7 +97,7 @@ class Offscreen {
     page.adoptedStyleSheets = page.adoptedStyleSheets.filter((sheet) => sheet !== this.sheet)
     this.resized.disconnect()
     this.box?.removeEventListener("scroll", this.scrolled)
-    held.delete(this.view)
+    this.box?.removeAttribute("data-rich-early")
   }
 
   prepare(next: EditorState): void {
@@ -86,18 +106,58 @@ class Offscreen {
     const moved = next.doc.childCount !== this.view.state.doc.childCount
     if (moved && this.shown.size && !this.view.hasFocus() && this.selected().length)
       this.view.dom.ownerDocument.getSelection()?.removeAllRanges()
-    const rules = this.pins(next).flatMap(([outer, inner]) => {
-      const { dom } = this.view
-      const list = [...this.shown].find(([, { at }]) => at === outer)
-      const wanted: [Element, number][] = [[dom, outer], ...(list ? [[list[0], inner] as [Element, number]] : [])]
-      return wanted.flatMap(([el, i]) => {
-        const ranges = this.shown.get(el)?.ranges
-        if (!ranges || covers(ranges, [[i, i + 1]])) return []
-        return [`${this.where(el)}:nth-child(n+${i + 1}):nth-child(-n+${i + 1}){display:revert!important}`]
+    const inDom = this.pins(next).flatMap(([outer, inner]) => {
+      const added = next.doc.childCount - this.view.state.doc.childCount
+      return [...new Set([outer, outer - added])].flatMap((at) => {
+        const block = this.view.dom.children[at]
+        if (!block) return []
+        const more = (next.doc.maybeChild(outer)?.childCount ?? 0) - block.children.length
+        return [block, block.children[inner], block.children[inner - more]]
       })
     })
-    for (const rule of rules) this.sheet.insertRule(rule, this.sheet.cssRules.length)
-    this.stale ||= rules.length > 0
+    const wanted = inDom.filter((el) => el && this.hidden.has(el)) as Element[]
+    if (wanted.length === 0) return
+    this.stale = true
+    this.quietly(() => {
+      for (const el of wanted) this.hide(el, false)
+    })
+  }
+
+  private quietly(change: () => void): void {
+    const { domObserver } = this.view as unknown as { domObserver: { stop(): void; start(): void } }
+    domObserver.stop()
+    change()
+    domObserver.start()
+  }
+
+  private hide(el: Element, off: boolean): void {
+    if (this.hidden.has(el) === off) return
+    if (off) this.hidden.add(el)
+    else this.hidden.delete(el)
+    styled(el, "display", off ? "none" : "")
+  }
+
+  private cover(el: Element, ranges: readonly Range[]): void {
+    let at = 0
+    ;[...el.children].forEach((child, i) => {
+      while (i >= (ranges[at]?.[1] ?? Number.POSITIVE_INFINITY)) at++
+      this.hide(child, i < (ranges[at]?.[0] ?? Number.POSITIVE_INFINITY))
+    })
+  }
+
+  private draw(): void {
+    const spaces = new Map([...this.shown].flatMap(([el, { ranges }]) => this.spacesIn(el, ranges)))
+    this.quietly(() => {
+      for (const el of this.hidden) if (!el.parentElement || !this.shown.has(el.parentElement)) this.hide(el, false)
+      for (const [el, { ranges }] of this.shown) this.cover(el, ranges)
+      for (const el of new Set([...this.spaces.keys(), ...spaces.keys()])) {
+        const [was, now] = [this.spaces.get(el), spaces.get(el)]
+        if (was?.margin !== now?.margin) styled(el, "margin-top", now?.margin ?? "")
+        if (was?.number !== now?.number) styled(el, "counter-set", now?.number ?? "")
+        if (now) this.spaces.set(el, now)
+        else this.spaces.delete(el)
+      }
+    })
   }
 
   private hideEarly(next: EditorState, opening = false): void {
@@ -105,7 +165,7 @@ class Offscreen {
     if (!this.box) return
     const pins = this.pins(next)
     const add = (at: number, length: number, inside: readonly number[]) => {
-      if (length <= MANY || [...this.shown.values()].some((one) => one.at === at)) return
+      if (length <= MANY || [...this.shown.values()].some((one) => one.at === at && one.length * 2 > length)) return
       const ends: Range[] = [
         [0, FIRST],
         [length - 1, length],
@@ -130,12 +190,21 @@ class Offscreen {
         )
     })
     if (this.early.length && !opening) this.anchor = this.findAnchor()
-    for (const { at, ranges } of this.early)
-      ranges.slice(1).forEach(([to], i) => {
-        const rule = `${this.parent(at)}${hide(ranges[i]?.[1] ?? 0, to)}`
-        this.sheet.insertRule(rule, this.sheet.cssRules.length)
-      })
     if (this.early.length === 0) return
+    const first = `:nth-child(n+${FIRST + 1}):not(:last-child){display:none!important}`
+    const rules = [`${this.parent(ROOT)}${first}`, `${this.parent(ROOT)}*>${first}`]
+    for (const [outer, inner] of pins)
+      for (const [at, pin] of [
+        [ROOT, outer],
+        [outer, inner],
+      ] as const)
+        if (pin >= FIRST - 2)
+          rules.push(`${this.parent(at)}:nth-child(n+${pin - 1}):nth-child(-n+${pin + 3}){display:revert!important}`)
+    if (this.rules !== rules.join("")) {
+      this.rules = rules.join("")
+      this.sheet.replaceSync(this.rules)
+    }
+    this.box.setAttribute("data-rich-early", "")
     this.stale = true
     this.cut = true
   }
@@ -156,12 +225,27 @@ class Offscreen {
       const el = one.at === ROOT ? dom : dom.children[one.at]
       if (el?.children.length === one.length) this.shown.set(el, one)
     }
+    if (this.early.length) {
+      this.quietly(() => {
+        for (const [el, one] of this.shown) if (this.early.includes(one)) this.cover(el, one.ranges)
+      })
+      this.box?.removeAttribute("data-rich-early")
+    }
     this.early = []
-    const same = [...this.shown].every(([el, { length, at }]) => {
-      return el.children.length === length && (el === dom || dom.children[at] === el)
+    const same = [...this.shown].every(([el, { length, at, ranges }]) => {
+      if (el.children.length !== length || (el !== dom && dom.children[at] !== el)) return false
+      return was?.doc === this.view.state.doc || sameRanges(this.rangesOf(el), ranges)
     })
     const rootKnown = this.shown.has(dom) || dom.children.length <= MANY
-    if (!this.stale && same && rootKnown && this.pinsShown() && (was?.doc === this.view.state.doc || !this.newList()))
+    const spaced = [...this.spaces.keys()].every((el) => el.isConnected)
+    if (
+      !this.stale &&
+      same &&
+      spaced &&
+      rootKnown &&
+      this.pinsShown() &&
+      (was?.doc === this.view.state.doc || !this.newList())
+    )
       return
     this.fit()
   }
@@ -194,12 +278,8 @@ class Offscreen {
     })
   }
 
-  private where(el: Element): string {
-    return this.parent(this.shown.get(el)?.at ?? ROOT)
-  }
-
   private parent(at: number): string {
-    const root = `[data-rich-long="${this.name}"]>.ProseMirror>`
+    const root = `[data-rich-long="${this.name}"][data-rich-early]>.ProseMirror>`
     return at === ROOT ? root : `${root}:nth-child(${at + 1})>`
   }
 
@@ -220,8 +300,14 @@ class Offscreen {
   }
 
   private rangesOf(el: Element): Range[] {
-    const { length } = el.children
-    return (this.shown.get(el)?.ranges ?? [[0, length]]).map(([from, to]) => [from, Math.min(to, length)] as const)
+    const out: [number, number][] = []
+    ;[...el.children].forEach((child, i) => {
+      if (this.hidden.has(child)) return
+      const last = out[out.length - 1]
+      if (last?.[1] === i) last[1]++
+      else out.push([i, i + 1])
+    })
+    return out
   }
 
   private measure(el: Element): void {
@@ -303,19 +389,15 @@ class Offscreen {
     return merged([...fixed, pick(top - screen * SPARE_SCREENS, bottom + screen * SPARE_SCREENS)], children.length)
   }
 
-  private rules(el: Element, ranges: readonly Range[]): string {
-    const where = this.where(el)
+  private spacesIn(el: Element, ranges: readonly Range[]): [Element, Space][] {
     const first = el instanceof HTMLOListElement ? el.start : null
-    return ranges
-      .slice(1)
-      .map(([to], i) => {
-        const from = ranges[i]?.[1] ?? 0
-        let space = -this.size(el.children[from - 1] as Element).own
-        for (let k = from - 1; k < to; k++) space += this.size(el.children[k] as Element).step
-        const number = first === null ? "" : `;counter-set:list-item ${first + to}`
-        return `${where}${hide(from, to)}${where}:nth-child(${to + 1}){margin-top:${Math.max(0, space).toFixed(2)}px!important${number}}`
-      })
-      .join("")
+    return ranges.slice(1).map(([to], i) => {
+      const from = ranges[i]?.[1] ?? 0
+      let space = -this.size(el.children[from - 1] as Element).own
+      for (let k = from - 1; k < to; k++) space += this.size(el.children[k] as Element).step
+      const number = first === null ? "" : `list-item ${first + to}`
+      return [el.children[to] as Element, { margin: `${Math.max(0, space).toFixed(2)}px`, number }]
+    })
   }
 
   private fit(extra?: number): void {
@@ -323,7 +405,8 @@ class Offscreen {
     const { dom } = view
     if (!box?.clientHeight || view.composing || !dom.firstElementChild) return
     const lists = [...dom.children].filter(isLongList)
-    if (dom.children.length <= MANY && lists.length === 0 && this.shown.size === 0) return
+    const drawn = this.shown.size + this.hidden.size + this.spaces.size > 0
+    if (dom.children.length <= MANY && lists.length === 0 && !drawn) return
     const before = new Map(this.shown)
     for (const el of [dom, ...lists]) this.measure(el)
     const start = dom.firstElementChild.getBoundingClientRect().top
@@ -364,11 +447,11 @@ class Offscreen {
     const kept =
       [...next].every(([el, one]) => {
         const was = before.get(el)
-        return was?.ranges === one.ranges && was.at === one.at
+        return was?.ranges === one.ranges && was.at === one.at && sameRanges(this.rangesOf(el), one.ranges)
       }) && before.size === next.size
     if (kept && !this.stale) return
     this.stale = false
-    this.sheet.replaceSync([...next].map(([el, { ranges }]) => this.rules(el, ranges)).join(""))
+    this.draw()
     if (anchor && wanted !== null) {
       const now = anchor.el.getBoundingClientRect()
       if (now.height > 0 && Math.abs(now.top - wanted) >= 1) box.scrollTop += now.top - wanted
