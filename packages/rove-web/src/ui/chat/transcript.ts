@@ -139,8 +139,9 @@ export const MD_PRE_COPY =
   "touch:size-8 touch:-my-1 touch:self-end opacity-0 group-hover/code:opacity-100 focus-visible:opacity-100 data-copied:opacity-100 touch:opacity-100"
 export const MD_DIAGRAM_OPEN = "block w-fit max-w-full cursor-zoom-in"
 export const MD_DIAGRAM =
-  "block h-auto max-h-96 w-auto max-w-full rounded-sm border-hairline border-border object-contain motion-safe:animate-fade-in"
-export const MD_DIAGRAM_FILE = "block h-auto max-w-full motion-safe:animate-fade-in"
+  "block h-auto max-h-96 w-auto max-w-full rounded-sm border-hairline border-border object-contain"
+export const MD_DIAGRAM_FILE = "block h-auto max-w-full"
+export const MD_DIAGRAM_RISE = "motion-safe:animate-fade-in"
 export const MD_DIAGRAM_TOOLS = "flex flex-none flex-col gap-0.5 touch:flex-row touch:self-end"
 export const MD_DIAGRAM_NOTE = "m-0 -mt-1 mb-2 text-meta text-muted-foreground last:mb-0"
 export const MD_CODE = "rounded-xs bg-secondary px-1 font-mono text-meta"

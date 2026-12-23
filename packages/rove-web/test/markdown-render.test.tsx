@@ -170,5 +170,6 @@ test("a diagram's name comes from its own title", () => {
   expect(titleOf('pie title Lines changed\n "web" : 61')).toBe("Lines changed")
   expect(titleOf('---\ntitle: "How it goes"\n---\nflowchart LR\n a-->b')).toBe("How it goes")
   expect(titleOf("flowchart LR\n accTitle: 登录\n a-->b")).toBe("登录")
-  expect(titleOf("flowchart LR\n title --> b")).toBeNull()
+  for (const line of ["title --> b", "titleCheck --> b", "title1[Title] --> b"])
+    expect(titleOf(`flowchart LR\n ${line}`)).toBeNull()
 })
