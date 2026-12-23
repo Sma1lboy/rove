@@ -11,8 +11,7 @@ import { replyQuote } from "./chat-picker.ts"
 
 const PAD = 8
 const GAP = 6
-/** iOS draws its own Copy bar above the selection or below it (iOS 26 mostly below), so the button clears it on both sides. */
-const IOS = { settle: 250, dragHandle: 28, selectionMenu: 60 }
+const IOS = { settle: 250, dragHandle: 28, copyBar: 60 }
 const TAP_MS = 400
 const COVERS = '[role="menu"], dialog[open], .overlay, [aria-haspopup][aria-expanded="true"]'
 
@@ -154,7 +153,7 @@ function followSelection(button: HTMLButtonElement): () => void {
       middleware: [
         offset(({ placement }) => {
           if (!touch) return GAP
-          return placement.startsWith("top") ? IOS.selectionMenu : IOS.dragHandle + IOS.selectionMenu
+          return placement.startsWith("top") ? IOS.copyBar : IOS.dragHandle + IOS.copyBar
         }),
         flip(room),
         shift({ ...room, crossAxis: true }),

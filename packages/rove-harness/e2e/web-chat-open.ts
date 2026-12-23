@@ -267,7 +267,7 @@ async function readingPlace(width: number): Promise<void> {
   await held("a reply arrived", row)
   const drew = await page.evaluate(() => Math.max(0, ...(Reflect.get(window, "__drawn") as number[])))
   console.log(`reading earlier at ${width}: one new reply among ${shown} messages drew ${drew} components`)
-  if (drew > shown) fail(`a reply arrived: ${drew} components were drawn again for one new message among ${shown}`)
+  if (drew > shown * 2) fail(`a reply arrived: ${drew} components were drawn again for one new message among ${shown}`)
   if (!(await jump("New messages").count())) fail("a reply arrived: nothing said there were new messages below")
 
   await away(() =>

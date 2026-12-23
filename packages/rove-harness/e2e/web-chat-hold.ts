@@ -5,8 +5,7 @@ const HOLD_MS = 700
 const QUOTE = "[data-quote-selection]"
 const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 
-/** A synthetic hold: no engine here selects by itself, so `select` stands in for iOS, whose selection lands after the app's 500ms timer. */
-const hold = (el: Locator, select: boolean) =>
+const holdThenSelectLikeIos = (el: Locator, select: boolean) =>
   el.evaluate(
     async (node, [ms, select]) => {
       node.scrollIntoView({ block: "center" })
@@ -54,7 +53,7 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
     await context.close()
   }
   const holdsWords = async (page: Page, fail: (text: string) => void, where: string, words: Locator, area: Locator) => {
-    await hold(words, true)
+    await holdThenSelectLikeIos(words, true)
     await page.waitForTimeout(300)
     if (await items(page).count()) {
       fail(`${where}: a menu opened over the selection`)
@@ -75,7 +74,7 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
     await area.fill("")
   }
   const coveredBy = async (page: Page, fail: (text: string) => void, what: string, words: Locator, opener: Locator) => {
-    await hold(words, true)
+    await holdThenSelectLikeIos(words, true)
     await quote(page, true)
     await press(opener)
     await page.locator("dialog[open]").last().waitFor()
@@ -86,7 +85,7 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
   await run("bot on a 390 phone", true, "bots&rich", async (page, fail) => {
     const row = page.getByRole("button", { name: "Alfred" }).filter({ visible: true }).first()
     await row.waitFor()
-    await hold(row, false)
+    await holdThenSelectLikeIos(row, false)
     await items(page)
       .first()
       .waitFor({ timeout: 2000 })
@@ -141,8 +140,8 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
     await coveredBy(page, fail, "More in a thread", reply, thread.locator('[data-msg-action="more"]').first())
   })
 
-  /** WebKit on a Mac selects the word under a right-click first, so its own menu wins there. */
-  if (browser.browserType().name() !== "webkit")
+  const rightClickSelectsAWord = browser.browserType().name() === "webkit"
+  if (!rightClickSelectsAWord)
     await run("on desktop", false, "bots&rich", async (page, fail) => {
     const lists = async (where: string, el: Locator, want: string) => {
       await el.click({ button: "right" })

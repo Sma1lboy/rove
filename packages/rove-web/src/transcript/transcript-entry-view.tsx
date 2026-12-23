@@ -161,7 +161,7 @@ export const EntryView = memo(function EntryView(props: {
         </div>
       )}
       {(said.text !== "" || sent.length > 0) && (entry.role !== "user" || acts.remember) && (
-        <footer className={entry.role === "user" ? s.CHAT_FOOT_MINE : s.CHAT_FOOT} data-tp-part="entry-head">
+        <footer className={entry.role === "user" ? s.CHAT_FOOT_MINE_TOUCH : s.CHAT_FOOT} data-tp-part="entry-head">
           <CopyButton
             label={t("transcript.copy")}
             title={`${t("transcript.copy")} · ${timeOf(entry.at)}`}
@@ -182,7 +182,7 @@ export const EntryView = memo(function EntryView(props: {
           {acts.remember && (
             <Button
               variant="icon"
-              className={s.CHAT_FOOT_TOUCH}
+              className={s.CHAT_FOOT_ACTION_TOUCH}
               aria-label={t("transcript.remember")}
               title={t("transcript.remember")}
               data-tp-part="entry-remember"
