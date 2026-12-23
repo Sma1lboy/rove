@@ -58,7 +58,7 @@ const PROBE_MS = 8000
 const LISTEN_MS = 5000
 const QUIET_BEFORE_PROBE_MS = 30_000
 const QUIET_BEFORE_REQUEST_PROBE_MS = 5000
-const JUST_HEARD_MS = 3000
+const WAKE_PROBE_GAP_MS = 3000
 const CONNECT_DEADLINE_MS = 10_000
 const SEND_ON_RECONNECT = new Set([
   "task.spawn",
@@ -100,7 +100,10 @@ export class BridgeClient {
   private retryTimer: number | null = null
   private deadline: number | null = null
   private listening: number | null = null
+  private wakeCheck: number | null = null
+  private leftSinceProbe = false
   private heardAt = 0
+  private probedAt = 0
   private readonly unsent = new Map<string, Unsent>()
   private readonly tried = new Map<string, number>()
 
@@ -111,9 +114,7 @@ export class BridgeClient {
 
   start(): void {
     this.connect()
-    const wake = () => {
-      if (document.visibilityState === "visible" && this.quietFor() >= JUST_HEARD_MS) this.checkNow()
-    }
+    const wake = () => this.wake()
     document.addEventListener("visibilitychange", wake)
     window.addEventListener("online", wake)
     window.addEventListener("pageshow", wake)
@@ -166,6 +167,20 @@ export class BridgeClient {
     return Date.now() - this.heardAt
   }
 
+  private wake(): void {
+    if (document.visibilityState !== "visible") {
+      this.leftSinceProbe = true
+      return
+    }
+    const gapOver = Date.now() - this.probedAt >= WAKE_PROBE_GAP_MS
+    if (this.retryTimer !== null || (gapOver && this.deadline === null)) this.checkNow()
+    else if (this.leftSinceProbe && this.wakeCheck === null)
+      this.wakeCheck = window.setTimeout(() => {
+        this.wakeCheck = null
+        this.wake()
+      }, WAKE_PROBE_GAP_MS)
+  }
+
   private checkNow(): void {
     if (this.retryTimer !== null) {
       this.retryNow()
@@ -173,9 +188,9 @@ export class BridgeClient {
     }
     const ws = this.ws
     if (!ws || this.conn.get().state !== "open" || this.deadline !== null) return
-    let ahead = 0
-    for (const p of this.pending.values()) ahead += p.bytes
-    this.armDeadline(ws, PROBE_MS + ahead / SLOW_UPLINK_BYTES_PER_MS)
+    this.probedAt = Date.now()
+    this.leftSinceProbe = false
+    this.armProbe(ws)
     this.request("hello").then(
       () => this.clearDeadline(),
       (e) => {
@@ -190,6 +205,12 @@ export class BridgeClient {
       if (document.visibilityState === "visible" && this.quietFor() >= QUIET_BEFORE_PROBE_MS) this.checkNow()
       this.listen()
     }, LISTEN_MS)
+  }
+
+  private armProbe(ws: WebSocket): void {
+    let ahead = 0
+    for (const p of this.pending.values()) ahead += p.bytes
+    this.armDeadline(ws, PROBE_MS + ahead / SLOW_UPLINK_BYTES_PER_MS)
   }
 
   private armDeadline(ws: WebSocket, ms: number): void {
@@ -369,7 +390,7 @@ export class BridgeClient {
 
   private receive(raw: string): void {
     this.heardAt = Date.now()
-    if (this.conn.get().state === "open") this.clearDeadline()
+    if (this.ws && this.deadline !== null && this.conn.get().state === "open") this.armProbe(this.ws)
     let frame: unknown
     try {
       frame = JSON.parse(raw)
