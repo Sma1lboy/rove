@@ -37,7 +37,19 @@ export interface QueueItem {
   readonly tabId: string
   readonly pending?: boolean
   readonly text: string
+  readonly waits?: string
 }
+
+const waitText = (item: QueueItem): string =>
+  item.waits === "answer"
+    ? t("chatbar.queuedAnswer")
+    : item.waits === "limit"
+      ? t("chatbar.queuedLimit")
+      : item.waits === "engine"
+        ? t("chatbar.queuedEngine")
+        : item.waits === "unsure"
+          ? t("chatbar.queuedUnsure")
+          : t("chatbar.queued")
 
 export function useQueue(model: AppModel, taskId: string, tabId: string, cue: unknown, on: boolean, watch = false) {
   const key = liveKey(taskId, tabId)
@@ -99,7 +111,7 @@ const RELAYED = /^\s*\[rove /i
 export async function reclaimQueued(model: AppModel, taskId: string, tabId: string): Promise<void> {
   const { items = [] } = await model.client.request<{ items?: readonly QueueItem[] }>("queue.list", { taskId })
   const box = draftKey(taskId, tabId)
-  const own = items.filter((item) => item.tabId === tabId && !RELAYED.test(item.text))
+  const own = items.filter((item) => item.tabId === tabId && item.waits !== "unsure" && !RELAYED.test(item.text))
   for (const { id, text } of own.reverse()) {
     const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch(() => null)
     if (reply?.cancelled) setDraft(box, [text, getDraft(box)].filter(Boolean).join("\n"))
@@ -120,9 +132,11 @@ export function QueueList(props: {
       items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? item.text }))}
       tag={(item) => {
         const notice = from(item)
-        return notice ? label(notice) : t("chatbar.queued")
+        const state = waitText(item)
+        return notice ? (item.waits === "unsure" ? `${label(notice)} · ${state}` : label(notice)) : state
       }}
-      fixed={(item) => item.pending || from(item) !== null}
+      fixed={(item) => item.pending || (item.waits !== "unsure" && from(item) !== null)}
+      onEdit={(item) => props.onEdit(props.items.find((one) => one.id === item.id) ?? item)}
       editLabel={t("chatbar.queueEdit")}
       removeLabel={t("chatbar.queueRemove")}
     />

@@ -1,3 +1,7 @@
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import type { EnginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import { beforeEach, describe, expect, it, vi } from "vitest"
@@ -347,5 +351,21 @@ describe("daemon session adapter", () => {
       ),
     ).rejects.toThrow("transport lost after write")
     expect(mocks.close).toHaveBeenCalledOnce()
+  })
+
+  it("a queued prompt is not pushed into a bot that is asking or working", async () => {
+    vi.stubEnv("ROVE_HOME_DIR", mkdtempSync(join(tmpdir(), "rove-queue-adapter-")))
+    const path = headlessLivePath("task-3", "tab-1")
+    mkdirSync(dirname(path), { recursive: true })
+    const target = { id: "task-3", tabId: "tab-1", vendor: "claude" as const, worktreePath: "/w", once: "queue-q-1-0" }
+    const hand = (live: object) => {
+      writeFileSync(path, JSON.stringify({ pid: process.pid, engine: "claude", working: false, ask: null, ...live }))
+      return deliverPromptToLiveEngineTabDetailedAdapter(target, "next")
+    }
+    await expect(hand({ working: true })).resolves.toEqual({ outcome: "busy" })
+    await expect(hand({ ask: { id: "a" } })).resolves.toEqual({ outcome: "awaiting-permission" })
+    await expect(hand({ took: [{ id: "queue-q-1-0" }] })).resolves.toEqual({ outcome: "delivered", tabId: "tab-1" })
+    expect(mocks.deliver).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
   })
 })

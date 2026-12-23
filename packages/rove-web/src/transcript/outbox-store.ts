@@ -116,7 +116,7 @@ export function adopt(chat: KeptChat, fresh: (at: number) => boolean): void {
     const news = list
       .filter((item) => fresh(item.at ?? 0) && !here.some((one) => one.at === item.at && one.text === item.text))
       .map((item): Unsent => {
-        const { waits: _waits, wakes, sending: _sending, queueId: _queueId, followUp: _followUp, ...rest } = item
+        const { waits: _waits, wakes, sending: _sending, queueId: _queueId, ...rest } = item
         if (wakes) asleep.add(key)
         const id = ++ids
         since.set(id, marks.get(item.id) ?? -1)
@@ -341,7 +341,7 @@ export async function deliver(
   const old = outbox.get()[key]?.find((item) => item.id === again)
   const before = old?.once ? old : undefined
   const question = shownAsk ?? old?.ask
-  let once = before?.once ?? onceKey()
+  let once = before?.once ?? old?.followUp ?? onceKey()
   lost.delete(id)
   shown.add(squash(prompt))
   if (!before) since.set(id, tip.get(key) ?? -1)

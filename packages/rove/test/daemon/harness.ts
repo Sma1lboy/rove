@@ -52,6 +52,7 @@ export interface RawDaemonSocket {
 }
 
 export interface DaemonHarnessOptions {
+  home?: string
   orchestrator?: Orchestrator
   server?: Partial<DaemonServerOptions>
   env?: Record<string, string>
@@ -69,7 +70,7 @@ export interface DaemonHarness {
 }
 
 export async function bootDaemonHarness(opts: DaemonHarnessOptions = {}): Promise<DaemonHarness> {
-  const dir = mkdtempSync(join(tmpdir(), "rove-daemon-harness-"))
+  const dir = opts.home ?? mkdtempSync(join(tmpdir(), "rove-daemon-harness-"))
   const socketPath = join(dir, "daemon.sock")
   const pidPath = join(dir, "daemon.pid")
 
@@ -170,7 +171,7 @@ export async function bootDaemonHarness(opts: DaemonHarnessOptions = {}): Promis
         if (value === undefined) Reflect.deleteProperty(process.env, key)
         else process.env[key] = value
       }
-      rmSync(dir, { recursive: true, force: true })
+      if (!opts.home) rmSync(dir, { recursive: true, force: true })
     },
   }
 }

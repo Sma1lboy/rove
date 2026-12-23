@@ -15,6 +15,7 @@ import { ensureOwnerOnlyStateDir } from "../infra/owner-only.ts"
 import {
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
+  defaultPromptQueuePath,
   defaultRepoIdsPath,
   isWindowsPipePath,
   resolveDaemonHomeDir,
@@ -240,6 +241,7 @@ async function startOwnedServer(
     resources,
     stopSoon,
     getSelfLink: () => selfLink,
+    promptQueue: () => promptQueue,
     handlerContext,
   })
   function handlerContext(clientId: number): DaemonHandlerContext {
@@ -271,6 +273,8 @@ async function startOwnedServer(
     undefined,
     undefined,
     (taskId, tabId) => rowStatus.answeredAt(taskId, tabId),
+    defaultPromptQueuePath(options.homeDir),
+    (taskId, tabId) => stores.openTurns.list().some((turn) => turn.taskId === taskId && turn.tabId === tabId),
   )
   resources.defer(() => promptQueue.close())
   const workerStops = new WorkerStops(bus, () => handlerContext(0))

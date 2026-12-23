@@ -77,6 +77,7 @@ export interface DaemonCollectorOptions {
   readonly turns?: import("../activity/open-turns.ts").OpenTurns
   readonly onLiveEngine?: (taskId: string, tabId: string, vendor: string | null) => void
   readonly onPromptClosed?: (taskId: string, tabId: string, at: number) => void
+  readonly onLooked?: import("../activity/activity-observer.ts").ActivityObserverIo["onLooked"]
   readonly onPrSettled?: PrSettledListener
   readonly tabsOf?: (taskId: string) => SharedTabs | null
 }
@@ -216,6 +217,7 @@ function startActivityCollectors(
             return titled ? Promise.all([titled, upgraded]).then(() => undefined) : upgraded
           },
           onProgramStatusEvent: receiveStatus,
+          onLooked: options.onLooked,
           onScreenAsks: async (taskId, tabId, blocked, since) => {
             if (!automations) return
             const link = typeof automations.link === "function" ? automations.link() : automations.link

@@ -11,7 +11,9 @@ function archiveBlock(ctx: DaemonHandlerContext, id: string): ArchiveBlock | und
   const state = ctx.activity.stateOf(id, null)
   if (state === "permission_needed" || ctx.gates.list({ taskId: id }).length > 0) return "waiting"
   if (state === "running") return "working"
-  return ctx.promptQueue?.list(id).length ? "queued" : undefined
+  const tabs = ctx.tabs?.get(id).state?.tabs
+  const held = ctx.promptQueue?.list(id).some((item) => !tabs || tabs.some((tab) => tab.id === item.tabId))
+  return held ? "queued" : undefined
 }
 
 function liveTabs(ctx: DaemonHandlerContext, id: string) {

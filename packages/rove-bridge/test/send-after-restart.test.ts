@@ -1,6 +1,7 @@
 import { expect, test } from "bun:test"
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
+import { followUps, followUpsPath } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { claimSend, noteSend } from "@sma1lboy/rove-daemon/daemon/infra/sent-once.ts"
 import { createBridgeApi } from "../src/ops/api.ts"
@@ -39,7 +40,7 @@ async function bridge() {
   return { send, verbs, pasted, attached: { get: () => stream } }
 }
 
-function live(ask: string | null): void {
+function live(ask: string | null, more: object = {}): void {
   const path = headlessLivePath(TASK, "tab-1")
   mkdirSync(dirname(path), { recursive: true })
   const card = ask && { id: ask, title: "Which?", body: [], options: [], question: true }
@@ -52,6 +53,7 @@ function live(ask: string | null): void {
       followUps: true,
       defersCards: true,
       ask: card,
+      ...more,
     }),
   )
 }
@@ -136,4 +138,55 @@ test("a prompt typed into an attached terminal is not typed again by a restarted
   expect(await (await bridge()).send(args)).toEqual({ delivered: true })
   expect([...first.pasted, ...second.pasted]).toEqual(["blue"])
   expect(second.verbs).toEqual([])
+})
+
+const waiting = (id: string, text: string) =>
+  followUps(
+    () => true,
+    () => {},
+    () => {},
+    followUpsPath(TASK, "tab-1"),
+  ).add(id, text)
+const hostStops = () => rmSync(headlessLivePath(TASK, "tab-1"), { force: true })
+const FOLLOW_UP = { ask: "", followUp: true }
+
+test("a follow-up its stopped bot still holds is sent once when the page sends it again, not also when the bot is back", async () => {
+  live(null)
+  await (await bridge()).send(FOLLOW_UP)
+  waiting("k1", "blue")
+  waiting("k2", "green")
+  hostStops()
+  const again = await bridge()
+  expect(await again.send(FOLLOW_UP)).toEqual({ delivered: true })
+  expect(again.verbs).toHaveLength(1)
+  expect(readFileSync(followUpsPath(TASK, "tab-1"), "utf8")).toBe(JSON.stringify([{ id: "k2", text: "green" }]))
+})
+
+test("a follow-up its stopped bot had already started on is reported as unknown, not as delivered", async () => {
+  live(null)
+  await (await bridge()).send(FOLLOW_UP)
+  hostStops()
+  const again = await bridge()
+  await expect(again.send(FOLLOW_UP)).rejects.toMatchObject({ code: "UNCONFIRMED", detail: { spent: true } })
+  expect(again.verbs).toEqual([])
+})
+
+test("a follow-up removed in the page is not sent when its stopped bot starts again", async () => {
+  waiting("k1", "blue")
+  const cancel = () =>
+    terminalOps({} as TerminalOpDeps)["queue.cancel"]?.run({ taskId: TASK, tabId: "tab-1", id: "k1", followUp: true }, {
+      api: {},
+    } as never)
+  expect(await cancel()).toEqual({ cancelled: true })
+  expect(existsSync(followUpsPath(TASK, "tab-1"))).toBe(false)
+  expect(await cancel()).toEqual({ cancelled: false })
+})
+
+test("a follow-up is called delivered only when the bot says it has it", async () => {
+  live(null, { followUpsKept: true, took: [{ id: "k1" }] })
+  expect(await (await bridge()).send(FOLLOW_UP)).toEqual({ delivered: true, followUp: "k1" })
+  live(null, { followUpsKept: true })
+  const cut = (await bridge()).send({ ...FOLLOW_UP, once: "k2" })
+  hostStops()
+  await expect(cut).rejects.toMatchObject({ code: "UNCONFIRMED" })
 })

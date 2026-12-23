@@ -1,4 +1,7 @@
-import { followUps } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { followUps, takeFollowUp } from "@sma1lboy/rove-core/engine/headless/follow-ups.ts"
 import { expect, it } from "vitest"
 
 it.each(["interrupt", "completion"])("hands a bot follow-up to the engine once when %s wins", (first) => {
@@ -21,4 +24,37 @@ it.each(["interrupt", "completion"])("hands a bot follow-up to the engine once w
   working = false
   pending.drain()
   expect(events).toEqual(first === "interrupt" ? ["interrupt", "next"] : ["next"])
+})
+
+it("a follow-up still waiting when the host stops goes in after it starts again, once and in order", () => {
+  const path = join(mkdtempSync(join(tmpdir(), "rove-follow-ups-")), "t.tab-1.follow-ups")
+  const sent: string[] = []
+  let working = true
+  const host = () =>
+    followUps(
+      () => working,
+      (text) => {
+        working = true
+        sent.push(text)
+      },
+      () => {},
+      path,
+    )
+  const before = host()
+  for (const n of ["1", "2", "3"]) before.add(n, `message ${n}`)
+
+  working = false
+  const after = host()
+  after.add("1", "message 1")
+  after.drain()
+  expect(sent).toEqual(["message 1"])
+
+  expect(takeFollowUp(path, "2")).toBe(true)
+  expect(takeFollowUp(path, "2")).toBe(false)
+  working = false
+  const last = host()
+  last.drain()
+  working = false
+  last.drain()
+  expect(sent).toEqual(["message 1", "message 3"])
 })

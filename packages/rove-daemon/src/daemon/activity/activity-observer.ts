@@ -1,3 +1,4 @@
+import type { ProgramStatus } from "../pty/osc-signals.ts"
 import { isGroupTab } from "../tasks/group-tab.ts"
 import type { ProgramStatusEvent } from "./program-status-event"
 
@@ -26,7 +27,15 @@ export interface ObservedPtySession {
   readonly interruptedAt?: number
 }
 
+export interface LookedTab {
+  readonly taskId: string
+  readonly tabId: string
+  readonly engine: string | null | undefined
+  readonly status?: ProgramStatus["state"]
+}
+
 export interface ActivityObserverIo {
+  onLooked?(tabs: readonly LookedTab[]): void
   onTurnOver?(taskId: string, tabId: string): void | Promise<void>
   onProgramStatusEvent?(event: ProgramStatusEvent): void | Promise<void>
   listSessions(): Promise<readonly ObservedPtySession[] | null>
@@ -356,6 +365,7 @@ function evaluateLiveTracks(
 
 async function runActivityObserverTick(state: ObserverState): Promise<void> {
   const effects: Array<void | Promise<void>> = []
+  let looked: readonly LookedTab[] | undefined
   try {
     const subscribed = state.hasSubscribers()
     if (!subscribed && state.unsubscribedTicks++ % state.unsubscribedEvery !== 0) return
@@ -375,9 +385,17 @@ async function runActivityObserverTick(state: ObserverState): Promise<void> {
     scanExitBanners(state.io, live, effects)
     if (state.stopped) return
     evaluateLiveTracks(state, listed, live, now, effects)
+    const statuses = new Map(listed.map((s) => [s.key, s.programStatusEvent?.status?.state]))
+    looked = live.map(({ taskId, tabId, vendor, key }) => ({
+      taskId,
+      tabId,
+      engine: vendor,
+      status: statuses.get(key),
+    }))
   } catch {
   } finally {
     await Promise.allSettled(effects)
+    if (looked && !state.stopped) state.io.onLooked?.(looked)
   }
 }
 

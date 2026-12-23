@@ -13,6 +13,7 @@ import {
   type HeadlessControl,
   type HeadlessMode,
   type HeadlessSession,
+  type HeadlessTaken,
   LOCKED_MODE_MESSAGE,
 } from "./live.ts"
 import { openQuestion } from "./question.ts"
@@ -69,6 +70,9 @@ export function createModeSetter(opts: {
 
 const TOOK_KEPT = 50
 
+const tookNow = (live: LiveStateStore, one: HeadlessTaken): void =>
+  live.set({ took: [...(live.get().took ?? []).slice(1 - TOOK_KEPT), one] })
+
 function takeMessage(
   live: LiveStateStore,
   reply: (text: string, own?: boolean) => void,
@@ -77,7 +81,7 @@ function takeMessage(
   const { took = [], ask: card } = live.get()
   if (took.some((one) => one.id === id)) return
   const refused = ask !== undefined && ask !== openQuestion(card)
-  live.set({ took: [...took.slice(1 - TOOK_KEPT), { id, ...(refused ? { refused } : {}) }] })
+  tookNow(live, { id, ...(refused ? { refused } : {}) })
   if (!refused) reply(text, own === true)
 }
 
@@ -100,8 +104,9 @@ export function createControlDispatch(opts: {
       return
     }
     const state = live.get()
-    if (got.op === "follow-up") pending.add(got.id, got.text)
-    else if (got.op === "send-now") pending.now(got.id)
+    if (got.op === "follow-up") {
+      if (pending.add(got.id, got.text)) tookNow(live, { id: got.id })
+    } else if (got.op === "send-now") pending.now(got.id)
     else if (got.op === "answer" && state.ask?.id === got.id && got.key === ASK_REPLIED) defer()
     else if (got.op === "answer" && state.ask?.id === got.id) turn.answer?.(got.key)
     else if (got.op === "reply" && typeof got.text === "string" && got.text.trim())

@@ -316,6 +316,7 @@ function wireTaskSnapshotAndCollectors(deps: {
   readonly ownerOf: PtyOwnerResolver
   readonly modRuntime: ModRuntime | null
   readonly getSelfLink: () => DaemonHandlerContext["selfLink"]
+  readonly promptQueue: () => PromptQueue
 }): void {
   const { orch, runtime, bus, stores, rowStatus, lifetime, clients, socketPath } = deps.core
   const { activity, deletions, automations, deliveries, quotaUsage, inbox, gates } = stores
@@ -352,6 +353,7 @@ function wireTaskSnapshotAndCollectors(deps: {
         turns: stores.openTurns,
         tabsOf: (taskId) => stores.tabs.get(taskId).state,
         onPrSettled: prSettledInto(stores.outcomes),
+        onLooked: (tabs) => deps.promptQueue().look(tabs),
         onPromptClosed: (taskId, tabId, at) => rowStatus.setAnswered(taskId, tabId, at),
         onLiveEngine(taskId, tabId, vendor) {
           rowStatus.setEngine(taskId, tabId, vendor)
@@ -386,6 +388,7 @@ export function wireDaemonWatchers(deps: {
   readonly stopSoon: (reason?: DaemonStopReason) => Promise<void>
   readonly getSelfLink: () => DaemonHandlerContext["selfLink"]
   readonly handlerContext: (clientId: number) => DaemonHandlerContext
+  readonly promptQueue: () => PromptQueue
 }): { readonly modRuntime: ModRuntime | null; readonly sessionFallback: SessionFallback } {
   const { orch, runtime, bus, stores, socketPath } = deps.core
   const { activity, deletions, automations, deliveries, inbox } = stores
@@ -408,6 +411,7 @@ export function wireDaemonWatchers(deps: {
     ownerOf,
     modRuntime,
     getSelfLink: deps.getSelfLink,
+    promptQueue: deps.promptQueue,
   })
   wireSandboxWatch({ homeDir: deps.options.homeDir, stopSoon: deps.stopSoon, resources: deps.resources })
   const sessionFallback = new SessionFallback()

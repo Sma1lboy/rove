@@ -58,3 +58,25 @@ it("the record never holds the words of the message or its key", async () => {
   expect(names.some((name) => name.includes("sent-once"))).toBe(true)
   expect(names.some((name) => name.includes("the-secret-key"))).toBe(false)
 })
+
+it("a message cut off after Rove queued it is answered as queued, so it is not sent a second time", async () => {
+  const { QUEUE_HANDLERS } = await import("@sma1lboy/rove-daemon/daemon/handlers/session/handlers-queue.ts")
+  const add = QUEUE_HANDLERS.find((handler) => handler.name === "queue.add")
+  const ctx = {
+    orch: { getTask: () => ({ id: "t1" }) },
+    promptQueue: { add: () => ({ queued: true, item: { id: "q-7" }, position: 2 }) },
+  }
+  const cutOff = async () => {
+    await add?.handle({ taskId: "t1", tabId: "tab-1", text: "later", once: "k1" }, ctx as never)
+    return await new Promise<never>(() => {})
+  }
+  void (await daemon())("k1", cutOff, Date.now(), true)
+  const again = vi.fn(async () => sent)
+  await vi.waitFor(async () =>
+    expect(await (await daemon())("k1", again, Date.now(), true, true)).toMatchObject({
+      ok: true,
+      result: { queued: true, queueId: "q-7", position: 2, tabId: "tab-1" },
+    }),
+  )
+  expect(again).not.toHaveBeenCalled()
+})

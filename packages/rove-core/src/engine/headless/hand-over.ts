@@ -14,7 +14,7 @@ export type HandOver = "taken" | "refused" | "unknown"
 export async function handOver(
   taskId: string,
   tabId: string,
-  message: Omit<Extract<HeadlessControl, { op: "message" }>, "op">,
+  message: Omit<Extract<HeadlessControl, { op: "message" }>, "op"> & { readonly op?: "follow-up" },
   waitMs = ANSWER_MS,
 ): Promise<HandOver> {
   const path = headlessLivePath(taskId, tabId)

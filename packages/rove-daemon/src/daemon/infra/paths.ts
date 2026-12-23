@@ -155,6 +155,10 @@ export function defaultOpenTurnsPath(homeDir = readRoveHomeDirEnv() ?? homedir()
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "open-turns.json")
 }
 
+export function defaultPromptQueuePath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
+  return join(homeDir, ROVE_STATE_DIR_BASENAME, "prompt-queue.json")
+}
+
 export function defaultDispatchesPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   return join(homeDir, ROVE_STATE_DIR_BASENAME, "dispatches.json")
 }

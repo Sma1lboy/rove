@@ -89,6 +89,7 @@ export function createLiveState(
   let state: Omit<HeadlessLive, "pid"> = {
     engine,
     followUps: true,
+    followUpsKept: true,
     defersCards: true,
     ...idleTurn,
     mode: null,
@@ -135,6 +136,7 @@ export interface HostTurnState {
 export interface HeadlessHostContext {
   readonly engine: string
   readonly cwd: string
+  readonly followUpsPath?: string | null
   readonly io: HostIO
   readonly live: LiveStateStore
   readonly reporter: ReturnType<typeof createDaemonReporter>
@@ -223,9 +225,10 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
     turn.submit(text.trim())
   }
   const busy = () => live.get().working || turn.checkin
-  const pending = followUps(busy, reply, () => {
+  const stop = () => {
     if (!turn.interrupted) turn.interrupt(false)
-  })
+  }
+  const pending = followUps(busy, reply, stop, ctx.followUpsPath)
   const host = buildHostCallbacks(ctx, { turnStart, setCompacting, compacted, keep, pending })
   return { host, turnStart, defer, reply, busy, pending }
 }

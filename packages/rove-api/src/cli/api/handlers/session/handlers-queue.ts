@@ -114,6 +114,7 @@ export async function queueIfBusy(
     tabId,
     text,
     expectReport: ctx.args.bool("expect-report") === true,
+    ...(ctx.once ? { once: ctx.once } : {}),
   })
   if (!reply.queued || !reply.item) return null
   const held = { ok: true, taskId: task.id, tabId, queued: true, queueId: reply.item.id, position: reply.position }
@@ -137,7 +138,7 @@ export const QUEUE_LIST_VERB: VerbSpec = {
   brief: "List the prompts `send --queue` is holding for busy tabs.",
   group: "read",
   summary:
-    "Prompts `send --queue` is holding for a busy tab, oldest first: {items:[{id, taskId, tabId, text, expectReport, at, lastError?}]}. Each is pasted when its tab's turn ends, one per turn; `lastError` says why the last hand-over did not land (it stays at the head). Held in the daemon's memory: a daemon restart drops them.",
+    "Prompts `send --queue` is holding for a busy tab, oldest first: {items:[{id, taskId, tabId, text, expectReport, at, waits, lastError?, unsure?}]}. Each is pasted when its tab's turn ends, one per turn; `lastError` says why the last hand-over did not land (it stays at the head). `waits` says where it stands: `turn` (a running turn), `answer` (a question or menu), `limit` (a usage limit), `line` (prompts ahead of it), `engine` (the session is not running), `rest` (no turn is known to be running; it goes in once Rove sees the session at rest), `sending`, or `unsure`: Rove was cut off while it was going in, so it may have arrived and is never sent again by itself; check the session, then `queue-cancel` it. Held prompts survive a daemon restart.",
   flags: [F.taskId(false)],
   handler: async (ctx) =>
     simpleRpc(ctx, "queue.list", ctx.args.str("task-id") ? { taskId: ctx.args.str("task-id") } : {}),
@@ -148,7 +149,7 @@ export const QUEUE_EDIT_VERB: VerbSpec = {
   brief: "Rewrite a prompt `send --queue` is holding, keeping its place in line.",
   group: "drive",
   summary:
-    'Rewrite a prompt `send --queue` is holding (`queue-list` gives the id), keeping its id and its place in line: {edited:true, item} or {edited:false, reason:"not-found"|"pasting"}. `pasting` means its turn already came and the old text is going in.',
+    'Rewrite a prompt `send --queue` is holding (`queue-list` gives the id), keeping its id and its place in line: {edited:true, item} or {edited:false, reason:"not-found"|"pasting"|"unsure"}. `pasting` means its turn already came and the old text is going in; `unsure` means the old text may have arrived.',
   flags: [
     { name: "id", type: "string", required: true, placeholder: "q-N", description: "The held prompt's id." },
     F.prompt(true, "The new text, replacing the held prompt's."),
