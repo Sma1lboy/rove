@@ -9,6 +9,7 @@ import { type CapturedFrame, RGBA } from "@opentui/core"
 import { type MockInput, type MockMouse, type TestRenderer, createTestRenderer } from "@opentui/core/testing"
 import { type Root, createRoot } from "@opentui/react"
 import { setPrefixHudClock } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
+import { SECTIONS, type SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { SIDEBAR_ROWS_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-rows.ts"
 import { type ReactNode, act, useEffect } from "react"
 import { draftsPath, flushDrafts, loadDrafts } from "../../src/state/drafts"
@@ -142,6 +143,13 @@ export function colorsJson(value: unknown): string {
 
 export function settle(ms = 60): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export async function openSettingsSection(h: Pick<RenderHandle, "mockInput" | "frame">, id: SectionId): Promise<void> {
+  for (let i = SECTIONS.findIndex((section) => section.id === id); i > 0; i--) {
+    act(() => h.mockInput.pressKey("j"))
+    await h.frame()
+  }
 }
 
 export async function waitForFrameText(

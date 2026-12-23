@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
-import { act, renderComponent, waitForFrameText } from "./harness"
+import { act, openSettingsSection, renderComponent, waitForFrameText } from "./harness"
 
 const savedHome = process.env.ROVE_HOME_DIR
 afterAll(() => {
@@ -27,8 +27,7 @@ it("q closes Settings from the nav, but is a letter in the Feedback form", async
   await press("q")
   expect(closed).toBe(1)
 
-  await press("k")
-  await press("k")
+  await openSettingsSection(r, "feedback")
   await press("l")
   await act(async () => {
     await r.mockInput.typeText("quiq")

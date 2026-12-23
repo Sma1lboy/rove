@@ -8,7 +8,7 @@ import * as engineStatus from "@sma1lboy/rove-core/engine/routing/engine-status.
 import { loadStateFile, patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { type KVContext, useKV } from "../../src/tui-react/context/kv"
-import { act, renderComponent, waitForFrameText } from "./harness"
+import { act, openSettingsSection, renderComponent, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -48,8 +48,7 @@ test("space switches the focused engine off and back on", async () => {
     return await frame()
   }
 
-  await press("j")
-  await press("j")
+  await openSettingsSection({ frame, mockInput }, "engines")
   await press("l")
   const enabled = await press("j")
   expect(markOf(enabled, "Codex")).toBe("available")
@@ -74,8 +73,7 @@ test("switching an engine off keeps the one another client switched off a moment
     act(() => mockInput.pressKey(key))
     return await frame()
   }
-  await press("j")
-  await press("j")
+  await openSettingsSection({ frame, mockInput }, "engines")
   await press("l")
   await press("j")
 
@@ -95,8 +93,7 @@ test("clicking the available mark toggles it instead of opening the command edit
     height: 40,
     providers: { kv: true, dialog: true },
   })
-  act(() => mockInput.pressKey("j"))
-  act(() => mockInput.pressKey("j"))
+  await openSettingsSection({ frame, mockInput }, "engines")
 
   const lines = (await frame()).split("\n")
   const y = lines.findIndex((line) => line.includes("Codex") && line.includes("●"))
@@ -136,8 +133,7 @@ test("one line per engine; a renamed engine keeps its registry name as a subtitl
     act(() => mockInput.pressKey(key))
     return await frame()
   }
-  await press("j")
-  await press("j")
+  await openSettingsSection({ frame, mockInput }, "engines")
   await press("l")
   await press("j")
   const text = await waitForFrameText(frame, "Not on PATH")

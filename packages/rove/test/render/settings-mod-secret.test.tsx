@@ -4,12 +4,13 @@ import { afterAll, afterEach, beforeAll, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { MockInput } from "@opentui/core/testing"
 import { setModSetting } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import { readModSettings } from "@sma1lboy/rove-daemon/mods/settings-env.ts"
 import { RenameTaskDialog } from "../../src/tui-react/component/rename-task-dialog"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
-import { act, renderComponent } from "./harness"
+import { act, openSettingsSection, renderComponent } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -74,11 +75,10 @@ function seedHome(id: string): string {
   return home
 }
 
-async function openMods(mockInput: { pressKey: (k: string) => void }, frame: () => Promise<string>): Promise<void> {
-  for (const key of ["k", "k", "k", "k", "l"]) {
-    act(() => mockInput.pressKey(key))
-    await frame()
-  }
+async function openMods(mockInput: MockInput, frame: () => Promise<string>): Promise<void> {
+  await openSettingsSection({ mockInput, frame }, "mods")
+  act(() => mockInput.pressKey("l"))
+  await frame()
 }
 
 function Driver() {
@@ -124,7 +124,7 @@ function captureDialog(answer: string | undefined) {
 }
 
 async function activateSecretRow(
-  mockInput: { pressKey: (k: string) => void },
+  mockInput: MockInput,
   mockMouse: { click: (x: number, y: number) => Promise<void> },
   frame: () => Promise<string>,
 ): Promise<void> {

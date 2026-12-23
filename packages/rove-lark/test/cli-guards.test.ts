@@ -1,9 +1,8 @@
 import { describe, expect, it, spyOn } from "bun:test"
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { runLarkCli } from "../src/cli.ts"
-import { LarkStore } from "../src/store.ts"
 
 class ExitError extends Error {
   constructor(readonly code: number | undefined) {
@@ -48,27 +47,25 @@ describe("rove lark cli guards", () => {
   })
 })
 
-it("rove lark status does not say messages arrive while Rove's daemon is not running", async () => {
-  const saved = { home: process.env.ROVE_HOME_DIR, socket: process.env.ROVE_DAEMON_SOCKET_PATH }
+it("rove lark status does not say messages arrive while Rove's daemon is not running", () => {
   const home = mkdtempSync(join(tmpdir(), "rove-lark-status-"))
-  process.env.ROVE_HOME_DIR = home
-  process.env.ROVE_DAEMON_SOCKET_PATH = join(home, "none.sock")
-  const out: string[] = []
-  const outSpy = spyOn(process.stdout, "write").mockImplementation(((s: string) => out.push(s) > 0) as never)
   try {
-    new LarkStore().writeConfig({ botOpenId: "ou", botName: "Team", allow: [], tone: "direct", savedAt: "2026-12-20" })
-    await runLarkCli(["status"])
-    expect(out.join("")).toContain("Lark: Not receiving messages. ")
-    expect(out.join("")).toContain("rove daemon restart")
+    mkdirSync(join(home, ".rove", "lark"), { recursive: true })
+    writeFileSync(
+      join(home, ".rove", "lark", "config.json"),
+      JSON.stringify({ botOpenId: "ou", botName: "Team", allow: [], tone: "direct", savedAt: "2026-12-20" }),
+    )
+    const cli = JSON.stringify(join(import.meta.dir, "../src/cli.ts"))
+    const run = Bun.spawnSync([process.execPath, "-e", `await (await import(${cli})).runLarkCli(["status"])`], {
+      cwd: join(import.meta.dir, ".."),
+      env: { ...process.env, ROVE_HOME_DIR: home, ROVE_DAEMON_SOCKET_PATH: join(home, "none.sock") },
+    })
+    const out = run.stdout.toString()
+    expect(run.exitCode).toBe(0)
+    expect(run.stderr.toString()).toBe("")
+    expect(out).toContain("Lark: Not receiving messages. ")
+    expect(out).toContain("rove daemon restart")
   } finally {
-    outSpy.mockRestore()
-    for (const [key, value] of [
-      ["ROVE_HOME_DIR", saved.home],
-      ["ROVE_DAEMON_SOCKET_PATH", saved.socket],
-    ] as const) {
-      if (value === undefined) Reflect.deleteProperty(process.env, key)
-      else process.env[key] = value
-    }
     rmSync(home, { recursive: true, force: true })
   }
 })

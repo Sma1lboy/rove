@@ -9,7 +9,7 @@ import { devRows, rowIndex } from "@sma1lboy/rove-client/settings/model.ts"
 import * as engineStatus from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { type KVContext, useKV } from "../../src/tui-react/context/kv"
-import { act, renderComponent, waitForFrameText } from "./harness"
+import { act, openSettingsSection, renderComponent, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -101,7 +101,7 @@ describe("SettingsDialog", () => {
     })
     const { frame, mockInput } = h
 
-    await pressTimes(h, "j", 1)
+    await openSettingsSection(h, "keys")
     expect(await frame()).toContain("(●) On-screen entries + complete guide (default)")
 
     await pressTimes(h, "l", 1)
@@ -126,7 +126,7 @@ describe("SettingsDialog", () => {
       providers: { kv: true, dialog: true },
     })
     const { frame, mockInput } = h
-    await pressTimes(h, "k", 1)
+    await openSettingsSection(h, "dev")
     expect(await frame()).toContain("[ ] Remote workspaces")
 
     mkdirSync(join(home, ".config", "rove"), { recursive: true })
