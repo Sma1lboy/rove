@@ -207,9 +207,10 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       { name: "known", type: "string", placeholder: "REV", description: "The `rev` you already have." },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-text", ["path", "known"], (wt) =>
-        readFileText(wt.path, ctx.args.require("path"), ctx.args.str("known")),
-      ),
+      readWorktree(ctx, "worktree-text", ["path", "known"], (wt, resolved) => {
+        const path = ctx.args.require("path")
+        return readFileText(wt.path, path, ctx.args.str("known"), resolved.get(path))
+      }),
   },
   {
     name: "worktree-write",

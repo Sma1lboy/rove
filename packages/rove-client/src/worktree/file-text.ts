@@ -31,9 +31,9 @@ function at<T>(worktree: string, path: string, work: (full: string) => T): T {
   }
 }
 
-export const readFileText = (worktree: string, path: string, known?: string): FileText =>
+export const readFileText = (worktree: string, path: string, known?: string, resolved?: string | null): FileText =>
   at(worktree, path, (full) => {
-    const file = readTextAt(full)
+    const file = resolved === null ? null : readTextAt(resolved ?? full)
     return { path: full, file: file && file.rev === known ? "unchanged" : file }
   })
 

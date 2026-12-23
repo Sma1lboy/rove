@@ -16,6 +16,8 @@ export function MenuSheet({
   cancelLabel?: string
 }) {
   const [sub, setSub] = useState<MenuItem | null>(null)
+  const [opened, setOpened] = useState({ state, count: 0 })
+  if (opened.state !== state) setOpened({ state, count: opened.count + 1 })
   useEffect(() => {
     setSub(null)
     const target = state.target
@@ -25,6 +27,7 @@ export function MenuSheet({
   const items = sub?.children ?? state.items
   return (
     <Sheet
+      key={opened.count}
       label={sub?.label ?? (state.target?.getAttribute("aria-label") || state.target?.textContent?.trim() || moreLabel)}
       onClose={onClose}
     >

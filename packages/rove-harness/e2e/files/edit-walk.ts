@@ -91,6 +91,17 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     await page.locator("section[data-kind='browser'] [data-row]", { hasText: "mine" }).filter({ visible: true }).waitFor()
     check("edit: the view shows what was saved", true)
   })
+  if (phone)
+    await step("a menu opened right after another", async () => {
+      await mode("Edit")
+      await mode("View")
+      await page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first().click()
+      await Bun.sleep(1_000)
+      const edit = page.getByRole("menuitemradio", { name: "Edit", exact: true })
+      check("edit: a menu opened while the last one closes stays open", await edit.isVisible())
+      await edit.click()
+      await mode("View")
+    })
   await step("edit outside the session", async () => {
     await open(`${outside}/notes.txt`)
     await mode("Edit")
