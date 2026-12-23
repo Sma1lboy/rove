@@ -57,7 +57,7 @@ Remote workspaces appear in the same sidebar with a dotted cloud mark (amber whe
 
 - **Same repo on two machines:** TUI labels it `rove` locally and `narwhal:rove` remotely. The web client merges both under one workspace header by repo ID, with each session still running on its own machine.
 - **Machines dialog (web):** shows each machine's address, connection status, version and sessions, and says why a machine is not connected and what to do next.
-- **A remote session's menu (terminal):** rename, branch, engine, order, checks and New shell act on the remote machine. New chat, Continue engine, Run again, Open in editor and Fix checks are left out: do those from Rove on that machine.
+- **A remote session's menu (terminal):** rename, branch, engine, order, checks and New shell act on the remote machine. New session, Continue in another engine, Run again, Open in editor and Fix checks are left out: do those from Rove on that machine.
 - **A dropped link (terminal):** the pane says the connection was lost, not that the process exited. `F5` reconnects.
 - **Removing a machine:** sessions running there leave the list and keep running there. Sessions whose agent runs here but whose files are there stay listed, but their files, diffs and pull requests cannot be opened until the machine is added again at the same address.
 
