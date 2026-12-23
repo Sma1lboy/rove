@@ -1,6 +1,7 @@
 import { botTab, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { PART_BYTES, putAttachment } from "../kanban/kanban-attach.ts"
+import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
 import { appendQuote, draftKey, insertDraft } from "../terminal/composer/term-drafts.ts"
 import { streamKey } from "../terminal/term-contract.ts"
@@ -91,7 +92,8 @@ export function sessionTarget(
 ): SessionTarget | null {
   const mountedTab = mountedComposerTab(taskId)
   const tabId = resolveTaskTabId(model, taskId, opts?.tabId)
-  if (mountedTab || (isChatMode(taskId) && tabId)) {
+  const engine = model.tabs?.get()?.[taskId]?.some((tab) => tab.id === tabId && tab.kind === "engine")
+  if (mountedTab || ((isChatMode(taskId) || (isTouch() && engine)) && tabId)) {
     return composerTarget(taskId, mountedTab ?? (tabId as string))
   }
   const stream = tabId ? streamKey(taskId, tabId) : null

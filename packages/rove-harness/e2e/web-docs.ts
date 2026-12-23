@@ -215,16 +215,6 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   await Bun.sleep(400)
   await shoot(page, "docs-view-phone")
   await quoteBlock(page, "Ship the limiter")
-  if (process.argv[3] === "debug")
-    console.log(
-      await page.evaluate(() =>
-        JSON.stringify({
-          composers: [...document.querySelectorAll<HTMLElement>("[data-composer]")].map((el) => [el.dataset.composer, getComputedStyle(el).display, el.getClientRects().length, el.querySelector("textarea")?.value]),
-          drafts: Object.entries(localStorage).filter(([key]) => /draft|panel|phone|selection|chat/i.test(key)),
-          terms: document.querySelectorAll(".xterm, canvas").length,
-        }),
-      ),
-    )
   check("phone: Quote says where the text went", await until(async () => (await page.getByText("Added to the message box").count()) > 0))
   await mode(page, "Edit")
   await editor(page).click()
@@ -246,6 +236,14 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   check("phone: the quote waits where the person types", await until(there), { box: await boxes(), typed: typedIn(A).slice(-300) })
   await Bun.sleep(400)
   await shoot(page, "docs-quoted-phone")
+}
+
+async function narrow(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "narrow.md"), "# Plan\n\nShip the limiter first.\n")
+  const page = await visit(context, A, true)
+  await open(page, "narrow.md")
+  await quoteBlock(page, "Ship the limiter")
+  check("narrow window with a mouse: the quote reaches the session", await until(async () => quoted(A, "narrow.md") === 1), typedIn(A).slice(-300))
 }
 
 async function large(context: BrowserContext, A: string): Promise<void> {
@@ -293,6 +291,7 @@ try {
   const steps: [string, () => Promise<void>][] = [
     ["desktop", async () => desktop(await (browser as Browser).newContext(wide), A, B)],
     ["phone", async () => phone(await (browser as Browser).newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), A)],
+    ["narrow", async () => narrow(await (browser as Browser).newContext({ viewport: { width: 420, height: 844 } }), A)],
     ["large", async () => large(await (browser as Browser).newContext(wide), A)],
   ]
   const only = process.argv[2]
