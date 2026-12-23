@@ -37,7 +37,12 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
       onKeyDown={(e) => e.stopPropagation()}
     >
       <div className={`${CK_HEAD} px-2`}>
-        <Button variant="row" className={`${CK_TOGGLE} self-center`} aria-expanded={open} onClick={() => setOpen(!open)}>
+        <Button
+          variant="row"
+          className={`${CK_TOGGLE} self-center`}
+          aria-expanded={open}
+          onClick={() => setOpen(!open)}
+        >
           <Chevron right={!open} />
           <span className="text-muted-foreground">{t("docs.title")}</span>
         </Button>

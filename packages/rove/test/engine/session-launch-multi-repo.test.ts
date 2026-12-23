@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { repoEnv } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
@@ -122,6 +122,18 @@ describe("project documents at engine launch", () => {
       const { dir } = docs.list(docProject({ repo: "/src/web" }))
       expect(launch("claude", undefined).command[2]).toContain(`--add-dir=${dir}`)
       expect(launch("codex", undefined).command[2]).toContain(`--add-dir=${dir}`)
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(home, { recursive: true, force: true })
+    }
+  })
+  test("a docs folder that cannot be read never stops a launch", () => {
+    const home = mkdtempSync(join(tmpdir(), "rove-launch-docs-"))
+    vi.stubEnv("ROVE_HOME_DIR", home)
+    try {
+      mkdirSync(join(home, ".rove"))
+      writeFileSync(join(home, ".rove/docs"), "not a folder")
+      expect(launch("claude", undefined).command[2]).not.toContain("--add-dir")
     } finally {
       vi.unstubAllEnvs()
       rmSync(home, { recursive: true, force: true })

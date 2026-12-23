@@ -81,6 +81,12 @@ const phrases = () =>
     replace: t("editor.replace"),
     "replace all": t("editor.replaceAll"),
     close: t("dialog.close"),
+    "Go to line": t("editor.goToLine"),
+    go: t("editor.go"),
+    "current match": t("editor.currentMatch"),
+    "on line": t("editor.onLine"),
+    "replaced match on line $": t("editor.replacedOne"),
+    "replaced $ matches": t("editor.replacedMany"),
   })
 
 const lineBreak = (text: string): string => (/\r\n/.test(text) && !/(?:^|[^\r])\n/.test(text) ? "\r\n" : "\n")
@@ -133,6 +139,7 @@ export function SourceEditor(props: {
         extensions: [
           EditorState.lineSeparator.of(ending),
           EditorState.readOnly.of(readOnly),
+          EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?|\n/g, ending)),
           phrases(),
           history(),
           search({ top: true }),

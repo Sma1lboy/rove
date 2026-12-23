@@ -11,9 +11,9 @@ import { type TextDoc, unsaved } from "./text-doc.ts"
 export function SaveNote({ doc }: { doc: TextDoc }) {
   useLocale()
   const s = useStore(doc.state)
-  if (s.phase !== "ready" || s.conflict) return null
+  if (s.phase !== "ready" || (s.conflict && !s.error)) return null
   const text = s.error
-    ? t("editor.failed", { error: s.error })
+    ? t(s.conflict ? "editor.notSaved" : "editor.failed", { error: s.error })
     : s.held
       ? t("editor.held")
       : unsaved(s)
@@ -54,7 +54,7 @@ export function ConflictBar({ doc }: { doc: TextDoc }) {
           <Button size="sm" disabled={saving} onClick={() => void doc.overwrite()}>
             {t(disk ? "editor.overwrite" : "editor.recreate")}
           </Button>
-          {disk && (
+          {disk && !disk.readOnly && (
             <Button size="sm" title={t("editor.keepHint")} onClick={() => doc.keepMine()}>
               {t("editor.keep")}
             </Button>

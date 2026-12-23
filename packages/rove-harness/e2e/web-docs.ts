@@ -110,9 +110,6 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   await Bun.sleep(1200)
   await cdp.send("Input.insertText", { text: "先做限流，再改登录。" })
   const first = "# Plan\n\nShip the limiter first.\n\n先做限流，再改登录。"
-  const docs = join((home as Home).home, ".rove", "docs")
-  await until(async () => (await readdir(docs).catch(() => [])).length > 0)
-  dir = join(docs, (await readdir(docs))[0] as string)
   check("typing saves by itself, Chinese input included", await until(async () => (await onDisk("plan.md")) === first), await onDisk("plan.md"))
 
   const two = await visit(await (browser as Browser).newContext({ viewport: { width: 1440, height: 900 } }), B)
@@ -171,12 +168,12 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
 
   await mode(one, "View")
   await quoteBlock(one, "Ship the limiter")
-  check("Quote in the rendered view reaches the message box", await until(async () => quoted(A, "plan.md") === 1), typedIn(A).slice(-300))
+  check("Quote in the rendered view reaches the message box", await until(async () => quoted(A, "plan.md") === 1), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
   await shoot(one, "docs-view-desktop")
   await mode(one, "Edit")
   await editor(one).getByText("Ship the limiter").click({ clickCount: 3 })
   await one.locator("[data-quote-selection][data-open='true']").click()
-  check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") === 2), typedIn(A).slice(-300))
+  check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") === 2), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
   await editor(one).click()
   await one.keyboard.press("ControlOrMeta+f")
   await one.locator(".cm-search input[name='search']").click()
@@ -208,6 +205,7 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
 }
 
 async function phone(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "roadmap.md"), "# Plan\n\nShip the limiter first.\n\n先做限流，再改登录。")
   const page = await visit(context, A, true)
   await list(page).getByRole("button", { name: "roadmap.md" }).waitFor()
   await Bun.sleep(600)
@@ -217,6 +215,16 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   await Bun.sleep(400)
   await shoot(page, "docs-view-phone")
   await quoteBlock(page, "Ship the limiter")
+  if (process.argv[3] === "debug")
+    console.log(
+      await page.evaluate(() =>
+        JSON.stringify({
+          composers: [...document.querySelectorAll<HTMLElement>("[data-composer]")].map((el) => [el.dataset.composer, getComputedStyle(el).display, el.getClientRects().length, el.querySelector("textarea")?.value]),
+          drafts: Object.entries(localStorage).filter(([key]) => /draft|panel|phone|selection|chat/i.test(key)),
+          terms: document.querySelectorAll(".xterm, canvas").length,
+        }),
+      ),
+    )
   check("phone: Quote says where the text went", await until(async () => (await page.getByText("Added to the message box").count()) > 0))
   await mode(page, "Edit")
   await editor(page).click()
@@ -277,6 +285,8 @@ try {
   const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
   const idOf = (title: string) => tasks.find((t) => t.title === title)?.id as string
   const [A, B] = [idOf("Fix login redirect loop"), idOf("Add rate limiting to /auth")]
+  dir = (api(home, ["doc-list", "--task-id", A]) as { dir: string }).dir
+  await mkdir(dir, { recursive: true })
   bridge = await startBridge(home)
   browser = await chromium.launch()
   const wide = { viewport: { width: 1440, height: 900 } }
@@ -285,7 +295,9 @@ try {
     ["phone", async () => phone(await (browser as Browser).newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), A)],
     ["large", async () => large(await (browser as Browser).newContext(wide), A)],
   ]
+  const only = process.argv[2]
   for (const [name, run] of steps) {
+    if (only && name !== only) continue
     try {
       await run()
     } catch (err) {
@@ -295,7 +307,7 @@ try {
     for (const context of browser.contexts()) await context.close()
   }
   const { dir: listed, docs } = api(home, ["doc-list", "--task-id", B]) as { dir: string; docs: { name: string }[] }
-  check("doc-list names the same folder and documents", listed.endsWith(dir.split("/").pop() as string) && docs.some((d) => d.name === "roadmap.md"))
+  check("doc-list in another worktree names the same folder and documents", listed === dir && docs.length > 0)
 } finally {
   await browser?.close()
   if (bridge) await stopBridge(bridge)
