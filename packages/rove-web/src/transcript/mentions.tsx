@@ -6,9 +6,9 @@ import type { ReactNode } from "react"
 import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { botById } from "../bots/bots.ts"
 import { fileHome } from "../browser/file-home.ts"
+import { openLinkedFile } from "../docs/doc-links.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { openFile } from "../panels/panel-state.ts"
 import { prEntries, prRepo } from "../review/pr-chip.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { openClaimDialog } from "../shell/open-actions.ts"
@@ -119,7 +119,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           title={path}
           onClick={() => {
             followLinkTo(model, at)
-            openFile(at, home?.task.id === at ? home.rel : path, line)
+            openLinkedFile(model, at, path, line)
           }}
           lead={<Mark is="file" />}
           label={label}

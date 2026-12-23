@@ -8,6 +8,7 @@ import {
   Children,
   type ReactElement,
   type ReactNode,
+  type SyntheticEvent,
   cloneElement,
   createContext,
   isValidElement,
@@ -33,6 +34,7 @@ import {
   LocalLinkContext,
   MentionsContext,
   Needle,
+  PathLinksContext,
   Rise,
   handleLocalBrowserClick,
   isLocalBrowserHref,
@@ -41,12 +43,27 @@ import {
 } from "./markdown-body.tsx"
 
 const Source = createContext("")
+const InsideLink = createContext(false)
 
 export function linkTarget(url: string): string {
   if (/^(?:https?:|mailto:|rove:\/\/[a-z]+\/)/i.test(url)) return url
   if (!/^\/(?!\/)/.test(url)) return ""
   try {
     return `rove://file/${encodeURIComponent(decodeURI(url))}`
+  } catch {
+    return ""
+  }
+}
+
+const PATH = "rove://path/"
+const NOT_A_PATH = /^(?:[#?~\\]|\/[\\/]|(?![\w-]+(?:\.[\w-]+)+:\d+(?::\d+)?$)[a-z][a-z0-9+.-]*:)/i
+
+export function pathTarget(url: string): string {
+  if (url.startsWith(PATH)) return ""
+  if (!url || NOT_A_PATH.test(url)) return linkTarget(url)
+  const line = /#L\d+(?:-L?\d+)?$/.exec(url)?.[0] ?? ""
+  try {
+    return `${PATH}${encodeURIComponent(decodeURIComponent(url.replace(/[?#].*$/, "")) + line)}`
   } catch {
     return ""
   }
@@ -96,10 +113,36 @@ function useWords(children: ReactNode): ReactNode {
   )
 }
 
+function PathLink({ open, children }: { open: () => void; children: ReactNode }) {
+  const go = (e: SyntheticEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    open()
+  }
+  return (
+    <a
+      className={cn(s.MD_LINK, "cursor-pointer")}
+      // biome-ignore lint/a11y/useSemanticElements: an <a> without an address is no link to a screen reader
+      role="link"
+      tabIndex={0}
+      data-path-link=""
+      // biome-ignore lint/a11y/useValidAnchor: a button cannot wrap over lines, and a file has no address to give
+      onClick={go}
+      onKeyDown={(e) => e.key === "Enter" && go(e)}
+    >
+      <InsideLink.Provider value>{children}</InsideLink.Provider>
+    </a>
+  )
+}
+
 function LinkView({ href, children }: { href: string; children?: ReactNode }) {
   const mention = useContext(MentionsContext)
   const openLocal = useContext(LocalLinkContext)
+  const openPath = useContext(PathLinksContext)
   const words = useWords(children)
+  const inside = useContext(InsideLink)
+  const open = href.startsWith(PATH) && !inside ? openPath?.(decodeURIComponent(href.slice(PATH.length))) : null
+  if (open) return <PathLink open={open}>{words}</PathLink>
   const badge = href ? mention?.(href) : null
   if (badge) return badge
   if (!href || href.startsWith("rove://")) return words
@@ -113,7 +156,7 @@ function LinkView({ href, children }: { href: string; children?: ReactNode }) {
       data-local-browser={localHref ? "true" : undefined}
       onClick={localHref ? (e) => void handleLocalBrowserClick(e, href, openLocal ?? undefined) : undefined}
     >
-      {words}
+      <InsideLink.Provider value>{words}</InsideLink.Provider>
     </a>
   )
 }
@@ -132,7 +175,8 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   const image = useContext(ImagesContext)
   const streaming = useContext(Rise)
   if (!src && streaming) return null
-  const link = <LinkView href={src}>{alt || src}</LinkView>
+  const name = src.startsWith(PATH) ? decodeURIComponent(src.slice(PATH.length)).split("/").pop() : src
+  const link = <LinkView href={src}>{alt || name}</LinkView>
   if (/^https?:\/\//i.test(src)) return <ExternalImage src={src} alt={alt} fallback={link} />
   return (src.startsWith("rove://file/") && image?.(src, link)) || link
 }
@@ -265,11 +309,13 @@ const REMEND: StreamdownProps["remend"] = { katex: false, inlineKatex: false }
 
 export function MarkdownRender({ source, lines = false }: { source: string; lines?: boolean }) {
   const streaming = useContext(Rise)
+  const paths = useContext(PathLinksContext) !== null
   return (
     <Source.Provider value={source}>
       <Streamdown
         {...SHARED}
         components={lines ? LINED_COMPONENTS : COMPONENTS}
+        urlTransform={paths ? pathTarget : linkTarget}
         mode={streaming ? "streaming" : "static"}
         remend={REMEND}
         BlockComponent={BlockWithSource}

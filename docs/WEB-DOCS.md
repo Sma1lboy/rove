@@ -8,6 +8,8 @@ Press **+** and give it a name. It opens for editing and saves as you type. **Vi
 
 While editing, `ctrl+f` (`cmd+f` on macOS) finds and replaces, and `ctrl+s` (`cmd+s`) saves at once.
 
+Links in a document open beside it in **View**: `[plan](plan.md)` opens another project document, and a full path such as `/home/me/app/src/a.ts#L12` opens that file. A relative path counts from the documents' own folder, so one that names no document there, for example `src/a.ts`, stays plain text. A path to a project document in a chat opens the shared document too, at the line the link names.
+
 ## Discuss a passage
 
 Select text in either view and press **Quote**. The file path, the line numbers and the text go into the session's message box, so you can ask the agent about exactly those lines.

@@ -38,6 +38,7 @@
     "e2e:doc-history": "bun e2e/web-doc-history.ts",
     "e2e:doc-share": "bun e2e/web-doc-share.ts",
     "e2e:doc-notes": "bun e2e/web-doc-notes.ts",
+    "e2e:doc-links": "bun e2e/web-doc-links.ts",
     "e2e:combined-files": "bun e2e/web-combined-files.ts",
     "e2e:combined-docs": "bun e2e/web-combined-docs.ts",
     "e2e:combined-races": "bun e2e/web-combined-races.ts",

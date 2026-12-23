@@ -3,12 +3,14 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
+import { fileLinks } from "../docs/doc-links.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
+import { PathLinksContext } from "../transcript/markdown/markdown-body.tsx"
 import { MermaidFile } from "../transcript/mermaid/mermaid-block.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
@@ -127,7 +129,7 @@ export function ArtifactView({
           kind={kind}
         />
       ) : (
-        <ArtifactBody {...props} kind={kind} box={box} />
+        <ArtifactBody {...props} kind={kind} box={box} linksTo={notesTo ?? props} />
       )}
       <ArtifactNotesBar model={props.model} taskId={props.taskId} path={props.path} to={notesTo} tucked={notesTucked} />
     </div>
@@ -141,8 +143,14 @@ function ArtifactBody({
   kind,
   reloadAt,
   box,
-}: Omit<ViewProps, "kind"> & { kind: DrawnKind; box: RefObject<HTMLElement | null> }) {
+  linksTo,
+}: Omit<ViewProps, "kind"> & {
+  kind: DrawnKind
+  box: RefObject<HTMLElement | null>
+  linksTo: { readonly taskId: string; readonly path: string }
+}) {
   useLocale()
+  const links = useMemo(() => fileLinks(model, linksTo.taskId, linksTo.path), [model, linksTo.taskId, linksTo.path])
   const [every, setEvery] = useState(rereadEvery(0, 1))
   const cue = useLiveReload(model, taskId, kind === "html" || kind === "svg" ? every : null, box)
   const onRead = useCallback((page: PageBundle) => setEvery(rereadEvery(page.bytes, page.reads)), [])
@@ -180,7 +188,9 @@ function ArtifactBody({
         onScroll={onScroll}
       >
         {kind === "md" ? (
-          <MarkdownView source={decodedText ?? ""} />
+          <PathLinksContext.Provider value={links}>
+            <MarkdownView source={decodedText ?? ""} />
+          </PathLinksContext.Provider>
         ) : (
           <MermaidFile key={load.key} source={decodedText ?? ""} />
         )}

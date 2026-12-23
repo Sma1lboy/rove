@@ -4,6 +4,7 @@ import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { resolveTaskTabId } from "../browser/browser-deliver.ts"
+import { type FileJump, jumpWaits, takeJump } from "../browser/file-jump.ts"
 import { pageMenu } from "../browser/phone-browser-more.tsx"
 import { SourceEditor } from "../editor/lazy-editor.ts"
 import { type Passage, passageQuote, renderedPassage } from "../editor/passage.ts"
@@ -23,12 +24,13 @@ import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { BROWSER, BROWSER_BAR, SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { addToMessage, docMenu, findRenamed, followRename } from "./doc-actions.tsx"
 import { DocHistory } from "./doc-history.tsx"
+import { DocLinks } from "./doc-links.tsx"
 import { docSource } from "./doc-source.ts"
 import { docEditing, docScroll } from "./doc-views.ts"
 import { FollowersButton, followDoc, useDocSessions } from "./notes/doc-followers.tsx"
 import { rangeOf, useMarks } from "./notes/doc-marks.ts"
 import { DocNotesBar } from "./notes/doc-notes-bar.tsx"
-import type { NotePlace } from "./notes/doc-notes.ts"
+import { type NotePlace, placeOf } from "./notes/doc-notes.ts"
 import { useDocNotes } from "./notes/use-doc-notes.ts"
 
 const RENDERED_MAX_CHARS = 500_000
@@ -90,7 +92,8 @@ export function DocView({
   task,
   name,
   shown,
-}: { model: AppModel; task: TaskRow; name: string; shown: boolean }) {
+  jump,
+}: { model: AppModel; task: TaskRow; name: string; shown: boolean; jump?: FileJump }) {
   useLocale()
   const latest = useRef(task)
   latest.current = task
@@ -115,6 +118,15 @@ export function DocView({
   )
   const root = useRef<HTMLDivElement>(null)
   const { marks, goTo, show, annotate } = useDocNotes(doc, root)
+  const ready = state.phase === "ready"
+  useEffect(() => {
+    if (!ready || !jumpWaits(jump)) return
+    takeJump(jump)
+    setHistory(false)
+    const { text } = doc.state.get()
+    const line = text.split("\n", jump.line).join("\n").trimEnd().split("\n").length
+    show(placeOf(text, { from: line, to: line, text: "" }))
+  }, [ready, jump, doc, show])
   const relist = () => void requestRemembered(model, "doc.list", { taskId: task.id }).catch(() => {})
   const menu = () => docMenu(model, latest.current, { name, path: source.path() }, relist)
   const menuNow = useRef(menu)
@@ -227,7 +239,9 @@ export function DocView({
           goTo={goTo}
         />
       ) : (
-        <Rendered text={state.text} docKey={source.key} onQuote={quote} onNote={annotate} marks={marks} goTo={goTo} />
+        <DocLinks model={model} taskId={task.id} shown={shown}>
+          <Rendered text={state.text} docKey={source.key} onQuote={quote} onNote={annotate} marks={marks} goTo={goTo} />
+        </DocLinks>
       )}
       {notesBar}
     </div>
