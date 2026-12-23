@@ -1,6 +1,5 @@
 import { open, realpath } from "node:fs/promises"
-import { extname, join, sep } from "node:path"
-import { isWorktreeRelative } from "@sma1lboy/rove-client/worktree/review-read.ts"
+import { extname, resolve, sep } from "node:path"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 
 export const FILE_READ_MAX_BYTES = 5 * 1024 * 1024
@@ -31,25 +30,16 @@ export interface PreviewFile {
   readonly mime: string
   readonly size: number
   readonly base64: string
-}
-
-async function realpathOrMissing(path: string, shown: string): Promise<string> {
-  try {
-    return await realpath(path)
-  } catch {
-    throw new ApiError(`${shown} does not exist`, "NOT_FOUND")
-  }
+  readonly outside?: true
 }
 
 export async function readPreviewFile(worktreePath: string, rel: string): Promise<PreviewFile> {
-  if (rel === "" || rel.includes("\0") || !isWorktreeRelative(rel)) {
-    throw new ApiError("path must be relative to the worktree", "BAD_ARGS")
-  }
-  const root = await realpathOrMissing(worktreePath, "the worktree")
-  const real = await realpathOrMissing(join(worktreePath, rel), rel)
-  if (!real.startsWith(root.endsWith(sep) ? root : root + sep)) {
-    throw new ApiError("path is outside the worktree", "BAD_ARGS")
-  }
+  if (rel === "" || rel.includes("\0")) throw new ApiError("path is empty or not a path", "BAD_ARGS")
+  const real = await realpath(resolve(worktreePath, rel)).catch(() => {
+    throw new ApiError(`${rel} does not exist`, "NOT_FOUND")
+  })
+  const root = await realpath(worktreePath).catch(() => worktreePath)
+  const outside = real.startsWith(root.endsWith(sep) ? root : root + sep) ? {} : ({ outside: true } as const)
   const mime = PREVIEW_MIME[extname(real).slice(1).toLowerCase()]
   if (!mime) {
     throw new ApiError(
@@ -72,7 +62,7 @@ export async function readPreviewFile(worktreePath: string, rel: string): Promis
     const buffer = Buffer.allocUnsafe(size + 1)
     const { bytesRead } = await file.read(buffer, 0, size + 1, 0)
     if (bytesRead > size) throw new ApiError(`${rel} changed while it was read`, "TOO_LARGE")
-    return { path: rel, mime, size: bytesRead, base64: buffer.subarray(0, bytesRead).toString("base64") }
+    return { path: rel, mime, size: bytesRead, base64: buffer.subarray(0, bytesRead).toString("base64"), ...outside }
   } finally {
     await file.close()
   }

@@ -37,28 +37,20 @@ describe("readPreviewFile", () => {
     })
   })
 
-  it("refuses a path that is absolute, climbs out, or is empty", async () => {
-    expect(await refused(join(outside, "secret.md"))).toBe("BAD_ARGS")
-    expect(await refused("../outside/secret.md")).toBe("BAD_ARGS")
-    expect(await refused("docs/../../outside/secret.md")).toBe("BAD_ARGS")
+  it("reads a file outside the worktree, by its path or through a link", async () => {
+    symlinkSync(join(outside, "secret.md"), join(tree, "link.md"))
+    for (const path of [join(outside, "secret.md"), "../outside/secret.md", "link.md"]) {
+      const file = await readPreviewFile(tree, path)
+      expect([Buffer.from(file.base64, "base64").toString(), file.outside]).toEqual(["secret", true])
+    }
     expect(await refused("")).toBe("BAD_ARGS")
   })
 
-  it("refuses a symlink that points out of the worktree, file or directory", async () => {
-    symlinkSync(join(outside, "secret.md"), join(tree, "link.md"))
-    symlinkSync(outside, join(tree, "linkdir"))
-    expect(await refused("link.md")).toBe("BAD_ARGS")
-    expect(await refused("linkdir/secret.md")).toBe("BAD_ARGS")
-  })
-
-  it("reads the css, js and fonts a page uses, with the same confinement", async () => {
+  it("reads the css, js and fonts a page uses, typed by the real file", async () => {
     writeFileSync(join(tree, "docs", "app.js"), "go()")
     expect((await readPreviewFile(tree, "docs/app.js")).mime).toBe("text/javascript")
-    writeFileSync(join(outside, "secret.js"), "secret")
-    symlinkSync(join(outside, "secret.js"), join(tree, "link.js"))
     writeFileSync(join(tree, ".env"), "KEY=1")
     symlinkSync(join(tree, ".env"), join(tree, "env.js"))
-    expect(await refused("link.js")).toBe("BAD_ARGS")
     expect(await refused("env.js")).toBe("NOT_PREVIEWABLE")
   })
 

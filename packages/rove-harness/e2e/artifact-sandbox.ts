@@ -193,7 +193,8 @@ try {
         const made = await bundlePage(page, "out/r.html", async (rel: string) => {
           asked.push(rel)
           const text = tree[rel]
-          return text === undefined ? null : { size: text.length, base64: btoa(text) }
+          const outside = rel.includes("linked") ? { outside: true as const } : {}
+          return text === undefined ? null : { size: text.length, base64: btoa(text), ...outside }
         })
         return { ...made, asked, ms: performance.now() - started }
       },
@@ -220,6 +221,11 @@ try {
   expect(
     lacking.notLoaded.sort().join(" ") === String.raw`../../secret.png ./dep.js ./inline.js .env /abs.png \\host\x.js gone.css https://cdn.test/d3.js other.html react`,
     `what cannot load is named (${lacking.notLoaded.join(" ")})`,
+  )
+  const linked = await bundle("<img src=linked.png>", { "out/linked.png": "PRIVATE" })
+  expect(
+    linked.notLoaded.join() === "linked.png" && !linked.html.includes(btoa("PRIVATE")),
+    "a file a link takes from outside the worktree stays out of the page",
   )
   const circle = await bundle("<link rel=stylesheet href=a.css><link rel=stylesheet href=b.css>", { "out/a.css": '@import "b.css";', "out/b.css": '@import "a.css";' })
   expect(circle.notLoaded.length > 0, "stylesheets that import each other end")
