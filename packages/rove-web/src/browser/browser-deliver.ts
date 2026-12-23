@@ -3,6 +3,8 @@ import { t } from "../i18n/index.ts"
 import { PART_BYTES, putAttachment } from "../kanban/kanban-attach.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
+import { narrowView } from "../panels/panel-layout.ts"
+import { isNarrow } from "../shell/layout.ts"
 import { appendQuote, draftKey, insertDraft } from "../terminal/composer/term-drafts.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
@@ -85,6 +87,12 @@ export function sessionShown(taskId: string, tabId: string): boolean {
   return isChatMode(taskId) || mountedComposerTab(taskId) !== null || termFor(streamKey(taskId, tabId)) !== undefined
 }
 
+const terminalBehindPage = (): boolean =>
+  typeof window !== "undefined" &&
+  typeof window.matchMedia === "function" &&
+  isNarrow() &&
+  narrowView.get() !== "terminal"
+
 export function sessionTarget(
   model: AppModel,
   taskId: string,
@@ -98,6 +106,16 @@ export function sessionTarget(
   }
   const stream = tabId ? streamKey(taskId, tabId) : null
   if (stream && tabId) {
+    if (terminalBehindPage()) {
+      const type = (data: string) =>
+        void model.client.request("term.input", { stream, data }).catch((err) => toast(String(err), "error"))
+      return {
+        kind: "terminal",
+        stream,
+        tabId,
+        term: { paste: (text) => type(`\x1b[200~${text}\x1b[201~`), submit: () => type("\r"), focus: () => {} },
+      }
+    }
     const control = termFor(stream)
     if (control) {
       return {

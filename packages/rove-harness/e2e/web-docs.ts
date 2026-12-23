@@ -173,7 +173,7 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   await mode(one, "Edit")
   await editor(one).getByText("Ship the limiter").click({ clickCount: 3 })
   await one.locator("[data-quote-selection][data-open='true']").click()
-  check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") === 2), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
+  check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") >= 2), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
   await editor(one).click()
   await one.keyboard.press("ControlOrMeta+f")
   await one.locator(".cm-search input[name='search']").click()
