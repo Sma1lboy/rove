@@ -1,4 +1,3 @@
-import { hostname } from "node:os"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
@@ -30,6 +29,7 @@ import type {
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
 import { taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
+import { invokeThere, requestWhileAlive } from "./ask-machine.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import { failure, machineFailure, offline, thrown } from "./failure.ts"
@@ -100,7 +100,7 @@ export async function machineRequest<T>(
     await client.connect().catch(() => {
       throw thrown(offline(entry))
     })
-    return await client.request<T>(method, payload)
+    return await requestWhileAlive<T>(client, method, payload)
   } catch (err) {
     const known = err instanceof ApiError ? null : machineFailure(entry, err)
     throw known ? thrown(known) : err
@@ -235,11 +235,9 @@ export function repoHosts(params: ApiParams): ((entry: MachineEntry | null) => P
     if (!socket) return false
     const client = new RoveDaemonClient(socket)
     try {
-      const res = await client.request<ApiEnvelope>("api.invoke", {
-        verb: "repo-match",
-        params: { ...(want.origin ? { origin: want.origin } : {}), ...(want.root ? { root: want.root } : {}) },
-        forwarded: true,
-        from: hostname(),
+      const res = await invokeThere(client, entry.alias, "repo-match", {
+        ...(want.origin ? { origin: want.origin } : {}),
+        ...(want.root ? { root: want.root } : {}),
       })
       return res.ok && Boolean((res.result as { repo?: string | null }).repo)
     } finally {
@@ -301,22 +299,12 @@ export async function forwardVerb(
     const repo = await translateRepo(client, entry.alias, params)
     if (repo.failure) return repo.failure
     if (verb === "land" && params["dry-run"] === undefined) {
-      const published = await client.request<ApiEnvelope>("api.invoke", {
-        verb: "publish",
-        params: { "task-id": params["task-id"] } as ApiParams,
-        forwarded: true,
-        from: hostname(),
-      })
-      if (published.ok) return await nameUnpushed(client, entry.alias, params["task-id"], published)
-      if (published.error.code !== "UNKNOWN_VERB") return published
+      const published = await invokeThere(client, entry.alias, "publish", {
+        "task-id": params["task-id"],
+      } as ApiParams)
+      return published.ok ? await nameUnpushed(client, entry.alias, params["task-id"], published) : published
     }
-    const envelope = await client.request<ApiEnvelope>("api.invoke", {
-      verb,
-      params: repo.params,
-      forwarded: true,
-      from: hostname(),
-      ...(once ? { once } : {}),
-    })
+    const envelope = await invokeThere(client, entry.alias, verb, repo.params, once)
     await recordHere(verb, params, envelope)
     if (verb === "publish" && envelope.ok) return await nameUnpushed(client, entry.alias, params["task-id"], envelope)
     return envelope
@@ -339,7 +327,8 @@ async function nameUnpushed(
   const result = published.result as Published | undefined
   if (!result || result.repos) return published
   const read = await client.request<{ task: SerializedTask }>("task.get", { taskId }).catch(() => null)
-  const [primary, ...rest] = read ? taskRepos(read.task) : []
+  if (!read) return { ...published, result: { ...result, othersUnread: true } }
+  const [primary, ...rest] = taskRepos(read.task)
   if (!primary || rest.length === 0) return published
   const { branch, pushed, pr, prError } = result
   const repos: PublishedRepo[] = [
@@ -399,17 +388,12 @@ async function translateRepo(
   const identity: RepoIdentity | null = ref.kind === "id" ? { origin: ref.id } : repoIdentity(repo)
   if (!identity?.origin && !identity?.root) return { params }
   const allowFork = flagOn(params["allow-fork"])
-  const ask = await client.request<ApiEnvelope>("api.invoke", {
-    verb: "repo-match",
-    params: {
-      ...(identity.origin ? { origin: identity.origin } : {}),
-      ...(identity.root ? { root: identity.root } : {}),
-      ...(allowFork ? { "allow-fork": true } : {}),
-    },
-    forwarded: true,
-    from: hostname(),
+  const ask = await invokeThere(client, alias, "repo-match", {
+    ...(identity.origin ? { origin: identity.origin } : {}),
+    ...(identity.root ? { root: identity.root } : {}),
+    ...(allowFork ? { "allow-fork": true } : {}),
   })
-  if (!ask.ok) return ask.error.code === "UNKNOWN_VERB" ? { params } : { failure: ask }
+  if (!ask.ok) return ask.error.code === "MACHINE_VERSION_SKEW" ? { params } : { failure: ask }
   const answer = ask.result as { repo?: string | null; fork?: string }
   const found = answer.repo
   if (found) {

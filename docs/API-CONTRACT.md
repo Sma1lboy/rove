@@ -26,7 +26,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `CLI_ONLY_VERB` | Streaming verb called over socket or bridge |
 | `UNKNOWN_MACHINE` | `--machine` names no registered machine |
 | `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay |
-| `MACHINE_NO_ANSWER` | The link dropped after the request was sent, so it may or may not have happened; check before retrying |
+| `MACHINE_NO_ANSWER` | The link dropped, or that Rove stopped responding, after the request was sent, so it may or may not have happened; check before retrying |
 | `MACHINE_UNSUPPORTED` | The web client asked for something that only works on a session on this computer |
 | `MACHINE_RELAY_NO_SSH` | Needs SSH, and the machine is paired through the relay |
 | `MACHINE_INBOUND_DENIED` | A relay-paired machine's inbound policy refused the request |

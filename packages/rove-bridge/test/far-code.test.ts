@@ -4,6 +4,7 @@ import { createBridgeApi } from "../src/ops/api.ts"
 import { prChecksOps } from "../src/ops/git/pr-checks.ts"
 import { taskOps } from "../src/ops/tasks/taskops.ts"
 import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
+import { createRoveOps } from "../src/rove-ops.ts"
 
 const PATH = "/far/wt"
 const URL = "https://github.com/o/r/pull/9"
@@ -54,6 +55,16 @@ test("a merge whose computer is away is refused, not run here or sent again", as
   await expect(api.rpc("pr.merge", { taskId: "link" })).rejects.toMatchObject({ code: "MACHINE_UNREACHABLE" })
   expect(there).toHaveLength(1)
   expect(here).toEqual([])
+})
+
+test("a push whose other repositories that computer could not name reaches the page as unconfirmed", async () => {
+  const answer = { branch: "feat", pushed: true, pr: { url: URL }, othersUnread: true }
+  const api = createBridgeApi({} as never, {
+    machineOf: () => "mac",
+    forward: async () => ({ apiVersion: 1, ok: true, result: answer }) as never,
+  })
+  const { published } = await createRoveOps({} as never, undefined, api).landTask("t", "squash")
+  expect(published).toMatchObject({ prUrl: URL, othersUnread: true })
 })
 
 test("Create PR, renaming the branch and the list of checks read the branch over there", async () => {

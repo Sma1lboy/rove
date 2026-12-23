@@ -100,6 +100,9 @@ function explainIn(deps: WorkspaceTaskActionDeps, titleKey: string): (message: s
     })
 }
 
+const failuresOf = (deps: WorkspaceTaskActionDeps, id: string, titleKey: string): ((message: string) => void) =>
+  remoteTaskOf(id) ? explainIn(deps, titleKey) : deps.notifyError
+
 async function runLandTask(deps: WorkspaceTaskActionDeps, id: string): Promise<void> {
   const { orchestrator, tasks, dialog, notifyError, t } = deps
   const task = tasks().find((candidate) => String(candidate.id) === id)
@@ -161,7 +164,7 @@ async function runArchiveTask(
   id: string,
   onUnarchived: (taskId: string) => void,
 ): Promise<void> {
-  const { orchestrator, tasks, dialog, notifyError, t } = deps
+  const { orchestrator, tasks, dialog, t } = deps
   const task = tasks().find((candidate) => String(candidate.id) === id)
   if (!task) return
   await archiveTaskAction(
@@ -209,7 +212,7 @@ async function runArchiveTask(
         }),
       tasks,
       notifyInfo: deps.notifyInfo,
-      notifyError,
+      notifyError: failuresOf(deps, id, task.archived ? "tasks.menu.unarchive" : "tasks.menu.archive"),
       onUnarchived,
       t,
     },
@@ -316,9 +319,9 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
       const task = taskActions.tasks().find((candidate) => candidate.id === id)
       if (task?.branch) await createTaskFlow(taskActions, { repo: task.repo, baseRef: task.branch })
     },
-    deleteTask: (id) => deleteTaskFlow(taskActions, id),
+    deleteTask: (id) => deleteTaskFlow({ ...taskActions, notifyError: failuresOf(deps, id, "tasks.menu.delete") }, id),
     forgetProject: (repo) => forgetProjectFlow(taskActions, repo),
-    renameTask: (id) => renameTaskFlow(taskActions, id),
+    renameTask: (id) => renameTaskFlow({ ...taskActions, notifyError: failuresOf(deps, id, "tasks.menu.rename") }, id),
     renameBranch: async (id) => {
       const task = tasks().find((candidate) => candidate.id === id)
       if (!task || !workspaceCapabilities(task).ownsBranch) return

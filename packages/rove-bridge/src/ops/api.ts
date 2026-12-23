@@ -139,8 +139,7 @@ export function createBridgeApi(
         if (envelope.ok) return envelope.result as T
         const { code, message, ...data } = envelope.error
         if (once !== undefined && code === "MACHINE_NO_ANSWER") throw unconfirmed(`the link to "${alias}" dropped`)
-        const tooOld = code === "UNKNOWN_VERB"
-        throw new BridgeError(tooOld ? "MACHINE_VERSION_SKEW" : code, message, { ...data, machine: alias })
+        throw new BridgeError(code, message, { ...data, machine: alias })
       }
       if (once !== undefined) {
         const params = argvToParams(name, argv)

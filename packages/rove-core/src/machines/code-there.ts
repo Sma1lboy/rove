@@ -1,7 +1,7 @@
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import type { LandPreflightResult, Published } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
-import { failure, thrown, tooOld } from "./failure.ts"
+import { failure, thrown } from "./failure.ts"
 import { forwardVerb, requireMachine } from "./forward.ts"
 import { linkedWorktree } from "./remote-workspace.ts"
 
@@ -31,7 +31,7 @@ export function codeThere(
 async function ask<T>(place: CodePlace, verb: string, params: ApiParams = {}): Promise<T> {
   const answer = await forwardVerb(requireMachine(place.machine), verb, { "task-id": place.taskId, ...params })
   if (answer.ok) return answer.result as T
-  throw thrown(answer.error.code === "UNKNOWN_VERB" ? tooOld(place.machine) : answer)
+  throw thrown(answer)
 }
 
 type TwinTask = Pick<SerializedTask, "branch" | "worktreePath" | "workspace">

@@ -98,3 +98,18 @@ describe("a task on a remote ssh:// project", () => {
     expect(await frameForRemote(SELECTED, "ssh://me@buildbox/srv/rove/t1")).toContain("SSH is not implemented")
   })
 })
+
+describe("a session on another computer", () => {
+  it("stops saying it is restoring once that computer's answer is an error", async () => {
+    resetTabsSyncForTests()
+    const origin = { machineId: "nowhere", hostLabel: "nowhere" }
+    const { frame } = await renderComponent(
+      <ShowWorkspace {...props(ONE_TASK)} task={{ ...SELECTED, origin } as Task} worktree="/wt/t1" />,
+      { providers: { dialog: true } },
+    )
+    await act(async () => {})
+    const shown = await frame()
+    expect(shown).toContain('"nowhere"')
+    expect(shown).not.toContain("restoring session")
+  })
+})

@@ -120,7 +120,7 @@ export function RemoteTerminalTabs(props: {
       {active ? (
         <QueuedLine key={active.id} taskId={props.taskId} tabId={active.id} queue={queue} status={status} />
       ) : null}
-      {tabs === null ? (
+      {tabs === null && error ? null : tabs === null ? (
         <text fg={theme.textMuted} paddingLeft={1}>
           {t("terminal.restoring")}
         </text>

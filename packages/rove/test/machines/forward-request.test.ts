@@ -24,7 +24,8 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-async function machineThat(answers: (name: string) => string | "drop"): Promise<void> {
+async function machineThat(answers: (name: string) => string | "drop" | "freeze"): Promise<void> {
+  let frozen = false
   const path = localDaemonSocketPath("far")
   mkdirSync(dirname(path), { recursive: true })
   const up = createServer((conn) => {
@@ -32,6 +33,7 @@ async function machineThat(answers: (name: string) => string | "drop"): Promise<
     conn.on("data", (chunk) => {
       for (const line of String(chunk).split("\n").filter(Boolean)) {
         const { id, name } = JSON.parse(line)
+        if (frozen) continue
         if (name === "hello") {
           conn.write(`${JSON.stringify({ type: "response", id, payload: {} })}\n`)
           continue
@@ -39,6 +41,10 @@ async function machineThat(answers: (name: string) => string | "drop"): Promise<
         asked.push(name)
         const answer = answers(name)
         if (answer === "drop") return void conn.destroy()
+        if (answer === "freeze") {
+          frozen = true
+          continue
+        }
         conn.write(`${JSON.stringify({ type: "response", id, error: { message: answer } })}\n`)
       }
     })
@@ -54,6 +60,16 @@ it("sends a write once, and says it may have happened when the link drops before
     data: { machine: "far" },
   })
   expect(asked).toEqual(["pr.merge"])
+})
+
+it("stops waiting for a request with no time limit when that computer has frozen", async () => {
+  await machineThat(() => "freeze")
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "setInterval", "clearInterval"] })
+  const merge = machineRequest(far, "pr.merge", { taskId: "t" }).catch((err: unknown) => err)
+  while (asked.length === 0) await new Promise((resolve) => setImmediate(resolve))
+  await vi.advanceTimersByTimeAsync(40_000)
+  vi.useRealTimers()
+  expect(await merge).toMatchObject({ code: "MACHINE_NO_ANSWER" })
 })
 
 it("says the machine is unreachable, not unknown, when nothing was sent", async () => {

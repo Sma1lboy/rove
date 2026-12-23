@@ -82,7 +82,7 @@ it("a computer too old to push says so instead of merging there", async () => {
   forward.mockImplementation(async (_entry, verb) =>
     verb === "get-task"
       ? { ok: true, result: { task: there } }
-      : { ok: false, error: { code: "UNKNOWN_VERB", message: "?" } },
+      : { ok: false, error: { code: "MACHINE_VERSION_SKEW", message: "?" } },
   )
   await expect(run("land")).rejects.toMatchObject({ code: "MACHINE_VERSION_SKEW" })
   expect(sent().map(([verb]) => verb)).not.toContain("land")

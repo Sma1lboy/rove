@@ -1,5 +1,5 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
-import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { failedText, isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type LandPr, landConfirmText, landPrText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
 import { removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
 import { type Landed, landedText, publishedReposText } from "@sma1lboy/rove-core/lib/pure/repo-results.ts"
@@ -31,6 +31,7 @@ interface LandReply extends Landed {
     readonly prUrl: string | null
     readonly prError: string | null
     readonly repos?: readonly PublishedRepo[]
+    readonly othersUnread?: true
   }
 }
 
@@ -134,7 +135,7 @@ export async function landFlow(
           if (!shown()) toast(text, "error")
           throw new Error(text)
         }
-        if (res.published) publishedToast(branch, res.published)
+        if (res.published) publishedToast(branch, codeHost(task) ?? "", res.published)
         else landedToast(model, task, branch, probe, res)
         onLanded?.()
         if (!res.published) await extras.onMerged?.(shown)
@@ -194,8 +195,18 @@ function landedToast(model: AppModel, task: LandTarget, branch: string, probe: L
   })
 }
 
-function publishedToast(branch: string, published: LandReply["published"]): void {
+function publishedToast(branch: string, host: string, published: LandReply["published"]): void {
   if (published?.repos) publishedReposToast(published.repos)
+  else if (published?.othersUnread)
+    toast(
+      [
+        tc("worktrees", "land.publishedOthersUnread", { branch, host }),
+        published.prUrl ?? firstLine(published.prError ?? ""),
+      ]
+        .filter(Boolean)
+        .join("\n"),
+      "error",
+    )
   else if (published?.prUrl) toast(t("taskops.publishedPr", { branch, url: published.prUrl }))
   else toast(t("taskops.publishedNoPr", { branch, reason: firstLine(published?.prError ?? "") }), "error")
 }
@@ -235,7 +246,7 @@ function publishFlow(
       onConfirm={async () => {
         try {
           const res = await model.client.request<LandReply>("task.land", { taskId: task.id })
-          publishedToast(branch, res.published)
+          publishedToast(branch, host, res.published)
         } catch (err) {
           if (dialog.get() !== box) toast(errorText(err), "error")
           throw err
@@ -257,7 +268,11 @@ export async function syncBaseFlow(model: AppModel, taskId: string): Promise<voi
     const dirty = SYNC_DIRTY.exec(msg)
     if (conflict) toast(tc("tasks", "sync.conflict", { files: conflict[1]?.trim() || "?" }), "error")
     else if (dirty) toast(tc("tasks", "sync.dirty", { files: dirty[1]?.trim() || "?" }), "error")
-    else toast(tc("tasks", "sync.failed", { error: msg }), "error")
+    else
+      toast(
+        failedText(err, msg, (error) => tc("tasks", "sync.failed", { error })),
+        "error",
+      )
   }
 }
 

@@ -1,6 +1,6 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
-import { errorWithHint } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 
 const CONFLICT_RE = /SYNC_CONFLICT(?:: )?(.*)/
 const DIRTY_RE = /SYNC_WORKTREE_DIRTY(?:: )?(.*)/
@@ -30,7 +30,7 @@ export async function syncBaseAction(deps: SyncBaseDeps, taskId: string): Promis
     const dirty = DIRTY_RE.exec(coded)
     if (conflict) deps.notifyNeedsInput(t("tasks.sync.conflict", { files: conflict[1]?.trim() || "?" }))
     else if (dirty) deps.notifyNeedsInput(t("tasks.sync.dirty", { files: dirty[1]?.trim() || "?" }))
-    else deps.notifyError(t("tasks.sync.failed", { error: errorWithHint(err) }))
+    else deps.notifyError(failedText(err, errorWithHint(err), (error) => t("tasks.sync.failed", { error })))
     return false
   }
 }

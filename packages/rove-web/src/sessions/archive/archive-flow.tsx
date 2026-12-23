@@ -1,3 +1,4 @@
+import { failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { ArchivePreflightRow, TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../../bridge.ts"
@@ -188,7 +189,11 @@ export async function archiveFlow(
       await run({})
     } catch (err) {
       if (archived && err instanceof BridgeRequestError && err.code === "TASK_BUSY") return askBusy()
-      toast(tc("tasks", archived ? "archive.failed" : "archive.restoreFailed", { error: errorText(err) }), "error")
+      const key = archived ? "archive.failed" : "archive.restoreFailed"
+      toast(
+        failedText(err, errorText(err), (error) => tc("tasks", key, { error })),
+        "error",
+      )
     }
   }
   if (!archived) return attempt()

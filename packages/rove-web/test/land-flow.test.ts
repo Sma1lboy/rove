@@ -3,7 +3,7 @@ import type { ReactElement } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../src/bridge.ts"
 import type { AppModel } from "../src/model.ts"
-import { landFlow } from "../src/sessions/task-flows.tsx"
+import { landFlow, syncBaseFlow } from "../src/sessions/task-flows.tsx"
 import { dialog, toasts } from "../src/ui.ts"
 
 const page = { window: globalThis.window, document: globalThis.document, HTMLElement: globalThis.HTMLElement }
@@ -226,4 +226,21 @@ test("another computer too old to be asked still publishes and says the PR is un
   await landFlow(gone.model, gone.task)
   expect(dialog.get()).toBeNull()
   expect(toasts.get().at(-1)?.text).toContain("far is not answering")
+})
+
+test("a push whose other repositories could not be checked is not shown as a success", async () => {
+  const published = { prUrl: "https://x/7", prError: null, othersUnread: true }
+  const { model, task } = setup({}, { machine: { id: "dev", label: "dev" } as never }, { landedOn: "x", published })
+  await landFlow(model, task)
+  await open().onConfirm()
+  expect(toasts.get()[0]).toMatchObject({ tone: "error" })
+  expect(toasts.get()[0]?.text).toContain("dev did not say whether this session has others")
+  expect(toasts.get()[0]?.text).toContain("https://x/7")
+})
+
+test("a sync the other computer never answered is not called a failure", async () => {
+  const lost = new BridgeRequestError("MACHINE_NO_ANSWER", "may or may not have happened", {})
+  const client = { request: async () => Promise.reject(lost) }
+  await syncBaseFlow({ client } as unknown as AppModel, "t")
+  expect(toasts.get()[0]?.text).toBe(lost.message)
 })

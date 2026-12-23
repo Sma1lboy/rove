@@ -9,7 +9,7 @@ import {
   openHostedSessionHost,
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { errorMessage, errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
 import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
@@ -160,6 +160,8 @@ async function removeTask(
   const cascadeOpt = cascade ? { cascade: true } : {}
   let reply: TaskDeleteReply | undefined
   let deleted = false
+  const notDeleted = (err: unknown): string =>
+    failedText(err, errorWithHint(err), (error) => t("tasks.toast.deleteFailed", { title: task.title, error }))
   try {
     reply = (await (deleteBranch || cascade
       ? orch.deleteTask(taskId, { ...(deleteBranch ? { deleteBranch: true } : {}), ...cascadeOpt })
@@ -181,12 +183,12 @@ async function removeTask(
           deleted = true
         } catch (forceErr) {
           ctx.logger.error(`${ctx.logPrefix} force delete failed:`, forceErr)
-          ctx.notifyError?.(t("tasks.toast.deleteFailed", { title: task.title, error: errorMessage(forceErr) }))
+          ctx.notifyError?.(notDeleted(forceErr))
         }
       }
     } else {
       ctx.logger.error(`${ctx.logPrefix} delete failed:`, err)
-      ctx.notifyError?.(t("tasks.toast.deleteFailed", { title: task.title, error: errorMessage(err) }))
+      ctx.notifyError?.(notDeleted(err))
     }
   }
   if (!deleted) return false

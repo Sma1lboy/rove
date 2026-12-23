@@ -110,4 +110,5 @@ export interface Published {
   readonly prError?: string
   readonly attachError?: string
   readonly repos?: readonly PublishedRepo[]
+  readonly othersUnread?: true
 }

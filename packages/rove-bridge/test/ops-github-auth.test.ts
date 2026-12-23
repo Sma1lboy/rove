@@ -27,7 +27,6 @@ describe("github.status", () => {
   test.each([
     ["MACHINE_UNREACHABLE", "offline"],
     ["MACHINE_VERSION_SKEW", "outdated"],
-    ["UNKNOWN_VERB", "outdated"],
     ["INBOUND_DENIED", "denied"],
     ["RPC_ERROR", "failed"],
   ])("a machine that refuses with %s is the reason %s, never a throw", async (code, reason) => {

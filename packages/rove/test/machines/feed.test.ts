@@ -9,7 +9,11 @@ const task = (id: string, extra: Partial<Task> = {}) => ({ id, title: id, repo: 
 function fakeLocal() {
   const tasks = createStateCell<Task[]>([task("local-1")])
   const machines = createStateCell<unknown>(null)
-  const orch = { tasksSignal: () => tasks, rawChannelSignal: () => machines } as unknown as RemoteOrchestrator
+  const orch = {
+    tasksSignal: () => tasks,
+    rawChannelSignal: () => machines,
+    sendFarTasksWith: () => {},
+  } as unknown as RemoteOrchestrator
   return { orch, tasks, machines }
 }
 

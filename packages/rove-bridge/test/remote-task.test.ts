@@ -154,7 +154,8 @@ describe("verbs for a task on another machine", () => {
   test("a verb the other Rove does not know is reported as too old", async () => {
     const api = createBridgeApi(client, {
       machineOf: () => "mac",
-      forward: async () => ({ apiVersion: 1, ok: false, error: { code: "UNKNOWN_VERB", message: "no" } }) as never,
+      forward: async () =>
+        ({ apiVersion: 1, ok: false, error: { code: "MACHINE_VERSION_SKEW", message: "no" } }) as never,
     })
     await expect(api.verb("archive", ["--task-id=far"])).rejects.toMatchObject({
       code: "MACHINE_VERSION_SKEW",
