@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { type Card, cursorAt, withOpenReply } from "../src/inbox/inbox-data.ts"
 import { leftToBot } from "../src/inbox/inbox-helpers.ts"
 import {
   PEEK_LINES,
@@ -75,4 +76,27 @@ test("a Webhooks row whose channel went to a bot leaves the rail until a session
   expect(leftToBot({ inboxBot: true }, [])).toBe(true)
   expect(leftToBot({ inboxBot: true }, [{ id: "tab-1" }])).toBe(false)
   expect(leftToBot({}, undefined)).toBe(false)
+})
+
+const card = (key: string, taskId = key) => ({ key, taskId }) as Card
+
+test("the selection stays on its item when others come and go, and falls to the next one when it leaves", () => {
+  const at = (keys: string, cursor: { key: string; at: number } | null) =>
+    cursorAt(
+      [...keys].map((key) => ({ key })),
+      cursor,
+    )
+  expect(at("abc", null)).toBe(0)
+  expect(at("nabc", { key: "b", at: 1 })).toBe(2)
+  expect(at("ac", { key: "b", at: 1 })).toBe(1)
+  expect(at("ab", { key: "c", at: 2 })).toBe(1)
+  expect(at("", { key: "a", at: 0 })).toBe(0)
+})
+
+test("an open reply keeps its item in place while its session works again, unless the session is gone", () => {
+  const open = { card: card("b"), at: 1 }
+  const keys = (tasks: string) =>
+    withOpenReply([card("a"), card("c")], open, new Map([...tasks].map((id) => [id, {}]))).map((c) => c.key)
+  expect(keys("abc")).toEqual(["a", "b", "c"])
+  expect(keys("ac")).toEqual(["a", "c"])
 })

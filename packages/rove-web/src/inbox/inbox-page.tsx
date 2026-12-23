@@ -70,6 +70,7 @@ export function InboxPage({ model }: { model: AppModel }) {
     open,
     ack,
     ackAll,
+    replied,
     peekOf,
     menuOf,
     openTab,
@@ -126,6 +127,7 @@ export function InboxPage({ model }: { model: AppModel }) {
             mode={peek.mode}
             gates={peek.gates}
             onOpenTab={() => openTab(card)}
+            onReplied={() => replied(card)}
           />
         )}
       </div>
@@ -150,7 +152,7 @@ export function InboxPage({ model }: { model: AppModel }) {
         </div>
       )}
       <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
-      {attention.length === 0 && recent.length === 0 && <PageEmpty>{t("inbox.phone.empty")}</PageEmpty>}
+      {attention.length === 0 && recent.length === 0 && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
       {groups.map((group) => (
         <PhoneGroup key={group.section} label={t(`inbox.${group.section}`)}>
           {group.rows.map((card) => row(card, group.section === "review"))}

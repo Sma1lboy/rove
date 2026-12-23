@@ -87,11 +87,11 @@ export function ArtifactNotesBar({
       return
     }
     setSending(true)
-    const delivered = await sendReply(model, taskId, tabId, message)
+    const delivered = await sendReply(model, taskId, tabId, message, `notes/${taskId}/${path}`)
     setSending(false)
     if (!delivered) return
     clearNotes(taskId, path)
-    toast(t("artifactNotes.sent", { count: list.length }))
+    if (delivered === "sent") toast(t("artifactNotes.sent", { count: list.length }))
   }
 
   if (tucked && !open && notes.length === 0) return null

@@ -83,6 +83,8 @@ export function expandLinks(text: string, links: Readonly<Record<string, Link>>)
     .replace(/[\u2063\u2060]/g, "")
 }
 
+export const expandDraft = (text: string): string => expandLinks(text, shared.get())
+
 function snapOutsideTokens(value: string, from: number, to: number, prevCaret: number): readonly [number, number] {
   let a = from
   let b = to
@@ -245,7 +247,7 @@ export function useLinkBadges(o: {
       change(edit.next, edit.caret)
       return edit.caret
     },
-    expand: (text: string) => expandLinks(text, shared.get()),
+    expand: expandDraft,
     mention: (name: string, handle: string) => {
       const label = free(cut(name), `@${handle}`)
       setLinks(label, { url: `@${handle}`, mention: true })
