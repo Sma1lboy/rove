@@ -157,7 +157,7 @@ async function handleFetch(
     return localProxy.handleHttp(req, proxied, { relayed })
   }
   if (!upgrade && deps.web) {
-    const file = await serveWebFile(deps.web, req, deps.relayOrigin?.())
+    const file = await serveWebFile(deps.web, req, deps.relayOrigin?.(), deps.frameAncestors)
     if (file) return file
   }
   const who = admit(req, { local, from, log }, deps)

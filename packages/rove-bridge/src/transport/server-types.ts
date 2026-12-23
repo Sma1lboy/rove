@@ -62,6 +62,7 @@ export interface BridgeDeps {
   readonly invoke?: (verb: string, params: ApiParams, machine?: string) => Promise<ApiEnvelope>
   readonly areaOps?: OpTable
   readonly web?: WebRoot
+  readonly frameAncestors?: readonly string[]
   readonly login?: WebLogin
   readonly signIn?: SignIn
   readonly publicHost?: string | null

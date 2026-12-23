@@ -475,6 +475,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
       }),
     ...(args.cloudflare ? { access: createAccessVerifier(args.cloudflare) } : {}),
     ...(web ? { web } : {}),
+    frameAncestors: args.frameAncestors,
     ...guestDeps({
       dir: bridgeDir,
       web,

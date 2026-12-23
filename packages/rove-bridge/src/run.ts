@@ -51,6 +51,7 @@ function readConfig(path: string): BridgeConfig {
     cfAud: pick("cfAud"),
     publicHost: pick("publicHost"),
     relayServer: pick("relayServer"),
+    frameAncestors: fields.get("frameAncestors"),
   }
 }
 
