@@ -38,10 +38,8 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
       return false
     }
     const delivered = await deliverToSession(model, taskId, { text, tabId: tab })
-    if (!delivered) {
-      toast(t("files.stripNoEngine"), "error")
-      return false
-    }
+    if (delivered === "none") toast(t("files.stripNoEngine"), "error")
+    if (delivered !== "sent") return false
     toast(t("files.stripFilled"))
     return true
   } catch (err) {
