@@ -24,6 +24,7 @@ const ALL: readonly Scene[] = [
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
   { name: "file-table", steps: ["Alfred", "orders.csv", "state", "Filter this column"] },
   { name: "file-json", steps: ["Alfred", "Files", "settings.json"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "settings.json"] },
+  { name: "file-notebook", steps: ["Alfred", "Files", "orders.ipynb"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "orders.ipynb"] },
   {
     name: "panel-files-background",
     steps: ["Alfred", "Files", "bun run dev --port 5173 --host 0.0.0.0"],

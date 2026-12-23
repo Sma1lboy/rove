@@ -7,8 +7,8 @@ const woff2Only: Plugin = {
   name: "woff2-only",
   enforce: "pre",
   transform: (code, id) =>
-    id.includes("@fontsource/") && id.endsWith(".css")
-      ? code.replace(/,\s*url\([^)]+\.woff\) format\('woff'\)/g, "")
+    /@fontsource\/|katex\//.test(id) && id.endsWith(".css")
+      ? code.replace(/,\s*url\([^)]+\.(?:woff|ttf)\) ?format\(["'](?:woff|truetype)["']\)/g, "")
       : null,
 }
 

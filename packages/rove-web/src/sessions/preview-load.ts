@@ -1,5 +1,5 @@
 import type { PatchNote } from "@sma1lboy/rove-core/lib/pure/diff-patch.ts"
-import { artifactKind } from "../artifacts/artifact.ts"
+import { artifactKind, isDataKind } from "../artifacts/artifact.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { type DiffRow, codeRows, parseUnifiedDiff } from "../diff/diff.ts"
 import { patchNoteText } from "../diff/patch-note.ts"
@@ -96,8 +96,7 @@ export async function readableSource(
   const got = data as { kind?: string; text?: string; image?: boolean } | null
   const kind = artifactKind(path)
   const garbled =
-    (got?.kind === "code" && got.text?.includes("\ufffd")) ||
-    (got?.kind === "binary" && !got.image && (kind === "table" || kind === "json"))
+    (got?.kind === "code" && got.text?.includes("\ufffd")) || (got?.kind === "binary" && !got.image && isDataKind(kind))
   if (!garbled) return data
   try {
     const { sourceText } = await requireChunk(import("../artifacts/data/source-text.ts"))

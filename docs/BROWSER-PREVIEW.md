@@ -6,7 +6,7 @@ Open a file from **Files** to render it in the panel. `[ preview ]` / `[ source 
 
 A file opened with `rove api panel-show --view files --path <file>` is read again each time it changes on disk, so a report an agent keeps rewriting stays current. An HTML or SVG file you opened yourself is read again while its session is working. The page keeps its scroll position, also when you reload Rove, as do rendered Markdown, source text and the list in **Files** with its open folders; anything you clicked or typed in it starts over.
 
-Previewed: Markdown, Mermaid (`.mmd`, `.mermaid`), HTML, SVG, images, PDF, tables (`.csv`, `.tsv`) and JSON (`.json`, `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`). Markdown, Mermaid, HTML, SVG, images and PDF are previewed up to 5 MB.
+Previewed: Markdown, Mermaid (`.mmd`, `.mermaid`), HTML, SVG, images, PDF, tables (`.csv`, `.tsv`), JSON (`.json`, `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`) and Jupyter notebooks (`.ipynb`). Markdown, Mermaid, HTML, SVG, images and PDF are previewed up to 5 MB.
 
 A `mermaid` code block in Markdown or a chat reply, and a `.mmd` file, is drawn as a diagram in your theme's colors. Press it to enlarge it; in chat and Markdown, **Show source** switches to its text. A reply that is still being written shows the text until the block is complete. A diagram that has a mistake, is longer than 50,000 characters, or takes more than 3 seconds stays as text, with the reason; **Retry** draws a slow one again. Through a relay, or in a browser that cannot start a worker, the limit is 10,000 characters and there is no time limit. Links inside a diagram do not open and pictures from other sites do not load.
 
@@ -21,3 +21,13 @@ Both are read-only, and both open large files: the first 32 MB show at once, and
 A **table** scrolls, sorts and filters without cutting rows. Press a column's name to sort by it or to filter it; several filters apply together, and the search box looks in every column. Press a cell to see and copy its whole value. The separator and the text encoding (UTF-8, UTF-16, GBK, Big5, Shift JIS, EUC-KR, Windows-1252) are worked out from the file; the options button changes them, and says whether the first row holds the names.
 
 **JSON** is a tree you fold and unfold. Search moves through the matches and opens what holds them; press a row to see its path and copy its value. JSON Lines shows one entry per line. Comments and trailing commas are accepted. A file that breaks off or has a mistake shows everything before it and names the line and column; in JSON Lines, a broken line is shown in red as it is written.
+
+## Notebooks
+
+A Jupyter notebook shows its cells and the outputs saved in it. Rove never runs the code.
+
+Markdown cells show math, attached images, and images next to the notebook. An image from the web loads only when you press it. Code is coloured in the notebook's language, or in the language a first line such as `%%bash` names. Text, errors with their colours, images, SVG, LaTeX, JSON and tables show below the cell that made them; a very long text output opens in part, with a button for the rest.
+
+HTML and JavaScript outputs run in the same closed-off frame as previewed HTML pages, with the same limits: no network, and nothing of Rove within reach. A chart that carries its library in the notebook works. One that loads it from a CDN does not; if the notebook also saved a picture of the chart, that shows instead. Interactive widgets show their text form, or a line that says they are not shown.
+
+Notebooks open the way tables do: the first 32 MB, then **Read the rest**. A file that breaks off shows the cells before the break and says where it is. The older version 3 format opens too.

@@ -1,5 +1,6 @@
 export type DrawnKind = "md" | "html" | "svg" | "image" | "pdf" | "mermaid"
-export type ArtifactKind = DrawnKind | "table" | "json"
+export type DataKind = "table" | "json" | "notebook"
+export type ArtifactKind = DrawnKind | DataKind
 
 const BY_EXTENSION: Readonly<Record<string, ArtifactKind>> = {
   md: "md",
@@ -22,7 +23,11 @@ const BY_EXTENSION: Readonly<Record<string, ArtifactKind>> = {
   geojson: "json",
   mmd: "mermaid",
   mermaid: "mermaid",
+  ipynb: "notebook",
 }
+
+export const isDataKind = (kind: ArtifactKind | null): kind is DataKind =>
+  kind === "table" || kind === "json" || kind === "notebook"
 
 export function artifactKind(path: string): ArtifactKind | null {
   const name = path.slice(path.lastIndexOf("/") + 1)

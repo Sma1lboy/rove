@@ -14,7 +14,7 @@ import { Pending } from "../ui/controls/stale.tsx"
 import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
-import { type ArtifactKind, type DrawnKind, blobType, bytesOf, textOf } from "./artifact.ts"
+import { type ArtifactKind, type DrawnKind, blobType, bytesOf, isDataKind, textOf } from "./artifact.ts"
 import { rereadEvery, useLiveReload } from "./live-reload.ts"
 import { type FileReply, type PageBundle, svgIsLive, svgPage } from "./page-bundle.ts"
 import { PageView } from "./page-view.tsx"
@@ -107,7 +107,7 @@ export function ArtifactView({
   const { kind, taskId, path } = props
   return (
     <div ref={box} className="flex min-h-0 min-w-0 flex-1 flex-col">
-      {kind === "table" || kind === "json" ? (
+      {isDataKind(kind) ? (
         <Suspense fallback={<Pending rows={6} className="px-3 py-2" />}>
           <DataFileView key={`${taskId}\0${path}`} {...props} kind={kind} reloadAt={`${props.reloadAt}`} />
         </Suspense>

@@ -55,7 +55,7 @@ export function resolveRef(fromPath: string, src: string): string | null {
   return parts.join("/")
 }
 
-const typeOf = (rel: string): string | undefined => TYPES[rel.slice(rel.lastIndexOf(".") + 1).toLowerCase()]
+export const typeOf = (rel: string): string | undefined => TYPES[rel.slice(rel.lastIndexOf(".") + 1).toLowerCase()]
 
 function base64Of(text: string): string {
   const bytes = new TextEncoder().encode(text)
