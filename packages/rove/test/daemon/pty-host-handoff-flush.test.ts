@@ -46,7 +46,7 @@ describe("PtyHost live handoff", () => {
     h.emit("first-late\r\n")
     h.emit("last-late\r\n")
 
-    const [record] = h.host.releaseForHandoff(candidates)
+    const [record] = h.host.holdForHandoff(candidates, () => openSync(join(dir, "master"), "r")).sessions
 
     const ring = Buffer.from(record?.ringB64 ?? "", "base64").toString("utf8")
     expect(ring).toContain("before")

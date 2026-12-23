@@ -4,13 +4,13 @@ import { closeSync, fstatSync, openSync, readFileSync, statSync, writeSync } fro
 import type { Readable, Writable } from "node:stream"
 import { StringDecoder } from "node:string_decoder"
 import { isatty } from "node:tty"
-import { type AutomationEnvPolicy, parseAutomationEnvPolicy } from "../automations/automation-env.ts"
-import { HANDOFF_FAILED, HANDOFF_UNSUPPORTED } from "../contracts/protocol.ts"
-import { DEFAULT_TERMINAL_COLORS, parseTerminalDefaultColors } from "../tasks/terminal-colors.ts"
-import { freshModeTrack, normalizeTerminalModes } from "../tasks/terminal-modes.ts"
-import { KittyTransmits } from "./kitty-transmits.ts"
-import type { PtyChild, PtyExit, PtyHandoffSource } from "./pty-driver.ts"
-import type { PtySessionState } from "./pty-host-types.ts"
+import { type AutomationEnvPolicy, parseAutomationEnvPolicy } from "../../automations/automation-env.ts"
+import { HANDOFF_FAILED, HANDOFF_UNSUPPORTED } from "../../contracts/protocol.ts"
+import { DEFAULT_TERMINAL_COLORS, parseTerminalDefaultColors } from "../../tasks/terminal-colors.ts"
+import { freshModeTrack, normalizeTerminalModes } from "../../tasks/terminal-modes.ts"
+import { KittyTransmits } from "../kitty-transmits.ts"
+import type { PtyChild, PtyExit, PtyHandoffSource } from "../pty-driver.ts"
+import type { PtySessionState } from "../pty-host-types.ts"
 
 export const HANDOFF_FDS_ENV = "ROVE_PTY_HANDOFF_FDS"
 const CONTROL_FD = 3
@@ -182,6 +182,7 @@ export function adoptPtyChild(opts: {
   readonly pid: number
   readonly slavePath: string
   readonly onData: (data: Uint8Array) => void
+  readonly start?: Promise<void>
 }): PtyChild {
   const { fd, pid, slavePath } = opts
   let settle!: (exit: PtyExit) => void
@@ -191,13 +192,13 @@ export function adoptPtyChild(opts: {
   let stopped = false
   let pending: Buffer[] = []
   let resizing: Promise<unknown> = Promise.resolve()
-  const reader = Bun.file(fd).stream().getReader()
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  let poll: ReturnType<typeof setInterval> | undefined
   const stop = (): void => {
     if (stopped) return
     stopped = true
     clearInterval(poll)
-    void reader
-      .cancel()
+    void Promise.resolve(reader?.cancel())
       .catch(() => {})
       .finally(() => {
         try {
@@ -208,14 +209,17 @@ export function adoptPtyChild(opts: {
   const finish = (): void => {
     settle({ code: null, signal: null })
   }
-  const poll = setInterval(() => {
-    if (pidAlive(pid)) return
-    clearInterval(poll)
-    setTimeout(finish, EXIT_DRAIN_MS)
-  }, EXIT_POLL_MS)
-  poll.unref?.()
   void (async () => {
+    await opts.start
+    if (stopped) return
+    poll = setInterval(() => {
+      if (pidAlive(pid)) return
+      clearInterval(poll)
+      setTimeout(finish, EXIT_DRAIN_MS)
+    }, EXIT_POLL_MS)
+    poll.unref?.()
     try {
+      reader = Bun.file(fd).stream().getReader()
       for (;;) {
         const { value, done } = await reader.read()
         if (done) break
@@ -309,10 +313,16 @@ function nextMessage(
   return Promise.race(race).finally(() => clearTimeout(timer))
 }
 
+export interface HeldSessions {
+  readonly sessions: readonly HandoffSession[]
+  handedOver(): void
+  takeBack(): void
+}
+
 export interface HandOffOptions {
   readonly command: readonly string[]
   readonly candidates: readonly HandoffCandidate[]
-  readonly commit: () => readonly HandoffSession[]
+  readonly commit: () => HeldSessions
   readonly env?: NodeJS.ProcessEnv
   readonly log?: (event: string, message: string) => void
   readonly prepareTimeoutMs?: number
@@ -336,28 +346,29 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
     child.once("exit", (code, signal) => resolve(`exited (${signal ?? `code ${code}`})`))
     child.once("error", (err) => resolve(`failed to start (${err.message})`))
   })
-  let committed = false
+  let held: HeldSessions | undefined
   try {
     if (!control) throw new Error("successor has no control channel")
     const messages = controlMessages(control)
     const prepared = await nextMessage(messages, opts.prepareTimeoutMs ?? PREPARE_TIMEOUT_MS, "prepared", gone)
     if (prepared.t !== "prepared") throw new Error(`expected prepared, got ${prepared.t}`)
-    committed = true
-    const sessions = opts.commit()
+    held = opts.commit()
+    const { sessions } = held
     control.write(`${JSON.stringify({ t: "snapshot", sessions } satisfies ControlMessage)}\n`)
     const ready = await nextMessage(messages, opts.readyTimeoutMs ?? READY_TIMEOUT_MS, "ready", gone)
     if (ready.t !== "ready") throw new Error(`expected ready, got ${ready.t}`)
+    held.handedOver()
     opts.log?.("handoff", `pid ${ready.pid} took over ${sessions.length} live session(s)`)
     return { pid: ready.pid, sessions: sessions.length }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    if (!committed) {
-      try {
-        child.kill("SIGKILL")
-      } catch {}
-    }
-    opts.log?.("handoff", `${committed ? "failed after commit" : "aborted, still serving"}: ${message}`)
-    throw handoffError(HANDOFF_FAILED, message, { committed })
+    try {
+      if (child.pid) process.kill(-child.pid, "SIGKILL")
+    } catch {}
+    await gone
+    held?.takeBack()
+    opts.log?.("handoff", `aborted, still serving: ${message}`)
+    throw handoffError(HANDOFF_FAILED, message, { tookBack: held !== undefined })
   } finally {
     control?.destroy()
     child.unref()
@@ -366,6 +377,7 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
 
 export interface IncomingHandoff {
   receive(): Promise<Array<{ readonly record: HandoffSession; readonly fd: number }>>
+  readonly released: Promise<void>
   ready(): void
   fail(err: unknown): void
 }
@@ -379,6 +391,7 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
     writeSync(CONTROL_FD, `${JSON.stringify(msg)}\n`)
   }
   const messages = controlMessages(Bun.file(CONTROL_FD).stream() as unknown as AsyncIterable<Uint8Array>)
+  let released!: () => void
   const done = (): void => {
     void messages.return(undefined).finally(() => {
       try {
@@ -388,6 +401,9 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
     })
   }
   return {
+    released: new Promise<void>((resolve) => {
+      released = resolve
+    }),
     async receive() {
       if (!Number.isInteger(count) || count < 0) throw new Error(`bad ${HANDOFF_FDS_ENV}=${raw}`)
       assertDistinctTerminals(count)
@@ -402,7 +418,13 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
       try {
         send({ t: "ready", pid: process.pid })
       } catch {}
-      done()
+      void messages
+        .next()
+        .catch(() => {})
+        .then(() => {
+          released()
+          done()
+        })
     },
     fail(err) {
       try {

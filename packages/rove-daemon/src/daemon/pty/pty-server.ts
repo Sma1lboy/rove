@@ -17,12 +17,12 @@ import {
 import { restoreGatePolicy } from "../quota/engine-lifecycle-config.ts"
 import { ClientWriter } from "../runtime/client-writer.ts"
 import { LineReceiver } from "../runtime/line-receiver.ts"
-import { createSocketOwnershipGuard, listenOnUnixSocket } from "../runtime/socket-guard.ts"
+import { type SocketOwnershipGuard, createSocketOwnershipGuard, listenOnUnixSocket } from "../runtime/socket-guard.ts"
+import { type HandoffCandidate, handOffToSuccessor, handoffError, takeIncomingHandoff } from "./handoff/handoff.ts"
 import { migrateLegacyPtyHostData } from "./pty-data-migration.ts"
 import type { PtyDriver } from "./pty-driver.ts"
 import { forgetPtyExit, recordPtyExit } from "./pty-exit-store.ts"
 import { FREEZE_RESTORE_MAX_BYTES, FREEZE_TTL_MS, fileFreezeSink, loadFrozenSessions } from "./pty-freeze-store.ts"
-import { type HandoffCandidate, handOffToSuccessor, handoffError, takeIncomingHandoff } from "./pty-handoff.ts"
 import { PtyHost } from "./pty-host.ts"
 import { RestoreGate } from "./pty-restore-gate.ts"
 import { type PtyClientState, type PtyVerbDeps, dispatchPtyRequest } from "./pty-server-verbs.ts"
@@ -60,6 +60,7 @@ export interface PtyHostServerOptions {
   readonly log?: (event: string, message: string) => void
   readonly version?: string
   readonly handoffCommand?: () => readonly string[]
+  readonly handoffTimeoutMs?: number
 }
 
 export interface PtyHostServer {
@@ -215,6 +216,8 @@ async function runPtyHandoff(
   pipeSocket: boolean,
   state: { handingOff: boolean },
   requestStop: () => void,
+  listenAgain: () => Promise<void>,
+  readyTimeoutMs: number | undefined,
   log: (event: string, message: string) => void,
 ): Promise<unknown> {
   if (state.handingOff) throw handoffError(HANDOFF_IN_PROGRESS, "a handoff is already running")
@@ -227,14 +230,15 @@ async function runPtyHandoff(
     const result = await handOffToSuccessor({
       command: command(),
       candidates,
-      commit: () => ptys.releaseForHandoff(candidates),
+      commit: () => ptys.holdForHandoff(candidates),
+      readyTimeoutMs,
       log,
     })
     requestStop()
     return { handedOff: true, pid: result.pid, sessions: result.sessions }
   } catch (err) {
-    if ((err as { committed?: boolean }).committed) requestStop()
-    else state.handingOff = false
+    if ((err as { tookBack?: boolean }).tookBack) await listenAgain()
+    state.handingOff = false
     throw err
   }
 }
@@ -263,26 +267,21 @@ function createIdleExitController(
   return { cancel, arm }
 }
 
-async function bindPtyHostSocket(deps: {
+interface PtyListener {
   readonly server: Server
-  readonly sockGuard: ReturnType<typeof createSocketOwnershipGuard>
-  readonly api: PtyHostServer
-  readonly incoming: ReturnType<typeof takeIncomingHandoff>
-  readonly socketPath: string
-  readonly pidPath: string
-  readonly pipeSocket: boolean
-}): Promise<void> {
-  try {
-    await listenOnUnixSocket(deps.server, deps.socketPath, { replaceLive: deps.incoming !== null })
-    await deps.sockGuard.arm(deps.server)
-    await writeTextAtomic(deps.pidPath, `${process.pid}\n`)
-    if (!deps.pipeSocket) await writeTextAtomic(endpointPathFor(deps.pidPath), `${deps.socketPath}\n`)
-    deps.incoming?.ready()
-  } catch (err) {
-    deps.incoming?.fail(err)
-    await deps.api.close()
-    throw err
-  }
+  readonly guard: SocketOwnershipGuard
+}
+
+async function bindPtyHostSocket(
+  { server, guard }: PtyListener,
+  socketPath: string,
+  pidPath: string,
+  replaceLive: boolean,
+): Promise<void> {
+  await listenOnUnixSocket(server, socketPath, { replaceLive })
+  await guard.arm(server)
+  await writeTextAtomic(pidPath, `${process.pid}\n`)
+  if (!isWindowsPipePath(socketPath)) await writeTextAtomic(endpointPathFor(pidPath), `${socketPath}\n`)
 }
 
 function startPtyOrphanWatch(deps: {
@@ -317,7 +316,7 @@ async function adoptIncomingHandoffIfPresent(
 ): Promise<void> {
   if (!incoming) return
   try {
-    ptys.adoptHandedOff(await incoming.receive())
+    ptys.adoptHandedOff(await incoming.receive(), incoming.released)
   } catch (err) {
     incoming.fail(err)
     throw err
@@ -365,24 +364,46 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     requestStop,
     handingOff: () => state.handingOff,
     ...(handoffCommand
-      ? { handoff: () => runPtyHandoff(ptys, handoffCommand, pipeSocket, state, requestStop, log) }
+      ? {
+          handoff: () =>
+            runPtyHandoff(
+              ptys,
+              handoffCommand,
+              pipeSocket,
+              state,
+              requestStop,
+              listenAgain,
+              options.handoffTimeoutMs,
+              log,
+            ),
+        }
       : {}),
     ...(options.prepareSpawn ? { prepareSpawn: options.prepareSpawn } : {}),
     ...(options.version ? { version: options.version } : {}),
   }
-  const server = createPtySocketServer(clients, ptys, log, (client, line) =>
-    handlePtyClientLine(client, line, verbDeps),
-  )
-  const sockGuard = createSocketOwnershipGuard({
-    socketPath,
-    pidPath,
-    ...(options.socketWatchMs !== undefined ? { watchMs: options.socketWatchMs } : {}),
-    onLost: () => {
-      if (state.handingOff) return
-      log("sock", "socket path was taken over or removed — exiting")
-      void stop()
-    },
-  })
+  const newListener = (): PtyListener => {
+    const server = createPtySocketServer(clients, ptys, log, (client, line) =>
+      handlePtyClientLine(client, line, verbDeps),
+    )
+    const guard = createSocketOwnershipGuard({
+      socketPath,
+      pidPath,
+      ...(options.socketWatchMs !== undefined ? { watchMs: options.socketWatchMs } : {}),
+      onLost: () => {
+        if (state.handingOff || listener.guard !== guard) return
+        log("sock", "socket path was taken over or removed — exiting")
+        void stop()
+      },
+    })
+    return { server, guard }
+  }
+  let listener = newListener()
+  const listenAgain = async (): Promise<void> => {
+    const previous = listener
+    listener = newListener()
+    await bindPtyHostSocket(listener, socketPath, pidPath, true)
+    await previous.guard.release(previous.server)
+  }
 
   const api: PtyHostServer = {
     socketPath,
@@ -394,7 +415,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
         if (orphanTimer) clearInterval(orphanTimer)
         await ptys.shutdown()
         for (const client of Array.from(clients)) client.socket.destroy()
-        await sockGuard.release(server)
+        await listener.guard.release(listener.server)
       })()
       return closing
     },
@@ -404,7 +425,14 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
     options.onStop?.()
   }
 
-  await bindPtyHostSocket({ server, sockGuard, api, incoming, socketPath, pidPath, pipeSocket })
+  try {
+    await bindPtyHostSocket(listener, socketPath, pidPath, incoming !== null)
+    incoming?.ready()
+  } catch (err) {
+    if (incoming) incoming.fail(err)
+    else await api.close()
+    throw err
+  }
   if (!stopping) {
     orphanTimer = startPtyOrphanWatch({
       pidPath,

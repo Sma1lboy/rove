@@ -6,18 +6,19 @@ import {
   parseTerminalDefaultColors,
 } from "../tasks/terminal-colors.ts"
 import { replayStart, terminalModePreamble } from "../tasks/terminal-modes.ts"
-import { PtyChildController } from "./pty-child-controller.ts"
-import { shouldFreeze } from "./pty-freeze-policy.ts"
-import { type FrozenPtySession, freezeSession, thawSession } from "./pty-freeze-store.ts"
 import {
   type HandoffCandidate,
   type HandoffSession,
+  type HeldSessions,
   adoptPtyChild,
   fromHandoffSession,
   handoffCandidate,
   handoffError,
-  toHandoffSession,
-} from "./pty-handoff.ts"
+} from "./handoff/handoff.ts"
+import { holdSessions } from "./handoff/hold.ts"
+import { PtyChildController } from "./pty-child-controller.ts"
+import { shouldFreeze } from "./pty-freeze-policy.ts"
+import { type FrozenPtySession, freezeSession, thawSession } from "./pty-freeze-store.ts"
 import type { PtyAttachResult, PtyHostOptions, PtySessionState, PtySink, PtySpawnSpec } from "./pty-host-types.ts"
 import {
   type PtyHostStats,
@@ -391,23 +392,24 @@ export class PtyHost {
     return this.warmSpare.end()
   }
 
-  releaseForHandoff(candidates: readonly HandoffCandidate[]): HandoffSession[] {
+  holdForHandoff(candidates: readonly HandoffCandidate[], copy?: (fd: number) => number): HeldSessions {
     this.flushOutput()
-    return candidates.map((candidate) => {
-      const { session } = candidate
-      candidate.source.release()
-      session.handedOff = true
-      session.closedByRequest = true
-      this.sessions.delete(session.key)
-      return toHandoffSession(candidate)
-    })
+    return holdSessions(
+      candidates,
+      (session, terminal) => this.childController.adopt(session, (onData) => adoptPtyChild({ ...terminal, onData })),
+      (session) => this.sessions.delete(session.key),
+      copy,
+    )
   }
 
-  adoptHandedOff(entries: readonly { readonly record: HandoffSession; readonly fd: number }[]): void {
+  adoptHandedOff(
+    entries: readonly { readonly record: HandoffSession; readonly fd: number }[],
+    start?: Promise<void>,
+  ): void {
     for (const { record, fd } of entries) {
       const session = fromHandoffSession(record)
       this.childController.adopt(session, (onData) =>
-        adoptPtyChild({ fd, pid: record.pid, slavePath: record.slavePath, onData }),
+        adoptPtyChild({ fd, pid: record.pid, slavePath: record.slavePath, onData, start }),
       )
       this.sessions.set(record.key, session)
       this.opts.onSessionStart?.()
@@ -433,7 +435,7 @@ export class PtyHost {
   private maybeFreeze(session: PtySessionState, force = false): void {
     const freeze = this.opts.freeze
     if (!freeze || session.key.startsWith("::")) return
-    if (session.closedByRequest || this.shuttingDown) return
+    if (session.closedByRequest || session.handedOff || this.shuttingDown) return
     const now = Date.now()
     if (!force && !shouldFreeze(session, now)) return
     session.lastFreezeAtMs = now
