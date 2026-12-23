@@ -1,4 +1,5 @@
-import { readFilePart, readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
+import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
+import { readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import {
   worktreeDiff,
   worktreeDiffFile,
@@ -79,10 +80,10 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
   },
   {
     name: "worktree-file-part",
-    brief: "Read part of a large file of a task's worktree.",
+    brief: "Read part of a file, however large, on the task's computer.",
     group: "read",
     summary:
-      "Read one byte range of a file of a task's worktree, for a file too large to read at once: every type `worktree-file` reads, plus video (MP4, M4V, MOV, WebM), audio (MP3, M4A, AAC, WAV, OGG, Opus, FLAC), CSV, TSV, JSON, JSONL and Jupyter notebooks. Returns { path, mime, size, offset, version, base64 }: `size` is the whole file, `base64` the bytes read, fewer than asked at the end and none past it. `version` changes when the file does; start again when two parts differ. Confined like `worktree-file`, and runs where the worktree lives.",
+      "Read one byte range of any file you can read on the computer a task's worktree is on, for a file too large to read at once. Returns { path, mime, size, offset, version, base64 }: `size` is the whole file, `base64` the bytes read, fewer than asked at the end and none past it. `version` changes when the file does; start again when two parts differ. A path is relative to the worktree or absolute.",
     flags: [
       F.taskId(),
       {
@@ -90,7 +91,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         type: "string",
         required: true,
         placeholder: "PATH",
-        description: "Worktree-relative file path; absolute or `..` paths are refused.",
+        description: "File path, absolute or relative to the worktree.",
       },
       { name: "offset", type: "uint", placeholder: "BYTES", description: "First byte to read. Default 0." },
       {
