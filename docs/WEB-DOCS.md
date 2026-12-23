@@ -8,7 +8,7 @@ Press **+** and give it a name. It opens for editing and saves as you type. **Vi
 
 While editing, type `/` on an empty line to insert a heading, list, table or code block, or use the buttons above the text. The outline button lists the headings. On a phone the buttons sit below the text, and **More** (`…`) holds the rest, including the outline and find. `ctrl+f` (`cmd+f` on macOS) finds text, and `ctrl+s` (`cmd+s`) saves at once.
 
-The **Edit Markdown** button switches to the Markdown source, where `ctrl+f` also replaces. The browser remembers which one you used.
+The **Edit Markdown** button switches to the Markdown source, where `ctrl+f` also replaces. On a phone, undo, redo and find are in the bar at the bottom. The browser remembers which one you used.
 
 Saving changes only the blocks you edited. Everything else in the file stays byte for byte as it was. HTML blocks, front matter, comments, footnotes and link definitions appear as their source in a dashed box, and you can edit them there. A file that mixes two kinds of line endings opens as Markdown, with a line saying why.
 

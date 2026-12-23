@@ -6,6 +6,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { resolveTaskTabId } from "../browser/browser-deliver.ts"
 import { type FileJump, jumpWaits, takeJump } from "../browser/file-jump.ts"
 import { pageMenu } from "../browser/phone-browser-more.tsx"
+import { EditorTools, type SourceTools } from "../editor/editor-tools.tsx"
 import { RichEditor, SourceEditor } from "../editor/lazy-editor.ts"
 import { mixedLineEndings } from "../editor/mixed-endings.ts"
 import { type Passage, passageQuote, renderedPassage } from "../editor/passage.ts"
@@ -19,7 +20,7 @@ import { useNarrow } from "../shell/layout.ts"
 import { MarkdownBody } from "../transcript/markdown/markdown-body.tsx"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { openMenu } from "../ui.ts"
-import { DOC_TEXT } from "../ui/controls/editor.ts"
+import { DOC_TEXT, DOC_TOOLS } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { BROWSER, BROWSER_BAR, SIDE_EMPTY } from "../ui/shell/panel.ts"
@@ -103,6 +104,7 @@ export function DocView({
   const { doc, state } = useTextDoc(source, shown)
   const [editing, setEditing] = useState(() => docEditing.get(source.key) === true)
   const [history, setHistory] = useState(false)
+  const [tools, setTools] = useState<SourceTools | null>(null)
   const { sessions, reload } = useDocSessions(model, task.id, name, shown)
   const [markdown, setMarkdown] = useState(() => docMarkdown.get("on") === true)
   const quote = useCallback(
@@ -263,15 +265,21 @@ export function DocView({
           />
         </DocLinks>
       ) : editing || long ? (
-        <SourceEditor
-          doc={doc}
-          label={name}
-          quoteKey={source.key}
-          onQuote={quote}
-          onNote={annotate}
-          marks={marks}
-          goTo={goTo}
-        />
+        <>
+          <SourceEditor
+            doc={doc}
+            label={name}
+            quoteKey={source.key}
+            onQuote={quote}
+            onNote={annotate}
+            marks={marks}
+            goTo={goTo}
+            onTools={setTools}
+          />
+          <div className={DOC_TOOLS}>
+            <EditorTools tools={tools} />
+          </div>
+        </>
       ) : (
         <DocLinks model={model} taskId={task.id} shown={shown}>
           <Rendered text={state.text} docKey={source.key} onQuote={quote} onNote={annotate} marks={marks} goTo={goTo} />
