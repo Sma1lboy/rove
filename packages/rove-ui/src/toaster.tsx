@@ -155,6 +155,7 @@ function useClearOfForm(box: { readonly current: HTMLDivElement | null }, narrow
     if (!el) return
     let field: HTMLElement | null = null
     let timer: ReturnType<typeof setInterval> | undefined
+    let seenAt = ""
     const place = () => {
       const pills = [...el.querySelectorAll<HTMLElement>("[data-visible=true] [data-pill-toast]")]
       if (pills.length === 0) {
@@ -171,7 +172,10 @@ function useClearOfForm(box: { readonly current: HTMLDivElement | null }, narrow
         .map((control) => control.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.left < left + width && r.right > left && r.bottom > 0 && r.top < innerHeight)
         .map((r) => (narrow ? ([r.top, r.bottom] as const) : ([innerHeight - r.bottom, innerHeight - r.top] as const)))
-      setMoved(Math.round(clearOf(home, height, room, taken)) - home)
+      const now = taken.join()
+      const still = now === seenAt
+      seenAt = now
+      if (still) setMoved(Math.round(clearOf(home, height, room, taken)) - home)
     }
     const remember = ({ target }: { target: EventTarget | null }) => {
       if (target instanceof HTMLElement && target.matches(FIELDS) && target.offsetWidth > ROOM) field = target
@@ -247,7 +251,7 @@ export function Toaster(props: { narrow?: boolean; theme?: "light" | "dark" | "s
           toastOptions={{
             unstyled: true,
             className:
-              "flex w-full justify-end narrow:justify-center origin-bottom-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
+              "pointer-events-none [&[data-visible=true]_[data-pill-toast]]:pointer-events-auto not-narrow:data-[expanded=true]:after:pointer-events-auto flex w-full justify-end narrow:justify-center origin-bottom-right narrow:origin-top [&[data-expanded=false][data-front=false]_[data-pill-toast]]:h-(--front-toast-height) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:w-(--front-toast-width) [&[data-expanded=false][data-front=false]_[data-pill-toast]]:overflow-hidden [&[data-expanded=false][data-front=false]_[data-pill-toast]]:shadow-none [&[data-expanded=false][data-front=false]_[data-pill-toast]>*]:opacity-0",
           }}
         />
       )}

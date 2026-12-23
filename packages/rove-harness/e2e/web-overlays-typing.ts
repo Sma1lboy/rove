@@ -105,6 +105,52 @@ export async function unsaved(page: Page, origin: string) {
   step("phone: typed text is asked about before a tap outside, Escape or the close button drops it, and Keep editing keeps the text and cursor")
 }
 
+const notices = (page: Page) => page.locator("[data-sonner-toast][data-removed=false]")
+
+const frontNotice = (page: Page) => notices(page).and(page.locator("[data-front=true]"))
+
+async function noticeAtRest(page: Page) {
+  const pill = frontNotice(page).locator("[data-pill-toast]")
+  let last = ""
+  await expect
+    .poll(
+      async () => {
+        const was = last
+        last = JSON.stringify(await pill.boundingBox())
+        return last === was
+      },
+      { intervals: [300] },
+    )
+    .toBe(true)
+}
+
+async function onlyThePillTakesPresses(page: Page) {
+  const front = frontNotice(page)
+  await noticeAtRest(page)
+  const hit = await front.evaluate((row) => {
+    const pill = (row.querySelector("[data-pill-toast]") as HTMLElement).getBoundingClientRect()
+    const whole = row.getBoundingClientRect()
+    const isNotice = (x: number) => document.elementFromPoint(x, pill.top + pill.height / 2)?.closest("[data-sonner-toast]") === row
+    return { room: pill.left - whole.left, beside: isNotice((whole.left + pill.left) / 2), pill: isNotice(pill.left + 20) }
+  })
+  expect(hit.room).toBeGreaterThan(8)
+  expect({ beside: hit.beside, pill: hit.pill }).toEqual({ beside: false, pill: true })
+}
+
+async function swipeAway(page: Page, dx: number, dy: number) {
+  const words = frontNotice(page).locator("[data-pill-toast] > span").first()
+  await noticeAtRest(page)
+  const before = await notices(page).count()
+  const box = await words.boundingBox()
+  if (!box) throw new Error("no notice to swipe")
+  const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  for (let i = 1; i <= 5; i++) await page.mouse.move(x + (dx * i) / 5, y + (dy * i) / 5)
+  await page.mouse.up()
+  await expect(notices(page)).toHaveCount(before - 1, { timeout: 1_000 })
+}
+
 export async function restoreStaysClear(page: Page, origin: string) {
   page.setDefaultTimeout(4_000)
   await page.goto(`${origin}/demo.html?bots`)
@@ -118,7 +164,10 @@ export async function restoreStaysClear(page: Page, origin: string) {
   }
   await page.getByRole("button", { name: "Restore", exact: true }).last().click()
   await expect(file.getByRole("textbox")).toHaveValue("Send the weekly report")
-  step("desktop: a Restore notice leaves the next form's Cancel free to press, and still works")
+  await file.getByRole("button", { name: "Cancel", exact: true }).click()
+  await onlyThePillTakesPresses(page)
+  await swipeAway(page, 160, 0)
+  step("desktop: a Restore notice leaves the next form's Cancel free to press, still works, and swipes away; the space beside it takes no presses")
 }
 
 export async function restoreStaysClearOnPhone(page: Page, origin: string) {
@@ -134,10 +183,14 @@ export async function restoreStaysClearOnPhone(page: Page, origin: string) {
   await open()
   await dialog.locator("textarea").fill("Read the failed runs")
   await dialog.getByRole("button", { name: "Cancel", exact: true }).tap()
+  await onlyThePillTakesPresses(page)
   await open()
   await dialog.getByRole("button", { name: "Close", exact: true }).tap()
   await open()
+  await noticeAtRest(page)
   await page.getByRole("button", { name: "Restore", exact: true }).tap()
   await expect(dialog.locator("textarea")).toHaveValue("Read the failed runs")
-  step("phone: a Restore notice leaves the sheet's Close free to press, and still works over it")
+  await dialog.getByRole("button", { name: "Cancel", exact: true }).tap()
+  await swipeAway(page, 0, -120)
+  step("phone: a Restore notice leaves the sheet's Close free to press, still works over it, and swipes away; the space beside it takes no presses")
 }
