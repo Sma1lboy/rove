@@ -8,11 +8,20 @@ import {
 } from "../relay/relay-transport.ts"
 import { createStore } from "../store.ts"
 
-export interface LocalProxyGrant {
+export interface PathGrant {
   readonly grant: string
   readonly port: number
   readonly basePath: string
 }
+
+export interface PreviewGrant {
+  readonly port: number
+  readonly origin: string
+  readonly ticket: string
+  readonly asked: number
+}
+
+export type LocalProxyGrant = PathGrant | PreviewGrant
 
 const SW_READY_TIMEOUT_MS = 4000
 const WS_PROTO_PARAM = "_rove_wsp"
@@ -124,8 +133,9 @@ export function cachedProxyGrant(port: number): LocalProxyGrant | undefined {
   return grantsByPort.get(port)
 }
 
-export function isProxyWorkerReady(): boolean {
-  return workerReady
+export function readyProxyGrant(port: number): LocalProxyGrant | undefined {
+  const grant = grantsByPort.get(port)
+  return grant && ("origin" in grant || workerReady) ? grant : undefined
 }
 
 export function resetProxyGrants(): void {
@@ -438,31 +448,28 @@ export async function requestProxyGrant(
   opts?: { readonly refresh?: boolean },
 ): Promise<LocalProxyGrant> {
   if (!canUseLocalProxy(isRelayed)) throw new Error("SW_UNAVAILABLE")
-  const swReady = await ensureProxyWorker(isRelayed)
-  if (isRelayed && !swReady) {
-    throw new Error("SW_UNAVAILABLE")
-  }
-  const existing = opts?.refresh ? undefined : grantsByPort.get(port)
-  if (existing) {
-    const worker = "serviceWorker" in navigator ? navigator.serviceWorker.controller : null
-    if (worker) await postToWorker(worker, { type: "rove.proxyRegisterGrant", grant: existing.grant, port })
-    return existing
-  }
-  const granted = await client.request<LocalProxyGrant>("browser.proxyGrant", { port })
+  if (isRelayed && !(await ensureProxyWorker(true))) throw new Error("SW_UNAVAILABLE")
+  const known = opts?.refresh ? undefined : grantsByPort.get(port)
+  const granted = known ?? (await askProxyGrant(client, port))
   grantsByPort.set(port, granted)
+  if ("origin" in granted) return granted
   activeGrants.set(granted.grant, port)
-  if ("serviceWorker" in navigator) {
+  if (await ensureProxyWorker(isRelayed)) {
     const worker = navigator.serviceWorker.controller ?? (await navigator.serviceWorker.ready).active
     if (worker) await postToWorker(worker, { type: "rove.proxyRegisterGrant", grant: granted.grant, port })
   }
   return granted
 }
 
+export const askProxyGrant = (client: BridgeClient, port: number): Promise<LocalProxyGrant> =>
+  client.request<LocalProxyGrant>("browser.proxyGrant", { port, own: true })
+
 export function buildProxyFrameUrl(
-  { basePath }: Pick<LocalProxyGrant, "basePath"> & Partial<LocalProxyGrant>,
+  at: Pick<PathGrant, "basePath"> | Pick<PreviewGrant, "origin">,
   targetUrl: string,
 ): string {
   const parsed = new URL(targetUrl)
   const path = parsed.pathname.startsWith("/") ? parsed.pathname : `/${parsed.pathname}`
-  return `${basePath.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
+  const base = "origin" in at ? at.origin : at.basePath
+  return `${base.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
 }

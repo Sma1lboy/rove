@@ -47,6 +47,7 @@ import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { useFileReader } from "./file-home.ts"
 import { useFramePlace } from "./frame-place.ts"
 import { approveProxyPort, canUseLocalProxy } from "./local-proxy-client.ts"
+import { usePreview } from "./preview/use-preview.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
 
 export function BrowserView({
@@ -127,13 +128,14 @@ export function BrowserView({
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
   const loopbackStatus = useLoopbackProbe(model.client, url, isLoopbackWeb, reloads)
   const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host)
+  const { preview, trouble } = usePreview(model.client, proxy, reloads)
   const note = url && verdict ? frameNote(url, verdict, probe) : null
   const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
   const loopbackRefused = isLoopbackWeb && loopbackStatus === "refuses"
   const loopbackBlocked = loopbackUnreachable || loopbackRefused
   const readyFramed =
     (verdict === "yes" && !note && !pending && !loopbackBlocked && !iframeFailed) ||
-    (verdict === "proxy" && proxy.status === "ready")
+    (verdict === "proxy" && proxy.status === "ready" && !trouble)
   const activeFrameSrc = verdict === "proxy" && proxy.status === "ready" ? proxy.src : verdict === "yes" ? url : ""
   if (readyFramed && activeFrameSrc) lastFrameSrcRef.current = activeFrameSrc
   const holdingPrevFrame =
@@ -150,6 +152,7 @@ export function BrowserView({
     frame,
     src: !framed ? "" : readyFramed ? activeFrameSrc : lastFrameSrcRef.current,
     proxied: verdict === "proxy",
+    preview,
     reloads,
     onMove: onFollow,
   })
@@ -339,7 +342,8 @@ export function BrowserView({
           className={iconButton({ small: true })}
           href={externalHref}
           target="_blank"
-          rel="noopener noreferrer"
+          rel={preview ? "noopener" : "noopener noreferrer"}
+          referrerPolicy={preview ? "origin" : undefined}
           title={t("browser.openTab")}
           aria-label={t("browser.openTab")}
         >
@@ -418,7 +422,7 @@ export function BrowserView({
               src={frameSrc}
               title={url}
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-              referrerPolicy={verdict === "proxy" ? "same-origin" : "no-referrer"}
+              referrerPolicy={preview ? "origin" : verdict === "proxy" ? "same-origin" : "no-referrer"}
               onLoad={() => {
                 setIframeLoading(false)
                 setIframePainted(true)
@@ -462,6 +466,8 @@ export function BrowserView({
           <BrowserProgressBar loading />
           <p className={SIDE_EMPTY}>{t("browser.proxyConnecting", { host: proxy.host })}</p>
         </div>
+      ) : trouble ? (
+        <BrowserErrorCard message={trouble} retryable externalHref={externalHref} onRetry={retry} />
       ) : verdict === "proxy" && proxy.status === "error" ? (
         <div className={BROWSER_ERROR_CARD}>
           <p>
@@ -469,7 +475,9 @@ export function BrowserView({
               ? t("browser.proxyBlocked", { host: proxy.host })
               : proxy.code === "SW_UNAVAILABLE"
                 ? t("browser.proxyNeedsSw", { host: proxy.host })
-                : t("browser.proxyFailed", { host: proxy.host, error: proxy.error })}
+                : proxy.code === "PREVIEW_ADDRESS"
+                  ? t("browser.previewAddress", { host: proxy.host })
+                  : t("browser.proxyFailed", { host: proxy.host, error: proxy.error })}
           </p>
           {proxy.code !== "PORT_BLOCKED" && proxy.code !== "SW_UNAVAILABLE" && (
             <Button tone="primary" onClick={() => setReloads((n) => n + 1)}>

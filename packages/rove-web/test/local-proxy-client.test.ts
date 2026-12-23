@@ -8,6 +8,7 @@ import {
   isProxyPortApproved,
   listApprovedProxyPorts,
   proxyGrantEpoch,
+  readyProxyGrant,
   requestProxyGrant,
   resetProxyMemoryForTest,
   revokeApprovedProxyPort,
@@ -52,11 +53,24 @@ describe("local-proxy-client helpers", () => {
     expect(isProxyPortApproved(5173, "mac-home")).toBe(true)
 
     expect(
-      buildProxyFrameUrl(
-        { grant: "abc1234567890def", port: 3430, basePath: "/__port/abc1234567890def/" },
-        "http://localhost:3430/sessions/1?view=log#tail",
-      ),
+      buildProxyFrameUrl({ basePath: "/__port/abc1234567890def/" }, "http://localhost:3430/sessions/1?view=log#tail"),
     ).toBe("/__port/abc1234567890def/sessions/1?view=log#tail")
+  })
+
+  test("a preview on its own origin needs no service worker and keeps its address across a reconnect", async () => {
+    let asked = 0
+    const client = {
+      request: async (_op: string, args: { port: number; own: boolean }) => {
+        expect(args).toEqual({ port: 3430, own: true })
+        return { port: 3430, origin: "http://mac.local:27800", ticket: `t${++asked}`, asked }
+      },
+    } as unknown as BridgeClient
+    const first = await requestProxyGrant(client, 3430, false)
+    expect(readyProxyGrant(3430)).toBe(first)
+    const next = await requestProxyGrant(client, 3430, false, { refresh: true })
+    const at = (grant: typeof first) => buildProxyFrameUrl(grant, "http://localhost:3430/a?b=1#c")
+    expect(at(first)).toBe("http://mac.local:27800/a?b=1#c")
+    expect(at(next)).toBe(at(first))
   })
 
   test("watchProxyReconnect preserves cached grants while open and invalidates only after an actual reconnect", async () => {
@@ -73,11 +87,11 @@ describe("local-proxy-client helpers", () => {
 
     watchProxyReconnect(client)
     const first = await requestProxyGrant(client, 3430, false)
-    expect(cachedProxyGrant(3430)?.grant).toBe(first.grant)
+    expect(cachedProxyGrant(3430)).toBe(first)
     const epochBefore = proxyGrantEpoch.get()
 
     watchProxyReconnect(client)
-    expect(cachedProxyGrant(3430)?.grant).toBe(first.grant)
+    expect(cachedProxyGrant(3430)).toBe(first)
     expect(proxyGrantEpoch.get()).toBe(epochBefore)
 
     conn.set({ state: "retrying", hello: null, failures: 1 })

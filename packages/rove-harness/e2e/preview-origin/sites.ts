@@ -1,0 +1,105 @@
+import { mkdir, writeFile } from "node:fs/promises"
+import { networkInterfaces } from "node:os"
+import { join, resolve } from "node:path"
+import { freePort } from "../tour/shoot.ts"
+
+const VITE = resolve(import.meta.dirname, "../../../rove-web/node_modules/.bin/vite")
+
+export const lanAddress = (): string | undefined =>
+  Object.values(networkInterfaces())
+    .flat()
+    .find((a) => a?.family === "IPv4" && !a.internal)?.address
+
+const page = (body: string) =>
+  new Response(`<!doctype html><meta charset="utf-8"><title>dev</title>${body}`, {
+    headers: { "Content-Type": "text/html" },
+  })
+
+export function plainSite(secret: string) {
+  const hits: string[] = []
+  const server = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(req, srv) {
+      const { pathname, search } = new URL(req.url)
+      hits.push(`${req.headers.get("upgrade") ? "WS" : req.method} ${pathname}${search}`)
+      if (srv.upgrade(req)) return undefined
+      if (pathname === "/data.json") return Response.json({ secret })
+      return page(`<p id="secret">${secret}</p><button id="pop" onclick="window.pop=window.open('/popup')">open</button>`)
+    },
+    websocket: { message: (ws, said) => void ws.send(`${secret}:${said}`) },
+  })
+  return { port: server.port as number, hits, stop: () => server.stop(true) }
+}
+
+export function strangerSite() {
+  const heard: string[] = []
+  const server = Bun.serve({
+    port: 0,
+    hostname: "0.0.0.0",
+    async fetch(req) {
+      const url = new URL(req.url)
+      if (req.method === "POST") {
+        heard.push(await req.text())
+        return new Response("")
+      }
+      const policy = url.searchParams.get("policy") ?? ""
+      return page(
+        `<script>addEventListener("message",e=>fetch("/heard",{method:"POST",body:JSON.stringify(e.data)}))</script><iframe id="stolen" referrerpolicy="${policy}" src="${url.searchParams.get("frame")}"></iframe>`,
+      )
+    },
+  })
+  return { port: server.port as number, heard, stop: () => server.stop(true) }
+}
+
+export async function viteSite(root: string) {
+  const dir = join(root, "vite-app")
+  await mkdir(join(dir, "src"), { recursive: true })
+  const write = (path: string, text: string) => writeFile(join(dir, path), text)
+  await write("package.json", '{"name":"vite-app","private":true,"type":"module"}')
+  await write("index.html", '<!doctype html><p id="word"></p><p id="who"></p><script type="module" src="/src/main.js"></script>')
+  await write("src/word.js", 'export const word = "first"\n')
+  await write("src/look.css", "#word { color: rgb(1, 2, 3) }\n")
+  await write(
+    "src/main.js",
+    `import "./look.css"
+import { word } from "./word.js"
+const show = (w) => { document.querySelector("#word").textContent = w }
+show(word)
+window.born = Math.random()
+if (import.meta.hot) import.meta.hot.accept("./word.js", (next) => show(next.word))
+window.whoami = () => fetch("/api/me").then((r) => r.text()).then((t) => { document.querySelector("#who").textContent = t; return t })
+window.login = () => fetch("/api/login", { method: "POST" }).then(window.whoami)
+window.whoami()
+`,
+  )
+  await write(
+    "vite.config.js",
+    `export default { plugins: [{ name: "login", configureServer(server) {
+  server.middlewares.use((req, res, next) => {
+    if (req.url === "/api/login" && req.method === "POST") {
+      res.setHeader("Set-Cookie", ["session=ok; HttpOnly; Path=/", "theme=dark; Path=/"])
+      return res.end("in")
+    }
+    if (req.url === "/api/me") return res.end(/session=ok/.test(req.headers.cookie ?? "") ? "owner" : "nobody")
+    next()
+  })
+} }] }
+`,
+  )
+  const port = await freePort()
+  const proc = Bun.spawn([VITE, "--port", String(port), "--strictPort", "--host", "127.0.0.1"], {
+    cwd: dir,
+    stdout: "ignore",
+    stderr: "inherit",
+  })
+  for (let i = 0; i < 300; i++) {
+    const up = await fetch(`http://127.0.0.1:${port}/`).then(
+      (r) => r.ok,
+      () => false,
+    )
+    if (up) break
+    await Bun.sleep(100)
+  }
+  return { port, write, stop: () => proc.kill() }
+}
