@@ -1,23 +1,14 @@
-import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { openWebSite } from "./web-site.ts"
 
-const WEB = resolve(import.meta.dirname, "../../rove-web")
 const BOT = "B-MOMO"
 const OTHER_BOT = "B-ALFRED"
 const SESSION = "T-WORK"
 const UNTOUCHED = "T-IDLE"
 const WIDE = { width: 1600, height: 900 }
 
-const server = Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-const decoder = new TextDecoder()
-let origin = ""
-let seen = ""
-for await (const chunk of server.stdout) {
-  seen += Bun.stripANSI(decoder.decode(chunk))
-  origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-  if (origin) break
-}
-if (!origin) throw new Error(`vite did not start:\n${seen}`)
+const site = await openWebSite(process.env.ROVE_PANEL_WIDTH_URL)
+const origin = site.origin
 
 const failures: string[] = []
 const expect = (what: string, got: number, want: number) => {
@@ -272,8 +263,7 @@ try {
   failures.push(err instanceof Error ? (err.message.split("\n")[0] ?? "") : String(err))
 } finally {
   await browser.close()
-  server.kill()
-  await server.exited
+  site.close()
 }
 if (failures.length > 0) {
   console.error(`${failures.length} failed:\n${failures.map((f) => `  ${f}`).join("\n")}`)

@@ -16,6 +16,7 @@ import {
 } from './pre-pr.mjs'
 import { ALWAYS, badBranchName, badCommitSubjects, prBodyWords, unjustifiedBumps } from './pre-pr-checks.mjs'
 import { deadRefs, hobbles } from './agent-text-gate.mjs'
+import { addWebWalks, createPool } from './pre-pr-suites.mjs'
 import { pickDistro, toWslPath, wslScript } from './pre-pr-wsl.mjs'
 
 const manifests = {
@@ -203,4 +204,21 @@ test('an added minor or major changeset needs a bump line in the PR body', () =>
   assert.equal(unjustifiedBumps(['.changeset/a.md'], read, 'What changed').length, 1)
   assert.deepEqual(unjustifiedBumps(['.changeset/a.md'], read, 'x\nbump: minor — owner asked for a feature release'), [])
   assert.deepEqual(unjustifiedBumps(['.changeset/a.md'], () => '---\n"@sma1lboy/rove": patch\n---\n', null), [])
+})
+
+test('the browser walks wait for one web build and all open that one; a failed build runs none of them', async () => {
+  for (const buildOk of [true, false]) {
+    const ran = []
+    const pool = createPool(4)
+    const job = (name, commands) => async () => {
+      ran.push(...commands.map(({ args, env }) => [args[0], env?.ROVE_WEB_SITE_DIR ?? args[1]]))
+      return buildOk
+    }
+    const bun = (args, cwd, env) => ({ args, cwd, env })
+    const touched = ['packages/rove-web/src/shell/workspace-view.tsx']
+    addWebWalks({ touched, job, bun, harness: '/h', site: '/run/site', add: pool.add })
+    await pool.drain()
+    const walks = ['e2e/web-align.ts', 'e2e/web-bot-return.ts', 'e2e/web-phone-tabs.ts']
+    assert.deepEqual(ran, ['e2e/web-site.ts', ...(buildOk ? walks : [])].map((file) => [file, '/run/site']))
+  }
 })

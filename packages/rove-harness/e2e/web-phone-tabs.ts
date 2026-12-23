@@ -1,26 +1,13 @@
-import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
 import { backSwipe } from "./web-back-swipe.ts"
 import { chatTaps } from "./web-phone-taps.ts"
+import { openWebSite } from "./web-site.ts"
 
-const WEB = resolve(import.meta.dirname, "../../rove-web")
 const STEP_MS = 10_000
 const DRAFT = "Retry failed charges with exponential backoff"
 
-const server = process.env.ROVE_PHONE_TABS_URL
-  ? null
-  : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = process.env.ROVE_PHONE_TABS_URL ?? ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
+const site = await openWebSite(process.env.ROVE_PHONE_TABS_URL)
+const origin = site.origin
 
 const failures: string[] = []
 const check = (ok: boolean, what: string) => {
@@ -361,7 +348,7 @@ try {
   await wide.close()
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }
 if (failures.length) {
   console.error(failures.join("\n"))

@@ -1,28 +1,9 @@
-import { resolve } from "node:path"
 import { type Locator, type Page, chromium, expect } from "@playwright/test"
 import { typedLineShows, unsaved } from "./web-overlays-typing.ts"
+import { openWebSite } from "./web-site.ts"
 
-
-const WEB = resolve(import.meta.dirname, "../../rove-web")
-const server = process.env.ROVE_OVERLAYS_URL
-  ? null
-  : Bun.spawn(["bunx", "vite", "dev", "--port", "5531"], {
-      cwd: WEB,
-      env: { ...process.env, ROVE_BRIDGE_URL: "ws://127.0.0.1:9" },
-      stdout: "pipe",
-      stderr: "ignore",
-    })
-let origin = process.env.ROVE_OVERLAYS_URL ?? ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout as unknown as AsyncIterable<Uint8Array>) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
+const site = await openWebSite(process.env.ROVE_OVERLAYS_URL)
+const origin = site.origin
 
 const step = (name: string) => console.log(`ok  ${name}`)
 const focusedText = (page: Page) => page.evaluate(() => document.activeElement?.textContent?.trim() ?? "")
@@ -478,5 +459,5 @@ try {
   expect(errors).toEqual([])
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }

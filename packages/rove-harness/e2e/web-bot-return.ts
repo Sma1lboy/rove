@@ -1,26 +1,13 @@
-import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { openWebSite } from "./web-site.ts"
 
-const WEB = resolve(import.meta.dirname, "../../rove-web")
 const STEP_MS = 10_000
 const GROUP = "Release planning"
 const GROUP_DRAFT = "half-written to the group"
 const BOT_DRAFT = "half-written to Yuzu"
 
-const server = process.env.ROVE_BOT_RETURN_URL
-  ? null
-  : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = process.env.ROVE_BOT_RETURN_URL ?? ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
+const site = await openWebSite(process.env.ROVE_BOT_RETURN_URL)
+const origin = site.origin
 
 const failures: string[] = []
 const shots = process.env.ROVE_BOT_RETURN_SHOTS
@@ -375,7 +362,7 @@ try {
   await wide.close()
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }
 if (failures.length) {
   console.error(failures.join("\n"))

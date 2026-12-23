@@ -1,4 +1,3 @@
-import { resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
 import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
@@ -9,24 +8,12 @@ import { groupFollow } from "./web-group-follow.ts"
 import { groupOutbox } from "./web-group-outbox.ts"
 import { groupPhone } from "./web-group-phone.ts"
 import { messageCopy } from "./web-message-copy.ts"
+import { openWebSite } from "./web-site.ts"
 
-const WEB = resolve(import.meta.dirname, "../../rove-web")
 const STEP_MS = 10_000
 
-const server = process.env.ROVE_CHAT_OPEN_URL
-  ? null
-  : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = process.env.ROVE_CHAT_OPEN_URL ?? ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
+const site = await openWebSite(process.env.ROVE_CHAT_OPEN_URL)
+const origin = site.origin
 
 const CHATS = [
   {
@@ -418,7 +405,7 @@ try {
   for (const width of [1440, 390]) failures.push(...(await botQuiet(browser, origin, width)))
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }
 if (failures.length) {
   console.error(failures.join("\n"))

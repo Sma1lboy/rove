@@ -120,11 +120,13 @@ export function buildHeavyJobs({ root, touched, manifests, job, bun, packageTest
   return jobs
 }
 
-export function webAlignJobs(touched, job, bun, harness) {
+export function addWebWalks({ touched, job, bun, harness, site, add }) {
   const jobs = []
+  const walks = []
   const chromium = bun(["x", "playwright", "install", "chromium"], harness)
+  const walk = (name, file) => job(name, [bun([file], harness, { ROVE_WEB_SITE_DIR: site })])
   if (touched.some((f) => f.startsWith("packages/rove-web/src/") || f.includes("e2e/web-align")))
-    jobs.push(job("web alignment", [chromium, bun(["e2e/web-align.ts"], harness)]))
+    walks.push(walk("web alignment", "e2e/web-align.ts"))
   if (
     touched.some((f) =>
       /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view)|e2e\/web-(chat-open|chat-quote|message-copy|bot-clear|group-)/.test(
@@ -132,7 +134,7 @@ export function webAlignJobs(touched, job, bun, harness) {
       ),
     )
   )
-    jobs.push(job("web chat open", [chromium, bun(["e2e/web-chat-open.ts"], harness)]))
+    walks.push(walk("web chat open", "e2e/web-chat-open.ts"))
   if (
     touched.some((f) =>
       /rove-web\/src\/(phone-return|layout|rail-view|rail-chrome|app\.tsx|bot-group|term-drafts|demo\/)|rove-web\/src\/(bots\/bot-phone|rail\/(rail-chrome|phone-return)|shell\/workspace-view)|rove-ui\/src\/phone|e2e\/web-bot-return/.test(
@@ -140,7 +142,7 @@ export function webAlignJobs(touched, job, bun, harness) {
       ),
     )
   )
-    jobs.push(job("web bot return", [chromium, bun(["e2e/web-bot-return.ts"], harness)]))
+    walks.push(walk("web bot return", "e2e/web-bot-return.ts"))
   if (
     touched.some((f) =>
       /rove-web\/src\/(app\.tsx|shell\/(phone-tabs|workspace-view|layout|nav-history|back-swipe)|ui\/(phone|composer)|rail\/rail-phone|inbox\/inbox-page|panels\/panel-layout|new-session\/|terminal\/composer\/term-key-row|demo\/)|rove-ui\/src\/(chat-composer|segmented|tabs|follow-viewport)\.|e2e\/web-(phone-tabs|phone-taps|back-swipe)/.test(
@@ -148,13 +150,13 @@ export function webAlignJobs(touched, job, bun, harness) {
       ),
     )
   )
-    jobs.push(job("web phone tabs", [chromium, bun(["e2e/web-phone-tabs.ts"], harness)]))
+    walks.push(walk("web phone tabs", "e2e/web-phone-tabs.ts"))
   if (
     touched.some((f) =>
       /rove-web\/src\/(gate-asks|term-composer|inbox-peek|bot-panel|demo\/)|e2e\/web-bot-asks/.test(f),
     )
   )
-    jobs.push(job("web bot asks", [chromium, bun(["e2e/web-bot-asks.ts"], harness)]))
+    walks.push(walk("web bot asks", "e2e/web-bot-asks.ts"))
   if (
     touched.some((f) =>
       /rove-ui\/src\/(dialog|pull-down|sheet|menu|select|popover|confirm-inline)|rove-web\/src\/(ui\/(dialogs|overlay|controls\/(dialogs|confirm-inline))|bots-dialog|bots\/(bot-engine-picker|bot-look|new\/)|inbox\/gate-asks|ui\/phone\/bot-new|kanban\/issue|new-session\/new-session-menus)|e2e\/web-overlays/.test(
@@ -162,9 +164,9 @@ export function webAlignJobs(touched, job, bun, harness) {
       ),
     )
   )
-    jobs.push(job("web overlays", [chromium, bun(["e2e/web-overlays.ts"], harness)]))
+    walks.push(walk("web overlays", "e2e/web-overlays.ts"))
   if (touched.some((f) => /rove-web\/src\/(rail\/rail-(view|archive|pick)|ui\/rail\.ts)|e2e\/web-rail-pick/.test(f)))
-    jobs.push(job("web rail pick", [chromium, bun(["e2e/web-rail-pick.ts"], harness)]))
+    walks.push(walk("web rail pick", "e2e/web-rail-pick.ts"))
   if (
     touched.some((f) =>
       /rove-web\/src\/(rail\/(rail-drag|rail-row|move-mode)|lib\/(drop-settle|drag-pointer)|settings\/settings-engines)|e2e\/web-rail-drag/.test(
@@ -172,7 +174,7 @@ export function webAlignJobs(touched, job, bun, harness) {
       ),
     )
   )
-    jobs.push(job("web rail drag", [chromium, bun(["e2e/web-rail-drag.ts"], harness)]))
+    walks.push(walk("web rail drag", "e2e/web-rail-drag.ts"))
   if (
     touched.some((f) =>
       /rove-web\/src\/(app\.tsx|panels\/(panel-(layout|model|state|storage)|side-panel)|browser\/use-native-browser)|rove-ui\/src\/resize-grip|e2e\/web-panel-width/.test(
@@ -180,7 +182,7 @@ export function webAlignJobs(touched, job, bun, harness) {
       ),
     )
   )
-    jobs.push(job("web panel width", [chromium, bun(["e2e/web-panel-width.ts"], harness)]))
+    walks.push(walk("web panel width", "e2e/web-panel-width.ts"))
   if (
     touched.some((f) =>
       /widget-(frame|sandbox|card)|frame-strangers|lib\/sandbox-frame|rove-bridge\/src\/transport\/web-static/.test(f),
@@ -195,5 +197,9 @@ export function webAlignJobs(touched, job, bun, harness) {
     )
   )
     jobs.push(job("artifact sandbox", [chromium, bun(["e2e/artifact-sandbox.ts"], harness)]))
-  return jobs
+  if (walks.length)
+    jobs.push(async () => {
+      if (await job("web build for the walks", [bun(["e2e/web-site.ts", site], harness)])()) for (const run of walks) add(run)
+    })
+  for (const run of jobs) add(run)
 }

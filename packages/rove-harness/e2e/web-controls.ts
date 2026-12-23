@@ -1,22 +1,8 @@
-import { resolve } from "node:path"
 import { chromium, expect } from "@playwright/test"
+import { openWebSite } from "./web-site.ts"
 
-const WEB = resolve(import.meta.dirname, "../../rove-web")
-
-const server = process.env.ROVE_CONTROLS_URL
-  ? null
-  : Bun.spawn(["bunx", "vite", "dev", "--port", "5532", "--strictPort"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = process.env.ROVE_CONTROLS_URL ?? ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
+const site = await openWebSite(process.env.ROVE_CONTROLS_URL)
+const origin = site.origin
 
 const browser = await chromium.launch()
 try {
@@ -103,5 +89,5 @@ try {
   console.log("controls ok")
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }

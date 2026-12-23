@@ -24,8 +24,9 @@ import {
   touchedAreas,
   untaggedChangesets,
 } from "./pre-pr-checks.mjs"
+import { setUpRunEnv } from "./pre-pr-env.mjs"
 import { buildRoveFastTestJob } from "./pre-pr-rove-tests.mjs"
-import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool, webAlignJobs } from "./pre-pr-suites.mjs"
+import { WINDOWS_HARNESS, addWebWalks, buildHeavyJobs, createPool, pool } from "./pre-pr-suites.mjs"
 import { runTypecheck } from "./pre-pr-typecheck.mjs"
 import { cacheSummary, watchPrePr } from "./pre-pr-watch.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
@@ -151,6 +152,7 @@ const SCRIPT_TESTS = [
   "scripts/pre-pr.test.mjs",
   "scripts/pre-pr-rove-tests.test.mjs",
   "scripts/pre-pr-cache.test.mjs",
+  "scripts/pre-pr-env.test.mjs",
   "scripts/pre-pr-typecheck.test.mjs",
   "scripts/web-ui-gate.test.mjs",
   "scripts/comment-gate.test.mjs",
@@ -352,6 +354,7 @@ async function main() {
   suiteWorkers = opts.jobs
   if (opts.watch) return watchPrePr(ROOT)
   LOGS = mkdtempSync(join(tmpdir(), "rove-pre-pr-"))
+  setUpRunEnv()
   const range = `origin/${opts.base}...HEAD`
   const typecheckArgs = rootScriptArgs("typecheck", ["run", "typecheck"])
   const typecheckCmd = bun(typecheckArgs)
@@ -444,7 +447,7 @@ async function main() {
     return errors.length === 0
   })
   if (!opts.quick) {
-    for (const j of webAlignJobs(touched, job, bun, HARNESS)) p.add(j)
+    addWebWalks({ touched, job, bun, harness: HARNESS, site: join(tmpdir(), "web-site"), add: p.add })
     if (touched.some((f) => /\.(tsx?|jsx?|mjs)$/.test(f))) {
       p.add(
         job("file-size-cap", [
