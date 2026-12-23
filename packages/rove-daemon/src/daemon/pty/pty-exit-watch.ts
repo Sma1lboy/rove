@@ -1,6 +1,6 @@
 import type { ModRuntime } from "../../mods/runtime.ts"
 import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
-import type { OpenTurns } from "../activity/open-turns.ts"
+import { type OpenTurns, exitedByUser } from "../activity/open-turns.ts"
 import { startFileWatchTrigger } from "../automations/file-watch-trigger.ts"
 import { defaultPtyExitsPath } from "../infra/paths.ts"
 import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
@@ -20,8 +20,8 @@ const KEY_RE = /^(.+?)::(.+)$/
 export interface PtyExitWatchOptions {
   readonly homeDir?: string
   readonly mods: () => Pick<ModRuntime, "handleUiReport"> | null
-  readonly activity?: Pick<DaemonActivityRegistry, "recordEngineDeath">
-  readonly inbox?: Pick<AttentionInboxStore, "recordEngineDeath">
+  readonly activity?: Pick<DaemonActivityRegistry, "recordEngineDeath" | "report">
+  readonly inbox?: Pick<AttentionInboxStore, "recordEngineDeath" | "record">
   readonly deliveries?: DeliveryDeps
   readonly turns?: Pick<OpenTurns, "died" | "close">
   readonly log?: (line: string) => void
@@ -58,7 +58,14 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
     const death = engineDeathOf(record)
     if (!death) {
       const [, quitTask, quitTab] = KEY_RE.exec(record.key) ?? []
-      if (quitTask && quitTab) void opts.turns?.close(ownerOf(quitTask, quitTab, finiteTime(record.at)), quitTab)
+      if (!quitTask || !quitTab) return
+      const quitAt = finiteTime(record.at)
+      const owner = ownerOf(quitTask, quitTab, quitAt)
+      registry?.report(owner, "turn-interrupted", undefined, quitTab, undefined, undefined, undefined, quitAt)
+      opts.inbox
+        ?.record(owner, "turn-interrupted", undefined, quitTab, quitAt)
+        .catch((err) => opts.log?.(`pty-exit inbox: ${String(err)}`))
+      void opts.turns?.close(owner, quitTab)
       return
     }
     const { taskId: keyTask, tabId, exit, at } = death
@@ -120,7 +127,7 @@ export function engineDeathOf(record: PtyExitRecord): {
 }
 
 function isEngineQuit(record: PtyExitRecord): boolean {
-  return record.layer === "engine" && record.code === null && record.signal === null
+  return exitedByUser(record) || (record.layer === "engine" && record.code === null && record.signal === null)
 }
 
 export function lastErrorLine(tail: readonly string[]): string | undefined {
