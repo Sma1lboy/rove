@@ -10,18 +10,27 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...actual, homedir: () => mocks.home }
 })
 
-import { ROVE_SKILL_VERSION, refreshOutdatedSkills } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
+import {
+  ROVE_SKILL_VERSION,
+  installSkillErrors,
+  refreshOutdatedSkills,
+} from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 
 let fx: ReturnType<typeof skillHomeFixture>
 beforeEach(() => {
   fx = skillHomeFixture(ROVE_SKILL_VERSION)
   mocks.home = fx.home
   stubUserHome(fx.home)
+  vi.stubEnv("ROVE_HOME_DIR", undefined)
 })
-afterEach(() => fx.cleanup())
+afterEach(() => {
+  vi.unstubAllEnvs()
+  fx.cleanup()
+})
 
 describe("refreshOutdatedSkills", () => {
-  it("updates outdated copies and leaves engines without one alone", () => {
+  it.each(["unset", "set to the default"])("updates outdated copies only, with ROVE_HOME_DIR %s", (how) => {
+    if (how !== "unset") vi.stubEnv("ROVE_HOME_DIR", `${fx.home}/`)
     mkdirSync(join(fx.home, ".claude"))
     const codex = fx.installAt(".codex/skills/rove", ROVE_SKILL_VERSION - 1)
     const results = refreshOutdatedSkills(fx.source)
@@ -38,6 +47,16 @@ describe("refreshOutdatedSkills", () => {
     refreshOutdatedSkills(fx.source)
     expect(lstatSync(link).isSymbolicLink()).toBe(true)
     expect(readFileSync(join(real, "SKILL.md"), "utf8")).toBe(fx.skillBody(ROVE_SKILL_VERSION))
+  })
+
+  it("leaves the user's copies alone when Rove runs on a state directory of its own, until they ask", () => {
+    const codex = fx.installAt(".codex/skills/rove", ROVE_SKILL_VERSION - 1)
+    const version = () => readFileSync(join(codex, "SKILL.md"), "utf8")
+    vi.stubEnv("ROVE_HOME_DIR", join(fx.home, "sandbox"))
+    expect(refreshOutdatedSkills(fx.source)).toEqual([])
+    expect(version()).toBe(fx.skillBody(ROVE_SKILL_VERSION - 1))
+    expect(installSkillErrors(fx.source)).toBeNull()
+    expect(version()).toBe(fx.skillBody(ROVE_SKILL_VERSION))
   })
 
   it("does nothing when every copy is current", () => {
