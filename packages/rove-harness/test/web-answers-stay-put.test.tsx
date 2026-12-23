@@ -2,6 +2,7 @@
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
+import { gateDraftKey } from "rove-web/src/inbox/inbox-peek.ts"
 import { InboxPeek } from "rove-web/src/inbox/inbox-peek.tsx"
 import { AppModel } from "rove-web/src/model.ts"
 import { TermComposer } from "rove-web/src/terminal/composer/term-composer.tsx"
@@ -30,7 +31,7 @@ let root: ReturnType<typeof createRoot> | undefined
 afterEach(async () => {
   await act(async () => root?.unmount())
   root = undefined
-  setDraft(draftKey("T1", "tab-1"), "")
+  for (const key of [draftKey("T1", "tab-1"), gateDraftKey("g-1"), gateDraftKey("g-2")]) setDraft(key, "")
   headlessLive.set({})
   outbox.set({})
   vi.restoreAllMocks()
@@ -60,13 +61,13 @@ test("a half-written answer stays with its question when that question is answer
   const show = (...gates: unknown[]) =>
     act(async () =>
       root?.render(
-        <InboxPeek model={model} taskId="T1" tabId={null} mode="gate" gates={gates as never} onOpenTab={() => {}} />,
+        <InboxPeek model={model} taskId="T1" tabId={null} mode="gate" gates={gates as never} onOpenTab={() => {}} onReplied={() => {}} />,
       ),
     )
-  const field = () => container.querySelector("input") as HTMLInputElement
+  const field = () => container.querySelector("form textarea, form input") as HTMLTextAreaElement | HTMLInputElement
   const type = (text: string) =>
     act(async () => {
-      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")?.set?.call(field(), text)
+      Object.getOwnPropertyDescriptor(Object.getPrototypeOf(field()), "value")?.set?.call(field(), text)
       field().dispatchEvent(new Event("input", { bubbles: true }))
     })
   const send = () =>
@@ -85,9 +86,13 @@ test("a half-written answer stays with its question when that question is answer
 
   await type("answer to two")
   await show(gate(1), gate(2))
+  expect(container.textContent).toContain("Question 1?")
+  expect(field().value).toBe("answer to one")
   await show(gate(2))
+  expect(field().value).toBe("answer to two")
   await send()
   expect(answers()).toEqual([{ gateId: "g-2", text: "answer to two" }])
+  expect(field().value).toBe("")
 })
 
 test("words waiting behind a turn return to the terminal's box when its engine dies, but notes from sessions do not", async () => {
