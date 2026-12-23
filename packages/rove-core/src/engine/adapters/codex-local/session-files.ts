@@ -32,8 +32,7 @@ export const defaultHistoryDeps: HistoryDeps = {
 const UUID_AT_END = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i
 const FULL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const IO_CONCURRENCY = 8
-// A change within one tick of the file system clock leaves the stamp as it was; the coarsest (FAT) is 2 s.
-const STAMP_TICK_MS = 2000
+const COARSEST_STAMP_TICK_MS = 2000
 
 function sameStamp(a: FileStamp, b: FileStamp): boolean {
   return a.mtimeMs === b.mtimeMs && a.size === b.size && a.ctimeMs === b.ctimeMs && a.ino === b.ino && a.dev === b.dev
@@ -90,7 +89,7 @@ class RolloutCatalog {
       return []
     }
     if (hit?.settled && sameStamp(hit.stamp, stamp)) return hit.names
-    const settled = stamp.ctimeMs !== undefined && Date.now() - stamp.ctimeMs > STAMP_TICK_MS
+    const settled = stamp.ctimeMs !== undefined && Date.now() - stamp.ctimeMs > COARSEST_STAMP_TICK_MS
     let names: string[]
     try {
       names = (await this.deps.readdir(dir)).sort().reverse()
