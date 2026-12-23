@@ -215,6 +215,28 @@ test("a fork's message returns after a reload, and only for its own session", as
   expect(field().value).toBe("try the other way")
 })
 
+test("a file that fails to upload after Send stops the message instead of going missing", async () => {
+  const model = start()
+  let fail = () => {}
+  const answer = vi.mocked(model.client.request).getMockImplementation() as (op: string) => Promise<unknown>
+  vi.mocked(model.client.request).mockImplementation(((op: string) =>
+    op === "attachment.put" ? new Promise((_, reject) => (fail = () => reject(new Error("disk full")))) : answer(op)) as never)
+  openNewSessionFrom({ forkOf: "T1" })
+  await show(<ForkComposer model={model} taskId="T1" seed={newSession.get() as never} />)
+  await type("match this")
+  const form = document.querySelector("form") as HTMLFormElement
+  const file = new File(["x"], "shot.txt")
+  await act(async () => {
+    form.dispatchEvent(Object.assign(new Event("drop", { bubbles: true }), { dataTransfer: { files: [file] } }))
+  })
+  await vi.waitFor(() => expect(model.client.request).toHaveBeenCalledWith("attachment.put", expect.anything()))
+  await act(async () => form.requestSubmit())
+  await act(async () => fail())
+  await vi.waitFor(() => expect(document.body.textContent).toContain("disk full"))
+  expect(vi.mocked(model.client.request).mock.calls.map(([op]) => op)).not.toContain("tab.forkTask")
+  expect(field().value).toBe("match this")
+})
+
 test("feedback stays until it is filed", async () => {
   const model = start()
   await show(<FeedbackSection model={model} />)

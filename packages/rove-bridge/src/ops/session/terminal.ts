@@ -51,7 +51,7 @@ import {
   text,
 } from "../args.ts"
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"
-import { taskOpDeps } from "../tasks/tasks-shared.ts"
+import { promptOn, taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
 
 const MAX_ATTEMPTS = 5
@@ -295,7 +295,7 @@ async function sendByVerb(a: Args, prompt: string, api: BridgeApi) {
 
 export async function runTabSend(a: Args, ctx: OpContext) {
   const id = taskId(a)
-  const prompt = text(a, "prompt", PROMPT_MAX)
+  const typed = text(a, "prompt", PROMPT_MAX)
   const once = typeof a.once === "string" && a.once !== "" ? a.once : undefined
   const before = once === undefined ? null : claimSend("bridge", once)
   const tab = once !== undefined && a.tabId != null && !ctx.api.machineOf?.(id) ? tabId(a) : null
@@ -312,6 +312,8 @@ export async function runTabSend(a: Args, ctx: OpContext) {
   try {
     const bot = listBots().find((row) => row.taskId === id)
     if (bot) refreshBotFiles(bot)
+    const machine = ctx.api.machineOf?.(id)
+    const prompt = machine === undefined ? typed : await promptOn(machine, typed, (path) => !taskOpDeps.isHere(path))
     const direct = step
       ? null
       : await sendDirect(a, prompt, bot !== undefined, ctx, () => {

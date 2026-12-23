@@ -76,8 +76,11 @@ describe("api.invoke across machines", () => {
     writeFileSync(local, bytes)
     const narwhal = listMachines().find((m) => m.alias === "narwhal")
     const there = await sendFileToMachine(narwhal as NonNullable<typeof narwhal>, local)
-    expect(there).toBe(join(machineHome as string, ".rove", "attachments", "attach-20261005-deadbeef-shot.png"))
+    expect(dirname(there)).toBe(join(machineHome as string, ".rove", "attachments"))
+    expect(there).toMatch(/attach-20261005-[0-9a-f]{8}-shot\.png$/)
     expect(readFileSync(there).equals(bytes)).toBe(true)
+    const again = await sendFileToMachine(narwhal as NonNullable<typeof narwhal>, local)
+    expect(readFileSync(again).equals(bytes)).toBe(true)
   })
 
   it("runs a verb aimed at another machine's task on that machine", async () => {
