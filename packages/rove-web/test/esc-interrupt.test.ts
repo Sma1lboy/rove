@@ -69,6 +69,13 @@ describe("a terminal that is ready late", () => {
     expect(terminalMayFocus(shown("IFRAME", [".side-panel"]))).toBe(false)
   })
 
+  test("leaves a link reached by keyboard in the side panel alone: Enter would go to the agent", () => {
+    const link = [".side-panel", ".side-panel :focus-visible"]
+    expect(terminalMayFocus(shown("A", link), idle)).toBe(false)
+    expect(terminalMayFocus(shown("A", link, false, 0), idle)).toBe(true)
+    expect(terminalMayFocus(shown("A", [".side-panel"]), idle)).toBe(true)
+  })
+
   const idle = () => false
   test("takes the keyboard from nothing, a button, a terminal and a field that went out of sight", () => {
     expect(terminalMayFocus(null, idle)).toBe(true)

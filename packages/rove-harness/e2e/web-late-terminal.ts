@@ -207,6 +207,17 @@ try {
     await page.locator(`[data-rail-body] [data-row='${other}']`).click()
     check("selected text: the next session's terminal still gets the keyboard", await inTerminal(page))
   }, "file:read.md")
+  await writeFile(join(dir, "links.md"), "# Plan\n\nSee [the reading list](read.md).\n")
+  await play("link reached by keyboard", WIDE, "", async ({ page, start }) => {
+    const link = page.locator(".side-panel").getByRole("link", { name: "the reading list" }).filter({ visible: true })
+    await link.waitFor()
+    await page.keyboard.press("Tab")
+    await link.focus()
+    await start()
+    check("link reached by keyboard: it keeps the focus", await link.evaluate((el) => el === document.activeElement))
+    await page.keyboard.press("Enter")
+    check("link reached by keyboard: Enter opens it", await until(async () => (await passage(page).count()) > 0, 5_000))
+  }, "file:links.md")
   await play("split with text selected", WIDE, "", async ({ page, start }) => {
     await start()
     await drag(page)

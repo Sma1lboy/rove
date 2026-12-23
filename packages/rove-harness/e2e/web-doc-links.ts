@@ -35,6 +35,7 @@ const inDocument = (phone: boolean) => async (context: BrowserContext) => {
   say("a relative link opens the other document, with its History", (await page.getByRole("radio", { name: "History" }).filter({ visible: true }).count()) === 1)
   await page.close()
   const other = await fresh()
+  await other.keyboard.press("Tab")
   await link(other, "the limiter").focus()
   await other.keyboard.press("Enter")
   say("a full path opens that file, from the keyboard too", await shows(other, "LIMIT = 20"))
