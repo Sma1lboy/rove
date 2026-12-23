@@ -1,5 +1,6 @@
 import { type CyclePaneId, nextFocusedPane } from "@sma1lboy/rove-client/keys/keybinding-gates.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { focusIsLoose } from "../lib/focus-trap.ts"
 import { TERMINAL_INPUT } from "../terminal/xterm/term-focus.ts"
 import { dialog, menu, newSession, page } from "../ui.ts"
 
@@ -41,14 +42,7 @@ export function scheduleWorkspaceFocus(): void {
   if (typeof window === "undefined" || isTouch()) return
   window.requestAnimationFrame(() => {
     if (dialog.get() !== null || menu.get() !== null || page.get() !== null || newSession.get() !== null) return
-    const active = document.activeElement
-    const loose =
-      !active ||
-      active === document.body ||
-      active === document.documentElement ||
-      active.closest(".overlay.is-leaving, dialog") !== null
-    if (!loose) return
-    focusActiveWorkspace()
+    if (focusIsLoose()) focusActiveWorkspace()
   })
 }
 

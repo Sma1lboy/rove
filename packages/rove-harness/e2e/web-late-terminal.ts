@@ -256,6 +256,71 @@ try {
     await scene.page.keyboard.type("typedhere")
     check("terminal: what is typed then goes to the agent", await scene.agentGot("typedhere", 8_000))
   })
+  const thereAndBack = async (page: Page) => {
+    for (const look of [PHONE, WIDE, PHONE, WIDE]) {
+      await page.setViewportSize(look.viewport as { width: number; height: number })
+      await page.waitForTimeout(700)
+    }
+  }
+  const inDialog = (page: Page) => page.evaluate(() => Boolean(document.activeElement?.closest("dialog")))
+  const askName = async ({ page, start }: Scene) => {
+    await start()
+    await page.locator("[data-stream]").filter({ visible: true }).first().click()
+    check("a dialog: the terminal has the keyboard before it", await inTerminal(page))
+    await page.keyboard.press("F2")
+    const name = page.locator("dialog input").filter({ visible: true })
+    await name.waitFor()
+    return name
+  }
+  const closes = async (page: Page, what: string) => {
+    await page.keyboard.press("Escape")
+    const discard = page.locator("[data-discard-ask]").getByRole("button").last()
+    if (await until(() => discard.isVisible(), 500)) await discard.click()
+    check(`${what}: Escape closes it`, await until(async () => (await page.locator("dialog[open]").count()) === 0, 3_000))
+  }
+  await play("dialog while the window changes width", WIDE, await file("width.txt"), async (scene) => {
+    const { page, agentGot } = scene
+    const name = await askName(scene)
+    await thereAndBack(page)
+    await page.keyboard.type("zbehind")
+    check("dialog while the window changes width: what is typed is in it", (await name.inputValue()).includes("zbehind"), await name.inputValue())
+    await page.locator("dialog button").filter({ visible: true }).last().focus()
+    await thereAndBack(page)
+    check("dialog while the window changes width: a button in it keeps the keyboard", await inDialog(page))
+    await page.keyboard.type("zbehind")
+    await closes(page, "dialog while the window changes width")
+    check("dialog while the window changes width: none is in the agent's prompt", !(await agentGot("zbehind")))
+    check("dialog while the window changes width: then the terminal has the keyboard", await inTerminal(page))
+    await page.keyboard.type("zafter")
+    check("dialog while the window changes width: and goes on typing", await agentGot("zafter", 8_000))
+  })
+  await play("something behind a dialog asks for the keyboard", WIDE, await file("behind.txt"), async (scene) => {
+    const { page } = scene
+    const name = await askName(scene)
+    for (const behind of [".rail", "[data-stream] textarea", ".side-panel .cm-content"]) {
+      await page.locator(behind).first().evaluate((el) => (el as HTMLElement).focus())
+      check(`behind a dialog, ${behind} does not keep the keyboard`, await until(() => inDialog(page), 1_000))
+    }
+    await page.keyboard.type("zback")
+    check("behind a dialog: typing goes on in the same field", (await name.inputValue()).includes("zback"), await name.inputValue())
+  })
+  await play("menu while the window changes width", WIDE, await file("menu.txt"), async ({ page, start, agentGot }) => {
+    await start()
+    await page.locator("[data-stream]").filter({ visible: true }).first().click()
+    await inTerminal(page)
+    await page.locator(`[data-rail-body] [data-row='${task}']`).click({ button: "right" })
+    const menu = page.locator("[role=menu]").filter({ visible: true })
+    await menu.first().waitFor()
+    await page.setViewportSize(PHONE.viewport as { width: number; height: number })
+    check("menu while the window changes width: it is a sheet on a phone", await until(async () => (await page.locator("dialog[aria-modal=true]").count()) > 0, 3_000))
+    await page.setViewportSize(WIDE.viewport as { width: number; height: number })
+    await page.waitForTimeout(700)
+    await page.keyboard.press("Escape")
+    check("menu while the window changes width: Escape closes it", await until(async () => (await menu.count()) === 0, 3_000))
+    check("menu while the window changes width: then the terminal has the keyboard", await inTerminal(page))
+    await page.keyboard.type("zmenu")
+    check("menu while the window changes width: and goes on typing", await agentGot("zmenu", 8_000))
+  })
   await play("next session", WIDE, await file("next.txt"), async ({ page, start }) => {
     await start()
     await page.locator("[data-text-editor] .cm-content").filter({ visible: true }).click()

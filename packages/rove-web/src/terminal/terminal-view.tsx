@@ -3,9 +3,10 @@ import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { macHost } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { terminalMayFocus } from "../keys/esc-interrupt.ts"
+import { giveTerminalFocus, terminalMayFocus } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import { useEveryRow } from "../lib/every-row.ts"
+import { covered } from "../lib/focus-trap.ts"
 import { useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { exitIsReset } from "../sessions/reset-guard.ts"
@@ -124,7 +125,8 @@ function WebTerminal(props: TerminalViewProps) {
             latest.current.focused !== false &&
             latest.current.shown !== false &&
             !quietNow.current &&
-            terminalMayFocus(),
+            terminalMayFocus() &&
+            !covered(),
         },
         {
           setNotice,
@@ -233,13 +235,12 @@ function WebTerminal(props: TerminalViewProps) {
     if (!handle) return
     const fresh = arrived.current !== handle
     arrived.current = handle
-    if (shouldFocus) {
-      if (fresh && !terminalMayFocus()) return
-      if (document.activeElement !== handle.term.textarea) handle.term.focus()
-    } else if (props.shown === false && document.activeElement === handle.term.textarea) {
-      handle.term.blur()
-    }
-  }, [shouldFocus, props.shown, handle])
+    if (shouldFocus)
+      return giveTerminalFocus(streamKey(taskId, tabId, leafId), fresh, () => {
+        if (document.activeElement !== handle.term.textarea) handle.term.focus()
+      })
+    if (props.shown === false && document.activeElement === handle.term.textarea) handle.term.blur()
+  }, [shouldFocus, props.shown, handle, taskId, tabId, leafId])
 
   const ownSession = !leafId || leafId === "leaf-1"
   const [answered, setAnswered] = useState<number | null>(null)
@@ -254,7 +255,7 @@ function WebTerminal(props: TerminalViewProps) {
     try {
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
       await Promise.all([mounted.reattach(), props.model.refreshTabsNow(taskId)])
-      if (terminalMayFocus()) mounted.term.focus()
+      giveTerminalFocus(streamKey(taskId, tabId, leafId), true, () => mounted.term.focus())
       setAnswered(props.engineExit?.since ?? null)
       setRevive({ busy: false, error: null })
     } catch (err) {
