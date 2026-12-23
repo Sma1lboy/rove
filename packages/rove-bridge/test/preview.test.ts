@@ -336,6 +336,26 @@ describe("a preview that has to share Rove's address", () => {
     expect(a.asked.length).toBe(before)
   })
 
+  test("a dev server is told only of its own pages as the referrer", async () => {
+    const { http, localProxy, basePath } = await shared()
+    const heard: (string | null)[] = []
+    const dev = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch(req) {
+        heard.push(req.headers.get("referer"))
+        return new Response("ok")
+      },
+    })
+    cleanup.push(() => void dev.stop(true))
+    const own = localProxy.grant(OWNER, dev.port as number).basePath
+    for (const path of [`${own}main.js?v=1`, `${basePath}main.js`, "/?task=one"]) {
+      const res = await fetch(`${http}${own}x`, { headers: { Origin: "null", Referer: `${http}${path}` } })
+      expect(res.status).toBe(200)
+    }
+    expect(heard).toEqual([`http://localhost:${dev.port}/main.js?v=1`, null, null])
+  })
+
   test("its grant opens one port only and stops at once when the credential is revoked", async () => {
     const { a, b, http, localProxy, basePath } = await shared()
     for (const path of [`//localhost:${b.port}/`, `http://localhost:${b.port}/`, "../../__port/x/", "%2e%2e/"])
@@ -358,4 +378,32 @@ describe("a preview that has to share Rove's address", () => {
     expect((await fetch(`${http}${basePath}`)).status).toBe(401)
     expect(a.asked.length).toBe(before)
   })
+})
+
+test("a previewed page's service worker script is not served, and no answer widens a worker's reach", async () => {
+  const asked: string[] = []
+  const dev = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch(req) {
+      asked.push(new URL(req.url).pathname)
+      return new Response("", { headers: { "Content-Type": "text/javascript", "Service-Worker-Allowed": "/" } })
+    },
+  })
+  cleanup.push(() => void dev.stop(true))
+  const { enter, localProxy, bridge } = await rove()
+  const { origin, pass } = await enter(dev.port as number)
+  const { basePath } = localProxy.grant(OWNER, dev.port as number)
+  const underRove = `${bridge.url.replace("ws:", "http:").replace(/\/$/, "")}${basePath}`
+  for (const [at, headers] of [
+    [`${origin}/`, { Cookie: pass, Referer: `${origin}/` }],
+    [underRove, { Origin: "null" }],
+  ] as const) {
+    const script = await fetch(`${at}worker.js`, { headers: { ...headers, "Service-Worker": "script" } })
+    expect(script.status, at).toBe(403)
+    const plain = await fetch(`${at}main.js`, { headers })
+    expect(plain.status, at).toBe(200)
+    expect(plain.headers.get("service-worker-allowed"), at).toBeNull()
+  }
+  expect(asked).toEqual(["/main.js", "/main.js"])
 })

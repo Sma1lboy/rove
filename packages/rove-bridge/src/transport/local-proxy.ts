@@ -53,6 +53,7 @@ const STRIPPED_RES_HEADERS = new Set([
   "content-security-policy",
   "content-security-policy-report-only",
   "referrer-policy",
+  "service-worker-allowed",
   "clear-site-data",
 ])
 
@@ -297,6 +298,12 @@ export class LocalPortProxy {
   }
 
   async handleHttp(req: Request, target: HttpTarget, opts: { readonly relayed: boolean }): Promise<Response> {
+    if (req.headers.has("service-worker")) {
+      return new Response("a preview cannot register a service worker\n", {
+        status: 403,
+        headers: { "Cache-Control": "no-store" },
+      })
+    }
     const sealed = "grant" in target && !opts.relayed
     const preflight = sealed ? sealedPreflight(req) : null
     if (preflight) return preflight
