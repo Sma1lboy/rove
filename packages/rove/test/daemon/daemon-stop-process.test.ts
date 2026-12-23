@@ -186,3 +186,24 @@ it("ends a frozen PTY host that no longer answers", async () => {
   expect(result).toEqual({ pid: host.child.pid, method: "sigkill" })
   expect(isProcessAlive(host.child.pid as number)).toBe(false)
 }, 60_000)
+
+it("comes back after a crash when the old pid belongs to something else, with one daemon if two start at once", async () => {
+  const crashed = await boot()
+  crashed.child.kill("SIGKILL")
+  await crashed.exited
+  const unrelated = spawn("sleep", ["60"], { stdio: "ignore" })
+  children.push(unrelated)
+  await writeFile(join(home, ".rove", "daemon.owner"), `${unrelated.pid}:${socketPath}\n`)
+  await writeFile(join(home, ".rove", "daemon.pid"), `${unrelated.pid}\n`)
+
+  const starts = [run("daemon", "start"), run("daemon", "start")]
+  const loser = await Promise.race(starts.map((start) => start.exited.then(() => start)))
+  const winner = starts.find((start) => start !== loser) as (typeof starts)[number]
+  await vi.waitFor(() => expect(winner.output()).toContain("listening on"), { timeout: 30_000, interval: 50 })
+
+  expect(loser.child.exitCode).toBe(1)
+  expect(loser.output()).not.toContain("listening on")
+  expect(winner.child.exitCode).toBeNull()
+  expect(isProcessAlive(unrelated.pid as number)).toBe(true)
+  expect(await readFile(join(home, ".rove", "daemon.owner"), "utf8")).toBe(`${winner.child.pid}:${socketPath}\n`)
+}, 60_000)

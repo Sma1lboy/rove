@@ -1,4 +1,5 @@
-import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
+import { type ChildProcess, spawn } from "node:child_process"
+import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { daemonHomeOwnerPath, parseHomeOwnerClaim } from "@sma1lboy/rove-daemon/daemon/infra/home-lease.ts"
@@ -10,11 +11,13 @@ const absent = async () => "absent" as const
 describe("daemon home lease", () => {
   let home: string
   const claims: Array<Awaited<ReturnType<typeof acquireHomeClaim>>> = []
+  const children: ChildProcess[] = []
   beforeEach(async () => {
     home = await mkdtemp(join(tmpdir(), "rove-owner-"))
     await mkdir(join(home, ".rove"))
   })
   afterEach(async () => {
+    for (const child of children.splice(0)) child.kill("SIGKILL")
     await Promise.allSettled(claims.splice(0).map((claim) => claim.release()))
     await rm(home, { recursive: true, force: true })
   })
@@ -54,9 +57,36 @@ describe("daemon home lease", () => {
     await expect(acquire(home, "new.sock")).resolves.toBeDefined()
   })
 
-  it("refuses an old owner with a live PID even if its socket disappeared", async () => {
-    await writeFile(daemonHomeOwnerPath(home), `${process.pid}:old.sock\n`)
+  const record = async (args: string[], ageMs = 0) => {
+    const child = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", ...args], { stdio: "ignore" })
+    children.push(child)
+    await writeFile(daemonHomeOwnerPath(home), `${child.pid}:old.sock\n`)
+    const written = new Date(Date.now() - ageMs)
+    await utimes(daemonHomeOwnerPath(home), written, written)
+  }
+
+  it("refuses an old owner that still runs even if its socket disappeared", async () => {
+    await record(["daemon", "start"])
     await expect(acquire(home, "new.sock")).rejects.toThrow("old.sock")
+  })
+
+  it.each([
+    ["an unrelated program", ["unrelated"], 0],
+    ["a daemon that started after the record was written", ["daemon", "start"], 60_000],
+  ])("starts when the recorded PID now belongs to %s", async (_, args, ageMs) => {
+    await record(args, ageMs)
+    await expect(acquire(home, "new.sock")).resolves.toBeDefined()
+  })
+
+  it("refuses a live PID it cannot look up", async () => {
+    await record(["unrelated"])
+    const path = process.env.PATH
+    process.env.PATH = home
+    try {
+      await expect(acquire(home, "new.sock")).rejects.toThrow("old.sock")
+    } finally {
+      process.env.PATH = path
+    }
   })
 
   it("replaces a dead legacy owner only after checking both socket paths", async () => {

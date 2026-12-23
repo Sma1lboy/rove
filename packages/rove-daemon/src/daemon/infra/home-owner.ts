@@ -3,6 +3,9 @@ import { type DaemonSocketState, probeDaemonSocket } from "../../client/daemon-p
 import { isProcessAlive } from "../runtime/socket-guard.ts"
 import { acquireLeaseDatabase, daemonHomeOwnerPath, readHomeOwnerClaim } from "./home-lease.ts"
 import { OWNER_ONLY_FILE_MODE, ensureOwnerOnlyStateDir } from "./owner-only.ts"
+import { processOfRecord } from "./process-record.ts"
+
+const heldLeases = new Set<object>()
 
 export async function acquireHomeClaim(options: {
   readonly homeDir: string
@@ -23,7 +26,8 @@ export async function acquireHomeClaim(options: {
     const claim = await readHomeOwnerClaim(homeDir)
     const incumbentSocket = claim?.socketPath ?? socketPath
     const incumbent = await probe(incumbentSocket)
-    if (incumbent !== "absent" || (claim && isProcessAlive(claim.pid))) {
+    const ownerMayLive = claim !== null && isProcessAlive(claim.pid) && processOfRecord(claim.pid, path) !== "other"
+    if (incumbent !== "absent" || ownerMayLive) {
       throw new Error(
         `rove daemon: ${homeDir} is already served by the daemon on ${incumbentSocket}${claim ? ` (pid ${claim.pid})` : ""}; stop that daemon or choose a different ROVE_HOME_DIR`,
       )
@@ -39,6 +43,7 @@ export async function acquireHomeClaim(options: {
     throw err
   }
 
+  heldLeases.add(database)
   let released: Promise<void> | undefined
   return {
     release() {
@@ -47,6 +52,7 @@ export async function acquireHomeClaim(options: {
           const claim = await readHomeOwnerClaim(homeDir)
           if (claim?.pid === process.pid && claim.socketPath === socketPath) await unlink(path)
         } finally {
+          heldLeases.delete(database)
           database.close()
         }
       })()
