@@ -88,19 +88,12 @@ const Again = ({ connect }: { connect: Connect }) => (
   </div>
 )
 
-function Step({ connect, step, onStart }: { connect: Connect; step: ConnectStep; onStart: (alias: string) => void }) {
+export function StepText({ step }: { step: ConnectStep }) {
   if (step.step === "added") {
     return (
-      <>
-        <p className="m-0 text-foreground">
-          {t(step.already ? "machines.alreadyAdded" : "machines.added", { machine: step.alias })}
-        </p>
-        <div className={MC_ACTIONS}>
-          <Button tone="primary" onClick={() => onStart(step.alias)}>
-            {t("machines.newHere")}
-          </Button>
-        </div>
-      </>
+      <p className="m-0 text-foreground">
+        {t(step.already ? "machines.alreadyAdded" : "machines.added", { machine: step.alias })}
+      </p>
     )
   }
   if (step.step === "host-key") {
@@ -109,11 +102,6 @@ function Step({ connect, step, onStart }: { connect: Connect; step: ConnectStep;
         <p className="m-0 text-foreground">{t("machines.hostKey", { machine: step.target })}</p>
         <pre className={BRIEF}>{step.fingerprints.join("\n")}</pre>
         <p className={MC_NOTE}>{codeText(t("machines.hostKeyHow"))}</p>
-        <div className={MC_ACTIONS}>
-          <Button tone="primary" onClick={() => connect.trust(step.fingerprints)}>
-            {t("machines.trust")}
-          </Button>
-        </div>
       </>
     )
   }
@@ -133,23 +121,53 @@ function Step({ connect, step, onStart }: { connect: Connect; step: ConnectStep;
           <pre className={BRIEF}>{step.fix.runs}</pre>
         </>
       )}
-      <div className={MC_ACTIONS}>
-        {step.fix && (
-          <Button size="sm" tone="primary" onClick={() => step.fix && connect.fix(step.fix.id)}>
-            {t(`machines.fix.${step.fix.id}`, { machine: step.target })}
-          </Button>
-        )}
-        {step.reason !== "bad-address" && (
-          <Button size="sm" onClick={connect.again}>
-            {t("machines.checkAgain")}
-          </Button>
-        )}
-        {step.command && (
-          <CopyButton size="sm" label={t("machines.copyCommand")} text={step.command.text}>
-            {t("machines.copyCommand")}
-          </CopyButton>
-        )}
-      </div>
+    </>
+  )
+}
+
+type StepProps = { connect: Connect; step: ConnectStep; onStart: (alias: string) => void }
+
+const Step = (props: StepProps) => (
+  <>
+    <StepText step={props.step} />
+    <div className={MC_ACTIONS}>
+      <StepButtons {...props} />
+    </div>
+  </>
+)
+
+function StepButtons({ connect, step, onStart }: StepProps) {
+  if (step.step === "added") {
+    return (
+      <Button tone="primary" onClick={() => onStart(step.alias)}>
+        {t("machines.newHere")}
+      </Button>
+    )
+  }
+  if (step.step === "host-key") {
+    return (
+      <Button tone="primary" onClick={() => connect.trust(step.fingerprints)}>
+        {t("machines.trust")}
+      </Button>
+    )
+  }
+  return (
+    <>
+      {step.fix && (
+        <Button size="sm" tone="primary" onClick={() => step.fix && connect.fix(step.fix.id)}>
+          {t(`machines.fix.${step.fix.id}`, { machine: step.target })}
+        </Button>
+      )}
+      {step.reason !== "bad-address" && (
+        <Button size="sm" onClick={connect.again}>
+          {t("machines.checkAgain")}
+        </Button>
+      )}
+      {step.command && (
+        <CopyButton size="sm" label={t("machines.copyCommand")} text={step.command.text}>
+          {t("machines.copyCommand")}
+        </CopyButton>
+      )}
     </>
   )
 }
@@ -178,17 +196,33 @@ export function AddMachine(props: {
   )
 }
 
-function AddForm(props: { model: AppModel; first: boolean; onStart: (alias: string) => void; onClose: () => void }) {
+export function useAddMachine(model: AppModel, wanted = true) {
   const [address, setAddress] = useState("")
-  const connect = useConnect(props.model)
-  const hosts = useRemembered<{ hosts: readonly SshHost[] }>(props.model, "machines.hosts", {}).value?.hosts ?? []
-  const id = useId()
+  const connect = useConnect(model)
+  const read = useRemembered<{ hosts: readonly SshHost[] }>(model, "machines.hosts", {}, { hold: !wanted })
   const typed = address.trim()
   const start = (target: string) => {
     setAddress(target)
     connect.start(target, { target })
   }
-  const offered = hosts.filter(({ host }) => host.toLowerCase().includes(typed.toLowerCase())).slice(0, HOSTS_SHOWN)
+  return {
+    address,
+    typed,
+    connect,
+    start,
+    type: (next: string) => {
+      setAddress(next)
+      connect.clear()
+    },
+    offered: (read.value?.hosts ?? [])
+      .filter(({ host }) => host.toLowerCase().includes(typed.toLowerCase()))
+      .slice(0, HOSTS_SHOWN),
+  }
+}
+
+function AddForm(props: { model: AppModel; first: boolean; onStart: (alias: string) => void; onClose: () => void }) {
+  const { address, typed, connect, start, type, offered } = useAddMachine(props.model)
+  const id = useId()
   return (
     <Arrive fresh plain>
       <section className={`${machineSection(props.first)} gap-2.5`}>
@@ -216,10 +250,7 @@ function AddForm(props: { model: AppModel; first: boolean; onStart: (alias: stri
               placeholder="me@studio.local"
               value={address}
               disabled={connect.busy}
-              onChange={(e) => {
-                setAddress(e.target.value)
-                connect.clear()
-              }}
+              onChange={(e) => type(e.target.value)}
             />
             <Button
               type="submit"

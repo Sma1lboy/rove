@@ -5,10 +5,9 @@ import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, tuiCopy, useLocale } from "../i18n/index.ts"
-import { recall, requestRemembered, useRemembered } from "../lib/remembered.ts"
+import { recall } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import type { RemoteRepo } from "../new-session/new-session-remote.ts"
-import { enterWorkspace } from "../shell/layout.ts"
+import { enterWorkspace, useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { startNewTask } from "../ui.ts"
 import { closeDialog, dialog } from "../ui.ts"
@@ -28,27 +27,25 @@ import {
   machineSection,
 } from "../ui/pages/machines.ts"
 import { TONE } from "../ui/status/tone.ts"
-import { AddMachine, ConnectSteps, useConnect } from "./machine-connect.tsx"
+import { AddMachine, ConnectSteps } from "./machine-connect.tsx"
 import { RemoveMachine, RenameMachine } from "./machine-manage.tsx"
+import { RepoList } from "./machine-repos.tsx"
+import { useMachineWork, useSandbox } from "./machine-work.ts"
 import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
+import { MachinesPhone } from "./machines-phone.tsx"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 
 export function openMachines(model: AppModel, onStart?: (alias: string) => void): void {
   dialog.set(<MachinesDialog model={model} onStart={onStart} />)
 }
 
-interface ReposReply {
-  readonly repos: readonly RemoteRepo[]
-  readonly reason?: string
-  readonly message?: string
+function openTask(model: AppModel, task: TaskRow): void {
+  closeDialog()
+  model.select(task.id)
+  enterWorkspace()
 }
 
 function TaskList({ model, tasks }: { model: AppModel; tasks: readonly TaskRow[] }) {
-  const open = (task: TaskRow) => {
-    closeDialog()
-    model.select(task.id)
-    enterWorkspace()
-  }
   return groupByState(tasks).map((group) => (
     <div key={group.state}>
       <p className={`${MC_GROUP} m-0`}>{t(`rail.state.${group.state}`)}</p>
@@ -57,7 +54,7 @@ function TaskList({ model, tasks }: { model: AppModel; tasks: readonly TaskRow[]
           key={task.id}
           variant="row"
           className={`${MC_ITEM} w-full rounded-sm py-0.5 hover:bg-hover`}
-          onClick={() => open(task)}
+          onClick={() => openTask(model, task)}
         >
           <span className={MC_ITEM_TITLE}>{task.label}</span>
           <span className={MC_ITEM_META}>{task.branch}</span>
@@ -66,33 +63,6 @@ function TaskList({ model, tasks }: { model: AppModel; tasks: readonly TaskRow[]
     </div>
   ))
 }
-
-function RepoList({ model, alias }: { model: AppModel; alias: string }) {
-  const read = useRemembered<ReposReply>(model, "machines.repos", { machine: alias })
-  const reply = read.value
-  if (read.failed) return <p className={MC_NOTE}>{t("machines.reposFailed", { message: read.error ?? "" })}</p>
-  if (!reply) return <Pending rows={2} row="h-5" className="pl-2" />
-  if (reply.reason) {
-    return <p className={MC_NOTE}>{t("machines.reposFailed", { message: reply.message ?? reply.reason })}</p>
-  }
-  if (reply.repos.length === 0) return <p className={MC_NOTE}>{t("machines.noRepos")}</p>
-  return (
-    <Stale stale={read.stale} className="flex flex-col gap-1">
-      {reply.repos.map((repo) => (
-        <div key={repo.id} className={MC_ITEM}>
-          <span className={MC_ITEM_TITLE}>{repo.id}</span>
-          <span className={MC_ITEM_META} title={repo.primary ?? repo.checkouts[0]}>
-            {repo.primary ?? repo.checkouts[0] ?? ""}
-          </span>
-        </div>
-      ))}
-    </Stale>
-  )
-}
-
-type UpdateReply =
-  | { ok: true; result: { from: string | null; to: string | null; changed: boolean } }
-  | { ok: false; message: string }
 
 function Machine(props: {
   model: AppModel
@@ -105,48 +75,14 @@ function Machine(props: {
 }) {
   const { model, row, tasks, words } = props
   const [fresh] = useState(props.fresh)
-  const connect = useConnect(model)
+  const work = useMachineWork(model, row)
+  const { name, connect, connected, update, closing, setClosing } = work
   const [managing, setManaging] = useState<"rename" | "remove" | null>(null)
-  const name = row.hostLabel || row.alias
-  const checkable = row.address !== undefined && (row.state === "offline" || row.state === "unsupported")
-  const connected = connect.state?.step?.step === "added"
   const [shown, setShown] = useState<"tasks" | "repos" | null>(null)
   const online = row.state === "online"
   const key = reasonKey(row.reason)
   const counts = groupByState(tasks).map((group) => `${group.tasks.length} ${t(`rail.state.${group.state}`)}`)
   const toggle = (view: "tasks" | "repos") => setShown(shown === view ? null : view)
-  const [update, setUpdate] = useState<{ busy: boolean; note?: string }>({ busy: false })
-  const [closing, setClosing] = useState<"ask" | "busy" | null>(null)
-  const closeSandbox = () => {
-    setClosing("busy")
-    model.client.request("machines.sandboxClose", { machine: row.alias }).then(
-      () => void requestRemembered(model, "machines.list").catch(() => {}),
-      (err: unknown) => {
-        setClosing(null)
-        setUpdate({ busy: false, note: t("machines.closeFailed", { message: errText(err) }) })
-      },
-    )
-  }
-  const runUpdate = () => {
-    setUpdate({ busy: true })
-    model.client.request<UpdateReply>("machines.update", { machine: row.alias }).then(
-      (out) =>
-        setUpdate({
-          busy: false,
-          note: !out.ok
-            ? t("machines.updateFailed", { message: out.message })
-            : t(out.result.changed ? "machines.updated" : "machines.upToDate", {
-                from: out.result.from ?? "?",
-                to: out.result.to ?? "?",
-              }),
-        }),
-      (err: unknown) =>
-        setUpdate({
-          busy: false,
-          note: t("machines.updateFailed", { message: err instanceof Error ? err.message : String(err) }),
-        }),
-    )
-  }
   return (
     <Arrive fresh={fresh} leave={() => true}>
       <section className={machineSection(props.first)}>
@@ -171,12 +107,12 @@ function Machine(props: {
         )}
         <div className={MC_ACTIONS}>
           {row.behind && !row.sandbox && (
-            <Button hit="tight" disabled={update.busy} onClick={runUpdate}>
+            <Button hit="tight" disabled={update.busy} onClick={work.runUpdate}>
               {t("machines.update", { machine: name })}
             </Button>
           )}
-          {checkable && (!connect.state || connected) && (
-            <Button hit="tight" onClick={() => connect.start(row.address ?? name, { machine: row.alias })}>
+          {work.checkable && (
+            <Button hit="tight" onClick={work.check}>
               {t("machines.checkAgain")}
             </Button>
           )}
@@ -221,7 +157,7 @@ function Machine(props: {
             body={t("machines.closeSandboxBody")}
             action={t("machines.closeSandboxYes")}
             onCancel={() => setClosing(null)}
-            onConfirm={closeSandbox}
+            onConfirm={work.closeSandbox}
           />
         )}
         {shown === "tasks" && <TaskList model={model} tasks={tasks} />}
@@ -231,30 +167,17 @@ function Machine(props: {
   )
 }
 
-const errText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
-
 function NewSandbox({ model }: { model: AppModel }) {
-  const [state, setState] = useState<{ busy: boolean; note?: string }>({ busy: false })
-  const e2b = e2bReady(model)
-  if (!e2b) return null
-  const open = () => {
-    setState({ busy: true, note: t("machines.openingSandbox") })
-    model.client.request("machines.sandboxNew", { provider: "e2b" }).then(
-      () => {
-        setState({ busy: false })
-        void requestRemembered(model, "machines.list").catch(() => {})
-      },
-      (err: unknown) => setState({ busy: false, note: t("machines.sandboxFailed", { message: errText(err) }) }),
-    )
-  }
+  const sandbox = useSandbox(model)
+  if (!e2bReady(model)) return null
   return (
     <section className={machineSection(false)}>
       <div className={MC_ACTIONS}>
-        <Button hit="tight" disabled={state.busy} onClick={open}>
+        <Button hit="tight" disabled={sandbox.busy} onClick={sandbox.open}>
           {t("machines.newSandbox")}
         </Button>
       </div>
-      {state.note && <p className={MC_NOTE}>{state.note}</p>}
+      {sandbox.note && <p className={MC_NOTE}>{sandbox.note}</p>}
     </section>
   )
 }
@@ -269,6 +192,7 @@ export function MachinesDialog({
   const remote = useStore(model.remote)
   const local = useStore(model.tasks)?.tasks ?? []
   const words = tuiCopy("tasks").machine
+  const phone = useNarrow()
   const listed = known.value !== undefined
   const settled = useRef(false)
   useEffect(() => {
@@ -278,6 +202,28 @@ export function MachinesDialog({
     closeDialog()
     onStart(alias)
   }
+  if (phone)
+    return (
+      <DialogShell title={t("machines.title")} wide>
+        <div className={DIALOG_BODY}>
+          {listed ? (
+            <Stale stale={known.kept}>
+              <MachinesPhone
+                model={model}
+                machines={machines}
+                tasks={[...remote, ...local]}
+                words={words}
+                settled={settled.current}
+                onStart={start}
+                onOpen={(task) => openTask(model, task)}
+              />
+            </Stale>
+          ) : (
+            <Pending rows={2} row="h-13" />
+          )}
+        </div>
+      </DialogShell>
+    )
   return (
     <DialogShell title={t("machines.title")} wide>
       <div className={`${DIALOG_BODY} ${MC}`}>
