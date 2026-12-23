@@ -16,6 +16,8 @@ export const PREVIEW_MIME: Readonly<Record<string, string>> = {
   gif: "image/gif",
   webp: "image/webp",
   pdf: "application/pdf",
+  mmd: "text/vnd.mermaid",
+  mermaid: "text/vnd.mermaid",
   css: "text/css",
   js: "text/javascript",
   mjs: "text/javascript",
@@ -43,7 +45,7 @@ export async function readPreviewFile(worktreePath: string, rel: string): Promis
   const mime = PREVIEW_MIME[extname(real).slice(1).toLowerCase()]
   if (!mime) {
     throw new ApiError(
-      "only markdown, HTML, SVG, images, PDFs and the CSS, JS and fonts a page uses preview",
+      "only markdown, Mermaid, HTML, SVG, images, PDFs and the CSS, JS and fonts a page uses preview",
       "NOT_PREVIEWABLE",
       {
         hint: "read other files through the Files pane's diff or code view",

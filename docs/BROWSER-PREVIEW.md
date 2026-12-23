@@ -6,7 +6,9 @@ Open a file from **Files** to render it in the panel. `[ preview ]` / `[ source 
 
 A file opened with `rove api panel-show --view files --path <file>` is read again each time it changes on disk, so a report an agent keeps rewriting stays current. An HTML or SVG file you opened yourself is read again while its session is working. The page keeps its scroll position, also when you reload Rove, as do rendered Markdown, source text and the list in **Files** with its open folders; anything you clicked or typed in it starts over.
 
-Previewed: Markdown, HTML, SVG, images, PDF, tables (`.csv`, `.tsv`) and JSON (`.json`, `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`). Markdown, HTML, SVG, images and PDF are previewed up to 5 MB.
+Previewed: Markdown, Mermaid (`.mmd`, `.mermaid`), HTML, SVG, images, PDF, tables (`.csv`, `.tsv`) and JSON (`.json`, `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`). Markdown, Mermaid, HTML, SVG, images and PDF are previewed up to 5 MB.
+
+A `mermaid` code block in Markdown or a chat reply, and a `.mmd` file, is drawn as a diagram in your theme's colors. Press it to enlarge it; in chat and Markdown, **Show source** switches to its text. A reply that is still being written shows the text until the block is complete. A diagram that has a mistake, is longer than 50,000 characters, or takes more than 3 seconds stays as text, with the reason; **Retry** draws a slow one again. Through a relay, or in a browser that cannot start a worker, the limit is 10,000 characters and there is no time limit. Links inside a diagram do not open and pictures from other sites do not load.
 
 HTML pages and SVGs with scripts work as they would in a browser: buttons, tabs, sorting and charts run. CSS, JavaScript, images and fonts next to the page load by relative path. The preview has no network access, so a library from a CDN does not load; put the file next to the page or inline it. JavaScript modules that import other files do not load either. A line above the page names what could not be loaded.
 

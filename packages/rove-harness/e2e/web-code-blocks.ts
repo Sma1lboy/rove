@@ -6,6 +6,7 @@ const origin = site.origin
 
 const failures: string[] = []
 const shots = process.env.ROVE_CODE_BLOCKS_SHOTS
+const CODE = "[data-md-code]:not([data-md-diagram])"
 const CLAUDE_LIGHT_THEME = { "--paper": "#FAF9F5", "--surface": "#F0EEE6", "--inset": "#EAE7DF", "--line": "#D9D5CC", "--ink": "#1A1917", "--muted": "#5E5953", "--subtle": "#8D877D" }
 
 async function measure(browser: Browser, phone: boolean, scheme: "light" | "dark") {
@@ -18,12 +19,12 @@ async function measure(browser: Browser, phone: boolean, scheme: "light" | "dark
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   await page.goto(`${origin}/gallery.html`)
-  await page.locator("[data-md-code]").first().waitFor({ state: "attached", timeout: 60_000 })
+  await page.locator(CODE).first().waitFor({ state: "attached", timeout: 60_000 })
   if (scheme === "light") await page.evaluate((vars) => {
     for (const [name, value] of Object.entries(vars)) document.documentElement.style.setProperty(name, value)
     document.documentElement.style.colorScheme = "light"
   }, CLAUDE_LIGHT_THEME)
-  const boxes = await page.locator("[data-md-code]").evaluateAll((all) =>
+  const boxes = await page.locator(CODE).evaluateAll((all) =>
     all.map((box) => {
       const pre = box.querySelector("pre") as HTMLElement
       const code = pre.querySelector("code") as HTMLElement
@@ -46,7 +47,7 @@ async function measure(browser: Browser, phone: boolean, scheme: "light" | "dark
     }),
   )
   if (shots) {
-    const body = page.locator("[data-md-code]").first().locator("xpath=..")
+    const body = page.locator(CODE).first().locator("xpath=..")
     await body.evaluate((el) => el.scrollIntoView({ block: "start" }))
     const clip = await body.boundingBox()
     if (clip) await page.screenshot({ path: `${shots}/code-${phone ? "phone" : "desktop"}-${scheme}.png`, clip })

@@ -7,8 +7,10 @@ import { notLoadedNames, pageSaid, resolveRef, svgIsLive, svgPage } from "../src
 describe("artifact kinds", () => {
   test("the previewable types, by extension and whatever the case; nothing else", () => {
     expect(
-      ["a/b.md", "R.MARKDOWN", "x.html", "x.htm", "p.svg", "p.PNG", "p.jpeg", "p.webp", "d.pdf"].map(artifactKind),
-    ).toEqual(["md", "md", "html", "html", "svg", "image", "image", "image", "pdf"])
+      ["a/b.md", "R.MARKDOWN", "x.html", "x.htm", "p.svg", "p.PNG", "p.jpeg", "p.webp", "d.pdf", "f.mmd"].map(
+        artifactKind,
+      ),
+    ).toEqual(["md", "md", "html", "html", "svg", "image", "image", "image", "pdf", "mermaid"])
     expect(["a.csv", "A.TSV", "a.json", "a.jsonc", "a.jsonl", "a.ndjson", "a.geojson"].map(artifactKind)).toEqual([
       "table",
       "table",
