@@ -12,7 +12,7 @@
 ### From key event to chord (`keymap-match.ts`)
 
 1. `matchKey` is the only place a chord string is built. Modifier order is `ctrl`, `cmd`, `alt`, `shift`; `MOD_ORDER` in `keymap-overrides-parse.ts` must match it, because an override has to equal the string `matchKey` builds.
-2. `meta` or `super` becomes `cmd+`. A forwarded Command key arrives over the kitty protocol as `super`, not `meta`. It is kept apart from `alt+` so a leaked Cmd chord cannot fire an Option binding.
+2. `super` becomes `cmd+`; `meta` or `option` becomes `alt+`. OpenTUI reports Option as `meta` (`ESC k`, and `ESC [107;3u` over kitty), and a forwarded Command key arrives only over the kitty protocol, as `super`. The two stay apart so a leaked Cmd chord cannot fire an Option binding.
 3. The order of the returned candidates is the precedence: `shift+z` before `z`, so `Z` can be bound on its own while bare-letter bindings still catch it. Registration order inside an entry decides nothing.
 4. With a modifier held, only the prefixed forms are returned. A bare `k` binding must not catch `ctrl+k`.
 5. Without the kitty protocol, `ctrl+h` and `ctrl+j` arrive as bytes 0x08 and 0x0a and parse as backspace and linefeed; they are mapped back. The Backspace key sends 0x7f, so it is never mapped.
@@ -48,4 +48,4 @@
 
 ## Consequences
 
-Option-key chords do not fire in the TUI: OpenTUI reports Option as `meta`, which rule 2 turns into `cmd+`. No default binding uses `alt+`, but a user override can. Tracked in `TODO.md`.
+No default binding uses `alt+`, but a user override can. With a terminal focused, `alt+<key>` goes to the program in it, like every other unreserved chord, so such an override fires only outside the terminal.

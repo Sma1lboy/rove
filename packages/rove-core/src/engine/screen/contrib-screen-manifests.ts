@@ -21,6 +21,7 @@ export const OPENCODE: EngineScreenManifest = {
 export const CURSOR: EngineScreenManifest = {
   rules: [
     { state: "blocked", any: ["press any key to log in"] },
+    { state: "blocked", all: ["do you trust the contents of this directory?", "trust this workspace"] },
     { state: "blocked", all: ["proceed (y)"] },
     { state: "blocked", any: ["run this command?", "waiting for approval", "skip (esc or n)", "(y) (enter)"] },
     { state: "working", any: ["esc to cancel", "ctrl+c to stop"] },
