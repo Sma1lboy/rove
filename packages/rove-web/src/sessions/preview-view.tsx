@@ -208,7 +208,7 @@ export function PreviewView({
                 <p className={PLACEHOLDER_LINE}>{data.loaded.text}</p>
               ))}
             {listedOnly > 0 && (
-              <p className={`${HINT} m-0 px-2.5 pb-1`}>
+              <p className={`${HINT} m-0 px-2 pb-1`}>
                 {listedOnly === 1 ? t("preview.listedOnlyOne") : t("preview.listedOnly", { count: listedOnly })}
               </p>
             )}
