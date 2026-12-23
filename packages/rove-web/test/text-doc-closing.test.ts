@@ -158,8 +158,9 @@ test("a deletion put back while its save fails is told about, and comes back", a
   file.lose = true
   doc.edit("one")
   close()
-  await Bun.sleep(30)
-  expect(file.text === "one" || left.length === 1).toBe(true)
+  const kept = () => file.text === "one" || left.length === 1
+  for (let i = 0; i < 200 && !kept(); i++) await Bun.sleep(5)
+  expect(kept()).toBe(true)
   file.lose = false
   expect((await opened(open)).text).toBe("one")
 })
