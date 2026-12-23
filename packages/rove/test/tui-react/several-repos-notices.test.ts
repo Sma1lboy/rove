@@ -22,6 +22,7 @@ vi.mock("@sma1lboy/rove-core/machines/remote-workspace.ts", async (importOrigina
 import { syncBaseOp } from "@sma1lboy/rove-client/client/remote-orchestrator-writes.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { useWorkspaceTaskActions } from "../../src/tui-react/workspace/actions/host-task-actions"
 
 const EXTRA = [{ name: "api", repo: "/r/api", branch: "feat", worktreePath: "/wt/api" }]
@@ -91,6 +92,31 @@ test("pushing two repositories that both go up says how many", async () => {
   await actions.landTask("a")
   expect(toasts).toEqual(["Pushed 2 of 2 repositories"])
   expect(dialogs()).toEqual([])
+})
+
+test("a computer whose older Rove pushed only the first repository is not reported as a success", async () => {
+  const { forwardVerb } = await vi.importActual<typeof import("@sma1lboy/rove-core/machines/forward.ts")>(
+    "@sma1lboy/rove-core/machines/forward.ts",
+  )
+  const task = { id: "code", repo: "/far/web", branch: "feat", worktreePath: "/far/web", extraRepos: EXTRA }
+  const answers: Record<string, object> = {
+    "get-task": { task },
+    land: { branch: "feat", landedOn: "main", baseDir: "/far" },
+    publish: { branch: "feat", pushed: true, pr: PR },
+  }
+  vi.spyOn(RoveDaemonClient.prototype, "connect").mockResolvedValue(undefined as never)
+  vi.spyOn(RoveDaemonClient.prototype, "request").mockImplementation(async (name, payload) =>
+    name === "task.get" ? { task } : { ok: true, result: answers[(payload as { verb: string }).verb] },
+  )
+  mocks.forward.mockImplementation((_entry, verb: string, params) =>
+    forwardVerb({ alias: "dev", host: "dev", auth: { kind: "key" } }, verb, params, "unused"),
+  )
+  const { actions, toasts } = open({ workspace: { backend: "remote" } })
+  await actions.landTask("a")
+  expect(toasts).toEqual([])
+  expect(dialogs()).toEqual([
+    `Pushed 1 of 2 repositories\nweb: PR ${PR.url}\napi: not pushed: the Rove on dev is too old to push more than the first repository; update it there and push again`,
+  ])
 })
 
 test("landing two repositories names both, and one that fails says which and what already landed", async () => {
