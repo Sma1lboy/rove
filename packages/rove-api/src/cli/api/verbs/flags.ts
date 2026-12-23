@@ -256,6 +256,15 @@ export class VerbArgs {
     return v && v.length > 0 ? v : undefined
   }
 
+  files(): string[] {
+    return this.verb.flags.flatMap((f) => {
+      if (!f.file) return []
+      if (f.repeatable) return this.list(f.name)
+      const value = this.str(f.name)
+      return value === undefined ? [] : [value]
+    })
+  }
+
   present(name: string): boolean {
     this.spec(name)
     return this.flags.get(name) !== undefined

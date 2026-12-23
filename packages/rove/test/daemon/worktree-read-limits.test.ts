@@ -151,9 +151,9 @@ describe("where a caller may read files", () => {
       expect(holds(text, OUTSIDE), path).toBe(false)
       expect(text, path).toContain("MCP_FORBIDDEN")
     }
-    expect(await mcp("readonly", "worktree-diff-file", { "task-id": HERE, path: "gone.md", scope: "working" })).toContain(
-      INSIDE,
-    )
+    expect(
+      await mcp("readonly", "worktree-diff-file", { "task-id": HERE, path: "gone.md", scope: "working" }),
+    ).toContain(INSIDE)
   })
 
   it("applies to a direct MCP tool, and a client cannot lift it by naming the limit itself", async () => {
@@ -196,7 +196,11 @@ describe("where a caller may read files", () => {
 
     setInbound("terminals", false)
     for (const path of outward()) {
-      for (const text of [await read("worktree-file", path), await read("worktree-file-part", path), await batch(path)]) {
+      for (const text of [
+        await read("worktree-file", path),
+        await read("worktree-file-part", path),
+        await batch(path),
+      ]) {
         expect(holds(text, OUTSIDE), path).toBe(false)
         expect(text, path).toContain("INBOUND_DENIED")
         expect(text).toContain("rove machine inbound allow terminals")
@@ -218,6 +222,7 @@ describe("where a caller may read files", () => {
           const text = await mcp("standard", verb, { "task-id": id, path }, alias)
           expect(holds(text, OUTSIDE), `${id} ${verb} ${path}`).toBe(false)
           expect(text, `${id} ${verb} ${path}`).toContain("MCP_FORBIDDEN")
+          expect(text, `${id} ${verb} ${path}`).toContain("--mode full")
         }
         expect(holds(await mcp("standard", verb, { "task-id": id, path: "docs/note.md" }, alias), INSIDE)).toBe(true)
         expect(holds(await mcp("full", verb, { "task-id": id, path: secret }, alias), OUTSIDE)).toBe(true)
@@ -243,6 +248,7 @@ describe("where a caller may read files", () => {
       const text = await mcp("readonly", "worktree-file-part", { "task-id": id, path: secret })
       expect(holds(text, OUTSIDE), id).toBe(false)
       expect(text, id).toContain("MACHINE_VERSION_SKEW")
+      expect(text, id).toContain("rove update")
       expect(holds(await mcp("full", "worktree-file-part", { "task-id": id, path: secret }), OUTSIDE), id).toBe(true)
     }
   })

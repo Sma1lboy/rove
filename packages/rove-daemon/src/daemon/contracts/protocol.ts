@@ -290,6 +290,8 @@ export interface PtyWriteResult {
   readonly written?: boolean
 }
 
+export const INSIDE_WORKTREE = "inside-worktree"
+
 export const TYPED_NOT_SENT = "TYPED_NOT_SENT"
 
 export function mayHaveLanded(err: unknown): boolean {

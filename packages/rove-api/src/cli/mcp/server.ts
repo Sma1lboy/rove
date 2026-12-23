@@ -2,7 +2,8 @@ import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
 import { errorBody, toApiError } from "../api/runtime/invoke-core.ts"
-import { ApiError } from "../api/verbs/types.ts"
+import { limitFiles } from "../api/verbs/file-limit.ts"
+import { ApiError, type VerbSpec } from "../api/verbs/types.ts"
 import {
   MCP_DESTRUCTIVE_VERBS,
   MCP_META_INVOKE_TOOL,
@@ -87,6 +88,16 @@ function auditIfDestructive(opts: McpServerOptions, verbName: string, params: Ap
   opts.onAudit(`[rove-mcp] ${new Date().toISOString()} ${via} verb=${verbName} ${keys.join(" ")}${target}`.trimEnd())
 }
 
+function invokeWithin(
+  opts: McpServerOptions,
+  verb: VerbSpec,
+  params: ApiParams,
+  machine?: string,
+): Promise<ApiEnvelope> {
+  const allowed = opts.mode === "full" ? params : limitFiles(verb, params, `mcp:${opts.mode}`)
+  return opts.invoke(verb.name, allowed, machine)
+}
+
 async function handleToolCall(
   rawParams: unknown,
   opts: McpServerOptions,
@@ -117,7 +128,7 @@ async function handleToolCall(
         throw new ApiError("rove_invoke `machine` must be a string", "BAD_FLAG")
       }
       auditIfDestructive(opts, verb.name, params, machine)
-      const envelope = await opts.invoke(verb.name, params, machine)
+      const envelope = await invokeWithin(opts, verb, params, machine)
       return envelope.ok
         ? toolOk(envelope.result)
         : { isError: true, content: [{ type: "text", text: JSON.stringify(envelope, null, 2) }] }
@@ -134,7 +145,7 @@ async function handleToolCall(
     const paramDenied = mcpParamPolicyDenialReason(verb.name, params, opts.mode)
     if (paramDenied) throw new ApiError(paramDenied, "MCP_FORBIDDEN")
     auditIfDestructive(opts, verb.name, params, machine)
-    const envelope = await opts.invoke(verb.name, params, machine)
+    const envelope = await invokeWithin(opts, verb, params, machine)
     return envelope.ok
       ? toolOk(envelope.result)
       : { isError: true, content: [{ type: "text", text: JSON.stringify(envelope, null, 2) }] }

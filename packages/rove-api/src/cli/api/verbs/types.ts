@@ -55,6 +55,7 @@ export interface FlagSpec {
   readonly default?: string
   readonly placeholder?: string
   readonly repeatable?: true
+  readonly file?: true
 }
 
 export interface ApiCaller {
@@ -63,6 +64,7 @@ export interface ApiCaller {
   readonly daemon?: true
   readonly forwarded?: true
   readonly from?: string
+  readonly insideWorktree?: string
 }
 
 export function daemonCaller(forwarded: boolean, from?: string): ApiCaller {

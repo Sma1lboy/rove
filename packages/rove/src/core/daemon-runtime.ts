@@ -1,3 +1,4 @@
+import { hostname } from "node:os"
 import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { MAGPIE_ENGINE, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/core/magpie.ts"
@@ -156,8 +157,9 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       import("@sma1lboy/rove-api/cli/api/verbs/types.ts"),
       import("@sma1lboy/rove-daemon/client/index.ts"),
     ])
+    let insideWorktree: string | undefined
     if (route?.forwarded) {
-      const { inboundRefusal } = await import("../cli/api/inbound.ts")
+      const { deniedClasses, inboundRefusal } = await import("../cli/api/inbound.ts")
       const denied = inboundRefusal(verb)
       if (denied) {
         const { ApiError } = await import("@sma1lboy/rove-api/cli/api/verbs/types.ts")
@@ -169,6 +171,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
           ),
         )
       }
+      if (deniedClasses().includes("terminals")) insideWorktree = `inbound:${hostname()}`
     }
     const client = new RoveDaemonClient(socketPath)
     try {
@@ -189,7 +192,14 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
             executeVerb(
               verb,
               { params: p },
-              { client, caller: daemonCaller(route?.forwarded === true, route?.from), once: route?.once },
+              {
+                client,
+                caller: {
+                  ...daemonCaller(route?.forwarded === true, route?.from),
+                  ...(insideWorktree ? { insideWorktree } : {}),
+                },
+                once: route?.once,
+              },
             )
           if (!route?.cursorImages) return run()
           const { withCursorImages } = await import("@sma1lboy/rove-core/engine/session/session-launch.ts")
