@@ -64,7 +64,8 @@ function Rich(props: RichEditorProps) {
   const openPath = useContext(PathLinksContext)
   const { outside } = useStore(doc.state)
   const scroller = useRef<HTMLDivElement>(null)
-  const [held, setHeld] = useState<{ editor: Editor; sync: RichSync } | null>(null)
+  const [held, setHeld] = useState<{ editor: Editor; sync: RichSync; whole: boolean } | null>(null)
+  const whole = held?.whole ? held : null
   const [finding, setFinding] = useState(false)
   const slashKeys = useRef<SlashKeys | null>(null)
   const latest = useRef({ openPath, onQuote, onNote })
@@ -106,7 +107,7 @@ function Rich(props: RichEditorProps) {
         },
       },
     })
-    const sync = new RichSync(editor, doc, () => scroller.current)
+    const sync = new RichSync(editor, doc, () => scroller.current, true)
     const handIn = () => sync.send(true)
     const flush = () => {
       handIn()
@@ -117,8 +118,26 @@ function Rich(props: RichEditorProps) {
     editor.on("blur", () => sync.send())
     window.addEventListener("pagehide", flush)
     document.addEventListener("visibilitychange", hide)
-    setHeld({ editor, sync })
+    const show = () => setHeld({ editor, sync, whole: sync.whole })
+    const finish = (inUse: boolean) => {
+      if (sync.whole) return
+      sync.finish(inUse)
+      show()
+    }
+    const early = new AbortController()
+    let later: ReturnType<typeof setTimeout> | undefined
+    let frame = requestAnimationFrame(() => {
+      frame = requestAnimationFrame(() => {
+        later = setTimeout(finish, 0, false)
+      })
+    })
+    for (const act of ["pointerdown", "keydown", "beforeinput"])
+      element.parentElement?.addEventListener(act, () => finish(true), { capture: true, signal: early.signal })
+    show()
     return () => {
+      cancelAnimationFrame(frame)
+      clearTimeout(later)
+      early.abort()
       window.removeEventListener("pagehide", flush)
       document.removeEventListener("visibilitychange", hide)
       doc.editors.delete(handIn)
@@ -130,7 +149,7 @@ function Rich(props: RichEditorProps) {
   }, [doc, label, readOnly, locale])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `outside` counts the replacements that did not come from this editor
-  useEffect(() => void held?.sync.arrive(), [held, outside])
+  useEffect(() => void whole?.sync.arrive(), [whole, outside])
 
   useEffect(() => {
     const el = scroller.current
@@ -156,16 +175,16 @@ function Rich(props: RichEditorProps) {
   }, [held])
 
   useEffect(() => {
-    if (held && marks) markPassages(held.editor, held.sync.markdown, marks)
-  }, [held, marks])
+    if (whole && marks) markPassages(whole.editor, whole.sync.markdown, marks)
+  }, [whole, marks])
   useEffect(() => {
-    if (held && goTo) showPassage(held.editor, held.sync.markdown, goTo)
-  }, [held, goTo])
+    if (whole && goTo) showPassage(whole.editor, whole.sync.markdown, goTo)
+  }, [whole, goTo])
 
   useEffect(() => {
     const el = scroller.current
-    if (!el || !held || !quoteKey) return
-    const { editor, sync } = held
+    if (!el || !whole || !quoteKey) return
+    const { editor, sync } = whole
     const use = (what: "onQuote" | "onNote") => {
       if (!latest.current[what] || editor.state.selection.empty) return null
       return () => {
@@ -176,12 +195,12 @@ function Rich(props: RichEditorProps) {
     }
     passageHosts.set(el, { ownsSelection: true, pick: () => use("onQuote"), note: () => use("onNote") })
     return () => void passageHosts.delete(el)
-  }, [held, quoteKey])
+  }, [whole, quoteKey])
 
   return (
     <div className={RICH} data-rich-editor="">
       {held && <Toolbar editor={held.editor} openPath={openPath} onFind={() => setFinding(true)} />}
-      {held && finding && <FindBar editor={held.editor} onClose={() => setFinding(false)} />}
+      {whole && finding && <FindBar editor={whole.editor} onClose={() => setFinding(false)} />}
       <div ref={scroller} className={RICH_SCROLL} data-quote-to={quoteKey} data-text-editor="" />
       {held && <SlashMenu editor={held.editor} keys={slashKeys} />}
     </div>

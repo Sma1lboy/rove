@@ -15,6 +15,8 @@ const only = process.argv.slice(2).find((one) => one !== "webkit")
 const TEXT = "[data-rich-editor] .ProseMirror"
 const ROWS = 7000
 const MOST_LAID_OUT = 20_000
+const FIRST_ROWS_MS = 1000
+const SLOWEST_MIDDLE_SCROLL_MS = 150
 const words = (i: number) =>
   `row ${i} with **bold**, \`code\` and 一些中文 in one line${i % 9 ? "" : ", long enough to wrap on a phone".repeat(3)}.`
 const rows = (make: (i: number) => string) => Array.from({ length: ROWS }, (_, i) => make(i)).join("")
@@ -44,6 +46,25 @@ async function laidOut(page: Page, act: () => Promise<void>): Promise<number> {
   const sizes = traceEvents.filter((one) => one.name === "Layout").map((one) => one.args.beginData?.totalObjects ?? 0)
   return sizes.length ? Math.max(...sizes) : Number.POSITIVE_INFINITY
 }
+
+const openingTimes = (page: Page): Promise<[number, number]> =>
+  page.evaluate(async (root) => {
+    const button = [...document.querySelectorAll("button")].find((one) => one.textContent === "Formatted")
+    const from = performance.now()
+    const passed = () => Math.round(performance.now() - from)
+    const shown = async (words: string) => {
+      while (!document.querySelector(root)?.textContent?.includes(words)) await new Promise(requestAnimationFrame)
+      const painted = new MessageChannel()
+      const after = new Promise((done) => {
+        painted.port1.onmessage = done
+      })
+      painted.port2.postMessage(0)
+      await after
+      return passed()
+    }
+    button?.click()
+    return [await shown("row 5 with"), await shown("last words")] as [number, number]
+  }, TEXT)
 
 const seen = (page: Page) =>
   page.evaluate((root) => {
@@ -108,6 +129,10 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   check((await seen(page)).drawn < 500, `${(await seen(page)).drawn} blocks are laid out at once`)
 
   await page.getByRole("button", { name: "Markdown", exact: true }).click()
+  const [first, all] = await openingTimes(page)
+  check(safari || first < FIRST_ROWS_MS, `the first rows show after ${first} ms`)
+  await filled(page, "just opened", check)
+  await page.getByRole("button", { name: "Markdown", exact: true }).click()
   let reopened = 0
   const objects = await laidOut(page, async () => {
     const from = Date.now()
@@ -131,7 +156,7 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   }
   keys.sort((a, b) => a - b)
   console.log(
-    `  ${kind} ${phone ? "phone" : "desktop"}: filled in ${opened} ms, opened in ${reopened} ms laying out ${objects} objects, a key takes ${Math.round(keys[10] as number)} ms (slowest ${Math.round(keys[19] as number)})`,
+    `  ${kind} ${phone ? "phone" : "desktop"}: filled in ${opened} ms, first rows after ${first} ms and all after ${all} ms, opened in ${reopened} ms laying out ${objects} objects, a key takes ${Math.round(keys[10] as number)} ms (slowest ${Math.round(keys[19] as number)})`,
   )
   check((keys[10] as number) < SLOWEST_MIDDLE_MS, `a key takes ${Math.round(keys[10] as number)} ms`)
 
@@ -144,16 +169,24 @@ async function walk(kind: string, phone: boolean): Promise<void> {
         ),
       [TEXT, by] as const,
     )
+  const scrolls: number[] = []
   for (const by of [...Array(12).fill(700), ...Array(8).fill(-900), 30_000, 500, -2_000, 60_000, -45_000]) {
     const before = await seen(page)
+    const from = performance.now()
     await scroll(by)
     await frames(page)
+    scrolls.push(performance.now() - from)
     const after = await seen(page)
     const same = before.rows.find((one) => after.rows.some((two) => two.row === one.row))
     const moved = same && (after.rows.find((two) => two.row === same.row)?.top ?? 0) - same.top
     if (moved !== undefined) check(Math.abs(moved + by) < 3, `scrolling ${by}px moved the text ${moved}px`)
     await filled(page, `after scrolling ${by}`, check)
   }
+
+  scrolls.sort((a, b) => a - b)
+  const [usual, slowest] = [scrolls[scrolls.length >> 1], scrolls.at(-1)].map((ms) => Math.round(ms ?? 0))
+  console.log(`    a scroll takes ${usual} ms (slowest ${slowest})`)
+  check((usual as number) < SLOWEST_MIDDLE_SCROLL_MS, `a scroll takes ${usual} ms`)
 
   const held = await seen(page)
   const middle = held.rows[2]
@@ -171,10 +204,11 @@ async function walk(kind: string, phone: boolean): Promise<void> {
 
   if (kind === "numbers") {
     const numbers = await page.evaluate((root) => {
-      const css = [...document.adoptedStyleSheets].flatMap((sheet) => [...sheet.cssRules]).map((rule) => rule.cssText)
-      return css
-        .filter((rule) => rule.includes("counter-set") && rule.includes(":nth-child("))
-        .map((rule) => [Number(/:nth-child\((\d+)\) \{/.exec(rule)?.[1]), Number(/list-item (\d+)/.exec(rule)?.[1])])
+      const items = [...(document.querySelector(root)?.querySelectorAll<HTMLElement>(":scope > ol > li") ?? [])]
+      return items.flatMap((li, i) => {
+        const set = /list-item (\d+)/.exec(li.style.getPropertyValue("counter-set"))
+        return set ? [[i + 1, Number(set[1])]] : []
+      })
     }, TEXT)
     check(
       numbers.length > 0 && numbers.every(([item, shown]) => item === shown),
