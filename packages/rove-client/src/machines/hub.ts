@@ -1,6 +1,6 @@
 import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
-import { type DiscoverFailure, discoverMachine, learnedFrom } from "@sma1lboy/rove-core/machines/discover.ts"
+import { type DiscoverFailure, discoverMachine, isTooOld, learnedFrom } from "@sma1lboy/rove-core/machines/discover.ts"
 import { markUnreachable } from "@sma1lboy/rove-core/machines/reachability.ts"
 import {
   type MachineEntry,
@@ -44,6 +44,7 @@ export type MachineReason =
   | "no-rove"
   | "no-daemon"
   | "bad-status"
+  | "too-old"
   | "handshake"
   | "no-forwarding"
   | "lost"
@@ -57,7 +58,7 @@ export function discoverReason(failure: DiscoverFailure): MachineReason {
     case "NO_DAEMON":
       return "no-daemon"
     default:
-      return "bad-status"
+      return isTooOld(failure) ? "too-old" : "bad-status"
   }
 }
 
@@ -134,27 +135,33 @@ export class MachineHub {
     if (this.disposed) return
     const wanted = new Map(entries.map((entry) => [entry.alias, entry]))
     const fresh: MachineEntry[] = []
+    const kept = new Map<string, readonly Task[]>()
     for (const [alias, slot] of this.slots) {
       const next = wanted.get(alias)
-      if (next && sameAddress(slot.entry, next)) slot.entry = next
-      else this.drop(alias)
+      if (next && sameAddress(slot.entry, next) && slot.entry.checkedAt === next.checkedAt) {
+        slot.entry = next
+        continue
+      }
+      if (next && sameAddress(slot.entry, next)) kept.set(alias, slot.tasks)
+      this.drop(alias)
     }
     for (const entry of entries) {
       if (this.slots.has(entry.alias)) continue
-      this.slots.set(entry.alias, { entry, tasks: [], status: null, asks: { attention: [], gates: [] } })
+      const tasks = kept.get(entry.alias) ?? []
+      this.slots.set(entry.alias, { entry, tasks, status: null, asks: { attention: [], gates: [] } })
       fresh.push(entry)
     }
-    if (fresh.length === 0 && wanted.size === this.slots.size && this.machinesAcc.get().length === wanted.size) return
     const known = new Map(this.machinesAcc.get().map((row) => [row.alias, row]))
+    const renamed = entries.some((entry) => known.get(entry.alias)?.hostLabel !== (entry.label ?? entry.alias))
+    if (fresh.length === 0 && !renamed && known.size === wanted.size) return
     this.machinesAcc.set(
-      [...this.slots.values()].map(
-        (slot) =>
-          known.get(slot.entry.alias) ?? {
-            alias: slot.entry.alias,
-            hostLabel: slot.entry.alias,
-            state: "connecting" as const,
-          },
-      ),
+      [...this.slots.values()].map(({ entry }) => ({
+        alias: entry.alias,
+        state: "connecting" as const,
+        ...known.get(entry.alias),
+        hostLabel: entry.label ?? entry.alias,
+        ...(kept.has(entry.alias) ? { state: "connecting" as const, reason: undefined, error: undefined } : {}),
+      })),
     )
     this.republishTasks()
     this.republishLive()

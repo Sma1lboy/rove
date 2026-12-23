@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
-import { groupByState, reasonKey, tasksOfMachine } from "../src/machines/machines-overview.ts"
+import { en, zh } from "../src/i18n/machines.ts"
+import { groupByState, nextKey, reasonKey, removalLines, tasksOfMachine } from "../src/machines/machines-overview.ts"
 
 const task = (id: string, over: Partial<TaskRow> = {}): TaskRow =>
   ({ id, label: id, machine: { id: "mac", label: "Mac" }, pr: null, status: "backlog", ...over }) as TaskRow
@@ -38,5 +39,31 @@ describe("machines overview", () => {
     expect(reasonKey("something-new")).toBeNull()
     expect(reasonKey(null)).toBeNull()
     expect(reasonKey(undefined)).toBeNull()
+  })
+
+  test("a failed check says what to do next, and a refused login says where to run the command", () => {
+    const failed = { step: "failed", target: "me@studio" } as const
+    expect(nextKey({ ...failed, reason: "timeout" })).toBe("machines.next.timeout")
+    expect(nextKey({ ...failed, reason: "auth-denied", command: { on: "here", text: "x" } })).toBe(
+      "machines.next.auth-denied-here",
+    )
+    expect(nextKey({ ...failed, reason: "auth-denied" })).toBe("machines.next.auth-denied")
+    expect(nextKey({ ...failed, reason: "something-new" })).toBeNull()
+    for (const copy of [en, zh]) {
+      for (const reason of Object.keys(copy.machines.reason))
+        expect(reasonKey(reason)).toBe(`machines.reason.${reason}`)
+      for (const next of Object.keys(copy.machines.next))
+        expect(nextKey({ ...failed, reason: next })).toBe(`machines.next.${next}`)
+    }
+  })
+
+  test("removing a machine counts the sessions running there apart from those that only keep files there", () => {
+    const rows = [task("a"), task("b", { machine: undefined, workspaceOn: "mac" }), task("c")]
+    expect(removalLines(rows, "mac")).toEqual([
+      ["machines.removeBody", 0],
+      ["machines.removeThere", 2],
+      ["machines.removeFiles", 1],
+    ])
+    expect(removalLines([], "mac")).toEqual([["machines.removeBody", 0]])
   })
 })

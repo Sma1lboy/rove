@@ -29,7 +29,7 @@
 11. `globToRegExp` (`lib/path-glob.ts`) replaces `Bun.Glob` because `import "bun"` does not resolve under Vitest, folds a trailing `/` after segment-level `**` so `a/**/b` matches `a/b`, and `matchPathGlob` tries both full path and basename while returning `false` on unparseable patterns.
 12. `row-status-glyph.ts` is the sole status-to-glyph/tone mapping shared by the TUI and web (no `@/` imports or i18n so web bundles it directly): amber marks waits a user can clear (rate limit, question) and red marks broken states requiring action (error, dead engine, restored session, failed deletion). `failureHint` (`lib/failure-hint.ts`) preserves RPC remediation text when present and defaults unknown failures to read-only diagnosis.
 
-### Machines (`machines/auto-update.ts`, `machines/daemon-hub.ts`, `machines/host-key.ts`, `machines/reverse-tunnel.ts`, `machines/setup.ts`)
+### Machines (`machines/auto-update.ts`, `machines/daemon-hub.ts`, `machines/reverse-tunnel.ts`, and `rove-core/src/machines/add/`: `host-key.ts`, `setup.ts`)
 
 13. `startMachineAutoUpdate` (`machines/auto-update.ts`) upgrades older connected machines only when the channel's published `head` is newer (`isNewerSemver`), tries each `(alias, version)` once, treats an unreachable machine as busy so it is retried later rather than interrupted, treats an older daemon omitting `invoking` as idle, and logs to `daemon.log` (`logDaemonInfo`) so unattended installs remain auditable.
 14. `daemon-hub.ts` publishes an empty `machines` snapshot when no remote machines remain configured so late subscribers do not replay removed machines from the bus's last-value cache.

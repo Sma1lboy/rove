@@ -34,7 +34,8 @@ describe("New session composer on another machine", () => {
       clone: false,
     })
     expect(seedRemotePick("rove", [rove])).toBeNull()
-    expect(seedRemotePick(undefined, [rove])).toBeNull()
+    expect(seedRemotePick(undefined, [rove, scratch])).toBeNull()
+    expect(seedRemotePick(undefined, [rove])).toEqual({ ref: "github.com/sma1lboy/rove", clone: false })
   })
 
   test("a machine switch keeps the project: its checkout there, a clone when that machine lacks it, nothing without an origin", () => {

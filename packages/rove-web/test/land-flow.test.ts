@@ -184,6 +184,29 @@ test("a session on another computer is published, and the dialog says what its P
   expect(merged.calls).toEqual(["task.landPreflight", "task.archive"])
 })
 
+test("publishing several repositories says for each one whether it was pushed, and is an error when one was not", async () => {
+  const pr = { url: "https://github.com/o/web/pull/7" }
+  const repos = [
+    { name: "web", branch: "feat", pushed: true, pr },
+    { name: "docs", branch: "feat", pushed: false, pr: null, unchanged: true },
+    { name: "api", branch: "feat", pushed: false, pr: null, error: "remote rejected" },
+  ]
+  const several = setup({ prs: [] }, { ...away, extraRepoCount: 2 } as Partial<TaskRow>, {
+    landedOn: "main",
+    commit: "abcdef123",
+    published: { prUrl: pr.url, prError: null, repos },
+  })
+  await landFlow(several.model, several.task)
+  expect(open().body).toContain("3 repositories on far")
+  await open().onConfirm()
+  const [said] = toasts.get()
+  expect(said?.text).toContain("Pushed 1 of 3 repositories")
+  expect(said?.text).toContain(`web: PR ${pr.url}`)
+  expect(said?.text).toContain("docs: no commits")
+  expect(said?.text).toContain("api: not pushed: remote rejected")
+  expect(said?.tone).toBe("error")
+})
+
 test("code on another computer with its agent here is published from there, and the dialog names the computer and the repository", async () => {
   const linked = setup({ prs: [] }, { workspaceOn: "far", kind: "dir", ownsBranch: true, repo: "/links/demo" })
   await landFlow(linked.model, linked.task)

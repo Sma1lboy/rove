@@ -26,3 +26,26 @@ it("keeps remote land's plain publish and read-only preflight paths", async () =
     expect.objectContaining({ verb: "land", params: expect.objectContaining({ "dry-run": "true" }) }),
   )
 })
+
+it("names the repositories an older machine left unpushed instead of passing its success on", async () => {
+  vi.spyOn(RoveDaemonClient.prototype, "connect").mockResolvedValue(undefined as never)
+  const old = { branch: "feat", pushed: true, pr: { url: "https://x/1" } }
+  const extraRepos = [{ name: "api", repo: "/far/api", branch: "feat", worktreePath: "/wt/api" }]
+  vi.spyOn(RoveDaemonClient.prototype, "request").mockImplementation(async (name) =>
+    name === "task.get"
+      ? { task: { id: "t1", repo: "/far/web", branch: "feat", worktreePath: "/wt/web", extraRepos } }
+      : { ok: true, result: old },
+  )
+  for (const verb of ["land", "publish"]) {
+    const reply = await forwardVerb(target, verb, { "task-id": "t1" }, "unused")
+    expect(reply).toMatchObject({
+      ok: true,
+      result: {
+        repos: [
+          { name: "web", pushed: true, pr: old.pr },
+          { name: "api", pushed: false, error: expect.stringContaining("too old") },
+        ],
+      },
+    })
+  }
+})

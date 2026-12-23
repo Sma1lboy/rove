@@ -80,13 +80,28 @@ export const SSH_LIVENESS = [
   "ServerAliveCountMax=3",
 ] as const
 
-export function machineSshArgs(
-  alias: string,
-  config: MachineConfig,
-  opts: { readonly home?: string; readonly batch?: boolean; readonly mux?: boolean } = {},
-): string[] {
+interface SshArgOptions {
+  readonly home?: string
+  readonly batch?: boolean
+  readonly mux?: boolean
+}
+
+export function machineSshArgs(alias: string, config: MachineConfig, opts: SshArgOptions = {}): string[] {
   refuseSshOnRelay(config)
   if (config.sandbox) return [sandboxExecShim(alias, opts.home), config.sandbox.id]
+  return [...sshFlags(alias, config, opts), "--", sshTargetOf(config)]
+}
+
+export function machineSshControl(
+  alias: string,
+  config: MachineConfig,
+  args: readonly string[],
+  opts: SshArgOptions = {},
+): string[] {
+  return [...sshFlags(alias, config, opts), ...args, "--", sshTargetOf(config)]
+}
+
+function sshFlags(alias: string, config: MachineConfig, opts: SshArgOptions): string[] {
   const argv = ["ssh"]
   if (opts.batch !== false) argv.push("-o", "BatchMode=yes")
   if (opts.mux !== false && process.platform !== "win32") {
@@ -99,10 +114,9 @@ export function machineSshArgs(
       `ControlPersist=${CONTROL_PERSIST_SECONDS}`,
     )
   }
-  argv.push(...SSH_LIVENESS, "-o", "StrictHostKeyChecking=accept-new")
+  argv.push(...SSH_LIVENESS, "-o", `StrictHostKeyChecking=${config.strictHostKey ? "yes" : "accept-new"}`)
   if (config.port) argv.push("-p", String(config.port))
   const identity = machineIdentityFile(config, opts.home)
   if (identity) argv.push("-i", identity)
-  argv.push(sshTargetOf(config))
   return argv
 }

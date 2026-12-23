@@ -8,6 +8,7 @@ import {
   localPtySocketPath,
   machineSocketDir,
   machineSshArgs,
+  machineSshControl,
   useStdioTransport,
 } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { clearUnreachable, markUnreachable } from "./reachability.ts"
@@ -158,23 +159,16 @@ export async function ensureForwards(args: {
       rmSync(path, { force: true })
     } catch {}
   }
-  const base = machineSshArgs(args.alias, args.config, { home })
-  if ((await runSsh([...base, "true"], args.signal)) !== 0) return false
-  const target = base.at(-1) ?? args.alias
-  const flags = base.slice(0, -1)
-  const forwarded = await runSsh(
-    [
-      ...flags,
-      "-O",
-      "forward",
-      "-L",
-      `${daemonLocal}:${args.remoteDaemonSocket}`,
-      "-L",
-      `${ptyLocal}:${args.remotePtySocket}`,
-      target,
-    ],
-    args.signal,
-  )
+  if ((await runSsh([...machineSshArgs(args.alias, args.config, { home }), "true"], args.signal)) !== 0) return false
+  const forward = [
+    "-O",
+    "forward",
+    "-L",
+    `${daemonLocal}:${args.remoteDaemonSocket}`,
+    "-L",
+    `${ptyLocal}:${args.remotePtySocket}`,
+  ]
+  const forwarded = await runSsh(machineSshControl(args.alias, args.config, forward, { home }), args.signal)
   return forwarded === 0 && (await socketAnswers(daemonLocal))
 }
 

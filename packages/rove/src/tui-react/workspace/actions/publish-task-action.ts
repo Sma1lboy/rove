@@ -1,7 +1,6 @@
 import { errorWithHint } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { landPrText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
-import type { Published } from "@sma1lboy/rove-core/machines/code-there.ts"
-import type { LandPreflightResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+import type { LandPreflightResult, Published } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 
 const STOPS_PUBLISH = new Set(["EMPTY_BRANCH", "EMPTY_BRANCH_DIRTY_WORKTREE", "MISSING_REF"])
 const CHECK_WAIT_MS = 400

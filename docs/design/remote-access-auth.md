@@ -2,7 +2,7 @@
 
 > Status: **design draft, mostly landed.** Shipped: the ssh failure
 > classifier, host-key confirmation and `roveBin` (A4); guided `machine add` /
-> `machine doctor` (`machines/setup.ts`) with the hub key and `install` fixes;
+> `machine doctor` (`rove-core/src/machines/add/setup.ts`) with the hub key and `install` fixes;
 > per-device bridge tokens (A1: `rove --web --device`, `--list-devices`,
 > `--revoke-device`); the runner inbound policy (A3: `rove machine inbound`);
 > and the stdio transport (`rove daemon relay`). Partial: hub identity (A2)

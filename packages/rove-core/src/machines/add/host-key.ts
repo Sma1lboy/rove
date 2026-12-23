@@ -53,7 +53,7 @@ export type HostKeyCheck =
 
 export async function checkHostKey(config: MachineConfig): Promise<HostKeyCheck> {
   const target = sshTargetOf(config)
-  const resolved = await run(["ssh", "-G", ...(config.port ? ["-p", String(config.port)] : []), target])
+  const resolved = await run(["ssh", "-G", ...(config.port ? ["-p", String(config.port)] : []), "--", target])
   if (resolved.code !== 0) return { state: "skipped", reason: "ssh -G failed" }
   const destination = parseSshG(resolved.stdout)
   if (!destination.hostname) return { state: "skipped", reason: "ssh -G named no host" }
@@ -62,7 +62,7 @@ export async function checkHostKey(config: MachineConfig): Promise<HostKeyCheck>
     if (!existsSync(file)) continue
     if ((await run(["ssh-keygen", "-F", destination.knownHostsName, "-f", file])).code === 0) return { state: "known" }
   }
-  const scan = await run(["ssh-keyscan", "-T", "5", "-p", String(destination.port), destination.hostname])
+  const scan = await run(["ssh-keyscan", "-T", "5", "-p", String(destination.port), "--", destination.hostname])
   const keys = scan.stdout.split("\n").filter((line) => line.trim() && !line.startsWith("#"))
   if (keys.length === 0) return { state: "skipped", reason: "the host offered no key" }
   const named = keys.map((line) => line.replace(/^\S+/, destination.knownHostsName))

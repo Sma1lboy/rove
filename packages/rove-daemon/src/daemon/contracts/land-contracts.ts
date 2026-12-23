@@ -92,3 +92,22 @@ export interface SyncReposResult {
   readonly alreadyCurrent: boolean
   readonly repos: readonly SyncRepoResult[]
 }
+
+export interface PublishedRepo {
+  readonly name: string
+  readonly branch: string
+  readonly pushed: boolean
+  readonly pr: { readonly url: string } | null
+  readonly prError?: string
+  readonly error?: string
+  readonly unchanged?: true
+}
+
+export interface Published {
+  readonly branch: string
+  readonly pushed: boolean
+  readonly pr: { readonly url: string } | null
+  readonly prError?: string
+  readonly attachError?: string
+  readonly repos?: readonly PublishedRepo[]
+}

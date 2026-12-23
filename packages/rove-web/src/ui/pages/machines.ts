@@ -1,5 +1,6 @@
 export const MC = "flex flex-col font-sans text-meta"
-export const MC_SECTION = "flex flex-col gap-1 border-t-hairline border-border py-2.5 first:border-t-0 first:pt-0"
+export const machineSection = (first: boolean): string =>
+  `flex flex-col gap-1 ${first ? "pb-2.5" : "border-t-hairline border-border py-2.5"}`
 export const MC_HEAD = "flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5"
 export const MC_NAME = "min-w-0 text-foreground wrap-anywhere"
 export const MC_NOTE = "m-0 text-muted-foreground wrap-anywhere"

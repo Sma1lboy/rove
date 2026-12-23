@@ -39,6 +39,7 @@ export const LOCAL = "local"
 export const AUTO = "auto"
 export const SANDBOX = "sandbox:e2b"
 const CONNECT_E2B = "sandbox:connect"
+const MANAGE = "manage"
 const SILENT = "sandbox:silent:"
 const AUTO_KEY = "rove.newSession.autoMachine"
 
@@ -244,11 +245,11 @@ export function remoteEmpty(machine: string, list: RemoteRepos): string {
 export function MachineChip({
   at,
   onPick,
-  onSilent,
+  onManage,
 }: {
   at: { readonly machines: readonly MachineRow[]; readonly e2b: boolean; readonly picked: string }
   onPick: (alias: string) => void
-  onSilent: () => void
+  onManage: () => void
 }) {
   useLocale()
   const words = tuiCopy("tasks").machine
@@ -276,7 +277,9 @@ export function MachineChip({
         <ChoiceMenu
           heading={t("newSession.machine")}
           options={[
-            { id: AUTO, label: t("newSession.machineAuto") },
+            ...(at.machines.length > 0 || at.e2b || at.picked === AUTO
+              ? [{ id: AUTO, label: t("newSession.machineAuto") }]
+              : []),
             { id: "", label: t("newSession.thisMachine") },
             ...at.machines
               .filter((m) => !m.sandbox)
@@ -291,6 +294,7 @@ export function MachineChip({
             at.e2b
               ? { id: SANDBOX, label: t("newSession.machineE2b") }
               : { id: CONNECT_E2B, label: t("newSession.machineE2bOff") },
+            { id: MANAGE, label: t("machines.manage") },
           ]}
           footer={
             at.picked === AUTO || at.picked === SANDBOX ? (
@@ -303,7 +307,7 @@ export function MachineChip({
           digits
           onPick={(id) => {
             if (id === CONNECT_E2B) openConnectors("e2b")
-            else if (id.startsWith(SILENT)) onSilent()
+            else if (id === MANAGE || id.startsWith(SILENT)) onManage()
             else onPick(id)
             close()
           }}
@@ -313,31 +317,33 @@ export function MachineChip({
   )
 }
 
-export interface AgentPlace {
-  readonly machine: string
-  readonly there: boolean
-  readonly onPick: (there: boolean) => void
-}
-
-export function AgentPlaceMenu(props: AgentPlace & { onBack: () => void }) {
+export function AgentPlaceChip(props: { machine: string; there: boolean; onPick: (there: boolean) => void }) {
   const { machine } = props
+  const here = t("machines.agentHere")
+  const there = t("machines.agentThere")
   return (
-    <ChoiceMenu
-      heading={t("newSession.agentPlace")}
-      options={[
-        { id: "", label: t("newSession.thisMachine") },
-        { id: "there", label: machine },
-      ]}
-      value={props.there ? "there" : ""}
-      digits
-      onBack={props.onBack}
-      onPick={(id) => props.onPick(id !== "")}
-      footer={
-        <p className={`${EMPTY_NOTE} text-muted-foreground`}>
-          {t(props.there ? "newSession.agentThereNote" : "newSession.agentHereNote", { machine })}
-        </p>
-      }
-    />
+    <ChipPopover
+      field="agent-place"
+      yields
+      title={t("machines.agentPlace")}
+      label={<span className={CHIP_WORD}>{props.there ? there : here}</span>}
+    >
+      {(close) => (
+        <ChoiceMenu
+          heading={t("machines.agentPlace")}
+          options={[
+            { id: "", label: here, detail: t("machines.agentHereNote", { machine }) },
+            { id: "there", label: there, detail: t("machines.agentThereNote", { machine }) },
+          ]}
+          value={props.there ? "there" : ""}
+          digits
+          onPick={(id) => {
+            props.onPick(id !== "")
+            close()
+          }}
+        />
+      )}
+    </ChipPopover>
   )
 }
 

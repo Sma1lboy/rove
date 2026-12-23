@@ -21,6 +21,7 @@ import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
@@ -68,7 +69,12 @@ export interface RoveOps {
     landedOn: string
     commit: string
     worktree?: LandResult["worktree"]
-    published?: { branch: string; prUrl: string | null; prError: string | null }
+    published?: {
+      branch: string
+      prUrl: string | null
+      prError: string | null
+      repos?: readonly PublishedRepo[]
+    }
   }>
   tabs(taskId: string): Promise<readonly TabRow[]>
   tabsBatch?(taskIds: readonly string[]): Promise<Readonly<Record<string, readonly TabRow[]>>>
@@ -262,6 +268,7 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
     branch?: string
     pr?: { url: string } | null
     prError?: string
+    repos?: readonly PublishedRepo[]
     worktree?: LandResult["worktree"]
   }>("land", [flag("task-id", code?.taskId ?? taskId), flag("strategy", strategy)], code?.machine)
   if (res.landedOn !== undefined)
@@ -273,7 +280,12 @@ async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "
   return {
     landedOn: res.pr?.url ?? `${res.branch ?? "branch"} (pushed)`,
     commit: "",
-    published: { branch: res.branch ?? "", prUrl: res.pr?.url ?? null, prError: res.prError ?? null },
+    published: {
+      branch: res.branch ?? "",
+      prUrl: res.pr?.url ?? null,
+      prError: res.prError ?? null,
+      ...(res.repos && res.repos.length > 1 ? { repos: res.repos } : {}),
+    },
   }
 }
 

@@ -42,7 +42,14 @@ import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, usePromptDraft } from "./new-session-draft.ts"
 import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
 import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
-import { ComposerNote, MachineChip, remoteEmpty, useRemotePlain, useRemoteTarget } from "./new-session-machine.tsx"
+import {
+  AgentPlaceChip,
+  ComposerNote,
+  MachineChip,
+  remoteEmpty,
+  useRemotePlain,
+  useRemoteTarget,
+} from "./new-session-machine.tsx"
 import { AdvancedOptions, ComposerMore } from "./new-session-more.tsx"
 import { useRepoProbes } from "./new-session-probes.ts"
 import { remoteCheckout, remoteRef } from "./new-session-remote.ts"
@@ -102,7 +109,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
 
   const talks = voiceTouch() && voiceHosted === true
   const at_ = useRemoteTarget(model, { machine: seed.machine, repo: seed.repo }, choice)
-  const { machines, machine, remote, machineName, remoteList, engineThere, shown } = at_
+  const { machine, remote, machineName, remoteList, engineThere, shown } = at_
   const { pick: remotePick, setPick: setRemotePick, base: remoteBase, setBase: setRemoteBase } = at_
   const [advanced, expand] = useState(remote || at_.auto)
   const sh = useShellPick(shown, !remote)
@@ -227,7 +234,12 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
 
   const showModel = !(remote && engineThere) && !picks.comparing && !sh.on && models.length > 0
   const canSchedule = !remote && !ungrouped && !picks.comparing && !sh.on
-  const hasOptions = machines.length > 0 || at_.e2b || showModel || remote || canSchedule
+  const pickMachine = (alias: string): void => {
+    repoTouched.current = true
+    at_.switchTo(alias, primary)
+    setRepoQuery("")
+    setUngrouped(false)
+  }
   if (slow) return <PreparingWorktree title={prompt} />
   return (
     <NewSessionFrame seed={seed} scroller={scroller}>
@@ -240,29 +252,12 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         }}
       >
         {seed.retryOf && <SessionAction seed={seed} source={seed.retryOf.label} target={engineName} />}
-        {hasOptions && (
-          <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
-            {(machines.length > 0 || at_.e2b) && (
-              <MachineChip
-                at={at_}
-                onPick={(alias) => {
-                  repoTouched.current = true
-                  at_.switchTo(alias, primary)
-                  setRepoQuery("")
-                  setUngrouped(false)
-                }}
-                onSilent={() => openMachines(model)}
-              />
-            )}
-            {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
-            <ComposerMore
-              busy={busy}
-              onLater={canSchedule ? (at) => void start(at) : undefined}
-              onInvalid={setError}
-              agentPlace={remote ? { machine: machineName, there: engineThere, onPick: at_.setEngineThere } : undefined}
-            />
-          </AdvancedOptions>
-        )}
+        <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
+          <MachineChip at={at_} onPick={pickMachine} onManage={() => openMachines(model, pickMachine)} />
+          {remote && <AgentPlaceChip machine={machineName} there={engineThere} onPick={at_.setEngineThere} />}
+          {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
+          <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} onInvalid={setError} />
+        </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
           {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />}
