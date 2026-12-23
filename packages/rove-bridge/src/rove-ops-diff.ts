@@ -26,7 +26,7 @@ const DIFF_FRESH_MS = 5_000
 const DIFF_STALE_MS = 30_000
 
 export interface DiffOps {
-  diffFiles(taskId: string): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
+  diffFiles(taskId: string, fresh?: boolean): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
   diffFile(
     taskId: string,
     path: string,
@@ -104,7 +104,7 @@ export function createDiffOps(
     staleMs: DIFF_STALE_MS,
   })
   return {
-    async diffFiles(taskId) {
+    async diffFiles(taskId, fresh) {
       if (api.machineOf?.(taskId)) {
         return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)]).catch((err: unknown) => {
           if (err instanceof BridgeError && err.code === "NO_WORKTREE") return { base: null, files: [] }
@@ -117,7 +117,7 @@ export function createDiffOps(
         return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)])
       const wt = task.worktreePath
       const key = `${wt}\0${task.prStatus?.baseRef ?? ""}\0${changesStamp(readChanges?.(), wt)}`
-      return filesCache.get(key, () => worktreeDiff(wt, task.prStatus?.baseRef))
+      return filesCache.get(key, () => worktreeDiff(wt, task.prStatus?.baseRef), { fresh })
     },
 
     async diffRefs(taskId) {

@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { clearOf } from "@sma1lboy/rove-ui/toaster.tsx"
-import { dismissTaskToasts, toast, toasts } from "../src/ui.ts"
+import { dismissTaskToasts, dismissToast, dismissToastsAbout, toast, toasts } from "../src/ui.ts"
 
 test("a task that re-enters an error while its card is up shows one card, not a stack", () => {
   toasts.set([])
@@ -64,4 +64,13 @@ test("a toast moves past the controls it would cover, and stays put when there i
     ]),
   ).toBe(104)
   expect(clearOf(16, 32, 120, [[0, 110]])).toBe(16)
+})
+
+test("a notice about one file is dropped alone, even beside another file of the same name", () => {
+  for (const { id } of toasts.get()) dismissToast(id)
+  toast("notes.md isn't saved", "error", undefined, undefined, "file:one/notes.md")
+  toast("notes.md isn't saved", "error", undefined, undefined, "file:two/notes.md")
+  toast("something else")
+  dismissToastsAbout("file:one/notes.md")
+  expect(toasts.get().map(({ about, text }) => about ?? text)).toEqual(["file:two/notes.md", "something else"])
 })

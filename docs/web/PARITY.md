@@ -148,7 +148,7 @@ Score: 222 / 242 rows at ✅ (7 🟡, 1 ↔, 1 ⚠️ differs, 5 🚫, 6 ❌). R
 | 101 | Navigate files | j/k, ↑/↓, click | ✅ | local | r3b: `j`/`k` move the selected row to README.md, then `d` opens it. |
 | 102 | Collapse / expand tree | h/l, ←/→, click dir | ✅ | local | r3: clicking `src` in All expands to `auth` (shot r3-06). |
 | 103 | Toggle Changes working / branch scope | b | ✅ | `diff.files` | r3: `b` switches to "vs main" and lists the committed `A src/auth/refresh.ts` (shot r3-02). |
-| 104 | Refresh file list | r | ✅ | `diff.files`, `files.list` | r3b: a file written after load appears only after `r` (shot r3b-01). |
+| 104 | Refresh file list | r | ✅ | `diff.files`, `files.list` | The web list also follows the folder by itself: an open list asks every 2 s (10 s or more for another computer) and gets the files again only when a folder changed. `r` asks at once. |
 | 105 | Open file in configured editor / diff editor | Enter, click | ↔ | `diff.file` | Web diverges on purpose (owner directive, 2026-10-31): Enter and click preview the file in a side-panel tab, like `d`; the editor tab stays a TUI behavior. All always previews the working copy; Changes keeps its scope. |
 | 106 | Open file/directory read-only diff tab | d | ✅ | `diff.file` | r3/r3b: click and `d` open the diff as a `d README.md` tab with old/new gutters (shot r3-04). |
 | 107 | Open whole-worktree combined diff | Shift+D, [D] click | ✅ | `diff.file` | r3: `Shift+D` opens the combined diff naming README.md (shot r3-05). |

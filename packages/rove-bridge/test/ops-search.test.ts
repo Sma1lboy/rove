@@ -85,7 +85,7 @@ describe("files.find", () => {
     const list = createListing({ listFiles: () => new Promise((done) => reads.push(done)), now: () => 0 })
     const ops = createSearchOps(
       list,
-      async () => ({ files: [] }),
+      async () => ({ files: [], key: "" }),
       () => 0,
     )
     const find = (args: object) =>

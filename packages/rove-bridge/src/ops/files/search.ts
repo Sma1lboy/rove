@@ -119,7 +119,7 @@ export function createSearchOps(
     const listed = findListed(args, api)
     const opening = args.refresh === true
     if (opening) await listed
-    const load = listIgnored(taskId(args), api, opening).then(
+    const load = listIgnored(taskId(args), api, opening ? "fresh" : "current").then(
       ({ files }) => files,
       (): readonly string[] => [],
     )
@@ -151,7 +151,7 @@ export function createSearchOps(
     const hits = rank(files)
     let check = checks.get(id)
     if (args.refresh === true || (hits.length === 0 && (!check || now() - check.at >= RECHECK_MS))) {
-      check = { at: now(), list: list(id, api, true) }
+      check = { at: now(), list: list(id, api, "fresh") }
       check.list.catch(() => {})
       checks.set(id, check)
     }

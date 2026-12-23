@@ -94,9 +94,10 @@ interface TaskListRes {
 }
 
 async function runFilesList(list: ListFiles, args: Args, api: BridgeApi) {
-  const { files, root } = await list(taskId(args), api, args.refresh === true)
+  const { files, key, root } = await list(taskId(args), api, args.refresh === true ? "fresh" : "current")
+  if (args.known === key) return { unchanged: true }
   const truncated = files.length > MAX_FILES
-  return { files: truncated ? files.slice(0, MAX_FILES) : files, truncated, ...(root ? { root } : {}) }
+  return { files: truncated ? files.slice(0, MAX_FILES) : files, truncated, replyKey: key, ...(root ? { root } : {}) }
 }
 
 function runReviewAdd(deps: FilesDeps, args: Args) {
@@ -251,6 +252,7 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
     listFiles: deps.listIgnored ?? (async () => []),
     now: deps.now,
     flags: ["--ignored"],
+    besideFiles: deps.listFiles,
   })
   const worktreesCache = new SwrCache<string, { readonly projects: readonly WorktreeProjectRow[] }>({
     maxEntries: 4,
