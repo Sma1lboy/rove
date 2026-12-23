@@ -21,7 +21,7 @@ function rival(file: string): void {
       }
       if (placeNew(mine, file)) break
     }
-    rmSync(mine)
+    rmSync(mine, { force: true })
     const until = Date.now() + Math.random() * 3
     while (Date.now() < until);
   }

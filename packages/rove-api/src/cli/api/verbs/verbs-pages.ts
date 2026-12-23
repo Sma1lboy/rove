@@ -15,9 +15,12 @@ async function pagePublish(ctx: VerbContext): Promise<unknown> {
     if (self?.taskId === taskId) tabId = self.tabId
   }
   const title = args.str("title")
+  const file = resolve(expandTilde(args.require("file")))
+  const html = args.sent.get(file)
   return simpleRpc(ctx, "page.publish", {
     taskId,
-    file: resolve(expandTilde(args.require("file"))),
+    file,
+    ...(html === undefined ? {} : { html }),
     ...(tabId ? { tabId } : {}),
     ...(title ? { title } : {}),
   })

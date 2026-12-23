@@ -1,12 +1,15 @@
+import { realpathSync } from "node:fs"
 import { relative } from "node:path"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 import {
   type DiskText,
   TextFileError,
   type TextWrite,
   readTextAt,
+  readTextInside,
   writeTextAt,
   writeTextFile,
 } from "@sma1lboy/rove-daemon/text-file.ts"
@@ -33,7 +36,8 @@ function at<T>(worktree: string, path: string, work: (full: string) => T): T {
 
 export const readFileText = (worktree: string, path: string, known?: string, resolved?: string | null): FileText =>
   at(worktree, path, (full) => {
-    const file = resolved === null ? null : readTextAt(resolved ?? full)
+    const file =
+      resolved === null ? null : resolved === undefined ? readTextAt(full) : readTextInside(worktree, resolved)
     return { path: full, file: file && file.rev === known ? "unchanged" : file }
   })
 
@@ -46,6 +50,9 @@ export const writeFileText = (
 ): TextWrite =>
   at(worktree, path, (full) =>
     insideOnly
-      ? writeTextFile(worktree, relative(worktree, full), text, base, { force })
+      ? writeTextFile(worktree, pathWithin(worktree, full) ?? relative(realpathSync(worktree), full), text, base, {
+          force,
+          strict: true,
+        })
       : writeTextAt(full, text, base, { force }),
   )

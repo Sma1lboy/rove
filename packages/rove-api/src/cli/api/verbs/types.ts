@@ -55,7 +55,7 @@ export interface FlagSpec {
   readonly default?: string
   readonly placeholder?: string
   readonly repeatable?: true
-  readonly file?: true | "folder" | "sent" | "sent-or-url"
+  readonly file?: true | "folder" | "sent" | "sent-or-url" | "output"
   readonly runs?: true
   readonly emptyOk?: true
 }
@@ -117,6 +117,7 @@ export interface VerbSpec {
   readonly flags: readonly FlagSpec[]
   readonly offline?: boolean
   readonly cliOnly?: boolean
+  readonly readsWorktree?: true
   readonly handler: VerbHandler
 }
 

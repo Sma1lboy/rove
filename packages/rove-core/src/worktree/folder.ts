@@ -47,11 +47,12 @@ export async function existingFolder(worktreePath: string, typed: string): Promi
 export async function listFolder(
   worktreePath: string,
   typed: string,
+  followLinks = true,
 ): Promise<{ readonly dir: string; readonly files: readonly string[] }> {
   const exec = execHostForWorktreePath(worktreePath)
   const dir = await folderPath(exec, worktreePath, typed)
   if (exec.isRemote) {
-    const listed = await exec.run(["ls", "-1ApL", dir])
+    const listed = await exec.run(["ls", followLinks ? "-1ApL" : "-1Ap", dir])
     if (listed.exitCode !== 0 && !listed.stdout) throw unreadable(dir, null)
     return { dir, files: listed.stdout.split("\n").filter(Boolean).slice(0, MAX_ENTRIES) }
   }
@@ -60,12 +61,13 @@ export async function listFolder(
   })
   const files = await Promise.all(
     entries.slice(0, MAX_ENTRIES).map(async (entry) => {
-      const folder = entry.isSymbolicLink()
-        ? await stat(join(dir, entry.name)).then(
-            (s) => s.isDirectory(),
-            () => false,
-          )
-        : entry.isDirectory()
+      const folder =
+        followLinks && entry.isSymbolicLink()
+          ? await stat(join(dir, entry.name)).then(
+              (s) => s.isDirectory(),
+              () => false,
+            )
+          : entry.isDirectory()
       return folder ? `${entry.name}/` : entry.name
     }),
   )

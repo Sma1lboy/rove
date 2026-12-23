@@ -2,6 +2,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { refused } from "../../runtime/file-limit.ts"
 import { requestDesktopBrowser } from "../../runtime/web-ipc.ts"
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
@@ -97,7 +98,7 @@ function readBatchSteps(ctx: VerbContext): unknown[] {
       throw new ApiError("--steps-file - requires CLI stdin", "BAD_FLAG", helpStep("web"))
     }
     try {
-      raw = file === "-" ? readFileSync(0, "utf8") : readFileSync(resolve(expandTilde(file)), "utf8")
+      raw = file === "-" ? readFileSync(0, "utf8") : ctx.args.readSent(resolve(expandTilde(file)))
     } catch (err) {
       throw new ApiError(
         `could not read --steps-file ${file}: ${err instanceof Error ? err.message : String(err)}`,
@@ -111,7 +112,13 @@ function readBatchSteps(ctx: VerbContext): unknown[] {
   if (!Array.isArray(parsed)) {
     throw new ApiError("batch steps must be a JSON array", "BAD_FLAG", helpStep("web"))
   }
+  if (parsed.some((step) => step?.out !== undefined)) refuseOutput(ctx)
   return parsed
+}
+
+function refuseOutput(ctx: VerbContext): void {
+  const limit = ctx.caller.insideWorktree
+  if (limit !== undefined) throw refused("a screenshot cannot be saved to a path you choose (leave out `out`)", limit)
 }
 
 function handleWebTab(
@@ -181,6 +188,7 @@ async function handleWebScreenshot(
   rpcOpts: { timeoutMs: number } | undefined,
 ): Promise<unknown> {
   const out = ctx.args.str("out")
+  if (out !== undefined) refuseOutput(ctx)
   const res = await requestDesktopBrowser("screenshot", { id, taskId, ...(out ? { out } : {}) }, rpcOpts)
   if (!res || typeof res !== "object") return res
   const rec = res as Record<string, unknown>
@@ -349,6 +357,7 @@ export const WEB_VERB: VerbSpec = {
     {
       name: "steps",
       type: "string",
+      file: "output",
       placeholder: "JSON",
       description:
         "With `batch`: JSON array of steps ({action: nav|click|fill|type|press|select|check|hover|focus|scroll|wait|eval|snap, ...}).",
@@ -394,6 +403,7 @@ export const WEB_VERB: VerbSpec = {
     {
       name: "out",
       type: "string",
+      file: "output",
       placeholder: "PATH",
       description: "With `screenshot`: destination PNG path (defaults to a temp PNG when omitted).",
     },

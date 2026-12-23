@@ -1,21 +1,23 @@
-import { dirname, isAbsolute } from "node:path"
+import { dirname, isAbsolute, resolve } from "node:path"
 import { type ExecHost, LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath, folderPath } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { readInside } from "@sma1lboy/rove-core/worktree/limited/read-inside.ts"
 import {
   type ApiParams,
   INSIDE_WORKTREE,
   type SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { OutsideError, enter } from "@sma1lboy/rove-daemon/daemon/infra/held-folder.ts"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 
 export function limitFiles(verb: VerbSpec, params: ApiParams, limit: string): ApiParams {
-  const named = verb.flags.some((flag) => flag.file && params[flag.name] !== undefined)
-  return named ? { ...params, [INSIDE_WORKTREE]: limit } : params
+  const reads = verb.readsWorktree || verb.flags.some((flag) => flag.file && params[flag.name] !== undefined)
+  return reads ? { ...params, [INSIDE_WORKTREE]: limit } : params
 }
 
 export function takeFileLimit(params: ApiParams): { readonly params: ApiParams; readonly limit?: string } {
@@ -29,6 +31,8 @@ async function realOrParent(exec: ExecHost, path: string): Promise<string> {
   const parent = dirname(path)
   return parent === path ? path : realOrParent(exec, parent)
 }
+
+const SENT_MAX_BYTES = 64 * 1024 * 1024
 
 export type ResolvedFiles = ReadonlyMap<string, string | null>
 
@@ -48,8 +52,14 @@ export async function refuseFilesOutside(ctx: VerbContext, worktree: string): Pr
 }
 
 export async function refusePathOutside(worktree: string, path: string, limit: string): Promise<void> {
-  if (!(await holds(new LocalExecHost(), worktree, path)))
-    throw refused(`${path} is outside the task's worktree`, limit)
+  const found = await inside(new LocalExecHost(), worktree, path)
+  if (!found) throw refused(`${path} is outside the task's worktree`, limit)
+  try {
+    enter(worktree, found.real ?? path).close()
+  } catch (err) {
+    if (err instanceof OutsideError) throw refused(err.message, limit)
+    if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err
+  }
 }
 
 export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
@@ -64,8 +74,13 @@ export async function refuseSentFilesOutside(ctx: VerbContext): Promise<void> {
   const here = new LocalExecHost()
   for (const file of files) {
     if (!worktree) throw refused(`${file} cannot be read: this call names no task whose worktree holds it`, limit)
-    if (!(await holds(here, worktree, expandTilde(file))))
-      throw refused(`${file} is outside the task's worktree`, limit)
+    const found = await inside(here, worktree, expandTilde(file))
+    if (!found) throw refused(`${file} is outside the task's worktree`, limit)
+    if (found.real === null) throw new ApiError(`${file} does not exist`, "BAD_FLAG")
+    const range = { wholeUpTo: SENT_MAX_BYTES }
+    const { size, bytes } = await within(limit, () => readInside(here, worktree, found.real as string, file, range))
+    if (size > SENT_MAX_BYTES) throw new ApiError(`${file} is over ${SENT_MAX_BYTES} bytes`, "BAD_FLAG")
+    ctx.args.sent.set(resolve(expandTilde(file)), bytes.toString("utf8"))
   }
 }
 
@@ -83,7 +98,14 @@ export function refuseCommands(ctx: VerbContext, verb: VerbSpec): void {
   )
 }
 
-const holds = async (...at: Parameters<typeof inside>): Promise<boolean> => (await inside(...at)) !== null
+export async function within<T>(limit: string | undefined, work: () => T | Promise<T>): Promise<T> {
+  try {
+    return await work()
+  } catch (err) {
+    if (limit !== undefined && err instanceof OutsideError) throw refused(err.message, limit)
+    throw err
+  }
+}
 
 async function inside(
   exec: ExecHost,
@@ -101,7 +123,7 @@ async function inside(
   }
 }
 
-function refused(why: string, limit: string): ApiError {
+export function refused(why: string, limit: string): ApiError {
   const colon = limit.indexOf(":")
   const by = limit.slice(0, colon)
   const who = limit.slice(colon + 1)

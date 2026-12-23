@@ -2,17 +2,19 @@ import { createHash } from "node:crypto"
 import {
   constants,
   accessSync,
-  chmodSync,
   closeSync,
+  fchmodSync,
   fstatSync,
   openSync,
   readSync,
   realpathSync,
   writeFileSync,
 } from "node:fs"
-import { dirname, isAbsolute, join, relative, sep } from "node:path"
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
+import { change } from "./daemon/infra/held-change.ts"
+import { type Entry, UnpinnedDiskError, enter, namesGit } from "./daemon/infra/held-folder.ts"
 import { isMissing, realFile } from "./daemon/infra/real-file.ts"
-import { type Replaced, closeRoom, namesGit, openRoom, placeNew, replaceFile } from "./daemon/infra/replace-file.ts"
+import { NEXT, type Replaced, closeRoom, openRoom, placeNew, replaceFile } from "./daemon/infra/replace-file.ts"
 
 export const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024
 
@@ -44,12 +46,17 @@ function follow(asked: string, shown: string): string {
   }
 }
 
-function anywhere(path: string): string {
-  if (!isAbsolute(path) || path.includes("\0")) throw new TextFileError("BAD_ARGS", "path must be absolute")
-  return follow(path, path)
+interface Place extends Entry {
+  readonly pinned: boolean
 }
 
-function locate(root: string, rel: string): string {
+function anywhere(path: string): Place {
+  if (!isAbsolute(path) || path.includes("\0")) throw new TextFileError("BAD_ARGS", "path must be absolute")
+  const real = follow(path, path)
+  return { at: real, real, pinned: false, close: () => {} }
+}
+
+function locate(root: string, rel: string, strict = false): Place {
   const parts = rel.split(/[\\/]/)
   if (rel === "" || rel.includes("\0") || isAbsolute(rel) || /^[a-z]:/i.test(rel) || parts.includes(".."))
     throw new TextFileError("BAD_ARGS", "path must be relative and stay inside its folder")
@@ -60,7 +67,12 @@ function locate(root: string, rel: string): string {
   const inside = relative(base, real)
   if (inside === "" || inside === ".." || inside.startsWith(`..${sep}`) || isAbsolute(inside) || namesGit(inside))
     throw new TextFileError("BAD_ARGS", `${rel} leads outside its folder`)
-  return real
+  try {
+    return { ...enter(base, real, rel), pinned: true }
+  } catch (err) {
+    if (strict || !(err instanceof UnpinnedDiskError)) throw err
+    return { at: real, real, pinned: false, close: () => {} }
+  }
 }
 
 function readAt(path: string, rel: string, maxBytes: number): { disk: DiskText; mode: number } | null {
@@ -98,12 +110,16 @@ function readAt(path: string, rel: string, maxBytes: number): { disk: DiskText; 
   }
 }
 
-function read(find: () => string, shown: string, maxBytes: number): DiskText | null {
+function read(find: () => Place, shown: string, maxBytes: number): DiskText | null {
+  let place: Place | undefined
   try {
-    return readAt(find(), shown, maxBytes)?.disk ?? null
+    place = find()
+    return readAt(place.at, shown, maxBytes)?.disk ?? null
   } catch (err) {
     if (isMissing(err) || (err instanceof TextFileError && err.name === "NOT_FOUND")) return null
     throw err
+  } finally {
+    place?.close()
   }
 }
 
@@ -130,10 +146,11 @@ export interface WriteOptions {
   readonly force?: boolean
   readonly overNotText?: boolean
   readonly maxBytes?: number
+  readonly strict?: boolean
 }
 
 function write(
-  find: () => string,
+  find: () => Place,
   shown: string,
   text: string,
   baseRev: string | null,
@@ -142,27 +159,44 @@ function write(
   const bytes = Buffer.from(text, "utf8")
   if (bytes.length > maxBytes) throw new TextFileError("TOO_LARGE", `${shown} would be over ${maxBytes} bytes`)
   if (bytes.includes(0)) throw new TextFileError("BAD_ARGS", "text cannot hold a NUL byte")
-  const rev = revOf(bytes)
-  const path = find()
-  const of = (at: string) => revAt(at, maxBytes)
-  const room = openRoom(dirname(path), of)
+  const place = find()
   try {
-    const next = join(room, "next")
-    writeFileSync(next, bytes, { flag: "wx", mode: 0o600 })
+    return writeAt(place, shown, bytes, baseRev, { force, overNotText, maxBytes })
+  } finally {
+    place.close()
+  }
+}
+
+function writeAt(
+  { at: path, real, pinned }: Place,
+  shown: string,
+  bytes: Buffer,
+  baseRev: string | null,
+  { force, overNotText, maxBytes }: Required<Omit<WriteOptions, "strict">>,
+): TextWrite {
+  const rev = revOf(bytes)
+  const of = (at: string) => revAt(at, maxBytes)
+  const room = openRoom(dirname(path), of, pinned)
+  let fd: number | undefined
+  try {
+    const next = join(room.at, NEXT)
+    fd = change(next, (at) => openSync(at, "wx", 0o600))
+    writeFileSync(fd, bytes)
     const now = readAt(path, shown, maxBytes)
     if (now?.disk.rev === rev) return { rev }
     if (!now ? baseRev !== null : now.disk.rev !== baseRev) return { conflict: now?.disk ?? null }
     const why = now?.disk.readOnly
     if (why && !overNotText) throw new TextFileError("FILE_NOT_TEXT", `${shown} is ${WHY_NOT_TEXT[why]}`)
     if (now && !force && !writable(path)) throw new TextFileError("FILE_READ_ONLY", `${shown} is read-only`)
-    chmodSync(next, now ? now.mode : 0o666 & ~process.umask())
+    fchmodSync(fd, now ? now.mode : 0o666 & ~process.umask())
     const placed: Replaced = now
-      ? replaceFile(room, next, path, { base: now.disk.rev, mine: rev, of })
+      ? replaceFile(room, path, { base: now.disk.rev, mine: rev, of })
       : { done: placeNew(next, path) }
     if (placed.done) return { rev }
     const disk = readAt(path, shown, maxBytes)?.disk ?? null
-    return placed.kept ? { conflict: disk, kept: placed.kept } : { conflict: disk }
+    return placed.kept ? { conflict: disk, kept: join(dirname(real), basename(placed.kept)) } : { conflict: disk }
   } finally {
+    if (fd !== undefined) closeSync(fd)
     closeRoom(room)
   }
 }
@@ -176,7 +210,10 @@ export const writeTextFile = (
   text: string,
   baseRev: string | null,
   options?: WriteOptions,
-): TextWrite => write(() => locate(root, rel), rel, text, baseRev, options)
+): TextWrite => write(() => locate(root, rel, options?.strict), rel, text, baseRev, options)
+
+export const readTextInside = (root: string, real: string): DiskText | null =>
+  read(() => ({ ...enter(root, real), pinned: true }), real, TEXT_FILE_MAX_BYTES)
 
 export const readTextAt = (path: string, maxBytes = TEXT_FILE_MAX_BYTES): DiskText | null =>
   read(() => anywhere(path), path, maxBytes)
