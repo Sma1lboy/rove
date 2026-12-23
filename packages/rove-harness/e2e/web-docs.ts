@@ -53,6 +53,12 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   await open(two, "plan.md")
   await text(two).getByText("Ship the limiter first.").waitFor()
   check("a session in another worktree opens the same document", true)
+  const head = await list(two).getByRole("button", { name: "Project docs" }).evaluate((el) => {
+    const [arrow, title] = [...el.children].map((one) => one.getBoundingClientRect())
+    return { arrow: arrow?.bottom, title: title?.top, cut: (el.lastElementChild as Element).scrollWidth > (el.lastElementChild as Element).clientWidth }
+  })
+  check("beside an open document the section's arrow and title share a line", Number(head.arrow) > Number(head.title) && !head.cut, head)
+  await shoot(two, "docs-head-desktop")
   await end(one)
   await one.keyboard.type("\n\nWritten by A.")
   await text(two).getByText("Written by A.").waitFor()

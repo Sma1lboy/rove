@@ -28,21 +28,24 @@ export function useDocNotes(doc: TextDoc, root: RefObject<HTMLElement | null>) {
   const { now, clear, patch } = useNoteForm(docKey)
   const { place } = now
   const notes = useStore(docNotes)[docKey]
+  const [followed, setFollowed] = useState(text)
   const [goTo, setGoTo] = useState<NotePlace | null>(null)
   const readable = phase === "ready" && disk !== null && !disk.readOnly
   useEffect(() => {
     if (!readable) return
     const timer = setTimeout(() => {
       followNotes(docKey, text)
+      setFollowed(text)
       const moved = place && follow(place, text)
       if (moved && JSON.stringify(moved) !== JSON.stringify(place))
         patchDraft(noteFormKey(docKey), BLANK, { place: moved })
     }, FOLLOW_MS)
     return () => clearTimeout(timer)
   }, [docKey, text, readable, place])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: an editor drops marks inside text it replaced, so new text marks again
   const marks = useMemo(
     () => [...(notes ?? []), ...(place ? [place] : [])].filter(({ fate }) => fate !== "gone"),
-    [notes, place],
+    [notes, place, followed],
   )
   const show = useCallback((to: NotePlace | null) => setGoTo(to && { ...to }), [])
   const annotate = (passage: Passage) => {

@@ -10,6 +10,7 @@ export interface Draft {
 
 export interface Drafts {
   take(key: string): Draft | undefined
+  has(key: string): boolean
   set(key: string, draft: Draft): void
   delete(key: string): void
   move(from: string, to: string): void
@@ -70,6 +71,7 @@ export function textDrafts(storage: DraftStorage | null, owner: string): Drafts 
       found.set(key, slot)
       return { ...draft, held: true }
     },
+    has: (key) => mine.has(key) || read(at(key)) !== undefined,
     set(key, draft) {
       mine.set(key, draft)
       waiting.add(key)

@@ -73,6 +73,17 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   await mode(page, "Edit")
   await until(async () => (await page.locator(".cm-passage").count()) === 2)
   check("the editor marks the same passages", (await page.locator(".cm-passage").allInnerTexts()).join("|") === "Ship the login fix first.|Ana.", await page.locator(".cm-passage").allInnerTexts())
+  const agents = (await onDisk("plan.md")) ?? ""
+  const longer = `${agents}\nOne.\n\nTwo.\n`
+  await writeFile(join(dir, "plan.md"), longer)
+  await editor(page).getByText("Two.").waitFor()
+  await Bun.sleep(1000)
+  await writeFile(join(dir, "plan.md"), longer.replace("wrote this", "wrote that").replace("Two.", "Three."))
+  await editor(page).getByText("wrote that").waitFor()
+  await Bun.sleep(1000)
+  check("marks survive a change on both sides of them that moves no line", (await page.locator(".cm-passage").allInnerTexts())[0] === "Ship the login fix first.", await page.locator(".cm-passage").allInnerTexts())
+  await writeFile(join(dir, "plan.md"), agents)
+  await editor(page).getByText("wrote this").waitFor()
   await shoot(page, "notes-edit-desktop")
   await editor(page).getByText("Release plan").click()
   await page.keyboard.press("Home")
