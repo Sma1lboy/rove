@@ -1,4 +1,4 @@
-import type { TaskRow } from "rove-bridge/protocol"
+import type { ListedHistory, TaskRow } from "rove-bridge/protocol"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { closeUrlTab, renameUrlTab } from "../browser/browser-tabs.ts"
 import { docAddress } from "../browser/browser-url.ts"
@@ -14,6 +14,7 @@ import { shareDoc } from "./doc-share.tsx"
 import { type DocRow, docErrorText, docKey, explained } from "./doc-source.ts"
 import { downloadDoc, exportDoc } from "./doc-transfer.tsx"
 import { docEditing } from "./doc-views.ts"
+import { moveNotes } from "./notes/doc-notes.ts"
 
 const withExtension = (name: string): string => (/\.md$/i.test(name) ? name : `${name}.md`)
 
@@ -35,6 +36,18 @@ export function newDoc(model: AppModel, task: TaskRow, changed: () => void): voi
   )
 }
 
+export function followRename(task: TaskRow, from: string, to: string): void {
+  docEditing.set(docKey(task, to), docEditing.get(docKey(task, from)) === true)
+  moveDraft(docKey(task, from), docKey(task, to))
+  moveNotes(docKey(task, from), docKey(task, to))
+  editBrowserColumn(task.id, (col) => renameUrlTab(col, docAddress(from), docAddress(to)))
+}
+
+export async function findRenamed(model: AppModel, task: TaskRow, name: string): Promise<string | undefined> {
+  const { docs } = await model.client.request<{ docs: readonly ListedHistory[] }>("doc.history", { taskId: task.id })
+  return docs.find((doc) => !doc.deleted && doc.was?.includes(name))?.name
+}
+
 export function renameDoc(model: AppModel, task: TaskRow, from: string, changed: () => void): void {
   dialog.set(
     <TextDialog
@@ -44,9 +57,7 @@ export function renameDoc(model: AppModel, task: TaskRow, from: string, changed:
       onSubmit={async (typed) => {
         const asked = { taskId: task.id, name: from, to: withExtension(typed) }
         const { name } = await explained(model.client.request<{ name: string }>("doc.rename", asked))
-        docEditing.set(docKey(task, name), docEditing.get(docKey(task, from)) === true)
-        moveDraft(docKey(task, from), docKey(task, name))
-        editBrowserColumn(task.id, (col) => renameUrlTab(col, docAddress(from), docAddress(name)))
+        followRename(task, from, name)
         changed()
       }}
     />,
@@ -68,10 +79,11 @@ export function removeDoc(model: AppModel, task: TaskRow, name: string, changed:
   }, failed)
 }
 
-export async function addToMessage(model: AppModel, task: TaskRow, text: string, inline: boolean): Promise<void> {
+export async function addToMessage(model: AppModel, task: TaskRow, text: string, inline: boolean): Promise<boolean> {
   const added = await deliverToSession(model, task.id, { text, inline })
   if (!added) toast(t("docs.noInput"), "error")
   else if (isNarrow()) toast(t("docs.quoted"))
+  return added
 }
 
 export function docMenu(

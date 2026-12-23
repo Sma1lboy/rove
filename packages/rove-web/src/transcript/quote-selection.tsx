@@ -6,7 +6,7 @@ import { createPortal } from "react-dom"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import { appendAndFocus, composerFor } from "../terminal/composer/term-drafts.ts"
-import { QUOTE_FLOAT } from "../ui/chat/transcript.ts"
+import { QUOTE_BUTTON, QUOTE_FLOAT } from "../ui/chat/transcript.ts"
 import { replyQuote } from "./chat-picker.ts"
 
 const PAD = 8
@@ -18,12 +18,14 @@ const COVERS = '[role="menu"], dialog[open], .overlay, [aria-haspopup][aria-expa
 export interface PassageHost {
   readonly ownsSelection?: boolean
   pick(range: Range, text: string): (() => void) | null
+  note?(range: Range, text: string): (() => void) | null
 }
 
 export const passageHosts = new WeakMap<HTMLElement, PassageHost>()
 
 type Picked = {
   readonly send?: () => void
+  readonly note?: () => void
   readonly sel: Selection
   readonly host: HTMLElement
   readonly key: string
@@ -50,11 +52,13 @@ function picked(): Picked | null {
   const range = sel.getRangeAt(0)
   const send = passages?.pick(range, text)
   if (send === null) return null
+  const note = passages?.note?.(range, text)
   const before = document.createRange()
   before.setStart(host, 0)
   before.setEnd(range.startContainer, range.startOffset)
   return {
     ...(send ? { send } : {}),
+    ...(note ? { note } : {}),
     sel,
     host,
     key,
@@ -115,7 +119,9 @@ function visiblePart({ sel, host, key, backward }: Picked) {
   }
 }
 
-function followSelection(button: HTMLButtonElement): () => void {
+function followSelection(button: HTMLElement): () => void {
+  const quoteButton = button.querySelector<HTMLElement>("[data-quote-selection]")
+  const noteButton = button.querySelector<HTMLElement>("[data-note-selection]")
   let now: Picked | null = null
   let stop: (() => void) | null = null
   let unbind: (() => void) | null = null
@@ -128,6 +134,7 @@ function followSelection(button: HTMLButtonElement): () => void {
   const reveal = (on: boolean) => {
     if (on === (unbind !== null)) return
     button.dataset.open = String(on)
+    if (quoteButton) quoteButton.dataset.open = String(on)
     if (on) {
       unbind = bindLayer(button, {
         onDismiss: (reason, e) => {
@@ -158,6 +165,7 @@ function followSelection(button: HTMLButtonElement): () => void {
     if (!part) return reveal(false)
     const touch = isTouch()
     const { boundary } = part
+    if (noteButton) noteButton.hidden = !now.note
     const at: VirtualElement = { getBoundingClientRect: () => part.rect, contextElement: now.host }
     const room = { boundary, padding: PAD }
     void computePosition(at, button, {
@@ -244,13 +252,15 @@ function followSelection(button: HTMLButtonElement): () => void {
       settle()
     }, TAP_MS)
   }
-  const onClick = () => {
+  const onClick = (e: MouseEvent) => {
+    const note = e.target instanceof Node && noteButton?.contains(e.target) ? now?.note : undefined
     const quote = now && replyQuote(now.text.replace(/\n{3,}/g, "\n\n"))
     const key = now?.key
     const send = now?.send
     dismissed = true
     hide()
-    if (send) send()
+    if (note) note()
+    else if (send) send()
     else if (quote && key) appendAndFocus(key, quote)
   }
   const keepSelection = (e: MouseEvent) => e.preventDefault()
@@ -272,12 +282,23 @@ function followSelection(button: HTMLButtonElement): () => void {
 
 export function QuoteSelection() {
   useLocale()
-  const button = useRef<HTMLButtonElement>(null)
-  useEffect(() => (button.current ? followSelection(button.current) : undefined), [])
+  const float = useRef<HTMLDivElement>(null)
+  useEffect(() => (float.current ? followSelection(float.current) : undefined), [])
   return createPortal(
-    <Button ref={button} variant="floating" className={QUOTE_FLOAT} data-quote-selection="" title={t("quote.title")}>
-      {t("quote.action")}
-    </Button>,
+    <div ref={float} className={QUOTE_FLOAT}>
+      <Button variant="floating" className={QUOTE_BUTTON} data-quote-selection="" title={t("quote.title")}>
+        {t("quote.action")}
+      </Button>
+      <Button
+        variant="floating"
+        className={QUOTE_BUTTON}
+        data-note-selection=""
+        title={t("docNotes.actionTitle")}
+        hidden
+      >
+        {t("docNotes.action")}
+      </Button>
+    </div>,
     document.body,
   )
 }

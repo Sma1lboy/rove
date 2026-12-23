@@ -1,0 +1,118 @@
+import { mkdir, mkdtemp, readFile } from "node:fs/promises"
+import { tmpdir } from "node:os"
+import { join, resolve } from "node:path"
+import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium } from "@playwright/test"
+import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
+import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
+import { type Bridge, startBridge, stopBridge } from "../tour/shoot.ts"
+
+const REPO = resolve(import.meta.dirname, "../../../..")
+const SHOTS = process.env.ROVE_DOCS_SHOTS
+const failures: string[] = []
+export const check = (what: string, ok: boolean, detail: unknown = "") => {
+  console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
+  if (!ok) failures.push(what)
+}
+
+export let home: Home
+export let browser: Browser
+export let dir = ""
+let bridge: Bridge | null = null
+
+export const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
+export const until = async (ask: () => Promise<boolean>, ms = 8000): Promise<boolean> => {
+  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(50)) if (await ask()) return true
+  return ask()
+}
+export const shoot = async (page: Page, name: string) => {
+  if (!SHOTS) return
+  await mkdir(SHOTS, { recursive: true })
+  await page.screenshot({ path: join(SHOTS, `${name}.png`) })
+}
+
+export async function visit(context: BrowserContext, taskId: string, phone = false): Promise<Page> {
+  const page = await context.newPage()
+  page.setDefaultTimeout(15_000)
+  page.on("pageerror", (err) => check(`no page error (${err.message.split("\n")[0]})`, false))
+  await page.addInitScript(
+    ([id]) => {
+      if (window !== window.top || localStorage.getItem("rove.web.panels")) return
+      localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [{ kind: "files" }], weights: {} } }))
+      localStorage.setItem("rove.web.panelOpen", "1")
+      localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "files" }))
+    },
+    [taskId],
+  )
+  await page.goto((bridge as Bridge).url)
+  await pick(page, taskId, phone)
+  return page
+}
+export async function pick(page: Page, taskId: string, phone = false): Promise<void> {
+  const row = phone ? `[data-row='${taskId}']` : `[data-rail-body] [data-row='${taskId}']`
+  await page.locator(row).filter({ visible: true }).first().click()
+}
+
+export const list = (page: Page) => page.locator("[data-docs]").filter({ visible: true })
+export const open = (page: Page, name: string) => list(page).getByRole("button", { name }).click()
+export const mode = (page: Page, name: "View" | "Edit") => page.getByRole("radio", { name, exact: true }).filter({ visible: true }).click()
+export const text = (page: Page) => page.locator("[data-doc-text]").filter({ visible: true })
+export const editor = (page: Page) => page.locator("[data-text-editor] .cm-content").filter({ visible: true })
+export const select = (page: Page, words: string) =>
+  text(page)
+    .locator("p", { hasText: words })
+    .evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      getSelection()?.removeAllRanges()
+      getSelection()?.addRange(range)
+    })
+
+export const WIDE: BrowserContextOptions = { viewport: { width: 1440, height: 900 } }
+export const PHONE: BrowserContextOptions = {
+  viewport: { width: 390, height: 844 },
+  hasTouch: true,
+  isMobile: true,
+  deviceScaleFactor: 2,
+}
+export type Step = readonly [
+  name: string,
+  look: BrowserContextOptions,
+  run: (context: BrowserContext, A: string, B: string) => Promise<void>,
+]
+
+export async function walk(steps: readonly Step[], after?: (A: string, B: string) => void): Promise<never> {
+  const root = await mkdtemp(join(tmpdir(), PREFIX))
+  await sweepStale(tmpdir(), console.log)
+  claim(root)
+  try {
+    const roveDir = join(REPO, "packages/rove")
+    const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
+    home = await seedHome("full", root, roveDir, version)
+    const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
+    const idOf = (title: string) => tasks.find((t) => t.title === title)?.id as string
+    const [A, B] = [idOf("Fix login redirect loop"), idOf("Add rate limiting to /auth")]
+    dir = (api(home, ["doc-list", "--task-id", A]) as { dir: string }).dir
+    await mkdir(dir, { recursive: true })
+    bridge = await startBridge(home)
+    browser = await chromium.launch()
+    const only = process.argv[2]
+    for (const [name, look, run] of steps) {
+      if (only && name !== only) continue
+      try {
+        await run(await browser.newContext(look), A, B)
+      } catch (err) {
+        check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
+        for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`)
+      }
+      for (const context of browser.contexts()) await context.close()
+    }
+    after?.(A, B)
+  } finally {
+    await browser?.close()
+    if (bridge) await stopBridge(bridge)
+    if (home) stopHome(home)
+    await release(root, false)
+  }
+  if (failures.length) console.error(`\n${failures.length} failed:\n${failures.join("\n")}`)
+  process.exit(failures.length ? 1 : 0)
+}

@@ -122,9 +122,10 @@ describe("guest links", () => {
     await guest.request("hello")
     const before = calls.length
     const names = Object.keys(docOps)
-    expect(names).toHaveLength(16)
+    expect(names).toHaveLength(19)
     const args = {
       taskId: "t1",
+      tabId: "tab-1",
       name: "plan.md",
       to: "b.md",
       text: "x",

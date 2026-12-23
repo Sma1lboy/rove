@@ -6,7 +6,8 @@ export const SAVE_NOTE =
 export const COMPARE_TEXT =
   "@container/preview max-h-[60vh] min-h-0 overflow-y-auto rounded-sm border-hairline border-border py-1 font-mono text-meta leading-[1.5]"
 
-export const DOC_TEXT = "min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-10 font-sans text-body select-text"
+export const DOC_TEXT =
+  "min-h-0 flex-1 overflow-y-auto px-3 pt-1 pb-10 font-sans text-body select-text [&_*::highlight(doc-note)]:bg-primary-soft"
 
 export const DOC_LIST = "flex max-h-44 flex-col overflow-y-auto"
 

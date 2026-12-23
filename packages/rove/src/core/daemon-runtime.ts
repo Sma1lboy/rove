@@ -78,6 +78,7 @@ import {
   startTaskSessionWithPromptAdapter,
   stopTaskEngineTabAdapter,
   tearDownTaskSessionAdapter,
+  wantsDocNoteAdapter,
 } from "./daemon-session-adapter.ts"
 import {
   listUnreadableWorktreesAdapter,
@@ -362,6 +363,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   deliverPromptToLiveEngine: deliverPromptToLiveEngineAdapter,
   deliverPromptToLiveEngineDetailed: deliverPromptToLiveEngineDetailedAdapter,
   deliverPromptToLiveEngineTabDetailed: deliverPromptToLiveEngineTabDetailedAdapter,
+  wantsDocNote: wantsDocNoteAdapter,
   getPersistedString,
   buildCIPrompt: (worktree, state) => buildCIPromptForWorktree(worktree, state as never),
   setPersistedString,

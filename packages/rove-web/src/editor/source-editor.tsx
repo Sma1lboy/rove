@@ -10,6 +10,7 @@ import { useStore } from "../store.ts"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { EDITOR_HOST } from "../ui/controls/editor.ts"
 import { languageFor } from "./language.ts"
+import { markPassages, passageMarks } from "./passage-marks.ts"
 import type { Passage } from "./passage.ts"
 import type { TextDoc } from "./text-doc.ts"
 
@@ -36,6 +37,7 @@ const LOOK = EditorView.theme({
   ".cm-gutters": { backgroundColor: "transparent", color: "var(--subtle-foreground)", border: "none" },
   ".cm-searchMatch": { backgroundColor: "var(--accent-soft)" },
   ".cm-searchMatch-selected": { outline: "1px solid var(--focus)" },
+  ".cm-passage": { backgroundColor: "var(--primary-soft)" },
   ".cm-selectionMatch": { backgroundColor: "var(--hover)" },
   ".cm-panels": { backgroundColor: "var(--surface)", color: "var(--ink)" },
   ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--line)" },
@@ -109,6 +111,12 @@ function selectedPassage(view: EditorView): Passage | null {
   return { from: first.number, to: end, text: view.state.sliceDoc(from, to) }
 }
 
+function showLine(view: EditorView, line: number): void {
+  const at = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from
+  view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) })
+  view.focus()
+}
+
 export function SourceEditor(props: {
   doc: TextDoc
   label: string
@@ -117,14 +125,19 @@ export function SourceEditor(props: {
   line?: number
   quoteKey?: string
   onQuote?: (passage: Passage) => void
+  onNote?: (passage: Passage) => void
+  marks?: readonly Passage[]
+  goTo?: Passage | null
 }) {
-  const { doc, label, lineNumbers = false, readOnly = false, line, quoteKey } = props
+  const { doc, label, lineNumbers = false, readOnly = false, line, quoteKey, marks, goTo } = props
   const locale = useLocale()
   const { outside } = useStore(doc.state)
   const host = useRef<HTMLDivElement>(null)
   const editor = useRef<EditorView | null>(null)
   const quote = useRef(props.onQuote)
   quote.current = props.onQuote
+  const note = useRef(props.onNote)
+  note.current = props.onNote
   // biome-ignore lint/correctness/useExhaustiveDependencies: typing keeps the line ending, only a replacement can change it
   const ending = useMemo(() => lineBreak(doc.state.get().text), [doc, outside])
 
@@ -150,6 +163,7 @@ export function SourceEditor(props: {
           languageFor(doc.source.name),
           syntaxHighlighting(INK),
           LOOK,
+          passageMarks,
           keymap.of([
             {
               key: "Mod-s",
@@ -191,13 +205,17 @@ export function SourceEditor(props: {
     })
   }, [doc, outside])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a rebuilt editor has to be marked again
   useEffect(() => {
-    const view = editor.current
-    if (!view || line === undefined) return
-    const at = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from
-    view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) })
-    view.focus()
+    if (marks) editor.current?.dispatch({ effects: markPassages.of(marks) })
+  }, [marks, doc, ending, label, lineNumbers, readOnly, locale])
+
+  useEffect(() => {
+    if (editor.current && line !== undefined) showLine(editor.current, line)
   }, [line])
+  useEffect(() => {
+    if (editor.current && goTo) showLine(editor.current, goTo.from)
+  }, [goTo])
 
   useEffect(() => {
     const el = host.current
@@ -207,6 +225,10 @@ export function SourceEditor(props: {
       pick: () => {
         const picked = editor.current && selectedPassage(editor.current)
         return picked ? () => quote.current?.(picked) : null
+      },
+      note: () => {
+        const picked = note.current && editor.current && selectedPassage(editor.current)
+        return picked ? () => note.current?.(picked) : null
       },
     })
     return () => void passageHosts.delete(el)

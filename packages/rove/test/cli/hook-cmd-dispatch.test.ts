@@ -33,6 +33,7 @@ vi.mock("@sma1lboy/rove-core/engine/hooks/hook-adapter.ts", () => ({
     HOOK_VENDORS.map((vendor) => ({
       ...mocks.adapter,
       vendor,
+      ...(vendor === "codex" ? { turnContext: (text: string) => `<${text}>` } : {}),
       ...(vendor === "claude" ? { externallyManagedHooks: async () => (mocks.roveModEnabled() ? {} : undefined) } : {}),
     })),
   ),
@@ -113,6 +114,23 @@ describe("runHookSubcommand — activity verbs", () => {
       kind: "awaiting-input",
     })
     vi.unstubAllEnvs()
+  })
+
+  it("prints what changed in followed documents as context, only for an engine that reads it and only at a turn's start", async () => {
+    vi.stubEnv("ROVE_TASK_ID", "t7")
+    vi.stubEnv("ROVE_TAB_ID", "tab-2")
+    const out = vi.spyOn(process.stdout, "write").mockReturnValue(true)
+    mocks.request.mockImplementation(async (name: string) => (name === "doc.notice" ? { text: "plan.md changed" } : {}))
+    await runHookSubcommand(["turn-start", "--engine", "codex"])
+    expect(mocks.request).toHaveBeenLastCalledWith("doc.notice", { taskId: "t7", tabId: "tab-2" })
+    expect(out.mock.calls).toEqual([["<plan.md changed>"]])
+    out.mockClear()
+    await runHookSubcommand(["turn-start", "--engine", "kimi"])
+    await runHookSubcommand(["turn-complete", "--engine", "codex"])
+    mocks.request.mockImplementation(async (name: string) => (name === "doc.notice" ? { text: null } : {}))
+    await runHookSubcommand(["turn-start", "--engine", "codex"])
+    expect(out).not.toHaveBeenCalled()
+    out.mockRestore()
   })
 
   it("an explicit --task-id still beats the env identity (tabId rides along)", async () => {

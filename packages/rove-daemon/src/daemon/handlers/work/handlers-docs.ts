@@ -1,11 +1,21 @@
 import { join } from "node:path"
-import type { DocChanges, DocPart, DocSharedPage } from "../../contracts/doc-contracts.ts"
+import { isUngrouped } from "../../../task-scratch.ts"
+import type {
+  DocChanges,
+  DocFollowWhy,
+  DocNotice,
+  DocPart,
+  DocSession,
+  DocSharedPage,
+} from "../../contracts/doc-contracts.ts"
+import { DocFollows } from "../../docs/doc-follows.ts"
 import { DocHistory, type Doing } from "../../docs/doc-history.ts"
 import { docPage } from "../../docs/doc-page.ts"
 import { docText, exportDoc, exportPreview, importName, readImport, targetAt } from "../../docs/doc-transfer.ts"
 import { type DocProject, ProjectDocs, docName, docProject } from "../../docs/project-docs.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { type PageRecord, newPageSlug } from "../../stores/pages.ts"
+import { resolvePtyOwner } from "../../worktree/cwd-task.ts"
 import { optionalNumber, optionalString, requireNumber, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 import { pageServer, pageServerOrNull, pagesOf } from "../service/handlers-pages.ts"
@@ -47,6 +57,36 @@ function textOf(payload: Record<string, unknown>): string {
   return payload.text
 }
 
+const WHY: readonly DocFollowWhy[] = ["quoted", "notes", "edited"]
+
+function followsOf(payload: Record<string, unknown>, ctx: DaemonHandlerContext): DocFollows {
+  const { docs, project } = open(payload, ctx)
+  return new DocFollows(docs.folder(project))
+}
+
+function sessionsOf(payload: Record<string, unknown>, ctx: DaemonHandlerContext): DocSession[] {
+  const { docs, project } = open(payload, ctx)
+  const name = docName(payload.name)
+  const folder = docs.folder(project)
+  const follows = new DocFollows(folder)
+  return ctx.orch.listTasks().flatMap((task): DocSession[] => {
+    if (task.archived) return []
+    try {
+      if (docs.folder(docProject(task)) !== folder) return []
+    } catch {
+      return []
+    }
+    const tabs = (ctx.tabs?.get(task.id).state?.tabs ?? []).filter((tab) => tab.kind === "engine")
+    return (tabs.length > 0 ? tabs : [{ id: "tab-1", title: null }]).map((tab) => ({
+      taskId: task.id,
+      tabId: tab.id,
+      title: task.title,
+      tab: tabs.length > 1 && typeof tab.title === "string" ? tab.title : null,
+      follow: follows.of(name, task.id, tab.id),
+    }))
+  })
+}
+
 const REPLY_CHARS = 2_000_000
 
 function fitting(changes: DocChanges): DocChanges {
@@ -63,6 +103,20 @@ function fitting(changes: DocChanges): DocChanges {
 }
 
 const sharedPage = ({ url, round, publishedAt }: PageRecord): DocSharedPage => ({ url, round, publishedAt })
+
+export function docNotice(payload: Record<string, unknown>, ctx: DaemonHandlerContext): DocNotice {
+  const tabId = requireString(payload, "tabId")
+  const taskId = resolvePtyOwner(ctx.orch.listTasks(), requireString(payload, "taskId"), tabId)
+  const nothing: DocNotice = { text: null, taken: [] }
+  const task = ctx.orch.getTask(taskId)
+  if (!task || isUngrouped(task) || !task.repo) return nothing
+  const follows = followsOf({ taskId }, ctx)
+  if (Array.isArray(payload.giveBack)) {
+    follows.giveBack(taskId, tabId, payload.giveBack as DocNotice["taken"])
+    return nothing
+  }
+  return follows.take(taskId, tabId, payload.name === undefined ? undefined : docName(payload.name))
+}
 
 export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
   {
@@ -239,5 +293,35 @@ export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
         page: sharedPage(await pages.publish(config, { taskId, tabId: null, file, title, doc: { slug, html } })),
       }
     },
+  },
+  {
+    name: "doc.follows",
+    handle(payload, ctx) {
+      return { sessions: sessionsOf(payload, ctx) }
+    },
+  },
+  {
+    name: "doc.follow",
+    handle(payload, ctx) {
+      const follows = followsOf(payload, ctx)
+      const [name, taskId, tabId] = [
+        docName(payload.name),
+        requireString(payload, "taskId"),
+        requireString(payload, "tabId"),
+      ]
+      if (payload.on === false) follows.unfollow(name, taskId, tabId)
+      else
+        follows.follow(
+          name,
+          taskId,
+          tabId,
+          WHY.find((why) => why === payload.why),
+        )
+      return {}
+    },
+  },
+  {
+    name: "doc.notice",
+    handle: docNotice,
   },
 ]

@@ -12,6 +12,21 @@ While editing, `ctrl+f` (`cmd+f` on macOS) finds and replaces, and `ctrl+s` (`cm
 
 Select text in either view and press **Quote**. The file path, the line numbers and the text go into the session's message box, so you can ask the agent about exactly those lines.
 
+## Write notes and send them together
+
+Select text and press **Note** to say what should change there. Write as many notes as you like, pick a session next to **Send**, and they go out as one message with the path, the line numbers and the quoted text.
+
+- Noted passages are marked in the text, and a note moves with its passage when the document changes. If the passage itself was rewritten or deleted, the note says so. Notes also stay with a document that is renamed.
+- Unsent notes stay in this browser, also after a reload. They leave the list once they are sent.
+
+## Sessions that follow a document
+
+A session follows a document once it quoted it, edited it or was sent notes on it. The eye icon above the document shows how many do.
+
+When the document changes, a following session is not interrupted. Its next turn starts with a short note that names the document, who changed it and which sections. It is not told about its own edits, or about changes that were undone before it heard of them. In the list behind the eye icon, **Tell it now** sends the note at once and **Unfollow** stops it.
+
+Claude Code and Codex get the note with whatever you type, wherever you type it. Other engines get it in front of the next message you send or queue through Rove, because they have no hook that can carry it; text typed straight into their terminal does not bring it.
+
 ## Let an agent edit it
 
 Agents find the documents with `rove api doc-list` and edit them as ordinary files. An engine started after the project has its first document may write to the folder without asking; restart one that was already running. When one changes a document you have open, you see the new text without reloading.

@@ -5,6 +5,7 @@ import type {
   DocAction,
   DocAuthor,
   DocChanges,
+  DocSection,
   DocSource,
   DocVersion,
   DocVersions,
@@ -63,6 +64,14 @@ export function onDocChange(listener: (change: DocChange) => void): () => void {
   return () => void listeners.delete(listener)
 }
 
+type DocMoves = ReadonlyMap<string, string>
+const movers = new Set<(folder: string, moves: DocMoves) => void>()
+
+export function onDocMove(listener: (folder: string, moves: DocMoves) => void): () => void {
+  movers.add(listener)
+  return () => void movers.delete(listener)
+}
+
 const PERSON: DocAuthor = { kind: "person" }
 const UNKNOWN: DocAuthor = { kind: "unknown" }
 
@@ -77,7 +86,7 @@ const unchanged = (seen: DocStat, stat: DocStat): boolean =>
   seen.mtime === stat.mtime &&
   seen.size === stat.size &&
   seen.looked - seen.mtime >= STILL_WRITING_MS
-const shown = ({ began: _began, tries: _tries, ...version }: StoredVersion): DocVersion => version
+const shown = ({ began: _began, tries: _tries, told: _told, ...version }: StoredVersion): DocVersion => version
 
 function docsIn(folder: string, looked: number): Map<string, DocStat> | null {
   if (!lstatSync(folder, { throwIfNoEntry: false })?.isDirectory()) return null
@@ -130,6 +139,7 @@ export class DocHistory {
       return
     }
     const done: StoredVersion[] = []
+    const moves = new Map<string, string>()
     let touched = false
     const claimed = new Set<DocRecord>()
     const first = this.docs.length === 0
@@ -168,6 +178,7 @@ export class DocHistory {
       })
       if (last?.unsaved && version.unsaved && version.action === "edited" && last.action === "edited")
         doc.versions.splice(-2, 1)
+      if (moved) moves.set(doc.name, name)
       doc.name = name
       doc.seen = stat
       if (doc.gone) {
@@ -221,6 +232,7 @@ export class DocHistory {
       }
     }
     if (touched) this.save()
+    if (moves.size > 0) for (const listener of movers) listener(this.folder, moves)
     for (const version of done) if (version.tries === undefined) this.settled(version.id)
   }
 
@@ -293,6 +305,7 @@ export class DocHistory {
       previous.action === "edited" &&
       version.action === "edited" &&
       previous.tries === undefined &&
+      !previous.told &&
       !previous.unsaved &&
       !version.unsaved &&
       version.by.kind !== "unknown" &&
@@ -333,12 +346,21 @@ export class DocHistory {
       if (version?.tries === undefined) continue
       const tries = version.tries + 1
       const over = by.kind !== "unknown" || tries >= AUTHOR_TRIES
-      doc.versions[at] = { ...shown(version), by, ...(over ? {} : { tries }) }
+      doc.versions[at] = { ...version, by, tries: over ? undefined : tries }
       if (!over) return
       this.save()
       this.settled(id)
       return
     }
+  }
+
+  told(name: string, id?: number): void {
+    const doc = this.docs.find((d) => (id === undefined ? !d.gone && sameName(d.name, name) : has(d, id)))
+    const at = id === undefined ? (doc?.versions.length ?? 0) - 1 : (doc?.versions.findIndex((v) => v.id === id) ?? -1)
+    const version = doc?.versions[at]
+    if (!doc || !version || version.told) return
+    doc.versions[at] = { ...version, told: true }
+    this.save()
   }
 
   list(): ListedHistory[] {
@@ -347,6 +369,7 @@ export class DocHistory {
       .map((doc) => ({
         name: doc.name,
         deleted: doc.gone === true,
+        was: [...new Set(doc.versions.map((v) => v.name))].filter((name) => name !== doc.name),
         latest: shown(doc.versions.at(-1) as StoredVersion),
         text: doc.versions.filter((v) => v.rev !== null && !v.unsaved).at(-1)?.id ?? null,
       }))
@@ -394,7 +417,7 @@ export class DocHistory {
     return { version: shown(version), text: this.savedText(version) }
   }
 
-  changes(name: string, from?: number | null, to?: number): DocChanges {
+  private between(name: string, from?: number | null, to?: number) {
     const { versions } = this.record(name, to ?? from ?? undefined)
     const last = to === undefined ? versions.at(-1) : versions.filter((v) => v.id <= to).at(-1)
     if (!last) throw new TextFileError("DOC_VERSION_GONE", `version ${to} is no longer kept`)
@@ -404,8 +427,16 @@ export class DocHistory {
         : from === undefined
           ? versions[versions.indexOf(last) - 1]
           : versions.filter((v) => v.id <= from).at(-1)
-    const before = first ? this.savedText(first) : ""
-    const after = this.savedText(last)
+    return { first, last, before: first ? this.savedText(first) : "", after: this.savedText(last) }
+  }
+
+  sections(name: string, from: number | null, to: number): DocSection[] {
+    const { before, after } = this.between(name, from, to)
+    return docSections(before, after)
+  }
+
+  changes(name: string, from?: number | null, to?: number): DocChanges {
+    const { first, last, before, after } = this.between(name, from, to)
     return {
       from: first?.id ?? null,
       to: last.id,

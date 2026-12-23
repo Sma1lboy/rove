@@ -3,6 +3,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { resolveTaskTabId } from "../browser/browser-deliver.ts"
 import { pageMenu } from "../browser/phone-browser-more.tsx"
 import { SourceEditor } from "../editor/lazy-editor.ts"
 import { type Passage, passageQuote, renderedPassage } from "../editor/passage.ts"
@@ -20,17 +21,37 @@ import { DOC_TEXT } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { BROWSER, BROWSER_BAR, SIDE_EMPTY } from "../ui/shell/panel.ts"
-import { addToMessage, docMenu } from "./doc-actions.tsx"
+import { addToMessage, docMenu, findRenamed, followRename } from "./doc-actions.tsx"
 import { DocHistory } from "./doc-history.tsx"
 import { docSource } from "./doc-source.ts"
 import { docEditing, docScroll } from "./doc-views.ts"
+import { FollowersButton, followDoc, useDocSessions } from "./notes/doc-followers.tsx"
+import { rangeOf, useMarks } from "./notes/doc-marks.ts"
+import { DocNotesBar } from "./notes/doc-notes-bar.tsx"
+import type { NotePlace } from "./notes/doc-notes.ts"
+import { useDocNotes } from "./notes/use-doc-notes.ts"
 
 const RENDERED_MAX_CHARS = 500_000
 
-function Rendered({ text, docKey, onQuote }: { text: string; docKey: string; onQuote: (passage: Passage) => void }) {
+function Rendered(props: {
+  text: string
+  docKey: string
+  onQuote: (passage: Passage) => void
+  onNote: (passage: Passage) => void
+  marks: readonly NotePlace[]
+  goTo: NotePlace | null
+}) {
+  const { text, docKey, onQuote, onNote, marks, goTo } = props
   const box = useRef<HTMLDivElement>(null)
   const quote = useRef(onQuote)
   quote.current = onQuote
+  const note = useRef(onNote)
+  note.current = onNote
+  useMarks(box, marks)
+  useEffect(() => {
+    const range = goTo && box.current && rangeOf(box.current, goTo)
+    range?.startContainer.parentElement?.scrollIntoView({ block: "center" })
+  }, [goTo])
   const onScroll = useKeptScroll(
     box,
     docKey,
@@ -45,6 +66,10 @@ function Rendered({ text, docKey, onQuote }: { text: string; docKey: string; onQ
       pick: (range, picked) => {
         const passage = renderedPassage(range, picked)
         return passage && (() => quote.current(passage))
+      },
+      note: (range, picked) => {
+        const passage = renderedPassage(range, picked)
+        return passage && (() => note.current(passage))
       },
     })
     return () => void passageHosts.delete(el)
@@ -74,13 +99,22 @@ export function DocView({
   const { doc, state } = useTextDoc(source, shown)
   const [editing, setEditing] = useState(() => docEditing.get(source.key) === true)
   const [history, setHistory] = useState(false)
+  const { sessions, reload } = useDocSessions(model, task.id, name, shown)
   const quote = useCallback(
     (passage: Passage) => {
       const text = passageQuote(source.path(), passage)
-      if (text) void addToMessage(model, latest.current, text, false)
+      const taskId = latest.current.id
+      const tab = model.tabs.get()[taskId]?.find((row) => row.id === resolveTaskTabId(model, taskId))
+      if (!text) return
+      void addToMessage(model, latest.current, text, false).then((added) => {
+        if (added && tab?.kind === "engine")
+          return followDoc(model, { taskId, tabId: tab.id }, name, { why: "quoted" }).then(reload, () => {})
+      })
     },
-    [model, source],
+    [model, source, name, reload],
   )
+  const root = useRef<HTMLDivElement>(null)
+  const { marks, goTo, show, annotate } = useDocNotes(doc, root)
   const relist = () => void requestRemembered(model, "doc.list", { taskId: task.id }).catch(() => {})
   const menu = () => docMenu(model, latest.current, { name, path: source.path() }, relist)
   const menuNow = useRef(menu)
@@ -94,6 +128,18 @@ export function DocView({
       if (pageMenu.items === items) pageMenu.items = null
     }
   }, [narrow, shown])
+  const gone = state.phase === "gone" && shown
+  useEffect(() => {
+    if (!gone) return
+    let left = false
+    void findRenamed(model, latest.current, name).then(
+      (to) => to && !left && followRename(latest.current, name, to),
+      () => {},
+    )
+    return () => {
+      left = true
+    }
+  }, [gone, model, name])
   const readOnly = state.disk?.readOnly
   const long = state.text.length > RENDERED_MAX_CHARS
 
@@ -109,9 +155,30 @@ export function DocView({
         />
       </div>
     )
-  if (state.phase === "gone") return <p className={SIDE_EMPTY}>{t("docs.gone")}</p>
+  const notesBar = (
+    <DocNotesBar
+      model={model}
+      task={task}
+      docKey={source.key}
+      name={name}
+      sessions={sessions}
+      path={() => source.path()}
+      text={() => doc.state.get().text}
+      onShow={(place) => {
+        setHistory(false)
+        show(place)
+      }}
+    />
+  )
+  if (state.phase === "gone")
+    return (
+      <div className={BROWSER}>
+        <p className={SIDE_EMPTY}>{t("docs.gone")}</p>
+        {notesBar}
+      </div>
+    )
   return (
-    <div className={BROWSER} data-doc={name}>
+    <div ref={root} className={BROWSER} data-doc={name}>
       <div className={`${BROWSER_BAR} px-2`}>
         <Segmented
           label={t("docs.mode")}
@@ -123,6 +190,7 @@ export function DocView({
           ]}
           onPick={(mode) => {
             setHistory(mode === "history")
+            show(null)
             if (mode === "history" || long || readOnly) return
             docEditing.set(source.key, mode === "edit")
             setEditing(mode === "edit")
@@ -131,6 +199,7 @@ export function DocView({
         <div className="flex min-w-0 flex-1">
           <SaveNote doc={doc} />
         </div>
+        <FollowersButton model={model} taskId={task.id} name={name} sessions={sessions} />
         {!narrow && (
           <Button
             variant="icon"
@@ -148,10 +217,19 @@ export function DocView({
       ) : readOnly ? (
         <p className={SIDE_EMPTY}>{t(readOnly === "too-large" ? "docs.tooLarge" : "docs.notText")}</p>
       ) : editing || long ? (
-        <SourceEditor doc={doc} label={name} quoteKey={source.key} onQuote={quote} />
+        <SourceEditor
+          doc={doc}
+          label={name}
+          quoteKey={source.key}
+          onQuote={quote}
+          onNote={annotate}
+          marks={marks}
+          goTo={goTo}
+        />
       ) : (
-        <Rendered text={state.text} docKey={source.key} onQuote={quote} />
+        <Rendered text={state.text} docKey={source.key} onQuote={quote} onNote={annotate} marks={marks} goTo={goTo} />
       )}
+      {notesBar}
     </div>
   )
 }

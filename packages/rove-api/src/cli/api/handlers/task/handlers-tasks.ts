@@ -1,4 +1,5 @@
 import { type DaemonRpc, resolveActiveTaskId } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { type AskDaemon, giveBackDocNote, takeDocNote } from "@sma1lboy/rove-core/engine/hooks/doc-note.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
@@ -27,7 +28,7 @@ import { awaitingChoiceError, tabsAwaitingChoice } from "../../tabs/send-menu-gu
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep, promptMayHaveLanded } from "../../verbs/types.ts"
 import { daemonOf, simpleRpc, taskToActOn } from "../handler-helpers.ts"
-import { assertQueueFlags, giveToHost, hostTakes, queueIfBusy } from "../session/handlers-queue.ts"
+import { assertQueueFlags, giveToHost, hostTakes, noteTarget, queueIfBusy } from "../session/handlers-queue.ts"
 import { markGateAnswersDelivered, takeOwedGateAnswers } from "../work/handlers-gates.ts"
 export { getTask } from "../../verbs/verb-get-task.ts"
 export { list } from "../../verbs/verb-list.ts"
@@ -298,8 +299,11 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   const waiting = host ? null : await tabsAwaitingChoice(daemon, taskId, tab, target)
   if (waiting) throw awaitingChoiceError(taskId, waiting)
   const owed = opts.reviewed ? undefined : await takeOwedGateAnswers(daemon, taskId, tab)
-  const withAnswers = owed ? `${owed.text}\n\n${plain}` : plain
+  const answered = owed ? `${owed.text}\n\n${plain}` : plain
   const { claimId, deliveryId } = await admitAndArmDelivery(ctx, daemon, taskId, tab, opts.respawn, prompt, task)
+  const ask: AskDaemon = (name, payload) => daemon.request(name, payload)
+  const news = await takeDocNote(ask, noteTarget(task, tab), prompt)
+  const withAnswers = news?.text ? `${news.text}\n\n${answered}` : answered
   const text = deliveryId ? `${withAnswers}\n\n${deliveryFooter(deliveryId, roveApiInvocation())}` : withAnswers
   const settle = async (delivered: boolean, session?: string): Promise<void> => {
     if (claimId) await daemon.request("send.release", { claimId, delivered }).catch(() => {})
@@ -316,6 +320,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   } catch (err) {
     const mayLand = mayHaveLanded(err)
     if (mayLand) rollback.undo = undefined
+    else await giveBackDocNote(ask, news)
     await settle(mayLand)
     if (owed && err instanceof ApiError && err.code === TYPED_NOT_SENT)
       await markGateAnswersDelivered(daemon, owed.gateIds)
@@ -324,6 +329,7 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   if (!delivered.delivered) {
     const mayLand = promptMayHaveLanded(delivered)
     if (mayLand) rollback.undo = undefined
+    else await giveBackDocNote(ask, news)
     await settle(mayLand, mayLand ? delivered.session : undefined)
     const { failure } = delivered
     throw new ApiError(

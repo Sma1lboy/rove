@@ -11,6 +11,8 @@ export type {
   DocExportPreview,
   DocSharedPage,
   DocSharePreview,
+  DocFollowWhy,
+  DocSession,
   DocVersion,
   DocVersions,
   ListedHistory,
