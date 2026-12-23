@@ -10,7 +10,6 @@ import {
   DEFAULT_TRANSCRIPT_ACTIVITY_TICK_MS,
   startTranscriptActivityCollector,
 } from "../activity/transcript-activity-collector.ts"
-import { failureReporter } from "../activity/turn-failure-report.ts"
 import type { DispatchRunnability } from "../automations/automation-dispatch.ts"
 import { hasPrEventRoutine, startAutomationEventWatcher } from "../automations/automation-events.ts"
 import {
@@ -34,6 +33,7 @@ import { syncEngineTitle } from "../quota/engine-title-sync.ts"
 import { DEFAULT_QUOTA_RESUME_TICK_MS, startQuotaResumeRunner } from "../quota/quota-resume.ts"
 import { type QuotaUsageCache, startQuotaUsagePoller } from "../quota/quota-usage-cache.ts"
 import { DEFAULT_SCHEDULED_START_TICK_MS, startScheduledStartRunner } from "../quota/scheduled-start.ts"
+import { failureReporter } from "../quota/turn-failure-report.ts"
 import { type DeliveryDeps, sweepStalledDeliveries } from "../stores/delivery-ops.ts"
 import type { SharedTabs } from "../stores/tabs-ops.ts"
 import { resolvePtyOwner } from "../worktree/cwd-task.ts"

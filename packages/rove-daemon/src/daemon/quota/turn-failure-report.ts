@@ -1,9 +1,9 @@
 import type { RoveDaemonClient } from "../../client/index.ts"
+import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import type { SharedTabs } from "../stores/tabs-ops.ts"
-import type { DaemonActivityRegistry } from "./activity-registry.ts"
 
 type Link = Pick<RoveDaemonClient, "request">
 
