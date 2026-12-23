@@ -1,4 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { addAll } from "./add-all.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { smallIgnoredPaths } from "./salvage-ignored.ts"
 
@@ -69,15 +70,16 @@ export async function salvageWorktree(
 
     const indexPath = (await git(["rev-parse", "--git-path", "rove-salvage-index"])).stdout.trim()
     if (!indexPath) return null
-    const withIndex = (args: readonly string[]) =>
-      deps.runGit(exec, args, { cwd: worktreePath, allowFail: true, env: { GIT_INDEX_FILE: indexPath } })
+    const withIndex = (args: readonly string[], env?: Record<string, string>) =>
+      deps.runGit(exec, args, { cwd: worktreePath, allowFail: true, env: { GIT_INDEX_FILE: indexPath, ...env } })
 
     const head = (await git(["rev-parse", "HEAD"])).stdout.trim()
     const branch = (await git(["rev-parse", "--abbrev-ref", "HEAD"])).stdout.trim()
 
     try {
       if (head && (await withIndex(["read-tree", head])).exitCode !== 0) return null
-      if ((await withIndex(["add", "-A"])).exitCode !== 0) return null
+      const { out, skipped } = await addAll(withIndex)
+      if (out.exitCode !== 0) return null
       if (ignored.length > 0) await withIndex(["add", "-f", "--", ...ignored])
       const tree = (await withIndex(["write-tree"])).stdout.trim()
       if (!tree) return null
@@ -89,7 +91,7 @@ export async function salvageWorktree(
 
       const ref = await createSalvageRef(git, salvageRef(branch && branch !== "HEAD" ? branch : null, now), commit)
       if (!ref) return null
-      return { ref, commit, uncaptured: await gitlinkPaths(git, tree) }
+      return { ref, commit, uncaptured: [...(await gitlinkPaths(git, tree)), ...skipped] }
     } finally {
       await exec.run(["rm", "-f", indexPath], { cwd: worktreePath }).catch(() => undefined)
     }

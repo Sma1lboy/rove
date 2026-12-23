@@ -5,6 +5,7 @@ import type {
   RewindResult,
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import { addAll } from "./add-all.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { canonicalize } from "./paths.ts"
 
@@ -180,7 +181,7 @@ export async function snapshotTree(
   cwd: string,
   head: string,
 ): Promise<{ tree: string; uncaptured: string[] }> {
-  const tree = await withTempIndex(deps, exec, cwd, async (gitIdx, indexPath) => {
+  const { tree, skipped } = await withTempIndex(deps, exec, cwd, async (gitIdx, indexPath) => {
     const real = (
       await deps.runGit(exec, ["rev-parse", "--git-path", "index"], { cwd, allowFail: true, readOnly: true })
     ).stdout.trim()
@@ -188,13 +189,14 @@ export async function snapshotTree(
       real !== "" && (await exec.run(["cp", "-p", real, indexPath], { cwd }).catch(() => undefined))?.exitCode === 0
     if (!copied && head && (await gitIdx(["read-tree", head])).exitCode !== 0)
       throw new CheckpointError("CHECKPOINT_FAILED", "read-tree failed")
-    if ((await gitIdx(["add", "-A"])).exitCode !== 0)
-      throw new CheckpointError("CHECKPOINT_FAILED", "git add -A failed")
+    const added = await addAll(gitIdx)
+    if (added.out.exitCode !== 0)
+      throw new CheckpointError("CHECKPOINT_FAILED", `git add -A failed: ${added.out.stderr.trim()}`)
     const written = (await gitIdx(["write-tree"])).stdout.trim()
     if (!written) throw new CheckpointError("CHECKPOINT_FAILED", "write-tree failed")
-    return written
+    return { tree: written, skipped: added.skipped }
   })
-  return { tree, uncaptured: await gitlinkPaths(exec, deps, cwd, tree) }
+  return { tree, uncaptured: [...(await gitlinkPaths(exec, deps, cwd, tree)), ...skipped] }
 }
 
 async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
