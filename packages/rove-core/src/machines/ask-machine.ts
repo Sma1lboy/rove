@@ -44,7 +44,7 @@ export async function invokeThere(
   })
   if (envelope.ok) return envelope
   const { code, message } = envelope.error
-  if (code === "BAD_FLAG" && params[INSIDE_WORKTREE] !== undefined && message.includes(`--${INSIDE_WORKTREE} `))
+  if (code === "BAD_FLAG" && params[INSIDE_WORKTREE] !== undefined && message.includes(INSIDE_WORKTREE))
     return tooOld(alias)
   return code === "UNKNOWN_VERB" || (code === "BAD_VERB" && verb !== "schema") ? tooOld(alias) : envelope
 }

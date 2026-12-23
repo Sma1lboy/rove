@@ -1,8 +1,8 @@
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
+import { limitFiles } from "../api/runtime/file-limit.ts"
 import { errorBody, toApiError } from "../api/runtime/invoke-core.ts"
-import { limitFiles } from "../api/verbs/file-limit.ts"
 import { ApiError, type VerbSpec } from "../api/verbs/types.ts"
 import {
   MCP_DESTRUCTIVE_VERBS,

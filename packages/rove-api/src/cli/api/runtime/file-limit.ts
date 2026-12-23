@@ -2,7 +2,7 @@ import { realpath } from "node:fs/promises"
 import { dirname, resolve } from "node:path"
 import { type ApiParams, INSIDE_WORKTREE } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
-import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
+import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 
 export function limitFiles(verb: VerbSpec, params: ApiParams, limit: string): ApiParams {
   const named = verb.flags.some((flag) => flag.file && params[flag.name] !== undefined)

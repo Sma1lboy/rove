@@ -15,7 +15,7 @@ import {
   type SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
-import { refuseFilesOutside } from "./file-limit.ts"
+import { refuseFilesOutside } from "../runtime/file-limit.ts"
 import { F } from "./flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
