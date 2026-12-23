@@ -2,14 +2,14 @@ import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { BridgeRequestError } from "../bridge.ts"
 import { fileLinks } from "../docs/doc-links.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { MarkdownView } from "../transcript/markdown-view.tsx"
+import { fileMedia } from "../transcript/chat-images.tsx"
+import { ImagesContext, MarkdownView } from "../transcript/markdown-view.tsx"
 import { PathLinksContext } from "../transcript/markdown/markdown-body.tsx"
 import { MermaidFile } from "../transcript/mermaid/mermaid-block.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
@@ -21,7 +21,7 @@ import { UNSETTLED, fileShown, isGone, rereadEvery, useLiveReload, useReadAgain 
 import { LocalMedia } from "./media.tsx"
 import { type FileReply, type PageBundle, svgIsLive, svgPage } from "./page-bundle.ts"
 import { PageView } from "./page-view.tsx"
-import { readFailure } from "./read-failure.ts"
+import { isFileError, readFailure } from "./read-failure.ts"
 
 const DataFileView = lazy(() => requireChunk(import("./data/data-view.tsx")).then((m) => ({ default: m.DataFileView })))
 
@@ -31,8 +31,6 @@ type Load =
   | { readonly kind: "failed"; readonly key: string; readonly text: string }
 
 const FILE_FRESH_MS = 5_000
-const FILE_ERRORS: readonly string[] = ["TOO_LARGE", "NOT_PREVIEWABLE", "NOT_FOUND"]
-const isFileError = (err: unknown): boolean => err instanceof BridgeRequestError && FILE_ERRORS.includes(err.code)
 
 function useFile(model: AppModel, taskId: string, path: string, asked: string): Load {
   const { again, failed } = useReadAgain(model.client)
@@ -156,6 +154,10 @@ function ArtifactBody({
   const onRead = useCallback((page: PageBundle) => setEvery(rereadEvery(page.bytes, page.reads)), [])
   const reload = `${reloadAt}|${cue}`
   const load = useFile(model, taskId, path, reload)
+  const media = useMemo(
+    () => fileMedia(model, linksTo.taskId, linksTo.path, reload),
+    [model, linksTo.taskId, linksTo.path, reload],
+  )
   const scrollKey = `${taskId}\0${path}`
   const scroller = useRef<HTMLDivElement>(null)
   const readyBase64 = load.kind === "ready" ? load.file.base64 : null
@@ -189,7 +191,9 @@ function ArtifactBody({
       >
         {kind === "md" ? (
           <PathLinksContext.Provider value={links}>
-            <MarkdownView source={decodedText ?? ""} />
+            <ImagesContext.Provider value={media}>
+              <MarkdownView source={decodedText ?? ""} />
+            </ImagesContext.Provider>
           </PathLinksContext.Provider>
         ) : (
           <MermaidFile key={load.key} source={decodedText ?? ""} />

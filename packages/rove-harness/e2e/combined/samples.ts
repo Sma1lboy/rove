@@ -26,7 +26,7 @@ function png(size: number): Buffer {
   return Buffer.concat([mark, chunk("IHDR", head), chunk("IDAT", deflateSync(rows)), chunk("IEND", Buffer.alloc(0))])
 }
 
-function tone(seconds: number): Buffer {
+export function tone(seconds: number): Buffer {
   const data = Buffer.alloc(8000 * seconds, 128)
   const head = Buffer.alloc(44)
   head.write("RIFF", 0)

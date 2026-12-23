@@ -28,6 +28,7 @@ import { t } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { CopyButton } from "../../ui/controls/copy-button.tsx"
 import { MermaidBlock, isMermaid } from "../mermaid/mermaid-block.tsx"
+import { InsideLink } from "../transcript-image.tsx"
 import { ExternalImage } from "./external-image.tsx"
 import {
   Cards,
@@ -44,7 +45,6 @@ import {
 } from "./markdown-body.tsx"
 
 const Source = createContext("")
-const InsideLink = createContext(false)
 
 export function linkTarget(url: string): string {
   if (/^(?:https?:|mailto:|rove:\/\/[a-z]+\/)/i.test(url)) return url
@@ -156,14 +156,21 @@ function LinkView({ href, children }: { href: string; children?: ReactNode }) {
   )
 }
 
-const IMAGE_FILE_HREF = /^rove:\/\/file\/.+\.(?:png|jpe?g|gif|webp|svg)$/i
-const shownInline = (href: string) =>
-  IMAGE_FILE_HREF.test(href) || (href.startsWith("rove://file/") && mediaKind(href) !== null)
+const IMAGE_FILE_HREF = /^rove:\/\/(?:file|path)\/.+\.(?:png|jpe?g|gif|webp|svg)$/i
+const isFile = (href: string) => href.startsWith("rove://file/") || href.startsWith(PATH)
+const shownInline = (href: string) => IMAGE_FILE_HREF.test(href) || (isFile(href) && mediaKind(href) !== null)
 
 function LinkOrImage({ href, children }: { href: string; children?: ReactNode }) {
   const image = useContext(ImagesContext)
   const link = <LinkView href={href}>{children}</LinkView>
-  return (shownInline(href) && image?.(href, link)) || link
+  if (!shownInline(href)) return link
+  if (href.startsWith(PATH) && mediaKind(href) === null)
+    return (
+      <>
+        {link} {image?.(href, null)}
+      </>
+    )
+  return image?.(href, link) || link
 }
 
 function MdImage({ src, alt }: { src: string; alt: string }) {
@@ -173,7 +180,7 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   const name = src.startsWith(PATH) ? decodeURIComponent(src.slice(PATH.length)).split("/").pop() : src
   const link = <LinkView href={src}>{alt || name}</LinkView>
   if (/^https?:\/\//i.test(src)) return <ExternalImage src={src} alt={alt} fallback={link} />
-  return (src.startsWith("rove://file/") && image?.(src, link)) || link
+  return (isFile(src) && image?.(src, link)) || link
 }
 
 const textOf = (nodes: readonly ElementContent[]): string =>
