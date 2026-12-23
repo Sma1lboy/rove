@@ -53,16 +53,13 @@ export function firstSelectableTask(
   activeId: string | null,
   lastActiveId?: string | null,
 ): Task | undefined {
-  const alive = (id: string | null | undefined): Task | undefined =>
-    id ? tasks.find((task) => task.id === id && !task.deletion) : undefined
-  const active = alive(activeId) ?? alive(lastActiveId)
+  const live = tasks.filter((task) => !task.deletion && !task.archived)
+  const active =
+    tasks.find((task) => task.id === activeId && !task.deletion) ?? live.find((task) => task.id === lastActiveId)
   if (active) return active
-  const live = tasks.filter((task) => !task.deletion)
   const newest = (pool: readonly Task[]): Task | undefined =>
     pool.length > 0 ? pool.reduce((best, task) => (task.updatedAt > best.updatedAt ? task : best)) : undefined
-  return (
-    newest(live.filter((task) => task.routine === undefined)) ?? newest(live) ?? tasks.find((task) => !task.deletion)
-  )
+  return newest(live.filter((task) => task.routine === undefined)) ?? newest(live)
 }
 
 export function previousTaskTarget(

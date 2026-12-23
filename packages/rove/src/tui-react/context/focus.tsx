@@ -25,6 +25,7 @@ export function FocusProvider(props: { children?: ReactNode; initial?: PaneId })
   const setFocused = useCallback(
     (pane: PaneId): void => {
       if (focusedRef.current === pane) return
+      focusedRef.current = pane
       const current = renderer?.currentFocusedRenderable
       if (current && !current.isDestroyed) {
         try {
