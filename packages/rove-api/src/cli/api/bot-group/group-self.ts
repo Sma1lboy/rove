@@ -62,7 +62,7 @@ export function textOf(ctx: VerbContext): string {
   if (file === "-" && !ctx.caller.cli)
     throw new ApiError("--text-file - reads stdin, which this caller cannot send", "BAD_FLAG")
   try {
-    return readFileSync(file === "-" ? 0 : (ctx.args.path("text-file") ?? ""), "utf8")
+    return file === "-" ? readFileSync(0, "utf8") : ctx.args.readSent(ctx.args.path("text-file") ?? "")
   } catch (err) {
     throw new ApiError(`cannot read --text-file ${file}: ${errorMessage(err)}`, "BAD_FLAG")
   }

@@ -10,7 +10,7 @@ const hooks = vi.hoisted(() => ({ before: new Map<string, () => void>() }))
 vi.mock("node:fs", async (original) => {
   const real = await original<typeof import("node:fs")>()
   const hooked = Object.fromEntries(
-    (["renameSync", "linkSync", "copyFileSync", "chmodSync", "mkdirSync", "accessSync"] as const).map((name) => [
+    (["renameSync", "linkSync", "copyFileSync", "fchmodSync", "mkdirSync", "accessSync"] as const).map((name) => [
       name,
       (...args: unknown[]) => {
         const run = hooks.before.get(name)
@@ -221,7 +221,7 @@ describe("what a save leaves alone", () => {
   test("new text is never readable by others on its way to a private file", () => {
     fs.writeFileSync(file, "old", { mode: 0o600 })
     let seen: number | undefined
-    hooks.before.set("chmodSync", () => {
+    hooks.before.set("fchmodSync", () => {
       const room = entries().find((name) => name.startsWith(".rove-")) as string
       seen = fs.statSync(join(dir, room)).mode & 0o777
       expect(fs.statSync(join(dir, room, "next")).mode & 0o777).toBe(0o600)
@@ -234,7 +234,7 @@ describe("what a save leaves alone", () => {
   test("git sees nothing of a save cut short, and a later save clears only Rove's old leftovers", () => {
     execFileSync("git", ["init", "-q"], { cwd: dir })
     const name = (n: number) => `.rove-0000000${n}-0000-4000-8000-000000000000.tmp`
-    hooks.before.set("chmodSync", () => {
+    hooks.before.set("fchmodSync", () => {
       expect(execFileSync("git", ["status", "--porcelain"], { cwd: dir, encoding: "utf8" })).toBe("")
     })
     writeTextAt(file, "one", null)

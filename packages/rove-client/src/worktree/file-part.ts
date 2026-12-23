@@ -5,6 +5,7 @@ import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { localVersion, readPartOver } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { readInside } from "@sma1lboy/rove-core/worktree/limited/read-inside.ts"
 
 export const FILE_PART_MAX_BYTES = 2 * 1024 * 1024
 
@@ -50,9 +51,11 @@ export async function readFilePart(
   const real = resolved ?? filePath(worktreePath, path)
   const mime = PART_MIME[extname(path).slice(1).toLowerCase()] ?? "application/octet-stream"
   const exec = execHostForWorktreePath(worktreePath)
-  if (exec.isRemote) {
+  if (exec.isRemote || resolved !== undefined) {
     const range = { offset, length: Math.max(0, Math.min(length, FILE_PART_MAX_BYTES)) }
-    const { size, version, bytes } = await readPartOver(exec, real, path, range)
+    const read =
+      resolved === undefined ? readPartOver(exec, real, path, range) : readInside(exec, worktreePath, real, path, range)
+    const { size, version, bytes } = await read
     return { path, mime, size, offset, version, base64: bytes.toString("base64") }
   }
   const found = await stat(real).catch((err: NodeJS.ErrnoException) => {

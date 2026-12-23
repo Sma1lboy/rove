@@ -4,8 +4,10 @@ import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { localVersion, readPartOver, realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { readInside } from "@sma1lboy/rove-core/worktree/limited/read-inside.ts"
 
 export const FILE_READ_MAX_BYTES = 5 * 1024 * 1024
+const WHOLE = { wholeUpTo: FILE_READ_MAX_BYTES }
 
 export const PREVIEW_MIME: Readonly<Record<string, string>> = {
   md: "text/markdown",
@@ -70,8 +72,10 @@ export async function readPreviewFile(
       },
     )
   }
-  if (exec.isRemote) {
-    const { size, version, bytes } = await readPartOver(exec, real, rel, { wholeUpTo: FILE_READ_MAX_BYTES })
+  if (exec.isRemote || resolved !== undefined) {
+    const read =
+      resolved === undefined ? readPartOver(exec, real, rel, WHOLE) : readInside(exec, root, real, rel, WHOLE)
+    const { size, version, bytes } = await read
     if (size > FILE_READ_MAX_BYTES) throw tooLarge(rel, size)
     return { path: rel, mime, size, version, base64: bytes.toString("base64"), ...outside }
   }

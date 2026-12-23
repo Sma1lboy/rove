@@ -21,6 +21,8 @@ export interface RunWorktreeGitOptions extends WorktreeContentDeps {
   readonly signal?: AbortSignal
 }
 
+const PLAIN_PREFIXES = ["-c", "diff.mnemonicPrefix=false", "-c", "diff.noprefix=false"]
+
 export async function runWorktreeGit(
   worktreePath: string,
   args: readonly string[],
@@ -44,8 +46,9 @@ export async function runWorktreeGit(
       : (controller?.signal ?? options.signal)
   let result: ExecResult
   try {
-    recordSpawn("worktree.content", ["git", ...args], worktreePath)
-    result = await exec.run(["git", ...args], {
+    const argv = ["git", ...(args.includes("diff") ? PLAIN_PREFIXES : []), ...args]
+    recordSpawn("worktree.content", argv, worktreePath)
+    result = await exec.run(argv, {
       cwd: worktreePath,
       env: READ_ONLY_GIT_ENV,
       signal,

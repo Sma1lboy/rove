@@ -43,6 +43,7 @@ export interface PageInput {
   readonly taskId: string
   readonly tabId: string | null
   readonly file: string
+  readonly html?: string
   readonly title?: string
   readonly doc?: { readonly slug: string; readonly html: string }
 }
@@ -122,7 +123,7 @@ export class PagesStore {
     const { doc } = input
     if (!doc && this.pages.some((p) => p.doc && p.file === input.file))
       throw new Error(`PAGE_IS_DOC: ${input.file} is shared from Project docs, where the owner publishes new versions`)
-    const html = doc?.html ?? (await readFile(input.file, "utf8"))
+    const html = doc?.html ?? input.html ?? (await readFile(input.file, "utf8"))
     if (!html.trim()) throw new Error(`PAGE_EMPTY: ${input.file} is empty`)
     if (Buffer.byteLength(html) > PAGE_MAX_BYTES) throw new Error("PAGE_TOO_LARGE: a page is at most 4 MB")
     const prior = this.pages.find(
