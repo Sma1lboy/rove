@@ -1,7 +1,9 @@
 import { EDGE_PX } from "@sma1lboy/rove-ui/swipe-row.tsx"
-import { createStore } from "../store.ts"
-import { isNarrow, narrowPane } from "./layout.ts"
-import { narrowBack } from "./nav-history.ts"
+import { createStore } from "../../store.ts"
+import { appShell } from "../app-shell.ts"
+import { isNarrow, narrowPane } from "../layout.ts"
+import { narrowBack } from "../nav-history.ts"
+import { topOverlay } from "./system-back.ts"
 
 const SLOP_PX = 10
 const SETTLE_MS = 200
@@ -23,7 +25,7 @@ export const backPanel = (onBack: () => void) => (el: HTMLElement | null) => {
 function panelFor(target: Element): HTMLElement | null {
   const marked = target.closest<HTMLElement>(PANEL)
   if (marked) return marked
-  if (target.closest("dialog") || narrowPane.get() !== "workspace") return null
+  if (target.closest("dialog") || topOverlay() || narrowPane.get() !== "workspace") return null
   return document.querySelector<HTMLElement>(".app > main")
 }
 
@@ -100,7 +102,8 @@ export function swipeBackToTasks(): void {
       release(false)
       if (backSwiping.get() || e.touches.length !== 1 || !isNarrow() || !(target instanceof Element)) return
       if (target.closest(OWN) || scrollsSideways(target)) return
-      if (e.touches[0].clientX > EDGE_PX && target.closest("[data-swipes-right]")) return
+      const edge = e.touches[0].clientX <= EDGE_PX
+      if (edge ? !appShell() : target.closest("[data-swipes-right]")) return
       const panel = panelFor(target)
       if (!panel) return
       const { clientX: x, clientY: y } = e.touches[0]

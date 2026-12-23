@@ -42,7 +42,8 @@ import { askFromTerminal, followTaskLinks, startPush } from "./relay/web-push.ts
 import { usePrefsApply } from "./settings/prefs-apply.ts"
 import { resolveMode } from "./settings/prefs-theme.ts"
 import { setPref, usePrefs } from "./settings/prefs.ts"
-import { backSwiping } from "./shell/back-swipe.ts"
+import { backSwiping } from "./shell/back/back-swipe.ts"
+import { followSystemBack } from "./shell/back/system-back.ts"
 import { scheduleIdle } from "./shell/boot/boot-cache.ts"
 import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
 import { LocaleNotice } from "./shell/boot/locale-notice.tsx"
@@ -194,6 +195,7 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => askFromTerminal(model), [model])
   useEffect(() => model.client.onOpen(() => void startPush(model.client).catch(() => undefined)), [model])
   useEffect(() => followIosShell(model), [model])
+  useEffect(followSystemBack, [])
   useEffect(() => followIosWidgets(model.client, (id) => openSettings(model, "widgets", id)), [model])
   const selection = useStore(model.selection)
   const payload = useStore(model.tasks)

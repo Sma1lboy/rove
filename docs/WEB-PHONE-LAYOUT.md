@@ -24,6 +24,9 @@ The search button above the bar, on the session list, looks through every sessio
 
 - Long-press a session for its menu.
 - In the Inbox, swipe left to mark a row handled. Swipe right to move it to Later.
+- In a browser, the phone's own Back (the button, or a swipe from the edge of the screen) does what the page's back button does. It closes an open menu, sheet or dialog first, then goes back one page, and leaves Rove only from the session list. If you opened Rove from a link and have not touched the page yet, Chrome on Android leaves at once.
+- The browser's Forward opens the last session or page again. It does not reopen a menu or a dialog.
+- Dragging a page to the right also goes back. In a browser, start the drag more than 24 pixels from the left edge: the edge belongs to the browser's own gesture. In the iPhone app the edge works too.
 
 ## Inside a session
 

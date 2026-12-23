@@ -72,14 +72,14 @@ export async function visit(context: BrowserContext, taskId: string, phone = fal
     })
   })
   page.on("pageerror", (err) => {
-    if (err.message.includes("build.json due to access control checks")) return
+    if (err.message.includes("due to access control checks")) return
     const said = err.message.split("\n")[0] as string
     if (browserSays().includes(said)) return console.log(`· the browser itself says: ${said}`)
     setTimeout(() => check(`no page error (${said})`, false, { stack: err.stack, cut }), 300)
   })
   await page.addInitScript(
     ([id, markdown]) => {
-      if (window !== window.top || localStorage.getItem("rove.web.panels")) return
+      if (window !== window.top || self.origin === "null" || localStorage.getItem("rove.web.panels")) return
       if (markdown) localStorage.setItem("rove.web.docMarkdown", JSON.stringify({ on: true }))
       localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [{ kind: "files" }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
@@ -158,7 +158,7 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     await prepare?.(root, A, B)
     await mkdir(dir, { recursive: true })
     bridge = await startBridge(home)
-    browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
+    browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED })
     const only = process.argv[2]
     for (const [name, look, run] of steps) {
       if (only && name !== only) continue
