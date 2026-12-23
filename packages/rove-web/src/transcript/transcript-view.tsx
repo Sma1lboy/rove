@@ -17,7 +17,7 @@ import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { EMPTY, dayBreak, visibleEntries } from "./transcript-data.ts"
 import { EntryView } from "./transcript-entry-view.tsx"
 import { useEntryActs } from "./transcript-entry.ts"
-import { earlierChat, hitStep, transcriptTarget } from "./transcript-focus.ts"
+import { earlierChat, hitStep, leaveEarlierChat, transcriptTarget } from "./transcript-focus.ts"
 import {
   dayLabel,
   scrollToEnd,
@@ -154,6 +154,9 @@ export function TranscriptView({
     return () => clearInterval(timer)
   }, [active, live, refresh, streaming])
 
+  useLayoutEffect(() => {
+    if (!session) pinned.current = true
+  }, [session])
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the loaded messages change
   useLayoutEffect(() => {
     const el = thread.current
@@ -292,14 +295,7 @@ export function TranscriptView({
   const back = session && (
     <div className={s.CHAT_EARLIER} data-tp-part="earlier-chat">
       <span className="min-w-0 flex-1">{t("transcript.earlierShown")}</span>
-      <Button
-        onClick={() => {
-          pinned.current = true
-          earlierChat.set(null)
-        }}
-      >
-        {t("transcript.earlierBack")}
-      </Button>
+      <Button onClick={() => leaveEarlierChat()}>{t("transcript.earlierBack")}</Button>
     </div>
   )
   const blank = entries.length === 0 && !screen
@@ -362,8 +358,10 @@ export function TranscriptView({
             </div>
           ) : (
             <>
+              <div className={back ? s.CHAT_JUMP_OVER : "contents"}>
+                {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
+              </div>
               {back}
-              {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
               {liveStatus && <div className={s.CHAT_BAR_STATUS}>{liveStatus}</div>}
             </>
           )}

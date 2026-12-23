@@ -13,7 +13,7 @@ import { dropSends, keepChat, onceKey, recordSend } from "../unsent/log.ts"
 import { OUTBOX, signedOut } from "../unsent/pages.ts"
 import { liveKey } from "./headless-live.ts"
 import type { Entry } from "./transcript-data.ts"
-import { showChat } from "./transcript-focus.ts"
+import { leaveEarlierChat, showChat } from "./transcript-focus.ts"
 
 export interface Unsent {
   readonly id: number
@@ -182,6 +182,7 @@ export function backToBox(taskId: string, tabId: string, prompt: string, moved =
 
 export async function sendPlain(client: BridgeClient, to: Target, prompt: string): Promise<boolean> {
   const [once, at, tabId] = [onceKey(), Date.now(), to.tabId ?? botTab([])]
+  leaveEarlierChat(to.taskId)
   const fail = (failed: string) => {
     leaveUnsent(to.taskId, tabId, { text: prompt, at, failed })
     toast(failed, "error")
@@ -237,7 +238,7 @@ export function landed(waiting: readonly Unsent[], from: Map<number, number>, en
     }
     return after.some(
       (entry) =>
-        (entry.role === "assistant" && !item.waits) ||
+        (entry.role === "assistant" && !item.waits && !(mark < 0 && Date.parse(entry.at) < (item.at ?? 0))) ||
         (entry.compaction !== undefined && !item.waits && /^\/compact\b/i.test(item.text.trim())) ||
         (entry.role === "user" && squash(entry.text).includes(squash(item.text))),
     )
@@ -346,6 +347,7 @@ export async function deliver(
   let once = before?.once ?? old?.followUp ?? onceKey()
   lost.delete(id)
   shown.add(squash(prompt))
+  leaveEarlierChat(taskId)
   if (!before) since.set(id, tip.get(key) ?? -1)
   const wake = wakeSession(model, taskId, tabId)
   edit(key, (items) => [

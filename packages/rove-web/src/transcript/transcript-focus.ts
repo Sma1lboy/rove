@@ -14,6 +14,10 @@ export const transcriptTarget = createStore<TranscriptTarget | null>(null)
 
 export const earlierChat = createStore<{ readonly taskId: string; readonly sessionId: string } | null>(null)
 
+export function leaveEarlierChat(taskId?: string): void {
+  if (!taskId || earlierChat.get()?.taskId === taskId) earlierChat.set(null)
+}
+
 let nonce = 0
 
 export function openTranscriptAt(taskId: string, hit: HitRef & { readonly sessionId?: string }): void {

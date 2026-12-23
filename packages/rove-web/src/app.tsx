@@ -65,6 +65,7 @@ import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { PhoneBarData, PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { leaveEarlierChat } from "./transcript/transcript-focus.ts"
 import {
   botGroupFocus,
   dialog,
@@ -165,7 +166,10 @@ function Shell({ model }: { model: AppModel }) {
   usePrefsApply(model)
   useDaemonHealth(model.client)
   useEffect(() => {
-    model.onSelect = enterWorkspace
+    model.onSelect = () => {
+      leaveEarlierChat()
+      enterWorkspace()
+    }
     const off = newSession.subscribe(() => {
       if (newSession.get() !== null) {
         model.cancelPreparation()

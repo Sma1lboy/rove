@@ -36,7 +36,7 @@ Click a workspace name to open its **Sessions** page. **Active** has a **Select*
 
 The search box on that page, the sidebar filter and the command palette all find a session by title, branch or pull request: type `420`, `#420` or paste the pull request's link. The page and the palette also search what was said. Picking an archived session in the palette opens it to read; **Unarchive** there brings it back. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
 
-With text in its search box, the Sessions page lists active and archived sessions together and marks the archived ones. Below them it lists what was said, and says if it stopped early or could not search some sessions. The words can come in any order, with exact phrases first. What was said before `/clear` or in a closed tab is found too: opening it shows that earlier conversation in Chat at the matching message, and **Back to the current one** returns to the live one. Clear the box to get the two tabs back.
+With text in its search box, the Sessions page lists active and archived sessions together and marks the archived ones. Below them it lists what was said, and says if it stopped early or could not search some sessions. The words can come in any order, with exact phrases first. What was said before `/clear` or in a closed tab is found too: opening it shows that earlier conversation in Chat at the matching message, and **Back to the current one**, sending a message, or opening the session or one of its tabs again returns to the live one. Clear the box to get the two tabs back.
 
 ## Change the marks
 

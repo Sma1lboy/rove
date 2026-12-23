@@ -15,6 +15,14 @@ test("a message shown ahead of its send leaves once the session has it, not for 
   expect(landed([ok], since, [entry(5, "assistant", "on it")])).toEqual([ok])
 })
 
+test("a message sent before the chat was ever read is not taken as answered by a reply older than it", () => {
+  const sent = { id: 6, text: "ship it", at: Date.parse("2026-12-22T10:00:00Z") }
+  const since = new Map([[6, -1]])
+  const reply = (at: string) => ({ ...entry(1, "assistant", "Pushed."), at })
+  expect(landed([sent], since, [reply("2026-12-22T09:30:00Z")])).toEqual([])
+  expect(landed([sent], since, [reply("2026-12-22T10:00:05Z")])).toEqual([sent])
+})
+
 test("a message sent while a turn runs stays until its own copy arrives, whatever the agent says meanwhile", () => {
   const later = { id: 2, text: "one more thing", waits: true }
   const since = new Map([[2, 4]])
