@@ -25,8 +25,8 @@ const model = {
   tasks: createStore({ tasks: [task] }),
   remote: createStore([]),
   client: {
-    request: async (op: string) => {
-      const reply = replies[op]
+    request: async (op: string, args: { refresh?: boolean }) => {
+      const reply = replies[args.refresh ? `${op} again` : op]
       if (reply instanceof Error) throw reply
       return reply
     },
@@ -39,7 +39,7 @@ beforeEach(() => {
 })
 
 test("a deleted file is gone, one that is there or cannot be asked about is not", async () => {
-  replies = { "file.part": missing, "files.list": { files: ["b.ts"] } }
+  replies = { "file.part": missing, "files.list": { files: ["a.ts"] }, "files.list again": { files: ["b.ts"] } }
   expect(await goneFile(model, "T1", "file:a.ts")).toBe(true)
   expect(lastReply<{ files: string[] }>(model, "files.list", { taskId: "T1" })?.files).toEqual(["b.ts"])
   replies = { "file.part": { version: "1", size: 1 } }
