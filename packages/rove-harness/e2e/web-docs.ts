@@ -273,7 +273,7 @@ try {
   await browser?.close()
   if (bridge) await stopBridge(bridge)
   if (home) stopHome(home)
-  await release(root)
+  await release(root, false)
 }
 if (failures.length) {
   console.error(`\n${failures.length} failed:\n${failures.join("\n")}`)
