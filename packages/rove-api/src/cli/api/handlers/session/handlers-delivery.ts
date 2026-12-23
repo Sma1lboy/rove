@@ -1,6 +1,3 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import {
   DELIVERY_OUTCOMES,
   DELIVERY_SUMMARY_MAX_CHARS,
@@ -10,37 +7,7 @@ import { assertNotEmptyDoneReport } from "../../review/empty-success-guard.ts"
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../../verbs/types.ts"
 import { daemonOf, simpleRpc } from "../handler-helpers.ts"
-
-interface ReportBody {
-  readonly delivery?: string
-  readonly outcome?: string
-  readonly summary?: string
-  readonly evidence?: readonly string[]
-  readonly next?: string
-}
-
-function readJsonBody(source: string): ReportBody {
-  const raw = readFileSync(source === "-" ? 0 : resolve(process.cwd(), expandTilde(source)), "utf8")
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(raw)
-  } catch {
-    throw new ApiError(`--json ${source} is not valid JSON`, "BAD_FLAG")
-  }
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
-    throw new ApiError("--json must be an object: {delivery, outcome, summary, evidence?, next?}", "BAD_FLAG")
-  }
-  const body = parsed as Record<string, unknown>
-  const evidence = body.evidence
-  if (evidence !== undefined && (!Array.isArray(evidence) || evidence.some((e) => typeof e !== "string"))) {
-    throw new ApiError("evidence must be an array of strings", "BAD_FLAG")
-  }
-  for (const key of ["delivery", "outcome", "summary", "next"] as const) {
-    if (body[key] !== undefined && typeof body[key] !== "string")
-      throw new ApiError(`${key} must be a string`, "BAD_FLAG")
-  }
-  return body as ReportBody
-}
+import { type ReportBody, readReportBody } from "../report-body.ts"
 
 const FIELD_FLAGS = ["delivery", "outcome", "summary", "next"] as const
 
@@ -59,7 +26,7 @@ function readBody(ctx: VerbContext): ReportBody {
   if (FIELD_FLAGS.some((f) => ctx.args.str(f) !== undefined) || evidence.length > 0) {
     throw new ApiError("pass --json OR the individual flags, not both", "BAD_FLAG")
   }
-  return readJsonBody(json)
+  return readReportBody(json)
 }
 
 async function report(ctx: VerbContext): Promise<unknown> {

@@ -4,8 +4,6 @@ import { errorBody, toApiError } from "../runtime/invoke-core.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../verbs/types.ts"
 import { DEFAULT_BATCH_CONCURRENCY, MAX_BATCH_CONCURRENCY, mapConcurrent, readBatchSource } from "./batch-helpers.ts"
 
-export const MAX_BATCH_OPS = 100
-
 interface BatchOp {
   readonly index: number
   readonly id?: string
@@ -64,43 +62,7 @@ function parseOpObject(raw: unknown, index: number, canonicalName?: (name: strin
 }
 
 export function parseBatchOps(raw: string, canonicalName?: (name: string) => string | undefined): BatchOp[] {
-  const trimmed = raw.trim()
-  if (!trimmed) {
-    throw new ApiError("batch input is empty — pass a JSON array or NDJSON of { verb, params? } objects", "BAD_FLAG")
-  }
-  let entries: unknown[]
-  if (trimmed.startsWith("[")) {
-    let parsed: unknown
-    try {
-      parsed = JSON.parse(trimmed)
-    } catch (err) {
-      throw new ApiError(`invalid batch JSON: ${err instanceof Error ? err.message : String(err)}`, "BAD_FLAG")
-    }
-    if (!Array.isArray(parsed)) throw new ApiError("batch JSON must be an array of op objects", "BAD_FLAG")
-    entries = parsed
-  } else {
-    const lines = trimmed
-      .split(/\r?\n/)
-      .map((line) => line.trim())
-      .filter(Boolean)
-    entries = lines.map((line, i) => {
-      try {
-        return JSON.parse(line)
-      } catch (err) {
-        throw new ApiError(
-          `invalid NDJSON on line ${i + 1}: ${err instanceof Error ? err.message : String(err)}`,
-          "BAD_FLAG",
-        )
-      }
-    })
-  }
-  if (entries.length === 0) {
-    throw new ApiError("batch contains zero ops — pass at least one { verb, params? } object", "BAD_FLAG")
-  }
-  if (entries.length > MAX_BATCH_OPS) {
-    throw new ApiError(`batch of ${entries.length} ops exceeds the cap of ${MAX_BATCH_OPS}`, "BAD_FLAG")
-  }
-  return entries.map((entry, index) => parseOpObject(entry, index, canonicalName))
+  return parseBatchEntries(raw).map((entry, index) => parseOpObject(entry, index, canonicalName))
 }
 
 export async function handleBatch(ctx: VerbContext): Promise<unknown> {
