@@ -30,7 +30,7 @@ Object.defineProperty(globalThis, "window", {
 const { createStore } = await import("../src/store.ts")
 const { renderMention } = await import("../src/transcript/mentions.tsx")
 const { backLabel, followLinkTo, narrowBack, trackNav } = await import("../src/shell/nav-history.ts")
-const { narrowView } = await import("../src/panels/panel-layout.ts")
+const { narrowView, openNarrowView, pickNarrowView } = await import("../src/panels/panel-layout.ts")
 const { narrowPane } = await import("../src/shell/layout.ts")
 const { flushPanelsStorage, openFile } = await import("../src/panels/panel-state.ts")
 const { fileReader } = await import("../src/browser/file-home.ts")
@@ -117,4 +117,36 @@ test("a bot's file opened some other way still goes back to the list", () => {
   expect(model.selection.get().taskId).toBe("B1")
   narrowBack()
   expect(narrowPane.get()).toBe("sidebar")
+})
+
+const comeBack = () => {
+  openNarrowView("T2", "tab-1")
+  expect(narrowView.get()).toBe("terminal")
+  openNarrowView("B1", "chat-tab")
+  return narrowView.get()
+}
+
+test("a tab left on a file opens on that file again, and one taken back to the chat stays on the chat", () => {
+  stored.delete("rove.web.phoneView")
+  const model = phone()
+  openNarrowView("B1", "chat-tab")
+  followLinkTo(model as never, "B1")
+  openFile("B1", "a.md")
+  expect(comeBack()).toBe("browser")
+
+  pickNarrowView("B1", "chat-tab", "chat")
+  expect(comeBack()).toBe("chat")
+
+  followLinkTo(model as never, "B1")
+  openFile("B1", "a.md")
+  narrowBack()
+  expect(narrowView.get()).toBe("chat")
+  expect(comeBack()).toBe("chat")
+})
+
+test("a file opened in another session is not remembered for the one on screen", () => {
+  stored.delete("rove.web.phoneView")
+  openNarrowView("B1", "chat-tab")
+  openFile("T1", "a.md")
+  expect(comeBack()).toBe("terminal")
 })

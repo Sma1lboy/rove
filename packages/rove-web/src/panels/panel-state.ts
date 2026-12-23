@@ -13,7 +13,7 @@ import { createStore, useStore } from "../store.ts"
 import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
 import { type Preview, newSession, page } from "../ui.ts"
 import { type PanelPush, applyPlan, planPanelPush } from "./panel-contract.ts"
-import { narrowView, panelExpanded, panelOpen } from "./panel-layout.ts"
+import { narrowTo, narrowView, panelExpanded, panelOpen } from "./panel-layout.ts"
 import {
   type DiffColumn,
   type PanelKind,
@@ -239,7 +239,7 @@ export function showPanel(taskId: string, kind: PanelKind): void {
     return showKind(base, kind)
   })
   panelOpen.set(true)
-  if (isNarrow()) narrowView.set(kind)
+  if (isNarrow()) narrowTo(taskId, kind)
 }
 
 export function launchPanel(taskId: string, kind: PanelKind): void {
@@ -298,7 +298,7 @@ export function openDiff(view: Preview, auto?: true): void {
       : showDiff(panel, view.path, view.scope),
   )
   panelOpen.set(true)
-  if (isNarrow()) narrowView.set("diff")
+  if (isNarrow()) narrowTo(view.taskId, "diff")
 }
 
 export function openFile(taskId: string, path: string, line?: number): void {
@@ -307,14 +307,14 @@ export function openFile(taskId: string, path: string, line?: number): void {
   clearPanelDismissed(taskId, "browser")
   editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path, undefined, line))
   panelOpen.set(true)
-  if (isNarrow()) narrowView.set("browser")
+  if (isNarrow()) narrowTo(taskId, "browser")
 }
 
 export function openBrowser(taskId: string, url: string, opts?: Parameters<typeof showBrowser>[2]): void {
   clearBrowserDismissed(taskId)
   editPanel(taskId, (panel) => showBrowser(withRestoredBrowser(taskId, panel), url, opts))
   panelOpen.set(true)
-  if (isNarrow()) narrowView.set("browser")
+  if (isNarrow()) narrowTo(taskId, "browser")
 }
 
 export function openActiveBrowser(url: string): boolean {

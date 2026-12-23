@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises"
+import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { type Chat, seedChat } from "./cross/chat.ts"
@@ -117,10 +117,18 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     say("with its question", await until(async () => (await conflict(page).count()) === 1))
   })
   const reopen = async (how: string) => {
-    if (await until(async () => (await words(page)) !== "", 5000)) return
-    console.log(`note: ${on}: ${how} does not come back to the file being edited`)
-    await shoot(page, `${tag}-gone-after-${how.replace(/\W+/g, "-")}`)
-    await quick(page, `${p}a.ts`)
+    const back = await until(async () => (await words(page)) !== "", 5000)
+    if (phone) await shoot(page, `${tag}-back-after-${how.replace(/\W+/g, "-")}`)
+    say(`the file being edited is on screen after ${how}`, back, await shown(page))
+    if (!back) await quick(page, `${p}a.ts`)
+  }
+  const goTo = async (id: string) => {
+    for (let i = 0; phone && i < 3 && !(await page.locator(`[data-row='${id}']`).filter({ visible: true }).count()); i++) {
+      await page.locator("[data-tp-region='workspace'] button").filter({ visible: true }).first().click()
+      await Bun.sleep(700)
+    }
+    await pick(page, id, phone)
+    await Bun.sleep(900)
   }
   const mineStays = async (how: string) => {
     await reopen(how)
@@ -128,22 +136,8 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     say(`the disk is untouched after ${how}`, (await disk(`${p}a.ts`))?.startsWith("// agent") === true)
   }
   await step(page, "switch session with unsaved text", async () => {
-    if (phone) await page.evaluate(() => history.length)
-    if (phone) {
-      for (let i = 0; i < 3 && !(await page.locator(`[data-row='${other}']`).filter({ visible: true }).count()); i++) {
-        await page.locator("[data-tp-region='workspace'] button").filter({ visible: true }).first().click()
-        await Bun.sleep(700)
-      }
-    }
-    await pick(page, other, phone)
-    await Bun.sleep(900)
-    if (phone) {
-      for (let i = 0; i < 3 && !(await page.locator(`[data-row='${chat.task}']`).filter({ visible: true }).count()); i++) {
-        await page.locator("[data-tp-region='workspace'] button").filter({ visible: true }).first().click()
-        await Bun.sleep(700)
-      }
-    }
-    await pick(page, chat.task, phone)
+    await goTo(other)
+    await goTo(chat.task)
     await mineStays("switching session")
   })
   await step(page, "switch tab with unsaved text", async () => {
@@ -189,6 +183,22 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     say("the last word is saved", await until(async () => (await disk(`${p}a.ts`))?.endsWith(" last") === true), (await disk(`${p}a.ts`))?.slice(-40))
     say("and the other file is not touched", (await disk(`${p}b.ts`)) === long("alphaneedle"))
   })
+  if (phone)
+    await step(page, "coming back to a deleted file, and to the chat", async () => {
+      await put(`${p}gone.ts`, long("delta"))
+      await quick(page, `${p}gone.ts`)
+      await until(async () => (await shown(page)).includes("v1 = 1"))
+      await goTo(other)
+      await unlink(join(chat.dir, `${p}gone.ts`))
+      await goTo(chat.task)
+      say("a file deleted meanwhile gives the file list", await until(async () => (await field(page).count()) === 1, 5000), await shown(page))
+      await shoot(page, `${tag}-back-after-deleted`)
+      await quick(page, `${p}b.ts`)
+      await menu(page, "Chat")
+      await goTo(other)
+      await goTo(chat.task)
+      say("a session left on its chat opens on the chat", (await page.locator("section[data-kind='chat']").filter({ visible: true }).count()) === 1 && (await panel(page).count()) === 0, await shown(page))
+    })
   await context.close()
 }
 

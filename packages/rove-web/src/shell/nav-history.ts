@@ -3,7 +3,7 @@ import { t } from "../i18n/index.ts"
 import { workspaceText } from "../keys/keymap-text.ts"
 import { everyRow, rowOf } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
+import { type NarrowView, narrowTo, narrowView } from "../panels/panel-layout.ts"
 import { railFolded } from "../rail/rail-layout.ts"
 import type { SettingsSection } from "../settings/settings-sections.ts"
 import { createStore } from "../store.ts"
@@ -220,7 +220,7 @@ export function returnFromLink(model: AppModel): boolean {
   if (!origin) return false
   linkBack.set(null)
   if ("group" in origin) openGroup(origin.group)
-  else if (origin.view) narrowView.set(origin.view)
+  else if (origin.view) narrowTo(origin.taskId, origin.view)
   else model.select(origin.taskId, origin.tabId)
   return true
 }

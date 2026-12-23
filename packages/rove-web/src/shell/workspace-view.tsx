@@ -2,7 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
-import { PhoneBrowserMore, tabName, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
+import { PhoneBrowserMore, tabName, useLeaveGoneFile, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
@@ -162,6 +162,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const browserTab = usePhoneBrowserTab(narrow && view === "browser" ? task?.id : undefined)
+  useLeaveGoneFile(model, task?.id, browserTab?.tab)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   useEffect(() => {
     let last = model.selection.get()

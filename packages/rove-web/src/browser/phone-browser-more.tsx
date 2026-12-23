@@ -1,5 +1,6 @@
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
+import { useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { artifactKind, isMedia } from "../artifacts/artifact.ts"
 import { editorShown, fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
@@ -8,10 +9,11 @@ import { startEditing } from "../files/start-editing.ts"
 import { t } from "../i18n/index.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
+import { type NarrowView, narrowView, reopened } from "../panels/panel-layout.ts"
 import { columnOf } from "../panels/panel-model.ts"
-import { closeBrowserTab, editBrowserColumn, useTaskPanel } from "../panels/panel-state.ts"
+import { closeBrowserTab, editBrowserColumn, showPanel, useTaskPanel } from "../panels/panel-state.ts"
 import { narrowViewsFor, showNarrowView, viewName } from "../rail/rail-chrome.tsx"
+import { useStore } from "../store.ts"
 import { type MenuItem, menu } from "../ui.ts"
 import {
   type BrowserColumn,
@@ -34,6 +36,27 @@ export function usePhoneBrowserTab(taskId: string | undefined): { column: Browse
   const col = columnOf(useTaskPanel(taskId ?? ""), "browser")
   const tab = col?.kind === "browser" ? col.tabs.find((row) => row.id === col.active) : undefined
   return taskId && col?.kind === "browser" && tab ? { column: col, tab } : null
+}
+
+export function useLeaveGoneFile(model: AppModel, taskId: string | undefined, tab: BrowserTab | undefined): void {
+  const back = useStore(reopened)
+  const url = tab && browserUrl(tab)
+  useEffect(() => {
+    if (!back || !taskId || !url) return
+    let live = true
+    const ask = async () => {
+      const { goneFile } = await import("./gone-file.ts")
+      const gone = await goneFile(model, taskId, url)
+      if (!live) return
+      reopened.set(false)
+      if (gone) showPanel(taskId, "files")
+    }
+    const off = model.client.onOpen(() => void ask().catch(() => {}))
+    return () => {
+      live = false
+      off()
+    }
+  }, [model, back, taskId, url])
 }
 
 export function phoneBrowserItems(
