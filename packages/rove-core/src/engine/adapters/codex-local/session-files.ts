@@ -32,6 +32,7 @@ export const defaultHistoryDeps: HistoryDeps = {
 const UUID_AT_END = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i
 const FULL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const IO_CONCURRENCY = 8
+const COARSEST_STAMP_TICK_MS = 2000
 
 function sameStamp(a: FileStamp, b: FileStamp): boolean {
   return a.mtimeMs === b.mtimeMs && a.size === b.size && a.ctimeMs === b.ctimeMs && a.ino === b.ino && a.dev === b.dev
@@ -70,7 +71,7 @@ interface SessionFile {
 }
 
 class RolloutCatalog {
-  private directories = new Map<string, { stamp: FileStamp; names: string[] }>()
+  private directories = new Map<string, { stamp: FileStamp; names: string[]; settled: boolean }>()
   private metadata = new Map<string, SessionFile>()
   private located = new Map<string, string>()
   private refreshing: Promise<SessionFile[]> | undefined
@@ -87,14 +88,15 @@ class RolloutCatalog {
       this.directories.delete(dir)
       return []
     }
-    if (stamp?.ctimeMs !== undefined && hit && sameStamp(hit.stamp, stamp)) return hit.names
+    if (hit?.settled && sameStamp(hit.stamp, stamp)) return hit.names
+    const settled = stamp.ctimeMs !== undefined && Date.now() - stamp.ctimeMs > COARSEST_STAMP_TICK_MS
     let names: string[]
     try {
       names = (await this.deps.readdir(dir)).sort().reverse()
     } catch {
       return hit?.names ?? []
     }
-    if (stamp) this.directories.set(dir, { stamp, names })
+    this.directories.set(dir, { stamp, names, settled })
     return names
   }
 
