@@ -1,12 +1,13 @@
 import { beforeEach, expect, test, vi } from "vitest"
 
-const mocks = vi.hoisted(() => ({ forward: vi.fn(), choice: vi.fn(), confirm: vi.fn() }))
+const mocks = vi.hoisted(() => ({ forward: vi.fn(), choice: vi.fn(), confirm: vi.fn(), engine: vi.fn() }))
 vi.mock("@opentui/react", () => ({ useRenderer: () => null }))
 vi.mock("../../src/tui-react/workspace/actions/use-session-action", () => ({
   useSessionAction: () => () => new AbortController().signal,
 }))
 vi.mock("../../src/tui-react/lib/use-latest", () => ({ useLatest: <T>(value: T) => ({ current: value }) }))
-vi.mock("../../src/tui-react/ui/task-dialog-adapters", () => ({ buildBaseCreateTaskContext: () => ({}) }))
+vi.mock("../../src/tui-react/ui/task-dialog-adapters", () => ({ buildBaseCreateTaskContext: (opts: object) => opts }))
+vi.mock("../../src/tui-react/component/engine-picker-dialog", () => ({ EnginePickerDialog: { show: mocks.engine } }))
 vi.mock("../../src/tui-react/ui/dialog-choice", () => ({ DialogChoice: { show: mocks.choice } }))
 vi.mock("../../src/tui-react/ui/dialog-confirm", () => ({ DialogConfirm: { show: mocks.confirm } }))
 vi.mock("@sma1lboy/rove-core/machines/forward.ts", async (importOriginal) => ({
@@ -192,4 +193,24 @@ test("why another computer did not archive a session is shown whole, not cut to 
   setMachineHub(null)
   expect(toasts).toEqual([])
   expect(dialogs()).toEqual([`Couldn't archive: ${why}`, unknown])
+})
+
+test("changing the engine of a session on another computer lists the engines installed there", async () => {
+  const origin = { machineId: "box", hostLabel: "box" }
+  setMachineHub({ tasksSignal: () => ({ get: () => [{ id: "a", origin }] }) } as never)
+  const engines = [
+    { id: "kimi", installed: true },
+    { id: "codex", installed: false },
+  ]
+  mocks.forward.mockResolvedValueOnce({ ok: true, result: { engines } })
+  const { actions, toasts } = open({ origin, vendor: "kimi" })
+  await actions.pickVendor("a")
+  expect(mocks.engine.mock.calls[0]?.[1]).toMatchObject({ engines: ["kimi"], current: "kimi" })
+  expect(toasts).toEqual(["Reading the engines on box…"])
+
+  mocks.forward.mockResolvedValueOnce({ ok: false, error: { code: "MACHINE_UNREACHABLE", message: "box is off" } })
+  await actions.pickVendor("a")
+  setMachineHub(null)
+  expect(mocks.engine).toHaveBeenCalledTimes(1)
+  expect(dialogs()).toEqual(["Couldn't switch the engine: box is off"])
 })

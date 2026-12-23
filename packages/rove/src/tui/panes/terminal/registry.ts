@@ -126,6 +126,13 @@ export class PtyRegistry {
     return this.acquire(taskId, cwd, opts)
   }
 
+  reconnect(taskId: string, cwd: string, opts: AcquireOpts): TaskPty {
+    const pty = this.map.get(taskId)
+    this.map.delete(taskId)
+    if (pty && !pty.killed) pty.detach?.()
+    return this.acquire(taskId, cwd, opts)
+  }
+
   resetIfCurrent(taskId: string, expected: TaskPty, cwd: string, opts: AcquireOpts = {}): TaskPty | null {
     if (expected.killed || this.map.get(taskId) !== expected) return null
     return this.reset(taskId, cwd, opts)

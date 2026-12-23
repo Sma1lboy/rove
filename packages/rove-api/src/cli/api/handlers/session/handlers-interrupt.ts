@@ -1,7 +1,7 @@
 import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { getCapabilities } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
-import { openHostedSessionHost } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { openHostedSessionHost, writeHosted } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { findHostedEngineKey, listHostedSessions } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -139,7 +139,8 @@ export async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: st
     const key = tabFlag
       ? hostedKeyFor(taskId, tabFlag, scope)
       : findHostedEngineKey(sessions, taskId, taskEngineArgv(task)[0], scope)
-    if (!key || !sessions.some((session) => session.key === key && session.alive)) {
+    const live = key !== null && sessions.some((session) => session.key === key && session.alive)
+    if (!live || (await writeHosted(host.rpc, key, sequence)) === false) {
       throw new ApiError(
         tabFlag ? `task ${taskId} has no live tab ${tabFlag}` : `task ${taskId} has no live engine tab to interrupt`,
         tabFlag ? "TAB_NOT_FOUND" : "NO_ENGINE_TAB",
@@ -151,7 +152,6 @@ export async function interruptOne(ctx: VerbContext, taskId: string, tabFlag: st
         },
       )
     }
-    await host.rpc.request("pty.write", { key, data: sequence })
     const tabId = key.split("::")[1] ?? "tab-1"
     await daemonOf(ctx)
       .request("engine.reportEvent", { source: "stop", taskId, tabId })

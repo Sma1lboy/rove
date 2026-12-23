@@ -32,7 +32,6 @@ import { DialogConfirm } from "../ui/dialog-confirm"
 import { useWorkspaceTaskActions } from "./actions/host-task-actions"
 import { openTaskWorktreeFor } from "./actions/open-task-worktree"
 import { selfRefreshAction } from "./actions/self-refresh-action"
-import { requestCreatePR } from "./actions/use-create-pr"
 import { useQuickFork } from "./handoff/quick-fork"
 import { useDaemonState } from "./hooks/use-daemon-state"
 import { useEditorHandles } from "./hooks/use-editor-handles"
@@ -278,10 +277,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
       }),
     },
     createPR: () => void editor.onCreatePR(),
-    createPRFor: (id) => {
-      requestCreatePR(id)
-      activateTask(id)
-    },
+    createPRFor: editor.onCreatePRFor,
     fixChecksFor: editor.onFixChecks,
     syncBaseFor: (id) => void taskActions.syncBase(id),
     enterMoveMode: () => {

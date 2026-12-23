@@ -4,9 +4,10 @@ import { useRef } from "react"
 import type { FocusContextValue } from "../../context/focus"
 import { useT } from "../../i18n"
 import { useLatest } from "../../lib/use-latest"
-import { takeCreatePR, useCreatePR } from "../actions/use-create-pr"
+import { requestCreatePR, takeCreatePR, useCreatePR } from "../actions/use-create-pr"
 import { requestFixCI, takeFixCI, useFixCI } from "../actions/use-fix-ci"
 import { requestResolveConflicts, takeResolveConflicts, useResolveConflicts } from "../actions/use-resolve-conflicts"
+import { remoteTaskOf } from "../hub-singleton.ts"
 import { useFileOpenActions } from "./use-file-open-actions"
 
 export interface UseEditorHandlesOpts {
@@ -26,6 +27,7 @@ export interface UseEditorHandlesResult {
   onOpenFile: (relPath: string) => void
   onOpenDiff: (relPath: string, base?: string) => void
   onCreatePR: () => void
+  onCreatePRFor: (taskId: string) => void
   onFixChecks: (taskId: string) => void
   onResolveConflicts: (taskId: string) => void
   onMention: (relPath: string) => void
@@ -98,6 +100,15 @@ export function useEditorHandles(opts: UseEditorHandlesOpts): UseEditorHandlesRe
     selectedWorktreeRef,
   })
 
+  const unlessAway =
+    <A extends unknown[]>(taskIdOf: (...args: NoInfer<A>) => string | null, act: (...args: A) => void) =>
+    (...args: A): void => {
+      const there = remoteTaskOf(taskIdOf(...args) ?? "")
+      if (there) notifyError(t("tasks.machine.onlyThere", { host: there.machine }))
+      else act(...args)
+    }
+  const selected = () => selectedId
+
   return {
     onEditorTabReady: (open) => {
       openEditorTabFn.current = open
@@ -116,19 +127,35 @@ export function useEditorHandles(opts: UseEditorHandlesOpts): UseEditorHandlesRe
     onDiffTabReady: (open) => {
       openDiffTabFn.current = open
     },
-    onOpenFile: openFileInEditor,
-    onOpenDiff: openDiff,
-    onCreatePR: () => void createPR(),
-    onFixChecks: (taskId) => {
-      if (taskId === selectedId) return void fixCI(taskId)
-      requestFixCI(taskId)
-      activateTask(taskId)
-    },
-    onResolveConflicts: (taskId) => {
-      if (taskId === selectedId) return void resolveConflicts(taskId)
-      requestResolveConflicts(taskId)
-      activateTask(taskId)
-    },
-    onMention: mentionAction(pasteToEngineFn, () => notifyError(t("files.mentionNoEngine"))),
+    onOpenFile: unlessAway(selected, (relPath: string) => void openFileInEditor(relPath)),
+    onOpenDiff: unlessAway(selected, openDiff),
+    onCreatePR: unlessAway(selected, () => void createPR()),
+    onCreatePRFor: unlessAway(
+      (taskId) => taskId,
+      (taskId: string) => {
+        requestCreatePR(taskId)
+        activateTask(taskId)
+      },
+    ),
+    onFixChecks: unlessAway(
+      (taskId) => taskId,
+      (taskId: string) => {
+        if (taskId === selectedId) return void fixCI(taskId)
+        requestFixCI(taskId)
+        activateTask(taskId)
+      },
+    ),
+    onResolveConflicts: unlessAway(
+      (taskId) => taskId,
+      (taskId: string) => {
+        if (taskId === selectedId) return void resolveConflicts(taskId)
+        requestResolveConflicts(taskId)
+        activateTask(taskId)
+      },
+    ),
+    onMention: unlessAway(
+      selected,
+      mentionAction(pasteToEngineFn, () => notifyError(t("files.mentionNoEngine"))),
+    ),
   }
 }

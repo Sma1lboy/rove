@@ -96,6 +96,7 @@ export interface TaskPtyLike {
   lastOutputAtMs?(): number | null
   capturePark?(): ParkedScreen | null
   deadOnAttach?: boolean
+  readonly lostMachine?: string
 }
 
 export const DEFAULT_COLS = 80

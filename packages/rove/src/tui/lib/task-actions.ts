@@ -53,6 +53,7 @@ export interface TaskActionContext {
   readonly tasks: () => readonly Task[]
   readonly confirm: (prompt: ConfirmPrompt) => Promise<boolean>
   readonly promptText: (initial: string, opts?: TextPromptOpts) => Promise<string | undefined>
+  readonly engineIds?: (taskId: string) => Promise<readonly VendorId[]> | undefined
   readonly pickEngine?: (opts: EnginePickOpts) => Promise<EnginePick | undefined>
   readonly pickProject?: (projects: readonly string[], ungrouped: boolean) => Promise<string | null | undefined>
   readonly copyText?: (text: string) => Promise<boolean>
@@ -117,18 +118,28 @@ export async function applyVendorChange(
     await ctx.orch.setVendor(taskId, next, opts.effort, opts.model)
   } catch (err) {
     ctx.logger.error(`${ctx.logPrefix} task.setVendor failed:`, err)
-    ctx.notifyError?.(t("tasks.toast.switchEngineFailed", { error: errorMessage(err) }))
+    ctx.notifyError?.(failedText(err, errorWithHint(err), (error) => t("tasks.toast.switchEngineFailed", { error })))
     return false
   }
   if (!opts.silentSuccess) ctx.notifyInfo?.(t("tasks.toast.engineSwitched", { engine: engineDisplayName(next) }))
   return true
 }
 
+async function engineChoices(ctx: TaskActionContext, taskId: string): Promise<readonly VendorId[] | undefined> {
+  try {
+    return await (ctx.engineIds?.(taskId) ?? availableEngineIds())
+  } catch (err) {
+    ctx.notifyError?.(t("tasks.toast.switchEngineFailed", { error: errorWithHint(err) }))
+    return undefined
+  }
+}
+
 export async function pickVendorFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
   if (!task || !ctx.pickEngine) return
   const current = task.vendor ?? DEFAULT_TASK_VENDOR
-  const engines = await availableEngineIds()
+  const engines = await engineChoices(ctx, taskId)
+  if (!engines) return
   const pick = await ctx.pickEngine({
     engines: engines.length > 0 ? engines : [current],
     current,
@@ -145,7 +156,8 @@ export async function pickVendorFlow(ctx: TaskActionContext, taskId: string): Pr
 export async function cycleVendorFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
   if (!task || !ctx.orch || task.connector === BOT_CONNECTOR) return
-  const engines = await availableEngineIds()
+  const engines = await engineChoices(ctx, taskId)
+  if (!engines) return
   const next = nextVendorWithin(engines, task.vendor ?? DEFAULT_TASK_VENDOR)
   if (!(await applyVendorChange(ctx, taskId, next))) return
   await ctx.reload?.()

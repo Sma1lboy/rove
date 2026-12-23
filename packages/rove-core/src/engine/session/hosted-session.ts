@@ -81,6 +81,7 @@ export {
   listHostedSessionsOrNull,
   openHostedSessionHost,
   sessionArgvNamesEngine,
+  writeHosted,
 } from "./hosted-session-host.ts"
 export {
   awaitEngineProcess,

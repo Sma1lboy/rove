@@ -76,7 +76,6 @@ function buildPtyLaunchOpts(
   geometry: { cols: number; rows: number },
   latest: UseTerminalPtyOpts,
   scheduleRefresh: ReturnType<typeof terminalFrameScheduler>,
-  includeMachine: boolean,
 ) {
   return {
     ...geometry,
@@ -87,7 +86,7 @@ function buildPtyLaunchOpts(
     defaultColors: latest.defaultColors,
     alternateScreenStyleRewrites: latest.alternateScreenStyleRewrites,
     scheduleRefresh,
-    ...(includeMachine && latest.machine ? { machine: latest.machine } : {}),
+    ...(latest.machine ? { machine: latest.machine } : {}),
   }
 }
 
@@ -139,7 +138,7 @@ function tryAcquireAndPrimePty(
 ): { ok: true; handle: TaskPty; primed: TerminalFrame } | { ok: false; error: string } {
   let handle: TaskPty
   try {
-    handle = latest.registry.acquire(taskId, cwd, buildPtyLaunchOpts(geometry, latest, scheduleRefresh, true))
+    handle = latest.registry.acquire(taskId, cwd, buildPtyLaunchOpts(geometry, latest, scheduleRefresh))
   } catch (err) {
     return { ok: false, error: errorMessage(err) }
   }
@@ -215,10 +214,12 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
     (nextCwd: string, nextTaskId: string, geometry: { cols: number; rows: number }, expected?: TaskPty): void => {
       const latest = optsRef.current
       try {
-        const launchOpts = buildPtyLaunchOpts(geometry, latest, scheduleRefreshRef.current, false)
-        const fresh = expected
-          ? latest.registry.resetIfCurrent(nextTaskId, expected, nextCwd, launchOpts)
-          : latest.registry.reset(nextTaskId, nextCwd, launchOpts)
+        const launchOpts = buildPtyLaunchOpts(geometry, latest, scheduleRefreshRef.current)
+        const fresh = latest.machine
+          ? latest.registry.reconnect(nextTaskId, nextCwd, launchOpts)
+          : expected
+            ? latest.registry.resetIfCurrent(nextTaskId, expected, nextCwd, launchOpts)
+            : latest.registry.reset(nextTaskId, nextCwd, launchOpts)
         if (!fresh) return
         setPty(fresh)
         setFrameAndCommit(EMPTY_FRAME)

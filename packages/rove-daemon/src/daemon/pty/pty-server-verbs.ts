@@ -8,8 +8,8 @@ import {
   HANDOFF_IN_PROGRESS,
   HANDOFF_UNSUPPORTED,
   PTY_STOP_REFUSED,
-  PTY_WRITE_FAILED,
   type PtyCheckedOpenResult,
+  type PtyWriteResult,
 } from "../contracts/protocol.ts"
 import { objectPayload, optionalBoolean, requireString } from "../handlers/handler-validators.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
@@ -112,11 +112,8 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
   },
   "pty.write": (req, _client, deps) => {
     const payload = objectPayload(req.payload)
-    const key = requireString(payload, "key")
-    if (!deps.ptys.write(key, typeof payload.data === "string" ? payload.data : "")) {
-      throw Object.assign(new Error(`pty write failed on ${key}`), { name: PTY_WRITE_FAILED })
-    }
-    return {}
+    const data = typeof payload.data === "string" ? payload.data : ""
+    return { written: deps.ptys.write(requireString(payload, "key"), data) } satisfies PtyWriteResult
   },
   "pty.resize": (req, _client, deps) => {
     const payload = objectPayload(req.payload)

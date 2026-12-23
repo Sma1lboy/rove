@@ -130,3 +130,16 @@ test("a lost write acknowledgement never triggers a second paste on replay", asy
   expect((await client.call("tab.send", message)).result).toEqual(first.result)
   expect(h.pty.calls.filter(([op]) => op === "pty.write")).toHaveLength(1)
 })
+
+test("when only Enter failed the page learns the text is already typed, and a replay types nothing more", async () => {
+  const h = start({ areaOps: TERMINAL_OPS })
+  const client = await connect(h.url, AUTH)
+  const target = { taskId: "T1", tabId: "tab-1" }
+  expect((await client.call("term.attach", target)).ok).toBe(true)
+  const message = { ...target, terminalEngine: "codex", once: "typed-only", prompt: "hi" }
+  h.pty.enterFails = true
+  expect((await client.call("tab.send", message)).error).toMatchObject({ code: "TYPED_NOT_SENT" })
+  h.pty.enterFails = false
+  expect((await client.call("tab.send", message)).error).toMatchObject({ code: "UNCONFIRMED" })
+  expect(h.pty.calls.filter(([op]) => op === "pty.write")).toHaveLength(2)
+})

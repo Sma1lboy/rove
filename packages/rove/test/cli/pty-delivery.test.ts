@@ -39,7 +39,7 @@ describe("deliverToKey", () => {
         calls.push({ name, payload })
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
     return { rpc, calls }
@@ -150,7 +150,7 @@ describe("deliverHostedPrompt", () => {
         }
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
 
@@ -190,7 +190,7 @@ describe("deliverHostedPrompt", () => {
         if (name === "pty.list") return { sessions: [session("t1::tab-1", ["claude"])] } as T
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
     const result = await deliverHostedPrompt(
@@ -220,7 +220,7 @@ describe("deliverHostedPrompt", () => {
           } as T
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
     const result = await deliverHostedPrompt(
@@ -293,7 +293,7 @@ describe("deliverHostedPrompt", () => {
           } as T
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
     const result = await deliverHostedPrompt(

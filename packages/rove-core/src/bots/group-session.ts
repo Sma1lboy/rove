@@ -10,7 +10,7 @@ import {
   sendHeadlessControl,
 } from "../engine/headless/live.ts"
 import { GROUP_TAB_PREFIX, groupTab, isGroupTab } from "../engine/session/group-tab.ts"
-import { ensureHostedSessionHost } from "../engine/session/hosted-session.ts"
+import { ensureHostedSessionHost, writeHosted } from "../engine/session/hosted-session.ts"
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command.ts"
 import { groupDraftDir, prepareDraft } from "./group-member.ts"
@@ -332,11 +332,10 @@ export async function interruptMember(groupId: string, taskId: string, trigger: 
   if (!memberLive(groupId, taskId)?.working || readMemberSession(groupId, taskId).trigger !== trigger) return false
   const host = await ensureHostedSessionHost()
   try {
-    await host.rpc.request("pty.write", { key: `${taskId}::${groupTab(groupId)}`, data: "\x1b" })
+    return (await writeHosted(host.rpc, `${taskId}::${groupTab(groupId)}`, "\x1b")) !== false
   } finally {
     host.close()
   }
-  return true
 }
 
 export function groupTabSession(taskId: string, tabId: string): { sessionId: string; cwd: string } | null {

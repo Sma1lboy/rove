@@ -73,7 +73,7 @@ describe("large prompt delivery into a cold engine", () => {
     const sink = join(scratch(), "got.txt")
     spawnFakeEngine(host, "t1::tab-1", sink, 1_600)
 
-    const { bytes } = await writeHostedPrompt(deliveryRpc(host), "t1::tab-1", BIG_PROMPT)
+    const { bytes } = (await writeHostedPrompt(deliveryRpc(host), "t1::tab-1", BIG_PROMPT)) ?? { bytes: 0 }
     await drained(sink, (got) => got.endsWith("TAIL-MARKER-7Q"))
 
     const got = received(sink)

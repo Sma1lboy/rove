@@ -156,6 +156,7 @@ export function sendError(err: unknown): string {
   if (code === "AWAITING_PERMISSION") return t("layout.composerAtMenu")
   if (code === "TAB_NOT_FOUND" || code === "ENGINE_NOT_RUNNING" || code === "NO_ENGINE_TAB")
     return t("layout.composerNoEngine")
+  if (code === "TYPED_NOT_SENT") return t("layout.composerTyped")
   return err instanceof Error ? err.message : String(err)
 }
 

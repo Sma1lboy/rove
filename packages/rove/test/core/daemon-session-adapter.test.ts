@@ -353,6 +353,17 @@ describe("daemon session adapter", () => {
     expect(mocks.close).toHaveBeenCalledOnce()
   })
 
+  it("a routine's prompt left typed in the input box is not reported as a missing session, which would retry it", async () => {
+    mocks.listSessions.mockResolvedValueOnce([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
+    mocks.deliver.mockRejectedValueOnce(Object.assign(new Error("Enter failed"), { code: "TYPED_NOT_SENT" }))
+    await expect(
+      deliverPromptToLiveEngineDetailedAdapter(
+        { id: "task-3", vendor: "claude", worktreePath: "/worktrees/story" },
+        "daily report please",
+      ),
+    ).rejects.toThrow("Enter failed")
+  })
+
   it("a queued prompt is not pushed into a bot that is asking or working", async () => {
     vi.stubEnv("ROVE_HOME_DIR", mkdtempSync(join(tmpdir(), "rove-queue-adapter-")))
     const path = headlessLivePath("task-3", "tab-1")

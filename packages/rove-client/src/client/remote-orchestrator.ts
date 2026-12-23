@@ -298,7 +298,7 @@ export class RemoteOrchestrator {
   readonly serializedTasks = (): readonly SerializedTask[] => this.taskWire.rows
   readonly getTask = (id: TaskId | string): Task | undefined => this.tasksAcc().find((task) => task.id === id)
 
-  readonly taskPrompt = (id: TaskId | string): Promise<string | undefined> => taskPrompt(this.client, String(id))
+  readonly taskPrompt = (id: TaskId | string): Promise<string | undefined> => taskPrompt(this.taskClient, String(id))
 
   subscribeTasks(listener: (snapshot: readonly Task[]) => void): Unsubscribe {
     return subscribeTasksOp(this.tasksAcc, listener)

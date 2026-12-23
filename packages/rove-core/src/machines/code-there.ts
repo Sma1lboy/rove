@@ -1,6 +1,7 @@
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import type { LandPreflightResult, Published } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { VendorId } from "../types/vendor.ts"
 import { failure, thrown } from "./failure.ts"
 import { forwardVerb, requireMachine } from "./forward.ts"
 import { linkedWorktree } from "./remote-workspace.ts"
@@ -32,6 +33,13 @@ async function ask<T>(place: CodePlace, verb: string, params: ApiParams = {}): P
   const answer = await forwardVerb(requireMachine(place.machine), verb, { "task-id": place.taskId, ...params })
   if (answer.ok) return answer.result as T
   throw thrown(answer)
+}
+
+export async function enginesThere(machine: string): Promise<readonly VendorId[]> {
+  const answer = await forwardVerb(requireMachine(machine), "engine-list", { status: true })
+  if (!answer.ok) throw thrown(answer)
+  const { engines } = answer.result as { engines: readonly { id: VendorId; installed?: boolean }[] }
+  return engines.filter((engine) => engine.installed !== false).map((engine) => engine.id)
 }
 
 type TwinTask = Pick<SerializedTask, "branch" | "worktreePath" | "workspace">

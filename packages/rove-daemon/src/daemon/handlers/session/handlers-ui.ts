@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto"
 import type { ChannelName } from "../../contracts/channels.ts"
+import { mayHaveLanded } from "../../contracts/protocol.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import { PUSH_LIMITS, PushThrottle } from "../../runtime/push-throttle.ts"
 import { displayTaskTitle } from "../../tasks/serialize-task.ts"
@@ -47,7 +48,10 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
                 },
                 text,
               )
-          ).catch(() => ({ outcome: "no-session" }) as const)
+          ).catch((err: unknown) => {
+            if (mayHaveLanded(err)) throw err
+            return { outcome: "no-session" } as const
+          })
         : ({ outcome: "no-session" } as const)
       const broadcast = outcome.outcome === "no-session"
       if (broadcast) {

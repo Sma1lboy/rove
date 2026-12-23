@@ -1,9 +1,14 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PtyPeekResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  PTY_WRITE_FAILED,
+  type PtyPeekResult,
+  TYPED_NOT_SENT,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { ApiError } from "../../lib/pure/api-error.ts"
 import { engineSpec } from "../core/engine-spec.ts"
 import { withDeliveryLock } from "./delivery-lock.ts"
 import { pasteImages } from "./first-prompt.ts"
-import type { HostedSessionRpc } from "./hosted-session-host.ts"
+import { type HostedSessionRpc, writeHosted } from "./hosted-session-host.ts"
 import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
 
 const SUBMIT_DELAY_MS = 150
@@ -52,11 +57,12 @@ async function writeAndConfirm(
   prompt: string,
   sinceOffset: number,
   opts?: HostedPromptDeliveryOpts,
-): Promise<PromptWriteOutcome> {
+): Promise<PromptWriteOutcome | null> {
   const ready = await awaitPasteReady(rpc, key, { timeoutMs: opts?.pasteReadyTimeoutMs })
-  const { bytes } = await writeHostedPrompt(rpc, key, prompt, { ready, vendor: opts?.vendor, images: opts?.images })
+  const sent = await writeHostedPrompt(rpc, key, prompt, { ready, vendor: opts?.vendor, images: opts?.images })
+  if (!sent) return null
   const confirmed = await confirmPromptLanded(rpc, key, prompt, sinceOffset)
-  return { bytes, ready, confirmed }
+  return { bytes: sent.bytes, ready, confirmed }
 }
 
 export async function writeHostedPromptIfLive(
@@ -86,28 +92,52 @@ export async function awaitPasteReady(
   }
 }
 
+async function typeInto(rpc: HostedSessionRpc, key: string, data: string, left: boolean) {
+  try {
+    return await writeHosted(rpc, key, data)
+  } catch (err) {
+    const refused = err instanceof Error && err.name === PTY_WRITE_FAILED
+    const unreached = err instanceof Error && "code" in err && (err.code === "ENOENT" || err.code === "ECONNREFUSED")
+    if ((refused || unreached) && !left) throw err
+    const [taskId, tabId] = key.split("::")
+    if (!refused)
+      throw new ApiError(
+        `the terminal connection was lost while typing into ${key}, so this message may or may not have arrived`,
+        "UNCONFIRMED",
+        { taskId, tabId, hint: "look at the session before sending the message again" },
+      )
+    throw new ApiError(
+      `the message is typed into the input box of ${key}, but pressing Enter failed, so it was not sent`,
+      TYPED_NOT_SENT,
+      { taskId, tabId, hint: "press Enter in that session; sending the message again would add a second copy" },
+    )
+  }
+}
+
 export async function writeHostedPrompt(
   rpc: HostedSessionRpc,
   key: string,
   prompt: string,
   opts?: HostedPromptDeliveryOpts & { readonly ready?: boolean },
-): Promise<{ readonly bytes: number }> {
+): Promise<{ readonly bytes: number } | null> {
   const bracketed = opts?.ready ?? (await awaitPasteReady(rpc, key))
   const capabilities = opts?.vendor ? engineSpec(opts.vendor).capabilities : undefined
   const prepared = capabilities?.preparePromptSubmission?.(prompt)
   const data = encodePaste(prepared ?? prompt, bracketed)
   let bytes = prompt ? Buffer.byteLength(data) : 0
-  await withDeliveryLock(key, async () => {
+  return withDeliveryLock(key, async () => {
     if (opts?.images?.length) {
       if (!bracketed || capabilities?.firstPromptImages?.kind !== "paste")
         throw new Error("Engine not ready for image paste")
       bytes += await pasteImages(rpc, key, opts.images, capabilities.firstPromptImages.ready)
     }
-    if (prompt) await rpc.request("pty.write", { key, data })
+    const typed = prompt ? await typeInto(rpc, key, data, Boolean(opts?.images?.length)) : undefined
+    if (typed === false) return null
     await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS))
-    await rpc.request("pty.write", { key, data: `${capabilities?.beforePromptSubmit ?? ""}\r` })
+    if (typed === undefined && (await rpc.request<PtyPeekResult>("pty.peek", { key })).alive === false) return null
+    const sent = await typeInto(rpc, key, `${capabilities?.beforePromptSubmit ?? ""}\r`, true)
+    return sent === false ? null : { bytes }
   })
-  return { bytes }
 }
 
 export const deliverToHostedKey = writeHostedPromptIfLive

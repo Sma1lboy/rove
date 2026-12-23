@@ -68,6 +68,33 @@ test("a session on another computer is renamed, pinned, archived and deleted the
   expect(here).toHaveBeenCalledWith("task.rename", { taskId: "mine", title: "new" })
 })
 
+test("every other action on a session of another computer goes there too; only the selection stays here", async () => {
+  far.mockResolvedValue({ result: {}, task: {}, tasks: [], events: [], checks: [], worktreePath: "/far" })
+  const { orch, here } = open()
+  const actions: Record<string, () => unknown> = {
+    "task.setBranch": () => orch.setBranch("a", "b"),
+    "task.setVendor": () => orch.setVendor("a", "codex"),
+    "task.setCommand": () => orch.setCommand("a", ["x"] as never),
+    "task.move": () => orch.moveTask("a", 1),
+    "task.status": () => orch.setStatus("a", "in_review" as never),
+    "task.setPrompt": () => orch.setPrompt("a", "p"),
+    "task.get": () => orch.taskPrompt("a"),
+    "task.ensureWorktree": () => orch.ensureWorktree("a"),
+    "task.syncBase": () => orch.syncBase("a"),
+    "task.landPreflight": () => orch.landPreflight("a"),
+    "pr.failingChecks": () => orch.failingChecks("a"),
+    "pr.rerunFailedChecks": () => orch.rerunFailedChecks("a"),
+  }
+  for (const [name, act] of Object.entries(actions)) {
+    far.mockClear()
+    await act()
+    expect(far.mock.calls.map(([entry, asked]) => [entry.alias, asked])).toEqual([["box", name]])
+  }
+  expect(here).not.toHaveBeenCalled()
+  await orch.setActiveTask("a")
+  expect(here).toHaveBeenCalledWith("task.setActive", { taskId: "a" })
+})
+
 test("a delete the other computer did not do keeps the session's tabs and says why", async () => {
   far.mockRejectedValue(offline)
   const { ctx, errors, deleted } = open()

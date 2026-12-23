@@ -12,7 +12,9 @@ vi.mock("@sma1lboy/rove-core/worktree/worktree-opener.ts", () => ({
   openWorktree: mocks.openWorktree,
 }))
 
-const { requestTaskWorktreeOpen } = await import("../../src/tui-react/workspace/actions/open-task-worktree")
+const { openTaskWorktreeFor, requestTaskWorktreeOpen } = await import(
+  "../../src/tui-react/workspace/actions/open-task-worktree"
+)
 
 function deps(overrides: Record<string, unknown> = {}) {
   return {
@@ -40,6 +42,19 @@ describe("requestTaskWorktreeOpen", () => {
 
     expect(options.ensureWorktree).not.toHaveBeenCalled()
     expect(mocks.openWorktree).toHaveBeenCalledWith("/worktree", { label: "VS Code" })
+  })
+
+  test("a session on another computer opens nothing here and says where to do it", () => {
+    const { ensureWorktree, notifyError } = deps()
+    const origin = { machineId: "studio", hostLabel: "studio" }
+    openTaskWorktreeFor("a", {
+      tasks: [{ id: "a", worktreePath: "/worktree", origin }] as never,
+      ensureWorktree,
+      notifyError,
+    })
+    expect(notifyError).toHaveBeenCalledWith("This session is on studio. Do this from Rove on that computer.")
+    expect(ensureWorktree).not.toHaveBeenCalled()
+    expect(mocks.openWorktree).not.toHaveBeenCalled()
   })
 
   test("ensures a missing worktree before opening it", async () => {

@@ -48,6 +48,10 @@ export function openTaskWorktreeFor(
 ): void {
   const task = opts.tasks.find((row) => row.id === id)
   if (task?.connector === "bot") return
+  if (task?.origin && task.origin.machineId !== "local") {
+    opts.notifyError(t("tasks.machine.onlyThere", { host: task.origin.hostLabel }))
+    return
+  }
   void requestTaskWorktreeOpen(id, {
     taskPath: task?.worktreePath,
     ensureWorktree: opts.ensureWorktree,

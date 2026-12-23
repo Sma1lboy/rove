@@ -81,7 +81,7 @@ When dictation is set up (Settings → Voice), a focused session pane in the bro
 | `F2` | Rename active split, or tab if unsplit |
 | `F3` | Focus next split |
 | `F4` | Cycle focus forward |
-| `F5` | Confirm and reset active terminal |
+| `F5` | Confirm and reset active terminal; on another machine's session, reconnect without ending anything |
 | `F7` | Jump to next active Inbox item |
 | `s` in Inbox | **PROPOSED** — Move to Later or restore |
 
