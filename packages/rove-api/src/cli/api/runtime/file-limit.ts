@@ -75,7 +75,7 @@ export function refuseCommands(ctx: VerbContext, verb: VerbSpec): void {
   if (limit === undefined || !command) return
   const who = limit.slice(limit.indexOf(":") + 1)
   throw new ApiError(
-    `${verb.name} --${command.name} runs a command, and ${who} denies terminals to other machines`,
+    `${verb.name} --${command.name} can run a command, and ${who} denies terminals to other machines`,
     "INBOUND_DENIED",
     {
       hint: `on ${who}: rove machine inbound allow terminals`,
