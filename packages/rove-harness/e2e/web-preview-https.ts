@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { type Browser, type Frame, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
-import { plainSite, viteSite } from "./preview-origin/sites.ts"
+import { askWorker, installWorker, plainSite, viteSite } from "./preview-origin/sites.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -127,6 +127,8 @@ async function shared(name: string, on: Browser, token: string, task: string): P
     return said
   })
   check(`${name}, one name: requests and sockets work, storage does not`, works.fetch.includes("SECRET-A") && works.json.includes("SECRET-A") && works.socket === "SECRET-A:hi" && works.storage === "SecurityError", works)
+  const worker = await frame.evaluate(installWorker, "/worker.js")
+  check(`${name}, one name: a page cannot install its own service worker`, worker === "refused", worker)
   await shoot(`${name}-shared`)
   const popup = context.waitForEvent("page")
   await frame.locator("#pop").click()
@@ -189,6 +191,22 @@ async function named(name: string, on: Browser, token: string, task: string): Pr
   const [origin, reads] = [new URL(frame.url()).origin, await readsOf(frame)]
   check(`${name}, preview names: a preview has its own name and is kept apart`, origin === `https://preview-${a.port}.example.com` && denied(reads), { origin, ...reads })
   check(`${name}, preview names: the panel shows no note`, !(await noteIn(page).isVisible()))
+  const worker = [await frame.evaluate(installWorker, "/worker.js"), await frame.evaluate(askWorker)]
+  check(`${name}, preview names: a page's own service worker installs and answers`, worker.join() === "installed,by the worker", worker)
+  const reopen = async () => {
+    await context.clearCookies({ name: "__Host-rove_preview" })
+    await page.reload()
+    await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
+    await tab(1)
+    return framed("#secret:text('SECRET-A')")
+  }
+  const again = await reopen()
+  const kept = await again.evaluate(askWorker)
+  check(`${name}, preview names: a preview with a service worker opens again`, kept === "by the worker", kept)
+  await again.evaluate(installWorker, "/offline.js")
+  const offline = await reopen()
+  const reached = await until("the dev server behind a kept page", () => offline.evaluate(() => fetch("/data.json").then((r) => r.ok)))
+  check(`${name}, preview names: a page its worker kept for offline use reaches the dev server again`, reached)
   await tab(2)
   const live = await framed("#word:text('first')")
   await live.waitForFunction(() => document.querySelector("#who")?.textContent !== "")

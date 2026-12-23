@@ -10,6 +10,34 @@ export const lanAddress = (): string | undefined =>
     .flat()
     .find((a) => a?.family === "IPv4" && !a.internal)?.address
 
+const worker = (answer: string) => `addEventListener("install", (e) => { skipWaiting(); e.waitUntil(caches.open("shell").then((c) => c.add("/"))) })
+addEventListener("activate", (e) => e.waitUntil(clients.claim()))
+addEventListener("fetch", (e) => {
+  const { pathname } = new URL(e.request.url)
+  e.respondWith(pathname === "/mocked.json" ? Response.json("by the worker") : ${answer})
+})
+`
+const WORKERS: Record<string, string> = {
+  "/worker.js": worker("fetch(e.request)"),
+  "/offline.js": worker('caches.match(e.request.mode === "navigate" ? "/" : e.request, { ignoreVary: true }).then((kept) => kept ?? fetch(e.request))'),
+}
+
+export async function installWorker(path: string): Promise<string> {
+  try {
+    await navigator.serviceWorker.register(path)
+  } catch {
+    return "refused"
+  }
+  const answers = () => navigator.serviceWorker.controller?.scriptURL.endsWith(path)
+  for (let i = 0; i < 200 && !answers(); i++) await new Promise((next) => setTimeout(next, 50))
+  return answers() ? "installed" : "installed, not in use"
+}
+
+export const askWorker = (): Promise<string> =>
+  fetch("/mocked.json")
+    .then((r) => r.json())
+    .catch(() => "no worker")
+
 const page = (body: string) =>
   new Response(`<!doctype html><meta charset="utf-8"><title>dev</title>${body}`, {
     headers: { "Content-Type": "text/html" },
@@ -25,6 +53,7 @@ export function plainSite(secret: string) {
       hits.push(`${req.headers.get("upgrade") ? "WS" : req.method} ${pathname}${search}`)
       if (srv.upgrade(req)) return undefined
       if (pathname === "/data.json") return Response.json({ secret })
+      if (WORKERS[pathname]) return new Response(WORKERS[pathname], { headers: { "Content-Type": "text/javascript" } })
       if (pathname === "/go") return new Response(null, { status: 302, headers: { Location: "/next?x=2" } })
       return page(`<p id="secret">${secret}</p><button id="pop" onclick="window.pop=window.open('/popup')">open</button><a id="next" href="/next?x=1">next</a>`)
     },

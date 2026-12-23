@@ -53,7 +53,6 @@ const STRIPPED_RES_HEADERS = new Set([
   "content-security-policy",
   "content-security-policy-report-only",
   "referrer-policy",
-  "service-worker-allowed",
   "clear-site-data",
 ])
 
@@ -298,13 +297,14 @@ export class LocalPortProxy {
   }
 
   async handleHttp(req: Request, target: HttpTarget, opts: { readonly relayed: boolean }): Promise<Response> {
-    if (req.headers.has("service-worker")) {
-      return new Response("a preview cannot register a service worker\n", {
+    const sharesAddress = "grant" in target
+    if (sharesAddress && req.headers.has("service-worker")) {
+      return new Response("a preview at Rove's address cannot register a service worker\n", {
         status: 403,
         headers: { "Cache-Control": "no-store" },
       })
     }
-    const sealed = "grant" in target && !opts.relayed
+    const sealed = sharesAddress && !opts.relayed
     const preflight = sealed ? sealedPreflight(req) : null
     if (preflight) return preflight
     const ownRelayed = opts.relayed && "site" in target
@@ -363,6 +363,7 @@ export class LocalPortProxy {
         resHeaders.append("set-cookie", revisionCookie(site.own, this.cookies.revision()))
     }
     if (sealed) seal(resHeaders)
+    if (sharesAddress) resHeaders.delete("service-worker-allowed")
     for (const raw of site || sealed ? [] : setCookies) {
       const clientCookie = stripClientSetCookie(raw)
       if (clientCookie) resHeaders.append("set-cookie", clientCookie)

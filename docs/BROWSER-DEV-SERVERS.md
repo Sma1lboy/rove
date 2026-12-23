@@ -29,7 +29,7 @@ Where Rove can, it opens each preview at an address of its own, apart from Rove 
 
 - **Firewall:** allow incoming connections to 27800–28799 on the computer that runs Rove. Rove listens there only while a preview is open, on the addresses Rove itself listens on, and answers only a browser that Rove let in. It stops a minute after the last Rove page leaves, and at once when you sign that device out.
 - **Cookies:** what a dev server sets stays on the computer that runs Rove. The page still reads its plain cookies through `document.cookie`.
-- **Service workers:** a page cannot install its own service worker in a preview. The page loads without it, so check offline use and mocked requests in a browser on the computer that runs the dev server.
+- **Service workers:** a page can install its own where the preview has its own `https://` or `localhost` address, but not at a plain `http://` name or IP address, over the relay, in the sandbox or in the iPhone app. The address goes with the dev port, so a worker stays for the next project you run on that port, as it does at `localhost`. Unregister it in the browser's developer tools.
 - **Over the relay:** a page a preview opens in a new window does not load, and there is no **Open in a new tab**. The browser has to allow storage for the preview name.
 - **IPv6:** a page opened at an IPv6 address cannot open previews. Use the computer's name or IPv4 address.
 

@@ -103,6 +103,7 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
   let heard = false
   let over = false
   let loading = false
+  let entered = false
   let port: MessagePort | null = null
   let served: ServedPreview | null = null
   const drop = () => {
@@ -130,6 +131,12 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
     const send: Send = (said) => to.postMessage(said)
     to.onmessage = (e) => page.said(e.data, send)
     page.connected(send)
+    if (own && !entered)
+      void own.renew().then(
+        ({ ticket }) => send({ ticket }),
+        () => {},
+      )
+    entered = true
     const load = async () => {
       const { pageAgentSource } = await import("./page-agent-source.ts")
       return pageAgentSource
@@ -159,6 +166,7 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
         () => over || preview.onTrouble("away"),
       )
     } else if (type === "rove.preview.open" && own) {
+      entered = true
       drop()
       void own.renew().then(
         ({ ticket }) => frame.contentWindow?.postMessage({ type: "rove.preview.ticket", ticket }, origin),

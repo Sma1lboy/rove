@@ -5,7 +5,7 @@ import { join, resolve } from "node:path"
 import { type Browser, type Frame, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
-import { plainSite, strangerSite, viteSite } from "./preview-origin/sites.ts"
+import { installWorker, plainSite, strangerSite, viteSite } from "./preview-origin/sites.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -231,8 +231,8 @@ async function walk(name: string, on: Browser, url: string, token: string, task:
     return said
   })
   check(`${name}: requests, a redirect, sockets and storage work`, [works.fetch, works.json, works.redirect].every((w) => w?.includes("SECRET-A")) && works.socket === "SECRET-A:hi" && works.storage === "yes", works)
-  const own = await frameA.evaluate(() => navigator.serviceWorker.register("/sw.js", { scope: "/" }).then(() => "registered", (err: Error) => err.name))
-  check(`${name}: a page's own service worker cannot take the place of the preview's`, own !== "registered" && (await frameA.evaluate(() => fetch("/data.json").then((r) => r.text()))).includes("SECRET-A"), own)
+  const worker = await frameA.evaluate(installWorker, "/worker.js")
+  check(`${name}: a page cannot replace the service worker that carries its preview`, worker === "refused" && (await frameA.evaluate(() => fetch("/data.json").then((r) => r.text()))).includes("SECRET-A"), worker)
   await attacks(name, frameA, page, originB)
 
   const address = page.locator("[data-kind='browser'] input").filter({ visible: true }).first()
