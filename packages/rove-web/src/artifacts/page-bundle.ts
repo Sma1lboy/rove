@@ -4,6 +4,7 @@ import { textOf } from "./artifact.ts"
 export interface FileReply {
   readonly size: number
   readonly base64: string
+  readonly outside?: true
 }
 
 export interface PageBundle {
@@ -89,7 +90,7 @@ export async function bundlePage(
     if (known) return known
     if (files.size >= MAX_PAGE_FILES) return Promise.resolve(null)
     const reading = read(rel).then((reply) => {
-      if (!reply || bytes + reply.size > MAX_PAGE_BYTES) return null
+      if (!reply || (reply.outside && !path.startsWith("/")) || bytes + reply.size > MAX_PAGE_BYTES) return null
       bytes += reply.size
       return reply
     })

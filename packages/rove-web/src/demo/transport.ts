@@ -6,6 +6,7 @@ import type { RelayTransport } from "../relay/relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoImageReply } from "./demo-images.ts"
 import { demoDocs } from "./docs.ts"
+import { demoFile } from "./files.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
@@ -184,6 +185,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op.startsWith("widgets.")) return demoWidgets(op, args) as unknown as Json
   const image = demoImageReply(op, args)
   if (image) return image
+  const file = demoFile(op, args)
+  if (file) return file as unknown as Json
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
   if (op === "usage.receipt") return demoReceipt(now) as unknown as Json
   if (op === "usage.outcomes") return demoOutcomes(now) as unknown as Json

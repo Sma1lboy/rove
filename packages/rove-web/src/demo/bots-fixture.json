@@ -1487,7 +1487,7 @@
               "blocks": [
                 {
                   "type": "text",
-                  "text": "我派了 [修退款回调测试](rove://session/B-W1) 去复现,问题多半在 [webhook.test.ts](rove://file//work/payments-api/test/webhook.test.ts)。[#236](https://github.com/acme/payments-api/pull/236) 已经绿了,合不合等你在 [合并决定](rove://gate/g-b1) 里点;[#412](https://github.com/acme/payments-api/issues/412) 的账单部分交给 [Yuzu](rove://bot/yuzu)。"
+                  "text": "我派了 [修退款回调测试](rove://session/B-W1) 去复现,问题多半在 [webhook.test.ts](rove://file//work/payments-api/test/webhook.test.ts),数据在 [orders.csv](rove://file//work/payments-api/orders.csv)。[#236](https://github.com/acme/payments-api/pull/236) 已经绿了,合不合等你在 [合并决定](rove://gate/g-b1) 里点;[#412](https://github.com/acme/payments-api/issues/412) 的账单部分交给 [Yuzu](rove://bot/yuzu)。"
                 },
                 {
                   "type": "tool_call",

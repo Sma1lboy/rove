@@ -6,8 +6,16 @@ Open a file from **Files** to render it in the panel. `[ preview ]` / `[ source 
 
 A file opened with `rove api panel-show --view files --path <file>` is read again each time it changes on disk, so a report an agent keeps rewriting stays current. An HTML or SVG file you opened yourself is read again while its session is working. The page keeps its scroll position, also when you reload Rove, as do rendered Markdown, source text and the list in **Files** with its open folders; anything you clicked or typed in it starts over.
 
-Previewed: Markdown, HTML, SVG, images, PDF. Files over 5 MB are not previewed.
+Previewed: Markdown, HTML, SVG, images, PDF, tables (`.csv`, `.tsv`) and JSON (`.json`, `.jsonc`, `.jsonl`, `.ndjson`, `.geojson`). Markdown, HTML, SVG, images and PDF are previewed up to 5 MB.
 
 HTML pages and SVGs with scripts work as they would in a browser: buttons, tabs, sorting and charts run. CSS, JavaScript, images and fonts next to the page load by relative path. The preview has no network access, so a library from a CDN does not load; put the file next to the page or inline it. JavaScript modules that import other files do not load either. A line above the page names what could not be loaded.
 
 A previewed page cannot read Rove's cookies, storage or page, call Rove, open windows or download files. In a browser without Trusted Types (Safari before 26, Firefox before 148), or through a relay that does not serve the preview frame yet, scripts stay off and the preview says so.
+
+## Tables and JSON
+
+Both are read-only, and both open large files: the first 32 MB show at once, and **Read the rest** reads up to 400 MB.
+
+A **table** scrolls, sorts and filters without cutting rows. Press a column's name to sort by it or to filter it; several filters apply together, and the search box looks in every column. Press a cell to see and copy its whole value. The separator and the text encoding (UTF-8, UTF-16, GBK, Big5, Shift JIS, EUC-KR, Windows-1252) are worked out from the file; the options button changes them, and says whether the first row holds the names.
+
+**JSON** is a tree you fold and unfold. Search moves through the matches and opens what holds them; press a row to see its path and copy its value. JSON Lines shows one entry per line. Comments and trailing commas are accepted. A file that breaks off or has a mistake shows everything before it and names the line and column; in JSON Lines, a broken line is shown in red as it is written.

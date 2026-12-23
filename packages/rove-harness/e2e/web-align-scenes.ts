@@ -22,6 +22,8 @@ const ALL: readonly Scene[] = [
   { name: "memory-append", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "memory-filter", steps: ["Alfred", "Bot", "Expand MEMORY.md"] },
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
+  { name: "file-table", steps: ["Alfred", "orders.csv", "state", "Filter this column"] },
+  { name: "file-json", steps: ["Alfred", "Files", "settings.json"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "settings.json"] },
   {
     name: "panel-files-background",
     steps: ["Alfred", "Files", "bun run dev --port 5173 --host 0.0.0.0"],
