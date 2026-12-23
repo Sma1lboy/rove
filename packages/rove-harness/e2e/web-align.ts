@@ -58,6 +58,7 @@ async function click(page: Page, label: string): Promise<void> {
     page.getByRole("menuitem", exact),
     page.getByRole("button", exact),
     page.getByRole("tab", exact),
+    page.getByRole("radio", exact),
     page.getByRole("button", { name: new RegExp(`(?<!\\w)${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i") }),
     page.getByText(label, { exact: true }),
   ]

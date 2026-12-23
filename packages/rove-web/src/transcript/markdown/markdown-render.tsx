@@ -79,6 +79,9 @@ function dropNewlinesBetweenBlocks() {
   const walk = (node: HastRoot | Element) => {
     if (node.type === "root" || BLOCKS.has(node.tagName))
       node.children = node.children.filter((kid) => kid.type !== "text" || !/^\n+$/.test(kid.value))
+    const [box, label] = node.children
+    if (box?.type === "element" && box.tagName === "input" && label?.type === "text")
+      label.value = label.value.trimStart()
     for (const kid of node.children) if (kid.type === "element") walk(kid)
   }
   return (tree: HastRoot) => walk(tree)
@@ -190,7 +193,11 @@ const COMPONENTS: Components = {
     </ol>
   ),
   li: ({ node, children }) => <li className={isTask(node) ? "list-none" : undefined}>{useWords(children)}</li>,
-  input: ({ checked }) => <TaskBox done={checked === true} />,
+  input: ({ checked }) => (
+    <span className="-ml-0.5">
+      <TaskBox done={checked === true} />
+    </span>
+  ),
   table: ({ children }) => <table className={s.MD_TABLE}>{children}</table>,
   th: ({ children }) => <th className={cn(s.MD_CELL, "text-left font-semibold")}>{useWords(children)}</th>,
   td: ({ children }) => <td className={s.MD_CELL}>{useWords(children)}</td>,
