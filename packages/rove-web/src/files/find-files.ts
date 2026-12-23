@@ -1,4 +1,5 @@
-import { type FileHit, parseFileQuery, rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import { type FileHit, rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { pathFrom } from "../browser/browser-url.ts"

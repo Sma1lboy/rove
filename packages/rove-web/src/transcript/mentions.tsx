@@ -1,4 +1,4 @@
-import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
