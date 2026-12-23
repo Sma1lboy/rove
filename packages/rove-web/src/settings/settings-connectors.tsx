@@ -20,6 +20,7 @@ import {
   useGithubConnector,
 } from "../connectors/connectors-github.ts"
 import { t } from "../i18n/index.ts"
+import { openMachines } from "../machines/machines-dialog.tsx"
 import type { MachineRow } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -414,7 +415,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           {machines.map((m) => (
             <MachineLinePhone
               key={m.alias}
-              name={m.alias}
+              name={m.hostLabel || m.alias}
               probe={probes[m.alias]}
               stale={unconfirmed(m.alias)}
               machine={m.state}
@@ -425,6 +426,9 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
               onCancel={() => void cancel(m.alias)}
             />
           ))}
+          <PhoneConnectorActionRow tone="accent" onClick={() => openMachines(model)}>
+            {t("machines.manage")}
+          </PhoneConnectorActionRow>
         </PhoneGroup>
         {machines.length === 0 && example}
       </PhoneConnectorSection>
@@ -456,7 +460,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
         {machines.map((m) => (
           <MachineLine
             key={m.alias}
-            name={m.alias}
+            name={m.hostLabel || m.alias}
             probe={probes[m.alias]}
             stale={unconfirmed(m.alias)}
             machine={m.state}
@@ -468,6 +472,9 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           />
         ))}
       </ul>
+      <div className="pt-2.5">
+        <Button onClick={() => openMachines(model)}>{t("machines.manage")}</Button>
+      </div>
       {machines.length === 0 && example && <div className="pt-2.5">{example}</div>}
     </section>
   )

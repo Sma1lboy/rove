@@ -54,7 +54,7 @@ export function CopiedLabel({ done, children }: { done: boolean; children: React
   if (done) moved.current = true
   const tick = <Icon name="check" />
   return (
-    <span className="grid *:col-start-1 *:row-start-1">
+    <span className="grid items-center *:col-start-1 *:row-start-1">
       <span className={`${CAP} ${done ? "opacity-0" : ""}`}>{children}</span>
       <span
         className={`${CAP} inline-flex items-center justify-center gap-1 ${done ? "" : "invisible"}`}

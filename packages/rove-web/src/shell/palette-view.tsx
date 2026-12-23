@@ -10,7 +10,6 @@ import { actionDesc, helpText } from "../keys/keymap-text.ts"
 import { prefixKey, userKeys } from "../keys/user-keys.ts"
 import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
-import { e2bReady, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { projectName } from "../rail/rail.ts"
 import { type IssuesSource, issuesSource } from "../review/review-queue.ts"
@@ -171,10 +170,9 @@ function PaletteDialog({
       score: q === "" ? 0 : Math.max(paletteMatchScore(q, row.name), paletteMatchScore(q, row.raw)),
     }))
     .sort((a, b) => b.score - a.score || a.index - b.index)
-  const machines = useMachines(model)
   const utilities = [
     { name: t("menu.archiveTitle"), kind: "archive" as const },
-    ...(machines.length > 0 || e2bReady(model) ? [{ name: t("machines.title"), kind: "machines" as const }] : []),
+    { name: t("machines.manage"), kind: "machines" as const },
   ].filter((entry) => matchesHelpAction(query, entry.name, ""))
   const reportEntries = [{ name: t("settings.feedback.report") }].filter((entry) =>
     matchesHelpAction(query, entry.name, ""),

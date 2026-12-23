@@ -6,7 +6,7 @@ import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import type { ComponentProps } from "react"
-import type { TaskRow } from "rove-bridge/protocol"
+import type { PublishedRepo, TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { openTodos } from "../kanban/task-todos.ts"
@@ -27,7 +27,11 @@ interface LandReply {
   readonly worktree?: { readonly removed: boolean; readonly reason?: string }
   readonly landedOn: string
   readonly commit: string
-  readonly published?: { readonly prUrl: string | null; readonly prError: string | null }
+  readonly published?: {
+    readonly prUrl: string | null
+    readonly prError: string | null
+    readonly repos?: readonly PublishedRepo[]
+  }
 }
 
 const SYNC_CONFLICT = /SYNC_CONFLICT(?:: )?(.*)/
@@ -191,8 +195,21 @@ function landedToast(model: AppModel, task: LandTarget, branch: string, probe: L
 }
 
 function publishedToast(branch: string, published: LandReply["published"]): void {
-  if (published?.prUrl) toast(t("taskops.publishedPr", { branch, url: published.prUrl }))
+  if (published?.repos) publishedReposToast(published.repos)
+  else if (published?.prUrl) toast(t("taskops.publishedPr", { branch, url: published.prUrl }))
   else toast(t("taskops.publishedNoPr", { branch, reason: firstLine(published?.prError ?? "") }), "error")
+}
+
+function publishedReposToast(repos: readonly PublishedRepo[]): void {
+  const lines = repos.map(({ name, pushed, pr, prError, error, unchanged }) => {
+    if (unchanged) return t("machines.publishedRepoSame", { name })
+    if (!pushed) return t("machines.publishedRepoFailed", { name, reason: firstLine(error ?? "?") })
+    if (pr) return t("machines.publishedRepoPr", { name, url: pr.url })
+    return t("machines.publishedRepoNoPr", { name, reason: firstLine(prError ?? "?") })
+  })
+  const pushed = repos.filter((repo) => repo.pushed).length
+  const text = [t("machines.publishedRepos", { pushed, count: repos.length }), ...lines].join("\n")
+  toast(text, repos.some((repo) => !repo.unchanged && !repo.pr) ? "error" : "info")
 }
 
 function publishFlow(
@@ -204,11 +221,15 @@ function publishFlow(
   prs: readonly LandPr[] = [],
 ): void {
   const branch = task.branch || task.title
-  const repo = repoLabel(everyRow(model).find((row) => row.id === task.id)?.repo ?? "")
-  const open = prs.length === 1 && prs[0]?.state === "open" ? prs[0] : undefined
+  const row = everyRow(model).find((row) => row.id === task.id)
+  const repo = repoLabel(row?.repo ?? "")
+  const count = 1 + (row?.extraRepoCount ?? 0)
+  const open = count === 1 && prs.length === 1 && prs[0]?.state === "open" ? prs[0] : undefined
+  const ask =
+    count > 1 ? t("machines.publishReposBody", { count, host }) : t("taskops.publishBody", { branch, repo, host })
   const body = open
     ? t("taskops.publishOpenBody", { branch, repo, host, number: open.number ?? "?" })
-    : [t("taskops.publishBody", { branch, repo, host }), ...prs.map((pr) => landPrText(landText, pr))].join("\n\n")
+    : [ask, ...prs.map((pr) => landPrText(landText, pr))].join("\n\n")
   const box = (
     <ConfirmDialog
       title={t("taskops.publishTitle")}

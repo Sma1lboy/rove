@@ -20,7 +20,13 @@ describe.skipIf(!POSIX)("machineSshArgs", () => {
     expect(argv).toContain("ControlMaster=auto")
     expect(argv).toContain(`ControlPath=${HOME}/.rove/machines/narwhal/cm`)
     expect(argv).toContain("StrictHostKeyChecking=accept-new")
-    expect(argv.at(-1)).toBe("narwhal")
+    expect(argv.slice(-2)).toEqual(["--", "narwhal"])
+  })
+
+  it("never learns a new host key for a machine whose key a person confirmed", () => {
+    const argv = machineSshArgs("m", { ...config, strictHostKey: true }, { home: HOME })
+    expect(argv).toContain("StrictHostKeyChecking=yes")
+    expect(argv).not.toContain("StrictHostKeyChecking=accept-new")
   })
 
   it("passes an explicit port and identity file through", () => {

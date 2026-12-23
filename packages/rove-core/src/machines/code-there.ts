@@ -1,5 +1,5 @@
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
-import type { LandPreflightResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+import type { LandPreflightResult, Published } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { failure, thrown, tooOld } from "./failure.ts"
 import { forwardVerb, requireMachine } from "./forward.ts"
@@ -8,13 +8,6 @@ import { linkedWorktree } from "./remote-workspace.ts"
 export interface CodePlace {
   readonly machine: string
   readonly taskId: string
-}
-
-export interface Published {
-  readonly branch: string
-  readonly pushed: boolean
-  readonly pr: { readonly url: string } | null
-  readonly prError?: string
 }
 
 export interface SyncedThere {

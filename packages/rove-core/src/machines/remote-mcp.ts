@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import { type MachineMcp, getMachine, isRelayMachine } from "@sma1lboy/rove-core/machines/registry.ts"
-import { machineSshArgs } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { machineSshArgs, machineSshControl } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 
 export interface ForwardedMcp {
   readonly server: string
@@ -48,14 +48,10 @@ export function machineMcp(machine: string): ForwardedMcp[] {
 export function ensureMcpForwards(machine: string, forwards: readonly ForwardedMcp[]): ForwardedMcp[] {
   const config = getMachine(machine)
   if (!config || forwards.length === 0) return config ? [] : [...forwards]
-  const base = machineSshArgs(machine, config)
-  const flags = base.slice(1, -1)
-  const target = base.at(-1) ?? machine
-  const ssh = (args: readonly string[], timeout: number) =>
-    spawnSync(base[0] ?? "ssh", [...flags, ...args, target], { stdio: "ignore", timeout }).status === 0
-  const master =
-    ssh(["-O", "check"], 5_000) ||
-    spawnSync(base[0] ?? "ssh", [...base.slice(1), "exit"], { stdio: "ignore", timeout: 30_000 }).status === 0
+  const run = ([bin = "ssh", ...args]: readonly string[], timeout: number) =>
+    spawnSync(bin, args, { stdio: "ignore", timeout }).status === 0
+  const ssh = (args: readonly string[], timeout: number) => run(machineSshControl(machine, config, args), timeout)
+  const master = ssh(["-O", "check"], 5_000) || run([...machineSshArgs(machine, config), "exit"], 30_000)
   if (!master) return [...forwards]
   return forwards.filter(
     (fwd) => !ssh(["-O", "forward", "-L", `127.0.0.1:${fwd.port}:${fwd.target.host}:${fwd.target.port}`], 10_000),

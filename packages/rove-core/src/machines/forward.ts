@@ -20,6 +20,7 @@ import { localDaemonSocketPath, localPtySocketPath, useStdioTransport } from "@s
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { Published, PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type {
   ApiEnvelope,
   ApiParams,
@@ -27,6 +28,7 @@ import type {
   SerializedTask,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
+import { taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
@@ -305,7 +307,8 @@ export async function forwardVerb(
         forwarded: true,
         from: hostname(),
       })
-      if (published.ok || published.error.code !== "UNKNOWN_VERB") return published
+      if (published.ok) return await nameUnpushed(client, entry.alias, params["task-id"], published)
+      if (published.error.code !== "UNKNOWN_VERB") return published
     }
     const envelope = await client.request<ApiEnvelope>("api.invoke", {
       verb,
@@ -315,6 +318,7 @@ export async function forwardVerb(
       ...(once ? { once } : {}),
     })
     await recordHere(verb, params, envelope)
+    if (verb === "publish" && envelope.ok) return await nameUnpushed(client, entry.alias, params["task-id"], envelope)
     return envelope
   } catch (err) {
     return (
@@ -324,6 +328,31 @@ export async function forwardVerb(
   } finally {
     client.close()
   }
+}
+
+async function nameUnpushed(
+  client: RoveDaemonClient,
+  machine: string,
+  taskId: unknown,
+  published: ApiEnvelope & { readonly ok: true },
+): Promise<ApiEnvelope> {
+  const result = published.result as Published | undefined
+  if (!result || result.repos) return published
+  const read = await client.request<{ task: SerializedTask }>("task.get", { taskId }).catch(() => null)
+  const [primary, ...rest] = read ? taskRepos(read.task) : []
+  if (!primary || rest.length === 0) return published
+  const { branch, pushed, pr, prError } = result
+  const repos: PublishedRepo[] = [
+    { name: primary.name, branch, pushed, pr, ...(prError ? { prError } : {}) },
+    ...rest.map((repo) => ({
+      name: repo.name,
+      branch: repo.branch,
+      pushed: false,
+      pr: null,
+      error: `the Rove on ${machine} is too old to push more than the first repository; update it there and push again`,
+    })),
+  ]
+  return { ...published, result: { ...result, repos } }
 }
 
 async function recordHere(verb: string, params: ApiParams, envelope: ApiEnvelope): Promise<void> {

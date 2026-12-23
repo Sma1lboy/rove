@@ -33,7 +33,10 @@ export function remoteCheckout(pick: RemotePick | null, repos: readonly RemoteRe
 }
 
 export function seedRemotePick(seed: string | undefined, repos: readonly RemoteRepo[]): RemotePick | null {
-  if (!seed) return null
+  if (!seed) {
+    const only = repos.length === 1 ? repos[0] : undefined
+    return only ? { ref: remoteRef(only), clone: false } : null
+  }
   const hit = repos.find((repo) => repo.id === seed || repo.checkouts.includes(seed))
   if (hit) return { ref: remoteRef(hit), clone: false }
   return isAbsolutePath(seed) ? { ref: seed, clone: false } : null

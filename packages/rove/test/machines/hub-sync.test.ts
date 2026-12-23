@@ -26,6 +26,13 @@ describe("MachineHub.sync", () => {
     hub.sync([{ ...box, port: 2222 } as MachineEntry])
     await vi.waitFor(() => expect(discover).toHaveBeenCalledTimes(2))
 
+    hub.sync([{ ...box, port: 2222, label: "Studio" } as MachineEntry])
+    expect(hub.machinesSignal().get()[0]).toMatchObject({ alias: "box", hostLabel: "Studio" })
+    expect(discover).toHaveBeenCalledTimes(2)
+
+    hub.sync([{ ...box, port: 2222, label: "Studio", checkedAt: "now" } as MachineEntry])
+    await vi.waitFor(() => expect(discover).toHaveBeenCalledTimes(3))
+
     hub.sync([])
     expect(aliases(hub)).toEqual([])
     hub.dispose()

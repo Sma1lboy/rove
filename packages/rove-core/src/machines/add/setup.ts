@@ -6,6 +6,7 @@ import {
   type DiscoverFailure,
   type DiscoverResult,
   discoverMachine,
+  isTooOld,
   remoteRove,
 } from "@sma1lboy/rove-core/machines/discover.ts"
 import { type MachineConfig, sshTargetOf } from "@sma1lboy/rove-core/machines/registry.ts"
@@ -19,6 +20,7 @@ export type SetupFix =
       readonly label: string
       readonly shown: string
       readonly why: string
+      readonly command?: string
       argv(): readonly string[]
       readonly apply?: (config: MachineConfig) => MachineConfig
     }
@@ -72,6 +74,7 @@ export function fixesFor(
         label: `Install Rove on ${target}`,
         shown: `ssh ${target} '${WINDOWS_INSTALL}'`,
         why: "The Windows install: npm puts rove on that user's PATH (it needs Node.js and Git for Windows there).",
+        command: WINDOWS_INSTALL,
         argv: () => ssh(WINDOWS_INSTALL),
       },
     ]
@@ -84,11 +87,12 @@ export function fixesFor(
         label: `Install Rove on ${target}`,
         shown: `ssh ${target} '${INSTALL_SCRIPT}'`,
         why: "The official install script: sets up Bun if needed, then Rove, for that user only.",
+        command: INSTALL_SCRIPT,
         argv: () => ssh(INSTALL_SCRIPT),
       },
     ]
   }
-  if (failure.code === "BAD_STATUS" && /too old/.test(failure.message)) {
+  if (isTooOld(failure)) {
     return [
       {
         kind: "install",
@@ -96,6 +100,7 @@ export function fixesFor(
         label: `Update Rove on ${target}`,
         shown: `ssh ${target} 'rove update'`,
         why: "Its Rove is too old for this hub; `rove update` moves it to the current release.",
+        command: remoteRove(config, ["update"]),
         argv: () => ssh(remoteRove(config, ["update"])),
       },
     ]
@@ -108,7 +113,7 @@ export function fixesFor(
 
 const WINDOWS_INSTALL = "npm install -g @sma1lboy/rove"
 
-function hubKeyFix(keyPath: string): SetupFix {
+export function hubKeyFix(keyPath: string): SetupFix {
   return {
     kind: "run",
     id: "hub-key",
