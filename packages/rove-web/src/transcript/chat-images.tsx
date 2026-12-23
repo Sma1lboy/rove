@@ -1,12 +1,36 @@
-import type { ReactNode } from "react"
+import { type ReactNode, Suspense, lazy } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { mediaKind } from "../artifacts/artifact.ts"
-import { LocalMedia } from "../artifacts/media.tsx"
 import { fileHome } from "../browser/file-home.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import type { AppModel } from "../model.ts"
+import { MEDIA_BOX_AUDIO, MEDIA_BOX_CHAT, MEDIA_CHAT } from "../ui/media.ts"
 import { mentionOf } from "./mentions.tsx"
 import { type ImageRead, attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
+
+type PlayerProps = Parameters<typeof import("../artifacts/media.tsx").LocalMedia>[0]
+const LinkOnly = ({ fallback }: PlayerProps) => fallback ?? null
+const LocalMedia = lazy(() =>
+  requireChunk(import("../artifacts/media.tsx")).then(
+    (m) => ({ default: m.LocalMedia }),
+    () => ({ default: LinkOnly }),
+  ),
+)
+
+export function ChatMedia(props: PlayerProps) {
+  const waiting = (
+    <span className={MEDIA_CHAT} data-media="asking">
+      <span className={props.kind === "video" ? MEDIA_BOX_CHAT : MEDIA_BOX_AUDIO} aria-busy="true" />
+      {props.fallback}
+    </span>
+  )
+  return (
+    <Suspense fallback={waiting}>
+      <LocalMedia {...props} />
+    </Suspense>
+  )
+}
 
 const IMAGE_FILE = /\.(?:png|jpe?g|gif|webp|svg)$/i
 const ATTACHMENT = /\/\.rove\/attachments\/[^/]+$/
@@ -37,7 +61,7 @@ export function renderLocalFile(
     const source = home ? { taskId: home.task.id, path: home.rel } : scope.taskId && { taskId: scope.taskId, path }
     if (!source) return null
     return (
-      <LocalMedia
+      <ChatMedia
         key={`${source.taskId}\0${source.path}`}
         client={scope.model.client}
         source={source}
