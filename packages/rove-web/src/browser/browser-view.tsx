@@ -100,7 +100,8 @@ export function BrowserView({
   const hello = useStore(model.client.conn).hello
   const peerLocal = hello?.peer?.local
   const bridgeSupportsProxy = hello?.localProxy === true
-  const proxySupported = bridgeSupportsProxy && canUseLocalProxy()
+  const portsOpen = canUseLocalProxy(undefined, hello?.relayPreviews)
+  const proxySupported = bridgeSupportsProxy && portsOpen
   const isNative = hasDesktopBrowser()
   const narrow = useNarrow()
   const barless = narrow && path !== null
@@ -130,7 +131,7 @@ export function BrowserView({
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
   const loopbackStatus = useLoopbackProbe(model.client, url, isLoopbackWeb, reloads)
   const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host)
-  const { preview, sealed, trouble } = usePreview(model.client, proxy, reloads)
+  const { preview, sealed, alone, trouble } = usePreview(model.client, proxy, reloads)
   const note = url && verdict ? frameNote(url, verdict, probe) : null
   const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
   const loopbackRefused = isLoopbackWeb && loopbackStatus === "refuses"
@@ -159,7 +160,13 @@ export function BrowserView({
     onMove: onFollow,
   })
   const externalHref =
-    verdict === "proxy" ? (proxy.status === "ready" ? proxy.src : null) : verdict === "remote" ? null : url || null
+    verdict === "proxy"
+      ? proxy.status === "ready" && alone
+        ? proxy.src
+        : null
+      : verdict === "remote"
+        ? null
+        : url || null
   const native = useNativeBrowser({
     taskId,
     tabId: tab.id,
@@ -250,7 +257,7 @@ export function BrowserView({
       ? t("browser.refuses", { host: hostWithPort || host })
       : iframeFailed
         ? t("browser.unreachable", { host: hostWithPort || host })
-        : note?.key === "remote" && bridgeSupportsProxy && !canUseLocalProxy()
+        : note?.key === "remote" && bridgeSupportsProxy && !portsOpen
           ? t("browser.relayOff", { host: note.host, machine: machineLabel })
           : note
             ? t(`browser.${note.key}`, { host: note.host })

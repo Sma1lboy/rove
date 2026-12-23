@@ -52,23 +52,26 @@ export function encryptPayload(
   return Buffer.concat([header, asPublic, sealed, cipher.getAuthTag()])
 }
 
-export function vapidAuthorization(endpoint: string, vapid: VapidKeys, nowMs = Date.now()): string {
-  const pub = fromB64url(vapid.publicKey)
+export function signP256(text: string, keys: VapidKeys): Buffer {
+  const pub = fromB64url(keys.publicKey)
   const key = createPrivateKey({
     format: "jwk",
     key: {
       kty: "EC",
       crv: "P-256",
-      d: vapid.privateKey,
+      d: keys.privateKey,
       x: b64url(pub.subarray(1, 33)),
       y: b64url(pub.subarray(33, 65)),
     },
   })
+  return sign("sha256", Buffer.from(text), { key, dsaEncoding: "ieee-p1363" })
+}
+
+export function vapidAuthorization(endpoint: string, vapid: VapidKeys, nowMs = Date.now()): string {
   const part = (value: object) => b64url(Buffer.from(JSON.stringify(value)))
   const claims = { aud: new URL(endpoint).origin, exp: Math.floor(nowMs / 1000) + JWT_LIFETIME_S, sub: VAPID_SUBJECT }
   const unsigned = `${part({ typ: "JWT", alg: "ES256" })}.${part(claims)}`
-  const signature = sign("sha256", Buffer.from(unsigned), { key, dsaEncoding: "ieee-p1363" })
-  return `vapid t=${unsigned}.${b64url(signature)}, k=${vapid.publicKey}`
+  return `vapid t=${unsigned}.${b64url(signP256(unsigned, vapid))}, k=${vapid.publicKey}`
 }
 
 const PUSH_HOSTS = [
