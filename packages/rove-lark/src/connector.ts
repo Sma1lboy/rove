@@ -7,9 +7,12 @@ import { adoptLegacyConnector } from "@sma1lboy/rove-core/connectors/bot-entry.t
 import type { ChatConnector, ChatConnectorContext } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { exponentialBackoff } from "@sma1lboy/rove-daemon/daemon/runtime/poll-scheduling.ts"
 import { LarkStore } from "./store.ts"
 
 const RECHECK_MS = 5_000
+const RESTART_MAX_MS = 5 * 60_000
+const HEALTHY_RUN_MS = 60_000
 
 interface ActiveBridge {
   onLine(line: string): Promise<void>
@@ -36,6 +39,7 @@ interface ConnectorState {
   dirWatcher: FSWatcher | null
   bound: boolean
   restartAt: number
+  quickExits: number
   activating: Promise<void> | null
   stopped: boolean
 }
@@ -98,13 +102,17 @@ async function consumeEvents(s: ConnectorState, ctx: ChatConnectorContext, activ
     return
   }
   s.child = p
+  const startedAt = Date.now()
   if (p.stdout) createInterface({ input: p.stdout }).on("line", (line) => void activeBridge.onLine(line))
   if (p.stderr) createInterface({ input: p.stderr }).on("line", (line) => line.trim() && log(line.slice(0, 300)))
   p.on("error", (err) => log(`lark-cli did not start: ${err.message}`))
   p.on("exit", (code) => {
     if (s.child === p) s.child = null
-    s.restartAt = Date.now() + RECHECK_MS
-    log(`consume exited (${code})`)
+    const now = Date.now()
+    if (now - startedAt >= HEALTHY_RUN_MS) s.quickExits = 0
+    const waitMs = exponentialBackoff(RECHECK_MS, s.quickExits++, RESTART_MAX_MS)
+    s.restartAt = now + waitMs
+    log(`consume exited (${code}), next try in ${waitMs / 1000}s`)
   })
   log("listening")
 }
@@ -200,7 +208,13 @@ function syncWatchers(s: ConnectorState): boolean {
   if (existsSync(s.store.dir)) {
     if (!s.dirWatcher) {
       try {
-        s.dirWatcher = s.watchDir(s.store.dir, { persistent: false }, () => tick(s))
+        s.dirWatcher = s.watchDir(s.store.dir, { persistent: false }, (_event, filename) => {
+          if (!filename || String(filename).startsWith("config.json")) {
+            s.quickExits = 0
+            s.restartAt = 0
+          }
+          tick(s)
+        })
         s.dirWatcher.on("error", () => {
           s.dirWatcher = closeWatcher(s.dirWatcher)
         })
@@ -230,6 +244,7 @@ export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector
     dirWatcher: null,
     bound: store.readConfig() !== null,
     restartAt: 0,
+    quickExits: 0,
     activating: null,
     stopped: false,
   }
