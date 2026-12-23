@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { GROW_MS } from "@sma1lboy/rove-ui/grow.ts"
 import { act } from "react"
 import { createRoot } from "react-dom/client"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
@@ -207,4 +208,19 @@ test("undoing the replacement brings back the question the first words were for"
   await box.enter()
   expect(box.sent()).toEqual([])
   expect(box.notice()).toContain("Not sent")
+})
+
+test("a box closed right after sending leaves no timer behind", async () => {
+  const box = open()
+  await box.render(TERMINAL(box.model))
+  await box.type("ship it")
+  const set = vi.spyOn(window, "setTimeout")
+  const clear = vi.spyOn(window, "clearTimeout")
+  await box.enter()
+  expect(box.sent()).toHaveLength(1)
+  await act(async () => root?.unmount())
+  root = undefined
+  const started = set.mock.results.filter((_, i) => set.mock.calls[i]?.[1] === GROW_MS).map(({ value }) => value)
+  expect(started).toHaveLength(1)
+  expect(clear.mock.calls.map(([id]) => id)).toEqual(expect.arrayContaining(started))
 })

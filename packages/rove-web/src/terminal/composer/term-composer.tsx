@@ -139,6 +139,12 @@ export function TermComposer({
   const hosted = useVoiceHosted(model.client)
   const activeComposer = useStore(focusedComposer)
   const [typing, setTyping] = useState(false)
+  const [sends, setSends] = useState(0)
+  useEffect(() => {
+    if (sends === 0) return
+    const timer = window.setTimeout(() => setTyping(false), GROW_MS)
+    return () => window.clearTimeout(timer)
+  }, [sends])
   const [rescued, setRescued] = useState(false)
   if (!rescued && stranded && text.trim() !== "") setRescued(true)
   if (rescued && text === "" && activeComposer !== key) setRescued(false)
@@ -248,7 +254,7 @@ export function TermComposer({
       }
       if (!chat) wipe()
       sent.current = res.queued ? sent.current : prompt
-      window.setTimeout(() => setTyping(false), GROW_MS)
+      setSends((count) => count + 1)
       if (heard.current) void learnFromSend(model.client, heard.current, draft)
       heard.current = null
       return true
