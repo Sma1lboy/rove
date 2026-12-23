@@ -12,10 +12,26 @@ In the browser, click the quota bar at the bottom of the sidebar, then **Open us
 
 | View | Covers | Shows |
 |---|---|---|
-| **Receipt** | Rove sessions, last 14 days | Tokens per day, model and session, and quota |
+| **Receipt** | Turns Rove recorded in the last 14 days. **By session** reads engine logs for today or the last 7 days | Tokens per day and model, use per session, and quota |
 | **Stats** | Every engine log on this computer, last 42 days | Tokens, cost, active days, use per engine |
 
-Stats reads the logs of Claude Code, Codex, OpenCode, Pi and OMP, including work you did outside Rove. It opens only in a browser on the same computer, not through a tunnel or the relay.
+Stats reads the logs of Claude Code, Codex, OpenCode, Pi and OMP, including work you did outside Rove. Stats opens only in a browser on the same computer, not through a tunnel or the relay.
+
+## Which sessions used the most
+
+**By session** on the Receipt ranks sessions by their share of each engine's use, for today or the last 7 days. Sessions that another session started are grouped under it. Click a session to open it.
+
+By session counts cached tokens, and each engine's total for today or the last 7 days matches Stats for the same days. The Receipt's total, chart and model list count input and output tokens from the latest 500 turns at most, recorded in the last 14 days.
+
+The share is an estimate, because engines don't publish how use counts toward a quota. It counts a cache read as 0.2 and output as 4.
+
+Rove reads these figures from the engine logs on this computer, so three things can be missing:
+
+- **Unmatched** covers deleted sessions, work outside Rove and logs that don't name a session. All OpenCode use is listed here, and some Pi and OMP use can be.
+- Engines whose logs Rove can't read are named under the list.
+- Sessions running on another machine are not included.
+
+By session also works on your phone. It needs an up-to-date Rove on your computer, and until then the page shows a line asking you to update. Rove sends the totals with each session's id, and the app matches the ids to the session names it already has. The totals carry no titles, paths or conversation text.
 
 ## Cost per merged session
 

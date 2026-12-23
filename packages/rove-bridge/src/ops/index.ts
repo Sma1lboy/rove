@@ -26,6 +26,7 @@ import { modsOps } from "./session/mods.ts"
 import { panelOps } from "./session/panel.ts"
 import { promptOps } from "./session/prompts.ts"
 import { TERMINAL_OPS } from "./session/terminal.ts"
+import { usageReceiptOps } from "./session/usage-receipt.ts"
 import { usageStatsOps } from "./session/usage-stats.ts"
 import { WORKSPACE_OPS } from "./session/workspace.ts"
 import { keybindingsOps } from "./settings/keybindings.ts"
@@ -64,6 +65,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   engineOps,
   insightOps,
   usageStatsOps,
+  usageReceiptOps,
   updateOps,
   machineOps,
   devOps,

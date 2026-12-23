@@ -7,6 +7,9 @@ import { everyVisible } from "./every-visible.ts"
 import { recordPerf, startPerf } from "./perf-marks.ts"
 
 type Source = BridgeClient | { readonly client: BridgeClient }
+type Older<T> = (client: BridgeClient) => Promise<T>
+
+export const UNKNOWN_OP = "UNKNOWN_OP"
 
 const replies = new WeakMap<BridgeClient, Map<string, unknown>>()
 const fetchedAt = new WeakMap<BridgeClient, Map<string, number>>()
@@ -21,8 +24,9 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "builtinMods.list",
   "usage.get",
   "usage.stats",
-  "turns.list",
-  "repo.digest",
+  "usage.sessions",
+  "usage.receipt",
+  "usage.outcomes",
   "engines.list",
   "routine.list",
   "routine.runs",
@@ -154,7 +158,7 @@ function fetchRemembered<T>(
   source: Source,
   op: string,
   params: Record<string, unknown> | undefined,
-  opts: { readonly freshMs?: number } | undefined,
+  opts: { readonly freshMs?: number; readonly older?: Older<T> } | undefined,
   trackPerf: boolean,
 ): Promise<T> {
   const client = clientOf(source)
@@ -201,6 +205,10 @@ function fetchRemembered<T>(
   const known = (had as { replyKey?: unknown } | undefined)?.replyKey
   const req = client
     .request<T | { readonly unchanged: true }>(op, typeof known === "string" ? { ...params, known } : params)
+    .catch((err: unknown) => {
+      if (!opts?.older || (err as { code?: unknown } | undefined)?.code !== UNKNOWN_OP) throw err
+      return opts.older(client)
+    })
     .then((reply) => {
       endOpen?.()
       const same = typeof known === "string" && (reply as { unchanged?: unknown } | undefined)?.unchanged === true
@@ -264,7 +272,14 @@ export function useRemembered<T>(
     cue,
     freshMs,
     hold = false,
-  }: { readonly poll?: number; readonly cue?: unknown; readonly freshMs?: number; readonly hold?: boolean } = {},
+    older,
+  }: {
+    readonly poll?: number
+    readonly cue?: unknown
+    readonly freshMs?: number
+    readonly hold?: boolean
+    readonly older?: Older<T>
+  } = {},
 ): Remembered<T> {
   const client = clientOf(source)
   const key = params === null ? null : keyOf(op, params)
@@ -292,7 +307,7 @@ export function useRemembered<T>(
     forcedRef.current = false
     let live = true
     const load = (respectFresh: boolean, finishOpen?: () => number) =>
-      fetchRemembered<T>(source, op, params, respectFresh && freshMs ? { freshMs } : undefined, false).then(
+      fetchRemembered<T>(source, op, params, { older, freshMs: respectFresh ? freshMs : undefined }, false).then(
         (value) => {
           finishOpen?.()
           if (live) setRead({ key, value, failed: false })

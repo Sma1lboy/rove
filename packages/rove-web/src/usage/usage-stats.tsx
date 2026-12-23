@@ -15,9 +15,8 @@ import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type CSSProperties, useEffect, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { fill, useReload } from "../mods/pages-kit.ts"
+import { fill } from "../mods/pages-kit.ts"
 import { formatDuration } from "../routines/routine-run-log.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { UsageFigure as Figure, UsageLine, UsageRule } from "../ui/pages/usage-parts.tsx"
@@ -44,6 +43,7 @@ import {
   usgHeatCell,
 } from "../ui/pages/usage.ts"
 import { usd } from "./usage-data.ts"
+import { useScan } from "./use-scan.ts"
 
 interface StatsReply {
   readonly rove: RoveStats | null
@@ -58,12 +58,12 @@ interface StatsReply {
   }
 }
 
-const SCAN_POLL_MS = 3_000
-const IDLE_POLL_MS = 60_000
 const DAY_MS = 86_400_000
 
+const scanning = (reply: StatsReply) => reply.error === null && (reply.tokens === null || reply.scanning !== null)
+
 const short = (day: string) => day.slice(5)
-const percent = (n: number) =>
+export const percent = (n: number) =>
   n > 0 && n < 0.01 ? "<1%" : n < 1 && n >= 0.995 ? `${Math.floor(n * 1000) / 10}%` : `${Math.round(n * 100)}%`
 
 function span(ms: number): string {
@@ -240,18 +240,9 @@ function Tokens({ reply, nameOf, retry }: { reply: StatsReply; nameOf: (id: stri
 }
 
 export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: string) => string }) {
-  const [fast, setFast] = useState(true)
-  const [tick] = useReload(fast ? SCAN_POLL_MS : IDLE_POLL_MS)
   const [refused, setRefused] = useState(false)
-  const read = useRemembered<StatsReply>(model, "usage.stats", refused ? null : {}, {
-    cue: tick,
-    freshMs: fast ? 0 : 15_000,
-  })
+  const read = useScan<StatsReply>(model, "usage.stats", scanning, { off: refused })
   const now = read.value
-  const wantFast = !read.failed && (!now?.tokens || now.scanning !== null) && now?.error == null
-  useEffect(() => {
-    if (wantFast !== fast) setFast(wantFast)
-  }, [wantFast, fast])
   useEffect(() => {
     if (read.code === "LOCAL_ONLY" && !refused) setRefused(true)
   }, [read.code, refused])

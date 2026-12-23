@@ -93,9 +93,9 @@ export function useSelectedRepo(model: AppModel): string | undefined {
   return payload?.tasks.find((task) => task.id === taskId)?.repo
 }
 
-export function useReload(ms: number): readonly [number, () => void] {
+export function useReload(ms: number | null): readonly [number, () => void] {
   const [tick, setTick] = useState(0)
-  useEffect(() => everyVisible(ms, () => setTick((n) => n + 1)), [ms])
+  useEffect(() => (ms === null ? undefined : everyVisible(ms, () => setTick((n) => n + 1))), [ms])
   return [tick, useCallback(() => setTick((n) => n + 1), [])]
 }
 

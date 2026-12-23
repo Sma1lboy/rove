@@ -1,4 +1,7 @@
 import { describe, expect, test } from "bun:test"
+import { localDay } from "@sma1lboy/rove-core/lib/pure/local-day.ts"
+import type { EngineUse } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
+import type { UsageRow } from "@sma1lboy/rove-core/usage-stats/ledger.ts"
 import { answer } from "../src/demo/transport.ts"
 
 describe("the iPhone demo's bridge", () => {
@@ -28,5 +31,28 @@ describe("the iPhone demo's bridge", () => {
       (answer("tasks.subscribe") as { tasks: { connector?: string }[] }).tasks.some((t) => t.connector === "bot"),
     ).toBe(false)
     expect(answer("bots.engines")).toMatchObject({ engines: ["claude", "codex"], defaultEngine: "claude" })
+  })
+  test("use per session adds up to Stats for the same days, with the rest unmatched", () => {
+    const now = new Date(2026, 10, 3, 12).getTime()
+    const week = localDay(new Date(2026, 9, 28).getTime())
+    const { rows, through } = (
+      answer("usage.stats", {}, now) as unknown as { tokens: { rows: UsageRow[]; through: string } }
+    ).tokens
+    const { sessions } = answer("usage.sessions", {}, now) as unknown as {
+      sessions: Record<"today" | "week", EngineUse[]>
+    }
+    const days = [...new Set(rows.map((row) => row.day))].filter((day) => day >= week)
+    for (const [engines, kept] of [
+      [sessions.today, [through]],
+      [sessions.week, days],
+    ] as const)
+      for (const { engine, total, untied, sessions: families } of engines) {
+        const same = rows.filter((row) => row.engine === engine && kept.includes(row.day))
+        const tokens = same.reduce((n, r) => n + r.input + r.output + r.cacheRead + r.cacheWrite, 0)
+        expect(total.tokens).toBe(tokens)
+        expect(total.cost).toBeCloseTo(same.reduce((n, r) => n + r.cost, 0))
+        expect(families.reduce((n, s) => n + s.total.tokens, untied?.tokens ?? 0)).toBe(tokens)
+      }
+    expect(sessions.today.map((engine) => engine.engine)).toEqual(["claude", "codex", "opencode"])
   })
 })

@@ -1,4 +1,5 @@
 import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
+import type { SessionTask } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
@@ -7,7 +8,7 @@ import { demoImageReply } from "./demo-images.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
-import { demoUsageStats } from "./usage-stats.ts"
+import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
 import { demoWidgets } from "./widgets.ts"
 
@@ -182,6 +183,12 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   const image = demoImageReply(op, args)
   if (image) return image
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
+  if (op === "usage.receipt") return demoReceipt(now) as unknown as Json
+  if (op === "usage.outcomes") return demoOutcomes(now) as unknown as Json
+  if (op === "usage.sessions") {
+    const { tasks, archived } = ops["tasks.subscribe"] as unknown as Record<string, SessionTask[] | undefined>
+    return demoUsageSessions(now, [...(tasks ?? []), ...(archived ?? [])]) as unknown as Json
+  }
   if (op === "tab.send" && /^\/clear\b/i.test(String(args.prompt ?? "").trim())) return { delivered: true }
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}
