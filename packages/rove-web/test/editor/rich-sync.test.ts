@@ -7,6 +7,7 @@ import { schemaExtensions } from "../../src/editor/rich/schema.ts"
 import { RichSync } from "../../src/editor/rich/sync.ts"
 import { TextDoc, type TextSource } from "../../src/editor/text-doc.ts"
 import type { Draft, Drafts } from "../../src/editor/text-drafts.ts"
+import { createStore } from "../../src/store.ts"
 
 const navigatorBefore = Object.getOwnPropertyDescriptor(globalThis, "navigator")
 beforeAll(() => {
@@ -27,7 +28,7 @@ function memoryDrafts(): Drafts {
     move: () => {},
     leave: () => {},
     flush: () => {},
-    unstored: () => false,
+    unstored: createStore(new Set()),
   }
 }
 

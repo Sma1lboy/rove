@@ -1,4 +1,4 @@
-import type { DraftStorage } from "../../src/editor/text-drafts.ts"
+import { type Draft, type DraftStorage, windowDrafts } from "../../src/editor/text-drafts.ts"
 
 export function storage(room = Number.POSITIVE_INFINITY): DraftStorage {
   const items = new Map<string, string>()
@@ -14,4 +14,21 @@ export function storage(room = Number.POSITIVE_INFINITY): DraftStorage {
       return items.size
     },
   }
+}
+
+export const draft = (text: string): Draft => ({ text, base: null, held: false })
+
+export function windows() {
+  const shared = storage()
+  const load = (session: ReturnType<typeof storage>) => windowDrafts(session, shared).drafts
+  const duplicate = (tab: ReturnType<typeof storage>) => {
+    const copy = storage()
+    for (let i = 0; i < tab.length; i++) copy.setItem(tab.key(i) as string, tab.getItem(tab.key(i) as string) as string)
+    return copy
+  }
+  const write = (page: ReturnType<typeof load>, text: string) => {
+    page.set("k", draft(text))
+    page.flush()
+  }
+  return { shared, tab: storage(), load, duplicate, write }
 }

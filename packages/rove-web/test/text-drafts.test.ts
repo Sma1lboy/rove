@@ -1,16 +1,14 @@
 import { expect, test } from "bun:test"
 import { textDrafts, windowDrafts } from "../src/editor/text-drafts.ts"
-import { storage } from "./fixtures/draft-storage.ts"
-
-const draft = (text: string) => ({ text, base: null, held: false })
+import { draft, storage, windows } from "./fixtures/draft-storage.ts"
 
 test("a draft the browser has no room for is known", () => {
   const drafts = textDrafts(storage(10), "one")
   drafts.set("k", { text: "far too long", base: null, held: false })
   drafts.flush()
-  expect(drafts.unstored()).toBe(true)
+  expect(drafts.unstored.get().size > 0).toBe(true)
   drafts.delete("k")
-  expect(drafts.unstored()).toBe(false)
+  expect(drafts.unstored.get().size > 0).toBe(false)
 })
 
 test("after two crashes the newest text is offered, and saving it leaves no older one to come back", async () => {
@@ -54,7 +52,7 @@ test("a browser that keeps nothing is known", () => {
   const drafts = textDrafts(null, "one")
   drafts.set("k", draft("mine"))
   drafts.flush()
-  expect(drafts.unstored()).toBe(true)
+  expect(drafts.unstored.get().size > 0).toBe(true)
 })
 
 test("text a tab of the last release typed after it was taken over stays", () => {
@@ -96,21 +94,6 @@ function limited(shared: ReturnType<typeof storage>) {
     room = shared.length
   }
   return { full, fill }
-}
-
-function windows() {
-  const shared = storage()
-  const load = (session: ReturnType<typeof storage>) => windowDrafts(session, shared).drafts
-  const duplicate = (tab: ReturnType<typeof storage>) => {
-    const copy = storage()
-    for (let i = 0; i < tab.length; i++) copy.setItem(tab.key(i) as string, tab.getItem(tab.key(i) as string) as string)
-    return copy
-  }
-  const write = (page: ReturnType<typeof load>, text: string) => {
-    page.set("k", draft(text))
-    page.flush()
-  }
-  return { shared, tab: storage(), load, duplicate, write }
 }
 
 test("text stays this window's own over several reloads, opened or not, and a save removes every copy", () => {
@@ -189,7 +172,7 @@ test("what a tab types after its older text was handled is offered, and no clean
   const other = windowDrafts(storage(), full).drafts
   other.set("other", draft("no room"))
   other.flush()
-  expect(other.unstored()).toBe(true)
+  expect(other.unstored.get().size > 0).toBe(true)
   expect(load(storage()).take("k")).toEqual(newer)
 })
 
@@ -207,7 +190,7 @@ test("a full storage gives up handled texts only", () => {
   const other = windowDrafts(storage(), full).drafts
   other.set("other", draft("new"))
   other.flush()
-  expect(other.unstored()).toBe(false)
+  expect(other.unstored.get().size > 0).toBe(false)
   expect(load(tab).take("k")).toBeUndefined()
   expect(load(storage()).take("open")?.text).toBe("not handled")
   expect(load(storage()).take("other")?.text).toBe("new")
@@ -297,7 +280,7 @@ test("reloads with an edit in between keep one copy, also when there is no room 
     for (const text of ["one", "two", "three"]) {
       const page = windowDrafts(tab, room)
       write(page.drafts, text)
-      expect(page.drafts.unstored()).toBe(false)
+      expect(page.drafts.unstored.get().size > 0).toBe(false)
       page.claim(true)
       expect(shared.length).toBe(1)
       expect(windowDrafts(storage(), room).drafts.take("k")?.text).toBe(text)
@@ -374,11 +357,11 @@ test("a full storage swaps a page's own text before it gives up a handled one", 
   const next = windowDrafts(session, full).drafts
   next.set("big", draft("two"))
   next.flush()
-  expect(next.unstored()).toBe(false)
+  expect(next.unstored.get().size > 0).toBe(false)
   expect(load(tab).take("k")?.text).toBe("tab")
   next.set("more", draft("three"))
   next.flush()
-  expect(next.unstored()).toBe(false)
+  expect(next.unstored.get().size > 0).toBe(false)
   expect(next.take("big")?.text).toBe("two")
 })
 
@@ -389,56 +372,4 @@ test("a renamed text is stored at once", () => {
   page.move("k", "renamed")
   expect(load(tab).take("renamed")).toEqual(draft("typed"))
   expect(load(tab).take("k")).toBeUndefined()
-})
-
-function killed(times: number, room: number) {
-  const { shared, tab, load } = windows()
-  const drafts = () => Array.from({ length: shared.length }, (_, i) => shared.key(i) as string)
-  const used = () => drafts().reduce((sum, key) => sum + key.length + (shared.getItem(key)?.length ?? 0), 0)
-  const small = {
-    ...shared,
-    get length() {
-      return shared.length
-    },
-    setItem: (key: string, value: string) => {
-      const before = shared.getItem(key)
-      const freed = before === null ? 0 : key.length + before.length
-      if (used() - freed + key.length + value.length > room) throw new Error("full")
-      shared.setItem(key, value)
-    },
-  }
-  const now = Date.now
-  const type = (i: number, text: string) => {
-    const page = windowDrafts(tab, small).drafts
-    page.take("k")
-    Date.now = () => now() + i * 1000
-    page.set("k", draft(text))
-    page.flush()
-    Date.now = now
-    return page
-  }
-  for (let i = 1; i <= times; i++) type(i, `${i} `.padEnd(10_000, "x"))
-  return { shared, tab, load, type, copies: () => drafts().map((key) => [key, shared.getItem(key)]) }
-}
-
-test("text never saved survives twenty pages ended by the phone with room for two copies", () => {
-  const { tab, load, copies } = killed(20, 25_000)
-  expect(load(tab).take("k")).toEqual(draft("20 ".padEnd(10_000, "x")))
-  expect(copies().length).toBe(2)
-})
-
-test("a text that fits nowhere leaves every older copy as it was and says it is not stored", () => {
-  const { copies, type } = killed(3, 40_000)
-  const before = copies()
-  expect(before.length).toBe(3)
-  const page = type(4, "y".repeat(50_000))
-  expect(page.unstored()).toBe(true)
-  expect(copies().sort()).toEqual(before.sort())
-  page.set("k", draft("short"))
-  page.flush()
-  expect(page.unstored()).toBe(false)
-})
-
-test("with room, no older copy goes", () => {
-  expect(killed(20, 1_000_000).copies().length).toBe(20)
 })
