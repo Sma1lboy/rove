@@ -47,7 +47,7 @@ In the web client:
 - Sent notes stay in the list under the diff. **Lines changed** means the lines you commented on are different in the worktree now; **Not changed yet** means they are still there. When Rove cannot tell, it says only **Delivered**.
 - A session keeps 200 notes. A new one then replaces the oldest sent note.
 
-Opening a finished session from the web Inbox goes straight to its changes when it has work that is not merged and is not waiting for an answer.
+On a desktop, clicking a finished session in the web Inbox goes straight to its changes when it has work that is not merged and is not waiting for an answer. On a phone, tapping it opens the session, so you see the reply first; **Open for review** in the row's menu goes to the changes.
 
 The rest of the keys are in [Keybindings](KEYBINDINGS-PANES.md#diff-review).
 

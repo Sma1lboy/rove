@@ -40,11 +40,19 @@ describe("Inbox peek", () => {
 test("only a finished session with unmerged work and no question open leads to its changes", () => {
   const done = { taskId: "t", tabId: "tab-1", attention: { state: "turn_complete" } } as Card
   const row = (over: object) => [{ id: "t", kind: "task", changes: { added: 3, deleted: 0 }, ...over }] as never
-  expect(opensChanges(done, row({}))).toBe(true)
-  expect(opensChanges(done, row({ changes: { added: 0, deleted: 0, ahead: 0 } }))).toBe(false)
-  expect(opensChanges(done, row({ tabStatus: { "tab-2": { kind: "needs-input" } } }))).toBe(false)
-  expect(opensChanges({ ...done, attention: { state: "permission_needed" } } as Card, row({}))).toBe(false)
-  expect(opensChanges({ ...done, attention: undefined }, row({}))).toBe(false)
+  const desktop = { narrow: false, menu: false }
+  expect(opensChanges(done, row({}), desktop)).toBe(true)
+  expect(opensChanges(done, row({ changes: { added: 0, deleted: 0, ahead: 0 } }), desktop)).toBe(false)
+  expect(opensChanges(done, row({ tabStatus: { "tab-2": { kind: "needs-input" } } }), desktop)).toBe(false)
+  expect(opensChanges({ ...done, attention: { state: "permission_needed" } } as Card, row({}), desktop)).toBe(false)
+  expect(opensChanges({ ...done, attention: undefined }, row({}), desktop)).toBe(false)
+})
+
+test("on a phone, tapping a finished session shows its reply first; its menu still leads to the changes", () => {
+  const done = { taskId: "t", tabId: "tab-1", attention: { state: "turn_complete" } } as Card
+  const rows = [{ id: "t", kind: "task", changes: { added: 3, deleted: 0 } }] as never
+  expect(opensChanges(done, rows, { narrow: true, menu: false })).toBe(false)
+  expect(opensChanges(done, rows, { narrow: true, menu: true })).toBe(true)
 })
 
 test("decisions precede exceptions and review, Later stays out of F7", () => {
