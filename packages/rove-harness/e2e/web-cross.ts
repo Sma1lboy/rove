@@ -2,11 +2,14 @@ import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { type Chat, seedChat } from "./cross/chat.ts"
-import { PHONE, WIDE, address, check, dir as docs, editor, list, onDisk, pick, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, address, check, editor, home, list, pick, shoot, until, visit, walk } from "./docs/stand.ts"
+import { api } from "./tour/seed.ts"
 
 const ENGINE = process.env.ROVE_WALK_BROWSER ?? "chromium"
 let chat: Chat
 let other = ""
+let docs = ""
+const onDisk = (name: string) => readFile(join(docs, name), "utf8").catch(() => null)
 let turn = 0
 const long = (word: string) => Array.from({ length: 400 }, (_, i) => (i === 199 ? `export const ${word} = 200` : `export const v${i + 1} = ${i + 1}`)).join("\n")
 const disk = (name: string) => readFile(join(chat.dir, name), "utf8").catch(() => null)
@@ -16,7 +19,10 @@ const button = (page: Page, name: string | RegExp) => page.getByRole("button", {
 const panel = (page: Page) => page.locator("section[data-kind='browser']").filter({ visible: true })
 const field = (page: Page) => page.locator('input[aria-label="Search text in files"]').filter({ visible: true })
 const shown = async (page: Page) => ((await panel(page).first().innerText().catch(() => "")) || "").replace(/\s+/g, " ").slice(0, 240)
-const words = async (page: Page) => (await editor(page).count()) > 0 ? editor(page).first().innerText() : ""
+const words = async (page: Page) =>
+  (await editor(page).count()) === 0
+    ? ""
+    : editor(page).first().evaluate((el) => (el as unknown as { cmTile: { root: { view: { state: { doc: { toString(): string } } } } } }).cmTile.root.view.state.doc.toString()).catch(() => "")
 const has = (page: Page, text: string, ms?: number) => until(async () => (await words(page)).includes(text), ms)
 
 const walkOn = (phone: boolean) => async (context: BrowserContext) => {
@@ -66,10 +72,10 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     await input.press("Enter")
     await page.getByRole("dialog").waitFor({ state: "detached" })
   }
-  const hit = async (page: Page, word: string, at: string) => {
+  const hit = async (page: Page, word: string, name: string) => {
     await files(page)
     await field(page).fill(word)
-    const row = page.locator(`[data-hit][title="${at}"], [data-hit][data-tip="${at}"]`).first()
+    const row = page.locator(`[data-hit][title^="${name}:"], [data-hit][data-tip^="${name}:"]`).first()
     await row.waitFor()
     await row.click()
   }
@@ -80,7 +86,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
   const page = await visit(context, chat.task, phone)
 
   await step(page, "search result to edit, the agent writing too", async () => {
-    await hit(page, "alphaneedle", `${p}a.ts:200`)
+    await hit(page, "alphaneedle", `${p}a.ts`)
     await panel(page).getByText("alphaneedle").first().waitFor()
     await mode(page, "Edit")
     await editor(page).getByText("alphaneedle").waitFor()
@@ -99,14 +105,21 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     say("and the conflict is on screen", (await conflict(page).count()) === 1)
   })
   await step(page, "a result in the other file while that waits", async () => {
-    await hit(page, "alphaneedle", `${p}b.ts:200`)
+    await hit(page, "alphaneedle", `${p}b.ts`)
     await until(async () => (await shown(page)).includes("alphaneedle"))
     say("the other file opens", !(await words(page)).includes("MINE one"), (await words(page)).slice(-80))
-    await hit(page, "alphaneedle", `${p}a.ts:201`)
+    await hit(page, "alphaneedle", `${p}a.ts`)
     say("coming back by a result shows the unsaved text again", await has(page, "MINE one two three"), (await words(page)).slice(0, 80))
     say("with its question", await until(async () => (await conflict(page).count()) === 1))
   })
+  const reopen = async (how: string) => {
+    if (await until(async () => (await words(page)) !== "", 5000)) return
+    say(`the file being edited is still on screen after ${how}`, false, await page.locator("main").first().innerText().catch(() => ""))
+    await shoot(page, `${tag}-gone-after-${how.replace(/\W+/g, "-")}`)
+    await quick(page, `${p}a.ts`)
+  }
   const mineStays = async (how: string) => {
+    await reopen(how)
     say(`unsaved text is there after ${how}`, await has(page, "MINE one two three"), { words: (await words(page)).slice(-80), shown: await shown(page) })
     say(`the disk is untouched after ${how}`, (await disk(`${p}a.ts`))?.startsWith("// agent") === true)
   }
@@ -139,7 +152,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     } else {
       await button(page, "New tab").click()
       await Bun.sleep(600)
-      await page.getByRole("tab").filter({ hasText: `${p}a.ts` }).first().click()
+      await panel(page).getByText(`${p}a.ts`, { exact: true }).first().click()
     }
     await mineStays("switching tab")
   })
@@ -156,7 +169,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     await mineStays("a reload")
   })
   await step(page, "the browser's own Back", async () => {
-    await page.goto("about:blank")
+    await page.goto(new URL("/build.json", address()).href)
     await page.goBack()
     if (phone && (await until(async () => (await page.locator(`[data-row='${chat.task}']`).filter({ visible: true }).count()) > 0, 3000))) await pick(page, chat.task, true)
     await mineStays("leaving the page and coming back")
@@ -183,8 +196,8 @@ const chatOn = (phone: boolean) => async (context: BrowserContext) => {
   await context.addInitScript(
     ([id, narrow]) => {
       if (window !== window.top || localStorage.getItem("rove.web.panels")) return
-      localStorage.setItem("rove.web.chatModeTasks", JSON.stringify([id]))
-      localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [{ kind: "files" }], weights: {} } }))
+      localStorage.setItem("rove.web.chatSidebar", "1")
+      localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [{ kind: "chat" }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: narrow ? "chat" : "files" }))
     },
@@ -237,7 +250,12 @@ const chatOn = (phone: boolean) => async (context: BrowserContext) => {
     await back()
     await link("code.ts").first().click()
     await panel(page).getByText("beta").first().waitFor()
-    say("the link opens the file named, at its line", (await shown(page)).includes("beta"), await shown(page))
+    const line = panel(page).locator('[data-row="199"]').filter({ visible: true }).first()
+    const near = async () => {
+      const box = await line.boundingBox().catch(() => null)
+      return box !== null && box.y > 60 && box.y < 840
+    }
+    say("the link opens the file named, at its line", await until(near, 4000), await line.boundingBox().catch(() => null))
     await menuPick("Edit")
     await editor(page).getByText("beta").waitFor()
     await editor(page).click()
@@ -333,6 +351,7 @@ const keys = async (context: BrowserContext) => {
   }
   const files = async () => {
     await button(page, "More").click()
+    await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
     await page.getByRole("menuitemradio", { name: "Files", exact: true }).or(page.getByRole("menuitem", { name: "Files", exact: true })).filter({ visible: true }).first().click()
     await field(page).waitFor()
   }
@@ -403,6 +422,8 @@ await walk(
   {
     prepare: async (_, A) => {
       other = A
+      const web = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks.find((task) => task.title === "Dark mode for settings page")
+      docs = (api(home, ["doc-list", "--task-id", web?.id as string]) as { dir: string }).dir
       chat = await seedChat("Where the files are", (dir) => `Read [guide.md](${dir}/guide.md) and [code.ts](${dir}/code.ts:200), then [the fifth line](${dir}/guide.md:5) and [the plan](${docs}/cross.md).`)
       await mkdir(docs, { recursive: true })
       await writeFile(join(docs, "cross.md"), `# Cross plan\n\nSee [full path](${chat.dir}/code.ts) and [relative path](src/math.ts).\n\n${"More.\n\n".repeat(60)}`)
