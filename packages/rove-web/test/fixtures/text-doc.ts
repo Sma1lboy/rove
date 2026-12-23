@@ -1,7 +1,18 @@
+import { expect } from "bun:test"
 import type { DiskText } from "rove-bridge/protocol"
 import { TextDoc, type TextSource } from "../../src/editor/text-doc.ts"
 import { textDrafts } from "../../src/editor/text-drafts.ts"
 import { storage } from "./draft-storage.ts"
+
+const PATIENCE_MS = 5000
+
+export const turn = (): Promise<void> => new Promise((done) => setTimeout(done))
+
+export async function until(ready: () => boolean): Promise<void> {
+  const late = performance.now() + PATIENCE_MS
+  while (!ready() && performance.now() < late) await Bun.sleep(1)
+  expect(ready()).toBe(true)
+}
 
 const rev = (text: string) => `rev:${text}`
 
@@ -57,8 +68,13 @@ export function setup(initial: string | null, key = "k") {
       () => locked.push(doc.state.get().text),
     )
     const close = doc.open()
-    await Bun.sleep(1)
-    return { doc, close, left, locked, now: () => doc.state.get() }
+    await turn()
+    const shut = async () => {
+      close()
+      await doc.settle()
+      await turn()
+    }
+    return { doc, close, shut, left, locked, now: () => doc.state.get() }
   }
   return { file, open, disks, windows }
 }

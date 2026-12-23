@@ -1,11 +1,11 @@
 import { expect, test } from "bun:test"
 import { TextDoc, moveDraft } from "../src/editor/text-doc.ts"
 import { DRAFTS } from "../src/editor/text-drafts.ts"
-import { setup } from "./fixtures/text-doc.ts"
+import { setup, turn, until } from "./fixtures/text-doc.ts"
 
 const opened = async (open: ReturnType<typeof setup>["open"]) => {
   const { now } = await open()
-  while (now().phase === "loading") await Bun.sleep(1)
+  await until(() => now().phase !== "loading")
   return now()
 }
 
@@ -25,18 +25,16 @@ test("closing with text that is not saved is told once, whatever held it back", 
     ],
   ] as const) {
     const { file, open } = setup("one", `closed ${why}`)
-    const { doc, close, left } = await open()
+    const { doc, shut, left } = await open()
     doc.edit("mine")
     hold(file)
-    close()
-    await Bun.sleep(5)
+    await shut()
     expect(left, why).toEqual(["mine"])
   }
   const { open } = setup("one", "closed saved")
-  const { doc, close, left } = await open()
+  const { doc, shut, left } = await open()
   doc.edit("mine")
-  close()
-  await Bun.sleep(5)
+  await shut()
   expect(left).toEqual([])
 })
 
@@ -47,11 +45,9 @@ test("closing says nothing while the same file is still open beside it", async (
   file.fail = true
   a.doc.edit("mine")
   b.doc.edit("mine")
-  a.close()
-  await Bun.sleep(5)
+  await a.shut()
   expect(a.left).toEqual([])
-  b.close()
-  await Bun.sleep(5)
+  await b.shut()
   expect(b.left).toEqual(["mine"])
 })
 
@@ -63,11 +59,9 @@ test("closing says so when the file is open beside it without the text, and the 
   file.text = "theirs"
   await a.doc.save()
   await b.doc.refresh()
-  a.close()
-  await Bun.sleep(5)
+  await a.shut()
   expect(a.left).toEqual(["mine"])
-  b.close()
-  await Bun.sleep(5)
+  await b.shut()
   expect((await open()).now().text).toBe("mine")
 })
 
@@ -77,8 +71,7 @@ test("text another window took over and saved does not come back from a closed e
   a.doc.edit("mine")
   file.text = "theirs"
   await a.doc.save()
-  a.close()
-  await Bun.sleep(5)
+  await a.shut()
   const b = await open("two")
   expect(b.now().text).toBe("mine")
   await b.doc.overwrite()
@@ -97,7 +90,7 @@ test("opening a document again at once waits for the save of the closed one", as
   first.close()
   const { doc, now, close } = await open()
   void doc.refresh()
-  while (now().phase === "loading") await Bun.sleep(1)
+  await until(() => now().phase !== "loading")
   expect(now()).toMatchObject({ phase: "ready", text: "two" })
   close()
 })
@@ -136,9 +129,11 @@ test("text typed offline is told about when the document was opened again and cl
   file.slowRead = 20
   first.close()
   const second = await open()
-  await Bun.sleep(12)
+  await first.doc.settle()
+  expect(second.now().phase).toBe("loading")
   second.close()
-  await Bun.sleep(30)
+  await until(() => second.now().phase !== "loading")
+  await turn()
   expect([...first.left, ...second.left]).toHaveLength(1)
   expect((await opened(open)).text).toBe("mine")
 })
@@ -152,9 +147,7 @@ test("a deletion put back while its save fails is told about, and comes back", a
   file.lose = true
   doc.edit("one")
   close()
-  const kept = () => file.text === "one" || left.length === 1
-  for (let i = 0; i < 200 && !kept(); i++) await Bun.sleep(5)
-  expect(kept()).toBe(true)
+  await until(() => file.text === "one" || left.length === 1)
   file.lose = false
   expect((await opened(open)).text).toBe("one")
 })
@@ -164,12 +157,13 @@ test("words handed in after a rename go to the new name, and the old name is not
   const { doc } = await open()
   const own = new TextDoc(doc.source)
   const close = own.open()
-  await Bun.sleep(1)
+  await turn()
   own.edit("two")
   moveDraft("old name", "new name")
   own.edit("two three")
   close()
-  await Bun.sleep(5)
+  await own.settle()
+  await turn()
   expect(DRAFTS.take("new name")?.text).toBe("two three")
   expect(DRAFTS.has("old name")).toBe(false)
   expect(file.writes).toEqual([])
@@ -178,12 +172,11 @@ test("words handed in after a rename go to the new name, and the old name is not
 
 test("text held for a deleted file is told about when the document closes", async () => {
   const { file, open } = setup("one", "deleted")
-  const { doc, close, left } = await open()
+  const { doc, shut, left } = await open()
   doc.edit("mine")
   file.text = null
   await doc.refresh()
-  close()
-  await Bun.sleep(5)
+  await shut()
   expect(left).toEqual(["mine"])
   expect((await open()).now()).toMatchObject({ text: "mine", conflict: { disk: null } })
 })

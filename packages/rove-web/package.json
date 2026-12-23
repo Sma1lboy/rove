@@ -16,6 +16,7 @@
     "@codemirror/lang-markdown": "^6",
     "@codemirror/language": "^6",
     "@codemirror/language-data": "^6",
+    "@codemirror/legacy-modes": "^6",
     "@codemirror/search": "^6",
     "@codemirror/state": "^6",
     "@codemirror/view": "^6",

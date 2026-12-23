@@ -2,8 +2,8 @@ import { expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import { blankBrowser, browserTabLabel, browserUrl, openUrl, renameUrlTab } from "../src/browser/browser-tabs.ts"
 import { docAddress } from "../src/browser/browser-url.ts"
+import { changedSpan } from "../src/editor/outside-change.ts"
 import { passageQuote } from "../src/editor/passage.ts"
-import { changedSpan } from "../src/editor/source-editor.tsx"
 import { MarkdownRender } from "../src/transcript/markdown/markdown-render.tsx"
 
 const SOURCE = `# Plan

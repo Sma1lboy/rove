@@ -78,8 +78,7 @@ test("text that could not be saved comes back after a reload, against the versio
   first.doc.edit("mine")
   await first.doc.save()
   expect(first.now().error).toBe("offline")
-  first.close()
-  await Bun.sleep(1)
+  await first.shut()
   file.fail = false
   file.text = "theirs"
   const { now } = await open()
@@ -88,14 +87,13 @@ test("text that could not be saved comes back after a reload, against the versio
 
 test("what is typed during a save is saved too when the page closes", async () => {
   const { file, open } = setup("one")
-  const { doc, close } = await open()
+  const { doc, shut } = await open()
   doc.edit("two")
   file.during = () => {
     file.during = () => {}
     doc.edit("three")
   }
-  close()
-  await Bun.sleep(5)
+  await shut()
   expect(file.writes).toEqual(["two", "three"])
 })
 
