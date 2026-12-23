@@ -41,6 +41,8 @@
 22. `terminal-selection.ts` addresses selections in absolute snapshot coordinates instead of OpenTUI text-flow anchors, which snapshot replacements invalidate mid-drag. `pointerCell` starts `edgePull` at the pane's edge row (the pane sits flush under a 1-row tab strip), `extractSelection` rejoins soft-wrapped rows (`terminal-wrap.ts`) and trims per logical line, and `appTookMouse` clears selection only on the rising edge of `appOwnsMouse` so a shift-bypass drag survives.
 23. On the normal screen, `followWindowShift` tracks saturated-scrollback drift via `startLine` and returns `null` when resize bumps `epoch`. On the alternate screen, `snapshotShift` requires at least 2 matching rows and a majority of overlapping non-blank rows (tie-breaking to smaller shifts so repeated lines settle on 0), and `shiftShadow` banks up to `SHADOW_ROW_CAP` (2000) off-screen rows per drag.
 
+    `wireXtermClipboardWrites` (`xterm-refresh.ts`) hands an engine's OSC 52 write to the mounted `Terminal`, which copies it like a Rove selection, because over SSH that is the only copy that reaches the user's own clipboard. Read requests are dropped, and `replaysPending` counts replays so a reattached pane never repeats an old copy, even when two replays are queued back to back.
+
 ### Workspace session tracking and chrome (`workspace/*`)
 
 24. `live-engine.ts` identifies the engine running in each tab from the shell's process tree (not the OSC title, which is free text), distinguishes `vendor` / `null` (walked, bare shell) / `undefined` (could not look) in `resolve()`, applies an OFF-edge debounce (`releaseAfterMisses`) while turning ON immediately, and skips re-walking via `walkIsCurrent` while output stamps are unchanged up to `maxQuietSkipMs`.

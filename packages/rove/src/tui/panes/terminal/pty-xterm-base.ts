@@ -25,6 +25,7 @@ import {
   XtermRefreshTracker,
   wireXtermCellSizeQuery,
   wireXtermChannels,
+  wireXtermClipboardWrites,
   wireXtermDefaultColorQueries,
 } from "./xterm-refresh"
 
@@ -44,7 +45,7 @@ export abstract class XtermTaskPty implements TaskPtyLike {
   private _title: string | null = null
   private _unwatchedSince: number | null = Date.now()
   private _killed = false
-  private muteReplies = false
+  private replaysPending = 0
   protected cols: number
   protected rows: number
   private cancelRefresh: (() => void) | null = null
@@ -75,7 +76,7 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     this.refreshTracker = new XtermRefreshTracker(this.term)
 
     const reply = (data: string): void => {
-      if (this._killed || this.muteReplies) return
+      if (this._killed || this.replaysPending > 0) return
       try {
         this.transportWrite(data)
       } catch {}
@@ -87,6 +88,9 @@ export abstract class XtermTaskPty implements TaskPtyLike {
         this._title = title
         this.listeners.publishTitle(title)
       },
+    })
+    wireXtermClipboardWrites(this.term, (text) => {
+      if (!this._killed && this.replaysPending === 0) this.listeners.publishClipboard(text)
     })
     if (options.respondToDefaultColorQueries !== false) {
       wireXtermDefaultColorQueries(this.term, opts.defaultColors, reply)
@@ -131,6 +135,10 @@ export abstract class XtermTaskPty implements TaskPtyLike {
       } catch {}
     }
     return off
+  }
+
+  onClipboardWrite(cb: (text: string) => void): () => void {
+    return this.listeners.addClipboard(cb)
   }
 
   paste(text: string): void {
@@ -266,12 +274,12 @@ export abstract class XtermTaskPty implements TaskPtyLike {
     this.feedInternal(data, true)
   }
 
-  private feedInternal(data: string | Uint8Array, muteReplies: boolean): void {
+  private feedInternal(data: string | Uint8Array, replay: boolean): void {
     if (this._killed) return
-    if (muteReplies) this.muteReplies = true
+    if (replay) this.replaysPending++
     profileTick("feed")
     this.term.write(this.liftGraphics(data), () => {
-      if (muteReplies) this.muteReplies = false
+      if (replay) this.replaysPending--
       if (!this.refreshTracker.supported) this.refreshTracker.markAll()
       this.queueRefresh()
     })
