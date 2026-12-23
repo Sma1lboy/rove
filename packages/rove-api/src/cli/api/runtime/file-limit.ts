@@ -13,10 +13,11 @@ import {
 import { OutsideError, enter } from "@sma1lboy/rove-daemon/daemon/infra/held-folder.ts"
 import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
-import { ApiError, type VerbContext, type VerbSpec } from "../verbs/types.ts"
+import { ApiError, type FlagSpec, type VerbContext, type VerbSpec } from "../verbs/types.ts"
 
 export function limitFiles(verb: VerbSpec, params: ApiParams, limit: string): ApiParams {
-  const reads = verb.readsWorktree || verb.flags.some((flag) => flag.file && params[flag.name] !== undefined)
+  const limits = (file: FlagSpec["file"]) => file && (file !== "project" || limit === "mcp:readonly")
+  const reads = verb.readsWorktree || verb.flags.some((flag) => limits(flag.file) && params[flag.name] !== undefined)
   return reads ? { ...params, [INSIDE_WORKTREE]: limit } : params
 }
 
@@ -123,17 +124,22 @@ async function inside(
   }
 }
 
-export function refused(why: string, limit: string): ApiError {
+export function refused(
+  why: string,
+  limit: string,
+  only = "use files inside one",
+  allow = "read any file, switch the server to full mode: rove mcp enable --mode full",
+): ApiError {
   const colon = limit.indexOf(":")
   const by = limit.slice(0, colon)
   const who = limit.slice(colon + 1)
   if (by === "mcp") {
-    return new ApiError(`${why}, and a ${who} MCP client can only use files inside one`, "MCP_FORBIDDEN", {
-      hint: "to let MCP clients read any file, switch the server to full mode: rove mcp enable --mode full",
+    return new ApiError(`${why}, and a ${who} MCP client can only ${only}`, "MCP_FORBIDDEN", {
+      hint: `to let MCP clients ${allow}`,
     })
   }
   return new ApiError(
-    `${why}, and ${who} denies terminals to other machines, so they can only use files inside one`,
+    `${why}, and ${who} denies terminals to other machines, so they can only ${only}`,
     "INBOUND_DENIED",
     { hint: `on ${who}: rove machine inbound allow terminals` },
   )

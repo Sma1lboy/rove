@@ -15,6 +15,10 @@ import type {
 } from "../contracts/contracts.ts"
 import type { PtyScope, TeardownScope } from "../pty/pty-alias.ts"
 
+export type ProjectUse = "asks" | "adopts" | "removes"
+
+export type ProjectRow = Pick<DaemonTask, "kind" | "repo" | "gitRepo" | "worktreePath" | "extraRepos">
+
 export interface EngineTabRef {
   readonly id: string
   readonly vendor?: string
@@ -57,6 +61,7 @@ export interface DaemonRuntimeAdapter {
     },
   ): Promise<ApiEnvelope>
   refuseFileOutside?(worktree: string, path: string): Promise<void>
+  refuseUnknownProject?(tasks: readonly ProjectRow[], path: string, use: ProjectUse): Promise<void>
   botInfo?(
     id: string,
   ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null
