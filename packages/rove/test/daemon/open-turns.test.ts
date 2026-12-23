@@ -1,4 +1,4 @@
-import { mkdtemp, rm } from "node:fs/promises"
+import { mkdtemp, rm, stat } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { OpenTurns, type TurnSession } from "@sma1lboy/rove-daemon/daemon/activity/open-turns.ts"
@@ -224,5 +224,26 @@ describe("interrupted turns", () => {
     expect(inbox.snapshot()[0]?.detail).toMatchObject({ exit: { code: 137 }, interrupted: { reason: "engine_exit" } })
     await inbox.record("task-1", "turn-start", undefined, "tab-1")
     expect(inbox.snapshot()).toEqual([])
+  })
+
+  it("saves 20 working tabs once a minute, however far apart their turns started", async () => {
+    const turns = await boot()
+    const file = join(dir, "open-turns.json")
+    const sessions = Array.from({ length: 20 }, (_, i) => ({ key: `task-${i}::tab-1`, alive: true, generation: "g1" }))
+    for (let i = 0; i < 20; i++) {
+      clock = 1_000 + i * 2_000
+      await turns.report(`task-${i}`, "tab-1", "turn-start")
+      await turns.reconcile(host(sessions.slice(0, i + 1)), clock + 1_000)
+    }
+    let saves = 0
+    let last = (await stat(file)).ino
+    for (let at = 42_000; at <= 342_000; at += 2_000) {
+      await turns.reconcile(host(sessions), at)
+      const { ino } = await stat(file)
+      if (ino !== last) saves++
+      last = ino
+    }
+    expect(saves).toBe(5)
+    expect(Math.min(...turns.list().map((turn) => turn.seenAt ?? 0))).toBeGreaterThan(342_000 - 60_000)
   })
 })

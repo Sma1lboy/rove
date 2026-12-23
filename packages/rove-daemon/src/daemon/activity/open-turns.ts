@@ -154,6 +154,7 @@ export class OpenTurns {
           return [keyOf(this.deps.ownerOf?.(taskId, tabId) ?? taskId, s.key.slice(taskId.length + 2)), s]
         }),
       )
+      const stampAll = this.list().some((turn) => askedAt - (turn.seenAt ?? turn.startedAt) >= SEEN_EVERY_MS)
       let bound = false
       for (const [key, turn] of [...this.turns]) {
         if (turn.startedAt >= askedAt || this.turns.get(key) !== turn) continue
@@ -167,11 +168,7 @@ export class OpenTurns {
         }
         if (verdict !== "keep") {
           await this.settle(turn, verdict, askedAt, turn.seenAt ?? turn.startedAt)
-        } else if (
-          turn.generation !== session?.generation ||
-          (hostPid && turn.hostPid !== hostPid) ||
-          askedAt - (turn.seenAt ?? 0) >= SEEN_EVERY_MS
-        ) {
+        } else if (turn.generation !== session?.generation || (hostPid && turn.hostPid !== hostPid) || stampAll) {
           const host = hostPid ? { hostPid } : {}
           this.turns.set(key, { ...turn, ...host, generation: session?.generation, seenAt: askedAt })
           bound = true

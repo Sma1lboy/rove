@@ -100,7 +100,7 @@ export class RoveSocket {
    * from a `subscribe` filter.
    */
   async hello(): Promise<DaemonInfo> {
-    const raw = await this.request<Record<string, unknown>>("hello", {})
+    const raw = await this.request<Record<string, unknown>>("hello", { tasks: false })
     const version = typeof raw.roveVersion === "string" ? raw.roveVersion : ""
     return {
       protocolVersion: Number(raw.protocolVersion ?? 0),

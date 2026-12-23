@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test"
+import { afterEach, beforeEach, describe, expect, setSystemTime, test } from "bun:test"
 import type { ChildProcess } from "node:child_process"
 import { EventEmitter } from "node:events"
 import { type FSWatcher, mkdirSync, mkdtempSync, rmSync, type watch } from "node:fs"
@@ -169,5 +169,68 @@ describe("createLarkConnector idle and activation", () => {
     connector.stop()
     expect(hub.wasClosed(parentDir)).toBe(true)
     expect(hub.wasClosed(store.dir)).toBe(true)
+  })
+
+  test("a consumer that keeps failing at once is restarted 10 times in 30 minutes, and at once after a config write", async () => {
+    const store = new LarkStore(home)
+    const config = {
+      botOpenId: "ou_bot",
+      botName: "Rove",
+      allow: [],
+      tone: "direct",
+      bot: null,
+      savedAt: "2026-01-01T00:00:00.000Z",
+    }
+    store.writeConfig(config)
+    const hub = fakeWatcherHub()
+    let spawns = 0
+    let current = fakeChild().proc
+    const connector = createLarkConnector({
+      store,
+      watchDir: hub.watchDir,
+      connectClient: async () => ({ close() {}, request: async () => ({}) }) as unknown as RoveDaemonClient,
+      spawnConsumer: () => {
+        spawns += 1
+        current = fakeChild().proc
+        return current
+      },
+    })
+    const settle = () => new Promise((r) => setImmediate(r))
+    let now = Date.parse("2026-01-01T00:00:00.000Z")
+    setSystemTime(now)
+    try {
+      await connector.start({
+        socketPath: join(home, ".rove", "daemon.sock"),
+        log: () => {},
+        keepAliveChanged: () => {},
+      })
+      expect(spawns).toBe(1)
+      current.emit("exit", 5)
+      for (let s = 0; s < 30 * 60; s += 5) {
+        now += 5_000
+        setSystemTime(now)
+        const before = spawns
+        hub.emit(store.dir, "change", "state.json")
+        await settle()
+        if (spawns > before) current.emit("exit", 5)
+      }
+      expect(spawns).toBe(11)
+
+      hub.emit(store.dir, "rename", "config.json")
+      await settle()
+      expect(spawns).toBe(12)
+
+      now += 60_000
+      setSystemTime(now)
+      current.emit("exit", 1)
+      now += 5_000
+      setSystemTime(now)
+      hub.emit(store.dir, "change", "state.json")
+      await settle()
+      expect(spawns).toBe(13)
+    } finally {
+      setSystemTime()
+      connector.stop()
+    }
   })
 })
