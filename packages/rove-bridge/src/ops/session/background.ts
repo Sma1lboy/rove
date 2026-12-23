@@ -39,7 +39,7 @@ async function sessionCommands(api: BridgeApi, id: string): Promise<readonly Bac
   if (api.machineOf?.(id) !== undefined) return []
   const task = (await api.rpc<{ task: SerializedTask }>("task.get", { taskId: id })).task
   const tab = canonicalEngineTab(readTabsSnapshot(id)?.tabs ?? [])
-  return tabCommands(task, tab?.kind === "engine" ? tab : undefined)
+  return (await tabCommands(task, tab?.kind === "engine" ? tab : undefined)) ?? []
 }
 
 async function readTail(path: string): Promise<{ text: string; truncated: boolean }> {

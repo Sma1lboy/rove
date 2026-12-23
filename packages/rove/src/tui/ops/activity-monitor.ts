@@ -116,7 +116,6 @@ export function startTurnStatusPoll(opts: TurnStatusOpts, io: TurnStatusIo): () 
   void poll()
   return () => {
     disposed = true
-    if (opts.screenManifest) void io.setScreenBlocked?.(false).catch(() => {})
     if (timer) clearTimeout(timer)
   }
 }

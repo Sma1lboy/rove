@@ -33,6 +33,7 @@ import { syncEngineTitle } from "../quota/engine-title-sync.ts"
 import { DEFAULT_QUOTA_RESUME_TICK_MS, startQuotaResumeRunner } from "../quota/quota-resume.ts"
 import { type QuotaUsageCache, startQuotaUsagePoller } from "../quota/quota-usage-cache.ts"
 import { DEFAULT_SCHEDULED_START_TICK_MS, startScheduledStartRunner } from "../quota/scheduled-start.ts"
+import { failureReporter } from "../quota/turn-failure-report.ts"
 import { type DeliveryDeps, sweepStalledDeliveries } from "../stores/delivery-ops.ts"
 import type { SharedTabs } from "../stores/tabs-ops.ts"
 import { resolvePtyOwner } from "../worktree/cwd-task.ts"
@@ -75,6 +76,7 @@ export interface DaemonCollectorOptions {
   readonly ownerOf?: PtyOwnerResolver
   readonly turns?: import("../activity/open-turns.ts").OpenTurns
   readonly onLiveEngine?: (taskId: string, tabId: string, vendor: string | null) => void
+  readonly onPromptClosed?: (taskId: string, tabId: string, at: number) => void
   readonly onPrSettled?: PrSettledListener
   readonly tabsOf?: (taskId: string) => SharedTabs | null
 }
@@ -172,6 +174,8 @@ function startActivityCollectors(
     ? programStatusActivity(activity, (id) => !!orch.getTask(id), inbox, automations?.deliveryDeps, ownerOf, {
         turns: options.turns,
         turnOver: runtime.programStatusTurnOver?.bind(runtime),
+        promptClosed: options.onPromptClosed,
+        reportFailure: automations && failureReporter(orch, runtime, automations.link, activity, options.tabsOf),
       })
     : undefined
   const stopStatusWatch = receiveStatus
@@ -212,6 +216,11 @@ function startActivityCollectors(
             return titled ? Promise.all([titled, upgraded]).then(() => undefined) : upgraded
           },
           onProgramStatusEvent: receiveStatus,
+          onScreenAsks: async (taskId, tabId, blocked, since) => {
+            if (!automations) return
+            const link = typeof automations.link === "function" ? automations.link() : automations.link
+            await link.request("engine.reportEvent", { source: "screen", taskId, tabId, blocked, since })
+          },
           onLiveEngines: (engines, now) =>
             evictIdleEngines(engines, now, {
               config: () => idleEvictConfig(defaultUiPrefsStatePath(options.homeDir)),

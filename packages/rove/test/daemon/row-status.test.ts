@@ -20,7 +20,7 @@ describe("tab status", () => {
 
   it.each([
     ["running", "dead"],
-    ["running", "permission_needed"],
+    ["permission_needed", "running"],
     ["permission_needed", "error"],
     ["permission_needed", "dead"],
     ["permission_needed", "rate_limited"],
@@ -36,7 +36,7 @@ describe("tab status", () => {
     expect(deriveTaskActivity([older, newer])?.state).toBe(row.state)
   })
 
-  it("broken outranks running; running outranks a question; a question outranks unseen", () => {
+  it("a question outranks unseen", () => {
     const running = { activity: { state: "running" as const, at: 5 }, viewed: false }
     expect(tabStatus({ activity: { state: "error", at: 5 }, viewed: false })).toMatchObject({
       kind: "attention",
@@ -70,7 +70,7 @@ describe("tab status", () => {
       "tab-1": tabStatus({ activity: { state: "running", at: 1 }, viewed: false }),
       "tab-2": tabStatus({ activity: { state: "permission_needed", at: 2 }, viewed: false }),
     }
-    expect(taskStatus(tabs).kind).toBe("running")
+    expect(taskStatus(tabs).kind).toBe("needs-input")
     expect(taskStatus(tabs, { job: { at: 3 } })).toMatchObject({ kind: "busy", reason: "job" })
     expect(taskStatus(tabs, { deletion: { failed: true, at: 3 } })).toMatchObject({
       kind: "attention",

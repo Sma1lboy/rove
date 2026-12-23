@@ -202,7 +202,7 @@ describe("per-session turn polling", () => {
       expect(blocked.at(-1)).toBe(true)
     } finally {
       stop()
-      expect(blocked.at(-1)).toBe(false)
+      expect(blocked.at(-1)).toBe(true)
     }
   })
 })

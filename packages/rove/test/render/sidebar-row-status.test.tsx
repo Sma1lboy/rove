@@ -133,7 +133,7 @@ test("another machine's task row shows the status built from the hub's relayed t
       ],
     ]),
   )
-  expect(WORKING).toContain((await taskCell()).text)
+  expect((await taskCell()).text).toBe(mark("waiting"))
 })
 
 test("a task-level job spins the task row", async () => {

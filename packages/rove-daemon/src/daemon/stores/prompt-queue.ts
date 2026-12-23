@@ -43,6 +43,7 @@ export class PromptQueue {
   private readonly last = new Map<string, TabReading>()
   private readonly handing = new Set<string>()
   private readonly pasting = new Set<string>()
+  private readonly endedMeanwhile = new Set<string>()
   private seq = 1
   private readonly off: () => void
 
@@ -108,6 +109,19 @@ export class PromptQueue {
     return { cancelled: true }
   }
 
+  withdrawNotice(taskId: string, tabId: string, line: string): boolean {
+    let withdrawn = false
+    this.items = this.items.flatMap((item) => {
+      if (!item.notice || item.taskId !== taskId || item.tabId !== tabId || this.pasting.has(item.id)) return [item]
+      const lines = item.text.split("\n")
+      const left = lines.filter((said) => said !== line)
+      if (left.length === lines.length) return [item]
+      withdrawn = true
+      return left.length > 0 ? [{ ...item, text: left.join("\n") }] : []
+    })
+    return withdrawn
+  }
+
   restUnconfirmed(taskId: string, tabId: string, answeredAt?: number): boolean {
     const reading = this.last.get(keyOf(taskId, tabId))
     if (!reading || !DONE.has(reading.state) || !reading.unconfirmed) return false
@@ -157,6 +171,7 @@ export class PromptQueue {
 
   private async handOver(taskId: string, tabId: string): Promise<void> {
     const key = keyOf(taskId, tabId)
+    if (this.forTab(taskId, tabId).some((item) => this.pasting.has(item.id))) this.endedMeanwhile.add(key)
     if (!this.forTab(taskId, tabId)[0] || this.handing.has(key)) return
     this.handing.add(key)
     try {
@@ -171,6 +186,7 @@ export class PromptQueue {
       else this.items = this.items.map((i) => (i.id === head.id ? { ...i, lastError: error } : i))
     } finally {
       this.handing.delete(key)
+      if (this.endedMeanwhile.delete(key)) void this.handOver(taskId, tabId)
     }
   }
 }

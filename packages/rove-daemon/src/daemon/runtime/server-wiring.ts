@@ -352,6 +352,7 @@ function wireTaskSnapshotAndCollectors(deps: {
         turns: stores.openTurns,
         tabsOf: (taskId) => stores.tabs.get(taskId).state,
         onPrSettled: prSettledInto(stores.outcomes),
+        onPromptClosed: (taskId, tabId, at) => rowStatus.setAnswered(taskId, tabId, at),
         onLiveEngine(taskId, tabId, vendor) {
           rowStatus.setEngine(taskId, tabId, vendor)
           if (!vendor) return

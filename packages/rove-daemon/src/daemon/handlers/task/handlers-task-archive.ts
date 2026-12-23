@@ -19,13 +19,17 @@ function liveTabs(ctx: DaemonHandlerContext, id: string) {
   return (ctx.tabs?.get(id).state?.tabs ?? []).filter((tab) => status[tab.id]?.alive)
 }
 
-async function stopBlock(ctx: DaemonHandlerContext, id: string): Promise<ArchiveBlock | undefined> {
+async function stopBlock(
+  ctx: DaemonHandlerContext,
+  id: string,
+): Promise<ArchiveBlock | "background-unknown" | undefined> {
   const blocked = archiveBlock(ctx, id)
   const task = ctx.orch.getTask(id)
   const engines = liveTabs(ctx, id).filter((tab) => tab.kind === "engine")
   if (blocked || !task || engines.length === 0) return blocked
   try {
-    return (await ctx.runtime.commandsRunning?.(task, engines)) ? "background" : undefined
+    const running = await ctx.runtime.commandsRunning?.(task, engines)
+    return running === "unknown" ? "background-unknown" : running ? "background" : undefined
   } catch (err) {
     logDaemonError("task-archive-background-check", err)
     return "unknown"
@@ -39,7 +43,12 @@ async function preflightRow(ctx: DaemonHandlerContext, id: string): Promise<Arch
   const lost = live.some(
     (tab) => tab.kind === "engine" && tab.spawned === true && !tabResumes(ctx.runtime, tab, vendor),
   )
-  return { taskId: id, live: live.length, ...(blocked ? { blocked } : {}), ...(lost ? { lost: true } : {}) }
+  return {
+    taskId: id,
+    live: live.length,
+    ...(blocked === "background-unknown" ? { backgroundUnknown: true } : blocked ? { blocked } : {}),
+    ...(lost ? { lost: true } : {}),
+  }
 }
 
 function stringList(value: unknown, name: string): string[] {
@@ -83,7 +92,10 @@ export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
       const changed = ids.filter((id) => stateOf.get(id) !== archived)
       if (archived && optionalBoolean(payload, "force") !== true) {
         const busy: string[] = []
-        for (const id of ids) if (await stopBlock(ctx, id)) busy.push(id)
+        for (const id of ids) {
+          const block = await stopBlock(ctx, id)
+          if (block && block !== "background-unknown") busy.push(id)
+        }
         if (busy.length > 0) {
           throw new Error(
             `TASK_BUSY: ${busy.length === 1 ? "a session is" : `${busy.length} sessions are`} still working, waiting on you, holding a queued prompt or running a background command: ${busy.join(", ")}; archive would stop it. Pass force to archive anyway.`,

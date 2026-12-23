@@ -32,6 +32,8 @@ export interface ActivityObserverIo {
   listSessions(): Promise<readonly ObservedPtySession[] | null>
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: string; pid: number } | null>>
   titleTurnHint(vendor: string, title: string): "working" | "rest" | null
+  screenAsks?(vendor: string, key: string): Promise<boolean | null>
+  onScreenAsks?(taskId: string, tabId: string, asks: boolean, since?: number): void | Promise<void>
   onEngineEvidence?(
     taskId: string,
     tabId: string,
@@ -81,6 +83,7 @@ interface SessionTrack {
   bannerWatch?: { offset: number; scannedBytes: number }
   walkedAt?: number
   shellSince?: number
+  screenRead?: { readonly bytes: number; readonly asks: boolean; readonly since?: number }
 }
 
 interface ObserverState {
@@ -178,6 +181,7 @@ function reconcileSessionTracks(
   for (const [key, track] of state.tracks) {
     if (seen.has(key) && sessions.some((s) => s.key === key && s.alive)) continue
     applyRestObservation(state, track, "session gone")
+    void readScreen(state, track, null).catch(() => {})
     state.tracks.delete(key)
   }
   return { live, newborn }
@@ -270,6 +274,21 @@ function scanExitBanners(
   }
 }
 
+async function readScreen(state: ObserverState, track: SessionTrack, vendor: string | null): Promise<void> {
+  const last = track.screenRead
+  const bytes = track.lastTotalBytes
+  let asks: boolean | null = false
+  if (vendor === null) {
+    if (!last?.asks) return
+  } else if (last?.bytes !== bytes) asks = (await state.io.screenAsks?.(vendor, track.key)) ?? null
+  else if (last.asks && state.activity.stateOf(track.taskId, track.tabId) !== "permission_needed") asks = true
+  else return
+  if (asks === null || state.stopped) return
+  const since = asks ? (last?.since ?? Date.now()) : undefined
+  await state.io.onScreenAsks?.(track.taskId, track.tabId, asks, since)
+  track.screenRead = { bytes, asks, since }
+}
+
 function evaluateLiveTracks(
   state: ObserverState,
   sessions: readonly ObservedPtySession[],
@@ -287,6 +306,7 @@ function evaluateLiveTracks(
       effects.push(state.io.onProgramStatusEvent(session.programStatusEvent))
       if (session.programStatusEvent.status !== null) continue
     }
+    effects.push(readScreen(state, track, track.vendor))
     if (track.vendor === null) {
       applyRestObservation(state, track, "no engine in foreground")
       if (track.walkedAt === now && track.shellSince !== now)

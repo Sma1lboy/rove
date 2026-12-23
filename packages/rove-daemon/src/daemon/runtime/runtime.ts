@@ -95,7 +95,13 @@ export interface DaemonRuntimeAdapter {
   requiresTaskSession?(vendor: VendorId): boolean
   matchLaunchedSession?(task: DaemonTask, vendor: VendorId): Promise<string | null> | undefined
   canResumeEngine?(vendor: VendorId | undefined): boolean
-  commandsRunning?(task: DaemonTask, tabs: readonly EngineTabRef[]): Promise<boolean>
+  commandsRunning?(task: DaemonTask, tabs: readonly EngineTabRef[]): Promise<boolean | "unknown">
+  readTurnFailure?(
+    vendor: VendorId | undefined,
+    session: { readonly id?: string; readonly transcriptPath?: string },
+  ): Promise<import("../contracts/contracts.ts").EngineActivityDetail | null> | undefined
+  signInCommand?(vendor: VendorId | undefined, note: string): string | null
+  screenAsks?(vendor: VendorId, key: string, homeDir?: string): Promise<boolean | null>
   sessionProtocol(vendor: VendorId | undefined): VendorId
   resolveProtocolUpgrade?(
     task: Pick<DaemonTask, "vendor" | "command">,

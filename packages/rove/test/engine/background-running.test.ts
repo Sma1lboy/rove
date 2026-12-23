@@ -40,4 +40,5 @@ it("sees a command started from any tab for as long as a process holds its outpu
   holder.kill()
   await once(holder, "exit")
   expect(held).toEqual([false, true])
+  expect(await commandsRunning({ ...task, vendor: "opencode" }, [first])).toBe("unknown")
 })

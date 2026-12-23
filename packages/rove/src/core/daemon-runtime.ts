@@ -17,9 +17,12 @@ import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
 import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/routing/quota-pool.ts"
+import { classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { commandsRunning } from "@sma1lboy/rove-core/engine/session/background-running.ts"
 import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { hostedScreen } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { knownFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
@@ -51,7 +54,9 @@ import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/tas
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { turnsUsd } from "@sma1lboy/rove-core/usage-stats/prices.ts"
 import { CURRENT_VERSION, checkLatestVersion } from "@sma1lboy/rove-core/version.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
+import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { gitBinary } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
 import { parseAheadBehind, runGitStatus } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
@@ -245,6 +250,25 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     return protocolEntry(vendor).history.matchSession?.(task.worktreePath, task)
   },
   commandsRunning,
+  readTurnFailure: (vendor, session) => protocolEntry(vendor).readTurnFailure?.(session),
+  signInCommand(vendor, note) {
+    const failure = knownFailure(sessionProtocol(vendor), note)
+    return failure?.cause === "signIn" ? (failure.fix ?? null) : null
+  },
+  async screenAsks(vendor, key, homeDir) {
+    const manifest = protocolEntry(vendor).screenManifest
+    if (!manifest) return null
+    const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
+    try {
+      await client.connect()
+      const screen = await hostedScreen(client, key)
+      return screen === null ? null : classifyScreen(manifest, screen) === "blocked"
+    } catch {
+      return null
+    } finally {
+      client.close()
+    }
+  },
   canResumeEngine: (vendor) => engineResumeArgv([vendor ?? "engine"], vendor, "probe") !== null,
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,

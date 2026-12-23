@@ -176,7 +176,7 @@ describe("task.archive", () => {
       dispatch("task.archivePreflight", { taskIds: ["p", "c"] }, { ...ctx, tabs, rowStatus }),
     ).resolves.toEqual({
       tasks: [
-        { taskId: "g", live: 1, lost: true },
+        { taskId: "g", live: 1, backgroundUnknown: true, lost: true },
         { taskId: "c", live: 0, blocked: "working" },
         { taskId: "p", live: 1 },
       ],
@@ -195,6 +195,10 @@ describe("task.archive", () => {
       )
     }
     expect(calls).toEqual([])
+    const unsure = { ...ctx.runtime, commandsRunning: async () => "unknown" as const } as typeof ctx.runtime
+    await expect(
+      dispatch("task.archivePreflight", { taskIds: ["g"] }, { ...claude, runtime: unsure }),
+    ).resolves.toEqual({ tasks: [{ taskId: "g", live: 1, backgroundUnknown: true, lost: true }] })
     await expect(dispatch("task.archivePreflight", { taskIds: [] }, ctx)).rejects.toThrow("list of task ids")
   })
 })

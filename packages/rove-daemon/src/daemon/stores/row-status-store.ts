@@ -148,8 +148,9 @@ export class RowStatusStore {
     if (changed) this.schedule()
   }
 
-  setAnswered(taskId: string, tabId: string): void {
-    this.answered.set(tabKey(taskId, tabId), this.now())
+  setAnswered(taskId: string, tabId: string, at = this.now()): void {
+    const key = tabKey(taskId, tabId)
+    this.answered.set(key, Math.max(at, this.answered.get(key) ?? 0))
     this.schedule()
   }
 

@@ -34,6 +34,7 @@ function world(
     walkEveryTicks?: number
     walk?: (pid: number) => string | null
     sessions?: FakeSession[]
+    asks?: () => boolean | null
     scan?: (info: { key: string; sinceOffset: number }) => { offset: number; died: boolean } | null
   } = {},
 ) {
@@ -71,6 +72,8 @@ function world(
         return Promise.resolve(out)
       },
       titleTurnHint: engineTitleTurnHint,
+      screenAsks: async () => opts.asks?.() ?? null,
+      onScreenAsks: (taskId, tabId, asks) => void registry.reportScreen(taskId, tabId, asks),
       scanEngineExitBanner: opts.scan ? (info) => Promise.resolve(opts.scan?.(info) ?? null) : undefined,
     },
     () => true,
@@ -113,6 +116,28 @@ const waitFor = async (cond: () => boolean, timeoutMs = 1500): Promise<void> => 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
 describe("activity observer", () => {
+  it("shows a question on an engine's screen with no terminal view open, until the screen drops it or the engine quits", async () => {
+    let asks: boolean | null = null
+    const w = world({ asks: () => asks })
+    const session = { key: KEY, alive: true, pid: 42, title: "opencode", totalBytes: 100 }
+    w.state.sessions = [session]
+    w.state.engines.set(42, "opencode")
+    await wait(60)
+    asks = true
+    await waitFor(() => w.row("tab-1")?.state === "permission_needed")
+    asks = false
+    for (let bytes = 200; w.row("tab-1")?.state === "permission_needed"; bytes += 100) {
+      expect(bytes).toBeLessThan(1000)
+      w.state.sessions = [{ ...session, totalBytes: bytes }]
+      await wait(15)
+    }
+    asks = true
+    w.state.sessions = [{ ...session, totalBytes: 5000 }]
+    await waitFor(() => w.row("tab-1")?.state === "permission_needed")
+    w.state.engines.set(42, null)
+    await waitFor(() => w.row("tab-1")?.state !== "permission_needed")
+  })
+
   it("notices an engine whose process ended on the next pass, not on the next full walk", async () => {
     const w = world({ walkEveryTicks: 100_000, silenceMs: 1_000_000 })
     const pid = 2 ** 30

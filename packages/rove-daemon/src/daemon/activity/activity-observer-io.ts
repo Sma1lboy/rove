@@ -144,7 +144,7 @@ function handleEngineAbsentAtStart(
 
 export function createActivityObserverIo(
   homeDir: string | undefined,
-  runtime: Pick<DaemonRuntimeAdapter, "foregroundEngines" | "titleTurnHint">,
+  runtime: Pick<DaemonRuntimeAdapter, "foregroundEngines" | "titleTurnHint" | "screenAsks">,
   activity?: Pick<DaemonActivityRegistry, "recordEngineDeath">,
   ownerOf: PtyOwnerResolver = (taskId) => taskId,
   turns?: OpenTurns,
@@ -165,5 +165,6 @@ export function createActivityObserverIo(
     listSessions: async () => (await listObservedPtyHost(homeDir))?.sessions ?? null,
     foregroundEngines: (pids) => runtime.foregroundEngines(pids),
     titleTurnHint: (vendor, title) => runtime.titleTurnHint(vendor, title),
+    screenAsks: async (vendor, key) => (await runtime.screenAsks?.(vendor, key, homeDir)) ?? null,
   }
 }

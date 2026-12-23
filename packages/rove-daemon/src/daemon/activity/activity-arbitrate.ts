@@ -19,10 +19,11 @@ export interface ObservedSlot {
 export interface TabActivitySlots {
   hook?: HookSlot
   observed?: ObservedSlot
-  screen?: { readonly at: number }
+  screen?: { readonly at: number; readonly since?: number }
 }
 
 export interface EffectiveActivity {
+  readonly askingSince?: number
   readonly state: TaskActivityState
   readonly at: number
   readonly source: "hook" | "screen" | "observed"
@@ -52,13 +53,18 @@ function fromObserved(observed: ObservedSlot, hook?: HookSlot): EffectiveActivit
   }
 }
 
-function fromScreen(screen: { readonly at: number }, hook?: HookSlot, observed?: ObservedSlot): EffectiveActivity {
+function fromScreen(
+  screen: { readonly at: number; readonly since?: number },
+  hook?: HookSlot,
+  observed?: ObservedSlot,
+): EffectiveActivity {
   const vendor = hook?.vendor ?? observed?.vendor
   const session = hook?.session ?? observed?.session
   return {
     state: "permission_needed",
     at: screen.at,
     source: "screen",
+    ...(screen.since === undefined ? {} : { askingSince: screen.since }),
     ...(vendor ? { vendor } : {}),
     ...(session ? { session } : {}),
   }

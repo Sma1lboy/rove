@@ -43,6 +43,7 @@ it("retains same-millisecond transitions, deduplicates recovery, and protects ne
     expect(state()).toBeUndefined()
     expect(inbox.snapshot()).toEqual([])
     await accept(event(6, "blocked"))
+    activity.report("task", "session-start", undefined, "tab-1")
     activity.report("task", "turn-start", undefined, "tab-1")
     await accept(event(7, null))
     expect(state()).toBe("running")
@@ -50,8 +51,56 @@ it("retains same-millisecond transitions, deduplicates recovery, and protects ne
     await accept(event(8, "done"))
     expect(state()).toBe("turn_complete")
     const restarted = programStatusActivity(activity, () => true, inbox)
-    await restarted({ ...event(9, "blocked"), at: now - 100 })
+    await restarted({ ...event(9, "working"), at: now - 100 })
     expect(state()).toBe("turn_complete")
+  } finally {
+    activity.close()
+  }
+})
+
+it("keeps a subagent's approval while another subagent's hooks report, until the terminal says it is over", async () => {
+  let now = 1000
+  const bus = new DaemonEventBus()
+  const activity = new DaemonActivityRegistry(bus, 60_000, () => now)
+  const closed: number[] = []
+  const accept = programStatusActivity(activity, () => true, undefined, undefined, undefined, {
+    now: () => now,
+    promptClosed: (_task, _tab, at) => closed.push(at),
+  })
+  const event = (revision: number, state: "working" | "blocked"): ProgramStatusEvent => ({
+    key: "task::tab-1",
+    generation: "one",
+    revision,
+    at: now,
+    status: { id: "", state, at: now, kind: "permission" },
+  })
+  try {
+    await accept(event(1, "blocked"))
+    now += 1000
+    for (const kind of ["turn-start", "turn-complete"] as const) {
+      activity.report("task", kind, undefined, "tab-1")
+      expect(activity.stateOf("task", "tab-1")).toBe("permission_needed")
+    }
+    const afterRestart = new DaemonActivityRegistry(bus, 60_000, () => now)
+    afterRestart.report("task", "turn-complete", undefined, "tab-1")
+    await programStatusActivity(afterRestart, () => true)({ ...event(1, "blocked"), at: 1000 })
+    expect(afterRestart.stateOf("task", "tab-1")).toBe("permission_needed")
+    const signedOut = new DaemonActivityRegistry(bus, 60_000, () => now)
+    signedOut.report("task", "turn-failed", { note: "Please run /login" }, "tab-1")
+    await programStatusActivity(signedOut, () => true, undefined, undefined, undefined, { authGraceMs: 0 })({
+      ...event(1, "blocked"),
+      at: 1000,
+      status: { id: "", state: "blocked", at: 1000, kind: "auth" },
+    })
+    expect(signedOut.stateOf("task", "tab-1")).toBe("error")
+    signedOut.close()
+    afterRestart.close()
+    now += 1000
+    await accept(event(2, "working"))
+    expect(activity.stateOf("task", "tab-1")).toBe("running")
+    expect(closed).toEqual([now - 1])
+    activity.report("task", "turn-complete", undefined, "tab-1")
+    expect(activity.stateOf("task", "tab-1")).toBe("turn_complete")
   } finally {
     activity.close()
   }

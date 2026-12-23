@@ -14,7 +14,7 @@ import { trustBobWorktree } from "../adapters/bob-local/trust.ts"
 import { claudeCapabilities, claudeIdentity } from "../adapters/claude-code-local/capabilities.ts"
 import { claudeRemoteNotes, claudeRemoteWorkspaceArgv } from "../adapters/claude-code-local/remote-workspace.ts"
 import { codexCapabilities, codexIdentity } from "../adapters/codex-local/capabilities.ts"
-import { codexSessionIdFromTitle } from "../adapters/codex-local/terminal-title.ts"
+import { CODEX_ATTENTION_PREFIXES, codexSessionIdFromTitle } from "../adapters/codex-local/terminal-title.ts"
 import { trustCodexWorktree } from "../adapters/codex-local/trust.ts"
 import { COPILOT_SCREEN_MANIFEST } from "../adapters/copilot-local/screen.ts"
 import { trustCopilotWorktree } from "../adapters/copilot-local/trust.ts"
@@ -74,7 +74,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     loginCommand: "claude auth login",
     updateCommand: "claude update",
     startFailures: {
-      signIn: /^(Not logged in|Invalid API key|Login expired)\b/,
+      signIn: /^(Not logged in|Invalid API key|Login expired|Please run \/login)\b/,
       outdated: /^It looks like your version of Claude Code \(.*\) needs an update/,
       usageLimit: /^You've hit your [\w ]*limit\b|^Credit balance is too low\b/,
       badCommand: /^error: (unknown option|option .* argument)/,
@@ -133,7 +133,8 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     installCommand: "npm install -g @openai/codex",
     loginCommand: "codex login",
     startFailures: {
-      signIn: /^(Error: )?(Not logged in\b|Your .*\bPlease log out and sign in again\b)/,
+      signIn:
+        /^(Error: |unexpected status 401 Unauthorized: )?(Not logged in\b|Your .*\bPlease log out and sign in again\b)/,
       usageLimit: /^(Error: )?You['’]ve hit your usage limit\b/,
       badCommand: /^error: (unexpected argument|invalid value|a value is required)/,
     },
@@ -184,8 +185,9 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     terminalTitle: {
       ownsStatus: true,
       launchArgs: ["-c", 'tui.terminal_title=["activity","thread-title"]'],
-      statusPrefixes: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
+      statusPrefixes: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏", ...CODEX_ATTENTION_PREFIXES],
       workingPrefixes: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
+      attentionPrefixes: CODEX_ATTENTION_PREFIXES,
       sessionIdFromTitle: codexSessionIdFromTitle,
     },
     sessionIdentity: {

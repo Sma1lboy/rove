@@ -16,6 +16,7 @@ import { HEADLESS_MODES, type HeadlessEngine } from "../headless/live.ts"
 import { EMPTY_HISTORY } from "../history/history-readers.ts"
 import type { HistoryRange, HistoryWindow } from "../history/history-window.ts"
 import { type EngineHookAdapter, NoopHookAdapter } from "../hooks/hook-adapter-base.ts"
+import type { EngineActivityDetail } from "../hooks/hook-events.ts"
 import type { EngineTurnDetector } from "../hooks/turn-detectors.ts"
 import { UnknownTurnDetector } from "../hooks/turn-detectors.ts"
 import type {
@@ -118,6 +119,10 @@ export interface EngineRegistryEntry {
   readonly trustWorktreeArgv?: (worktrees: readonly string[]) => readonly string[]
   readonly readTurns?: EngineTurnReader
   readonly usageLog?: EngineUsageLog
+  readonly readTurnFailure?: (session: {
+    readonly id?: string
+    readonly transcriptPath?: string
+  }) => Promise<EngineActivityDetail | null>
   readonly backgroundCommands?: (messages: readonly Message[]) => readonly BackgroundCommand[]
   readonly screenManifest?: EngineScreenManifest
   readonly errorLine?: RegExp

@@ -41,7 +41,7 @@ async function handleScreenReport(
   if (payload.blocked && ctx.inbox.screenHandledBeforeBoot(taskId, tabId)) return {}
   const held = payload.blocked ? ctx.inbox.held(taskId, tabId) : undefined
   const asked = held?.detail?.screen ? held.at : undefined
-  const changed = ctx.activity.reportScreen(taskId, tabId, payload.blocked, asked)
+  const changed = ctx.activity.reportScreen(taskId, tabId, payload.blocked, asked, optionalNumber(payload, "since"))
   if (changed || !payload.blocked) await ctx.inbox.noteScreen(taskId, tabId, payload.blocked)
   if (changed && asked === undefined) {
     await ctx.inbox.record(taskId, payload.blocked ? "awaiting-input" : "turn-start", { screen: true }, tabId)
@@ -156,10 +156,10 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
       ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
     let routineTurn = false
     if (ctx.runtime.affectsActivityState(kind)) {
-      ctx.activity.report(taskId, kind, detail, tabId, session, vendor, undefined, at)
-      if (explicitId && tabId) await ctx.openTurns?.report(taskId, tabId, kind, at)
+      const held = ctx.activity.report(taskId, kind, detail, tabId, session, vendor, undefined, at) === false
+      if (explicitId && tabId && !held) await ctx.openTurns?.report(taskId, tabId, kind, at)
       if (kind === "session-start" && tabId) ctx.rowStatus?.setAnswered(taskId, tabId)
-      if (explicitId) {
+      if (explicitId && !held) {
         const closed = await trackDeliveryTurn(deliveryDepsOf(ctx), taskId, tabId ?? null, kind, detail)
         routineTurn = closed
         if (!closed) {
