@@ -71,7 +71,7 @@ export const BROWSER_PROGRESS_BAR =
 export const BROWSER_ACTIVITY_PILL =
   "inline-flex max-w-44 flex-none items-center gap-1.5 rounded-full border-hairline border-border bg-secondary px-2 py-0.5 font-sans text-meta text-muted-foreground"
 export const BROWSER_ACTIVITY_DOT = "size-1.5 flex-none rounded-full bg-primary motion-safe:animate-pulse"
-export const BROWSER_HANDOFF_BANNER =
+export const PANEL_BANNER =
   "flex flex-wrap items-center justify-between gap-2 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-sans text-meta text-foreground"
 export const BROWSER_ERROR_CARD =
   "m-auto flex max-w-[44ch] flex-col items-center gap-3 rounded-md border-hairline border-border bg-card p-5 text-center font-sans text-meta leading-[1.5] text-muted-foreground normal-nums"

@@ -15,7 +15,15 @@ const IOS = { settle: 250, dragHandle: 28, copyBar: 60 }
 const TAP_MS = 400
 const COVERS = '[role="menu"], dialog[open], .overlay, [aria-haspopup][aria-expanded="true"]'
 
+export interface PassageHost {
+  readonly ownsSelection?: boolean
+  pick(range: Range, text: string): (() => void) | null
+}
+
+export const passageHosts = new WeakMap<HTMLElement, PassageHost>()
+
 type Picked = {
+  readonly send?: () => void
   readonly sel: Selection
   readonly host: HTMLElement
   readonly key: string
@@ -34,14 +42,19 @@ function picked(): Picked | null {
   if (!sel || sel.isCollapsed) return null
   const host = hostOf(sel.anchorNode)
   const key = host?.dataset.quoteTo
-  if (!host || !key || hostOf(sel.focusNode) !== host || !composerFor(key)?.getClientRects().length) return null
+  if (!host || !key || hostOf(sel.focusNode) !== host) return null
+  const passages = passageHosts.get(host)
+  if (!passages && !composerFor(key)?.getClientRects().length) return null
   const text = sel.toString()
   if (!text.trim()) return null
   const range = sel.getRangeAt(0)
+  const send = passages?.pick(range, text)
+  if (send === null) return null
   const before = document.createRange()
   before.setStart(host, 0)
   before.setEnd(range.startContainer, range.startOffset)
   return {
+    ...(send ? { send } : {}),
     sel,
     host,
     key,
@@ -187,7 +200,7 @@ function followSelection(button: HTMLButtonElement): () => void {
     const unfollow = autoUpdate(box, button, place)
     const swaps = new MutationObserver(() => {
       if (!now || now.ends.every((node) => node.isConnected)) return
-      const again = reselectAfterNodesReplaced(now) ? picked() : null
+      const again = passageHosts.get(now.host)?.ownsSelection || reselectAfterNodesReplaced(now) ? picked() : null
       if (!again) return hide()
       now = again
       place()
@@ -234,9 +247,11 @@ function followSelection(button: HTMLButtonElement): () => void {
   const onClick = () => {
     const quote = now && replyQuote(now.text.replace(/\n{3,}/g, "\n\n"))
     const key = now?.key
+    const send = now?.send
     dismissed = true
     hide()
-    if (quote && key) appendAndFocus(key, quote)
+    if (send) send()
+    else if (quote && key) appendAndFocus(key, quote)
   }
   const keepSelection = (e: MouseEvent) => e.preventDefault()
 

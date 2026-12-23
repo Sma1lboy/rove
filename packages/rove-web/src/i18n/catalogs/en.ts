@@ -15,6 +15,7 @@ import { en as chat } from "../chat.ts"
 import { en as compare } from "../compare.ts"
 import { en as context } from "../context.ts"
 import { en as dialogs } from "../dialogs.ts"
+import { en as docs } from "../docs.ts"
 import { en as guest } from "../guest.ts"
 import { en as land } from "../land.ts"
 import { en as machines } from "../machines.ts"
@@ -42,6 +43,7 @@ export const en = Object.assign(
   panel,
   settings,
   compare,
+  docs,
   land,
   unsaved,
   prompts,
@@ -67,6 +69,7 @@ export const en = Object.assign(
   typeof panel &
   typeof settings &
   typeof compare &
+  typeof docs &
   typeof land &
   typeof unsaved &
   typeof prompts &

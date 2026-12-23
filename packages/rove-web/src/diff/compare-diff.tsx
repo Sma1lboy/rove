@@ -10,15 +10,9 @@ import { Chip } from "../ui/controls/chip.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { CMP_DIFF, CMP_DIFF_FILE, CMP_DIFF_NAME } from "../ui/review/compare.ts"
-import {
-  DIFF_FILE_NAME,
-  DIFF_GUTTER,
-  OLD_GUTTER,
-  diffCodeClass,
-  diffRowClass,
-  diffSignClass,
-} from "../ui/review/diff-row.ts"
+import { DIFF_FILE_NAME, diffRowClass } from "../ui/review/diff-row.ts"
 import { type DiffRow, fileStats } from "./diff.ts"
+import { PlainDiffLine } from "./plain-diff-line.tsx"
 
 const MAX_ROWS = 400
 
@@ -95,14 +89,7 @@ export function CompareDiff(props: {
           />
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: rows are rebuilt whole on every read
-          <div key={i} className={diffRowClass(row.kind, { cursor: false, noted: false })}>
-            <span className={OLD_GUTTER}>{row.oldNo ?? ""}</span>
-            <span className={DIFF_GUTTER}>{row.newNo ?? ""}</span>
-            <span className={diffSignClass(row.kind, false)}>
-              {row.kind === "add" ? "+" : row.kind === "del" ? "−" : " "}
-            </span>
-            <span className={diffCodeClass(row.kind)}>{row.text}</span>
-          </div>
+          <PlainDiffLine key={i} row={row} />
         ),
       )}
       {more > 0 && (
