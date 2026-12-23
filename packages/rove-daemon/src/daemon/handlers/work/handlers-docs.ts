@@ -1,4 +1,4 @@
-import { ProjectDocs, docProject } from "../../stores/project-docs.ts"
+import { ProjectDocs, docProject } from "../../docs/project-docs.ts"
 import { optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 

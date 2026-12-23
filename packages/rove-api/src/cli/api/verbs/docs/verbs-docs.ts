@@ -1,7 +1,7 @@
-import { simpleRpc } from "../handlers/handler-helpers.ts"
-import { F } from "./flags.ts"
-import type { VerbSpec } from "./types.ts"
-import { resolveTarget } from "./verbs-edit.ts"
+import { simpleRpc } from "../../handlers/handler-helpers.ts"
+import { F } from "../flags.ts"
+import type { VerbSpec } from "../types.ts"
+import { resolveTarget } from "../verbs-edit.ts"
 
 export const DOC_LIST_VERB: VerbSpec = {
   name: "doc-list",

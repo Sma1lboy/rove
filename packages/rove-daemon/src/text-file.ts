@@ -148,10 +148,10 @@ export const writeTextFile = (
   maxBytes = TEXT_FILE_MAX_BYTES,
 ): TextWrite => write(() => locate(root, rel), rel, text, baseRev, maxBytes)
 
-export const readTextFileAt = (path: string, maxBytes = TEXT_FILE_MAX_BYTES): DiskText | null =>
+export const readTextAt = (path: string, maxBytes = TEXT_FILE_MAX_BYTES): DiskText | null =>
   read(() => anywhere(path), path, maxBytes)
 
-export const writeTextFileAt = (
+export const writeTextAt = (
   path: string,
   text: string,
   baseRev: string | null,

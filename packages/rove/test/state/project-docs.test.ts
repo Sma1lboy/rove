@@ -1,8 +1,8 @@
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { ProjectDocs, docProject } from "@sma1lboy/rove-daemon/daemon/stores/project-docs.ts"
-import { readTextFile, readTextFileAt, writeTextFile, writeTextFileAt } from "@sma1lboy/rove-daemon/text-file.ts"
+import { ProjectDocs, docProject } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
+import { readTextAt, readTextFile, writeTextAt, writeTextFile } from "@sma1lboy/rove-daemon/text-file.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let root: string
@@ -76,18 +76,18 @@ describe("writeTextFile", () => {
   })
 })
 
-describe("writeTextFileAt", () => {
+describe("writeTextAt", () => {
   test("edits any file by absolute path, .git and linked files included, and still checks the version", () => {
     mkdirSync(join(root, ".git"))
     const config = join(root, ".git/config")
     writeFileSync(config, "a")
     symlinkSync(config, join(root, "link"))
-    const rev = readTextFileAt(join(root, "link"))?.rev ?? null
-    expect(writeTextFileAt(join(root, "link"), "b", rev)).toEqual({ rev: expect.any(String) })
+    const rev = readTextAt(join(root, "link"))?.rev ?? null
+    expect(writeTextAt(join(root, "link"), "b", rev)).toEqual({ rev: expect.any(String) })
     expect(readFileSync(config, "utf8")).toBe("b")
-    expect(writeTextFileAt(config, "c", rev)).toMatchObject({ conflict: { text: "b" } })
-    expect(codeOf(() => readTextFileAt("relative.md"))).toBe("BAD_ARGS")
-    expect(readTextFileAt(join(root, "none/x"))).toBeNull()
+    expect(writeTextAt(config, "c", rev)).toMatchObject({ conflict: { text: "b" } })
+    expect(codeOf(() => readTextAt("relative.md"))).toBe("BAD_ARGS")
+    expect(readTextAt(join(root, "none/x"))).toBeNull()
   })
 })
 
