@@ -101,8 +101,8 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     await locked.waitFor({ state: "detached" })
     await typeAtEnd("!")
     check("edit: Save anyway is asked once", await until(async () => (await disk()).endsWith("mine!")), await disk())
-    await chmod(file, 0o644)
   })
+  await chmod(file, 0o644)
   await step("view after editing", async () => {
     await mode("View")
     await page.locator("section[data-kind='browser'] [data-row]", { hasText: "mine" }).filter({ visible: true }).waitFor()
