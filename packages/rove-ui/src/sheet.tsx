@@ -1,11 +1,10 @@
 import { bindLayer } from "@ui-sdk/core"
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
+import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
+import { reducedMotion, rowsIn, turnRound } from "./motion"
 import { usePullDown } from "./pull-down"
-
-const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 const SCRIM = "fixed inset-x-0 top-(--vvt,0px) z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
 const PANEL =
@@ -45,7 +44,14 @@ export function Sheet(props: {
   const restoreFocus = useRef(props.restoreFocus)
   restoreFocus.current = props.restoreFocus
   const keepFocus = useRef(props.keepFocus)
-  const close = () => (reducedMotion() ? onClose.current() : setLeaving(true))
+  const close = () => {
+    if (reducedMotion()) return onClose.current()
+    turnRound(panel.current, 170)
+    turnRound(scrim.current, 130)
+    setLeaving(true)
+  }
+  const latestClose = useRef(close)
+  latestClose.current = close
   useEffect(() => {
     const before = document.activeElement
     if (!keepFocus.current && !panel.current?.contains(before)) panel.current?.focus()
@@ -63,8 +69,7 @@ export function Sheet(props: {
       contains: (node) => !scrim.current?.contains(node),
       onDismiss: (reason, e) => {
         if (reason === "escape-key") e.stopImmediatePropagation()
-        if (reducedMotion()) onClose.current()
-        else setLeaving(true)
+        latestClose.current()
       },
     })
   }, [leaving])
@@ -87,7 +92,7 @@ export function Sheet(props: {
         aria-modal="true"
         data-yields-focus={leaving || props.keepFocus ? "" : undefined}
         aria-label={props.label}
-        className={`${PANEL} ${pull.pulling ? pull.className : leaving ? "animate-sheet-out" : "motion-safe:animate-sheet-in"}`}
+        className={`${PANEL} ${pull.pulling ? pull.className : leaving ? "animate-sheet-out" : pull.moved ? "" : "motion-safe:animate-sheet-in"}`}
         style={pull.style}
         onAnimationEnd={(e) => leaving && e.target === e.currentTarget && props.onClose()}
         {...pull.bind}
@@ -122,11 +127,13 @@ export function PickSheet<T extends string | number>(props: {
   onClose: () => void
 }) {
   const current = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   useEffect(() => current.current?.focus(), [])
+  useLayoutEffect(() => rowsIn(list.current), [])
   return (
     <Sheet label={props.title} title={props.title} onClose={props.onClose}>
       {(close) => (
-        <div className={SHEET_LIST}>
+        <div ref={list} className={SHEET_LIST}>
           {props.picks.map((pick) => {
             const on = pick.value === props.value
             return (

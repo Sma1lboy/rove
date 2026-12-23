@@ -2,7 +2,7 @@ import { SegmentedControl, SegmentedControlIndicator, SegmentedControlItem } fro
 import { cn } from "./cn"
 
 const THUMB =
-  "pointer-events-none absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-xs bg-selected transition-[left,top,width,height] duration-180 ease-snap not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none"
+  "pointer-events-none absolute top-(--segmented-control-indicator-top) left-(--segmented-control-indicator-left) h-(--segmented-control-indicator-height) w-(--segmented-control-indicator-width) rounded-xs bg-selected transition-[left,top,width,height] duration-180 ease-snap not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-inherit after:transition-transform after:duration-150 after:ease-out group-has-[[data-checked]~:active]/seg:after:translate-x-1.5 group-has-[:active~[data-checked]]/seg:after:-translate-x-1.5 motion-reduce:after:transition-none"
 
 export function Segmented<T extends string | number>({
   label,
@@ -23,7 +23,7 @@ export function Segmented<T extends string | number>({
         const pick = picks.find((p) => String(p.value) === next)
         if (pick && pick.value !== value) onPick(pick.value)
       }}
-      className="relative m-0 inline-flex min-h-8 min-w-0 flex-wrap gap-0.5 touch:gap-2 rounded-sm border-hairline border-border bg-secondary p-0.5 [&:has(>[data-visible])>[data-checked]]:bg-transparent"
+      className="group/seg relative m-0 inline-flex min-h-8 min-w-0 flex-wrap gap-0.5 touch:gap-2 rounded-sm border-hairline border-border bg-secondary p-0.5 [&:has(>[data-visible])>[data-checked]]:bg-transparent"
     >
       <SegmentedControlIndicator className={THUMB} />
       {picks.map((pick) => (
