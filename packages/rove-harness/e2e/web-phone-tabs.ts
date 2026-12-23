@@ -71,6 +71,35 @@ const status = (page: Page, kind: string) =>
     demo.push("tasks", tasks)
   }, kind)
 
+const lightDot = async (page: Page) => {
+  await page.evaluate(() => {
+    const demo = Reflect.get(window, "__roveDemo")
+    demo.put("routine.list", { ...demo.answer("routine.list"), automations: [] })
+    demo.put("skill.missing", { engines: ["claude"] })
+    for (const key of Object.keys(localStorage)) if (key.startsWith("rove.web.reply.")) localStorage.removeItem(key)
+    document.dispatchEvent(new Event("visibilitychange"))
+  })
+  await page.locator('[data-tab="more"] [data-tab-dot]').waitFor()
+}
+const dotOn = (page: Page, id: string) =>
+  page.evaluate((id) => {
+    const real = document.querySelector("[data-tab-dot]") as HTMLElement
+    const button = document.querySelector(`[data-phone-tabs] [data-tab="${id}"]`) as HTMLElement
+    const icon = button.querySelector("svg") as SVGSVGElement
+    const dot = icon.parentElement?.appendChild(real.cloneNode()) as HTMLElement
+    const pill = document.querySelector("[data-tab-pill] > span")?.getBoundingClientRect() as DOMRect
+    const [d, i, b, c] = [dot, icon, button, button.lastElementChild as Element].map((el) => el.getBoundingClientRect())
+    dot.remove()
+    const r = pill.height / 2
+    const right = b.left + b.width / 2 + pill.width / 2
+    const x = d.left + d.width / 2 - (right - r)
+    const y = d.top + d.height / 2 - (pill.top + r)
+    if (d.left < i.right && d.top < i.bottom) return "covers the icon"
+    if (Math.hypot(Math.max(x, 0), y) + d.width / 2 > r) return "crosses the edge of the selected pill"
+    if (d.bottom > c.top) return "touches the caption"
+    return ""
+  }, id)
+
 const browser = await chromium.launch()
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
@@ -339,6 +368,22 @@ try {
     failures.push(`fresh phone: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
   }
   await visit.close()
+
+  const dotted = await browser.newContext({ viewport: { width: 320, height: 640 }, hasTouch: true, isMobile: true })
+  const small = await dotted.newPage()
+  small.setDefaultTimeout(STEP_MS)
+  try {
+    await small.goto(`${origin}/demo.html?bots`)
+    await small.getByText("payments-api").first().waitFor()
+    await lightDot(small)
+    for (const id of ["sessions", "bots", "new", "inbox", "more"]) {
+      const wrong = await dotOn(small, id)
+      check(!wrong, `a dot on the ${id} tab ${wrong}`)
+    }
+  } catch (err) {
+    failures.push(`tab dot: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
+  }
+  await dotted.close()
 
   const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   wide.setDefaultTimeout(STEP_MS)

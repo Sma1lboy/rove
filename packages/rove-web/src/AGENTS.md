@@ -90,7 +90,7 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Phone page | `<Page>`, or `<PhoneScreen>` for a settings overlay | Large title that shrinks into the top bar as the list scrolls; content runs under both bars; every left edge at 16px. A page never draws its own title or back button |
 | Phone list | `<PhoneGroup label>` with `<PhoneListRow>`, `<PhoneNavRow>` or `<PhoneStatusRow>`; shared desktop rows get the same card from `PG_LIST` / `SETTINGS_ROWS` | One card per group. Mark, text and trailing value each keep a column; separators start at the text (`data-rule`, or `--rule-x` on a hand-made row) and run to the right edge. Only a row that opens something ends in `<PhoneChevron>` |
 | Phone row text | Title first, up to two lines; then what happened, then where | Never a path before the title, a text bullet, or a state its group label already says |
-| Phone tab bar | `<PhoneTabBar>` | Every icon has a caption, and its count sits on the icon's corner. The bars are translucent, and solid without `backdrop-filter` or with reduced transparency. Tapping a tab plays its icon's one short action (`tab-motion.ts`); nothing else sets it off |
+| Phone tab bar | `<PhoneTabBar>` | Every icon has a caption, its count sits on the icon's corner, and its dot sits beside the icon, inside the selected pill. The bars are translucent, and solid without `backdrop-filter` or with reduced transparency. Tapping a tab plays its icon's one short action (`tab-motion.ts`); nothing else sets it off |
 | Phone bulk action | A quiet button in the title's `trailing`, 44px high | Asks with `<ConfirmInline>` when it cannot be undone |
 
 ## Loading: one look for every region that shows bridge data

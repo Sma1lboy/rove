@@ -345,7 +345,9 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
               {tab.count ? (
                 <CountBadge count={tab.count} onIcon />
               ) : (
-                tab.dot && <span className="absolute -top-0.5 -right-0.5 size-2 rounded-full bg-primary" />
+                tab.dot && (
+                  <span className="absolute top-0 left-[calc(100%+2px)] size-2 rounded-full bg-primary" data-tab-dot />
+                )
               )}
             </span>
           </span>
