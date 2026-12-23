@@ -5,13 +5,13 @@ import {
   chmodSync,
   closeSync,
   fstatSync,
-  lstatSync,
   openSync,
   readSync,
   realpathSync,
   writeFileSync,
 } from "node:fs"
-import { basename, dirname, isAbsolute, join, relative, sep } from "node:path"
+import { dirname, isAbsolute, join, relative, sep } from "node:path"
+import { isMissing, realFile } from "./daemon/infra/real-file.ts"
 import { type Replaced, closeRoom, namesGit, openRoom, placeNew, replaceFile } from "./daemon/infra/replace-file.ts"
 
 export const TEXT_FILE_MAX_BYTES = 4 * 1024 * 1024
@@ -31,22 +31,13 @@ export class TextFileError extends Error {
   }
 }
 
-const isMissing = (err: unknown): boolean => {
-  const code = (err as NodeJS.ErrnoException).code
-  return code === "ENOENT" || code === "ENOTDIR"
-}
 const revOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex")
 
 function follow(asked: string, shown: string): string {
   try {
-    return realpathSync(asked)
-  } catch (err) {
-    if (!isMissing(err)) throw err
-  }
-  if (lstatSync(asked, { throwIfNoEntry: false })?.isSymbolicLink())
-    throw new TextFileError("BAD_ARGS", `${shown} is a link to nothing`)
-  try {
-    return join(realpathSync(dirname(asked)), basename(asked))
+    const { path, found } = realFile(asked)
+    if (found === "dead-link") throw new TextFileError("BAD_ARGS", `${shown} is a link to nothing`)
+    return path
   } catch (err) {
     if (isMissing(err)) throw new TextFileError("NOT_FOUND", `the folder of ${shown} does not exist`)
     throw err
@@ -130,8 +121,8 @@ function writable(path: string): boolean {
   try {
     accessSync(path, constants.W_OK)
     return true
-  } catch {
-    return false
+  } catch (err) {
+    return isMissing(err)
   }
 }
 
