@@ -326,7 +326,7 @@ describe("where a caller may send files from", () => {
 
   it("holds prompt files to the worktree of the session they go to", async () => {
     setInbound("terminals", false)
-    for (const verb of ["send", "dispatch"]) {
+    for (const verb of ["dispatch", "send"]) {
       for (const path of around()) {
         const params = { "task-id": HERE, "prompt-file": path }
         expect(await mcp("standard", verb, params), `${verb} ${path}`).toContain("MCP_FORBIDDEN")

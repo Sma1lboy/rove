@@ -51,7 +51,8 @@ async function readWorktree<T>(
   })
   const params: ApiParams = { "task-id": there.taskId, ...Object.fromEntries(given) }
   const limit = ctx.caller.insideWorktree
-  const limited = limit !== undefined && ctx.args.files().length > 0 ? { ...params, [INSIDE_WORKTREE]: limit } : params
+  const limited =
+    limit !== undefined && ctx.args.files(true).length > 0 ? { ...params, [INSIDE_WORKTREE]: limit } : params
   const envelope = await forwardVerb(requireMachine(there.machine), verb, limited)
   if (!envelope.ok) {
     const { message, code, ...data } = envelope.error

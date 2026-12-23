@@ -131,6 +131,7 @@ export const REPORT_VERB: VerbSpec = {
     {
       name: "json",
       type: "string",
+      file: "sent",
       placeholder: "PATH",
       description:
         "Read {delivery, outcome, summary, evidence?, next?} as JSON from this file (`-` = stdin) instead of the flags.",

@@ -79,6 +79,7 @@ export const F = {
   promptFile: (): FlagSpec => ({
     name: "prompt-file",
     type: "string",
+    file: "sent",
     placeholder: "PATH",
     description:
       "Read the prompt from this file instead of --prompt (`-` = stdin). Use it whenever the text has backticks, $vars, or quotes you don't want the shell to touch. Exactly one of --prompt / --prompt-file.",
@@ -86,6 +87,8 @@ export const F = {
 }
 
 export const REPEAT_SEP = "\u0000"
+
+export const WEB_URL = /^https?:\/\//i
 
 function setFlag(flags: Map<string, string>, key: string, value: string, repeatable: ReadonlySet<string>): void {
   const prev = flags.get(key)
@@ -256,13 +259,17 @@ export class VerbArgs {
     return v && v.length > 0 ? v : undefined
   }
 
-  files(): string[] {
+  files(from: true | "sent"): string[] {
     return this.verb.flags.flatMap((f) => {
-      if (!f.file) return []
-      if (f.repeatable) return this.list(f.name)
+      if (f.file !== from && !(from === "sent" && f.file === "sent-or-url")) return []
       const value = this.str(f.name)
-      return value === undefined ? [] : [value]
+      const values = f.repeatable ? this.list(f.name) : value === undefined ? [] : [value]
+      return f.file === "sent-or-url" ? values.filter((v) => !WEB_URL.test(v)) : values
     })
+  }
+
+  targetTask(): string | undefined {
+    return this.verb.flags.some((f) => f.name === "task-id") ? this.str("task-id") : undefined
   }
 
   present(name: string): boolean {

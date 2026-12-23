@@ -16,6 +16,7 @@ import {
 } from "@sma1lboy/rove-core/bots/store.ts"
 import { findClaudeBinary } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/binary.ts"
 import { engineEntry, headlessEngineIds } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
@@ -27,6 +28,7 @@ import {
   requirementChecks,
 } from "../../runtime/bot-package.ts"
 import { ownSession } from "../../runtime/dispatcher.ts"
+import { WEB_URL } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
 import { daemonOf, lookFlag } from "../handler-helpers.ts"
 
@@ -43,7 +45,7 @@ const PROMPT_MAX = 8000
 
 export const botDeps = {
   async read(src: string): Promise<string> {
-    if (!/^https?:\/\//i.test(src)) return readFileSync(resolve(src), "utf8")
+    if (!WEB_URL.test(src)) return readFileSync(resolve(expandTilde(src)), "utf8")
     if (!/^https:\/\//i.test(src)) throw new Error("a bot package is fetched over https only")
     const res = await fetch(src, { signal: AbortSignal.timeout(15_000) })
     if (!res.ok) throw new Error(`${src} answered ${res.status}`)
@@ -373,6 +375,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
       {
         name: "soul-file",
         type: "string",
+        file: "sent",
         placeholder: "PATH",
         description:
           "The bot's whole SOUL.md, from a file you wrote (who it is, what it is for, how it talks, what it never does), in place of --prompt. The first message then has the bot read it and say what it will do, instead of asking what it is for.",
@@ -387,6 +390,7 @@ export const BOT_VERBS: readonly VerbSpec[] = [
       {
         name: "from",
         type: "string",
+        file: "sent-or-url",
         placeholder: "URL|PATH",
         description:
           "A bot package to install: JSON `{ name, id?, prompt?, soul?, look?, routines?, requires? }` (other keys are ignored) over https or from a file. `soul` is the whole SOUL.md and wins over `prompt`. --name, --id, --prompt, --soul-file and --look override what it says.",

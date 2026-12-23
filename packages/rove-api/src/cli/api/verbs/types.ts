@@ -55,7 +55,7 @@ export interface FlagSpec {
   readonly default?: string
   readonly placeholder?: string
   readonly repeatable?: true
-  readonly file?: true
+  readonly file?: true | "sent" | "sent-or-url"
 }
 
 export interface ApiCaller {
