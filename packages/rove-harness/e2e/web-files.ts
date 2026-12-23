@@ -114,7 +114,7 @@ async function walk(phone: boolean, url: string, task: string, outside: string):
   await page.goto(url)
   const row = page.locator(phone ? `[data-row='${task}']` : `[data-rail-body] [data-row='${task}']`)
   await row.filter({ visible: true }).first().click()
-  await files()
+  await field.waitFor()
 
   await step("search", async () => {
     await shot("files")
