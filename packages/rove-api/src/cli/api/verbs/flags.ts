@@ -199,6 +199,7 @@ export function validateAgainstSpec(verb: VerbSpec, flags: Flags): void {
   for (const f of verb.flags) {
     const satisfied =
       flags.get(f.name) ||
+      (f.emptyOk && flags.has(f.name)) ||
       (f.name === "prompt" && flags.get("prompt-file")) ||
       (verb.name === "add" &&
         f.name === "repo" &&
@@ -270,6 +271,11 @@ export class VerbArgs {
 
   targetTask(): string | undefined {
     return this.verb.flags.some((f) => f.name === "task-id") ? this.str("task-id") : undefined
+  }
+
+  raw(name: string): string | undefined {
+    this.spec(name)
+    return this.flags.get(name)
   }
 
   present(name: string): boolean {

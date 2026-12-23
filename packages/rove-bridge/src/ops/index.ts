@@ -9,6 +9,7 @@ import { connectorOps } from "./connectors.ts"
 import { docOps } from "./files/docs.ts"
 import { filesOps } from "./files/files.ts"
 import { linkOps } from "./files/links.ts"
+import { textOps } from "./files/text.ts"
 import { githubAuthOps } from "./git/github-auth.ts"
 import { githubOps } from "./git/github.ts"
 import { PR_CHECKS_OPS } from "./git/pr-checks.ts"
@@ -61,6 +62,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   TERMINAL_OPS,
   filesOps,
   docOps,
+  textOps,
   GATE_OPS,
   pagesOps,
   settingsOps,

@@ -57,3 +57,12 @@ it("refuses a mixed host batch and never forwards an implicit shell command", as
   })
   expect(forward).not.toHaveBeenCalled()
 })
+it("empties a file on the other machine, and never takes a forgotten --text for that", async () => {
+  forward.mockClear()
+  forward.mockResolvedValueOnce({ ok: true, result: { rev: "r2" } })
+  await run("worktree-write", "--task-id=a", "--path=a.ts", "--text=", "--base=r1")
+  expect(forward.mock.calls[0]?.[2]).toEqual({ "task-id": "remote-a", path: "a.ts", text: "", base: "r1" })
+  await expect(run("worktree-write", "--task-id=a", "--path=a.ts", "--base=r1")).rejects.toMatchObject({
+    code: "MISSING_FLAG",
+  })
+})

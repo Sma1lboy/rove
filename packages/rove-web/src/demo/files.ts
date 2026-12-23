@@ -56,7 +56,7 @@ const notebook = JSON.stringify({
 
 const HOME = "/Users/sam"
 
-const TEXTS: Readonly<Record<string, string>> = {
+const TEXTS: Record<string, string> = {
   "src/charges/retry.ts": `import { db } from "../db"
 
 const DELAYS_MS = [1_000, 5_000, 30_000]
@@ -120,6 +120,18 @@ export function demoFile(op: string, args: Record<string, unknown>) {
   const part = bytes.subarray(offset, offset + (Number(args.length) || bytes.length))
   const base64 = btoa(String.fromCharCode(...part))
   return { mime: "text/plain", size: bytes.length, offset, version: "1", base64 }
+}
+
+export function demoTextFile(op: string, args: Args) {
+  const path = String(args.path)
+  const disk = (text: string) => ({ text, rev: `v${text.length}-${text.slice(-24)}` })
+  if (op === "files.save") {
+    TEXTS[path] = String(args.text)
+    return { rev: disk(String(args.text)).rev }
+  }
+  const text = TEXTS[path]
+  const file = text === undefined ? null : disk(text)
+  return { path: `/work/payments-api/${path}`, file: file && file.rev === args.known ? "unchanged" : file }
 }
 
 export function demoFind(args: Args, files: readonly string[]) {

@@ -125,7 +125,12 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     let live = true
     const req =
       cacheId === view.taskId
-        ? requestRemembered<unknown>(c, "diff.file", params, nonce === 0 ? { freshMs: DIFF_FRESH_MS } : undefined)
+        ? requestRemembered<unknown>(
+            c,
+            "diff.file",
+            params,
+            nonce === 0 && !file ? { freshMs: DIFF_FRESH_MS } : undefined,
+          )
         : c.request<unknown>("diff.file", params).then((data) => remember(c, "diff.file", cached, data))
     req
       .then((data) => (file ? readableSource(c, view, data) : data))

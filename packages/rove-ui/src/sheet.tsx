@@ -48,6 +48,8 @@ export function Sheet(props: {
     const before = document.activeElement
     if (!panel.current?.contains(before)) panel.current?.focus()
     return () => {
+      const now = document.activeElement
+      if (now && now !== document.body && !panel.current?.contains(now)) return
       if (restoreFocus.current?.current !== false && before instanceof HTMLElement && before.isConnected) before.focus()
     }
   }, [])

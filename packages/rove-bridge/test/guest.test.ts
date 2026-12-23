@@ -103,6 +103,8 @@ describe("guest links", () => {
       "diff.files",
       "files.search",
       "files.searchStop",
+      "files.text",
+      "files.save",
     ]) {
       expect((await guest.request(op, { taskId: "t1" })).error?.code).toBe("FORBIDDEN")
     }

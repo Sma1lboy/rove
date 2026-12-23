@@ -91,6 +91,7 @@ worktree-files      --task-id(REQ) --dir
 worktree-file       --task-id(REQ) --path(REQ)
 worktree-file-part  --task-id(REQ) --path(REQ) --offset --length
 worktree-search     --task-id(REQ) --query(REQ) --match-case --whole-word --regex --dir
+worktree-text       --task-id(REQ) --path(REQ) --known
 worktree-diff       --task-id(REQ)
 worktree-diff-file  --task-id(REQ) --path(REQ) --scope{branch|working|task|turn}(REQ)
                     --turn --base --ignore-whitespace
@@ -294,6 +295,7 @@ clear the shared active task.
 
 <!-- generated:begin create,edit,lifecycle -->
 ```text
+worktree-write    --task-id(REQ) --path(REQ) --text(REQ) --base
 publish           --task-id(REQ) --remote
 pr-attach         --url(REQ) --task-id
 add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on

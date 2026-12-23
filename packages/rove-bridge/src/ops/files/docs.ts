@@ -1,18 +1,12 @@
 import type { DocNotice } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
-import { TEXT_FILE_MAX_BYTES } from "@sma1lboy/rove-daemon/text-file.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { optText, tabId, taskId, text } from "../args.ts"
 import { runTabSend } from "../session/terminal.ts"
 import type { Args, BridgeApi, OpContext, OpSpec, OpTable } from "../types.ts"
+import { textBody } from "./text.ts"
 
 const NAME_MAX = 200
 const PATH_MAX = 4096
-
-function body(args: Args): string {
-  if (typeof args.text !== "string") throw new BridgeError("BAD_ARGS", "text must be a string")
-  if (args.text.length > TEXT_FILE_MAX_BYTES) throw new BridgeError("TOO_LARGE", "a document is at most 4 MB")
-  return args.text
-}
 
 async function daemon<T>(api: BridgeApi, name: Parameters<BridgeApi["rpc"]>[0], payload: Record<string, unknown>) {
   try {
@@ -77,11 +71,11 @@ export const docOps: OpTable = {
   }),
   "doc.write": op("doc.write", "write", "save when the file on disk still has the base hash", (args) => {
     const base = optText(args, "base", 64)
-    return { ...named(args), text: body(args), ...(base ? { base } : {}) }
+    return { ...named(args), text: textBody(args), ...(base ? { base } : {}) }
   }),
   "doc.create": op("doc.create", "write", "add a document, never over an existing one", (args) => ({
     ...named(args),
-    text: args.text === undefined ? "" : body(args),
+    text: args.text === undefined ? "" : textBody(args),
   })),
   "doc.rename": op("doc.rename", "write", "rename a document, never over an existing one", (args) => ({
     ...named(args),

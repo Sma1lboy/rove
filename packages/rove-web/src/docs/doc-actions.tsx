@@ -79,7 +79,12 @@ export function removeDoc(model: AppModel, task: TaskRow, name: string, changed:
   }, failed)
 }
 
-export async function addToMessage(model: AppModel, task: TaskRow, text: string, inline: boolean): Promise<boolean> {
+export async function addToMessage(
+  model: AppModel,
+  task: Pick<TaskRow, "id">,
+  text: string,
+  inline: boolean,
+): Promise<boolean> {
   const added = await deliverToSession(model, task.id, { text, inline })
   if (!added) toast(t("docs.noInput"), "error")
   else if (isNarrow()) toast(t("docs.quoted"))
