@@ -13,6 +13,7 @@ export interface BridgeArgs {
   readonly tls: boolean
   readonly cloudflare: CloudflareAccess | null
   readonly relayServer: string | null
+  readonly frameAncestors: readonly string[]
   readonly rotateToken: boolean
   readonly rotateRelay: boolean
   readonly relayShellDir: string | null
@@ -34,6 +35,7 @@ export interface BridgeConfig {
   readonly cfAud?: string
   readonly publicHost?: string
   readonly relayServer?: string
+  readonly frameAncestors?: unknown
 }
 
 export interface TailscaleInfo {
@@ -48,6 +50,7 @@ export const DEFAULT_RELAY_SERVER = "https://relay.sma1lboy.me"
 const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <addr>]... [--port <n>]
                   [--public-host <name>] [--cf-team <team>] [--cf-aud <aud>]
                   [--relay-server <url>] [--rotate-relay] [--relay-shell <dir>]
+                  [--frame-ancestors <origin>]...
                   [--rotate-token] [--no-qr] [--device <name>]
                   [--list-devices] [--revoke-device <name>] [--setup]
                   [--set-password] [--clear-password] [--unlock]
@@ -67,6 +70,11 @@ const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <
                        The bearer token still applies.
   --rotate-relay       mint a new relay pairing code, unpairing every relay browser
   --relay-shell <dir>  write the files the relay Worker serves, then exit
+  --frame-ancestors <origin>
+                       \`rove --web\` only: let pages on this https origin show Rove in an iframe
+                       (repeatable; none by default). Rove runs commands, so list only an origin
+                       you trust and where nobody else can publish: on a shared domain,
+                       anyone's page there can embed it.
   --port <n>           TCP port (default ${DEFAULT_BRIDGE_PORT})
   --rotate-token       mint a new pairing token, revoking every paired phone
   --no-qr              print the pairing URL without a QR code
@@ -87,7 +95,8 @@ const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <
   --unlock             lift a password-login lockout, then exit
 
   --cf-team, --cf-aud, --public-host and --relay-server may also live in
-  <ROVE_HOME>/.rove/bridge/config.json as cfTeam, cfAud, publicHost, relayServer.
+  <ROVE_HOME>/.rove/bridge/config.json as cfTeam, cfAud, publicHost, relayServer;
+  --frame-ancestors as frameAncestors, an array, which the flag replaces.
   \`auth\` there picks how a browser signs in to \`rove --web\`: "open" (this
   computer's own browser needs nothing; a plain local run's default), "password"
   (the default once --set-password ran) or "token" (the printed link only).`
@@ -117,6 +126,20 @@ export function relayOriginOf(raw: string): string {
   return url.origin
 }
 
+const FRAME_ORIGIN = /^(https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?$/
+
+function frameAncestorsOf(raw: unknown, from: string): readonly string[] {
+  if (raw === undefined) return []
+  if (!Array.isArray(raw)) throw new Error(`${from} must be an array of origins, got ${JSON.stringify(raw)}`)
+  for (const origin of raw) {
+    if (typeof origin === "string" && FRAME_ORIGIN.test(origin) && URL.parse(origin)?.origin === origin) continue
+    throw new Error(
+      `${from} takes exact origins like https://app.example.com (lowercase; no wildcard, path, sign-in or default port; http:// only for localhost or 127.0.0.1), got ${JSON.stringify(origin)}`,
+    )
+  }
+  return [...new Set<string>(raw)]
+}
+
 interface ScannedArgs {
   readonly hosts: string[]
   readonly preset: Preset
@@ -125,6 +148,7 @@ interface ScannedArgs {
   readonly cfTeam: string | undefined
   readonly cfAud: string | undefined
   readonly relayServer: string | undefined
+  readonly frameAncestors: readonly string[]
   readonly rotateToken: boolean
   readonly rotateRelay: boolean
   readonly relayShellDir: string | null
@@ -141,6 +165,7 @@ function scanBridgeFlags(argv: readonly string[], config: BridgeConfig): Scanned
   let cfTeam = config.cfTeam
   let cfAud = config.cfAud
   let relayServer = config.relayServer
+  const frameAncestors: string[] = []
   let rotateToken = false
   let rotateRelay = false
   let relayShellDir: string | null = null
@@ -169,6 +194,7 @@ function scanBridgeFlags(argv: readonly string[], config: BridgeConfig): Scanned
     else if (arg === "--cf-team") cfTeam = value()
     else if (arg === "--cf-aud") cfAud = value()
     else if (arg === "--relay-server") relayServer = value()
+    else if (arg === "--frame-ancestors") frameAncestors.push(value())
     else if (arg === "--rotate-relay") rotateRelay = true
     else if (arg === "--relay-shell") {
       relayShellDir = value()
@@ -197,6 +223,9 @@ function scanBridgeFlags(argv: readonly string[], config: BridgeConfig): Scanned
     cfTeam,
     cfAud,
     relayServer,
+    frameAncestors: frameAncestors.length
+      ? frameAncestorsOf(frameAncestors, "--frame-ancestors")
+      : frameAncestorsOf(config.frameAncestors, "frameAncestors in bridge/config.json"),
     rotateToken,
     rotateRelay,
     relayShellDir,
@@ -216,6 +245,7 @@ function resolveBridgePreset(scanned: ScannedArgs, config: BridgeConfig, tailsca
     throw new Error("--host cannot be combined with --preset; the preset picks the address")
   const base = {
     port: scanned.port,
+    frameAncestors: scanned.frameAncestors,
     rotateToken: scanned.rotateToken,
     rotateRelay: scanned.rotateRelay,
     relayShellDir: scanned.relayShellDir,

@@ -17,9 +17,10 @@ const BASE_HEADERS: Readonly<Record<string, string>> = {
   "Referrer-Policy": "no-referrer",
 }
 
-const csp = (relay?: string): string => {
+const csp = (relay?: string, ancestors: readonly string[] = []): string => {
   const connect = relay ? `'self' ${relay} ${relay.replace(/^http/, "ws")}` : "'self'"
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self' blob:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+  const embedders = ancestors.length ? `'self' ${ancestors.join(" ")}` : "'none'"
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self' blob:; frame-ancestors ${embedders}; base-uri 'none'; form-action 'none'`
 }
 
 const FRAME_CSP: Readonly<Record<string, string>> = {
@@ -250,7 +251,12 @@ function buildResponse(
   return new Response(req.method === "HEAD" ? null : (body as BodyInit), { headers })
 }
 
-export async function serveWebFile(web: WebRoot, req: Request, relay?: string): Promise<Response | null> {
+export async function serveWebFile(
+  web: WebRoot,
+  req: Request,
+  relay?: string,
+  ancestors?: readonly string[],
+): Promise<Response | null> {
   if (req.method !== "GET" && req.method !== "HEAD") return null
   const startMs = performance.now()
   const root = resolve(web.root)
@@ -271,7 +277,7 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
       return buildResponse(
         req,
         touchAsset(target, cached),
-        { ...BASE_HEADERS, "Content-Security-Policy": csp(relay) },
+        { ...BASE_HEADERS, "Content-Security-Policy": csp(relay, ancestors) },
         "public, max-age=31536000, immutable",
         true,
         startMs,
@@ -296,7 +302,7 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
       ? BASE_HEADERS
       : {
           ...BASE_HEADERS,
-          "Content-Security-Policy": (isFile && FRAME_CSP[pathname]) || csp(relay),
+          "Content-Security-Policy": (isFile && FRAME_CSP[pathname]) || csp(relay, ancestors),
         }
 
   const cached = assets.get(path)

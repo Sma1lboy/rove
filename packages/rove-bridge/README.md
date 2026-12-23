@@ -124,6 +124,7 @@ curl -s -o /dev/null -w '%{http_code}\n' https://rove.example.com/
 | `--port <n>` | TCP port, default 7878. |
 | `--public-host <name>` | Hostname the phone dials over `wss://`. |
 | `--cf-team <team>` / `--cf-aud <tag>` | Cloudflare Access team and application AUD. |
+| `--frame-ancestors <origin>` | `rove --web` only: a site that may embed Rove in an iframe (repeatable; `frameAncestors` in `config.json`). See [`docs/WEB-SECURITY.md`](../../docs/WEB-SECURITY.md#embed-rove-in-another-page). |
 | `--rotate-token` | New token; every phone must pair again. |
 | `--no-qr` | Print the pairing URL without a QR code. |
 

@@ -100,3 +100,55 @@ describe("presets", () => {
     )
   })
 })
+
+describe("frame ancestors", () => {
+  const APP = "https://app.example.com"
+  const flags = (...origins: string[]) => origins.flatMap((origin) => ["--frame-ancestors", origin])
+
+  test("nobody may embed Rove by default; the config lists origins and the flag replaces them, under any preset", () => {
+    expect(parseBridgeArgs([]).frameAncestors).toEqual([])
+    const config = { frameAncestors: [APP] }
+    expect(parseBridgeArgs([], { config }).frameAncestors).toEqual([APP])
+    expect(parseBridgeArgs(["--preset", "tailscale"], { config, tailscale: TS }).frameAncestors).toEqual([APP])
+    const local = ["http://localhost:4100", "http://127.0.0.1:4100", "https://a.example.com:8443"]
+    expect(parseBridgeArgs(flags(...local, ...local), { config }).frameAncestors).toEqual(local)
+  })
+
+  test.each([
+    "*",
+    "https://*",
+    "https://*.example.com",
+    "https:",
+    "https://",
+    "app.example.com",
+    "http://app.example.com",
+    "http://localhost.example.com:4100",
+    "https://app.example.com/",
+    "https://app.example.com/path",
+    "https://app.example.com?q",
+    "https://app.example.com#f",
+    "https://user:pw@app.example.com",
+    "https://app.example.com:443",
+    "https://app.example.com:99999",
+    "https://App.example.com",
+    "https://app.example.com https://b.example.com",
+    " https://app.example.com",
+    "https://app.example.com\n",
+    "https://app.example.com;script-src",
+    "https://app.example.com,https://b.example.com",
+    "https://app'.example.com",
+    'https://app".example.com',
+    "'self'",
+    "null",
+    "",
+  ])("refuses %j from the flag and the config, naming it", (bad) => {
+    const named = `got ${JSON.stringify(bad)}`
+    expect(() => parseBridgeArgs(flags(APP, bad))).toThrow(named)
+    expect(() => parseBridgeArgs([], { config: { frameAncestors: [APP, bad] } })).toThrow(named)
+  })
+
+  test("refuses a config value that is not a list of strings", () => {
+    for (const frameAncestors of [APP, null, {}, [null], [[APP]]])
+      expect(() => parseBridgeArgs([], { config: { frameAncestors } })).toThrow("frameAncestors in bridge/config.json")
+  })
+})
