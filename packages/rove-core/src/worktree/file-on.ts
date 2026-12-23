@@ -15,8 +15,7 @@ export const ENTER_FOLDER = [
   "d=$d/..; done",
 ].join("; ")
 
-const statOpen = (gnu: string, bsd: string) =>
-  `stat -c "${gnu}" - <&3 2>/dev/null || stat -L -c "${gnu}" /dev/fd/3 2>/dev/null || stat -f "${bsd}" <&3`
+const statOpen = (gnu: string, bsd: string) => `stat -L -c "${gnu}" /dev/fd/3 2>/dev/null || stat -f "${bsd}" <&3`
 const OPEN_INSIDE = [
   "root=$5; dir=$6; f=./$7",
   ENTER_FOLDER,
@@ -31,7 +30,7 @@ const OPEN_INSIDE = [
   `s=$(${statOpen("%s %.Y %i", "%z %Fm %i")}) || exit 6`,
   'echo "$s"',
   '[ -n "$4" ] && [ "${s%% *}" -gt "$4" ] && exit 0',
-  'tail -c "+$2" <&3 | head -c "$3" | base64',
+  'dd bs=65536 skip="$((($2 - 1) / 65536))" <&3 2>/dev/null | tail -c "+$((($2 - 1) % 65536 + 1))" | head -c "$3" | base64',
 ].join("; ")
 
 const READ_PART = [

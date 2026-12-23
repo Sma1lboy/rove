@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process"
+import { randomBytes } from "node:crypto"
 import {
   chmodSync,
   fstatSync,
@@ -76,6 +77,22 @@ describe.skipIf(process.platform === "win32")("reading a file held to its folder
     for (const name of ["a.md", "ends\n", "-"]) expect(await read(exec, join(root, "docs", name)), name).toBe("inside")
     for (const path of [join(base, "secret.md"), join(meta, "config"), join(meta, "hooks", "x")])
       expect(await read(exec, path), path).toBe("OUTSIDE")
+  })
+
+  it("reads any part of a file over a shell", async () => {
+    const all = randomBytes(140_000)
+    const file = join(root, "docs", "big")
+    writeFileSync(file, all)
+    for (const [offset, length] of [
+      [0, 10],
+      [65_535, 2],
+      [65_536, 1],
+      [65_537, 70_000],
+      [139_990, 50],
+    ] as const) {
+      const { bytes } = await readInside(overShell, root, file, "it", { offset, length })
+      expect(bytes.equals(all.subarray(offset, offset + length)), `${offset}+${length}`).toBe(true)
+    }
   })
 
   it.each([
