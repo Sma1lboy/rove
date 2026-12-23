@@ -62,9 +62,9 @@ export interface Bridge {
   readonly proc: ChildProcess
 }
 
-export async function startBridge(home: Home, port?: number): Promise<Bridge> {
+export async function startBridge(home: Home, port?: number, relay?: string): Promise<Bridge> {
   port ??= await freePort()
-  const proc = spawn("bun", ["--conditions=browser", join(home.roveDir, "src/cli/rove.ts"), "--web", "--port", String(port), "--no-qr"], {
+  const proc = spawn("bun", ["--conditions=browser", join(home.roveDir, "src/cli/rove.ts"), "--web", "--port", String(port), "--no-qr", ...(relay ? ["--preset", "relay", "--relay-server", relay] : [])], {
     cwd: home.root,
     env: home.env,
     stdio: ["ignore", "pipe", "pipe"],
@@ -73,7 +73,7 @@ export async function startBridge(home: Home, port?: number): Promise<Bridge> {
   const url = await new Promise<string>((resolve, reject) => {
     const read = (chunk: Buffer) => {
       seen += chunk.toString()
-      const link = /^open: (\S+)/m.exec(seen)?.[1]
+      const link = (relay ? /^(\S+\/#code=\S+)\s/m : /^open: (\S+)/m).exec(seen)?.[1]
       if (link) resolve(link)
     }
     proc.stdout!.on("data", read)

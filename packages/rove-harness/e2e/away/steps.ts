@@ -8,6 +8,7 @@ export interface Scenario {
   readonly viewport: Viewport
   readonly engine: Engine
   readonly ci: boolean
+  readonly relay?: boolean
   readonly body: (run: Run) => Promise<void>
 }
 

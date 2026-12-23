@@ -2,6 +2,7 @@ import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
 import { machineErrorText } from "./machines/machine-error.ts"
 import { forgetToken } from "./relay/auth.ts"
 import { openBridgeSocket, relayed } from "./relay/relay-transport.ts"
+import { dropSilentTunnel, watchTunnel } from "./relay/silent-tunnel.ts"
 import { type Store, createStore } from "./store.ts"
 import { dropSend, logged, onceKey, recordSend } from "./unsent/log.ts"
 
@@ -113,6 +114,7 @@ export class BridgeClient {
   ) {}
 
   start(): void {
+    if (relayed) watchTunnel()
     this.connect()
     const wake = () => this.wake()
     document.addEventListener("visibilitychange", wake)
@@ -215,7 +217,10 @@ export class BridgeClient {
 
   private armDeadline(ws: WebSocket, ms: number): void {
     this.clearDeadline()
-    this.deadline = window.setTimeout(() => this.lost(ws), ms)
+    this.deadline = window.setTimeout(() => {
+      if (relayed) dropSilentTunnel()
+      this.lost(ws)
+    }, ms)
   }
 
   private clearDeadline(): void {
