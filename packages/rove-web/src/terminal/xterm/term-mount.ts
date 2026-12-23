@@ -84,7 +84,7 @@ function claimStreamOwnership(client: BridgeClient, expected: string) {
   }
 }
 
-function createPaintGate(term: Terminal, el: HTMLElement, onPainted?: () => void): (drawn: boolean) => void {
+function createPaintGate(term: Terminal, el: HTMLElement, onPainted: () => void): (drawn: boolean) => void {
   let paintedOnce = false
   let awaitingInk: { dispose(): void } | null = null
   const hasInk = () => {
@@ -108,8 +108,8 @@ function createPaintGate(term: Terminal, el: HTMLElement, onPainted?: () => void
     paintedOnce = true
     if (el.dataset) el.dataset.termPainted = "1"
     awaitingInk?.dispose()
-    if (drawn) requestAnimationFrame(() => onPainted?.())
-    else onPainted?.()
+    if (drawn) requestAnimationFrame(onPainted)
+    else onPainted()
   }
   return painted
 }
@@ -413,7 +413,9 @@ export function mountTerminal(o: MountOpts): TermHandle {
   const expected = streamKey(taskId, tabId, o.leafId)
   const ownership = claimStreamOwnership(client, expected)
   let disposed = false
-  const painted = createPaintGate(term, el, o.onPainted)
+  const painted = createPaintGate(term, el, () => {
+    if (!disposed) o.onPainted?.()
+  })
   const io = createXtermStream({
     o,
     expected,
