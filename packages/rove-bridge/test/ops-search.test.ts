@@ -142,7 +142,9 @@ describe("files.find", () => {
     answer([".env", "dist/secret.js"])
     expect(await whole).toEqual({ hits: [{ path: "docs/env.md" }, { path: ".env" }], total: 4 })
     expect(await only).toMatchObject({ hits: [{ path: "dist/secret.js" }] })
-    expect(await find({ query: "", recent: [".env"] })).toMatchObject({ hits: [{ path: ".env", recent: true }] })
+    expect(await find({ query: "", recent: [".env"], ignored: true })).toMatchObject({
+      hits: [{ path: ".env", recent: true }],
+    })
   })
 
   test("an older Rove on another machine that cannot list ignored files still finds the others", async () => {

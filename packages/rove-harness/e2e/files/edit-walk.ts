@@ -98,7 +98,7 @@ export async function editWalk({ page, phone, dir, outside, open, step, check, s
     await editor.getByText("// from the agent").waitFor({ state: "detached" })
   })
   await step("the find panel", async () => {
-    await open("long:3")
+    await open("long:1")
     await mode("Edit")
     await editor.getByText("value3 ").first().waitFor()
     if (phone) await tool("Find and replace")
