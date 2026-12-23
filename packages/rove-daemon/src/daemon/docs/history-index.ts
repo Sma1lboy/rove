@@ -8,6 +8,7 @@ import { writeTextAtomicSync } from "../infra/json-file.ts"
 export interface StoredVersion extends DocVersion {
   readonly began?: string
   readonly tries?: number
+  readonly told?: true
 }
 
 export interface DocStat {
@@ -170,8 +171,23 @@ export class HistoryFiles {
   }
 
   save(index: HistoryIndex): void {
+    this.saveJson(INDEX, index)
+  }
+
+  saveJson(name: string, value: unknown): void {
     this.ready(true)
-    writeTextAtomicSync(join(this.dir, INDEX), `${JSON.stringify(index)}\n`, 0o600)
+    writeTextAtomicSync(join(this.dir, name), `${JSON.stringify(value)}\n`, 0o600)
+  }
+
+  readJson(name: string): unknown {
+    const disk = this.ready(false) ? readTextFile(this.dir, name, INDEX_MAX_BYTES) : null
+    if (!disk) return null
+    try {
+      return JSON.parse(disk.text)
+    } catch (err) {
+      logDaemonInfo("doc-history", `${this.dir}/${name} does not parse: ${String(err)}`)
+      return null
+    }
   }
 
   keep(rev: string, text: string): void {

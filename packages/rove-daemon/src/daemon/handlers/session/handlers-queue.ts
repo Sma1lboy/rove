@@ -1,11 +1,13 @@
 import { ROVE_API_VERSION } from "@sma1lboy/rove-mod-sdk/contract"
 import { deliveryFooter } from "../../contracts/delivery-contracts.ts"
+import type { DocNotice } from "../../contracts/doc-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { noteSend } from "../../infra/sent-once.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import { type PromptQueue, type QueuedPrompt, UNSURE } from "../../stores/prompt-queue.ts"
 import { optionalBoolean, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
+import { docNotice } from "../work/handlers-docs.ts"
 
 function queueOf(ctx: DaemonHandlerContext): PromptQueue {
   if (!ctx.promptQueue) throw new Error("this daemon has no prompt queue")
@@ -32,6 +34,22 @@ export function heldBack(
   return null
 }
 
+function docNoteFor(
+  ctx: DaemonHandlerContext,
+  { taskId, tabId, text }: QueuedPrompt,
+  vendor?: string,
+): DocNotice | null {
+  const row = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId && tab.kind === "engine")
+  const engine = typeof row?.vendor === "string" ? row.vendor : vendor
+  if (text.trimStart().startsWith("/") || !ctx.runtime.wantsDocNote?.({ taskId, tabId, engine })) return null
+  try {
+    return docNotice({ taskId, tabId }, ctx)
+  } catch (err) {
+    logDaemonError("queue-doc-note", err)
+    return null
+  }
+}
+
 export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt): Promise<string | null> {
   const task = ctx.orch.getTask(item.taskId)
   if (!task || task.deletion || !task.worktreePath) return "task is gone"
@@ -39,6 +57,10 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
   if (blocked) return blocked
   let deliveryId: string | null = null
   let writing = false
+  let news: DocNotice | null = null
+  const giveBack = () => {
+    if (news?.text) docNotice({ taskId: item.taskId, tabId: item.tabId, giveBack: news.taken }, ctx)
+  }
   try {
     if (item.expectReport || (task.requireReport === true && !item.notice)) {
       const delivery = await ctx.deliveries.arm({
@@ -49,9 +71,9 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
       })
       deliveryId = delivery.id
     }
-    const text = deliveryId
-      ? `${item.text}\n\n${deliveryFooter(deliveryId, ctx.runtime.roveApiInvocation())}`
-      : item.text
+    news = docNoteFor(ctx, item, task.vendor)
+    const said = news?.text ? `${news.text}\n\n${item.text}` : item.text
+    const text = deliveryId ? `${said}\n\n${deliveryFooter(deliveryId, ctx.runtime.roveApiInvocation())}` : said
     writing = true
     const result = await ctx.runtime.deliverPromptToLiveEngineTabDetailed(
       {
@@ -66,6 +88,7 @@ export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt)
       text,
     )
     if (result.outcome !== "delivered") {
+      giveBack()
       if (deliveryId) await ctx.deliveries.cancel(deliveryId)
       return result.outcome
     }

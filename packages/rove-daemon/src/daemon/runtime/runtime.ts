@@ -198,6 +198,7 @@ export interface DaemonRuntimeAdapter {
     | { readonly outcome: "no-session" | "busy" | "awaiting-permission" }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
+  wantsDocNote?(target: { readonly taskId: string; readonly tabId: string; readonly engine?: string }): boolean
   buildCIPrompt(
     worktree: string,
     state: {

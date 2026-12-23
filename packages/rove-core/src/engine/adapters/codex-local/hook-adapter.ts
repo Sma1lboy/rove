@@ -1,7 +1,7 @@
 import { join } from "node:path"
 import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { vendorConfigHome } from "../../core/vendor-home.ts"
-import { type EngineSessionRef, sessionRefFromPayload } from "../../hooks/hook-adapter-base.ts"
+import { type EngineSessionRef, promptContext, sessionRefFromPayload } from "../../hooks/hook-adapter-base.ts"
 import { JsonHookAdapter } from "../../hooks/json-hook-adapter.ts"
 import type { HookEventSpec } from "../../hooks/json-hooks.ts"
 
@@ -28,6 +28,7 @@ export class CodexHookAdapter extends JsonHookAdapter {
   readonly vendor = "codex" as const
   readonly setupCommand = "/hooks"
   protected readonly eventMap = EVENT_MAP
+  readonly turnContext = promptContext
 
   globalSettingsPath(): string {
     return codexHooksPath()

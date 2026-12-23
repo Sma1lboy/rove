@@ -27,6 +27,19 @@ async function click(page: Page, label: string): Promise<void> {
     await page.getByText(label.slice(5), {exact:true}).first().click({button:"right",timeout: STEP_MS})
     return
   }
+  if (label.startsWith("note:")) {
+    await page.getByText(label.slice(5)).filter({ visible: true }).first().evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      getSelection()?.removeAllRanges()
+      getSelection()?.addRange(range)
+    })
+    await page.locator("[data-note-selection]").click({ timeout: STEP_MS })
+    const form = page.locator("[data-doc-note-form]").filter({ visible: true })
+    await form.locator("textarea").fill("Say who gets the page after the third failure.")
+    await form.getByRole("button", { name: "Add note" }).click({ timeout: STEP_MS })
+    return
+  }
   if (label.startsWith("pick:")) {
     const id = label.slice(5)
     await page.locator(`[data-pick="${id}"]`).click({ timeout: STEP_MS })

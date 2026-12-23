@@ -16,6 +16,7 @@ import {
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
 import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
+import { giveBackDocNote, takeDocNote } from "@sma1lboy/rove-core/engine/hooks/doc-note.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
   type ChatForkPlan,
@@ -231,13 +232,17 @@ async function sendDirect(a: Args, prompt: string, bot: boolean, { api, streams 
   if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
   const engine = text(a, "terminalEngine", 128)
   began()
+  const askDocs = (name: "doc.notice", payload: Record<string, unknown>) => api.rpc(name, payload)
+  const news = await takeDocNote(askDocs, { taskId: id, tabId: tab, engine }, prompt)
   let sent: boolean
   try {
-    sent = await terminal.submit(stream, prompt, engine)
+    sent = await terminal.submit(stream, news?.text ? `${news.text}\n\n${prompt}` : prompt, engine)
   } catch (err) {
     if (mayHaveLanded(err)) throw err
+    await giveBackDocNote(askDocs, news)
     return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
   }
+  if (!sent) await giveBackDocNote(askDocs, news)
   if (!sent) throw new BridgeError("NO_ENGINE_TAB", "the session ended before this message went in")
   return { delivered: true }
 }

@@ -20,7 +20,8 @@ export const CHAT_BAR_STATUS = "px-3"
 export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
 export const CHAT_JUMP_OVER = "relative h-0 flex-none"
 export const QUOTE_FLOAT =
-  "invisible fixed top-0 left-0 z-51 scale-[0.96] opacity-0 transition-[opacity,scale,visibility] duration-120 ease-in data-[side=bottom]:origin-top data-[side=top]:origin-bottom data-[open=true]:visible data-[open=true]:scale-100 data-[open=true]:opacity-100 data-[open=true]:ease-snap active:scale-97 motion-reduce:transition-none touch:min-h-11 touch:px-4 touch:text-body"
+  "invisible fixed top-0 left-0 z-51 flex gap-1 scale-[0.96] opacity-0 transition-[opacity,scale,visibility] duration-120 ease-in data-[side=bottom]:origin-top data-[side=top]:origin-bottom data-[open=true]:visible data-[open=true]:scale-100 data-[open=true]:opacity-100 data-[open=true]:ease-snap motion-reduce:transition-none"
+export const QUOTE_BUTTON = "active:scale-97 touch:min-h-11 touch:px-4 touch:text-body"
 export const CHAT_NOTE = "m-0 px-3 py-2 font-sans text-meta text-subtle-foreground"
 export const CHAT_TAIL =
   "m-0 whitespace-pre-wrap px-3 pb-3 font-mono text-meta leading-[1.45] text-muted-foreground wrap-anywhere"

@@ -27,6 +27,9 @@ export function sessionIdRefFromPayload(payload: Record<string, unknown>): Engin
   return sessionId ? { sessionId } : undefined
 }
 
+export const promptContext = (text: string): string =>
+  JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: text } })
+
 export interface EngineHookAdapter {
   readonly vendor: VendorId
   readonly setupCommand?: string
@@ -38,6 +41,7 @@ export interface EngineHookAdapter {
   ): EngineActivityDetail | undefined
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined
   isUnattendedSession?(env: NodeJS.ProcessEnv): boolean
+  turnContext?(text: string): string
   installActivityHooks(
     settingsFilePath: string,
     opts?: {

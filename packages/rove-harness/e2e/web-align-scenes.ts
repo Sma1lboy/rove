@@ -35,6 +35,8 @@ const ALL: readonly Scene[] = [
   { name: "doc-import", steps: ["Fix flaky refund webhook test", "Files", "Import a file"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "Import a file"] },
   { name: "doc-export", steps: ["Fix flaky refund webhook test", "Files", "menu:payment-retries.md", "Save a copy to…"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "menu:payment-retries.md", "Save a copy to…"] },
   { name: "doc-share", steps: ["Fix flaky refund webhook test", "Files", "menu:payment-retries.md", "Share…"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "menu:payment-retries.md", "Share…"] },
+  { name: "doc-notes", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "note:A failed charge is tried", "1 note", "note:Who owns a charge"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "note:A failed charge is tried", "1 note", "note:Who owns a charge"] },
+  { name: "doc-followers", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "2 following"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "2 following"] },
   { name: "session-overlap", steps: ["Fix flaky refund webhook test", "Diff"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Diff"] },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "bot-file-draft", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },

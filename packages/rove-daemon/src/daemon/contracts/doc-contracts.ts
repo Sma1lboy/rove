@@ -55,6 +55,7 @@ export interface DocVersions {
 export interface ListedHistory {
   readonly name: string
   readonly deleted: boolean
+  readonly was?: readonly string[]
   readonly latest: DocVersion
   readonly text: number | null
 }
@@ -90,4 +91,30 @@ export interface DocSharePreview {
   readonly missing: readonly string[]
   readonly server: string | null
   readonly page: DocSharedPage | null
+}
+
+export type DocFollowWhy = "quoted" | "notes" | "edited"
+
+export interface DocFollower {
+  readonly why: DocFollowWhy
+  readonly on: boolean
+  readonly behind: boolean
+}
+
+export interface DocSession {
+  readonly taskId: string
+  readonly tabId: string
+  readonly title: string
+  readonly tab: string | null
+  readonly follow: DocFollower | null
+}
+
+export interface DocSpan {
+  readonly from: number | null
+  readonly to: number
+}
+
+export interface DocNotice {
+  readonly text: string | null
+  readonly taken: readonly { readonly name: string; readonly spans: readonly DocSpan[] }[]
 }

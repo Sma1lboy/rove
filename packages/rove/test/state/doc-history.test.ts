@@ -156,6 +156,7 @@ describe("DocHistory", () => {
     giveUp()
     expect(told("c.md")).toEqual(["renamed unknown", "renamed unknown", "created person"])
     expect(codeOf(() => history.versions("a.md"))).toBe("DOC_NOT_FOUND")
+    expect(history.list()).toMatchObject([{ name: "c.md", was: ["a.md", "b.md"] }])
     clock += 60_000
     rmSync(file("c.md"))
     byPerson("c.md")

@@ -1,69 +1,13 @@
-import { mkdir, mkdtemp, readFile, readdir, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { join, resolve } from "node:path"
-import { type Browser, type BrowserContext, type Page, chromium } from "@playwright/test"
-import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
-import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
-import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
+import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import type { BrowserContext, Page } from "@playwright/test"
+import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, onDisk, open, pick, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
+import { api } from "./tour/seed.ts"
 
-const REPO = resolve(import.meta.dirname, "../../..")
-const SHOTS = process.env.ROVE_DOCS_SHOTS
-const failures: string[] = []
-const check = (what: string, ok: boolean, detail: unknown = "") => {
-  console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
-  if (!ok) failures.push(what)
-}
-
-const root = await mkdtemp(join(tmpdir(), PREFIX))
-await sweepStale(tmpdir(), console.log)
-claim(root)
-let home: Home | null = null
-let bridge: Bridge | null = null
-let browser: Browser | null = null
-let dir = ""
-
-const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
-const until = async (ask: () => Promise<boolean>, ms = 8000): Promise<boolean> => {
-  for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(50)) if (await ask()) return true
-  return ask()
-}
-const shoot = async (page: Page, name: string) => {
-  if (!SHOTS) return
-  await mkdir(SHOTS, { recursive: true })
-  await page.screenshot({ path: join(SHOTS, `${name}.png`) })
-}
-
-async function visit(context: BrowserContext, taskId: string, phone = false): Promise<Page> {
-  const page = await context.newPage()
-  page.setDefaultTimeout(15_000)
-  page.on("pageerror", (err) => check(`no page error (${err.message.split("\n")[0]})`, false))
-  await page.addInitScript(
-    ([id]) => {
-      if (window !== window.top || localStorage.getItem("rove.web.panels")) return
-      localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [{ kind: "files" }], weights: {} } }))
-      localStorage.setItem("rove.web.panelOpen", "1")
-      localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "files" }))
-    },
-    [taskId],
-  )
-  await page.goto((bridge as Bridge).url)
-  await pick(page, taskId, phone)
-  return page
-}
-async function pick(page: Page, taskId: string, phone = false): Promise<void> {
-  const row = phone ? `[data-row='${taskId}']` : `[data-rail-body] [data-row='${taskId}']`
-  await page.locator(row).filter({ visible: true }).first().click()
-}
-
-const list = (page: Page) => page.locator("[data-docs]").filter({ visible: true })
-const open = (page: Page, name: string) => list(page).getByRole("button", { name }).click()
-const mode = (page: Page, name: "View" | "Edit") => page.getByRole("radio", { name, exact: true }).filter({ visible: true }).click()
-const text = (page: Page) => page.locator("[data-doc-text]").filter({ visible: true })
-const editor = (page: Page) => page.locator("[data-text-editor] .cm-content").filter({ visible: true })
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
 const act = (page: Page, name: string) => conflict(page).getByRole("button", { name, exact: true }).click()
 const typedIn = (taskId: string) =>
-  JSON.stringify(api(home as Home, ["read-output", "--task-id", taskId, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
+  JSON.stringify(api(home, ["read-output", "--task-id", taskId, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
 const quoted = (taskId: string, name: string) =>
   typedIn(taskId).split(`${name}:3>Shipthelimiterfirst.`).length - 1
 const topLine = (page: Page) =>
@@ -77,14 +21,7 @@ const end = async (page: Page) => {
   await page.keyboard.press("ControlOrMeta+End")
 }
 const quoteBlock = async (page: Page, words: string) => {
-  await text(page)
-    .locator("p", { hasText: words })
-    .evaluate((el) => {
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      getSelection()?.removeAllRanges()
-      getSelection()?.addRange(range)
-    })
+  await select(page, words)
   await page.locator("[data-quote-selection][data-open='true']").click()
 }
 
@@ -112,7 +49,7 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   const first = "# Plan\n\nShip the limiter first.\n\n先做限流，再改登录。"
   check("typing saves by itself, Chinese input included", await until(async () => (await onDisk("plan.md")) === first), await onDisk("plan.md"))
 
-  const two = await visit(await (browser as Browser).newContext({ viewport: { width: 1440, height: 900 } }), B)
+  const two = await visit(await browser.newContext({ viewport: { width: 1440, height: 900 } }), B)
   await open(two, "plan.md")
   await text(two).getByText("Ship the limiter first.").waitFor()
   check("a session in another worktree opens the same document", true)
@@ -276,44 +213,15 @@ async function large(context: BrowserContext, A: string): Promise<void> {
   }
 }
 
-try {
-  const roveDir = join(REPO, "packages/rove")
-  const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
-  home = await seedHome("full", root, roveDir, version)
-  const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
-  const idOf = (title: string) => tasks.find((t) => t.title === title)?.id as string
-  const [A, B] = [idOf("Fix login redirect loop"), idOf("Add rate limiting to /auth")]
-  dir = (api(home, ["doc-list", "--task-id", A]) as { dir: string }).dir
-  await mkdir(dir, { recursive: true })
-  bridge = await startBridge(home)
-  browser = await chromium.launch()
-  const wide = { viewport: { width: 1440, height: 900 } }
-  const steps: [string, () => Promise<void>][] = [
-    ["desktop", async () => desktop(await (browser as Browser).newContext(wide), A, B)],
-    ["phone", async () => phone(await (browser as Browser).newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }), A)],
-    ["narrow", async () => narrow(await (browser as Browser).newContext({ viewport: { width: 420, height: 844 } }), A)],
-    ["large", async () => large(await (browser as Browser).newContext(wide), A)],
-  ]
-  const only = process.argv[2]
-  for (const [name, run] of steps) {
-    if (only && name !== only) continue
-    try {
-      await run()
-    } catch (err) {
-      check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
-      for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`)
-    }
-    for (const context of browser.contexts()) await context.close()
-  }
-  const { dir: listed, docs } = api(home, ["doc-list", "--task-id", B]) as { dir: string; docs: { name: string }[] }
-  check("doc-list in another worktree names the same folder and documents", listed === dir && docs.length > 0)
-} finally {
-  await browser?.close()
-  if (bridge) await stopBridge(bridge)
-  if (home) stopHome(home)
-  await release(root, false)
-}
-if (failures.length) {
-  console.error(`\n${failures.length} failed:\n${failures.join("\n")}`)
-  process.exit(1)
-}
+await walk(
+  [
+    ["desktop", WIDE, desktop],
+    ["phone", PHONE, phone],
+    ["narrow", { viewport: { width: 420, height: 844 } }, narrow],
+    ["large", WIDE, large],
+  ],
+  (_A, B) => {
+    const { dir: listed, docs } = api(home, ["doc-list", "--task-id", B]) as { dir: string; docs: { name: string }[] }
+    check("doc-list in another worktree names the same folder and documents", listed === dir && docs.length > 0)
+  },
+)

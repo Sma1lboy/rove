@@ -1,5 +1,12 @@
 import { createTwoFilesPatch } from "diff"
-import type { DocChanges, DocExportPreview, DocSharePreview, DocVersion, DocVersions } from "rove-bridge/protocol"
+import type {
+  DocChanges,
+  DocExportPreview,
+  DocSession,
+  DocSharePreview,
+  DocVersion,
+  DocVersions,
+} from "rove-bridge/protocol"
 import type { DocList } from "../docs/doc-source.ts"
 
 const DIR = "/Users/demo/.rove/docs/payments-api"
@@ -46,6 +53,23 @@ const files = new Map([
     { text: "# Release checklist\n\n1. Run the webhook replay.\n2. Watch refunds for an hour.\n", minutes: 2900 },
   ],
 ])
+const sessions: DocSession[] = [
+  {
+    taskId: "B-W1",
+    tabId: "tab-1",
+    title: "Fix flaky refund webhook test",
+    tab: null,
+    follow: { why: "edited", on: true, behind: false },
+  },
+  {
+    taskId: "T-WAIT",
+    tabId: "tab-1",
+    title: "Verify refund webhook signatures",
+    tab: null,
+    follow: { why: "quoted", on: true, behind: true },
+  },
+  { taskId: "T-LAND", tabId: "tab-1", title: "Retry failed charges", tab: null, follow: null },
+]
 const trash = new Map<string, string>()
 
 const rev = (text: string): string => `${text.length}:${[...text].reduce((n, c) => (n * 31 + c.charCodeAt(0)) | 0, 7)}`
@@ -66,6 +90,15 @@ export function demoDocs(op: string, args: Record<string, unknown>, now: number)
     if (!file) return { doc: null }
     if (args.known === rev(file.text)) return { doc: { unchanged: true } }
     return { doc: { text: file.text, rev: rev(file.text), path: `${DIR}/${name}` } }
+  }
+  if (op === "doc.follows") return { sessions: name === "payment-retries.md" ? [...sessions] : [] }
+  if (op === "doc.follow" || op === "doc.tell") {
+    const at = sessions.findIndex((row) => row.taskId === args.taskId)
+    const row = sessions[at]
+    const was = row?.follow
+    const on = op === "doc.tell" || args.on !== false
+    if (row) sessions[at] = { ...row, follow: { why: was?.why ?? "notes", on, behind: false } }
+    return op === "doc.tell" ? { delivered: true } : {}
   }
   if (op === "doc.history") {
     if (!name) return { docs: [] }

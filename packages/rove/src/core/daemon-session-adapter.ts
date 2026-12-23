@@ -8,6 +8,7 @@ import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/
 import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { hearsFromItsHook } from "@sma1lboy/rove-core/engine/hooks/doc-note.ts"
 import {
   awaitEngineProcess,
   deliverToHostedKey,
@@ -307,6 +308,12 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
     host.close()
   }
 }
+
+export const wantsDocNoteAdapter = (target: { taskId: string; tabId: string; engine?: string }): boolean =>
+  !hearsFromItsHook({
+    engine: target.engine,
+    headless: readHeadlessLive(headlessLivePath(target.taskId, target.tabId)) !== null,
+  })
 
 export async function deliverPromptToLiveEngineTabDetailedAdapter(
   target: {

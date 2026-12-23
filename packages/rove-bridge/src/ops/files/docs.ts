@@ -1,7 +1,9 @@
+import type { DocNotice } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
 import { TEXT_FILE_MAX_BYTES } from "@sma1lboy/rove-daemon/text-file.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { optText, taskId, text } from "../args.ts"
-import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
+import { optText, tabId, taskId, text } from "../args.ts"
+import { runTabSend } from "../session/terminal.ts"
+import type { Args, BridgeApi, OpContext, OpSpec, OpTable } from "../types.ts"
 
 const NAME_MAX = 200
 const PATH_MAX = 4096
@@ -12,9 +14,9 @@ function body(args: Args): string {
   return args.text
 }
 
-async function daemon(api: BridgeApi, name: Parameters<BridgeApi["rpc"]>[0], payload: Record<string, unknown>) {
+async function daemon<T>(api: BridgeApi, name: Parameters<BridgeApi["rpc"]>[0], payload: Record<string, unknown>) {
   try {
-    return await api.rpc(name, payload)
+    return await api.rpc<T>(name, payload)
   } catch (err) {
     if (err instanceof Error && err.message.includes(`unknown daemon request: ${name}`))
       throw new BridgeError("DOC_UNSUPPORTED", "the Rove this session runs on has no project documents yet: update it")
@@ -49,6 +51,23 @@ function version(args: Args): { version: number } {
 }
 
 const named = (args: Args) => ({ name: text(args, "name", NAME_MAX) })
+
+async function tellNow(args: Args, ctx: OpContext): Promise<unknown> {
+  const session = { taskId: taskId(args), tabId: tabId(args) }
+  const notice = await daemon<DocNotice>(ctx.api, "doc.notice", { ...session, ...named(args) })
+  if (!notice.text) return { delivered: false, nothing: true }
+  const giveBack = () => ctx.api.rpc("doc.notice", { ...session, giveBack: notice.taken }).catch(() => {})
+  try {
+    const sent = await runTabSend({ ...session, prompt: notice.text, aside: true }, ctx)
+    const { delivered, queued } = sent as { delivered?: boolean; queued?: boolean }
+    if (!delivered && !queued) await giveBack()
+    return sent
+  } catch (err) {
+    const landed = err instanceof BridgeError && (err.code === "UNCONFIRMED" || err.detail?.spent === true)
+    if (!landed) await giveBack()
+    throw err
+  }
+}
 
 export const docOps: OpTable = {
   "doc.list": op("doc.list", "read", "the project's shared documents, where the session runs", () => ({})),
@@ -107,4 +126,17 @@ export const docOps: OpTable = {
     ...named(args),
     rev: text(args, "rev", 64),
   })),
+  "doc.follows": op("doc.follows", "read", "the project's sessions, and which of them follow a document", named),
+  "doc.follow": op("doc.follow", "write", "tell a session about later changes to a document, or stop", (args) => ({
+    ...named(args),
+    tabId: tabId(args),
+    on: args.on !== false,
+    ...(args.why === "quoted" || args.why === "notes" ? { why: args.why } : {}),
+  })),
+  "doc.tell": {
+    kind: "write",
+    destructive: false,
+    wraps: "daemon RPC doc.notice + tab.send: what changed in a document, sent to a following session as a message now",
+    run: tellNow,
+  },
 }

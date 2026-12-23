@@ -75,7 +75,7 @@ describe("send --if-runnable", () => {
       .filter((n) => n !== "send.check" && (n.startsWith("send.") || n.startsWith("delivery.")))
 
   it("a refused tick pastes nothing and exits through the skip payload", async () => {
-    const client = sendClient(() => ({ skipped: BUSY }))
+    const client = sendClient(() => ({ skipped: BUSY }), { vendor: "opencode" })
     const { calls, deliver } = recordingDelivery()
     const payload = await skipped(() =>
       invokeVerb("send", ["--task-id", "t1", "--prompt", "tick", "--plain", "--if-runnable"], {
@@ -86,6 +86,7 @@ describe("send --if-runnable", () => {
     expect(payload).toMatchObject({ taskId: "t1", skipped: BUSY })
     expect(calls).toEqual([])
     expect(names(client)).toEqual(["send.admit"])
+    expect(client.requests.map((r) => r.name)).not.toContain("doc.notice")
   })
 
   it("reports the skipped delivery's id when the daemon recorded one", async () => {

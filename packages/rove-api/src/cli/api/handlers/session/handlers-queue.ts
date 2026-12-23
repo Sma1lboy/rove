@@ -9,6 +9,7 @@ import {
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { openQuestion } from "@sma1lboy/rove-core/engine/headless/question.ts"
+import type { NoteTarget } from "@sma1lboy/rove-core/engine/hooks/doc-note.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
@@ -48,6 +49,19 @@ export function assertQueueFlags(ctx: VerbContext): void {
 
 const targetTab = (task: SerializedTask, tab: string | undefined): string | undefined =>
   tab ?? canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])?.id
+
+export function noteTarget(task: SerializedTask, tab: string | undefined): NoteTarget {
+  const tabs = readTabsSnapshot(task.id)?.tabs ?? []
+  const row = tab ? tabs.find(({ id }) => id === tab) : canonicalEngineTab(tabs)
+  const tabId = row?.id ?? tab ?? "tab-1"
+  const vendor = row?.kind === "engine" ? row.vendor : undefined
+  return {
+    taskId: task.id,
+    tabId,
+    engine: vendor ?? task.vendor,
+    headless: readHeadlessLive(headlessLivePath(task.id, tabId)) !== null,
+  }
+}
 
 export function hostTakes(ctx: VerbContext, task: SerializedTask, tab: string | undefined): "card" | "message" | null {
   const tabId = targetTab(task, tab)

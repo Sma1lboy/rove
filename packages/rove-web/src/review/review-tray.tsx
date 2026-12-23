@@ -1,52 +1,16 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
-import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
-import { type ReactNode, useMemo, useState } from "react"
+import { useMemo, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { Chip } from "../ui/controls/chip.tsx"
+import { NoteRow } from "../ui/review/note-row.tsx"
 import type { NoteDraft } from "./note-drafts.ts"
 import { useNoteFates } from "./note-fate.ts"
-import { type Note, type NoteFate, type NotePlace, noteLabel } from "./review-notes.ts"
+import { type Note, type NoteFate, noteLabel } from "./review-notes.ts"
 
 const NONE: readonly Note[] = []
-
-function Row(props: {
-  place: NotePlace
-  body?: string
-  chip?: ReactNode
-  onShow: () => void
-  onEdit?: () => void
-  onDrop: () => void
-}) {
-  return (
-    <li className="flex flex-col gap-0.5 px-3 py-1 narrow:px-2">
-      <div className="flex items-baseline gap-2">
-        <Button
-          variant="row"
-          className="min-w-0 flex-1 truncate text-left text-ink hover:underline"
-          title={t("review.show")}
-          onClick={props.onShow}
-        >
-          {noteLabel(props.place)}
-        </Button>
-        {props.chip}
-        {props.onEdit && (
-          <Button variant="icon" aria-label={t("review.edit")} title={t("review.edit")} onClick={props.onEdit}>
-            <Icon name="edit" />
-          </Button>
-        )}
-        <Button variant="icon" aria-label={t("review.drop")} title={t("review.drop")} onClick={props.onDrop}>
-          <Icon name="delete" />
-        </Button>
-      </div>
-      {props.body !== undefined && (
-        <p className="m-0 line-clamp-2 whitespace-pre-wrap wrap-anywhere text-muted-foreground">{props.body}</p>
-      )}
-    </li>
-  )
-}
 
 function SentChip({ fate }: { fate: NoteFate | undefined }) {
   if (fate === "changed")
@@ -112,18 +76,18 @@ export function ReviewTray(props: {
         <Fold open={open}>
           <ul className="m-0 list-none p-0 pb-1">
             {drafts.map((draft) => (
-              <Row
+              <NoteRow
                 key={draft.key}
-                place={draft}
+                label={noteLabel(draft)}
                 chip={<Chip tone="warning">{t("review.unfinished")}</Chip>}
                 onShow={() => props.onShowDraft(draft)}
                 onDrop={() => props.onDropDraft(draft)}
               />
             ))}
             {unsent.map((note) => (
-              <Row
+              <NoteRow
                 key={note.id}
-                place={note}
+                label={noteLabel(note)}
                 body={note.body}
                 chip={
                   fates.get(note.id) === "changed" && (
@@ -146,9 +110,9 @@ export function ReviewTray(props: {
               </li>
             )}
             {sent.map((note) => (
-              <Row
+              <NoteRow
                 key={note.id}
-                place={note}
+                label={noteLabel(note)}
                 body={note.body}
                 chip={<SentChip fate={fates.get(note.id)} />}
                 onShow={() => props.onShow(note)}

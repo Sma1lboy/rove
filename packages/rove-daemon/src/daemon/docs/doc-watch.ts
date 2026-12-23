@@ -3,6 +3,7 @@ import { join } from "node:path"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { startTicker } from "../runtime/ticker.ts"
 import { type AuthorDeps, authorsOf } from "./doc-authors.ts"
+import { followDocs } from "./doc-follows.ts"
 import { DocHistory } from "./doc-history.ts"
 import { ProjectDocs } from "./project-docs.ts"
 
@@ -34,5 +35,10 @@ export async function recordDocChanges(deps: AuthorDeps): Promise<void> {
 }
 
 export function startDocWatch(deps: AuthorDeps, tickMs = DEFAULT_DOCS_TICK_MS): () => Promise<void> {
-  return startTicker({ name: "doc-history", tickMs, immediate: true, run: () => recordDocChanges(deps) })
+  const deaf = followDocs()
+  const stop = startTicker({ name: "doc-history", tickMs, immediate: true, run: () => recordDocChanges(deps) })
+  return () => {
+    deaf()
+    return stop()
+  }
 }
