@@ -317,7 +317,7 @@ function WebTerminal(props: TerminalViewProps) {
             variant="floating"
             className={TERM_QUOTE}
             title={t("quote.title")}
-            onClick={() => quoteSelection(handle, taskId, tabId, atMenu)}
+            onClick={() => void quoteSelection(client, handle, { taskId, tabId, leafId }, atMenu)}
           >
             {t("quote.action")}
           </Button>

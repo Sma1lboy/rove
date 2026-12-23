@@ -39,6 +39,7 @@ export const OPS = [
   "tab.close",
   "term.attach",
   "term.input",
+  "term.paste",
   "term.resize",
   "term.colors",
   "term.detach",

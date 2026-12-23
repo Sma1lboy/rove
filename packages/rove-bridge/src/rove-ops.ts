@@ -25,6 +25,7 @@ import type { PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-
 import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
+import { agentReads, farAgentInPane } from "./feeds/agent-pane.ts"
 import { readLocalTabsBatch } from "./feeds/batch-tabs.ts"
 import { farAsks } from "./feeds/far/asks.ts"
 import { linkedCheckouts, withCodeThere } from "./feeds/far/code.ts"
@@ -56,6 +57,14 @@ import {
 
 export type { EngineRow } from "./rove-ops-engines.ts"
 
+export interface AgentPane {
+  readonly taskId: string
+  readonly tabId: string
+  readonly leafId?: string
+  readonly pid: number
+  readonly command: readonly string[]
+}
+
 export interface RoveOps {
   tasks(): Promise<TasksPayload>
   engines(opts?: EngineQueryOptions): Promise<readonly EngineRow[]>
@@ -78,6 +87,7 @@ export interface RoveOps {
     }
   }>
   tabs(taskId: string): Promise<readonly TabRow[]>
+  agentIn(pane: AgentPane): Promise<boolean>
   tabsBatch?(taskIds: readonly string[]): Promise<Readonly<Record<string, readonly TabRow[]>>>
   newTab(taskId: string, tab: NewTabRequest): Promise<{ tabId: string; taskId?: string }>
   closeTab(taskId: string, tabId: string): Promise<void>
@@ -373,6 +383,14 @@ export function createRoveOps(
       ])
       const status = signals?.remoteLive?.().status?.get(taskId) ?? signals?.rowStatus?.()?.[taskId]
       return tabRows(res.tabs ?? [], status?.tabs, res.task?.vendor)
+    },
+
+    async agentIn({ taskId, tabId, leafId, pid, command }) {
+      if (api.machineOf?.(taskId) === undefined) return agentReads(pid, command)
+      const far = await api.verb<{ task?: { command?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
+        flag("task-id", taskId),
+      ])
+      return farAgentInPane(far.tabs ?? [], far.task?.command, tabId, leafId)
     },
 
     tabsBatch: (taskIds) => readTabsBatch(client, api, signals, taskIds),

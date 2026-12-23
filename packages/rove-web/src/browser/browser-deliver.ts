@@ -2,10 +2,13 @@ import { botTab, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { PART_BYTES, putAttachment } from "../kanban/kanban-attach.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { narrowView } from "../panels/panel-layout.ts"
 import { isNarrow } from "../shell/layout.ts"
+import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { appendQuote, draftKey, insertDraft } from "../terminal/composer/term-drafts.ts"
+import { pasteToAgent } from "../terminal/composer/term-quote.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { hasParked, liveHandle } from "../terminal/term-pool.ts"
@@ -14,16 +17,19 @@ import { sendPlain } from "../transcript/outbox-store.ts"
 import { activeStream, toast } from "../ui.ts"
 import { focusDesktopRenderer } from "./desktop-browser.ts"
 
-export interface SessionTarget {
-  readonly kind: "composer" | "terminal"
+interface Target {
   readonly stream: string
   readonly tabId: string
-  readonly term: {
-    paste(text: string, opts?: { readonly inline?: boolean }): void
-    focus(): void
-    submit?(): void
-  }
 }
+
+export type SessionTarget =
+  | (Target & {
+      readonly kind: "composer"
+      readonly term: { paste(text: string, opts?: { readonly inline?: boolean }): void; focus(): void }
+    })
+  | (Target & { readonly kind: "terminal"; readonly term: { submit(): void; focus(): void } })
+
+export type Delivered = "sent" | "refused" | "none"
 
 function mountedComposerTab(taskId: string): string | null {
   if (typeof document === "undefined") return null
@@ -120,12 +126,11 @@ export function sessionTarget(
   const stream = tabId ? streamKey(taskId, tabId) : null
   if (stream && tabId) {
     if (terminalBehindPage()) {
-      const type = (data: string) => void typeBehindPage(model, taskId, tabId, data)
       return {
         kind: "terminal",
         stream,
         tabId,
-        term: { paste: (text) => type(`\x1b[200~${text}\x1b[201~`), submit: () => type("\r"), focus: () => {} },
+        term: { submit: () => void typeBehindPage(model, taskId, tabId, "\r"), focus: () => {} },
       }
     }
     const control = termFor(stream)
@@ -135,7 +140,6 @@ export function sessionTarget(
         stream,
         tabId,
         term: {
-          paste: (text: string) => control.paste(text),
           submit: () => control.input("\r"),
           focus: () => {
             focusDesktopRenderer()
@@ -151,10 +155,10 @@ export function sessionTarget(
         stream,
         tabId,
         term: {
-          paste: (text: string) => handle.term.paste(text),
           submit: () => handle.term.paste("\r"),
           focus: () => {
             focusDesktopRenderer()
+            handle.scrollToBottom()
             handle.term.focus()
           },
         },
@@ -174,24 +178,37 @@ export async function deliverToSession(
     readonly submit?: boolean
     readonly tabId?: string
   },
-): Promise<boolean> {
+): Promise<Delivered> {
   const target = sessionTarget(model, taskId, payload.tabId ? { tabId: payload.tabId } : undefined)
-  if (!target) return false
+  if (!target) return "none"
   if (payload.submit && target.kind === "composer" && payload.text && !payload.files?.length) {
     await sendPlain(model.client, { taskId, tabId: target.tabId, aside: true }, payload.text)
     target.term.focus()
-    return true
+    return "sent"
   }
-  if (payload.text) target.term.paste(payload.text, { inline: payload.inline })
+  const held: string[] = []
+  const put = (text: string) => {
+    if (target.kind === "composer") target.term.paste(text, { inline: payload.inline })
+    else held.push(text)
+  }
+  if (payload.text) put(payload.text)
   for (const file of payload.files ?? []) {
     if (file.size > PART_BYTES) toast(t("layout.dropUploading", { name: file.name }))
     try {
-      target.term.paste(`${await putAttachment(model.client, file, taskId)} `, { inline: payload.inline })
+      put(`${await putAttachment(model.client, file, taskId)} `)
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "error")
     }
   }
-  if (payload.submit) target.term.submit?.()
+  if (target.kind === "terminal") {
+    if (held.length > 0) {
+      const [tabId = target.tabId, leafId] = target.tabId.split("::")
+      const row = everyRow(model).find((task) => task.id === taskId)
+      const pane = { taskId, tabId, ...(leafId ? { leafId } : {}) }
+      if (!(await pasteToAgent(model.client, pane, held.join(""), tabAtMenu(row, tabId, leafId)))) return "refused"
+    }
+    if (payload.submit) target.term.submit()
+  }
   target.term.focus()
-  return true
+  return "sent"
 }

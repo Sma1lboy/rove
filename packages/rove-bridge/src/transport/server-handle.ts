@@ -79,6 +79,34 @@ async function handleApiInvoke(deps: BridgeDeps, conn: Conn, a: Request["args"])
   throw new BridgeError(envelope.error.code, envelope.error.message, envelope.error)
 }
 
+function paneArg(a: Request["args"]): string | undefined {
+  const leafId = optStr(a, "leafId")
+  if (leafId !== undefined && !/^leaf-\d{1,4}$/.test(leafId))
+    throw new BridgeError("BAD_ARGS", "leafId is not a pane id")
+  return leafId
+}
+
+async function handleTermPaste(
+  { ops }: BridgeDeps,
+  terminalFor: (taskId: string) => Promise<TerminalForwarder>,
+  a: Request["args"],
+): Promise<{ pasted: boolean }> {
+  const taskId = str(a, "taskId")
+  const tabId = str(a, "tabId")
+  const text = str(a, "text")
+  const pane = paneArg(a)
+  const leafId = pane === "leaf-1" ? undefined : pane
+  const shown = ops.machineOf?.(taskId) !== undefined ? null : ops.viewedSession(taskId, tabId)
+  const target = shown?.taskId ?? taskId
+  const tab = shown?.tabId ?? tabId
+  const stream = leafId ? `${target}::${tab}::${leafId}` : `${target}::${tab}`
+  const forwarder = await terminalFor(target)
+  const pasted = await forwarder.paste(stream, text, (pid, command) =>
+    ops.agentIn({ taskId: target, tabId: tab, leafId, pid, command }),
+  )
+  return { pasted }
+}
+
 async function handleTermAttach(
   deps: BridgeDeps,
   conn: Conn,
@@ -88,9 +116,7 @@ async function handleTermAttach(
   const { ops } = deps
   const taskId = str(a, "taskId")
   const tabId = str(a, "tabId")
-  const leafId = optStr(a, "leafId")
-  if (leafId !== undefined && !/^leaf-\d{1,4}$/.test(leafId))
-    throw new BridgeError("BAD_ARGS", "leafId is not a pane id")
+  const leafId = paneArg(a)
   const cols = optInt(a, "cols", 10, 1000)
   const rows = optInt(a, "rows", 4, 500)
   if ((cols === undefined) !== (rows === undefined)) throw new BridgeError("BAD_ARGS", "cols and rows go together")
@@ -142,6 +168,8 @@ async function handleTermOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
   switch (req.op) {
     case "term.attach":
       return handleTermAttach(deps, conn, terminalFor, a)
+    case "term.paste":
+      return handleTermPaste(deps, terminalFor, a)
     case "term.input": {
       const data = a.data
       if (typeof data !== "string") throw new BridgeError("BAD_ARGS", "data must be a string")

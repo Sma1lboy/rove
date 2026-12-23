@@ -168,12 +168,9 @@ export function usePreviewControls(args: {
     const range = noteRange(rows, cursor, anchor)
     if (!range) return
     void deliverToSession(model, view.taskId, { text: chatReference(range), inline: true }).then(
-      (ok) => {
-        if (!ok) {
-          toast(t("files.mentionNoEngine"), "error")
-          return
-        }
-        setAnchor(null)
+      (delivered) => {
+        if (delivered === "none") toast(t("files.mentionNoEngine"), "error")
+        if (delivered === "sent") setAnchor(null)
       },
       (e) => toast(e instanceof Error ? e.message : String(e), "error"),
     )

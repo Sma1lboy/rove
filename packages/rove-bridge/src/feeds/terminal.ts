@@ -1,4 +1,6 @@
+import { withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { bracketedPasteActive, encodePaste } from "@sma1lboy/rove-core/engine/session/paste-readiness.ts"
 import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach.ts"
 import type {
   PtyDataEventPayload,
@@ -154,6 +156,23 @@ export class TerminalForwarder {
   async input(stream: string, data: string): Promise<void> {
     this.requireAttached(stream)
     await this.pty.request("pty.write", { key: stream, data })
+  }
+
+  async paste(
+    stream: string,
+    text: string,
+    agentIn: (pid: number, command: readonly string[]) => Promise<boolean>,
+  ): Promise<boolean> {
+    const data = encodePaste(text.replaceAll("\x1b", "").replace(/\r?\n/g, "\r"), true)
+    return withDeliveryLock(stream, async () => {
+      const { sessions } = await this.pty.request<{ sessions: readonly PtySessionInfo[] }>("pty.list")
+      const session = sessions.find((row) => row.key === stream)
+      if (!session?.alive || !session.pid || !(await agentIn(session.pid, session.command))) return false
+      const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream, preamble: true })
+      if (!peek.alive || !bracketedPasteActive(Buffer.from(peek.data, "base64").toString("latin1"))) return false
+      const reply = await this.pty.request<{ written?: boolean }>("pty.write", { key: stream, data })
+      return reply.written !== false
+    })
   }
 
   async submit(stream: string, prompt: string, vendor: string): Promise<boolean> {

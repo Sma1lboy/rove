@@ -281,7 +281,10 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
             variant="floating"
             className={TERM_QUOTE}
             title={t("quote.title")}
-            onClick={() => void quoteGhosttySelection({ surfaceId: activeSurfaceId(), taskId, tabId, atMenu, refocus })}
+            onClick={() => {
+              const pane = { taskId, tabId, leafId }
+              void quoteGhosttySelection({ client, surfaceId: activeSurfaceId(), pane, atMenu, refocus })
+            }}
           >
             {t("quote.action")}
           </Button>

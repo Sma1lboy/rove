@@ -122,7 +122,7 @@ describe("pick & annotate session delivery", () => {
         termFocused++
       },
       input: () => {},
-      paste: (text) => pasted.push(text),
+      paste: () => {},
       scrollPages: () => {},
       hasSelection: () => false,
       copySelection: () => false,
@@ -133,6 +133,14 @@ describe("pick & annotate session delivery", () => {
     const off = registerTerm(control)
     activeStream.set("T-ghost::eng-1")
     const model = {
+      client: {
+        request: async (op: string, args: { text: string }) => {
+          expect(op).toBe("term.paste")
+          pasted.push(args.text)
+          return { pasted: true }
+        },
+      },
+      remote: { get: () => [] },
       selection: { get: () => ({ taskId: "T-ghost", tabId: "eng-1" }) },
       tabs: { get: () => ({ "T-ghost": [{ id: "eng-1", kind: "engine" }] }) },
       tasks: { get: () => ({ tasks: [] }) },
@@ -141,7 +149,7 @@ describe("pick & annotate session delivery", () => {
       const target = sessionTarget(model, "T-ghost")
       expect(target?.kind).toBe("terminal")
       const ok = await deliverToSession(model, "T-ghost", { text: "Picked <button>" })
-      expect(ok).toBe(true)
+      expect(ok).toBe("sent")
       expect(pasted).toEqual(["Picked <button>"])
       expect(termFocused).toBe(1)
       expect(rendererFocused).toBe(1)
@@ -160,7 +168,7 @@ describe("pick & annotate session delivery", () => {
     const target = sessionTarget(model, "T-chat")
     expect(target?.kind).toBe("composer")
     const ok = await deliverToSession(model, "T-chat", { text: "Picked element on http://localhost:5173/" })
-    expect(ok).toBe(true)
+    expect(ok).toBe("sent")
     expect(getDraft(draftKey("T-chat", "eng-1"))).toContain("Picked element on http://localhost:5173/")
   })
 })

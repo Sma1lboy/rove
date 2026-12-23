@@ -221,8 +221,8 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" }, true)
   const mention = (path: string) => {
     void deliverToSession(model, task.id, { text: `@${path} `, inline: true }).then(
-      (ok) => {
-        if (!ok) toast(t("files.mentionNoEngine"), "error")
+      (delivered) => {
+        if (delivered === "none") toast(t("files.mentionNoEngine"), "error")
       },
       (e) => toast(e instanceof Error ? e.message : String(e), "error"),
     )

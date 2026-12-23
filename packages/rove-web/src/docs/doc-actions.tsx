@@ -85,9 +85,9 @@ export async function addToMessage(
   inline: boolean,
 ): Promise<boolean> {
   const added = await deliverToSession(model, task.id, { text, inline })
-  if (!added) toast(t("docs.noInput"), "error")
-  else if (isNarrow()) toast(t("docs.quoted"))
-  return added
+  if (added === "none") toast(t("docs.noInput"), "error")
+  else if (added === "sent" && isNarrow()) toast(t("docs.quoted"))
+  return added === "sent"
 }
 
 export async function whySaveFirst(key: string): Promise<string | null> {
