@@ -23,6 +23,8 @@ import {
 import { filePath } from "./browser-url.ts"
 import { fileReader } from "./file-home.ts"
 
+export const pageMenu: { items: (() => MenuItem[]) | null } = { items: null }
+
 export const tabName = (tab: BrowserTab): string => browserTabLabel(browserUrl(tab)) || t("panel.browser")
 
 export function usePhoneBrowserTab(taskId: string | undefined): { column: BrowserColumn; tab: BrowserTab } | null {
@@ -98,7 +100,10 @@ export function PhoneBrowserMore(props: { model: AppModel; taskId: string; tabId
           x: 0,
           y: 0,
           fromKeyboard: true,
-          items: phoneBrowserItems(props.taskId, props.tabId, props.bot, shown, props.model.tasks.get()?.tasks),
+          items: [
+            ...(pageMenu.items?.() ?? []),
+            ...phoneBrowserItems(props.taskId, props.tabId, props.bot, shown, props.model.tasks.get()?.tasks),
+          ],
         })
       }
     >

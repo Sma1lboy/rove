@@ -62,8 +62,16 @@ const text = (page: Page) => page.locator("[data-doc-text]").filter({ visible: t
 const editor = (page: Page) => page.locator("[data-text-editor] .cm-content").filter({ visible: true })
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
 const act = (page: Page, name: string) => conflict(page).getByRole("button", { name, exact: true }).click()
-const draft = (page: Page) =>
-  page.evaluate(() => [...document.querySelectorAll<HTMLTextAreaElement>("[data-composer] textarea")].map((el) => el.value).join("\n"))
+const typedIn = (taskId: string) =>
+  JSON.stringify(api(home as Home, ["read-output", "--task-id", taskId, "--source", "terminal"])).replace(/\\n|\s/g, "")
+const quoted = (taskId: string, name: string) =>
+  typedIn(taskId).split(`${name}:3>Shipthelimiterfirst.`).length - 1
+const topLine = (page: Page) =>
+  editor(page).evaluate((el) => {
+    const top = (el.closest(".cm-scroller") as Element).getBoundingClientRect().top
+    const line = [...el.querySelectorAll(".cm-line")].find((row) => row.getBoundingClientRect().bottom > top + 1) as Element
+    return { text: line.textContent, off: Math.round(line.getBoundingClientRect().top - top) }
+  })
 const end = async (page: Page) => {
   await editor(page).click()
   await page.keyboard.press("ControlOrMeta+End")
@@ -123,12 +131,13 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   const typed = editor(one)
   await typed.evaluate((el) => el.closest(".cm-scroller")?.scrollTo(0, 2000))
   await Bun.sleep(300)
+  const was = await topLine(one)
   await writeFile(join(dir, "plan.md"), `${long}\n\nAdded by an agent.`)
   await text(two).getByText("Added by an agent.").waitFor()
   check("a change on disk keeps the reader's place", (await text(two).evaluate((el) => el.scrollTop)) === 2000)
   await Bun.sleep(2500)
-  const at = await typed.evaluate((el) => Math.round(el.closest(".cm-scroller")?.scrollTop ?? -1))
-  check("a change on disk keeps the editor's place", Math.abs(at - 2000) <= 2, at)
+  const is = await topLine(one)
+  check("a change on disk keeps the editor's place", is.text === was.text && Math.abs(is.off - was.off) <= 2, { was, is })
 
   await writeFile(join(dir, "plan.md"), first)
   await until(async () => (await typed.innerText()).includes("Line 5") === false)
@@ -162,17 +171,21 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
 
   await mode(one, "View")
   await quoteBlock(one, "Ship the limiter")
-  const wanted = `${join(dir, "plan.md")}:3\n> Ship the limiter first.`
-  check("Quote in the rendered view reaches the message box", await until(async () => (await draft(one)).includes(wanted)), await draft(one))
+  check("Quote in the rendered view reaches the message box", await until(async () => quoted(A, "plan.md") === 1), typedIn(A).slice(-300))
   await shoot(one, "docs-view-desktop")
   await mode(one, "Edit")
   await editor(one).getByText("Ship the limiter").click({ clickCount: 3 })
   await one.locator("[data-quote-selection][data-open='true']").click()
-  check("Quote in the editor adds a second passage", await until(async () => (await draft(one)).split(wanted).length === 3), await draft(one))
+  check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") === 2), typedIn(A).slice(-300))
   await editor(one).click()
   await one.keyboard.press("ControlOrMeta+f")
-  await one.locator(".cm-search input[name='search']").fill("limiter")
-  check("find works inside the document", (await one.locator(".cm-searchMatch").count()) > 0)
+  await one.locator(".cm-search input[name='search']").click()
+  await one.keyboard.press("ControlOrMeta+a")
+  await one.keyboard.type("redirect")
+  check("find that matches nothing marks nothing", (await one.locator(".cm-searchMatch").count()) === 0)
+  await one.keyboard.press("ControlOrMeta+a")
+  await one.keyboard.type("limiter")
+  check("find works inside the document", await until(async () => (await one.locator(".cm-searchMatch").count()) === 1))
   await shoot(one, "docs-edit-desktop")
   await one.keyboard.press("Escape")
 
@@ -196,13 +209,16 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
 
 async function phone(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
+  await list(page).getByRole("button", { name: "roadmap.md" }).waitFor()
+  await Bun.sleep(600)
   await shoot(page, "docs-list-phone")
   await open(page, "roadmap.md")
   await text(page).getByText("Ship the limiter first.").waitFor()
+  await Bun.sleep(400)
   await shoot(page, "docs-view-phone")
   await quoteBlock(page, "Ship the limiter")
   check("phone: Quote says where the text went", await until(async () => (await page.getByText("Added to the message box").count()) > 0))
-  check("phone: the quote waits in the message box", await until(async () => (await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }))).includes("roadmap.md:3")))
+  check("phone: the quote reaches the message box", await until(async () => quoted(A, "roadmap.md") === 1), typedIn(A).slice(-300))
   await mode(page, "Edit")
   await editor(page).click()
   await page.keyboard.press("ControlOrMeta+End")
@@ -210,7 +226,12 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   check("phone: an edit is saved", await until(async () => (await onDisk("roadmap.md"))?.endsWith("From the phone.") === true))
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   check("phone: nothing is wider than the screen", wide <= 0, wide)
+  await Bun.sleep(400)
   await shoot(page, "docs-edit-phone")
+  await page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).click()
+  check("phone: the page menu has the document's actions", await until(async () => (await page.getByText("Rename…").count()) > 0))
+  await Bun.sleep(400)
+  await shoot(page, "docs-menu-phone")
 }
 
 async function large(context: BrowserContext, A: string): Promise<void> {

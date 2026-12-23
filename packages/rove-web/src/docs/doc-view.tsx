@@ -3,6 +3,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { pageMenu } from "../browser/phone-browser-more.tsx"
 import { SourceEditor } from "../editor/lazy-editor.ts"
 import { type Passage, passageQuote, renderedPassage } from "../editor/passage.ts"
 import { ConflictBar, SaveNote } from "../editor/save-bar.tsx"
@@ -11,6 +12,7 @@ import { t, useLocale } from "../i18n/index.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { MarkdownBody } from "../transcript/markdown/markdown-body.tsx"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { openMenu } from "../ui.ts"
@@ -21,6 +23,8 @@ import { BROWSER, BROWSER_BAR, SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { addToMessage, docMenu } from "./doc-actions.tsx"
 import { docSource } from "./doc-source.ts"
 import { docEditing, docScroll } from "./doc-views.ts"
+
+const RENDERED_MAX_CHARS = 500_000
 
 function Rendered({ text, docKey, onQuote }: { text: string; docKey: string; onQuote: (passage: Passage) => void }) {
   const box = useRef<HTMLDivElement>(null)
@@ -76,7 +80,20 @@ export function DocView({
     [model, source],
   )
   const relist = () => void requestRemembered(model, "doc.list", { taskId: task.id }).catch(() => {})
+  const menu = () => docMenu(model, latest.current, { name, path: source.path() }, relist)
+  const menuNow = useRef(menu)
+  menuNow.current = menu
+  const narrow = useNarrow()
+  useEffect(() => {
+    if (!narrow || !shown) return
+    const items = () => menuNow.current()
+    pageMenu.items = items
+    return () => {
+      if (pageMenu.items === items) pageMenu.items = null
+    }
+  }, [narrow, shown])
   const readOnly = state.disk?.readOnly
+  const long = state.text.length > RENDERED_MAX_CHARS
 
   if (state.phase === "loading" || state.phase === "failed")
     return (
@@ -95,32 +112,36 @@ export function DocView({
   return (
     <div className={BROWSER} data-doc={name}>
       <div className={`${BROWSER_BAR} px-2`}>
-        <Segmented
-          label={t("docs.mode")}
-          value={editing ? "edit" : "read"}
-          picks={[
-            { value: "read", label: t("docs.read") },
-            { value: "edit", label: t("docs.edit") },
-          ]}
-          onPick={(mode) => {
-            docEditing.set(source.key, mode === "edit")
-            setEditing(mode === "edit")
-          }}
-        />
+        {!long && (
+          <Segmented
+            label={t("docs.mode")}
+            value={editing ? "edit" : "read"}
+            picks={[
+              { value: "read", label: t("docs.read") },
+              { value: "edit", label: t("docs.edit") },
+            ]}
+            onPick={(mode) => {
+              docEditing.set(source.key, mode === "edit")
+              setEditing(mode === "edit")
+            }}
+          />
+        )}
         <div className="flex min-w-0 flex-1">
           <SaveNote doc={doc} />
         </div>
-        <Button
-          variant="icon"
-          aria-label={t("docs.more")}
-          title={t("docs.more")}
-          onClick={(e) => openMenu(e, docMenu(model, task, { name, path: source.path() }, relist))}
-        >
-          <Icon name="more" />
-        </Button>
+        {!narrow && (
+          <Button
+            variant="icon"
+            aria-label={t("docs.more")}
+            title={t("docs.more")}
+            onClick={(e) => openMenu(e, menu())}
+          >
+            <Icon name="more" />
+          </Button>
+        )}
       </div>
       <ConflictBar doc={doc} />
-      {editing ? (
+      {editing || long ? (
         <SourceEditor doc={doc} label={name} quoteKey={source.key} onQuote={quote} />
       ) : (
         <Rendered text={state.text} docKey={source.key} onQuote={quote} />

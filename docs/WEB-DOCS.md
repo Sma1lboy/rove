@@ -31,6 +31,6 @@ In `~/.rove/docs/<project>/`, outside your repository, on the machine the sessio
 
 ## Limits
 
-- A document can be up to 4 MB.
+- A document can be up to 4 MB. One longer than 500,000 characters opens for editing only, because showing it rendered would freeze the page.
 - Sessions with no folder have no project docs.
 - People you share a session with cannot open them.

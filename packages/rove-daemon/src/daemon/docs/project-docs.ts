@@ -47,13 +47,16 @@ export function docName(raw: unknown): string {
   return name
 }
 
-const folderName = (key: string): string => {
-  const words = basename(key)
+const folderName = ({ repo, repoId }: DocProject): string => {
+  const words = basename(repo)
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "")
     .slice(0, 40)
-  return `${words || "project"}-${createHash("sha256").update(key).digest("hex").slice(0, 10)}`
+  return `${words || "project"}-${createHash("sha256")
+    .update(repoId ?? repo)
+    .digest("hex")
+    .slice(0, 10)}`
 }
 
 export function docProject(task: { repo: string; kind?: string; noProject?: boolean }): DocProject {
@@ -79,7 +82,7 @@ export class ProjectDocs {
   }
 
   folder(project: DocProject): string {
-    const own = join(this.root, folderName(project.repoId ?? project.repo))
+    const own = join(this.root, folderName(project))
     if (existsSync(own)) return own
     let names: string[]
     try {
