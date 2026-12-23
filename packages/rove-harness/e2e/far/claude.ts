@@ -13,6 +13,8 @@ sid = next((args[i + 1] for i, a in enumerate(args[:-1]) if a == "--session-id")
 home = os.path.expanduser("~")
 cwd = os.path.realpath(os.getcwd())
 at = os.path.join(home, ".claude/projects", re.sub(r"[^A-Za-z0-9]", "-", cwd))
+with open(os.path.join(home, "claude-args.jsonl"), "a") as out:
+    out.write(json.dumps(args) + "\\n")
 tty.setraw(0)
 images, words, held = [], "", b""
 def draw():

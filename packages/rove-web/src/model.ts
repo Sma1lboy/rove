@@ -71,6 +71,7 @@ export class AppModel {
   readonly opening = createStore<ReadonlySet<string>>(new Set())
   readonly preparing = createStore<string | null>(null)
   private selectIntent = 0
+  fillingTab = false
   private readonly provisioning = new Map<string, { intent: number; tabId: string | null }>()
   readonly viewing: ViewingReport
   private taskShown = true
@@ -190,15 +191,14 @@ export class AppModel {
   }
 
   private rememberedTab(taskId: string, tabs: readonly TabRow[]): string | null {
+    const has = (id: string | null) => tabs.some((tab) => tab.id === id)
     const last = this.lastTabByTask.get(taskId)
-    if (last && tabs.some((tab) => tab.id === last)) return last
-    const hit = this.visits
-      .get()
-      .find((v) => v.taskId === taskId && v.tabId !== null && tabs.some((tab) => tab.id === v.tabId))
-    return hit?.tabId ?? null
+    if (last && has(last)) return last
+    return this.visits.get().find((v) => v.taskId === taskId && has(v.tabId))?.tabId ?? null
   }
 
-  private commitSelection(taskId: string, tabId: string | null): void {
+  private commitSelection(taskId: string, tabId: string | null, filling = false): void {
+    this.fillingTab = filling
     const tabs = this.tabs.get()[taskId] ?? []
     const next = { taskId, tabId: tabId ?? this.rememberedTab(taskId, tabs) ?? preferredTab(tabs)?.id ?? null }
     if (next.tabId) this.lastTabByTask.set(taskId, next.tabId)
@@ -491,7 +491,7 @@ export class AppModel {
     if (selected.taskId !== taskId) return
     const tabs = this.tabs.get()[taskId] ?? []
     if (tabs.some((tab) => tab.id === selected.tabId) || (selected.tabId === null && !preferredTab(tabs))) return
-    this.commitSelection(taskId, null)
+    this.commitSelection(taskId, null, true)
   }
 }
 

@@ -45,11 +45,11 @@ export function seededRepos(start: string | undefined, seed: Pick<NewSessionStar
 
 export function seededBases(
   start: string | undefined,
-  seed: Pick<NewSessionStart, "baseBranch" | "extras">,
+  seed: Pick<NewSessionStart, "machine" | "baseBranch" | "extras">,
 ): Readonly<Record<string, string>> {
   if (!start) return {}
   return {
-    ...(seed.baseBranch ? { [start]: seed.baseBranch } : {}),
+    ...(seed.baseBranch && !seed.machine ? { [start]: seed.baseBranch } : {}),
     ...Object.fromEntries((seed.extras ?? []).flatMap((e) => (e.baseRef ? [[e.repo, e.baseRef]] : []))),
   }
 }

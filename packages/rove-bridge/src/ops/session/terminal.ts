@@ -27,7 +27,7 @@ import { buildHandoffPrompt } from "@sma1lboy/rove-core/engine/session/session-h
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { buildPRPrompt, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
-import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
+import { requireMachine, withRepoThere } from "@sma1lboy/rove-core/machines/forward.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
@@ -162,7 +162,8 @@ async function runTabForkTask(a: Args, api: BridgeApi) {
   const argv = [...place, flag("base-branch", baseBranch), ...tail]
   if (title) argv.push(flag("title", title))
   if (count > 1) argv.push(flag("count", count))
-  const res = await api.verb<Added>("add", argv, away)
+  const add = () => api.verb<Added>("add", argv, away)
+  const res = await (away || code ? withRepoThere(add) : add())
   const taskIds = res.tasks ? res.tasks.map((t) => t.taskId) : res.taskId ? [res.taskId] : []
   if (taskIds.length === 0) throw new BridgeError("ADD_FAILED", "no task was created")
   remember()
