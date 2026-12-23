@@ -1,7 +1,9 @@
+import { BROWSER_BAR } from "../shell/panel.ts"
+
 export const EDITOR_HOST = "min-h-0 min-w-0 flex-1 overflow-hidden text-body"
 
 export const SAVE_NOTE =
-  "min-w-0 flex-auto truncate px-1 font-sans text-meta text-subtle-foreground data-[tone=error]:whitespace-normal data-[tone=error]:text-destructive data-[tone=error]:[overflow-wrap:anywhere]"
+  "min-w-0 flex-auto truncate px-1 font-sans text-meta text-subtle-foreground data-tone:whitespace-normal data-tone:[overflow-wrap:anywhere] data-[tone=error]:text-destructive"
 
 export const COMPARE_TEXT =
   "@container/preview max-h-[60vh] min-h-0 overflow-y-auto rounded-sm border-hairline border-border py-1 font-mono text-meta leading-[1.5]"
@@ -26,6 +28,11 @@ export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-sm border
 
 export const SOURCE_BAR =
   "flex flex-none items-center gap-x-3 px-2.5 py-1 w-narrow:order-last w-narrow:gap-x-1 w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
+
+export const DOC_BAR = `${BROWSER_BAR} px-2 has-[output[data-tone]]:flex-wrap`
+
+export const DOC_NOTE =
+  "flex min-w-0 flex-1 has-[output[data-tone]]:order-last has-[output[data-tone]]:basis-full has-[output[data-tone]]:pt-1"
 
 export const DOC_TOOLS =
   "hidden flex-none items-center border-t-hairline border-border bg-background px-2.5 py-1 w-narrow:flex touch:flex"

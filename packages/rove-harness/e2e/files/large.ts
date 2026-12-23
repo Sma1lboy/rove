@@ -73,7 +73,7 @@ async function wholeAfter(edge: Edge, path: string, before: string, stop: (after
   edge.check("and nothing is left beside it", await cleared(edge.dir))
 }
 
-async function pickEncoding(page: Page, name: string): Promise<void> {
+export async function pickEncoding(page: Page, name: string): Promise<void> {
   await page.getByRole("button", { name: /^Text encoding/ }).filter({ visible: true }).first().click()
   await page.getByText(name, { exact: true }).filter({ visible: true }).last().click()
 }

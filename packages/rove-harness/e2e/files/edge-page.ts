@@ -21,6 +21,7 @@ export interface EditorPage {
   readonly act: (name: string) => Promise<void>
   readonly conflict: (ms?: number) => Promise<boolean>
   readonly cut: (off: boolean) => Promise<void>
+  readonly loseSaveAnswers: (lose: boolean) => () => number
   readonly reload: () => Promise<void>
 }
 
@@ -34,10 +35,22 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
   const page = more ?? (await context.newPage())
   page.setDefaultTimeout(15_000)
   let off = false
+  let losing = false
+  const lost = new Set<unknown>()
+  let dropped = 0
   const live = new Set<{ close: () => Promise<void> }>()
   await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
     if (off) return void ws.close()
-    ws.connectToServer()
+    const server = ws.connectToServer()
+    ws.onMessage((message) => {
+      const { id, op, args } = JSON.parse(String(message)) as { id?: unknown; op?: string; args?: { more?: true } }
+      if (losing && op === "files.save" && !args?.more) lost.add(id)
+      server.send(message)
+    })
+    server.onMessage((message) => {
+      if (lost.size > 0 && lost.delete((JSON.parse(String(message)) as { id?: unknown }).id)) dropped++
+      else ws.send(message)
+    })
     live.add(ws)
   })
   await page.addInitScript(
@@ -80,6 +93,10 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
       if (!now) return
       for (const ws of live) await ws.close()
       live.clear()
+    },
+    loseSaveAnswers(now) {
+      losing = now
+      return () => dropped
     },
     async reload() {
       await page.reload()

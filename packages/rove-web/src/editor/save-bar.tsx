@@ -23,7 +23,7 @@ export function SaveNote({ doc }: { doc: TextDoc }) {
           ? t("editor.saving")
           : t("editor.saved")
   return (
-    <output className={SAVE_NOTE} data-tone={s.error || unstored ? "error" : undefined} title={text}>
+    <output className={SAVE_NOTE} data-tone={s.error || unstored ? "error" : s.held ? "held" : undefined} title={text}>
       {text}
     </output>
   )

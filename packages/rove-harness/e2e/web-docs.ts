@@ -3,6 +3,7 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, onDisk, open, pick, rich, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
 import { hold } from "./files/late-code.ts"
+import { cutNotes } from "./files/note-fit.ts"
 import { api } from "./tour/seed.ts"
 
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -217,6 +218,22 @@ async function narrow(context: BrowserContext, A: string): Promise<void> {
   check("narrow window with a mouse: the quote reaches the session", await until(async () => quoted(A, "narrow.md") === 1), typedIn(A).slice(-300))
 }
 
+async function notes(context: BrowserContext, A: string, widths: readonly number[]): Promise<void> {
+  const name = `kept-${widths[0]}.md`
+  await writeFile(join(dir, name), "one")
+  const page = await visit(context, A, true)
+  await open(page, name)
+  await mode(page, "Edit")
+  await end(page)
+  await page.keyboard.type(" mine")
+  await writeFile(join(dir, name), "theirs")
+  await conflict(page).waitFor()
+  await act(page, "Keep my edits")
+  const cut = await cutNotes(page, "held", widths)
+  check(`${widths.join(" and ")} wide: the note about edits that were kept is shown in full`, cut.length === 0, cut)
+  await shoot(page, `docs-kept-${widths[0]}`)
+}
+
 async function formatted(context: BrowserContext, A: string, small: boolean): Promise<void> {
   const where = small ? "phone" : "desktop"
   const first = "---\nowner: web\n---\n\nPlan\n====\n\n*   Ship the limiter first.\n*   Then the login.\n\n\n<b>raw</b> stays\n\nSee [next](next.md)."
@@ -330,6 +347,8 @@ await walk(
     ["phone", PHONE, phone],
     ["late", PHONE, late],
     ["narrow", { viewport: { width: 420, height: 844 } }, narrow],
+    ["notes-phone", PHONE, (context, A) => notes(context, A, [390, 375])],
+    ["notes-panel", { viewport: { width: 700, height: 844 } }, (context, A) => notes(context, A, [700])],
     ["formatted", WIDE, (context, A) => formatted(context, A, false)],
     ["formatted-phone", PHONE, (context, A) => formatted(context, A, true)],
     ["large", WIDE, large],
