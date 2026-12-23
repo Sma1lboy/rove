@@ -23,7 +23,7 @@ export function rowsIn(list: Element | null): void {
   if (!list || reducedMotion()) return
   list.querySelectorAll("button, [role=option]").forEach((row, i) => {
     for (const part of row.children)
-      part.animate([{ opacity: 0, translate: "0 6px" }, {}], {
+      part.animate?.([{ opacity: 0, translate: "0 6px" }, {}], {
         delay: Math.min(i, ROW_STEPS) * ROW_STEP_MS,
         duration: 160,
         easing: "cubic-bezier(0.2, 0, 0, 1)",
@@ -32,10 +32,15 @@ export function rowsIn(list: Element | null): void {
   })
 }
 
-export function turnRound(el: Element | null, duration = 100, from = el): void {
-  if (!el || !from || reducedMotion() || !from.getAnimations().some((a) => a.playState === "running")) return
+export function turnRound(el: Element | null, from = el): void {
+  if (!el || !from || reducedMotion() || !from.getAnimations?.().some((a) => a.playState === "running")) return
   const { opacity, translate, scale, transform } = getComputedStyle(from)
-  el.animate([{ opacity, translate, scale, transform }], duration)
+  requestAnimationFrame(() => {
+    for (const { effect } of el.getAnimations()) {
+      if (!(effect instanceof KeyframeEffect)) continue
+      effect.setKeyframes([{ opacity, translate, scale, transform }, { ...effect.getKeyframes().at(-1) }])
+    }
+  })
 }
 
 export function Fold({ open, className, children }: { open: boolean; className?: string; children: ReactNode }) {

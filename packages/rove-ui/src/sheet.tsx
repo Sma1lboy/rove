@@ -46,8 +46,8 @@ export function Sheet(props: {
   const keepFocus = useRef(props.keepFocus)
   const close = () => {
     if (reducedMotion()) return onClose.current()
-    turnRound(panel.current, 170)
-    turnRound(scrim.current, 130)
+    turnRound(panel.current)
+    turnRound(scrim.current)
     setLeaving(true)
   }
   const latestClose = useRef(close)

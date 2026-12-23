@@ -21,7 +21,7 @@ function leaveCopies(selector: string): void {
       })
     }
     document.body.append(ghost)
-    turnRound(ghost, 120, el)
+    turnRound(ghost, el)
     const from = el.querySelectorAll<HTMLElement>("*")
     const to = ghost.querySelectorAll<HTMLElement>("*")
     from.forEach((node, i) => {

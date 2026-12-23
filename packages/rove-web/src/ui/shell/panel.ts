@@ -30,7 +30,7 @@ export const PTABS_BOX = "flex min-w-0 flex-1 items-center gap-0.5"
 export const PTABS = "scrollbar-none flex min-w-0 gap-0.5 overflow-x-auto"
 
 export const ptabClass = (o: { active: boolean; compact: boolean; dragging: boolean }): string =>
-  `group/ptab relative flex min-w-12 max-w-40 items-center rounded-sm touch:select-none touch:touch-callout-none data-lifted:z-1 data-lifted:bg-primary-soft data-lifted:transition-none hover:text-foreground ${o.dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${o.active ? "is-active text-foreground" : "text-muted-foreground"} ${o.compact && !o.active ? "max-w-24 flex-none" : "flex-initial"}`
+  `group/ptab relative flex min-w-12 max-w-40 items-center rounded-sm touch:select-none touch:touch-callout-none data-lifted:z-1 data-lifted:bg-background data-lifted:bg-linear-to-r data-lifted:from-primary-soft data-lifted:to-primary-soft data-lifted:transition-none hover:text-foreground ${o.dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${o.active ? "is-active text-foreground" : "text-muted-foreground"} ${o.compact && !o.active ? "max-w-24 flex-none" : "flex-initial"}`
 
 export const ptabMainClass = (active: boolean): string =>
   `flex min-w-0 cursor-pointer items-center gap-1.5 border-none bg-transparent py-1 pl-1.5 text-inherit [font:inherit] ${active ? "pr-0.5" : "pr-1.5"}`
