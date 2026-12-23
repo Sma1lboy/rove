@@ -31,6 +31,7 @@ import {
   PG_CARD_ROW,
   PG_LIST,
   PG_ROW_LINE,
+  PG_ROW_MARK,
   PG_ROW_SUB,
   PG_ROW_WHEN,
   PG_TOOLBAR,
@@ -357,18 +358,21 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
                     {!task.archived &&
                       (isBot(task) ? botLine(task).unread && <BotUnread /> : <StatusGlyph status={task.rowStatus} />)}
                     {task.archived && (
-                      <Button
-                        variant="icon"
-                        title={tc("tasks", "menu.unarchive")}
-                        aria-label={tc("tasks", "menu.unarchive")}
-                        disabled={task.deleting || task.machine?.stale}
-                        onClick={(e) => {
-                          e.stopPropagation()
-                          void archiveFlow(model, task)
-                        }}
-                      >
-                        <Icon name="archive-off" />
-                      </Button>
+                      <span className={PG_ROW_MARK}>
+                        <Button
+                          variant="icon"
+                          hit="tight"
+                          title={tc("tasks", "menu.unarchive")}
+                          aria-label={tc("tasks", "menu.unarchive")}
+                          disabled={task.deleting || task.machine?.stale}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            void archiveFlow(model, task)
+                          }}
+                        >
+                          <Icon name="archive-off" narrow="lg" />
+                        </Button>
+                      </span>
                     )}
                   </span>
                 </span>
@@ -384,7 +388,7 @@ function WorkspaceSessions({ scope, model }: { scope: string; model: AppModel })
         </div>
       )}
       {said.kind !== "idle" && (said.kind !== "done" || hits.length > 0 || cut || unread > 0) && (
-        <section className="flex flex-col gap-1">
+        <section className={`flex flex-col gap-1 ${rows.length > 0 ? "wide:mt-5" : ""}`}>
           <SectionHead>{t("search.inConversations")}</SectionHead>
           {said.kind === "searching" && <Note>{t("search.searching")}</Note>}
           {said.kind === "failed" && <Note error>{said.message}</Note>}
