@@ -23,10 +23,15 @@ export function onAttended(changed: () => void): () => void {
     inFrame = document.activeElement?.tagName === "IFRAME" ? setInterval(changed, FRAME_POLL_MS) : undefined
     changed()
   }
-  const later = () => void setTimeout(look)
+  let soon: ReturnType<typeof setTimeout> | undefined
+  const later = () => {
+    clearTimeout(soon)
+    soon = setTimeout(look)
+  }
   const events = ["focus", "blur", WINDOW_FOCUS_EVENT]
   for (const name of events) window.addEventListener(name, later)
   return () => {
+    clearTimeout(soon)
     clearInterval(inFrame)
     for (const name of events) window.removeEventListener(name, later)
   }

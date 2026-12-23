@@ -31,6 +31,7 @@ import { gateDraftKey, pressKeys, readTail, sendReply } from "./inbox-peek.ts"
 import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"
 
 const REFRESH_MS = 2000
+const AFTER_SEND_MS = 600
 const BOTTOM_SLACK_PX = 24
 
 export type PeekMode = "reply" | "menu" | "gate" | "readonly"
@@ -42,9 +43,15 @@ function sameTail(a: PeekTail, b: PeekTail): boolean {
   return true
 }
 
-function useTail(model: AppModel, taskId: string, tabId: string | null): { lines: PeekTail; refresh: () => void } {
+function useTail(model: AppModel, taskId: string, tabId: string | null): { lines: PeekTail; readSoon: () => void } {
   const [lines, setLines] = useState<PeekTail>(null)
   const [tick, setTick] = useState(0)
+  const [asked, setAsked] = useState(0)
+  useEffect(() => {
+    if (!asked) return
+    const timer = window.setTimeout(() => setTick(asked), AFTER_SEND_MS)
+    return () => window.clearTimeout(timer)
+  }, [asked])
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
   useEffect(() => {
     if (!tabId) return
@@ -77,7 +84,7 @@ function useTail(model: AppModel, taskId: string, tabId: string | null): { lines
       document.removeEventListener("visibilitychange", onVisibility)
     }
   }, [model, taskId, tabId, tick])
-  return { lines, refresh: () => setTick((n) => n + 1) }
+  return { lines, readSoon: () => setAsked((n) => n + 1) }
 }
 
 function PeekHandoff({ model, taskId }: { model: AppModel; taskId: string }) {
@@ -114,7 +121,7 @@ export function InboxPeek(props: {
   const { model, taskId, tabId, mode } = props
   const steps = useGateSteps(model, props.gates ?? [])
   const gate = steps.current
-  const { lines, refresh } = useTail(model, taskId, tabId)
+  const { lines, readSoon } = useTail(model, taskId, tabId)
   const tail = useRef<HTMLPreElement>(null)
   const pinned = useRef(true)
   const body = useRef<HTMLDivElement>(null)
@@ -148,7 +155,7 @@ export function InboxPeek(props: {
     setBusy(true)
     const done = await act()
     setBusy(false)
-    if (done) window.setTimeout(refresh, 600)
+    if (done) readSoon()
     return done
   }
   const submit = async () => {
