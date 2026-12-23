@@ -2,6 +2,7 @@
 import { expect, it, mock } from "bun:test"
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
+import type { searchOtherMachines } from "@sma1lboy/rove-core/engine/history/search/other-machines.ts"
 import { CommandPalette } from "../../src/tui-react/component/command-palette"
 import { DoctorSuggestions } from "../../src/tui-react/component/doctor-suggestions"
 import { HelpDialog } from "../../src/tui-react/component/help-dialog"
@@ -159,13 +160,15 @@ it("prints both doctor fix kinds without offering an execution control", async (
   r.destroy()
 })
 
-it("lists tasks by title and conversation hits, and Enter on a hit opens its task on that tab", async () => {
+it("lists tasks by title and conversation hits, and Enter opens the picked one even after another machine's hits land above it", async () => {
   const opened: Array<[string, string | undefined]> = []
+  const deck = Promise.withResolvers<Awaited<ReturnType<typeof searchOtherMachines>>>()
   const search = {
     orchestrator: { listTasks: () => [], rpc: { request: async () => ({ turns: [] }) } } as never,
     tasks: [{ id: "T2", title: "Restart the bridge", kind: "task" }] as never,
     openTask: (taskId: string, tabId?: string) => opened.push([taskId, tabId]),
     debounceMs: 0,
+    elsewhere: () => deck.promise,
   }
   function Driver() {
     const dialog = useDialog()
@@ -198,6 +201,28 @@ it("lists tasks by title and conversation hits, and Enter on a hit opens its tas
     r.mockInput.pressArrow("down")
     await settle()
   })
+  await act(async () => {
+    deck.resolve({
+      matches: [
+        {
+          taskId: "FAR",
+          title: "Relay on the deck",
+          machine: "deck",
+          role: "assistant",
+          at: new Date(Date.now() + 60_000).toISOString(),
+          snippet: "restart it there",
+        },
+      ],
+      skipped: [],
+      truncated: false,
+      notSearched: [{ machine: "mini", reason: "too-old" }],
+    })
+    await settle()
+  })
+  const both = await r.frame()
+  expect(both.indexOf("Relay on the deck")).toBeLessThan(both.indexOf("Audit the daemon"))
+  expect(both).toContain("deck · agent")
+  expect(both).toContain("Not searched: mini (its Rove is too old).")
   await act(async () => {
     r.mockInput.pressEnter()
     await settle()

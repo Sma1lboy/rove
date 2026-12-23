@@ -29,6 +29,7 @@ export interface SearchMatch {
   readonly title: string
   readonly tabId?: string
   readonly sessionId?: string
+  readonly machine?: string
   readonly role: "user" | "assistant"
   readonly at: string
   readonly snippet: string

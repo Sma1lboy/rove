@@ -1,6 +1,7 @@
 import { ApiError } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { readOutputFromDaemon } from "@sma1lboy/rove-api/cli/api/tabs/read-output.ts"
 import { vendorsWithTurnReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { searchOtherMachines } from "@sma1lboy/rove-core/engine/history/search/other-machines.ts"
 import { withCursorImages } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { BridgeError, optInt } from "../../transport/protocol.ts"
 import { absPath, flag, optOneOf, optText, readTabId, taskId } from "../args.ts"
@@ -26,6 +27,17 @@ function optSession(args: Args): string | undefined {
   const raw = optText(args, "session", 128)
   if (raw !== undefined && !SESSION.test(raw)) throw new BridgeError("BAD_ARGS", "session is not a conversation id")
   return raw
+}
+
+function asked(args: Args): { query: string; repo?: string; limit?: number } {
+  const query = optText(args, "query", 200)?.trim()
+  if (!query) throw new BridgeError("BAD_ARGS", "query is required")
+  const limit = optInt(args, "limit", 1, 100)
+  return {
+    query,
+    ...(given(args, "repo") ? { repo: absPath(args, "repo") } : {}),
+    ...(limit === undefined ? {} : { limit }),
+  }
 }
 
 export async function readBridgeOutput<T = unknown>(
@@ -126,13 +138,17 @@ export const insightOps: OpTable = {
     destructive: false,
     wraps: "rove api search (user and assistant prose in every task's engine history)",
     run(args, { api }) {
-      const query = optText(args, "query", 200)?.trim()
-      if (!query) throw new BridgeError("BAD_ARGS", "query is required")
+      const { query, repo, limit } = asked(args)
       const argv = [flag("query", query)]
-      if (given(args, "repo")) argv.push(flag("repo", absPath(args, "repo")))
-      const limit = optInt(args, "limit", 1, 100)
+      if (repo) argv.push(flag("repo", repo))
       if (limit !== undefined) argv.push(flag("limit", limit))
       return api.verb("search", argv)
     },
+  },
+  "sessions.searchElsewhere": {
+    kind: "read",
+    destructive: false,
+    wraps: "core searchOtherMachines (the same search on every registered machine, 3 seconds each)",
+    run: (args) => searchOtherMachines(asked(args)),
   },
 }
