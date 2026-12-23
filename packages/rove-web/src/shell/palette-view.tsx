@@ -6,6 +6,7 @@ import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import { actionDesc, helpText } from "../keys/keymap-text.ts"
 import { prefixKey, userKeys } from "../keys/user-keys.ts"
 import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
@@ -194,6 +195,8 @@ function PaletteDialog({
   ].filter((entry) => q === "" || fuzzyMatch(q, entry.name))
   const said = useConversationHits(model, query)
   const hits = said.kind === "done" ? said.reply.matches : []
+  const here = (said.kind === "done" || said.kind === "failed") && said.query === q
+  const searching = q.length >= MIN_CHARS && !(here && !("waiting" in said))
   const bestActionScore =
     q === ""
       ? 0
@@ -264,15 +267,19 @@ function PaletteDialog({
     if (entry.kind === "hit") openTranscriptAt(entry.hit.taskId, entry.hit)
   }
 
+  const chosen = entries[index]
+  const waiting = searching && (!chosen || (chosen.kind === "hit" && !here))
+  const enter = useHeldEnter(query, waiting, (_, held) => {
+    const entry = held ? entries.find((one) => one.kind === "hit") : chosen
+    if (entry) open(entry)
+  })
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (composing(e)) return
     const n = entries.length
     if (e.key === "ArrowDown") setSelected(n === 0 ? 0 : (index + 1) % n)
     else if (e.key === "ArrowUp") setSelected(n === 0 ? 0 : (index - 1 + n) % n)
-    else if (e.key === "Enter") {
-      const entry = entries[index]
-      if (entry) open(entry)
-    } else return
+    else if (e.key === "Enter") enter()
+    else return
     e.preventDefault()
   }
 
@@ -391,9 +398,7 @@ function PaletteDialog({
           ref={list}
           style={{ maxHeight: `${Math.max(18, VISIBLE_ROWS) * 1.9}em` }}
         >
-          {entries.length === 0 && said.kind !== "searching" && (
-            <p className="text-muted-foreground">{helpText("noResults")}</p>
-          )}
+          {entries.length === 0 && !searching && <p className="text-muted-foreground">{helpText("noResults")}</p>}
           {tasksFirst ? (
             <>
               {renderTasks()}

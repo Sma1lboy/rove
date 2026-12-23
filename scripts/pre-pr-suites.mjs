@@ -172,6 +172,14 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     )
   )
     walks.push(walk("web overlays", "e2e/web-overlays.ts"))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/(keys\/held-enter|files\/(quick-open|search-results|find-files)|shell\/palette-view|transcript\/(chat-tools|suggest-field)|diff\/diff-base-picker|editor\/rich\/ui\/slash-menu|new-session\/new-session-folder-browser)|e2e\/web-held-enter/.test(
+        f,
+      ),
+    )
+  )
+    walks.push(walk("web held enter", "e2e/web-held-enter.ts"))
   if (touched.some((f) => /rove-web\/src\/(rail\/rail-(view|archive|pick)|ui\/rail\.ts)|e2e\/web-rail-pick/.test(f)))
     walks.push(walk("web rail pick", "e2e/web-rail-pick.ts"))
   if (

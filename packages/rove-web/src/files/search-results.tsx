@@ -4,6 +4,7 @@ import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { Fragment, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import { pathFrom } from "../browser/browser-url.ts"
 import { t } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import type { AppModel } from "../model.ts"
 import { openFile } from "../panels/panel-state.ts"
 import { followLinkTo } from "../shell/nav-history.ts"
@@ -18,7 +19,7 @@ import { type ResultRow, editSearch, hitText, resultRows, retrySearch, useTextSe
 const DRAW_STEP = 300
 
 export function useSearchResults(model: AppModel, taskId: string, root: string | null) {
-  const { files, closed, cursor, dir } = useTextSearch(taskId)
+  const { files, closed, cursor, dir, stale, state, query, matchCase, wholeWord, regex } = useTextSearch(taskId)
   const rows = useMemo(() => resultRows(files, closed), [files, closed])
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
   const fold = (path: string) => {
@@ -33,11 +34,17 @@ export function useSearchResults(model: AppModel, taskId: string, root: string |
     followLinkTo(model, taskId)
     openFile(taskId, path, row.hit.line)
   }
+  const waiting = state === "running" && (stale || rows.length === 0)
+  const typed = JSON.stringify([query, dir, matchCase, wholeWord, regex])
+  const enter = useHeldEnter(typed, waiting, (_, held) => {
+    const row = rows[at]
+    take(held && row?.kind === "file" && row.open ? rows[at + 1] : row)
+  })
   const onKeyDown = (e: KeyboardEvent) => {
-    if (composing(e) || rows.length === 0) return
+    if (composing(e) || (rows.length === 0 && !waiting)) return
     if (e.key === "ArrowDown") editSearch(taskId, { cursor: Math.min(rows.length - 1, at + 1) })
     else if (e.key === "ArrowUp") editSearch(taskId, { cursor: Math.max(0, at - 1) })
-    else if (e.key === "Enter" && (e.target as HTMLElement).closest("input, [data-hit]")) take(rows[at])
+    else if (e.key === "Enter" && (e.target as HTMLElement).closest("input, [data-hit]")) enter()
     else return
     e.preventDefault()
   }

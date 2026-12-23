@@ -16,6 +16,7 @@ import {
 } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { Fragment, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import type { AppModel } from "../model.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { WIDE_MENU } from "../ui/chat/composer.ts"
@@ -57,21 +58,28 @@ export function FolderBrowser(props: {
   const [text, setText] = useState("")
   const [cursor, setCursor] = useState(0)
   const [list, setList] = useState<Listing | null>(null)
+  const [listed, setListed] = useState<string | null>(null)
   const pasted = isPasted(text)
+  const asked = pasted ? text.trim() : dir + text
   useEffect(() => {
     let stale = false
     props.model.client
-      .request<Listing>("fs.subdirs", { path: pasted ? text.trim() : dir + text })
+      .request<Listing>("fs.subdirs", { path: asked })
       .then((res) => {
         if (stale) return
         setList(res)
+        setListed(asked)
         if (!text && res.base && res.base !== dir) setDir(res.base)
       })
-      .catch(() => !stale && setList(null))
+      .catch(() => {
+        if (stale) return
+        setList(null)
+        setListed(asked)
+      })
     return () => {
       stale = true
     }
-  }, [props.model, dir, text, pasted])
+  }, [props.model, dir, text, asked])
   const active = useRef<HTMLButtonElement>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: re-scroll when the cursor or the list moves
   useEffect(() => {
@@ -122,6 +130,13 @@ export function FolderBrowser(props: {
     props.onUse(base + key, add)
   }
 
+  const enter = useHeldEnter<{ into: boolean; add: boolean }>(asked, listed !== asked, ({ into, add }, held) => {
+    const row = rows[held ? 0 : at]
+    if (!row || (held && (!text || row.key === USE))) return
+    if (!into) pick(row.key, add)
+    else if (!row.key.startsWith("\0")) open(row.key, false)
+  })
+
   return (
     <div className={WIDE_MENU}>
       <MenuBackRow
@@ -154,7 +169,7 @@ export function FolderBrowser(props: {
             setCursor(Math.max(0, Math.min(rows.length - 1, at + (e.key === "ArrowDown" ? 1 : -1))))
           } else if (e.key === "Enter") {
             e.preventDefault()
-            if (row) pick(row.key, withAdd(e))
+            enter({ into: false, add: withAdd(e) })
           } else if (e.key === "Escape") {
             e.preventDefault()
             e.stopPropagation()
@@ -163,9 +178,9 @@ export function FolderBrowser(props: {
             e.preventDefault()
             go(parentOf(base))
           } else if ((e.key === "ArrowRight" && !text) || e.key === "Tab") {
-            if (!row || row.key.startsWith("\0")) return
+            if (listed === asked && (!row || row.key.startsWith("\0"))) return
             e.preventDefault()
-            open(row.key, false)
+            enter({ into: true, add: false })
           }
         }}
       />
