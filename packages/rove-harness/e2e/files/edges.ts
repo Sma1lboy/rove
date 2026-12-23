@@ -211,6 +211,27 @@ export const TOGETHER: readonly Scene[] = [
     }
     check("opening the file again asks about nothing", asked === 0, asked)
   }],
+  ["the browser has no room for the text", async ({ browser, at, check }, file) => {
+    const path = await file("full.txt", "one")
+    const { page, type, conflict, text } = await openEditor(await browser.newContext(WIDE), at, path)
+    await type(" first")
+    await writeFile(path, "theirs")
+    check("text on a full browser is asked about", await conflict())
+    await page.evaluate(() => {
+      for (let size = 4_000_000; size > 0; size = Math.floor(size / 2))
+        try {
+          localStorage.setItem(`fill${size}`, "x".repeat(size))
+        } catch {}
+    })
+    await type(" and more than fits")
+    await Bun.sleep(1_500)
+    const asked = page.waitForEvent("dialog", { timeout: 10_000 }).catch(() => null)
+    await page.close({ runBeforeUnload: true })
+    const dialog = await asked
+    check("closing the page asks when the text has no room", dialog?.type() === "beforeunload")
+    await dialog?.dismiss()
+    check("and the text is still in the editor", (await text()).includes("and more than fits"), await text())
+  }],
   ["desktop and phone", async ({ browser, at, check }, file) => {
     const path = await file("devices.txt", "one")
     const desk = await openEditor(await browser.newContext(WIDE), at, path)

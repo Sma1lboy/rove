@@ -390,3 +390,55 @@ test("a renamed text is stored at once", () => {
   expect(load(tab).take("renamed")).toEqual(draft("typed"))
   expect(load(tab).take("k")).toBeUndefined()
 })
+
+function killed(times: number, room: number) {
+  const { shared, tab, load } = windows()
+  const drafts = () => Array.from({ length: shared.length }, (_, i) => shared.key(i) as string)
+  const used = () => drafts().reduce((sum, key) => sum + key.length + (shared.getItem(key)?.length ?? 0), 0)
+  const small = {
+    ...shared,
+    get length() {
+      return shared.length
+    },
+    setItem: (key: string, value: string) => {
+      const before = shared.getItem(key)
+      const freed = before === null ? 0 : key.length + before.length
+      if (used() - freed + key.length + value.length > room) throw new Error("full")
+      shared.setItem(key, value)
+    },
+  }
+  const now = Date.now
+  const type = (i: number, text: string) => {
+    const page = windowDrafts(tab, small).drafts
+    page.take("k")
+    Date.now = () => now() + i * 1000
+    page.set("k", draft(text))
+    page.flush()
+    Date.now = now
+    return page
+  }
+  for (let i = 1; i <= times; i++) type(i, `${i} `.padEnd(10_000, "x"))
+  return { shared, tab, load, type, copies: () => drafts().map((key) => [key, shared.getItem(key)]) }
+}
+
+test("text never saved survives twenty pages ended by the phone with room for two copies", () => {
+  const { tab, load, copies } = killed(20, 25_000)
+  expect(load(tab).take("k")).toEqual(draft("20 ".padEnd(10_000, "x")))
+  expect(copies().length).toBe(2)
+})
+
+test("a text that fits nowhere leaves every older copy as it was and says it is not stored", () => {
+  const { copies, type } = killed(3, 40_000)
+  const before = copies()
+  expect(before.length).toBe(3)
+  const page = type(4, "y".repeat(50_000))
+  expect(page.unstored()).toBe(true)
+  expect(copies().sort()).toEqual(before.sort())
+  page.set("k", draft("short"))
+  page.flush()
+  expect(page.unstored()).toBe(false)
+})
+
+test("with room, no older copy goes", () => {
+  expect(killed(20, 1_000_000).copies().length).toBe(20)
+})

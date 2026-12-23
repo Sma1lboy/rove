@@ -80,7 +80,6 @@ export function textDrafts(
     if (!storage) throw new Error("this browser keeps nothing")
     const before = earlier[key]
     const replaced = before && !before.shared && read(before.slot)?.at === before.at ? before.slot : undefined
-    const kept = replaced && storage.getItem(replaced)
     const store = () => {
       try {
         storage.setItem(at(key), text)
@@ -89,16 +88,25 @@ export function textDrafts(
         return false
       }
     }
-    const swap = () => {
-      if (!replaced || !kept) return false
-      storage.removeItem(replaced)
-      if (store()) return true
-      storage.setItem(replaced, kept)
-      return false
-    }
-    if (!store() && !swap()) {
+    const cleared = new Map<string, string>()
+    const storeInPlaceOf = (slots: readonly string[]) =>
+      slots.some((slot) => {
+        const old = storage.getItem(slot)
+        if (old === null) return false
+        cleared.set(slot, old)
+        storage.removeItem(slot)
+        return store()
+      })
+    const oldestFirst = () => [...overOf(key)].sort((a, b) => a.at - b.at).map(({ slot }) => slot)
+    if (!store() && !storeInPlaceOf(replaced ? [replaced] : [])) {
       dropDone(storage)
-      if (!store() && !swap()) throw new Error("no room")
+      if (!store() && !storeInPlaceOf(oldestFirst())) {
+        for (const [slot, old] of cleared)
+          try {
+            storage.setItem(slot, old)
+          } catch {}
+        throw new Error("no room")
+      }
     }
     if (replaced) storage.removeItem(replaced)
     forget(key)
