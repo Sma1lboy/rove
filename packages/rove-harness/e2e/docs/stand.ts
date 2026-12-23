@@ -8,6 +8,8 @@ import { type Bridge, startBridge, stopBridge } from "../tour/shoot.ts"
 
 const REPO = resolve(import.meta.dirname, "../../../..")
 const SHOTS = process.env.ROVE_DOCS_SHOTS
+export const READER = "Fix login redirect loop"
+export const WRITER = "Add rate limiting to /auth"
 const failures: string[] = []
 export const check = (what: string, ok: boolean, detail: unknown = "") => {
   console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
@@ -20,7 +22,7 @@ export let dir = ""
 let bridge: Bridge | null = null
 
 export const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
-export const until = async (ask: () => Promise<boolean>, ms = 8000): Promise<boolean> => {
+export const until = async (ask: () => Promise<boolean>, ms = 12_000): Promise<boolean> => {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(50)) if (await ask()) return true
   return ask()
 }
@@ -54,7 +56,7 @@ export async function pick(page: Page, taskId: string, phone = false): Promise<v
 
 export const list = (page: Page) => page.locator("[data-docs]").filter({ visible: true })
 export const open = (page: Page, name: string) => list(page).getByRole("button", { name }).click()
-export const mode = (page: Page, name: "View" | "Edit") => page.getByRole("radio", { name, exact: true }).filter({ visible: true }).click()
+export const mode = (page: Page, name: "View" | "Edit" | "History") => page.getByRole("radio", { name, exact: true }).filter({ visible: true }).click()
 export const text = (page: Page) => page.locator("[data-doc-text]").filter({ visible: true })
 export const editor = (page: Page) => page.locator("[data-text-editor] .cm-content").filter({ visible: true })
 export const select = (page: Page, words: string) =>
@@ -80,7 +82,12 @@ export type Step = readonly [
   run: (context: BrowserContext, A: string, B: string) => Promise<void>,
 ]
 
-export async function walk(steps: readonly Step[], after?: (A: string, B: string) => void): Promise<never> {
+interface Around {
+  readonly prepare?: (root: string, A: string, B: string) => Promise<void>
+  readonly after?: (A: string, B: string) => void
+}
+
+export async function walk(steps: readonly Step[], { prepare, after }: Around = {}): Promise<never> {
   const root = await mkdtemp(join(tmpdir(), PREFIX))
   await sweepStale(tmpdir(), console.log)
   claim(root)
@@ -90,8 +97,9 @@ export async function walk(steps: readonly Step[], after?: (A: string, B: string
     home = await seedHome("full", root, roveDir, version)
     const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
     const idOf = (title: string) => tasks.find((t) => t.title === title)?.id as string
-    const [A, B] = [idOf("Fix login redirect loop"), idOf("Add rate limiting to /auth")]
+    const [A, B] = [idOf(READER), idOf(WRITER)]
     dir = (api(home, ["doc-list", "--task-id", A]) as { dir: string }).dir
+    await prepare?.(root, A, B)
     await mkdir(dir, { recursive: true })
     bridge = await startBridge(home)
     browser = await chromium.launch()

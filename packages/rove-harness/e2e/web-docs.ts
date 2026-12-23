@@ -220,8 +220,10 @@ await walk(
     ["narrow", { viewport: { width: 420, height: 844 } }, narrow],
     ["large", WIDE, large],
   ],
-  (_A, B) => {
-    const { dir: listed, docs } = api(home, ["doc-list", "--task-id", B]) as { dir: string; docs: { name: string }[] }
-    check("doc-list in another worktree names the same folder and documents", listed === dir && docs.length > 0)
+  {
+    after: (_A, B) => {
+      const { dir: listed, docs } = api(home, ["doc-list", "--task-id", B]) as { dir: string; docs: { name: string }[] }
+      check("doc-list in another worktree names the same folder and documents", listed === dir && docs.length > 0)
+    },
   },
 )
