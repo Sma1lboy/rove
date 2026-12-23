@@ -2,6 +2,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { WorkspaceCheckpoints } from "@sma1lboy/rove-core/orchestrator/checkpoints.ts"
 import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
@@ -223,5 +224,28 @@ describe("workspace-owned checkpoints", { timeout: DURABLE_WRITE_TIMEOUT_MS }, (
     await orch.takeCheckpoint(second.id)
     await orch.rewindToCheckpoint(second.id, { to: undo.n, undo: true })
     expect(fs.readFileSync(path.join(wt, "a.txt"), "utf8")).toBe("a2\n")
+  })
+})
+
+describe("checkpoint scope with many sessions", () => {
+  it("does work in step with the number of sessions, not with its square", () => {
+    const folderReads = (count: number): number => {
+      let reads = 0
+      const tasks = Array.from({ length: count }, (_, i) => {
+        const task = { id: `t${i}`, repo, kind: "task" }
+        const get = () => {
+          reads += 1
+          return path.join(tmpRoot, `w${i}`)
+        }
+        return Object.defineProperty(task, "worktreePath", { get }) as unknown as Task
+      })
+      const byId = (id: unknown) => tasks.find((task) => task.id === id) as Task
+      const none = {} as never
+      const checkpoints = new WorkspaceCheckpoints({ get: byId, list: () => tasks }, none, none, byId)
+      expect(checkpoints.canCheckpoint("t0")).toBe(true)
+      expect(checkpoints.checkpointScope("t0")).toEqual({ ownerId: "t0", sharerIds: ["t0"] })
+      return reads
+    }
+    expect(folderReads(800)).toBeLessThan(folderReads(200) * 5)
   })
 })

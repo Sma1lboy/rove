@@ -7,7 +7,7 @@ import type {
   TakeCheckpointOpts,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { logDaemonError } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
-import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { pathIdentity } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { workspaceBackendId, workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import { isRemoteRepoKey } from "../state/repos/repos.ts"
@@ -42,19 +42,47 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
     private readonly requireTask: (id: TaskId | string) => Task,
   ) {}
 
+  private ownerFinder(): (task: Task) => Task {
+    const keyOf = (on: string, at: string) => `${on}\n${at}`
+    const folders = new Map<string, ReturnType<typeof folderOf>>()
+    const folder = (task: Task) => {
+      const key = keyOf(gitRepoOf(task), task.worktreePath)
+      const known = folders.get(key)
+      if (known !== undefined) return known
+      const found = folderOf(task)
+      const at = found && { on: found.on, path: pathIdentity(found.path) }
+      folders.set(key, at)
+      return at
+    }
+    let holders: Map<string, Task> | undefined
+    const holding = () => {
+      const byFolder = new Map<string, Task>()
+      for (const other of this.store.list()) {
+        if (other.sharesWorkspaceOf || other.deletion || !savesCheckpoints(other)) continue
+        const root = folder(other)
+        const key = root && keyOf(root.on, root.path)
+        if (key && !byFolder.has(key)) byFolder.set(key, other)
+      }
+      return byFolder
+    }
+    return (task) => {
+      if (task.sharesWorkspaceOf) return this.store.get(task.sharesWorkspaceOf) ?? task
+      const own = task.deletion ? null : folder(task)
+      if (!own) return task
+      holders ??= holding()
+      const exact = holders.get(keyOf(own.on, own.path))
+      if (exact || savesCheckpoints(task)) return exact ?? task
+      for (let cut = own.path.lastIndexOf("/"); cut >= 0; cut = cut > 0 ? own.path.lastIndexOf("/", cut - 1) : -1) {
+        const above =
+          holders.get(keyOf(own.on, own.path.slice(0, cut))) ?? holders.get(keyOf(own.on, own.path.slice(0, cut + 1)))
+        if (above) return above
+      }
+      return task
+    }
+  }
+
   private workspaceOwner(id: TaskId | string): Task {
-    const task = this.requireTask(id)
-    if (task.sharesWorkspaceOf) return this.store.get(task.sharesWorkspaceOf) ?? task
-    const folder = task.deletion ? null : folderOf(task)
-    if (!folder) return task
-    const own = savesCheckpoints(task)
-    const holding = this.store.list().flatMap((other) => {
-      if (other.sharesWorkspaceOf || other.deletion || !savesCheckpoints(other)) return []
-      const root = folderOf(other)
-      const inside = root?.on === folder.on ? pathWithin(root.path, folder.path) : null
-      return inside === "" || (inside && !own) ? [{ other, inside }] : []
-    })
-    return holding.sort((a, b) => a.inside.length - b.inside.length)[0]?.other ?? task
+    return this.ownerFinder()(this.requireTask(id))
   }
 
   async alone<T>(tasks: readonly Task[], job: () => Promise<T>): Promise<T> {
@@ -74,15 +102,16 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
   }
 
   checkpointScope(id: TaskId | string): { ownerId: string; sharerIds: string[] } {
-    const owner = this.workspaceOwner(id)
-    const sharers = this.store
-      .list()
-      .filter((t) => !t.deletion && t.id !== owner.id && this.workspaceOwner(t.id).id === owner.id)
+    const ownerOf = this.ownerFinder()
+    const owner = ownerOf(this.requireTask(id))
+    const sharers = this.store.list().filter((t) => !t.deletion && t.id !== owner.id && ownerOf(t).id === owner.id)
     return { ownerId: String(owner.id), sharerIds: [String(owner.id), ...sharers.map((t) => String(t.id))] }
   }
 
   canCheckpoint(id: TaskId | string): boolean {
-    if (!this.store.get(id)) return false
+    const task = this.store.get(id)
+    if (!task) return false
+    if (savesCheckpoints(task) && !task.sharesWorkspaceOf && !task.deletion && task.worktreePath) return true
     const owner = this.workspaceOwner(id)
     return savesCheckpoints(owner) && !owner.deletion && owner.worktreePath !== ""
   }
