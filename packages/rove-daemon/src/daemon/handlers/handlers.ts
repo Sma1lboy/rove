@@ -63,6 +63,7 @@ import { SCRATCH_HANDLERS } from "./task/handlers-task-scratch.ts"
 import { SESSION_PR_HANDLERS } from "./task/handlers-task-session-pr.ts"
 import { TASK_HANDLERS } from "./task/handlers-task.ts"
 import { AUTOMATION_HANDLERS } from "./work/handlers-automations.ts"
+import { DOC_HANDLERS } from "./work/handlers-docs.ts"
 import { GATE_HANDLERS } from "./work/handlers-gates.ts"
 import { ISSUE_HANDLERS } from "./work/handlers-issues.ts"
 import { PR_HANDLERS } from "./work/handlers-pr.ts"
@@ -374,6 +375,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...WORKTREE_HANDLERS,
     ...ATTENTION_HANDLERS,
     ...GATE_HANDLERS,
+    ...DOC_HANDLERS,
     ...PAGE_HANDLERS,
     ...GATEWAY_HANDLERS,
     ...MCP_HANDLERS,
