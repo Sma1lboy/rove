@@ -38,6 +38,10 @@ export class HermesHookAdapter implements EngineHookAdapter {
     return hermesConfigPath()
   }
 
+  hookSourcePath(): string {
+    return path.join(hermesPluginDir(), "__init__.py")
+  }
+
   activityDetailFromPayload(): EngineActivityDetail | undefined {
     return undefined
   }

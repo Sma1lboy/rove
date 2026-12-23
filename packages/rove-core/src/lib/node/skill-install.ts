@@ -1,10 +1,8 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { engineEntry, identifiableEngineIds } from "../../engine/core/registry.ts"
-import { userHome } from "../../engine/core/vendor-home.ts"
+import { stateDirIsDefault } from "../../engine/core/vendor-home.ts"
 import { bundledSkillDir, copyBundledSkill, copySkillTree } from "./skill-copy.ts"
 
 export { bundledSkillDir, copyBundledSkill }
@@ -97,7 +95,7 @@ export function installSkill(
 }
 
 export function refreshOutdatedSkills(source: string | null = bundledSkillDir()): SkillInstallResult[] {
-  if (!samePath(resolveDaemonHomeDir(), userHome())) return []
+  if (!stateDirIsDefault()) return []
   const outdated = skillOverview().outdated
   if (outdated.length === 0 || !source) return []
   return installSkill(outdated, source)
