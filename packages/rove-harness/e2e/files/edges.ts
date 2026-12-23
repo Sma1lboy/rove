@@ -146,6 +146,92 @@ export const TOGETHER: readonly Scene[] = [
     check("the first tab's unsaved text survives a save in its duplicate", await a.shows("from-a"), await a.text())
     check("and does not overwrite it", (await utf8(path))?.includes("from-b") === true, await utf8(path))
   }],
+  ["a tab duplicated in the background", async ({ browser, at, check }, file) => {
+    const path = await file("background.txt", "one")
+    const context = await browser.newContext(WIDE)
+    const a = await openEditor(context, at, path)
+    const seen = (state: string) =>
+      a.page.evaluate((state) => {
+        Object.defineProperty(document, "visibilityState", { value: state, configurable: true })
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+      }, state)
+    await seen("hidden")
+    await Bun.sleep(1_000)
+    const [popup] = await Promise.all([context.waitForEvent("page"), a.page.evaluate(() => void window.open(location.href))])
+    await popup.waitForLoadState()
+    await seen("visible")
+    const b = await openEditor(context, at, path, popup)
+    await b.reload()
+    await a.cut(true)
+    await b.cut(true)
+    await b.type(" from-b")
+    await Bun.sleep(1_500)
+    await a.type(" from-a")
+    await Bun.sleep(1_500)
+    await b.cut(false)
+    await b.reload()
+    check("a duplicate of a background tab keeps its own unsaved text", await b.shows("from-b"), await b.text())
+    check("and does not take the first tab's", !(await b.text()).includes("from-a"), await b.text())
+    await a.cut(false)
+    await a.reload()
+    check("the background tab keeps its own as well", await a.shows("from-a"), await a.text())
+  }],
+  ["the phone ends the page in the background", async ({ browser, at, check }, file) => {
+    const path = await file("ended.txt", "one")
+    const context = await browser.newContext(PHONE)
+    await context.addInitScript(() => {
+      for (const kind of ["beforeunload", "pagehide", "visibilitychange"])
+        window.addEventListener(kind, (e) => document.documentElement.dataset.ended && e.stopImmediatePropagation(), true)
+    })
+    const a = await openEditor(context, at, path)
+    await a.type(" first")
+    await writeFile(path, "theirs")
+    check("text not saved yet is asked about", await a.conflict())
+    for (const word of [" second", " third"]) {
+      await a.page.evaluate(() => {
+        Object.defineProperty(document, "visibilityState", { value: "hidden", configurable: true })
+        document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
+        document.documentElement.dataset.ended = "1"
+      })
+      await a.reload()
+      check(`the text is back after the page was ended, before${word}`, await a.shows("first"), await a.text())
+      await a.type(word)
+      await Bun.sleep(1_500)
+    }
+    await a.act("Overwrite")
+    check("the text is saved", await holds(path, "one first second third"), await utf8(path))
+    let asked = 0
+    for (let i = 0; i < 4; i++) {
+      await a.reload()
+      if (!(await a.conflict(3_000))) break
+      asked++
+      console.log(`  asked again about: ${await a.text()}`)
+      await a.act("Reload from disk")
+      await Bun.sleep(1_500)
+    }
+    check("opening the file again asks about nothing", asked === 0, asked)
+  }],
+  ["the browser has no room for the text", async ({ browser, at, check }, file) => {
+    const path = await file("full.txt", "one")
+    const { page, type, conflict, text } = await openEditor(await browser.newContext(WIDE), at, path)
+    await type(" first")
+    await writeFile(path, "theirs")
+    check("text on a full browser is asked about", await conflict())
+    await page.evaluate(() => {
+      for (let size = 4_000_000; size > 0; size = Math.floor(size / 2))
+        try {
+          localStorage.setItem(`fill${size}`, "x".repeat(size))
+        } catch {}
+    })
+    await type(" and more than fits")
+    await Bun.sleep(1_500)
+    const asked = page.waitForEvent("dialog", { timeout: 10_000 }).catch(() => null)
+    await page.close({ runBeforeUnload: true })
+    const dialog = await asked
+    check("closing the page asks when the text has no room", dialog?.type() === "beforeunload")
+    await dialog?.dismiss()
+    check("and the text is still in the editor", (await text()).includes("and more than fits"), await text())
+  }],
   ["desktop and phone", async ({ browser, at, check }, file) => {
     const path = await file("devices.txt", "one")
     const desk = await openEditor(await browser.newContext(WIDE), at, path)
