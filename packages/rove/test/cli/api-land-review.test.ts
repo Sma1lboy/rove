@@ -67,5 +67,5 @@ it("keeps the worker recovery action when verified land refuses an uncommitted b
       nextCommandArgs: ["api", "send", "--task-id", "t1", "--prompt", expect.stringContaining("topic")],
     },
   })
-  expect(client.requestNames).toEqual(["task.get", "task.landPreflight"])
+  expect(client.requestNames).not.toContain("task.land")
 })

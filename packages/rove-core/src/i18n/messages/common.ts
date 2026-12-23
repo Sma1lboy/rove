@@ -1,5 +1,6 @@
 export const en = {
   cancel: "Cancel",
+  close: "Close",
   failureHint: "Run `{command}` for diagnosis and next steps.",
   toastFailureHint: "Next: run rove doctor",
   hiddenCharsRemoved: "Hidden characters removed: {count}",
@@ -34,6 +35,7 @@ export const en = {
 
 export const zh: typeof en = {
   cancel: "取消",
+  close: "关闭",
   failureHint: "运行 `{command}` 查看诊断和后续步骤。",
   toastFailureHint: "下一步：运行 rove doctor",
   hiddenCharsRemoved: "已移除粘贴中的隐藏字符（{count} 个）",

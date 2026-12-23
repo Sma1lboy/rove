@@ -50,7 +50,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `VERIFIER_FAILED` | The `verify` engine run failed |
 | `VERIFY_BLOCKED` | The reviewer blocked the merge. Check the findings and repair status in `verification` |
 | `VERIFY_STALE` | The branch or destination changed during review. Run `land --verify` again |
-| `VERIFY_UNSUPPORTED` | `land --verify` requires a single local worktree without a repo selector |
+| `VERIFY_UNSUPPORTED` | `land --verify` requires a single local worktree without a repo selector; for a worktree on another machine, `nextCommandArgs` reviews it there |
 | `VERIFY_WORKTREE_MISMATCH` | Check out the task branch at its current tip and commit all changes before review |
 | `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
 | `NOT_INTERRUPTED` | `interrupted-resume` or `interrupted-dismiss` on a task with no interrupted turn |

@@ -4,7 +4,7 @@ import { E2ESession } from "@hsinsekai-nanami/core"
 import WebSocket from "ws"
 import { homeDir } from "../../env.ts"
 import type { MachineConfig } from "../registry.ts"
-import { localDaemonSocketPath, localPtySocketPath, machineSocketDir } from "../ssh-args.ts"
+import { localDaemonSocketPath, localPtySocketPath, machineSocketDir, sweepDeadSockets } from "../ssh-args.ts"
 import { daemonAnswers } from "../stdio-forward.ts"
 import { readLink } from "./store.ts"
 import {
@@ -275,7 +275,9 @@ export async function ensureRelayForwards(
   }
   if (held) stopRelayForwards(alias, home)
   if (!creds) return false
-  mkdirSync(machineSocketDir(alias, home), { recursive: true, mode: 0o700 })
+  const dir = machineSocketDir(alias, home)
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  sweepDeadSockets(dir)
   removeOwnSocketsOnExit()
   const link = new RelayLink(creds.server, creds.secret)
   if (idleCloseMs) link.idleCloseMs = idleCloseMs

@@ -1,10 +1,11 @@
-import { existsSync } from "node:fs"
+import { existsSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { shortHomeTag } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { isProcessAlive, shortHomeTag } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { homeDir } from "../env.ts"
 import type { MachineConfig } from "./registry.ts"
 import { refuseSshOnRelay, sshTargetOf } from "./registry.ts"
+import { isWindowsMachine } from "./windows-remote.ts"
 
 const CONTROL_PERSIST_SECONDS = 300
 
@@ -16,17 +17,39 @@ export function machineSocketDir(alias: string, home = homeDir()): string {
 
 const SOCKET_PATH_LIMIT = 100
 
-function socketName(kind: "daemon" | "pty", config?: Pick<MachineConfig, "relay">): string {
-  if (!config?.relay) return `${kind}.sock`
-  return `${kind[0]}.${config.relay.id.slice(0, 8)}.${process.pid.toString(36)}.sock`
+export function useStdioTransport(
+  platform: NodeJS.Platform = process.platform,
+  machine: Pick<MachineConfig, "sockets" | "roveBin" | "sandbox"> = {},
+): boolean {
+  return (
+    platform === "win32" ||
+    process.env.ROVE_MACHINE_TRANSPORT === "stdio" ||
+    isWindowsMachine(machine) ||
+    machine.sandbox !== undefined
+  )
 }
 
-export function localDaemonSocketPath(alias: string, home = homeDir(), config?: Pick<MachineConfig, "relay">): string {
+type Transport = Pick<MachineConfig, "relay" | "sockets" | "roveBin" | "sandbox">
+
+function socketName(kind: "daemon" | "pty", config: Transport = {}): string {
+  const own = `${process.pid.toString(36)}.sock`
+  if (config.relay) return `${kind[0]}.${config.relay.id.slice(0, 8)}.${own}`
+  return useStdioTransport(undefined, config) ? `${kind[0]}.${own}` : `${kind}.sock`
+}
+
+export function localDaemonSocketPath(alias: string, home = homeDir(), config?: Transport): string {
   return join(machineSocketDir(alias, home), socketName("daemon", config))
 }
 
-export function localPtySocketPath(alias: string, home = homeDir(), config?: Pick<MachineConfig, "relay">): string {
+export function localPtySocketPath(alias: string, home = homeDir(), config?: Transport): string {
   return join(machineSocketDir(alias, home), socketName("pty", config))
+}
+
+export function sweepDeadSockets(dir: string): void {
+  for (const name of readdirSync(dir)) {
+    const pid = Number.parseInt(/^[dp]\.(?:[^.]+\.)?([0-9a-z]+)\.sock$/.exec(name)?.[1] ?? "", 36)
+    if (pid && !isProcessAlive(pid)) rmSync(join(dir, name), { force: true })
+  }
 }
 
 function controlPath(alias: string, home = homeDir()): string {

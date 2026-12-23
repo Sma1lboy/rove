@@ -1,5 +1,5 @@
 import { type ChildProcess, spawn } from "node:child_process"
-import { mkdirSync, rmSync } from "node:fs"
+import { existsSync, mkdirSync, rmSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { shQuote } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import type { MachineConfig } from "@sma1lboy/rove-core/machines/registry.ts"
@@ -8,24 +8,12 @@ import {
   localPtySocketPath,
   machineSocketDir,
   machineSshArgs,
+  sweepDeadSockets,
 } from "@sma1lboy/rove-core/machines/ssh-args.ts"
-import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { remoteRove } from "./discover.ts"
 import { PreambleStripper, RELAY_PREAMBLE } from "./relay-preamble.ts"
-
-export function useStdioTransport(
-  platform: NodeJS.Platform = process.platform,
-  machine: Pick<MachineConfig, "sockets" | "roveBin" | "sandbox"> = {},
-): boolean {
-  return (
-    platform === "win32" ||
-    process.env.ROVE_MACHINE_TRANSPORT === "stdio" ||
-    isWindowsMachine(machine) ||
-    machine.sandbox !== undefined
-  )
-}
 
 export function relayCommand(
   machine: Pick<MachineConfig, "roveBin" | "loginPath" | "relayPreamble" | "sandbox" | "sockets">,
@@ -42,15 +30,37 @@ export function relayCommand(
   return `if command -v socat >/dev/null 2>&1 && socat -u OPEN:/dev/null ${to} 2>/dev/null; then ${ready}exec socat - ${to}; else ${rove}; fi`
 }
 
-const servers = new Map<string, Server>()
+interface Served {
+  readonly server: Server
+  argv: readonly string[]
+  preamble: boolean
+}
+
+const servers = new Map<string, Served>()
+
+let exitHooked = false
+function removeOwnSocketsOnExit(): void {
+  if (exitHooked) return
+  exitHooked = true
+  process.once("exit", () => {
+    for (const path of servers.keys()) rmSync(path, { force: true })
+  })
+}
 
 function letProcessExitWhileRelaying(conn: Socket, child: ChildProcess): void {
   for (const handle of [conn, child, child.stdin, child.stdout]) (handle as Partial<Socket> | null)?.unref?.()
 }
 
 function serve(path: string, argv: readonly string[], preamble: boolean): Promise<void> {
-  if (servers.has(path)) return Promise.resolve()
+  const held = servers.get(path)
+  if (held && existsSync(path)) {
+    Object.assign(held, { argv, preamble })
+    return Promise.resolve()
+  }
+  held?.server.close()
+  removeOwnSocketsOnExit()
   const server = createServer((conn) => {
+    const { argv, preamble } = served
     const [cmd, ...args] = argv
     const child: ChildProcess = spawn(cmd ?? "ssh", args, { stdio: ["pipe", "pipe", "ignore"], windowsHide: true })
     letProcessExitWhileRelaying(conn, child)
@@ -77,7 +87,8 @@ function serve(path: string, argv: readonly string[], preamble: boolean): Promis
       end()
     })
   })
-  servers.set(path, server)
+  const served: Served = { server, argv, preamble }
+  servers.set(path, served)
   return new Promise((resolve, reject) => {
     server.once("error", (err) => {
       servers.delete(path)
@@ -87,10 +98,6 @@ function serve(path: string, argv: readonly string[], preamble: boolean): Promis
     server.unref()
     server.listen(path, () => resolve())
   })
-}
-
-export function relayAnswers(alias: string, home?: string, signal?: AbortSignal): Promise<boolean> {
-  return daemonAnswers(localDaemonSocketPath(alias, home), signal)
 }
 
 export async function daemonAnswers(path: string, signal?: AbortSignal): Promise<boolean> {
@@ -111,17 +118,26 @@ export async function ensureStdioForwards(args: {
   readonly alias: string
   readonly config: MachineConfig
   readonly home?: string
-}): Promise<void> {
-  mkdirSync(machineSocketDir(args.alias, args.home), { recursive: true })
+}): Promise<string> {
+  const dir = machineSocketDir(args.alias, args.home)
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  sweepDeadSockets(dir)
   const ssh = machineSshArgs(args.alias, args.config, { home: args.home })
   const preamble = args.config.relayPreamble === true
-  await serve(localDaemonSocketPath(args.alias, args.home), [...ssh, relayCommand(args.config, false)], preamble)
-  await serve(localPtySocketPath(args.alias, args.home), [...ssh, relayCommand(args.config, true)], preamble)
+  const daemonPath = localDaemonSocketPath(args.alias, args.home, args.config)
+  await serve(daemonPath, [...ssh, relayCommand(args.config, false)], preamble)
+  await serve(
+    localPtySocketPath(args.alias, args.home, args.config),
+    [...ssh, relayCommand(args.config, true)],
+    preamble,
+  )
+  return daemonPath
 }
 
-export function stopStdioForwards(alias: string, home?: string): void {
-  for (const path of [localDaemonSocketPath(alias, home), localPtySocketPath(alias, home)]) {
-    servers.get(path)?.close()
+export function stopStdioForwards(alias: string, config: MachineConfig, home?: string): void {
+  for (const path of [localDaemonSocketPath(alias, home, config), localPtySocketPath(alias, home, config)]) {
+    servers.get(path)?.server.close()
+    rmSync(path, { force: true })
     servers.delete(path)
   }
 }

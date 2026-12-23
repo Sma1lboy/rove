@@ -1,17 +1,16 @@
-import { readRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { codeThere } from "@sma1lboy/rove-core/machines/code-there.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { CodeHome } from "../../ops/types.ts"
 import { BridgeError, type TaskRow } from "../../transport/protocol.ts"
 
 export function codeHome(task: SerializedTask | undefined): CodeHome | undefined {
-  if (task?.workspace?.backend !== "remote") return undefined
-  const link = task.worktreePath ? readRemoteWorkspace(task.worktreePath) : null
-  if (!link)
-    throw new BridgeError(
-      "NO_WORKTREE",
-      `Rove cannot tell which computer has the files of "${task.title}", so nothing was done`,
-    )
-  return { machine: link.machine, taskId: link.taskId }
+  if (!task) return undefined
+  try {
+    return codeThere(task)
+  } catch (err) {
+    throw err instanceof ApiError ? new BridgeError(err.code, err.message, err.data) : err
+  }
 }
 
 export function linkedCheckouts(

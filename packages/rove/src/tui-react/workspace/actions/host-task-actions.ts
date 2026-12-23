@@ -2,8 +2,15 @@ import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { errorWithHint, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
+import {
+  type CodePlace,
+  codeThere,
+  publishPreflight,
+  publishThere,
+  syncThere,
+} from "@sma1lboy/rove-core/machines/code-there.ts"
 import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
@@ -30,9 +37,11 @@ import { DialogChoice } from "../../ui/dialog-choice"
 import { DialogConfirm } from "../../ui/dialog-confirm"
 import { buildBaseCreateTaskContext } from "../../ui/task-dialog-adapters"
 import { runAgainBase } from "../handoff/quick-fork"
+import { remoteTaskOf } from "../hub-singleton.ts"
 import { abortOperationAction } from "./abort-operation-action"
 import { archiveTaskAction } from "./archive-task-action"
 import { landTaskAction } from "./land-task-action"
+import { publishTaskAction } from "./publish-task-action"
 import { rerunChecksAction } from "./rerun-checks-action"
 import { syncBaseAction } from "./sync-base-action"
 import { useSessionAction } from "./use-session-action"
@@ -79,10 +88,50 @@ export type WorkspaceTaskActions = {
   abortOperation: (id: string) => Promise<void>
 }
 
+const codePlaceOf = (task: Task): CodePlace | undefined => remoteTaskOf(String(task.id)) ?? codeThere(task)
+
+function explainIn(deps: WorkspaceTaskActionDeps, titleKey: string): (message: string) => void {
+  const { dialog, t } = deps
+  return (message) =>
+    void DialogChoice.show(dialog, {
+      title: t(titleKey),
+      message,
+      options: [{ value: true, label: t("common.close") }],
+    })
+}
+
 async function runLandTask(deps: WorkspaceTaskActionDeps, id: string): Promise<void> {
   const { orchestrator, tasks, dialog, notifyError, t } = deps
   const task = tasks().find((candidate) => String(candidate.id) === id)
   if (!task) return
+  let there: CodePlace | undefined
+  try {
+    there = codePlaceOf(task)
+  } catch (err) {
+    return explainIn(deps, "tasks.menu.publish")(errorWithHint(err))
+  }
+  if (there) {
+    const place = there
+    const explain = explainIn(deps, "tasks.menu.publish")
+    await publishTaskAction({
+      host: place.machine,
+      preflight: () => publishPreflight(place),
+      publish: () => publishThere(place),
+      confirm: (body) =>
+        DialogConfirm.show(
+          dialog,
+          t("worktrees.land.publishTitle"),
+          body,
+          t("common.cancel"),
+          t("tasks.menu.publish"),
+        ).then((ok: unknown) => ok === true),
+      notifyInfo: deps.notifyInfo,
+      notifyNeedsInput: explain,
+      notifyError: explain,
+      t,
+    })
+    return
+  }
   await landTaskAction(
     {
       orchestrator,
@@ -226,11 +275,26 @@ export function useWorkspaceTaskActions(deps: WorkspaceTaskActionDeps): Workspac
   }
 
   return {
-    syncBase: (id) =>
-      syncBaseAction(
-        { orchestrator, notifyInfo: deps.notifyInfo, notifyNeedsInput: deps.notifyNeedsInput, notifyError, t },
+    syncBase: (id) => {
+      const task = tasks().find((candidate) => String(candidate.id) === id)
+      const away = task !== undefined && (remoteTaskOf(id) !== undefined || task.workspace?.backend === "remote")
+      const explain = explainIn(deps, "tasks.menu.syncBase")
+      return syncBaseAction(
+        {
+          orchestrator: {
+            syncBase: async (taskId) => {
+              const there = task && codePlaceOf(task)
+              return there ? syncThere(there) : orchestrator.syncBase(taskId)
+            },
+          },
+          notifyInfo: deps.notifyInfo,
+          notifyNeedsInput: away ? explain : deps.notifyNeedsInput,
+          notifyError: away ? explain : notifyError,
+          t,
+        },
         id,
-      ),
+      )
+    },
     rerunChecks: (id) =>
       rerunChecksAction(
         { orchestrator, notifyInfo: deps.notifyInfo, notifyNeedsInput: deps.notifyNeedsInput, notifyError, t },

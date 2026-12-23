@@ -1,4 +1,5 @@
-import { relayCommand, useStdioTransport } from "@sma1lboy/rove-core/machines/stdio-forward.ts"
+import { useStdioTransport } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { relayCommand } from "@sma1lboy/rove-core/machines/stdio-forward.ts"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 describe("stdio transport", () => {

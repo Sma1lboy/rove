@@ -187,7 +187,8 @@ export function useTreeMenu(deps: TreeMenuDeps): TreeMenu {
         !row.task.extraRepos?.length &&
         changes !== "unknown" &&
         nothingSinceMerge(row.task.prStatus, changes, row.task.repo, actions.tasks)
-      openAt(row, { operationPaused, notificationsMuted, settled }, x, y)
+      const codeAway = !local ? "session" : row.task.workspace?.backend === "remote" ? "files" : undefined
+      openAt(row, { operationPaused, notificationsMuted, settled, codeAway }, x, y)
     },
     [tree.rows, openAt, setCursorIndex, actions.isNotificationsMuted, actions.worktreeChanges, actions.tasks],
   )

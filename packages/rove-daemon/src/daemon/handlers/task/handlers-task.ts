@@ -329,6 +329,8 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
       pickRepos(task, only)
       if (task.extraRepos?.length) return { result: await syncRepos(ctx.runtime, task, only) }
       if (!task.worktreePath) throw new Error("task has no worktree to sync")
+      if (task.workspace?.backend === "remote")
+        throw new Error("this task's files are on another machine; sync its branch there")
       return { result: await ctx.runtime.syncWorktreeWithBase(task.worktreePath, task.baseRef) }
     },
   },
