@@ -74,6 +74,16 @@ export const en = {
     brokenLinesOne: "1 line is not valid JSON; it is shown in red as written.",
     notJson: "This is not JSON (line {line}, column {column}); Source shows the text.",
   },
+  notebook: {
+    partly: "Showing the cells in the first {shown} of {size}.",
+    fault: "The file breaks at line {line}, column {column}; the cells before that are shown.",
+    broken: "This notebook cannot be read (line {line}, column {column}); Source shows the text.",
+    shape: "This file has no notebook cells; Source shows the text.",
+    empty: "This notebook has no cells.",
+    output: "Output of cell {n}",
+    unknown: "Not shown: this output needs its own viewer ({type}).",
+    showAll: "Show all of this output ({size})",
+  },
   artifactNotes: {
     title: "Notes",
     count: "{count} notes",
@@ -170,6 +180,16 @@ export const zh: typeof en = {
     brokenLines: "有 {count} 行不是有效的 JSON，按原文以红色显示。",
     brokenLinesOne: "有 1 行不是有效的 JSON，按原文以红色显示。",
     notJson: "这不是 JSON（第 {line} 行第 {column} 列）；可在源码视图查看文字。",
+  },
+  notebook: {
+    partly: "只显示前 {shown} 里的单元格，共 {size}。",
+    fault: "文件在第 {line} 行第 {column} 列损坏；只显示这之前的单元格。",
+    broken: "无法读取这个笔记本（第 {line} 行第 {column} 列）；可在源码视图查看文字。",
+    shape: "这个文件里没有笔记本单元格；可在源码视图查看文字。",
+    empty: "这个笔记本没有单元格。",
+    output: "单元格 {n} 的输出",
+    unknown: "未显示：这个输出需要专用的查看器（{type}）。",
+    showAll: "显示这个输出的全部内容（{size}）",
   },
   artifactNotes: {
     title: "批注",

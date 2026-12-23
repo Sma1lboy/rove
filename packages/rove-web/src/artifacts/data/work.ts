@@ -1,3 +1,4 @@
+import { type Notebook, parseNotebook } from "../notebook/notebook-parse.ts"
 import { type Encoding, decodeBytes } from "./decode.ts"
 import type { JsonTree } from "./json-parse.ts"
 import { findNodes, readJson } from "./json-tree.ts"
@@ -14,6 +15,7 @@ export type DataAsk =
       readonly delimiter: Delimiter | "auto"
     }
   | { readonly op: "json"; readonly path: string; readonly bytes: Uint8Array; readonly whole: boolean }
+  | { readonly op: "notebook"; readonly bytes: Uint8Array; readonly whole: boolean }
   | { readonly op: "order"; readonly ask: TableAsk }
   | { readonly op: "find"; readonly query: string }
 
@@ -42,6 +44,11 @@ export function openJson(ask: Extract<DataAsk, { op: "json" }>): JsonTree {
   return cut ? { ...tree, fault: null } : tree
 }
 
+export function openNotebook(ask: Extract<DataAsk, { op: "notebook" }>): Notebook {
+  const book = parseNotebook(decodeBytes(ask.bytes).text)
+  return ask.whole || book.cells.length === 0 ? book : { ...book, fault: null }
+}
+
 export function dataWorker(): (ask: DataAsk) => unknown {
   let table: Table | null = null
   let tree: JsonTree | null = null
@@ -55,6 +62,7 @@ export function dataWorker(): (ask: DataAsk) => unknown {
       tree = openJson(ask)
       return tree
     }
+    if (ask.op === "notebook") return openNotebook(ask)
     if (ask.op === "order") return table && tableOrder(table, ask.ask)
     return tree && findNodes(tree, ask.query)
   }

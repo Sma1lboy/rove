@@ -4,6 +4,8 @@ import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { type Page, chromium, webkit } from "@playwright/test"
 import { buildFixtureEnv, fixturePaths, seedGitRepo } from "../../rove/scripts/fixture-core.ts"
+import { writeNotebooks } from "./data-files/notebook-samples.ts"
+import { walkNotebooks } from "./data-files/notebook-walk.ts"
 import { HUGE_ROWS, LARGE_ROWS, writeSamples } from "./data-files/samples.ts"
 
 const { values: flags } = parseArgs({
@@ -12,6 +14,7 @@ const { values: flags } = parseArgs({
     out: { type: "string", default: resolve(import.meta.dirname, "../../../.scratch/web-data-files") },
     engine: { type: "string", default: "chromium" },
     port: { type: "string", default: "7993" },
+    only: { type: "string", default: "" },
     shots: { type: "boolean", default: false },
   },
 })
@@ -33,6 +36,20 @@ await seedGitRepo(
   env,
 )
 writeSamples(repo)
+let hits = 0
+const outsider = Bun.serve({
+  port: 0,
+  hostname: "127.0.0.1",
+  fetch: () => {
+    hits++
+    return new Response("", { headers: { "access-control-allow-origin": "*" } })
+  },
+})
+const outsideUrl = `http://127.0.0.1:${outsider.port}`
+await fetch(outsideUrl)
+if (hits !== 1) throw new Error("the outside server does not count")
+hits = 0
+writeNotebooks(repo, outsideUrl)
 const engine = join(root, "bin", "claude")
 writeFileSync(engine, "#!/bin/sh\nprintf 'ready\\n'\ncat\n")
 chmodSync(engine, 0o755)
@@ -97,6 +114,7 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
       : { viewport: { width: 1440, height: 900 } },
   )
   await context.addInitScript((id) => {
+    if (self !== top) return
     if (sessionStorage.getItem("walked")) return
     sessionStorage.setItem("walked", "1")
     localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "files" }], weights: {} } }))
@@ -108,6 +126,9 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
   const errors: string[] = []
   page.on("request", (req) => {
     if (/^https?:/.test(req.url()) && new URL(req.url()).host !== new URL(url).host) outside.push(req.url())
+  })
+  page.on("requestfailed", (req) => {
+    if (req.failure()?.errorText === "csp") outside.splice(outside.indexOf(req.url()), 1)
   })
   page.on("pageerror", (err) => errors.push(err.message))
   await page.goto(url)
@@ -164,15 +185,24 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
     await page.waitForTimeout(400)
   }
 
+  const finish = async () => {
+    check(`${view}: nothing asked of the network`, outside.length === 0 && hits === 0, { outside, hits })
+    check(`${view}: no page errors`, errors.length === 0, errors)
+    await context.close()
+  }
+
   if (flags.shots) {
-    const drawn = `${CELL}, [role="treeitem"], [data-diff-scroll] [data-row]`
-    for (const name of ["orders.csv", "settings.json"]) {
+    const drawn = `${CELL}, [role="treeitem"], [data-diff-scroll] [data-row], [data-cell]`
+    for (const name of ["orders.csv", "settings.json", "review.ipynb"]) {
       await open(name, drawn)
       await shot(name)
     }
     await context.close()
     return
   }
+
+  await walkNotebooks({ view, page, open, check, shot })
+  if (flags.only === "notebooks") return finish()
 
   await open("orders.csv", CELL)
   check(`${view}: a small table opens`, (await text()).includes("40 rows"), await cells(6))
@@ -317,9 +347,7 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
       await seen(ready).first().waitFor()
     }
   }
-  check(`${view}: nothing asked of the network`, outside.length === 0, outside)
-  check(`${view}: no page errors`, errors.length === 0, errors)
-  await context.close()
+  await finish()
 }
 
 try {
@@ -331,6 +359,7 @@ try {
     })
 } finally {
   await browser.close()
+  await outsider.stop(true)
   server.kill()
   await server.exited
   for (const file of [paths.daemonPidPath, paths.ptyPidPath])

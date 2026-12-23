@@ -76,7 +76,7 @@ function cutBareUrlsAtCjk() {
 
 const BLOCKS = new Set(["blockquote", "ul", "ol", "li", "table", "thead", "tbody", "tr"])
 
-function dropNewlinesBetweenBlocks() {
+export function dropNewlinesBetweenBlocks() {
   const walk = (node: HastRoot | Element) => {
     if (node.type === "root" || BLOCKS.has(node.tagName))
       node.children = node.children.filter((kid) => kid.type !== "text" || !/^\n+$/.test(kid.value))
@@ -249,7 +249,7 @@ function BlockWithSource(props: BlockProps) {
   )
 }
 
-const SHARED: StreamdownProps = {
+export const SHARED: StreamdownProps = {
   components: COMPONENTS,
   remarkPlugins: [...Object.values(defaultRemarkPlugins), cutBareUrlsAtCjk],
   rehypePlugins: [dropNewlinesBetweenBlocks],
