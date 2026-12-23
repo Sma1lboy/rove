@@ -8,7 +8,7 @@ import { isNarrow } from "../shell/layout.ts"
 import { appendQuote, draftKey, insertDraft } from "../terminal/composer/term-drafts.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
-import { liveHandle } from "../terminal/term-pool.ts"
+import { hasParked, liveHandle } from "../terminal/term-pool.ts"
 import { isChatMode } from "../transcript/chat-mode.ts"
 import { sendPlain } from "../transcript/outbox-store.ts"
 import { activeStream, toast } from "../ui.ts"
@@ -93,6 +93,19 @@ const terminalBehindPage = (): boolean =>
   isNarrow() &&
   narrowView.get() !== "terminal"
 
+async function typeBehindPage({ client }: AppModel, taskId: string, tabId: string, data: string): Promise<void> {
+  const stream = streamKey(taskId, tabId)
+  const kept = termFor(stream) !== undefined || hasParked(client, taskId, tabId)
+  try {
+    await client.request("term.attach", { taskId, tabId })
+    await client.request("term.input", { stream, data })
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err), "error")
+  } finally {
+    if (!kept) await client.request("term.detach", { stream }).catch(() => {})
+  }
+}
+
 export function sessionTarget(
   model: AppModel,
   taskId: string,
@@ -107,8 +120,7 @@ export function sessionTarget(
   const stream = tabId ? streamKey(taskId, tabId) : null
   if (stream && tabId) {
     if (terminalBehindPage()) {
-      const type = (data: string) =>
-        void model.client.request("term.input", { stream, data }).catch((err) => toast(String(err), "error"))
+      const type = (data: string) => void typeBehindPage(model, taskId, tabId, data)
       return {
         kind: "terminal",
         stream,
