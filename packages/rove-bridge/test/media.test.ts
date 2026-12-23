@@ -73,10 +73,13 @@ test("a recording is served in ranges, a megabyte at most, and never read whole"
 })
 
 test("a file that changed is not joined to the old one", async () => {
-  const { dir, get } = await setup()
+  const { dir, get, call, opened } = await setup()
   const etag = (await get(ranged("bytes=0-9"))).headers.get("etag") ?? ""
   expect((await get(ranged("bytes=5-9", { "If-Range": etag }))).status).toBe(206)
   writeFileSync(join(dir, "clip.mp4"), "short now")
+  const again = (await call("media.open", { taskId: "t1", path: "clip.mp4" })).result as { url: string }
+  expect(again.url).not.toBe(opened.url)
+  expect(await (await get({}, again.url)).text()).toBe("short now")
   const after = await get(ranged("bytes=5-9", { "If-Range": etag }))
   expect([after.status, await after.text()]).toEqual([200, "short now"])
 })

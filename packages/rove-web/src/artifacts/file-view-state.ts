@@ -10,21 +10,27 @@ const keptEditing = keptMap("rove.web.fileEditing", 50, (raw): raw is 1 => raw =
 export const editorShown = createStore<ReadonlySet<string>>(new Set(keptEditing.keys()))
 
 function put(shown: typeof sourceShown, kept: typeof keptSource, key: string, on: boolean): void {
+  if (!on) kept.delete(key)
+  else if (kept.get(key) !== 1) kept.set(key, 1)
   if (shown.get().has(key) === on) return
   const next = new Set(shown.get())
-  if (on) {
-    next.add(key)
-    kept.set(key, 1)
-  } else {
-    next.delete(key)
-    kept.delete(key)
-  }
+  if (on) next.add(key)
+  else next.delete(key)
   shown.set(next)
 }
 
 export function showSource(key: string, on: boolean): void {
   put(editorShown, keptEditing, key, false)
   put(sourceShown, keptSource, key, on)
+}
+
+export function showLine(key: string): void {
+  put(editorShown, keptEditing, key, false)
+  if (!sourceShown.get().has(key)) sourceShown.set(new Set(sourceShown.get()).add(key))
+}
+
+export function leaveLine(key: string): void {
+  if (keptSource.get(key) !== 1) put(sourceShown, keptSource, key, false)
 }
 
 export const showEditor = (key: string): void => put(editorShown, keptEditing, key, true)

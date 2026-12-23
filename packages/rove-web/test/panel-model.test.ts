@@ -39,6 +39,12 @@ describe("opening columns", () => {
     expect(parsePanel(JSON.parse(JSON.stringify(panel)))).toEqual(panel)
   })
 
+  test("a file opened at a line forgets the line when it is opened again without one", () => {
+    const at = showFile(newPanel(), "src/a.ts", undefined, 12)
+    expect(browser(at).tabs[0]?.jump?.line).toBe(12)
+    expect(browser(showFile(at, "src/a.ts")).tabs[0]?.jump).toBeUndefined()
+  })
+
   test("a File column stored before files were Browser tabs comes back as a tab", () => {
     const stored = { columns: [{ kind: "files" }, { kind: "file", path: "src/a.ts" }], weights: {} }
     expect(parsePanel(stored)).toEqual(showFile(newPanel(), "src/a.ts"))

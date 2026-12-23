@@ -15,7 +15,7 @@ import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
 import { type ArtifactKind, type DrawnKind, blobType, bytesOf, isDataKind, isMedia, textOf } from "./artifact.ts"
-import { rereadEvery, useLiveReload } from "./live-reload.ts"
+import { rereadEvery, useLiveReload, useReadAgain } from "./live-reload.ts"
 import { LocalMedia } from "./media.tsx"
 import { type FileReply, type PageBundle, svgIsLive, svgPage } from "./page-bundle.ts"
 import { PageView } from "./page-view.tsx"
@@ -32,7 +32,9 @@ const FILE_FRESH_MS = 5_000
 const FILE_ERRORS: readonly string[] = ["TOO_LARGE", "NOT_PREVIEWABLE", "NOT_FOUND"]
 const isFileError = (err: unknown): boolean => err instanceof BridgeRequestError && FILE_ERRORS.includes(err.code)
 
-function useFile(model: AppModel, taskId: string, path: string, reloadAt?: number | string): Load {
+function useFile(model: AppModel, taskId: string, path: string, asked: string): Load {
+  const { again, failed } = useReadAgain(model.client)
+  const reloadAt = `${asked}|${again}`
   const key = `${taskId}\0${path}`
   const [load, setLoad] = useState<Load>(() => {
     const cached = lastReply<FileReply>(model, "file.read", { taskId, path })
@@ -67,18 +69,20 @@ function useFile(model: AppModel, taskId: string, path: string, reloadAt?: numbe
             : { kind: "ready", key, file, stale: false },
         )
       },
-      (err) =>
-        live &&
+      (err) => {
+        if (!live) return
+        failed(err)
         setLoad((prev) =>
           prev.kind === "ready" && prev.key === key && !prev.stale && !isFileError(err)
             ? prev
             : { kind: "failed", key, text: readFailure(err) },
-        ),
+        )
+      },
     )
     return () => {
       live = false
     }
-  }, [model, taskId, path, key, reloadAt])
+  }, [model, taskId, path, key, reloadAt, failed])
   return load
 }
 

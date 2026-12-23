@@ -109,7 +109,8 @@ export function usePreviewControls(args: {
       host.current?.querySelector(`[data-file-top="${cursor}"]`) ??
       host.current?.querySelector(`[data-row="${cursor}"]`)
     if (to === "center") at?.dispatchEvent(new Event("wheel"))
-    at?.scrollIntoView({ block: to ?? "nearest" })
+    const tall = to === "center" && at && at.clientHeight > (at.closest("[data-diff-scroll]")?.clientHeight ?? 0)
+    at?.scrollIntoView({ block: tall ? "start" : (to ?? "nearest") })
   }, [cursor, host, reveal])
 
   const target = noteTarget(rows, cursor, anchor)

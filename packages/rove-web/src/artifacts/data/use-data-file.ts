@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { AppModel } from "../../model.ts"
 import { type FilePartReply, type FileParts, readFileParts } from "../file-parts.ts"
+import { useReadAgain } from "../live-reload.ts"
 import { readFailure } from "../read-failure.ts"
 
 const FIRST_BYTES = 32 * 1024 * 1024
@@ -23,7 +24,8 @@ export function useDataFile(model: AppModel, taskId: string, path: string, reloa
   const held = useRef(parts)
   held.current = parts
   const { client } = model
-  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadAt and again are re-read triggers
+  const { again: reopened, failed } = useReadAgain(client)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reloadAt, again and reopened are re-read triggers
   useEffect(() => {
     const stop = new AbortController()
     const source = { taskId, path }
@@ -50,10 +52,14 @@ export function useDataFile(model: AppModel, taskId: string, path: string, reloa
           setParts(next)
           setError(null)
         }),
-      (err) => settle(() => setError(readFailure(err))),
+      (err) =>
+        settle(() => {
+          failed(err)
+          setError(readFailure(err))
+        }),
     )
     return () => stop.abort()
-  }, [client, taskId, path, reloadAt, maxBytes, again])
+  }, [client, taskId, path, reloadAt, maxBytes, again, reopened, failed])
   return {
     parts,
     progress,
