@@ -6,6 +6,7 @@ import type { TextDoc } from "../text-doc.ts"
 import { plainText } from "./blocks.ts"
 import { MarkdownDocument } from "./markdown/document.ts"
 import { replaceText, sizeOf } from "./patch.ts"
+import { beforeUpdate } from "./plugins/offscreen.ts"
 
 interface Local {
   readonly step: Step
@@ -138,6 +139,7 @@ export class RichSync {
     const selection = Selection.near(start.resolve(at))
     const plugins = [...editor.state.plugins, new Plugin({ historyPreserveItems: true })]
     const state = EditorState.create({ doc: start, selection, plugins })
+    beforeUpdate(editor.view, state)
     editor.view.updateState(state)
     editor.on("transaction", ({ transaction, appendedTransactions }) => {
       for (const one of [transaction, ...appendedTransactions]) this.record(one)

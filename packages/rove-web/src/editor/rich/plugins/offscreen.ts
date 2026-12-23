@@ -68,7 +68,7 @@ class Offscreen {
     page.adoptedStyleSheets = [...page.adoptedStyleSheets, this.sheet]
     held.set(view, this)
     this.attach()
-    this.hideEarly(view.state)
+    this.hideEarly(view.state, true)
     this.update(view)
   }
 
@@ -100,7 +100,7 @@ class Offscreen {
     this.stale ||= rules.length > 0
   }
 
-  private hideEarly(next: EditorState): void {
+  private hideEarly(next: EditorState, opening = false): void {
     this.early = []
     if (!this.box) return
     const pins = this.pins(next)
@@ -129,7 +129,7 @@ class Offscreen {
           pins.filter(([outer]) => outer === i).map(([, inner]) => inner),
         )
     })
-    if (this.early.length) this.anchor = this.findAnchor()
+    if (this.early.length && !opening) this.anchor = this.findAnchor()
     for (const { at, ranges } of this.early)
       ranges.slice(1).forEach(([to], i) => {
         const rule = `${this.parent(at)}${hide(ranges[i]?.[1] ?? 0, to)}`

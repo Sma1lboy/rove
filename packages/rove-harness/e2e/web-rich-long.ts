@@ -12,6 +12,7 @@ const failures: string[] = []
 const TEXT = "[data-rich-editor] .ProseMirror"
 const ROWS = 7000
 const SLOWEST_MIDDLE_MS = 80
+const MOST_LAID_OUT = 20_000
 const words = (i: number) =>
   `row ${i} with **bold**, \`code\` and 一些中文 in one line${i % 9 ? "" : ", long enough to wrap on a phone".repeat(3)}.`
 const rows = (make: (i: number) => string) => Array.from({ length: ROWS }, (_, i) => make(i)).join("")
@@ -30,6 +31,16 @@ const change = (page: Page, from: string, to: string) =>
     [from, to],
   )
 const frames = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))))
+
+async function laidOut(page: Page, act: () => Promise<void>): Promise<number> {
+  await browser.startTracing(page, { categories: ["devtools.timeline"] })
+  await act()
+  const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as {
+    traceEvents: { name: string; args: { beginData?: { totalObjects?: number } } }[]
+  }
+  const sizes = traceEvents.filter((one) => one.name === "Layout").map((one) => one.args.beginData?.totalObjects ?? 0)
+  return sizes.length ? Math.max(...sizes) : Number.POSITIVE_INFINITY
+}
 
 const seen = (page: Page) =>
   page.evaluate((root) => {
@@ -93,9 +104,15 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   check((await seen(page)).drawn < 500, `${(await seen(page)).drawn} blocks are laid out at once`)
 
   await page.getByRole("button", { name: "Markdown", exact: true }).click()
-  await page.getByRole("button", { name: "Formatted" }).click()
-  await page.locator(TEXT).getByText("row 5 with").waitFor()
-  await frames(page)
+  let reopened = 0
+  const objects = await laidOut(page, async () => {
+    const from = Date.now()
+    await page.getByRole("button", { name: "Formatted" }).click()
+    await page.locator(TEXT).getByText("row 5 with").waitFor()
+    await frames(page)
+    reopened = Date.now() - from
+  })
+  check(objects < MOST_LAID_OUT, `opening a long file lays out ${objects} objects at once`)
   check((await seen(page)).drawn < 500, `${(await seen(page)).drawn} blocks are laid out when a long file opens`)
 
   await page.locator(TEXT).getByText("row 5 with").click()
@@ -110,7 +127,7 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   }
   keys.sort((a, b) => a - b)
   console.log(
-    `  ${kind} ${phone ? "phone" : "desktop"}: opened in ${opened} ms, a key takes ${Math.round(keys[10] as number)} ms (slowest ${Math.round(keys[19] as number)})`,
+    `  ${kind} ${phone ? "phone" : "desktop"}: filled in ${opened} ms, opened in ${reopened} ms laying out ${objects} objects, a key takes ${Math.round(keys[10] as number)} ms (slowest ${Math.round(keys[19] as number)})`,
   )
   check((keys[10] as number) < SLOWEST_MIDDLE_MS, `a key takes ${Math.round(keys[10] as number)} ms`)
 
