@@ -8,4 +8,4 @@ Closing an agent tab that has a conversation shows a **Closed** toast with **Und
 
 Press `ctrl+\` to split right, `ctrl+=` to split down (opens your login shell in the same worktree), and `F3` to cycle split focus.
 
-Drag to select and copy at a plain shell prompt; inside mouse-aware apps (Claude Code, Codex, `vim`), hold `shift` while dragging to select. On Windows, `ctrl+c` copies an active Rove selection instead of interrupting.
+Drag to select: letting go of the mouse copies the text, so you can paste right away. Inside mouse-aware apps (Claude Code, Codex, `vim`) the drag goes to the app, which does its own selecting and copying; hold `shift` while dragging to use Rove's selection instead. On Windows, `ctrl+c` copies an active Rove selection instead of interrupting.

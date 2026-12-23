@@ -1,3 +1,4 @@
+import { osc52Text } from "@sma1lboy/rove-core/lib/pure/osc52.ts"
 import type { TerminalStyleRewrite } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
 import {
   DEFAULT_TERMINAL_COLORS,
@@ -16,6 +17,14 @@ export function wireXtermChannels(
 ): void {
   term.onData(hooks.onReply)
   term.onTitleChange(hooks.onTitle)
+}
+
+export function wireXtermClipboardWrites(term: XtermHeadless, onWrite: (text: string) => void): void {
+  term.parser.registerOscHandler(52, (payload) => {
+    const text = osc52Text(payload)
+    if (text) onWrite(text)
+    return true
+  })
 }
 
 export function wireXtermDefaultColorQueries(

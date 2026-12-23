@@ -73,6 +73,7 @@ export interface TaskPtyLike {
   onData(cb: DataListener): () => void
   onExit(cb: () => void): () => void
   onTitleChange(cb: (title: string) => void): () => void
+  onClipboardWrite?(cb: (text: string) => void): () => void
   readonly shellPid?: number | null
   wheel(direction: "up" | "down", col: number, row: number, shift?: boolean): boolean
   click(

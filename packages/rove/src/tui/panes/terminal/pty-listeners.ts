@@ -3,11 +3,13 @@ import type { RowWrapFlags } from "./terminal-wrap"
 
 type TitleListener = (title: string) => void
 type ExitListener = () => void
+type ClipboardListener = (text: string) => void
 
 export class PtyListeners {
   private readonly data = new Set<DataListener>()
   private readonly exits = new Set<ExitListener>()
   private readonly titles = new Set<TitleListener>()
+  private readonly clipboards = new Set<ClipboardListener>()
 
   get dataCount(): number {
     return this.data.size
@@ -26,6 +28,19 @@ export class PtyListeners {
   addTitle(listener: TitleListener): () => void {
     this.titles.add(listener)
     return () => this.titles.delete(listener)
+  }
+
+  addClipboard(listener: ClipboardListener): () => void {
+    this.clipboards.add(listener)
+    return () => this.clipboards.delete(listener)
+  }
+
+  publishClipboard(text: string): void {
+    for (const listener of this.clipboards) {
+      try {
+        listener(text)
+      } catch {}
+    }
   }
 
   publishData(
@@ -63,5 +78,6 @@ export class PtyListeners {
     this.data.clear()
     this.exits.clear()
     this.titles.clear()
+    this.clipboards.clear()
   }
 }

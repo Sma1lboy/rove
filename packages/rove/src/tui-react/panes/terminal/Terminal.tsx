@@ -27,6 +27,7 @@ import { useLatest } from "../../lib/use-latest"
 import { useDialog } from "../../ui/dialog"
 import { type EngineExit, EngineExitBanner, type UsageLimit, UsageLimitBanner } from "./engine-exit-banner"
 import { useTerminalBindings } from "./keys"
+import { useEngineClipboard } from "./use-terminal-copy"
 import { useTerminalGeometry } from "./use-terminal-geometry"
 import { useTerminalHostCursor } from "./use-terminal-host-cursor"
 import { useTerminalPaint } from "./use-terminal-paint"
@@ -128,6 +129,7 @@ function TerminalSession(props: TerminalProps) {
       onFreshPty: () => setScrollState(FOLLOW_VIEWPORT),
     })
   appOwnsMouseRef.current = pty?.appOwnsMouse ?? false
+  useEngineClipboard(pty)
 
   const scrollOffset = resolveViewportScrollOffset(snapshot.length, bodyRows, scrollState, snapshotWindow)
 

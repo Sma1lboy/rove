@@ -1,7 +1,7 @@
+import { osc52Text } from "@sma1lboy/rove-core/lib/pure/osc52.ts"
 import type { Terminal } from "@xterm/xterm"
 import type { createTyping } from "../composer/term-typing.ts"
 import { SHIFT_ENTER, ctrlChord, isBrowserReservedKey, isCopyChord, isShiftEnter, macDeleteKey } from "../term-keys.ts"
-import { osc52Text } from "./term-osc52.ts"
 
 const RELEASE_COPY_MS = 500
 
