@@ -96,7 +96,7 @@ function requestBox<T>(): {
   }
 }
 
-const activationBox = requestBox<string>()
+const activationBox = requestBox<{ tabId: string; pane?: string }>()
 const openBox = requestBox<{
   argv: readonly string[]
   title: string
@@ -112,7 +112,9 @@ const moveBox = requestBox<{ tabId: string; delta: -1 | 1 }>()
 const renameBox = requestBox<{ tabId: string; title: string }>()
 const addBox = requestBox<EngineTab | CommandTab>()
 
-export const requestTabActivation = activationBox.request
+export function requestTabActivation(taskId: string, tabId: string, pane?: string): void {
+  activationBox.request(taskId, { tabId, pane })
+}
 export const takeTabActivation = activationBox.take
 
 export function requestTabOpen(

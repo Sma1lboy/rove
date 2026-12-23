@@ -30,6 +30,24 @@ export function focusLeaf(taskId: string, tab: TabRow, split: SplitView, leaf: s
   termFor(streamKey(taskId, tab.id, leaf))?.focus()
 }
 
+export function selectPane(model: AppModel, taskId: string, tabId: string | null, pane?: string): void {
+  model.select(taskId, tabId)
+  if (!tabId || !pane) return
+  const show = () => {
+    const split = model.tabs.get()[taskId]?.find((row) => row.id === tabId)?.split
+    if (split && leavesOf(split.root).some((leaf) => leaf.id === pane)) setActiveLeaf(taskId, tabId, split, pane)
+  }
+  if (model.tabs.get()[taskId]) {
+    show()
+    return
+  }
+  const stop = model.tabs.subscribe(() => {
+    if (!model.tabs.get()[taskId]) return
+    stop()
+    show()
+  })
+}
+
 export function selectedTab(model: AppModel): { taskId: string; tab: TabRow } | null {
   const { taskId, tabId } = model.selection.get()
   const tab = taskId ? model.tabs.get()[taskId]?.find((row) => row.id === tabId) : undefined

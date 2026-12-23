@@ -22,6 +22,7 @@ import {
   takeTabOpen,
   takeTabRename,
 } from "../terminal-tabs-shared"
+import type { PaneFocus } from "./use-active-leaf"
 
 export interface TabRequestIO {
   readonly stateRef: { readonly current: TabsState }
@@ -32,6 +33,7 @@ export interface TabRequestIO {
   readonly openNewConversationRef: { readonly current: () => void }
   readonly openNewShellRef: { readonly current: () => void }
   readonly continueInEngineRef: { readonly current: () => void }
+  readonly focusPane: (target: PaneFocus) => void
 }
 
 export function useTabRequests(io: TabRequestIO): void {
@@ -44,15 +46,18 @@ export function useTabRequests(io: TabRequestIO): void {
     openNewConversationRef,
     openNewShellRef,
     continueInEngineRef,
+    focusPane,
   } = io
   // biome-ignore lint/correctness/useExhaustiveDependencies: mount-once by design — every read goes through a latest-render ref.
   useEffect(() => {
     const consume = (): void => {
       const taskId = propsRef.current.taskId
-      const tabId = takeTabActivation(taskId)
-      if (tabId) {
+      const activation = takeTabActivation(taskId)
+      if (activation) {
+        const { tabId, pane } = activation
         const s = stateRef.current
         if (s.activeId !== tabId && s.tabs.some((tab) => tab.id === tabId)) updateRef.current(selectTab(s, tabId))
+        if (pane) focusPane({ tabId, leaf: pane })
       }
       const open = takeTabOpen(taskId)
       if (open) {

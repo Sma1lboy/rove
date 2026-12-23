@@ -19,6 +19,7 @@ import {
 import { openHelp } from "../shell/help-view.tsx"
 import { openCommandPalette } from "../shell/open-actions.ts"
 import { focusPane } from "../shell/pane-focus.ts"
+import { selectPane } from "../split/split-actions.tsx"
 import { jumpToAlertPane, jumpToNextAlertPane, splitAlertsOf } from "../split/split-attention-store.ts"
 import { isSplit } from "../split/split-model.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
@@ -216,6 +217,6 @@ export function jumpToNextAttention(model: AppModel): void {
     (item) => item.taskId === row.taskId && (row.tabId === null || item.tabId === row.tabId),
   )
   if (targetAlert) jumpToAlertPane(model, targetAlert)
-  else model.select(row.taskId, row.tabId)
+  else selectPane(model, row.taskId, row.tabId, row.pane)
   void updateEpisode(model, row)
 }

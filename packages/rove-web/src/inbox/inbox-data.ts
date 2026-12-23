@@ -10,6 +10,7 @@ import { projectNamer } from "../rail/project-namer.ts"
 import { workToReview } from "../review/pr-strip.ts"
 import { enterWorkspace, isNarrow } from "../shell/layout.ts"
 import { scheduleWorkspaceFocus } from "../shell/pane-focus.ts"
+import { selectPane } from "../split/split-actions.tsx"
 import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, closeDialogWithoutRestore, page, toast } from "../ui.ts"
@@ -228,7 +229,7 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
       opts?.onNavigate?.()
       closeDialogWithoutRestore()
       page.set(null)
-      model.select(card.taskId, card.tabId)
+      selectPane(model, card.taskId, card.tabId, card.attention?.pane)
       if (opensChanges(card, payload?.tasks ?? [], { narrow: isNarrow(), menu }))
         openDiff({ taskId: card.taskId, path: ".", scope: "working" }, true)
       enterWorkspace()
