@@ -44,4 +44,4 @@ rove api report --delivery d-41 --outcome done \
   --evidence "PR #88" --next "Check nightly job"
 ```
 
-`outcome` is `done`, `partial`, `blocked`, or `failed`. If the turn ends without reporting, crashes, or sits idle for 10 minutes, the delivery turns `missing` and raises an Inbox alert. Read past ticks with `rove api deliveries --task-id <id> --limit 5`.
+`outcome` is `done`, `partial`, `blocked`, or `failed`. If the turn ends without reporting, crashes, or sits idle for 10 minutes, the delivery turns `missing` and raises an Inbox alert. Read past ticks with `rove api deliveries --task-id <id> --limit 5`, or every session's last 24 hours with `rove api deliveries --since-days 1`.

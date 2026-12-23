@@ -2,9 +2,9 @@ import {
   DELIVERY_OUTCOMES,
   DELIVERY_SUMMARY_MAX_CHARS,
   MAX_DELIVERIES_PER_TASK,
+  RECENT_DELIVERIES_DEFAULT_LIMIT,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { assertNotEmptyDoneReport } from "../../review/empty-success-guard.ts"
-import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "../../verbs/types.ts"
 import { daemonOf, simpleRpc } from "../handler-helpers.ts"
 import { type ReportBody, readReportBody } from "./report-body.ts"
@@ -109,16 +109,32 @@ export const REPORT_VERB: VerbSpec = {
 
 export const DELIVERIES_VERB: VerbSpec = {
   name: "deliveries",
-  brief: "List a task's armed deliveries and their reports, newest first.",
+  brief: "List armed deliveries and their reports, for one task or every session.",
   group: "read",
-  summary: `A task's armed deliveries, newest first (newest ${MAX_DELIVERIES_PER_TASK} are kept): status awaiting|reported|missing|skipped, the report (outcome, summary, evidence, next) and, for missing, why (cause turn-complete|turn-failed|engine-dead|stalled|interrupted|session-end|rate-limited + note; rate-limited raises no Inbox row and does not block) plus dismissedAt once the owner dismissed it (a missing send blocks \`send --if-runnable\` and routine ticks until a late report or that dismissal. Routine misses retry with backoff). A skipped row is a \`send --if-runnable\` tick should-run refused: \`skipped\` is the verdict {reason, detail?, until?, gateIds?}, \`repeats\` how many identical refusals (same tab, same reason) the one row stands for. The per-tick log a loop prompt should read instead of a growing MEMO file.`,
+  summary: `A task's armed deliveries, newest first (newest ${MAX_DELIVERIES_PER_TASK} are kept). Without --task-id, one call returns those of every session, archived ones too, each row with its taskId. --since-days keeps the recent ones, for one task or all. Either way the reply is last touched first and adds \`total\`, and \`truncated\`: true when --limit left some out. Each row has its status awaiting|reported|missing|skipped, the report (outcome, summary, evidence, next) and, for missing, why (cause turn-complete|turn-failed|engine-dead|stalled|interrupted|session-end|rate-limited + note; rate-limited raises no Inbox row and does not block) plus dismissedAt once the owner dismissed it (a missing send blocks \`send --if-runnable\` and routine ticks until a late report or that dismissal. Routine misses retry with backoff). A skipped row is a \`send --if-runnable\` tick should-run refused: \`skipped\` is the verdict {reason, detail?, until?, gateIds?}, \`repeats\` how many identical refusals (same tab, same reason) the one row stands for. The per-tick log a loop prompt should read instead of a growing MEMO file.`,
   flags: [
-    F.taskId(true),
-    { name: "limit", type: "int", placeholder: "N", description: "At most N entries (default: all retained)." },
+    { name: "task-id", type: "string", placeholder: "ID", description: "Only this task's (default: every session's)." },
+    {
+      name: "since-days",
+      type: "int",
+      placeholder: "N",
+      description: "Only those sent, reported or ended in the last N days (1 = 24 hours).",
+    },
+    {
+      name: "limit",
+      type: "int",
+      placeholder: "N",
+      description: `At most N entries (default: all retained with --task-id alone, else ${RECENT_DELIVERIES_DEFAULT_LIMIT}).`,
+    },
   ],
-  handler: async (ctx) =>
-    simpleRpc(ctx, "delivery.list", {
-      taskId: ctx.args.require("task-id"),
-      ...(ctx.args.int("limit") !== undefined ? { limit: ctx.args.int("limit") } : {}),
-    }),
+  handler: async (ctx) => {
+    const taskId = ctx.args.present("task-id") ? ctx.args.require("task-id") : undefined
+    const sinceDays = ctx.args.int("since-days")
+    const limit = ctx.args.int("limit")
+    return simpleRpc(ctx, taskId && sinceDays === undefined ? "delivery.list" : "delivery.recent", {
+      ...(taskId ? { taskId } : {}),
+      ...(sinceDays !== undefined ? { sinceDays } : {}),
+      ...(limit !== undefined ? { limit } : {}),
+    })
+  },
 }

@@ -1,4 +1,8 @@
-import { type Delivery, MAX_DELIVERIES_PER_TASK } from "../../contracts/delivery-contracts.ts"
+import {
+  type Delivery,
+  MAX_DELIVERIES_PER_TASK,
+  RECENT_DELIVERIES_DEFAULT_LIMIT,
+} from "../../contracts/delivery-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
 import { type DeliveryDeps, type DeliveryReportInput, reportDelivery } from "../../stores/delivery-ops.ts"
@@ -55,6 +59,13 @@ export function senderOf(payload: Record<string, unknown>): Delivery["from"] {
   return taskId && tabId ? { taskId, tabId } : undefined
 }
 
+function optionalCount(payload: Record<string, unknown>, key: string): number | undefined {
+  const value = optionalNumber(payload, key)
+  if (value !== undefined && (!Number.isInteger(value) || value < 1))
+    throw new Error(`${key} must be a positive integer`)
+  return value
+}
+
 export const DELIVERY_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "delivery.arm",
@@ -97,15 +108,23 @@ export const DELIVERY_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "delivery.list",
     handle(payload, ctx) {
       const taskId = requireString(payload, "taskId")
-      const limit = optionalNumber(payload, "limit")
-      if (limit !== undefined && (!Number.isInteger(limit) || limit < 1))
-        throw new Error("limit must be a positive integer")
+      const limit = optionalCount(payload, "limit")
       return {
         deliveries: ctx.deliveries.listForTask(
           taskId,
           Math.min(limit ?? MAX_DELIVERIES_PER_TASK, MAX_DELIVERIES_PER_TASK),
         ),
       }
+    },
+  },
+  {
+    name: "delivery.recent",
+    handle(payload, ctx) {
+      return ctx.deliveries.recent({
+        taskId: optionalString(payload, "taskId"),
+        sinceDays: optionalCount(payload, "sinceDays"),
+        limit: optionalCount(payload, "limit") ?? RECENT_DELIVERIES_DEFAULT_LIMIT,
+      })
     },
   },
 ]

@@ -29,6 +29,22 @@ it.each(["BAD_VERB", "UNKNOWN_VERB"])("a computer that answers %s runs too old a
     expect(await run(verb)).toMatchObject({ ok: false, error: { code: "MACHINE_VERSION_SKEW", machine: "box" } })
 })
 
+it("a computer whose deliveries still need a task id is too old, not a caller's mistake", async () => {
+  const refusals: { params: Record<string, string>; code: string; message: string }[] = [
+    { params: {}, code: "MISSING_FLAG", message: '--task-id is required for "deliveries"' },
+    { params: { "since-days": "1" }, code: "BAD_FLAG", message: 'unknown flag --since-days for "deliveries"' },
+  ]
+  for (const { params, code, message } of refusals) {
+    answers(() => ({ ok: false, error: { code, message } }))
+    expect(await forwardVerb(box, "deliveries", params, "unused")).toMatchObject({
+      ok: false,
+      error: { code: "MACHINE_VERSION_SKEW", machine: "box" },
+    })
+  }
+  answers(() => ({ ok: false, error: { code: "BAD_FLAG", message: 'unknown flag --since for "deliveries"' } }))
+  expect(await forwardVerb(box, "deliveries", { since: "1" }, "unused")).toMatchObject({ error: { code: "BAD_FLAG" } })
+})
+
 it("a computer too old to push is never asked to merge instead", async () => {
   const sent = answers((_name, verb) =>
     verb === "publish" ? { ok: false, error: { code: "UNKNOWN_VERB", message: "?" } } : { ok: true, result: {} },
