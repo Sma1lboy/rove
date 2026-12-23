@@ -31,6 +31,7 @@ import { useT } from "../i18n"
 import { type Binding, useBindings } from "../lib/keymap"
 import { useFormDraft } from "../lib/use-form-draft"
 import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
+import { DialogBody } from "../ui/dialog-body"
 import { DialogActions, DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
 import { FailureHint } from "./failure-hint"
@@ -75,13 +76,7 @@ function buildComposerBindings(ctx: {
       cmd: () => ctx.setField((f) => nextComposerField(f, -1, Boolean(draft.target), projectless, triggerMode)),
     },
     ...(field === "triggerMode"
-      ? [
-          { key: "left", cmd: ctx.toggleTriggerMode },
-          { key: "right", cmd: ctx.toggleTriggerMode },
-          { key: "up", cmd: ctx.toggleTriggerMode },
-          { key: "down", cmd: ctx.toggleTriggerMode },
-          { key: "space", cmd: ctx.toggleTriggerMode },
-        ]
+      ? ["left", "right", "up", "down", "space"].map((key) => ({ key, cmd: ctx.toggleTriggerMode }))
       : []),
     ...(field === "eventKind"
       ? [
@@ -265,8 +260,7 @@ function AutomationComposerView(props: {
   const triggerMode = draftTriggerMode(draft)
   const eventKind: AutomationEventKind = draft.eventKind ?? "ci_failed"
   const toggleTriggerMode = (): void => {
-    const nextMode: ComposerTriggerMode = triggerMode === "schedule" ? "event" : "schedule"
-    patch({ triggerMode: nextMode })
+    patch({ triggerMode: triggerMode === "schedule" ? "event" : "schedule" })
   }
   const stepEventKind = (delta: number): void => {
     const idx = AUTOMATION_EVENT_KINDS.indexOf(eventKind)
@@ -337,137 +331,143 @@ function AutomationComposerView(props: {
   }))
 
   return (
-    <box paddingLeft={padX} paddingRight={padX} gap={1}>
+    <box paddingLeft={padX} paddingRight={padX} flexShrink={1} overflow="hidden">
       <DialogHeader title={t("automations.newTitle")} onClose={() => cancel()} />
-
-      <DialogSection label={t("automations.fieldName")} focused={field === "name"} onPress={() => setField("name")}>
-        <DialogField focused={field === "name"}>
-          <input
-            {...INPUT_SCROLL}
-            value={draft.name}
-            placeholder={t("automations.namePlaceholder")}
-            focused={field === "name"}
-            onMouseUp={() => setField("name")}
-            onInput={(v: string) => patch({ name: v })}
-            onSubmit={() => setField(nextComposerField("name"))}
-          />
-        </DialogField>
-      </DialogSection>
-
-      <DialogSection
-        label={t("automations.fieldRepo")}
-        focused={field === "repo"}
-        hint="↑/↓"
-        onPress={() => setField("repo")}
-      >
-        <DialogField focused={field === "repo"}>
-          <PickerList window={repoWindow} cursor={repoCursor} rows={repoRows} onPick={pickRepoAt} />
-        </DialogField>
-      </DialogSection>
-
-      {projectless ? null : (
-        <DialogSection
-          label={t("automations.fieldTarget")}
-          focused={field === "target"}
-          hint="↑/↓"
-          onPress={() => setField("target")}
-        >
-          <DialogField focused={field === "target"}>
-            <text
-              fg={theme.text}
-              onMouseUp={() => {
-                setField("target")
-                pickTarget(1)
-              }}
-            >
-              {targetLabel}
-            </text>
-          </DialogField>
-        </DialogSection>
-      )}
-      {draft.target ? (
-        <DialogSection
-          label={t("automations.fieldTargetTab")}
-          focused={field === "targetTab"}
-          onPress={() => setField("targetTab")}
-        >
-          <DialogField focused={field === "targetTab"}>
+      <DialogBody>
+        <DialogSection label={t("automations.fieldName")} focused={field === "name"} onPress={() => setField("name")}>
+          <DialogField focused={field === "name"}>
             <input
               {...INPUT_SCROLL}
-              value={draft.target.tabId}
-              focused={field === "targetTab"}
-              onMouseUp={() => setField("targetTab")}
-              onInput={(tabId: string) => {
-                if (draft.target) patch({ target: { ...draft.target, tabId } })
-              }}
-              onSubmit={() => setField("prompt")}
+              value={draft.name}
+              placeholder={t("automations.namePlaceholder")}
+              focused={field === "name"}
+              onMouseUp={() => setField("name")}
+              onInput={(v: string) => patch({ name: v })}
+              onSubmit={() => setField(nextComposerField("name"))}
             />
           </DialogField>
         </DialogSection>
-      ) : null}
 
-      <DialogSection
-        label={t("automations.fieldPrompt")}
-        focused={field === "prompt"}
-        onPress={() => setField("prompt")}
-      >
-        <DialogField focused={field === "prompt"}>
-          <input
-            {...INPUT_SCROLL}
-            value={draft.prompt}
-            placeholder={t("automations.promptPlaceholder")}
-            focused={field === "prompt"}
-            onMouseUp={() => setField("prompt")}
-            onInput={(v: string) => patch({ prompt: v })}
-            onSubmit={() => setField(nextComposerField("prompt", 1, Boolean(draft.target), projectless, triggerMode))}
-          />
-        </DialogField>
-      </DialogSection>
+        <DialogSection
+          label={t("automations.fieldRepo")}
+          focused={field === "repo"}
+          hint="↑/↓"
+          onPress={() => setField("repo")}
+        >
+          <DialogField focused={field === "repo"}>
+            <PickerList
+              window={repoWindow}
+              cursor={repoCursor}
+              focused={field === "repo"}
+              rows={repoRows}
+              onPick={pickRepoAt}
+            />
+          </DialogField>
+        </DialogSection>
 
-      <DialogSection
-        label={t("automations.fieldTrigger")}
-        focused={field === "triggerMode"}
-        hint="←/→"
-        onPress={() => setField("triggerMode")}
-      >
-        <DialogField focused={field === "triggerMode"}>
-          <box flexDirection="row" gap={2}>
-            {(["schedule", "event"] as const).map((mode) => {
-              const active = triggerMode === mode
-              return (
-                <text
-                  key={mode}
-                  fg={active ? theme.primary : theme.textMuted}
-                  attributes={active ? TextAttributes.BOLD : undefined}
-                  onMouseUp={() => {
-                    setField("triggerMode")
-                    patch({ triggerMode: mode })
-                  }}
-                >
-                  {`${active ? "● " : "○ "}${t(mode === "schedule" ? "automations.triggerSchedule" : "automations.triggerEvent")}`}
-                </text>
-              )
-            })}
-          </box>
-        </DialogField>
-      </DialogSection>
+        {projectless ? null : (
+          <DialogSection
+            label={t("automations.fieldTarget")}
+            focused={field === "target"}
+            hint="↑/↓"
+            onPress={() => setField("target")}
+          >
+            <DialogField focused={field === "target"}>
+              <text
+                fg={theme.text}
+                onMouseUp={() => {
+                  setField("target")
+                  pickTarget(1)
+                }}
+              >
+                {targetLabel}
+              </text>
+            </DialogField>
+          </DialogSection>
+        )}
+        {draft.target ? (
+          <DialogSection
+            label={t("automations.fieldTargetTab")}
+            focused={field === "targetTab"}
+            onPress={() => setField("targetTab")}
+          >
+            <DialogField focused={field === "targetTab"}>
+              <input
+                {...INPUT_SCROLL}
+                value={draft.target.tabId}
+                focused={field === "targetTab"}
+                onMouseUp={() => setField("targetTab")}
+                onInput={(tabId: string) => {
+                  if (draft.target) patch({ target: { ...draft.target, tabId } })
+                }}
+                onSubmit={() => setField("prompt")}
+              />
+            </DialogField>
+          </DialogSection>
+        ) : null}
 
-      <ComposerTriggerFields
-        triggerMode={triggerMode}
-        field={field}
-        draft={draft}
-        segmentCursor={segmentCursor}
-        segmentValues={segmentValues}
-        eventKind={eventKind}
-        preview={preview}
-        setField={setField}
-        selectSegment={selectSegment}
-        stepEventKind={stepEventKind}
-        patch={patch}
-      />
+        <DialogSection
+          label={t("automations.fieldPrompt")}
+          focused={field === "prompt"}
+          onPress={() => setField("prompt")}
+        >
+          <DialogField focused={field === "prompt"}>
+            <input
+              {...INPUT_SCROLL}
+              value={draft.prompt}
+              placeholder={t("automations.promptPlaceholder")}
+              focused={field === "prompt"}
+              onMouseUp={() => setField("prompt")}
+              onInput={(v: string) => patch({ prompt: v })}
+              onSubmit={() => setField(nextComposerField("prompt", 1, Boolean(draft.target), projectless, triggerMode))}
+            />
+          </DialogField>
+        </DialogSection>
 
+        <DialogSection
+          label={t("automations.fieldTrigger")}
+          focused={field === "triggerMode"}
+          hint="←/→"
+          onPress={() => setField("triggerMode")}
+        >
+          <DialogField focused={field === "triggerMode"}>
+            <box flexDirection="row" gap={2}>
+              {(["schedule", "event"] as const).map((mode) => {
+                const active = triggerMode === mode
+                return (
+                  <text
+                    key={mode}
+                    fg={active ? theme.primary : theme.textMuted}
+                    attributes={active ? TextAttributes.BOLD : undefined}
+                    onMouseUp={() => {
+                      setField("triggerMode")
+                      patch({ triggerMode: mode })
+                    }}
+                  >
+                    {`${active ? "● " : "○ "}${t(mode === "schedule" ? "automations.triggerSchedule" : "automations.triggerEvent")}`}
+                  </text>
+                )
+              })}
+            </box>
+          </DialogField>
+        </DialogSection>
+
+        <ComposerTriggerFields
+          triggerMode={triggerMode}
+          field={field}
+          draft={draft}
+          segmentCursor={segmentCursor}
+          segmentValues={segmentValues}
+          eventKind={eventKind}
+          preview={preview}
+          setField={setField}
+          selectSegment={selectSegment}
+          stepEventKind={stepEventKind}
+          patch={patch}
+        />
+      </DialogBody>
       {error ? (
-        <box>
+        <box flexShrink={0}>
           <text fg={theme.error} wrapMode="word">
             ※ {error}
           </text>

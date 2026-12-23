@@ -34,6 +34,7 @@ import { usePromptPaste } from "../lib/use-prompt-paste"
 import { useTerminalSize } from "../lib/use-terminal-size"
 import { ContextMenu } from "../ui/context-menu"
 import { showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
+import { DialogBody } from "../ui/dialog-body"
 import { DialogConfirm } from "../ui/dialog-confirm"
 import {
   ChipButton,
@@ -61,6 +62,7 @@ export const pageHost = {
     useDialog,
     showDialog,
     useDialogPaddingX,
+    DialogBody,
     DialogConfirm,
     ChipButton,
     ChipRow,

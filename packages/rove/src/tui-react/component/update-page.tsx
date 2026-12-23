@@ -127,7 +127,7 @@ export function UpdatePage(props: { onClose: () => void }) {
         </text>
       </box>
 
-      <box flexDirection="row" gap={2} flexShrink={0} paddingTop={1}>
+      <box flexDirection="row" flexWrap="wrap" columnGap={2} flexShrink={0} paddingTop={1}>
         <text fg={theme.textMuted} wrapMode="none">
           {t("update.current")}
         </text>

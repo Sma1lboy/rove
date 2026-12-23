@@ -45,6 +45,7 @@ export function KanbanCard(props: {
       paddingLeft={1}
       paddingRight={1}
       marginBottom={1}
+      flexShrink={0}
       onMouseUp={(evt: { button: number; x: number; y: number }) => {
         if (evt.button === MouseButton.RIGHT && props.onContextMenu) {
           props.onContextMenu(evt.x, evt.y)
@@ -54,7 +55,7 @@ export function KanbanCard(props: {
         else props.onSelect()
       }}
     >
-      <box flexDirection="row" justifyContent="space-between">
+      <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
         <text fg={fg} attributes={TextAttributes.BOLD} wrapMode="word" flexShrink={1}>
           {issue.title}
         </text>
@@ -62,14 +63,14 @@ export function KanbanCard(props: {
           #{issue.id}
         </text>
       </box>
-      <box height={2} overflow="hidden">
+      <box height={2} flexShrink={0} overflow="hidden">
         {description ? (
           <text fg={theme.textMuted} wrapMode="word">
             {description}
           </text>
         ) : null}
       </box>
-      <box flexDirection="row" justifyContent="space-between">
+      <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
         <text fg={theme.textMuted} wrapMode="none">
           {issue.created}
         </text>

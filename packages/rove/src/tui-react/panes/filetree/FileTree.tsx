@@ -18,9 +18,9 @@ import { type FileTreeTab, fileSearchBindings, fileTreeBindings } from "../../..
 import {
   type NavAction,
   collapseOrParentAction,
-  computePathBudget,
   computeStatWidths,
   expandOrDescendAction,
+  fitStatColumns,
   toggleDir,
   watchWorktree,
 } from "../../../tui/panes/filetree/pane-core"
@@ -245,9 +245,11 @@ export function FileTree(props: FileTreeProps) {
     setCursorIndex((i) => (i > rows.length - 1 ? rows.length - 1 : i))
   }, [rows])
 
-  const statWidths = useMemo(() => computeStatWidths(rows), [rows])
   const paneWidth = props.paneWidth ?? dims.width
-  const pathBudget = useMemo(() => computePathBudget(paneWidth, statWidths), [paneWidth, statWidths])
+  const { stats: statWidths, path: pathBudget } = useMemo(
+    () => fitStatColumns(paneWidth, computeStatWidths(rows)),
+    [paneWidth, rows],
+  )
 
   function applyNav(action: NavAction | null): void {
     if (!action) return

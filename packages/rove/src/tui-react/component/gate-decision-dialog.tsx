@@ -9,6 +9,7 @@ import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
 import { useFormDraft } from "../lib/use-form-draft"
 import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
+import { DialogBody } from "../ui/dialog-body"
 import { DialogField, DialogFooter, DialogHeader, DialogSection } from "../ui/dialog-parts"
 import { INPUT_SCROLL } from "../ui/input-scroll"
 import { PickerList } from "./new-task-dialog/picker-list"
@@ -88,50 +89,54 @@ export function GateDecisionDialogView(props: {
     context && context.length > CONTEXT_MAX_CHARS ? `${context.slice(0, CONTEXT_MAX_CHARS)}…` : context
 
   return (
-    <box paddingLeft={padX} paddingRight={padX} gap={1}>
+    <box paddingLeft={padX} paddingRight={padX} flexShrink={1} overflow="hidden">
       <DialogHeader title={`${t("gates.decision.title")} · ${props.taskTitle}`} onClose={() => props.onCancel()} />
-      <text fg={theme.text} wrapMode="word">
-        {question}
-      </text>
-      {clippedContext ? (
-        <text fg={theme.textMuted} wrapMode="word">
-          {clippedContext}
+      <box paddingTop={1} flexShrink={0}>
+        <text fg={theme.text} wrapMode="word">
+          {question}
         </text>
-      ) : null}
-      {hasOptions ? (
-        <DialogSection label={t("gates.decision.optionsLabel")} focused={field === "options"}>
-          <PickerList
-            window={window}
-            cursor={cursor}
-            focused={field === "options"}
-            rows={rows}
-            onPick={(index) => {
-              setCursor(index)
-              setField("options")
-            }}
-          />
+      </box>
+      <DialogBody>
+        {clippedContext ? (
+          <text fg={theme.textMuted} wrapMode="word">
+            {clippedContext}
+          </text>
+        ) : null}
+        {hasOptions ? (
+          <DialogSection label={t("gates.decision.optionsLabel")} focused={field === "options"}>
+            <PickerList
+              window={window}
+              cursor={cursor}
+              focused={field === "options"}
+              rows={rows}
+              onPick={(index) => {
+                setCursor(index)
+                setField("options")
+              }}
+            />
+          </DialogSection>
+        ) : null}
+        <DialogSection
+          label={t("gates.decision.noteLabel")}
+          focused={field === "note"}
+          hint={hasOptions ? t("gates.decision.noteOptionalHint") : t("gates.decision.noteRequiredHint")}
+          onPress={() => setField("note")}
+        >
+          <DialogField focused={field === "note"}>
+            <input
+              {...INPUT_SCROLL}
+              value={note}
+              placeholder={t("gates.decision.notePlaceholder")}
+              focused={field === "note"}
+              onInput={(v: string) => {
+                form.patch({ note: stripNewlines(v) })
+                setError(null)
+              }}
+              onSubmit={() => commit()}
+            />
+          </DialogField>
         </DialogSection>
-      ) : null}
-      <DialogSection
-        label={t("gates.decision.noteLabel")}
-        focused={field === "note"}
-        hint={hasOptions ? t("gates.decision.noteOptionalHint") : t("gates.decision.noteRequiredHint")}
-        onPress={() => setField("note")}
-      >
-        <DialogField focused={field === "note"}>
-          <input
-            {...INPUT_SCROLL}
-            value={note}
-            placeholder={t("gates.decision.notePlaceholder")}
-            focused={field === "note"}
-            onInput={(v: string) => {
-              form.patch({ note: stripNewlines(v) })
-              setError(null)
-            }}
-            onSubmit={() => commit()}
-          />
-        </DialogField>
-      </DialogSection>
+      </DialogBody>
       {error ? (
         <text fg={theme.error} wrapMode="word">
           {error}

@@ -23,6 +23,7 @@ import { useTerminalSize } from "../lib/use-terminal-size"
 import { SidebarSearchInput } from "../panes/sidebar/chrome"
 import { useTreeSearch } from "../panes/sidebar/use-tree-search"
 import { FRAME } from "../ui/frame"
+import { resolveRowSelectionChrome } from "../ui/row-selection-chrome"
 import { AutomationsDetail } from "./automations-detail"
 import { formatWhen } from "./automations-format"
 import { runGlyph, runToneColor } from "./automations-runs"
@@ -33,6 +34,9 @@ export function routineMatches(query: string, fields: readonly (string | undefin
   return words.every((word) => fields.some((field) => field !== undefined && fuzzyMatch(word, field)))
 }
 
+const FRAMED_ROWS_MIN = 30
+const FRAMED_COLS_MIN = 100
+
 function AutomationRowCard(props: {
   automation: Automation
   project: string
@@ -41,12 +45,63 @@ function AutomationRowCard(props: {
   engineShort: string | undefined
   now: number
   width: number
+  compact: boolean
   rowRef: ReturnType<typeof useCursorFollow<number>>["rowRef"]
   index: number
 }) {
   const { theme } = useTheme()
   const t = useT()
   const { automation, isCursor, lastRun } = props
+  const meta = [props.project, routineTriggerSubtitle(automation), props.engineShort].filter(Boolean).join(" · ")
+  const status = (
+    <>
+      {automation.enabled ? null : (
+        <text fg={theme.warning} wrapMode="none" flexShrink={0}>
+          {`${t("automations.paused")} ·`}
+        </text>
+      )}
+      <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+        {automation.nextRunAt ? formatWhen(automation.nextRunAt, props.now) : t("automations.eventModeBadge")}
+      </text>
+      <text fg={lastRun ? runToneColor(lastRun, theme) : theme.textMuted} wrapMode="none" flexShrink={0} width={1}>
+        {lastRun ? runGlyph(lastRun) : " "}
+      </text>
+    </>
+  )
+  if (props.compact) {
+    const chrome = resolveRowSelectionChrome(theme, { cursor: isCursor })
+    return (
+      <box
+        ref={props.rowRef(props.index)}
+        flexDirection="row"
+        flexShrink={0}
+        gap={1}
+        backgroundColor={chrome.backgroundColor}
+      >
+        <text fg={chrome.markerColor} flexShrink={0}>
+          {`${chrome.marker}\n${chrome.marker}`}
+        </text>
+        <box flexGrow={1} flexShrink={1} flexBasis={0}>
+          <box flexDirection="row" gap={1}>
+            <text
+              fg={automation.enabled ? theme.text : theme.textMuted}
+              attributes={isCursor ? TextAttributes.BOLD : undefined}
+              wrapMode="none"
+              truncate
+              flexGrow={1}
+              flexShrink={1}
+            >
+              {automation.name}
+            </text>
+            {status}
+          </box>
+          <text fg={theme.textMuted} wrapMode="none" truncate>
+            {meta}
+          </text>
+        </box>
+      </box>
+    )
+  }
   return (
     <box
       ref={props.rowRef(props.index)}
@@ -63,6 +118,7 @@ function AutomationRowCard(props: {
         fg={automation.enabled ? theme.text : theme.textMuted}
         attributes={isCursor ? TextAttributes.BOLD : undefined}
         wrapMode="none"
+        truncate
         flexShrink={1}
       >
         {automation.name}
@@ -70,20 +126,10 @@ function AutomationRowCard(props: {
       <text fg={theme.borderSubtle} wrapMode="none" flexBasis={0} flexGrow={1} flexShrink={1}>
         {dividerRule(props.width)}
       </text>
-      <text fg={theme.textMuted} wrapMode="none" flexShrink={1}>
-        {[props.project, routineTriggerSubtitle(automation), props.engineShort].filter(Boolean).join(" · ")}
+      <text fg={theme.textMuted} wrapMode="none" truncate flexShrink={1}>
+        {meta}
       </text>
-      {automation.enabled ? null : (
-        <text fg={theme.warning} wrapMode="none" flexShrink={0}>
-          {`${t("automations.paused")} ·`}
-        </text>
-      )}
-      <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
-        {automation.nextRunAt ? formatWhen(automation.nextRunAt, props.now) : t("automations.eventModeBadge")}
-      </text>
-      <text fg={lastRun ? runToneColor(lastRun, theme) : theme.textMuted} wrapMode="none" flexShrink={0} width={1}>
-        {lastRun ? runGlyph(lastRun) : " "}
-      </text>
+      {status}
     </box>
   )
 }
@@ -98,6 +144,7 @@ export function AutomationsPage(props: {
   const { theme } = useTheme()
   const t = useT()
   const dims = useTerminalSize()
+  const compact = dims.height < FRAMED_ROWS_MIN || dims.width < FRAMED_COLS_MIN
 
   const [reloadTick, setReloadTick] = useState(0)
   const [notice, setNotice] = useState<string | null>(null)
@@ -262,6 +309,7 @@ export function AutomationsPage(props: {
               engineShort={engineOf(automation)?.short}
               now={now}
               width={dims.width}
+              compact={compact}
               rowRef={follow.rowRef}
               index={index}
             />
@@ -270,6 +318,7 @@ export function AutomationsPage(props: {
       )}
 
       <AutomationsDetail
+        compact={compact}
         selected={selected}
         runs={runs}
         busy={Boolean(selected && busyId === selected.id)}

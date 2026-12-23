@@ -290,6 +290,27 @@ describe("which-key prefix guide", () => {
     expect(bottomBorderRow).toBeGreaterThan(overflowRow)
     expect(bottomBorderRow).toBeLessThan(height)
   })
+
+  it.each([
+    { width: 120, height: 30 },
+    { width: 60, height: 20 },
+  ])("keeps its title, F1 line and frame on screen under a banner at $width by $height", async ({ width, height }) => {
+    const { frame, mockInput } = await renderComponent(
+      <box flexDirection="column" flexGrow={1}>
+        <text height={3} flexShrink={0}>
+          banner
+        </text>
+        <box flexGrow={1} minHeight={0} overflow="hidden">
+          <ProductionDirectGuideDriver />
+        </box>
+      </box>,
+      { width, height },
+    )
+    act(() => mockInput.pressKey("\x1b[57442;5u"))
+    const held = await waitForFrameText(frame, "Hold ctrl", { timeoutMs: CTRL_HOLD_THRESHOLD_MS + 5_000 })
+    expect(held).toContain("╰")
+    if (height === 20) expect(held).toContain("F1 for all shortcuts")
+  })
 })
 
 describe("the resolved-action feed against a CELL budget", () => {

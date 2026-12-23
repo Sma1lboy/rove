@@ -6,6 +6,7 @@ export const en = {
   },
   narrowBack: "Sessions",
   noPreviousTask: "No previous session to go back to",
+  filesTooNarrow: "Window too narrow to show Files",
   empty: {
     selectTask: "Select a session with a worktree",
     noSessions: "No sessions here — press ⏎ to start {engine}, or ctrl+t for a new session",
@@ -82,6 +83,7 @@ export const zh: typeof en = {
   },
   narrowBack: "会话",
   noPreviousTask: "没有可以回去的上一个会话",
+  filesTooNarrow: "窗口太窄，放不下文件栏",
   empty: {
     selectTask: "请选择一个带 worktree 的会话",
     noSessions: "这里没有会话——按 ⏎ 启动 {engine}，或按 ctrl+t 新建会话",

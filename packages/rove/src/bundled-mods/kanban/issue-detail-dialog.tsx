@@ -20,6 +20,8 @@ const useBindings = hostFn((h) => h.keymap.useBindings)
 const showDialog = hostFn((h) => h.dialog.showDialog)
 const useDialog = hostFn((h) => h.dialog.useDialog)
 const useDialogPaddingX = hostFn((h) => h.dialog.useDialogPaddingX)
+const useTerminalSize = hostFn((h) => h.layout.useTerminalSize)
+const DialogBody = hostFn((h) => h.dialog.DialogBody)
 const ChipButton = hostFn((h) => h.dialog.ChipButton)
 const ChipRow = hostFn((h) => h.dialog.ChipRow)
 const DialogField = hostFn((h) => h.dialog.DialogField)
@@ -43,6 +45,7 @@ export function IssueDetailDialogView(
   const { theme } = useTheme()
   const t = useT()
   const padX = useDialogPaddingX()
+  const rows = useTerminalSize().height
   const { ISSUE_CHAT_PLACEMENTS, ISSUE_STATUSES } = host().issues
   const issue = props.issue
   const create = props.mode === "create"
@@ -224,7 +227,7 @@ export function IssueDetailDialogView(
           : theme.textMuted
 
   return (
-    <box paddingLeft={padX} paddingRight={padX} gap={1}>
+    <box paddingLeft={padX} paddingRight={padX} flexShrink={1} overflow="hidden">
       {create ? (
         <DialogHeader title={t("kanban.detail.newStory")} onClose={() => close()} />
       ) : (
@@ -247,150 +250,157 @@ export function IssueDetailDialogView(
           </box>
         </DialogHeader>
       )}
-
-      <DialogSection
-        label={t("kanban.detail.titleLabel")}
-        focused={field === "title"}
-        onPress={() => setField("title")}
-      >
-        <DialogField focused={field === "title"}>
-          <input
-            value={draftTitle}
-            focused={field === "title"}
-            onMouseUp={() => setField("title")}
-            onInput={(v: string) => setDraftTitle(stripNewlines(v))}
-            onSubmit={() => setField("description")}
-          />
-        </DialogField>
-      </DialogSection>
-
-      <DialogSection
-        label={t("kanban.detail.description")}
-        focused={field === "description"}
-        hint={t("kanban.detail.attachHint")}
-        onPress={() => setField("description")}
-      >
-        <DialogField focused={field === "description"}>
-          <textarea
-            ref={(el: TextareaRenderable | null) => {
-              bodyEl.current = el
-            }}
-            initialValue={form.opened.body}
-            placeholder={t("kanban.detail.noDescription")}
-            focused={field === "description"}
-            height={DESCRIPTION_ROWS}
-            wrapMode="word"
-            onMouseUp={() => setField("description")}
-            onContentChange={() => setDraftBody(bodyEl.current?.plainText ?? "")}
-          />
-        </DialogField>
-      </DialogSection>
-
-      {create ? null : (
+      <DialogBody>
         <DialogSection
-          label={t("kanban.detail.statusLabel")}
-          focused={field === "status"}
-          hint="←/→"
-          paddingBottom={1}
-          onPress={() => setField("status")}
+          label={t("kanban.detail.titleLabel")}
+          focused={field === "title"}
+          onPress={() => setField("title")}
         >
-          <ChipRow
-            choices={ISSUE_STATUSES}
-            selected={draftStatus}
-            display={(option) => t(`kanban.detail.status.${option}`)}
-            onPick={(option) => {
-              setField("status")
-              setDraftStatus(option)
-            }}
-          />
+          <DialogField focused={field === "title"}>
+            <input
+              value={draftTitle}
+              focused={field === "title"}
+              onMouseUp={() => setField("title")}
+              onInput={(v: string) => setDraftTitle(stripNewlines(v))}
+              onSubmit={() => setField("description")}
+            />
+          </DialogField>
         </DialogSection>
-      )}
 
-      {startable ? (
-        <box gap={0}>
-          <DialogSection label={t("kanban.detail.engine")} focused={field === "engine"} hint="←/→">
-            <ChipRow
-              choices={props.engines}
-              selected={vendor}
-              display={props.engineLabel}
-              paddingBottom={1}
-              onPick={(engine) => {
-                setField("engine")
-                setVendor(engine)
+        <DialogSection
+          label={t("kanban.detail.description")}
+          focused={field === "description"}
+          hint={t("kanban.detail.attachHint")}
+          onPress={() => setField("description")}
+        >
+          <DialogField focused={field === "description"}>
+            <textarea
+              ref={(el: TextareaRenderable | null) => {
+                bodyEl.current = el
               }}
+              initialValue={form.opened.body}
+              placeholder={t("kanban.detail.noDescription")}
+              focused={field === "description"}
+              height={Math.max(3, Math.min(DESCRIPTION_ROWS, rows - 26))}
+              wrapMode="word"
+              onMouseUp={() => setField("description")}
+              onContentChange={() => setDraftBody(bodyEl.current?.plainText ?? "")}
             />
-          </DialogSection>
+          </DialogField>
+        </DialogSection>
 
+        {create ? null : (
           <DialogSection
-            label={t("kanban.detail.workspace")}
-            focused={field === "workspace"}
-            hint="↑/↓"
+            label={t("kanban.detail.statusLabel")}
+            focused={field === "status"}
+            hint="←/→"
             paddingBottom={1}
+            onPress={() => setField("status")}
           >
-            <DialogField focused={field === "workspace"}>
-              {ISSUE_CHAT_PLACEMENTS.map((option) => {
-                const active = option === placement
-                return (
-                  <text
-                    key={option}
-                    fg={active ? theme.primary : theme.textMuted}
-                    attributes={active ? TextAttributes.BOLD : undefined}
-                    onMouseUp={() => {
-                      setField("workspace")
-                      setPlacement(option)
-                    }}
-                  >
-                    {active ? "▸ " : "  "}
-                    {t(`kanban.detail.placement.${option}`)}
-                  </text>
-                )
-              })}
-            </DialogField>
-          </DialogSection>
-
-          <DialogSection label={t("kanban.detail.jumpLabel")} focused={field === "jump"} hint="←/→" paddingBottom={1}>
             <ChipRow
-              choices={["stay", "follow"] as const}
-              selected={jump ? "follow" : "stay"}
-              display={(option) => t(option === "follow" ? "kanban.detail.jump.follow" : "kanban.detail.jump.stay")}
+              choices={ISSUE_STATUSES}
+              selected={draftStatus}
+              display={(option) => t(`kanban.detail.status.${option}`)}
               onPick={(option) => {
-                setField("jump")
-                setJump(option === "follow")
+                setField("status")
+                setDraftStatus(option)
               }}
             />
           </DialogSection>
+        )}
 
-          <DialogFooter>{create ? t("kanban.detail.createLegend") : t("kanban.detail.startLegend")}</DialogFooter>
-        </box>
-      ) : linkedTaskId ? (
-        <box gap={1}>
-          <DialogSection label={t("kanban.detail.sessionLabel")} focused={field === "open"}>
-            <box flexDirection="row" gap={1}>
-              <ChipButton
-                label={t("kanban.detail.openAction")}
-                selected={field === "open"}
-                tone="text"
-                onPress={() => {
-                  setField("open")
-                  commit()
+        {startable ? (
+          <box gap={0} flexShrink={0}>
+            <DialogSection label={t("kanban.detail.engine")} focused={field === "engine"} hint="←/→">
+              <ChipRow
+                choices={props.engines}
+                selected={vendor}
+                display={props.engineLabel}
+                paddingBottom={1}
+                onPick={(engine) => {
+                  setField("engine")
+                  setVendor(engine)
                 }}
               />
-              <ChipButton
-                label={t("kanban.detail.unlinkAction")}
-                selected={field === "unlink"}
-                onPress={() => {
-                  setField("unlink")
-                  unlink()
+            </DialogSection>
+
+            <DialogSection
+              label={t("kanban.detail.workspace")}
+              focused={field === "workspace"}
+              hint="↑/↓"
+              paddingBottom={1}
+            >
+              <DialogField focused={field === "workspace"}>
+                {ISSUE_CHAT_PLACEMENTS.map((option) => {
+                  const active = option === placement
+                  return (
+                    <text
+                      key={option}
+                      fg={active ? theme.primary : theme.textMuted}
+                      attributes={active ? TextAttributes.BOLD : undefined}
+                      onMouseUp={() => {
+                        setField("workspace")
+                        setPlacement(option)
+                      }}
+                    >
+                      {active ? "▸ " : "  "}
+                      {t(`kanban.detail.placement.${option}`)}
+                    </text>
+                  )
+                })}
+              </DialogField>
+            </DialogSection>
+
+            <DialogSection label={t("kanban.detail.jumpLabel")} focused={field === "jump"} hint="←/→" paddingBottom={1}>
+              <ChipRow
+                choices={["stay", "follow"] as const}
+                selected={jump ? "follow" : "stay"}
+                display={(option) => t(option === "follow" ? "kanban.detail.jump.follow" : "kanban.detail.jump.stay")}
+                onPick={(option) => {
+                  setField("jump")
+                  setJump(option === "follow")
                 }}
               />
-            </box>
-          </DialogSection>
-          <IssueEventsSection taskId={linkedTaskId} orchestrator={props.orchestrator ?? null} />
-          <DialogFooter>{t("kanban.detail.openLegend")}</DialogFooter>
-        </box>
-      ) : (
-        <DialogFooter>{t("kanban.detail.doneNote")}</DialogFooter>
-      )}
+            </DialogSection>
+          </box>
+        ) : linkedTaskId ? (
+          <box gap={1} flexShrink={0}>
+            <DialogSection label={t("kanban.detail.sessionLabel")} focused={field === "open" || field === "unlink"}>
+              <box flexDirection="row" gap={1}>
+                <ChipButton
+                  label={t("kanban.detail.openAction")}
+                  selected={field === "open"}
+                  tone="text"
+                  onPress={() => {
+                    setField("open")
+                    commit()
+                  }}
+                />
+                <ChipButton
+                  label={t("kanban.detail.unlinkAction")}
+                  selected={field === "unlink"}
+                  onPress={() => {
+                    setField("unlink")
+                    unlink()
+                  }}
+                />
+              </box>
+            </DialogSection>
+            <IssueEventsSection taskId={linkedTaskId} orchestrator={props.orchestrator ?? null} />
+          </box>
+        ) : null}
+      </DialogBody>
+      <DialogFooter>
+        {t(
+          create
+            ? "kanban.detail.createLegend"
+            : startable
+              ? "kanban.detail.startLegend"
+              : linkedTaskId
+                ? "kanban.detail.openLegend"
+                : "kanban.detail.doneNote",
+        )}
+      </DialogFooter>
     </box>
   )
 }

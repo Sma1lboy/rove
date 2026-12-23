@@ -123,3 +123,23 @@ test("a gitignored-work refusal opens the force re-prompt, naming the paths", as
   await until(() => calls.length === 2)
   expect(calls).toEqual([false, true])
 })
+
+test("a path too long for the window is shortened, never run into the date", async () => {
+  const orch = Object.assign(
+    orchestrator(async () => {}),
+    {
+      listWorktrees: async () => [
+        {
+          repo: "/x/rove",
+          worktrees: [{ ...ROW, path: `/x/${"deep/".repeat(14)}feature-a`, createdAtMs: Date.now() - 5 * 60_000 }],
+        },
+      ],
+    },
+  )
+  const { frame } = await renderComponent(<WorktreesPage orchestrator={orch} onClose={() => {}} />, {
+    width: 60,
+    height: 20,
+    providers: { dialog: true, notifications: true },
+  })
+  expect(await waitForFrameText(frame, "created")).toMatch(/feature-a {2,}created .*5m/)
+})

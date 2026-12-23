@@ -5,6 +5,7 @@ import { useState } from "react"
 import { useTheme } from "../context/theme"
 import { useBindings } from "../lib/keymap"
 import { type DialogContext, type DialogSize, showDialog, useDialog, useDialogPaddingX } from "./dialog"
+import { DialogBody } from "./dialog-body"
 
 export interface DialogChoiceOption<V> {
   readonly value: V | undefined
@@ -39,8 +40,8 @@ export function DialogChoice<V>(props: {
   }))
 
   return (
-    <box paddingLeft={padX} paddingRight={padX} paddingBottom={1} gap={0}>
-      <box flexDirection="row" justifyContent="space-between">
+    <box paddingLeft={padX} paddingRight={padX} paddingBottom={1} gap={0} flexShrink={1} overflow="hidden">
+      <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
         <text attributes={TextAttributes.BOLD} fg={theme.text}>
           {props.title}
         </text>
@@ -48,8 +49,10 @@ export function DialogChoice<V>(props: {
           esc
         </text>
       </box>
-      <text fg={theme.textMuted}>{props.message}</text>
-      <box flexDirection="row" justifyContent="flex-end" paddingTop={1}>
+      <DialogBody paddingTop={0}>
+        <text fg={theme.textMuted}>{props.message}</text>
+      </DialogBody>
+      <box flexDirection="row" justifyContent="flex-end" flexShrink={0}>
         {props.options.map((option, i) => (
           <box
             key={option.label}

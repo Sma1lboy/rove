@@ -17,7 +17,7 @@ export function useDialogFocus<T extends Renderable>(focused: boolean) {
   return { ref, onSizeChange: reveal }
 }
 
-export function DialogBody(props: { children: ReactNode }) {
+export function DialogBody(props: { children: ReactNode; paddingTop?: number }) {
   const { theme } = useTheme()
   const t = useT()
   const renderer = useRenderer()
@@ -66,7 +66,7 @@ export function DialogBody(props: { children: ReactNode }) {
           trackOptions: { backgroundColor: theme.backgroundDialog, foregroundColor: theme.borderActive },
         }}
       >
-        <box gap={1} paddingTop={1} flexShrink={0} onSizeChange={reveal}>
+        <box gap={1} paddingTop={props.paddingTop ?? 1} flexShrink={0} onSizeChange={reveal}>
           {props.children}
         </box>
       </scrollbox>

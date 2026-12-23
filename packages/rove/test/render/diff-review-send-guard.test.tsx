@@ -221,3 +221,14 @@ test("the footer offers the focus chord instead of chords that cannot fire", asy
   })
   await waitForFrameText(focused.frame, "s send · r reload")
 })
+
+test("a narrow pane still shows how many notes are unsent and every review key", async () => {
+  const kv = memoryKv()
+  const handle = await renderComponent(<ReviewHarness kv={kv} deliver={false} relPath="b.ts" />, {
+    width: 44,
+    height: 20,
+    providers: { dialog: true, notifications: true },
+  })
+  const frame = await waitForFrameText(handle.frame, "notes: 0 · 0 unsent")
+  for (const key of ["line", "range", "note", "drop", "send", "reload"]) expect(frame).toContain(` ${key}`)
+})

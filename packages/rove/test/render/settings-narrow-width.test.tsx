@@ -29,3 +29,7 @@ test("at 46 columns the label renders whole instead of being cut mid-word", asyn
   const text = await generalAt(46)
   expect(text).toContain("Show keyboard hints")
 })
+
+test("at 80 columns a row's value is never cut by the hint beside it", async () => {
+  expect(await generalAt(80)).toMatch(/< default [^\n]*>/)
+})

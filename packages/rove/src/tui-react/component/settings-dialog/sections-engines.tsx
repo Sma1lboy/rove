@@ -93,7 +93,6 @@ export function EngineSettingsSection(
   const availableLabel = t("settings.engines.available")
   const offLabel = t("settings.engines.off")
   const markWidth = Math.max(displayWidth(availableLabel), displayWidth(offLabel))
-  const defaultLabel = t("settings.engines.defaultMark")
 
   const installCount = props.needsHookInstall.filter(present).length
   const removeCount = props.hooksInstalled.length
@@ -126,7 +125,7 @@ export function EngineSettingsSection(
               key={vendor}
               ref={props.rowRef(i)}
               flexDirection="row"
-              gap={2}
+              flexWrap="wrap"
               paddingLeft={1}
               paddingRight={1}
               overflow="hidden"
@@ -137,7 +136,7 @@ export function EngineSettingsSection(
                 props.editEngine(vendor)
               }}
             >
-              <box flexDirection="row" flexShrink={1} overflow="hidden">
+              <box flexDirection="row" flexShrink={0} maxWidth="100%" marginRight={2} overflow="hidden">
                 <text fg={on(enabled ? theme.text : theme.textMuted)} attributes={TextAttributes.BOLD} wrapMode="none">
                   {name}
                 </text>
@@ -147,7 +146,7 @@ export function EngineSettingsSection(
                   </text>
                 ) : null}
               </box>
-              <box flexDirection="row" gap={1} flexShrink={0}>
+              <box flexDirection="row" gap={1} flexShrink={0} marginRight={2}>
                 <text fg={on(toneColor(h.tone))} wrapMode="none">
                   ●
                 </text>
@@ -169,10 +168,12 @@ export function EngineSettingsSection(
                 {pad(present(vendor) ? (enabled ? availableLabel : offLabel) : "", markWidth)}
               </text>
               <text
-                fg={on(isDefault ? theme.accent : theme.textMuted)}
-                attributes={isDefault ? TextAttributes.BOLD : 0}
+                fg={on(theme.accent)}
+                attributes={TextAttributes.BOLD}
                 wrapMode="none"
+                flexGrow={1}
                 flexShrink={0}
+                marginLeft={isDefault ? 2 : 0}
                 onMouseUp={(evt: { stopPropagation(): void }) => {
                   evt.stopPropagation()
                   props.setLevel("body")
@@ -180,7 +181,7 @@ export function EngineSettingsSection(
                   props.chooseDefault(vendor)
                 }}
               >
-                {pad(isDefault ? defaultLabel : "", displayWidth(defaultLabel))}
+                {isDefault ? t("settings.engines.defaultMark") : ""}
               </text>
             </box>
           )

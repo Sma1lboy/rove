@@ -231,3 +231,40 @@ it("lists tasks by title and conversation hits, and Enter opens the picked one e
   expect(await r.frame()).not.toContain("Search commands")
   r.destroy()
 })
+
+it("keeps the picked command whole on screen while moving through the list in a 60×20 window", async () => {
+  const names = Array.from({ length: 14 }, (_, i) => `Command ${i} with a name long enough to wrap in a narrow window`)
+  function Open() {
+    const dialog = useDialog()
+    useBindings(() => ({
+      enabled: dialog.stack.length === 0,
+      bindings: [
+        {
+          key: "o",
+          cmd: () =>
+            CommandPalette.show(
+              dialog,
+              undefined,
+              names.map((name, i) => ({ id: `n${i}`, name, run: () => {} })),
+            ),
+        },
+      ],
+    }))
+    return null
+  }
+  const r = await renderComponent(<Open />, { width: 60, height: 20, providers: { dialog: true } })
+  await act(async () => {
+    r.mockInput.pressKey("o")
+    await settle()
+  })
+  for (const [i] of names.entries()) {
+    const lines = (await r.frame()).split("\n")
+    expect(lines.filter((line) => /› Command \d+ with a name ?\.{3}.* window/.test(line)).join()).toContain(
+      `› Command ${i} `,
+    )
+    await act(async () => {
+      r.mockInput.pressArrow("down")
+      await settle()
+    })
+  }
+})
