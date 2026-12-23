@@ -117,8 +117,12 @@ function runReviewAdd(deps: FilesDeps, args: Args) {
     createdAt: deps.now(),
   }
   deps.notes.update(id, (cur) => {
-    if (cur.length >= MAX_NOTES) throw new BridgeError("TOO_MANY_NOTES", `a task keeps at most ${MAX_NOTES} notes`)
-    return [...cur, note]
+    if (cur.length < MAX_NOTES) return [...cur, note]
+    const sent = cur.filter((c) => c.sentAt !== undefined).sort((a, b) => (a.sentAt ?? 0) - (b.sentAt ?? 0))
+    if (sent.length === 0)
+      throw new BridgeError("TOO_MANY_NOTES", `a task keeps at most ${MAX_NOTES} notes that are not sent yet`)
+    const oldest = new Set(sent.slice(0, cur.length - MAX_NOTES + 1).map((c) => c.id))
+    return [...cur.filter((c) => !oldest.has(c.id)), note]
   })
   return { note }
 }
@@ -130,12 +134,12 @@ function runReviewEdit(deps: FilesDeps, args: Args) {
   let note: DiffComment | undefined
   deps.notes.update(id, (cur) =>
     cur.map((c) => {
-      if (c.id !== noteId) return c
+      if (c.id !== noteId || c.sentAt !== undefined) return c
       note = { ...c, body }
       return note
     }),
   )
-  if (!note) throw new BridgeError("NOT_FOUND", "no such note")
+  if (!note) throw new BridgeError("NOT_FOUND", "no such note waiting to be sent")
   return { note }
 }
 
@@ -166,9 +170,11 @@ async function runReviewSend(deps: FilesDeps, sending: Set<string>, args: Args, 
           (res.targetState ? `engine is ${res.targetState}` : "not confirmed"),
       }
     }
-    const batch = new Set(unsent.map((c) => c.id))
+    const delivered = new Map(unsent.map((c) => [c.id, c.body]))
     const sentAt = deps.now()
-    deps.notes.update(id, (cur) => cur.map((c) => (batch.has(c.id) && c.sentAt === undefined ? { ...c, sentAt } : c)))
+    deps.notes.update(id, (cur) =>
+      cur.map((c) => (c.sentAt === undefined && delivered.get(c.id) === c.body ? { ...c, sentAt } : c)),
+    )
     return { sent: unsent.length, delivered: true }
   } finally {
     sending.delete(id)

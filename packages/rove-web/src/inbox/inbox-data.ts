@@ -5,8 +5,10 @@ import { botOwners } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel, Visit } from "../model.ts"
+import { openDiff } from "../panels/panel-state.ts"
 import { projectName } from "../rail/rail.ts"
-import { enterWorkspace } from "../shell/layout.ts"
+import { workToReview } from "../review/pr-strip.ts"
+import { enterWorkspace, isNarrow } from "../shell/layout.ts"
 import { scheduleWorkspaceFocus } from "../shell/pane-focus.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, closeDialogWithoutRestore, page, toast } from "../ui.ts"
@@ -119,6 +121,19 @@ function buildRecentCards(
     }))
 }
 
+export function opensChanges(
+  card: Pick<Card, "taskId" | "tabId" | "attention">,
+  rows: readonly TaskRow[],
+  from: { readonly narrow: boolean; readonly menu: boolean },
+): boolean {
+  if (from.narrow && !from.menu) return false
+  const { attention } = card
+  const task = rows.find((row) => row.id === card.taskId)
+  if (!task || attention?.state !== "turn_complete" || attention.gateId) return false
+  const asking = Object.values(task.tabStatus ?? {}).some((tab) => tab?.kind === "needs-input")
+  return !asking && task.rowStatus?.kind !== "needs-input" && workToReview(task, rows)
+}
+
 export function cursorAt(
   cards: readonly Pick<Card, "key">[],
   cursor: { readonly key: string; readonly at: number } | null,
@@ -198,7 +213,7 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
     if (card.attention && peeked !== card.key) void updateEpisode(model, card.attention)
     setPeeked(peeked === card.key ? null : card.key)
   }
-  const openTab = (card: Card) => {
+  const openTab = (card: Card, menu = false) => {
     if (card.attention && isRoutineState(card.attention.state)) {
       opts?.onNavigate?.()
       return openRoutineEpisode(model, card.attention)
@@ -209,6 +224,8 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
       closeDialogWithoutRestore()
       page.set(null)
       model.select(card.taskId, card.tabId)
+      if (opensChanges(card, payload?.tasks ?? [], { narrow: isNarrow(), menu }))
+        openDiff({ taskId: card.taskId, path: ".", scope: "working" }, true)
       enterWorkspace()
       scheduleWorkspaceFocus()
     }
@@ -242,7 +259,7 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
       ...(peek ? [{ label: t(PEEK_LABEL[peek.mode]), run: () => togglePeek(card) }] : []),
       {
         label: t(card.attention?.state === "turn_complete" ? "inbox.jumpReview" : "inbox.phone.open"),
-        run: () => openTab(card),
+        run: () => openTab(card, true),
       },
       ...(canHandle(card)
         ? [

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import { prActions, prSettled } from "../src/review/pr-strip.ts"
+import { prActions, prSettled, prWait, workToReview } from "../src/review/pr-strip.ts"
 
 const pr = (over: Partial<TaskRowPr> = {}): TaskRowPr => ({ lifecycle: "open", checkState: "passing", ...over })
 const task = (over: Partial<TaskRow> = {}): TaskRow => ({ id: "t", kind: "task", pr: null, ...over }) as TaskRow
@@ -26,6 +26,35 @@ describe("prActions", () => {
     const linked = { kind: "dir", workspaceOn: "m", pr: ready } as const
     expect(prActions(task({ ...linked, ownsBranch: true }))).toEqual(["merge"])
     expect(prActions(task({ ...linked, ownsBranch: false }))).toEqual([])
+  })
+
+  test("an open PR that can't merge here says why; one with a button for it, or that can merge, does not", () => {
+    const ready = pr({ url: "https://github.com/a/b/pull/7", headSha: "a", mergeState: "CLEAN" })
+    const wait = (over: Partial<TaskRowPr>, row: Partial<TaskRow> = {}) =>
+      prWait(task({ pr: { ...ready, ...over }, ...row }))
+    expect(wait({})).toBeNull()
+    expect(wait({ checkState: "failing" })).toBeNull()
+    expect(wait({ mergeable: "CONFLICTING", mergeState: "DIRTY" })).toBeNull()
+    expect(wait({ lifecycle: "merged" })).toBeNull()
+    expect(wait({ checkState: "pending", mergeState: "BLOCKED", reviewDecision: "REVIEW_REQUIRED" })).toBe("pending")
+    expect(wait({ mergeState: "BLOCKED", reviewDecision: "REVIEW_REQUIRED" })).toBe("review")
+    expect(wait({ mergeState: "BLOCKED" })).toBe("blocked")
+    expect(wait({ mergeState: "DRAFT", checkState: "pending" })).toBe("draft")
+    expect(wait({ checkState: "none" })).toBe("noChecks")
+    expect(wait({ mergeState: undefined })).toBe("unknown")
+    expect(wait({}, { prChipStale: true })).toBe("stale")
+    expect(wait({ mergeState: "BEHIND" })).toBe("behind")
+    expect(prActions(task({ pr: { ...ready, mergeState: "BEHIND" } }))).toEqual(["behind"])
+  })
+
+  test("work to review is a worktree's own changes that no merged PR already holds", () => {
+    const has = (over: Partial<TaskRow>) => workToReview(task(over), [])
+    expect(has({ changes: { added: 1, deleted: 0 } })).toBe(true)
+    expect(has({ changes: { added: 0, deleted: 0, ahead: 2 } })).toBe(true)
+    expect(has({ changes: { added: 0, deleted: 0, ahead: 0 } })).toBe(false)
+    expect(has({ changes: { added: 1, deleted: 0 }, kind: "dir" })).toBe(false)
+    const merged = pr({ lifecycle: "merged", headSha: "a" })
+    expect(has({ pr: merged, changes: { added: 0, deleted: 0, ahead: 2, head: "a" } })).toBe(false)
   })
 
   test("a merged PR is settled only when nothing here came after it", () => {

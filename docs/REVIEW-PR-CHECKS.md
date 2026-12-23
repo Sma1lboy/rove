@@ -17,8 +17,11 @@ The buttons above the file list, which **Diff** also shows when Files is closed,
 | **Address comments** | A reviewer requested changes | Same. The prompt includes the open threads |
 | **Fix failing checks** | Checks are failing | Sends the agent the failing checks and their logs |
 | **Land into base branch** | GitHub was asked, there is no PR, and the branch has commits to merge | Asks first, then [merges locally](WORKTREES-LAND.md) |
+| **Update branch** | The PR is behind its base and nothing else needs fixing | Writes a prompt that merges the base in and pushes. You press Enter |
 | **Merge PR** | The PR is open, every check passed, and GitHub reports nothing that blocks merging | Asks first, then merges on GitHub |
 | **Archive** | The PR is merged | Hides the session |
+
+When an open PR has none of these problems and still cannot merge, **Diff** in the web client says why above the buttons: checks are running, a review is missing, it is a draft, no checks ran, or the repository's rules block it. If the next step is on GitHub, the line links there.
 
 **Merge PR** names the pull request and its target branch, and merges the way the repository merges by default. Rove reads the PR again first. If it has new commits, or a check is no longer passing, nothing is merged and the dialog says so. The button does not show for a PR without checks, or for a session on another machine. Rove never turns on auto-merge, and it keeps the branch.
 

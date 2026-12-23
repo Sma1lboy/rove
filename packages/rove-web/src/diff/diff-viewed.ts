@@ -59,14 +59,35 @@ export function saveMarks(marks: ViewedMarks): void {
 
 export function viewedFiles(marks: ViewedMarks, taskId: string, hashes: ReadonlyMap<string, string>): Set<string> {
   const out = new Set<string>()
-  for (const [path, hash] of hashes) if (marks[markKey(taskId, path)] === hash) out.add(path)
+  for (const [path, hash] of hashes) if (marks[markKey(taskId, path)]?.split("@")[0] === hash) out.add(path)
   return out
 }
 
-export function withMark(marks: ViewedMarks, taskId: string, path: string, hash: string | undefined): ViewedMarks {
+export function changedSinceViewed(
+  marks: ViewedMarks,
+  taskId: string,
+  hashes: ReadonlyMap<string, string>,
+  seenIn: string | null,
+): Set<string> {
+  const out = new Set<string>()
+  if (seenIn === null) return out
+  for (const [path, hash] of hashes) {
+    const mark = marks[markKey(taskId, path)]
+    if (mark?.endsWith(`@${seenIn}`) && !mark.startsWith(`${hash}@`)) out.add(path)
+  }
+  return out
+}
+
+export function withMark(
+  marks: ViewedMarks,
+  taskId: string,
+  path: string,
+  hash: string | undefined,
+  seenIn: string | null = null,
+): ViewedMarks {
   const next = { ...marks }
   if (hash === undefined) delete next[markKey(taskId, path)]
-  else next[markKey(taskId, path)] = hash
+  else next[markKey(taskId, path)] = seenIn === null ? hash : `${hash}@${seenIn}`
   return next
 }
 

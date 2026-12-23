@@ -3,6 +3,7 @@ import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
+import { forgetNoteDrafts } from "../review/note-drafts.ts"
 import { createStore, useSelector } from "../store.ts"
 import { tellQuestionMoved } from "../terminal/composer/question-hold.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
@@ -135,6 +136,7 @@ export function leaveUnsent(taskId: string, tabId: string, item: Omit<Unsent, "i
 }
 
 export function forgetUnsent(taskId: string): void {
+  forgetNoteDrafts(taskId)
   dropSends((send) => send.args.taskId === taskId)
   for (const key of Object.keys(outbox.get())) if (key.startsWith(liveKey(taskId, ""))) edit(key, () => [])
 }

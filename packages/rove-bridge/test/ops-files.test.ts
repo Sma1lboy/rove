@@ -137,6 +137,30 @@ describe("review notes", () => {
     expect(notes.data.get("t1")).toBeUndefined()
   })
 
+  test("a full list makes room by dropping its oldest sent note, never one still waiting to be sent", async () => {
+    const { run, notes } = setup()
+    const { api } = fakeApi({})
+    const stored = (sentFrom: number) =>
+      Array.from({ length: 200 }, (_, i) => ({
+        id: `o${i}`,
+        filePath: "a",
+        line: 1,
+        body: "x",
+        createdAt: i,
+        ...(i >= sentFrom ? { sentAt: 1000 - i } : {}),
+      }))
+    notes.data.set("t1", stored(150))
+    await run("review.add", { taskId: "t1", filePath: "a", line: 1, body: "new" }, api)
+    const ids = notes.data.get("t1")?.map((c) => c.id) ?? []
+    expect(ids).toHaveLength(200)
+    expect(ids).not.toContain("o199")
+    expect(ids).toContain("o0")
+    notes.data.set("t1", stored(200))
+    await expect(run("review.add", { taskId: "t1", filePath: "a", line: 1, body: "new" }, api)).rejects.toThrow(
+      "not sent yet",
+    )
+  })
+
   test("edit rewrites one note's text in place and keeps its code, id and place in line", async () => {
     const { run, notes } = setup()
     const { api } = fakeApi({})
@@ -230,6 +254,26 @@ describe("review notes", () => {
       ["n1", 1000],
       ["late", undefined],
     ])
+  })
+
+  test("a note reworded while it is being sent stays unsent, and a sent one can't be reworded", async () => {
+    const { run, notes } = setup()
+    await run("review.add", { taskId: "t1", filePath: "a", line: 1, body: "old" }, fakeApi({}).api)
+    const slow = fakeApi({
+      ...task,
+      send: () => {
+        notes.update("t1", (cur) => cur.map((c) => ({ ...c, body: "new" })))
+        return { delivered: true }
+      },
+    })
+    await run("review.send", { taskId: "t1" }, slow.api)
+    expect(notes.data.get("t1")?.[0]).toMatchObject({ body: "new" })
+    expect(notes.data.get("t1")?.[0]?.sentAt).toBeUndefined()
+    const { api } = fakeApi({ ...task, send: () => ({ delivered: true }) })
+    await run("review.send", { taskId: "t1" }, api)
+    await expect(run("review.edit", { taskId: "t1", id: "n1", body: "later" }, api)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    })
   })
 
   test("a second send for the same task while one is pending is refused, and the notes go out once", async () => {

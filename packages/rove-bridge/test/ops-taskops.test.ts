@@ -102,6 +102,14 @@ describe("task.prompt", () => {
     expect((result as { prompt: string }).prompt).toContain("This task's PR has merge conflicts with its base branch")
   })
 
+  test("behind asks for the base to be merged in and pushed, since a local merge leaves the PR behind", async () => {
+    const { result } = await run("task.prompt", { taskId: T, kind: "behind" }, { "get-task": task({}) })
+    const prompt = (result as { prompt: string }).prompt
+    expect(prompt).toContain("is behind its base branch")
+    expect(prompt).toContain("then push")
+    expect(prompt).not.toContain("merge conflicts")
+  })
+
   test("landConflicts names the local base branch and its checkout, not a PR", async () => {
     const { result } = await run(
       "task.prompt",

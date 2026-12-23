@@ -1,3 +1,4 @@
+import { BridgeRequestError } from "../bridge.ts"
 import { deliverToSession, sessionShown } from "../browser/browser-deliver.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -49,13 +50,15 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
   }
 }
 
-export type AgentAsk = "commit" | "createPR" | "conflicts" | "landConflicts" | "comments"
+export type AgentAsk = "commit" | "createPR" | "conflicts" | "landConflicts" | "comments" | "behind"
 
 export async function askAgent(model: AppModel, taskId: string, kind: AgentAsk): Promise<void> {
   try {
     const { prompt } = await model.client.request<{ prompt: string }>("task.prompt", { taskId, kind })
     await prefillEngine(model, taskId, prompt)
   } catch (err) {
+    if (kind === "behind" && err instanceof BridgeRequestError && err.code === "BAD_ARGS")
+      return toast(t("review.notSupported"), "error")
     toast(err instanceof Error ? err.message : String(err), "error")
   }
 }
