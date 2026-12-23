@@ -1,0 +1,61 @@
+import { BridgeError } from "../../transport/protocol.ts"
+import { optText, taskId, text } from "../args.ts"
+import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
+
+const NAME_MAX = 200
+const TEXT_MAX = 1024 * 1024
+
+function body(args: Args): string {
+  if (typeof args.text !== "string") throw new BridgeError("BAD_ARGS", "text must be a string")
+  if (args.text.length > TEXT_MAX) throw new BridgeError("DOC_TOO_LARGE", "a document is at most 1 MB")
+  return args.text
+}
+
+async function daemon(api: BridgeApi, name: Parameters<BridgeApi["rpc"]>[0], payload: Record<string, unknown>) {
+  try {
+    return await api.rpc(name, payload)
+  } catch (err) {
+    if (err instanceof Error && err.message.includes(`unknown daemon request: ${name}`))
+      throw new BridgeError("DOC_UNSUPPORTED", "the Rove this session runs on has no project documents yet: update it")
+    throw err
+  }
+}
+
+const op = (
+  name: Parameters<BridgeApi["rpc"]>[0],
+  kind: OpSpec["kind"],
+  wraps: string,
+  payload: (args: Args) => Record<string, unknown>,
+  destructive = false,
+): OpSpec => ({
+  kind,
+  destructive,
+  wraps: `daemon RPC ${name}: ${wraps}`,
+  run: (args, { api }) => daemon(api, name, { taskId: taskId(args), ...payload(args) }),
+})
+
+const named = (args: Args) => ({ name: text(args, "name", NAME_MAX) })
+
+export const docOps: OpTable = {
+  "doc.list": op("doc.list", "read", "the project's shared documents, where the session runs", () => ({})),
+  "doc.read": op("doc.read", "read", "one document's text and hash, or unchanged", (args) => {
+    const known = optText(args, "known", 64)
+    return { ...named(args), ...(known ? { known } : {}) }
+  }),
+  "doc.write": op("doc.write", "write", "save when the file on disk still has the base hash", (args) => {
+    const base = optText(args, "base", 64)
+    return { ...named(args), text: body(args), ...(base ? { base } : {}) }
+  }),
+  "doc.create": op("doc.create", "write", "add a document, never over an existing one", (args) => ({
+    ...named(args),
+    text: args.text === undefined ? "" : body(args),
+  })),
+  "doc.rename": op("doc.rename", "write", "rename a document, never over an existing one", (args) => ({
+    ...named(args),
+    to: text(args, "to", NAME_MAX),
+  })),
+  "doc.remove": op("doc.remove", "write", "move a document to the project's trash", named, true),
+  "doc.restore": op("doc.restore", "write", "take a document back out of the trash", (args) => ({
+    trash: text(args, "trash", 4096),
+  })),
+}

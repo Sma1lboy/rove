@@ -9,6 +9,11 @@ function open(payload: Record<string, unknown>, ctx: DaemonHandlerContext) {
   return { docs: new ProjectDocs(ctx.daemon.homeDir), project: docProject(task) }
 }
 
+function textOf(payload: Record<string, unknown>): string {
+  if (typeof payload.text !== "string") throw new Error("text must be a string")
+  return payload.text
+}
+
 export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "doc.list",
@@ -21,21 +26,21 @@ export const DOC_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "doc.read",
     handle(payload, ctx) {
       const { docs, project } = open(payload, ctx)
-      return docs.read(project, payload.name, optionalString(payload, "known"))
+      return { doc: docs.read(project, payload.name, optionalString(payload, "known")) }
     },
   },
   {
     name: "doc.write",
     handle(payload, ctx) {
       const { docs, project } = open(payload, ctx)
-      return docs.write(project, payload.name, payload.text, optionalString(payload, "base") ?? null)
+      return docs.write(project, payload.name, textOf(payload), optionalString(payload, "base") ?? null)
     },
   },
   {
     name: "doc.create",
     handle(payload, ctx) {
       const { docs, project } = open(payload, ctx)
-      return docs.create(project, payload.name, payload.text)
+      return docs.create(project, payload.name, payload.text === undefined ? "" : textOf(payload))
     },
   },
   {

@@ -57,6 +57,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
     "worktree-diff-file",
     "worktree-refs",
   ]),
+  "doc-list": () => import("./verbs-docs.ts").then((m) => m.DOC_LIST_VERB),
   "repo-match": () => import("./verbs-repo-match.ts").then((m) => m.REPO_MATCH_VERB),
   "repo-list": () => import("./verbs-repo-match.ts").then((m) => m.REPO_LIST_VERB),
   publish: () => import("./verbs-publish.ts").then((m) => m.PUBLISH_VERB),

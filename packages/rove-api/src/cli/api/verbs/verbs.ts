@@ -11,6 +11,7 @@ import { formatFullSchema, formatGroupSchema, formatSchemaIndex, verbSchema } fr
 import { ApiError, VERB_ALIASES, VERB_GROUP_IDS, type VerbContext, type VerbGroup, type VerbSpec } from "./types.ts"
 import { ROUTINE_VERBS } from "./verbs-automations.ts"
 import { CREATE_VERBS } from "./verbs-create.ts"
+import { DOC_LIST_VERB } from "./verbs-docs.ts"
 import { DRIVE_VERBS } from "./verbs-drive.ts"
 import { EDIT_VERBS } from "./verbs-edit.ts"
 import { FEEDBACK_VERBS } from "./verbs-feedback.ts"
@@ -172,6 +173,7 @@ export const VERBS: readonly VerbSpec[] = [
   ENGINE_LIST_VERB,
   ...READ_VERBS,
   ...REVIEW_VERBS,
+  DOC_LIST_VERB,
   REPO_MATCH_VERB,
   REPO_LIST_VERB,
   PUBLISH_VERB,

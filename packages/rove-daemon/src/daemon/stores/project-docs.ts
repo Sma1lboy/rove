@@ -1,37 +1,16 @@
-import { createHash, randomUUID } from "node:crypto"
-import {
-  constants,
-  closeSync,
-  existsSync,
-  fstatSync,
-  lstatSync,
-  mkdirSync,
-  openSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from "node:fs"
+import { createHash } from "node:crypto"
+import { existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { basename, dirname, join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME, readRoveHomeDirEnv } from "../../compat-env.ts"
 import { repoIdOf } from "../../repo-id.ts"
 import { isUngrouped } from "../../task-scratch.ts"
+import { type DiskText, TextFileError, type TextWrite, readTextFile, writeTextFile } from "../../text-file.ts"
 import { writeTextAtomicSync } from "../infra/json-file.ts"
 
-export const DOC_MAX_BYTES = 1024 * 1024
-const NAME_MAX = 120
+const NAME_MAX_BYTES = 200
 const META = ".project.json"
 const TRASH = ".trash"
-
-export class DocError extends Error {
-  constructor(code: string, message: string) {
-    super(message)
-    this.name = code
-  }
-}
 
 export interface ProjectDoc {
   readonly name: string
@@ -40,16 +19,7 @@ export interface ProjectDoc {
   readonly modifiedAt: string
 }
 
-export interface DocText {
-  readonly text: string
-  readonly hash: string
-}
-
-export type DocSave =
-  | { readonly saved: true; readonly hash: string }
-  | { readonly saved: false; readonly disk: DocText | null }
-
-interface DocProject {
+export interface DocProject {
   readonly repo: string
   readonly repoId?: string
 }
@@ -60,7 +30,6 @@ interface ProjectMeta {
 }
 
 const isMissing = (err: unknown): boolean => (err as NodeJS.ErrnoException).code === "ENOENT"
-const hashOf = (bytes: Uint8Array): string => createHash("sha256").update(bytes).digest("hex")
 const byteOrder = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0)
 
 const UNSAFE = /[/\\<>:"|?*\p{Cc}\p{Cf}]/u
@@ -69,20 +38,13 @@ const WINDOWS_DEVICE = /^(?:con|prn|aux|nul|com\d|lpt\d)\./i
 export function docName(raw: unknown): string {
   const name = typeof raw === "string" ? raw.normalize("NFC") : ""
   const bad =
-    name.length > NAME_MAX ||
+    Buffer.byteLength(name) > NAME_MAX_BYTES ||
     UNSAFE.test(name) ||
     WINDOWS_DEVICE.test(name) ||
     name !== name.trim() ||
     !/^[^.].*\.md$/i.test(name)
-  if (bad) throw new DocError("DOC_BAD_NAME", "a document is named like notes.md: no folders, at most 120 characters")
+  if (bad) throw new TextFileError("DOC_BAD_NAME", "a document is named like notes.md: no folders, and not too long")
   return name
-}
-
-function encode(text: unknown): Buffer {
-  if (typeof text !== "string") throw new DocError("BAD_ARGS", "text must be a string")
-  const bytes = Buffer.from(text, "utf8")
-  if (bytes.length > DOC_MAX_BYTES) throw new DocError("DOC_TOO_LARGE", "a document is at most 1 MB")
-  return bytes
 }
 
 const folderName = (key: string): string => {
@@ -95,7 +57,7 @@ const folderName = (key: string): string => {
 }
 
 export function docProject(task: { repo: string; kind?: string; noProject?: boolean }): DocProject {
-  if (isUngrouped(task) || !task.repo) throw new DocError("DOC_NO_PROJECT", "this session belongs to no project")
+  if (isUngrouped(task) || !task.repo) throw new TextFileError("DOC_NO_PROJECT", "this session belongs to no project")
   const repoId = repoIdOf(task.repo)
   return { repo: task.repo, ...(repoId ? { repoId } : {}) }
 }
@@ -143,7 +105,7 @@ export class ProjectDocs {
       if (isMissing(err)) return false
       throw err
     }
-    throw new DocError("DOC_UNSAFE", `${folder} is not a plain folder`)
+    throw new TextFileError("DOC_UNSAFE", `${folder} is not a plain folder`)
   }
 
   private claim(project: DocProject): string {
@@ -175,89 +137,48 @@ export class ProjectDocs {
     return { dir, docs: docs.sort((a, b) => byteOrder(b.modifiedAt, a.modifiedAt) || byteOrder(a.name, b.name)) }
   }
 
-  private bytes(folder: string, name: string): Buffer | null {
-    if (!this.isFolder(folder)) return null
+  private require(folder: string, name: string): string {
     const path = join(folder, name)
-    let fd: number
-    try {
-      if (!lstatSync(path).isFile()) throw new DocError("DOC_UNSAFE", `${name} is a link or not a file`)
-      fd = openSync(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0))
-    } catch (err) {
-      if (isMissing(err)) return null
-      throw err
-    }
-    try {
-      const stat = fstatSync(fd)
-      if (!stat.isFile()) throw new DocError("DOC_UNSAFE", `${name} is a link or not a file`)
-      if (stat.size > DOC_MAX_BYTES) throw new DocError("DOC_TOO_LARGE", "a document is at most 1 MB")
-      return readFileSync(fd)
-    } finally {
-      closeSync(fd)
-    }
+    if (!this.isFolder(folder) || !lstatSync(path, { throwIfNoEntry: false })?.isFile())
+      throw new TextFileError("DOC_NOT_FOUND", `no document named ${name}`)
+    return path
   }
 
-  private text(folder: string, name: string): DocText | null {
-    const bytes = this.bytes(folder, name)
-    if (!bytes) return null
-    try {
-      return { text: new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(bytes), hash: hashOf(bytes) }
-    } catch {
-      throw new DocError("DOC_NOT_TEXT", `${name} is not UTF-8 text`)
-    }
-  }
-
-  read(project: DocProject, rawName: unknown, known?: string): (DocText & { path: string }) | { unchanged: true } {
+  read(
+    project: DocProject,
+    rawName: unknown,
+    known?: string,
+  ): (DiskText & { readonly path: string }) | { readonly unchanged: true } | null {
     const name = docName(rawName)
     const folder = this.folder(project)
-    const doc = this.text(folder, name)
-    if (!doc) throw new DocError("DOC_NOT_FOUND", `no document named ${name}`)
-    return doc.hash === known ? { unchanged: true } : { ...doc, path: join(folder, name) }
+    const disk = this.isFolder(folder) ? readTextFile(folder, name) : null
+    if (!disk) return null
+    return disk.rev === known ? { unchanged: true } : { ...disk, path: join(folder, name) }
   }
 
-  write(project: DocProject, rawName: unknown, text: unknown, base: string | null): DocSave {
+  write(project: DocProject, rawName: unknown, text: string, base: string | null): TextWrite {
+    return writeTextFile(this.claim(project), docName(rawName), text, base)
+  }
+
+  create(project: DocProject, rawName: unknown, text = ""): { name: string; path: string } {
     const name = docName(rawName)
-    const next = encode(text)
-    const hash = hashOf(next)
     const folder = this.claim(project)
     const path = join(folder, name)
-    const tmp = join(folder, `.${randomUUID()}.tmp`)
-    try {
-      writeFileSync(tmp, next, { flag: "wx", mode: 0o600 })
-      const disk = this.text(folder, name)
-      if (disk?.hash === hash) return { saved: true, hash }
-      if ((disk?.hash ?? null) !== base) return { saved: false, disk }
-      renameSync(tmp, path)
-      return { saved: true, hash }
-    } finally {
-      rmSync(tmp, { force: true })
-    }
-  }
-
-  create(project: DocProject, rawName: unknown, text: unknown = ""): ProjectDoc {
-    const name = docName(rawName)
-    const bytes = encode(text)
-    const path = join(this.claim(project), name)
-    try {
-      writeFileSync(path, bytes, { flag: "wx", mode: 0o600 })
-    } catch (err) {
-      if ((err as NodeJS.ErrnoException).code === "EEXIST")
-        throw new DocError("DOC_EXISTS", `a document named ${name} already exists`)
-      throw err
-    }
-    return { name, path, size: bytes.length, modifiedAt: statSync(path).mtime.toISOString() }
+    if (lstatSync(path, { throwIfNoEntry: false }) || "conflict" in writeTextFile(folder, name, text, null))
+      throw new TextFileError("DOC_EXISTS", `a document named ${name} already exists`)
+    return { name, path }
   }
 
   rename(project: DocProject, rawFrom: unknown, rawTo: unknown): { name: string } {
     const from = docName(rawFrom)
     const to = docName(rawTo)
     const folder = this.folder(project)
-    if (!this.bytes(folder, from)) throw new DocError("DOC_NOT_FOUND", `no document named ${from}`)
+    const source = this.require(folder, from)
     if (from === to) return { name: to }
-    const source = join(folder, from)
     const target = join(folder, to)
     const taken = lstatSync(target, { throwIfNoEntry: false })
     if (taken && taken.ino !== lstatSync(source).ino)
-      throw new DocError("DOC_EXISTS", `a document named ${to} already exists`)
+      throw new TextFileError("DOC_EXISTS", `a document named ${to} already exists`)
     renameSync(source, target)
     return { name: to }
   }
@@ -265,10 +186,10 @@ export class ProjectDocs {
   remove(project: DocProject, rawName: unknown): { trash: string } {
     const name = docName(rawName)
     const folder = this.folder(project)
-    if (!this.bytes(folder, name)) throw new DocError("DOC_NOT_FOUND", `no document named ${name}`)
+    const path = this.require(folder, name)
     const trash = join(folder, TRASH, `${new Date().toISOString().replace(/[:.]/g, "-")} ${name}`)
     if (!this.isFolder(dirname(trash))) mkdirSync(dirname(trash), { mode: 0o700 })
-    renameSync(join(folder, name), trash)
+    renameSync(path, trash)
     return { trash }
   }
 
@@ -277,11 +198,10 @@ export class ProjectDocs {
     const name = docName(kept.slice(kept.indexOf(" ") + 1))
     const folder = this.folder(project)
     const bin = join(folder, TRASH)
-    if (!this.isFolder(bin) || !lstatSync(join(bin, kept), { throwIfNoEntry: false })?.isFile())
-      throw new DocError("DOC_NOT_FOUND", `${name} is no longer in the trash`)
+    const trashed = this.require(bin, kept)
     if (lstatSync(join(folder, name), { throwIfNoEntry: false }))
-      throw new DocError("DOC_EXISTS", `a document named ${name} already exists`)
-    renameSync(join(bin, kept), join(folder, name))
+      throw new TextFileError("DOC_EXISTS", `a document named ${name} already exists`)
+    renameSync(trashed, join(folder, name))
     return { name }
   }
 }
