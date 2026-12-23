@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import { type Page, chromium } from "@playwright/test"
+import { type Page, chromium, devices, webkit } from "@playwright/test"
 import { openWebSite } from "./web-site.ts"
 
 interface Held {
@@ -9,9 +9,11 @@ interface Held {
 const site = await openWebSite()
 const shots = process.env.ROVE_RICH_EDITOR_SHOTS
 const failures: string[] = []
+const safari = process.argv.includes("webkit")
+const SLOWEST_MIDDLE_MS = safari ? 120 : 80
+const only = process.argv.slice(2).find((one) => one !== "webkit")
 const TEXT = "[data-rich-editor] .ProseMirror"
 const ROWS = 7000
-const SLOWEST_MIDDLE_MS = 80
 const MOST_LAID_OUT = 20_000
 const words = (i: number) =>
   `row ${i} with **bold**, \`code\` and 一些中文 in one line${i % 9 ? "" : ", long enough to wrap on a phone".repeat(3)}.`
@@ -33,6 +35,7 @@ const change = (page: Page, from: string, to: string) =>
 const frames = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))))
 
 async function laidOut(page: Page, act: () => Promise<void>): Promise<number> {
+  if (safari) return act().then(() => 0)
   await browser.startTracing(page, { categories: ["devtools.timeline"] })
   await act()
   const { traceEvents } = JSON.parse((await browser.stopTracing()).toString()) as {
@@ -87,6 +90,7 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   const context = await browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     hasTouch: phone,
+    ...(safari && phone ? { isMobile: true, userAgent: devices["iPhone 15"].userAgent } : {}),
   })
   context.setDefaultTimeout(10_000)
   const page = await context.newPage()
@@ -220,8 +224,8 @@ const until = async (done: () => Promise<boolean>): Promise<boolean> => {
   return false
 }
 
-const browser = await chromium.launch()
-for (const kind of Object.keys(kinds).filter((kind) => !process.argv[2] || kind === process.argv[2]))
+const browser = await (safari ? webkit : chromium).launch()
+for (const kind of Object.keys(kinds).filter((kind) => !only || kind === only))
   for (const phone of [false, true])
     await walk(kind, phone).catch(async (err) => {
       const name = `${kind} ${phone ? "phone" : "desktop"}`

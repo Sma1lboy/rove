@@ -48,4 +48,4 @@ export const RICH_FIND = "flex flex-none items-center gap-0.5 px-2 pb-1"
 export const RICH_COUNT = "min-w-12 flex-none text-center font-sans text-meta text-subtle-foreground tabular-nums"
 
 export const RICH_SLASH =
-  "fixed top-0 left-0 z-30 flex max-h-[min(40vh,320px)] w-60 max-w-[calc(100vw-16px)] flex-col overflow-y-auto rounded-md border-hairline border-border-strong bg-popover p-1.5 font-sans text-meta shadow-popover motion-safe:animate-pop-in"
+  "fixed top-0 left-0 z-30 flex max-h-[min(calc(var(--vvh,100dvh)*0.4),320px)] w-60 max-w-[calc(100vw-16px)] flex-col overflow-y-auto rounded-md border-hairline border-border-strong bg-popover p-1.5 font-sans text-meta shadow-popover motion-safe:animate-pop-in"
