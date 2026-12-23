@@ -5,7 +5,7 @@ import { Terminal } from "@xterm/headless"
 import { describe, expect, it } from "vitest"
 
 class QuietChild {
-  static nextPid = 5000
+  static nextPid = -5000
   readonly pid = QuietChild.nextPid++
   readonly stdin: string[] = []
   readonly exited = new Promise<PtyExit>(() => {})

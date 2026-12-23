@@ -37,7 +37,7 @@ afterEach(async () => {
 })
 
 class FakeChild {
-  static nextPid = 2000
+  static nextPid = -2000
   readonly pid = FakeChild.nextPid++
   private settle!: (exit: PtyExit) => void
   readonly exited = new Promise<PtyExit>((resolve) => {
