@@ -333,7 +333,7 @@ describe.skipIf(process.platform === "win32")("pty host clients across a live ha
 })
 
 class FakeChild {
-  static nextPid = 3000
+  static nextPid = -3000
   readonly pid = FakeChild.nextPid++
   private settle!: (exit: PtyExit) => void
   readonly exited = new Promise<PtyExit>((resolve) => {
@@ -367,6 +367,32 @@ describe("pty.handoff refusals", () => {
       const list = await client.request<{ sessions: { alive: boolean }[] }>("pty.list")
       expect(list.sessions[0]?.alive).toBe(true)
       client.close()
+      await server.close()
+    }
+  })
+
+  it.skipIf(process.platform === "win32")("goes ahead when a session ends just as the handoff starts", async () => {
+    class EndingChild extends FakeChild {
+      override readonly pid = 2 ** 30
+      get handoff() {
+        setImmediate(() => this.kill("SIGHUP"))
+        return { fds: [], release: () => {} }
+      }
+    }
+    const server = await startPtyHostServer({
+      socketPath,
+      pidPath,
+      freezeDir: join(dir, "frozen"),
+      driver: () => new EndingChild() as unknown as PtyChild,
+      handoffCommand: () => ["false"],
+    })
+    try {
+      const { client } = await connect()
+      await client.request("pty.open", { key: "t5::tab-1", cwd: dir, command: ["x"] })
+      const err = await client.request("pty.handoff").catch((e: Error) => e)
+      expect((err as Error).name).toBe(HANDOFF_FAILED)
+      client.close()
+    } finally {
       await server.close()
     }
   })

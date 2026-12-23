@@ -22,13 +22,15 @@ import { migrateLegacyPtyHostData } from "./pty-data-migration.ts"
 import type { PtyDriver } from "./pty-driver.ts"
 import { forgetPtyExit, recordPtyExit } from "./pty-exit-store.ts"
 import { FREEZE_RESTORE_MAX_BYTES, FREEZE_TTL_MS, fileFreezeSink, loadFrozenSessions } from "./pty-freeze-store.ts"
-import { handOffToSuccessor, handoffError, takeIncomingHandoff } from "./pty-handoff.ts"
+import { type HandoffCandidate, handOffToSuccessor, handoffError, takeIncomingHandoff } from "./pty-handoff.ts"
 import { PtyHost } from "./pty-host.ts"
 import { RestoreGate } from "./pty-restore-gate.ts"
 import { type PtyClientState, type PtyVerbDeps, dispatchPtyRequest } from "./pty-server-verbs.ts"
 
 const DEFAULT_IDLE_EXIT_MS = 60_000
 const DEFAULT_ORPHAN_CHECK_MS = 30_000
+const HANDOFF_CANDIDATE_ATTEMPTS = 5
+const HANDOFF_CANDIDATE_RETRY_MS = 100
 
 function resolveMaxLifetimeMs(): number | null {
   const raw = process.env.ROVE_PTY_MAX_LIFETIME_MS
@@ -196,6 +198,17 @@ function createPtySocketServer(
   })
 }
 
+async function settledHandoffCandidates(ptys: PtyHost): Promise<HandoffCandidate[]> {
+  for (let attempt = 1; ; attempt++) {
+    try {
+      return ptys.handoffCandidates()
+    } catch (err) {
+      if (attempt === HANDOFF_CANDIDATE_ATTEMPTS) throw err
+      await new Promise((resolve) => setTimeout(resolve, HANDOFF_CANDIDATE_RETRY_MS))
+    }
+  }
+}
+
 async function runPtyHandoff(
   ptys: PtyHost,
   command: () => readonly string[],
@@ -206,9 +219,9 @@ async function runPtyHandoff(
 ): Promise<unknown> {
   if (state.handingOff) throw handoffError(HANDOFF_IN_PROGRESS, "a handoff is already running")
   if (pipeSocket) throw handoffError(HANDOFF_UNSUPPORTED, "live handoff needs POSIX PTYs")
-  const candidates = ptys.handoffCandidates()
   state.handingOff = true
   try {
+    const candidates = await settledHandoffCandidates(ptys)
     await ptys.endWarmSpare()
     ptys.flushFrozen()
     const result = await handOffToSuccessor({

@@ -30,7 +30,7 @@ afterEach(async () => {
 const driver: PtyDriver = () => {
   spawned++
   return {
-    pid: 3000 + spawned,
+    pid: -3000 - spawned,
     exited: new Promise(() => {}),
     write() {},
     resize() {},

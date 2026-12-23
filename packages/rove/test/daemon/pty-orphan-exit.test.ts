@@ -36,7 +36,7 @@ afterEach(async () => {
 })
 
 class IdleChild {
-  static nextPid = 4000
+  static nextPid = -4000
   readonly pid = IdleChild.nextPid++
   private settle!: (exit: PtyExit) => void
   readonly exited = new Promise<PtyExit>((resolve) => {

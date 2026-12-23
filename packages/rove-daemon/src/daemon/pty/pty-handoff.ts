@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { closeSync, fstatSync, statSync, writeSync } from "node:fs"
+import { closeSync, fstatSync, readFileSync, statSync, writeSync } from "node:fs"
 import type { Readable, Writable } from "node:stream"
 import { StringDecoder } from "node:string_decoder"
 import { isatty } from "node:tty"
@@ -59,6 +59,17 @@ export function handoffError(name: string, message: string, extra: Record<string
   return Object.assign(new Error(`${name}: ${message}`), { name, ...extra })
 }
 
+function slavePathOfMaster(fds: readonly number[]): string | null {
+  if (process.platform !== "linux") return null
+  for (const fd of fds) {
+    try {
+      const index = /^tty-index:\s*(\d+)$/m.exec(readFileSync(`/proc/self/fdinfo/${fd}`, "utf8"))?.[1]
+      if (index) return `/dev/pts/${index}`
+    } catch {}
+  }
+  return null
+}
+
 function slavePathOf(pid: number): string | null {
   const tty = spawnSync("ps", ["-o", "tty=", "-p", String(pid)], { encoding: "utf8" }).stdout?.trim()
   return tty && !tty.startsWith("?") ? `/dev/${tty}` : null
@@ -68,7 +79,7 @@ export function handoffCandidate(session: PtySessionState): HandoffCandidate | s
   const source = session.proc?.handoff
   const pid = session.proc?.pid
   if (!source || !pid) return `${session.key}: its PTY driver cannot expose a raw master fd`
-  const slavePath = source.slavePath ?? slavePathOf(pid)
+  const slavePath = source.slavePath ?? slavePathOfMaster(source.fds) ?? slavePathOf(pid)
   if (!slavePath) return `${session.key}: pid ${pid} has no controlling terminal`
   let slaveRdev: number
   try {
