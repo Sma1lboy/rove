@@ -119,7 +119,7 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") >= 2), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
   await editor(one).click()
   await one.keyboard.press("ControlOrMeta+f")
-  await one.locator(".cm-search input[name='search']").click()
+  await one.locator("[data-source-find] input[name='search']").click()
   await one.keyboard.press("ControlOrMeta+a")
   await one.keyboard.type("redirect")
   check("find that matches nothing marks nothing", (await one.locator(".cm-searchMatch").count()) === 0)

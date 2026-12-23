@@ -1,12 +1,14 @@
-import { type ReactNode, useCallback, useMemo } from "react"
+import { type ReactNode, useCallback, useMemo, useState } from "react"
 import type { FileJump } from "../browser/file-jump.ts"
 import { addToMessage } from "../docs/doc-actions.tsx"
+import { EditorTools, type SourceTools } from "../editor/editor-tools.tsx"
 import { SourceEditor } from "../editor/lazy-editor.ts"
 import { type Passage, passageQuote } from "../editor/passage.ts"
 import { ConflictBar, SaveNote } from "../editor/save-bar.tsx"
 import { useTextDoc } from "../editor/text-doc.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { SOURCE_BAR } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { fileSource } from "./file-source.ts"
@@ -32,11 +34,13 @@ export function FileEditor(props: {
     [model, source, quoteTo],
   )
   const readOnly = state.disk?.readOnly
+  const [tools, setTools] = useState<SourceTools | null>(null)
 
   const bar = (
-    <div className="flex flex-none items-center gap-x-3 px-2.5 py-1">
+    <div className={SOURCE_BAR}>
       {modes}
       <SaveNote doc={doc} />
+      {state.phase === "ready" && !readOnly && <EditorTools tools={tools} />}
     </div>
   )
 
@@ -66,7 +70,15 @@ export function FileEditor(props: {
     <>
       {bar}
       <ConflictBar doc={doc} />
-      <SourceEditor doc={doc} label={source.name} lineNumbers jump={jump} quoteKey={source.key} onQuote={quote} />
+      <SourceEditor
+        doc={doc}
+        label={source.name}
+        lineNumbers
+        jump={jump}
+        quoteKey={source.key}
+        onQuote={quote}
+        onTools={setTools}
+      />
     </>
   )
 }

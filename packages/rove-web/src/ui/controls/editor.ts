@@ -23,3 +23,15 @@ export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1.5 px-2 pt-1 pb-2"
 export const DOC_FILES = "flex max-h-44 flex-none flex-col overflow-y-auto rounded-sm border-hairline border-border p-1"
 
 export const DOC_PAGE_FRAME = "h-[44vh] w-full flex-none rounded-sm border-hairline border-border bg-white"
+
+export const SOURCE_BAR =
+  "flex flex-none items-center gap-x-3 px-2.5 py-1 w-narrow:order-last w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
+
+export const SOURCE_FIND = "flex flex-col gap-0.5 px-2 py-1 font-sans"
+export const FIND_ROW = "flex min-w-0 items-center gap-0.5"
+export const FIND_WORDS = "min-w-0 flex-1 touch:[&_input]:min-h-11"
+export const FIND_COUNT = "min-w-12 flex-none px-1 text-center text-meta text-subtle-foreground tabular-nums"
+export const FIND_HIT = "touch:min-h-11 touch:min-w-11 justify-center"
+export const FIND_WORD = `${FIND_HIT} px-1`
+export const FIND_FIELD =
+  "min-h-8 min-w-0 flex-1 rounded-sm border-hairline border-border/60 bg-transparent px-2.5 font-sans text-meta text-foreground placeholder:text-subtle-foreground hover:border-border focus:border-border-strong focus-visible:outline-none touch:min-h-11 narrow:text-body"

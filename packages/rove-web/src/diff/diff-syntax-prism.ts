@@ -21,6 +21,9 @@ import "prismjs/components/prism-sql.js"
 import "prismjs/components/prism-scss.js"
 import "prismjs/components/prism-graphql.js"
 import "prismjs/components/prism-docker.js"
+import "prismjs/components/prism-makefile.js"
+import "prismjs/components/prism-zig.js"
+import "prismjs/components/prism-elixir.js"
 import type { Span, SyntaxKind } from "./diff-syntax.ts"
 
 const KIND: Readonly<Record<string, SyntaxKind>> = {
