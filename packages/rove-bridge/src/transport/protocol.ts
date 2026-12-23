@@ -65,6 +65,7 @@ export const OPS = [
   "pairing.pending",
   "pairing.decide",
   "browser.proxyGrant",
+  "media.open",
   "guest.share",
   "guest.stop",
   "guest.list",

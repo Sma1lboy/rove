@@ -15,6 +15,7 @@ export interface RelayProxySocket {
 }
 
 export interface RelayTransport {
+  readonly direct?: boolean
   readonly fetch: (path: string, init?: RequestInit) => Promise<Response>
   readonly WebSocket: new (url: string, protocols: string[]) => WebSocket
   readonly fetchStream?: (path: string, init: RelayStreamInit) => Promise<void>
@@ -22,7 +23,7 @@ export interface RelayTransport {
 }
 
 const relay = Reflect.get(globalThis, "__roveRelay") as RelayTransport | undefined
-export const relayed = relay !== undefined
+export const relayed = relay !== undefined && !relay.direct
 
 export function relayTransportInstance(): RelayTransport | undefined {
   return relay

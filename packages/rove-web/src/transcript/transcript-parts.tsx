@@ -12,7 +12,7 @@ import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "../ui/chat/bo
 import { ChatFoldRow, ChatRow } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
-import { renderLocalImage } from "./chat-images.tsx"
+import { renderLocalFile } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
 import { stepBrief } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
@@ -123,7 +123,7 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
   )
   const mention = useCallback((href: string) => renderMention(href, { rows, model, taskId }), [rows, model, taskId])
   const image = useCallback(
-    (href: string, fallback: ReactNode) => renderLocalImage(href, { rows, model, taskId }, fallback),
+    (href: string, fallback: ReactNode) => renderLocalFile(href, { rows, model, taskId }, fallback),
     [rows, model, taskId],
   )
   const titleOf = useCallback((id: string) => rows?.tasks.find((row) => row.id === id)?.label, [rows])

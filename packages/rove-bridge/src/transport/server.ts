@@ -95,6 +95,7 @@ async function handleNonUpgradeHttp(
   req: globalThis.Request,
   server: Server<SocketConn>,
   deps: BridgeDeps,
+  localProxy: LocalPortProxy,
   local: boolean,
   from: string,
   log: (line: string) => void,
@@ -108,6 +109,8 @@ async function handleNonUpgradeHttp(
   if (req.method === "GET" && new URL(req.url).pathname === "/auth") {
     return Response.json({ open: local }, { headers: { "Cache-Control": "no-store" } })
   }
+  const media = await localProxy.media.serve(req)
+  if (media) return media
   const bundle = await serveThemeBundle(req)
   if (bundle) return bundle
   if (deps.pairingGate && req.method === "POST" && new URL(req.url).pathname === "/pair/hello") {
@@ -139,7 +142,7 @@ async function handleFetch(
   const peer = server.requestIP(req)?.address
   const local = deps.signIn?.opens(req, peer) === true
   if (!upgrade) {
-    const early = await handleNonUpgradeHttp(req, server, deps, local, from, log)
+    const early = await handleNonUpgradeHttp(req, server, deps, localProxy, local, from, log)
     if (early) return early
   }
   const relayed = deps.tokenInQuery === true

@@ -14,6 +14,12 @@ HTML pages and SVGs with scripts work as they would in a browser: buttons, tabs,
 
 A previewed page cannot read Rove's cookies, storage or page, call Rove, open windows or download files. In a browser without Trusted Types (Safari before 26, Firefox before 148), or through a relay that does not serve the preview frame yet, scripts stay off and the preview says so.
 
+## Video and audio
+
+`.mp4`, `.m4v`, `.mov`, `.webm`, `.mp3`, `.m4a`, `.aac`, `.wav`, `.ogg`, `.oga`, `.opus` and `.flac` files play in the panel, at any size. A link to one in a chat reply shows a player above the link. Playing and seeking read only the parts they need.
+
+On a phone nothing is downloaded until you press play. Through a relay, press **Load and play** to download the whole file first, up to 200 MB. Links to recordings on other sites stay links. Whether a file plays depends on the browser: one it cannot play offers **Download** instead.
+
 ## Tables and JSON
 
 Both are read-only, and both open large files: the first 32 MB show at once, and **Read the rest** reads up to 400 MB.

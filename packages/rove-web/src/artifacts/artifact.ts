@@ -1,6 +1,7 @@
+export type MediaKind = "video" | "audio"
 export type DrawnKind = "md" | "html" | "svg" | "image" | "pdf" | "mermaid"
 export type DataKind = "table" | "json" | "notebook"
-export type ArtifactKind = DrawnKind | DataKind
+export type ArtifactKind = DrawnKind | DataKind | MediaKind
 
 const BY_EXTENSION: Readonly<Record<string, ArtifactKind>> = {
   md: "md",
@@ -24,6 +25,18 @@ const BY_EXTENSION: Readonly<Record<string, ArtifactKind>> = {
   mmd: "mermaid",
   mermaid: "mermaid",
   ipynb: "notebook",
+  mp4: "video",
+  m4v: "video",
+  mov: "video",
+  webm: "video",
+  mp3: "audio",
+  m4a: "audio",
+  aac: "audio",
+  wav: "audio",
+  ogg: "audio",
+  oga: "audio",
+  opus: "audio",
+  flac: "audio",
 }
 
 export const isDataKind = (kind: ArtifactKind | null): kind is DataKind =>
@@ -33,6 +46,13 @@ export function artifactKind(path: string): ArtifactKind | null {
   const name = path.slice(path.lastIndexOf("/") + 1)
   const dot = name.lastIndexOf(".")
   return dot < 0 ? null : (BY_EXTENSION[name.slice(dot + 1).toLowerCase()] ?? null)
+}
+
+export const isMedia = (kind: ArtifactKind | null): kind is MediaKind => kind === "video" || kind === "audio"
+
+export function mediaKind(path: string): MediaKind | null {
+  const kind = artifactKind(path)
+  return isMedia(kind) ? kind : null
 }
 
 export function bytesOf(base64: string): Uint8Array<ArrayBuffer> {

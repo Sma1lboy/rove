@@ -5,6 +5,7 @@ import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoImageReply } from "./demo-images.ts"
+import { demoMediaReply } from "./demo-media.ts"
 import { demoDocs } from "./docs.ts"
 import { demoBrowse, demoFile, demoFind, demoSearch } from "./files.ts"
 import { demoKanban } from "./group-archive.ts"
@@ -189,6 +190,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (image) return image
   const file = placed.has(op) ? null : demoFile(op, args)
   if (file) return file as unknown as Json
+  const media = demoMediaReply(op, args)
+  if (media) return media
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
   if (op === "usage.receipt") return demoReceipt(now) as unknown as Json
   if (op === "usage.outcomes") return demoOutcomes(now) as unknown as Json
