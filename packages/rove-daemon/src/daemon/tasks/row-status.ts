@@ -18,6 +18,7 @@ export interface TabStatus extends RowStatus {
   readonly restored: boolean
   readonly tracked: boolean
   readonly engine?: string
+  readonly queue?: string
 }
 
 export interface TaskStatus {

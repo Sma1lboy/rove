@@ -1,6 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { GATE_STACK, SendOrStop, chatMic, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
-import { GROW_MS } from "@sma1lboy/rove-ui/grow.ts"
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react"
 import { flushSync } from "react-dom"
 import { isBot } from "../../bots/bots.ts"
@@ -54,6 +53,7 @@ import { type Heard, afterTake, learnFromSend } from "../../voice/learn.ts"
 import { voiceTouch } from "../../voice/this-browser.ts"
 import { startFailureOf } from "../failure/engine-failure.tsx"
 import { type TermHandle, streamKey } from "../term-contract.ts"
+import { useComposerTyping } from "./composer-typing.ts"
 import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
 import { tellQuestionMoved, useQuestionHold, wholeSelected, wroteUnder } from "./question-hold.ts"
@@ -95,7 +95,7 @@ export function TermComposer({
   const bot = isBot(task)
   useHeadlessLive(model, taskId, tabId, !chat && bot)
   const live = useStore(headlessLive)[liveKey(taskId, tabId)]
-  const queue = useQueue(model, taskId, tabId, turn, chat, live?.ask != null)
+  const queue = useQueue(model, taskId, tabId, task?.tabStatus?.[tabId], live?.ask != null)
   const { attachments, attach, remove, ready, uploading, clear } = useAttachments(
     model,
     (message) => toast(message, "error"),
@@ -103,8 +103,8 @@ export function TermComposer({
     taskId,
   )
   useEffect(() => {
-    if (stranded) void reclaimQueued(model, taskId, tabId).catch(() => {})
-  }, [stranded, model, taskId, tabId])
+    if (stranded) void reclaimQueued(model, taskId, tabId).then(queue.refresh, () => {})
+  }, [stranded, model, taskId, tabId, queue.refresh])
   const field = useRef<HTMLTextAreaElement>(null)
   const submitting = useRef(false)
   const running = turn === "running" || live?.working === true
@@ -138,13 +138,7 @@ export function TermComposer({
   }, [lead, local, model.selection, taskId])
   const hosted = useVoiceHosted(model.client)
   const activeComposer = useStore(focusedComposer)
-  const [typing, setTyping] = useState(false)
-  const [sends, setSends] = useState(0)
-  useEffect(() => {
-    if (sends === 0) return
-    const timer = window.setTimeout(() => setTyping(false), GROW_MS)
-    return () => window.clearTimeout(timer)
-  }, [sends])
+  const { typing, setTyping, typingEndsAfterSend } = useComposerTyping()
   const [rescued, setRescued] = useState(false)
   if (!rescued && stranded && text.trim() !== "") setRescued(true)
   if (rescued && text === "" && activeComposer !== key) setRescued(false)
@@ -254,7 +248,7 @@ export function TermComposer({
       }
       if (!chat) wipe()
       sent.current = res.queued ? sent.current : prompt
-      setSends((count) => count + 1)
+      typingEndsAfterSend()
       if (heard.current) void learnFromSend(model.client, heard.current, draft)
       heard.current = null
       return true
@@ -292,6 +286,7 @@ export function TermComposer({
     if (await queue.cancel(item.id)) {
       const typed = getDraft(key)
       setDraft(key, typed.trim() ? `${typed.trimEnd()}\n${item.text}` : item.text)
+      flushSync(() => setRescued(true))
       field.current?.focus()
     }
   }
@@ -367,16 +362,15 @@ export function TermComposer({
       }
       menu={picker.menu}
       queue={
-        chat && (
-          <>
-            <OutboxWaiting model={model} taskId={taskId} tabId={tabId} />
-            <QueueList
-              items={queue.items}
-              onEdit={(item) => void editHeld(item)}
-              onRemove={(item) => void queue.cancel(item.id)}
-            />
-          </>
-        )
+        <>
+          {chat && <OutboxWaiting model={model} taskId={taskId} tabId={tabId} />}
+          <QueueList
+            items={queue.items}
+            unread={queue.unread}
+            onEdit={(item) => void editHeld(item)}
+            onRemove={(item) => void queue.cancel(item.id)}
+          />
+        </>
       }
       bar={
         chat

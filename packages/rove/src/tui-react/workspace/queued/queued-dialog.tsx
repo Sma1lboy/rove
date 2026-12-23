@@ -1,0 +1,103 @@
+/** @jsxImportSource @opentui/react */
+
+import type { TextareaRenderable } from "@opentui/core"
+import { useRef, useState } from "react"
+import { clampCursor, windowAround } from "../../../tui/component/new-task-dialog/state"
+import { PickerList } from "../../component/new-task-dialog/picker-list"
+import { SessionComposer } from "../../component/session-composer"
+import { useT } from "../../i18n"
+import { useBindings } from "../../lib/keymap"
+import { type DialogContext, showDialog, useDialogPaddingX } from "../../ui/dialog"
+import { DialogChoice } from "../../ui/dialog-choice"
+import { DialogFooter, DialogHeader } from "../../ui/dialog-parts"
+import type { HeldItem, HeldQueue, QueueReply } from "./held-queue"
+
+type T = ReturnType<typeof useT>
+
+const MESSAGE_MAX = 600
+const ROW_MAX = 48
+
+const clip = (text: string, max: number): string => (text.length > max ? `${text.slice(0, max)}…` : text)
+
+const stateOf = (t: T, item: HeldItem): string =>
+  t(`terminal.queue.state.${item.waits === undefined || item.waits === "line" ? "rest" : item.waits}`)
+
+function QueuedPicker(props: {
+  items: readonly HeldItem[]
+  onPick: (item: HeldItem | undefined) => void
+}) {
+  const t = useT()
+  const padX = useDialogPaddingX()
+  const [cursor, setCursor] = useState(0)
+  const byId = new Map(props.items.map((item) => [item.id, item]))
+  const window = windowAround([...byId.keys()], cursor)
+  const rows = window.items.flatMap((id) => {
+    const item = byId.get(id)
+    return item ? [{ key: id, body: stateOf(t, item), dim: clip(item.text.replace(/\s+/g, " ").trim(), ROW_MAX) }] : []
+  })
+  useBindings(() => ({
+    bindings: [
+      { key: "up", cmd: () => setCursor((c) => clampCursor(c - 1, props.items.length)) },
+      { key: "down", cmd: () => setCursor((c) => clampCursor(c + 1, props.items.length)) },
+      { key: "return", cmd: () => props.onPick(props.items[cursor]) },
+    ],
+  }))
+  return (
+    <box paddingLeft={padX} paddingRight={padX} gap={1}>
+      <DialogHeader title={t("terminal.queue.title")} onClose={() => props.onPick(undefined)} />
+      <PickerList window={window} cursor={cursor} rows={rows} onPick={(index) => props.onPick(props.items[index])} />
+      <DialogFooter>{t("terminal.queue.footer")}</DialogFooter>
+    </box>
+  )
+}
+
+function QueuedEditor(props: { text: string; onSubmit: (text: string | undefined) => void }) {
+  const t = useT()
+  const editor = useRef<TextareaRenderable | null>(null)
+  return (
+    <SessionComposer
+      title={t("terminal.queue.editTitle")}
+      editor={editor}
+      initialPrompt={props.text}
+      editing
+      edit={() => {}}
+      action={t("terminal.queue.save")}
+      submit={() => {
+        const text = editor.current?.plainText ?? ""
+        if (text.trim()) props.onSubmit(text)
+      }}
+      cancel={() => props.onSubmit(undefined)}
+      legend={t("terminal.queue.editFooter")}
+    />
+  )
+}
+
+export async function changeQueued(
+  dialog: DialogContext,
+  t: T,
+  queue: HeldQueue,
+  items: readonly HeldItem[],
+): Promise<QueueReply | undefined> {
+  const item =
+    items.length === 1
+      ? items[0]
+      : await showDialog<HeldItem>(dialog, (resolve) => <QueuedPicker items={items} onPick={resolve} />)
+  if (!item) return
+  const unsure = item.waits === "unsure"
+  const mine = unsure || (!item.notice && item.waits !== "sending")
+  const act = await DialogChoice.show<"edit" | "back">(dialog, {
+    title: stateOf(t, item),
+    message: [...(unsure ? [t("terminal.queue.unsureHint")] : []), clip(item.text, MESSAGE_MAX)].join("\n\n"),
+    options: [
+      { value: undefined, label: t("terminal.queue.leave") },
+      ...(mine && !unsure ? [{ value: "edit" as const, label: t("terminal.queue.edit") }] : []),
+      ...(mine
+        ? [{ value: "back" as const, label: t(unsure ? "terminal.queue.clear" : "terminal.queue.takeBack") }]
+        : []),
+    ],
+  })
+  if (act === "back") return queue.cancel(item.id)
+  if (act !== "edit") return
+  const text = await showDialog<string>(dialog, (resolve) => <QueuedEditor text={item.text} onSubmit={resolve} />)
+  if (text !== undefined && text !== item.text) return queue.edit(item.id, text)
+}

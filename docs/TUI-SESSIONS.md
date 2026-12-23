@@ -32,6 +32,12 @@ Context actions appear in the row right-click menu when relevant:
 - **Fix failing checks / Re-run failed checks:** pastes failing PR logs into the engine, or reruns failed GitHub Actions jobs via `gh run rerun --failed`.
 - **Resolve conflicts / Abort paused merge or rebase:** when a git merge, rebase, cherry-pick, or revert stops on conflicts, sends the conflict list to the engine or confirms `git <op> --abort` (**abort discards conflict edits**).
 
+## Messages waiting for a session
+
+When messages are queued for a session, a line under its tabs says how many and what the next one waits for: the end of the turn, your answer, a usage limit, or the session starting again. Click it to read a message, edit it or take it back. A message Rove was cut off while sending is counted apart, as one to check: look in the session, then clear it.
+
+It works the same for a session on another machine. If Rove can't reach that machine, the line says it can't read the queue.
+
 ## Continuing and forking a conversation
 
 - `ctrl+a` `c` (**Continue**): pick an engine to continue the conversation in a child session sharing the same directory. Same-engine continues fork natively on Claude, Codex, and Pi; Copilot, Kimi, OMP, and cross-engine continues pass the transcript to a new session.

@@ -54,7 +54,9 @@ import { useLatest } from "../../lib/use-latest"
 import { PreviewScreen } from "../../ops/preview"
 import { useDialog } from "../../ui/dialog"
 import type { ChildSpawnRequest, QuickForkSource } from "../handoff/quick-fork"
-import { noteAnswerInput } from "../sidebar/row-status-sync"
+import type { HeldQueue } from "../queued/held-queue"
+import { QueuedLine } from "../queued/queued-line"
+import { noteAnswerInput, useTabRowStatus } from "../sidebar/row-status-sync"
 import { TerminalSplit } from "./TerminalSplit"
 import { activeLeafCells } from "./active-leaf-size"
 import { useTabClose } from "./hooks/use-tab-close"
@@ -99,6 +101,7 @@ export interface TerminalTabsProps {
   onScreenInput?: (tabId: string, blocked: boolean) => Promise<void>
   focused: boolean
   onRequestFocus?: () => void
+  queue?: HeldQueue
 }
 
 export function TerminalTabs(props: TerminalTabsProps): ReactNode {
@@ -338,6 +341,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     }),
   }))
 
+  const activeStatus = useTabRowStatus(props.taskId, active.id)
   const activeIsSplit = isTabSplit(active.splitTree)
   const spawn = activeSpawn()
   useBindings(() => ({
@@ -378,6 +382,15 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           key={active.id}
           vendor={active.vendor ?? props.vendor}
           hookSessionId={props.hookTabStates?.get(active.id)?.sessionId}
+        />
+      ) : null}
+      {props.queue && active.kind === "engine" ? (
+        <QueuedLine
+          key={`queued-${active.id}`}
+          taskId={props.taskId}
+          tabId={active.id}
+          queue={props.queue}
+          status={activeStatus}
         />
       ) : null}
       {resumeLabel ? (

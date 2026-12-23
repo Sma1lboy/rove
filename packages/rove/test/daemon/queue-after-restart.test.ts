@@ -15,6 +15,10 @@ const task = { id: "T1", title: "t", kind: "task", vendor: "claude", worktreePat
 const orchestrator = fakeOrchestrator({
   listTasks: () => [task],
   getTask: (id: string) => (id === "T1" ? task : undefined),
+  subscribeTasks: (listener: (tasks: unknown[]) => void) => {
+    listener([task])
+    return () => {}
+  },
 })
 const ENGINE = "process.stdin.setRawMode?.(true);process.stdin.on('data',(d)=>process.stdout.write(d))"
 const WAIT = { timeout: 8_000, interval: 50 }
@@ -139,3 +143,18 @@ it("says the session is stopped when its terminal is gone after a restart", asyn
   await vi.waitFor(async () => expect(await waits(after)).toEqual(["engine"]), WAIT)
   expect(log).toEqual([])
 }, 20_000)
+
+it("a tab's status changes with every change to what waits for it", async () => {
+  const client = await queueBehindATurn()
+  const stamp = async () =>
+    (await client.request<{ tasks: Record<string, { tabs: Record<string, { queue?: string }> }> }>("status.list")).tasks
+      .T1?.tabs["tab-1"]?.queue
+  await vi.waitFor(async () => expect(await stamp()).toMatch(/./), WAIT)
+  const added = await stamp()
+  const { items } = await client.request<{ items: { id: string }[] }>("queue.list", {})
+  await client.request("queue.edit", { id: items[0]?.id, text: "text" })
+  await vi.waitFor(async () => expect(await stamp()).not.toBe(added), WAIT)
+  expect(await stamp()).toMatch(/./)
+  await client.request("queue.cancel", { id: items[0]?.id })
+  await vi.waitFor(async () => expect(await stamp()).toBe(""), WAIT)
+})

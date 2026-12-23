@@ -40,6 +40,11 @@ export interface RowStatusDeps {
   readonly now?: () => number
 }
 
+export interface QueueStamps {
+  stamps(): ReadonlyMap<string, string>
+  onChange(listener: () => void): void
+}
+
 const POLL_ATTACHED_MS = 2_000
 const POLL_IDLE_MS = 10_000
 const PUBLISH_DEBOUNCE_MS = 40
@@ -105,6 +110,7 @@ export class RowStatusStore {
   private readonly off: () => void
   private readonly now: () => number
   private closed = false
+  private queue: QueueStamps | null = null
 
   constructor(private readonly deps: RowStatusDeps) {
     this.now = deps.now ?? Date.now
@@ -151,6 +157,12 @@ export class RowStatusStore {
   setAnswered(taskId: string, tabId: string, at = this.now()): void {
     const key = tabKey(taskId, tabId)
     this.answered.set(key, Math.max(at, this.answered.get(key) ?? 0))
+    this.schedule()
+  }
+
+  followQueue(queue: QueueStamps): void {
+    this.queue = queue
+    queue.onChange(() => this.schedule())
     this.schedule()
   }
 
@@ -288,6 +300,8 @@ export class RowStatusStore {
       if (v.tabId !== null) viewedTabs.add(tabKey(v.taskId, v.tabId))
     }
 
+    const queued = this.queue?.stamps()
+    if (queued) for (const key of queued.keys()) addTaskTabKey(tabsByTask, key)
     const now = this.now()
     const next: Record<string, TaskStatus> = {}
     for (const task of this.tasks) {
@@ -311,7 +325,7 @@ export class RowStatusStore {
         const key = tabKey(task.id, tabId)
         const activity = this.tabActivity.get(key)
         const session = this.sessions.get(key) ?? (alias?.tabId === tabId ? aliasSession : undefined)
-        tabs[tabId] = tabStatus({
+        const status = tabStatus({
           ...(activity ? { activity } : {}),
           ...(pending.has(key) ? { pending: pending.get(key) } : {}),
           viewed: viewedTabs.has(key),
@@ -320,6 +334,7 @@ export class RowStatusStore {
           ...(this.engines.has(key) ? { engine: this.engines.get(key) } : {}),
           ...(autoResumes ? { autoResumes: true } : {}),
         })
+        tabs[tabId] = queued ? { ...status, queue: queued.get(key) ?? "" } : status
       }
       const tablessActivity = this.deps.tablessOf?.(task.id)
       const tablessPending = pending.get(`${task.id}::`)

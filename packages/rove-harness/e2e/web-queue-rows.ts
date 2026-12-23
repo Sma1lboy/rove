@@ -6,9 +6,9 @@ const site = await openWebSite(process.env.ROVE_QUEUE_ROWS_URL)
 const browser = await chromium.launch()
 const failures: string[] = []
 
-const WAITS = { unsure: "May have arrived", answer: "Needs your answer", limit: "Usage limit", engine: "Session stopped", line: "Queued" }
+const WAITS = { unsure: "Check if it arrived", answer: "Needs your answer", limit: "Usage limit", engine: "Session stopped", line: "Queued" }
 
-async function run(name: string, width: number, height: number, touch: boolean) {
+async function run(name: string, session: string, width: number, height: number, touch: boolean) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch })
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
@@ -28,7 +28,7 @@ async function run(name: string, width: number, height: number, touch: boolean) 
       }))
       demo.put("queue.list", { items })
     }, Object.keys(WAITS))
-    await page.getByRole("button", { name: "Alfred" }).filter({ visible: true }).first().click()
+    await page.getByText(session, { exact: true }).filter({ visible: true }).first().click()
     const rows = page.locator('[data-tp-part="composer-queue"]').filter({ visible: true }).locator("li")
     await rows.nth(4).waitFor()
     await page.waitForFunction(() =>
@@ -54,12 +54,17 @@ async function run(name: string, width: number, height: number, touch: boolean) 
   await context.close()
 }
 
-await run("desktop", 1440, 900, false)
-await run("phone", 390, 844, true)
+for (const [view, session] of [
+  ["chat", "Alfred"],
+  ["terminal", "Retry failed charges"],
+] as const) {
+  await run(`${view}-desktop`, session, 1440, 900, false)
+  await run(`${view}-phone`, session, 390, 844, true)
+}
 await browser.close()
 site.close()
 if (failures.length > 0) {
   console.error(failures.join("\n"))
   process.exit(1)
 }
-console.log("queue rows: each says what it waits for at 1440 and 390")
+console.log("queue rows: each says what it waits for, in Chat and over the terminal, at 1440 and 390")
