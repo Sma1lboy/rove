@@ -95,6 +95,48 @@ test("a half-written answer stays with its question when that question is answer
   expect(field().value).toBe("")
 })
 
+test("the output is read again soon after an answer, and closing the row first leaves no timer behind", async () => {
+  vi.useFakeTimers()
+  try {
+    const { model, request } = start((op) => (op === "gate.answer" ? { delivered: true } : { lines: [] }))
+    const reads = () => request.mock.calls.filter(([op]) => op === "output.read").length
+    const open = async () => {
+      setDraft(gateDraftKey("g-1"), "yes")
+      root = createRoot(container)
+      await act(async () =>
+        root?.render(
+          <InboxPeek model={model} taskId="T1" tabId="tab-1" mode="gate" gates={[gate(1)] as never} onOpenTab={() => {}} onReplied={() => {}} />,
+        ),
+      )
+    }
+    const answer = () =>
+      act(async () => {
+        container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+      })
+    const leftAfterClosing = async () => {
+      await act(async () => root?.unmount())
+      root = undefined
+      return vi.getTimerCount()
+    }
+    await open()
+    await answer()
+    const before = reads()
+    await act(async () => vi.advanceTimersByTime(700))
+    expect(reads()).toBe(before + 1)
+    await leftAfterClosing()
+    vi.clearAllTimers()
+
+    await open()
+    const unanswered = await leftAfterClosing()
+    vi.clearAllTimers()
+    await open()
+    await answer()
+    expect(await leftAfterClosing()).toBe(unanswered)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
 test("words waiting behind a turn return to the terminal's box when its engine dies, but notes from sessions do not", async () => {
   let queue = [
     { id: "q-1", tabId: "tab-1", text: "then run the tests" },
