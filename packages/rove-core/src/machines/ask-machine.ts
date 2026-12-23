@@ -1,6 +1,11 @@
 import { hostname } from "node:os"
 import { type RoveDaemonClient, RpcTimeoutError } from "@sma1lboy/rove-daemon/client/index.ts"
-import type { ApiEnvelope, ApiParams, DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  type ApiEnvelope,
+  type ApiParams,
+  type DaemonRequestName,
+  INSIDE_WORKTREE,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { tooOld } from "./failure.ts"
 
 const STILL_THERE_MS = 15_000
@@ -38,6 +43,8 @@ export async function invokeThere(
     ...(once ? { once } : {}),
   })
   if (envelope.ok) return envelope
-  const { code } = envelope.error
+  const { code, message } = envelope.error
+  if (code === "BAD_FLAG" && params[INSIDE_WORKTREE] !== undefined && message.includes(INSIDE_WORKTREE))
+    return tooOld(alias)
   return code === "UNKNOWN_VERB" || (code === "BAD_VERB" && verb !== "schema") ? tooOld(alias) : envelope
 }

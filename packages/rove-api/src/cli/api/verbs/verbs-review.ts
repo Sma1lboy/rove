@@ -9,8 +9,13 @@ import {
 import { worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  type ApiParams,
+  INSIDE_WORKTREE,
+  type SerializedTask,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
+import { refuseFilesOutside } from "../runtime/file-limit.ts"
 import { F } from "./flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
@@ -36,15 +41,21 @@ async function readWorktree<T>(
 ): Promise<T> {
   const wt = await taskWorktree(ctx)
   const there = linkedWorktree(wt.path)
-  if (!there) return here(wt)
+  if (!there) {
+    await refuseFilesOutside(ctx, wt.path)
+    return here(wt)
+  }
   const given = pass.flatMap((name) => {
     const value = ctx.args.str(name)
     return value === undefined ? [] : [[name, value] as const]
   })
   const params: ApiParams = { "task-id": there.taskId, ...Object.fromEntries(given) }
-  const envelope = await forwardVerb(requireMachine(there.machine), verb, params)
+  const limit = ctx.caller.insideWorktree
+  const limited = limit !== undefined && ctx.args.files().length > 0 ? { ...params, [INSIDE_WORKTREE]: limit } : params
+  const envelope = await forwardVerb(requireMachine(there.machine), verb, limited)
   if (!envelope.ok) {
-    throw new ApiError(envelope.error.message, envelope.error.code, envelope.error.data as Record<string, unknown>)
+    const { message, code, ...data } = envelope.error
+    throw new ApiError(message, code, data)
   }
   return envelope.result as T
 }
@@ -71,6 +82,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         name: "path",
         type: "string",
         required: true,
+        file: true,
         placeholder: "PATH",
         description: "File path, absolute or relative to the worktree.",
       },
@@ -90,6 +102,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         name: "path",
         type: "string",
         required: true,
+        file: true,
         placeholder: "PATH",
         description: "File path, absolute or relative to the worktree.",
       },
@@ -130,6 +143,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         name: "path",
         type: "string",
         required: true,
+        file: true,
         placeholder: "PATH",
         description: "Worktree-relative file path; absolute or `..` paths are refused.",
       },

@@ -31,7 +31,9 @@ rove machine inbound allow land
 
 Classes match `rove api schema --group` (`read`, `create`, `drive`, `edit`, `lifecycle`, …) plus `land`, `credentials` and `terminals`. Refused calls return `INBOUND_DENIED`. Stored locally in `state.json` (`machineInbound`).
 
-For an SSH hub the policy covers forwarded `rove api` verbs (it has a shell there anyway). For a computer paired through the relay it covers every request, sidebar and terminals included (`terminals` only matters there), and a refused one returns `MACHINE_INBOUND_DENIED`.
+For an SSH hub the policy covers forwarded `rove api` verbs (it has a shell there anyway). For a computer paired through the relay it covers every request, sidebar and terminals included, and a refused one returns `MACHINE_INBOUND_DENIED`.
+
+Denying `terminals` closes terminals to computers paired through the relay. It also keeps every other machine, SSH or relay, from reading files outside a task's worktree with `worktree-file`, `worktree-file-part` or `worktree-diff-file` (`INBOUND_DENIED`). Your own reads on this machine are not limited.
 
 ### GitHub credentials
 
