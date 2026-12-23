@@ -136,6 +136,7 @@ async function walk(browser: Browser, phone: boolean) {
   await item("Delete table")
   check((await page.locator(`${TEXT} table`).count()) === 1, "deleting a table")
 
+  await page.waitForFunction((text) => document.activeElement?.matches(text), TEXT)
   await at("Before the release")
   await page.keyboard.press("Enter")
   await page.keyboard.type("/")
