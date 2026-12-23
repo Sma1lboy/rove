@@ -1,6 +1,7 @@
 import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
+import type { Hit, Reply } from "../lib/search-hits.ts"
 import { repoKey } from "../mods/pages-kit.ts"
 import { isNoProject } from "../rail/rail.ts"
 
@@ -23,6 +24,19 @@ export function sessionRows(
   }
   pairs.sort((a, b) => b.at - a.at)
   return pairs.map((pair) => pair.task)
+}
+
+export function sessionsFound(active: readonly TaskRow[], archived: readonly TaskRow[], needle: string): TaskRow[] {
+  return [...active, ...archived].filter((task) => matchesSession(task, needle)).sort((a, b) => stamp(b) - stamp(a))
+}
+
+export function saidIn(rows: readonly TaskRow[], reply: Reply): { hits: Hit[]; unread: number } {
+  const listed = new Set(rows.map((task) => task.id))
+  const skipped = new Set(reply.skipped.map((skip) => skip.taskId))
+  return {
+    hits: reply.matches.filter((hit) => listed.has(hit.taskId)),
+    unread: rows.filter((task) => task.machine || skipped.has(task.id)).length,
+  }
 }
 
 export function matchesSession(task: TaskRow, needle: string): boolean {

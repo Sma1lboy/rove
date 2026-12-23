@@ -23,7 +23,7 @@ import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { PALETTE_INPUT, PALETTE_LIST, PALETTE_NAME, paletteRow } from "../ui/shell/shell.ts"
 import { type Surface, type WebCommand, allCommands, appliesOn, currentSurface } from "./commands.ts"
 import { enterWorkspace, openPage, openSessions } from "./layout.ts"
-import { HitEntry, Note, SectionHead, TaskEntry, useConversationHits } from "./palette-search.tsx"
+import { HitEntry, Note, SectionHead, TaskEntry, hitPlace, useConversationHits } from "./palette-search.tsx"
 import { scheduleWorkspaceFocus } from "./pane-focus.ts"
 import { reportProblem } from "./report-problem.ts"
 
@@ -403,11 +403,13 @@ function PaletteDialog({
           {said.kind === "done" && hits.length === 0 && <Note>{t("search.none", { query: said.query })}</Note>}
           {hits.map((hit) => {
             const i = next()
+            const task = allTasks.find((row) => row.id === hit.taskId)
             return (
               <HitEntry
                 key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}:${i}`}
                 id={rowId(i)}
                 hit={hit}
+                place={hitPlace(task, task && projectName(task))}
                 query={said.kind === "done" ? said.query : ""}
                 selected={i === index}
                 onHover={() => hover(i)}

@@ -11,12 +11,13 @@ import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { draftKey } from "../terminal/composer/term-drafts.ts"
+import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
 import { EMPTY, dayBreak, visibleEntries } from "./transcript-data.ts"
 import { EntryView } from "./transcript-entry-view.tsx"
 import { useEntryActs } from "./transcript-entry.ts"
-import { hitIsOlder, locateHit, transcriptTarget } from "./transcript-focus.ts"
+import { hitStep, transcriptTarget } from "./transcript-focus.ts"
 import {
   dayLabel,
   scrollToEnd,
@@ -182,16 +183,15 @@ export function TranscriptView({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `older` and `scrollTo` are fresh closures each render; the request and what has loaded are the cues
   useEffect(() => {
-    if (!target || target.taskId !== task.id || !ready || !active) return
-    const index = locateHit(entries, target.hit)
-    if (index !== null) {
-      setFlash(index)
-      scrollTo(index)
-      transcriptTarget.set(null)
-    } else if (ready.older && hitIsOlder(entries, target.hit)) {
-      void older()
-    } else transcriptTarget.set(null)
-  }, [target, ready, entries, active, task.id])
+    if (!target || target.taskId !== task.id || !active || state.kind === "loading" || state.kind === "error") return
+    const step = hitStep(target.hit, { entries, older: !!ready?.older, fresh: loader.isFresh() })
+    if (step === "older") return void older()
+    if (step === "refresh") return ready && !ready.cursor ? loader.reload() : void refresh()
+    transcriptTarget.set(null)
+    if (step === "missing") return toast(t("transcript.hitMissing"))
+    setFlash(step.show)
+    scrollTo(step.show)
+  }, [target, loader.state, entries, active, task.id])
 
   useEffect(() => {
     if (flash === null) return

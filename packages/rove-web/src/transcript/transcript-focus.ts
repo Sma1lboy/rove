@@ -45,6 +45,18 @@ export function locateHit(entries: readonly Entry[], hit: HitRef): number | null
   return entries.find((entry) => entry.role === hit.role && plain(entry.text).includes(words))?.index ?? null
 }
 
+export type HitStep = { readonly show: number } | "older" | "refresh" | "missing"
+
+export function hitStep(
+  hit: HitRef,
+  shown: { readonly entries: readonly Entry[]; readonly older: boolean; readonly fresh: boolean },
+): HitStep {
+  const index = locateHit(shown.entries, hit)
+  if (index !== null) return { show: index }
+  if (shown.older && hitIsOlder(shown.entries, hit)) return "older"
+  return shown.fresh ? "missing" : "refresh"
+}
+
 export function hitIsOlder(entries: readonly Entry[], hit: HitRef): boolean {
   const first = entries[0]
   if (!first) return true

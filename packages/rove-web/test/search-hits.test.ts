@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "bun:test"
-import { type HitState, type Reply, hitSearch } from "../src/lib/search-hits.ts"
+import { type HitState, type Reply, type SaidQuery, hitSearch, searchSaid } from "../src/lib/search-hits.ts"
 
 const reply = (title: string): Reply => ({
   matches: [{ taskId: title, title, role: "user", at: "2026-11-05T00:00:00Z", snippet: title }],
@@ -55,5 +55,27 @@ describe("rail conversation search", () => {
     search.run("a")
     vi.advanceTimersByTime(300)
     expect(asked).toEqual(["abc"])
+  })
+})
+
+describe("what was said in one workspace", () => {
+  const said = [
+    ...Array.from({ length: 25 }, (_, i) => ({ repo: "/r/busy", ...reply(`busy-${i}`).matches[0] })),
+    { repo: "/r/app", ...reply("ours").matches[0] },
+  ] as (Reply["matches"][number] & { repo: string })[]
+  const bridge = async ({ repo, limit = 20 }: SaidQuery): Promise<Reply> => {
+    if (repo === "/r/moved") throw Object.assign(new Error("moved"), { code: "REPO_UNRESOLVABLE" })
+    const mine = said.filter((hit) => !repo || hit.repo === repo)
+    return { matches: mine.slice(0, limit), skipped: [], truncated: mine.length > limit }
+  }
+
+  test("is found behind 25 newer matches from another workspace", async () => {
+    const { matches } = await searchSaid(bridge, "refund", "/r/app")
+    expect(matches.map((hit) => hit.taskId)).toEqual(["ours"])
+  })
+
+  test("a workspace whose folder moved is still searched, past the first 20 matches", async () => {
+    const { matches } = await searchSaid(bridge, "refund", "/r/moved")
+    expect(matches.map((hit) => hit.taskId)).toContain("ours")
   })
 })
