@@ -108,7 +108,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const [listening, setListening] = useState(false)
 
   const talks = voiceTouch() && voiceHosted === true
-  const at_ = useRemoteTarget(model, { machine: seed.machine, repo: seed.repo }, choice)
+  const at_ = useRemoteTarget(model, seed, choice)
   const { machine, remote, machineName, remoteList, engineThere, shown } = at_
   const { pick: remotePick, setPick: setRemotePick, base: remoteBase, setBase: setRemoteBase } = at_
   const [advanced, expand] = useState(remote || at_.auto)

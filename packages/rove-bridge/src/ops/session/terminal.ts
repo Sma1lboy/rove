@@ -51,7 +51,7 @@ import {
   text,
 } from "../args.ts"
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"
-import { promptOn, taskOpDeps } from "../tasks/tasks-shared.ts"
+import { promptOn, remoteRepoRef, taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
 
 const MAX_ATTEMPTS = 5
@@ -122,10 +122,16 @@ function tabTitle(args: Args): string {
 
 async function runTabForkTask(a: Args, api: BridgeApi) {
   const count = optInt(a, "count", 1, MAX_ATTEMPTS) ?? 1
-  const repo = absPath(a, "repo")
+  const source = a.source === undefined || a.source === null ? undefined : taskId(a, "source")
+  const code = source === undefined ? undefined : api.codeOf?.(source)
+  const away = source === undefined || code ? undefined : api.machineOf?.(source)
+  const repo = away || code ? "" : absPath(a, "repo")
   const baseBranch = gitRef(a, "baseBranch")
   const prompt = text(a, "prompt", PROMPT_MAX)
   const engine = engineId(a)
+  const remember = () => {
+    if (engine && !away) taskOpDeps.rememberEngine(engine)
+  }
   const title = optText(a, "title", 200)
   type Added = { taskId?: string; groupId?: string; tasks?: ReadonlyArray<{ taskId: string }> }
   const tail = [flag("prompt", prompt), ...(engine ? [flag("command", engine)] : [])]
@@ -133,13 +139,13 @@ async function runTabForkTask(a: Args, api: BridgeApi) {
   let forkRefused: string | undefined
   if (forkFrom) {
     try {
-      const res = await api.verb<Added>("add", [
-        flag("fork", forkFrom),
-        flag("title", title ?? deriveTitleFromPrompt(prompt)),
-        ...tail,
-      ])
+      const res = await api.verb<Added>(
+        "add",
+        [flag("fork", forkFrom), flag("title", title ?? deriveTitleFromPrompt(prompt)), ...tail],
+        away,
+      )
       if (res.taskId) {
-        if (engine) taskOpDeps.rememberEngine(engine)
+        remember()
         return { taskIds: [res.taskId], forked: true }
       }
     } catch (err) {
@@ -147,13 +153,19 @@ async function runTabForkTask(a: Args, api: BridgeApi) {
       forkRefused = err.message.replace("FORK_UNSUPPORTED: ", "")
     }
   }
-  const argv = [flag("repo", repo), flag("base-branch", baseBranch), ...tail]
+  const place = code
+    ? [
+        flag("repo", (await codeWorktree<SerializedTask>(api, source as string)).task.repo),
+        flag("workspace-on", code.machine),
+      ]
+    : [flag("repo", away ? remoteRepoRef(a) : repo)]
+  const argv = [...place, flag("base-branch", baseBranch), ...tail]
   if (title) argv.push(flag("title", title))
   if (count > 1) argv.push(flag("count", count))
-  const res = await api.verb<Added>("add", argv)
+  const res = await api.verb<Added>("add", argv, away)
   const taskIds = res.tasks ? res.tasks.map((t) => t.taskId) : res.taskId ? [res.taskId] : []
   if (taskIds.length === 0) throw new BridgeError("ADD_FAILED", "no task was created")
-  if (engine) taskOpDeps.rememberEngine(engine)
+  remember()
   return {
     taskIds,
     ...(count > 1 && res.groupId ? { groupId: res.groupId } : {}),

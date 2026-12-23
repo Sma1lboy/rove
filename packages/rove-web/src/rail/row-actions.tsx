@@ -13,7 +13,7 @@ import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
 import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
-import { codeHost, ownsCode } from "../review/code-home.ts"
+import { canFork, codeHost, ownsCode } from "../review/code-home.ts"
 import { prSettled } from "../review/pr-strip.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { openRetry } from "../sessions/retry.tsx"
@@ -293,15 +293,7 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): Menu
     })
   }
   const host = codeHost(task)
-  if (host && !task.noProject && !task.noWorktree) {
-    items.push({
-      label: t("taskops.forkTitle"),
-      section: "open",
-      rare: true,
-      ...bound("chat.fork.new"),
-      unavailable: t("elsewhere.fork", { host }),
-    })
-  } else if (task.kind === "task" && !task.noProject && !task.noWorktree) {
+  if (canFork(task)) {
     items.push({
       label: t("taskops.forkTitle"),
       section: "open",
@@ -309,7 +301,7 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): Menu
       run: () => openNewSessionFrom({ forkOf: task.id }),
     })
   }
-  if (task.hasPrompt) {
+  if (task.hasPrompt && !(task.machine && task.workspaceOn)) {
     items.push({
       label: tc("tasks", "menu.runAgain"),
       section: "open",

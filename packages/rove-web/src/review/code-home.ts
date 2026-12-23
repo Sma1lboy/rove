@@ -8,3 +8,6 @@ export const codeAway = (task: Pick<TaskRow, "machine" | "workspaceOn" | "ownsBr
 
 export const codeHost = (task: Pick<TaskRow, "machine" | "workspaceOn">): string | undefined =>
   task.machine?.label ?? task.workspaceOn
+
+export const canFork = (task: TaskRow): boolean =>
+  ownsCode(task) && !codeAway(task) && !task.noProject && !task.noWorktree

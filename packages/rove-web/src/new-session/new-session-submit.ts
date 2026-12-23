@@ -152,6 +152,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
         ...(remoteInPlace && remoteCheckoutPath !== null ? { checkout: remoteCheckoutPath } : {}),
         engineThere,
         model: modelValue,
+        sentBefore: seed.engineThere === true && seed.machine === machine,
       })
       finish(created)
     } finally {

@@ -149,6 +149,7 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
     plan,
     engine,
     carried,
+    sentBefore: optBool(args, "sentBefore") ? (path: string) => !taskOpDeps.isHere(path) : undefined,
   }
 }
 
@@ -172,7 +173,7 @@ async function buildSpawnArgv(p: SpawnPlan): Promise<string[]> {
   if (p.plan) argv.push(flag("agents", p.plan.map((entry) => `${entry.id}:${entry.n}`).join(",")))
   if (p.status) argv.push(flag("status", p.status))
   if (p.pin) argv.push(flag("pin", "true"))
-  if (p.prompt) argv.push(flag("prompt", p.there ? await promptOn(p.there, p.prompt) : p.prompt))
+  if (p.prompt) argv.push(flag("prompt", p.there ? await promptOn(p.there, p.prompt, p.sentBefore) : p.prompt))
   if (p.start) argv.push(flag("start", "true"))
   return argv
 }
