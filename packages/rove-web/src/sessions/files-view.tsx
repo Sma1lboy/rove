@@ -1,11 +1,13 @@
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { keptMap } from "../lib/kept/kept-map.ts"
+import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, recall, replyAge, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
@@ -27,34 +29,31 @@ const FILES_FRESH_MS = 10_000
 const MAX_FILES_MEMORY = 50
 const lastSeenChange = new Map<string, string>()
 
+const MAX_KEPT_FOLDERS = 300
+
 interface FilesViewMemory {
   readonly expanded: ReadonlySet<string>
   readonly cursor: number
   readonly scrollTop: number
 }
+type Kept = Omit<FilesViewMemory, "expanded"> & { readonly expanded: readonly string[] }
 
-const filesMemory = new Map<string, FilesViewMemory>()
+const filesMemory = keptMap("rove.web.filesView", MAX_FILES_MEMORY, (raw): raw is Kept => {
+  const kept = raw as Partial<Kept> | null
+  return Array.isArray(kept?.expanded) && Number.isFinite(kept.cursor) && Number.isFinite(kept.scrollTop)
+})
 
 export function readFilesMemory(taskId: string): FilesViewMemory {
   const hit = filesMemory.get(taskId)
-  if (!hit) return { expanded: new Set(), cursor: 0, scrollTop: 0 }
-  filesMemory.delete(taskId)
-  filesMemory.set(taskId, hit)
-  return hit
+  return { cursor: 0, scrollTop: 0, ...hit, expanded: new Set(hit?.expanded) }
 }
 
 export function writeFilesMemory(taskId: string, patch: Partial<FilesViewMemory>): void {
-  const prev = readFilesMemory(taskId)
-  filesMemory.delete(taskId)
-  filesMemory.set(taskId, { ...prev, ...patch })
-  if (filesMemory.size <= MAX_FILES_MEMORY) return
-  const oldest = filesMemory.keys().next().value
-  if (oldest !== undefined) filesMemory.delete(oldest)
+  const next = { ...readFilesMemory(taskId), ...patch }
+  filesMemory.set(taskId, { ...next, expanded: [...next.expanded].slice(-MAX_KEPT_FOLDERS) })
 }
 
-export function clearFilesMemory(): void {
-  filesMemory.clear()
-}
+export const clearFilesMemory = filesMemory.clear
 
 function rememberChange(taskId: string, key: string): void {
   lastSeenChange.delete(taskId)
@@ -97,14 +96,12 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const [nonce, setNonce] = useState(0)
   const pane = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
-  const restoredFor = useRef<string | null>(null)
   const keyNav = useRef(false)
   const prevTaskId = useRef(task.id)
   const conn = useStore(model.client.conn)
 
   if (prevTaskId.current !== task.id) {
     prevTaskId.current = task.id
-    restoredFor.current = null
     const saved = readFilesMemory(task.id)
     setExpandedState(saved.expanded)
     setCursorState(saved.cursor)
@@ -187,13 +184,13 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
   const row = rows[at]
 
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el || !loaded || restoredFor.current === task.id) return
-    restoredFor.current = task.id
-    const saved = readFilesMemory(task.id).scrollTop
-    if (saved > 0) el.scrollTop = saved
-  }, [loaded, task.id])
+  const onScroll = useKeptScroll(
+    scroller,
+    task.id,
+    loaded,
+    (id) => readFilesMemory(id).scrollTop,
+    (id, scrollTop) => writeFilesMemory(id, { scrollTop }),
+  )
 
   useEffect(() => {
     if (!keyNav.current) return
@@ -286,11 +283,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       <ChecksSection model={model} task={task} />
       <PortsStrip model={model} task={task} />
       <BackgroundSection model={model} task={task} />
-      <div
-        ref={scroller}
-        className="min-h-0 flex-1 overflow-y-auto"
-        onScroll={(e) => writeFilesMemory(task.id, { scrollTop: e.currentTarget.scrollTop })}
-      >
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" onScroll={onScroll}>
         <ErrorLine>{error}</ErrorLine>
         {!error && loaded && rows.length === 0 && <p className={PLACEHOLDER_LINE}>{t("files.emptyAll")}</p>}
         {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className="px-2" />}

@@ -1,6 +1,6 @@
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Fragment, useLayoutEffect, useRef } from "react"
+import { Fragment, useRef } from "react"
 import { DiffScopeMenu } from "../diff/diff-base-picker.tsx"
 import { DiffFileRow } from "../diff/diff-file-row.tsx"
 import { DiffLine } from "../diff/diff-line.tsx"
@@ -11,6 +11,8 @@ import { DiffToolbar } from "../diff/diff-toolbar.tsx"
 import type { DiffRow } from "../diff/diff.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { keptMap } from "../lib/kept/kept-map.ts"
+import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import type { Note } from "../review/review-notes.ts"
@@ -24,28 +26,11 @@ import { usePreviewData } from "./preview-data.ts"
 
 const PREVIEW_HOST = "group/preview @container/preview flex min-h-0 min-w-0 flex-1 flex-col outline-none" // ui-ok: focused preview shows row cursor
 
-const MAX_SCROLL_MEMORY = 50
-const previewScrollMemory = new Map<string, number>()
+const scrollMemory = keptMap("rove.web.previewScroll", 50, Number.isFinite as (value: unknown) => value is number)
 
-export function readPreviewScroll(key: string): number {
-  const hit = previewScrollMemory.get(key)
-  if (hit === undefined) return 0
-  previewScrollMemory.delete(key)
-  previewScrollMemory.set(key, hit)
-  return hit
-}
-
-export function writePreviewScroll(key: string, top: number): void {
-  previewScrollMemory.delete(key)
-  previewScrollMemory.set(key, top)
-  if (previewScrollMemory.size <= MAX_SCROLL_MEMORY) return
-  const oldest = previewScrollMemory.keys().next().value
-  if (oldest !== undefined) previewScrollMemory.delete(oldest)
-}
-
-export function clearPreviewScroll(): void {
-  previewScrollMemory.clear()
-}
+export const readPreviewScroll = (key: string): number => scrollMemory.get(key) ?? 0
+export const writePreviewScroll = scrollMemory.set
+export const clearPreviewScroll = scrollMemory.clear
 
 function byFile(rows: readonly DiffRow[], shown: readonly number[]): number[][] {
   const groups: number[][] = []
@@ -80,17 +65,9 @@ export function PreviewView({
   const host = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const scrollKey = `${view.taskId}\0${view.path}\0${view.scope}\0${view.file ? "file" : "diff"}`
-  const restoredScrollFor = useRef<string | null>(null)
   const data = usePreviewData(model, view, active, reloadAt)
   const controls = usePreviewControls({ model, view, data, touch, host, onClose })
-
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el || !data.loaded || restoredScrollFor.current === scrollKey) return
-    restoredScrollFor.current = scrollKey
-    const saved = readPreviewScroll(scrollKey)
-    if (saved > 0) el.scrollTop = saved
-  }, [data.loaded, scrollKey])
+  const onScroll = useKeptScroll(scroller, scrollKey, data.loaded !== null, readPreviewScroll, writePreviewScroll)
 
   const { composer } = controls
   const drawRow = (i: number) => {
@@ -206,7 +183,7 @@ export function PreviewView({
         data-diff-scroll
         className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1.5 font-mono text-meta/normal"
         onMouseUp={controls.selectDragged}
-        onScroll={(e) => writePreviewScroll(scrollKey, e.currentTarget.scrollTop)}
+        onScroll={onScroll}
       >
         {!data.loaded && <Pending rows={12} row="h-5" className="px-3" />}
         {data.loaded && (

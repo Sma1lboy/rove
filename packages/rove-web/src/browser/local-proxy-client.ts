@@ -456,8 +456,11 @@ export async function requestProxyGrant(
   return granted
 }
 
-export function buildProxyFrameUrl(grant: LocalProxyGrant, targetUrl: string): string {
+export function buildProxyFrameUrl(
+  { basePath }: Pick<LocalProxyGrant, "basePath"> & Partial<LocalProxyGrant>,
+  targetUrl: string,
+): string {
   const parsed = new URL(targetUrl)
   const path = parsed.pathname.startsWith("/") ? parsed.pathname : `/${parsed.pathname}`
-  return `${grant.basePath.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
+  return `${basePath.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
 }

@@ -1,9 +1,10 @@
 import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { type RefObject, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type RefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
@@ -137,7 +138,6 @@ function ArtifactBody({
   const load = useFile(model, taskId, path, reload)
   const scrollKey = `${taskId}\0${path}`
   const scroller = useRef<HTMLDivElement>(null)
-  const restoredFor = useRef<string | null>(null)
   const readyBase64 = load.kind === "ready" ? load.file.base64 : null
   const readyStale = load.kind === "ready" && load.stale
   const decodedText = useMemo(
@@ -152,13 +152,8 @@ function ArtifactBody({
   const drawn = kind === "image" || kind === "pdf" || (kind === "svg" && page === null)
   const url = useBlobUrl(drawn ? readyBase64 : null, kind === "md" || kind === "html" ? "" : blobType(kind, path))
 
-  useLayoutEffect(() => {
-    const el = scroller.current
-    if (!el || load.kind !== "ready" || restoredFor.current === scrollKey) return
-    restoredFor.current = scrollKey
-    const saved = readArtifactScroll(scrollKey)
-    if (saved > 0) el.scrollTop = saved
-  }, [load.kind, scrollKey])
+  const scrollable = load.kind === "ready" && (kind === "md" || url !== null)
+  const onScroll = useKeptScroll(scroller, scrollKey, scrollable, readArtifactScroll, writeArtifactScroll)
 
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
   if (load.kind === "failed") return <ErrorLine className="mx-2.5 my-3">{load.text}</ErrorLine>
@@ -167,7 +162,7 @@ function ArtifactBody({
       <div
         ref={scroller}
         className={`min-h-0 flex-1 overflow-auto px-3 py-2 ${staleClass(readyStale)}`}
-        onScroll={(e) => writeArtifactScroll(scrollKey, e.currentTarget.scrollTop)}
+        onScroll={onScroll}
       >
         <MarkdownView source={decodedText ?? ""} />
       </div>
@@ -190,11 +185,7 @@ function ArtifactBody({
   if (!url) return null
   if (kind === "pdf") return <PdfView path={path} url={url} />
   return (
-    <div
-      ref={scroller}
-      className={`min-h-0 flex-1 overflow-auto p-3 ${staleClass(readyStale)}`}
-      onScroll={(e) => writeArtifactScroll(scrollKey, e.currentTarget.scrollTop)}
-    >
+    <div ref={scroller} className={`min-h-0 flex-1 overflow-auto p-3 ${staleClass(readyStale)}`} onScroll={onScroll}>
       <img src={url} alt={path} className="max-w-full" />
     </div>
   )

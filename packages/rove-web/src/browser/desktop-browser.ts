@@ -1,5 +1,6 @@
 import { createStore } from "../store.ts"
 import type { DesktopTerminalBridge } from "../terminal/desktop/desktop-terminal.ts"
+import { dropTabPlaces } from "./tab-places.ts"
 
 export type DesktopBrowserOwner = "human" | "agent"
 
@@ -287,6 +288,7 @@ export function takeAdoptedTab(panelKey: string): string | undefined {
 export function closeNativePanelTab(taskId: string, tabId: string): void {
   const key = browserPanelKey(taskId, tabId)
   clearNativeTabTitle(key)
+  dropTabPlaces(taskId, tabId)
   const bridge = desktopBrowser()
   if (!bridge) return
   void bridge.closeByPanelKey(key).catch(() => {})

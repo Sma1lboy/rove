@@ -116,6 +116,17 @@ export function navigate(col: BrowserColumn, id: string, url: string): BrowserCo
   return replaceTab(col, { ...hit, urls, at: urls.length - 1 })
 }
 
+export type FrameMove = "push" | "replace" | "traverse"
+
+export function followFrame(col: BrowserColumn, id: string, from: string, url: string, how: FrameMove): BrowserColumn {
+  const hit = col.tabs.find((tab) => tab.id === id)
+  if (!hit || browserUrl(hit) !== from) return col
+  if (how === "replace")
+    return replaceTab(col, { ...hit, urls: hit.urls.map((old, at) => (at === hit.at ? url : old)) })
+  const beside = how === "traverse" ? [hit.at - 1, hit.at + 1].find((at) => hit.urls[at] === url) : undefined
+  return beside === undefined ? navigate(col, id, url) : stepTab(col, id, beside)
+}
+
 export function stepTab(col: BrowserColumn, id: string, at: number): BrowserColumn {
   const hit = col.tabs.find((tab) => tab.id === id)
   if (!hit || at === hit.at || at < 0 || at >= hit.urls.length) return col

@@ -1,22 +1,10 @@
-const MAX_SCROLL_MEMORY = 50
-const artifactScrollMemory = new Map<string, number>()
+import { keptMap } from "../lib/kept/kept-map.ts"
+import { type Place, isPlace } from "../lib/kept/scroll-hold.ts"
 
-export function readArtifactScroll(key: string): number {
-  const hit = artifactScrollMemory.get(key)
-  if (hit === undefined) return 0
-  artifactScrollMemory.delete(key)
-  artifactScrollMemory.set(key, hit)
-  return hit
-}
+const kept = keptMap<Place>("rove.web.filePlaces", 50, isPlace)
 
-export function writeArtifactScroll(key: string, top: number): void {
-  artifactScrollMemory.delete(key)
-  artifactScrollMemory.set(key, top)
-  if (artifactScrollMemory.size <= MAX_SCROLL_MEMORY) return
-  const oldest = artifactScrollMemory.keys().next().value
-  if (oldest !== undefined) artifactScrollMemory.delete(oldest)
-}
-
-export function clearArtifactScroll(): void {
-  artifactScrollMemory.clear()
-}
+export const readArtifactPlace = (key: string): Place => kept.get(key) ?? {}
+export const writeArtifactPlace = (key: string, place: Place): void => kept.set(key, place)
+export const readArtifactScroll = (key: string): number => readArtifactPlace(key)[""]?.[0] ?? 0
+export const writeArtifactScroll = (key: string, top: number): void => writeArtifactPlace(key, { "": [top, 0] })
+export const clearArtifactScroll = (): void => kept.clear()

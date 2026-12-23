@@ -72,6 +72,10 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 - `phone-terminal-background` (`e2e/away/term-paint.ts`) reads the terminal's pixels from a screenshot, not the DOM, and fails when the light theme's background is not what is on screen: cold start into a session, a session made a moment ago, back from the home screen, a dark and light theme switch, and three sessions in a row. It runs in Chromium with the iPhone user agent, so it takes the 2D background Safari gets; WebKit's GPU canvas going black on a real iPhone is not reproduced by any browser here.
 - `--ci` runs only the scenarios marked `ci`: the ones that touch nothing outside the throwaway home. `desktop-rebuilt` moves the chunks in this checkout's `rove-web/dist` aside for a moment, and `desktop-daemon-restart` waits on a daemon restart, so both stay local. None is a `pre-pr` gate: the run needs a real daemon, two browsers and minutes of waiting on reconnects.
 
+## Same place after a reload
+
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px and once without a service worker. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw` runs one of the three; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
+
 ## Screenshot tour
 
 `bun run tour` from the repo root shoots every page, dialog, menu and Settings section of rove-web, desktop (1440×900) and phone (390, touch), into `.scratch/tour/<time>/` with an `index.html` grid: about 130 shots in two and a half minutes. It builds rove-web itself.
