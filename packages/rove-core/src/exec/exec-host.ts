@@ -3,6 +3,7 @@ import { existsSync } from "node:fs"
 import { mkdir, readFile as readFileAsync, readdir as readdirAsync } from "node:fs/promises"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command"
 import { SSH_LIVENESS } from "../machines/ssh-args.ts"
+import { HEARTBEAT_MS, stoppableCommand } from "./remote-stop.ts"
 
 export type RemoteAuth =
   | { readonly kind: "key"; readonly keyPath?: string }
@@ -74,16 +75,21 @@ export function sshConnectArgs(spec: RemoteSpec, opts: { tty?: boolean; batch?: 
 
 function spawnCollect(
   argv: readonly string[],
-  opts: Pick<ExecOpts, "cwd" | "signal" | "onStderr" | "onStdout"> & { env?: NodeJS.ProcessEnv } = {},
+  opts: Pick<ExecOpts, "cwd" | "signal" | "onStderr" | "onStdout"> & {
+    env?: NodeJS.ProcessEnv
+    heartbeat?: boolean
+  } = {},
 ): Promise<ExecResult> {
   return new Promise((resolve) => {
     const [cmd, ...rest] = argv
     let stdout = ""
     let stderr = ""
     let settled = false
+    let beat: ReturnType<typeof setInterval> | undefined
     const finish = (exitCode: number) => {
       if (settled) return
       settled = true
+      clearInterval(beat)
       resolve({ stdout, stderr, exitCode })
     }
     let child: ReturnType<typeof spawn>
@@ -108,6 +114,10 @@ function spawnCollect(
       stderr += d
       opts.onStderr?.(d)
     })
+    if (opts.heartbeat) {
+      child.stdin?.on("error", () => {})
+      beat = setInterval(() => child.stdin?.write("\n"), HEARTBEAT_MS)
+    }
     child.on("error", () => finish(-1))
     child.on("close", (code) => finish(code ?? -1))
   })
@@ -176,6 +186,7 @@ const defaultAsyncSpawner: AsyncSpawner = (argv, env, opts) =>
     signal: opts?.signal,
     onStderr: opts?.onStderr,
     onStdout: opts?.onStdout,
+    heartbeat: opts?.signal !== undefined,
   })
 
 export class RemoteExecHost implements ExecHost {
@@ -214,7 +225,8 @@ export class RemoteExecHost implements ExecHost {
 
   async run(argv: readonly string[], opts: ExecOpts = {}): Promise<ExecResult> {
     this.ensureReady()
-    const remote = remoteShellCommand(`${remoteEnvPrefix(opts.env)}${shJoin(argv)}`, opts.cwd)
+    const command = opts.signal ? stoppableCommand(argv) : shJoin(argv)
+    const remote = remoteShellCommand(`${remoteEnvPrefix(opts.env)}${command}`, opts.cwd)
     const result = await this.spawnAsync([...sshConnectArgs(this.spec, { batch: true }), remote], undefined, {
       signal: opts.signal,
       onStderr: opts.onStderr,
