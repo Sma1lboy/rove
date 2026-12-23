@@ -7,7 +7,7 @@ import type { AppModel } from "../../model.ts"
 import { Pending, SectionPending } from "../../ui/controls/stale.tsx"
 import { ARTIFACT_NOTE } from "../../ui/shell/panel.ts"
 import type { DataKind } from "../artifact.ts"
-import { megabytes } from "../read-failure.ts"
+import { sizeText } from "../read-failure.ts"
 import { JsonView } from "./json-view.tsx"
 import { TableView } from "./table-view.tsx"
 import { type DataFile, MOST_BYTES, useDataFile } from "./use-data-file.ts"
@@ -43,7 +43,7 @@ export function DataFileView(props: {
       <div className="flex min-h-0 flex-1 flex-col px-3 py-2">
         {progress && progress.total > progress.read && (
           <p className="m-0 font-sans text-meta text-subtle-foreground" aria-live="polite">
-            {t("dataView.reading", { read: megabytes(progress.read), total: megabytes(progress.total) })}
+            {t("dataView.reading", { read: sizeText(progress.read), total: sizeText(progress.total) })}
           </p>
         )}
         <SectionPending failed={error !== null} error={error ?? undefined} rows={8} onRetry={file.retry} />
@@ -56,13 +56,13 @@ export function DataFileView(props: {
       {!parts.whole && (
         <p className={ARTIFACT_NOTE}>
           {t(props.kind === "notebook" ? "notebook.partly" : "dataView.partly", {
-            shown: megabytes(parts.bytes.length),
-            size: megabytes(parts.size),
+            shown: sizeText(parts.bytes.length),
+            size: sizeText(parts.size),
           })}{" "}
           {parts.bytes.length < MOST_BYTES && (
             <Button variant="link" disabled={progress !== null} onClick={file.readMore}>
               {progress
-                ? t("dataView.reading", { read: megabytes(progress.read), total: megabytes(progress.total) })
+                ? t("dataView.reading", { read: sizeText(progress.read), total: sizeText(progress.total) })
                 : t("dataView.readAll")}
             </Button>
           )}

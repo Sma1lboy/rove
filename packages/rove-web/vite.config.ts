@@ -70,6 +70,7 @@ export default defineConfig({
       "/login": { target: bridgeHttp },
       "/logout": { target: bridgeHttp },
       "/themes": { target: bridgeHttp },
+      "/media": { target: bridgeHttp },
     },
   },
   define: { __ROVE_WEB_BUILD__: JSON.stringify(webBuild) },

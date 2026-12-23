@@ -4,6 +4,7 @@ import { browserOriginAllowed } from "../auth/auth.ts"
 import { LocalCookieJar, stripClientSetCookie } from "./local-proxy-cookies.ts"
 import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim, injectHtmlShim } from "./local-proxy-shim.ts"
 import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
+import { MediaLinks } from "./media.ts"
 import { BridgeError } from "./protocol.ts"
 
 export type { ProxyWsConn } from "./local-proxy-ws.ts"
@@ -141,6 +142,7 @@ function parseProxyPath(pathname: string): { grant: string; rest: string } | nul
 
 export class LocalPortProxy {
   readonly cookies: LocalCookieJar
+  readonly media: MediaLinks
   private readonly grants = new Map<string, GrantRecord>()
   private readonly byOwnerPort = new Map<string, string>()
   private readonly extraBlockedPorts = new Set<number>()
@@ -153,6 +155,7 @@ export class LocalPortProxy {
     this.ttlMs = opts.ttlMs ?? DEFAULT_GRANT_TTL_MS
     this.keepaliveMs = opts.keepaliveMs ?? DEFAULT_SSE_KEEPALIVE_MS
     this.now = opts.now ?? (() => Date.now())
+    this.media = new MediaLinks(opts.credentialValid, this.now)
     this.cookies = new LocalCookieJar(opts.cookieJarPath, this.now)
     this.wsProxy = new LocalProxySockets(this.cookies, this.now, opts.log)
   }
@@ -202,6 +205,7 @@ export class LocalPortProxy {
       this.grants.delete(id)
       this.byOwnerPort.delete(`${rec.credential}\0${rec.port}`)
     }
+    this.media.revokeCredential(credential)
     this.cookies.clearCredential(credential)
     this.wsProxy.revokeCredential(credential)
   }

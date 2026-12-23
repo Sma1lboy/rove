@@ -78,6 +78,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun --filter rove-harness e2e:mermaid` builds the gallery and the demo and draws diagrams in both ways, in a worker and on the page as through a relay: while a reply is written, after a theme change, broken, too large and hostile ones, in a chat and from a `.mmd` file. Add `webkit` to run WebKit too.
 
+`bun --filter rove-harness e2e:media` builds the demo and plays a recording, a sound and a broken file, on the desktop, on a phone and through a relay; add `webkit` to run WebKit too. The bridge's own range code serves the files, in 16 KB parts.
+
 ## Same place after a reload
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px and once without a service worker. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw` runs one of the three; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.

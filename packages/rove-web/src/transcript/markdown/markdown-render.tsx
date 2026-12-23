@@ -21,6 +21,7 @@ import {
   type StreamdownProps,
   defaultRemarkPlugins,
 } from "streamdown/core"
+import { mediaKind } from "../../artifacts/artifact.ts"
 import { t } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { CopyButton } from "../../ui/controls/copy-button.tsx"
@@ -118,11 +119,13 @@ function LinkView({ href, children }: { href: string; children?: ReactNode }) {
 }
 
 const IMAGE_FILE_HREF = /^rove:\/\/file\/.+\.(?:png|jpe?g|gif|webp|svg)$/i
+const shownInline = (href: string) =>
+  IMAGE_FILE_HREF.test(href) || (href.startsWith("rove://file/") && mediaKind(href) !== null)
 
 function LinkOrImage({ href, children }: { href: string; children?: ReactNode }) {
   const image = useContext(ImagesContext)
   const link = <LinkView href={href}>{children}</LinkView>
-  return (IMAGE_FILE_HREF.test(href) && image?.(href, link)) || link
+  return (shownInline(href) && image?.(href, link)) || link
 }
 
 function MdImage({ src, alt }: { src: string; alt: string }) {

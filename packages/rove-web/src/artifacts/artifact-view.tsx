@@ -14,8 +14,9 @@ import { Pending } from "../ui/controls/stale.tsx"
 import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
-import { type ArtifactKind, type DrawnKind, blobType, bytesOf, isDataKind, textOf } from "./artifact.ts"
+import { type ArtifactKind, type DrawnKind, blobType, bytesOf, isDataKind, isMedia, textOf } from "./artifact.ts"
 import { rereadEvery, useLiveReload } from "./live-reload.ts"
+import { LocalMedia } from "./media.tsx"
 import { type FileReply, type PageBundle, svgIsLive, svgPage } from "./page-bundle.ts"
 import { PageView } from "./page-view.tsx"
 import { readFailure } from "./read-failure.ts"
@@ -111,6 +112,13 @@ export function ArtifactView({
         <Suspense fallback={<Pending rows={6} className="px-3 py-2" />}>
           <DataFileView key={`${taskId}\0${path}`} {...props} kind={kind} reloadAt={`${props.reloadAt}`} />
         </Suspense>
+      ) : isMedia(kind) ? (
+        <LocalMedia
+          key={`${taskId}\0${path}\0${props.reloadAt}`}
+          client={props.model.client}
+          source={{ taskId: props.taskId, path: props.path }}
+          kind={kind}
+        />
       ) : (
         <ArtifactBody {...props} kind={kind} box={box} />
       )}

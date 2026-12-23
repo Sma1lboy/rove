@@ -85,7 +85,15 @@ describe("guest links", () => {
     await guest.request("output.read", { taskId: "other", tab: "tab-9", session: "earlier", limit: 5 })
     expect(calls.at(-1)).toMatchObject({ verb: "read-output", argv: ["--task-id=t1", "--limit=5"] })
 
-    const refused = ["term.attach", "tasks.subscribe", "task.delete", "api.invoke", "file.read", "file.part"]
+    const refused = [
+      "term.attach",
+      "tasks.subscribe",
+      "task.delete",
+      "api.invoke",
+      "file.read",
+      "file.part",
+      "media.open",
+    ]
     for (const op of [
       ...refused,
       "files.list",

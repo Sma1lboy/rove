@@ -320,6 +320,17 @@ export async function handleRequest(
       if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
       return localProxy.grant(conn.credential, port)
     }
+    case "media.open": {
+      const [taskId, path] = [str(a, "taskId"), str(a, "path")]
+      return localProxy.media.open(conn.credential, taskId, path, (offset, length) =>
+        deps.api.verb("worktree-file-part", [
+          `--task-id=${taskId}`,
+          `--path=${path}`,
+          `--offset=${offset}`,
+          `--length=${length}`,
+        ]),
+      )
+    }
     case "api.invoke":
       return handleApiInvoke(deps, conn, a)
     case "auth.status":

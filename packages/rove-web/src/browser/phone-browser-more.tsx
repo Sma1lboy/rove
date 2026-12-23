@@ -1,7 +1,7 @@
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
-import { artifactKind } from "../artifacts/artifact.ts"
+import { artifactKind, isMedia } from "../artifacts/artifact.ts"
 import { fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
@@ -48,7 +48,7 @@ export function phoneBrowserItems(
     items.push({ label: t("browser.reload"), run: () => edit((col) => rereadFileTab(col, url, Date.now())) })
     if (tab.at > 0) items.push({ label: t("browser.back"), run: () => edit((col) => stepTab(col, tab.id, tab.at - 1)) })
     const reader = fileReader(taskId, path, tasks)
-    if (reader && artifactKind(path)) {
+    if (reader && artifactKind(path) && !isMedia(artifactKind(path))) {
       const key = fileViewKey(reader.taskId, reader.path)
       const source = sourceShown.get().has(key)
       items.push(

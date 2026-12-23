@@ -3,7 +3,7 @@ import { type CSSProperties, Suspense, lazy, memo, useMemo, useState } from "rea
 import { t } from "../../i18n/index.ts"
 import { requireChunk } from "../../lib/chunk-load.ts"
 import { NOTEBOOK_TEXT } from "../../ui/shell/notebook.ts"
-import { megabytes } from "../read-failure.ts"
+import { sizeText } from "../read-failure.ts"
 import { type AnsiPiece, ansiPieces } from "./ansi.ts"
 import { HtmlOutput } from "./html-output.tsx"
 import type { CellSource } from "./notebook-markdown.tsx"
@@ -73,7 +73,7 @@ const TextOutput = memo(function TextOutput({ text, error }: { text: string; err
       </pre>
       {cut && (
         <Button variant="link" onClick={() => setAll(true)}>
-          {t("notebook.showAll", { size: megabytes(text.length) })}
+          {t("notebook.showAll", { size: sizeText(text.length) })}
         </Button>
       )}
     </div>
