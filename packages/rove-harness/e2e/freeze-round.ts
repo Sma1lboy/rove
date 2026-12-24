@@ -190,6 +190,7 @@ try {
       const { mode, quick } = hand(true)
       const { end } = await import("./cross/page.ts")
       writeFileSync(join(work, "edit1.ts"), lines)
+      await page.getByLabel("Search text in files").filter({ visible: true }).first().waitFor()
       await quick(page, "edit1.ts")
       await mode(page, "Edit")
       if (!(await has(page, "v1 = 1"))) throw new Error("the editor did not open")

@@ -9,22 +9,25 @@ jobs:
   rounds:
     name: ${{ matrix.id }}
     runs-on: ubuntu-latest
-    timeout-minutes: 75
+    timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 4
       matrix:
         include:
           - { machine: 1, page: edit, cpu: 0, id: edit-1 }
+          - { machine: 2, page: edit, cpu: 0, id: edit-2 }
+          - { machine: 21, page: file, cpu: 0, id: file-21 }
+          - { machine: 22, page: file, cpu: 0, id: file-22 }
     env:
-      ROUNDS: 3
+      ROUNDS: 20
       FREEZE_PAGE: ${{ matrix.page }}
       FREEZE_CPU: ${{ matrix.cpu }}
     steps:
       - uses: actions/checkout@v5
         with: { path: v345, persist-credentials: false }
       - uses: actions/checkout@v5
-        with: { path: v346, ref: b06dc6bad4e4b869c24813c706241a37b24fe88c, persist-credentials: false }
+        with: { path: v346, ref: "${{ matrix.page == 'edit' && '3589d823dcc43ef7f616ae7e6b190e33ac4f87d2' || 'v0.9.346' }}", persist-credentials: false }
       - name: Product code is each tag's
         working-directory: v345
         run: |
@@ -48,7 +51,7 @@ jobs:
           again bunx playwright install webkit
           again bunx playwright install-deps webkit
       - name: Rounds
-        timeout-minutes: 60
+        timeout-minutes: 88
         run: bash v345/scripts/freeze-rounds.sh ${{ matrix.machine }} $ROUNDS "$RUNNER_TEMP/rounds" "$PWD/v345" "$PWD/v346"
       - uses: actions/upload-artifact@v4
         if: always()

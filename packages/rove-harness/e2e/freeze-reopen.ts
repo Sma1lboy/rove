@@ -21,6 +21,7 @@ if (import.meta.main) {
     await seedPanels(page, task, "files")
     await page.goto(url)
     await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
+    await page.getByLabel("Search text in files").filter({ visible: true }).first().waitFor()
     await quick(page, "edit1.ts")
     await mode(page, "Edit")
     if (!(await has(page, "v1 = 1"))) throw new Error("the editor did not open")
