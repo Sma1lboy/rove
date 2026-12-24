@@ -187,8 +187,9 @@ export function docsWalk({ phone, A, dir, check }: Walk): readonly Step[] {
       await press("button", "Undo", true)
       await asks()
       check("Undo brings every letter back with its question", (await text()) === mine)
+      await Bun.sleep(1000)
       await act("Reload from disk")
-      await holds("theirs 3")
+      if (!(await holds("theirs 3"))) throw new Error("the second Reload from disk did nothing")
       await writeFile(path("plan.md"), FIRST)
       if (!(await holds(FIRST))) throw new Error("the first text never came back")
     }],
