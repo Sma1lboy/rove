@@ -4,7 +4,7 @@ import { loadavg } from "node:os"
 import { join, resolve } from "node:path"
 import { hopFrom, site, elsewhere } from "./browser-place/site.ts"
 import { docsWalk } from "./iphone/docs.ts"
-import { Stopped, bootPhone, closeSafari, crashReports, phoneOn, picture, processes, stopPhone } from "./iphone/phone.ts"
+import { Stopped, bootPhone, closeSafari, crashReports, killed, phoneOn, picture, processes, stopPhone } from "./iphone/phone.ts"
 import { placeWalk } from "./iphone/place.ts"
 import type { Step } from "./iphone/walk.ts"
 import { wordsWalk } from "./iphone/words.ts"
@@ -43,6 +43,7 @@ let red = 0
 let stopped = ""
 let shots = 0
 const walks = { docs: docsWalk, "browser-place": placeWalk, words: wordsWalk }
+const ORDER = (process.env.PHONE_ORDER?.split(",") ?? Object.keys(walks)) as (keyof typeof walks)[]
 const MOST_LEAVES = { docs: 0, "browser-place": Number(process.env.PHONE_MOST_LEAVES ?? 1), words: 2 }
 
 async function walk(round: number, name: keyof typeof walks): Promise<void> {
@@ -115,7 +116,7 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
   await Bun.sleep(4000)
   const reports = crashReports(since)
   const whole = done + known.filter((one) => one.endsWith("Rove opened itself in the preview")).length === run.length && run.length === steps.length
-  const row = { round, walk: name, steps: `${done}/${steps.length}`, checks: `${checks - failed.length - known.filter((one) => !one.endsWith("Rove opened itself in the preview")).length}/${steps.reduce((sum, [, n]) => sum + n, 0)}`, starts: `${starts}/${asked}`, known, leaves: phone.leaves().map(({ reloadToBack, backToGone, goneToStart, goneToUsable, stuck }) => ({ reloadToBack, backToGone, goneToStart, goneToUsable, stuck })), crashReports: reports.length, webContent: seen.WebContent.size, gpu: seen.GPU.size, seconds: Math.round((Date.now() - since) / 1000) }
+  const row = { round, walk: name, steps: `${done}/${steps.length}`, checks: `${checks - failed.length - known.filter((one) => !one.endsWith("Rove opened itself in the preview")).length}/${steps.reduce((sum, [, n]) => sum + n, 0)}`, starts: `${starts}/${asked}`, known, leaves: phone.leaves().map(({ reloadToBack, backToGone, goneToStart, goneToUsable, path, stuck }) => ({ reloadToBack, backToGone, goneToStart, goneToUsable, path, stuck })), crashReports: reports.length, webContent: seen.WebContent.size, gpu: seen.GPU.size, seconds: Math.round((Date.now() - since) / 1000) }
   rows.push(row)
   console.log(`ROUND ${JSON.stringify(row)}`)
   if (!whole || failed.length || starts !== asked || phone.leaves().some((one) => one.stuck)) red++
@@ -130,13 +131,19 @@ async function onPurpose(): Promise<boolean> {
   const lines = spawnSync("ps", ["-axww", "-o", "pid=,ppid=,command="], { encoding: "utf8" }).stdout.split("\n").filter((one) => /launchd_sim|WebKit\.(WebContent|GPU)|MobileSafari/.test(one))
   console.log(`PROCESSES ${JSON.stringify(processes())}\n${lines.map((one) => one.slice(0, 260)).join("\n")}`)
   picture(join(OUT, "before-crash.png"))
-  for (const pid of pids) process.kill(pid, "SIGSEGV")
+  for (const pid of pids)
+    try {
+      process.kill(pid, "SIGSEGV")
+      killed.add(pid)
+    } catch (err) {
+      console.log(`  ${pid} was gone already: ${err}`)
+    }
   const again = await phone.startsAgain(20_000)
   let reports: string[] = []
-  for (let i = 0; i < 60 && !reports.length; i++, await Bun.sleep(1000)) reports = crashReports(since)
-  console.log(`ON PURPOSE ${JSON.stringify({ killed: pids.length, started: phone.counts(), again, reports: reports.map((one) => one.split("/").at(-1)) })}`)
+  for (let i = 0; i < 60 && !reports.length; i++, await Bun.sleep(1000)) reports = crashReports(since, true)
+  console.log(`ON PURPOSE ${JSON.stringify({ killed: killed.size, started: phone.counts(), again, reports: reports.map((one) => one.split("/").at(-1)) })}`)
   closeSafari()
-  return pids.length > 0 && again && reports.length > 0
+  return killed.size > 0 && again && reports.length > 0
 }
 
 const plain = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("<!doctype html><html><head><title>plain</title></head><body><p>plain</p></body></html>", { headers: { "content-type": "text/html" } }) })
@@ -185,7 +192,7 @@ let proven = false
 const first = process.env.PHONE_PROOF === "first"
 const debug = process.env.PHONE_GO_ON === "1"
 try {
-  if (debug) {
+  if (process.env.PHONE_PLAIN === "1") {
     for (const withHistory of [false, true]) await plainReloads(20, withHistory).catch((err) => console.log(`PLAIN PAGE did not finish: ${err}`))
   }
   if (first) {
@@ -193,7 +200,7 @@ try {
     phone.forget()
   }
   for (let round = 1; round <= ROUNDS; round++)
-    for (const name of Object.keys(walks) as (keyof typeof walks)[]) {
+    for (const name of ORDER) {
       if (ONLY && ONLY !== name) continue
       try {
         await walk(round, name)
@@ -213,8 +220,12 @@ try {
     picture(join(OUT, "stopped.png"))
   } catch {}
 }
+if (process.env.PHONE_PROOF !== "0") await Bun.sleep(45_000)
+const late = crashReports(began)
+console.log(`CRASH REPORTS in the whole run, without the one on purpose: ${late.length} ${late.join(" ")}`)
+if (late.length) red++
 await close()
-const names = (Object.keys(walks) as string[]).filter((name) => !ONLY || ONLY === name)
+const names = (ORDER as string[]).filter((name) => !ONLY || ONLY === name)
 const enough = rows.length === ROUNDS * names.length
 console.log(`ALL ${JSON.stringify({ device, commit: process.env.PHONE_COMMIT, rounds: ROUNDS, rows: rows.length, enough, red, proven, stopped })}`)
 process.exit(enough && !red && !stopped && (proven || process.env.PHONE_PROOF === "0") ? 0 : 1)

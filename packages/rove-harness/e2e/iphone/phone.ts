@@ -23,8 +23,8 @@ export type Query = string | { css: string; name?: string; text?: string; nth?: 
 
 export class Stopped extends Error {}
 export class Left extends Error {}
-type Load = { number: string; marks: Record<string, string | null>; go: number | null; leaving: boolean }
-export type Leave = { number: string; reloadToBack: number; backToGone: number; at: number; back: number; goneToStart?: number; goneToUsable?: number; stuck?: true }
+type Load = { number: string; marks: Record<string, string | null>; go: number | null; leaving: boolean; gone: boolean; from: number }
+export type Leave = { number: string; reloadToBack: number; backToGone: number; at: number; back: number; goneToStart?: number; goneToUsable?: number; path?: string; stuck?: true }
 
 export function sim(...args: string[]): string {
   const got = spawnSync("xcrun", ["simctl", ...(SET ? ["--set", SET] : []), ...args], { encoding: "utf8", timeout: SIM_WAIT_MS })
@@ -54,13 +54,17 @@ export function processes(): Record<"WebContent" | "GPU" | "Safari", number[]> {
 }
 
 const folders = [join(userInfo().homedir, "Library/Logs/DiagnosticReports"), ...(SET ? [join(SET, ID, "data/Library/Logs/CrashReporter")] : [])]
-export function crashReports(since: number): string[] {
+export const killed = new Set<number>()
+export function crashReports(since: number, onPurpose = false): string[] {
   return folders.flatMap((folder) => {
     if (!existsSync(folder)) return []
     return readdirSync(folder)
       .filter((name) => /WebKit|WebContent|Safari/.test(name) && /\.(ips|crash)$/.test(name))
       .map((name) => join(folder, name))
-      .filter((path) => statSync(path).mtimeMs >= since && readFileSync(path, "utf8").includes("CoreSimulator"))
+      .filter((path) => {
+        const text = readFileSync(path, "utf8")
+        return statSync(path).mtimeMs >= since && text.includes("CoreSimulator") && killed.has(Number(/"pid"\s*:\s*(\d+)/.exec(text)?.[1])) === onPurpose
+      })
   })
 }
 
@@ -85,6 +89,8 @@ export function phoneOn(address: string, traceAt: string) {
   const loads = new Map<string, Load>()
   const blank = (marks: Load["marks"]) => Object.values(marks).every((one) => one === null)
   const hidden = (load: Load, at: number) => {
+    if (load.gone) return
+    load.gone = true
     const wrong = [
       ...(clicked ? [] : ["no link in a preview was pressed before"]),
       ...(load.number ? [] : ["this load was not a reload the walk asked for"]),
@@ -94,7 +100,7 @@ export function phoneOn(address: string, traceAt: string) {
     ]
     trace("the page left by itself", { number: load.number, go: load.go, at, wrong })
     if (wrong.length) return void extra.push(`the page left by itself: ${wrong.join("; ")}`)
-    leaves.push({ number: load.number, reloadToBack: load.go as number, backToGone: at - (load.go as number), at: Date.now(), back: 0 })
+    leaves.push({ number: load.number, reloadToBack: load.go as number, backToGone: at - (load.go as number), at: load.from + at, back: 0 })
   }
   let give: ((job: object) => void) | null = null
   let queued: object | null = null
@@ -117,7 +123,13 @@ export function phoneOn(address: string, traceAt: string) {
       if (said.boot === boot) return Response.json({})
       boots++
       boot = said.boot
-      loads.set(boot, { number: String(said.number), marks: said.marks as Load["marks"], go: null, leaving: false })
+      loads.set(boot, { number: String(said.number), marks: said.marks as Load["marks"], go: null, leaving: false, gone: false, from: Date.now() })
+      const was = said.before as { boot?: string; go?: number; hide?: number }
+      const last = was.boot ? loads.get(was.boot) : undefined
+      if (last && !last.leaving) {
+        last.go = was.go ?? last.go
+        hidden(last, was.hide as number)
+      }
       agent = String(said.agent)
       give = null
       queued = null
@@ -129,6 +141,7 @@ export function phoneOn(address: string, traceAt: string) {
         if (!one || one.back || said.number || !blank(said.marks as Load["marks"])) return false
         one.back = from
         one.goneToStart = Math.max(0, from - one.at)
+        one.path = String(said.path)
         wanted++
         return true
       }
@@ -168,7 +181,7 @@ export function phoneOn(address: string, traceAt: string) {
         strays.push({ path: url.pathname, dest, click: click.on, after: Date.now() - click.at })
         console.log(`  · a frame asked Rove itself for a page: ${JSON.stringify(strays.at(-1))}`)
       }
-      if (url.pathname === "/") trace("asked for the page", { url: url.search, dest, mode: req.headers.get("sec-fetch-mode"), cache: req.headers.get("cache-control"), referer: req.headers.get("referer"), purpose: req.headers.get("purpose") ?? req.headers.get("x-purpose") ?? req.headers.get("sec-purpose") })
+      if (url.pathname === "/" || dest === "document") trace("asked for the page", { url: url.pathname + url.search, dest, mode: req.headers.get("sec-fetch-mode"), cache: req.headers.get("cache-control"), referer: req.headers.get("referer"), purpose: req.headers.get("purpose") ?? req.headers.get("x-purpose") ?? req.headers.get("sec-purpose") })
       const headers = new Headers(req.headers)
       headers.set("host", up.host)
       if (headers.has("origin")) headers.set("origin", up.origin)
@@ -185,7 +198,7 @@ export function phoneOn(address: string, traceAt: string) {
       out.delete("content-encoding")
       out.delete("content-length")
       if (/^\/assets\/.+\.js$/.test(url.pathname) && got.ok) return new Response((await got.text()).replace(RELOAD, (call) => `(window.__reloads?.(),${call})`), { status: got.status, headers: out })
-      if (url.pathname !== "/" || !(got.headers.get("content-type") ?? "").includes("text/html")) return new Response(got.body, { status: got.status, headers: out })
+      if ((url.pathname !== "/" && dest !== "document") || !(got.headers.get("content-type") ?? "").includes("text/html")) return new Response(got.body, { status: got.status, headers: out })
       out.set("content-security-policy", `connect-src 'self' ws://localhost:${server.port} blob: data:`)
       out.set("cache-control", "no-store")
       const mine = `<script>${INJECT.replace("__AT__", () => JSON.stringify({ walk, seed }).replaceAll("<", "\\u003c"))}</script>`

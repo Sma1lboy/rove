@@ -1,7 +1,7 @@
 (() => {
   if (window !== window.top) return
   const { walk, seed } = __AT__
-  if (new URL(location.href).searchParams.get("walk") !== String(walk)) return document.write("<p>an older tab"), window.stop()
+  if ((new URL(location.href).searchParams.get("walk") ?? String(walk)) !== String(walk)) return document.write("<p>an older tab"), window.stop()
   const send = window.fetch.bind(window)
   const boot = Math.random().toString(36).slice(2)
   const post = (path, body) => send(path, { method: "POST", keepalive: path === "/__note", body: JSON.stringify({ boot, walk, ...body }) })
@@ -11,8 +11,10 @@
     sessionStorage.clear()
     for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value)
   }
-  const number = window.name
+  const before = window.name.startsWith("{") ? JSON.parse(window.name) : { number: window.name }
+  const number = before.number
   window.name = ""
+  let went = null
   const marks = {}
   for (const key of ["rove-web.reloadedForBuild", "rove-web.reloadedFor", "rove-web.chunkReloadAt"])
     try {
@@ -31,13 +33,17 @@
   for (const name of ["go", "back", "forward", "pushState", "replaceState"]) {
     const own = History.prototype[name]
     History.prototype[name] = function (...args) {
+      if (name === "go" && args[0] === -1) went = Math.round(performance.now())
       note(`history.${name}`, args)
       return own.apply(this, args)
     }
   }
   addEventListener("popstate", () => note("popstate"), true)
   addEventListener("beforeunload", () => note("beforeunload"))
-  addEventListener("pagehide", (e) => note("pagehide", e.persisted))
+  addEventListener("pagehide", (e) => {
+    note("pagehide", e.persisted)
+    window.name = JSON.stringify({ number: window.name, boot, go: went, hide: Math.round(performance.now()) })
+  })
   addEventListener("pageshow", (e) => note("pageshow", e.persisted))
   const hold = Element.prototype.setPointerCapture
   Element.prototype.setPointerCapture = function (id) {
@@ -110,7 +116,7 @@
   addEventListener("unhandledrejection", (e) => errors.push(`rejected: ${String(e.reason?.message ?? e.reason)}`))
   h.errors = () => errors.splice(0)
   const loop = async () => {
-    await post("/__boot", { number, marks, wrapped, state: history.state, length: history.length, from: performance.getEntriesByType("navigation")[0]?.type, sw: !!navigator.serviceWorker?.controller, agent: navigator.userAgent, size: [innerWidth, innerHeight] })
+    await post("/__boot", { path: location.pathname, before, number, marks, wrapped, state: history.state, length: history.length, from: performance.getEntriesByType("navigation")[0]?.type, sw: !!navigator.serviceWorker?.controller, agent: navigator.userAgent, size: [innerWidth, innerHeight] })
     for (;;) {
       let job
       try {

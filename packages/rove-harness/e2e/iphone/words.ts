@@ -16,19 +16,26 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
   }
   const enter = () =>
     phone.run(async (id, h) => {
-      for (const end = performance.now() + 25_000; !h.all("[data-nav='view']").length || h.all(`[data-row='${id}']`).length; await h.sleep(300)) {
+      for (const end = performance.now() + 25_000; !h.all("[data-nav='view'], [data-nav='browser-menu']").length || h.all(`[data-row='${id}']`).length; await h.sleep(300)) {
         if (h.all(`[data-row='${id}']`).length) await h.press(`[data-row='${id}']`, 1500).catch(() => {})
         if (performance.now() > end) throw new Error("the session never opened")
       }
       await h.sleep(500)
     }, A, 40_000)
   const view = async (name: string) => {
-    await phone.run((_, h) => h.press("[data-nav='view']"))
-    await phone.run((name, h) => h.press({ css: "dialog[open] button, dialog[open] [role]", name }), name)
+    await phone.run(async (name, h) => {
+      if (h.all("[data-nav='view']").length) await h.press("[data-nav='view']")
+      else {
+        await h.press("[data-nav='browser-menu']")
+        await h.press({ css: "dialog[open] button", name: "Views" })
+      }
+      await h.press({ css: "dialog[open] button, dialog[open] [role]", name })
+      for (let i = 0; i < 60 && h.all("dialog[open]").length; i++) await h.sleep(50)
+      await h.sleep(500)
+    }, name)
   }
   const link = async () => {
     await enter()
-    await view("Browser")
     await phone.run(async (css, h) => {
       for (let i = 0; i < 300; i++, await h.sleep(50)) {
         try {
