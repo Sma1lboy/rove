@@ -135,3 +135,23 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+stuck-force-abort-mine-1.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh mine 2 abort
+stuck-force-kill-mine.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh mine 3 kill
+stuck-force-nocore-mine.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh mine 3 abort nocore
+stuck-force-abort-main.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh main 3 abort
+stuck-force-abort-v1.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v1 2 abort
+stuck-force-abort-v2.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v2 2 abort
+stuck-close-mine-1.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh mine 5 close
+stuck-close-v1-1.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v1 5 close
+stuck-close-v2-1.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v2 5 close
+stuck-close-mine-2.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh mine 5 close
+stuck-close-v1-2.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v1 5 close
+stuck-close-v2-2.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v2 5 close
+stuck-close-mine-3.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh mine 5 close
+stuck-close-v1-3.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v1 5 close
+stuck-close-v2-3.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v2 5 close
+stuck-close-mine-4.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh mine 5 close
+stuck-close-v1-4.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v1 5 close
+stuck-close-v2-4.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh v2 5 close
+stuck-close-main-1.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh main 5 close
+stuck-close-main-2.webkit	webkit	web webkit	500	bash e2e/stuck-probe.sh main 5 close
