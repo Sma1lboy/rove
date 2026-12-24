@@ -28,6 +28,7 @@ vi.mock("@sma1lboy/rove-core/engine/core/trust-worktree.ts", () => ({ trustEngin
 
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
+import { SAID, SAID_AT, linkedWorktree, recordConversation } from "../engine/history-fixtures.ts"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
 import { tabsDaemon } from "./tabs-daemon-fake.ts"
 
@@ -239,4 +240,39 @@ it("a split leaf is refused with the verb that reopens it", async () => {
     code: "BAD_FLAG",
     data: { nextCommandArgs: expect.arrayContaining(["tab-split", "reset", "leaf-2"]) },
   })
+})
+
+const OLD = "aaaaaaaa-1111-2222-3333-444444444444"
+const reviveLinked = (
+  vendor: "codex" | "kimi",
+  link: string,
+  others: readonly { id: string; worktreePath: string }[],
+) => {
+  const daemon = tabsDaemon({
+    seed: { t: state(engineRow({ vendor })) },
+    extra: {
+      "task.get": () => ({ task: { id: "t", prompt: SAID, createdAt: SAID_AT } }),
+      "task.list": () => ({ tasks: [{ id: "t", worktreePath: link }, ...others] }),
+    },
+  })
+  return defaultApiRuntime.reviveTab(daemon.client, { ...target(), vendor, worktreePath: link }, "tab-1", link)
+}
+
+it.each(["codex", "kimi"] as const)(
+  "a %s session whose workspace is a symlink resumes the conversation the engine saved under the real folder",
+  async (vendor) => {
+    const { home: engineHome, real, link } = linkedWorktree()
+    recordConversation[vendor](engineHome, real, OLD)
+
+    expect(await reviveLinked(vendor, link, [])).toEqual({ revived: true, resumed: true, sessionId: OLD })
+    expect(launchLine()).toContain(OLD)
+  },
+)
+
+it("two sessions in one folder under different spellings do not take each other's conversation", async () => {
+  const { home: engineHome, real, link } = linkedWorktree()
+  recordConversation.kimi(engineHome, real, OLD)
+
+  expect(await reviveLinked("kimi", link, [{ id: "other", worktreePath: real }])).toMatchObject({ resumed: false })
+  expect(launchLine()).not.toContain(OLD)
 })
