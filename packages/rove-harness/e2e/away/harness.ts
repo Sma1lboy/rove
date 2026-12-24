@@ -127,6 +127,61 @@ function visibilitySwitch(): void {
   })
 }
 
+const began = Date.now()
+let away = "before leaving"
+let crashed = false
+let bridgeSaid = ""
+const heard = new WeakSet<object>()
+const lab = (what: string) => console.log(`LAB ${((Date.now() - began) / 1000).toFixed(2)} [${away}] ${what}`)
+
+async function afterRed(w: World, page: Page): Promise<void> {
+  const said = (what: string) => what.replace(/\s+/g, " ").slice(0, 300)
+  const look = (what: string) =>
+    within(
+      page.evaluate(() => {
+        const shown = (sel: string) => [...document.querySelectorAll<HTMLElement>(sel)].filter((el) => el.checkVisibility())
+        return JSON.stringify({
+          list: shown("[data-rail-body]").length,
+          chat: shown('[data-tp-part="transcript"]').length,
+          last: shown('[data-tp-part="transcript"] [data-tp-part="entry"]').slice(-4).map((el) => el.innerText.slice(0, 80)),
+          typed: shown("textarea").map((el) => (el as HTMLTextAreaElement).value),
+          drafts: Object.entries(localStorage).filter(([k]) => /draft|outbox|pending|queue/i.test(k)).map(([k, v]) => `${k}=${v.slice(0, 160)}`),
+          navigation: performance.getEntriesByType("navigation").map((n) => (n as PerformanceNavigationTiming).type),
+        })
+      }),
+      8000,
+      "looking",
+    ).then((x) => lab(`${what}: ${x}`), (err) => lab(`${what}: the page does not answer: ${said(String(err))}`))
+  await look("at the red")
+  const asked = Date.now()
+  await fetch(new URL("/", w.bridge.url), { signal: AbortSignal.timeout(8000) }).then(
+    (res) => lab(`the bridge answers ${res.status} in ${Date.now() - asked} ms, asked from outside the page`),
+    (err) => lab(`the bridge does not answer from outside: ${said(String(err))}`),
+  )
+  lab(`bridge log, end: ${JSON.stringify(bridgeSaid.slice(-900))}`)
+  lab(`daemon log, end: ${JSON.stringify((await readFile(`${w.a.home.home}/.rove/daemon.log`, "utf8").catch((e) => String(e))).slice(-900))}`)
+  if (crashed) {
+    await page.reload({ timeout: 15_000 }).then(() => lab("reloaded after the crash"), (err) => lab(`reload after the crash: ${said(String(err))}`))
+    await Bun.sleep(3000)
+    await look("after that reload")
+  }
+  for (const c of w.a.chats.values()) {
+    const rows = (await readFile(c.file, "utf8").catch(() => "")).split("\n").filter(Boolean).slice(-4).map((l) => {
+      const one = JSON.parse(l) as { type: string; message?: { content: unknown } }
+      return `${one.type}: ${said(JSON.stringify(one.message?.content ?? "")).slice(0, 90)}`
+    })
+    if (/sent |generating|long:|bot|away|while/i.test(rows.join(" "))) lab(`on disk, ${c.title}: ${JSON.stringify(rows)}`)
+  }
+  for (const title of ["Page the audit log", "Yuzu"]) {
+    const there = await row(page, title).isVisible().catch(() => false)
+    if (!there) continue
+    await row(page, title).click({ timeout: 5000 }).catch((err) => lab(`opening ${title}: ${said(String(err))}`))
+    await Bun.sleep(5000)
+    await look(`after opening ${title} from the list`)
+    break
+  }
+}
+
 export async function open(w: World, viewport: Viewport, engine: Engine): Promise<{ context: BrowserContext; page: Page }> {
   const browser = w.browsers[engine]
   if (!browser) throw new Error(`${engine} is not running`)
@@ -148,12 +203,37 @@ export async function open(w: World, viewport: Viewport, engine: Engine): Promis
     throw err
   })
   page.setDefaultTimeout(STEP_MS)
+  away = "before leaving"
+  crashed = false
+  if (!heard.has(w.bridge.proc)) {
+    heard.add(w.bridge.proc)
+    for (const out of [w.bridge.proc.stdout, w.bridge.proc.stderr]) out?.on("data", (d: Buffer) => (bridgeSaid += d.toString()))
+  }
+  page.on("crash", () => {
+    crashed = true
+    lab("THE PAGE CRASHED")
+  })
+  page.on("framenavigated", (frame) => frame === page.mainFrame() && lab(`navigated to ${frame.url().replace(/token=.*/, "token")}`))
+  page.on("load", () => lab("loaded"))
+  page.on("pageerror", (err) => lab(`page error: ${err.message.slice(0, 200)}`))
+  page.on("console", (m) => m.type() === "error" && lab(`console: ${m.text().slice(0, 200)}`))
+  page.on("requestfailed", (req) => lab(`request failed: ${req.url().split("/").at(-1)?.slice(0, 60)} ${req.failure()?.errorText}`))
+  page.on("websocket", (ws) => {
+    lab("socket opened")
+    ws.on("close", () => lab("socket closed"))
+    ws.on("framesent", ({ payload }) => {
+      const op = /"op":"([^"]+)"/.exec(String(payload).slice(0, 200))?.[1]
+      if (op && /send|submit|paste|prompt|reply/i.test(op)) lab(`page sent ${op}`)
+    })
+  })
   await page.goto(pageUrl(w))
   return { context, page }
 }
 
 export async function leave(page: Page, freeze: boolean): Promise<void> {
+  lab("leaving")
   await page.evaluate(() => Reflect.get(window, "__awaySetHidden")(true))
+  away = "away"
   if (freeze) {
     const cdp = await page.context().newCDPSession(page)
     await cdp.send("Page.setWebLifecycleState", { state: "frozen" })
@@ -167,7 +247,10 @@ export async function comeBack(page: Page, frozen: boolean, sleptMs = 0): Promis
     await cdp.send("Page.setWebLifecycleState", { state: "active" })
     await cdp.detach()
   }
+  lab("coming back")
+  away = "back"
   await page.evaluate((ms) => Reflect.get(window, "__awaySetHidden")(false, ms), sleptMs)
+  lab("came back")
 }
 
 export const row = (page: Page, title: string) =>
@@ -235,6 +318,8 @@ export async function runScenario(
       } catch (err) {
         const shot = join(w.out, `${scenario}-${n}.png`)
         await shoot(shot)
+        lab(`red at step ${n}`)
+        await within(afterRed(w, page), 45_000, "the look after a red").catch((e) => lab(String(e)))
         const why = err instanceof Error ? err.message.split("\n")[0]! : String(err)
         failed = { step: `${n}. ${name}`, why, shot }
         throw new StepFailed(why)

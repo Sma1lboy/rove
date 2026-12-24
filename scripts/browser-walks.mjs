@@ -10,7 +10,7 @@ const LIST = fileURLToPath(new URL("../packages/rove-harness/e2e/walks.tsv", imp
 const HARNESS = "packages/rove-harness"
 const UNKNOWN_SECONDS = 120
 const SHARD_SECONDS = 540
-const LIMIT_SECONDS = 900
+const LIMIT_SECONDS = 1860
 export const MAX_REPEAT = 10
 
 export function readWalks(text) {
