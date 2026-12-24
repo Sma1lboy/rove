@@ -1,3 +1,5 @@
+import type { WorkspaceRemount } from "../../workspace.ts"
+
 export interface LargeFiles {
   readonly count: number
   readonly names: readonly string[]
@@ -103,4 +105,5 @@ export interface CheckpointOrchestrator {
   rewindToCheckpoint(id: string, req: RewindRequest): Promise<RewindResult>
   settleRewinds?(): Promise<void>
   exportBranch(id: string): Promise<{ branch: string; commit: string }>
+  remountWorkspace(id: string): Promise<WorkspaceRemount | null>
 }
