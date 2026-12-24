@@ -36,7 +36,7 @@ address.hash = `token=${(await readFile(join(home.home, ".rove", "bridge", "toke
 const began = Date.now()
 const device = bootPhone()
 console.log(`PHONE ${JSON.stringify(device)}, started in ${Math.round((Date.now() - began) / 1000)} s`)
-const phone = phoneOn(address.href)
+const phone = phoneOn(address.href, join(OUT, "trace.txt"))
 const rows: Record<string, unknown>[] = []
 let red = 0
 let stopped = ""
@@ -136,7 +136,34 @@ async function onPurpose(): Promise<boolean> {
   return pids.length > 0 && again && reports.length > 0
 }
 
+const plain = Bun.serve({ port: 0, hostname: "127.0.0.1", fetch: () => new Response("<!doctype html><html><head><title>plain</title></head><body><p>plain</p></body></html>", { headers: { "content-type": "text/html" } }) })
+
+async function plainReloads(times: number, withHistory: boolean): Promise<void> {
+  const other = phoneOn(`http://127.0.0.1:${plain.port}/`, join(OUT, "trace-plain.txt"))
+  const extra: string[] = []
+  let made = 0
+  try {
+    await other.open({})
+    for (let i = 1; i <= times; i++)
+      try {
+        if (withHistory) await other.run(() => [1, 2].forEach((n) => history.pushState({ n }, "")))
+        await other.reload()
+        made++
+        if (withHistory) await other.run(() => void setTimeout(() => history.go(-1), 120))
+        if (await other.startsAgain(2000)) other.guard()
+      } catch (err) {
+        extra.push(`${i}: ${err instanceof Error ? err.message : err}`)
+        other.forget()
+      }
+  } finally {
+    console.log(`PLAIN PAGE ${JSON.stringify({ withHistory, reloads: `${made}/${times}`, wrong: extra.length, extra })}`)
+    closeSafari()
+    other.stop()
+  }
+}
+
 async function close(): Promise<void> {
+  plain.stop(true)
   phone.stop()
   await stopBridge(bridge)
   stopHome(home)
@@ -152,10 +179,31 @@ async function close(): Promise<void> {
 process.once("SIGTERM", () => void close().finally(() => process.exit(1)))
 
 let proven = false
+const first = process.env.PHONE_PROOF === "first"
+const debug = process.env.PHONE_GO_ON === "1"
 try {
+  if (debug) {
+    await plainReloads(20, false)
+    await plainReloads(20, true)
+  }
+  if (first) {
+    proven = await onPurpose()
+    phone.forget()
+  }
   for (let round = 1; round <= ROUNDS; round++)
-    for (const name of Object.keys(walks) as (keyof typeof walks)[]) if (!ONLY || ONLY === name) await walk(round, name)
-  if (process.env.PHONE_PROOF !== "0") proven = await onPurpose()
+    for (const name of Object.keys(walks) as (keyof typeof walks)[]) {
+      if (ONLY && ONLY !== name) continue
+      try {
+        await walk(round, name)
+      } catch (err) {
+        if (!debug || !(err instanceof Stopped)) throw err
+        red++
+        stopped = err.message
+        console.log(`STOPPED ${round} ${name}, going on because this is a debug run: ${stopped}`)
+        picture(join(OUT, `stopped-${round}-${name}.png`))
+      }
+    }
+  if (!first && process.env.PHONE_PROOF !== "0") proven = await onPurpose()
 } catch (err) {
   stopped = err instanceof Error ? err.message : String(err)
   console.log(`STOPPED ${stopped}`)

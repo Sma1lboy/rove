@@ -4,13 +4,41 @@
   if (new URL(location.href).searchParams.get("walk") !== String(walk)) return document.write("<p>an older tab"), window.stop()
   const send = window.fetch.bind(window)
   const boot = Math.random().toString(36).slice(2)
-  const post = (path, body) => send(path, { method: "POST", body: JSON.stringify({ boot, walk, ...body }) })
+  const post = (path, body) => send(path, { method: "POST", keepalive: path === "/__note", body: JSON.stringify({ boot, walk, ...body }) })
   const sleep = (ms) => new Promise((done) => setTimeout(done, ms))
   if (seed) {
     localStorage.clear()
     sessionStorage.clear()
     for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value)
   }
+  const number = window.name
+  window.name = ""
+  const marks = {}
+  for (const key of ["rove-web.reloadedForBuild", "rove-web.reloadedFor", "rove-web.chunkReloadAt"])
+    try {
+      marks[key] = sessionStorage.getItem(key)
+    } catch {}
+  let wrapped = "yes"
+  try {
+    const reload = location.reload.bind(location)
+    Object.defineProperty(location, "reload", { value: () => (note("location.reload", new Error().stack), reload()) })
+  } catch (err) {
+    wrapped = String(err.message)
+  }
+  const note = (what, more) => void post("/__note", { what, at: Math.round(performance.now()), state: history.state, length: history.length, href: location.href.split("#")[0], list: !document.querySelector("[data-nav='back']"), more }).catch(() => {})
+  window.__note = note
+  window.__reloads = () => note("Rove reloads", new Error().stack)
+  for (const name of ["go", "back", "forward", "pushState", "replaceState"]) {
+    const own = History.prototype[name]
+    History.prototype[name] = function (...args) {
+      note(`history.${name}`, args)
+      return own.apply(this, args)
+    }
+  }
+  addEventListener("popstate", () => note("popstate"), true)
+  addEventListener("beforeunload", () => note("beforeunload"))
+  addEventListener("pagehide", (e) => note("pagehide", e.persisted))
+  addEventListener("pageshow", (e) => note("pageshow", e.persisted))
   const hold = Element.prototype.setPointerCapture
   Element.prototype.setPointerCapture = function (id) {
     if (id !== 7) hold.call(this, id)
@@ -82,7 +110,7 @@
   addEventListener("unhandledrejection", (e) => errors.push(`rejected: ${String(e.reason?.message ?? e.reason)}`))
   h.errors = () => errors.splice(0)
   const loop = async () => {
-    await post("/__boot", { from: performance.getEntriesByType("navigation")[0]?.type, sw: !!navigator.serviceWorker?.controller, agent: navigator.userAgent, size: [innerWidth, innerHeight] })
+    await post("/__boot", { number, marks, wrapped, state: history.state, length: history.length, from: performance.getEntriesByType("navigation")[0]?.type, sw: !!navigator.serviceWorker?.controller, agent: navigator.userAgent, size: [innerWidth, innerHeight] })
     for (;;) {
       let job
       try {

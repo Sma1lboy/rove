@@ -1,7 +1,7 @@
 name: iPhone walks, tried in a desktop browser
 on:
   push:
-    branches: [ci/iphone-walks-try, ci/iphone-walks-try-0347]
+    branches: [ci/iphone-walks-try-2]
 permissions:
   contents: read
 concurrency:
@@ -17,10 +17,7 @@ jobs:
       matrix:
         browser: [chromium, webkit]
         walk: [docs, browser-place]
-        again: [1, 2, 3]
-        exclude:
-          - { browser: chromium, again: 2 }
-          - { browser: chromium, again: 3 }
+        again: [1]
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false, fetch-depth: 1 }
@@ -44,6 +41,7 @@ jobs:
       - env:
           PHONE_ID: try
           PHONE_PROOF: "0"
+          PHONE_GO_ON: "1"
           PHONE_ONLY: ${{ matrix.walk }}
           TRY_BROWSER: ${{ matrix.browser }}
         run: |
