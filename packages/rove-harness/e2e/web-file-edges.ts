@@ -58,7 +58,7 @@ async function play([name, run]: Scene, edge: Edge): Promise<void> {
   const contexts: BrowserContext[] = []
   const browser = {
     newContext: async (look) => {
-      const context = await edge.browser.newContext(look)
+      const context = await edge.browser.browserType().launchPersistentContext(await mkdtemp(join(tmpdir(), "rove-walk-data-")), look)
       contexts.push(context)
       return context
     },
