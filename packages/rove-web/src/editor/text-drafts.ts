@@ -422,7 +422,10 @@ export function textDrafts(
       mine.delete(key)
       found.delete(key)
     },
-    atRisk: () => unstored.get().size > 0 || [...mine.keys()].some((key) => long?.busy(at(key)) !== undefined),
+    atRisk: () =>
+      unstored.get().size > 0 ||
+      [...mine.keys()].some((key) => long?.busy(at(key)) !== undefined) ||
+      [...waiting].reduce((chars, key) => chars + (mine.get(key)?.text.length ?? 0), 0) > LONG_CHARS,
     flush,
     unstored,
   }

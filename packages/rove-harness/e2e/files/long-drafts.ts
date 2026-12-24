@@ -193,7 +193,10 @@ const leaving = (mb: number): Scene => [
     await Bun.sleep(5000)
     await page.keyboard.type("b")
     const roomy = await leave(page)
+    check(`${mb} MB: text just typed is asked about, within ${MOST_ANSWER_MS} ms`, roomy.asks && roomy.ms < MOST_ANSWER_MS, roomy)
     await Bun.sleep(5000)
+    const still = await leave(page)
+    check(`${mb} MB: text already stored is not, within ${MOST_ANSWER_MS} ms`, !still.asks && still.ms < MOST_ANSWER_MS, still)
     await page.evaluate(() => {
       const refuse = () => {
         throw new DOMException("no room", "QuotaExceededError")
@@ -209,10 +212,63 @@ const leaving = (mb: number): Scene => [
       got.push(await leave(page))
     }
     const most = Math.max(...got.map(({ ms }) => ms))
-    console.log(`  ${mb} MB of Chinese, leaving the page: ${roomy.ms} ms with room (asks: ${roomy.asks}), ${most} ms at most with none`)
+    console.log(`  ${mb} MB of Chinese, leaving the page: ${roomy.ms} ms with text just typed, ${still.ms} ms once it is stored, ${most} ms at most with no room`)
     check(`${mb} MB: with no room the page asks, within ${MOST_ANSWER_MS} ms`, got.every(({ asks }) => asks) && most < MOST_ANSWER_MS, got)
   },
 ]
+
+const close = async (page: Page, answer: "accept" | "dismiss") => {
+  let asked = false
+  page.once("dialog", (dialog) => {
+    asked = true
+    void dialog[answer]().catch(() => {})
+  })
+  await page.close({ runBeforeUnload: true })
+  await until(() => page.isClosed() || (asked && answer === "dismiss"), 10_000)
+  return asked
+}
+
+const closing = (mb: number): Scene => [
+  `long text, really closing ${mb} MB of Chinese`,
+  async ({ browser, at, check }, file) => {
+    for (const round of [1, 2]) {
+      const context = await browser.newContext(WIDE)
+      const path = await file(`long-closing-${mb}-${round}.txt`, upToBytes(mb * MB - 4096, CHINESE))
+      const editor = await openEditor(context, at, path)
+      await offline(editor, "early ")
+      await Bun.sleep(8000)
+      await editor.page.keyboard.type("late ")
+      const asked = await close(editor.page, "accept")
+      const again = await openEditor(context, at, path)
+      const early = await again.shows("early ", 60_000)
+      const back = (await again.text()).split("第")[0] ?? ""
+      console.log(`  ${mb} MB of Chinese, closed right after typing "late ": asked: ${asked}, back: ${JSON.stringify(back)}`)
+      check(`${mb} MB: text typed 8 s before closing is there`, early, back)
+      check(`${mb} MB: closing asks, or loses nothing`, asked || back === "early late ", { asked, back })
+      await context.close()
+    }
+  },
+]
+
+const staying: Scene = ["long text, staying on the page", async ({ browser, at, check }, file) => {
+  const context = await browser.newContext(WIDE)
+  const before = upToBytes(10 * MB - 4096, CHINESE)
+  const path = await file("long-staying.txt", before)
+  const editor = await openEditor(context, at, path)
+  await offline(editor, "typed ")
+  check("closing with text just typed asks", await close(editor.page, "dismiss"))
+  check("and staying keeps the text", await editor.shows("typed "))
+  await Bun.sleep(5000)
+  check("a few seconds later closing does not ask", !(await close(editor.page, "accept")))
+  const again = await openEditor(context, at, path)
+  check("and the text is there", await again.shows("typed ", 30_000))
+  await again.page.close()
+  const path2 = await file("long-undone.txt", before)
+  const undone = await openEditor(await browser.newContext(WIDE), at, path2)
+  await offline(undone, "x")
+  await undone.page.keyboard.press("ControlOrMeta+z")
+  check("text changed back to the file's is not asked about", !(await close(undone.page, "accept")))
+}]
 
 export const LONG_TEXT: readonly Scene[] = [
   left("3 million characters", WIDE, () => upTo(3_000_000, line("城市"))),
@@ -224,6 +280,10 @@ export const LONG_TEXT: readonly Scene[] = [
   smooth(2.9),
   smooth(10),
   smooth(50),
+  ...[2.4, 2.9, 10, 25, 50].map(closing),
+  staying,
+  leaving(2.9),
   leaving(10),
+  leaving(25),
   leaving(50),
 ]
