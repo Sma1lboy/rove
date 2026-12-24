@@ -3,6 +3,11 @@ import { CHAT_FOLD_STILL } from "../ui/chat/transcript.ts"
 
 const KEY = "rove.web.chatPlace"
 const KEPT = 12
+const lg = (what: string, el: Element, more: unknown = "") => {
+  const h = [...el.querySelectorAll("details[open]")].map((d) => Math.round(d.getBoundingClientRect().height))
+  const rows = el.firstElementChild?.clientHeight
+  console.log("PLACE", Math.round(performance.now()), what, `top ${Math.round(el.scrollTop)} rows ${rows} folds ${h}`, JSON.stringify(more))
+}
 const HOLD_MS = 2000
 const FOLD = 'details[data-tp-part="tools-fold"]'
 
@@ -53,6 +58,7 @@ interface Hold {
 }
 
 function rebase(el: HTMLElement, hold: Hold): void {
+  lg("rebase", el, [hold.offset, hold.top])
   hold.offset = hold.row.getBoundingClientRect().top - el.getBoundingClientRect().top
   hold.top = el.scrollTop
 }
@@ -80,8 +86,10 @@ function restoreReadingPlace(
   if (place && row) {
     pinned.current = false
     seen.current = place.seen
+    lg("restore", el, [key, place])
     const align = () => {
       const hold = held.current
+      lg("align", el, hold && [hold.offset, hold.top, hold.row.getBoundingClientRect().top - el.getBoundingClientRect().top])
       if (!hold?.row.isConnected) held.current = null
       else if (Math.abs(el.scrollTop - hold.top) > 1) rebase(el, hold)
       else {
@@ -128,6 +136,7 @@ export function useReadingPlace(
     const row = el.firstElementChild && readingRow(el.firstElementChild.children, top)
     if (!row) return
     const offset = Math.round(row.getBoundingClientRect().top - top)
+    lg("save", el, [key, row.getAttribute("data-index"), offset])
     places.set(key, { index: Number(row.getAttribute("data-index")), offset, seen: seen.current, open: open.current })
   }, [key, thread, pinned])
 
@@ -171,7 +180,9 @@ export function useReadingPlace(
       note()
     }
     el.addEventListener("toggle", folded, true)
+    lg("observe", el, key)
     const grown = new ResizeObserver(() => {
+      lg("grown", el, frame.current)
       frame.current ||= requestAnimationFrame(save)
     })
     if (el.firstElementChild) grown.observe(el.firstElementChild)

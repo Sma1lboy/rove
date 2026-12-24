@@ -195,6 +195,8 @@ async function readingPlace(width: number): Promise<void> {
   await context.addInitScript(countDraws)
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
+  const told: string[] = []
+  page.on("console", (m) => m.text().startsWith("PLACE") && told.push(m.text()))
   await page.goto(`${origin}/demo.html?bots&long`)
   await page.getByText("payments-api").first().waitFor()
   const fail = (text: string) => failures.push(`reading earlier in a single bot at ${width}, ${text}`)
@@ -262,9 +264,11 @@ async function readingPlace(width: number): Promise<void> {
   await painted()
   await page.waitForTimeout(200)
   const row = await reading()
+  console.log(`READ ${width} ${JSON.stringify(row)} ${await page.evaluate(() => Math.round(performance.now()))}`)
 
   await away()
   await held("opened again", row)
+  console.log(`${told.slice(-60).join("\n")}\nNOW ${await at(row.index)}`)
   if ((await folds.count()) !== 1) fail("opened again: the tool calls that were unfolded are folded again")
   if ((await field.inputValue()) !== "half-written to Yuzu") fail("opened again: the draft was lost")
 
