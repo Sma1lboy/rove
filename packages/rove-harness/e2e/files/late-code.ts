@@ -19,7 +19,7 @@ export async function hold(page: Page, code = PANELS) {
   return () => letGo()
 }
 
-async function onPhone(page: Page, at: Target, file: string): Promise<void> {
+export async function onPhone(page: Page, at: Target, file: string): Promise<void> {
   page.setDefaultTimeout(15_000)
   await page.addInitScript(
     ([task, file]) => {

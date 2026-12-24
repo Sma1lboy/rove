@@ -127,3 +127,4 @@ space-run-desktop.chromium	chromium	web		bun e2e/web-space-run.ts --browser chro
 space-run-desktop.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser webkit --size desktop --out /tmp/shots
 space-run-phone.chromium	chromium	web		bun e2e/web-space-run.ts --browser chromium --size phone --out /tmp/shots
 space-run-phone.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser webkit --size phone --out /tmp/shots
+late-why.webkit	webkit	web webkit	180	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts why
