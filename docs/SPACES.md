@@ -23,7 +23,7 @@ rove api space-create --title "Release board" --icon rocket \
   --sample release-board --npm my-package --github me/app
 ```
 
-`--sample release-board` starts from cards in columns. `--npm` and `--github` put the package's version and the newest CI run on `main` above them; the second is read with your own `gh`. Leave `--sample` out for a short list to build on.
+`--sample release-board` starts from cards in columns. `--npm` and `--github` put the package's version and the newest CI run on `main` above them; the second is read with your own `gh`. Leave `--sample` out for a short list to build on. The page is written in the language Rove is set to.
 
 ## Where it works
 
