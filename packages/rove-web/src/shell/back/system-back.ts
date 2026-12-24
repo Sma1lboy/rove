@@ -2,6 +2,7 @@ import { appShell } from "../app-shell.ts"
 import { enterWorkspace, isNarrow, narrowPane, onNarrowChange } from "../layout.ts"
 
 const KEY = "roveBack"
+const HOME = "roveHome"
 const TOP = 2
 const LOOK_MS = 120
 const LOST_MS = 1000
@@ -61,14 +62,23 @@ export function followSystemBack(): () => void {
   let looking: ReturnType<typeof setTimeout> | undefined
   let lost: ReturnType<typeof setTimeout> | undefined
 
-  const goTo = (to: number) => {
-    if (to === level()) return
+  const leap = (to: number, by: number) => {
     going = to
     lost = setTimeout(() => {
       going = null
       settle()
     }, LOST_MS)
-    history.go(Math.sign(to - level()))
+    history.go(by)
+  }
+  const goTo = (to: number) => {
+    if (to !== level()) leap(to, Math.sign(to - level()))
+  }
+  const dropEarlierEntries = () => {
+    const home: unknown = history.state?.[HOME]
+    if (level() === 0 || typeof home !== "number") return
+    history.pushState(history.state, "")
+    seen = TOP + 1
+    leap(0, home - history.length)
   }
   const settle = () => {
     clearTimeout(looking)
@@ -77,7 +87,10 @@ export function followSystemBack(): () => void {
     const wanted = isNarrow() && wayBack() !== null
     if (!wanted) return goTo(0)
     if (level() > 0) return goTo(TOP)
-    for (let at = 1; at <= TOP; at++) history.pushState({ [KEY]: at }, "")
+    history.pushState({ [KEY]: 1 }, "")
+    const home = history.length - 1
+    history.replaceState({ [KEY]: 1, [HOME]: home }, "")
+    history.pushState({ [KEY]: TOP, [HOME]: home }, "")
     seen = TOP
   }
   const later = () => {
@@ -118,6 +131,7 @@ export function followSystemBack(): () => void {
   window.addEventListener("popstate", onPop)
   document.addEventListener("click", onTap, true)
   const offNarrow = onNarrowChange(later)
+  dropEarlierEntries()
   later()
   return () => {
     clearTimeout(looking)
