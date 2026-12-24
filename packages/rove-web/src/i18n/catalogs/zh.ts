@@ -39,6 +39,7 @@ import { zh as review } from "../review.ts"
 import { zh as runLog } from "../run-log.ts"
 import { zh as settings } from "../settings.ts"
 import { zh as snapshot } from "../snapshot.ts"
+import { zh as spaces } from "../spaces/space-page.ts"
 import { zh as transcript } from "../transcript.ts"
 import { zh as unsaved } from "../unsaved.ts"
 import { zh as usage } from "../usage.ts"
@@ -76,6 +77,7 @@ export const zh: WebCatalog = Object.assign(
   bots,
   chat,
   snapshot,
+  spaces,
 )
 
 export const tuiZh: TuiCatalog = {

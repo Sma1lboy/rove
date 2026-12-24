@@ -301,6 +301,7 @@ async function handleAreaOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
     spec.run(req.args, {
       api: deps.api,
       signal: conn.closed.signal,
+      space: conn.space,
       progress: (line) => sendFrame(ws, pushEvent("op.progress", { id: req.id, line })),
       notify: (event, data) => {
         try {

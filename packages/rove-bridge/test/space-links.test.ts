@@ -9,6 +9,7 @@ import { SPACE, cleanUpSpaces, conflict, spaceSetup, until } from "./space-harne
 afterEach(cleanUpSpaces)
 
 const OWNER: SpaceActor = { role: "owner", by: { kind: "owner", id: "mac", name: "Mac" } }
+const GUESTS = ["space.open", "space.close", "space.file", "space.write", "space.report"]
 const DAY = 24 * 60 * 60 * 1000
 const put = (key: string, value: unknown = 1) => ({ space: SPACE, writes: [{ key, value }] })
 
@@ -32,7 +33,7 @@ describe("what a guest of a space may do", () => {
       "space.clearShared",
       "constructor",
       "__proto__",
-    ].filter((op) => op !== "hello")
+    ].filter((op) => !["hello", ...GUESTS].includes(op))
     const [viewing, operating] = [await enter(await share("view"), "Bo"), await enter(await share("operate"), "Ann")]
     calls.length = 0
     for (const op of owners)
