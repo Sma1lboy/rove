@@ -90,7 +90,7 @@ jobs:
         run: git submodule update --init --depth 1 vendor/opentui
 
       - name: Walks that follow Back, and say more when they fail
-        run: cp -v .walk-tools/scripts/overlay/*.ts packages/rove-harness/e2e/
+        run: cp -rv .walk-tools/scripts/overlay/. packages/rove-harness/e2e/
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2

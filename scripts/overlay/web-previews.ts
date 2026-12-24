@@ -197,6 +197,11 @@ async function group(look: Look, name: string): Promise<void> {
     el.pause()
     return el.currentTime
   }).catch(String)
+  const state = await said("Alfred").locator("video").evaluate((el: HTMLVideoElement) => ({
+    at: el.currentTime, long: el.duration, paused: el.paused, ready: el.readyState, network: el.networkState, error: el.error?.message ?? null,
+    loaded: Array.from({ length: el.buffered.length }, (_, i) => [el.buffered.start(i), el.buffered.end(i)]),
+  })).catch(String)
+  console.log(`[video] ${new Date().toISOString().slice(11, 23)} ${at} ${JSON.stringify(state)}`)
   check(`${at}: it plays`, typeof played === "number" && played >= 0.3, played)
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   check(`${at}: nothing is wider than the screen`, wide <= 0, wide)
