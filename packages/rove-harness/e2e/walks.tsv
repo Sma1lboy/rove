@@ -133,5 +133,7 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
-first-chat-0-build	chromium	chromium	200	bash e2e/first-chat/build.sh
-first-chat-2	chromium	chromium	150	bash e2e/first-chat/hold.sh
+find-a	webkit	chromium webkit	500	bash e2e/first-chat/real.sh main:chromium:page:5 v347:chromium:page:5 fix:webkit:page:5
+find-b	webkit	chromium webkit	500	bash e2e/first-chat/real.sh main:webkit:page:5 v347:webkit:page:5
+find-c	chromium	chromium x	500	xvfb-run -a -s "-screen 0 1280x1000x24" bash e2e/first-chat/real.sh main:chromium:keys:5 v347:chromium:keys:5 fix:chromium:keys:5
+find-d	chromium	chromium	500	bash e2e/first-chat/real.sh fix:chromium:page:5 no64:chromium:page:2 no80:chromium:page:2
