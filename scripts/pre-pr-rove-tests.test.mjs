@@ -147,6 +147,7 @@ test("planRoveFastTests falls back to full mode on test config or lockfile edits
       includeSocket: true,
       files: [],
     })
+    assert.equal(planRoveFastTests(["patches/a@1.patch"], dir).mode, "full")
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
