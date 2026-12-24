@@ -112,6 +112,7 @@ function validStoredCookie(raw: unknown): raw is StoredCookie {
 
 export class LocalCookieJar {
   private readonly buckets = new Map<string, Map<string, StoredCookie>>()
+  private changes = 0
 
   constructor(
     private readonly persistPath?: string,
@@ -149,6 +150,7 @@ export class LocalCookieJar {
   }
 
   private save(): void {
+    this.changes++
     if (!this.persistPath) return
     const serialized: Record<string, StoredCookie[]> = {}
     for (const [k, jar] of this.buckets) {
@@ -193,6 +195,44 @@ export class LocalCookieJar {
     if (changed) this.save()
   }
 
+  revision(): string {
+    return `${this.now().toString(36)}-${this.changes}`
+  }
+
+  storeFromPage(credential: string, port: number, written: string, requestPath: string): void {
+    if (/\p{Cc}/u.test(written)) return
+    const cookie = Buffer.from(written, "utf8").toString("latin1")
+    const parsed = parseSetCookie(cookie, requestPath, this.now())
+    if (!parsed) return
+    const held = this.buckets.get(this.key(credential, port))?.values() ?? []
+    if ([...held].some((c) => c.httpOnly && c.name === parsed.name)) return
+    this.store(credential, port, [cookie.replace(/;\s*httponly\s*(?=;|$)/gi, "")], requestPath)
+  }
+
+  pageCookies(credential: string, port: number, requestPath: string): string {
+    const shown = this.matching(credential, port, requestPath, this.now()).filter((c) => !c.httpOnly)
+    return Buffer.from(shown.map((c) => `${c.name}=${c.value}`).join("; "), "latin1").toString("utf8")
+  }
+
+  private matching(credential: string, port: number, requestPath: string, now: number): StoredCookie[] {
+    const k = this.key(credential, port)
+    const jar = this.buckets.get(k)
+    if (!jar) return []
+    const matched: StoredCookie[] = []
+    let expired = false
+    for (const [entryKey, cookie] of jar) {
+      if (cookie.expiresAt !== null && cookie.expiresAt <= now) {
+        jar.delete(entryKey)
+        expired = true
+        continue
+      }
+      if (pathMatches(requestPath, cookie.path)) matched.push(cookie)
+    }
+    if (jar.size === 0) this.buckets.delete(k)
+    if (expired) this.save()
+    return matched.sort((a, b) => b.path.length - a.path.length)
+  }
+
   headerFor(
     credential: string,
     port: number,
@@ -200,24 +240,8 @@ export class LocalCookieJar {
     clientCookieHeader?: string | null,
     now = this.now(),
   ): string | null {
-    const k = this.key(credential, port)
-    const jar = this.buckets.get(k)
     const merged = new Map<string, string>()
-    const matched: StoredCookie[] = []
-    let expired = false
-    if (jar) {
-      for (const [entryKey, cookie] of jar) {
-        if (cookie.expiresAt !== null && cookie.expiresAt <= now) {
-          jar.delete(entryKey)
-          expired = true
-          continue
-        }
-        if (pathMatches(requestPath, cookie.path)) matched.push(cookie)
-      }
-      if (jar.size === 0) this.buckets.delete(k)
-      if (expired) this.save()
-    }
-    matched.sort((a, b) => b.path.length - a.path.length)
+    const matched = this.matching(credential, port, requestPath, now)
     const httpOnlyNames = new Set<string>()
     for (const c of matched) {
       if (!merged.has(c.name)) {

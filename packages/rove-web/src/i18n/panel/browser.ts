@@ -25,6 +25,11 @@ export const en = {
     "{host} runs on the Rove machine. Opening host localhost pages over the relay requires a browser with Service Worker support (such as Safari or Chrome).",
   proxyFailed: "Couldn't open {host}: {error}",
   proxyRetry: "Retry",
+  previewPort:
+    "This browser can't reach port {port} on {host}, where the preview is served. Check that computer's firewall.",
+  previewCookies: "This browser blocks the cookie a preview needs. Allow cookies for {host}.",
+  previewAddress:
+    "{host} can't open while Rove is at an IPv6 address. Open Rove by the computer's name or IPv4 address.",
   annotate: "Mark up this page",
   pen: "Pen",
   box: "Box",
@@ -102,6 +107,9 @@ export const zh: typeof en = {
     "{host} 运行在 Rove 宿主机上。通过 relay 打开宿主机 localhost 页面需要支持 Service Worker 的浏览器（如 Safari 或 Chrome）。",
   proxyFailed: "无法打开 {host}：{error}",
   proxyRetry: "重试",
+  previewPort: "这个浏览器连不上 {host} 的 {port} 端口，预览从那里打开。请检查那台电脑的防火墙。",
+  previewCookies: "这个浏览器拦截了预览需要的 cookie。请允许 {host} 使用 cookie。",
+  previewAddress: "用 IPv6 地址打开 Rove 时无法打开 {host}。请改用这台电脑的名字或 IPv4 地址打开 Rove。",
   annotate: "在页面上标注",
   pen: "画笔",
   box: "方框",
