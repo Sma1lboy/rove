@@ -74,8 +74,13 @@ async function terminal(context: BrowserContext, _: string, B: string): Promise<
   await reload(page)
   say("a reload stays in a session's terminal", await until(() => stream.isVisible()), await seen(page))
   await page.waitForTimeout(2_000)
-  const typing = await page.evaluate(() => document.activeElement?.matches("input, textarea") ?? false)
-  say("the terminal does not take the keyboard by itself", !typing)
+  const focus = await page.evaluate(() => ({
+    typing: document.activeElement?.matches("input, textarea") ?? false,
+    on: document.activeElement?.outerHTML.slice(0, 120),
+    coarse: matchMedia("(pointer: coarse)").matches,
+    touched: navigator.userActivation?.hasBeenActive,
+  }))
+  say("the terminal does not take the keyboard by itself", !focus.typing, focus)
   say("no dialog about the terminal opens", (await page.locator("dialog[open]").filter({ visible: true }).count()) === 0)
   await shoot(page, `${ENGINE}-return-terminal`)
 }

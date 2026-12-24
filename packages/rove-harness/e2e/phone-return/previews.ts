@@ -65,7 +65,15 @@ export async function previews(context: BrowserContext, A: string, B: string): P
   const open = async (id: string) => {
     await list(id)
     await row(page, id).click()
-    await shows(await until(async () => (await inPreview(page)) !== "").then(() => inPreview(page)))
+    const views = page.locator('[data-nav="view"]').filter({ visible: true }).first()
+    const shown = page.locator("section[data-kind='browser']").filter({ visible: true }).first()
+    await views.or(shown).first().waitFor()
+    if (!(await shown.isVisible())) {
+      await views.click()
+      await page.locator("dialog[open]").getByText("Browser", { exact: true }).click()
+    }
+    await shown.waitFor()
+    await page.waitForTimeout(1000)
   }
   const go = async (path: string) => {
     const bar = page.locator("input.browser-url").filter({ visible: true }).first()
