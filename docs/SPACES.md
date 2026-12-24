@@ -51,6 +51,50 @@ rove api space-restore --space local.release-board/board --version 4 --data  # a
 
 Going back is itself a new version, so you can undo it.
 
+## Buttons that start work
+
+A page can have a button that sets a session to work. Ask for it:
+
+> Add a release button that asks for the version.
+
+What the button tells the agent is written in the space's `rove-mod.toml`, not in the page:
+
+```toml
+[[spaces.jobs]]
+id = "release"
+label = "Release"
+repo = "/Users/me/app"   # the workspace it works in
+session = "own"          # one session for this space; "new" starts another each time
+prompt = """
+Release version {version} of this repository. You are in a worktree of your own, not on main.
+Start from the latest main: git fetch origin, then git switch -c release-{version} origin/main.
+Follow RELEASING.md and stop if a check fails."""
+params.version = { type = "text", pattern = "[0-9.]+", label = "Version" }
+```
+
+The session works in its own [worktree and branch](CONCEPTS.md#worktree-and-branch), not in your folder and not on `main`. It starts from the commit your folder is on and does not see changes you have not committed, so the prompt above says to fetch and start from the latest `main`. With `session = "own"`, the next press goes to the same session, in the same worktree and branch, as the last press left them.
+
+Only checked values go into the prompt, in the places marked `{like this}`. A param is one of these, and none may be left out:
+
+| `type` | Takes |
+|---|---|
+| `text` | with a `pattern`, a short value that fits all of it, like a version; without, up to 2,000 characters |
+| `number` | a number, between `min` and `max` if you set them |
+| `choice` | one of `options` |
+| `session` | a session the space can see |
+
+You press, and the session starts. Once you have made a link that lets others change the space, Rove first shows you the values and the whole prompt above the page, because someone else's text may have pressed the button. That stays so after you stop the link. You can turn the question off for one button, unless it takes free text; people with that link can then press it without asking you, too.
+
+In the page, `rove.run("release", { version: "1.2.0" })` answers with a `state`:
+
+| `state` | |
+|---|---|
+| `started` | the session is at work |
+| `waiting` | someone who came in through a link pressed it, and it is in your Inbox |
+| `declined` | nothing started: you said no, or had not yet answered for another press |
+
+`rove.runs.on(fn)` gives the newest runs and calls again when one changes: later each is `done`, `failed` or `declined`.
+
 ## What a page can do
 
 The page has no network, no access to your files, your login or the rest of Rove. It reads and writes its own data and sees the sessions the space started, by title and state. Anything from outside is fetched by a small script beside the page, `data.mjs`, that Rove runs while the space is installed. That script is an ordinary program on your computer, like any [mod](MOD-AUTHORING.md).
@@ -73,6 +117,8 @@ title = "Release board"
 icon = "rocket"   # a Rove icon name
 dir = "web"       # holds index.html
 sessions = "own"  # own | repo:<absolute path> | all
+
+# [[spaces.jobs]] goes here: see "Buttons that start work"
 
 [process]         # optional: brings outside data in
 command = ["node", "data.mjs"]
