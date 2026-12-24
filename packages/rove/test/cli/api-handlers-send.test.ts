@@ -39,6 +39,22 @@ describe("send handler", () => {
     expect(result).toMatchObject({ ok: true, taskId: "abc", started: true })
   })
 
+  it.each([{ resumed: true }, { newConversation: true, previousSessionId: "old" }])(
+    "the reply says which conversation the message went into: %o",
+    async (conversation) => {
+      const client = new FakeClient({ "task.get": () => ({ task: taskFixture({ id: "abc" }) }) })
+      const deliver = async () => ({
+        ...(await recordingDelivery().deliver({} as never, {} as never, "")),
+        ...conversation,
+      })
+      const result = await invokeVerb("send", ["--task-id", "abc", "--prompt", "hi"], {
+        client,
+        runtime: stubRuntime({ deliverPrompt: deliver as never }),
+      })
+      expect(result).toMatchObject(conversation)
+    },
+  )
+
   it("wakes a bot whose engine exited, in its own conversation, before the message goes in; a live bot or a plain task is left alone", async () => {
     const send = async (connector: string | undefined, engineAlive: boolean, recorded = true) => {
       const revived: string[] = []
@@ -130,14 +146,15 @@ describe("send handler", () => {
         "status.list": () => ({ tasks: { abc: { task: { kind, since: 1 }, tabs: tabs(kind) } }, rev: 1 }),
       })
     const refused = recordingDelivery()
-    await expectApiError(
-      () =>
-        invokeVerb("send", ["--task-id", "abc", "--plain", "--prompt", "4"], {
-          client: at("needs-input"),
-          runtime: stubRuntime({ deliverPrompt: refused.deliver }),
-        }),
-      "AWAITING_PERMISSION",
-    )
+    const error = await invokeVerb("send", ["--task-id", "abc", "--plain", "--prompt", "4"], {
+      client: at("needs-input"),
+      runtime: stubRuntime({ deliverPrompt: refused.deliver, menuOption: async () => "No, exit" }),
+    }).catch((err: Error) => err)
+    expect(error).toMatchObject({
+      code: "AWAITING_PERMISSION",
+      message: expect.stringContaining('"No, exit"'),
+      data: { needs: "No, exit" },
+    })
     expect(refused.calls).toHaveLength(0)
 
     const other = recordingDelivery()

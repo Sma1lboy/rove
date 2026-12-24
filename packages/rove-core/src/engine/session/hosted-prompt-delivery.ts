@@ -1,21 +1,30 @@
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
+  ENGINE_NOT_RUNNING,
+  ENGINE_PROBE_FAILED,
   PTY_WRITE_FAILED,
   type PtyPeekResult,
   TYPED_NOT_SENT,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { ApiError } from "../../lib/pure/api-error.ts"
+import { sessionProtocol } from "../core/engine-presets.ts"
 import { engineSpec } from "../core/engine-spec.ts"
+import { hasEngineInput } from "../screen/screen-input.ts"
 import { withDeliveryLock } from "./delivery-lock.ts"
 import { pasteImages } from "./first-prompt.ts"
-import { type HostedSessionRpc, writeHosted } from "./hosted-session-host.ts"
+import type { PsSnapshot } from "./foreground.ts"
+import { awaitEngineInput, inputBoxShown } from "./hosted-screen-readiness.ts"
+import { type HostedSessionRpc, listHostedSessionsOrNull, writeHosted } from "./hosted-session-host.ts"
 import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
+import { type EnginePresence, enginePresence, noEngineMessage } from "./session-engine-presence.ts"
 
 const SUBMIT_DELAY_MS = 150
 
 export interface HostedPromptDeliveryOpts {
   readonly images?: readonly string[]
   readonly vendor?: VendorId | null
+  readonly engineBin?: string | readonly string[]
+  readonly snapshot?: PsSnapshot
   readonly pasteReadyTimeoutMs?: number
 }
 
@@ -59,7 +68,7 @@ async function writeAndConfirm(
   opts?: HostedPromptDeliveryOpts,
 ): Promise<PromptWriteOutcome | null> {
   const ready = await awaitPasteReady(rpc, key, { timeoutMs: opts?.pasteReadyTimeoutMs })
-  const sent = await writeHostedPrompt(rpc, key, prompt, { ready, vendor: opts?.vendor, images: opts?.images })
+  const sent = await writeHostedPrompt(rpc, key, prompt, { ...opts, ready })
   if (!sent) return null
   const confirmed = await confirmPromptLanded(rpc, key, prompt, sinceOffset)
   return { bytes: sent.bytes, ready, confirmed }
@@ -114,6 +123,44 @@ async function typeInto(rpc: HostedSessionRpc, key: string, data: string, left: 
   }
 }
 
+function engineWatch(rpc: HostedSessionRpc, key: string, opts: HostedPromptDeliveryOpts) {
+  const look = async (): Promise<EnginePresence | { readonly kind: "closed" }> => {
+    const sessions = await listHostedSessionsOrNull(rpc)
+    const session = sessions?.find((row) => row.key === key)
+    if (sessions && !session?.alive) return { kind: "closed" }
+    return session?.pid ? enginePresence(session.pid, opts.engineBin, opts.snapshot) : { kind: "unknown" }
+  }
+  let vendor = opts.vendor
+  const learnVendor = async () => {
+    if (hasEngineInput(sessionProtocol(vendor ?? undefined))) return vendor
+    const found = await look()
+    if (found.kind === "engine") vendor = found.vendor ?? vendor
+    return vendor
+  }
+  const [taskId, tabId] = key.split("::")
+  const requireUp = async (typed: boolean) => {
+    const { kind } = await look()
+    if (kind === "engine" || kind === "closed" || (kind === "unknown" && (await inputBoxShown(rpc, key, vendor))))
+      return
+    if (kind === "none")
+      throw new ApiError(
+        typed
+          ? `the engine in ${tabId} of task ${taskId} exited while the message was being typed; Enter was not pressed, so it was not sent`
+          : noEngineMessage(`${tabId} of task ${taskId}`),
+        ENGINE_NOT_RUNNING,
+        { taskId, tabId, hint: "start the session again, then send the message again" },
+      )
+    throw new ApiError(
+      typed
+        ? `the message is typed into ${key}, but Rove could not tell whether its engine is still running, so Enter was not pressed`
+        : `not sent: Rove could not tell whether the engine in ${tabId} of task ${taskId} is still running, and its input box is not on screen`,
+      typed ? TYPED_NOT_SENT : ENGINE_PROBE_FAILED,
+      { taskId, tabId, hint: "look at the session's terminal, then send again" },
+    )
+  }
+  return { up: async () => (await look()).kind !== "none", requireUp, learnVendor }
+}
+
 export async function writeHostedPrompt(
   rpc: HostedSessionRpc,
   key: string,
@@ -121,20 +168,27 @@ export async function writeHostedPrompt(
   opts?: HostedPromptDeliveryOpts & { readonly ready?: boolean },
 ): Promise<{ readonly bytes: number } | null> {
   const bracketed = opts?.ready ?? (await awaitPasteReady(rpc, key))
-  const capabilities = opts?.vendor ? engineSpec(opts.vendor).capabilities : undefined
+  const engine = engineWatch(rpc, key, opts ?? {})
+  const vendor = await engine.learnVendor()
+  const capabilities = vendor ? engineSpec(vendor).capabilities : undefined
   const prepared = capabilities?.preparePromptSubmission?.(prompt)
   const data = encodePaste(prepared ?? prompt, bracketed)
   let bytes = prompt ? Buffer.byteLength(data) : 0
+  await awaitEngineInput(rpc, key, vendor, { engineUp: engine.up })
   return withDeliveryLock(key, async () => {
+    await awaitEngineInput(rpc, key, vendor, { engineUp: engine.up, timeoutMs: 0 })
+    await engine.requireUp(false)
     if (opts?.images?.length) {
       if (!bracketed || capabilities?.firstPromptImages?.kind !== "paste")
         throw new Error("Engine not ready for image paste")
       bytes += await pasteImages(rpc, key, opts.images, capabilities.firstPromptImages.ready)
+      await engine.requireUp(true)
     }
     const typed = prompt ? await typeInto(rpc, key, data, Boolean(opts?.images?.length)) : undefined
     if (typed === false) return null
     await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS))
     if (typed === undefined && (await rpc.request<PtyPeekResult>("pty.peek", { key })).alive === false) return null
+    await engine.requireUp(true)
     const sent = await typeInto(rpc, key, `${capabilities?.beforePromptSubmit ?? ""}\r`, true)
     return sent === false ? null : { bytes }
   })

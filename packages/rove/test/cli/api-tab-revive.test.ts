@@ -7,6 +7,7 @@ const host = vi.hoisted(() => ({
   sessions: [] as unknown[],
   calls: [] as Array<{ name: string; payload: Record<string, unknown> }>,
   created: true,
+  screen: "",
 }))
 vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
@@ -16,6 +17,7 @@ vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original)
         host.calls.push({ name, payload })
         if (name === "pty.list") return { sessions: host.sessions, admissionToken: "test" }
         if (name === "pty.open") return { replay: "", alive: true, created: host.created, respawned: !host.created }
+        if (name === "pty.peek") return { alive: true, data: Buffer.from(host.screen).toString("base64") }
         return {}
       },
     },
@@ -55,6 +57,18 @@ it("a tab with a running PTY is left alone", async () => {
   const out = await defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home)
 
   expect(out).toEqual({ revived: false, alive: true, resumed: false })
+  expect(opened()).toBeUndefined()
+})
+
+it("a running tab where Continue was held back must show its input box before the next one", async () => {
+  host.sessions = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
+  host.screen = " ❯ 1. Yes, I trust this folder\r\n   2. No, exit\r\n\r\n Enter to confirm · Esc to cancel"
+  const daemon = tabsDaemon({ seed: { t: state(engineRow({ sessionId: "abc", spawned: true })) } })
+  const revive = (heldBefore: boolean) =>
+    defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home, { awaitInput: true, heldBefore })
+
+  await expect(revive(true)).rejects.toMatchObject({ code: "AWAITING_PERMISSION" })
+  expect(await revive(false)).toMatchObject({ revived: false, alive: true })
   expect(opened()).toBeUndefined()
 })
 

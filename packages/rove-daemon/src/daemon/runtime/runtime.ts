@@ -163,7 +163,7 @@ export interface DaemonRuntimeAdapter {
       readonly resumedPrompt?: string
       readonly envPolicy?: AutomationEnvPolicy
     },
-  ): Promise<{ started: boolean; error?: string; resumed?: boolean }>
+  ): Promise<{ started: boolean; error?: string; resumed?: boolean; atMenu?: true }>
   tearDownTaskSession(taskId: string, scope?: TeardownScope): Promise<void>
   stopTaskEngineTab(taskId: string, tabId: string, scope?: PtyScope): Promise<void>
   quotaEnabled?(vendor: VendorId): boolean
@@ -194,6 +194,7 @@ export interface DaemonRuntimeAdapter {
     | { readonly outcome: "wrong-engine" }
     | { readonly outcome: "delivered"; readonly tabId: string }
     | { readonly outcome: "no-session" }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   deliverPromptToLiveEngineTabDetailed(
@@ -209,7 +210,8 @@ export interface DaemonRuntimeAdapter {
     prompt: string,
   ): Promise<
     | { readonly outcome: "delivered"; readonly tabId: string }
-    | { readonly outcome: "no-session" | "busy" | "awaiting-permission" }
+    | { readonly outcome: "no-session" | "busy" }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   wantsDocNote?(target: { readonly taskId: string; readonly tabId: string; readonly engine?: string }): boolean

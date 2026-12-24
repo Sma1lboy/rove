@@ -47,5 +47,6 @@ export interface PtyPeekResult {
   readonly offset: number
   readonly data: string
   readonly sinceValid: boolean
+  readonly launchedAt?: number
   readonly exit?: PtySessionExit | null
 }

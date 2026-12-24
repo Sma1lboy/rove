@@ -1,7 +1,7 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import {
   type SelfSessionProbe,
   resetVerifiedSelfSession,
@@ -142,7 +142,7 @@ describe("send --replace", () => {
           ...withTabs([deadTab]),
           deliverPrompt: deliver,
           reviveTab: async (_c, _t, tabId, _w, opts) => {
-            revived.push(`${tabId}:${opts?.replaceExited}:${opts?.awaitEngine}`)
+            revived.push(`${tabId}:${opts?.replaceExited}:${opts?.awaitInput}`)
             return { revived: true, resumed: false }
           },
         },
@@ -210,6 +210,29 @@ describe("send --replace", () => {
       },
     })
     expect(calls[0]?.prompt.endsWith("\n\nonly docs")).toBe(true)
+  })
+
+  it("hands the whole brief back when the new engine opens at a menu, and leaves that engine in the tab", async () => {
+    const client = fixture()
+    const error = await invokeVerb(
+      "send",
+      ["--task-id", "abc", "--tab", "tab-1", "--replace", "--plain", "--prompt", "only docs"],
+      {
+        client,
+        runtime: {
+          ...withTabs([deadTab]),
+          deliverPrompt: recordingDelivery().deliver,
+          reviveTab: async () => {
+            throw new ApiError("a menu is open", "AWAITING_PERMISSION", { needs: "Sign in with ChatGPT" })
+          },
+        },
+      },
+    ).catch((err: ApiError) => err)
+    expect(error).toMatchObject({ code: "AWAITING_PERMISSION", data: { needs: "Sign in with ChatGPT" } })
+    const { prompt } = (error as ApiError).data as { prompt: string }
+    expect(prompt).toContain(transcript)
+    expect(prompt.endsWith("only docs")).toBe(true)
+    expect(client.requests.filter((r) => r.name === "tabs.apply")).toHaveLength(1)
   })
 
   it("refuses a live engine tab: TAB_ALIVE, nothing rewritten", async () => {

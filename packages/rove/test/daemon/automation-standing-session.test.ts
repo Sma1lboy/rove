@@ -50,6 +50,7 @@ function harness(
     tasks?: Record<string, DaemonTask>
     deliver?: DispatchDeps["runtime"]["deliverPromptToLiveEngineDetailed"]
     startOk?: boolean
+    atMenu?: true
     resumed?: boolean
   } = {},
 ) {
@@ -74,6 +75,7 @@ function harness(
       },
       startTaskSessionWithPrompt: async (_l: DaemonRpcClient, taskId: string, prompt: string, options?: object) => {
         spawned.push({ taskId, prompt, ...(options && Object.keys(options).length > 0 ? { options } : {}) })
+        if (args.atMenu) return { started: false, atMenu: args.atMenu, error: MENU }
         return { started: args.startOk !== false, ...(args.resumed ? { resumed: true } : {}) }
       },
       deliverPromptToLiveEngineDetailed:
@@ -268,4 +270,33 @@ describe("projectless routine firing", () => {
     expect(outcome.status).toBe("revived")
     expect(spawned).toHaveLength(1)
   })
+})
+
+const MENU = 'not sent: tab-1 is showing a menu with "Update now" highlighted'
+
+it("a standing session at a menu the engine never reported needs attention, names the option and keeps its session", async () => {
+  const { created, spawned, deps } = harness({
+    tasks: { "task-1": task() },
+    deliver: async () => ({ outcome: "awaiting-permission", error: MENU }),
+  })
+  const outcome = await dispatchAutomation(deps, automation({ sessionTaskId: "task-1" }))
+  expect(outcome).toMatchObject({ status: "dispatch_failed", taskId: "task-1", error: MENU })
+  expect(outcome.blocked).toEqual({ run: false, reason: "awaiting-permission" })
+  expect([created, spawned]).toEqual([[], []])
+})
+
+it("a question the engine did report is still a quiet skip", async () => {
+  const { deps } = harness({
+    tasks: { "task-1": task() },
+    deliver: async () => ({ outcome: "awaiting-permission" }),
+  })
+  expect(await dispatchAutomation(deps, automation({ sessionTaskId: "task-1" }))).toMatchObject({
+    status: "skipped_blocked",
+    error: "awaiting-permission",
+  })
+})
+
+it("a run whose new engine opens at a menu needs attention and names the option", async () => {
+  const { deps } = harness({ atMenu: true })
+  expect(await dispatchAutomation(deps, automation())).toMatchObject({ status: "dispatch_failed", error: MENU })
 })

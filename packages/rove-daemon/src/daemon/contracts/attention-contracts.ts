@@ -22,6 +22,7 @@ export interface TurnInterruption {
   readonly startedAt: number
   readonly stoppedAt: number
   readonly resumingAt?: number
+  readonly needs?: string
 }
 
 export interface EngineActivityDetail {

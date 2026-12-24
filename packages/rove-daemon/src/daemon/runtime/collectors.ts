@@ -399,6 +399,7 @@ function startAutomationAndPrCollectors(
       automations?.mods,
       automations?.runnability,
       automations?.deliveryDeps.deliveries.claims,
+      inbox,
     ),
     automations
       ? startScheduledStartRunner(

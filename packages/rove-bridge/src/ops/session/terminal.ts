@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { savedTabEngine } from "@sma1lboy/rove-api/cli/api/tabs/tab-respawn.ts"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
@@ -33,11 +34,15 @@ import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { type SerializedTask, mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  AT_MENU,
+  type SerializedTask,
+  mayHaveLanded,
+  refusedAtMenu,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { SEND_UNKNOWN, type SentNote, claimSend, noteSend } from "@sma1lboy/rove-daemon/daemon/infra/sent-once.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
-import { BridgeError, optBool, optInt, optStr, str } from "../../transport/protocol.ts"
-import { sessionHome } from "../api.ts"
+import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
 import {
   absPath,
   codeWorktree,
@@ -53,6 +58,7 @@ import {
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"
 import { promptOn, remoteRepoRef, taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
+import { QUEUE_OPS } from "./queue-ops.ts"
 
 const MAX_ATTEMPTS = 5
 
@@ -241,18 +247,21 @@ async function sendDirect(a: Args, prompt: string, bot: boolean, { api, streams 
   }
   const stream = `${id}::${tab}`
   const terminal = streams?.get(stream)
-  if (!terminal || bot || live || a.queue || a.followUp || typeof a.terminalEngine !== "string") return null
+  const task = api.localTask?.(id)
+  if (!terminal || !task || bot || live || a.queue || a.followUp || typeof a.terminalEngine !== "string") return null
   if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
   const engine = text(a, "terminalEngine", 128)
   began()
   const askDocs = (name: "doc.notice", payload: Record<string, unknown>) => api.rpc(name, payload)
   const news = await takeDocNote(askDocs, { taskId: id, tabId: tab, engine }, prompt)
+  const said = news?.text ? `${news.text}\n\n${prompt}` : prompt
   let sent: boolean
   try {
-    sent = await terminal.submit(stream, news?.text ? `${news.text}\n\n${prompt}` : prompt, engine)
+    sent = await terminal.submit(stream, said, engine, savedTabEngine(task, tab))
   } catch (err) {
     if (mayHaveLanded(err)) throw err
     await giveBackDocNote(askDocs, news)
+    if (refusedAtMenu(err)) throw new BridgeError(AT_MENU, (err as Error).message)
     return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
   }
   if (!sent) await giveBackDocNote(askDocs, news)
@@ -394,11 +403,6 @@ async function runTabRequestPR(deps: TerminalOpDeps, a: Args, api: BridgeApi) {
   return {}
 }
 
-async function heldHome(a: Args, api: BridgeApi): Promise<string | undefined> {
-  if (a.taskId === undefined && api.anyMachine?.() === false) return undefined
-  return await sessionHome(api, taskId(a))
-}
-
 export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
   return {
     "tab.states": {
@@ -447,52 +451,7 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         "An attached terminal composer with bracketed paste ready writes directly to its stream. Otherwise refreshBotFiles (a bot's AGENTS.md and skills, rewritten when this Rove's differ) + rove api send --plain [--queue] (a message typed in the page's composer, pasted and submitted by the engine's own composer; with `queue`, held for a busy tab until its turn ends). A bot followUp uses its once key to wait in the headless host for the next turn. A headless tab showing a question or approval card, whose host keeps cards (defersCards), takes the message through sendHeadlessControl instead: a question takes the message as its answer and closes, an approval stays open as an Inbox decision, and the agent reads the message now, queued or not; an older host gets the held send. With `ask` (the id of the question the page showed, empty for none) a headless tab showing another question refuses with QUESTION_CHANGED; without it the message goes to whatever is open. `aside` marks a message that is not an answer (a card button, review notes, an Inbox reply): it is never refused, and an open question stays in the Inbox",
       run: (a, ctx) => runTabSend(a, ctx),
     },
-    "queue.list": {
-      kind: "read",
-      destructive: false,
-      wraps: "rove api queue-list --task-id (prompts held for a busy tab, oldest first)",
-      run: (a, { api }) => api.verb("queue-list", [flag("task-id", taskId(a))]),
-    },
-    "queue.edit": {
-      kind: "write",
-      destructive: false,
-      wraps: "rove api queue-edit --id --prompt (rewrite a held prompt in place)",
-      async run(a, { api }) {
-        const id = str(a, "id")
-        if (!/^q-\d+$/.test(id)) throw new BridgeError("BAD_ARGS", "id must look like q-N")
-        return await api.verb(
-          "queue-edit",
-          [flag("id", id), flag("prompt", str(a, "text"))],
-          await sessionHome(api, taskId(a)),
-        )
-      },
-    },
-    "queue.cancel": {
-      kind: "write",
-      destructive: false,
-      wraps:
-        "rove api queue-cancel --id (take back a held prompt before it is pasted). With `followUp`, `id` is a bot follow-up's once key and it is taken out of its stopped host's file",
-      async run(a, { api }) {
-        if (a.followUp === true) {
-          const [task, tab] = [taskId(a), tabId(a)]
-          const live = readHeadlessLive(headlessLivePath(task, tab))
-          return { cancelled: !live && takeFollowUp(followUpsPath(task, tab), text(a, "id", 200)) }
-        }
-        const id = str(a, "id")
-        if (!/^q-\d+$/.test(id)) throw new BridgeError("BAD_ARGS", "id must look like q-N")
-        return await api.verb("queue-cancel", [flag("id", id)], await heldHome(a, api))
-      },
-    },
-    "queue.send": {
-      kind: "write",
-      destructive: false,
-      wraps: "rove api queue-send --id (send a held prompt whose session has gone quiet without ending its turn)",
-      async run(a, { api }) {
-        const id = str(a, "id")
-        if (!/^q-\d+$/.test(id)) throw new BridgeError("BAD_ARGS", "id must look like q-N")
-        return await api.verb("queue-send", [flag("id", id)], await heldHome(a, api))
-      },
-    },
+    ...QUEUE_OPS,
     ...attachmentOps(deps),
   }
 }

@@ -1,4 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { AT_MENU } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 import { ApiError } from "../verbs/types.ts"
 import type { ActivityView } from "./activity-view.ts"
@@ -49,14 +50,15 @@ export async function tabsAwaitingChoice(
   return check.waiting
 }
 
-export function awaitingChoiceError(taskId: string, tabs: readonly string[]): ApiError {
+export function awaitingChoiceError(taskId: string, tabs: readonly string[], option?: string): ApiError {
   const where = tabs.length > 0 ? ` (${tabs.join(", ")})` : ""
   return new ApiError(
-    `not sent: task ${taskId}${where} is showing an approval or question menu (or came to rest straight from one); a paste would land in it and Enter would confirm the highlighted option`,
-    "AWAITING_PERMISSION",
+    `not sent: task ${taskId}${where} is showing an approval or question menu (or came to rest straight from one); a paste would land in it and Enter would confirm the highlighted option${option ? `, "${option}"` : ""}`,
+    AT_MENU,
     {
       taskId,
       ...(tabs.length > 0 ? { tabIds: tabs } : {}),
+      ...(option ? { needs: option } : {}),
       hint: "answer the menu with keys in the task's terminal (the TUI, or the web page's keys), then send again; read the menu with read-output --source terminal",
       nextCommandArgs: ["api", "read-output", "--task-id", taskId, "--source", "terminal"],
     },

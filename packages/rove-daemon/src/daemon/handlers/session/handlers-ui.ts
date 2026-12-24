@@ -97,7 +97,12 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
           clients: ctx.daemon.clientCount(),
         }
       }
-      return { ok: true, delivered: false, reason: "broadcast", clients: ctx.daemon.clientCount() }
+      return {
+        ok: true,
+        delivered: false,
+        reason: broadcast ? "broadcast" : outcome.outcome,
+        clients: ctx.daemon.clientCount(),
+      }
     },
   },
   {

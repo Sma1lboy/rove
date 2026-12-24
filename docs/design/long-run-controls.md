@@ -491,6 +491,8 @@ All five are implemented in this stack, in this order.
   an Inbox row (gate, `report_missing`, the engine's own `rate_limited` and
   `permission_needed` episodes), but a dead or errored bound tab has none, so a
   muted skip would delete the earlier `routine_failed` alarm and hide it.
+  A menu found on screen at the moment of writing is the same case, because
+  login, trust and update menus are never reported and have no Inbox row.
   The run keeps `blocked`; `automationRunNeedsAttention` is unchanged and
   stays false for `skipped_blocked`.
 - **Fresh-task routine targets check only a cached quota snapshot.** The

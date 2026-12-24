@@ -246,6 +246,7 @@ export interface AttentionRow {
     readonly startedAt: number
     readonly stoppedAt: number
     readonly resumingAt?: number
+    readonly needs?: string
   }
 }
 

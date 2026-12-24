@@ -85,6 +85,11 @@ function blockedOutcome(
   return { status, ...where, blocked: verdict, error }
 }
 
+const atMenuOutcome = (where: { taskId: string; tabId?: string }, error?: string): DispatchOutcome => ({
+  ...(blockedOutcome({ run: false, reason: "awaiting-permission" }, where) as DispatchOutcome),
+  ...(error ? { status: "dispatch_failed", error } : {}),
+})
+
 async function createRunTask(deps: DispatchDeps, automation: Automation): Promise<DaemonTask> {
   const routine = { routine: { automationId: automation.id } }
   if (!automation.repo) {
@@ -132,7 +137,8 @@ async function spawnWithPrompt(
       ...(resumedPrompt === undefined ? {} : { resumedPrompt }),
       ...(options.envPolicy ? { envPolicy: options.envPolicy } : {}),
     })
-    .catch((error: unknown) => ({ started: false, error: String(error), resumed: false }))
+    .catch((error: unknown) => ({ started: false, error: String(error), resumed: false, atMenu: undefined }))
+  if (outcome.atMenu) return atMenuOutcome({ taskId }, outcome.error)
   if (!outcome.started) {
     return { status: "dispatch_failed", taskId, error: outcome.error ?? "engine session did not start" }
   }
@@ -280,6 +286,7 @@ async function dispatchStandingTask(
     owed.prompt,
   )
   if (result.outcome === "wrong-engine") return await rebuild()
+  if (result.outcome === "awaiting-permission") return atMenuOutcome({ taskId: task.id }, result.error)
   if (result.outcome === "delivered") {
     await owed.commit()
     return await liveDeliveryOutcome(deps, automation, task.id, result)
@@ -312,6 +319,8 @@ async function liveDeliveryOutcome(
   result: Awaited<ReturnType<DispatchRuntime["deliverPromptToLiveEngineTabDetailed"]>>,
 ): Promise<DispatchOutcome> {
   switch (result.outcome) {
+    case "awaiting-permission":
+      return atMenuOutcome({ taskId, tabId: automation.target?.tabId }, result.error)
     case "delivered":
       return { status: "dispatched", taskId, tabId: result.tabId }
     default:
