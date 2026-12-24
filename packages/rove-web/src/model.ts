@@ -9,6 +9,7 @@ import { type TasksEdit, needsWorktree, provisioned, taskEdit } from "./lib/opti
 import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
 import { fetchInstalledMods, installedMods } from "./mods/installed-mods.ts"
+import { requestRows } from "./relay/rows.ts"
 import { ArchivedSync } from "./shell/boot/archived-rows.ts"
 import {
   type StoredSelection,
@@ -149,8 +150,7 @@ export class AppModel {
   }
 
   private resync(): Promise<void> {
-    this.syncing ??= this.client
-      .request<TasksPayload>("tasks.subscribe", { patches: true, archived: "later" })
+    this.syncing ??= requestRows<TasksPayload>(this.client, "tasks.subscribe", { patches: true, archived: "later" })
       .then((payload) => this.archived.snapshot(payload, this.selection.get().taskId, this.tasks.get()))
       .catch(() => {})
       .finally(() => {
@@ -313,7 +313,7 @@ export class AppModel {
     if (this.served) this.acceptTasks(this.served, true)
     try {
       const result = await request()
-      if (this.edits.has(edit)) this.edits.set(edit, true)
+      void Promise.resolve(this.syncing).then(() => this.edits.has(edit) && this.edits.set(edit, true))
       return result
     } catch (err) {
       this.edits.delete(edit)
