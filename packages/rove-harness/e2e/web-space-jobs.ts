@@ -1,4 +1,4 @@
-import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
+import { appendFileSync, chmodSync, existsSync, readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import type { BrowserContext } from "@playwright/test"
 import { JOB, jobManifest, jobPage, promptOf } from "./spaces/jobs.ts"
@@ -6,19 +6,17 @@ import { type Look, type Person, context, noteOf, openAsGuest, openAsOwner, open
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { type Home, api } from "./tour/seed.ts"
 
-function started(home: Home): string[] {
-  const dir = join(home.home, ".claude", "projects")
-  let files: string[] = []
-  try {
-    files = readdirSync(dir, { recursive: true, encoding: "utf8" }).filter((path) => path.endsWith(".jsonl"))
-  } catch {}
-  return files
-    .flatMap((path) => readFileSync(join(dir, path), "utf8").trim().split("\n"))
-    .map((line) => JSON.parse(line) as { type: string; message: { content: unknown } })
-    .filter((one) => one.type === "user")
-    .map((one) => JSON.stringify(one.message.content))
+const logOf = (home: Home) => join(home.root, "prompts.log")
+const started = (home: Home) => (existsSync(logOf(home)) ? readFileSync(logOf(home), "utf8") : "")
+const timesStarted = (home: Home, version: string) => started(home).split(promptOf(version)).length - 1
+
+function useRecordingEngine(home: Home) {
+  const engine = join(home.home, "stand-in-claude")
+  writeFileSync(engine, `#!/bin/bash\nprintf '%s\\n' "$@" >> "${logOf(home)}"\nexec tee -a "${logOf(home)}"\n`)
+  chmodSync(engine, 0o755)
+  const state = join(home.home, ".config", "rove", "state.json")
+  writeFileSync(state, JSON.stringify({ ...JSON.parse(readFileSync(state, "utf8")), "engineCommand.claude": engine }))
 }
-const timesStarted = (home: Home, version: string) => started(home).filter((text) => text.includes(promptOf(version))).length
 
 const runsOf = ({ board }: Person) => board.locator("#runs li").allInnerTexts()
 
@@ -91,4 +89,4 @@ await walk(async (at, url) => {
   await step(`${engine}, owner on a phone`, (opened) =>
     round(`${engine}, owner on a phone`, at, url, "Second board", { owner: phone, guest: desktop }, opened),
   )
-})
+}, useRecordingEngine)
