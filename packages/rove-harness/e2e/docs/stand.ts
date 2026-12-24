@@ -97,8 +97,14 @@ export async function toFiles(page: Page): Promise<void> {
   const files = page.getByLabel("Search text in files").filter({ visible: true }).first()
   const shown = (name: string) => page.getByRole("menuitemradio", { name, exact: true }).filter({ visible: true }).first()
   const more = page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first()
-  await files.or(more).first().waitFor()
+  const view = page.locator("[data-nav='view']").filter({ visible: true }).first()
+  await files.or(more).or(view).first().waitFor()
   if (await until(() => files.isVisible(), 1500)) return
+  if (await view.isVisible()) {
+    await view.click()
+    await page.locator("dialog[open]").getByText("Files", { exact: true }).filter({ visible: true }).click()
+    return files.waitFor()
+  }
   await more.click()
   if (!(await until(() => shown("Files").isVisible(), 1500))) await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
   await shown("Files").click()
