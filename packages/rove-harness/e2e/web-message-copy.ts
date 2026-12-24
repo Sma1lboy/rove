@@ -67,12 +67,12 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       .catch(() => {})
     await page.screenshot({ path: `${shots}/${name}.png` })
   }
-  const go = async (opts: BrowserContextOptions) => {
+  const go = async (opts: BrowserContextOptions, query = "bots&rich") => {
     const context = await browser.newContext(opts)
     await context.addInitScript(stubClipboard)
     const page = await context.newPage()
     page.setDefaultTimeout(STEP_MS)
-    await page.goto(`${origin}/demo.html?bots&rich`)
+    await page.goto(`${origin}/demo.html?${query}`)
     return { context, page }
   }
 
@@ -247,6 +247,54 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
     }
     await context.close()
   }
+
+  for (const phone of [false, true])
+    for (const [chat, query, row, act] of [
+      ["Alfred", "bots&rich", '[data-tp-part="transcript"] [data-tp-part="entry"]:has([data-tp-part="entry-copy"])', '[data-tp-part="entry-copy"]'],
+      ["Launch archive", "bots&archive", "[data-group-chat] [data-msg]", '[data-msg-action="copy"]'],
+    ] as const) {
+      const fail = (text: string) => failures.push(`the end of ${chat} on ${phone ? "a phone" : "desktop"}: ${text}`)
+      const { context, page } = await go(
+        phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } },
+        query,
+      )
+      try {
+        await page.getByRole("button", { name: chat }).filter({ visible: true }).first().click()
+        const last = page.locator(row).last()
+        await last.waitFor()
+        await last.evaluate((el) => {
+          let list = el.parentElement as HTMLElement
+          while (!/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement as HTMLElement
+          Reflect.set(window, "__list", list)
+          list.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }))
+          list.scrollTop -= 1200
+        })
+        const latest = page.getByRole("button", { name: "Latest", exact: true }).filter({ visible: true })
+        await latest.waitFor()
+        await shot(page, `end-${chat === "Alfred" ? "bot" : "group"}-${phone ? 390 : 1440}`)
+        const seen = await last.evaluate(async (el) => {
+          const list = Reflect.get(window, "__list") as HTMLElement
+          list.scrollTop = list.scrollHeight
+          const ys = [el.getBoundingClientRect().y]
+          const began = performance.now()
+          while (performance.now() - began < 500) {
+            await new Promise(requestAnimationFrame)
+            ys.push(el.getBoundingClientRect().y)
+          }
+          return { moved: Math.max(...ys) - Math.min(...ys), left: list.scrollHeight - list.clientHeight - list.scrollTop }
+        })
+        if (seen.moved >= 0.5) fail(`the last message moved ${seen.moved.toFixed(1)}px after the chat reached its end`)
+        if (seen.left > 1) fail(`the chat rests ${seen.left}px above its end`)
+        if (await latest.count()) fail("the button to the latest message is still there")
+        if (phone) await last.tap({ position: { x: 20, y: 8 } })
+        else await last.hover()
+        await last.locator(act).last().click()
+        if ((await copied(page)).length !== 1) fail("Copy copied nothing")
+      } catch (err) {
+        fail(String(err).split("\n")[0] ?? "failed")
+      }
+      await context.close()
+    }
   return failures
 }
 
