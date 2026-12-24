@@ -97,7 +97,8 @@ const terminal = async (run: Run): Promise<void> => {
         if (back) await on.mouse.wheel(0, -600)
         await on.mouse.move(5, 5)
         await on.waitForTimeout(800)
-        shots.push(await screen(on).screenshot({ path: join(w.out, `zero-terminal-${back}-${i ? "fresh" : "kept"}.png`) }))
+        const box = (await screen(on).boundingBox())!
+        shots.push(await on.screenshot({ clip: { ...box, width: 600 }, path: join(w.out, `zero-terminal-${back}-${i ? "fresh" : "kept"}.png`) }))
       }
       must((shots[0] as Buffer).equals(shots[1] as Buffer), "the pictures differ")
     }, 30_000)

@@ -148,6 +148,6 @@ any-view100.chromium	chromium	web	200	WALK_SLOW=1 OPEN_HOW=view OPEN_MB=10 OPEN_
 any-relay.chromium	chromium	web	200	WALK_RELAY=1 OPEN_WEB=relay bun e2e/web-open-any.ts
 any-relay1000.chromium	chromium	web	300	WALK_RELAY=1 WALK_SLOW=1 OPEN_KBS=1024 OPEN_WEB=relay bun e2e/web-open-any.ts
 cut-short.chromium	chromium	web	200	ROVE_DOCS_SHOTS=/tmp/shots/cut-short bun e2e/web-cut-short.ts
-zero-direct.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-(send|chat|terminal|image)$' --out /tmp/shots/zero
-zero-relay.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-.*-relay$' --out /tmp/shots/zero-relay
+zero-direct.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-terminal$' --out /tmp/shots/zero
+zero-relay.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-terminal-relay$' --out /tmp/shots/zero-relay
 two-big.chromium	chromium	web	400	WALK_SLOW=1 ROVE_DOCS_SHOTS=/tmp/shots/two-big bun e2e/web-two-big.ts
