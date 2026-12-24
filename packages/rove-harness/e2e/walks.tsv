@@ -37,6 +37,8 @@ file-edges.chromium	chromium	web	300	bun e2e/web-file-edges.ts
 file-edges.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts
 large-open.chromium	chromium	web	60	bun e2e/web-file-edges.ts large-open
 large-open.webkit	webkit	web webkit	100	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts large-open
+long-drafts.chromium	chromium	web	150	bun e2e/web-file-edges.ts "long text"
+long-drafts.webkit	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
 language.chromium	chromium	web	66	bun e2e/web-language.ts
 language.webkit	webkit	web webkit	69	ROVE_WALK_BROWSER=webkit bun e2e/web-language.ts
 late-terminal.chromium	chromium	web		bun e2e/web-late-terminal.ts

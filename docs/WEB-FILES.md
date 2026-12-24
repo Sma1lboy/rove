@@ -51,7 +51,7 @@ Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is c
 - Undo still works after you switch to **View** and back or open another file, until the page is reloaded. It takes back your own edits only, not what an agent changed in the meantime.
 - Select lines and press **Quote** to put them in the message box with the file's path and line numbers.
 - If you close the file before its text could be saved (no connection, or the file changed on disk), a notice says so. Open the file for editing again in the same browser to get the text back.
-- Text that is not saved yet is also kept in the browser while you type, not only when you pause. If the page crashes, open the file for editing again: at most about the last second of typing is missing, or two seconds in a text over a million characters. Letters an input method has not committed are not kept. If the file is still as it was when you started typing, the text is saved by itself; if it changed, nothing is written and the bar below asks.
+- Text that is not saved yet is also kept in the browser while you type, not only when you pause. If the page crashes, open the file for editing again: at most about the last second of typing is missing, or two seconds in a text over a million characters. In a text of several million characters it is up to 3.5 seconds. Letters an input method has not committed are not kept. If the file is still as it was when you started typing, the text is saved by itself; if it changed, nothing is written and the bar below asks.
 - When an agent changes the file while you have unsaved text, nothing is overwritten: a bar offers **Compare**, **Reload from disk**, **Overwrite** and **Keep my edits**, as for [project docs](WEB-DOCS.md#let-an-agent-edit-it).
 - If another program saves twice in the same instant as you, the second text stays in the file and the first goes to a copy next to it, such as `notes.rove-1a2b3c4d.md`. The bar names it.
 - A read-only file of yours is saved like any other and stays read-only; a notice says so once. If your account may not write a file, the reason is shown and your text stays.
@@ -59,7 +59,9 @@ Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is c
 - A file outside the session can be edited too, if your account on that computer may write it.
 - Over the relay, only common languages are coloured, to keep the page small to download. Other files are edited as plain text.
 - A file that is not UTF-8 asks for its encoding first (GBK, Big5, Shift JIS, EUC-KR, Windows-1252 or UTF-16) and is saved in it. It opens only when a save would leave the text you did not touch byte for byte the same. If you type a character the encoding lacks, nothing is written and the line at the top names it.
-- A text over 4 MB is saved three seconds after you stop typing. One over 5 million characters does not fit in the browser's own storage, so the line at the top says **Not stored yet** until it is saved.
+- A text over 4 MB is saved three seconds after you stop typing. If the browser has no room left for unsaved text, the line at the top says **Not stored yet** until it is saved or there is room. Safari on an iPhone does not ask before it reloads a page, so copy the text first. Safari may also close a page without asking while the page is busy.
+- If you close the page within a few seconds of typing in a text over a million characters, the browser asks first. If you leave anyway, the last few seconds of typing in a very large file can be missing.
+- Unsaved text of a large file that nobody opens again is removed from the browser after 30 days.
 - A file over 1 million characters that keeps changing, such as a log, is read again every few seconds to once a minute: the larger the file or the slower the connection, the longer the wait.
 - Files over 50 MB and files of an `ssh://` project cannot be edited here. On another computer with an older Rove the limit is 4 MB, in UTF-8.
 

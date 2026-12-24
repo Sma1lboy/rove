@@ -7,7 +7,7 @@ import { currentComputer } from "../machines/computers.ts"
 import { createStore, useStore } from "../store.ts"
 import { dismissToastsAbout, toast } from "../ui.ts"
 import { type Sent, isSent } from "./sent-text.ts"
-import { DRAFTS, type Drafts, type Held } from "./text-drafts.ts"
+import { DRAFTS, type Drafts, type Held, type LoadNote } from "./text-drafts.ts"
 
 export interface TextSource {
   readonly key: string
@@ -69,7 +69,7 @@ export function moveDraft(from: string, to: string): void {
 export async function savedFirst(key: string): Promise<TextState | "draft" | null> {
   const slot = slotOf(key)
   const open = [...OPEN].filter((doc) => doc.slot === slot)
-  const states = await Promise.all(open.map((doc) => doc.settle()))
+  const [states] = await Promise.all([Promise.all(open.map((doc) => doc.settle())), DRAFTS.look()])
   const left = states.find(unsaved)
   if (left) return left
   return !states.some(({ phase }) => phase === "ready") && DRAFTS.has(slot) ? "draft" : null
@@ -113,6 +113,7 @@ export class TextDoc {
     private readonly drafts: Drafts = DRAFTS,
     private readonly onLeft?: () => void,
     private readonly onLocked?: () => void,
+    private readonly onDraft?: (note: LoadNote) => void,
   ) {
     this.slot = slotOf(source.key)
   }
@@ -193,11 +194,15 @@ export class TextDoc {
     const epoch = this.epoch
     const known = s.phase === "ready" ? revOf(s.conflict ? s.conflict.disk : s.disk) : null
     const asked = Date.now()
+    const drafts = s.phase === "ready" ? undefined : this.drafts.load(this.slot)
     try {
       const got = await this.source.read(known ?? undefined)
       if (got !== "unchanged" && s.phase === "ready")
         this.restUntil = Date.now() + restAfter(got?.text.length ?? 0, Date.now() - asked)
-      if (epoch === this.epoch && got !== "unchanged") this.arrive(this.unmarked(got))
+      const note = drafts && (await drafts)
+      if (epoch !== this.epoch || got === "unchanged") return
+      this.arrive(this.unmarked(got))
+      if (note) this.onDraft?.(note)
     } catch (err) {
       if (epoch === this.epoch && this.state.get().phase !== "ready")
         this.put({ phase: "failed", error: requestErrorText(err) })
@@ -355,10 +360,21 @@ export class TextDoc {
   async save(): Promise<void> {
     const s = this.state.get()
     if (this.movedTo !== null || s.conflict || s.held === true || s.disk?.readOnly || !this.pending(s)) return
-    if (s.held === "restored" && !this.drafts.untouched(this.slot)) {
+    if (s.held === "restored") {
+      const may = await this.drafts.mayRestore(this.slot)
+      if (this.state.get() !== s) return this.save()
+      if (may !== "yes") return this.ask(may)
+    }
+    await this.write(revOf(s.disk))
+  }
+
+  private async ask(why: "touched" | "unmarked"): Promise<void> {
+    const { disk } = this.state.get()
+    if (why === "unmarked") this.put({ held: true, disk: { text: "", rev: "" }, conflict: { disk } })
+    else {
       this.put({ held: true })
       await this.refresh()
-    } else await this.write(revOf(s.disk))
+    }
   }
 
   async settle(): Promise<TextState> {
@@ -452,6 +468,8 @@ export function useTextDoc(source: TextSource, shown: boolean): { doc: TextDoc; 
         DRAFTS,
         () => toast(t("editor.left", { name: source.name }), "error", undefined, undefined, source.key),
         () => toast(t("editor.locked", { name: source.name })),
+        (note) =>
+          toast(t(note === "older" ? "editor.draftOlder" : "editor.draftUnread", { name: source.name }), "error"),
       ),
     [source],
   )
