@@ -65,7 +65,9 @@ mermaid.webkit	webkit	site web webkit			bun e2e/web-mermaid.ts webkit
 media.chromium	chromium	site web			bun e2e/web-media.ts
 media.webkit	webkit	site web webkit			bun e2e/web-media.ts webkit
 artifact-sandbox.chromium	chromium	web			bun e2e/artifact-sandbox.ts
+artifact-sandbox-old.chromium	chromium	web			bun e2e/artifact-sandbox.ts no-trusted-types
 artifact-sandbox.webkit	webkit	web webkit			bun e2e/artifact-sandbox.ts webkit
+artifact-sandbox-old.webkit	webkit	web webkit			bun e2e/artifact-sandbox.ts webkit no-trusted-types
 widget-sandbox.chromium	chromium	web			bun e2e/widget-sandbox.ts
 widget-sandbox.webkit	webkit	web webkit			bun e2e/widget-sandbox.ts webkit
 data-files.chromium	chromium	web			bun e2e/web-data-files.ts --engine chromium --out /tmp/shots/data-files
