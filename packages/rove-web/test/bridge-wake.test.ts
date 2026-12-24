@@ -121,8 +121,19 @@ describe("a socket that dies without closing while the page stays open", () => {
     advance(30_000)
     advance(100_000)
     expect(client.conn.get().state).toBe("open")
-    advance(15_000)
+    advance(30_000)
     expect(client.conn.get().state).toBe("retrying")
+  })
+
+  test("10 MB on a 100 KB/s line is waited for", async () => {
+    const client = await connected()
+    client.request("diff.file").catch(() => {})
+    const { id } = FakeSocket.all[0].sent.find((s) => s.op === "diff.file") as unknown as { id: number }
+    FakeSocket.all[0].onmessage?.({
+      data: JSON.stringify({ event: "answer.coming", data: { id, bytes: 10 * 1024 * 1024 } }),
+    })
+    advance(105_000)
+    expect(client.conn.get().state).toBe("open")
   })
 
   test("however large the answer is said to be, a dead line is noticed within about two minutes", async () => {

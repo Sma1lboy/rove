@@ -81,7 +81,7 @@ const SEND_ON_RECONNECT = new Set([
   "attachment.part",
 ])
 const SLOW_UPLINK_BYTES_PER_MS = 32
-const SLOW_DOWNLINK_BYTES_PER_MS = 512
+const SLOW_DOWNLINK_BYTES_PER_MS = 100
 const COMING_MOST_MS = 120_000
 const CUT_SHORT_MOST = 3
 const COALESCED_OPS = new Set([
