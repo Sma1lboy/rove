@@ -1,0 +1,57 @@
+name: Restored draft walks
+on:
+  push:
+    branches: [ci/restored-draft]
+permissions:
+  contents: read
+jobs:
+  walk:
+    name: ${{ matrix.browser }} ${{ matrix.code }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        browser: [chromium, webkit]
+        code: [fixed]
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false, fetch-depth: 0, filter: "blob:none" }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - name: Install and build
+        run: |
+          git submodule update --init --depth 1 vendor/opentui
+          bun install --frozen-lockfile || bun install --frozen-lockfile || bun install --frozen-lockfile
+          bun --filter @sma1lboy/rove-mod-sdk build
+          cd packages/rove-web && bun run build
+      - name: Install the browser
+        working-directory: packages/rove-harness
+        run: |
+          again() { for i in 1 2 3; do timeout -k 5 150 "$@" && return 0; echo "try $i failed: $*"; sudo pkill -9 apt-get; sudo dpkg --configure -a; done; return 1; }
+          again sudo apt-get update -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=15
+          again sudo apt-get install -y -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=15 fonts-noto-cjk
+          again bunx playwright install ${{ matrix.browser }}
+          again bunx playwright install-deps ${{ matrix.browser }}
+      - name: Type for 12 seconds, end the page, open it again
+        working-directory: packages/rove-harness
+        env:
+          ROVE_WALK_BROWSER: ${{ matrix.browser }}
+          ROVE_DOCS_SHOTS: ${{ runner.temp }}/shots
+          WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1"
+        run: |
+          for walk in file-agent file formatted file-phone input-method; do timeout -k 5 240 bun run e2e:typing-crash $walk || echo "WALK FAILED $walk"; done | tee /tmp/walk.txt
+          ! grep -qE "^✗|WALK FAILED" /tmp/walk.txt
+      - name: Files and documents that close, reload and conflict
+        if: always()
+        working-directory: packages/rove-harness
+        env:
+          ROVE_WALK_BROWSER: ${{ matrix.browser }}
+          WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1"
+        run: |
+          for walk in e2e:file-edges e2e:docs; do timeout -k 5 600 bun run $walk || echo "WALK FAILED $walk"; done | tee /tmp/walk2.txt
+          ! grep -qE "^✗|WALK FAILED" /tmp/walk2.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "shots-${{ matrix.browser }}-${{ matrix.code }}", path: "${{ runner.temp }}/shots", retention-days: 7 }
