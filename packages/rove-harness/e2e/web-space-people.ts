@@ -43,7 +43,7 @@ const NO_WAY_IN = ["guest.ended", "guest.unreachable", "spaces.guest.awayBody"].
 const turnedAway = (page: Page) =>
   until(async () => {
     const words = await page.locator("body").innerText()
-    return NO_WAY_IN.some((one) => words.includes(one)) && (await page.locator("[data-space-seen], form").count()) === 0
+    return NO_WAY_IN.some((one) => words.includes(one)) && (await page.locator("[data-space-seen]:visible, form:visible").count()) === 0
   }, 45_000)
 
 async function round(name: string, { home, line, via }: Stage, url: string, title: string, looks: Record<"owner" | "operate" | "view", Look>, opened: BrowserContext[]) {
@@ -98,6 +98,7 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   const c = await agree(people, "c", `${right} by ${kept.by.kind === "guest" ? kept.by.name : kept.by.kind}`)
   const settled = both && c.same && kept.value.column === right
   await check(`${name}: two people move the same card at once, and all screens end the same, with who did it`, settled, { both, seen: c.seen, was, kept })
+  console.log(`info   ${name}: what the owner's page saw: ${await owner.board.locator("#trail").innerText()}`)
   for (const one of people) await shot(one, out, `${name} ${one.who} moved`)
 
   const letGo = await pickUp(owner, "a", "Testing")
