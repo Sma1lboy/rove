@@ -6,8 +6,6 @@ import { forgetPairingCaches } from "./relay-cache.ts"
 
 const STORAGE_KEY = "rove.bridge.token"
 const OPEN_AUTH_KEY = "rove.bridge.openAuth"
-export const GUEST_TOKEN_PREFIX = "guest-"
-export const SPACE_TOKEN_PREFIX = "space-"
 
 if (typeof window !== "undefined") {
   try {

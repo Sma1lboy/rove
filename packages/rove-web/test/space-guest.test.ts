@@ -59,7 +59,7 @@ beforeEach(() => {
 afterEach(() => Object.assign(globalThis, Object.fromEntries(before)))
 
 const joins = (ws: Socket) => ws.ops().filter((op) => op === "space.join").length
-const hello = { protocol: 1, name: "Mac", space: { space: SPACE, role: "operate" } }
+const hello = { protocol: 1, name: "", space: { space: SPACE, role: "operate" } }
 const me = { id: "l1#1", name: "Ann", role: "operate" }
 const opened = { me, info: INFO, data: { rev: 0, changes: [] }, sessions: [{ id: "t1" }], runs: [], jobs: [] }
 
@@ -188,12 +188,16 @@ test("someone who only looks goes in even when the link has no entries left", as
   expect([ran, client.fullUntil.get()]).toEqual([1, null])
 })
 
+const openedLink = (code: string) => kept.set("rove.relay", JSON.stringify({ server: "https://relay.example", code }))
+
 test("each link keeps its own number", async () => {
+  openedLink("board")
   const board = await connect()
   board.client.enter("Ann")
   await Bun.sleep(2)
   await board.ws.answer("space.join", { me, ticket: "1.board" })
-  const other = await connect(undefined, { ...hello, space: { space: "local.notes/notes", role: "operate" } })
+  openedLink("notes")
+  const other = await connect()
   other.client.enter("Ann")
   await Bun.sleep(2)
   expect(other.ws.sent.at(-1)?.args).toEqual({ name: "Ann" })

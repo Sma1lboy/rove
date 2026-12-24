@@ -171,7 +171,7 @@ describe("what a guest of a space sees", () => {
     expect(JSON.stringify(bo.pushed)).not.toMatch(/Secret|\/Users/)
     await bo.request("space.close")
     await ann.request("space.write", put("a", "later"))
-    await bo.request("hello")
+    expect((await bo.request("hello")).result).toMatchObject({ name: "", space: { space: SPACE, role: "operate" } })
     expect(bo.pushed).toHaveLength(4)
     expect(idle.pushed).toEqual([])
   })

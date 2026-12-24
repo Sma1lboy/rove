@@ -33,7 +33,7 @@ export const en = {
       failed: "Couldn't change the link: {error}",
     },
     guest: {
-      welcome: "{name} shares a space with you",
+      welcome: "Someone shares a space with you",
       mayView: "You can look at it.",
       mayOperate: "You can look at it and change it. Your name appears next to what you do.",
       enter: "Enter",
@@ -79,7 +79,7 @@ export const zh: typeof en = {
       failed: "链接没改成：{error}",
     },
     guest: {
-      welcome: "{name} 分享了一个空间给你",
+      welcome: "有人分享了一个空间给你",
       mayView: "你可以看。",
       mayOperate: "你可以看，也可以改。你做的事会记上你的名字。",
       enter: "进入",

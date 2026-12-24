@@ -1,5 +1,6 @@
 import type { SpaceInfo, SpaceMe, SpaceRoomHello, SpaceRoomOps } from "@sma1lboy/rove-mod-sdk/contract"
 import { BridgeClient, BridgeRequestError } from "../../bridge.ts"
+import { currentComputer } from "../../machines/computers.ts"
 import { type Store, createStore } from "../../store.ts"
 
 const LARGE = new Set(["space.open", "space.file"])
@@ -84,7 +85,7 @@ export class GuestSpaceClient extends BridgeClient {
   private async join(turn: number): Promise<void> {
     const name = await this.name
     const { room } = this
-    const key = `rove.space.ticket:${JSON.stringify([this.conn.get().hello?.name, room?.space, room?.role])}`
+    const key = `rove.space.ticket:${currentComputer()?.code ?? ""}`
     while (turn === this.turn) {
       const ticket = localStorage.getItem(key) ?? undefined
       try {

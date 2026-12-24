@@ -33,7 +33,6 @@ export function GuestSpaceApp({ client }: { client: GuestSpaceClient }) {
   if (!entered)
     return (
       <NameForm
-        from={conn.hello?.name ?? ""}
         operates={role === "operate"}
         onEnter={(name) => {
           client.enter(name)
@@ -44,12 +43,12 @@ export function GuestSpaceApp({ client }: { client: GuestSpaceClient }) {
   return <Room client={client} space={space} operates={role === "operate"} />
 }
 
-function NameForm(props: { from: string; operates: boolean; onEnter: (name: string) => void }) {
+function NameForm(props: { operates: boolean; onEnter: (name: string) => void }) {
   const [name, setName] = useState(() => localStorage.getItem(GUEST_NAME_KEY) ?? "")
   const given = name.trim()
   return (
     <GuestNotice
-      title={t("spaces.guest.welcome", { name: props.from })}
+      title={t("spaces.guest.welcome")}
       body={t(props.operates ? "spaces.guest.mayOperate" : "spaces.guest.mayView")}
     >
       <form

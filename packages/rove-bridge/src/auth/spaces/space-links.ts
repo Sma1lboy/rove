@@ -367,7 +367,7 @@ export class SpaceLinks {
     const seen = this.seen(live, visitor)
     if (op === "hello") {
       const here: SpaceRoomHello = { space: { space, role } }
-      return { ...roomHello(this.deps.roveVersion), ...here }
+      return { ...roomHello(this.deps.roveVersion), name: "", ...here }
     }
     if (op === "space.got") {
       seen.receipts.got(optInt(a, "id", Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER) ?? Number.NaN)

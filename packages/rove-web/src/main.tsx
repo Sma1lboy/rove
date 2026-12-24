@@ -1,11 +1,5 @@
 import { requireChunk } from "./lib/chunk-load.ts"
-import {
-  GUEST_TOKEN_PREFIX,
-  SPACE_TOKEN_PREFIX,
-  rememberOpenAuth,
-  rememberedOpenAuth,
-  storedToken,
-} from "./relay/auth.ts"
+import { rememberOpenAuth, rememberedOpenAuth, storedToken } from "./relay/auth.ts"
 import "@fontsource/jetbrains-mono/400.css"
 import "@fontsource/jetbrains-mono/500.css"
 import "@fontsource/jetbrains-mono/600.css"
@@ -25,6 +19,7 @@ import { followVisualViewport } from "./lib/viewport.ts"
 import { AppModel } from "./model.ts"
 import { watchPanel } from "./panels/panel-report.ts"
 import { openWithoutToken, passwordLoginOn } from "./relay/login.ts"
+import { GUEST_TOKEN_PREFIX, SPACE_TOKEN_PREFIX } from "./relay/open/relay-failure.ts"
 import { relayed } from "./relay/relay-transport.ts"
 import { watchLeaving } from "./sessions/leave.ts"
 import { applyCachedTheme } from "./settings/prefs-apply.ts"

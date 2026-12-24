@@ -16,10 +16,7 @@ import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, G
 
 import { CHAT_FLOAT } from "../ui/chat/transcript.ts"
 
-import { GUEST_TOKEN_PREFIX } from "./auth.ts"
 import { GUEST_NAME_KEY, GuestNotice } from "./guest-notice.tsx"
-
-export { GUEST_TOKEN_PREFIX }
 
 const timeOf = dayClock
 
