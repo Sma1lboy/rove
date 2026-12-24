@@ -194,3 +194,9 @@ again-nopictures-1	webkit	web webkit	900	LAB_CASE=nopictures ROVE_WALK_BROWSER=w
 again-nopictures-2	webkit	web webkit	900	LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
 again-straight-1	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
 again-straight-2	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-unsaved-1	webkit	web webkit	900	LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-unsaved-2	webkit	web webkit	900	LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-unsaved-3	webkit	web webkit	900	LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-unsaved-4	webkit	web webkit	900	LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-file-1	webkit	web webkit	900	LAB_CASE=file ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-file-2	webkit	web webkit	900	LAB_CASE=file ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts

@@ -9,7 +9,7 @@ import { ENGINE, conflict, hand, has, long, panel } from "./cross/page.ts"
 import { PHONE, check, home, until, visit, walk } from "./docs/stand.ts"
 import { api, worktree } from "./tour/seed.ts"
 
-const CASES = ["base", "xterm", "noedit", "noconflict", "silent", "nopictures", "straight"] as const
+const CASES = ["base", "xterm", "noedit", "noconflict", "silent", "nopictures", "straight", "file", "unsaved"] as const
 const CASE = (process.env.LAB_CASE ?? "base") as (typeof CASES)[number]
 if (!CASES.includes(CASE)) throw new Error(`LAB_CASE is one of ${CASES.join(", ")}`)
 const ROUNDS = Number(process.env.LAB_ROUNDS ?? 3)
@@ -142,7 +142,7 @@ const go = (n: number) => async (context: BrowserContext) => {
   })
   await writeFile(join(chat.dir, name), long("alpha"))
   const page = await visit(context, chat.task, true)
-  const typed = CASE !== "straight" && CASE !== "noedit"
+  const typed = CASE !== "straight" && CASE !== "noedit" && CASE !== "file"
   if (CASE !== "straight") {
     await quick(page, name)
     await panel(page).getByText("v1 = 1").first().waitFor()
@@ -156,30 +156,39 @@ const go = (n: number) => async (context: BrowserContext) => {
       say("unsaved text and its question", (await has(page, "MINE")) && (await until(async () => (await conflict(page).count()) === 1)))
     }
   }
-  const view = page.locator("[data-nav='view']").filter({ visible: true })
-  if (!(await view.count())) await menu(page, "Terminal")
-  else if (!(await page.getByRole("button", { name: "Views: Terminal", exact: true }).filter({ visible: true }).count())) {
-    await view.first().click()
-    await page.locator("dialog[open]").getByText("Terminal", { exact: true }).filter({ visible: true }).click()
+  if (CASE !== "file" && CASE !== "unsaved") {
+    const view = page.locator("[data-nav='view']").filter({ visible: true })
+    if (!(await view.count())) await menu(page, "Terminal")
+    else if (!(await page.getByRole("button", { name: "Views: Terminal", exact: true }).filter({ visible: true }).count())) {
+      await view.first().click()
+      await page.locator("dialog[open]").getByText("Terminal", { exact: true }).filter({ visible: true }).click()
+    }
+    await view.first().waitFor()
+    await page.locator(".term-host canvas").filter({ visible: true }).first().waitFor()
   }
-  await view.first().waitFor()
-  await page.locator(".term-host canvas").filter({ visible: true }).first().waitFor()
   line("draws with", { tag, by: await drawnBy(page).catch((e) => String(e)) })
   const from = Date.now()
   out = 0
   let frozen = 0
+  let how = ""
+  let drawing: Promise<unknown> = Promise.resolve()
+  let drawn = true
   while (Date.now() - from < SECONDS * 1000 && !frozen) {
-    const picture = CASE === "nopictures" ? null : await race(6000, () => page.screenshot({ timeout: 200_000 }))
-    if (crashed || Date.now() - beat > 6000) frozen = Date.now()
-    else if (picture && picture.got !== "ok") line("slow picture", { tag, picture, beatAgo: Date.now() - beat })
+    drawn = CASE === "nopictures"
+    if (!drawn) drawing = page.screenshot({ timeout: 240_000 }).then(() => { drawn = true }, (e) => line("picture failed", { tag, why: String(e).split("\n")[0] }))
+    await Promise.race([drawing, Bun.sleep(drawn ? 0 : 8000)])
+    if (crashed || Date.now() - beat > 6000 || !drawn) {
+      frozen = Date.now()
+      how = crashed ? "crash" : Date.now() - beat > 6000 ? "the page's own clock stopped" : "the page runs, no picture comes"
+    }
     await Bun.sleep(1500)
   }
-  line("watched", { tag, seconds: Math.round((Date.now() - from) / 1000), frozen: frozen > 0, crashed: crashed > 0, dumping: dumping(), beatAgo: Date.now() - beat, terminalBytes: out, load: loadavg()[0]?.toFixed(1) })
+  line("watched", { tag, seconds: Math.round((Date.now() - from) / 1000), how, crashed: crashed > 0, dumping: dumping(), beatAgo: Date.now() - beat, terminalBytes: out, load: loadavg()[0]?.toFixed(1) })
   if (frozen) {
     line("last words", { tag, said: kept.slice(-12) })
     if (!crashed && !dumping()) await stacks(tag)
-    while (!crashed && Date.now() - beat > 3000 && Date.now() - frozen < 180_000) await Bun.sleep(1000)
-    line("after waiting", { tag, back: !crashed && Date.now() - beat <= 3000, crashed: crashed > 0, dumping: dumping(), waited: Date.now() - frozen })
+    while (!crashed && (Date.now() - beat > 3000 || !drawn) && Date.now() - frozen < 180_000) await Bun.sleep(1000)
+    line("after waiting", { tag, back: !crashed && drawn && Date.now() - beat <= 3000, crashed: crashed > 0, dumping: dumping(), waited: Date.now() - frozen })
   }
   await until(async () => !dumping(), 120_000)
   for (const row of cores().filter((one) => !had.has(one))) coreStack(tag, row)
