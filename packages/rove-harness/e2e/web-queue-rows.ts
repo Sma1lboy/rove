@@ -1,9 +1,9 @@
-import { chromium } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { openWebSite } from "./web-site.ts"
 
 const shots = process.env.ROVE_QUEUE_ROWS_SHOTS
 const site = await openWebSite(process.env.ROVE_QUEUE_ROWS_URL)
-const browser = await chromium.launch()
+const browser = await engine.launch()
 const failures: string[] = []
 
 const WAITS = { unsure: "Check if it arrived", answer: "Needs your answer", limit: "Usage limit", engine: "Session stopped", line: "Queued", quiet: "Session is quiet" }

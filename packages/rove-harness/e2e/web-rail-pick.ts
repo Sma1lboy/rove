@@ -1,12 +1,13 @@
-import { chromium, expect } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { openWebSite } from "./web-site.ts"
 
 const site = await openWebSite(process.env.ROVE_RAIL_PICK_URL)
 const origin = site.origin
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1300 } })
   page.setDefaultTimeout(10_000)
   await page.goto(`${origin}/demo.html?bots`)
   const rows = page.locator("[data-rail-body] [data-row^='T-']")
@@ -18,6 +19,8 @@ try {
     still = now === top ? still + 1 : 0
     top = now
   }
+  const scrolled = () => page.locator("[data-rail-body]").evaluate((el) => `top ${el.getBoundingClientRect().top}, scrolled ${el.scrollTop} of ${el.scrollHeight - el.clientHeight}`)
+  const before = await scrolled()
   await page.evaluate(() => {
     const w = window as unknown as { moved: string[]; at: Map<string, number> }
     w.moved = []
@@ -46,7 +49,7 @@ try {
   }
   const moved = await page.evaluate(() => (window as unknown as { moved: string[] }).moved)
   if (moved.length > 0)
-    throw new Error(`rail rows moved while picking:\n${[...new Set(moved)].slice(0, 10).join("\n")}`)
+    throw new Error(`rail rows moved while picking (list was ${before}; is ${await scrolled()}):\n${[...new Set(moved)].slice(0, 10).join("\n")}`)
   console.log("rail pick ok")
 } finally {
   await browser.close()

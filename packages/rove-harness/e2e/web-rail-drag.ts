@@ -1,4 +1,5 @@
-import { type Page, chromium } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { checkRowDraws, countRowDraws } from "./web-row-draws.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -18,10 +19,10 @@ function spyOps(): void {
   } as typeof JSON.parse
 }
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 const failures: string[] = []
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1300 } })
   page.setDefaultTimeout(10_000)
   await page.addInitScript(spyOps)
   await page.addInitScript(countRowDraws)
@@ -200,11 +201,10 @@ try {
   await page.waitForTimeout(600)
   const landed = (await state("T-")).order
   const steps = (await writes(from)).filter((s) => s.op === "task.move")
-  expect(
-    "a session lands below the row let go on",
-    landed.indexOf("T-WAIT") === landed.indexOf("T-REV") + 1,
-    landed,
-  )
+  const below = (order: (string | null)[]) => order.indexOf("T-WAIT") === order.indexOf("T-REV") + 1
+  let late = 600
+  if (!below(landed)) while (late < 4_000 && !below((await state("T-")).order)) await page.waitForTimeout(100).then(() => (late += 100))
+  expect("a session lands below the row let go on", below(landed), { landed, late, steps })
   expect(
     "one task.move per place, all one way",
     steps.length > 0 &&
@@ -368,7 +368,7 @@ try {
     moves.length > 0 && moves.every((s) => s.args.taskId === tail && s.args.direction === "up"),
     moves,
   )
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: 1440, height: 1300 })
 
   await engines(failures)
   if (failures.length > 0) throw new Error(`rail drag:\n${failures.join("\n")}`)
