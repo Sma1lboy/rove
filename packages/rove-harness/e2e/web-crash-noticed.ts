@@ -1,5 +1,6 @@
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { BROWSER_CRASHED, PAGE_FROZEN, dumpingNow, killedOnPurpose, pageProcesses, whyStuck } from "./crash/why-stuck.ts"
+import { step } from "./steps.ts"
 
 const ENGINE = process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium
 const failures: string[] = []
@@ -19,6 +20,7 @@ async function pressMissing(page: Page): Promise<void> {
 }
 
 function expect(what: string, said: string | null, wanted: string | null): void {
+  step()
   const ok = wanted === null ? said === null : said?.startsWith(wanted) === true
   console.log(`${ok ? "✓" : "✗"} ${ENGINE.name()}: ${what}: ${said ?? "no crash"}`)
   if (!ok) failures.push(what)

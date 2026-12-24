@@ -1,4 +1,5 @@
-import { chromium, expect } from "@playwright/test"
+import { chromium } from "@playwright/test"
+import { expect } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const site = await openWebSite(process.env.ROVE_RAIL_PICK_URL)

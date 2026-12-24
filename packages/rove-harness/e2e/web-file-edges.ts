@@ -8,6 +8,7 @@ import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.
 import { LARGE, OPENS } from "./files/large.ts"
 import { LATE } from "./files/late-code.ts"
 import { LOST } from "./files/lost-answer.ts"
+import { done, matching, plan, step } from "./steps.ts"
 import { type Home, api, rove, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -17,6 +18,7 @@ const AT_ONCE = 4
 const only = process.argv[2]
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)?.slice(0, 300)}`}`)
   if (!ok) failures.push(what)
 }
@@ -68,6 +70,7 @@ async function play([name, run]: Scene, edge: Edge): Promise<void> {
       await writeFile(path, text)
       return path
     })
+    done()
   } catch (err) {
     check(`${name}: ${err instanceof Error ? err.message.split("\n").slice(0, 3).join(" ") : String(err)}`, false)
   }
@@ -90,12 +93,14 @@ try {
   const edge: Edge = { browser, at: { url: bridge.url, task, other: idOf("Fix login redirect loop") }, dir, check }
   const wanted = (scenes: readonly Scene[]) => scenes.filter(([name]) => !only || name.includes(only))
   const queue = wanted([...LEAVING, ...TOGETHER, ...MEANWHILE, ...SHAPES, ...LOST])
+  const alone = only === "large-open" ? OPENS : wanted([...LARGE, ...LATE, ...RESTARTS])
+  plan(matching([...queue, ...alone], only, () => true).length)
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
       for (let scene = queue.shift(); scene; scene = queue.shift()) await play(scene, edge)
     }),
   )
-  for (const scene of only === "large-open" ? OPENS : wanted([...LARGE, ...LATE, ...RESTARTS])) await play(scene, edge)
+  for (const scene of alone) await play(scene, edge)
 } catch (err) {
   check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
 } finally {

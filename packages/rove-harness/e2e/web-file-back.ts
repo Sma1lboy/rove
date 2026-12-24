@@ -1,4 +1,5 @@
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 import { drag, finger } from "./web-swipe-breaks.ts"
 
@@ -142,6 +143,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
       wrong.push(String(err).split("\n").slice(0, 3).join(" "))
     }
     const what = `${engine} ${width}: ${name}`
+    step()
     if (wrong.length && shots) await page.screenshot({ path: `${shots}/red-${what.replaceAll(/\W+/g, "-")}.png` })
     console.log(`${wrong.length ? "✗" : "✓"} ${what}${wrong.length ? `: ${wrong.join("; ")}` : ""}`)
     failures.push(...wrong.map((one) => `${what}: ${one}`))
