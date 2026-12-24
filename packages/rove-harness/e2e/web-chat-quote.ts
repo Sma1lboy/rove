@@ -42,7 +42,10 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
     await context.close()
   }
   const open = (page: Page, row: string) => page.getByRole("button", { name: row }).filter({ visible: true }).first().click()
-  const button = (page: Page, on: boolean) => page.locator(`${QUOTE}[data-open="${on}"]`).waitFor({ state: "attached" })
+  const button = async (page: Page, on: boolean) => {
+    await page.locator(`${QUOTE}[data-open="${on}"]`).waitFor({ state: "attached" })
+    if (!on) await page.locator(QUOTE).waitFor({ state: "hidden" })
+  }
   const field = async (area: Locator) => {
     const read = () =>
       area.evaluate((el) => {
