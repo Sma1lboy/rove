@@ -129,3 +129,4 @@ file-back.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-file-b
 swipe-breaks.chromium	chromium	site		bun e2e/web-swipe-breaks.ts
 swipe-breaks.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-swipe-breaks.ts
 source-view.chromium	chromium	site		bun e2e/web-source-view.ts
+group-plays.webkit	webkit	web webkit	60	bun e2e/web-previews.ts --engine webkit --only group --out /tmp/shots/previews
