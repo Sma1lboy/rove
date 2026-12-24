@@ -49,6 +49,7 @@ export function checkpointRef(taskId: string, n: number): string {
   return `${REF_ROOT}/${taskId}/${n}`
 }
 
+const NO_IDENTITY = 128
 const FALLBACK_IDENTITY = {
   GIT_AUTHOR_NAME: "Rove",
   GIT_AUTHOR_EMAIL: "rove@localhost",
@@ -322,7 +323,7 @@ export async function recordCheckpoint(
     ])
     const failed = [noted, committed].find((out) => out?.exitCode !== 0)
     if (failed || !noted || !committed) {
-      if (identity || known?.exitCode === 0)
+      if (identity || known?.exitCode !== NO_IDENTITY)
         throw new CheckpointError("CHECKPOINT_FAILED", `commit-tree failed: ${failed?.stderr.trim()}`)
       identity = FALLBACK_IDENTITY
       continue
