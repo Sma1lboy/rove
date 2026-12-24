@@ -82,6 +82,8 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
   let losing = false
   const lost = new Set<unknown>()
   let dropped = 0
+  let typedAt = 0
+  let lastTyped = ""
   const live = new Set<{ close: () => Promise<void> }>()
   await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
     if (off) return void ws.close()
@@ -131,6 +133,8 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
       await editor.click({ position: { x: 60, y: 12 } })
       await page.keyboard.press(`ControlOrMeta+${key}`)
       await page.keyboard.type(typed)
+      typedAt = performance.now()
+      lastTyped = typed
     },
     shows: (words, ms) => until(async () => (await editor.count()) > 0 && (await text()).includes(words), ms),
     act: (name) => bar.getByRole("button", { name, exact: true }).click(),
@@ -147,6 +151,9 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
     },
     async reload() {
       let asked = false
+      const notes = await page.locator("output[data-tone]").filter({ visible: true }).allInnerTexts().catch(() => ["?"])
+      const ago = Math.round(performance.now() - typedAt)
+      const chars = await editor.innerText().then((t) => t.length).catch(() => -1)
       const leave = (dialog: Dialog) => {
         asked ||= dialog.type() === "beforeunload"
         void dialog.accept().catch(() => {})
@@ -155,6 +162,8 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
       await page.reload()
       page.off("dialog", leave)
       await ready()
+      await Bun.sleep(3_000)
+      console.log(`  reload ${basename(path)}: typed ${JSON.stringify(lastTyped)} ${ago} ms before, notes ${JSON.stringify(notes)}, asked ${asked}, now ${JSON.stringify((await text().catch(() => "?")).slice(0, 40))}, editor chars before ${chars}, notes now ${JSON.stringify(await page.locator("output[data-tone]").filter({ visible: true }).allInnerTexts().catch(() => ["?"]))}`)
       return asked
     },
   }
