@@ -1,3 +1,4 @@
+import { noted } from "./probe-zero.ts"
 import { responseError } from "./protocol.ts"
 
 const MB = 1024 * 1024
@@ -32,7 +33,7 @@ function waitingInAll(): number {
 }
 
 export function sendOrEnd(ws: Line, data: string | Uint8Array, compress?: boolean): boolean {
-  if (ws.send(data, compress) !== 0 || data.length === 0) return true
+  if (noted(ws, data, () => ws.send(data, process.env.ROVE_SEND_ZIP === "1" || compress)) !== 0 || data.length === 0) return true
   ws.terminate?.()
   return false
 }
