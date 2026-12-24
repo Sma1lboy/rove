@@ -71,8 +71,10 @@ const MODULES = [
             pages: [
               ["WORKTREES.md", "rove/worktrees"],
               ["WORKTREES-FORK.md", "rove/worktrees/fork"],
+              ["WORKTREES-FORK-MESSAGE.md", "rove/worktrees/fork-message"],
               ["WORKTREES-LAND.md", "rove/worktrees/land"],
               ["WORKTREES-REMOVE.md", "rove/worktrees/remove"],
+              ["WORKTREES-REWIND.md", "rove/worktrees/rewind"],
               ["WORKTREES-CHECKPOINTS.md", "rove/worktrees/checkpoints"],
               ["WORKTREES-LAYERFS.md", "rove/worktrees/layerfs"],
             ],
@@ -160,12 +162,24 @@ const MODULES = [
               ["WEB-SIDEBAR.md", "rove/web/sidebar"],
               ["WEB-NEW-SESSION.md", "rove/web/new-session"],
               ["WEB-CHAT.md", "rove/web/chat"],
+              ["WEB-SEARCH.md", "rove/web/search"],
               ["WEB-FILES.md", "rove/web/files"],
-              ["WEB-DOCS.md", "rove/web/docs"],
+              ["WEB-FILES-SEARCH.md", "rove/web/files-search"],
+              ["WEB-FILES-EDIT.md", "rove/web/files-edit"],
               ["WEB-DICTATION.md", "rove/web/dictation"],
               ["WEB-PHONE-LAYOUT.md", "rove/web/phone-layout"],
               ["WEB-PHONE.md", "rove/web/phone"],
               ["WEB-SECURITY.md", "rove/web/security"],
+              ["WEB-EMBED.md", "rove/web/embed"],
+            ],
+          },
+          {
+            title: "Project docs",
+            pages: [
+              ["WEB-DOCS.md", "rove/web/docs"],
+              ["WEB-DOCS-NOTES.md", "rove/web/docs-notes"],
+              ["WEB-DOCS-HISTORY.md", "rove/web/docs-history"],
+              ["WEB-DOCS-SHARE.md", "rove/web/docs-share"],
             ],
           },
           {
@@ -185,6 +199,7 @@ const MODULES = [
               ["MACHINES.md", "rove/machines"],
               ["MACHINES-RUN.md", "rove/machines/run"],
               ["MACHINES-WORKSPACE.md", "rove/machines/workspace"],
+              ["MACHINES-INBOUND.md", "rove/machines/inbound"],
               ["MACHINES-EXEC.md", "rove/machines/exec"],
               ["MACHINES-RELAY.md", "rove/machines/relay"],
               ["MACHINES-RELAY-ACCESS.md", "rove/machines/relay-access"],
@@ -230,7 +245,15 @@ const MODULES = [
       {
         title: "Customize",
         pages: [
-          ["SPACES.md", "rove/spaces"],
+          {
+            title: "Spaces",
+            pages: [
+              ["SPACES.md", "rove/spaces"],
+              ["SPACES-BUTTONS.md", "rove/spaces/buttons"],
+              ["SPACES-SHARE.md", "rove/spaces/share"],
+              ["SPACES-WRITE.md", "rove/spaces/write"],
+            ],
+          },
           {
             title: "Themes",
             pages: [

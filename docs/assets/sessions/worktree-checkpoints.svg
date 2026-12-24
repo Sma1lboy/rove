@@ -23,7 +23,7 @@ text{font-family:"JBM","JetBrains Mono",ui-monospace,Menlo,monospace;font-size:1
 <rect class="inset" x="32" y="22" width="736" height="46" rx="8"/>
 <circle class="ok" cx="52" cy="45" r="4"/><text x="66" y="49">branch: feat/auth</text>
 <text class="mut s" x="226" y="49">HEAD</text><text class="ok s" x="266" y="49">4a19d2 (never moves)</text>
-<text class="dim s" x="750" y="49" text-anchor="end">refs/rove/checkpoints/&lt;task&gt;/&lt;n&gt; · newest 100</text>
+<text class="dim s" x="750" y="49" text-anchor="end">refs/rove/checkpoints/&lt;task&gt;/&lt;n&gt; · newest 400</text>
 <path class="wire" d="M150,214 C164,214 162,190 176,190"/>
 <path class="wire" d="M292,190 C306,190 304,166 318,166"/>
 <path class="wire" d="M446,166 C460,166 458,142 472,142"/>

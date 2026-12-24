@@ -28,6 +28,7 @@ Open the first link on this computer. No token is needed. The second link pairs 
 | **New session** | Pick a folder and an engine, then type ([Start a session](WEB-NEW-SESSION.md)) |
 | **Chat** button | Read the session as a conversation ([Chat view](WEB-CHAT.md)) |
 | **Files** | Browse, find and search files ([Find and open files](WEB-FILES.md)) |
+| **Chat** message buttons | Take work back or try another way ([Go back](WORKTREES-REWIND.md), [Fork](WORKTREES-FORK-MESSAGE.md)) |
 | **Diff** | Review changes ([Diff review](REVIEW.md)) |
 | **Files** → **Project docs** | Write documents every session of a project shares ([Project docs](WEB-DOCS.md)) |
 | **Browser** | Open your dev server beside the agent ([Side-panel browser](BROWSER.md)) |
@@ -35,7 +36,7 @@ Open the first link on this computer. No token is needed. The second link pairs 
 | **Inbox** | Sessions that need you ([Inbox](TUI-INBOX.md)) |
 | Quota bar | Usage left, and what you spent ([Quota](ENGINES-QUOTA.md)) |
 
-`ctrl+a` `/` opens the command palette, or `cmd+k` in Rove Desktop on macOS. It runs commands, jumps to sessions and searches conversations. `ctrl+a` `,` opens Settings.
+`ctrl+a` `/` opens the command palette, or `cmd+k` in Rove Desktop on macOS. It runs commands, jumps to sessions and [searches conversations](WEB-SEARCH.md). `ctrl+a` `,` opens Settings.
 
 ## Keyboard
 
@@ -53,9 +54,11 @@ The web client uses the TUI's keys and your own `~/.rove/settings/keybindings.ya
 - [Sidebar](WEB-SIDEBAR.md)
 - [Start a session](WEB-NEW-SESSION.md)
 - [Chat view](WEB-CHAT.md)
+- [Search sessions and conversations](WEB-SEARCH.md)
 - [Find and open files](WEB-FILES.md)
 - [Project docs](WEB-DOCS.md)
 - [Dictation](WEB-DICTATION.md)
 - [Use it on a phone](WEB-PHONE-LAYOUT.md)
 - [Home screen and notifications](WEB-PHONE.md)
 - [Sign-in and remote access](WEB-SECURITY.md)
+- [Embed Rove in another page](WEB-EMBED.md)
