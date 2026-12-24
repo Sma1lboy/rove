@@ -23,7 +23,7 @@ const csp = (relay?: string, ancestors: readonly string[] = []): string => {
   return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' https:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self' blob:; frame-ancestors ${embedders}; base-uri 'none'; form-action 'none'`
 }
 
-const FRAME_CSP: Readonly<Record<string, string>> = {
+export const FRAME_CSP: Readonly<Record<string, string>> = {
   "/widget-frame.html":
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
   "/artifact-frame.html":
