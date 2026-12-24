@@ -2,7 +2,7 @@ import { type Page, chromium } from "@playwright/test"
 import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
-import { chatFold } from "./web-chat-fold.ts"
+import { chatFold, placeOnLeaving } from "./web-chat-fold.ts"
 import { chatHold } from "./web-chat-hold.ts"
 import { chatLines } from "./web-chat-lines.ts"
 import { chatQuote } from "./web-chat-quote.ts"
@@ -206,15 +206,6 @@ async function readingPlace(width: number): Promise<void> {
     page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   const list = () =>
     page.getByRole("button", { name: "Sessions", exact: true }).filter({ visible: true }).first().click()
-  const reading = () =>
-    thread.evaluate((el) => {
-      const top = el.getBoundingClientRect().top
-      const row = [...el.querySelectorAll("[data-index]")].find((r) => r.getBoundingClientRect().bottom > top + 1)
-      return {
-        index: row?.getAttribute("data-index") ?? "",
-        at: Math.round((row?.getBoundingClientRect().top ?? 0) - top),
-      }
-    })
   const at = (index: string) =>
     thread.evaluate((el, i) => {
       const row = el.querySelector(`[data-index="${i}"]`)
@@ -260,9 +251,9 @@ async function readingPlace(width: number): Promise<void> {
   await thread.evaluate((el) => el.scrollBy(0, 120))
   await painted()
   await page.waitForTimeout(200)
-  const row = await reading()
-
+  await placeOnLeaving(thread)
   await away()
+  const row = (await page.evaluate(() => Reflect.get(window, "__left"))) as { index: string; at: number }
   await held("opened again", row)
   if ((await folds.count()) !== 1) fail("opened again: the tool calls that were unfolded are folded again")
   if ((await field.inputValue()) !== "half-written to Yuzu") fail("opened again: the draft was lost")

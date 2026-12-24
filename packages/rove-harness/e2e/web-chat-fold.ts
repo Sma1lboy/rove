@@ -1,7 +1,21 @@
-import type { Browser } from "@playwright/test"
+import type { Browser, Locator } from "@playwright/test"
 
 const STEP_MS = 10_000
 const ROUNDS = 4
+
+export const placeOnLeaving = (thread: Locator) =>
+  thread.evaluate((el) =>
+    document.addEventListener(
+      "click",
+      () => {
+        const top = el.getBoundingClientRect().top
+        const row = [...el.querySelectorAll("[data-index]")].find((one) => one.getBoundingClientRect().bottom > top + 1)
+        const at = Math.round((row?.getBoundingClientRect().top ?? 0) - top)
+        Reflect.set(window, "__left", { index: row?.getAttribute("data-index") ?? "", at })
+      },
+      { capture: true, once: true },
+    ),
+  )
 
 export async function chatFold(browser: Browser, origin: string): Promise<string[]> {
   const failures: string[] = []
@@ -31,6 +45,7 @@ export async function chatFold(browser: Browser, origin: string): Promise<string
         await thread.evaluate(async (el) => {
           const top = el.getBoundingClientRect().top
           const all = [...el.querySelectorAll<HTMLElement>('[data-tp-part="tools-summary"]')]
+          ;(el as HTMLElement).style.setProperty("overflow-anchor", "none")
           const summary = all.find((one) => one.getBoundingClientRect().top > top)
           await new Promise(requestAnimationFrame)
           await new Promise((next) => setTimeout(next, 0))
@@ -40,20 +55,7 @@ export async function chatFold(browser: Browser, origin: string): Promise<string
         await thread.locator('details[data-tp-part="tools-fold"][open]').first().waitFor()
         await painted()
         await page.waitForTimeout(200)
-        await thread.evaluate((el) =>
-          document.addEventListener(
-            "click",
-            () => {
-              const top = el.getBoundingClientRect().top
-              const row = [...el.querySelectorAll("[data-index]")].find(
-                (one) => one.getBoundingClientRect().bottom > top + 1,
-              )
-              const at = (row?.getBoundingClientRect().top ?? 0) - top
-              Reflect.set(window, "__left", { index: row?.getAttribute("data-index") ?? "", at })
-            },
-            { capture: true, once: true },
-          ),
-        )
+        await placeOnLeaving(thread)
         if (phone) await list()
         await open("Alfred")
         await page.getByText("退款回调的测试").first().waitFor()
