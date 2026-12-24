@@ -119,9 +119,11 @@ file-back.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-file-b
 swipe-breaks.chromium	chromium	site		bun e2e/web-swipe-breaks.ts
 swipe-breaks.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-swipe-breaks.ts
 source-view.chromium	chromium	site		bun e2e/web-source-view.ts
-space-people.chromium	chromium	web		ROVE_WALK_BROWSER=chromium bun e2e/web-space-people.ts --out /tmp/shots
-space-people.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-space-people.ts --out /tmp/shots
-space-jobs.chromium	chromium	web		ROVE_WALK_BROWSER=chromium bun e2e/web-space-jobs.ts --out /tmp/shots
-space-jobs.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
+space-people.chromium	chromium	web	100	ROVE_WALK_BROWSER=chromium bun e2e/web-space-people.ts --out /tmp/shots
+space-people.webkit	webkit	web webkit	240	ROVE_WALK_BROWSER=webkit bun e2e/web-space-people.ts --out /tmp/shots
+space-jobs.chromium	chromium	web	32	ROVE_WALK_BROWSER=chromium bun e2e/web-space-jobs.ts --out /tmp/shots
+space-jobs.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
 space-run-desktop.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser webkit --size desktop --out /tmp/shots
 space-run-phone.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser webkit --size phone --out /tmp/shots
+typing-crash.chromium	chromium	web	120	ROVE_WALK_BROWSER=chromium bun e2e/web-typing-crash.ts
+typing-crash.webkit	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-typing-crash.ts
