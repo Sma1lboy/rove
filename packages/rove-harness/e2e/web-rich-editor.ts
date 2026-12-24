@@ -1,5 +1,5 @@
 import { type Browser, type Page, chromium, devices, webkit } from "@playwright/test"
-import { type Held, TEXT, saved, settleTo, settled, shots } from "./rich/page.ts"
+import { type Held, LINE_END, LINE_START, TEXT, saved, settleTo, settled, shots } from "./rich/page.ts"
 import { escapes, foldedTools, outline } from "./rich/tools.ts"
 import { aboveKeyboard, ime, paste } from "./rich/typing.ts"
 import { openWebSite } from "./web-site.ts"
@@ -200,11 +200,11 @@ async function walk(browser: Browser, phone: boolean) {
 
   const whole = await saved(page)
   await at("Release plan")
-  await page.keyboard.press("End")
+  await page.keyboard.press(LINE_END)
   await page.keyboard.press("Enter")
   await page.keyboard.type("two lines")
   await expectText("two lines", "a line to select")
-  await page.keyboard.press("Home")
+  await page.keyboard.press(LINE_START)
   await page.keyboard.press("Shift+ArrowDown")
   await page.keyboard.press("Enter")
   await page.keyboard.type("after ")
