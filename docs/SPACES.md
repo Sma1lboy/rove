@@ -1,0 +1,99 @@
+# Spaces
+
+A space is a web page an agent makes for you inside Rove: a release board, a reading list, a form for the team. It has its own row in the sidebar, Rove keeps what you put in it, and the agent can change the page later without touching that.
+
+## Make one
+
+Ask any session or bot:
+
+> Make me a release board.
+
+It appears in the sidebar under its own name, already working. Then keep asking:
+
+> Add a column.
+
+> Show the newest version on npm.
+
+A page that is open changes by itself. When you are typing, it waits until you stop. When a new version of the page does not load, the one before it stays on screen and a line says so.
+
+Or make one yourself:
+
+```bash
+rove api space-create --title "Release board" --icon rocket \
+  --sample release-board --npm my-package --github me/app
+```
+
+`--sample release-board` starts from cards in columns. `--npm` and `--github` put the package's version and the newest CI run on `main` above them; the second is read with your own `gh`. Leave `--sample` out for a short list to build on.
+
+## Where it works
+
+| | |
+|---|---|
+| Web and Rove Desktop | the row opens the page beside the sidebar |
+| Phone | under **More**, full screen |
+| Terminal | the row says how to open it in the browser; run `rove --web` first |
+
+## Where things are kept
+
+- The page is a folder, `~/.config/rove/mods/<name>/`. Edit it by hand if you like: saving is enough.
+- What you put in it is on your computer, in `~/.rove/mods/<mod>/spaces/<space>/`, apart from the page. Changing or replacing the page never touches it.
+- One value holds up to 32 KB and one space up to 5 MB.
+
+## Go back
+
+Rove keeps the last 20 versions of the page, one a day for 30 days, and 30 days of changes to the data.
+
+```bash
+rove api space-versions --space local.release-board/board
+rove api space-restore --space local.release-board/board --version 4         # the page
+rove api space-restore --space local.release-board/board --version 4 --data  # and what was in it then
+```
+
+Going back is itself a new version, so you can undo it.
+
+## What a page can do
+
+The page has no network, no access to your files, your login or the rest of Rove. It reads and writes its own data and sees the sessions the space started, by title and state. Anything from outside is fetched by a small script beside the page, `data.mjs`, that Rove runs while the space is installed. That script is an ordinary program on your computer, like any [mod](MOD-AUTHORING.md).
+
+The script needs macOS or Linux. On Windows the page works without it.
+
+## Write one by hand
+
+A space is a mod with a `[[spaces]]` entry:
+
+```toml
+id = "local.release-board"
+name = "Release board"
+version = "0.1.0"
+min_rove_version = "0.9.347"
+
+[[spaces]]
+id = "board"
+title = "Release board"
+icon = "rocket"   # a Rove icon name
+dir = "web"       # holds index.html
+sessions = "own"  # own | repo:<absolute path> | all
+
+[process]         # optional: brings outside data in
+command = ["node", "data.mjs"]
+platforms = ["macos", "linux"]
+```
+
+The page talks to Rove through `window.rove`:
+
+```html
+<ul></ul>
+<script type="module">
+  await rove.ready
+  rove.data.on("card/", (rows) => {
+    document.querySelector("ul").replaceChildren(...rows.map(({ value }) => {
+      const item = document.createElement("li")
+      item.textContent = value.title
+      return item
+    }))
+  })
+  await rove.data.set("card/1", { title: "Write the notes" })
+</script>
+```
+
+Keys that start with `ext/` hold outside data. Only the space's own process and agents write them, with `rove api space-set`; a page cannot. Types for `window.rove` are `SpaceApi` in [the mod SDK](MOD-SDK.md). Every command is in the [API reference](API.md).
