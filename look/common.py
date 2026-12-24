@@ -30,7 +30,7 @@ def table():
     except gdb.error: pass
     for l in code:
         m=re.search(r"lea\s+.*\(%rip\).*#\s*(0x\w+)",l)
-        if m: return int(m[1],16)
+        if m: return int(m[1],16)-8
 def keys():
     t=table(); print("libc at %#x, key table at %s"%(C,hex(t) if t else None))
     for i in range(128):
