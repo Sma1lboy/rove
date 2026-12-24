@@ -134,8 +134,7 @@ export function staysPinned(
   const below = end - el.scrollTop
   const movedUp = el.scrollTop < lastTop
   const resized = Math.abs(end - lastTop) > 1
-  const jumped = lastTop - el.scrollTop > el.clientHeight / 2
-  if (movedUp && below > 0.5 && (meant || !pinned || !resized || jumped)) return false
+  if (movedUp && below > 0.5 && (meant || !pinned || !resized)) return false
   return below < edge || pinned
 }
 
