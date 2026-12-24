@@ -1,0 +1,39 @@
+name: probe quiet turn
+on:
+  push:
+    branches: [probe/quiet-trace]
+permissions:
+  contents: read
+jobs:
+  trace:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - run: bunx playwright install --with-deps webkit chromium
+        working-directory: packages/rove-harness
+      - run: bun e2e/tmp-url.ts
+        working-directory: packages/rove-harness
+        env:
+          ENGINE: webkit
+          ROUNDS: "5"
+          LABEL: new
+      - run: sed -i 's/\[form+&\]:mt-auto //' packages/rove-web/src/ui/shell/panel.ts && git diff --stat | cat
+      - run: bun e2e/tmp-url.ts
+        working-directory: packages/rove-harness
+        env:
+          ENGINE: webkit
+          ROUNDS: "5"
+          LABEL: old
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: /tmp/shots
