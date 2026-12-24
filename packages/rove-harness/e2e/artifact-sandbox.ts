@@ -8,6 +8,7 @@ import { serveWebFile } from "../../rove-bridge/src/transport/web-static.ts"
 
 const ROOT = resolve(import.meta.dirname, "../../rove-web/public")
 const WEBKIT = process.argv.includes("webkit")
+const OLD = process.argv.includes("no-trusted-types")
 const FRAMES_FROM = process.env.ROVE_FRAMES_FROM
 const SETTLE_MS = 700
 const hits: string[] = []
@@ -76,6 +77,7 @@ const context = await (WEBKIT
       ignoreDefaultArgs: ["--disable-background-networking"],
       args: [`--log-net-log=${netlog}`],
     }))
+if (OLD) await context.addInitScript(() => Object.defineProperty(window, "trustedTypes", { value: undefined }))
 const downloads: string[] = []
 const popups: string[] = []
 
@@ -146,6 +148,7 @@ try {
   await inner.locator("a").click()
   await works.page.waitForTimeout(300)
   const heard = await works.direct()
+  expect((await works.page.frames().at(-1)?.evaluate(() => Boolean(Reflect.get(window, "trustedTypes")))) === !OLD, `the browser ${OLD ? "lacks" : "has"} Trusted Types`)
   for (const m of ["dcl 1", "deferred late", "module", "svg script", "onload", "click 1 b click"])
     expect(heard.includes(m), `an ordinary page works: ${m}`)
   const scrolls = (await works.said()) as { scroll?: number }[]
@@ -239,7 +242,7 @@ try {
     `<!doctype html><form oninput="total.value=+a.value+1"><input name="a" value="1"><output name="total"></output></form><svg><a xlink:href="https://x.test/svg"><text y="20">x</text></a></svg><script src="data:text/javascript,top.postMessage('plain data url','*')"></script><script>const log=(m)=>top.postMessage(m,"*")
 localStorage.setItem("theme","dark");localStorage.n=1;log("store "+localStorage.getItem("theme")+localStorage.getItem("none")+localStorage.length+document.cookie)
 const s=document.createElement("script");s.textContent="log('added script')";document.body.append(s)
-const p=trustedTypes.createPolicy("lit-html",{createHTML:(x)=>x});const d=document.createElement("p");d.innerHTML=p.createHTML("<b>lit</b>");log(d.firstChild.localName)</script>`,
+const p=window.trustedTypes?.createPolicy("lit-html",{createHTML:(x)=>x})??{createHTML:(x)=>x};const d=document.createElement("p");d.innerHTML=p.createHTML("<b>lit</b>");log(d.firstChild.localName)</script>`,
   )
   const usual = habits.page.frameLocator("#w").frameLocator("iframe")
   await usual.locator("input").fill("4")
