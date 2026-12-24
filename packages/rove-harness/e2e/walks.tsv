@@ -147,3 +147,4 @@ space-people.chromium	chromium	web	100	ROVE_WALK_BROWSER=chromium bun e2e/web-sp
 space-people.webkit	webkit	web webkit	240	ROVE_WALK_BROWSER=webkit bun e2e/web-space-people.ts --out /tmp/shots
 space-jobs.chromium	chromium	web	32	ROVE_WALK_BROWSER=chromium bun e2e/web-space-jobs.ts --out /tmp/shots
 space-jobs.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
+browser-place.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-browser-place.ts
