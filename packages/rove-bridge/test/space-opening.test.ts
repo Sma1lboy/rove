@@ -126,6 +126,8 @@ describe("answers a guest has not received yet", () => {
     expect(asked()).toBe(3)
     await slow.request("space.got", { id: 1 })
     expect((await files[2])?.ok).toBe(true)
+    await slow.request("hello")
+    expect(asked()).toBe(4)
     await slow.request("space.got", { id: 2 })
     await slow.request("space.got", { id: 3 })
     expect((await files[3])?.ok).toBe(true)
@@ -141,6 +143,41 @@ describe("answers a guest has not received yet", () => {
     await silent.request("space.file", file(1))
     expect(await silent.closed).toBe(1012)
     expect((await other.request("hello")).ok).toBe(true)
+  })
+
+  test("a link has room for 3 MB in all, and a guest who leaves gives theirs back", async () => {
+    const { make, share, enter, answers, calls } = spaceSetup()
+    make()
+    answers["space.file"] = () => ({ size: 1, base64: "x".repeat(1024 * 1024) })
+    const link = await share("view")
+    const full = await Promise.all([1, 2, 3].map(() => enter(link, undefined, false)))
+    for (const guest of full) expect((await guest.request("space.file", file(1))).ok).toBe(true)
+    const other = await enter(link)
+    const late = other.request("space.file", file(2))
+    await other.request("hello")
+    expect(calls.filter(([name]) => name === "space.file")).toHaveLength(1)
+    full[0]?.ws.close()
+    expect((await late).ok).toBe(true)
+  })
+
+  test("a guest who leaves while a large file is being read does not keep the link full", async () => {
+    const { make, share, enter, answers } = spaceSetup()
+    make()
+    const [asked, go] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    answers["space.file"] = async () => {
+      asked.resolve()
+      await go.promise
+      return { size: 1, base64: "x".repeat(4 * 1024 * 1024) }
+    }
+    const link = await share("view")
+    const [leaving, other] = [await enter(link), await enter(link)]
+    void leaving.request("space.file", file(1))
+    await asked.promise
+    leaving.ws.close()
+    await leaving.closed
+    await other.request("hello")
+    go.resolve()
+    expect((await other.request("space.file", file(2))).ok).toBe(true)
   })
 
   test("reads still waiting when a guest leaves never reach the daemon", async () => {

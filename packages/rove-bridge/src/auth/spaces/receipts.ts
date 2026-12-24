@@ -1,50 +1,63 @@
-const UNREAD_BYTES = 1024 * 1024
-export const RECEIPT_MS = 60 * 1000
+export const GUEST_UNREAD_BYTES = 1024 * 1024
+export const LINK_UNREAD_BYTES = 3 * 1024 * 1024
+const RECEIPT_MS = 60 * 1000
+
+export class Backlog {
+  private bytes = 0
+  private waiting: (() => void)[] = []
+
+  constructor(private readonly most: number) {}
+
+  async room(): Promise<void> {
+    while (this.bytes >= this.most) await new Promise<void>((go) => this.waiting.push(go))
+  }
+
+  add(bytes: number): void {
+    this.bytes += bytes
+    if (bytes < 0) for (const go of this.waiting.splice(0)) go()
+  }
+}
 
 export class Receipts {
+  private readonly own = new Backlog(GUEST_UNREAD_BYTES)
   private readonly unread = new Map<number, number>()
-  private waiting: (() => void)[] = []
   private timer: ReturnType<typeof setTimeout> | undefined
-  private over = false
 
   constructor(
+    private readonly link: Backlog,
     private readonly late: () => void,
     private readonly lateMs = RECEIPT_MS,
   ) {}
 
-  async room(): Promise<void> {
-    while (!this.over && this.total() >= UNREAD_BYTES) await new Promise<void>((go) => this.waiting.push(go))
+  room(): Promise<void> {
+    return this.own.room()
   }
 
   sent(id: number, bytes: number): void {
-    if (this.over) return
     this.unread.set(id, (this.unread.get(id) ?? 0) + bytes)
+    this.count(bytes)
     if (!this.timer) this.watch()
   }
 
   got(id: number): void {
-    if (!this.unread.delete(id)) return
+    const bytes = this.unread.get(id)
+    if (bytes === undefined) return
+    this.unread.delete(id)
+    this.count(-bytes)
     this.watch()
-    this.wake()
   }
 
   close(): void {
-    this.over = true
-    this.unread.clear()
-    this.watch()
-    this.wake()
+    for (const id of [...this.unread.keys()]) this.got(id)
   }
 
-  private total(): number {
-    return [...this.unread.values()].reduce((sum, bytes) => sum + bytes, 0)
+  private count(bytes: number): void {
+    this.own.add(bytes)
+    this.link.add(bytes)
   }
 
   private watch(): void {
     clearTimeout(this.timer)
     this.timer = this.unread.size > 0 ? setTimeout(this.late, this.lateMs) : undefined
-  }
-
-  private wake(): void {
-    for (const go of this.waiting.splice(0)) go()
   }
 }
