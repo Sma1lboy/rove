@@ -4,6 +4,7 @@ import { kvStatePath } from "../env.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 
 let corruptWarned = false
+let readOnly = false
 
 export type StateSnapshot = Record<string, unknown>
 
@@ -34,7 +35,7 @@ export function loadStateFile(): StateSnapshot {
   const stamp = st ? `${path}\0${st.ino}\0${st.mtimeNs}\0${st.size}` : null
   if (stamp !== null && cached?.stamp === stamp) return cached.state
   const state = deepFreeze(readStateFile(false))
-  cached = stamp === null ? null : { stamp, state }
+  cached = stamp === null || readOnly ? null : { stamp, state }
   return state
 }
 
@@ -52,6 +53,7 @@ function readStateFile(ownsLock: boolean): StateSnapshot {
       return parsed as StateSnapshot
     }
   } catch {}
+  if (readOnly) return {}
   if (!ownsLock) {
     const lockPath = `${path}.lock`
     let token: string
@@ -74,6 +76,15 @@ function readStateFile(ownsLock: boolean): StateSnapshot {
     }
   } catch {}
   return {}
+}
+
+export async function withoutStateRepair<T>(read: () => Promise<T>): Promise<T> {
+  readOnly = true
+  try {
+    return await read()
+  } finally {
+    readOnly = false
+  }
 }
 
 export function readStateFileStrict(): StateSnapshot {

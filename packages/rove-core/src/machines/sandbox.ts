@@ -200,7 +200,7 @@ export async function pruneSandboxMachines(): Promise<MachineEntry[]> {
   return boxes.filter((m) => m.sandbox && running.has(m.sandbox.id))
 }
 
-const SANDBOX_EXEC_USAGE = "usage: rove machine sandbox-exec [-t] <sandbox-id> <command>\n"
+export const SANDBOX_EXEC_USAGE = "usage: rove machine sandbox-exec [-t] <sandbox-id> <command>\n"
 
 export function parseSandboxExecArgs(
   argv: readonly string[],

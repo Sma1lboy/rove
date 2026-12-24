@@ -38,7 +38,7 @@ export interface GatewayCliDeps {
   readonly daemonRequest?: <T = unknown>(name: string, payload?: unknown) => Promise<T>
 }
 
-function usage(): string {
+export function usage(): string {
   return [
     `Usage: ${CLI_NAME} gateway <${SUBCOMMAND_VERBS.gateway.join("|")}> [options]`,
     "",

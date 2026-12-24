@@ -11,7 +11,7 @@ import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-t
 
 const CLI = `${ROVE_PRODUCT_NAME} bot`
 
-const USAGE = `Usage:
+export const USAGE = `Usage:
   ${CLI} create NAME [--prompt TEXT | --soul-file PATH] [--hello TEXT] [--id ID] [--engine ENGINE]
                     [--model MODEL] [--look JSON] [--no-hello] [--json]
                                       make the bot, open its session and have it greet you.

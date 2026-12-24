@@ -13,7 +13,7 @@ import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
-const FEEDBACK_USAGE = [
+export const FEEDBACK_USAGE = [
   `Usage: ${CLI_NAME} feedback --title <text> (--body <text> | --body-file <path>) [--kind bug|idea|question]`,
   "",
   "File a GitHub issue on the Rove repository using the GitHub CLI. Rove appends its",

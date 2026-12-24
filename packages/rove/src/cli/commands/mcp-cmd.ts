@@ -37,7 +37,7 @@ export interface McpCliDeps {
   readonly runStdio?: (opts: McpStdioOptions) => Promise<void>
 }
 
-function usage(): string {
+export function usage(): string {
   return [
     `Usage: ${CLI_NAME} mcp [${SUBCOMMAND_VERBS.mcp.join("|")}] [options]`,
     "",

@@ -18,6 +18,7 @@ import { HOLD_STDIN_OPEN, LOGIN_SHELL_COMMAND } from "../exec/remote-stop.ts"
 import { runAsync } from "../lib/node/process/run-async.ts"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command.ts"
 import {
+  RX_HELP,
   SSH_SHELL_IS_CMD,
   SSH_SHELL_PROBE,
   isWindowsPath,
@@ -104,6 +105,7 @@ export function rxScript(sshArgv: readonly string[], path: string, loginPath?: s
   return [
     "#!/bin/sh",
     "# Rove: run one command in this task's workspace on another machine.",
+    ...RX_HELP,
     `dir=${quoteShellArg(path)}`,
     `d=$(printf '%s' "$dir" | ${SED_QUOTE})`,
     `c=$(printf '%s' ${pre ? quoteShellArg(pre) : ""}"$1" | ${SED_QUOTE})`,

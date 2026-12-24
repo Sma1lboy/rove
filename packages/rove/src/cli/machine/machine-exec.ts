@@ -31,7 +31,7 @@ export const EXEC_USAGE = [
 
 const EXEC_SYNOPSIS = `${CLI} [-t] [--cwd <dir>] [--timeout <seconds>] <alias> <command>`
 
-const EXEC_HELP = `usage: ${EXEC_SYNOPSIS}
+export const EXEC_HELP = `usage: ${EXEC_SYNOPSIS}
 
 Run a shell command on <alias> as its user. stdin, stdout, stderr and the exit code pass through.
 

@@ -33,21 +33,23 @@ import { resolveModBinPath } from "../mod/mod-bin-path.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
+export function daemonUsage(): string {
+  return [
+    `Usage: ${CLI_NAME} daemon <command>`,
+    "",
+    "Commands:",
+    "  status     Print the running daemon's status JSON (default)",
+    "  start      Run the daemon in the foreground (this process becomes it)",
+    "             --resident: never idle-stop when the last TUI leaves (headless host)",
+    "  stop       Stop the running daemon and wait until it has exited",
+    "  restart    Stop the daemon (graceful → SIGTERM → SIGKILL) and respawn it",
+    "  autostart  Start the daemon, resident, when you log in: autostart [on|off]",
+    "",
+  ].join("\n")
+}
+
 function printDaemonUsage(out: Pick<typeof process.stderr, "write">): void {
-  out.write(
-    [
-      `Usage: ${CLI_NAME} daemon <command>`,
-      "",
-      "Commands:",
-      "  status     Print the running daemon's status JSON (default)",
-      "  start      Run the daemon in the foreground (this process becomes it)",
-      "             --resident: never idle-stop when the last TUI leaves (headless host)",
-      "  stop       Stop the running daemon and wait until it has exited",
-      "  restart    Stop the daemon (graceful → SIGTERM → SIGKILL) and respawn it",
-      "  autostart  Start the daemon, resident, when you log in: autostart [on|off]",
-      "",
-    ].join("\n"),
-  )
+  out.write(daemonUsage())
 }
 
 async function runDaemonRelay(flags: readonly string[]): Promise<never> {

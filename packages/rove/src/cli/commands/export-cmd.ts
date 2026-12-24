@@ -7,7 +7,7 @@ const CLI_NAME = ROVE_PRODUCT_NAME
 
 type ExportFormat = "json" | "csv" | "table"
 
-const EXPORT_USAGE = [
+export const EXPORT_USAGE = [
   `Usage: ${CLI_NAME} export [--json | --csv | --format <json|csv|table>]`,
   "",
   "Print the task list (from ~/.rove/tasks.json) to stdout. Read-only and",

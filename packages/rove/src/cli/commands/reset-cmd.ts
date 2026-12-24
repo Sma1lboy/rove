@@ -21,24 +21,26 @@ import { taskCount } from "../runtime/state-file-peek.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
+export function resetUsage(): string {
+  return [
+    `Usage: ${CLI_NAME} reset [--hard] [--yes]`,
+    "",
+    "Recover a wedged install: stop the daemon, Hosted PTY host, and any pre-v0.8 tmux sessions.",
+    "This ends background terminal and engine sessions; the next launch starts fresh.",
+    "Never touches your git worktrees; only drops pre-warmed spare checkouts no task has taken.",
+    "",
+    "Options:",
+    "  --hard        Also DELETE the task index and the whole settings file",
+    "                (saved projects, custom engines, theme, language, onboarding)",
+    "  -y, --yes     Skip the interactive confirmation. REQUIRED without a terminal;",
+    "                a non-interactive run without it exits 2 and changes nothing.",
+    "  -h, --help    Print this help",
+    "",
+  ].join("\n")
+}
+
 function printUsage(out: Pick<typeof process.stderr, "write">): void {
-  out.write(
-    [
-      `Usage: ${CLI_NAME} reset [--hard] [--yes]`,
-      "",
-      "Recover a wedged install: stop the daemon, Hosted PTY host, and any pre-v0.8 tmux sessions.",
-      "This ends background terminal and engine sessions; the next launch starts fresh.",
-      "Never touches your git worktrees; only drops pre-warmed spare checkouts no task has taken.",
-      "",
-      "Options:",
-      "  --hard        Also DELETE the task index and the whole settings file",
-      "                (saved projects, custom engines, theme, language, onboarding)",
-      "  -y, --yes     Skip the interactive confirmation. REQUIRED without a terminal;",
-      "                a non-interactive run without it exits 2 and changes nothing.",
-      "  -h, --help    Print this help",
-      "",
-    ].join("\n"),
-  )
+  out.write(resetUsage())
 }
 
 function stateSummary(path: string): string[] {
