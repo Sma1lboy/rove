@@ -149,3 +149,6 @@ soon-combined-files-webkit-3	webkit	web webkit	379	ROVE_WALK_BROWSER=webkit bun 
 pair-stall-1	webkit	web webkit	600	bun e2e/web-stall-lab.ts
 pair-stall-2	webkit	web webkit	600	bun e2e/web-stall-lab.ts
 pair-stall-3	webkit	web webkit	600	bun e2e/web-stall-lab.ts
+back-chromium	chromium	web	476	bun e2e/web-system-back.ts
+back-webkit	webkit	web webkit	409	ROVE_WALK_BROWSER=webkit bun e2e/web-system-back.ts
+back-keys	chromium	web x	510	ROVE_WALK_HEADED=1 xvfb-run -a -s "-screen 0 500x900x24" bun e2e/web-system-back.ts
