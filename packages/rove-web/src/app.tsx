@@ -49,7 +49,15 @@ import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
 import { LocaleNotice } from "./shell/boot/locale-notice.tsx"
 import { useDaemonHealth } from "./shell/daemon-health.tsx"
 import { DocumentTitle } from "./shell/document-title.tsx"
-import { backToTasks, enterWorkspace, narrowPane, surfaceFor, taskOnScreen, useNarrow } from "./shell/layout.ts"
+import {
+  backToTasks,
+  enterWorkspace,
+  narrowPane,
+  openSpaceFromLink,
+  surfaceFor,
+  taskOnScreen,
+  useNarrow,
+} from "./shell/layout.ts"
 import {
   ConnectScreen,
   LoginScreen,
@@ -187,6 +195,7 @@ function Shell({ model }: { model: AppModel }) {
       if (model.client.conn.get().state === "retrying") dismissSessionAction()
     })
     openNewSessionFromLink()
+    openSpaceFromLink()
     return () => {
       off()
       disconnect()
