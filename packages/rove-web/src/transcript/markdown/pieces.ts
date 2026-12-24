@@ -206,11 +206,13 @@ function itemsOf(
   return blanks && !loose ? null : { starts, loose, apart }
 }
 
-const settles = (line: string): boolean => {
+export function sumOf(line: string): number {
   let sum = 0
   for (let i = 0; i < line.length; i++) sum = (sum * 31 + line.charCodeAt(i)) | 0
-  return (sum & 7) === 0
+  return sum
 }
+
+const settles = (line: string): boolean => (sumOf(line) & 7) === 0
 
 function cut(
   lines: readonly string[],

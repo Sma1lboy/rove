@@ -6,6 +6,7 @@ import { keptMap } from "../../lib/kept/kept-map.ts"
 import { useKeptScroll } from "../../lib/kept/scroll-hold.ts"
 import { MarkdownBody, Pieces } from "./markdown-body.tsx"
 import { type Piece, piecesOf } from "./pieces.ts"
+import { lineRead, readingAt } from "./reading-place.ts"
 
 const STEP_CHARS = 48_000
 const SCROLLED_MS = 150
@@ -43,13 +44,14 @@ function rowsSeen(box: HTMLElement): readonly Seen[] {
   return above ? [...seen, above] : seen
 }
 
-function placeSeen({ lines }: Seen, text: string): NotePlace {
+function linesSeen({ lines }: Seen): { from: number; to: number } {
   const [from = 1, to = from] = lines.split("-").map(Number)
-  return placeOf(text, { from, to: Math.min(to, from + MOST_LINES), text: "" })
+  return { from, to }
 }
 
 function followed(row: Seen, was: string, text: string): number | null {
-  const now = follow(placeSeen(row, was), text)
+  const { from, to } = linesSeen(row)
+  const now = follow(placeOf(was, { from, to: Math.min(to, from + MOST_LINES), text: "" }), text)
   return now.fate === "gone" ? null : now.from
 }
 
@@ -249,7 +251,7 @@ export function LongMarkdown({
     const box = own.current?.parentElement
     if (!drawn || !box) return
     const reading = aim === null ? readings.get(placeKey) : undefined
-    const line = reading ? follow(reading.place, source).from : 1
+    const line = reading ? lineRead(reading.place, source) : 1
     const charPx = (px: number) => own.current?.style.setProperty("--char-px", `${px}`)
     if (drawn.size > 0 && !placed.current && box.querySelector("[data-lines]")) {
       placed.current = true
@@ -303,7 +305,12 @@ export function LongMarkdown({
       if (box.clientHeight === 0) return
       const rows = box.scrollTop > 0 ? rowsSeen(box) : []
       const row = rows.find((one) => one.top <= 0) ?? rows[0]
-      if (row) readings.set(placeKey, { place: placeSeen(row, text.current), gap: row.top, height: box.scrollHeight })
+      if (row)
+        readings.set(placeKey, {
+          place: readingAt(text.current, linesSeen(row)),
+          gap: row.top,
+          height: box.scrollHeight,
+        })
       else if (box.scrollTop <= 0) readings.delete(placeKey)
     }
     const moved = () => {

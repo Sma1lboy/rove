@@ -224,6 +224,48 @@ const doc = (phone: boolean) => async (context: BrowserContext, task: string) =>
   await jump.close()
 }
 
+const KEPT_CHARS = 1500
+const wide = (phone: boolean) => async (context: BrowserContext, task: string) => {
+  const at = phone ? "phone" : "desktop"
+  const [name, index] = ["wide.md", "index.md"]
+  await writeFile(join(dir, index), "# Index\n\nfar down\n")
+  await writeFile(join(dir, name), Array.from({ length: 12 }, (_, i) => `part ${i} ${"words ".repeat(8400)}`).join("\n\n"))
+  const root = `[data-doc='${name}'] ${DOC}`
+  const part = (page: Page) =>
+    page.evaluate((root) => {
+      const box = [...document.querySelectorAll<HTMLElement>(root)].find((one) => one.getClientRects().length)
+      const p = [...(box?.querySelectorAll("p") ?? [])].find((one) => one.textContent?.startsWith("part 6 "))
+      return box && p ? Math.round(p.getBoundingClientRect().top - box.getBoundingClientRect().top) : null
+    }, root)
+  const open = async () => {
+    const page = await visit(context, task, phone, false)
+    await page.waitForLoadState("networkidle")
+    if (phone && !(await list(page).getByRole("button", { name }).isVisible())) await toFiles(page)
+    await list(page).getByRole("button", { name }).click()
+    await until(async () => (await part(page)) !== null && (await page.locator(`${root} [data-gap]`).count()) === 0)
+    return page
+  }
+  const page = await open()
+  await page.evaluate((root) => {
+    const box = document.querySelector(root)
+    const p = [...(box?.querySelectorAll("p") ?? [])].find((one) => one.textContent?.startsWith("part 6 "))
+    if (box && p) box.scrollTop += p.getBoundingClientRect().top - box.getBoundingClientRect().top + 500
+  }, root)
+  await Bun.sleep(600)
+  const left = await part(page)
+  await openIndex(page, phone, index)
+  await Bun.sleep(1200)
+  const kept = await page.evaluate(() => localStorage.getItem("rove.web.readingPlaces") ?? "{}")
+  const sizes = Object.values(JSON.parse(kept) as Record<string, { place: { source: string; above: string | null; below: string | null } }>).map(
+    ({ place }) => place.source.length + (place.above?.length ?? 0) + (place.below?.length ?? 0),
+  )
+  check(`${at}: the place kept for lines of 50,000 characters is small`, sizes.length > 0 && Math.max(...sizes) <= KEPT_CHARS, sizes)
+  await page.close()
+  const back = await open()
+  const now = await part(back)
+  check(`${at}: and the document opens again where it was left`, left !== null && left < -400 && now !== null && Math.abs(now - left) <= 2, { left, now })
+}
+
 const file = (phone: boolean) => async (context: BrowserContext, task: string) => {
   const at = phone ? "phone" : "desktop"
   const path = join(await worktree(home, task), "long-notes.md")
@@ -250,6 +292,8 @@ await walk([
   ["unseen", WIDE, unseen],
   ["alike", WIDE, alike(false)],
   ["alike-phone", PHONE, alike(true)],
+  ["wide", WIDE, wide(false)],
+  ["wide-phone", PHONE, wide(true)],
   ["file", WIDE, file(false)],
   ["file-phone", PHONE, file(true)],
 ])
