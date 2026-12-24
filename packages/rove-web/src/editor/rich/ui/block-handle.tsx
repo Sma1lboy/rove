@@ -99,8 +99,13 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
       const at = pointer.current
       const button = grip.current
       if (!button || drag.current?.moved || button.hasAttribute("data-menu-open")) return
+      if (!at) {
+        unit.current = null
+        button.hidden = true
+        return
+      }
       const seen = box.getBoundingClientRect()
-      const within = at && at.x > seen.left && at.x < seen.right && at.y > seen.top && at.y < seen.bottom
+      const within = at.x > seen.left && at.x < seen.right && at.y > seen.top && at.y < seen.bottom
       unit.current = within ? unitAt(editor.view, at.y) : null
       button.hidden = !unit.current
       if (!unit.current) return
@@ -130,7 +135,9 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
       requestAnimationFrame(drag.current?.moved ? seek : place)
     }
     const typing = () => {
-      if (grip.current) grip.current.hidden = true
+      if (drag.current) return
+      pointer.current = null
+      place()
     }
     root.addEventListener("pointermove", move)
     root.addEventListener("pointerleave", leave)

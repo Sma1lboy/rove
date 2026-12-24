@@ -154,6 +154,13 @@ async function walk(width: number) {
   await is("Bold from the bar over a selection", DOC.replace("Second", "**Second**"))
   await undo()
   await is("undone", DOC)
+  await reset()
+  await page.locator(TEXT).getByText("Second paragraph").click()
+  await grip.waitFor()
+  await page.keyboard.type("typed")
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(() => r(0)))))
+  check(`${width}: typing puts the handle away until the mouse moves`, !(await grip.isVisible()))
+  await hold("Second")
   check(`${width}: no page errors`, errors.length === 0, errors)
   await page.close()
 }
