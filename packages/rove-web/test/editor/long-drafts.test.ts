@@ -129,6 +129,40 @@ test.each(["full", "dead"] as const)(
   },
 )
 
+test("a text over a million characters goes to the small storage at once when the page is left, and whenever the long one fails", async () => {
+  const { is, local, page, texts } = browser(Number.POSITIVE_INFINITY)
+  const text = "x".repeat(1024 * 1024 + 1)
+  const here = () =>
+    Array.from({ length: local.length }, (_, i) => local.getItem(local.key(i) as string)).some((one) =>
+      one?.includes(text),
+    )
+  const typing = page()
+  await keep(typing, text)
+  expect([texts().length, here()]).toEqual([1, false])
+  typing.set("k", draft(`${text}!`))
+  typing.flush(true)
+  expect(here()).toBe(true)
+  expect((await textIn(page())).text).toBe(`${text}!`)
+  is.dead = true
+  const alone = page()
+  await keep(alone, text, "other")
+  expect(isUnstored(alone)).toBe(false)
+  expect((await textIn(page(), "other")).text).toBe(text)
+})
+
+test("with the long storage gone, a text that had no room is stored once there is some", async () => {
+  const { is, page, used } = browser()
+  is.dead = true
+  const one = page()
+  await keep(one, long("one"))
+  expect(isUnstored(one)).toBe(true)
+  used.room = 2000
+  one.flush()
+  await turn()
+  expect(isUnstored(one)).toBe(false)
+  expect((await textIn(page())).text).toBe(long("one"))
+})
+
 test("a long storage that does not answer is not waited for, and its texts are kept", async () => {
   const { is, page, texts } = browser()
   await keep(page(), long("one"))

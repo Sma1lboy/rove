@@ -84,12 +84,17 @@ export function textDrafts(
   }
   const at = (key: string) => `${PREFIX}${owner} ${key}`
 
+  let lastWritten: { readonly slot: string; readonly json: string; readonly stored: Stored } | undefined
+  const readHere = (slot: string): Stored | undefined =>
+    lastWritten?.slot === slot && storage?.getItem(slot) === lastWritten.json
+      ? lastWritten.stored
+      : readSlot(storage, slot)
   const read = (slot: string): Stored | undefined => {
-    const here = readSlot(storage, slot)
+    const here = readHere(slot)
     const there = long?.peek(slot)
     return there && !(here && here.at > there.at) ? there : here
   }
-  const atOf = (slot: string): number => Math.max(readSlot(storage, slot)?.at ?? -1, long?.at(slot) ?? -1)
+  const atOf = (slot: string): number => Math.max(readHere(slot)?.at ?? -1, long?.at(slot) ?? -1)
   const handled = (slot: string, at: number) => isDone(storage, slot, at) || long?.isDone(slot, at) === true
   const slotsOf = (key: string): string[] =>
     [...new Set([...slotsIn(storage), ...(long?.slots() ?? [])])].filter((slot) => namesOf(slot)[1] === key)
@@ -195,12 +200,15 @@ export function textDrafts(
     if (replaced) remove(replaced)
     forget(key)
   }
-  const keepHere = (key: string, stored: Stored): boolean => {
+  const keepHere = (key: string, stored: Stored, atOnce: boolean): boolean => {
     const { length } = stored.text
-    if (!storage || length > MOST_CHARS || (long && length >= tooLong)) return false
+    if (!storage || length > MOST_CHARS || (long && (length >= tooLong || (!atOnce && length > LONG_CHARS))))
+      return false
     try {
       try {
-        write(key, JSON.stringify(stored))
+        const json = JSON.stringify(stored)
+        write(key, json)
+        lastWritten = { slot: at(key), json, stored }
       } catch (err) {
         if (stored.sent === undefined || (long && length > LONG_CHARS)) throw err
         write(key, JSON.stringify({ ...stored, sent: sentMark(stored.sent) }))
@@ -214,7 +222,17 @@ export function textDrafts(
   const keepLong = async (key: string, stored: Stored, shelf: LongDrafts, atOnce: boolean) => {
     const slot = at(key)
     const before = earlier[key]
-    const late = setTimeout(() => failed(key, true), PATIENCE_MS)
+    const fallBack = (): boolean => {
+      tooLong = Number.POSITIVE_INFINITY
+      const kept = keepHere(key, stored, true)
+      failed(key, !kept)
+      return kept
+    }
+    const late = setTimeout(() => {
+      if (!mine.has(key) || !shelf.busy(slot) || !fallBack()) return
+      shelf.cancel(slot)
+      if (waiting.has(key)) flushWithin(WRITE_LONG_WITHIN_MS)
+    }, PATIENCE_MS)
     const result = await shelf.put(slot, stored, atOnce)
     clearTimeout(late)
     if (result === "stopped") return
@@ -231,9 +249,10 @@ export function textDrafts(
       onceStored.delete(key)
     }
     if (!mine.has(key)) return
-    failed(key, result === "failed")
-    if (result === "failed") waiting.add(key)
-    if (waiting.has(key)) flushWithin(result === "failed" ? RETRY_MS : WRITE_LONG_WITHIN_MS)
+    const lost = result === "failed" && !fallBack()
+    if (!lost) failed(key, false)
+    else waiting.add(key)
+    if (waiting.has(key)) flushWithin(lost ? RETRY_MS : WRITE_LONG_WITHIN_MS)
   }
   const flush = (atOnce = false) => {
     clearTimeout(timer)
@@ -246,7 +265,7 @@ export function textDrafts(
         continue
       }
       const stored: Stored = { ...draft, held: draft.held === true, at: nextAt(key), over: overOf(key) }
-      if (keepHere(key, stored)) {
+      if (keepHere(key, stored, atOnce)) {
         long?.cancel(at(key))
         failed(key, false)
       } else if (!long) failed(key, true)
