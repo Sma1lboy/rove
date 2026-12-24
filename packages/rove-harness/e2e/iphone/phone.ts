@@ -71,6 +71,8 @@ export function phoneOn(address: string) {
   let asked = 0
   let agent = ""
   const extra: string[] = []
+  const strays: { path: string; dest: string | null; click: string; after: number }[] = []
+  let click = { on: "", at: 0 }
   let give: ((job: object) => void) | null = null
   let queued: object | null = null
   const answers = new Map<number, (said: Said) => void>()
@@ -115,6 +117,11 @@ export function phoneOn(address: string) {
     async fetch(req, server) {
       const url = new URL(req.url)
       if (url.pathname.startsWith("/__") && !url.pathname.startsWith("/__port")) return own(url.pathname, (await req.json()) as Said)
+      const dest = req.headers.get("sec-fetch-dest")
+      if (!url.pathname.startsWith("/__port") && dest !== "document" && req.headers.get("upgrade") !== "websocket" && (dest === "iframe" || (req.headers.get("accept") ?? "").startsWith("text/html"))) {
+        strays.push({ path: url.pathname, dest, click: click.on, after: Date.now() - click.at })
+        console.log(`  · a frame asked Rove itself for a page: ${JSON.stringify(strays.at(-1))}`)
+      }
       const headers = new Headers(req.headers)
       headers.set("host", up.host)
       if (headers.has("origin")) headers.set("origin", up.origin)
@@ -195,6 +202,10 @@ export function phoneOn(address: string) {
       wanted = 0
     },
     agent: () => agent,
+    strays,
+    clicks: (on: string) => {
+      click = { on, at: Date.now() }
+    },
     async open(storage: Record<string, string>): Promise<void> {
       closeSafari()
       await Bun.sleep(800)
