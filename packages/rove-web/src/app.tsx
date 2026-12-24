@@ -1,6 +1,5 @@
 import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type CSSProperties, useEffect, useState } from "react"
-import { isBot } from "./bots/bots.ts"
 import { watchChatConnectors } from "./connectors/chat-health.ts"
 import { useDesktopMenu } from "./desktop/desktop-menu.ts"
 import { followIosShell } from "./desktop/ios-widget.ts"
@@ -247,8 +246,7 @@ function Shell({ model }: { model: AppModel }) {
   const covered = pageOn !== null || composing || settingsOn || viewOn || launching
   useEffect(() => model.setTaskShown(taskOnScreen(surface, covered, preparing)), [model, surface, covered, preparing])
   const groupOn = useStore(botGroupFocus)
-  const shownId = task?.id ?? null
-  const shownBot = isBot(task)
+  const shownId = (task ?? remoteTask)?.id ?? null
   const listed = payload !== null
   useEffect(() => {
     if (!narrow) return
@@ -257,14 +255,14 @@ function Shell({ model }: { model: AppModel }) {
       page: pageOn,
       group: groupOn,
       composing,
-      task: shownId === null ? null : { id: shownId, bot: shownBot },
+      task: shownId,
       listed,
     })
     if (chat === "unknown") return
     noteChatOpen(chat)
     if (chat && "group" in chat) lastGroup.set(chat.group)
     else if (pane === "workspace" && pageOn === null && !composing && shownId !== null) lastGroup.set(null)
-  }, [narrow, pane, pageOn, groupOn, composing, shownId, shownBot, listed])
+  }, [narrow, pane, pageOn, groupOn, composing, shownId, listed])
   const pack = useActiveThemePackage()
   const packFrame = pack?.manifest.layout?.frame
   const packRailWidth = pack?.manifest.layout?.railWidth

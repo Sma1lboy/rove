@@ -80,7 +80,8 @@ async function walk(browser: Browser, phone: boolean, url: string, task: string,
       [task, urls, site.port] as const,
     )
     await page.reload()
-    await row.click()
+    await row.or(panel).first().waitFor()
+    if (await row.isVisible()) await row.click()
   }
   const panel = page.locator("section[data-kind='browser']").filter({ visible: true }).first()
   const stopped = async (what: string) => {
