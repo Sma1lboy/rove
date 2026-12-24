@@ -15,10 +15,10 @@ import {
   SIDE_EMPTY,
   SIDE_EMPTY_LIST,
 } from "../ui/shell/panel.ts"
+import { approveProxyPort } from "./approved-ports.ts"
 import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import type { ProxyFrameState } from "./browser-proxy-frame.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
-import { approveProxyPort } from "./local-proxy-client.ts"
 
 export function actionLabel(action: string): string {
   const key = action.toLowerCase()
