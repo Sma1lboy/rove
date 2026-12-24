@@ -6,15 +6,16 @@ permissions:
   contents: read
 jobs:
   walk:
-    name: ${{ matrix.browser }} ${{ matrix.code }}
+    name: ${{ matrix.step }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
-      max-parallel: 2
+      max-parallel: 4
       matrix:
         browser: [chromium]
         code: [fixed]
+        step: [narrow, chat-narrow, doc-narrow, keys]
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false, fetch-depth: 0, filter: "blob:none" }
@@ -40,7 +41,11 @@ jobs:
       - name: Editor walks that were here before
         working-directory: packages/rove-harness
         run: |
-          bad=0; for s in narrow chat-narrow doc-narrow keys; do timeout -k 5 400 bun run e2e:cross $s > /tmp/$s.txt 2>&1 || bad=1; echo "== $s passed $(grep -c "^✓" /tmp/$s.txt)"; grep -E "^✗|failed" /tmp/$s.txt; [ "$(grep -c "^✓" /tmp/$s.txt)" -gt 0 ] || bad=1; done; exit $bad
+          code=0; timeout -k 5 400 bun run e2e:cross ${{ matrix.step }} > /tmp/s.txt 2>&1 || code=$?
+          n=$(grep -c "^✓" /tmp/s.txt || true)
+          echo "== ${{ matrix.step }} passed $n exit $code"
+          grep -E "^✗|failed" /tmp/s.txt || true
+          [ "$code" = 0 ] && [ "$n" -gt 0 ]
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "shots-${{ matrix.browser }}-${{ matrix.code }}", path: "${{ runner.temp }}/shots", retention-days: 7 }
+        with: { name: "shots-${{ matrix.step }}", path: "${{ runner.temp }}/shots", retention-days: 7 }
