@@ -12,7 +12,7 @@ import { ChatRow } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { TypedMarkdown } from "./decode-text.tsx"
 import { FailedTurn } from "./failed-turn.tsx"
-import { doing, liveKey, liveQuiet, unsettled, useHeadlessLive } from "./headless-live.ts"
+import { doing, liveKey, unsettled, unwritten, useHeadlessLive } from "./headless-live.ts"
 import { labelTool, stepBrief } from "./live/step-brief.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
@@ -82,7 +82,7 @@ function buildHeadlessResult(o: {
       ? labelTool(headless.tool, toolId)
       : null
   const settledText = unsettled(headless, entries)
-  const liveText = liveQuiet(headless.text, headless.working) ? "" : headless.text
+  const liveText = unwritten(headless, entries)
   const texts = [
     ...(settledText !== "" ? [{ key: "unsettled", text: settledText }] : []),
     ...(liveText !== "" ? [{ key: "live", text: liveText }] : []),

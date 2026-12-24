@@ -15,12 +15,14 @@ import { useLiveChat } from "../src/transcript/transcript-live.tsx"
 import { CLAUDE_TURN, CODEX_TURN, at, until } from "./fixtures/live-steps.ts"
 
 const was = locale.get()
+const realWindow = globalThis.window
 beforeEach(() => locale.set("en"))
 afterEach(() => {
   locale.set(was)
   setSystemTime()
   headlessLive.set({})
   turnProgress.set({})
+  Reflect.set(globalThis, "window", realWindow)
 })
 
 const task = { id: "T", label: "T", repo: "/work/course", rowStatus: { kind: "running", since: 0 } } as TaskRow
@@ -151,4 +153,19 @@ test("a step names the work in a command, not the command", () => {
   expect(line("exec", 'store("html",String.raw`<p>`)')).toBe("Run a script")
   expect(line("exec", "text(await tools.exec_command({cmd:`cd ${load('dir')}; cat a.md`}))")).toBe("Read a.md")
   expect(stepBrief(labelTool("Edit /w/a.ts, /w/b.ts"), () => undefined, true).line).toStartWith("Edit a.ts")
+})
+
+test("a reply is on screen once when the history has it before the engine says it is done", () => {
+  Reflect.set(globalThis, "window", { matchMedia: () => ({ matches: false }) })
+  const live = { working: true, settled: "", text: "The plan is fir", ask: null, tool: null, error: null }
+  headlessLive.set({ [liveKey("T", "tab-1")]: live as unknown as HeadlessLive })
+  const Thread = ({ messages }: { messages: readonly RawMessage[] }) => {
+    const transcript = addPage(EMPTY, messages, 0)
+    return useLiveChat({ model, task, active: true, entries: visibleEntries(transcript), transcript }).thread
+  }
+  const said = (role: string, text: string) => ({ role, timestamp: "", blocks: [{ type: "text", text }] })
+  const asked = said("user", "What is the plan?")
+  const shown = (messages: readonly RawMessage[]) => renderToStaticMarkup(<Thread messages={messages} />)
+  expect(shown([asked])).toContain('data-tp-part="live-text"')
+  expect(shown([asked, said("assistant", "The plan is first, second.")])).not.toContain("live-text")
 })
