@@ -8,6 +8,7 @@ import {
 import { replayStart, terminalModePreamble } from "../tasks/terminal-modes.ts"
 import {
   type HandoffCandidate,
+  type HandoffRest,
   type HandoffSession,
   type HeldSessions,
   adoptPtyChild,
@@ -269,6 +270,7 @@ export class PtyHost {
     if (!session?.alive) return { evicted: false, reason: "not-live" }
     if (session.generation !== expectedGeneration) return { evicted: false, reason: "generation-mismatch" }
     if (session.sinks.size > 0) return { evicted: false, reason: "attached" }
+    if (session.handedOff) return { evicted: false, reason: "handing-off" }
     if (!this.opts.freeze || key.startsWith("::")) return { evicted: false, reason: "no-freeze" }
     this.maybeFreeze(session, true)
     session.evicted = true
@@ -279,7 +281,7 @@ export class PtyHost {
   rename(from: string, to: string): boolean {
     this.flushOutput()
     const session = this.sessions.get(from)
-    if (!session || from === to || this.sessions.has(to)) return false
+    if (!session || session.handedOff || from === to || this.sessions.has(to)) return false
     this.sessions.delete(from)
     session.key = to
     if (session.programStatusEvent) {
@@ -394,26 +396,38 @@ export class PtyHost {
 
   holdForHandoff(candidates: readonly HandoffCandidate[], copy?: (fd: number) => number): HeldSessions {
     this.flushOutput()
-    return holdSessions(
-      candidates,
-      (session, terminal) => this.childController.adopt(session, (onData) => adoptPtyChild({ ...terminal, onData })),
-      (session) => this.sessions.delete(session.key),
-      copy,
-    )
+    return holdSessions(candidates, {
+      resume: (session, terminal) =>
+        this.childController.adopt(session, (onData) => adoptPtyChild({ ...terminal, onData })),
+      forget: (session) => {
+        if (this.sessions.get(session.key) === session) this.sessions.delete(session.key)
+      },
+      isOpen: (session) => this.sessions.get(session.key) === session,
+      ...(copy ? { copy } : {}),
+    })
   }
 
   adoptHandedOff(
     entries: readonly { readonly record: HandoffSession; readonly fd: number }[],
-    start?: Promise<void>,
+    rest?: Promise<HandoffRest>,
   ): void {
     for (const { record, fd } of entries) {
       const session = fromHandoffSession(record)
       this.childController.adopt(session, (onData) =>
-        adoptPtyChild({ fd, pid: record.pid, slavePath: record.slavePath, onData, start }),
+        adoptPtyChild({
+          fd,
+          pid: record.pid,
+          slavePath: record.slavePath,
+          onData,
+          ...(rest ? { start: rest.then(({ typed }) => typed[record.key] ?? []) } : {}),
+        }),
       )
       this.sessions.set(record.key, session)
       this.opts.onSessionStart?.()
     }
+    void rest?.then(({ closed }) => {
+      for (const key of closed) void this.kill(key).catch((err) => logDaemonError("pty-kill", err))
+    })
     if (entries.length > 0) this.opts.log?.("pty", `adopted ${entries.length} live session(s) from the previous host`)
   }
 

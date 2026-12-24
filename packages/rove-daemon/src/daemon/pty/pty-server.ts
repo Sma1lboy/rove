@@ -31,6 +31,7 @@ const DEFAULT_IDLE_EXIT_MS = 60_000
 const DEFAULT_ORPHAN_CHECK_MS = 30_000
 const HANDOFF_CANDIDATE_ATTEMPTS = 5
 const HANDOFF_CANDIDATE_RETRY_MS = 100
+const LISTEN_RETRY_MS = 1000
 
 function resolveMaxLifetimeMs(): number | null {
   const raw = process.env.ROVE_PTY_MAX_LIFETIME_MS
@@ -214,7 +215,7 @@ async function runPtyHandoff(
   ptys: PtyHost,
   command: () => readonly string[],
   pipeSocket: boolean,
-  state: { handingOff: boolean },
+  state: { handingOff: boolean; readonly unreachable: boolean },
   requestStop: () => void,
   listenAgain: () => Promise<void>,
   readyTimeoutMs: number | undefined,
@@ -237,7 +238,7 @@ async function runPtyHandoff(
     requestStop()
     return { handedOff: true, pid: result.pid, sessions: result.sessions }
   } catch (err) {
-    if ((err as { tookBack?: boolean }).tookBack) await listenAgain()
+    if ((err as { tookBack?: boolean }).tookBack || state.unreachable) await listenAgain()
     state.handingOff = false
     throw err
   }
@@ -335,7 +336,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
   const log = options.log ?? (() => {})
   const clients = new Set<PtyClientState>()
   const incoming = takeIncomingHandoff()
-  const state = { handingOff: false }
+  const state = { handingOff: false, unreachable: false }
   let stopping = false
   let closing: Promise<void> | null = null
   let orphanTimer: ReturnType<typeof setInterval> | null = null
@@ -400,9 +401,21 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
   let listener = newListener()
   const listenAgain = async (): Promise<void> => {
     const previous = listener
-    listener = newListener()
-    await bindPtyHostSocket(listener, socketPath, pidPath, true)
-    await previous.guard.release(previous.server)
+    const next = newListener()
+    listener = next
+    try {
+      await bindPtyHostSocket(next, socketPath, pidPath, true)
+      state.unreachable = false
+      await previous.guard.release(previous.server)
+    } catch (err) {
+      listener = previous
+      state.unreachable = true
+      log("sock", `cannot listen again: ${err instanceof Error ? err.message : String(err)}`)
+      void next.guard.release(next.server).catch(() => {})
+      setTimeout(() => {
+        if (!stopping && !state.handingOff) void listenAgain()
+      }, LISTEN_RETRY_MS).unref()
+    }
   }
 
   const api: PtyHostServer = {
@@ -439,7 +452,7 @@ export async function startPtyHostServer(options: PtyHostServerOptions = {}): Pr
       bootedAtMs,
       maxLifetimeMs,
       orphanCheckMs,
-      shouldSkip: () => stopping || state.handingOff,
+      shouldSkip: () => stopping || state.handingOff || state.unreachable,
       onOrphan: () => void stop(),
       log,
     })

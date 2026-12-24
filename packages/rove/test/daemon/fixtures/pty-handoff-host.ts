@@ -20,6 +20,7 @@ if (fail && process.env[HANDOFF_FDS_ENV] !== undefined) {
   PtyHost.prototype.adoptHandedOff = function (...args) {
     adopt.apply(this, args)
     if (fail === "exit") process.exit(4)
+    if (fail === "slow") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500)
     if (fail === "stall") Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 4000)
     if (fail === "error") throw new Error("cannot take over")
   }
@@ -28,7 +29,7 @@ await startPtyHostServer({
   socketPath,
   pidPath: fail === "bound" && process.env[HANDOFF_FDS_ENV] !== undefined ? freezeDir : pidPath,
   freezeDir,
-  handoffTimeoutMs: 2000,
+  handoffTimeoutMs: 2500,
   idleExitMs: 60_000,
   log: (event, message) => console.log(`[${process.pid}] ${event}: ${message}`),
   handoffCommand: () => [process.execPath, import.meta.path, socketPath, pidPath, freezeDir],

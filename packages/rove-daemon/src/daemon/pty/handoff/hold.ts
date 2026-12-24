@@ -1,8 +1,18 @@
 import { closeSync } from "node:fs"
 import { createRequire } from "node:module"
 import { HANDOFF_UNSUPPORTED } from "../../contracts/protocol.ts"
-import type { PtyChild } from "../pty-driver.ts"
-import { type HandoffCandidate, type HeldSessions, handoffError, toHandoffSession } from "./handoff.ts"
+import type { PtyChild, PtyExit } from "../pty-driver.ts"
+import { settledWithin } from "../pty-termination.ts"
+import {
+  type HandoffCandidate,
+  type HeldSessions,
+  handoffError,
+  pidAlive,
+  terminalWriter,
+  toHandoffSession,
+} from "./handoff.ts"
+
+const WRITE_LIMIT_MS = 5000
 
 let dup: ((fd: number) => number) | undefined
 
@@ -31,7 +41,16 @@ function keepCopies(candidates: readonly HandoffCandidate[], copy: (fd: number) 
 function waitingChild(pid: number, typed: string[]): PtyChild {
   return {
     pid,
-    exited: new Promise(() => {}),
+    get exited() {
+      return new Promise<PtyExit>((resolve) => {
+        const poll = setInterval(() => {
+          if (pidAlive(pid)) return
+          clearInterval(poll)
+          resolve({ code: null, signal: null })
+        }, 20)
+        poll.unref?.()
+      })
+    },
     write: (data) => void typed.push(data),
     resize: () => {},
     close: () => {},
@@ -39,13 +58,15 @@ function waitingChild(pid: number, typed: string[]): PtyChild {
   }
 }
 
-export function holdSessions(
-  candidates: readonly HandoffCandidate[],
-  resume: (session: HandoffCandidate["session"], terminal: { fd: number; pid: number; slavePath: string }) => void,
-  forget: (session: HandoffCandidate["session"]) => void,
-  copy = duplicate,
-): HeldSessions {
-  const copies = keepCopies(candidates, copy)
+interface HoldDeps {
+  resume(session: HandoffCandidate["session"], terminal: { fd: number; pid: number; slavePath: string }): void
+  forget(session: HandoffCandidate["session"]): void
+  isOpen(session: HandoffCandidate["session"]): boolean
+  readonly copy?: (fd: number) => number
+}
+
+export function holdSessions(candidates: readonly HandoffCandidate[], deps: HoldDeps): HeldSessions {
+  const copies = keepCopies(candidates, deps.copy ?? duplicate)
   const held = candidates.map((candidate, i) => {
     const { session, source, slavePath } = candidate
     const record = toHandoffSession(candidate)
@@ -57,17 +78,34 @@ export function holdSessions(
   })
   return {
     sessions: held.map((entry) => entry.record),
-    handedOver() {
-      for (const { session, copy } of held) {
+    async handedOver(takesRest) {
+      const closed = held.filter(({ session }) => !deps.isOpen(session)).map(({ record }) => record.key)
+      for (const { session } of held) {
         session.closedByRequest = true
-        forget(session)
-        closeSync(copy)
+        deps.forget(session)
       }
+      await Promise.all(
+        held.map(async ({ typed, copy }) => {
+          if (!takesRest && typed.length > 0) {
+            const input = terminalWriter(copy)
+            try {
+              for (const data of typed) input.write(data)
+              await settledWithin(input.settled(), WRITE_LIMIT_MS)
+            } catch {}
+          }
+          closeSync(copy)
+        }),
+      )
+      return { typed: Object.fromEntries(held.map(({ record, typed }) => [record.key, typed])), closed }
     },
     takeBack() {
       for (const { session, record, slavePath, typed, copy } of held) {
         session.handedOff = false
-        resume(session, { fd: copy, pid: record.pid, slavePath })
+        if (!deps.isOpen(session)) {
+          closeSync(copy)
+          continue
+        }
+        deps.resume(session, { fd: copy, pid: record.pid, slavePath })
         session.proc?.resize(session.cols, session.rows)
         for (const data of typed) session.proc?.write(data)
       }

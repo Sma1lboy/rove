@@ -21,6 +21,7 @@ const READY_TIMEOUT_MS = 20_000
 const EXIT_POLL_MS = 1000
 const EXIT_DRAIN_MS = 200
 const WRITE_RETRY_MS = 10
+const NOTHING_LEFT: HandoffRest = { typed: {}, closed: [] }
 
 export interface HandoffSession {
   readonly key: string
@@ -49,10 +50,16 @@ export interface HandoffCandidate {
   readonly source: PtyHandoffSource
 }
 
+export interface HandoffRest {
+  readonly typed: Readonly<Record<string, readonly string[]>>
+  readonly closed: readonly string[]
+}
+
 type ControlMessage =
   | { readonly t: "prepared"; readonly pid: number }
   | { readonly t: "snapshot"; readonly sessions: readonly HandoffSession[] }
-  | { readonly t: "ready"; readonly pid: number }
+  | { readonly t: "ready"; readonly pid: number; readonly takesRest?: true }
+  | ({ readonly t: "rest" } & HandoffRest)
   | { readonly t: "error"; readonly message: string }
 
 export function handoffError(name: string, message: string, extra: Record<string, unknown> = {}): Error {
@@ -168,7 +175,7 @@ export function fromHandoffSession(record: HandoffSession): PtySessionState {
   }
 }
 
-function pidAlive(pid: number): boolean {
+export function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)
     return true
@@ -177,12 +184,49 @@ function pidAlive(pid: number): boolean {
   }
 }
 
+export function terminalWriter(fd: number): { write(data: string): void; settled(): Promise<void> } {
+  let pending: Buffer[] = []
+  const settle: (() => void)[] = []
+  const flush = (): void => {
+    while (pending.length > 0) {
+      const head = pending[0] as Buffer
+      let n: number
+      try {
+        n = writeSync(fd, head)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "EAGAIN") {
+          pending = []
+          for (const done of settle.splice(0)) done()
+          throw err
+        }
+        setTimeout(() => {
+          try {
+            flush()
+          } catch {}
+        }, WRITE_RETRY_MS)
+        return
+      }
+      if (n < head.byteLength) pending[0] = head.subarray(n)
+      else pending.shift()
+    }
+    for (const done of settle.splice(0)) done()
+  }
+  return {
+    write(data) {
+      const idle = pending.length === 0
+      pending.push(Buffer.from(data, "utf8"))
+      if (idle) flush()
+    },
+    settled: () => (pending.length === 0 ? Promise.resolve() : new Promise((resolve) => settle.push(resolve))),
+  }
+}
+
 export function adoptPtyChild(opts: {
   readonly fd: number
   readonly pid: number
   readonly slavePath: string
   readonly onData: (data: Uint8Array) => void
-  readonly start?: Promise<void>
+  readonly start?: Promise<readonly string[]>
 }): PtyChild {
   const { fd, pid, slavePath } = opts
   let settle!: (exit: PtyExit) => void
@@ -190,7 +234,8 @@ export function adoptPtyChild(opts: {
     settle = resolve
   })
   let stopped = false
-  let pending: Buffer[] = []
+  const input = terminalWriter(fd)
+  let waiting: string[] | undefined = opts.start ? [] : undefined
   let resizing: Promise<unknown> = Promise.resolve()
   let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
   let poll: ReturnType<typeof setInterval> | undefined
@@ -210,8 +255,13 @@ export function adoptPtyChild(opts: {
     settle({ code: null, signal: null })
   }
   void (async () => {
-    await opts.start
+    const typed = (await opts.start) ?? []
     if (stopped) return
+    const held = [...typed, ...(waiting ?? [])]
+    waiting = undefined
+    try {
+      for (const data of held) input.write(data)
+    } catch {}
     poll = setInterval(() => {
       if (pidAlive(pid)) return
       clearInterval(poll)
@@ -228,36 +278,13 @@ export function adoptPtyChild(opts: {
     } catch {}
     if (!stopped) finish()
   })()
-  const flush = (): void => {
-    while (pending.length > 0) {
-      const head = pending[0] as Buffer
-      let n: number
-      try {
-        n = writeSync(fd, head)
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== "EAGAIN") {
-          pending = []
-          throw err
-        }
-        setTimeout(() => {
-          try {
-            flush()
-          } catch {}
-        }, WRITE_RETRY_MS)
-        return
-      }
-      if (n < head.byteLength) pending[0] = head.subarray(n)
-      else pending.shift()
-    }
-  }
   return {
     pid,
     exited,
     write(data) {
       if (stopped) throw new Error("pty released")
-      const idle = pending.length === 0
-      pending.push(Buffer.from(data, "utf8"))
-      if (idle) flush()
+      if (waiting) waiting.push(data)
+      else input.write(data)
     },
     resize(cols, rows) {
       resizing = resizing.then(
@@ -315,7 +342,7 @@ function nextMessage(
 
 export interface HeldSessions {
   readonly sessions: readonly HandoffSession[]
-  handedOver(): void
+  handedOver(takesRest: boolean): Promise<HandoffRest>
   takeBack(): void
 }
 
@@ -342,6 +369,7 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
     env: { ...(opts.env ?? process.env), [HANDOFF_FDS_ENV]: String(fds.length) },
   })
   const control = child.stdio[3] as (Readable & Writable) | null
+  control?.on("error", () => {})
   const gone = new Promise<string>((resolve) => {
     child.once("exit", (code, signal) => resolve(`exited (${signal ?? `code ${code}`})`))
     child.once("error", (err) => resolve(`failed to start (${err.message})`))
@@ -357,7 +385,11 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
     control.write(`${JSON.stringify({ t: "snapshot", sessions } satisfies ControlMessage)}\n`)
     const ready = await nextMessage(messages, opts.readyTimeoutMs ?? READY_TIMEOUT_MS, "ready", gone)
     if (ready.t !== "ready") throw new Error(`expected ready, got ${ready.t}`)
-    held.handedOver()
+    const rest = await held.handedOver(ready.takesRest === true)
+    await new Promise<void>((resolve) => {
+      void gone.then(() => resolve())
+      control.end(`${JSON.stringify({ t: "rest", ...rest } satisfies ControlMessage)}\n`, () => resolve())
+    })
     opts.log?.("handoff", `pid ${ready.pid} took over ${sessions.length} live session(s)`)
     return { pid: ready.pid, sessions: sessions.length }
   } catch (err) {
@@ -377,7 +409,7 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
 
 export interface IncomingHandoff {
   receive(): Promise<Array<{ readonly record: HandoffSession; readonly fd: number }>>
-  readonly released: Promise<void>
+  readonly released: Promise<HandoffRest>
   ready(): void
   fail(err: unknown): void
 }
@@ -391,7 +423,7 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
     writeSync(CONTROL_FD, `${JSON.stringify(msg)}\n`)
   }
   const messages = controlMessages(Bun.file(CONTROL_FD).stream() as unknown as AsyncIterable<Uint8Array>)
-  let released!: () => void
+  let released!: (rest: HandoffRest) => void
   const done = (): void => {
     void messages.return(undefined).finally(() => {
       try {
@@ -401,7 +433,7 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
     })
   }
   return {
-    released: new Promise<void>((resolve) => {
+    released: new Promise<HandoffRest>((resolve) => {
       released = resolve
     }),
     async receive() {
@@ -416,13 +448,16 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
     },
     ready() {
       try {
-        send({ t: "ready", pid: process.pid })
+        send({ t: "ready", pid: process.pid, takesRest: true })
       } catch {}
       void messages
         .next()
-        .catch(() => {})
-        .then(() => {
-          released()
+        .then(
+          ({ value }) => (value?.t === "rest" ? value : NOTHING_LEFT),
+          () => NOTHING_LEFT,
+        )
+        .then((rest) => {
+          released(rest)
           done()
         })
     },
