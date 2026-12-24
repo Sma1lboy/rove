@@ -2378,12 +2378,12 @@
         }
       }
     },
-    "Shell tabs and plugin panes need a desktop terminal, so the phone starts engines only." : {
+    "Shell tabs and mod panes need a desktop terminal, so the phone starts engines only." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Shell 标签页和插件面板需要桌面终端，手机端只能启动引擎。"
+            "value" : "Shell 标签页和模组面板需要桌面终端，手机端只能启动引擎。"
           }
         }
       }
@@ -4655,7 +4655,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "官方 mod，已安装"
+            "value" : "官方模组，已安装"
           }
         }
       }
@@ -4665,7 +4665,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "官方 mod，未安装"
+            "value" : "官方模组，未安装"
           }
         }
       }
@@ -5020,12 +5020,12 @@
         }
       }
     },
-    "installing and configuring other plugins runs their own commands, so it stays on the mac (rove plugin …)" : {
+    "installing and configuring other mods runs their own commands, so it stays on the mac (rove mod …)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "安装和配置其他插件会运行它们自己的命令，所以只能在 Mac 上进行（rove plugin …）"
+            "value" : "安装和配置其他模组会运行它们自己的命令，所以只能在 Mac 上进行（rove mod …）"
           }
         }
       }
@@ -5500,6 +5500,16 @@
         }
       }
     },
+    "mod" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模组"
+          }
+        }
+      }
+    },
     "mode changed" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5536,6 +5546,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "模型名，按引擎自己的写法"
+          }
+        }
+      }
+    },
+    "mods" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "模组"
           }
         }
       }
@@ -5880,22 +5900,22 @@
         }
       }
     },
+    "no other mods" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "没有其他模组"
+          }
+        }
+      }
+    },
     "no path contains “%@”" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "没有路径包含“%@”"
-          }
-        }
-      }
-    },
-    "no plugins" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无插件"
           }
         }
       }
@@ -6125,7 +6145,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Mac 上未安装任何插件"
+            "value" : "Mac 上没有安装其他模组"
           }
         }
       }
@@ -6830,26 +6850,6 @@
         }
       }
     },
-    "plugin" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件"
-          }
-        }
-      }
-    },
-    "plugins" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "插件"
-          }
-        }
-      }
-    },
     "post this feedback?" : {
       "localizations" : {
         "zh-Hans" : {
@@ -7300,12 +7300,12 @@
         }
       }
     },
-    "restarting the daemon, resetting ui state and plugin installs are mac-side actions — the phone talks to the daemon through the bridge and has no way back if it goes down" : {
+    "restarting the daemon, resetting ui state and mod installs are mac-side actions — the phone talks to the daemon through the bridge and has no way back if it goes down" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重启 daemon、重置 UI 状态和安装插件都在 Mac 端操作——手机通过 bridge 与 daemon 通信，daemon 一旦停止，手机无法恢复它"
+            "value" : "重启 daemon、重置 UI 状态和安装模组都在 Mac 端操作——手机通过 bridge 与 daemon 通信，daemon 一旦停止，手机无法恢复它"
           }
         }
       }

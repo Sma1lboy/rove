@@ -6,7 +6,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "待办、倒计时，或你电脑上的 Mod 画的任何内容。"
+            "value": "待办、倒计时，或你电脑上的模组画的任何内容。"
           }
         }
       }
@@ -56,7 +56,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "来自你的 Mod"
+            "value": "来自你的模组"
           }
         }
       }
@@ -226,7 +226,7 @@
         "zh-Hans": {
           "stringUnit": {
             "state": "translated",
-            "value": "这个 Mod 有改动"
+            "value": "这个模组有改动"
           }
         }
       }
