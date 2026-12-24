@@ -141,14 +141,24 @@ describe("files of a session over ssh", () => {
     expect(holds(await readonlyMcp(verb, "link.md"), OUTSIDE)).toBe(false)
   })
 
-  it.each(READS)("%s keeps a limited caller to what the ssh computer's links reach", async (verb) => {
-    symlinkSync(join(dirname(far), "outside", "secret.md"), join(far, "far-link.md"))
-    expect(textOf(await read(verb, { path: "far-link.md" }))).toBe(OUTSIDE)
-    const text = await readonlyMcp(verb, "far-link.md")
-    expect(text).toContain("MCP_FORBIDDEN")
-    expect(holds(text, OUTSIDE)).toBe(false)
-    expect(holds(await readonlyMcp(verb, "docs/note.md"), FAR)).toBe(true)
-  })
+  it.each(READS)(
+    "%s lets a limited caller read any file of the ssh computer but those in git folders",
+    async (verb) => {
+      symlinkSync(join(dirname(far), "outside", "secret.md"), join(far, "far-link.md"))
+      symlinkSync(join(far, ".git", "notes.md"), join(far, "git-link.md"))
+      const bare = join(dirname(far), "outside", "bare")
+      git(far, "init", "-q", "--bare", bare)
+      for (const file of [join(far, ".git", "notes.md"), join(bare, "notes.md")]) writeFileSync(file, HERE)
+      expect(holds(await readonlyMcp(verb, "far-link.md"), OUTSIDE)).toBe(true)
+      expect(holds(await readonlyMcp(verb, "docs/note.md"), FAR)).toBe(true)
+      for (const path of ["git-link.md", ".git/notes.md", "../outside/bare/notes.md"]) {
+        expect(textOf(await read(verb, { path })), path).toBe(HERE)
+        const text = await readonlyMcp(verb, path)
+        expect(text, path).toContain("MCP_FORBIDDEN")
+        expect(holds(text, HERE), path).toBe(false)
+      }
+    },
+  )
 
   it("reads a large binary file a range at a time", async () => {
     const bytes = Buffer.alloc(5_000_000, Buffer.from([0, 255, 10, 13, 128, 7, 200]))
