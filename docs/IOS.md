@@ -36,7 +36,7 @@ It shows the computer that is open in the app, as of the last time the app was o
 
 **Treat a pairing URL like a password.** Anyone holding the token can read output, type into engine sessions as your user, and land or delete sessions. Rotate all tokens with `--rotate-token` if a link leaks.
 
-Plain `http://` or `ws://` over a LAN (`--host`) sends tokens and terminal output in cleartext and disables microphone dictation. Use the encrypted relay, Tailscale (`tailscale serve`), or Cloudflare Tunnel (`--preset cf`) for remote access.
+Plain `http://` or `ws://` over a LAN (`--host`) sends tokens, terminal output and hold-to-talk recordings in cleartext. Use the encrypted relay, Tailscale (`tailscale serve`), or Cloudflare Tunnel (`--preset cf`) for remote access.
 
 ## Bridge options
 
@@ -56,9 +56,8 @@ Run `rove --web` on your computer (or `bun run --filter rove-bridge start` from 
 
 ## Limitations
 
-- **Dictation requires HTTPS:** hold-to-talk works over the relay, Cloudflare Tunnel, or `tailscale serve`, not plain `http://` LAN links.
 - **Notifications:** Web Push is not supported inside the iOS WebView shell yet.
-- **External links:** links to other sites open in Safari.
+- **External links:** links to other sites open in the app that claims them (GitHub and the like), or in a Safari sheet over Rove.
 - **Distribution:** TestFlight and App Store releases are not published yet; build from source below.
 
 ## Build from source
