@@ -58,6 +58,21 @@ const buildId: Plugin = {
   },
 }
 
+const noLatePreloads: Plugin = {
+  name: "no-late-preloads",
+  apply: "build",
+  writeBundle(_, bundle) {
+    for (const file of Object.values(bundle)) {
+      if (file.type !== "chunk") continue
+      for (const [, js] of file.code.matchAll(/["'`]\/?(assets\/[\w.-]+\.js)["'`]/g))
+        if (js && bundle[js]?.type === "chunk")
+          this.error(
+            `${file.fileName} preloads ${js}: in Safari a preload that fails once keeps that file from loading`,
+          )
+    }
+  },
+}
+
 const bridge = process.env.ROVE_BRIDGE_URL ?? "ws://127.0.0.1:7878"
 const bridgeHttp = bridge.replace(/^ws/, "http")
 
@@ -74,12 +89,13 @@ export default defineConfig({
     },
   },
   define: { __ROVE_WEB_BUILD__: JSON.stringify(webBuild) },
-  plugins: [woff2Only, lazyI18n, buildId, react(), tailwindcss()],
+  plugins: [woff2Only, lazyI18n, buildId, noLatePreloads, react(), tailwindcss()],
   worker: { format: "es" },
   build: {
     outDir: "dist",
     emptyOutDir: true,
     assetsInlineLimit: 0,
+    modulePreload: { resolveDependencies: (_file, deps, { hostType }) => (hostType === "html" ? deps : []) },
     rolldownOptions: {
       output: {
         codeSplitting: {

@@ -3,6 +3,7 @@ import { PHONE, type Target, WIDE, holds, openEditor, openSession, until, utf8 }
 import type { Scene } from "./edges.ts"
 
 const PANELS = /\/assets\/lazy-panels-[\w-]+\.js/
+const SETTINGS = /\/assets\/lazy-settings-[\w-]+\.js/
 const more = (page: Page) => page.locator("[data-nav='browser-menu']").filter({ visible: true }).first()
 const dots = (page: Page) => more(page).locator("i").first()
 const closeItem = (page: Page) => page.getByRole("menuitem", { name: /^Close/ }).first()
@@ -40,7 +41,39 @@ async function toFile(page: Page, at: Target): Promise<void> {
   await more(page).waitFor()
 }
 
+const keepsText = (where: string, size: typeof WIDE): Scene => [`late code: unsaved text when the page reloads itself, ${where}`, async ({ browser, at, check }, file) => {
+  const path = await file(`late-reload-${where}.txt`, "one")
+  const context = await browser.newContext(size)
+  let fail = () => {}
+  const typed = new Promise<void>((done) => {
+    fail = done
+  })
+  let asked = 0
+  await context.route(SETTINGS, async (route) => {
+    if (asked++ > 0) return route.continue()
+    await typed
+    await route.fulfill({ status: 404, headers: { "Cache-Control": "no-store" }, body: "" })
+  })
+  const { page, type, cut, shows } = await openEditor(context, at, path)
+  check("a file the page still needs is on its way", await until(() => asked > 0), asked)
+  await cut(true)
+  await type(" two")
+  const anew = page.waitForEvent("domcontentloaded")
+  fail()
+  await anew
+  check("the text was not saved before the page reloaded itself", (await utf8(path)) === "one", await utf8(path))
+  await cut(false)
+  const row = page.locator(`[data-row='${at.task}']`).filter({ visible: true }).first()
+  const editor = page.locator("[data-text-editor]").filter({ visible: true }).first()
+  await row.or(editor).first().waitFor()
+  if (!(await editor.isVisible())) await row.click()
+  check("unsaved text is there after the page reloaded itself", await shows("one two"))
+  check("and it is saved", await holds(path, "one two"), await utf8(path))
+}]
+
 export const LATE: readonly Scene[] = [
+  keepsText("desktop", WIDE),
+  keepsText("phone", PHONE),
   ["late code: More on a phone before its code is in", async ({ browser, at, check }, file) => {
     await file("late-more.txt", "one")
     const page = await (await browser.newContext(PHONE)).newPage()
@@ -88,6 +121,8 @@ export const LATE: readonly Scene[] = [
     await file("late-never.txt", "one")
     const page = await (await browser.newContext(PHONE)).newPage()
     let gone = true
+    let loads = 0
+    page.on("domcontentloaded", () => loads++)
     await page.route(PANELS, (route) => (gone ? route.abort() : route.continue()))
     await onPhone(page, at, "late-never.txt").catch(() => {})
     const row = page.locator(`[data-row='${at.task}']`).filter({ visible: true }).first()
@@ -96,6 +131,9 @@ export const LATE: readonly Scene[] = [
       if (await row.isVisible()) await row.click({ timeout: 1_000 }).catch(() => {})
       return again.isVisible()
     }, 25_000), (await page.locator("body").innerText()).slice(0, 200))
+    const before = loads
+    await page.waitForTimeout(12_000)
+    check("and stays there instead of reloading again and again", loads === before && loads <= 2 && (await again.isVisible()), { before, loads })
     gone = false
     await again.click()
     await toFile(page, at)

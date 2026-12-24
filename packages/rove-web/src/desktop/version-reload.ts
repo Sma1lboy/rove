@@ -1,5 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
-import { CHUNK_RELOAD_AT, loadingOutsideBuild } from "../lib/chunk-load.ts"
+import { RELOADED_LATELY_MS, chunkReloadAt, loadingOutsideBuild, ownBuild } from "../lib/chunk-load.ts"
 import { bridgeFetch } from "../relay/relay-transport.ts"
 
 const RELOADED_FOR = "rove-web.reloadedFor"
@@ -28,8 +28,6 @@ export interface BuildWatch {
   readonly now?: () => number
 }
 
-declare const __ROVE_WEB_BUILD__: string | undefined
-export const ownBuild = typeof __ROVE_WEB_BUILD__ === "string" ? __ROVE_WEB_BUILD__ : null
 const RELOADED_FOR_BUILD = "rove-web.reloadedForBuild"
 const BUILD_ID = /^[\w-]{1,64}$/
 
@@ -174,13 +172,15 @@ export function watchBridgeVersion(client: BridgeClient, deps: VersionWatchDeps 
   }
 }
 
-const CHUNK_RELOAD_GAP_MS = 10_000
+const RELOAD_UNDER_WAY_MS = 10_000
 export function reloadOnStaleChunk(
   target: Pick<EventTarget, "addEventListener"> = window,
   deps: VersionWatchDeps = browserDeps(),
   now: () => number = Date.now,
   askAgainMs = 1000,
+  build = ownBuild,
 ): void {
+  const key = chunkReloadAt(build)
   let last = 0
   let reloadingAt: number | null = null
   let waiting = false
@@ -188,7 +188,7 @@ export function reloadOnStaleChunk(
     waiting = false
     last = reloadingAt = now()
     try {
-      deps.storage?.setItem(CHUNK_RELOAD_AT, String(last))
+      deps.storage?.setItem(key, String(last))
     } catch {}
     deps.reload()
   }
@@ -200,14 +200,14 @@ export function reloadOnStaleChunk(
   target.addEventListener("vite:preloadError", (event) => {
     if (loadingOutsideBuild()) return
     const at = now()
-    if (waiting || (reloadingAt !== null && at - reloadingAt < CHUNK_RELOAD_GAP_MS)) {
+    if (waiting || (reloadingAt !== null && at - reloadingAt < RELOAD_UNDER_WAY_MS)) {
       event.preventDefault()
       return
     }
     try {
-      last = Number(deps.storage?.getItem(CHUNK_RELOAD_AT) ?? last)
+      last = Number(deps.storage?.getItem(key) ?? last)
     } catch {}
-    if (at - last < CHUNK_RELOAD_GAP_MS) return
+    if (at - last < RELOADED_LATELY_MS) return
     event.preventDefault()
     if (deps.reachable) void reloadOnceReachable(deps.reachable)
     else reload()
