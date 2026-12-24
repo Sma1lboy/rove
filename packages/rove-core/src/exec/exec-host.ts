@@ -30,6 +30,7 @@ export interface ExecOpts {
   readonly signal?: AbortSignal
   readonly onStderr?: (chunk: string) => void
   readonly onStdout?: (chunk: string) => void | Promise<void>
+  readonly tellLost?: boolean
 }
 
 export interface ExecHost {
@@ -239,6 +240,8 @@ const defaultAsyncSpawner: AsyncSpawner = (argv, env, opts) =>
     heartbeat: opts?.signal !== undefined,
   })
 
+const OWN_255 = '"$@"; c=$?; [ "$c" -ne 255 ] || exit 254; exit "$c"'
+
 export class RemoteExecHost implements ExecHost {
   readonly isRemote = true
   private masterUp = false
@@ -275,7 +278,9 @@ export class RemoteExecHost implements ExecHost {
 
   async run(argv: readonly string[], opts: ExecOpts = {}): Promise<ExecResult> {
     this.ensureReady()
-    const command = opts.signal ? stoppableCommand(argv) : shJoin(argv)
+    const command = opts.signal
+      ? stoppableCommand(argv)
+      : shJoin(opts.tellLost ? ["sh", "-c", OWN_255, "sh", ...argv] : argv)
     const remote = remoteShellCommand(`${remoteEnvPrefix(opts.env)}${command}`, opts.cwd)
     const result = await this.spawnAsync([...sshConnectArgs(this.spec, { batch: true }), remote], undefined, {
       signal: opts.signal,

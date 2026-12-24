@@ -72,7 +72,7 @@ rove api fork-from --task-id ID --tab tab-1 --message REF --through  # keep it a
 
 ## Limits and direct access
 
-Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. A nested repository without a commit is left out of the checkpoint and named in `uncaptured`. It also refuses while the other computer is still moving files of a rewind that lost its connection; try again in a moment. An automatic turn checkpoint is skipped and logged to `daemon.log`.
+Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. A nested repository without a commit is left out of the checkpoint and named in `uncaptured`. It also refuses while the other computer is still moving files of a rewind that lost its connection; try again in a moment. If the connection to that computer is lost partway, Rove stops with `CHECKPOINT_UNREACHABLE`; ask again once it is back, and it finishes the rewind or puts every file back first. An automatic turn checkpoint is skipped and logged to `daemon.log`.
 
 In the web Diff panel, the **This turn** scope shows one turn from these checkpoints: the work since the newest checkpoint while the engine is still editing, otherwise the last turn on its own. A `git pull` or rebase from an earlier turn stays out of it. **Pick a turn…** in the same menu shows any earlier turn. Before the first checkpoint it says there is none yet.
 
