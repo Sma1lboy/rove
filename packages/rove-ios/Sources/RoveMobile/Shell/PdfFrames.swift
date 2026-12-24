@@ -64,16 +64,19 @@ final class PdfFrame {
     let view = PdfPageView()
     private(set) var url: String?
     private(set) var data: Data?
-    private(set) var name = ""
+    private var path: String?
+    var name: String {
+        let last = ((path ?? "") as NSString).lastPathComponent
+        return last.isEmpty ? "document.pdf" : last
+    }
     var wanted = false
 
     func show(_ data: Data, url: String, path: String) {
         self.data = data
         self.url = url
-        let last = (path as NSString).lastPathComponent
-        name = last.isEmpty ? "document.pdf" : last
         // A file that changed on disk comes back as a new one: stay on the page being read.
-        let at = view.currentPage.flatMap { view.document?.index(for: $0) }
+        let at = path == self.path ? view.currentPage.flatMap { view.document?.index(for: $0) } : nil
+        self.path = path
         view.document = PDFDocument(data: data)
         view.broken.isHidden = view.document != nil
         // The page places this view; insets for the status bar on top of that leave the first page scrolled.

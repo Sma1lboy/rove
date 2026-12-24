@@ -140,12 +140,8 @@ struct WebShellView: UIViewRepresentable {
 
         func load(_ web: WKWebView) {
             parent.onFail(nil)
-            listening = false
             committed = false
-            abilities.stop()
-            ports.reset(for: parent.computer)
-            pdfs.reset()
-            picture.reset()
+            dropPageState()
             // Always the paired link, fragment included: rove-web re-reads the token from it, so a page whose
             // storage was cleared signs back in without the user re-pairing.
             let url = parent.computer.url
@@ -156,6 +152,14 @@ struct WebShellView: UIViewRepresentable {
             } else {
                 web.load(URLRequest(url: url))
             }
+        }
+
+        private func dropPageState() {
+            listening = false
+            abilities.stop()
+            ports.reset(for: parent.computer)
+            pdfs.reset()
+            picture.reset()
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -337,7 +341,10 @@ struct WebShellView: UIViewRepresentable {
             }
         }
 
-        func webView(_ web: WKWebView, didCommit nav: WKNavigation!) { committed = true }
+        func webView(_ web: WKWebView, didCommit nav: WKNavigation!) {
+            dropPageState()
+            committed = true
+        }
 
         func webView(_ web: WKWebView, didFinish nav: WKNavigation!) {
             failingSince = nil
