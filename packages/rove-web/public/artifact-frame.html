@@ -23,7 +23,7 @@ iframe.on { visibility: visible; }
   document.currentScript.remove()
 
   for (const name of getOwnPropertyNames(window)) if (/^(webkit|moz)?RTC/.test(name)) delete window[name]
-  if ("RTCPeerConnection" in window || "webkitRTCPeerConnection" in window || !window.trustedTypes) return say({ refused: true })
+  if ("RTCPeerConnection" in window || "webkitRTCPeerConnection" in window) return say({ refused: true })
 
   const fixed = (re) => defineProperties(re, { exec: { value: re.exec }, flags: { value: re.flags } })
   const swap = RegExp.prototype[Symbol.replace]
@@ -33,8 +33,9 @@ iframe.on { visibility: visible; }
   const OPEN_TAIL = fixed(/<[a-z]*$/i)
   const clean = (text) => apply(swap, TAG, [`${text}`, "<rove-off"])
   const named = (name) => (apply(test, NAME, [name]) ? "rove-off" : name)
+  const typed = Boolean(window.trustedTypes)
   try {
-    trustedTypes.createPolicy("default", { createHTML: clean, createScript: (text) => text, createScriptURL: (url) => url })
+    if (typed) trustedTypes.createPolicy("default", { createHTML: clean, createScript: (text) => text, createScriptURL: (url) => url })
   } catch {
     return say({ refused: true })
   }
@@ -43,7 +44,7 @@ iframe.on { visibility: visible; }
     const made = (rule) => (...args) => `${rule ? rule(...args) : args[0]}`
     return { name, createHTML: made(rules.createHTML), createScript: made(rules.createScript), createScriptURL: made(rules.createScriptURL) }
   }
-  defineProperty(TrustedTypePolicyFactory.prototype, "createPolicy", { value: ownPolicy, writable: true, configurable: true })
+  if (typed) defineProperty(TrustedTypePolicyFactory.prototype, "createPolicy", { value: ownPolicy, writable: true, configurable: true })
   class Store {
     getItem(key) {
       return Object.hasOwn(this, key) ? this[key] : null
@@ -87,7 +88,7 @@ iframe.on { visibility: visible; }
   const count = Object.getOwnPropertyDescriptor(HTMLCollection.prototype, "length").get
   const FOREIGN = ["link", "iframe", "frame", "frameset", "object", "embed"]
   wrap(DOMParser, "parseFromString", (native) => function parseFromString(text, type) {
-    const doc = apply(native, this, [`${text}`, `${type}`])
+    const doc = apply(native, this, [clean(text), `${type}`])
     for (let i = 0; i < FOREIGN.length; i++)
       if (apply(count, apply(byTag, doc, ["http://www.w3.org/1999/xhtml", FOREIGN[i]]), [])) throw new TypeError("not available in a preview")
     return doc
@@ -105,6 +106,24 @@ iframe.on { visibility: visible; }
   wrap(Document, "writeln", () => function writeln(...parts) {
     put(this, `${joined(parts)}\n`)
   })
+  if (!typed) {
+    for (const owner of [Element, ShadowRoot])
+      for (const name of ["innerHTML", "outerHTML"]) {
+        const native = Object.getOwnPropertyDescriptor(owner.prototype, name)
+        if (native) defineProperty(owner.prototype, name, { ...native, set(text) { apply(native.set, this, [text === null ? "" : clean(text)]) } })
+      }
+    wrap(Element, "insertAdjacentHTML", (native) => function insertAdjacentHTML(where, text) {
+      return apply(native, this, [where, clean(text)])
+    })
+    wrap(Range, "createContextualFragment", (native) => function createContextualFragment(text) {
+      return apply(native, this, [clean(text)])
+    })
+    for (const owner of [Element, ShadowRoot])
+      wrap(owner, "setHTMLUnsafe", (native) => function setHTMLUnsafe(text) {
+        return apply(native, this, [clean(text)])
+      })
+    delete Document.parseHTMLUnsafe
+  }
   const JS = /^(|module|(text|application)\/(x-)?(java|ecma)script)$/i
   const external = (script, code) =>
     script.setAttribute(script.namespaceURI.endsWith("svg") ? "href" : "src", URL.createObjectURL(new Blob([code], { type: "text/javascript" })))
@@ -225,8 +244,8 @@ iframe.on { visibility: visible; }
 <script>
 "use strict"
 const GUARD = document.getElementById("guard").textContent
-const GUARD_HASH = "sha256-pNh1o5tk08Hgdy0aiMBIKR6vrCrCEwpkur1U+MAgUjY="
-const POLICY = `script-src '${GUARD_HASH}' 'unsafe-eval' blob:; require-trusted-types-for 'script'; trusted-types default`
+const GUARD_HASH = "sha256-c7wLw23jgNX2Vq28eua1isGwJlWtAOvaQiX9jlaIth4="
+const POLICY = `script-src '${GUARD_HASH}' 'unsafe-eval' blob:${window.trustedTypes ? "; require-trusted-types-for 'script'; trusted-types default" : ""}`
 let inner = null
 const sandboxed = self.origin === "null"
 const served = location.origin
