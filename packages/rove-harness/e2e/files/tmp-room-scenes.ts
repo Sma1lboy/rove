@@ -132,16 +132,27 @@ const beside = (name: string, how: typeof WIDE, order: readonly ("big" | "small"
     let asked = ""
     editor.page.on("dialog", (d) => { asked += `${d.type()} `; void d.accept() })
     const note = (await look(editor)).note
-    await editor.page.evaluate((path) => {
-      const panels = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
-      for (const one of Object.values(panels) as { columns: { tabs: { urls: string[] }[] }[] }[]) for (const tab of one.columns[0]?.tabs ?? []) tab.urls = [`file:${path}`]
-      localStorage.setItem("rove.web.panels", JSON.stringify(panels))
-    }, path.split("/").pop() as string)
     const same = (await sha(path)) === before
+    const mine = () => editor.page.evaluate((file) => Object.keys(localStorage).filter((k) => k.startsWith("rove.web.textDraft") && k.endsWith(`\0${file}`) && (localStorage.getItem(k) ?? "").includes(" two")).length, path.split("/").pop() as string)
+    const draftBefore = await mine()
+    await editor.page.addInitScript(([task, file]) => {
+      if (window !== window.top) return
+      const tab = { id: "t1", urls: [`file:${file}`], at: 0 }
+      localStorage.setItem("rove.web.panels", JSON.stringify({ [task as string]: { columns: [{ kind: "browser", tabs: [tab], active: "t1", recent: ["t1"], next: 2 }], weights: {} } }))
+      localStorage.setItem("rove.web.panelOpen", "1")
+      localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${task}::tab-1`]: "browser" }))
+      localStorage.setItem("rove.web.fileEditing", JSON.stringify({ [`${task}\0${file}`]: 1 }))
+    }, [at.task, path.split("/").pop() as string])
     await editor.cut(false)
     await editor.page.reload()
-    const back = await until(() => editor.page.locator("[data-text-editor] .cm-content").filter({ visible: true }).first().innerText({ timeout: 500 }).then((t) => t.includes(" two"), () => false), 10_000)
-    log(`${name} reload ${kind}`, { note, asked, back, diskSameBefore: same })
+    const box = editor.page.locator("[data-text-editor] .cm-content").filter({ visible: true }).first()
+    const row = editor.page.locator(`[data-row='${at.task}']`).filter({ visible: true }).first()
+    await until(async () => (await box.isVisible()) || (await row.isVisible()), 15_000)
+    if (!(await box.isVisible()) && (await row.isVisible())) await row.click().catch(() => {})
+    const opened = await until(() => box.isVisible(), 15_000)
+    const back = opened && (await until(() => box.innerText({ timeout: 500 }).then((t) => t.includes(" two"), () => false), 8_000))
+    const onDisk = await until(async () => (await readFile(path, "utf8")).startsWith(" two"), 15_000)
+    log(`${name} reload ${kind}`, { notStoredNote: note.some(([t]) => String(t).includes("Not stored")), draftBefore, asked, opened, back, onDisk, diskSameBefore: same })
   }
 }]
 
