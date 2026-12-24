@@ -341,7 +341,8 @@ export interface SpaceRoomOps {
   }
   /**
    * An answer to `space.open` or `space.file` has arrived; `id` is that request's. Send it for every such answer.
-   * Further reads wait while 1 MB is unanswered, and a visitor silent for a minute is sent away with 1012.
+   * Further reads wait while 1 MB of one visitor, or 3 MB of the link, has no receipt; a visitor who sends none
+   * for a minute is sent away with 1012. Receipts are the guest's own word: they only pace, never allow anything.
    */
   "space.got": { in: { id: number }; out: Record<string, never> }
 }

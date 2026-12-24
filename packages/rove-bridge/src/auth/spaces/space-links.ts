@@ -25,7 +25,7 @@ import { readLinks, writeLinks } from "../link-file.ts"
 import { type Room, type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom, roomHello } from "../room.ts"
 import { GuestLimits, READ_BYTES_PER_MINUTE } from "./guest-limits.ts"
 import { type GuestNews, newsFor, openedFor } from "./guest-view.ts"
-import { Receipts } from "./receipts.ts"
+import { Backlog, LINK_UNREAD_BYTES, Receipts } from "./receipts.ts"
 
 export const SPACE_TOKEN_PREFIX = "space-"
 const FRAME_MAX = 4 * 1024 * 1024
@@ -64,6 +64,7 @@ interface Live {
   filesOf: number
   reads: Promise<unknown>
   reporting: boolean
+  readonly unread: Backlog
   room?: Room
 }
 
@@ -265,6 +266,7 @@ export class SpaceLinks {
       filesOf: 0,
       reads: Promise.resolve(),
       reporting: false,
+      unread: new Backlog(LINK_UNREAD_BYTES),
     }
     this.links.set(`${saved.role} ${saved.space}`, live)
     return live
@@ -346,7 +348,7 @@ export class SpaceLinks {
   private seen(live: Live, visitor: Visitor): Seen {
     const known = live.seen.get(visitor)
     if (known) return known
-    const receipts = new Receipts(() => visitor.sendAway(), this.deps.receiptMs)
+    const receipts = new Receipts(live.unread, () => visitor.sendAway(), this.deps.receiptMs)
     const seen: Seen = { open: false, closes: 0, opening: 0, held: [], reading: 0, turn: Promise.resolve(), receipts }
     live.seen.set(visitor, seen)
     visitor.hold("seen", () => {
@@ -432,11 +434,12 @@ export class SpaceLinks {
     seen.reading++
     const inLinkTurn = (): Promise<T> => {
       const done = live.reads.then(async () => {
+        await live.unread.room()
         if (live.seen.get(visitor) !== seen) throw new SpaceError("SPACE_FORBIDDEN", "nobody is waiting for this")
         live.limits.mayRead()
         const said = await work()
         live.limits.wasRead(sizeOf(said))
-        seen.receipts.sent(request, sizeOf(said))
+        if (live.seen.get(visitor) === seen) seen.receipts.sent(request, sizeOf(said))
         return said
       })
       live.reads = done.catch(() => {})
