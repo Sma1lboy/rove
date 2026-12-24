@@ -43,6 +43,8 @@ const VOICE_FILES = [
 ]
 const BROWSER_CLIENT_DIR = "../rove-web"
 const BROWSER_CLIENT_OUT_DIR = "./dist/web"
+const TYPED_CHUNK_IMPORT =
+  /import\("(\.{1,2}\/[^"]*chunk-[^"]+\.js)",\s*\{\s*with:\s*\{\s*type:\s*"[a-z]+"\s*\}\s*\}\)/g
 
 async function buildWebUi(): Promise<void> {
   if (!existsSync(`${WEB_PACKAGE_DIR}/package.json`)) return
@@ -129,6 +131,13 @@ if (!result.success) {
   console.error("build failed:")
   for (const log of result.logs) console.error(log)
   process.exit(1)
+}
+
+for (const output of result.outputs) {
+  if (!output.path.endsWith(".js")) continue
+  const code = await output.text()
+  const untyped = code.replace(TYPED_CHUNK_IMPORT, 'import("$1")')
+  if (untyped !== code) await Bun.write(output.path, untyped)
 }
 
 const ptyHostNode = await Bun.build({
