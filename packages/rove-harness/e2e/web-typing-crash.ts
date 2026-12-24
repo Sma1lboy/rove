@@ -97,6 +97,14 @@ const file = (phone: boolean, agent: boolean) => async (context: BrowserContext,
 }
 
 const TEXT = "# Plan\n\nFirst words.\n"
+const AGENT = "Plan of the agent"
+
+async function bothKept(name: string, wanted: readonly string[], shown: string): Promise<void> {
+  const disk = await readFile(join(dir, name), "utf8")
+  console.log(`· ${ENGINE}, ${name}: no conflict; on disk ${JSON.stringify(disk)}, in the editor ${JSON.stringify(shown)}`)
+  const lost = wanted.flatMap((text) => [...(disk.includes(text) ? [] : [`"${text}" on disk`]), ...(shown.includes(text) ? [] : [`"${text}" in the editor`])])
+  if (lost.length) throw new Error(`no conflict was shown and text is gone: ${lost.join(", ")}`)
+}
 
 const formatted = (name: string, press: (page: Page) => Promise<(n: number) => Promise<string>>) => async (context: BrowserContext, task: string) => {
   await writeFile(join(dir, name), TEXT)
@@ -111,13 +119,16 @@ const formatted = (name: string, press: (page: Page) => Promise<(n: number) => P
   await rich(page).getByText("First words.").click()
   await page.keyboard.press("End")
   await page.keyboard.type(" ")
-  const theirs = TEXT.replace("Plan", "Plan of the agent")
+  const theirs = TEXT.replace("Plan", AGENT)
   let met = false
   for (let i = 0; i < 5 && !met; i++) {
-    await page.keyboard.type("x")
-    await Bun.sleep(HANDED_IN_MS)
+    const mine = `x${i}`
+    await page.keyboard.type(mine)
+    await Bun.sleep(i ? HANDED_IN_MS : 0)
+    const wasSaved = (await readFile(join(dir, name), "utf8")).includes(mine)
     await writeFile(join(dir, name), theirs)
     met = await until(async () => (await conflict(page).count()) > 0, 4000)
+    if (!met) await bothKept(name, wasSaved ? [AGENT] : [AGENT, mine], await rich(page).innerText())
   }
   if (!met) await conflict(page).first().waitFor()
   const typed = await crashWhile(page, await press(page))
