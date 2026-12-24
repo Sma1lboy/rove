@@ -3,10 +3,7 @@ import { Fragment, Slice } from "@tiptap/pm/model"
 import { TextSelection } from "@tiptap/pm/state"
 import { safeHref } from "../../src/editor/rich/links.ts"
 import { markdownSlice } from "../../src/editor/rich/plugins/clipboard.ts"
-import { TextDoc, type TextSource } from "../../src/editor/text-doc.ts"
-import { textDrafts } from "../../src/editor/text-drafts.ts"
-import { storage } from "../fixtures/draft-storage.ts"
-import { fakeNavigator, mount, open } from "./rich-stand.ts"
+import { fakeNavigator, open } from "./rich-stand.ts"
 
 let restore = () => {}
 beforeAll(() => {

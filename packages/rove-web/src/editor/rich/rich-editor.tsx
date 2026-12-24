@@ -8,6 +8,7 @@ import { PathLinksContext } from "../../transcript/markdown/markdown-body.tsx"
 import { passageHosts } from "../../transcript/quote-selection.tsx"
 import type { MenuItem } from "../../ui.ts"
 import { DocTop } from "../../ui/controls/doc-bar.tsx"
+import { DOC_BELOW } from "../../ui/controls/doc-paper.ts"
 import { RICH, RICH_SCROLL, RICH_TEXT } from "../../ui/controls/rich-text.ts"
 import { PANEL_BANNER } from "../../ui/shell/panel.ts"
 import { afterFirstPaint } from "../beginning.ts"
@@ -47,13 +48,14 @@ const sourceOnly = (text: string): "size" | "lineEndings" | null =>
 
 export function RichEditor(props: RichEditorProps) {
   useLocale()
-  const { doc } = props
+  const { doc, lead, trail } = props
   const { outside } = useStore(doc.state)
   // biome-ignore lint/correctness/useExhaustiveDependencies: only text that came from outside can need the source view
   const why = useMemo(() => sourceOnly(doc.state.get().text), [doc, outside])
   if (!why) return <Rich {...props} />
   return (
-    <div className={RICH}>
+    <div className={lead ? DOC_BELOW : RICH}>
+      {lead && <DocTop trail={trail}>{lead(() => [])}</DocTop>}
       <p className={`${PANEL_BANNER} mx-2 mt-0 mb-1.5`}>{t(`rich.sourceOnly.${why}`)}</p>
       <SourceEditor {...props} />
     </div>
@@ -203,8 +205,13 @@ function Rich(props: RichEditorProps) {
     const el = scroller.current
     if (!el || !whole || !quoteKey) return
     const { editor, sync } = whole
-    const use = (what: "onQuote" | "onNote") => (isTouch() ? taking(editor, sync, () => latest.current[what]) : null)
-    passageHosts.set(el, { ownsSelection: true, pick: () => use("onQuote"), note: () => use("onNote") })
+    const use = (what: "onQuote" | "onNote") => taking(editor, sync, () => latest.current[what])
+    passageHosts.set(el, {
+      ownsSelection: true,
+      floats: isTouch,
+      pick: () => use("onQuote"),
+      note: () => use("onNote"),
+    })
     return () => void passageHosts.delete(el)
   }, [whole, quoteKey])
 
@@ -213,7 +220,7 @@ function Rich(props: RichEditorProps) {
       {held && !narrow && (
         <DocTop trail={trail}>
           {lead?.(() => pageItems(held.editor, () => setFinding(true)))}
-          {!readOnly && <TopTools editor={held.editor} />}
+          {!readOnly && <TopTools editor={held.editor} openPath={openPath} />}
         </DocTop>
       )}
       {held && narrow && <DocTop trail={trail}>{lead?.(() => [])}</DocTop>}

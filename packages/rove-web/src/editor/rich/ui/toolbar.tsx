@@ -104,8 +104,14 @@ export function pageItems(editor: Editor, onFind: () => void): MenuItem[] {
   ]
 }
 
-export function TopTools({ editor }: { editor: Editor }) {
+export function TopTools({ editor, openPath }: { editor: Editor; openPath: OpenPath | null }) {
   const held = useHeld(editor)
+  const linked = held.on.includes("mark:link")
+  const linkItem = (target: HTMLElement): MenuItem => ({
+    label: t("rich.link"),
+    checked: linked,
+    run: () => (linked ? linkMenu(editor, target, openPath) : editLink(editor)),
+  })
   const inTable = held.on.includes("table")
   return (
     <DocGroup label={t("rich.tools")}>
@@ -138,7 +144,12 @@ export function TopTools({ editor }: { editor: Editor }) {
         icon="square-plus"
         menu
         label={t("rich.insert")}
-        onClick={(e) => openBelow(e, insertItems(editor, held))}
+        onClick={(e) =>
+          openBelow(e, [
+            ...(held.off.includes("marks") ? [] : [linkItem(e.currentTarget)]),
+            ...insertItems(editor, held),
+          ])
+        }
       />
     </DocGroup>
   )

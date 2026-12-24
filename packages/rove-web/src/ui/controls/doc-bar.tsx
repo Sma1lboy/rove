@@ -38,7 +38,7 @@ export function DocTool({
   text?: string
   menu?: boolean
   on?: boolean
-} & Pick<ComponentProps<"button">, "disabled" | "onClick">) {
+} & Pick<ComponentProps<"button">, "disabled" | "onClick" | "aria-current">) {
   return (
     <button
       type="button"
