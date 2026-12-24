@@ -81,6 +81,7 @@ export async function listObservedPtyHost(
     await client.connect()
     const result = await client.request<{
       pid?: number
+      emptyIsFinal?: boolean
       sessions?: Array<{
         key?: string
         alive?: boolean
@@ -95,7 +96,7 @@ export async function listObservedPtyHost(
         interruptedAt?: number
       }>
     }>("pty.list")
-    if (!settledList(homeDir, result.sessions ?? [])) return null
+    if (!settledList(homeDir, { sessions: result.sessions ?? [], emptyIsFinal: result.emptyIsFinal })) return null
     const sessions = (result.sessions ?? []).map((s) => ({
       key: s.key ?? "",
       programStatusEvent: s.programStatusEvent && { ...s.programStatusEvent, host: result.pid },

@@ -160,6 +160,7 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
       pid: process.pid,
       rssBytes: process.memoryUsage().rss,
       sessions,
+      emptyIsFinal: true,
       admissionToken: admissionTokenFrom(sessions),
       stats: deps.ptys.statsWithoutFlush(),
       ...(deps.version ? { version: deps.version } : {}),

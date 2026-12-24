@@ -27,11 +27,13 @@ function world(opts: { vendor: string; title: string; status?: Partial<ProgramSt
   const stateOf = () => activity.stateOf(TAB.taskId, TAB.tabId)
   const turn = { open: true }
   const sent: string[] = []
+  const landing = { done: Promise.resolve() }
   const queue = new PromptQueue(
     bus,
     stateOf,
     async (item) => {
       sent.push(item.text)
+      await landing.done
       return null
     },
     undefined,
@@ -77,7 +79,7 @@ function world(opts: { vendor: string; title: string; status?: Partial<ProgramSt
     () => activity.close(),
   )
   const waits = () => queue.rows().map((row) => row.waits)
-  return { activity, queue, stateOf, turn, sent, session, host, receive, waits }
+  return { activity, queue, stateOf, turn, sent, session, host, receive, waits, landing }
 }
 
 const pass = (seconds: number) => vi.advanceTimersByTimeAsync(seconds * 1000)
@@ -112,6 +114,33 @@ describe("a message waiting behind a turn that is on record", () => {
     expect(w.sent).toEqual(["one"])
     await pass(30)
     expect(w.sent).toEqual(["one"])
+  })
+
+  it("goes in once, however often and from however many places it is sent by hand", async () => {
+    const w = world({ vendor: "kimi", title: "kimi" })
+    w.activity.report(TAB.taskId, "turn-start", undefined, TAB.tabId)
+    w.queue.add({ ...TAB, text: "one" })
+    w.queue.add({ ...TAB, text: "two" })
+    await pass(70)
+    const id = w.queue.list()[0]?.id ?? ""
+    let land = () => {}
+    w.landing.done = new Promise<void>((resolve) => {
+      land = resolve
+    })
+    expect([w.queue.sendNow(id), w.queue.sendNow(id)]).toEqual([
+      { sending: true },
+      { sending: false, reason: "sending" },
+    ])
+    await pass(1)
+    expect(w.queue.sendNow(id)).toEqual({ sending: false, reason: "sending" })
+    await pass(1)
+    expect(w.sent).toEqual(["one"])
+    expect(w.queue.sendNow(id)).toEqual({ sending: false, reason: "pasting" })
+    land()
+    await pass(30)
+    expect(w.queue.sendNow(id)).toEqual({ sending: false, reason: "not-found" })
+    expect(w.sent).toEqual(["one"])
+    expect(w.waits()).toEqual(["quiet"])
   })
 
   it("is not replaced by the next one when it is taken back right after being sent by hand", async () => {

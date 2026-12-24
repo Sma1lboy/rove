@@ -260,6 +260,7 @@ export class PtyHost {
     if (!session) return Promise.resolve()
     this.sessions.delete(key)
     session.closedByRequest = true
+    this.opts.onSessionClosed?.(key)
     this.opts.freeze?.drop(key)
     return this.childController.endChild(session)
   }

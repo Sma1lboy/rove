@@ -291,8 +291,10 @@ export async function listPtyHostSessions(homeDir?: string): Promise<PtySessionI
   const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
   try {
     await client.connect()
-    const { sessions } = await client.request<{ sessions?: PtySessionInfo[] }>("pty.list")
-    return Array.isArray(sessions) && settledList(homeDir, sessions) ? sessions : null
+    const { sessions, emptyIsFinal } = await client.request<{ sessions?: PtySessionInfo[]; emptyIsFinal?: boolean }>(
+      "pty.list",
+    )
+    return Array.isArray(sessions) && settledList(homeDir, { sessions, emptyIsFinal }) ? sessions : null
   } catch (err) {
     if (err instanceof Error && "code" in err && (err.code === "ENOENT" || err.code === "ECONNREFUSED")) {
       const pid = await readPidFile(defaultPtyHostPidPath(homeDir))
