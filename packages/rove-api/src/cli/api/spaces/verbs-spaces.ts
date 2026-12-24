@@ -99,12 +99,13 @@ async function spaceCreate(ctx: VerbContext): Promise<unknown> {
 }
 
 async function spaceList(ctx: VerbContext): Promise<unknown> {
-  const { spaces, web } = await ask(ctx, "space.list", {})
+  const { spaces, web, relay } = await ask(ctx, "space.list", {})
   return {
     spaces: spaces.map((info) => ({
       ...info,
       ...filesOf(info.space),
       ...(web ? { url: spaceUrl(web, info.space) } : {}),
+      ...(relay ? { relayUrl: spaceUrl(relay.origin, info.space, relay.id) } : {}),
     })),
     ...(web ? { web } : {}),
   }
@@ -199,7 +200,7 @@ export const SPACE_VERBS: VerbSpec[] = [
     brief: "List the spaces on this computer.",
     group: "read",
     summary:
-      "List the spaces on this computer: name, title, newest page version, newest one that opened without an error, and what is wrong with one that cannot open. `page` and `manifest` are the files to edit to change it. `url` opens it in a browser, and is there only while the web page is running.",
+      "List the spaces on this computer: name, title, newest page version, newest one that opened without an error, and what is wrong with one that cannot open. `page` and `manifest` are the files to edit to change it. `url` opens it in a browser on this computer, and is there only while the web page is running. `relayUrl` is there only while the relay is running and opens only on a phone or computer already paired with this one: it is not a link to share, `space-share` makes those.",
     flags: [],
     handler: spaceList,
   },

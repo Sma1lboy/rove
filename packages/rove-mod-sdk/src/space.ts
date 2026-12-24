@@ -220,13 +220,27 @@ export type SpaceCatchUp =
   | { readonly rev: number; readonly snapshot: SpaceSnapshot }
 
 /**
+ * Where a paired device reaches this computer: the relay's `origin`, and an `id` that tells this computer from
+ * others on the same relay. `id` is the first 12 hex digits of the SHA-256 of the relay's pairing code, which is
+ * 32 random bytes; the code itself, a token or the short code people type never goes here.
+ */
+export interface SpaceRelay {
+  readonly origin: string
+  readonly id: string
+}
+
+/**
  * Requests to the daemon. The bridge serves ops of the same names to browsers; it sets `actor` itself and
  * refuses what `spaceMay` does not allow before it asks the daemon, which checks again. The daemon refuses all of
  * them from another machine.
  */
 export interface SpaceRequests {
-  /** `web`: where the web page answers on this computer, while a bridge is connected. */
-  "space.list": { in: Record<string, never>; out: { spaces: readonly SpaceInfo[]; web?: string } }
+  /**
+   * `web`: where the web page answers on this computer, while a bridge is connected. `relay`: that
+   * bridge's relay while it runs. Only a device already paired with this computer can open a space there: its
+   * address is not a link to share.
+   */
+  "space.list": { in: Record<string, never>; out: { spaces: readonly SpaceInfo[]; web?: string; relay?: SpaceRelay } }
   "space.open": {
     in: { space: string; actor: SpaceActor; since?: number }
     out: {
@@ -287,13 +301,15 @@ export interface SpaceRequests {
    * How a bridge says it is there: its local address and its whole set of live links. Sent every time it connects,
    * with no links too, before a new link works, and after one ends. It holds as long as the connection it came on,
    * so it goes over the one the bridge stays subscribed on. The first `operate` link marks the space as shared and
-   * keeps a copy of its data from before. `sharing`: this bridge is the one that makes and ends links, which only one
-   * of several on a computer can be; sent again when that changes.
+   * keeps a copy of its data from before. `sharing`: this bridge is the one that makes and ends links, which only
+   * one of several on a computer can be; sent again when that changes. `relay`: the bridge's relay while it runs.
+   * Sent again when that changes; left out, the daemon forgets the old one.
    */
   "space.links": {
     in: {
       bridge: string
       web: string
+      relay?: SpaceRelay
       sharing: boolean
       links: readonly { id: string; space: string; role: SpaceLinkRole }[]
     }

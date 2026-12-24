@@ -1,12 +1,13 @@
-import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs"
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { type Page, chromium, webkit } from "@playwright/test"
 import { stopChildren, within } from "./away/cleanup.ts"
+import { stopRecorded } from "./away/homes.ts"
 import { localRelay } from "./away/relay.ts"
-import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
+import { type Home, api, seedHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")
@@ -128,23 +129,11 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
     check((await inside.getByRole("listitem").count()) === 4, "a reload comes back to the space with its data")
     await page.getByRole("button", { name: "Kanban" }).first().click()
     await page.locator("[data-space]").waitFor({ state: "detached" })
-    const { url: link } = api(home, ["space-list"]).spaces[0] as { url: string }
-    await page.goto(flags.relay ? `${new URL(url).origin}/${new URL(link).search}` : link)
+    const { url: near, relayUrl } = api(home, ["space-list"]).spaces[0] as { url: string; relayUrl?: string }
+    check(Boolean(relayUrl) === flags.relay, "space-list gives the relay's address only while there is one", relayUrl)
+    await page.goto(relayUrl ?? near)
     await inside.getByRole("heading").waitFor()
-    check(!page.url().includes("space="), `the address ${flags.relay ? "of the relay with the space in it" : "space-list gives"} opens the space`, page.url())
-  }
-}
-
-const pidsOf = (home: Home): number[] =>
-  readdirSync(home.home, { recursive: true, encoding: "utf8" })
-    .filter((path) => path.endsWith(".pid"))
-    .map((path) => Number.parseInt(readFileSync(join(home.home, path), "utf8"), 10))
-    .filter((pid) => pid > 1)
-const alive = (pid: number): boolean => {
-  try {
-    return process.kill(pid, 0)
-  } catch {
-    return false
+    check(!page.url().includes("space="), `the ${flags.relay ? "relay " : ""}address space-list gives opens the space`, page.url())
   }
 }
 
@@ -182,11 +171,7 @@ try {
   await within(stopBridge(bridge), 15_000, "stopping the bridge").catch((err) => console.log(`info ${err}`))
   const left = await stopChildren()
   if (left.length) console.log(`info still running: ${left.join(", ")}`)
-  const pids = pidsOf(home)
-  stopHome(home)
-  for (let i = 0; i < 50 && pids.some(alive); i++) await Bun.sleep(100)
-  clean = pids.length > 0 && !pids.some(alive)
-  console.log(`info stopped ${pids.join(", ")}${clean ? "" : `, still there: ${pids.filter(alive).join(", ")}`}`)
+  clean = await stopRecorded(home)
 } catch (err) {
   check(false, err instanceof Error ? (err.stack ?? err.message) : String(err))
 } finally {

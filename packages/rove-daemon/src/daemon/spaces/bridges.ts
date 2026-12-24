@@ -4,6 +4,7 @@ import {
   type SpaceChannels,
   SpaceError,
   type SpaceLinkRole,
+  type SpaceRelay,
   type SpaceRequests,
 } from "@sma1lboy/rove-mod-sdk/contract"
 
@@ -12,6 +13,7 @@ export type LiveLinks = SpaceRequests["space.links"]["in"]["links"]
 export interface Bridge {
   readonly client: number
   readonly web: string
+  readonly relay?: SpaceRelay
   readonly sharing: boolean
   readonly links: LiveLinks
   readonly ask: (payload: SpaceChannels["space.ask"]) => void
@@ -53,6 +55,10 @@ export class SpaceBridges {
 
   get web(): string | undefined {
     return this.first?.[1].web
+  }
+
+  get relay(): SpaceRelay | undefined {
+    return this.first?.[1].relay
   }
 
   isBridge(client: number): boolean {
