@@ -128,7 +128,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     fileByHand(view.path)
     setNonce((n) => n + 1)
   }
-  useOpenedAgain(view.taskId, view.path, file && loaded?.kind === "text" && loaded.error === true && reload)
+  useOpenedAgain(view.taskId, view.path, loaded?.kind === "text" && loaded.error === true && reload)
 
   const setFoldChoice = (update: (cur: ReadonlyMap<string, boolean>) => ReadonlyMap<string, boolean>) =>
     setFoldChoiceState((cur) => {
