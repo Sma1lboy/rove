@@ -1,7 +1,7 @@
-import { spawnSync } from "node:child_process"
 import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
+import { killedOnPurpose, pageProcesses } from "./crash/why-stuck.ts"
 import { ENGINE, conflict, end, hand, has, words } from "./cross/page.ts"
 import { PHONE, WIDE, check, dir, home, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
@@ -9,23 +9,9 @@ import { worktree } from "./tour/seed.ts"
 const TYPE_MS = 12_000
 const KEY_MS = 80
 const KEPT_WITHIN_MS = 2000
+const HANDED_IN_MS = 400
 const LETTERS = "abcdefghijklmnopqrstuvwxyz"
 let work = ""
-
-function pageProcesses(): number[] {
-  const all = spawnSync("ps", ["-axo", "pid=,ppid=,args="], { encoding: "utf8" })
-    .stdout.split("\n")
-    .flatMap((line) => {
-      const [, pid, ppid, args] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? []
-      return pid && ppid && args ? [{ pid: Number(pid), ppid: Number(ppid), args }] : []
-    })
-  const ours = new Set([process.pid])
-  for (let before = 0; before !== ours.size; ) {
-    before = ours.size
-    for (const { pid, ppid } of all) if (ours.has(ppid)) ours.add(pid)
-  }
-  return all.filter(({ pid, args }) => ours.has(pid) && /--type=renderer|WebKitWebProcess|WPEWebProcess/.test(args)).map(({ pid }) => pid)
-}
 
 interface Typed {
   readonly must: string
@@ -46,6 +32,7 @@ async function crashWhile(page: Page, press: (n: number) => Promise<string>): Pr
   })().catch(() => {})
   await Bun.sleep(TYPE_MS)
   const pages = pageProcesses()
+  killedOnPurpose(page)
   dead = Date.now()
   for (const pid of pages) process.kill(pid, "SIGKILL")
   await Promise.race([crashed, Bun.sleep(10_000).then(() => Promise.reject(new Error(`the page did not die, killed ${pages.length}`)))])
@@ -124,10 +111,15 @@ const formatted = (name: string, press: (page: Page) => Promise<(n: number) => P
   await rich(page).getByText("First words.").click()
   await page.keyboard.press("End")
   await page.keyboard.type(" ")
-  await page.keyboard.type("x")
   const theirs = TEXT.replace("Plan", "Plan of the agent")
-  await writeFile(join(dir, name), theirs)
-  await conflict(page).first().waitFor()
+  let met = false
+  for (let i = 0; i < 5 && !met; i++) {
+    await page.keyboard.type("x")
+    await Bun.sleep(HANDED_IN_MS)
+    await writeFile(join(dir, name), theirs)
+    met = await until(async () => (await conflict(page).count()) > 0, 4000)
+  }
+  if (!met) await conflict(page).first().waitFor()
   const typed = await crashWhile(page, await press(page))
   const back = await edit()
   const now = () => rich(back).innerText()

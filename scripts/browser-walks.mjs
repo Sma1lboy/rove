@@ -62,6 +62,12 @@ export function split(walks, has) {
   return { here, missing }
 }
 
+export function resultOf({ status, signal, text }) {
+  if (status === 0) return "ok"
+  const crashed = text.includes("THE BROWSER CRASHED") ? ", the browser crashed during a step" : ""
+  return `${status === 124 ? `stopped after ${LIMIT_SECONDS} s` : `failed (${signal ?? status})`}${crashed}`
+}
+
 export function withoutPaths(text, { workspace, home }) {
   return text.replaceAll(workspace, ".").replaceAll(home, "~")
 }
@@ -108,14 +114,13 @@ async function run() {
       { cwd: HARNESS, env, stdio: ["ignore", log, log] },
     )
     const seconds = Math.round((Date.now() - began) / 1000)
-    const result =
-      status === 0 ? "ok" : status === 124 ? `stopped after ${LIMIT_SECONDS} s` : `failed (${signal ?? status})`
+    const text = withoutPaths(readFileSync(join(shots, "log.txt"), "utf8"), {
+      workspace: process.cwd(),
+      home: process.env.HOME,
+    })
+    const result = resultOf({ status, signal, text })
     if (status !== 0) {
       failed++
-      const text = withoutPaths(readFileSync(join(shots, "log.txt"), "utf8"), {
-        workspace: process.cwd(),
-        home: process.env.HOME,
-      })
       console.log(`::group::${id} ${result}\n${text.split("\n").slice(-80).join("\n")}\n::endgroup::`)
     }
     const crashes = countText(await collect(shots, Math.ceil(began / 1000)))

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import { existsSync, readFileSync } from "node:fs"
 import test from "node:test"
-import { pick, readWalks, shards, split, withoutPaths } from "./browser-walks.mjs"
+import { pick, readWalks, resultOf, shards, split, withoutPaths } from "./browser-walks.mjs"
 
 const HARNESS = new URL("../packages/rove-harness/", import.meta.url)
 const walks = readWalks(readFileSync(new URL("e2e/walks.tsv", HARNESS), "utf8"))
@@ -54,4 +54,15 @@ test("walks missing from the commit are named, and a run where none is there fai
   assert.deepEqual([here.map((w) => w.name), missing], [["docs.chromium"], ["files.chromium"]])
   assert.throws(() => split(two, () => false), /none is in this commit/)
   assert.throws(() => split([], () => true), /nothing to run/)
+})
+
+test("a red walk says when the browser crashed during a step, and stays red", () => {
+  const text = readFileSync(new URL("e2e/crash/why-stuck.ts", HARNESS), "utf8")
+  const said = /BROWSER_CRASHED = "(.+)"/.exec(text)[1]
+  assert.equal(
+    resultOf({ status: 1, text: `x ${said} (page process 7)` }),
+    "failed (1), the browser crashed during a step",
+  )
+  assert.equal(resultOf({ status: 1, text: "Timeout 15000ms exceeded" }), "failed (1)")
+  assert.equal(resultOf({ status: 0, text: said }), "ok")
 })
