@@ -254,6 +254,13 @@ const terminal = {
   benchMetrics: (): Promise<unknown> => ipcRenderer.invoke("rove-term:bench-metrics"),
 }
 
+addEventListener("DOMContentLoaded", () => {
+  const page = document.documentElement
+  const tell = () => ipcRenderer.send("rove-desktop:language", page.lang)
+  tell()
+  new MutationObserver(tell).observe(page, { attributeFilter: ["lang"] })
+})
+
 const LOCAL_ORIGIN_ARG = "--rove-local-origin="
 const localOrigin = process.argv.find((arg) => arg.startsWith(LOCAL_ORIGIN_ARG))?.slice(LOCAL_ORIGIN_ARG.length)
 const computers = {
