@@ -11,10 +11,10 @@ export const DOC_FLOAT = "rounded-lg bg-(--doc-control) text-foreground"
 
 const PRESS =
   "transition-[background-color,scale] duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none"
-const TOOL = `inline-flex h-full flex-none cursor-pointer items-center justify-center rounded-full font-sans text-meta text-foreground enabled:hover:bg-accent aria-pressed:bg-accent data-menu-open:bg-accent disabled:cursor-default disabled:opacity-40 focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-ring ${PRESS} [&_svg]:[stroke-width:1.25]`
+const TOOL = `inline-flex h-full flex-none cursor-pointer items-center justify-center rounded-full font-sans text-meta text-foreground enabled:hover:bg-accent aria-pressed:bg-accent data-menu-open:bg-accent aria-current:text-primary disabled:cursor-default disabled:opacity-40 focus-visible:outline-1 focus-visible:-outline-offset-2 focus-visible:outline-ring ${PRESS} [&_svg]:[stroke-width:1.25]`
 export const DOC_TOOL = `${TOOL} w-[31px] touch:w-11 [&_svg]:size-[17px]!`
 export const DOC_ROUND = `${TOOL} w-8 touch:w-10.5 [&_svg]:size-[15px]! [&_.tabler-icon-aspect-ratio]:size-[21px]!`
-export const DOC_WORDS = `${TOOL} gap-[7px] px-[11.5px] [&_svg]:size-[17px]!`
+export const DOC_WORDS = `${TOOL} gap-[7px] px-[11.5px] [&_svg]:size-[17px]! narrow:[&_svg+span]:hidden`
 export const DOC_MODE = `${TOOL} w-[51px] gap-[5.75px] pl-[5.25px] [&_svg]:size-[17px]! [&_svg:last-child]:size-[12px]! [&_svg:last-child]:[stroke-width:1]`
 export const DOC_STATE =
   "flex min-w-0 items-center px-3 text-meta [&_output]:p-0 [&_output]:text-foreground [&_output[data-tone=error]]:text-destructive"
@@ -31,4 +31,8 @@ export const DOC_GRIP_DOTS =
 export const DOC_DROP =
   "pointer-events-none absolute top-0 left-0 z-2 [&[hidden]]:hidden h-0.5 rounded-full bg-primary transition-[translate,width] duration-80 ease-out motion-reduce:transition-none"
 export const DOC_LIFTED = "pointer-events-none absolute top-0 left-0 z-1 rounded-sm bg-foreground/8 [&[hidden]]:hidden"
-export const DOC_ROOMY = "hidden h-full @min-[440px]/doc:contents"
+export const DOC_ROOMY = "hidden h-full @min-[440px]/doc:contents narrow:contents"
+export const DOC_FITS = "hidden h-full @min-[300px]/doc:contents narrow:contents"
+export const DOC_BELOW = "relative flex min-h-0 min-w-0 flex-1 flex-col pt-[46px] touch:pt-15"
+export const DOC_ALERT =
+  "flex-none px-2 py-1.5 [&_output]:block [&_output]:p-0 [&_output]:text-foreground [&_output]:whitespace-normal [&_output[data-tone=error]]:text-destructive"

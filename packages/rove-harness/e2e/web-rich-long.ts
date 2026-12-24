@@ -224,9 +224,9 @@ async function walk(kind: string, phone: boolean): Promise<void> {
   await frames(page)
   await filled(page, "back at the cursor", check)
 
-  if (phone) await page.getByRole("toolbar").getByRole("button", { name: "More", exact: true }).click()
-  await page.getByRole(phone ? "menuitem" : "button", { name: "Outline", exact: true }).click()
-  await page.getByRole(phone ? "menuitem" : "button", { name: "The end" }).click()
+  await page.locator("[data-rich-editor]").getByRole("button", { name: phone ? "More" : "View or edit", exact: true }).click()
+  await page.getByRole("menuitem", { name: "Outline", exact: true }).click()
+  await page.getByRole("menuitem", { name: "The end" }).click()
   await page.locator(TEXT).getByText("last words").waitFor()
   await page.keyboard.press("ControlOrMeta+f")
   await page.locator("[data-rich-find] input").fill("row 4321 ")
