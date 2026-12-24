@@ -1,7 +1,7 @@
 import { rename, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, BrowserContextOptions, Page } from "@playwright/test"
-import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, offline, onDisk, open, pick, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, noteButton, offline, onDisk, open, pick, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const PLAN = "# Release plan\n\nShip the login fix first.\n\nNobody owns this yet.\n"
@@ -137,7 +137,7 @@ const two = (phone: boolean) => async (context: BrowserContext, A: string, B: st
     await mode(other, "View")
     await text(other).getByText("A line for a note.").waitFor()
     await select(other, "A line for a note.")
-    await other.locator("[data-note-selection]").click()
+    await noteButton(other).click()
     const form = other.locator("[data-doc-note-form]").filter({ visible: true })
     await form.locator("textarea").fill("Keep this.")
     await form.getByRole("button", { name: "Add note" }).click()
@@ -147,7 +147,7 @@ const two = (phone: boolean) => async (context: BrowserContext, A: string, B: st
     await until(async () => !((await onDisk(name)) ?? "").includes("A line for a note."))
     await other.waitForTimeout(2500)
     const fold = notes(other).getByRole("button", { name: "1 note" })
-    if (!(await notes(other).getByText("Keep this.").isVisible().catch(() => false))) await fold.click()
+    if ((await fold.getAttribute("aria-expanded")) === "false") await fold.click()
     check(`${on}: a note outlives a restore of older text`, await until(async () => (await notes(other).innerText()).includes("Keep this.")), await notes(other).innerText())
     check(`${on}: and says its text changed`, (await notes(other).innerText()).includes("Text changed"), await notes(other).innerText())
     await shoot(other, `docs-note-restored-${on}`)

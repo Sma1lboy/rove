@@ -7,6 +7,7 @@ import {
   queueAdoptedTab,
 } from "../browser/desktop-browser.ts"
 import { approveProxyPort } from "../browser/local-proxy-client.ts"
+import { openedAgain } from "../files/open-again.ts"
 import { rememberFile } from "../files/recent-files.ts"
 import { isNarrow, returnedPlace } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
@@ -222,6 +223,7 @@ export function openDiff(view: Preview, auto?: true): void {
   )
   panelOpen.set(true)
   if (isNarrow()) narrowTo(view.taskId, "diff")
+  openedAgain(view.taskId, view.path)
 }
 
 export function openFile(taskId: string, path: string, place?: Parameters<typeof showFile>[3]): void {
@@ -231,6 +233,7 @@ export function openFile(taskId: string, path: string, place?: Parameters<typeof
   editPanel(taskId, (panel) => showFile(withRestoredBrowser(taskId, panel), path, undefined, place))
   panelOpen.set(true)
   if (isNarrow()) narrowTo(taskId, "browser")
+  openedAgain(taskId, path)
 }
 
 export function openBrowser(taskId: string, url: string, opts?: Parameters<typeof showBrowser>[2]): void {

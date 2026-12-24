@@ -2,22 +2,20 @@ import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { readFileText, stagedText, writeFilePart, writeFileText } from "@sma1lboy/rove-client/worktree/file-text.ts"
 import {
-  limitedDiff,
-  limitedFiles,
-  limitedFolder,
-  limitedHits,
-  limitedPreview,
-} from "@sma1lboy/rove-client/worktree/limited-review.ts"
-import {
   worktreeDiff,
   worktreeDiffFile,
   worktreeFiles,
   worktreeRefs,
 } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import { worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
+import type { SearchEnd, SearchFile } from "@sma1lboy/rove-core/lib/pure/files/text-search-result.ts"
 import { forwardVerb, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
 import { existingFolder, listFolder } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { outsideGit } from "@sma1lboy/rove-core/worktree/limited/git-folders.ts"
+import { type PreviewData, unifiedDiffFiles } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import { type OnBatch, searchText, searchTextOnce } from "@sma1lboy/rove-core/worktree/text-search.ts"
 import {
   type ApiParams,
@@ -27,7 +25,7 @@ import {
 import { TEXT_ENCODINGS, type TextEncoding } from "@sma1lboy/rove-daemon/text-encoding.ts"
 import type { TextWrite } from "@sma1lboy/rove-daemon/text-file.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
-import { type ResolvedFiles, refuseFilesOutside, within } from "../runtime/file-limit.ts"
+import { refuseFilesOutside, refuseGitFolders, within } from "../runtime/file-limit.ts"
 import { F } from "./flags.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
@@ -43,21 +41,69 @@ async function taskWorktree(ctx: VerbContext): Promise<{ path: string; owner: st
   return { path: task.worktreePath, owner: task.sharesWorkspaceOf ?? task.id, prBaseRef: task.prStatus?.baseRef }
 }
 
+type Worktree = Awaited<ReturnType<typeof taskWorktree>>
+
 const limited = (ctx: VerbContext): boolean => ctx.caller.insideWorktree !== undefined
 
-type Worktree = Awaited<ReturnType<typeof taskWorktree>>
+async function withoutGit<T>(
+  ctx: VerbContext,
+  { path }: Worktree,
+  rows: readonly T[],
+  pathOf: (row: T) => string,
+  dir = path,
+) {
+  if (ctx.caller.insideWorktree === undefined) return rows
+  return outsideGit(execHostForWorktreePath(path), dir, rows, pathOf)
+}
+
+async function hitsWithoutGit(
+  ctx: VerbContext,
+  wt: Worktree,
+  dir: string | undefined,
+  { found, end }: Awaited<ReturnType<typeof searchTextOnce>>,
+): Promise<{ readonly files: readonly SearchFile[]; readonly fileCount: number } & Omit<SearchEnd, "files">> {
+  const files = await withoutGit(ctx, wt, found, ({ path }) => path, dir)
+  const count = (of: readonly SearchFile[]) => of.reduce((sum, { hits, more = 0 }) => sum + hits.length + more, 0)
+  const { files: all, ...totals } = end
+  const matches = end.matches - count(found) + count(files)
+  return { files, fileCount: all - found.length + files.length, ...totals, matches }
+}
+
+async function changesWithoutGit<T extends { readonly path: string }>(
+  ctx: VerbContext,
+  wt: Worktree,
+  rows: readonly T[],
+): Promise<readonly T[]> {
+  const kept = await withoutGit(ctx, wt, rows, ({ path }) => path)
+  if (kept.length === 0 || ctx.caller.insideWorktree === undefined) return kept
+  const top = (await runWorktreeGit(wt.path, ["rev-parse", "--show-toplevel"])).stdout.replace(/\r?\n$/, "")
+  return top && top !== wt.path ? withoutGit(ctx, wt, kept, ({ path }) => path, top) : kept
+}
+
+async function previewWithoutGit<T extends PreviewData>(ctx: VerbContext, wt: Worktree, data: T): Promise<T> {
+  if (data.kind !== "diff" || ctx.caller.insideWorktree === undefined) return data
+  const all = unifiedDiffFiles(data.text)
+  if (all.length === 0) throw new ApiError("Rove cannot tell which files this diff is about", "NOT_READABLE")
+  const kept = await changesWithoutGit(ctx, wt, all)
+  if (kept.length === all.length) return data
+  if (kept.length === 0) return { ...data, kind: "empty", text: undefined } as unknown as T
+  return { ...data, text: kept.map(({ text }) => text).join("") }
+}
 
 async function readWorktree<T>(
   ctx: VerbContext,
   verb: string,
   pass: readonly string[],
-  here: (wt: Worktree, resolved: ResolvedFiles) => T | Promise<T>,
+  here: (wt: Worktree) => T | Promise<T>,
   watch: Pick<VerbContext, "signal" | "progress"> = {},
 ): Promise<T> {
   const wt = await taskWorktree(ctx)
   const there = linkedWorktree(wt.path)
   const limit = ctx.caller.insideWorktree
-  if (!there) return within(limit, async () => here(wt, await refuseFilesOutside(ctx, wt.path)))
+  if (!there) {
+    await refuseGitFolders(ctx, wt.path)
+    return here(wt)
+  }
   const given = pass.flatMap((name) => {
     const value = ctx.args.raw(name)
     return value === undefined ? [] : [[name, value] as const]
@@ -107,14 +153,11 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       { name: "ignored", type: "bool", description: "List the files Git ignores instead." },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-files", ["dir", "ignored"], async (wt, resolved) => {
+      readWorktree(ctx, "worktree-files", ["dir", "ignored"], async (wt) => {
         const dir = ctx.args.str("dir")
-        if (dir === undefined) {
-          const ignored = ctx.args.bool("ignored") === true
-          return { files: await (limited(ctx) ? limitedFiles : worktreeFiles)(wt.path, ignored) }
-        }
-        const real = resolved.get(dir)
-        return real === undefined ? listFolder(wt.path, dir) : limitedFolder(wt.path, dir, real ?? dir)
+        if (dir !== undefined) return listFolder(wt.path, dir)
+        const files = await worktreeFiles(wt.path, ctx.args.bool("ignored") === true)
+        return { files: await withoutGit(ctx, wt, files, (path) => path) }
       }),
   },
   {
@@ -135,10 +178,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-file", ["path"], (wt, resolved) => {
-        const path = ctx.args.require("path")
-        return readPreviewFile(wt.path, path, resolved.get(path))
-      }),
+      readWorktree(ctx, "worktree-file", ["path"], (wt) => readPreviewFile(wt.path, ctx.args.require("path"))),
   },
   {
     name: "worktree-file-part",
@@ -167,10 +207,9 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
     handler: (ctx) => {
       const offset = ctx.args.nonNegativeInt("offset")
       const length = ctx.args.int("length")
-      return readWorktree(ctx, "worktree-file-part", ["path", "offset", "length"], (wt, resolved) => {
-        const path = ctx.args.require("path")
-        return readFilePart(wt.path, path, offset, length, resolved.get(path))
-      })
+      return readWorktree(ctx, "worktree-file-part", ["path", "offset", "length"], (wt) =>
+        readFilePart(wt.path, ctx.args.require("path"), offset, length),
+      )
     },
   },
   {
@@ -210,7 +249,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         ctx,
         "worktree-search",
         ["query", "match-case", "whole-word", "regex", "dir"],
-        async (wt, resolved) => {
+        async (wt) => {
           const typed = ctx.args.str("dir")
           const dir = typed === undefined ? undefined : await existingFolder(wt.path, typed)
           const opts = {
@@ -224,10 +263,7 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
           const hits = send
             ? { found: [], end: await searchText(wt.path, opts, send, ctx.signal) }
             : await searchTextOnce(wt.path, opts, ctx.signal)
-          const real = typed === undefined ? undefined : (resolved.get(typed) ?? undefined)
-          const { found, end } = limited(ctx) ? await limitedHits(wt.path, real, hits) : hits
-          const { files: fileCount, ...totals } = end
-          return { files: found, fileCount, ...totals, ...(dir ? { dir } : {}) }
+          return { ...(await hitsWithoutGit(ctx, wt, dir, hits)), ...(dir ? { dir } : {}) }
         },
         limited(ctx) ? { signal: ctx.signal } : ctx,
       ),
@@ -261,14 +297,14 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       },
     ],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-text", ["path", "known", "from", "encoding"], (wt, resolved) => {
+      readWorktree(ctx, "worktree-text", ["path", "known", "from", "encoding"], (wt) => {
         const path = ctx.args.require("path")
         const how = {
           known: ctx.args.str("known"),
           from: ctx.args.nonNegativeInt("from"),
           encoding: ctx.args.enumOf<TextEncoding>("encoding"),
         }
-        return readFileText(wt.path, path, how, resolved.get(path))
+        return readFileText(wt.path, path, how)
       }),
   },
   {
@@ -300,18 +336,20 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
         ctx,
         "worktree-write",
         ["path", "text", "base", "more", "staged", "offset", "encoding"],
-        async (wt) => {
-          const path = ctx.args.require("path")
-          const part = ctx.args.raw("text") ?? ""
-          const staged = ctx.args.str("staged")
-          const offset = ctx.args.nonNegativeInt("offset") ?? 0
-          if (ctx.args.bool("more")) return writeFilePart(wt.path, path, part, { staged, offset })
-          const text = staged === undefined ? part : await stagedText(wt.path, path, staged, offset, part)
-          return writeFileText(wt.path, path, text, ctx.args.str("base") ?? null, {
-            insideOnly: limited(ctx),
-            encoding: ctx.args.enumOf<TextEncoding>("encoding"),
-          })
-        },
+        (wt) =>
+          within(ctx.caller.insideWorktree, async () => {
+            await refuseFilesOutside(ctx, wt.path)
+            const path = ctx.args.require("path")
+            const part = ctx.args.raw("text") ?? ""
+            const staged = ctx.args.str("staged")
+            const offset = ctx.args.nonNegativeInt("offset") ?? 0
+            if (ctx.args.bool("more")) return writeFilePart(wt.path, path, part, { staged, offset })
+            const text = staged === undefined ? part : await stagedText(wt.path, path, staged, offset, part)
+            return writeFileText(wt.path, path, text, ctx.args.str("base") ?? null, {
+              insideOnly: limited(ctx),
+              encoding: ctx.args.enumOf<TextEncoding>("encoding"),
+            })
+          }),
       ),
   },
   {
@@ -323,9 +361,10 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       "A task's changed files: committed on its branch against the base (`scope: branch`, PR base first), then uncommitted (`scope: working`). Returns { base, files[{ path, status, added, deleted, scope }] }; `base` is null when none resolves.",
     flags: [F.taskId()],
     handler: (ctx) =>
-      readWorktree(ctx, "worktree-diff", [], (wt) =>
-        (limited(ctx) ? limitedDiff : worktreeDiff)(wt.path, wt.prBaseRef),
-      ),
+      readWorktree(ctx, "worktree-diff", [], async (wt) => {
+        const { base, files } = await worktreeDiff(wt.path, wt.prBaseRef)
+        return { base, files: await changesWithoutGit(ctx, wt, files) }
+      }),
   },
   {
     name: "worktree-diff-file",
@@ -373,33 +412,20 @@ export const REVIEW_VERBS: readonly VerbSpec[] = [
       },
     ],
     handler: (ctx) =>
-      readWorktree(
-        ctx,
-        "worktree-diff-file",
-        ["path", "scope", "base", "turn", "ignore-whitespace"],
-        (wt, resolved) => {
-          const asked = ctx.args.require("scope")
-          const path = ctx.args.require("path")
-          const ignoreWhitespace = ctx.args.bool("ignore-whitespace") === true
-          if (asked === "turn") {
-            const turn = ctx.args.int("turn")
-            const load = () =>
-              worktreeTurnDiff(wt.path, wt.owner, path, { ignoreWhitespace, ...(turn !== undefined ? { turn } : {}) })
-            return limited(ctx)
-              ? limitedPreview(wt.path, path, (data) => data.turn.live, load, resolved.get(path))
-              : load()
-          }
-          const scope = asked === "branch" || asked === "task" ? asked : "working"
-          const load = () =>
-            worktreeDiffFile(wt.path, path, scope, wt.prBaseRef, {
-              ignoreWhitespace,
-              ...(ctx.args.str("base") ? { base: ctx.args.str("base") as string } : {}),
-            })
-          return limited(ctx)
-            ? limitedPreview(wt.path, path, () => scope !== "branch", load, resolved.get(path))
-            : load()
-        },
-      ),
+      readWorktree(ctx, "worktree-diff-file", ["path", "scope", "base", "turn", "ignore-whitespace"], async (wt) => {
+        const asked = ctx.args.require("scope")
+        const path = ctx.args.require("path")
+        const ignoreWhitespace = ctx.args.bool("ignore-whitespace") === true
+        if (asked === "turn") {
+          const turn = ctx.args.int("turn")
+          const opts = { ignoreWhitespace, ...(turn !== undefined ? { turn } : {}) }
+          return previewWithoutGit(ctx, wt, await worktreeTurnDiff(wt.path, wt.owner, path, opts))
+        }
+        const scope = asked === "branch" || asked === "task" ? asked : "working"
+        const opts = { ignoreWhitespace, ...(ctx.args.str("base") ? { base: ctx.args.str("base") as string } : {}) }
+        const data: PreviewData = await worktreeDiffFile(wt.path, path, scope, wt.prBaseRef, opts)
+        return previewWithoutGit(ctx, wt, data)
+      }),
   },
   {
     name: "worktree-refs",

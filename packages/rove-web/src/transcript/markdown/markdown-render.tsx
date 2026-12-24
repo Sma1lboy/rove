@@ -23,7 +23,8 @@ import {
   type StreamdownProps,
   defaultRemarkPlugins,
 } from "streamdown/core"
-import { mediaKind } from "../../artifacts/artifact.ts"
+import { mediaKind, mediaUrlKind } from "../../artifacts/artifact.ts"
+import { ExternalMedia } from "../../artifacts/media.tsx"
 import { linkedPath } from "../../editor/rich/links.ts"
 import { t } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
@@ -166,6 +167,8 @@ const shownInline = (href: string) => IMAGE_FILE_HREF.test(href) || (isFile(href
 function LinkOrImage({ href, children }: { href: string; children?: ReactNode }) {
   const image = useContext(ImagesContext)
   const link = <LinkView href={href}>{children}</LinkView>
+  const media = mediaUrlKind(href)
+  if (media) return <ExternalMedia key={href} src={href} kind={media} fallback={link} />
   if (!shownInline(href)) return link
   if (href.startsWith(PATH) && mediaKind(href) === null)
     return (
@@ -182,6 +185,8 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   if (!src && streaming) return null
   const name = src.startsWith(PATH) ? decodeURIComponent(src.slice(PATH.length)).split("/").pop() : src
   const link = <LinkView href={src}>{alt || name}</LinkView>
+  const media = mediaUrlKind(src)
+  if (media) return <ExternalMedia key={src} src={src} kind={media} fallback={link} />
   if (/^https?:\/\//i.test(src)) return <ExternalImage src={src} alt={alt} fallback={link} />
   return (isFile(src) && image?.(src, link)) || link
 }
@@ -224,18 +229,23 @@ function CodeBlock({ node }: { node?: Element }) {
 
 const heading = (
   Tag: "h3" | "h4" | "h5" | "h6",
+  level: number,
   { children, className }: { children?: ReactNode; className?: string },
-) => <Tag className={cn(s.MD_H, className)}>{useWords(children)}</Tag>
+) => (
+  <Tag className={cn(s.MD_H, className)} data-level={level}>
+    {useWords(children)}
+  </Tag>
+)
 
 const isTask = (node?: Element) => (node?.properties.className as string[] | undefined)?.includes("task-list-item")
 
 const COMPONENTS: Components = {
-  h1: (p) => heading("h3", p),
-  h2: (p) => heading("h3", p),
-  h3: (p) => heading("h4", p),
-  h4: (p) => heading("h5", p),
-  h5: (p) => heading("h6", p),
-  h6: (p) => heading("h6", p),
+  h1: (p) => heading("h3", 1, p),
+  h2: (p) => heading("h3", 2, p),
+  h3: (p) => heading("h4", 3, p),
+  h4: (p) => heading("h5", 4, p),
+  h5: (p) => heading("h6", 5, p),
+  h6: (p) => heading("h6", 6, p),
   p: ({ children }) => <p className={s.MD_P}>{useWords(children)}</p>,
   strong: ({ children }) => <strong>{useWords(children)}</strong>,
   em: ({ children }) => <em>{useWords(children)}</em>,

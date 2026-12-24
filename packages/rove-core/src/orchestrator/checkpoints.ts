@@ -13,7 +13,7 @@ import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { workspaceBackendId, workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import { isRemoteRepoKey } from "../state/repos/repos.ts"
 import type { TaskIndexStore } from "./index/store.ts"
-import type { WorkspaceCheckpointer, WorkspaceRegistry } from "./workspace/index.ts"
+import type { WorkspaceCheckpointer, WorkspaceRegistry, WorkspaceRemount } from "./workspace/index.ts"
 import type { GitWorktreeManager } from "./worktree/manager.ts"
 
 export const savesCheckpoints = (task: Task): boolean =>
@@ -51,6 +51,7 @@ const seenFolders = () => ({
 export class WorkspaceCheckpoints implements CheckpointOrchestrator {
   private readonly folders = new CheckpointQueue()
   private lookedUp = seenFolders()
+  private readonly unreported = new Map<TaskId, WorkspaceRemount>()
 
   constructor(
     private readonly store: Pick<TaskIndexStore, "get" | "list">,
@@ -153,11 +154,30 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
     return savesCheckpoints(owner) && !owner.deletion && owner.worktreePath !== ""
   }
 
+  private async mountOwner(owner: Task): Promise<void> {
+    if (!owner.worktreePath || owner.deletion) return
+    const back = await this.workspaces.get(workspaceBackendId(owner)).remount?.(owner.worktreePath)
+    if (back) this.unreported.set(owner.id, back)
+  }
+
+  async ensureMounted(id: TaskId | string): Promise<void> {
+    await this.mountOwner(this.workspaceOwner(id))
+  }
+
+  async remountWorkspace(id: TaskId | string): Promise<WorkspaceRemount | null> {
+    const owner = this.workspaceOwner(id)
+    await this.mountOwner(owner)
+    const back = this.unreported.get(owner.id) ?? null
+    this.unreported.delete(owner.id)
+    return back
+  }
+
   private async target(
     id: TaskId | string,
     lookup?: FolderLookup,
   ): Promise<{ dir: string; via: WorkspaceCheckpointer }> {
     const owner = this.workspaceOwner(id, lookup)
+    await this.mountOwner(owner)
     const can = savesCheckpoints(owner) && !owner.deletion && owner.worktreePath !== ""
     const own = can ? this.workspaces.get(workspaceBackendId(owner)).checkpoints : undefined
     const dir = owner.worktreePath
@@ -212,6 +232,7 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
     if (!backend.exportBranch || !owner.worktreePath) {
       throw new Error("EXPORT_UNSUPPORTED: the task's branch is already in its repo (or it has no workspace yet)")
     }
+    await this.ensureMounted(id)
     return backend.exportBranch({ path: owner.worktreePath, repo: gitRepoOf(owner), branch: owner.branch })
   }
 }

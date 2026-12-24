@@ -2,6 +2,7 @@ export const en = {
   docNotes: {
     action: "Note",
     actionTitle: "Write a note on this passage",
+    selectFirst: "Select the words you want to write a note on first",
     countOne: "1 note",
     count: "{count} notes",
     line: "Line {line}",
@@ -41,6 +42,7 @@ export const zh: typeof en = {
   docNotes: {
     action: "批注",
     actionTitle: "给这段文字写批注",
+    selectFirst: "先选中要批注的文字",
     countOne: "1 条批注",
     count: "{count} 条批注",
     line: "第 {line} 行",

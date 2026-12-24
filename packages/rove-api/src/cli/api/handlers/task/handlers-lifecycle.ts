@@ -5,6 +5,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type CodePlace, codeThere, publishPreflight, publishThere } from "@sma1lboy/rove-core/machines/code-there.ts"
 import { DIRTY_WORKTREE_CODE, EMPTY_BRANCH_DIRTY_WORKTREE_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { canonicalize } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
+import type { CheckpointsLeft } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
@@ -39,6 +40,7 @@ interface QueuedDelete {
     readonly queued: boolean
     readonly deleted?: string[]
     readonly teardown?: Record<string, TeardownScope>
+    readonly checkpointsLeft?: readonly CheckpointsLeft[]
   }
   readonly removing: readonly string[]
   readonly subject?: DeleteSubject

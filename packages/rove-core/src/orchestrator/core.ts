@@ -14,7 +14,7 @@ import type {
   RewindRequest,
   TakeCheckpointOpts,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
-import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type { CheckpointsLeft, MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import type {
   LandPreflightResult,
   ReparentResult,
@@ -219,6 +219,7 @@ export class Orchestrator {
       return path
     }
     if (task.worktreePath) {
+      await this.checkpoints.ensureMounted(task.id)
       if (await this.worktrees.pathExists(task.worktreePath)) {
         return task.extraRepos?.length ? this.worktreeCoordinator.ensure(task, opts?.onProgress) : task.worktreePath
       }
@@ -238,6 +239,7 @@ export class Orchestrator {
     this.checkpoints.rewindToCheckpoint(id, req)
   settleRewinds = () => this.checkpoints.settleRewinds()
   exportBranch = (id: TaskId | string) => this.checkpoints.exportBranch(id)
+  remountWorkspace = (id: TaskId | string) => this.checkpoints.remountWorkspace(id)
 
   async clearWorktreePath(id: TaskId | string): Promise<void> {
     const task = this.store.get(id)
@@ -304,8 +306,12 @@ export class Orchestrator {
     await this.deletions.deleteNow(id, opts)
   }
 
-  async prepareTaskDeletion(id: TaskId | string, opts?: TaskDeletionOpts): Promise<boolean> {
-    return this.deletions.prepare(id, opts)
+  async prepareTaskDeletion(
+    id: TaskId | string,
+    opts?: TaskDeletionOpts,
+    tell?: (left: CheckpointsLeft) => void,
+  ): Promise<boolean> {
+    return this.deletions.prepare(id, opts, tell)
   }
 
   async beginTaskDeletion(id: TaskId | string): Promise<boolean> {

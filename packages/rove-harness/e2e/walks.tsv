@@ -39,25 +39,41 @@ file-edges.chromium	chromium	web	300		bun e2e/web-file-edges.ts
 file-edges.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts
 large-open.chromium	chromium	web	60		bun e2e/web-file-edges.ts large-open
 large-open.webkit	webkit	web webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts large-open
+long-drafts.chromium	chromium	web	150		bun e2e/web-file-edges.ts "long text"
+long-drafts.webkit	webkit	web webkit	120		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
 language.chromium	chromium	web	66		bun e2e/web-language.ts
 language.webkit	webkit	web webkit	69		ROVE_WALK_BROWSER=webkit bun e2e/web-language.ts
 late-terminal.chromium	chromium	web			bun e2e/web-late-terminal.ts
 late-terminal.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-late-terminal.ts
 system-back-keys.chromium	chromium	web x	510		ROVE_WALK_HEADED=1 xvfb-run -a -s "-screen 0 500x900x24" bun e2e/web-system-back.ts
-align.chromium	chromium	site	103		bun e2e/web-align.ts
+align.chromium	chromium	site	103		ROVE_ALIGN_DIR=/tmp/shots bun e2e/web-align.ts
+align.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_ALIGN_DIR=/tmp/shots bun e2e/web-align.ts
 chat-open.chromium	chromium	site	138		bun e2e/web-chat-open.ts
+chat-open.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-chat-open.ts
 bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
+bot-return.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-return.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
+phone-tabs.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-tabs.ts
 bot-asks.chromium	chromium	site	8		bun e2e/web-bot-asks.ts
+bot-asks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-asks.ts
 overlays.chromium	chromium	site	56		bun e2e/web-overlays.ts
+overlays.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-overlays.ts
 controls.chromium	chromium	site	5		bun e2e/web-controls.ts
+controls.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-controls.ts
 rail-pick.chromium	chromium	site	5		bun e2e/web-rail-pick.ts
+rail-pick.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-rail-pick.ts
 rail-drag.chromium	chromium	site	53		bun e2e/web-rail-drag.ts
+rail-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-rail-drag.ts
 panel-width.chromium	chromium	site	28		bun e2e/web-panel-width.ts
+panel-width.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-panel-width.ts
 code-blocks.chromium	chromium	site	6		bun e2e/web-code-blocks.ts
+code-blocks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-code-blocks.ts
 queue-rows.chromium	chromium	site	7		bun e2e/web-queue-rows.ts
+queue-rows.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-queue-rows.ts
 held-enter.chromium	chromium	site	53		bun e2e/web-held-enter.ts
 held-enter.webkit	webkit	site webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-held-enter.ts
+rich-blocks.chromium	chromium	site	60		ROVE_RICH_EDITOR_SHOTS=/tmp/shots bun e2e/web-rich-blocks.ts
+rich-blocks.webkit	webkit	site webkit	60		ROVE_RICH_EDITOR_SHOTS=/tmp/shots ROVE_WALK_BROWSER=webkit bun e2e/web-rich-blocks.ts
 rich-editor.chromium	chromium	site	87		bun e2e/web-rich-editor.ts
 rich-editor.webkit	webkit	site webkit	106		bun e2e/web-rich-editor.ts webkit
 rich-long.chromium	chromium	site			bun e2e/web-rich-long.ts
@@ -66,8 +82,12 @@ mermaid.chromium	chromium	site web			bun e2e/web-mermaid.ts
 mermaid.webkit	webkit	site web webkit			bun e2e/web-mermaid.ts webkit
 media.chromium	chromium	site web			bun e2e/web-media.ts
 media.webkit	webkit	site web webkit			bun e2e/web-media.ts webkit
+media-relay.chromium	chromium	web			bun e2e/web-media-relay.ts --out /tmp/shots/media-relay
+media-relay.webkit	webkit	web webkit			bun e2e/web-media-relay.ts --engine webkit --out /tmp/shots/media-relay
 artifact-sandbox.chromium	chromium	web			bun e2e/artifact-sandbox.ts
+artifact-sandbox-old.chromium	chromium	web			bun e2e/artifact-sandbox.ts no-trusted-types
 artifact-sandbox.webkit	webkit	web webkit			bun e2e/artifact-sandbox.ts webkit
+artifact-sandbox-old.webkit	webkit	web webkit			bun e2e/artifact-sandbox.ts webkit no-trusted-types
 widget-sandbox.chromium	chromium	web			bun e2e/widget-sandbox.ts
 widget-sandbox.webkit	webkit	web webkit			bun e2e/widget-sandbox.ts webkit
 data-files.chromium	chromium	web			bun e2e/web-data-files.ts --engine chromium --out /tmp/shots/data-files
@@ -77,6 +97,11 @@ previews.webkit	webkit	web webkit	209		bun e2e/web-previews.ts --engine webkit -
 relay-ports.chromium	chromium	web			bun e2e/web-relay-ports.ts --engine chromium --out /tmp/shots/relay-ports
 relay-ports.webkit	webkit	web webkit			bun e2e/web-relay-ports.ts --engine webkit --out /tmp/shots/relay-ports
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
+browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop bun e2e/web-browser-place.ts
+browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts
+browser-place-no-worker.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop-nosw bun e2e/web-browser-place.ts
+preview-links.chromium	chromium	-	60		bun e2e/web-preview-links.ts
+preview-links.webkit	webkit	webkit	60		ROVE_WALK_BROWSER=webkit bun e2e/web-preview-links.ts
 away-desktop-baseline.both	both	web webkit	22		bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
 away-desktop-bot-asleep.both	both	web webkit	32		bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep
 away-desktop-bridge-restart.both	both	web webkit	24		bun e2e/web-away.ts --only '^desktop-bridge-restart$' --out /tmp/shots/away-desktop-bridge-restart
@@ -135,3 +160,15 @@ space-board.chromium	chromium	-	10		bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20		ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40		bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+chat-hold.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-chat-hold.ts
+chat-hold.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_SHOTS=/tmp/shots bun e2e/web-chat-hold.ts
+message-copy.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-message-copy.ts
+message-copy.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_SHOTS=/tmp/shots bun e2e/web-message-copy.ts
+chat-quote.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-chat-quote.ts
+chat-quote.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_SHOTS=/tmp/shots bun e2e/web-chat-quote.ts
+space-people.chromium	chromium	web	100		ROVE_WALK_BROWSER=chromium bun e2e/web-space-people.ts --out /tmp/shots
+space-people.webkit	webkit	web webkit	240		ROVE_WALK_BROWSER=webkit bun e2e/web-space-people.ts --out /tmp/shots
+space-jobs.chromium	chromium	web	32		ROVE_WALK_BROWSER=chromium bun e2e/web-space-jobs.ts --out /tmp/shots
+space-jobs.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
+ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
+ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts

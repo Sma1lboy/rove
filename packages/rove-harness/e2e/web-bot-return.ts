@@ -1,4 +1,5 @@
-import { type BrowserContextOptions, type Page, chromium } from "@playwright/test"
+import type { BrowserContextOptions, Page } from "@playwright/test"
+import { engine, isChromium, skipped } from "./browser.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -68,7 +69,7 @@ async function reload(page: Page, shot?: string) {
   }
 }
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
   await phone(async (page, check) => {
     await row(page, GROUP).click()
@@ -328,17 +329,19 @@ try {
       first !== null && !!box && first >= box.y + box.height,
       "at the top of the chat the first message is still under the bot's face",
     )
-    const cdp = await page.context().newCDPSession(page)
-    await cdp.send("Emulation.setSafeAreaInsetsOverride" as never, { insets: { top: 47, bottom: 34 } } as never)
-    const notched = page.waitForFunction(
-      () => (document.querySelector("[data-bot-head]")?.getBoundingClientRect().top ?? 0) >= 47,
-    )
-    check(await notched.then(() => true, () => false), "under a notch the bot's face sits behind the status bar")
-    check(
-      (await thread.boundingBox().then((b) => b?.y ?? 99)) <= 0.5,
-      "under a notch the chat no longer runs behind the status bar",
-    )
-    await cdp.send("Emulation.setSafeAreaInsetsOverride" as never, { insets: {} } as never)
+    if (isChromium(page)) {
+      const cdp = await page.context().newCDPSession(page)
+      await cdp.send("Emulation.setSafeAreaInsetsOverride" as never, { insets: { top: 47, bottom: 34 } } as never)
+      const notched = page.waitForFunction(
+        () => (document.querySelector("[data-bot-head]")?.getBoundingClientRect().top ?? 0) >= 47,
+      )
+      check(await notched.then(() => true, () => false), "under a notch the bot's face sits behind the status bar")
+      check(
+        (await thread.boundingBox().then((b) => b?.y ?? 99)) <= 0.5,
+        "under a notch the chat no longer runs behind the status bar",
+      )
+      await cdp.send("Emulation.setSafeAreaInsetsOverride" as never, { insets: {} } as never)
+    } else skipped("the bot's face and chat under a notch", "only Chromium can pretend to have one")
     check(!(await page.locator('[data-nav="bot"]').count()), "the old Bot button is still next to the face")
     await setAlfred({ kind: "running", state: "running" }, false)
     check(await becomes("working"), "the top bar's face did not start working when the bot did")

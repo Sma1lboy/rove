@@ -1,3 +1,4 @@
+import type { CheckpointsLeft } from "../contracts/child-contracts.ts"
 import type { DaemonTask } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 
@@ -45,6 +46,13 @@ export function auditDeletionBranchKept(taskId: string, branch: string, reason: 
   logDaemonInfo(
     SUBSYSTEM,
     `branch kept task ${taskId} branch=${branch} — git refused the delete: ${reason.replace(/\s+/g, " ").trim()}. Nothing else will remove it; \`git branch -D ${branch}\` does, and drops its reflog with it.`,
+  )
+}
+
+export function auditCheckpointsLeft({ taskId, to, count }: CheckpointsLeft): void {
+  logDaemonInfo(
+    SUBSYSTEM,
+    `${count ?? "some"} checkpoints of task ${taskId} were not handed over to task ${to}. They are still in the repository: git for-each-ref refs/rove/checkpoints/${taskId}`,
   )
 }
 

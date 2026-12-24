@@ -55,6 +55,12 @@ export function mediaKind(path: string): MediaKind | null {
   return isMedia(kind) ? kind : null
 }
 
+export function mediaUrlKind(href: string): MediaKind | null {
+  if (!/^https:\/\//i.test(href) || !URL.canParse(href)) return null
+  const { pathname } = new URL(href)
+  return pathname.includes("/blob/") ? null : mediaKind(pathname)
+}
+
 export function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
   const binary = atob(base64)
   const bytes = new Uint8Array(binary.length)

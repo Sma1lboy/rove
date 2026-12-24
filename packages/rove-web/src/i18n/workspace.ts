@@ -109,7 +109,7 @@ export const en = {
     updated: "Rove was updated. Restart the daemon to continue.",
     answerTooLarge: "Too large to send to this page",
     answerWaits: "Too much is still loading. Try again in a moment.",
-    cutShort: "Too large for this connection: it was cut off 3 times. Reload the page to try again.",
+    cutShort: "Too large for this connection: it was cut off 3 times. You can try again.",
   },
   relay: {
     unpaired: "Open the relay link that `rove --web --preset relay` printed on your computer",
@@ -118,6 +118,7 @@ export const en = {
     offline:
       "your computer is not answering on this relay. Is `rove --web --preset relay` still running? After `--rotate-relay`, open the new link. Reload to retry.",
     failed: "Can't reach your computer through the relay ({error}). Reload to retry.",
+    spent: "Today's relay data for this computer is used up; it works again at {time}, or now on the same network.",
     damaged: "Rove did not arrive whole, so it was not opened. Retry, or update Rove on your computer.",
     switchComputer: "Switch computer or pair again",
     details: "Details",
@@ -308,7 +309,7 @@ export const zh: typeof en = {
     updated: "Rove 已更新，请重启后台",
     answerTooLarge: "内容太大，发不到这个页面",
     answerWaits: "还有很多内容在加载，请稍后再试",
-    cutShort: "内容太大，当前连接传了 3 次都中断了。刷新页面可以再试",
+    cutShort: "内容太大，当前连接传了 3 次都中断了。可以再试",
   },
   relay: {
     unpaired: "打开电脑上 `rove --web --preset relay` 打印的 relay 链接",
@@ -317,6 +318,7 @@ export const zh: typeof en = {
     offline:
       "你的电脑没有在这个 relay 上应答。`rove --web --preset relay` 还在运行吗？用过 `--rotate-relay` 的话，请打开新的链接。刷新重试。",
     failed: "无法通过 relay 连到你的电脑（{error}）。刷新重试。",
+    spent: "这台电脑今天的 relay 流量已用完，{time} 恢复；在同一网络下现在就能直接连。",
     damaged: "收到的 Rove 不完整，所以没有打开。请重试，或更新电脑上的 Rove。",
     switchComputer: "换一台电脑或重新配对",
     details: "详情",

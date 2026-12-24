@@ -1,10 +1,7 @@
 import { spawn } from "node:child_process"
 import { BrowserWindow } from "electron"
 import { wrapSpawnWithDisclaim } from "./disclaim"
-
-const installCommand = (): string =>
-  process.env.ROVE_DESKTOP_INSTALL_CMD?.trim() ||
-  (process.platform === "win32" ? "npm install -g bun @sma1lboy/rove" : "curl -fsSL https://rove.run/install.sh | sh")
+import { installCommand } from "./install-command"
 
 const PAGE = `<!doctype html><meta charset="utf-8"><title>Rove</title>
 <style>
@@ -86,9 +83,9 @@ export function openSetup(deps: {
   const install = () => {
     if (busy) return
     busy = true
-    const command = installCommand()
-    deps.log(`install: ${command}`)
-    show("busy", "Installing Rove…", `$ ${command}\n`)
+    const { run: command, shown } = installCommand()
+    deps.log(`install: ${shown}`)
+    show("busy", "Installing Rove…", `$ ${shown}\n`)
     const child =
       process.platform === "win32"
         ? spawn(command, { shell: true, stdio: ["ignore", "pipe", "pipe"] })

@@ -15,7 +15,6 @@ import {
   TextFileError,
   type TextWrite,
   readingAt,
-  readingInside,
   writingAt,
   writingFile,
 } from "@sma1lboy/rove-daemon/text-file.ts"
@@ -50,17 +49,13 @@ export const readFileText = (
   worktree: string,
   path: string,
   { from, known, encoding }: TextAsked = {},
-  resolved?: string | null,
 ): Promise<FileText> =>
   at(worktree, path, async (full) => {
-    if (resolved === null) return { path: full, file: null }
-    const keyOf = (rev?: string) =>
-      [resolved === undefined ? "any" : worktree, resolved ?? full, encoding ?? "", rev].join("\0")
+    const keyOf = (rev?: string) => [full, encoding ?? "", rev].join("\0")
     const next = from ? textBeingRead(keyOf(known)) : undefined
     const most = from === undefined ? TEXT_FILE_MAX_BYTES : EDIT_MAX_BYTES
     const how = { known: from ? undefined : known, encoding, recognize: from !== undefined }
-    const steps = resolved === undefined ? readingAt(full, most, how) : readingInside(worktree, resolved, most, how)
-    const file = next ?? (await inSteps(steps))
+    const file = next ?? (await inSteps(readingAt(full, most, how)))
     if (!from && file && file.rev === known) return { path: full, file: "unchanged" }
     if (!file || from === undefined) return { path: full, file }
     const to = from + TEXT_PART_CHARS

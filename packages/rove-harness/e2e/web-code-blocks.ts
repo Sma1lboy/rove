@@ -1,4 +1,5 @@
-import { type Browser, chromium } from "@playwright/test"
+import type { Browser } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -57,7 +58,7 @@ async function measure(browser: Browser, phone: boolean, scheme: "light" | "dark
   return boxes
 }
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
   for (const scheme of ["light", "dark"] as const) {
     for (const box of await measure(browser, true, scheme)) {

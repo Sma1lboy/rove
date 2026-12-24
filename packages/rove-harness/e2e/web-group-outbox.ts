@@ -61,7 +61,7 @@ export async function groupOutbox(browser: Browser, origin: string, shots?: stri
       if ((await rows(MAIN)).length !== 1 && !phone) fail("the main box no longer lists exactly its own waiting message")
 
       await page.goto(`${origin}/demo.html?bots&archive&outbox=race`)
-      await (phone ? row.tap() : row.click())
+      if (!phone) await row.click()
       await page.locator(`${MAIN} ${ROWS}`).nth(1).waitFor()
       await draft.fill("")
       await page.evaluate(
@@ -85,7 +85,7 @@ export async function groupOutbox(browser: Browser, origin: string, shots?: stri
         fail(`a second edit pressed before the first came back left ${left.length} waiting`)
       await shot("race")
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "failed")
+      fail(String(err).split("\n").slice(0, 3).join(" "))
     }
     await context.close()
   }

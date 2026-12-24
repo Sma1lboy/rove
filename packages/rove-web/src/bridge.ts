@@ -1,3 +1,4 @@
+import { type Asks, CutShort, asksFor } from "./files/cut-short.ts"
 import { t } from "./i18n/index.ts"
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
 import { machineErrorText } from "./machines/machine-error.ts"
@@ -45,7 +46,7 @@ const ANSWER_TEXT: Readonly<Record<string, string>> = {
 
 interface Pending {
   readonly op: string
-  readonly asks: string
+  readonly asks: Asks
   readonly startedAt: number
   readonly resolve: (value: unknown) => void
   readonly reject: (err: Error) => void
@@ -84,7 +85,6 @@ const SEND_ON_RECONNECT = new Set([
 ])
 const SLOW_UPLINK_BYTES_PER_MS = 32
 const PIECE = /^~(\d+) (\d+) (\d+) /
-const CUT_SHORT_MOST = 3
 const BIG_ANSWER_CHARS = 1024 * 1024
 const COALESCED_OPS = new Set([
   "pendingStart.list",
@@ -123,7 +123,7 @@ export class BridgeClient {
   private probedAt = 0
   private readonly unsent = new Map<string, Unsent>()
   private readonly tried = new Map<string, number>()
-  private readonly cutShort = new Map<string, number>()
+  private readonly cutShort = new CutShort()
 
   constructor(
     private readonly url: string,
@@ -318,6 +318,8 @@ export class BridgeClient {
     const tried = once === null ? undefined : this.tried.get(once)
     if (tried !== undefined && Date.now() - tried > DEDUPED_MS)
       return Promise.reject(new BridgeRequestError("UNCONFIRMED", "no answer, and too late to send again safely"))
+    const asks = asksFor(op, args)
+    this.cutShort.asked(asks)
     const ws = this.ws
     if (!ws || ws.readyState !== WebSocket.OPEN) {
       const keep = SEND_ON_RECONNECT.has(op)
@@ -328,9 +330,7 @@ export class BridgeClient {
       }
       return Promise.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
     }
-    const asks = JSON.stringify([op, { ...args, scope: undefined, content: undefined }])
-    if ((this.cutShort.get(asks) ?? 0) >= CUT_SHORT_MOST)
-      return Promise.reject(new BridgeRequestError("CUT_SHORT", t("connect.cutShort")))
+    if (this.cutShort.often(asks)) return Promise.reject(new BridgeRequestError("CUT_SHORT", t("connect.cutShort")))
     const id = this.nextId++
     const sent = new Promise<T>((resolve, reject) => {
       const again =
@@ -349,7 +349,7 @@ export class BridgeClient {
         resolve: (v) => resolve(v as T),
         reject,
         progress: onProgress,
-        bytes: asks.length,
+        bytes: asks.key.length,
         pieces: [],
         arrived: 0,
         big: false,
@@ -403,9 +403,8 @@ export class BridgeClient {
     ws.onclose = null
     ws.onmessage = null
     ws.close()
-    const cuts = new Map(this.cutShort)
+    this.cutShort.lost(this.pending.values())
     for (const p of this.pending.values()) {
-      if (p.big || cuts.has(p.asks)) this.cutShort.set(p.asks, (cuts.get(p.asks) ?? 0) + 1)
       if (code !== 4401 && p.again) p.again()
       else p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost"))
     }
@@ -470,7 +469,7 @@ export class BridgeClient {
     if (!pending) return
     this.pending.delete(frame.id)
     const ok = "ok" in frame && frame.ok === true
-    if (ok) this.cutShort.delete(pending.asks)
+    if (ok) this.cutShort.answered(pending.asks)
     if (!NOISY_RPC_OPS.has(pending.op)) {
       recordPerf(`rpc:${pending.op}`, perfNow() - pending.startedAt, { source: ok ? "ok" : "error" })
     }
