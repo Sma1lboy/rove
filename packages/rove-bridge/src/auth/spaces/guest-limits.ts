@@ -3,7 +3,7 @@ import { SPACE_LIMITS, SpaceError } from "@sma1lboy/rove-mod-sdk/contract"
 const SECOND = 1000
 const MINUTE = 60 * SECOND
 const HOUR = 60 * MINUTE
-export const READ_BYTES_PER_MINUTE = 128 * 1024 * 1024
+const READ_BYTES_PER_MINUTE = 128 * 1024 * 1024
 
 class Allowance {
   private from = 0

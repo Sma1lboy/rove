@@ -8,6 +8,7 @@ import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
 import { inboxHook } from "./inbox-hook.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
+import { OWNER_ANSWERS_MAX, sendAnswer, waitingMax } from "./outgoing.ts"
 import { peerOf, sendFrame } from "./peer.ts"
 import {
   BridgeError,
@@ -46,7 +47,8 @@ async function onMessage(
   }
   ws.data.lastOp = req.op
   try {
-    send(ws, responseOk(req.id, await handleRequest(deps, localProxy, ws, req)))
+    const frame = responseOk(req.id, await handleRequest(deps, localProxy, ws, req))
+    sendAnswer(ws, req.id, frame, OWNER_ANSWERS_MAX, !ws.data.peer.local)
   } catch (err) {
     const code = err instanceof BridgeError ? err.code : "INTERNAL"
     const detail = err instanceof BridgeError ? err.detail : undefined
@@ -248,6 +250,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         openClientSocket(deps, ws as ServerWebSocket<Conn>)
       },
       maxPayloadLength: 8 * 1024 * 1024,
+      backpressureLimit: waitingMax(OWNER_ANSWERS_MAX),
       perMessageDeflate: deps.tokenInQuery !== true,
       message(ws, message) {
         if (isProxyWs(ws)) {

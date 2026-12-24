@@ -24,14 +24,13 @@ import { BridgeError, optInt, str } from "../../transport/protocol.ts"
 import { relayLink } from "../auth.ts"
 import { readLinks, writeLinks } from "../link-file.ts"
 import { type Room, type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom, roomHello } from "../room.ts"
-import { GuestLimits, READ_BYTES_PER_MINUTE } from "./guest-limits.ts"
+import { GuestLimits } from "./guest-limits.ts"
 import { nameOf, returning, ticket } from "./guest-names.ts"
 import { type GuestNews, newsFor, openedFor, runFor, signedFor } from "./guest-view.ts"
 import { Backlog, LINK_UNREAD_BYTES, Receipts } from "./receipts.ts"
 
 export const SPACE_TOKEN_PREFIX = "space-"
 const FRAME_MAX = 4 * 1024 * 1024
-const UNSENT_SPARE = 32 * 1024 * 1024
 const SWEEP_MS = 60 * 60 * 1000
 const MOST_READS = 2 * SPACE_LIMITS.pageFiles
 const MOST_HELD = 1000
@@ -307,7 +306,6 @@ export class SpaceLinks {
     live.room = openRoom(this.deps, live.saved, {
       ops: new Set(["hello", "space.join", "space.got", ...GUEST_OPS]),
       frameMax: FRAME_MAX,
-      unsentMax: READ_BYTES_PER_MINUTE + UNSENT_SPARE,
       admits: () => !this.idle(live.saved),
       answer: (visitor, op, args, id) =>
         this.serve(live, visitor, op, args, id).catch((err) => this.fail(live, op, err)),

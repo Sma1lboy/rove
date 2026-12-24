@@ -1,0 +1,203 @@
+import { afterEach, expect, test } from "bun:test"
+import { connect as dial } from "node:net"
+import { CredentialSockets } from "../src/auth/credential-sockets.ts"
+import type { OpTable } from "../src/ops/types.ts"
+import { pushEvent } from "../src/transport/protocol.ts"
+import { cleanUp, connect as connectGuest, parts, setup } from "./guest-harness.ts"
+import { AUTH, connect, start, stopServers } from "./server-harness.ts"
+
+afterEach(stopServers)
+afterEach(cleanUp)
+
+const MB = 1024 * 1024
+const areaOps: OpTable = {
+  "test.text": {
+    kind: "read",
+    destructive: false,
+    wraps: "a text of the asked size",
+    run: async ({ mb }) => ({ text: "a".repeat(Number(mb) * MB) }),
+  },
+  "test.short": { kind: "read", destructive: false, wraps: "a short text", run: async () => ({ text: "short" }) },
+}
+
+const until = async (what: () => boolean) => {
+  const end = Date.now() + 10_000
+  while (!what()) {
+    if (Date.now() > end) throw new Error("waited 10 s")
+    await Bun.sleep(5)
+  }
+}
+
+interface Got {
+  readonly id?: number
+  readonly ok?: boolean
+  readonly event?: string
+  readonly size: number
+  readonly code?: string
+}
+
+async function stalled(url: string, path = "/") {
+  const { port } = new URL(url)
+  const got: Got[] = []
+  let closed = false
+  let rest: Buffer[] = []
+  let held = 0
+  let need = 0
+  let upgraded = false
+  const sock = dial(Number(port), "127.0.0.1")
+  const read = (chunk: Buffer) => {
+    rest.push(chunk)
+    held += chunk.length
+    if (held < need) return
+    let all = Buffer.concat(rest)
+    if (!upgraded) {
+      const end = all.indexOf("\r\n\r\n")
+      if (end < 0) return
+      upgraded = true
+      all = all.subarray(end + 4)
+    }
+    need = 0
+    while (all.length >= 2) {
+      const short = (all[1] ?? 0) & 127
+      const head = short === 127 ? 10 : short === 126 ? 4 : 2
+      if (all.length < head) break
+      const size = short === 127 ? Number(all.readBigUInt64BE(2)) : short === 126 ? all.readUInt16BE(2) : short
+      if (all.length < head + size) {
+        need = head + size
+        break
+      }
+      if (size > 0 && ((all[0] ?? 0) & 15) === 1) {
+        const frame = JSON.parse(all.subarray(head, head + size).toString())
+        got.push({ id: frame.id, ok: frame.ok, event: frame.event, code: frame.error?.code, size })
+      }
+      all = all.subarray(head + size)
+    }
+    rest = [all]
+    held = all.length
+  }
+  sock.on("data", read)
+  sock.on("error", () => {})
+  sock.on("close", () => {
+    closed = true
+  })
+  sock.write(
+    `GET ${path} HTTP/1.1\r\nHost: x\r\nAuthorization: ${AUTH.Authorization}\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n`,
+  )
+  await until(() => upgraded)
+  sock.pause()
+  let next = 0
+  const ask = (op: string, args: Record<string, unknown> = {}) => {
+    const body = Buffer.from(JSON.stringify({ id: ++next, op, args }))
+    if (body.length > 125) throw new Error("too long for this test client")
+    sock.write(Buffer.concat([Buffer.from([0x81, 0x80 | body.length, 0, 0, 0, 0]), body]))
+    return next
+  }
+  return { ask, got, read: () => sock.resume(), closed: () => closed, drop: () => sock.destroy() }
+}
+
+test("short messages behind big ones all arrive, in the order they were sent", async () => {
+  const c = await stalled(start({ areaOps }).url)
+  for (const mb of [52, 12]) {
+    c.ask("test.text", { mb })
+    c.ask("test.short")
+  }
+  c.ask("test.short")
+  await Bun.sleep(300)
+  c.read()
+  await until(() => c.got.length === 5)
+  expect(c.got.map(({ id, ok }) => [id, ok])).toEqual([1, 2, 3, 4, 5].map((id) => [id, true]))
+  expect(c.got.map(({ size }) => size > MB)).toEqual([true, false, true, false, false])
+  c.drop()
+})
+
+test("an answer over the limit on its own comes back as an error, and the connection stays", async () => {
+  const c = await connect(start({ areaOps }).url, AUTH)
+  expect(await c.call("test.text", { mb: 97 })).toMatchObject({ ok: false, error: { code: "ANSWER_TOO_LARGE" } })
+  expect(await c.call("test.short")).toMatchObject({ ok: true, result: { text: "short" } })
+})
+
+test("a slow client that asks for more than fits gets an error for the rest and is not cut off", async () => {
+  const h = start({ areaOps })
+  for (let round = 0; round < 2; round++) {
+    const c = await stalled(h.url)
+    for (let i = 0; i < 4; i++) c.ask("test.text", { mb: 40 })
+    await Bun.sleep(500)
+    expect(c.closed()).toBe(false)
+    c.read()
+    await until(() => c.got.length === 4)
+    expect(c.got.map(({ code }) => code)).toEqual([undefined, undefined, "ANSWER_WAITS", "ANSWER_WAITS"])
+    c.ask("test.text", { mb: 40 })
+    await until(() => c.got.length === 5)
+    expect(c.got[4]?.ok).toBe(true)
+    c.drop()
+  }
+})
+
+test("all connections together hold back at most one total", async () => {
+  const h = start({ areaOps })
+  const clients = await Promise.all([1, 2, 3, 4].map(() => stalled(h.url)))
+  for (const c of clients) {
+    c.ask("test.text", { mb: 80 })
+    await Bun.sleep(300)
+  }
+  for (const c of clients) c.read()
+  await until(() => clients.every(({ got }) => got.length === 1))
+  expect(clients.map(({ got }) => got[0]?.code)).toEqual([undefined, undefined, undefined, "ANSWER_WAITS"])
+  for (const c of clients) c.drop()
+})
+
+test("news that a client does not read past the limit ends the connection, and a new one works", async () => {
+  const sockets = new CredentialSockets()
+  const h = start({ areaOps, sockets })
+  const c = await stalled(h.url)
+  const news = pushEvent("news", "a".repeat(8 * MB))
+  for (let i = 0; i < 20; i++) sockets.broadcast(news)
+  c.read()
+  await until(() => c.closed())
+  const again = await connect(h.url, AUTH)
+  expect((await again.call("test.short")).ok).toBe(true)
+  sockets.broadcast(pushEvent("news", "x"))
+  await until(() => again.pushes.length === 1)
+})
+
+test("a guest gets an error over the smaller limit of a shared session, and stays", async () => {
+  const { make, ports, api } = setup()
+  const link = parts((await make().share("t1")).link)
+  api.verb = (async () => ({ text: "a".repeat(33 * MB) })) as typeof api.verb
+  const guest = connectGuest(ports.get(link.get("code") ?? "") ?? 0, link.get("token") ?? "")
+  expect(await guest.opened).toBe(true)
+  expect(await guest.request("output.read")).toMatchObject({ ok: false, error: { code: "ANSWER_TOO_LARGE" } })
+  expect(await guest.request("hello")).toMatchObject({ ok: true })
+})
+
+test("a page of another port that does not read is cut off, and an empty message is not a lost one", async () => {
+  let page: { send(data: string): unknown } | undefined
+  const dev = Bun.serve({
+    port: 0,
+    hostname: "127.0.0.1",
+    fetch: (req, srv) => (srv.upgrade(req) ? undefined : new Response("page")),
+    websocket: {
+      open: (ws) => {
+        page = ws
+      },
+      message: () => {},
+    },
+  })
+  const h = start()
+  const owner = await connect(h.url, AUTH)
+  const { basePath } = (await owner.call("browser.proxyGrant", { port: dev.port })).result as { basePath: string }
+  const c = await stalled(h.url, `${basePath}hmr`)
+  await until(() => page !== undefined)
+  page?.send("")
+  page?.send(JSON.stringify({ event: "hot" }))
+  await Bun.sleep(300)
+  expect(c.closed()).toBe(false)
+  for (let i = 0; i < 10; i++) {
+    page?.send(JSON.stringify("a".repeat(4 * MB)))
+    await Bun.sleep(40)
+  }
+  c.read()
+  await until(() => c.closed())
+  expect((await owner.call("hello")).ok).toBe(true)
+  dev.stop(true)
+})

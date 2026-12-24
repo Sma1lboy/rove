@@ -38,6 +38,11 @@ export class BridgeRequestError extends Error {
 
 const OLD_FILE_GONE = /(?:ENOENT|Cannot find module)\b.*[\\/]rove[\\/]dist[\\/]cli[\\/][^\\/]+\.js/
 
+const ANSWER_TEXT: Readonly<Record<string, string>> = {
+  ANSWER_TOO_LARGE: "connect.answerTooLarge",
+  ANSWER_WAITS: "connect.answerWaits",
+}
+
 interface Pending {
   readonly op: string
   readonly startedAt: number
@@ -442,7 +447,8 @@ export class BridgeClient {
     const code = "code" in error && typeof error.code === "string" ? error.code : "INTERNAL"
     const message = "message" in error && typeof error.message === "string" ? error.message : code
     const detail = error as Readonly<Record<string, unknown>>
-    pending.reject(this.refusal(code, machineErrorText(code, detail.machine) ?? message, detail))
+    const said = ANSWER_TEXT[code]
+    pending.reject(this.refusal(code, said ? t(said) : (machineErrorText(code, detail.machine) ?? message), detail))
   }
 
   retryNow(): void {
