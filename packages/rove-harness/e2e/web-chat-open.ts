@@ -395,7 +395,7 @@ try {
   failures.push(...(await chatLines(browser, origin)))
   for (const width of [1440, 390])
     await readingPlace(width).catch((err) =>
-      failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),
+      failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).replace(/\s+/g, " ").slice(0, 900)}`),
     )
   failures.push(...(await chatFold(browser, origin)))
   failures.push(...(await groupFind(browser, origin, process.env.ROVE_FIND_SHOTS)))
