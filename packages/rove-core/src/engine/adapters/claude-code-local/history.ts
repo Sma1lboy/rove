@@ -317,7 +317,11 @@ export const claudeHistoryReader: EngineHistoryReader = {
       const file = path.join(vendorConfigHome("claude"), "projects", encodeCwd(cwd), `${sessionId}.jsonl`)
       return (await stat(file).catch(() => null))?.isFile() ? file : null
     }
-    const file = (await under(worktree)) ?? (await under(await realpath(worktree).catch(() => worktree)))
+    const real = async () => {
+      const cwd = await realpath(worktree).catch(() => worktree)
+      return cwd === worktree ? null : under(cwd)
+    }
+    const file = (await under(worktree)) ?? (await real())
     if (file) sessionPaths.set(sessionId, file)
     return file
   },

@@ -31,6 +31,15 @@ export interface TaskConversation {
   readonly earlier?: true
 }
 
+const LOOKUPS_AT_ONCE = 32
+
+export async function inBatches<T, R>(list: readonly T[], look: (item: T) => Promise<R>): Promise<R[]> {
+  const out: R[] = []
+  for (let at = 0; at < list.length; at += LOOKUPS_AT_ONCE)
+    out.push(...(await Promise.all(list.slice(at, at + LOOKUPS_AT_ONCE).map(look))))
+  return out
+}
+
 const readerOf = (vendor: string | undefined): EngineHistoryReader | null =>
   vendor && supportsStructuredHistory(sessionProtocol(vendor as VendorId))
     ? protocolEntry(vendor as VendorId).history
@@ -105,17 +114,15 @@ export async function taskConversations(
     if (sessionId) add({ task, reader, sessionId })
   }
 
-  const folders = await Promise.all(
-    [...local.values()].map(async (task) => {
-      const { worktreePath, vendor, kind, repo } = task
-      const reader = readerOf(vendor)
-      if (!reader || !worktreePath || reader.matchSession || folderUsers.get(worktreePath) !== 1) return null
-      const shown = newestIsShown.has(task.id)
-      if (!shown && (kind === "dir" || worktreePath === repo)) return null
-      const ids = await reader.listSessionIdsForWorktree(worktreePath).catch(() => [])
-      return { task, reader, ids, shown }
-    }),
-  )
+  const folders = await inBatches([...local.values()], async (task) => {
+    const { worktreePath, vendor, kind, repo } = task
+    const reader = readerOf(vendor)
+    if (!reader || !worktreePath || reader.matchSession || folderUsers.get(worktreePath) !== 1) return null
+    const shown = newestIsShown.has(task.id)
+    if (!shown && (kind === "dir" || worktreePath === repo)) return null
+    const ids = await reader.listSessionIdsForWorktree(worktreePath).catch(() => [])
+    return { task, reader, ids, shown }
+  })
   for (const folder of folders) {
     const newest = folder?.shown ? folder.ids.at(-1) : undefined
     if (folder && newest) add({ task: folder.task, reader: folder.reader, sessionId: newest })
