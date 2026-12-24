@@ -146,6 +146,7 @@ export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   "queue.list": "session",
   "queue.edit": "episode",
   "queue.cancel": "episode",
+  "queue.send": "episode",
   "queue.setAside": "session",
   "send.check": "session",
   "task.runnability": "session",

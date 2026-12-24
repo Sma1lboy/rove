@@ -4,6 +4,7 @@ import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
+import { QueueList } from "../src/transcript/chat-tools.tsx"
 import { liveKey } from "../src/transcript/headless-live.ts"
 import { Outbox, type SendReply, deliver, outbox, queueRead, sendNow } from "../src/transcript/outbox.tsx"
 import { editLeft, removeLeft } from "../src/unsent/left-notice.tsx"
@@ -44,6 +45,26 @@ test("Queue shows the text before tab.send returns and hands it off to the next 
   expect(ui.composer()).toContain("Remove")
   queueRead(key, outbox.get()[key] ?? [])
   expect(ui.composer()).not.toContain("later")
+})
+
+test("a message behind a quiet turn says so and can be sent now, also when another session wrote it", () => {
+  const rows = (waits: string, text: string) =>
+    renderToStaticMarkup(
+      <QueueList
+        items={[{ id: "q-1", tabId, text, waits }]}
+        unread={false}
+        onEdit={() => {}}
+        onRemove={() => {}}
+        onNow={() => {}}
+      />,
+    )
+  const peer = "[ROVE PEER] from task 01MAE6RHAY94SVGJZPAN48DHHV (x)\n\nplease look"
+  for (const text of ["later", peer]) {
+    expect(rows("quiet", text)).toContain("Session is quiet")
+    expect(rows("quiet", text)).toContain("queue-send-now")
+    expect(rows("turn", text)).not.toContain("queue-send-now")
+  }
+  expect(rows("quiet", peer)).not.toContain("Remove")
 })
 
 test("a rejected queue request keeps the prompt for retry in the thread", async () => {

@@ -43,6 +43,8 @@ interface Attached {
   offset: number
   held: Array<{ readonly data: string; readonly offset: number }> | null
   exit?: { readonly code: number | null }
+  unwritten?: string[]
+  flushing?: boolean
 }
 
 export class TerminalForwarder {
@@ -156,7 +158,27 @@ export class TerminalForwarder {
 
   async input(stream: string, data: string): Promise<void> {
     this.requireAttached(stream)
-    await this.pty.request("pty.write", { key: stream, data })
+    const s = this.attached.get(stream)
+    if (s && (s.flushing || (s.held && s.unwritten))) {
+      s.unwritten = [...(s.unwritten ?? []), data]
+      return
+    }
+    const reply = await this.pty.request<{ written?: boolean }>("pty.write", { key: stream, data })
+    if (reply?.written === false && s) s.unwritten = [...(s.unwritten ?? []), data]
+  }
+
+  private async flush(stream: string, s: Attached): Promise<void> {
+    if (s.flushing) return
+    s.flushing = true
+    while (s.unwritten?.length && !s.held && this.attached.get(stream) === s) {
+      const reply = await this.pty
+        .request<{ written?: boolean }>("pty.write", { key: stream, data: s.unwritten[0] })
+        .catch(() => null)
+      if (reply?.written === false) break
+      s.unwritten = s.unwritten.slice(1)
+    }
+    if (!s.unwritten?.length) s.unwritten = undefined
+    s.flushing = false
   }
 
   async paste(
@@ -253,6 +275,7 @@ export class TerminalForwarder {
       this.flow.data(stream, frame.data, frame.offset)
     }
     if (s.exit) this.send(pushEvent("term.exit", { stream, code: s.exit.code }))
+    await this.flush(stream, s)
   }
 
   private poll(stream: string, seen: PtyPeekResult): void {

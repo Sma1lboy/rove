@@ -44,6 +44,10 @@ function fake(items: readonly HeldItem[]) {
       state.items = state.items.filter((held) => held.id !== id)
       return { cancelled: true }
     },
+    send: async (id) => {
+      calls.push(`send ${id}`)
+      return { sending: true }
+    },
   }
   return { queue, state, calls }
 }
@@ -112,6 +116,17 @@ test("one that may have arrived can only be cleared, and Rove's own notice is on
   const shown = await waitForFrameText(notice.frame, "message 1")
   expect(shown).not.toContain("Take back")
   expect(shown).not.toContain("Edit")
+})
+
+test("one behind a quiet turn says why it waits and can be sent, also when another session wrote it", async () => {
+  const { queue, calls } = fake([item(1, "quiet", { notice: true })])
+  const line = await mount(queue, status("idle", "a"))
+  await waitForFrameText(line.frame, "1 queued · session is quiet, turn not reported over")
+  await click(line, "[Show]")
+  await waitForFrameText(line.frame, "The turn was never reported over")
+  await click(line, "Send now")
+  await until(() => calls.length === 1)
+  expect(calls).toEqual(["send q-1"])
 })
 
 test("what a rewind took out of the queue is counted apart and can be cleared", async () => {

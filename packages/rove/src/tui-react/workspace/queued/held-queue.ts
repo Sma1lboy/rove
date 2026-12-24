@@ -8,6 +8,7 @@ export type HeldItem = Omit<QueueRow, "waits"> & { readonly waits?: QueueRow["wa
 export interface QueueReply {
   readonly edited?: boolean
   readonly cancelled?: boolean
+  readonly sending?: boolean
   readonly reason?: string
 }
 
@@ -15,12 +16,14 @@ export interface HeldQueue {
   list(taskId: string): Promise<{ readonly items?: readonly HeldItem[] }>
   edit(id: string, text: string): Promise<QueueReply>
   cancel(id: string): Promise<QueueReply>
+  send(id: string): Promise<QueueReply>
 }
 
 export const daemonQueue = (rpc: DaemonRpcClient): HeldQueue => ({
   list: (taskId) => rpc.request("queue.list", { taskId }),
   edit: (id, text) => rpc.request("queue.edit", { id, text }),
   cancel: (id) => rpc.request("queue.cancel", { id }),
+  send: (id) => rpc.request("queue.send", { id }),
 })
 
 const POLL_MS = 4_000

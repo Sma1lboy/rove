@@ -2,6 +2,7 @@ import type { ProgramStatus } from "../pty/osc-signals.ts"
 import { isGroupTab } from "../tasks/group-tab.ts"
 import type { ProgramStatusEvent } from "./program-status-event"
 
+import { ABSENT_MS } from "../../client/emptied-host.ts"
 import { logDaemonInfo } from "../infra/crash-log.ts"
 import { isProcessAlive } from "../infra/paths.ts"
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
@@ -75,6 +76,7 @@ export interface ActivityObserverOptions {
   readonly walkEveryTicks?: number
   readonly unsubscribedEveryTicks?: number
   readonly correctAfterMs?: number
+  readonly absentMs?: number
   readonly log?: (event: string, message: string) => void
   readonly ownerOf?: (taskId: string, tabId: string) => string
 }
@@ -105,10 +107,12 @@ interface ObserverState {
   readonly walkEvery: number
   readonly unsubscribedEvery: number
   readonly correctAfterMs: number
+  readonly absentMs: number
   readonly log: (event: string, message: string) => void
   readonly ownerOf: (taskId: string, tabId: string) => string
   readonly tracks: Map<string, SessionTrack>
   readonly corpseEnd: Map<string, number>
+  unreachableSince?: number
   tickCount: number
   unsubscribedTicks: number
   stopped: boolean
@@ -348,14 +352,15 @@ function evaluateLiveTracks(
         state.log("activity-observe", `seeded running for ${track.taskId}/${track.tabId} (${why})`)
       }
     }
-    if (hint === "rest") applyRestObservation(state, track, "engine title at rest")
-    else if (track.lastActivityAt !== null && now - track.lastActivityAt < state.silenceMs) claimWorking("live output")
+    if (hint === "rest") {
+      applyRestObservation(state, track, "engine title at rest")
+      if (state.activity.stateOf(track.taskId, track.tabId) === "idle")
+        effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
+    } else if (track.lastActivityAt !== null && now - track.lastActivityAt < state.silenceMs)
+      claimWorking("live output")
     else if (hint === "working" && silentForMs < state.silenceMs) claimWorking("working title frame")
     else if (silentForMs >= state.silenceMs) {
       applyRestObservation(state, track, `no output for ${Math.round(silentForMs / 1000)}s`)
-    }
-    if (track.walkedAt === now && state.activity.stateOf(track.taskId, track.tabId) === "idle") {
-      effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
     }
   }
   effects.push(
@@ -390,11 +395,14 @@ async function runActivityObserverTick(state: ObserverState): Promise<void> {
     const listed = await state.io.listSessions()
     if (state.stopped) return
     if (listed === null) {
+      state.unreachableSince ??= Date.now()
+      if (Date.now() - state.unreachableSince < state.absentMs) return
       for (const track of state.tracks.values()) {
         state.activity.observeTab(track.taskId, track.tabId, "rest", {})
       }
       return
     }
+    state.unreachableSince = undefined
     const now = Date.now()
     const { live, newborn } = reconcileSessionTracks(state, listed, now)
     if (!(await walkForegroundEngines(state, listed, live, newborn, walkTick, now, effects))) return
@@ -434,6 +442,7 @@ export function startActivityObserver(
     walkEvery: Math.max(1, options.walkEveryTicks ?? DEFAULT_WALK_EVERY_TICKS),
     unsubscribedEvery: Math.max(1, options.unsubscribedEveryTicks ?? DEFAULT_UNSUBSCRIBED_EVERY_TICKS),
     correctAfterMs: options.correctAfterMs ?? DEFAULT_CORRECT_AFTER_MS,
+    absentMs: options.absentMs ?? ABSENT_MS,
     log: options.log ?? logDaemonInfo,
     ownerOf: options.ownerOf ?? ((taskId: string) => taskId),
     tracks: new Map<string, SessionTrack>(),

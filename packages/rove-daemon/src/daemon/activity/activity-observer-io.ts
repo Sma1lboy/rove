@@ -1,3 +1,4 @@
+import { settledList } from "../../client/emptied-host.ts"
 import { RoveDaemonClient } from "../../client/index.ts"
 import { logDaemonInfo } from "../infra/crash-log.ts"
 import { defaultPtyExitsPath, defaultPtyHostSocketPath } from "../infra/paths.ts"
@@ -80,6 +81,7 @@ export async function listObservedPtyHost(
     await client.connect()
     const result = await client.request<{
       pid?: number
+      emptyIsFinal?: boolean
       sessions?: Array<{
         key?: string
         alive?: boolean
@@ -94,6 +96,7 @@ export async function listObservedPtyHost(
         interruptedAt?: number
       }>
     }>("pty.list")
+    if (!settledList(homeDir, { sessions: result.sessions ?? [], emptyIsFinal: result.emptyIsFinal })) return null
     const sessions = (result.sessions ?? []).map((s) => ({
       key: s.key ?? "",
       programStatusEvent: s.programStatusEvent && { ...s.programStatusEvent, host: result.pid },

@@ -25,6 +25,7 @@ const queueOn = (machine: string): HeldQueue => ({
   list: (taskId) => verbOn(machine, "queue-list", { "task-id": taskId }),
   edit: (id, prompt) => verbOn(machine, "queue-edit", { id, prompt }),
   cancel: (id) => verbOn(machine, "queue-cancel", { id }),
+  send: (id) => verbOn(machine, "queue-send", { id }),
 })
 
 function sessionKey(taskId: string, tab: TaskTabRow & { viewOf?: string }): string {

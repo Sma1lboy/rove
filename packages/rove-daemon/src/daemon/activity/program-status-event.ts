@@ -8,6 +8,7 @@ export interface ProgramStatusEvent {
   readonly status: ProgramStatus | null
   readonly host?: number
   readonly guessed?: true
+  readonly reset?: true
 }
 
 export function parseProgramStatusEvent(value: unknown): ProgramStatusEvent | null {
@@ -63,5 +64,6 @@ export function parseProgramStatusEvent(value: unknown): ProgramStatusEvent | nu
     at: value.at,
     status,
     ...("guessed" in value && value.guessed === true ? { guessed: true as const } : {}),
+    ...("reset" in value && value.reset === true ? { reset: true as const } : {}),
   }
 }

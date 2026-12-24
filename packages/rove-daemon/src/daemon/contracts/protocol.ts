@@ -211,6 +211,7 @@ export type DaemonRequestName =
   | "queue.list"
   | "queue.edit"
   | "queue.cancel"
+  | "queue.send"
   | "queue.setAside"
   | "send.check"
   | "task.runnability"
@@ -304,7 +305,7 @@ export type DaemonEventName =
   | "daemon.stopping"
   | "task.delta"
   | "api.progress"
-  | `pty.${"data" | "exit" | "size" | "programStatus"}`
+  | `pty.${"data" | "exit" | "size" | "programStatus" | "closed"}`
 
 export interface DaemonError {
   readonly message: string
