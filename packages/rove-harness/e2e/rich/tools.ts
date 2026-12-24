@@ -43,6 +43,80 @@ export async function outline(page: Page, mod: string, at: At, press: At, check:
   await landsInText("picking a heading by keyboard", () => page.keyboard.press("Enter"))
 }
 
+
+export async function probeEscape(page: Page, phone: boolean, at: At, press: At) {
+  const out: string[] = []
+  await page.evaluate((text) => {
+    const w = window as any
+    w.tl = []
+    const say = (what: string) => {
+      const ed = (document.querySelector(text) as any)?.editor
+      const s = getSelection()
+      const st = ed?.state.selection
+      const v = ed?.view.domSel
+      w.tl.push(`${performance.now().toFixed(0)} ${what} | state ${st?.from}-${st?.to} | page ${s?.anchorNode?.nodeName}:${s?.anchorNode?.textContent?.slice(0, 16)}@${s?.anchorOffset} ${s?.isCollapsed} | active ${document.activeElement?.tagName} | a${v?.active} s${v?.synced} x${v?.suppress}`)
+    }
+    w.say = say
+    document.addEventListener("selectionchange", () => say("selectionchange(before)"), true)
+    for (const k of ["focusin", "focusout", "keydown", "mousedown", "mouseup", "touchstart", "click"]) document.addEventListener(k, () => say(k), true)
+    const ed = (document.querySelector(text) as any).editor
+    ed.on("transaction", (e: any) => say(`transaction set=${e.transaction.selectionSet} doc=${e.transaction.docChanged}`))
+    const sync = ed.view.domSel.sync.bind(ed.view.domSel)
+    ed.view.domSel.sync = (f: boolean) => { say("sync>"); sync(f); say("sync<") }
+  }, TEXT)
+  const saved = () => page.evaluate(() => (window as any).richDoc.text() as string)
+  const real = async (words: string) => {
+    const box = await page.evaluate(([root, words]) => {
+      const dom = document.querySelector(root as string) as HTMLElement
+      const walker = document.createTreeWalker(dom, NodeFilter.SHOW_TEXT)
+      for (let node = walker.nextNode() as Text | null; node; node = walker.nextNode() as Text | null) {
+        const i = node.data.indexOf(words as string)
+        if (i < 0) continue
+        node.parentElement?.scrollIntoView({ block: "center" })
+        const r = document.createRange()
+        r.setStart(node, i + (words as string).length - 1)
+        r.setEnd(node, i + (words as string).length)
+        const b = r.getBoundingClientRect()
+        return { x: b.right - 1, y: b.top + b.height / 2 }
+      }
+      return null
+    }, [TEXT, words])
+    if (!box) return
+    if (phone) await page.touchscreen.tap(box.x, box.y)
+    else await page.mouse.click(box.x, box.y)
+  }
+  for (const words of ["Release plan", "green gate"])
+    for (const mode of ["script", "real"])
+      for (const wait of [0, 60, 600])
+        for (let i = 0; i < 2; i++) {
+          await press("Find in document")
+          await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
+          await page.evaluate(() => { (window as any).tl = []; (window as any).say("begin") })
+          if (mode === "script") await at(words)
+          else await real(words)
+          await page.waitForTimeout(wait)
+          await page.evaluate(() => (window as any).say("before Escape"))
+          await page.keyboard.press("Escape")
+          await page.waitForTimeout(400)
+          const caret = await page.evaluate(() => {
+            (window as any).say("end")
+            const s = getSelection()
+            return `${s?.anchorNode?.nodeName}:${s?.anchorNode?.textContent?.slice(0, s.anchorOffset)}@${s?.anchorOffset}`
+          })
+          const tl = await page.evaluate(() => (window as any).tl as string[])
+          const was = await saved()
+          await page.keyboard.type("QX")
+          await page.waitForTimeout(700)
+          const line = (await saved()).split("\n").find((l) => l.includes("QX"))
+          await page.keyboard.press("Backspace")
+          await page.keyboard.press("Backspace")
+          await page.waitForTimeout(700)
+          out.push(`${words} ${mode} wait${wait} #${i}: caret=${caret} typed=${JSON.stringify(line)} back=${(await saved()) === was}`)
+          if (i === 0) out.push(...tl.map((l) => `      ${l}`))
+        }
+  console.error(out.map((l) => `PROBE ${phone ? "phone" : "desktop"} ${l}`).join("\n"))
+}
+
 export async function escapes(page: Page, phone: boolean, at: At, press: At, check: Check) {
   const panel = page.getByRole("navigation", { name: "Outline" })
   const find = page.locator("[data-rich-find]")
@@ -65,6 +139,9 @@ export async function escapes(page: Page, phone: boolean, at: At, press: At, che
   await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
   await at("Release plan")
   await escape("find", "")
+  if (await find.count()) await find.getByRole("button", { name: "Close" }).click()
+  await probeEscape(page, phone, at, press)
+  throw new Error("probe end")
   if (await find.count()) await find.getByRole("button", { name: "Close" }).click()
   if (phone) return
   await press("Find in document")
