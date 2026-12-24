@@ -1,0 +1,154 @@
+import { mkdir, mkdtemp, readFile } from "node:fs/promises"
+import { loadavg } from "node:os"
+import { join, resolve } from "node:path"
+import { hopFrom, site, elsewhere } from "./browser-place/site.ts"
+import { docsWalk } from "./iphone/docs.ts"
+import { Stopped, bootPhone, closeSafari, crashReports, phoneOn, picture, processes, stopPhone } from "./iphone/phone.ts"
+import { placeWalk } from "./iphone/place.ts"
+import type { Step } from "./iphone/walk.ts"
+import { api, seedHome, stopHome, worktree } from "./tour/seed.ts"
+import { startBridge, stopBridge } from "./tour/shoot.ts"
+
+const REPO = resolve(import.meta.dirname, "../../..")
+const ROUNDS = Number(process.env.PHONE_ROUNDS ?? 1)
+const ONLY = process.env.PHONE_ONLY
+const STEPS = process.env.PHONE_STEPS && new RegExp(process.env.PHONE_STEPS)
+const MOST_LOAD = Number(process.env.PHONE_MOST_LOAD ?? 1000)
+const OUT = process.env.PHONE_OUT ?? "/tmp/iphone-walk"
+await mkdir(OUT, { recursive: true })
+const root = await mkdtemp("/tmp/ip-")
+const roveDir = join(REPO, "packages/rove")
+const home = await seedHome("full", root, roveDir, JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version, undefined, `node ${join(REPO, "packages/rove-harness/e2e/away/claude.mjs")}`)
+const { tasks } = api(home, ["list"]) as { tasks: { id: string; title: string }[] }
+const idOf = (title: string) => tasks.find((one) => one.title === title)?.id as string
+const [A, B] = [idOf("Fix login redirect loop"), idOf("Dark mode for settings page")]
+const docs = (api(home, ["doc-list", "--task-id", A]) as { dir: string }).dir
+await mkdir(docs, { recursive: true })
+const files = await worktree(home, B)
+const bridge = await startBridge(home)
+const hop = hopFrom(Number(new URL(bridge.url).port))
+const port = await new Promise<number>((done) => hop.listen(0, "127.0.0.1", () => done((hop.address() as { port: number }).port)))
+const address = new URL(bridge.url)
+address.port = String(port)
+
+const began = Date.now()
+const device = bootPhone()
+console.log(`PHONE ${JSON.stringify(device)}, started in ${Math.round((Date.now() - began) / 1000)} s`)
+const phone = phoneOn(address.href)
+const rows: Record<string, unknown>[] = []
+let red = 0
+let stopped = ""
+let shots = 0
+const walks = { docs: docsWalk, "browser-place": placeWalk }
+
+async function walk(round: number, name: keyof typeof walks): Promise<void> {
+  const since = Date.now()
+  let checks = 0
+  const failed: string[] = []
+  const check = (what: string, ok: boolean, detail: unknown = "") => {
+    checks++
+    console.log(`${ok ? "✓" : "✗"} ${round} ${name}: ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
+    if (!ok) failed.push(what)
+  }
+  const steps: readonly Step[] = walks[name]({ phone, A, B, dir: name === "docs" ? docs : files, check })
+  const mine = steps.filter(([what], i) => !STEPS || i === 0 || STEPS.test(what))
+  let done = 0
+  let starts = 0
+  let asked = 0
+  const tally = () => {
+    const { boots, wanted } = phone.counts()
+    return { boots, wanted }
+  }
+  const open = phone.open
+  const counted = { ...phone, open: async (storage: Record<string, string>) => {
+    const was = tally()
+    starts += was.boots
+    asked += was.wanted
+    await open(storage)
+  } }
+  const run = walks[name]({ phone: counted, A, B, dir: name === "docs" ? docs : files, check }).filter(([what]) => mine.some(([one]) => one === what))
+  phone.forget()
+  const seen = { GPU: new Set<number>(), WebContent: new Set<number>() }
+  for (const [what, want, body] of run) {
+    if (loadavg()[0]! > MOST_LOAD) throw new Stopped(`this computer is too busy: ${loadavg()[0]}`)
+    const from = checks
+    const at = Date.now()
+    try {
+      await body()
+      if (checks - from !== want) check(`${what}: made ${checks - from} checks, not ${want}`, false)
+      else done++
+    } catch (err) {
+      if (err instanceof Stopped) throw err
+      check(`${what}: ${err instanceof Error ? err.message : err}`, false)
+    }
+    phone.guard()
+    if (failed.length && shots < 30 && checks > from) picture(join(OUT, `${name}-${round}-${what.replace(/\W+/g, "-")}.png`)), shots++
+    const live = processes()
+    for (const pid of live.GPU) seen.GPU.add(pid)
+    for (const pid of live.WebContent) seen.WebContent.add(pid)
+    const reports = crashReports(since)
+    if (reports.length) throw new Stopped(`crash reports: ${reports.join(", ")}`)
+    const errors = await phone.run((_, h) => h.errors()).catch(() => ["the page did not answer"])
+    console.log(`  ${what}: ${Math.round((Date.now() - at) / 100) / 10} s${errors.length ? `, page errors ${JSON.stringify(errors).slice(0, 400)}` : ""}`)
+  }
+  const last = tally()
+  starts += last.boots
+  asked += last.wanted
+  picture(join(OUT, `${name}-${round}-end.png`))
+  closeSafari()
+  await Bun.sleep(4000)
+  const reports = crashReports(since)
+  const whole = done === run.length && run.length === steps.length
+  const row = { round, walk: name, steps: `${done}/${steps.length}`, checks: `${checks - failed.length}/${steps.reduce((sum, [, n]) => sum + n, 0)}`, starts: `${starts}/${asked}`, crashReports: reports.length, webContent: seen.WebContent.size, gpu: seen.GPU.size, seconds: Math.round((Date.now() - since) / 1000) }
+  rows.push(row)
+  console.log(`ROUND ${JSON.stringify(row)}`)
+  if (!whole || failed.length || starts !== asked) red++
+  if (reports.length) throw new Stopped(`crash reports: ${reports.join(", ")}`)
+}
+
+async function onPurpose(): Promise<boolean> {
+  const since = Date.now()
+  await phone.open({})
+  await phone.run(async (id, h) => void (await h.find(`[data-row='${id}']`)), A)
+  const pids = processes().WebContent
+  for (const pid of pids) process.kill(pid, "SIGSEGV")
+  const again = await phone.startsAgain(20_000)
+  let reports: string[] = []
+  for (let i = 0; i < 60 && !reports.length; i++, await Bun.sleep(1000)) reports = crashReports(since)
+  console.log(`ON PURPOSE ${JSON.stringify({ killed: pids.length, started: phone.counts(), again, reports: reports.map((one) => one.split("/").at(-1)) })}`)
+  closeSafari()
+  return pids.length > 0 && again && reports.length > 0
+}
+
+async function close(): Promise<void> {
+  phone.stop()
+  await stopBridge(bridge)
+  stopHome(home)
+  hop.close()
+  site.stop(true)
+  elsewhere.stop(true)
+  try {
+    stopPhone()
+  } catch (err) {
+    console.log(String(err))
+  }
+}
+process.once("SIGTERM", () => void close().finally(() => process.exit(1)))
+
+let proven = false
+try {
+  for (let round = 1; round <= ROUNDS; round++)
+    for (const name of Object.keys(walks) as (keyof typeof walks)[]) if (!ONLY || ONLY === name) await walk(round, name)
+  if (process.env.PHONE_PROOF !== "0") proven = await onPurpose()
+} catch (err) {
+  stopped = err instanceof Error ? err.message : String(err)
+  console.log(`STOPPED ${stopped}`)
+  try {
+    picture(join(OUT, "stopped.png"))
+  } catch {}
+}
+await close()
+const names = (Object.keys(walks) as string[]).filter((name) => !ONLY || ONLY === name)
+const enough = rows.length === ROUNDS * names.length
+console.log(`ALL ${JSON.stringify({ device, commit: process.env.PHONE_COMMIT, rounds: ROUNDS, rows: rows.length, enough, red, proven, stopped })}`)
+process.exit(enough && !red && !stopped && (proven || process.env.PHONE_PROOF === "0") ? 0 : 1)
