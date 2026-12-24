@@ -25,7 +25,13 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
           else {
             await h.sleep(700)
             await h.press(row, 2000).catch(() => {})
-            for (let i = 0; i < 30 && (h.all(row).length || !h.all(there).length); i++) await h.sleep(100)
+            for (let i = 0; i < 30 && h.all(row).length; i++) await h.sleep(100)
+            await h.sleep(300)
+            if (!h.all(row).length && !h.all(there).length) {
+              await h.press("[data-nav='view']", 2000).catch(() => {})
+              await h.press({ css: "dialog[open] button, dialog[open] [role]", name: "Browser" }, 3000).catch(() => {})
+              for (let i = 0; i < 30 && !h.all(there).length; i++) await h.sleep(100)
+            }
             await h.sleep(700)
             if (!h.all(row).length && h.all(there).length) return
           }
