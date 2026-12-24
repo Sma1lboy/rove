@@ -69,6 +69,9 @@ describe("what a guest connection may ask for", () => {
     expect((await guest.request("transcript.subscribe", { taskId: "other", tab: "tab-9" })).ok).toBe(true)
     await guest.request("transcript.subscribe")
     expect([...open.keys()]).toEqual(["t1#2"])
+    const said = new Promise<string>((resolve) => guest.ws.addEventListener("message", (ev) => resolve(ev.data)))
+    open.get("t1#2")?.({ taskId: "t1", source: "terminal", cursor: "c1" } as never)
+    expect(JSON.parse(await said)).toMatchObject({ event: "transcript.update", data: { taskId: "t1", cursor: "c1" } })
     guest.ws.close()
     await until(() => open.size === 0)
   })
@@ -168,12 +171,14 @@ describe("who gets into a room", () => {
     }
     expect(open.size).toBe(3)
 
+    const stoppedAt = performance.now()
     guests.stop("t1")
     expect(await connect(port, one.get("token") ?? "").opened).toBe(false)
     for (const guest of watching) {
       expect(await guest.closed).toBe(4401)
       expect(guest.events).toEqual(["guest.ended"])
     }
+    expect(performance.now() - stoppedAt).toBeLessThan(500)
     await until(() => open.size === 1)
     expect((await other.request("hello")).ok).toBe(true)
     await until(() => ports.size === 1)
@@ -200,12 +205,12 @@ describe("who gets into a room", () => {
     guests.stop("t1")
     answer.resolve({ source: "terminal", terminal: { tail: ["late"] } })
     await guest.closed
-    expect(said.map((s) => JSON.parse(s).event)).toEqual(["guest.ended"])
+    expect(said.map((s) => JSON.parse(s).event)).toStrictEqual(["guest.ended"])
   })
 
   test("a link ends by itself at its time, and is not opened again after it", async () => {
     const { make, path, ports } = setup({ t1: "Fix login", t2: "Other" })
-    const soon = saved({ expiresAt: new Date(Date.now() + 400).toISOString() })
+    const soon = saved({ expiresAt: new Date(Date.now() + 1500).toISOString() })
     const past = saved({ taskId: "t2", code: "p".repeat(43), expiresAt: new Date(Date.now() - 1).toISOString() })
     writeFileSync(path, stored([soon, past]))
     const guests = make()
