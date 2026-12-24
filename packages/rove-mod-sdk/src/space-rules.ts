@@ -71,7 +71,24 @@ export function checkSpaceWrites(raw: unknown, actor: SpaceActor): SpaceWrite[] 
 export const spaceRoom = (actor: SpaceActor): number =>
   actor.role === "owner" ? SPACE_LIMITS.dataBytes : SPACE_LIMITS.guestDataBytes
 
-export const isFreeText = (param: SpaceParam): boolean => param.type === "text" && param.pattern === undefined
+/** Whether a pattern leaves open which characters it takes: `.`, a negated class, \p{..}, \S, or a letter beyond ASCII. */
+function isWide(pattern: string): boolean {
+  if (/[^\x20-\x7e]/.test(pattern) || /\\[pPWSDux]/.test(pattern)) return true
+  const plain = pattern.replace(/\\./g, "_")
+  return plain.includes("[^") || plain.replace(/\[[^\]]*\]/g, "_").includes(".")
+}
+
+export const isFreeText = (param: SpaceParam): boolean =>
+  param.type === "text" && (param.pattern === undefined || isWide(param.pattern))
+
+const TOKEN = /^[A-Za-z0-9._/+@#:-]+$/
+const isToken = (value: string): boolean =>
+  TOKEN.test(value) && (value.match(/[A-Za-z]{2,}/g) ?? []).length <= SPACE_LIMITS.fixedWords
+
+const longest = (param: SpaceParam & { type: "text" }): number => {
+  if (param.pattern === undefined) return SPACE_LIMITS.freeText
+  return isFreeText(param) ? SPACE_LIMITS.patternText : SPACE_LIMITS.fixedText
+}
 
 export const hasFreeText = (job: Pick<SpaceJob, "params">): boolean => Object.values(job.params).some(isFreeText)
 
@@ -115,7 +132,7 @@ export function spaceJobProblem(job: SpaceJob): string | null {
     if (param.type === "choice" && (param.options.length === 0 || param.options.some((o) => o.length === 0)))
       return `${name}: a choice needs options`
     if (param.type !== "text") continue
-    const most = param.pattern === undefined ? SPACE_LIMITS.freeText : SPACE_LIMITS.fixedText
+    const most = longest(param)
     if (param.max !== undefined && (!Number.isInteger(param.max) || param.max < 1 || param.max > most))
       return `${name}: max is 1 to ${most}`
     if (param.pattern === undefined) continue
@@ -150,11 +167,11 @@ function paramProblem(param: SpaceParam, value: unknown, sees: (session: string)
     case "text": {
       if (typeof value !== "string" || value.trim() === "") return "is empty"
       if (CONTROL.test(value)) return "has control characters"
-      const fixed = param.pattern !== undefined
-      const most = param.max ?? (fixed ? SPACE_LIMITS.fixedText : SPACE_LIMITS.freeText)
+      const most = param.max ?? longest(param)
       if (value.length > most) return `is longer than ${most}`
-      if (!fixed) return null
-      return !/\s/.test(value) && new RegExp(`^(?:${param.pattern})$`, "u").test(value) ? null : "does not fit"
+      if (param.pattern === undefined) return null
+      if (!isFreeText(param) && !isToken(value)) return "is not a short name or number"
+      return new RegExp(`^(?:${param.pattern})$`, "u").test(value) ? null : "does not fit"
     }
   }
 }

@@ -39,7 +39,10 @@ export const SPACE_LIMITS = {
   title: 80,
   personName: 40,
   freeText: 2000,
-  fixedText: 64,
+  patternText: 64,
+  /** Fixed text: what a guest may send without the owner looking. A version or a branch, not a sentence. */
+  fixedText: 32,
+  fixedWords: 4,
 } as const
 
 export const SPACE_LOCAL_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,63}$/
@@ -95,7 +98,11 @@ export type SpaceWrite =
   | { readonly key: string; readonly remove: true; readonly ifRev?: number }
 
 export type SpaceParam =
-  /** Without a `pattern` it is free text, and a job with free text can never be opened to guests. */
+  /**
+   * Fixed text when its `pattern` names the characters it takes, and free text without one or with a wide one
+   * (`.+`, `[^x]*`, `\p{L}+`). Fixed text is a short token of ASCII letters, digits and `. _ / + @ # : -`, whatever
+   * the pattern says. A job with free text can never be opened to guests.
+   */
   | { readonly type: "text"; readonly pattern?: string; readonly max?: number; readonly label?: string }
   | { readonly type: "number"; readonly min?: number; readonly max?: number; readonly label?: string }
   | { readonly type: "choice"; readonly options: readonly string[]; readonly label?: string }
@@ -202,7 +209,8 @@ export type SpaceCatchUp =
 
 /**
  * Requests to the daemon. The bridge serves ops of the same names to browsers; it sets `actor` itself and
- * refuses what `spaceMay` does not allow before it asks the daemon, which checks again.
+ * refuses what `spaceMay` does not allow before it asks the daemon, which checks again. The daemon refuses all of
+ * them from another machine.
  */
 export interface SpaceRequests {
   /** `web`: where the web page answers on this computer, while a bridge is connected. */
@@ -226,7 +234,10 @@ export interface SpaceRequests {
     in: { space: string; actor: SpaceActor; writes: readonly SpaceWrite[] }
     out: { rev: number; changes: readonly SpaceChange[] }
   }
-  /** `confirmed` is set by Rove's own line outside the page, never from what the page sent. */
+  /**
+   * `confirmed` is set by Rove's own line outside the page, never from what the page sent. The daemon takes it only
+   * from the connection a bridge sent `space.links` on.
+   */
   "space.run": {
     in: {
       space: string
