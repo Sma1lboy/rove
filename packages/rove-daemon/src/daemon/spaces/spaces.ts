@@ -417,7 +417,12 @@ export class Spaces {
   ): Promise<void> {
     for (const link of links) {
       const live = this.live.get(link.space)
-      if (live && link.role === "operate") (await this.store(live)).markShared()
+      if (!live || link.role !== "operate") continue
+      try {
+        ;(await this.store(live)).markShared()
+      } catch (err) {
+        logDaemonError("space-store", err)
+      }
     }
     this.bridges.announce(bridge, { ...connection, web, links }, gone)
     this.tell()

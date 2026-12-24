@@ -71,3 +71,21 @@ it("brings the page back when its whole folder is gone", async () => {
   await spaces.restore(space, owner, 1, false)
   expect(readFileSync(index, "utf8")).toBe("one")
 })
+
+it("still takes a bridge's links when one space's data cannot be opened", async () => {
+  const said = (id: string) => ({ id, title: id, dir: "web", sessions: "own", jobs: [] }) as const
+  const broken = join(home, ".rove", "mods", "local.board", "spaces", "broken")
+  mkdirSync(broken, { recursive: true })
+  writeFileSync(join(broken, "data.db"), "not a database".repeat(100))
+  const manifest = { id: "local.board", spaces: [said("broken"), said("board")] }
+  spaces.sync([{ root: join(home, "mod"), manifest }])
+  const links = ["broken", "board"].map((id) => ({ id, space: `local.board/${id}`, role: "operate" as const }))
+  await spaces.links({ bridge: "b1", web: "http://127.0.0.1:7890", links }, { client: 1, ask: () => {} })
+  const { spaces: listed, web } = await spaces.list()
+  expect(web).toBe("http://127.0.0.1:7890")
+  expect(listed).toMatchObject([
+    { shared: true, error: "its data cannot be opened" },
+    { space, shared: true },
+  ])
+  expect(listed[1]).not.toHaveProperty("error")
+})
