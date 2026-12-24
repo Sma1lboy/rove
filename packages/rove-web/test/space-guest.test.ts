@@ -46,20 +46,30 @@ beforeEach(() => {
     WebSocket: Socket,
     localStorage: { getItem: (k: string) => kept.get(k) ?? null, setItem: (k: string, v: string) => kept.set(k, v) },
     document: { visibilityState: "visible", addEventListener: () => {} },
-    window: { addEventListener: () => {}, setTimeout: () => 1, clearTimeout: () => {} },
+    window: {
+      addEventListener: () => {},
+      clearTimeout: () => {},
+      setTimeout: (run: () => void) => {
+        retry = run
+        return 1
+      },
+    },
   })
 })
 afterEach(() => Object.assign(globalThis, Object.fromEntries(before)))
 
+const joins = (ws: Socket) => ws.ops().filter((op) => op === "space.join").length
 const hello = { protocol: 1, name: "Mac", space: { space: SPACE, role: "operate" } }
 const me = { id: "l1#1", name: "Ann", role: "operate" }
 const opened = { me, info: INFO, data: { rev: 0, changes: [] }, sessions: [{ id: "t1" }], runs: [], jobs: [] }
 
-async function connect(client = new GuestSpaceClient("ws://x", "space-1")) {
-  client.start()
+let retry: () => void = () => {}
+
+async function connect(client = new GuestSpaceClient("ws://x", "space-1"), greeting = hello) {
+  if (Socket.all.length === 0 || client.conn.get().state !== "retrying") client.start()
   const ws = Socket.all.at(-1) as Socket
   ws.onopen?.()
-  await ws.answer("hello", hello)
+  await ws.answer("hello", greeting)
   return { client, ws }
 }
 
@@ -120,4 +130,79 @@ test("what waits for the connection runs at once when it is there, so a failed r
   expect(ran).toBe(1)
   client.onOpen(() => ran++)
   expect(ran).toBe(2)
+})
+
+async function dropAndReturn(client: GuestSpaceClient, ws: Socket) {
+  ws.onclose?.({ code: 1006 })
+  retry()
+  return (await connect(client)).ws
+}
+
+test("a refused entry says why, and trying again lets the waiting page open", async () => {
+  const { client, ws } = await connect()
+  let ran = 0
+  client.onOpen(() => ran++)
+  client.enter("Ann")
+  await Bun.sleep(2)
+  await ws.answer("space.join", null, { code: "BAD_ARGS", message: "the name is not text" })
+  expect([client.refused.get(), ran]).toEqual(["the name is not text", 0])
+  client.comeIn()
+  await Bun.sleep(2)
+  await ws.answer("space.join", { me, ticket: "1.abc" })
+  expect([client.refused.get(), ran]).toEqual([null, 1])
+})
+
+test("drops before the name is given leave one entry, on the newest connection", async () => {
+  const { client, ws } = await connect()
+  let ran = 0
+  client.onOpen(() => ran++)
+  const second = await dropAndReturn(client, ws)
+  const third = await dropAndReturn(client, second)
+  client.enter("Ann")
+  await Bun.sleep(2)
+  expect([ws, second, third].map(joins)).toEqual([0, 0, 1])
+  await third.answer("space.join", { me, ticket: "1.abc" })
+  expect(ran).toBe(1)
+})
+
+test("an entry told to wait does not go on after the connection it belonged to is gone", async () => {
+  const { client, ws } = await connect()
+  client.enter("Ann")
+  await Bun.sleep(2)
+  await ws.answer("space.join", null, { code: "SPACE_SLOW_DOWN", message: "slow", retryMs: 40 })
+  expect(client.fullUntil.get()).toBeGreaterThan(Date.now())
+  const next = await dropAndReturn(client, ws)
+  await Bun.sleep(60)
+  expect(joins(next)).toBe(1)
+  await next.answer("space.join", { me, ticket: "1.abc" })
+  expect(client.fullUntil.get()).toBeNull()
+})
+
+test("someone who only looks goes in even when the link has no entries left", async () => {
+  const { client, ws } = await connect(undefined, { ...hello, space: { space: SPACE, role: "view" } })
+  let ran = 0
+  client.onOpen(() => ran++)
+  client.enter("Bo")
+  await Bun.sleep(2)
+  await ws.answer("space.join", null, { code: "SPACE_SLOW_DOWN", message: "slow", retryMs: 3_600_000 })
+  expect([ran, client.fullUntil.get()]).toEqual([1, null])
+})
+
+test("each link keeps its own number", async () => {
+  const board = await connect()
+  board.client.enter("Ann")
+  await Bun.sleep(2)
+  await board.ws.answer("space.join", { me, ticket: "1.board" })
+  const other = await connect(undefined, { ...hello, space: { space: "local.notes/notes", role: "operate" } })
+  other.client.enter("Ann")
+  await Bun.sleep(2)
+  expect(other.ws.sent.at(-1)?.args).toEqual({ name: "Ann" })
+})
+
+test("a space that is removed is told apart from one that is loading", async () => {
+  const { client, ws } = await connect()
+  ws.say({ event: "spaces", data: { spaces: [] } })
+  expect(client.gone.get()).toBe(true)
+  ws.say({ event: "spaces", data: { spaces: [INFO] } })
+  expect([client.gone.get(), client.info.get()?.title]).toEqual([false, "Board"])
 })

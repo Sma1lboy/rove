@@ -8,7 +8,6 @@ import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { OpenSpace } from "./open-space.tsx"
 import { ShareSpaceDialog } from "./share-dialog.tsx"
 import { spacesOf } from "./space-list.ts"
-import { holdSpace } from "./space-live.ts"
 
 export function SpaceView({ model }: { model: AppModel }) {
   useLocale()
@@ -20,11 +19,6 @@ export function SpaceView({ model }: { model: AppModel }) {
     page.set(null)
     model.select(id)
   }
-  const share = (space: string): void => {
-    const { live, release } = holdSpace(client, space)
-    dialog.set(<ShareSpaceDialog client={client} space={space} sessions={live.sessionTitles} />)
-    release()
-  }
   if (info)
     return (
       <Page
@@ -33,7 +27,11 @@ export function SpaceView({ model }: { model: AppModel }) {
         fill
         wide
         bleed
-        tools={<Button onClick={() => share(info.space)}>{t("spaces.share.button")}</Button>}
+        tools={
+          <Button onClick={() => dialog.set(<ShareSpaceDialog client={client} space={info.space} />)}>
+            {t("spaces.share.button")}
+          </Button>
+        }
       >
         <OpenSpace client={client} info={info} onSession={openSession} />
       </Page>

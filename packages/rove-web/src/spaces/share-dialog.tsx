@@ -4,45 +4,59 @@ import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
-import { useEffect, useState } from "react"
+import { useCallback, useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { dayClock } from "../lib/when.ts"
 import { toast } from "../ui.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
-import { Pending } from "../ui/controls/stale.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import { SHARE_ROW } from "../ui/pages/spaces.ts"
+import { holdSpace } from "./space-live.ts"
 
-type Client = Pick<BridgeClient, "request">
+type Client = Pick<BridgeClient, "request" | "on" | "onOpen">
 const ROLES: readonly SpaceLinkRole[] = ["view", "operate"]
 
-export function ShareSpaceDialog(props: { client: Client; space: string; sessions: readonly string[] }) {
-  const { client, space, sessions } = props
+function useShownSessions(client: Client, space: string): string {
+  const [titles, setTitles] = useState<readonly string[]>([])
+  useEffect(() => {
+    const { live, release } = holdSpace(client, space)
+    const read = () => setTitles(live.sessions.get().map(({ title }) => title))
+    read()
+    const off = live.sessions.subscribe(read)
+    return () => {
+      off()
+      release()
+    }
+  }, [client, space])
+  return titles.join(t("spaces.share.comma"))
+}
+
+export function ShareSpaceDialog({ client, space }: { client: Client; space: string }) {
+  const sessions = useShownSessions(client, space)
+  const [unread, setUnread] = useState<string | null>(null)
   const [links, setLinks] = useState<readonly SpaceLink[] | null>(null)
   const [error, setError] = useState<string | null>(null)
-  useEffect(() => {
+  const read = useCallback(() => {
+    setUnread(null)
     client.request<SpaceLinkOps["space.links.list"]["out"]>("space.links.list", { space }).then(
-      (said) => setLinks((known) => known ?? said.links),
-      (err) => {
-        setLinks((known) => known ?? [])
-        setError(t("spaces.share.failed", { error: errorText(err) }))
-      },
+      (said) => setLinks(said.links),
+      (err) => setUnread(errorText(err)),
     )
   }, [client, space])
+  useEffect(() => read(), [read])
   const put = (role: SpaceLinkRole, link: SpaceLink | null) =>
     setLinks((known) => [...(known ?? []).filter((one) => one.role !== role), ...(link ? [link] : [])])
   return (
     <DialogShell title={t("spaces.share.title")}>
       <div className={DIALOG_BODY}>
         <p className="text-muted-foreground">{t("spaces.share.lead")}</p>
-        {sessions.length > 0 && (
-          <p className="text-meta text-muted-foreground">
-            {t("spaces.share.sessions", { titles: sessions.join(t("spaces.share.comma")) })}
-          </p>
-        )}
+        <p className="text-meta text-muted-foreground">
+          {sessions ? t("spaces.share.sessions", { titles: sessions }) : t("spaces.share.anySession")}
+        </p>
         {links === null ? (
-          <Pending rows={4} />
+          <SectionPending rows={4} failed={unread !== null} error={unread ?? undefined} onRetry={read} />
         ) : (
           ROLES.map((role) => (
             <ShareRow
@@ -93,6 +107,10 @@ function ShareRow(props: {
       toast(t("guest.stopped"))
     })
   const fresh = link !== null && url !== ""
+  const field = useRef<HTMLInputElement>(null)
+  useEffect(() => {
+    if (fresh) field.current?.focus({ preventScroll: true })
+  }, [fresh])
   return (
     <section className={SHARE_ROW} data-share-role={role}>
       <h3 className="m-0 text-body font-medium">{t(`spaces.share.${role}`)}</h3>
@@ -105,6 +123,7 @@ function ShareRow(props: {
       </p>
       <Fold open={fresh}>
         <input
+          ref={field}
           className={INPUT}
           readOnly
           aria-label={t("guest.copy")}

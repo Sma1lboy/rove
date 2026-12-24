@@ -304,9 +304,8 @@ export class SpaceLinks {
   }
 
   private open(live: Live): void {
-    const { role } = live.saved
     live.room = openRoom(this.deps, live.saved, {
-      ops: new Set(["hello", "space.join", "space.got", ...GUEST_OPS.filter((op) => spaceMay(role, op))]),
+      ops: new Set(["hello", "space.join", "space.got", ...GUEST_OPS]),
       frameMax: FRAME_MAX,
       unsentMax: READ_BYTES_PER_MINUTE + UNSENT_SPARE,
       admits: () => !this.idle(live.saved),
@@ -375,6 +374,8 @@ export class SpaceLinks {
       return {}
     }
     if (op === "space.join") return this.join(live, seen, a)
+    if (!spaceMay(role, op as (typeof GUEST_OPS)[number]))
+      throw new SpaceError("SPACE_FORBIDDEN", "this link can only look")
     if (a.space !== undefined && a.space !== space)
       throw new SpaceError("SPACE_FORBIDDEN", "this link is for another space")
     const actor: SpaceActor = { role, by: { kind: "guest", ...(seen.person ?? { id, name: "" }) } }

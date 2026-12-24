@@ -20,7 +20,9 @@ export const en = {
       button: "Share",
       title: "Share this space",
       lead: "Whoever has a link sees everything in this space, also what agents and mods write into it.",
-      sessions: "They also see the title and status of these sessions: {titles}",
+      sessions:
+        "They also see the title and status of every session the space shows, now or later. Right now: {titles}",
+      anySession: "They also see the title and status of any session the space shows, now or later.",
       comma: ", ",
       view: "Can view",
       viewHint: "They look and change nothing.",
@@ -38,6 +40,8 @@ export const en = {
       viewing: "View only",
       operating: "Can operate",
       endedBody: "The owner stopped sharing or made a new link. Ask them for it.",
+      awayBody: "It may be off or asleep. If the owner stopped sharing, ask them for a new link.",
+      full: "Too many people came in through this link. This page tries again at {time}.",
     },
   },
 }
@@ -63,7 +67,8 @@ export const zh: typeof en = {
       button: "分享",
       title: "分享这个空间",
       lead: "拿到链接的人能看到空间里的全部内容，包括 agent 和模组写进来的。",
-      sessions: "对方还会看到这些会话的标题和状态：{titles}",
+      sessions: "对方还会看到空间里显示的会话的标题和状态，以后加进来的也算。现在有：{titles}",
+      anySession: "空间里显示的会话，对方也会看到标题和状态，以后加进来的也算。",
       comma: "、",
       view: "能看",
       viewHint: "对方只能看，不能改。",
@@ -81,6 +86,8 @@ export const zh: typeof en = {
       viewing: "只能看",
       operating: "可以操作",
       endedBody: "对方停止了分享，或者换了新链接。请向对方要一条新的。",
+      awayBody: "对方的电脑可能关了或在休眠。如果对方已经停止分享，请要一条新链接。",
+      full: "通过这条链接进来的人太多了，{time} 会自动再试。",
     },
   },
 }

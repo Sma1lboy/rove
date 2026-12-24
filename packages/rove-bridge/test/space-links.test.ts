@@ -40,7 +40,7 @@ describe("what a guest of a space may do", () => {
       for (const guest of [viewing, operating])
         expect((await guest.request(op, { space: SPACE })).error?.code, op).toBe("FORBIDDEN")
     for (const op of ["space.write", "space.run"])
-      expect((await viewing.request(op, { ...put("a"), job: "cut" })).error?.code, op).toBe("FORBIDDEN")
+      expect((await viewing.request(op, { ...put("a"), job: "cut" })).error?.code, op).toBe("SPACE_FORBIDDEN")
     expect(calls).toEqual([])
     expect((await operating.request("space.write", put("a"))).ok).toBe(true)
     expect((await operating.request("space.run", { job: "cut", params: { v: "1" } })).ok).toBe(true)

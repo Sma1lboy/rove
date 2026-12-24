@@ -117,7 +117,7 @@ test("a press names its session only when the space shows it", async () => {
   expect(runs.map(({ run: { session } }) => session)).toEqual(["t1", undefined, undefined])
 })
 
-test("a large change only tells guests to open again, and the opening brings it with a receipt", async () => {
+test("a large change is not pushed: guests are told to open the space again", async () => {
   const { links, guest } = await opened({ rev: 0, changes: [] })
   const change = (size: number) => [{ key: "k", value: "x".repeat(size), rev: 1, by: by.hidden, at: 1 }]
   for (const size of [60_000, 70_000])

@@ -3,26 +3,33 @@ import { ACTIONS, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
+import { clock } from "../../lib/when.ts"
 import { GUEST_NAME_KEY, GuestNotice } from "../../relay/guest-notice.tsx"
 import { useStore } from "../../store.ts"
 import { SectionPending } from "../../ui/controls/stale.tsx"
-import { GUEST_SPACE, GUEST_SPACE_BODY, GUEST_SPACE_DOT, GUEST_SPACE_HEAD } from "../../ui/pages/spaces.ts"
+import { GUEST_SPACE, GUEST_SPACE_BODY, GUEST_SPACE_DOT, GUEST_SPACE_HEAD, SPACE_LINE } from "../../ui/pages/spaces.ts"
+import { PageEmpty } from "../../ui/shell/page-frame.tsx"
 import { OpenSpace } from "../open-space.tsx"
 import { holdSpace } from "../space-live.ts"
 import type { GuestSpaceClient } from "./guest-client.ts"
 
+const AWAY_AFTER = 2
+
 export function GuestSpaceApp({ client }: { client: GuestSpaceClient }) {
   useLocale()
   const conn = useStore(client.conn)
-  const [stopped, setStopped] = useState(false)
+  const ended = useStore(client.ended)
   const [entered, setEntered] = useState(false)
-  const [space, setSpace] = useState(client.room?.space ?? null)
-  const role = useStore(client.me)?.role ?? client.room?.role
-  useEffect(() => client.on("guest.ended", () => setStopped(true)), [client])
-  useEffect(() => client.conn.subscribe(() => setSpace((known) => known ?? client.room?.space ?? null)), [client])
-  if (stopped || (conn.state === "retrying" && conn.hello === null && conn.failures >= 2))
-    return <GuestNotice title={t("guest.ended")} body={t("spaces.guest.endedBody")} />
-  if (!space) return <GuestNotice title={t("guest.offline")} />
+  const { room } = client
+  if (ended) return <GuestNotice title={t("guest.ended")} body={t("spaces.guest.endedBody")} />
+  if (!room)
+    return (
+      <GuestNotice
+        title={t("guest.offline")}
+        body={conn.failures >= AWAY_AFTER ? t("spaces.guest.awayBody") : undefined}
+      />
+    )
+  const { space, role } = room
   if (!entered)
     return (
       <NameForm
@@ -34,7 +41,7 @@ export function GuestSpaceApp({ client }: { client: GuestSpaceClient }) {
         }}
       />
     )
-  return <Room client={client} space={space} live={conn.state === "open"} operates={role === "operate"} />
+  return <Room client={client} space={space} operates={role === "operate"} />
 }
 
 function NameForm(props: { from: string; operates: boolean; onEnter: (name: string) => void }) {
@@ -73,8 +80,13 @@ function NameForm(props: { from: string; operates: boolean; onEnter: (name: stri
   )
 }
 
-function Room(props: { client: GuestSpaceClient; space: string; live: boolean; operates: boolean }) {
-  const { client, space, live, operates } = props
+function Room(props: { client: GuestSpaceClient; space: string; operates: boolean }) {
+  const { client, space, operates } = props
+  const conn = useStore(client.conn)
+  const live = conn.state === "open"
+  const gone = useStore(client.gone)
+  const fullUntil = useStore(client.fullUntil)
+  const refused = useStore(client.refused)
   const info = useStore(client.info)
   const me = useStore(client.me)
   const state = live ? t(operates ? "spaces.guest.operating" : "spaces.guest.viewing") : t("guest.offline")
@@ -102,10 +114,24 @@ function Room(props: { client: GuestSpaceClient; space: string; live: boolean; o
         {me && <span className="max-w-32 truncate text-meta text-subtle-foreground w-narrow:hidden">{me.name}</span>}
       </header>
       <div className={GUEST_SPACE_BODY}>
-        {info ? (
+        {!live && conn.failures >= AWAY_AFTER && (
+          <p className={`${SPACE_LINE} m-0 pt-2 text-muted-foreground`}>{t("spaces.guest.awayBody")}</p>
+        )}
+        {refused !== null ? (
+          <SectionPending failed error={refused} className="p-4" onRetry={() => client.comeIn()} />
+        ) : gone ? (
+          <PageEmpty>{t("spaces.gone")}</PageEmpty>
+        ) : info ? (
           <OpenSpace client={client} info={info} guest />
+        ) : fullUntil !== null ? (
+          <PageEmpty>{t("spaces.guest.full", { time: clock(fullUntil) })}</PageEmpty>
         ) : (
-          <SectionPending failed={failed !== null} className="p-4" onRetry={() => location.reload()} />
+          <SectionPending
+            failed={failed !== null}
+            error={failed ?? undefined}
+            className="p-4"
+            onRetry={() => location.reload()}
+          />
         )}
       </div>
     </div>
