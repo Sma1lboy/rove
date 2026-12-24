@@ -61,7 +61,12 @@ async function walk(browser: Browser, phone: boolean) {
       },
       [TEXT, words],
     )
+  const laidOut = () =>
+    page.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    )
   const at = async (words: string) => {
+    await laidOut()
     check(await caretAfter(words), `no text ${words}`)
     await page.waitForTimeout(60)
   }
