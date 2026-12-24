@@ -1,4 +1,8 @@
-import type { EngineQuotaAccount, EngineQuotaUsage, EngineQuotaWindow } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type {
+  EngineQuotaAccount,
+  EngineQuotaUsage,
+  EngineQuotaWindow,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ContentBlock } from "./content"
 import type { EngineTerminalPresentation } from "./terminal-presentation"
 
@@ -48,6 +52,7 @@ export interface Message {
   readonly sessionId: string
   readonly via?: MessageVia
   readonly scheduled?: true
+  readonly ref?: string
   readonly usage?: {
     readonly input_tokens: number
     readonly output_tokens: number
@@ -66,11 +71,18 @@ export type EngineUsageSnapshot = {
   readonly context_tokens_approximate?: boolean
   readonly context_window_tokens?: number
   readonly context_parts?: readonly ContextPart[]
+  readonly context_parts_estimated?: boolean
+  readonly context_costs?: readonly ContextCost[]
 }
 
 export type EngineContextSnapshot = Pick<
   EngineUsageSnapshot,
-  "context_tokens" | "context_tokens_approximate" | "context_window_tokens" | "context_parts"
+  | "context_tokens"
+  | "context_tokens_approximate"
+  | "context_window_tokens"
+  | "context_parts"
+  | "context_parts_estimated"
+  | "context_costs"
 >
 
 export type ContextPart = {
@@ -80,6 +92,18 @@ export type ContextPart = {
   readonly items?: readonly { readonly name: string; readonly tokens: number }[]
   readonly itemCount?: number
   readonly deferred?: true
+}
+
+export interface ContextCostItem {
+  readonly name: string
+  readonly tokens: number
+  readonly path?: string
+}
+
+export interface ContextCost extends ContextCostItem {
+  readonly kind: "file" | "mcp" | "skills" | "agents"
+  readonly count?: number
+  readonly items?: readonly ContextCostItem[]
 }
 
 export interface BackgroundCommand {

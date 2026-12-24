@@ -13,9 +13,11 @@ Every routine run records its dispatch status and watches its delivery id so sil
 | `skipped_precheck` | Precheck returned non-zero (healthy) |
 | `skipped_blocked` | Target is busy, rate-limited, or waiting on you |
 | `skipped_missed` | Run missed its grace window (`--grace`) |
-| `skipped_cancelled` | Routine was paused, edited, or deleted before delivery |
+| `skipped_cancelled` | Routine was paused, edited, or deleted before delivery, or the daemon stopped first (`cut off: …`) |
 | `skipped_unavailable` | Workspace or target session is missing (**needs you**) |
-| `dispatch_failed` | Engine failed to start or bound tab is dead (**needs you**) |
+| `dispatch_failed` | Engine failed to start or sits at a login, trust or update menu (the reason names the highlighted option), bound tab is dead, or the daemon stopped mid-start (**needs you**) |
+
+A scheduled run that the daemon cuts off during its precheck starts again when the daemon is back, if it is still inside `--grace`. A script that was already running is recorded `script_failed` and does not run again.
 
 Rove prefixes each delivered prompt with `[ROVE ROUTINE]` and a delivery id (`d-<n>`). When the agent has something to report or is blocked, it runs:
 
@@ -42,4 +44,4 @@ A missing routine report, failed dispatch, unavailable target, failed script or 
 
 Automatic attempts wait 5, 15 and then 60 minutes, using the first scheduled tick or event at or after the retry minute. A successful script, `done` report or quiet turn restores the normal schedule. Skips leave the count alone. After four failures Rove pauses the routine and sends one error notice with the reason to attached clients. **Run now** bypasses the wait. Re-enabling the routine clears the streak.
 
-An engine usage limit appears as `rate-limited` and raises no Inbox alert. Rove uses the reset time in the engine message or its quota probe to schedule a continuation in the live session. If no reset time is available, use `rove api resume-quota --task-id <id>` once quota returns. Billing errors still require attention.
+An engine usage limit appears as `rate-limited` and raises no Inbox alert. Rove uses the reset time in the engine message or its quota probe to schedule a continuation in the live session. If no reset time is available, use `rove api resume-quota --task-id <id>` once quota returns. Billing errors still require attention. If the engine still shows a menu at that time, such as Claude's "Stop and wait for limit to reset", nothing is typed: the Inbox says so once and Rove tries again every minute until the menu is answered.

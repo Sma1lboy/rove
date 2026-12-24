@@ -1,10 +1,13 @@
-import { filePath, isLoopbackHost } from "./browser-url.ts"
+import { moveTo } from "../lib/slide-order.ts"
+import { docOf, filePath, isLoopbackHost } from "./browser-url.ts"
+import type { FileJump } from "./file-jump.ts"
 
 export interface BrowserTab {
   readonly id: string
   readonly urls: readonly string[]
   readonly at: number
   readonly read?: number
+  readonly jump?: FileJump & { readonly url: string }
 }
 
 export interface BrowserColumn {
@@ -24,7 +27,7 @@ export function browserUrl(tab: BrowserTab): string {
 }
 
 export function browserHost(url: string): string {
-  const path = filePath(url)
+  const path = filePath(url) ?? docOf(url)
   if (path !== null) return path.slice(path.lastIndexOf("/") + 1)
   try {
     return new URL(url).host.replace(/^www\./, "")
@@ -53,7 +56,7 @@ function shortPathOf(pathname: string): string {
 
 export function browserTabLabel(url: string, title?: string, duplicateHost = false): string {
   if (!url) return ""
-  const path = filePath(url)
+  const path = filePath(url) ?? docOf(url)
   if (path !== null) return path.slice(path.lastIndexOf("/") + 1)
   const cleanTitle = title?.trim()
   if (cleanTitle) return cleanTitle
@@ -115,6 +118,17 @@ export function navigate(col: BrowserColumn, id: string, url: string): BrowserCo
   return replaceTab(col, { ...hit, urls, at: urls.length - 1 })
 }
 
+export type FrameMove = "push" | "replace" | "traverse"
+
+export function followFrame(col: BrowserColumn, id: string, from: string, url: string, how: FrameMove): BrowserColumn {
+  const hit = col.tabs.find((tab) => tab.id === id)
+  if (!hit || browserUrl(hit) !== from) return col
+  if (how === "replace")
+    return replaceTab(col, { ...hit, urls: hit.urls.map((old, at) => (at === hit.at ? url : old)) })
+  const beside = how === "traverse" ? [hit.at - 1, hit.at + 1].find((at) => hit.urls[at] === url) : undefined
+  return beside === undefined ? navigate(col, id, url) : stepTab(col, id, beside)
+}
+
 export function stepTab(col: BrowserColumn, id: string, at: number): BrowserColumn {
   const hit = col.tabs.find((tab) => tab.id === id)
   if (!hit || at === hit.at || at < 0 || at >= hit.urls.length) return col
@@ -145,13 +159,24 @@ export function openUrl(
   return addTab(col, [url])
 }
 
-export function openFileTab(col: BrowserColumn, url: string, read?: number): BrowserColumn {
+export const jumpInTab = (col: BrowserColumn, url: string, jump: FileJump): BrowserColumn => ({
+  ...col,
+  tabs: col.tabs.map((tab) => (tab.id === col.active ? { ...tab, jump: { ...jump, url } } : tab)),
+})
+
+export function openFileTab(col: BrowserColumn, url: string, read?: number, jump?: FileJump): BrowserColumn {
   const same = col.tabs.find((tab) => browserUrl(tab) === url)
   const shown = col.tabs.find((tab) => tab.id === col.active)
   const reuse = shown && (browserUrl(shown) === "" || filePath(browserUrl(shown)) !== null)
   const next = same ? activateTab(col, same.id) : reuse ? navigate(col, shown.id, url) : openUrl(col, url)
   const tab = next.tabs.find((t) => t.id === next.active)
-  return read === undefined || !tab || tab.read === read ? next : replaceTab(next, { ...tab, read })
+  if (!tab || ((read === undefined || tab.read === read) && !jump && !tab.jump)) return next
+  const { jump: _, ...rest } = tab
+  return replaceTab(next, {
+    ...rest,
+    ...(read === undefined ? {} : { read }),
+    ...(jump ? { jump: { ...jump, url } } : {}),
+  })
 }
 
 export function rereadFileTab(col: BrowserColumn, url: string, read: number): BrowserColumn {
@@ -172,11 +197,31 @@ export function closeTab(col: BrowserColumn, id: string): BrowserColumn | null {
   return col.tabs.some((tab) => tab.id === id) ? dropTab(col, id) : col
 }
 
+export function closeUrlTab(col: BrowserColumn, url: string): BrowserColumn | null {
+  const tab = col.tabs.find((row) => browserUrl(row) === url)
+  return tab ? dropTab(col, tab.id) : col
+}
+
+export function renameUrlTab(col: BrowserColumn, from: string, to: string): BrowserColumn {
+  if (!col.tabs.some((tab) => tab.urls.includes(from))) return col
+  const rename = (tab: BrowserTab) => ({ ...tab, urls: tab.urls.map((url) => (url === from ? to : url)) })
+  return { ...col, tabs: col.tabs.map(rename) }
+}
+
 export function closeOtherTabs(col: BrowserColumn, id: string): BrowserColumn {
   const keep = col.tabs.find((tab) => tab.id === id)
   if (!keep) return col
   return { ...col, tabs: [keep], active: id, recent: [id] }
 }
+
+export function moveTab(col: BrowserColumn, id: string, to: number): BrowserColumn {
+  const tab = col.tabs.find((row) => row.id === id)
+  if (!tab || !col.tabs[to] || col.tabs[to] === tab) return col
+  return { ...col, tabs: moveTo(col.tabs, tab, to) }
+}
+
+export const tabsInStableFrameOrder = (tabs: readonly BrowserTab[]): BrowserTab[] =>
+  [...tabs].sort((a, b) => Number(a.id.slice(1)) - Number(b.id.slice(1)))
 
 export function mountedTabs(prev: readonly string[], active: string, tabs: readonly BrowserTab[]): string[] {
   const live = new Set(tabs.map((tab) => tab.id))

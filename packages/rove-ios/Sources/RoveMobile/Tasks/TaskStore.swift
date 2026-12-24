@@ -19,12 +19,39 @@ enum TaskListLogic {
         forMs + max(0, now.timeIntervalSince(receivedAt)) * 1000
     }
 
+    private static func ageParts(ms: Double) -> (count: Int, unit: Calendar.Component, letter: String) {
+        let s = max(Int(ms / 1000), 0)
+        if s < 60 { return (s, .second, "s") }
+        if s < 3600 { return (s / 60, .minute, "m") }
+        if s < 86400 { return (s / 3600, .hour, "h") }
+        return (s / 86400, .day, "d")
+    }
+
     static func age(ms: Double) -> String {
-        let s = Int(ms / 1000)
-        if s < 60 { return "\(max(s, 0))s" }
-        if s < 3600 { return "\(s / 60)m" }
-        if s < 86400 { return "\(s / 3600)h" }
-        return "\(s / 86400)d"
+        let (count, _, letter) = ageParts(ms: ms)
+        return "\(count)\(letter)"
+    }
+
+    static func ago(ms: Double, locale: Locale = appLocale) -> String {
+        let (count, unit, _) = ageParts(ms: ms)
+        return relative(-max(count, 1), unit, locale)
+    }
+
+    static func ahead(ms: Double, locale: Locale = appLocale) -> String {
+        let (count, unit, _) = ageParts(ms: ms)
+        return relative(max(count, 1), unit, locale)
+    }
+
+    static var appLocale: Locale { Locale(identifier: Bundle.main.preferredLocalizations.first ?? "en") }
+
+    private static func relative(_ count: Int, _ unit: Calendar.Component, _ locale: Locale) -> String {
+        let words = RelativeDateTimeFormatter()
+        words.locale = locale
+        words.unitsStyle = .abbreviated
+        var span = DateComponents()
+        span.setValue(count, for: unit)
+        return words.localizedString(from: span)
+            .replacingOccurrences(of: "([0-9])(?=\\p{Han})", with: "$1 ", options: .regularExpression)
     }
 
     /// Second-precision elapsed time for a live timer: `9s`, `4m07s`, `2h03m`, then days.

@@ -2,7 +2,7 @@ import { spawn } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
   killOrphanGroups,

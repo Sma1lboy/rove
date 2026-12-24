@@ -1,6 +1,7 @@
 import { AUTO_FIX_MAX, type AutoFixState, autoFixDecision } from "../../auto-fix-ci.ts"
 import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import type { DaemonOrchestrator, DaemonTask } from "../contracts/contracts.ts"
+import { mayHaveLanded } from "../contracts/protocol.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { ptyScopeFor } from "../pty/pty-alias.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
@@ -78,8 +79,9 @@ async function fixOne(deps: AutoFixDeps, task: DaemonTask): Promise<void> {
     )
     .catch((err) => {
       logDaemonError("auto-fix-ci", err)
-      return null
+      return mayHaveLanded(err) ? undefined : null
     })
+  if (sent === undefined) return
   if (sent?.outcome !== "delivered") {
     await deps.orch.setAutoFixCi(task.id, state)
     logDaemonInfo("auto-fix-ci", `task=${task.id} no live engine to take the prompt; attempt not spent`)

@@ -1,4 +1,4 @@
-import { PtyLiveHold } from "@sma1lboy/rove-daemon/daemon/pty-live-hold"
+import { PtyLiveHold } from "@sma1lboy/rove-daemon/daemon/pty/pty-live-hold.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function make(probe: () => Promise<boolean | null>) {

@@ -1,4 +1,4 @@
-import { type AutomationRun, automationRunNeedsAttention } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { type AutomationRun, automationRunNeedsAttention } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 
 export interface NotifyingRoutine {
   readonly id: string

@@ -1,4 +1,5 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { holdsTask } from "@sma1lboy/rove-core/machines/ask-machine.ts"
 import { LOCAL_MACHINE, requireMachine, routeTarget } from "@sma1lboy/rove-core/machines/forward.ts"
 import { localMoveHost, machineMoveHost } from "@sma1lboy/rove-core/machines/session-move-hosts.ts"
 import { moveSession } from "@sma1lboy/rove-core/machines/session-move.ts"
@@ -73,14 +74,7 @@ export const SESSION_MOVE_VERB: VerbSpec = {
     const daemon = daemonOf(ctx)
     const taskId = ctx.args.require("task-id")
     const to = ctx.args.require("to")
-    const source = await routeTarget({
-      taskId,
-      isLocalTask: (id) =>
-        daemon.request("task.get", { taskId: id }).then(
-          () => true,
-          () => false,
-        ),
-    })
+    const source = await routeTarget({ taskId, isLocalTask: holdsTask(daemon) })
     const hostOf = (alias: string | null) =>
       alias === null || alias === LOCAL_MACHINE ? localMoveHost(daemon) : machineMoveHost(requireMachine(alias))
     const targetRepo = ctx.args.str("target-repo")

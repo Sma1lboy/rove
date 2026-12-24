@@ -7,8 +7,9 @@ const host = vi.hoisted(() => ({
   sessions: [] as unknown[],
   calls: [] as Array<{ name: string; payload: Record<string, unknown> }>,
   created: true,
+  written: true,
 }))
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
   ensureHostedSessionHost: async () => ({
     rpc: {
@@ -16,19 +17,20 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
         host.calls.push({ name, payload })
         if (name === "pty.list") return { sessions: host.sessions, admissionToken: "test" }
         if (name === "pty.open") return { replay: "", alive: true, created: host.created }
+        if (name === "pty.write") return { written: host.written }
         return {}
       },
     },
     close() {},
   }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/foreground.ts", async (original) => ({
+vi.mock("@sma1lboy/rove-core/engine/session/foreground.ts", async (original) => ({
   ...(await original<object>()),
   psSnapshot: async () => "123 1 /bin/sh\n456 123 claude",
 }))
-vi.mock("@sma1lboy/rove-core/engine/trust-worktree.ts", () => ({ trustEngineWorktree() {} }))
+vi.mock("@sma1lboy/rove-core/engine/core/trust-worktree.ts", () => ({ trustEngineWorktree() {} }))
 
-import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
+import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
 import { tabsDaemon } from "./tabs-daemon-fake.ts"
 
 let home: string
@@ -54,6 +56,7 @@ beforeEach(() => {
   host.sessions = []
   host.calls = []
   host.created = true
+  host.written = true
   mkdirSync(join(home, ".config/rove"), { recursive: true })
 })
 afterEach(() => vi.unstubAllEnvs())
@@ -91,6 +94,15 @@ it("a shell's --type text is typed once, after the identity export, with Enter",
   expect(writes).toHaveLength(2)
   expect(String(writes[0])).toContain("ROVE_TASK_ID=t")
   expect(writes[1]).toBe("npm run dev\r")
+})
+
+it("a shell that ended before the --type text went in is a failure, not a tab that ran it", async () => {
+  seed({})
+  host.written = false
+  const daemon = tabsDaemon({ seed: { t: oneEngineTab() } })
+  await expect(
+    defaultApiRuntime.openTab(daemon.client, target(), "shell", { type: "npm run dev" }),
+  ).rejects.toMatchObject({ code: "SESSION_FAILED" })
 })
 
 it("a home shell on a fresh task is its tab-1, never an engine tab-1 with a shell behind it", async () => {

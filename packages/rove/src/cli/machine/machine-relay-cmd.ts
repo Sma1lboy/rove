@@ -2,19 +2,18 @@ import { createInterface } from "node:readline"
 import {
   type MachineEntry,
   addMachine,
+  freeMachineAlias,
   getMachine,
   isValidMachineAlias,
-  removeMachine,
   sanitizeAlias,
 } from "@sma1lboy/rove-core/machines/registry.ts"
-import { RelayLink } from "@sma1lboy/rove-core/machines/relay/link.ts"
+import { forgetRelayMachine } from "@sma1lboy/rove-core/machines/relay/forget.ts"
 import { joinPairing, offerPairing } from "@sma1lboy/rove-core/machines/relay/pair.ts"
 import {
   readHostPairings,
   readHostSeen,
   readLink,
   removeHostPairing,
-  removeLink,
   saveLink,
 } from "@sma1lboy/rove-core/machines/relay/store.ts"
 import {
@@ -26,7 +25,7 @@ import {
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} machine`
 const PAIR_TTL_MS = 10 * 60_000
@@ -92,7 +91,7 @@ export async function pairHere(server: string, fail: Fail): Promise<void> {
     }[result.reason]
     fail(why)
   }
-  const { connectOrStartDaemon } = await import("@sma1lboy/rove-daemon/client/daemon-process")
+  const { connectOrStartDaemon } = await import("@sma1lboy/rove-daemon/client/daemon-process.ts")
   const daemon = await connectOrStartDaemon().catch(() => null)
   daemon?.close()
   out(
@@ -168,7 +167,7 @@ export async function addByCode(
       }[result.reason],
     )
   }
-  const alias = opts.alias ?? freeAlias(sanitizeAlias(result.hostName))
+  const alias = opts.alias ?? freeMachineAlias(sanitizeAlias(result.hostName))
   if (!isValidMachineAlias(alias)) fail(`could not derive an alias from "${result.hostName}"; pass --alias`)
   saveLink(result.id, { secret: result.secret, server, hostName: result.hostName })
   addMachine(alias, { host: "", auth: { kind: "key" }, relay: { id: result.id, server, hostName: result.hostName } })
@@ -182,18 +181,13 @@ export async function addByCode(
   }
 }
 
-function freeAlias(base: string): string {
-  if (!getMachine(base)) return base
-  for (let n = 2; ; n++) if (!getMachine(`${base}-${n}`)) return `${base}-${n}`
-}
-
 async function relayHello(entry: MachineEntry): Promise<string | null> {
   const { ensureForwards } = await import("@sma1lboy/rove-core/machines/tunnel.ts")
   if (!(await ensureForwards({ alias: entry.alias, config: entry, remoteDaemonSocket: "", remotePtySocket: "" })))
     return null
   const client = new RoveDaemonClient(localDaemonSocketPath(entry.alias, undefined, entry))
   try {
-    const hello = await client.request<{ roveVersion?: string; version?: string }>("hello", {})
+    const hello = await client.request<{ roveVersion?: string; version?: string }>("hello", { tasks: false })
     return hello.roveVersion ?? hello.version ?? "?"
   } catch {
     return null
@@ -214,25 +208,14 @@ export async function doctorRelay(entry: MachineEntry): Promise<boolean> {
 }
 
 export async function removeRelay(alias: string, entry: MachineEntry, fail: Fail): Promise<void> {
-  const id = entry.relay?.id ?? ""
-  const creds = readLink(id)
-  let forgot = false
-  if (creds) {
-    const link = new RelayLink(creds.server, creds.secret)
-    forgot = await link.forget().catch(() => false)
-    link.close()
-  }
-  try {
-    removeLink(id)
-  } catch (err) {
+  const { toldHost, keyKept } = await forgetRelayMachine(entry)
+  if (keyKept !== undefined)
     fail(
-      `could not delete this computer's key for ${alias} (${err instanceof Error ? err.message : String(err)}); ${alias} was not removed.${forgot ? ` ${entry.relay?.hostName} already forgot the pairing, so the key no longer opens anything there.` : ""}`,
+      `could not delete this computer's key for ${alias} (${keyKept}); ${alias} was not removed.${toldHost ? ` ${entry.relay?.hostName} already forgot the pairing, so the key no longer opens anything there.` : ""}`,
     )
-  }
-  removeMachine(alias)
   out(
-    forgot
+    toldHost
       ? `${CLI}: removed ${alias}; ${entry.relay?.hostName} confirmed it forgot this pairing. Its sessions are untouched.`
-      : `${CLI}: removed ${alias} here only: ${entry.relay?.hostName} did not answer; if it still lists this pairing, run \`${CLI} revoke ${id}\` there.`,
+      : `${CLI}: removed ${alias} here only: ${entry.relay?.hostName} did not answer; if it still lists this pairing, run \`${CLI} revoke ${entry.relay?.id}\` there.`,
   )
 }

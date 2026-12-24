@@ -9,11 +9,14 @@ import {
   browserUrl,
   closeOtherTabs,
   closeTab,
+  followFrame,
   mountedTabs,
+  moveTab,
   navigate,
   newTab,
   openUrl,
   stepTab,
+  tabsInStableFrameOrder,
 } from "../src/browser/browser-tabs.ts"
 
 const urls = (col: BrowserColumn) => col.tabs.map(browserUrl)
@@ -44,6 +47,18 @@ describe("tabs", () => {
     expect(col.tabs).toHaveLength(MAX_TABS)
     expect(urls(col)).toContain(`https://${MAX_TABS + 1}.test/`)
     expect(urls(col)).not.toContain("https://0.test/")
+  })
+
+  test("moving a tab keeps the shown tab, and the pages keep one drawing order", () => {
+    const col = many(3)
+    const moved = moveTab(col, "t3", 0)
+    expect(moved.tabs.map((tab) => tab.id)).toEqual(["t3", "t1", "t2"])
+    expect(moveTab(moved, "t3", 2)).toEqual(col)
+    expect(moved.active).toBe(col.active)
+    expect(moved.recent).toEqual(col.recent)
+    expect(tabsInStableFrameOrder(moved.tabs)).toEqual([...col.tabs])
+    expect(moveTab(col, "t1", 3)).toBe(col)
+    expect(moveTab(col, "gone", 0)).toBe(col)
   })
 
   test("same-origin routes reuse the active tab with history unless newTab is requested", () => {
@@ -85,6 +100,23 @@ describe("a tab's own history", () => {
     const col = navigate(blankBrowser(), "t1", "https://a.test/")
     expect(stepTab(col, "t1", 1)).toBe(col)
     expect(stepTab(col, "t1", -1)).toBe(col)
+  })
+})
+
+describe("a page that moves on inside its frame", () => {
+  const col = navigate(navigate(blankBrowser(), "t1", "http://localhost:1/a"), "t1", "http://localhost:1/b")
+  const [A, B, C] = ["http://localhost:1/a", "http://localhost:1/b", "http://localhost:1/c"] as const
+  const shown = (next: BrowserColumn) => [next.tabs[0]?.urls, next.tabs[0]?.at] as unknown
+
+  test("a link adds an address, a rewrite replaces it, the page's own back steps back", () => {
+    expect(shown(followFrame(col, "t1", B, C, "push"))).toEqual([[A, B, C], 2])
+    expect(shown(followFrame(col, "t1", B, C, "replace"))).toEqual([[A, C], 1])
+    expect(shown(followFrame(col, "t1", B, A, "traverse"))).toEqual([[A, B], 0])
+  })
+
+  test("a report from a page the tab has already left changes nothing", () => {
+    expect(followFrame(col, "t1", A, C, "push")).toBe(col)
+    expect(followFrame(col, "t9", B, C, "push")).toBe(col)
   })
 })
 

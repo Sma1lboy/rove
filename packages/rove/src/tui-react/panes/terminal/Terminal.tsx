@@ -1,11 +1,12 @@
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 /** @jsxImportSource @opentui/react */
 
 import type { BoxRenderable } from "@opentui/core"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
-import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { EngineTerminalPresentation } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ImeCursorRetention } from "../../../tui/panes/terminal/ime-cursor"
 import type { CursorPos, TerminalRow } from "../../../tui/panes/terminal/pty"
@@ -27,6 +28,7 @@ import { useLatest } from "../../lib/use-latest"
 import { useDialog } from "../../ui/dialog"
 import { type EngineExit, EngineExitBanner, type UsageLimit, UsageLimitBanner } from "./engine-exit-banner"
 import { useTerminalBindings } from "./keys"
+import { useEngineClipboard } from "./use-terminal-copy"
 import { useTerminalGeometry } from "./use-terminal-geometry"
 import { useTerminalHostCursor } from "./use-terminal-host-cursor"
 import { useTerminalPaint } from "./use-terminal-paint"
@@ -49,6 +51,7 @@ export type TerminalProps = {
   initialInput?: string
   firstMessage?: FirstPrompt
   engineBin?: string
+  engineVendor?: VendorId
   onExit?: (info?: { deadOnAttach?: boolean }) => void
   resetToken?: number
   registry?: PtyRegistry
@@ -105,6 +108,7 @@ function TerminalSession(props: TerminalProps) {
       initialInput: props.initialInput,
       firstMessage: props.firstMessage,
       engineBin: props.engineBin,
+      engineVendor: props.engineVendor,
       defaultColors,
       alternateScreenStyleRewrites,
       resetToken: props.resetToken,
@@ -128,6 +132,7 @@ function TerminalSession(props: TerminalProps) {
       onFreshPty: () => setScrollState(FOLLOW_VIEWPORT),
     })
   appOwnsMouseRef.current = pty?.appOwnsMouse ?? false
+  useEngineClipboard(pty)
 
   const scrollOffset = resolveViewportScrollOffset(snapshot.length, bodyRows, scrollState, snapshotWindow)
 
@@ -213,6 +218,7 @@ function TerminalSession(props: TerminalProps) {
   const requestReset = useTerminalReset({
     pty,
     acquireError,
+    machine: props.machine,
     cwd: props.cwd,
     taskId: props.taskId,
     bodyGeometry,
@@ -341,7 +347,11 @@ function TerminalSession(props: TerminalProps) {
               if (event.button === 0) requestReset()
             }}
           >
-            {t("terminal.exited")}
+            {pty?.lostMachine
+              ? t("terminal.lostMachine", { host: pty.lostMachine })
+              : props.machine
+                ? t("terminal.exitedThere", { host: props.machine })
+                : t("terminal.exited")}
           </text>
         </box>
       ) : null}

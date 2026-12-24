@@ -1,28 +1,25 @@
-import { type ReactNode, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { JumpToLatest } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { BotHello, flyFromComposer } from "../bots/bot-hello.tsx"
+import { BotHello } from "../bots/bot-hello.tsx"
 import { isBot, quietTurns } from "../bots/bots.ts"
 import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
 import { t, useLocale } from "../i18n/index.ts"
-import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
-import { wroteSoul } from "../mods/rove-api-brief.ts"
-import { useStore } from "../store.ts"
+import { useSelector, useStore } from "../store.ts"
 import { draftKey } from "../terminal/composer/term-drafts.ts"
-import { Button } from "../ui/button.tsx"
-import { JumpToLatest } from "../ui/chat-composer.tsx"
-import { CopyButton } from "../ui/copy-button.tsx"
-import { Dots } from "../ui/dots.tsx"
-import { Icon } from "../ui/icon.tsx"
-import * as s from "../ui/transcript.ts"
-import { ReplyMarkdown, typedFrom } from "./decode-text.tsx"
-import { failedLine } from "./failed-turn.tsx"
-import { flies } from "./outbox.tsx"
+import { toast } from "../ui.ts"
+import * as s from "../ui/chat/transcript.ts"
+import { useForks } from "./rewind/use-forks.ts"
+import { BEFORE_ALL, useRewinds } from "./rewind/use-rewinds.tsx"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
-import { isAsk } from "./tool-results.ts"
-import { EMPTY, type Entry, type ToolLine, dayBreak, splitImageRefs, visibleEntries } from "./transcript-data.ts"
-import { type EntryActs, entryUnchanged, useEntryActs } from "./transcript-entry.ts"
-import { hitIsOlder, locateHit, transcriptTarget } from "./transcript-focus.ts"
+import { EMPTY, dayBreak, visibleEntries } from "./transcript-data.ts"
+import { EntryView } from "./transcript-entry-view.tsx"
+import { useEntryActs } from "./transcript-entry.ts"
+import { earlierChat, hitStep, leaveEarlierChat, transcriptTarget } from "./transcript-focus.ts"
 import {
   dayLabel,
   scrollToEnd,
@@ -30,20 +27,10 @@ import {
   useThreadFollowsGrowth,
   useToolRowSeen,
 } from "./transcript-follow.ts"
-import { ImageRef } from "./transcript-image.tsx"
 import { useLiveChat } from "./transcript-live.tsx"
 import { type TranscriptState, useChatPending, useTranscript } from "./transcript-load.ts"
-import {
-  CompactionRow,
-  NoticeRow,
-  TaskTitlesFrom,
-  Thinking,
-  ToolRow,
-  ToolsFold,
-  type TranscriptShow,
-} from "./transcript-parts.tsx"
+import { TaskTitlesFrom, type TranscriptShow } from "./transcript-parts.tsx"
 import { useReadingPlace } from "./transcript-place.ts"
-import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
 
 const LIVE_MS = 3000
 const FALLBACK_POLL_MS = 15_000
@@ -54,152 +41,17 @@ const NO_TEXT: ReadonlyMap<string, string> = new Map()
 const NO_IMAGES: ReadonlyMap<string, readonly string[]> = new Map()
 const NO_FAILED: ReadonlySet<string> = new Set()
 
-const timeOf = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : clock(at))
-
-const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
-
-const EntryView = memo(function EntryView(props: {
-  model: AppModel
-  entry: Entry
-  failed: ReadonlySet<string>
-  declined: ReadonlySet<string>
-  outputs: ReadonlyMap<string, string>
-  toolImages: ReadonlyMap<string, readonly string[]>
-  ended: ReadonlyMap<string, string>
-  live: boolean
-  thinking?: string
-  show: TranscriptShow
-  flash: boolean
-  locale: string
-  acts: EntryActs
-}) {
-  const { entry, acts } = props
-  const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
-  const fresh = useRef(flies(entry)).current
-  const typing = useRef(
-    entry.role === "assistant" && (typedFrom(said.text) ?? said.text.length) < said.text.length,
-  ).current
-  const images = [...new Set([...said.images, ...(entry.images ?? [])])]
-  const hasSaid = said.text !== "" || images.length > 0 || !!entry.files
-  const sent = entry.tools.filter((tool) => tool.reply && !props.failed.has(tool.callId))
-  const answered = entry.tools.filter(
-    (tool) =>
-      isAsk(tool.input, props.outputs.get(tool.callId), props.failed.has(tool.callId)) ||
-      (props.outputs.has(tool.callId) && wroteSoul(tool, props.failed.has(tool.callId))),
-  )
-  const steps = entry.tools.filter((tool) => !sent.includes(tool) && !answered.includes(tool))
-  const row = (tool: ToolLine, i: number) => {
-    const began = Date.parse(tool.at ?? entry.at)
-    const ended = Date.parse(props.ended.get(tool.callId) ?? "")
-    return (
-      <ToolRow
-        key={i}
-        tool={tool}
-        failed={props.failed.has(tool.callId)}
-        declined={props.declined.has(tool.callId)}
-        output={props.outputs.get(tool.callId)}
-        ran={ended >= began ? ended - began : undefined}
-        began={began}
-        running={props.live && !props.ended.has(tool.callId) && !props.outputs.has(tool.callId)}
-        show={props.show}
-        className={steps.length === 1 && hasSaid ? s.CHAT_ROW_AFTER_SAID : undefined}
-      />
-    )
-  }
-  const lines = steps.map(row)
-  const shots = [...new Set(entry.tools.flatMap((tool) => props.toolImages.get(tool.callId) ?? []))]
-  const bad = steps.filter((tool) => props.failed.has(tool.callId) && !props.declined.has(tool.callId)).length
-  const side = entry.via?.connector === "inbox" ? "assistant" : entry.via && !entry.via.owner ? "other" : entry.role
-  if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
-  if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
-  const lost = failedLine(entry)
-  if (lost) return lost
-  if (entry.interrupted || (entry.role === "user" && INTERRUPTED.test(entry.text)))
-    return (
-      <p className={s.CHAT_INTERRUPTED} data-index={entry.index} data-tp-part="interrupted">
-        {t("transcript.interrupted")}
-      </p>
-    )
-  return (
-    <article
-      className={s.chatTurnClass({ ...props, role: side })}
-      data-index={entry.index}
-      data-tp-part="entry"
-      data-role={entry.role}
-      data-lead={!hasSaid && (steps.length > 0 || sent.length === 0) ? "tool" : undefined}
-      onContextMenu={acts.menu && ((e) => acts.menu?.(e, entry))}
-    >
-      {props.thinking && <Thinking text={props.thinking} />}
-      {entry.role === "system" && (
-        <span className={s.chatWho(entry.role)} data-tp-part="entry-who">
-          {t("transcript.system")}
-        </span>
-      )}
-      {entry.via && <ViaLabel model={props.model} via={entry.via} at={entry.at} />}
-      {hasSaid && (
-        <div ref={fresh && side !== "assistant" ? flyFromComposer : undefined} className={s.chatSaidClass(side, fresh)}>
-          {said.text !== "" && (
-            <div data-tp-part="entry-text">
-              <ReplyMarkdown typing={typing} cards={entry.role === "assistant"} source={said.text} />
-            </div>
-          )}
-          {images.length > 0 && (
-            <div className={s.CHAT_IMAGES}>
-              {images.map((path) => (
-                <ImageRef key={path} model={props.model} path={path} />
-              ))}
-            </div>
-          )}
-          {entry.files && <FileThumbs paths={entry.files} />}
-        </div>
-      )}
-      {steps.length > 1 ? (
-        <ToolsFold
-          count={steps.length}
-          bad={bad}
-          open={props.show.open}
-          className={hasSaid ? s.CHAT_ROW_AFTER_SAID : s.CHAT_ROW_STEP}
-        >
-          {lines}
-        </ToolsFold>
-      ) : (
-        lines
-      )}
-      {answered.map((tool, i) => row(tool, steps.length + i))}
-      {sent.length > 0 && <SentReplies sent={sent} said={said.text} />}
-      {shots.length > 0 && (
-        <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
-          {shots.map((path) => (
-            <ImageRef key={path} model={props.model} path={path} />
-          ))}
-        </div>
-      )}
-      {(said.text !== "" || sent.length > 0) && entry.role !== "user" && (
-        <footer className={s.CHAT_FOOT} data-tp-part="entry-head">
-          <CopyButton
-            label={t("transcript.copy")}
-            title={`${t("transcript.copy")} · ${timeOf(entry.at)}`}
-            data-tp-part="entry-copy"
-            text={() => acts.text(entry)}
-          />
-          {acts.quote && (
-            <Button
-              variant="icon"
-              aria-label={t("chatbar.quote")}
-              title={t("chatbar.quote")}
-              data-tp-part="entry-quote"
-              onClick={() => acts.quote?.(entry)}
-            >
-              <Icon name="reply" />
-            </Button>
-          )}
-        </footer>
-      )}
-    </article>
-  )
-}, entryUnchanged)
-
 const PLAIN: TranscriptShow = {}
+const STILL: ReturnType<typeof useLiveChat> = {
+  live: false,
+  compacting: false,
+  from: null,
+  thread: null,
+  status: null,
+  onTool: false,
+  screen: null,
+  tails: new Map(),
+}
 const NEW_CHAT: TranscriptState = { kind: "ready", transcript: EMPTY, cursor: null, older: null }
 
 export function TranscriptView({
@@ -218,20 +70,25 @@ export function TranscriptView({
   tab?: string
 }) {
   const locale = useLocale()
-  const loader = useTranscript(model, task.id, active, isBot(task), tab)
+  const past = useStore(earlierChat)
+  const session = !tab && past?.taskId === task.id ? past.sessionId : undefined
+  const loader = useTranscript(model, task.id, active, isBot(task), tab, session)
   useChatPending(task.id, loader.state.kind === "loading")
   const loadedHere = useRef(loader.state.kind === "loading")
   if (loader.state.kind === "loading") loadedHere.current = true
   const arrived = loadedHere.current && loader.state.kind !== "loading"
   const { streaming } = loader
-  const state = loader.state.kind === "terminal" && isBot(task) ? NEW_CHAT : loader.state
+  const engineTab = useEngineTab(model, task.id)
+  const wentBack = useSelector(model.tabs, (tabs) =>
+    tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.rewinds?.length),
+  )
+  const state = loader.state.kind === "terminal" && (isBot(task) || wentBack) ? NEW_CHAT : loader.state
   const startedOver = "startedOver" in loader.state && loader.state.startedOver === true
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
   const pinned = useRef(true)
   const lastTop = useRef(0)
   const [away, setAway] = useState(false)
-  const engineTab = useEngineTab(model, task.id)
   const draft = engineTab ? draftKey(task.id, engineTab) : null
   const anchor = useRef<{ height: number; top: number; first?: number } | null>(null)
   const target = useStore(transcriptTarget)
@@ -257,6 +114,15 @@ export function TranscriptView({
   }, [show.thinking, ready, entries])
 
   const kind = task.rowStatus?.kind
+  const now = useLiveChat({
+    model,
+    task,
+    active: active && !session,
+    entries,
+    transcript: ready?.transcript ?? null,
+    refresh: loader.refresh,
+    tab,
+  })
   const {
     live,
     compacting,
@@ -265,15 +131,8 @@ export function TranscriptView({
     status: liveStatus,
     onTool,
     screen,
-  } = useLiveChat({
-    model,
-    task,
-    active,
-    entries,
-    transcript: ready?.transcript ?? null,
-    refresh: loader.refresh,
-    tab,
-  })
+    tails,
+  } = session ? STILL : now
   const settled = useMemo(
     () => (from === null ? entries : entries.filter((entry) => entry.index < from)),
     [entries, from],
@@ -300,6 +159,9 @@ export function TranscriptView({
     return () => clearInterval(timer)
   }, [active, live, refresh, streaming])
 
+  useLayoutEffect(() => {
+    if (!session) pinned.current = true
+  }, [session])
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the loaded messages change
   useLayoutEffect(() => {
     const el = thread.current
@@ -312,7 +174,7 @@ export function TranscriptView({
   }, [entries, screen])
 
   const place = useReadingPlace(
-    ready ? `${task.id}/${tab ?? engineTab ?? ""}` : null,
+    ready ? `${task.id}/${session ?? tab ?? engineTab ?? ""}` : null,
     thread,
     pinned,
     entries.at(-1)?.index ?? -1,
@@ -342,16 +204,15 @@ export function TranscriptView({
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `older` and `scrollTo` are fresh closures each render; the request and what has loaded are the cues
   useEffect(() => {
-    if (!target || target.taskId !== task.id || !ready || !active) return
-    const index = locateHit(entries, target.hit)
-    if (index !== null) {
-      setFlash(index)
-      scrollTo(index)
-      transcriptTarget.set(null)
-    } else if (ready.older && hitIsOlder(entries, target.hit)) {
-      void older()
-    } else transcriptTarget.set(null)
-  }, [target, ready, entries, active, task.id])
+    if (!target || target.taskId !== task.id || !active || state.kind === "loading" || state.kind === "error") return
+    const step = hitStep(target.hit, { entries, older: !!ready?.older, fresh: loader.isFresh() })
+    if (step === "older") return void older()
+    if (step === "refresh") return ready && !ready.cursor ? loader.reload() : void refresh()
+    transcriptTarget.set(null)
+    if (step === "missing") return toast(t("transcript.hitMissing"))
+    setFlash(step.show)
+    scrollTo(step.show)
+  }, [target, loader.state, entries, active, task.id])
 
   useEffect(() => {
     if (flash === null) return
@@ -360,7 +221,16 @@ export function TranscriptView({
   }, [flash])
 
   const day = isBot(task)
-  const acts = useEntryActs({ draft, remembers: day, failed, declined })
+  const ownTab = session ? undefined : (tab ?? engineTab)
+  const { rewind, rows: rewound } = useRewinds({
+    model,
+    taskId: task.id,
+    tabId: ownTab,
+    entries: settled,
+    refresh,
+  })
+  const { fork, points } = useForks({ model, taskId: task.id, tabId: rewind && ownTab, entries: settled, live })
+  const acts = useEntryActs({ draft, remembers: day, failed, declined, rewind, fork })
   const historyOutlivesScreenRepaints = useMemo(() => {
     const lastUser = settled.map((entry) => entry.role).lastIndexOf("user")
     return settled.map((entry, i) => (
@@ -368,6 +238,7 @@ export function TranscriptView({
         {day && dayBreak(settled[i - 1], entry) && <p className={s.CHAT_DAY}>{dayLabel(entry.at, locale)}</p>}
         <EntryView
           model={model}
+          taskId={task.id}
           entry={entry}
           failed={failed}
           declined={declined}
@@ -375,15 +246,37 @@ export function TranscriptView({
           toolImages={toolImages}
           ended={ended}
           live={live}
+          tail={tails.get(entry.index) ?? 0}
           thinking={thinking.get(entry.index)}
           show={show}
           flash={flash === entry.index}
           locale={locale}
           acts={acts}
+          forkAt={points.get(entry.index)}
         />
+        {rewound.get(entry.index)}
       </CardOpen.Provider>
     ))
-  }, [settled, model, failed, declined, outputs, toolImages, ended, live, thinking, show, flash, locale, acts, day])
+  }, [
+    settled,
+    model,
+    task.id,
+    failed,
+    declined,
+    outputs,
+    toolImages,
+    ended,
+    live,
+    tails,
+    thinking,
+    show,
+    flash,
+    locale,
+    acts,
+    points,
+    rewound,
+    day,
+  ])
 
   const early =
     state.kind === "loading" ? (
@@ -393,11 +286,13 @@ export function TranscriptView({
       </output>
     ) : state.kind === "error" ? (
       <div className="contents">
-        <p className={`${s.CHAT_NOTE} text-error`}>
-          {state.gone
-            ? t("transcript.gone", { error: state.message })
-            : t("transcript.error", { error: state.message })}
-        </p>
+        <div className={s.CHAT_NOTE}>
+          <ErrorLine>
+            {state.gone
+              ? t("transcript.gone", { error: state.message })
+              : t("transcript.error", { error: state.message })}
+          </ErrorLine>
+        </div>
         <p className={s.CHAT_NOTE}>
           <Button onClick={loader.reload}>{t("transcript.retry")}</Button>
         </p>
@@ -415,7 +310,15 @@ export function TranscriptView({
     place.note()
   }
   const latest = (away || place.unread) && (
-    <JumpToLatest label={t(place.unread ? "chatbar.newBelow" : "chatbar.latest")} onClick={toLatest} />
+    <div className={s.CHAT_JUMP}>
+      <JumpToLatest label={t(place.unread ? "chatbar.newBelow" : "chatbar.latest")} onClick={toLatest} />
+    </div>
+  )
+  const back = session && (
+    <div className={s.CHAT_EARLIER} data-tp-part="earlier-chat">
+      <span className="min-w-0 flex-1">{t("transcript.earlierShown")}</span>
+      <Button onClick={() => leaveEarlierChat()}>{t("transcript.earlierBack")}</Button>
+    </div>
   )
   const blank = entries.length === 0 && !screen
   const hello = blank && !live && startedOver
@@ -434,6 +337,7 @@ export function TranscriptView({
               ref={thread}
               className={`${footer ? s.CHAT_THREAD_WIDE : s.CHAT_THREAD} ${arrived ? s.CHAT_ARRIVED : ""} ${loader.paged ? s.CHAT_THREAD_END : ""}`}
               data-tp-part="transcript-thread"
+              data-quote-to={draft ?? undefined}
               {...threadScrollHandlers({
                 pinned,
                 lastTop,
@@ -459,6 +363,7 @@ export function TranscriptView({
                 ) : (
                   blank && <p className={s.CHAT_NOTE}>{t(live ? "transcript.started" : "transcript.empty")}</p>
                 )}
+                {rewound.get(BEFORE_ALL)}
                 {historyOutlivesScreenRepaints}
                 {liveThread}
               </div>
@@ -468,15 +373,16 @@ export function TranscriptView({
             <div ref={float} className={s.CHAT_FLOAT}>
               {!early && latest}
               {!early && liveStatus && (
-                <div ref={statusSlot} hidden={toolSeen} className={s.CHAT_FLOAT_STATUS}>
+                <div ref={statusSlot} data-tool-seen={toolSeen || undefined} className={s.CHAT_FLOAT_STATUS}>
                   {liveStatus}
                 </div>
               )}
-              {footer}
+              {back || footer}
             </div>
           ) : (
             <>
-              {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
+              {latest}
+              {back}
               {liveStatus && <div className={s.CHAT_BAR_STATUS}>{liveStatus}</div>}
             </>
           )}

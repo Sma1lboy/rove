@@ -1,3 +1,6 @@
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { PhoneFact, PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { ChannelMark } from "../inbox/channel-mark.tsx"
@@ -5,20 +8,18 @@ import { type BoundBot, EditButton, canBind, targetText } from "../inbox/inbox-c
 import { WebhookControls, type WebhookView, recentText } from "../inbox/inbox-webhook.tsx"
 import { dayClock, weekdayDayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import {
-  PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
   PhoneConnectorLink,
   PhoneConnectorRow,
   PhoneConnectorSection,
   PhoneConnectorStackRow,
-} from "../ui/connectors-phone.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { PhoneFact, PhoneGroup } from "../ui/phone.tsx"
-import { TOKEN_RECENT_ROW } from "../ui/settings.ts"
-import { CardFold } from "../ui/showcase.tsx"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
+} from "../ui/pages/connectors-phone.tsx"
+import { TOKEN_RECENT_ROW } from "../ui/pages/settings.ts"
+import { CardFold } from "../ui/pages/showcase.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -169,22 +170,20 @@ function PhoneTokenCard({
         </PhoneConnectorActionRow>
       </PhoneGroup>
       {reissue && (
-        <PhoneConfirmSheet
+        <ConfirmInline
           title={row.name}
           body={c("inboxReissueBody")}
-          confirmLabel={c("inboxReissue")}
-          cancelLabel={t("dialog.cancel")}
+          action={c("inboxReissue")}
           busy={busy}
           onConfirm={issue}
-          onClose={() => setReissue(false)}
+          onCancel={() => setReissue(false)}
         />
       )}
       {confirming && (
-        <PhoneConfirmSheet
+        <ConfirmInline
           title={row.name}
           body={c("inboxRevokeBody", { name: row.name })}
-          confirmLabel={c("inboxRevoke")}
-          cancelLabel={t("dialog.cancel")}
+          action={c("inboxRevoke")}
           busy={busy}
           onConfirm={() => {
             setBusy(true)
@@ -193,7 +192,7 @@ function PhoneTokenCard({
               setConfirming(false)
             })
           }}
-          onClose={() => setConfirming(false)}
+          onCancel={() => setConfirming(false)}
         />
       )}
     </>
@@ -285,17 +284,16 @@ export function InboxConnectorPhone(props: {
         </div>
       </PhoneConnectorSection>
       {confirmRotate && (
-        <PhoneConfirmSheet
+        <ConfirmInline
           title={c("inboxRotate")}
           body={c("inboxRotateBody")}
-          confirmLabel={c("inboxRotate")}
-          cancelLabel={t("dialog.cancel")}
+          action={c("inboxRotate")}
           busy={props.busy}
           onConfirm={() => {
             props.onRotate()
             setConfirmRotate(false)
           }}
-          onClose={() => setConfirmRotate(false)}
+          onCancel={() => setConfirmRotate(false)}
         />
       )}
     </>

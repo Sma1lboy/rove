@@ -6,7 +6,7 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   [
     "_acp-bridge",
     async (args) => {
-      const { runAcpBridgeSubcommand } = await import("@sma1lboy/rove-core/engine/acp-local/bridge-runner.ts")
+      const { runAcpBridgeSubcommand } = await import("@sma1lboy/rove-core/engine/adapters/acp-local/bridge-runner.ts")
       await runAcpBridgeSubcommand(args)
     },
   ],
@@ -43,11 +43,12 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   ],
   [
     "_trust-claude-worktree",
-    async (paths) => {
+    async (args) => {
       const { trustClaudeWorktree } = await import("../engine/claude-code-local/trust.ts")
-      for (const path of paths) {
+      const exact = args[0] === "--exact"
+      for (const path of exact ? args.slice(1) : args) {
         try {
-          trustClaudeWorktree(path)
+          trustClaudeWorktree(path, undefined, { exact })
         } catch {}
       }
     },
@@ -218,7 +219,7 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     async (args) => {
       const [{ runHookSubcommand }, { isEngineActivityKind }] = await Promise.all([
         import("@sma1lboy/rove-api/cli/hook-cmd.ts"),
-        import("@sma1lboy/rove-core/engine/hook-events.ts"),
+        import("@sma1lboy/rove-core/engine/hooks/hook-events.ts"),
       ])
       const reportsActivity = args[0] !== undefined && isEngineActivityKind(args[0])
       if (reportsActivity) setTimeout(() => process.exit(0), ACTIVITY_HOOK_DEADLINE_MS)

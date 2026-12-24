@@ -1,15 +1,15 @@
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-inbox"
+import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/inbox/handlers-inbox.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import {
   RelayInboxStore,
   defaultInboxPath,
   encryptEnvelope,
   newInboxAddress,
-} from "@sma1lboy/rove-daemon/daemon/relay-inbox"
+} from "@sma1lboy/rove-daemon/daemon/stores/inbox/relay-inbox.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { automation, fakeDeps, link, tempStore } from "./automation-runner-fixtures.ts"
 
@@ -47,6 +47,7 @@ async function inbox(
     orch,
     automations: store,
     selfLink: link,
+    daemon: {},
   } as never
   const added = (await handler("inbox.tokenAdd").handle(
     { name: "grokbot", ...("to" in token ? {} : { to: `routine:${routine.id}` }), ...token },

@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { isDiskFull, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { isDiskFull, userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { detectWorktreeOpener, openWorktree } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
 
@@ -48,6 +48,10 @@ export function openTaskWorktreeFor(
 ): void {
   const task = opts.tasks.find((row) => row.id === id)
   if (task?.connector === "bot") return
+  if (task?.origin && task.origin.machineId !== "local") {
+    opts.notifyError(t("tasks.machine.onlyThere", { host: task.origin.hostLabel }))
+    return
+  }
   void requestTaskWorktreeOpen(id, {
     taskPath: task?.worktreePath,
     ensureWorktree: opts.ensureWorktree,

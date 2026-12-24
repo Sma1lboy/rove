@@ -1,12 +1,12 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { REPO_HAS_NO_COMMITS_CODE, REPO_HAS_NO_COMMITS_HINT } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import {
   type ApiEnvelope,
   type ApiErrorBody,
   type ApiParams,
   ROVE_API_VERSION,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { REPEAT_SEP, VerbArgs } from "../verbs/flags.ts"
 import {
   type ApiCaller,
@@ -19,6 +19,7 @@ import {
   requireVerbInstalled,
   splitDaemonCode,
 } from "../verbs/types.ts"
+import { refuseCommands, refuseSentFilesOutside } from "./file-limit.ts"
 import { lazyApiRuntime } from "./runtime-lazy.ts"
 
 export type VerbInput = { readonly argv: readonly string[] } | { readonly params: ApiParams }
@@ -27,6 +28,9 @@ export interface VerbDeps {
   readonly client: DaemonRpc | null
   readonly runtime?: ApiRuntime
   readonly caller?: ApiCaller
+  readonly once?: string
+  readonly signal?: AbortSignal
+  readonly progress?: (batch: unknown) => void | Promise<void>
 }
 
 export const DAEMON_UNREACHABLE_MESSAGE =
@@ -124,12 +128,18 @@ export async function callVerb(verb: VerbSpec, flags: Flags, deps: VerbDeps): Pr
   requireVerbInstalled(verb)
   const caller = deps.caller ?? cliCaller()
   try {
-    return await verb.handler({
+    const ctx = {
       args: new VerbArgs(verb, flags, caller),
       caller,
       client: deps.client,
       runtime: deps.runtime ?? lazyApiRuntime,
-    })
+      ...(deps.once ? { once: deps.once } : {}),
+      ...(deps.signal ? { signal: deps.signal } : {}),
+      ...(deps.progress ? { progress: deps.progress } : {}),
+    }
+    refuseCommands(ctx, verb)
+    await refuseSentFilesOutside(ctx)
+    return await verb.handler(ctx)
   } catch (err) {
     throw toApiError(err)
   }

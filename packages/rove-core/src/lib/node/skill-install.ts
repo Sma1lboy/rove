@@ -2,11 +2,12 @@ import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { engineEntry, identifiableEngineIds } from "../../engine/core/registry.ts"
+import { stateDirIsDefault } from "../../engine/core/vendor-home.ts"
 import { bundledSkillDir, copyBundledSkill, copySkillTree } from "./skill-copy.ts"
 
 export { bundledSkillDir, copyBundledSkill }
 
-export const ROVE_SKILL_VERSION = 199
+export const ROVE_SKILL_VERSION = 227
 
 const SKILL_NAME = "rove"
 
@@ -94,6 +95,7 @@ export function installSkill(
 }
 
 export function refreshOutdatedSkills(source: string | null = bundledSkillDir()): SkillInstallResult[] {
+  if (!stateDirIsDefault()) return []
   const outdated = skillOverview().outdated
   if (outdated.length === 0 || !source) return []
   return installSkill(outdated, source)

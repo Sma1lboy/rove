@@ -8,11 +8,14 @@ Object.defineProperty(globalThis, "localStorage", {
 const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
 
+const hadSession = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage")
 const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 afterEach(() => {
   mock.restore()
   if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
   else Reflect.deleteProperty(globalThis, "window")
+  if (hadSession) Object.defineProperty(globalThis, "sessionStorage", hadSession)
+  else Reflect.deleteProperty(globalThis, "sessionStorage")
 })
 const flush = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -20,6 +23,7 @@ const flush = async () => {
 
 function modelHarness() {
   const timers: Array<() => void> = []
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, writable: true, value: undefined })
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     writable: true,
@@ -110,6 +114,25 @@ test("archiving a row alone leaves its children listed, one level up", async () 
   expect(edited.archived?.map((task) => task.id)).toEqual(["A"])
 })
 
+test("undoing an archive lists only the rows it took, not a child archived earlier", async () => {
+  const { archiveEdit } = await import("../src/lib/optimistic.ts")
+  const archived = [{ id: "A" }, { id: "B", parentTaskId: "A" }, { id: "old", parentTaskId: "A" }]
+  const edited = archiveEdit("A", false, false, ["A", "B"])({ tasks: [], archived, attention: [] } as never)
+  expect(edited.tasks.map((task) => task.id)).toEqual(["A", "B"])
+  expect(edited.archived?.map((task) => task.id)).toEqual(["old"])
+})
+
+test("undoing an archive that kept the children puts them back under their parent", async () => {
+  const { archiveEdit } = await import("../src/lib/optimistic.ts")
+  const payload = { tasks: [{ id: "B" }, { id: "C" }], archived: [{ id: "A" }], attention: [] } as never
+  const edited = archiveEdit("A", false, false, ["A"], ["B"])(payload)
+  expect(edited.tasks.map((task) => [task.id, task.parentTaskId])).toEqual([
+    ["B", "A"],
+    ["C", undefined],
+    ["A", undefined],
+  ])
+})
+
 test("a closed tab leaves the strip on the click, and comes back if the close was refused", async () => {
   const { model, calls, timers } = modelHarness()
   calls[0].resolve({ tasks: [{ id: "A" }], attention: [] })
@@ -134,7 +157,7 @@ test("a closed tab leaves the strip on the click, and comes back if the close wa
 
 test("a patch changes the rows it names; one that starts from another revision asks for the list again", async () => {
   const { model, calls, push } = modelHarness()
-  expect(calls[0].args).toEqual({ patches: true })
+  expect(calls[0].args).toEqual({ patches: true, archived: "later", builtinMods: true })
   calls[0].resolve({
     rev: 4,
     tasks: [
@@ -158,6 +181,66 @@ test("a patch changes the rows it names; one that starts from another revision a
   again[1].resolve({ rev: 7, tasks: [{ id: "B", title: "renamed" }], attention: [] })
   await flush()
   expect(model.tasks.get()?.tasks.map((task) => task.id)).toEqual(["B"])
+})
+
+test("a rename confirmed while the list is on its way does not show the old title when that list lands", async () => {
+  const { model, calls, push } = modelHarness()
+  const list = (rev: number, title: string) => ({ rev, tasks: [{ id: "A", title }], attention: [] })
+  calls[0].resolve(list(1, "old"))
+  await flush()
+  const titles: (string | undefined)[] = []
+  model.tasks.subscribe(() => titles.push(model.tasks.get()?.tasks[0]?.title))
+
+  push("tasks.patch", { from: 3, rev: 4 })
+  const renamed = model.act("task.rename", { taskId: "A", title: "new" })
+  calls.find((call) => call.op === "task.rename")?.resolve({})
+  await renamed
+  calls
+    .filter((call) => call.op === "tasks.subscribe")
+    .at(-1)
+    ?.resolve(list(4, "old"))
+  await flush()
+  push("tasks", list(5, "new"))
+  expect(new Set(titles)).toEqual(new Set(["new"]))
+  push("tasks", list(6, "renamed elsewhere"))
+  expect(titles.at(-1)).toBe("renamed elsewhere")
+})
+
+test("archived rows arrive after the live ones, survive a patch that lands in between, and are not read again on reconnect", async () => {
+  const { model, calls, push } = modelHarness()
+  const reads = () => calls.filter((call) => call.op === "tasks.archived")
+  calls[0].resolve({ rev: 1, archivedKey: "k1", tasks: [{ id: "L" }], attention: [] })
+  await flush()
+  expect(model.tasks.get()?.tasks.map((task) => task.id)).toEqual(["L"])
+  expect(reads()).toHaveLength(1)
+
+  const archived = { upsert: [{ id: "B" }], remove: [], order: ["A", "B"] }
+  push("tasks.patch", { from: 1, rev: 2, archived, archivedKey: "k2" })
+  reads()[0]?.resolve({ archivedKey: "k1", archived: [{ id: "A" }] })
+  await flush()
+  expect(reads()).toHaveLength(2)
+  reads()[1]?.resolve({ archivedKey: "k2", archived: [{ id: "A" }, { id: "B" }] })
+  await flush()
+  expect(model.tasks.get()?.archived?.map((task) => task.id)).toEqual(["A", "B"])
+
+  push("tasks.patch", { from: 99, rev: 100 })
+  calls
+    .filter((call) => call.op === "tasks.subscribe")[1]
+    ?.resolve({ rev: 100, archivedKey: "k2", tasks: [{ id: "L" }], attention: [] })
+  await flush()
+  expect(model.tasks.get()?.archived?.map((task) => task.id)).toEqual(["A", "B"])
+  expect(reads()).toHaveLength(2)
+})
+
+test("an open archived session is not drawn as missing while its row is on the way", async () => {
+  const { model, calls } = modelHarness()
+  model.selection.set({ taskId: "A", tabId: null })
+  calls[0].resolve({ rev: 1, archivedKey: "k1", tasks: [{ id: "L" }], attention: [] })
+  await flush()
+  expect(model.tasks.get()).toBeNull()
+  calls.find((call) => call.op === "tasks.archived")?.resolve({ archivedKey: "k1", archived: [{ id: "A" }] })
+  await flush()
+  expect(model.tasks.get()?.archived?.map((task) => task.id)).toEqual(["A"])
 })
 
 test("archiving or deleting a project's first row keeps the project in place before the daemon answers", async () => {
@@ -197,5 +280,24 @@ test("isOpen treats pendingSelect and markOpening tasks as open when tasks notif
   push("tasks", { rev: 2, tasks: [{ id: "old" }, { id: "new-1" }], attention: [] })
   off()
   expect(openDuringTasksPush).toBe(true)
+  model.setTaskShown(false)
+  expect(model.isOpen("new-1")).toBe(false)
+  model.setTaskShown(true)
+  Object.defineProperty(globalThis, "document", { configurable: true, value: { visibilityState: "hidden" } })
+  try {
+    expect(model.isOpen("new-1")).toBe(false)
+  } finally {
+    Reflect.deleteProperty(globalThis, "document")
+  }
   expect(model.selection.get().taskId).toBe("new-1")
+})
+
+test("a tapped notification opens a session on another computer that is already listed", async () => {
+  const { model, calls } = modelHarness()
+  calls[0].resolve({ rev: 1, tasks: [{ id: "far-1", machine: { id: "mac", label: "mac" } }], attention: [] })
+  await flush()
+  model.selectWhenListed("far-1")
+  expect(model.selection.get().taskId).toBe("far-1")
+  model.select("other")
+  expect(model.isOpen("far-1")).toBe(false)
 })

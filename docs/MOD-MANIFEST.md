@@ -20,7 +20,7 @@ command = ["npm", "install"]
 command = ["node", "restore.js"]
 timeout_ms = 30000                        # 100..600000
 
-[[shutdown]]                              # at daemon stop; default timeout 3s
+[[shutdown]]                              # at daemon stop; at most 3s, a larger timeout_ms is cut to 3s
 command = ["node", "flush.js"]
 
 [[actions]]                               # rove mod action invoke you.example.greet [args…]
@@ -47,6 +47,13 @@ action = "kanban.open"                    # optional chord claim
 
 [process]                                     # long-lived TUI + web UI process
 command = ["bun", "mod.ts"]
+
+[[spaces]]                                # a web page with its own data, see Spaces
+id = "board"
+title = "Release board"
+icon = "rocket"                           # a Rove icon name
+dir = "web"                               # holds index.html
+sessions = "own"                          # own (default) | repo:<absolute path> | all
 
 [[settings]]                              # rendered in Settings → Mods, saved to .env
 key = "YOU_EXAMPLE_MODE"
@@ -96,7 +103,7 @@ Every mod command receives these variables (config `.env`, state dir, and `log.j
 
 | Variable | Meaning |
 |---|---|
-| `ROVE_BIN_PATH` | Rove binary to exec for callbacks |
+| `ROVE_BIN_PATH` | Rove to exec for callbacks. On Windows it can be a `.js` file: run it with your own runtime (`process.execPath`), or use the SDK, which does |
 | `ROVE_SOCKET_PATH` | Daemon unix socket for raw JSON requests |
 | `ROVE_HOME_DIR` | Non-default Rove home (pass through to child calls) |
 | `ROVE_MOD_ID`, `ROVE_MOD_ROOT` | Mod id and install directory (read-only) |

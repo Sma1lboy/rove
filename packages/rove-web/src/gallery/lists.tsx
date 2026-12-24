@@ -1,25 +1,27 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { PickerMenu, type PickerRow, QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { type Option, OptionRow } from "@sma1lboy/rove-ui/option-list.tsx"
+import { PhoneGroup, PhoneListRow } from "@sma1lboy/rove-ui/phone.tsx"
+import { SETTINGS_GROUP_LABEL } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Group, IntRow, ReadOnlyRow, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
+import { SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { useState } from "react"
 import type { RowStatus, TaskRow } from "rove-bridge/protocol"
-import { Button } from "../ui/button.tsx"
-import { PickerMenu, type PickerRow, QueueRows } from "../ui/chat-composer.tsx"
-import { Chip } from "../ui/chip.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { LaunchRailRow } from "../ui/launch-row.tsx"
-import { MC_GROUP } from "../ui/machines.ts"
-import { type Option, OptionRow } from "../ui/option-row.tsx"
-import { PG_GROW, PG_LIST, PG_ROW_LINE, PG_ROW_SUB, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/page.ts"
-import { PhoneGroup, PhoneListRow } from "../ui/phone.tsx"
-import { RailNavRow } from "../ui/rail-nav.tsx"
-import { projectHead } from "../ui/rail.ts"
-import { CHIPS, ROW_TITLE_RAIL, rowClass } from "../ui/row.ts"
-import { SEARCH_HEAD } from "../ui/search.ts"
-import { SessionPill } from "../ui/session-pill.tsx"
-import { Choice, Group, IntRow, ReadOnlyRow, Row, TextRow, Toggle } from "../ui/settings-rows.tsx"
-import { SETTINGS_GROUP_LABEL } from "../ui/settings.ts"
-import { SheetRow } from "../ui/sheet.tsx"
-import { Example, ExampleBoard, ExampleLine, PickGroup, PickRow, SampleChat, Showcase } from "../ui/showcase.tsx"
-import { StatusDots } from "../ui/status-dots.tsx"
-import { SwipeRow } from "../ui/swipe-row.tsx"
+import { LaunchRailRow } from "../ui/chat/launch-row.tsx"
+import { SessionPill } from "../ui/chat/session-pill.tsx"
+import { Chip } from "../ui/controls/chip.tsx"
+import { Choice, TextRow } from "../ui/controls/settings-rows.tsx"
+import { MC_GROUP } from "../ui/pages/machines.ts"
+import { Example, ExampleBoard, ExampleLine, PickGroup, PickRow, SampleChat, Showcase } from "../ui/pages/showcase.tsx"
+import { RailNavRow } from "../ui/rail/rail-nav.tsx"
+import { projectHead } from "../ui/rail/rail.ts"
+import { CHIPS, ROW_TITLE_RAIL, rowClass } from "../ui/rail/row.ts"
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+import { PG_GROW, PG_LIST, PG_ROW_LINE, PG_ROW_SUB, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
+import { SEARCH_HEAD } from "../ui/shell/search.ts"
+import { StatusDots } from "../ui/status/status-dots.tsx"
 import { Tile } from "./tile.tsx"
 
 const SHOWN = {
@@ -44,7 +46,7 @@ type Shown = keyof typeof SHOWN
 function ShowcaseTile() {
   const [at, setAt] = useState<Shown>("chat")
   return (
-    <Tile name="Showcase · PickRow · Example · CardFold · ExampleBoard" from="ui/showcase.tsx" wide>
+    <Tile name="Showcase · PickRow · Example · CardFold · ExampleBoard" from="ui/pages/showcase.tsx" wide>
       <div className="w-full">
         <Showcase
           shown={at}
@@ -140,7 +142,7 @@ function Sidebar() {
   const [opened, setOpened] = useState("")
   return (
     <>
-      <Tile name="rowClass (session rows)" from="ui/row.ts, ui/status-dots.tsx">
+      <Tile name="rowClass (session rows)" from="ui/rail/row.ts, ui/status/status-dots.tsx">
         <div className="flex w-full flex-col">
           <div className={projectHead({ moving: false, dragging: false, grab: false })}>payments-api</div>
           {SESSIONS.map((row) => (
@@ -162,7 +164,7 @@ function Sidebar() {
           ))}
         </div>
       </Tile>
-      <Tile name="RailNavRow · LaunchRailRow" from="ui/rail-nav.tsx, ui/launch-row.tsx">
+      <Tile name="RailNavRow · LaunchRailRow" from="ui/rail/rail-nav.tsx, ui/chat/launch-row.tsx">
         <div className="flex w-full flex-col">
           {NAV.map((row) => (
             <RailNavRow key={row.id} icon={row.icon} active={nav === row.id} onSelect={() => setNav(row.id)}>
@@ -190,7 +192,7 @@ function Sidebar() {
           ))}
         </div>
       </Tile>
-      <Tile name="SessionPill" from="ui/session-pill.tsx">
+      <Tile name="SessionPill" from="ui/chat/session-pill.tsx">
         <SessionPill task={TASK} onOpen={setOpened} />
         <SessionPill task={TASK} onOpen={setOpened} current />
         <span className="text-body">
@@ -215,7 +217,7 @@ function Menus() {
   ])
   return (
     <>
-      <Tile name="OptionRow" from="ui/option-row.tsx">
+      <Tile name="OptionRow" from="packages/rove-ui/src/option-list.tsx">
         <div className="flex w-full gap-4">
           <div className="flex min-w-0 flex-1 flex-col" role="menu">
             {ENGINES.map((option, i) => (
@@ -248,7 +250,7 @@ function Menus() {
           </div>
         </div>
       </Tile>
-      <Tile name="PickerMenu" from="ui/chat-composer.tsx">
+      <Tile name="PickerMenu" from="packages/rove-ui/src/chat-composer.tsx">
         <div className="relative mt-44 w-full">
           <PickerMenu
             rows={PICKER}
@@ -260,7 +262,7 @@ function Menus() {
         </div>
         <span className="font-mono text-meta text-subtle">{picked && `picked: ${picked}`}</span>
       </Tile>
-      <Tile name="QueueRows" from="ui/chat-composer.tsx" wide>
+      <Tile name="QueueRows" from="packages/rove-ui/src/chat-composer.tsx" wide>
         <div className="w-full">
           <QueueRows
             items={queue}
@@ -288,7 +290,11 @@ function Pages() {
   const [did, setDid] = useState("")
   return (
     <>
-      <Tile name="Group · Row · Toggle · Choice · TextRow · IntRow · ReadOnlyRow" from="ui/settings-rows.tsx" wide>
+      <Tile
+        name="Group · Row · Toggle · Choice · TextRow · IntRow · ReadOnlyRow"
+        from="ui/controls/settings-rows.tsx"
+        wide
+      >
         <div className="w-full">
           <Group title="Updates" hint="How this computer hears about new versions.">
             <Choice
@@ -323,7 +329,7 @@ function Pages() {
         </div>
       </Tile>
       <ShowcaseTile />
-      <Tile name="pgRowClass (title + when, second line)" from="ui/page.ts">
+      <Tile name="pgRowClass (title + when, second line)" from="ui/shell/page.ts">
         <div className={`${PG_LIST} w-full`}>
           {ISSUES.map((issue, i) => (
             <Button
@@ -345,7 +351,21 @@ function Pages() {
           ))}
         </div>
       </Tile>
-      <Tile name="Group labels" from="ui/settings.ts, ui/rail.ts, ui/search.ts, ui/machines.ts">
+      <Tile name="Page (title, note, tools, primary) · PageEmpty" from="ui/shell/page-frame.tsx" wide>
+        <div className="flex h-72 w-full">
+          <Page
+            title="Routines"
+            note="1 of 4 needs you"
+            tools={<Button size="lg">storefront</Button>}
+            primary={{ label: "New routine", onClick: () => setDid("new routine") }}
+          >
+            <PageEmpty action={{ label: "New routine", onClick: () => setDid("new routine") }}>
+              No routines scheduled.
+            </PageEmpty>
+          </Page>
+        </div>
+      </Tile>
+      <Tile name="Group labels" from="ui/pages/settings.ts, ui/rail/rail.ts, ui/shell/search.ts, ui/pages/machines.ts">
         <div className="flex w-full flex-col gap-1">
           <span className={SETTINGS_GROUP_LABEL}>SETTINGS_GROUP_LABEL</span>
           <span className={projectHead({ moving: false, dragging: false, grab: false })}>projectHead</span>
@@ -361,7 +381,7 @@ function Phone() {
   const [did, setDid] = useState("")
   return (
     <>
-      <Tile name="PhoneGroup · PhoneListRow" from="ui/phone.tsx">
+      <Tile name="PhoneGroup · PhoneListRow" from="ui/phone/phone.tsx">
         <div className="w-full">
           <PhoneGroup label="Sessions">
             {SESSIONS.slice(0, 3).map((row) => (
@@ -376,7 +396,7 @@ function Phone() {
           </PhoneGroup>
         </div>
       </Tile>
-      <Tile name="SheetRow" from="ui/sheet.tsx">
+      <Tile name="SheetRow" from="packages/rove-ui/src/sheet.tsx">
         <div className="flex w-full flex-col">
           <SheetRow onClick={() => setDid("rename")}>Rename</SheetRow>
           <SheetRow tone="muted" onClick={() => setDid("archive")}>
@@ -390,7 +410,7 @@ function Phone() {
           </SheetRow>
         </div>
       </Tile>
-      <Tile name="SwipeRow (drag sideways)" from="ui/swipe-row.tsx" wide>
+      <Tile name="SwipeRow (drag sideways)" from="packages/rove-ui/src/swipe-row.tsx" wide>
         <div className="w-full">
           <SwipeRow
             ground="surface"

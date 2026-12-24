@@ -4047,6 +4047,20 @@
   },
   "task.tabs": {
     "$by": "taskId",
+    "T-OLD": {
+      "tabs": [
+        {
+          "id": "tab-1",
+          "kind": "engine",
+          "title": "claude",
+          "engineName": "Claude",
+          "alive": false,
+          "engineAlive": false,
+          "conversation": null,
+          "status": { "kind": "idle", "since": 0, "alive": false, "restored": false, "tracked": false }
+        }
+      ]
+    },
     "T-NIGHTLY": {
       "tabs": [
         {
@@ -4055,11 +4069,21 @@
           "title": "claude",
           "engineName": "Claude",
           "alive": true,
-          "engineAlive": true,
+          "engineAlive": false,
+          "exit": {
+            "code": 1,
+            "signal": null,
+            "failure": {
+              "cause": "signIn",
+              "engine": "Claude",
+              "fix": "claude auth login"
+            }
+          },
           "conversation": null,
           "status": {
             "kind": "idle",
             "state": "idle",
+            "reason": "dead",
             "since": {
               "$ago_min": 600,
               "$as": "ms"
@@ -4258,6 +4282,7 @@
       ]
     }
   },
+  "sessions.searchElsewhere": { "matches": [], "skipped": [], "truncated": false, "notSearched": [] },
   "tasks.subscribe": {
     "tasks": [
       {
@@ -4636,6 +4661,7 @@
           "tab-1": {
             "kind": "idle",
             "state": "idle",
+            "reason": "dead",
             "since": {
               "$ago_min": 600,
               "$as": "ms"
@@ -4698,6 +4724,27 @@
         "at": {
           "$ago_min": 22,
           "$as": "ms"
+        }
+      },
+      {
+        "taskId": "T-IDLE",
+        "tabId": "tab-1",
+        "state": "restored",
+        "unread": true,
+        "at": {
+          "$ago_min": 30,
+          "$as": "ms"
+        },
+        "interrupted": {
+          "reason": "restart",
+          "startedAt": {
+            "$ago_min": 45,
+            "$as": "ms"
+          },
+          "stoppedAt": {
+            "$ago_min": 35,
+            "$as": "ms"
+          }
         }
       },
       {
@@ -5076,57 +5123,6 @@
         ]
       }
     ]
-  },
-  "autoRouting.get": {
-    "configured": true,
-    "tiers": [
-      {
-        "tier": "swift",
-        "engine": "claude",
-        "engineName": "Claude",
-        "model": "sonnet",
-        "effort": "low",
-        "block": null
-      },
-      {
-        "tier": "standard",
-        "engine": "claude",
-        "engineName": "Claude",
-        "model": "opus",
-        "effort": "medium",
-        "block": null
-      },
-      {
-        "tier": "deep",
-        "engine": "codex",
-        "engineName": "Codex",
-        "model": null,
-        "effort": "high",
-        "block": null
-      }
-    ],
-    "engines": [
-      {
-        "id": "claude",
-        "name": "Claude",
-        "effortLevels": ["low", "medium", "high"],
-        "takesModel": true
-      },
-      {
-        "id": "codex",
-        "name": "Codex",
-        "effortLevels": ["low", "medium", "high"],
-        "takesModel": true
-      }
-    ],
-    "classifier": {
-      "mode": "jev",
-      "endpointHost": "api.example.com",
-      "canCustom": true,
-      "threshold": 0.6,
-      "keyConfigured": true,
-      "keySource": "file"
-    }
   },
   "inbox.status": {
     "address": {

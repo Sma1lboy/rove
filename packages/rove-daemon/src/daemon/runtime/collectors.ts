@@ -1,5 +1,6 @@
 import { programStatusActivity } from "../activity/program-status-activity"
 import { watchProgramStatus } from "../activity/program-status-watch"
+import { sessionClosed } from "../pty/pty-exit-watch"
 
 import type { DaemonRpcClient } from "../../client/rpc.ts"
 import { createActivityObserverIo, evictPtySession } from "../activity/activity-observer-io.ts"
@@ -20,19 +21,21 @@ import {
 import { DEFAULT_AUTOMATION_TICK_MS, startAutomationRunner } from "../automations/automation-runner.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
 import type { ChannelName } from "../contracts/channels.ts"
-import type { DaemonOrchestrator, UpdateInfo, VendorId } from "../contracts/contracts.ts"
+import type { DaemonOrchestrator, UpdateInfo } from "../contracts/contracts.ts"
+import { startDocWatch } from "../docs/doc-watch.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { DEFAULT_AUTO_FIX_TICK_MS, needsPrPoll, startAutoFixRunner } from "../pr/auto-fix-ci.ts"
 import { makePrRefreshReader } from "../pr/pr-refresh-setting.ts"
 import { DEFAULT_PR_STATUS_POLL_MS, type PrSettledListener, startPrStatusPoller } from "../pr/pr-status-collector.ts"
 import type { PtyOwnerResolver } from "../pty/pty-exit-watch.ts"
 import { DEFAULT_AUTO_TITLE_POLL_MS, pinnedConversation, startAutoTitlePoller } from "../quota/auto-title-poller.ts"
-import { evictIdleEngines } from "../quota/engine-idle-evict.ts"
+import { evictIdleEngines, tabResumes } from "../quota/engine-idle-evict.ts"
 import { idleEvictConfig } from "../quota/engine-lifecycle-config.ts"
 import { syncEngineTitle } from "../quota/engine-title-sync.ts"
 import { DEFAULT_QUOTA_RESUME_TICK_MS, startQuotaResumeRunner } from "../quota/quota-resume.ts"
 import { type QuotaUsageCache, startQuotaUsagePoller } from "../quota/quota-usage-cache.ts"
 import { DEFAULT_SCHEDULED_START_TICK_MS, startScheduledStartRunner } from "../quota/scheduled-start.ts"
+import { failureReporter } from "../quota/turn-failure-report.ts"
 import { type DeliveryDeps, sweepStalledDeliveries } from "../stores/delivery-ops.ts"
 import type { SharedTabs } from "../stores/tabs-ops.ts"
 import { resolvePtyOwner } from "../worktree/cwd-task.ts"
@@ -72,8 +75,12 @@ export interface DaemonCollectorOptions {
   readonly automationTickMs?: number
   readonly githubPollMs?: number
   readonly lowDiskTickMs?: number
+  readonly docsTickMs?: number
   readonly ownerOf?: PtyOwnerResolver
+  readonly turns?: import("../activity/open-turns.ts").OpenTurns
   readonly onLiveEngine?: (taskId: string, tabId: string, vendor: string | null) => void
+  readonly onPromptClosed?: (taskId: string, tabId: string, at: number) => void
+  readonly onLooked?: import("../activity/activity-observer.ts").ActivityObserverIo["onLooked"]
   readonly onPrSettled?: PrSettledListener
   readonly tabsOf?: (taskId: string) => SharedTabs | null
 }
@@ -89,6 +96,7 @@ export interface AutomationCollectorDeps {
   readonly dispatches?: import("../automations/automation-runner.ts").RunnerDeps["dispatches"]
   readonly pendingStarts?: import("../stores/pending-starts-store.ts").PendingStartsStore
   readonly socketPath?: string
+  readonly stopping?: AbortSignal
 }
 
 export function createProtocolUpgradeReporter(
@@ -154,7 +162,7 @@ function gateMachineHub(
 
 type CollectorInbox = Pick<
   import("../stores/attention-inbox").AttentionInboxStore,
-  "record" | "deleteEpisode" | "claimStatus"
+  "record" | "deleteEpisode" | "claimStatus" | "takenBeforeBoot" | "settledBeforeBoot" | "held"
 >
 
 function startActivityCollectors(
@@ -169,11 +177,17 @@ function startActivityCollectors(
 ): Array<() => void | Promise<void>> {
   const receiveStatus = activity
     ? programStatusActivity(activity, (id) => !!orch.getTask(id), inbox, automations?.deliveryDeps, ownerOf, {
+        turns: options.turns,
         turnOver: runtime.programStatusTurnOver?.bind(runtime),
+        promptClosed: options.onPromptClosed,
+        reportFailure: automations && failureReporter(orch, runtime, automations.link, activity, options.tabsOf),
       })
     : undefined
   const stopStatusWatch = receiveStatus
-    ? watchProgramStatus(receiveStatus, { homeDir: options.homeDir })
+    ? watchProgramStatus(receiveStatus, {
+        homeDir: options.homeDir,
+        onClosed: activity && sessionClosed(activity, ownerOf, options.turns),
+      })
     : async () => {}
   const upgradeProtocol = createProtocolUpgradeReporter(orch, runtime)
   const { tabsOf } = options
@@ -192,7 +206,17 @@ function startActivityCollectors(
     ? startActivityObserver(
         activity,
         {
-          ...createActivityObserverIo(options.homeDir, runtime, activity, ownerOf),
+          ...createActivityObserverIo(
+            options.homeDir,
+            runtime,
+            {
+              recordEngineDeath: (taskId, tabId, exit, at) => {
+                if (!inbox?.settledBeforeBoot(taskId, tabId, at)) activity.recordEngineDeath(taskId, tabId, exit, at)
+              },
+            },
+            ownerOf,
+            options.turns,
+          ),
           onEngineEvidence: (taskId, tabId, evidence) => {
             options.onLiveEngine?.(taskId, tabId, evidence.walkVendor)
             const titled = engineTitle?.(taskId, tabId, evidence.title)
@@ -200,6 +224,12 @@ function startActivityCollectors(
             return titled ? Promise.all([titled, upgraded]).then(() => undefined) : upgraded
           },
           onProgramStatusEvent: receiveStatus,
+          onLooked: options.onLooked,
+          onScreenAsks: async (taskId, tabId, blocked, since) => {
+            if (!automations) return
+            const link = typeof automations.link === "function" ? automations.link() : automations.link
+            await link.request("engine.reportEvent", { source: "screen", taskId, tabId, blocked, since })
+          },
           onLiveEngines: (engines, now) =>
             evictIdleEngines(engines, now, {
               config: () => idleEvictConfig(defaultUiPrefsStatePath(options.homeDir)),
@@ -211,9 +241,7 @@ function startActivityCollectors(
                 isPinned: (taskId) => orch.getTask(taskId)?.pinned === true,
                 canResume: (taskId, tabId) => {
                   const tab = tabsOf?.(taskId)?.tabs.find((t) => t.id === tabId)
-                  if (tab?.kind !== "engine" || tab.spawned !== true || typeof tab.sessionId !== "string") return false
-                  const vendor = typeof tab.vendor === "string" ? tab.vendor : orch.getTask(taskId)?.vendor
-                  return runtime.canResumeEngine?.(vendor as VendorId | undefined) === true
+                  return tab !== undefined && tabResumes(runtime, tab, orch.getTask(taskId)?.vendor)
                 },
               },
               evict: (key, generation) => evictPtySession(options.homeDir, key, generation),
@@ -299,6 +327,12 @@ function startWatcherAndTelemetryCollectors(
       options.transcriptActivityTickMs ?? DEFAULT_TRANSCRIPT_ACTIVITY_TICK_MS,
       () => hasSubscribersFor("transcript.activity"),
     ),
+    activity && tabsOf
+      ? startDocWatch(
+          { homeDir: options.homeDir, orch, runtime, tabsOf, liveSessions: () => activity.liveSessions() },
+          options.docsTickMs,
+        )
+      : () => {},
     activity
       ? startContextUsageCollector(
           activity,
@@ -337,6 +371,7 @@ function startAutomationAndPrCollectors(
         ...(automations.gates ? { gates: automations.gates } : {}),
         ...(automations.runnability ? { runnability: automations.runnability } : {}),
         ...(automations.dispatches ? { dispatches: automations.dispatches } : {}),
+        ...(automations.stopping ? { stopping: automations.stopping } : {}),
       }
     : null
   const deliverySweepBootedAt = (automations?.deliveryDeps.now ?? Date.now)()
@@ -364,6 +399,7 @@ function startAutomationAndPrCollectors(
       automations?.mods,
       automations?.runnability,
       automations?.deliveryDeps.deliveries.claims,
+      inbox,
     ),
     automations
       ? startScheduledStartRunner(
@@ -423,6 +459,7 @@ export function startDaemonCollectors(
 ): () => Promise<void> {
   const ownerOf: PtyOwnerResolver =
     options.ownerOf ?? ((taskId, tabId) => resolvePtyOwner(orch.listTasks(), taskId, tabId))
+  void orch.settleRewinds?.()
   const stopUpdatePoller = startUpdatePoller(runtime, bus, options)
   const stoppers = [
     ...startActivityCollectors(orch, runtime, hasSubscribersFor, options, ownerOf, automations, activity, inbox),

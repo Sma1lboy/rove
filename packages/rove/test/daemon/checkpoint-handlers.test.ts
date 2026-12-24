@@ -3,8 +3,8 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
-import type { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
+import type { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
@@ -143,7 +143,7 @@ describe("task.rewind", () => {
 })
 
 describe("a workspace shared by an owner and a child", () => {
-  it("checkpoints a child's turn under the owner's id and dedups against the owner's latest tree", async () => {
+  it("checkpoints a child's turn under the owner's id, and only marks the end of a turn that changed nothing", async () => {
     const ctx = ctxFor()
     fs.writeFileSync(path.join(wt, "a.txt"), "a1\n")
 
@@ -154,7 +154,10 @@ describe("a workspace shared by an owner and a child", () => {
 
     await turnComplete(ctx, "t1")
     await ctx.checkpoints.drain()
-    expect((await mgr.listCheckpoints(wt, "t1")).length).toBe(1)
+    const [changed, unchanged, ...more] = await mgr.listCheckpoints(wt, "t1")
+    expect(changed?.kind).toBeUndefined()
+    expect(unchanged).toMatchObject({ kind: "end", tree: changed?.tree, who: expect.stringMatching(/^t1::/) })
+    expect(more).toEqual([])
   })
 
   it("lists, checkpoints and rewinds a child's --task-id against the owner's history and names it", async () => {

@@ -43,12 +43,13 @@ export function DialogLabel(props: { label: string; focused: boolean; hint?: str
         fg={props.focused ? theme.primary : theme.textMuted}
         attributes={props.focused ? TextAttributes.BOLD | TextAttributes.UNDERLINE : TextAttributes.BOLD}
         wrapMode="none"
+        flexShrink={0}
         onMouseUp={props.onPress}
       >
         {props.label}
       </text>
       {props.hint ? (
-        <text fg={theme.textMuted} wrapMode="none">
+        <text fg={theme.textMuted} wrapMode="none" truncate flexShrink={1}>
           {props.hint}
         </text>
       ) : null}

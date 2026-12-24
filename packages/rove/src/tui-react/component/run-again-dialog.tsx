@@ -4,6 +4,7 @@ import type { TextareaRenderable } from "@opentui/core"
 import { useRef, useState } from "react"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
+import { useFormDraft } from "../lib/use-form-draft"
 import { type DialogContext, showDialog } from "../ui/dialog"
 import { SessionComposer } from "./session-composer"
 
@@ -11,6 +12,7 @@ interface Options {
   taskTitle: string
   prompt: string
   target: string
+  draftKey: string
   signal?: AbortSignal
 }
 
@@ -22,6 +24,7 @@ export function RunAgainDialogView(
 ) {
   const t = useT()
   const editor = useRef<TextareaRenderable | null>(null)
+  const form = useFormDraft(props.draftKey, { prompt: props.prompt })
   const [editing, setEditing] = useState(false)
   const [cancel, setCancel] = useState(false)
   function submit() {
@@ -60,7 +63,8 @@ export function RunAgainDialogView(
       source={t("tasks.runAgain.source", { title: props.taskTitle })}
       destination={t("quickTask.newWorktree", { target: props.target })}
       editor={editor}
-      initialPrompt={props.prompt}
+      initialPrompt={form.opened.prompt}
+      onEdit={(prompt) => form.patch({ prompt })}
       editing={editing}
       edit={() => setEditing(true)}
       action={t("tasks.runAgain.confirm")}

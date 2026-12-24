@@ -1,11 +1,20 @@
+import type { ConnectorHealth } from "@sma1lboy/rove-core/connectors/health.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { Section } from "@sma1lboy/rove-ui/section.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useEffect, useState } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { BotAvatar, BotPat } from "../bot-avatar.tsx"
+import { chatHealth } from "../connectors/chat-health.ts"
 import { handConnector } from "../connectors/connector-handoff.tsx"
 import { CONN_ICON } from "../connectors/connector-icon.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { GateAsks } from "../inbox/gate-asks.tsx"
-import { useRemembered } from "../lib/remembered.ts"
+import { useLastReply, useRemembered } from "../lib/remembered.ts"
 import { isFarRun } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, useCopy, useReload } from "../mods/pages-kit.ts"
@@ -16,11 +25,11 @@ import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { openConnectors, openPage } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { engineTabId } from "../terminal/term-contract.ts"
-import { useContextMeter } from "../transcript/context-percent.ts"
-import { ContextPending, ContextReading } from "../transcript/context-view.tsx"
+import { useContextMeter } from "../transcript/context/context-percent.ts"
+import { ContextPending, ContextReading } from "../transcript/context/context-view.tsx"
 import { doing, headlessLive } from "../transcript/headless-live.ts"
 import { dialog, routineFocus, toast } from "../ui.ts"
-import { BotSection } from "../ui/bot-section.tsx"
+import { EngineIcon } from "../ui/brand/engine-icon.tsx"
 import {
   BOT_AVATAR_HERO,
   BOT_CONNS,
@@ -43,15 +52,9 @@ import {
   BOT_WHEN,
   BOT_WHEN_WIDE,
   botConn,
-} from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { EngineIcon } from "../ui/engine-icon.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { Swap } from "../ui/motion.tsx"
-import { SectionPending, Stale } from "../ui/stale.tsx"
-import { StatusGlyph } from "../ui/status-orb.tsx"
-import { Switch } from "../ui/switch.tsx"
+} from "../ui/chat/bot.ts"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { connectorBotName } from "./bot-directory.ts"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
@@ -88,10 +91,18 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const [tick, reload] = useReload(ROUTINES_POLL_MS)
   const routinesRead = useRemembered<RoutinesReply>(model, "bots.routines", { taskId: task.id }, { cue: tick })
   const routines = routinesRead.value
-  const chatRead = useRemembered<{
-    connectors: { id: string; connected: boolean; account?: string; botTaskId?: string; botName?: string }[]
-  }>(model, "connectors.chat", undefined)
-  const chat = chatRead.value
+  type Chats = {
+    connectors: {
+      id: string
+      connected: boolean
+      health?: ConnectorHealth
+      account?: string
+      botTaskId?: string
+      botName?: string
+    }[]
+  }
+  const chatRead = useRemembered<Chats>(model, "connectors.chat", undefined)
+  const chat = useLastReply<Chats>(model, "connectors.chat") ?? chatRead.value
   const [moved, setMoved] = useState<Record<string, string | null>>({})
   const hubRead = useRemembered<{ status: { account: string | null } | null }>(model, "github.status", {})
   const hub = hubRead.value
@@ -127,6 +138,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
   const newRoutine = (): void =>
     dialog.set(
       <RoutineComposer
+        client={model.client}
         repos={[task.repo]}
         tasks={[{ id: task.id, title: task.label, repo: task.repo }]}
         defaultRepo={task.repo}
@@ -232,6 +244,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     if (owned(conn)) route(conn, !isOn(conn))
     else allow(conn, !isOn(conn))
   }
+  const connHealth = (conn: Conn) =>
+    owned(conn) && isOn(conn) ? chatHealth(chat?.connectors.find((row) => row.id === conn.id)) : null
   const connSub = (conn: Conn): string =>
     !conn.on
       ? t("bots.connect")
@@ -240,7 +254,9 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           ? t("bots.connOff")
           : (conn.account ?? "")
         : isOn(conn)
-          ? t("bots.connHere")
+          ? connHealth(conn)?.down
+            ? (connHealth(conn)?.state ?? "")
+            : t("bots.connHere")
           : conn.agent
             ? t("bots.connElsewhere", { who: titleOf(conn.agent) })
             : t("bots.connNone")
@@ -279,12 +295,12 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         </div>
       </header>
       {needsCount > 0 && (
-        <BotSection title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{needsCount}</span>}>
+        <Section title={t("bots.needsYou")} trailing={<span className={BOT_COUNT}>{needsCount}</span>}>
           <GateAsks model={model} gates={gates} />
           {needs.map((row) => (
             <BotWorkerRow key={row.id} row={row} live={liveAll} onSelect={() => model.select(row.id)} />
           ))}
-        </BotSection>
+        </Section>
       )}
       <BotWorkingSection
         key={task.id}
@@ -298,7 +314,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         finished={finished}
         live={liveAll}
       />
-      <BotSection title={t("bots.next")}>
+      <Section title={t("bots.next")}>
         {!routines && (
           <SectionPending
             failed={routinesRead.failed}
@@ -360,17 +376,23 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           <Mark is="plus" />
           {t("pages.newRoutine")}
         </Button>
-      </BotSection>
+      </Section>
       {(context.meter || !context.settled) && (
-        <BotSection title={t("panel.quota")}>
+        <Section title={t("panel.quota")}>
           {context.meter ? (
-            <ContextReading key={task.id} meter={context.meter} compact stale={!context.settled} />
+            <ContextReading
+              key={task.id}
+              meter={context.meter}
+              engine={task.engine?.name}
+              compact
+              stale={!context.settled}
+            />
           ) : (
             <ContextPending />
           )}
-        </BotSection>
+        </Section>
       )}
-      <BotSection title={t("bots.connectors")}>
+      <Section title={t("bots.connectors")}>
         {!(chat && hub) && (
           <SectionPending
             failed={chatRead.failed || hubRead.failed}
@@ -396,7 +418,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
                   {t(`bots.${conn.id}`)}
                   {conn.on ? (
                     <Swap on={connSub(conn)} className={BOT_CONN_SUB}>
-                      <span title={connSub(conn)}>{connSub(conn)}</span>
+                      <span title={connHealth(conn)?.fix ?? connSub(conn)}>{connSub(conn)}</span>
                     </Swap>
                   ) : (
                     <Button variant="link" className="self-start" onClick={() => openConnectors(conn.id)}>
@@ -417,8 +439,8 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
           })}
         </Stale>
         {chat && hub && <p className={BOT_CONN_NOTE}>{t("bots.connNote")}</p>}
-      </BotSection>
-      <BotSection title={t("bots.files")} hidden={files !== undefined && !files.files}>
+      </Section>
+      <Section title={t("bots.files")} hidden={files !== undefined && !files.files}>
         {!files && (
           <SectionPending
             failed={filesRead.failed}
@@ -442,7 +464,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
               />
             ))}
         </Stale>
-      </BotSection>
+      </Section>
     </div>
   )
 }

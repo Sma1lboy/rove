@@ -9,6 +9,7 @@ import {
   createSandboxMachine,
   disposeSandboxMachine,
   e2bApiKey,
+  parseSandboxExecArgs,
   saveE2bKey,
   setE2bGithub,
 } from "@sma1lboy/rove-core/machines/sandbox.ts"
@@ -100,6 +101,15 @@ describe("an E2B sandbox as a machine", () => {
 
     expect(run("pwd").stdout.trim()).toBe(worktree)
     expect(run("exit 7").status).toBe(7)
+  })
+
+  test("sandbox-exec takes its command the way ssh does, and answers --help", () => {
+    expect(parseSandboxExecArgs(["sb-1", "ls", "-la"])).toEqual({ tty: false, id: "sb-1", command: "ls -la" })
+    expect(parseSandboxExecArgs(["-t", "sb-1", "htop"])).toEqual({ tty: true, id: "sb-1", command: "htop" })
+    expect(parseSandboxExecArgs(["sb-1", "ls", "--help"])).toMatchObject({ command: "ls --help" })
+    expect(parseSandboxExecArgs(["--help"])).toEqual({ help: true })
+    expect(parseSandboxExecArgs(["-v", "sb-1", "exit"])).toBeTypeOf("string")
+    expect(parseSandboxExecArgs(["sb-1"])).toBeTypeOf("string")
   })
 
   test("a sandbox whose setup fails is killed and never registered", async () => {

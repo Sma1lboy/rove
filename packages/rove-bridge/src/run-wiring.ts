@@ -1,18 +1,27 @@
-import { readFileSync, statSync } from "node:fs"
 import { join } from "node:path"
 import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
-import { forwardVerb, invokeRouted, machineDaemonSocket, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { holdsTask } from "@sma1lboy/rove-core/machines/ask-machine.ts"
+import {
+  forwardVerb,
+  invokeRouted,
+  machineDaemonSocket,
+  machineRequest,
+  requireMachine,
+} from "@sma1lboy/rove-core/machines/forward.ts"
+import { dedupeMachines, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { localPtySocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { ensureDaemonReachable } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
-import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { defaultUiPrefsStatePath } from "@sma1lboy/rove-daemon/daemon/product-paths"
+import { ensureDaemonReachable } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process.ts"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
+import { defaultDaemonSocketPath, defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { defaultUiPrefsStatePath } from "@sma1lboy/rove-daemon/daemon/infra/product-paths.ts"
+import { stillAdmitted } from "./auth/admit.ts"
 import { addDevice, deviceOf, listDevices, relayLink } from "./auth/auth.ts"
 import { createAccessVerifier } from "./auth/cf-access.ts"
 import { CredentialSockets } from "./auth/credential-sockets.ts"
@@ -21,32 +30,40 @@ import { LOCAL_CREDENTIAL, plainLocalRun } from "./auth/local-access.ts"
 import { type PairCodeSession, openPairCode, whereIs } from "./auth/pair-code.ts"
 import { createPairingGate } from "./auth/pairing-gate.ts"
 import { createSignIn } from "./auth/sign-in.ts"
+import { SpaceLinks } from "./auth/spaces/space-links.ts"
 import { createWebLogin, loginDeviceName } from "./auth/web-login.ts"
 import { type BridgeArgs, DEFAULT_RELAY_SERVER } from "./cli-args.ts"
 import { computerName } from "./computer-name.ts"
 import { botTails, fileLineStore, withBotSaid } from "./feeds/bot-lines.ts"
 import { DispatchFeed } from "./feeds/dispatch-feed.ts"
 import { EngineEventFeed } from "./feeds/engine-events.ts"
+import { codeHome } from "./feeds/far/code.ts"
+import { farStatus } from "./feeds/far/status.ts"
 import { TaskFeed } from "./feeds/feed.ts"
 import { NoticeFeed } from "./feeds/notices.ts"
 import { PanelFeed } from "./feeds/panels.ts"
 import { PromptFeed } from "./feeds/prompts.ts"
-import { RowStatusFeed } from "./feeds/row-status.ts"
+import { type FarStatus, RowStatusFeed } from "./feeds/row-status.ts"
+import type { SpacePresence } from "./feeds/spaces/space-presence.ts"
+import { SPACE_CHANNELS, wireSpaces } from "./feeds/spaces/space-wiring.ts"
+import { createStateReader } from "./feeds/state-reader.ts"
 import { TabFeed } from "./feeds/tab-feed.ts"
 import { createBridgeTranscriptFeed } from "./feeds/transcript-feed.ts"
 import { usageStore } from "./feeds/usage-store.ts"
 import { withInboxBotRows } from "./inbox-agent.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { machineStore } from "./ops/machines/machines.ts"
-import { PREF_DEFS } from "./ops/settings/prefs-defs.ts"
+import { alertPrefs } from "./ops/settings/alert-prefs.ts"
+import type { SpaceFeed } from "./ops/spaces/space-feed.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { type RoveOps, createRoveOps } from "./rove-ops.ts"
 import { watchThemePick } from "./theme/theme-watch.ts"
 import { LocalPortProxy } from "./transport/local-proxy.ts"
 import { BridgeError, pushEvent } from "./transport/protocol.ts"
-import { PushHub, sharedCredential } from "./transport/push.ts"
+import { PushHub } from "./transport/push.ts"
 import {
   PHONE_PAIR_WINDOW_MS,
+  type RelayRef,
   claimRelay,
   pairedPhones,
   phoneDeviceName,
@@ -65,10 +82,6 @@ const TABS_DEBOUNCE_MS = 200
 const STATUS_RECONNECT_MS = 1_000
 const STATUS_RECONNECT_MAX_MS = 30_000
 
-export interface RelayRef {
-  current: { code: string; server: string } | null
-}
-
 export interface BridgeRuntime {
   readonly verbClient: RoveDaemonClient
   readonly api: BridgeApi
@@ -82,43 +95,23 @@ export interface BridgeRuntime {
   readonly tabs: TabFeed
   readonly transcripts: NonNullable<BridgeDeps["transcripts"]>
   readonly rowStatus: RowStatusFeed
+  readonly connectorHealth: ReturnType<RemoteOrchestrator["rawChannelSignal"]>
   readonly dispatches: DispatchFeed
+  readonly spaces: SpacePresence
+  readonly spaceFeed: SpaceFeed
   readonly statePath: string
   readonly readState: () => Record<string, unknown>
 }
 
-function createStateReader(statePath: string): () => Record<string, unknown> {
-  let stateCache: { mtimeMs: number; size: number; ctimeMs: number; value: Record<string, unknown> } | null = null
-  return (): Record<string, unknown> => {
-    try {
-      const info = statSync(statePath, { throwIfNoEntry: false })
-      if (!info) return {}
-      if (
-        stateCache &&
-        stateCache.mtimeMs === info.mtimeMs &&
-        stateCache.size === info.size &&
-        stateCache.ctimeMs === info.ctimeMs
-      ) {
-        return stateCache.value
-      }
-      const raw: unknown = JSON.parse(readFileSync(statePath, "utf8"))
-      const value = raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {}
-      stateCache = { mtimeMs: info.mtimeMs, size: info.size, ctimeMs: info.ctimeMs, value }
-      return value
-    } catch {
-      return {}
-    }
-  }
-}
-
-async function connectStatusClient(daemonSocket: string) {
+async function connectStatusClient(daemonSocket: string, far: FarStatus) {
   const statusClient = new RoveDaemonClient(daemonSocket)
-  const rowStatus = new RowStatusFeed(statusClient)
+  const rowStatus = new RowStatusFeed(statusClient, far)
   const dispatches = new DispatchFeed(statusClient)
   const panels = new PanelFeed()
   statusClient.onChannel("panel.show", (panel) => panels.push(panel))
   const engineEvents = new EngineEventFeed()
   statusClient.onChannel("engine.event", (event) => engineEvents.push(event))
+  const { spaces, spaceFeed, resync: resyncSpaces } = wireSpaces(statusClient)
   let statusRetryMs = STATUS_RECONNECT_MS
   const syncStatus = async (): Promise<void> => {
     try {
@@ -131,10 +124,11 @@ async function connectStatusClient(daemonSocket: string) {
           "engine-state",
           "engine.lifecycle",
           "engine.event",
+          ...SPACE_CHANNELS,
         ],
         role: "pane",
       })
-      await Promise.all([rowStatus.resync(), dispatches.resync()])
+      await Promise.all([rowStatus.resync(), dispatches.resync(), resyncSpaces()])
       statusRetryMs = STATUS_RECONNECT_MS
     } catch {
       statusClient.forceDisconnect()
@@ -146,7 +140,7 @@ async function connectStatusClient(daemonSocket: string) {
     setTimeout(() => void syncStatus(), STATUS_RECONNECT_MS)
   })
   await syncStatus()
-  return { statusClient, rowStatus, dispatches, panels, engineEvents }
+  return { statusClient, rowStatus, dispatches, panels, engineEvents, spaces, spaceFeed }
 }
 
 function wireOrchestratorFeeds(
@@ -223,12 +217,24 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   }
   const statePath = defaultUiPrefsStatePath()
   const readState = createStateReader(statePath)
-  const { statusClient, rowStatus, dispatches, panels, engineEvents } = await connectStatusClient(daemonSocket)
+  const { statusClient, rowStatus, dispatches, panels, engineEvents, spaces, spaceFeed } = await connectStatusClient(
+    daemonSocket,
+    farStatus(hub, machineOf),
+  )
   const localTasks = () => orchestrator.serializedTasks()
   const api = createBridgeApi(verbClient, {
     machineOf,
-    forward: (alias, verb, params) => forwardVerb(requireMachine(alias), verb, params),
+    forward: (alias, verb, params, opts) => forwardVerb(requireMachine(alias), verb, params, undefined, opts),
+    request: (alias, name, payload) => machineRequest(requireMachine(alias), name, payload),
     localTasks,
+    anyMachine: () => machines.get().length > 0,
+    unheard: () => {
+      const heard = new Set<string | undefined>()
+      for (const task of hub.tasksSignal().get()) heard.add(task.origin?.machineId)
+      for (const { alias, state } of machines.get()) if (state === "online") heard.add(alias)
+      return dedupeMachines(listMachines()).filter(({ alias }) => !heard.has(alias))
+    },
+    codeOf: (taskId) => codeHome(localTasks().find((task) => task.id === taskId)),
   })
   const transcripts = createBridgeTranscriptFeed({ api, machineOf })
   statusClient.onChannel("engine-state", (ev) => transcripts.poke(ev.taskId))
@@ -264,7 +270,8 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   )
   const tabs = new TabFeed(readState)
   tabs.followRemote(hub.liveSignal())
-  statusClient.onChannel("tabs.changed", () => {
+  statusClient.onChannel("tabs.changed", (ev) => {
+    transcripts.poke(ev.taskId)
     tabs.check()
     feed.poke()
   })
@@ -290,7 +297,10 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     tabs,
     transcripts,
     rowStatus,
+    connectorHealth: orchestrator.rawChannelSignal("connectors"),
     dispatches,
+    spaces,
+    spaceFeed,
     statePath,
     readState,
   }
@@ -303,26 +313,31 @@ export interface BuildBridgeDepsInput {
   readonly bridgeDir: string
   readonly devicesPath: string
   readonly sharedToken: string
-  readonly token: string
   readonly runtime: BridgeRuntime
   readonly relayRef: RelayRef
 }
 
 function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSockets) {
-  const { args, web, bridgeDir, devicesPath, sharedToken, token, runtime } = input
+  const { args, web, bridgeDir, devicesPath, sharedToken, runtime } = input
+  const credentialValid = (credential: string) =>
+    stillAdmitted(credential, {
+      token: sharedToken,
+      localOpen: signIn?.mode() === "open",
+      devices: listDevices(devicesPath).map((d) => d.name),
+    })
   const push = web
     ? new PushHub({
         path: join(bridgeDir, "push.json"),
         feed: runtime.feed,
         notices: runtime.notices,
-        crossTask: () => PREF_DEFS.crossTask.read(runtime.readState()) === true,
-        finishedAlerts: () => PREF_DEFS.finishedAlerts.read(runtime.readState()) === true,
-        credentialValid: (credential) =>
-          credential === sharedCredential(token) || listDevices(devicesPath).some((d) => d.name === credential),
+        ...alertPrefs(runtime.readState),
+        credentialValid,
         log: (line) => console.error(line),
       })
     : null
   watchThemePick(runtime.statePath, runtime.readState, () => sockets.broadcast(pushEvent("prefs", {})))
+  const health = runtime.connectorHealth
+  health.subscribe(() => health.get() && sockets.broadcast(pushEvent("connectors", {})))
   const signIn = web
     ? createSignIn({
         bridgeDir,
@@ -337,10 +352,7 @@ function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSock
     : null
   const localProxy = new LocalPortProxy({
     cookieJarPath: join(bridgeDir, "local-proxy-cookies.json"),
-    credentialValid: (credential) =>
-      credential === sharedCredential(sharedToken) ||
-      (credential === LOCAL_CREDENTIAL && signIn?.mode() === "open") ||
-      listDevices(devicesPath).some((d) => d.name === credential),
+    credentialValid,
     log: (line) => console.error(line),
   })
   return { push, signIn, localProxy }
@@ -352,13 +364,14 @@ function createPairPhoneHandler(
   getDeps: () => BridgeDeps,
 ) {
   let pairCode: PairCodeSession | null = null
-  const { web, bridgeDir, devicesPath, relayRef } = input
+  const { web, bridgeDir, devicesPath, relayRef, runtime } = input
   return () => {
     if (!web) throw new BridgeError("UNSUPPORTED", "phone pairing is for the browser client: run `rove --web`")
     if (!relayRef.current) {
       if (!claimRelay(bridgeDir)) throw relayHeld(bridgeDir)
       relayRef.current = startRelay(getDeps(), DEFAULT_RELAY_SERVER, bridgeDir, false)
       saveRelayServer(join(bridgeDir, "config.json"), DEFAULT_RELAY_SERVER)
+      void runtime.spaces.tell().catch((err) => console.error(`[rove-bridge] spaces: ${errorMessage(err)}`))
     }
     const relay = relayRef.current
     const device = phoneDeviceName(devicesPath, new Date())
@@ -410,6 +423,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     newDeviceName: () => phoneDeviceName(devicesPath, new Date()),
     interactive: process.stdin.isTTY === true && process.stdout.isTTY === true,
     log: (line) => console.log(line),
+    onChange: () => sockets.broadcast(pushEvent("pairing", {})),
   })
   const deps: BridgeDeps = {
     token: sharedToken,
@@ -426,6 +440,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     transcripts: runtime.transcripts,
     rowStatus: runtime.rowStatus,
     dispatches: runtime.dispatches,
+    spaces: runtime.spaceFeed,
     deviceOf: (presented) => deviceOf(devicesPath, presented),
     pairingGate,
     relayPeer: async () => (relayRef.current ? whereIs(relayRef.current) : {}),
@@ -437,9 +452,9 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     openMachinePty: async (alias) => {
       const entry = requireMachine(alias)
       if (!(await machineDaemonSocket(entry))) {
-        throw new BridgeError("MACHINE_UNREACHABLE", `machine "${alias}" did not answer`)
+        throw new BridgeError("MACHINE_UNREACHABLE", `machine "${alias}" did not answer`, { machine: alias })
       }
-      return new RoveDaemonClient(localPtySocketPath(alias, undefined, entry))
+      return new RoveDaemonClient(localPtySocketPath(alias, undefined, requireMachine(alias)))
     },
     roveVersion: CURRENT_VERSION,
     api: runtime.api,
@@ -449,16 +464,12 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
         params,
         machine,
         isLocalTask: (id) =>
-          runtime.api.localTask?.(id) !== undefined
-            ? Promise.resolve(true)
-            : runtime.verbClient.request("task.get", { taskId: id }).then(
-                () => true,
-                () => false,
-              ),
+          runtime.api.localTask?.(id) !== undefined ? Promise.resolve(true) : holdsTask(runtime.verbClient)(id),
         runHere: (p) => executeVerb(verb, { params: p }, { client: runtime.verbClient, caller: REMOTE_CALLER }),
       }),
     ...(args.cloudflare ? { access: createAccessVerifier(args.cloudflare) } : {}),
     ...(web ? { web } : {}),
+    frameAncestors: args.frameAncestors,
     ...guestDeps({
       dir: bridgeDir,
       web,
@@ -475,5 +486,16 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
       binPath: input.modBinPath,
     }),
   }
+  if (web && claimRelay(bridgeDir))
+    runtime.spaces.serve(
+      new SpaceLinks({
+        path: join(bridgeDir, "space-links.json"),
+        server: () => relayRef.current?.server ?? DEFAULT_RELAY_SERVER,
+        web,
+        roveVersion: CURRENT_VERSION,
+        daemon: runtime.spaces.client,
+        tell: () => runtime.spaces.tell(),
+      }),
+    )
   return { deps, signIn }
 }

@@ -2,13 +2,17 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import {
+  claudeGlobalConfigPath,
+  codexAuthPath,
+  copilotConfigPath,
+} from "@sma1lboy/rove-core/engine/core/vendor-home.ts"
+import {
   type DetectDeps,
   availableEngineIds,
   detectClaudeAccount,
   detectCodexAccount,
   detectCopilotAccount,
-} from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { claudeGlobalConfigPath, codexAuthPath, copilotConfigPath } from "@sma1lboy/rove-core/engine/vendor-home.ts"
+} from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 function deps(over: Partial<DetectDeps> = {}): DetectDeps {

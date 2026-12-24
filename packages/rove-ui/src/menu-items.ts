@@ -6,6 +6,7 @@ export interface MenuItem {
   readonly children?: readonly MenuItem[]
   readonly checked?: boolean
   readonly run?: () => void
+  readonly unavailable?: string
 }
 
 export interface MenuState {
@@ -14,6 +15,7 @@ export interface MenuState {
   readonly items: readonly MenuItem[]
   readonly target?: Element
   readonly fromKeyboard?: boolean
+  readonly keepFocus?: boolean
   readonly minWidth?: number
   readonly right?: number
   readonly start?: number

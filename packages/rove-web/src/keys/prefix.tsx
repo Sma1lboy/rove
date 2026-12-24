@@ -2,11 +2,14 @@ import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
 import { isBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
+import { searchAsked } from "../files/search-asked.ts"
 import { t } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { launchPanel } from "../panels/panel-state.ts"
+import { launchPanel, showPanel } from "../panels/panel-state.ts"
 import { toggleMoveMode } from "../rail/move-mode.ts"
 import { aimedTask } from "../rail/rail-aim.ts"
+import { canFork, ownsCode } from "../review/code-home.ts"
 import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "../sessions/task-flows.tsx"
 import {
   type WebCommand,
@@ -17,8 +20,8 @@ import {
   specificity,
 } from "../shell/commands.ts"
 import { daemonHealth, refreshRove } from "../shell/daemon-health.tsx"
-import { openPage } from "../shell/layout.ts"
-import { openCommandPalette, openInbox, openSettings } from "../shell/open-actions.ts"
+import { enterWorkspace, openPage } from "../shell/layout.ts"
+import { openCommandPalette, openInbox, openQuickOpen, openSettings } from "../shell/open-actions.ts"
 import { focusPane } from "../shell/pane-focus.ts"
 import { isSplit } from "../split/split-model.ts"
 import { dialog, openNewSessionFrom, startNewTask, toast } from "../ui.ts"
@@ -36,12 +39,12 @@ interface PrefixAction {
 
 const selectedTask = (model: AppModel) => {
   const { taskId } = model.selection.get()
-  return model.tasks.get()?.tasks.find((task) => task.id === taskId) ?? null
+  return everyRow(model).find((task) => task.id === taskId) ?? null
 }
 
 const forkable = (model: AppModel) => {
   const task = selectedTask(model)
-  return task && !isBot(task) ? task : null
+  return task && !task.machine && !isBot(task) ? task : null
 }
 
 const unsplit = (model: AppModel): boolean => {
@@ -76,10 +79,13 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "chat.fork.new",
-    live: (m) => !!forkable(m),
+    live: (m) => {
+      const task = selectedTask(m)
+      return !!task && !isBot(task) && canFork(task)
+    },
     run: (model) => {
-      const task = forkable(model)
-      if (task) openNewSessionFrom({ forkOf: task.id })
+      const task = selectedTask(model)
+      if (task && canFork(task)) openNewSessionFrom({ forkOf: task.id })
     },
   },
   {
@@ -96,6 +102,26 @@ export const ACTIONS: readonly PrefixAction[] = [
     run: (model) => {
       const task = selectedTask(model)
       if (task) launchPanel(task.id, "files")
+    },
+  },
+  {
+    id: "files.quickOpen",
+    live: (m) => !!selectedTask(m),
+    run: (model) => {
+      const task = selectedTask(model)
+      if (task) openQuickOpen(model, task.id)
+    },
+  },
+  {
+    id: "files.searchText",
+    live: (m) => !!selectedTask(m),
+    run: (model) => {
+      const task = selectedTask(model)
+      if (!task) return
+      model.select(task.id, model.selection.get().tabId)
+      enterWorkspace()
+      showPanel(task.id, "files")
+      searchAsked.set(task.id)
     },
   },
   {
@@ -124,15 +150,18 @@ export const ACTIONS: readonly PrefixAction[] = [
   { id: "workItems.open", live: (m) => m.installedMods.get().has("issues"), run: () => openPage("issues") },
   {
     id: "task.moveMode",
-    live: (m) => !!aimedTask(m),
+    live: (m) => !!aimedTask(m) && !aimedTask(m)?.machine,
     run: () => toggleMoveMode(),
   },
   {
     id: "files.syncBase",
-    live: (m) => aimedTask(m)?.kind === "task",
+    live: (m) => {
+      const task = aimedTask(m)
+      return !!task && ownsCode(task) && !!task.branch
+    },
     run: (model) => {
       const task = aimedTask(model)
-      if (task) void syncBaseFlow(model, task.id)
+      if (task && ownsCode(task) && task.branch) void syncBaseFlow(model, task.id)
     },
   },
   {
@@ -140,7 +169,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!aimedTask(m),
     run: (model) => {
       const task = aimedTask(model)
-      if (task) void fixChecksFlow(model, task.id, t("taskops.fixSent"))
+      if (task) void fixChecksFlow(model, task.id)
     },
   },
   {
@@ -148,7 +177,7 @@ export const ACTIONS: readonly PrefixAction[] = [
     live: (m) => !!aimedTask(m) && !isBot(aimedTask(m)),
     run: (model) => {
       const task = aimedTask(model)
-      if (task && !isBot(task)) void openEditorFlow(model, task.id)
+      if (task && !isBot(task)) void openEditorFlow(model, task)
     },
   },
 ]

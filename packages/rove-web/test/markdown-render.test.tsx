@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import { ImagesContext, MarkdownView } from "../src/transcript/markdown-view.tsx"
 import { linkTarget } from "../src/transcript/markdown/markdown-render.tsx"
+import { titleOf } from "../src/transcript/mermaid/mermaid-block.tsx"
 
 const html = (source: string, props: { needle?: string; rise?: boolean; cards?: boolean } = {}) =>
   renderToStaticMarkup(<MarkdownView source={source} {...props} />)
@@ -126,9 +127,9 @@ describe("what an agent writes renders as Markdown", () => {
 test("a local path links as a file; a line number is dropped; angle brackets allow spaces", () => {
   const file = (path: string) => `rove://file/${encodeURIComponent(path)}`
   expect(linkTarget("/Users/me/Codex/report.md")).toBe(file("/Users/me/Codex/report.md"))
-  expect(linkTarget("/r/src/a.ts:12")).toBe(file("/r/src/a.ts"))
-  expect(linkTarget("/r/src/a.ts:12:4")).toBe(file("/r/src/a.ts"))
-  expect(linkTarget("/r/src/a.ts#L12-L20")).toBe(file("/r/src/a.ts"))
+  expect(linkTarget("/r/src/a.ts:12")).toBe(file("/r/src/a.ts:12"))
+  expect(linkTarget("/r/src/a.ts:12:4")).toBe(file("/r/src/a.ts:12:4"))
+  expect(linkTarget("/r/src/a.ts#L12-L20")).toBe(file("/r/src/a.ts#L12-L20"))
   expect(body("[n](</Users/me/my file.md>)")).toBe("<p>n</p>")
   expect(html("[n](</Users/me/my file.md>)")).not.toContain("/Users")
 })
@@ -152,4 +153,23 @@ describe("a reply still being written", () => {
     expect(body('intro\n\n```rove-chart\n{"a":1 **b', { rise: true })).toContain("{&quot;a&quot;:1 **b</code>")
     expect(card("```rove-ch")).not.toContain("<pre")
   })
+})
+
+test("a diagram that is still being written stays source, and never says it is broken", () => {
+  const reply = "See:\n\n```mermaid\nflowchart LR\n  a --> b\n```\n\nDone."
+  for (let end = reply.indexOf("flowchart") + 1; end <= reply.indexOf("```\n\nDone"); end++) {
+    const out = html(reply.slice(0, end), { rise: true })
+    expect(out).toContain('data-md-diagram="source"')
+    expect(out).toContain("flowchart LR".slice(0, end - reply.indexOf("flowchart")).trimEnd())
+  }
+  expect(html(reply)).toContain('data-md-diagram="source"')
+  expect(html(reply.replace("mermaid", "ts"))).not.toContain("data-md-diagram")
+})
+
+test("a diagram's name comes from its own title", () => {
+  expect(titleOf('pie title Lines changed\n "web" : 61')).toBe("Lines changed")
+  expect(titleOf('---\ntitle: "How it goes"\n---\nflowchart LR\n a-->b')).toBe("How it goes")
+  expect(titleOf("flowchart LR\n accTitle: 登录\n a-->b")).toBe("登录")
+  for (const line of ["title --> b", "titleCheck --> b", "title1[Title] --> b"])
+    expect(titleOf(`flowchart LR\n ${line}`)).toBeNull()
 })

@@ -1,6 +1,10 @@
-import { parseSessionRaw } from "@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts"
-import { type HistoryDeps, parseJsonl, readHistory } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { isSyntheticClaudeRecord } from "@sma1lboy/rove-core/engine/claude-code-local/synthetic.ts"
+import { parseSessionRaw } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts"
+import {
+  type HistoryDeps,
+  parseJsonl,
+  readHistory,
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import { isSyntheticClaudeRecord } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/synthetic.ts"
 import { describe, expect, it } from "vitest"
 
 describe("isSyntheticClaudeRecord", () => {

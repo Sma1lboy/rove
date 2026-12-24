@@ -1,4 +1,4 @@
-import { Icon } from "../ui/icon.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 
 export const FolderIcon = () => <Icon name="folder" narrow="lg" />
 

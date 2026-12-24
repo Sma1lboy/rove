@@ -7,7 +7,8 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 const rpc = vi.hoisted(() => ({ calls: [] as [string, unknown][] }))
 
-vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", () => ({
+vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", async (original) => ({
+  ...(await original<typeof import("@sma1lboy/rove-core/client/daemon-session.ts")>()),
   openDaemonSession: async () => ({
     client: {
       request: async (name: string, payload?: unknown) => {

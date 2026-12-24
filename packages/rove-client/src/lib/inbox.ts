@@ -28,6 +28,21 @@ export function orderInbox<T extends Episode>(
   )
 }
 
+const STATE_WORD: Readonly<Record<string, string>> = {
+  permission_needed: "needsInput",
+  turn_complete: "done",
+  rate_limited: "rateLimited",
+  dead: "dead",
+  restored: "restored",
+  routine_failed: "routineFailed",
+  report_missing: "reportMissing",
+  decision_needed: "decisionNeeded",
+}
+
+export function itemStateKey(state: string, detail?: { readonly interrupted?: unknown }): string {
+  return `workspace.inbox.state.${detail?.interrupted ? "interrupted" : (STATE_WORD[state] ?? "error")}`
+}
+
 export interface Handoff {
   readonly summary: string
   readonly added: number

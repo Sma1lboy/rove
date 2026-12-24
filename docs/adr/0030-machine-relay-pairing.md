@@ -31,7 +31,7 @@
 ### Controller (`link.ts`, `ssh-args.ts`)
 
 11. A relay machine's local sockets are named after the pairing and the process (`d.<id8>.<pid36>.sock`). No process borrows another's link, so a reused alias never reaches an old pairing, and a short CLI never carries the daemon's traffic or waits on it to exit. Each process removes its own sockets on exit.
-12. Bun's `ws` cannot be unref'd, so a link with no open streams closes itself after 1.5 s; the next stream reconnects it.
+12. Bun's `ws` cannot be unref'd, so a link with no open streams closes itself after 1.5 s; the next stream reconnects it. When every caller waiting on an unanswered link aborts, the link is terminated at once, so its 20 s handshake timer never holds a CLI open.
 13. A relay machine has no SSH target: `machineSshArgs` and `sshTargetOf` throw `MACHINE_RELAY_NO_SSH`, and auto-update skips it. `machineMcp` returns nothing for it, so no port forward is ever attempted.
 
 ### Commands (`exec-host.ts`, `exec-shim.ts`, `machine-exec.ts`)

@@ -1,16 +1,14 @@
-import { execFile } from "node:child_process"
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { delimiter, dirname, isAbsolute, join } from "node:path"
-import { promisify } from "node:util"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
+import { probe } from "@sma1lboy/rove-core/lib/node/process/probe.ts"
 import type { EngineModel } from "../core/registry.ts"
-
-const run = promisify(execFile)
 
 const LIST_TIMEOUT_MS = 15_000
 
 async function stdoutOf(bin: string, args: readonly string[]): Promise<string> {
-  const { stdout } = await run(bin, [...args], { encoding: "utf8", timeout: LIST_TIMEOUT_MS, maxBuffer: 64 << 20 })
+  const { code, stdout } = await probe(bin, args, LIST_TIMEOUT_MS)
+  if (code !== 0) throw new Error(`${[bin, ...args].join(" ")}: ${code === null ? "timed out" : `exit ${code}`}`)
   return stdout
 }
 
@@ -161,4 +159,42 @@ export function parseModelLines(stdout: string): readonly EngineModel[] {
 
 export function listModelLines(bin: string, args: readonly string[]): () => Promise<readonly EngineModel[]> {
   return () => cachedModelList(bin, args, parseModelLines)
+}
+
+export const DEVIN_MODELS: readonly EngineModel[] = [
+  { id: "opus" },
+  { id: "sonnet" },
+  { id: "swe" },
+  { id: "codex" },
+  { id: "gemini" },
+]
+
+export function parseDevinModelJson(stdout: string): readonly EngineModel[] {
+  const parsed: unknown = JSON.parse(stdout)
+  const list = Array.isArray(parsed) ? parsed : (parsed as { models?: unknown } | null)?.models
+  if (!Array.isArray(list)) throw new Error("devin models list: no model array")
+  const out: EngineModel[] = []
+  for (const m of list as unknown[]) {
+    if (typeof m === "string" && m) {
+      out.push({ id: m })
+      continue
+    }
+    const o = (m ?? {}) as Record<string, unknown>
+    const id = [o.id, o.slug, o.name].find((v): v is string => typeof v === "string" && v.length > 0)
+    if (!id) continue
+    const label = [o.display_name, o.displayName, o.label, o.name].find(
+      (v): v is string => typeof v === "string" && v.length > 0 && v !== id,
+    )
+    out.push({ id, ...(label ? { label } : {}) })
+  }
+  if (out.length === 0) throw new Error("devin models list: empty")
+  return out
+}
+
+export async function listDevinModels(): Promise<readonly EngineModel[]> {
+  try {
+    return await cachedModelList("devin", ["models", "list", "--format", "json"], parseDevinModelJson)
+  } catch {
+    return DEVIN_MODELS
+  }
 }

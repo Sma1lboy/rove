@@ -1,7 +1,7 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { readRoveEnv, setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveEnv, setRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import type { TaskPty } from "../src/tui/panes/terminal/pty.ts"
 
 function option(name: string, fallback: number, max: number): number {
@@ -29,8 +29,8 @@ process.env.HOME = home
 process.env.XDG_CONFIG_HOME = join(home, ".config")
 setRoveEnv("PTY_IDLE_EXIT_MS", "500")
 
-const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client")
-const { defaultPtyHostSocketPath } = await import("@sma1lboy/rove-daemon/daemon/paths")
+const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client/index.ts")
+const { defaultPtyHostSocketPath } = await import("@sma1lboy/rove-daemon/daemon/infra/paths.ts")
 const { PtyRegistry } = await import("../src/tui/panes/terminal/registry.ts")
 
 type PtyInventory = {

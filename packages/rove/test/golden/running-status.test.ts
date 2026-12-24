@@ -4,15 +4,15 @@ import type {
   OrchestratorSignals,
   TaskEngineState,
 } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import {
   type ActivityLivenessProbe,
   DaemonActivityRegistry,
   type EngineStatePayload,
-} from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { tabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+} from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { tabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { buildSidebarRowView } from "../../src/tui/panes/sidebar/row-view"
 import { tabRowActivity } from "../../src/tui/panes/sidebar/tree-core"

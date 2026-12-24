@@ -136,7 +136,11 @@ export class ContextUsageCollector {
 
   private publish(): void {
     const context: Record<string, EngineContextUsage> = {}
-    for (const [key, entry] of this.entries) if (entry.value) context[key] = entry.value
+    for (const [key, entry] of this.entries) {
+      if (!entry.value) continue
+      const { costs: _, ...reading } = entry.value
+      context[key] = reading
+    }
     this.bus.publish("usage.context", { context })
   }
 }

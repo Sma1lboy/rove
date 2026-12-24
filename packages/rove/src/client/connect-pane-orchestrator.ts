@@ -1,8 +1,8 @@
 import { RemoteOrchestrator, type RemoteOrchestratorOptions } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
-import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { ChannelName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 
 export interface ConnectPaneOrchestratorOptions {
   readonly logTag?: string

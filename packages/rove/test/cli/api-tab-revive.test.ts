@@ -7,8 +7,9 @@ const host = vi.hoisted(() => ({
   sessions: [] as unknown[],
   calls: [] as Array<{ name: string; payload: Record<string, unknown> }>,
   created: true,
+  screen: "",
 }))
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
   ensureHostedSessionHost: async () => ({
     rpc: {
@@ -16,16 +17,18 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
         host.calls.push({ name, payload })
         if (name === "pty.list") return { sessions: host.sessions, admissionToken: "test" }
         if (name === "pty.open") return { replay: "", alive: true, created: host.created, respawned: !host.created }
+        if (name === "pty.peek") return { alive: true, data: Buffer.from(host.screen).toString("base64") }
         return {}
       },
     },
     close() {},
   }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/trust-worktree.ts", () => ({ trustEngineWorktree() {} }))
+vi.mock("@sma1lboy/rove-core/engine/core/trust-worktree.ts", () => ({ trustEngineWorktree() {} }))
 
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
+import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
+import { SAID, SAID_AT, linkedWorktree, recordConversation } from "../engine/history-fixtures.ts"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
 import { tabsDaemon } from "./tabs-daemon-fake.ts"
 
@@ -55,6 +58,36 @@ it("a tab with a running PTY is left alone", async () => {
   const out = await defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home)
 
   expect(out).toEqual({ revived: false, alive: true, resumed: false })
+  expect(opened()).toBeUndefined()
+})
+
+it("a running tab where Continue was held back must show its input box before the next one", async () => {
+  host.sessions = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
+  host.screen = " ❯ 1. Yes, I trust this folder\r\n   2. No, exit\r\n\r\n Enter to confirm · Esc to cancel"
+  const daemon = tabsDaemon({ seed: { t: state(engineRow({ sessionId: "abc", spawned: true })) } })
+  const revive = (heldBefore: boolean) =>
+    defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home, { awaitInput: true, heldBefore })
+
+  await expect(revive(true)).rejects.toMatchObject({ code: "AWAITING_PERMISSION" })
+  expect(await revive(false)).toMatchObject({ revived: false, alive: true })
+  expect(opened()).toBeUndefined()
+})
+
+it("a tab whose engine is being reopened is waited for, never opened a second time", async () => {
+  const daemon = tabsDaemon({
+    seed: { t: state(engineRow({ sessionId: "old", spawned: true, reopening: Date.now() })) },
+  })
+  const revive = defaultApiRuntime.reviveTab(daemon.client, target(), "tab-1", home, { replaceExited: true })
+  await vi.waitFor(() => expect(daemon.requests.length).toBeGreaterThan(1))
+  expect(host.calls).toEqual([])
+
+  host.sessions = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
+  await daemon.client.request("tabs.apply", {
+    taskId: "t",
+    ops: [{ op: "patch", id: "tab-1", set: { sessionId: "new" }, unset: ["reopening"] }],
+  })
+  expect(await revive).toEqual({ revived: false, alive: true, resumed: false })
+  expect(host.calls.map((call) => call.name)).not.toContain("pty.kill")
   expect(opened()).toBeUndefined()
 })
 
@@ -96,7 +129,7 @@ it("an engine tab with no recorded conversation starts fresh and records the id 
 it("without $SHELL the relaunch runs in the shell a TUI reattach uses, where a shell-function preset lives", async () => {
   vi.stubEnv("SHELL", "")
   vi.resetModules()
-  const { defaultApiRuntime: fresh } = await import("@sma1lboy/rove-api/cli/api/runtime.ts")
+  const { defaultApiRuntime: fresh } = await import("@sma1lboy/rove-api/cli/api/runtime/runtime.ts")
   const { defaultShell } = await import("../../src/tui/panes/terminal/pty-types.ts")
   const daemon = tabsDaemon({ seed: { t: state(engineRow()) } })
 
@@ -207,4 +240,39 @@ it("a split leaf is refused with the verb that reopens it", async () => {
     code: "BAD_FLAG",
     data: { nextCommandArgs: expect.arrayContaining(["tab-split", "reset", "leaf-2"]) },
   })
+})
+
+const OLD = "aaaaaaaa-1111-2222-3333-444444444444"
+const reviveLinked = (
+  vendor: "codex" | "kimi",
+  link: string,
+  others: readonly { id: string; worktreePath: string }[],
+) => {
+  const daemon = tabsDaemon({
+    seed: { t: state(engineRow({ vendor })) },
+    extra: {
+      "task.get": () => ({ task: { id: "t", prompt: SAID, createdAt: SAID_AT } }),
+      "task.list": () => ({ tasks: [{ id: "t", worktreePath: link }, ...others] }),
+    },
+  })
+  return defaultApiRuntime.reviveTab(daemon.client, { ...target(), vendor, worktreePath: link }, "tab-1", link)
+}
+
+it.each(["codex", "kimi"] as const)(
+  "a %s session whose workspace is a symlink resumes the conversation the engine saved under the real folder",
+  async (vendor) => {
+    const { home: engineHome, real, link } = linkedWorktree()
+    recordConversation[vendor](engineHome, real, OLD)
+
+    expect(await reviveLinked(vendor, link, [])).toEqual({ revived: true, resumed: true, sessionId: OLD })
+    expect(launchLine()).toContain(OLD)
+  },
+)
+
+it("two sessions in one folder under different spellings do not take each other's conversation", async () => {
+  const { home: engineHome, real, link } = linkedWorktree()
+  recordConversation.kimi(engineHome, real, OLD)
+
+  expect(await reviveLinked("kimi", link, [{ id: "other", worktreePath: real }])).toMatchObject({ resumed: false })
+  expect(launchLine()).not.toContain(OLD)
 })

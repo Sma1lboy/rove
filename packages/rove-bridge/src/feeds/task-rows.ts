@@ -1,4 +1,4 @@
-import { type ActivityEntry, buildContext } from "@sma1lboy/rove-api/cli/api/context-view.ts"
+import { type ActivityEntry, buildContext } from "@sma1lboy/rove-api/cli/api/tabs/context-view.ts"
 import {
   type RowTokenMap,
   type WorktreeChangesMap,
@@ -6,19 +6,19 @@ import {
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { prChip } from "@sma1lboy/rove-client/sidebar/row-chips.ts"
 import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
+import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { HEADLESS_SUBCOMMAND } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { parseEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/magpie.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { parseEngineCommand } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import {
   type AttentionInboxItem,
   type TaskPRStatus,
   attentionInboxItemKey,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type TaskStatus, tabStatus, taskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
-import { rollupPr } from "@sma1lboy/rove-daemon/task-tree"
-import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type TaskStatus, tabStatus, taskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
+import { rollupPr } from "@sma1lboy/rove-daemon/task-tree.ts"
+import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import type { EngineRow } from "../rove-ops.ts"
 import type {
   AttentionRow,
@@ -78,6 +78,7 @@ function rowChanges(map: WorktreeChangesMap | null, worktreePath: string): RowCh
     deleted: c.deleted,
     ...(c.ahead !== undefined ? { ahead: c.ahead } : {}),
     ...(c.behind !== undefined ? { behind: c.behind } : {}),
+    ...(c.head ? { head: c.head } : {}),
   }
 }
 
@@ -106,6 +107,9 @@ function rowPr(pr: TaskPRStatus): TaskRowPr {
     checkState: pr.checkState,
     ...(pr.reviewDecision ? { reviewDecision: pr.reviewDecision } : {}),
     ...(pr.mergeable ? { mergeable: pr.mergeable } : {}),
+    ...(pr.mergeState ? { mergeState: pr.mergeState } : {}),
+    ...(pr.baseRef ? { baseRef: pr.baseRef } : {}),
+    ...(pr.headSha ? { headSha: pr.headSha } : {}),
   }
 }
 
@@ -135,6 +139,7 @@ export function attentionRows(items: readonly AttentionInboxItem[], tasks: reado
       tabId: i.tabId,
       state: i.state,
       episodeKey: attentionInboxItemKey(i),
+      ...(i.detail?.pane ? { pane: i.detail.pane } : {}),
       ...(i.later ? { later: true } : {}),
       unread: i.unread,
       at: i.at,
@@ -143,6 +148,7 @@ export function attentionRows(items: readonly AttentionInboxItem[], tasks: reado
       ...(deliveryId ? { deliveryId } : {}),
       ...(gateId ? { gateId } : {}),
       ...(automationId ? { automationId } : {}),
+      ...(i.detail?.interrupted ? { interrupted: i.detail.interrupted } : {}),
     }
   })
 }
@@ -158,13 +164,16 @@ interface RowStatusInput {
   readonly liveness: boolean
 }
 
-export function remoteRowStatus(activity: ReadonlyMap<string, ActivityEntry>): RowStatusInput {
+export function remoteRowStatus(
+  activity: ReadonlyMap<string, ActivityEntry>,
+  status?: ReadonlyMap<string, TaskStatus>,
+): RowStatusInput {
   const tasks: Record<string, TaskStatus> = {}
   for (const [taskId, entry] of activity) {
     const tabless = tabStatus({ activity: { state: entry.state as never, at: entry.at }, viewed: false })
     tasks[taskId] = { task: taskStatus({}, { tabless }), tabs: {} }
   }
-  return { tasks, liveness: false }
+  return { tasks: { ...tasks, ...Object.fromEntries(status ?? []) }, liveness: false }
 }
 
 function groupingInputs(status: RowStatusInput | null): {
@@ -261,10 +270,11 @@ export function taskRows(
         ...(changes ? { changes } : {}),
         ...(tokens.length > 0 ? { rowTokens: tokens } : {}),
         prChip: chip,
-        ...(task.prompt !== undefined ? { hasPrompt: true } : {}),
+        ...(task.hasPrompt || task.prompt !== undefined ? { hasPrompt: true } : {}),
         ...(task.scheduledStart ? { startsAt: task.scheduledStart.at } : {}),
         prChipStale: chip !== null && pr?.lastError !== undefined,
         ...(task.worktreePath ? { workspace: task.worktreePath } : { noWorktree: true as const }),
+        ...(task.worktreeRemoved && !task.worktreePath ? { worktreeRemoved: true as const } : {}),
       },
     ]
   })

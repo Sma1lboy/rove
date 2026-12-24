@@ -1,6 +1,6 @@
 
-import { foregroundEngine } from "@sma1lboy/rove-core/engine/foreground.ts"
-import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
+import { foregroundEngine } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import { describe, expect, it } from "vitest"
 import type { TaskPtyLike } from "../../src/tui/panes/terminal/pty-types"
 import { createLiveEngines } from "../../src/tui/workspace/live-engine"

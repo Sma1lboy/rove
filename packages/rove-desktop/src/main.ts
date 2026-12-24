@@ -1,23 +1,26 @@
 import { readFileSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { BrowserWindow, Menu, app, dialog, ipcMain, screen, session, shell } from "electron"
-import { type Started, findRove, preferredPortFor, redact, rememberRove, start } from "./bridge"
-import { type BrowserIpcServer, startBrowserIpcServer } from "./browser-ipc"
-import { registerKeychainNativeDir } from "./browser-keychain"
-import { BrowserManager } from "./browser-manager"
-import { isSafeExternalUrl } from "./browser-protocol"
-import { registerBrowserRendererIpc } from "./browser-renderer-ipc"
-import { fromRemote, watchComputers } from "./computers"
-import { exportDiagnostics } from "./diagnostics"
-import { registerDisclaimSearchDir, resolveDisclaimHelper } from "./disclaim"
-import { watchFolders } from "./folders"
-import { GhosttyManager } from "./ghostty-manager"
-import { registerGhosttyRendererIpc } from "./ghostty-renderer-ipc"
-import { openLog, watchMemory, writeLog } from "./memory-log"
-import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns, sameKeys } from "./menu-keys"
-import { findUpdate } from "./self-update"
-import { type Setup, openSetup } from "./setup"
-import { watchSnapshots } from "./snapshot"
+import { type BrowserIpcServer, startBrowserIpcServer } from "./browser/browser-ipc"
+import { BrowserManager } from "./browser/browser-manager"
+import { isSafeExternalUrl } from "./browser/browser-protocol"
+import { registerBrowserRendererIpc } from "./browser/browser-renderer-ipc"
+import { registerKeychainNativeDir } from "./browser/cookies/browser-keychain"
+import { GhosttyManager } from "./ghostty/ghostty-manager"
+import { registerGhosttyRendererIpc } from "./ghostty/ghostty-renderer-ipc"
+import { type Started, findRove, preferredPortFor, redact, rememberRove, start } from "./shell/bridge"
+import { fromRemote, watchComputers } from "./shell/computers"
+import { exportDiagnostics } from "./shell/diagnostics"
+import { registerDisclaimSearchDir, resolveDisclaimHelper } from "./shell/disclaim"
+import { watchFolders } from "./shell/folders"
+import { openLog, watchMemory, writeLog } from "./shell/memory-log"
+import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns, sameKeys } from "./shell/menu-keys"
+import { reloadAfterCrash } from "./shell/page-crash"
+import { findUpdate } from "./shell/self-update"
+import { type Setup, openSetup } from "./shell/setup"
+import { smokeTest } from "./shell/smoke-test"
+import { watchSnapshots } from "./shell/snapshot"
+import { reportWindowFocus } from "./shell/window-focus"
 
 const APP_NAME = "Rove"
 const PAPER = "#141413"
@@ -211,6 +214,7 @@ function createWindow(started: Started): void {
     if (!isMainFrame || code === -3) return
     log(`page failed to load: ${code} ${description}`)
   })
+  reloadAfterCrash(win, { quitting: () => quitting, systemLanguage: () => app.getLocale(), ask: explain, log })
   if (process.platform === "darwin" || process.platform === "win32") {
     const markShell = () => {
       const full = win?.isFullScreen() ?? false
@@ -222,58 +226,16 @@ function createWindow(started: Started): void {
     win.on("enter-full-screen", markShell)
     win.on("leave-full-screen", markShell)
   }
+  reportWindowFocus(win)
   if (process.env.ROVE_DESKTOP_DEBUG) win.webContents.on("console-message", (e) => log(`page: ${e.message}`))
   win.on("page-title-updated", (_e, title) => app.setBadgeCount(Number(/^\((\d+)\)/.exec(title)?.[1] ?? 0)))
-  smokeTest(win)
+  smokeTest(win, log)
   win.on("closed", () => {
     browserManager.setWindow(null, bridge?.origin ?? null)
     ghosttyManager.setWindow(null, null)
     win = null
     if (!quitting && process.platform !== "darwin") app.quit()
   })
-
-  function smokeTest(window: BrowserWindow): void {
-    const target = process.env.ROVE_DESKTOP_SMOKE
-    if (!target) return
-    const task = Number(process.env.ROVE_DESKTOP_SMOKE_TASK ?? "")
-    window.webContents.once("did-finish-load", () => {
-      setTimeout(() => {
-        const open = Number.isInteger(task) && task > 0
-        void window.webContents
-          .executeJavaScript(
-            open
-              ? `(() => {
-                  const rows = [...document.querySelectorAll("[data-rail-body] button")];
-                  rows[${task - 1}]?.click();
-                  return "clicked ${task}";
-                })()`
-              : `"no task"`,
-          )
-          .then(() => new Promise((resolve) => setTimeout(resolve, open ? 9_000 : 0)))
-          .then(() =>
-            window.webContents.executeJavaScript(
-              `JSON.stringify({
-            title: document.title,
-            rail: document.querySelectorAll("[data-rail-body] button").length,
-            terminals: document.querySelectorAll(".xterm").length,
-            canvases: document.querySelectorAll(".xterm canvas").length,
-            rows: document.querySelectorAll(".xterm-rows div").length,
-            dpr: window.devicePixelRatio,
-            text: (document.body.innerText || "").slice(0, 160),
-          })`,
-            ),
-          )
-          .then(async (facts: string) => {
-            const image = await window.webContents.capturePage()
-            writeFileSync(target, image.toPNG())
-            log(`smoke: ${facts} badge=${app.getBadgeCount()}`)
-            log(`smoke: wrote ${target}`)
-          })
-          .catch((err: unknown) => log(`smoke failed: ${redact(err instanceof Error ? err.message : String(err))}`))
-          .finally(() => app.quit())
-      }, 6_000)
-    })
-  }
 
   rememberBounds(win)
   void win.loadURL(started.url)

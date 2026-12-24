@@ -311,15 +311,13 @@ enum RoutineLogic {
         guard let d = date(iso) else { return "—" }
         let s = Int(d.timeIntervalSince(now))
         if s <= 0 { return String(localized: "due") }
-        let age = TaskListLogic.age(ms: Double(s) * 1000)
-        return String(localized: "in \(age)")
+        return TaskListLogic.ahead(ms: Double(s) * 1000)
     }
 
     /// `3d ago`-style age of a past time.
     static func ago(_ iso: String?, now: Date) -> String {
         guard let d = date(iso) else { return "" }
-        let age = TaskListLogic.age(ms: max(0, now.timeIntervalSince(d)) * 1000)
-        return String(localized: "\(age) ago")
+        return TaskListLogic.ago(ms: now.timeIntervalSince(d) * 1000)
     }
 
     /// Five space-separated cron fields: the bridge refuses anything else, so refuse it here first.

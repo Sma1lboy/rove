@@ -1,4 +1,5 @@
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
+import { isMachineAway } from "../machines/machine-away.ts"
 import type { Notice } from "./term-contract.ts"
 
 type Base64Uint8Array = Uint8ArrayConstructor & {
@@ -109,7 +110,7 @@ export function noticeForAttach(res: AttachReply): Notice {
 export function noticeForAttachError(err: unknown): Notice | null {
   if (err instanceof BridgeRequestError && err.code === "TAB_NOT_LIVE") return { kind: "notLive" }
   if (err instanceof BridgeRequestError && err.code === "NOT_CONNECTED") return null
-  return { kind: "failed", message: err instanceof Error ? err.message : String(err) }
+  return { kind: "failed", message: err instanceof Error ? err.message : String(err), away: isMachineAway(err) }
 }
 
 export function bindTermStreamEvents(d: {

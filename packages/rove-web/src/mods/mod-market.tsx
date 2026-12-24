@@ -1,4 +1,10 @@
-import { MAGPIE_ICON } from "@sma1lboy/rove-core/engine/engine-icons.ts"
+import { MAGPIE_ICON } from "@sma1lboy/rove-core/engine/screen/engine-icons.ts"
+import { Button, ROOMY_HIT } from "@sma1lboy/rove-ui/button.tsx"
+import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
+import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -13,10 +19,8 @@ import {
 } from "../settings/settings-mods.tsx"
 import { openPage } from "../shell/layout.ts"
 import { openNewSession } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { codeText } from "../ui/code-text.tsx"
-import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
-import { Icon, type IconName } from "../ui/icon.tsx"
+import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   MOD_CARD,
   MOD_CARD_DESC,
@@ -33,11 +37,8 @@ import {
   MOD_GROUP,
   MOD_GROUP_HEAD,
   MOD_GROUP_LABEL,
-} from "../ui/mods.ts"
-import { Fold } from "../ui/motion.tsx"
-import { type BoardCard, ExampleBoard } from "../ui/showcase.tsx"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { Switch } from "../ui/switch.tsx"
+} from "../ui/pages/mods.ts"
+import { type BoardCard, ExampleBoard } from "../ui/pages/showcase.tsx"
 
 const FLOW_REF = "sma1lboy/rove-mods/github-flow"
 const FLOW_ID = "rove.github-flow"
@@ -215,7 +216,7 @@ export function ModMarket(props: {
               </Button>
             )}
             <a
-              className="inline-flex items-center gap-1 text-meta text-primary hover:underline"
+              className={`${ROOMY_HIT} inline-flex items-center gap-1 text-meta text-primary hover:underline`}
               href={manifestUrl(flow.ref) ?? undefined}
               target="_blank"
               rel="noreferrer"

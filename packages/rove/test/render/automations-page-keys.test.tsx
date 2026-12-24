@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { AutomationsPage } from "../../src/tui-react/component/automations-page"
 import { renderComponent, settle, waitForFrameText } from "./harness"
 
@@ -86,15 +86,15 @@ test("the schedule row is five editable cells, not a text field", async () => {
   )
   await waitForFrameText(frame, EMPTY_LOADED)
   mockInput.typeText("n")
+  await waitForFrameText(frame, "New routine")
+  mockInput.pressTab()
+  mockInput.pressTab()
+  mockInput.pressTab()
+  mockInput.pressTab()
+  mockInput.pressTab()
   const before = await waitForFrameText(frame, "weekdays at 09:00")
   expect(before).toMatch(/min.*hour.*day.*month.*weekday/)
 
-  mockInput.pressTab()
-  mockInput.pressTab()
-  mockInput.pressTab()
-  mockInput.pressTab()
-  mockInput.pressTab()
-  await frame()
   mockInput.pressArrow("right")
   mockInput.pressArrow("up")
 
@@ -273,9 +273,9 @@ test("event-driven routines render their trigger source without a cron schedule 
   mockInput.pressTab()
   await frame()
   mockInput.pressArrow("right")
-  await waitForFrameText(frame, "EVENT SOURCE")
-  mockInput.pressTab()
   await frame()
+  mockInput.pressTab()
+  await waitForFrameText(frame, "EVENT SOURCE")
   mockInput.pressArrow("down")
   mockInput.pressTab()
   await frame()
@@ -339,4 +339,45 @@ test("/ filters the routines; enter keeps the filter for the row keys, esc clear
   expect(closed).toBe(false)
   mockInput.pressEscape()
   await waitUntil(() => closed)
+})
+
+test.each([
+  { width: 80, height: 24 },
+  { width: 58, height: 17 },
+])("a small window shows the picked routine, its whole schedule and Run now at $width by $height", async (size) => {
+  const names = ["Weekly dependency audit", "Lint on weekday mornings", "Release notes draft", "Triage new issues"]
+  const { frame, mockInput } = await renderComponent(
+    <AutomationsPage
+      orchestrator={
+        orchestrator(names.map((name, i) => ({ ...AUTOMATION, id: `a${i}`, name, prompt: `prompt ${i}` }))) as never
+      }
+      focused={true}
+      onClose={() => {}}
+    />,
+    { ...size, providers: { dialog: true, notifications: true } },
+  )
+  for (const [i, name] of names.entries()) {
+    const text = await waitForFrameText(frame, `prompt ${i}`)
+    const lines = text.split("\n")
+    const row = lines.findIndex((line) => line.includes(name))
+    expect(row).toBeGreaterThan(0)
+    expect(lines[row + 1]).toContain("0 9 * * MON-FRI")
+    expect(text).toContain("[ run now ]")
+    mockInput.typeText("j")
+    await settle()
+  }
+})
+
+test("the picked routine is still on screen after the window shrinks", async () => {
+  const list = Array.from({ length: 9 }, (_, i) => ({ ...AUTOMATION, id: `a${i}`, name: `routine ${i}` }))
+  const { frame, mockInput, resize } = await renderComponent(
+    <AutomationsPage orchestrator={orchestrator(list) as never} focused={true} onClose={() => {}} />,
+    { width: 110, height: 60, providers: { dialog: true, notifications: true } },
+  )
+  await waitForFrameText(frame, "routine 0")
+  mockInput.typeText("jjjjjj")
+  await settle()
+  await frame()
+  resize(60, 20)
+  await waitForFrameText(frame, "routine 6")
 })

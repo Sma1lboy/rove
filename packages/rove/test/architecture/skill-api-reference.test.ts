@@ -1,7 +1,7 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { VERB_GROUP_IDS } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { VERB_GROUP_IDS } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { describe, expect, test } from "vitest"
 import { REFERENCE_PATHS, describeStale, regenerate, sectionsByGroup } from "../../../../scripts/gen-skill-api-flags.ts"
 import { API_SRC, CORE_SRC } from "../core-package.ts"

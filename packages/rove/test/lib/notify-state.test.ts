@@ -8,7 +8,7 @@ import {
   shouldPlaySound,
   shouldShowToast,
   unreadKey,
-} from "@sma1lboy/rove-core/lib/notify-state.ts"
+} from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { describe, expect, it } from "vitest"
 
 const input = (kind: "done" | "needs_input" | "error", tabId = "tab-1") =>

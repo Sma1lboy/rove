@@ -7,7 +7,7 @@ import path from "node:path"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { SidebarTree } from "../../src/tui-react/panes/sidebar/SidebarTree"
 import { COLLAPSED_TASKS_KEY } from "../../src/tui-react/panes/sidebar/use-tree-state"
-import { resetRowStatusForTests } from "../../src/tui-react/workspace/sidebar/row-status-sync"
+import { type RowStatusMap, resetRowStatusForTests } from "../../src/tui-react/workspace/sidebar/row-status-sync"
 import { tabsByTask } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { renderComponent, waitForFrameText } from "./harness"
 
@@ -95,4 +95,27 @@ test("folds made in two windows both survive a restart", async () => {
   const frame = await waitForFrameText(fresh.frame, "other")
   expect(frame).not.toContain("check types")
   expect(frame).not.toContain("run lint")
+})
+
+test("a folded workspace lists only sessions that wait for you or broke, each under its parent", async () => {
+  const at = (kind: string, extra = {}) => ({ task: { kind, since: 1, ...extra }, tabs: {} })
+  resetRowStatusForTests({
+    asks: at("needs-input"),
+    broke: at("attention", { reason: "error" }),
+    resumes: at("attention", { reason: "rate_limited", autoResumes: true }),
+    works: at("running"),
+    finished: at("unseen"),
+  } as unknown as RowStatusMap)
+  const view = await mount([
+    task("parent"),
+    task("asks", { parentTaskId: PARENT }),
+    ...["broke", "resumes", "works", "finished"].map((id) => task(id)),
+  ])
+  const lines = (await waitForFrameText(view.frame, "finished")).split("\n")
+  const y = lines.findIndex((line) => line.trim() === "rove")
+  await view.mockMouse.click((lines[y] ?? "").indexOf("rove"), y, 0)
+  const folded = await view.frame()
+  expect(["parent", "asks", "broke"].map((title) => folded.includes(title))).toEqual([true, true, true])
+  expect(["resumes", "works", "finished"].map((title) => folded.includes(title))).toEqual([false, false, false])
+  expect(folded.indexOf("parent")).toBeLessThan(folded.indexOf("asks"))
 })

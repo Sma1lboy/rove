@@ -1,9 +1,9 @@
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { EngineEventLog } from "@sma1lboy/rove-daemon/daemon/engine-events-log"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { PromptBroker } from "@sma1lboy/rove-daemon/daemon/prompt-broker"
-import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
-import { TabsStore } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { EngineEventLog } from "@sma1lboy/rove-daemon/daemon/activity/engine-events-log.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
+import { PromptBroker } from "@sma1lboy/rove-daemon/daemon/stores/prompt-broker.ts"
+import { TabsStore } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 import { describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
@@ -191,6 +191,15 @@ describe("daemon handler registry", () => {
         withOutcome(ctx, { outcome: "delivered", tabId: "tab-2" }),
       )
       expect(result).toEqual({ ok: true, delivered: true, tabId: "tab-2", clients: 1 })
+      expect(rec.published).toHaveLength(0)
+    })
+
+    it("does not hand the text to an open window when it is already typed into the session", async () => {
+      const { ctx, rec } = fakeCtx({ getTask: (id: string) => (id === "t1" ? TASK : undefined) })
+      const typed = Promise.reject(Object.assign(new Error("Enter failed"), { code: "TYPED_NOT_SENT" }))
+      await expect(
+        dispatch("session.deliver", { taskId: "t1", text: "hi", tabId: "tab-2" }, withOutcome(ctx, typed)),
+      ).rejects.toThrow("Enter failed")
       expect(rec.published).toHaveLength(0)
     })
 

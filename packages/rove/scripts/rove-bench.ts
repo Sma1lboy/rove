@@ -91,7 +91,7 @@ async function benchTasks(n: number): Promise<void> {
     }
     record("daemon start → socket (ms)", n, performance.now() - started)
 
-    const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client")
+    const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client/index.ts")
     const client = new RoveDaemonClient(sock)
     const t1 = performance.now()
     const first = await client.request<{ tasks: { id: string }[] }>("task.list")

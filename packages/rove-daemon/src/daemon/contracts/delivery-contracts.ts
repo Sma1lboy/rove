@@ -52,6 +52,7 @@ export const DELIVERY_EVIDENCE_MAX_CHARS = 2_000
 export const DELIVERY_NEXT_MAX_CHARS = 4_000
 export const DELIVERY_PROMPT_HEAD_CHARS = 200
 export const MAX_DELIVERIES_PER_TASK = 50
+export const RECENT_DELIVERIES_DEFAULT_LIMIT = 200
 export const DELIVERY_STALL_MS = 10 * 60_000
 
 export function deliveryFooter(deliveryId: string, api: string): string {

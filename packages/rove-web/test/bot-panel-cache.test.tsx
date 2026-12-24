@@ -8,7 +8,7 @@ import { locale } from "../src/i18n/index.ts"
 import { remember } from "../src/lib/remembered.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
-import { ContextReading } from "../src/transcript/context-view.tsx"
+import { ContextReading } from "../src/transcript/context/context-view.tsx"
 import { doing, headlessLive, liveKey } from "../src/transcript/headless-live.ts"
 
 const offline = () =>

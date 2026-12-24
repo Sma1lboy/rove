@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, mock, spyOn, test } from "bun:test"
-import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
+import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
 import type { ActiveGate } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { dismissHitsOnlyGates, gateRows } from "../src/feeds/gates.ts"
 import * as bridgeApi from "../src/ops/api.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
@@ -36,6 +36,7 @@ describe("gate rows", () => {
           ],
           recommended: "b",
           context: "a is risky",
+          look: { hair: "bob" },
         }),
       ],
       tasks,
@@ -51,6 +52,7 @@ describe("gate rows", () => {
       ],
       recommended: "b",
       context: "a is risky",
+      look: { hair: "bob" },
       status: "open",
       createdAt: "2026-10-12T10:00:00.000Z",
       label: "Nightly loop",

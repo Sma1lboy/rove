@@ -1,4 +1,4 @@
-import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { charWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import type { TerminalSnapshotWindow } from "./pty-types"
 import { ATTR, type Chunk, type RGB } from "./sgr"
 import { type RowWrapFlags, isWrapContinuation } from "./terminal-wrap"

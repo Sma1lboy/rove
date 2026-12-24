@@ -6,11 +6,11 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { generalRows, rowIndex } from "@sma1lboy/rove-client/settings/model.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import {
   ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
   shouldArchiveOnLastTabClose,
-} from "@sma1lboy/rove-core/state/sidebar-archive.ts"
+} from "@sma1lboy/rove-core/state/sidebar/sidebar-archive.ts"
 import { initialShellTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useRef, useState } from "react"
@@ -72,6 +72,7 @@ function CloseLastTabHarness({ scenario }: { scenario: Scenario }) {
           orchestrator: {
             archiveTask: async (...args: unknown[]) => {
               scenario.archiveCalls.push(args)
+              return {}
             },
           },
           confirmBusy: async () => true,
@@ -124,7 +125,7 @@ describe("archive on last tab close toast", () => {
     const afterUndo = await frame()
     expect(scenario.archiveCalls).toEqual([
       ["t1", true, false, false],
-      ["t1", false, false, false],
+      ["t1", false, false, false, {}],
     ])
     expect(scenario.unarchived).toEqual(["t1"])
     expect(afterUndo).toContain("Restored Fix the lamp")
@@ -232,6 +233,7 @@ describe("Undo re-selects and reopens the archived session", () => {
         activeCell.set(id)
       },
       reportUiEvent: () => {},
+      rpc: { request: async () => ({ items: [] }) },
       ensureWorktree: async () => worktree,
       archiveTask: async (id: string, archived: boolean, force?: boolean, promote?: boolean) => {
         archiveCalls.push([id, archived, force, promote])

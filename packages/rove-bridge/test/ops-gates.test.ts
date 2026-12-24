@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test"
+import { TERMINAL_OPS } from "../src/ops/session/terminal.ts"
 import { GATE_OPS } from "../src/ops/tasks/gates.ts"
-import { fakeApi } from "./task-ops-harness.ts"
+import { pagesOps } from "../src/ops/tasks/pages.ts"
+import { T, fakeApi } from "./task-ops-harness.ts"
 
 const answer = (args: Record<string, unknown>, replies: Record<string, unknown> = {}) => {
   const { api, calls } = fakeApi({ "gate.answer": { delivered: true }, ...replies })
@@ -66,4 +68,57 @@ describe("gate.answer", () => {
     await expect(run).rejects.toMatchObject({ code: "BAD_ARGS" })
     expect(calls).toEqual([])
   })
+})
+
+test("a question from another machine is answered there, under the id it has there", async () => {
+  const sent: unknown[] = []
+  const api = {
+    rpc: async (...args: unknown[]) => {
+      sent.push(args)
+      return { delivered: true }
+    },
+  } as never
+  await GATE_OPS["gate.answer"]?.run({ gateId: "g-1@mac.local", option: "a" }, { api })
+  expect(sent).toEqual([["gate.answer", { gateId: "g-1", option: "a", by: "bridge" }, "mac.local"]])
+})
+
+test("a held message of a session on another machine is taken back there, not the same number here", async () => {
+  let machines = true
+  const sent: unknown[] = []
+  const api = {
+    machineOf: (id: string) => (id === T ? "mac" : undefined),
+    anyMachine: () => machines,
+    rpc: async (name: string) => {
+      throw Object.assign(new Error("no such session"), { code: "TASK_NOT_FOUND", asked: name })
+    },
+    verb: async (...args: unknown[]) => {
+      sent.push(args)
+      return {}
+    },
+  } as never
+  await TERMINAL_OPS["queue.cancel"]?.run({ taskId: T, id: "q-1" }, { api })
+  expect(sent).toEqual([["queue-cancel", ["--id=q-1"], "mac"]])
+  await expect(TERMINAL_OPS["queue.cancel"]?.run({ id: "q-1" }, { api })).rejects.toMatchObject({ code: "BAD_ARGS" })
+  const gone = { taskId: "gone", id: "q-1", text: "x" }
+  for (const op of ["queue.cancel", "queue.edit", "queue.send"])
+    await expect(TERMINAL_OPS[op]?.run(gone, { api })).rejects.toMatchObject({ code: "TASK_NOT_FOUND" })
+  expect(sent).toHaveLength(1)
+  machines = false
+  await TERMINAL_OPS["queue.cancel"]?.run({ id: "q-1" }, { api })
+  expect(sent[1]).toEqual(["queue-cancel", ["--id=q-1"], undefined])
+  await TERMINAL_OPS["queue.send"]?.run({ taskId: T, id: "q-2" }, { api })
+  expect((sent[2] as unknown[]).slice(0, 2)).toEqual(["queue-send", ["--id=q-2"]])
+})
+
+test("reading a question from another machine marks it there, even once its session is off the list", async () => {
+  const sent: unknown[] = []
+  const api = {
+    machineOf: () => undefined,
+    rpc: async (...args: unknown[]) => {
+      sent.push(args)
+      return {}
+    },
+  } as never
+  await pagesOps["attention.update"]?.run({ gateId: "g-1@mac", taskId: T, at: 5, action: "read" }, { api })
+  expect(sent).toEqual([["attention.update", { action: "read", at: 5, gateId: "g-1" }, "mac"]])
 })

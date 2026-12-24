@@ -1,4 +1,4 @@
-import { type ReadableState, type StateCell, createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { type ReadableState, type StateCell, createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { gitRepoOf, pickRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type {
@@ -9,10 +9,19 @@ import type {
   TaskWorkerReport,
   VendorId,
 } from "@sma1lboy/rove-core/types/task.ts"
-import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/child-contracts"
-import type { LandPreflightResult, ReparentResult, TaskPtyAlias } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { readLastActiveTaskId, writeLastActiveTaskId } from "../state/last-active.ts"
+import type {
+  FolderLookup,
+  RewindRequest,
+  TakeCheckpointOpts,
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type {
+  LandPreflightResult,
+  ReparentResult,
+  TaskPtyAlias,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { readLastActiveTaskId, writeLastActiveTaskId } from "../state/sidebar/last-active.ts"
 import type { AdoptableWorktree } from "../types/worktree.ts"
 import { WorkspaceCheckpoints } from "./checkpoints.ts"
 import { type OpenDirectoryTaskInput, openDirectoryTaskRow } from "./core-create.ts"
@@ -23,7 +32,7 @@ import { createOrForkTask } from "./fork-task.ts"
 import type { TaskIndexStore, TaskIndexUnsubscribe } from "./index/store.ts"
 import { landPreflightAll } from "./land-multi.ts"
 import { landPreflight } from "./land-preflight.ts"
-import { landRouted } from "./land-routed.ts"
+import { landRouted, sharesPath } from "./land-routed.ts"
 import { type LandResult, type LandTaskOpts, assertOwnsBranch } from "./land.ts"
 import { createMigratedChildRow, setPtyAliasRow } from "./migrated-child.ts"
 import { type MoveProjectResult, moveTaskToProjectRow } from "./move-project.ts"
@@ -38,6 +47,7 @@ import {
   workspaceCapabilities,
 } from "./workspace/index.ts"
 import { WorktreeCoordinator } from "./worktree-coordinator.ts"
+import { landOutlook } from "./worktree/land-outlook.ts"
 import type { GitWorktreeManager } from "./worktree/manager.ts"
 
 export type { CreateTaskInput } from "./create-task-input.ts"
@@ -96,15 +106,15 @@ export class Orchestrator {
       this.worktrees,
       this.workspaces,
       (id) => this.worktreeCoordinator.forget(id),
+      (tasks, job) => this.checkpoints.alone(tasks, job),
       deps.onSalvage,
       deps.onWorktreeResidue,
       deps.onBranchKept,
     )
     this.tasksAcc = createStateCell<Task[]>(this.store.list())
     const persistedFocus = readLastActiveTaskId()
-    this.activeTaskAcc = createStateCell<string | null>(
-      persistedFocus && this.store.get(persistedFocus) ? persistedFocus : null,
-    )
+    const restored = persistedFocus ? this.store.get(persistedFocus) : undefined
+    this.activeTaskAcc = createStateCell<string | null>(restored && !restored.archived ? persistedFocus : null)
     this.unsubscribeStore = this.store.subscribe((snapshot) => {
       this.tasksAcc.set(snapshot.slice())
     })
@@ -154,6 +164,9 @@ export class Orchestrator {
         ensureWorktree: (id) => this.ensureWorktree(id),
         cloneInto: (child, parentPath) => this.worktreeCoordinator.ensure(child, undefined, parentPath),
         workspaces: this.workspaces,
+        listCheckpoints: (id) => this.listCheckpoints(id),
+        ownerOf: (id) => this.checkpoints.checkpointScope(id).ownerId,
+        layOut: (dir, checkpoint) => this.worktrees.layOut(dir, checkpoint),
       },
       input,
     )
@@ -201,7 +214,7 @@ export class Orchestrator {
     if (owner) {
       const path = await this.ensureWorktree(owner.id, opts)
       if (path !== task.worktreePath || owner.branch !== task.branch) {
-        await this.store.update(task.id, { worktreePath: path, branch: owner.branch })
+        await this.store.update(task.id, { worktreePath: path, branch: owner.branch, worktreeRemoved: undefined })
       }
       return path
     }
@@ -216,11 +229,14 @@ export class Orchestrator {
     return this.worktreeCoordinator.ensure(task, opts?.onProgress)
   }
 
-  canCheckpoint = (id: TaskId | string): boolean => this.checkpoints.canCheckpoint(id)
-  checkpointScope = (id: TaskId | string) => this.checkpoints.checkpointScope(id)
-  takeCheckpoint = (id: TaskId | string, opts?: { tabId?: string }) => this.checkpoints.takeCheckpoint(id, opts)
+  canCheckpoint = (id: TaskId | string, lookup?: FolderLookup): boolean => this.checkpoints.canCheckpoint(id, lookup)
+  checkpointScope = (id: TaskId | string, lookup?: FolderLookup) => this.checkpoints.checkpointScope(id, lookup)
+  takeCheckpoint = (id: TaskId | string, opts?: TakeCheckpointOpts) => this.checkpoints.takeCheckpoint(id, opts)
   listCheckpoints = (id: TaskId | string) => this.checkpoints.listCheckpoints(id)
-  rewindToCheckpoint = (id: TaskId | string, n: number) => this.checkpoints.rewindToCheckpoint(id, n)
+  planRewind = (id: TaskId | string, req: RewindRequest) => this.checkpoints.planRewind(id, req)
+  rewindToCheckpoint = (id: TaskId | string, req: number | RewindRequest) =>
+    this.checkpoints.rewindToCheckpoint(id, req)
+  settleRewinds = () => this.checkpoints.settleRewinds()
   exportBranch = (id: TaskId | string) => this.checkpoints.exportBranch(id)
 
   async clearWorktreePath(id: TaskId | string): Promise<void> {
@@ -230,13 +246,14 @@ export class Orchestrator {
     const gone = canonPath(task.worktreePath)
     for (const holder of this.store.list()) {
       if (holder.kind !== "task" || !holder.worktreePath || canonPath(holder.worktreePath) !== gone) continue
-      await this.store.update(holder.id, { worktreePath: "" })
+      await this.store.update(holder.id, { worktreePath: "", worktreeRemoved: true })
       this.worktreeCoordinator.forget(holder.id)
     }
   }
 
   setTitle = (...args: Parameters<TaskEditor["setTitle"]>): Promise<void> => this.editor.setTitle(...args)
-  setBranch = (id: TaskId | string, branch: string): Promise<void> => this.editor.setBranch(id, branch)
+  setBranch = (id: TaskId | string, branch: string, onPhase?: (name: string) => void): Promise<void> =>
+    this.editor.setBranch(id, branch, onPhase)
   observeLanguage = (id: TaskId | string, text: string): Promise<void> => this.editor.observeLanguage(id, text)
   setVendor = (id: TaskId | string, vendor: VendorId, effort?: string, model?: string): Promise<void> =>
     this.editor.setVendor(id, vendor, effort, model)
@@ -254,6 +271,8 @@ export class Orchestrator {
     this.editor.setParent(id, parentId, replyTab)
   setArchived = (id: TaskId | string, archived: boolean): Promise<void> => this.editor.setArchived(id, archived)
   promoteChildren = (id: TaskId | string): Promise<void> => this.deletions.promoteChildrenOf(id)
+  adoptChildren = (id: TaskId | string, childIds: readonly string[]): Promise<void> =>
+    this.deletions.adoptChildren(id, childIds)
   setWorktreeOnly = (id: TaskId | string, on: boolean): Promise<void> => this.editor.setWorktreeOnly(id, on)
   setRequireReport = (id: TaskId | string, required: boolean): Promise<void> =>
     this.editor.setRequireReport(id, required)
@@ -302,7 +321,14 @@ export class Orchestrator {
     assertOwnsBranch(task)
     if (task.deletion) throw new TaskDeletingError(String(task.id))
     pickRepos(task, repo)
-    return task.extraRepos?.length ? landPreflightAll(task, repo) : landPreflight(task)
+    const shared = (path: string) => sharesPath(this.store.list(), task, path)
+    if (task.extraRepos?.length) return landPreflightAll(task, repo, undefined, shared)
+    const probe = await landPreflight(task)
+    if (probe.refusal) return probe
+    return {
+      ...probe,
+      ...(await landOutlook({ ...task, repo: gitRepoOf(task) }, probe, shared(task.worktreePath))),
+    }
   }
 
   async landTask(id: TaskId | string, opts?: LandTaskOpts): Promise<LandResult> {

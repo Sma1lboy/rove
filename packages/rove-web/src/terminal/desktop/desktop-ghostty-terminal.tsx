@@ -1,9 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
+import { giveTerminalFocus } from "../../keys/esc-interrupt.ts"
 import { terminalText } from "../../keys/keymap-text.ts"
+import { useEveryRow } from "../../lib/every-row.ts"
+import { tabAtMenu } from "../../split/tab-at-menu.ts"
 import { useStore } from "../../store.ts"
-import { Button } from "../../ui/button.tsx"
-import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "../../ui/shell.ts"
+import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "../../ui/shell/shell.ts"
 import { CtrlDictation, focusedComposer } from "../../voice/ctrl-dictation.tsx"
 import { talksFirst, useVoiceHosted } from "../../voice/dictation-button.tsx"
 import { TermComposer } from "../composer/term-composer.tsx"
@@ -28,8 +31,8 @@ const keepFocusFromMovingToBody = (e: React.MouseEvent) => e.preventDefault()
 
 export function DesktopGhosttyTerminal(props: TerminalViewProps) {
   const { client, taskId, tabId, leafId } = props
-  const atMenu =
-    useStore(props.model.tasks)?.tasks.find((task) => task.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
+  const row = useEveryRow(props.model).find((task) => task.id === taskId)
+  const atMenu = tabAtMenu(row, tabId, leafId)
   useLocale()
   const inComposer = useStore(focusedComposer) !== null
   useVoiceHosted(client)
@@ -78,6 +81,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     setNotice,
   })
 
+  const arrived = useRef(false)
   useEffect(() => {
     return () => {
       if (mouseRafRef.current) {
@@ -86,25 +90,29 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
       }
       pendingMouseRef.current = null
       lastMouseRef.current = null
+      arrived.current = false
     }
   }, [])
 
   const shouldFocus = props.focused === true && props.shown !== false && !quiet
   useEffect(() => {
-    if (shouldFocus) {
-      if (imeRef.current && document.activeElement !== imeRef.current) {
-        imeRef.current.focus({ preventScroll: true })
-      }
-    } else if (props.shown === false) {
+    const fresh = !arrived.current
+    arrived.current = true
+    if (shouldFocus)
+      return giveTerminalFocus(expected, fresh, () => {
+        if (document.activeElement !== imeRef.current) imeRef.current?.focus({ preventScroll: true })
+      })
+    if (props.shown === false) {
       if (imeRef.current && document.activeElement === imeRef.current) imeRef.current.blur()
       const id = surfaceIdRef.current
       if (id) desktopTerminal()?.setFocus(id, false)
     }
-  }, [shouldFocus, props.shown])
+  }, [shouldFocus, props.shown, expected])
 
   const ownSession = !leafId || leafId === "leaf-1"
   const { revive, answeredExit, usageLimit, dismissLimit, reopen } = useGhosttyRevive({
     client,
+    model: props.model,
     taskId,
     tabId,
     surfaceId,
@@ -255,6 +263,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           />
         </div>
         <TermNotice
+          composer={props.composer}
           notice={notice}
           engineExit={answeredExit ? null : (props.engineExit ?? null)}
           model={props.model}
@@ -271,7 +280,10 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
             variant="floating"
             className={TERM_QUOTE}
             title={t("quote.title")}
-            onClick={() => void quoteGhosttySelection({ surfaceId: activeSurfaceId(), taskId, tabId, atMenu, refocus })}
+            onClick={() => {
+              const pane = { taskId, tabId, leafId }
+              void quoteGhosttySelection({ client, surfaceId: activeSurfaceId(), pane, atMenu, refocus })
+            }}
           >
             {t("quote.action")}
           </Button>
@@ -295,7 +307,9 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           </div>
         )}
       </div>
-      {props.composer && <TermComposer model={props.model} taskId={taskId} tabId={tabId} />}
+      {props.composer && (
+        <TermComposer model={props.model} taskId={taskId} tabId={tabId} stranded={!!props.engineExit} />
+      )}
     </div>
   )
 }

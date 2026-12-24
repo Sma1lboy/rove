@@ -1,19 +1,21 @@
 import { spawnSync } from "node:child_process"
-import { copyFileSync, existsSync, mkdirSync, readFileSync } from "node:fs"
-import { join } from "node:path"
-import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { resolveProductHomeDir } from "@sma1lboy/rove-daemon/daemon/product-paths"
+import { resolveProductHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/product-paths.ts"
 import { listDevices, revokeDevice, startupCredentials } from "./auth/auth.ts"
 import { runPasswordAction } from "./auth/password-cmd.ts"
 import { printBanner } from "./banner.ts"
 import { type BridgeArgs, type BridgeConfig, type TailscaleInfo, parseBridgeArgs, relayOriginOf } from "./cli-args.ts"
 import { warmComputerName } from "./computer-name.ts"
+import { webAddress } from "./feeds/spaces/space-presence.ts"
 import { startInboxAgent } from "./inbox-agent.ts"
-import { type RelayRef, buildBridgeDeps, connectBridgeRuntime } from "./run-wiring.ts"
+import { buildBridgeDeps, connectBridgeRuntime } from "./run-wiring.ts"
 import { printSetup } from "./setup.ts"
-import { claimRelay, startRelay } from "./transport/relay.ts"
+import { type RelayRef, claimRelay, relayPlace, startRelay } from "./transport/relay.ts"
 import { type BridgeDeps, startBridgeServer } from "./transport/server.ts"
+import { exitWithStdinHolder } from "./transport/stdin-lease.ts"
 import { type WebRoot, prewarmWebFiles } from "./transport/web-static.ts"
 
 const TAILSCALE_BINARIES = ["tailscale", "/Applications/Tailscale.app/Contents/MacOS/Tailscale"]
@@ -50,6 +52,7 @@ function readConfig(path: string): BridgeConfig {
     cfAud: pick("cfAud"),
     publicHost: pick("publicHost"),
     relayServer: pick("relayServer"),
+    frameAncestors: fields.get("frameAncestors"),
   }
 }
 
@@ -91,12 +94,9 @@ async function handleBridgeAction(
     }
     const dir = args.relayShellDir ?? "."
     mkdirSync(dir, { recursive: true })
-    copyFileSync(shell, join(dir, "index.html"))
-    console.log(`wrote ${join(dir, "index.html")}`)
-    const sw = join(opts.web.root, "relay", "sw.js")
-    if (existsSync(sw)) {
-      copyFileSync(sw, join(dir, "sw.js"))
-      console.log(`wrote ${join(dir, "sw.js")}`)
+    for (const file of readdirSync(dirname(shell))) {
+      copyFileSync(join(dirname(shell), file), join(dir, file))
+      console.log(`wrote ${join(dir, file)}`)
     }
     return true
   }
@@ -139,6 +139,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     process.exit(2)
   }
 
+  exitWithStdinHolder(args.port)
   Reflect.deleteProperty(process.env, "ROVE_TASK_ID")
   Reflect.deleteProperty(process.env, "ROVE_TAB_ID")
   ensureModEnginesLoaded()
@@ -165,7 +166,6 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
     bridgeDir,
     devicesPath,
     sharedToken,
-    token,
     runtime,
     relayRef,
   })
@@ -175,6 +175,10 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   if (relayServer && !claimRelay(bridgeDir))
     console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)
   else if (relayServer) relayRef.current = startRelay(deps, relayServer, bridgeDir, args.rotateRelay)
+  if (opts.web) {
+    const web = webAddress(args, servers[0]?.port ?? args.port)
+    void runtime.spaces.answerAt(web, () => relayPlace(relayRef.current))
+  }
   if (claimRelay(bridgeDir)) startInboxAgent(runtime.api, (line) => console.error(line))
 
   printBanner({

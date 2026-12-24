@@ -1,12 +1,14 @@
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
-import { NESTED_ENGINE_ENV_RESET } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import { NESTED_ENGINE_ENV_RESET } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 import { remoteShellInput } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 
 export interface TabSpawn {
   readonly command: readonly string[]
   readonly initialInput?: string
   readonly firstMessage?: FirstPrompt
   readonly engineBin?: string
+  readonly engineVendor?: VendorId
 }
 
 const SHELL_SAFE_ARG = /^[A-Za-z0-9@%+=:,./_-]+$/

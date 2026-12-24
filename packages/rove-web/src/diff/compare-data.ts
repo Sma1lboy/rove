@@ -60,3 +60,23 @@ export function attemptChanges(diff: DiffReply): AttemptChanges {
     deleted: files.reduce((sum, file) => sum + (file.deleted ?? 0), 0),
   }
 }
+
+export interface AttemptVerdict {
+  readonly verdict: "PASS" | "WARN" | "BLOCK" | "SKIPPED"
+  readonly findings: number
+  readonly current: boolean
+}
+
+export interface VerdictsReply {
+  readonly verdicts: Readonly<Record<string, AttemptVerdict>>
+  readonly unread?: readonly string[]
+}
+
+export function verdictCue(rows: readonly TaskRow[], round: readonly TaskRow[]): string {
+  const ids = new Set(round.map((row) => row.id))
+  return JSON.stringify(
+    rows
+      .filter((row) => ids.has(row.id) || ids.has(row.parentTaskId ?? ""))
+      .map((row) => [row.id, row.title, row.changes, row.rowStatus?.kind, row.rowStatus?.since]),
+  )
+}

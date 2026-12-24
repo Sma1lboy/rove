@@ -1,12 +1,15 @@
-import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { type EngineSessionLaunch, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import type { GatewayEndpointEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import {
+  type EngineSessionLaunch,
+  buildEngineSessionLaunch,
+} from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import type { GatewayEndpointEnv } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { engineTabArgv } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 
 export interface RestoredTabRef {
   readonly tab: string
@@ -54,6 +57,12 @@ export function tabEngineBase(task: RespawnTaskContext, tab: EngineTab): readonl
   })
 }
 
+const savedEngineTab = (taskId: string, tabId: string): EngineTab | undefined =>
+  readTabsSnapshot(taskId)?.tabs.find((t): t is EngineTab => t.id === tabId && t.kind === "engine")
+
+export const savedTabEngine = (task: RespawnTaskContext, tabId: string): readonly string[] =>
+  tabEngineBase(task, savedEngineTab(task.id, tabId) ?? ({ id: tabId, kind: "engine" } as EngineTab))
+
 export function restoredTabLaunch(
   task: RespawnTaskContext,
   tabId: string,
@@ -61,9 +70,7 @@ export function restoredTabLaunch(
   shell: string,
   gateway?: GatewayEndpointEnv,
 ): EngineSessionLaunch | null {
-  const tab = readTabsSnapshot(task.id)?.tabs.find((t) => t.id === tabId && t.kind === "engine") as
-    | EngineTab
-    | undefined
+  const tab = savedEngineTab(task.id, tabId)
   if (!tab) return null
   return buildEngineSessionLaunch({
     task: {

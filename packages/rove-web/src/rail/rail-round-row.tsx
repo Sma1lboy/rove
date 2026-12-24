@@ -1,9 +1,9 @@
 import type { MouseEvent } from "react"
 import { t } from "../i18n/index.ts"
 import { openCompare } from "../shell/layout.ts"
-import { CHILD_INDENT, RAIL_CURSOR, guideClass } from "../ui/rail.ts"
-import { CHIPS, ROW_TITLE, rowClass } from "../ui/row.ts"
-import { StatusGlyph } from "../ui/status-orb.tsx"
+import { CHILD_INDENT, RAIL_CURSOR, guideClass } from "../ui/rail/rail.ts"
+import { CHIPS, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
+import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import type { TreeGuide } from "./rail-blocks.ts"
 import type { RowPlace } from "./rail-drag.ts"
 import { mostUrgentStatus } from "./rail-glyphs.ts"
@@ -25,7 +25,7 @@ export function RoundRowView(props: {
   return (
     <button // ui-ok: a rail row is a button in the row recipe (`rowClass`), as the pane and task rows are
       type="button"
-      className={`${rowClass({ size: "pane" })} ${props.cursor ? RAIL_CURSOR : ""}`}
+      className={`${rowClass({ size: "pane" })} narrow:px-4 ${props.cursor ? RAIL_CURSOR : ""}`}
       title={manual ? row.title : t("compare.menu")}
       onClick={() => {
         props.onClick()

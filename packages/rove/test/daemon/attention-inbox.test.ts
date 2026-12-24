@@ -1,8 +1,8 @@
 import { mkdir, mkdtemp, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { AttentionInboxStore, MAX_EPISODES } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { AttentionInboxStore, MAX_EPISODES } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 describe("daemon attention inbox", () => {
@@ -39,6 +39,35 @@ describe("daemon attention inbox", () => {
     await writeFile(path, JSON.stringify({ version: 1, items }), "utf8")
     return path
   }
+
+  it("updates that arrive together share one write and one publish, and each still gets its own answer", async () => {
+    const { store, path, bus } = await create()
+    for (let i = 0; i < 61; i++) await store.record(`t${i}`, "turn-complete", undefined, "tab-1")
+    let published = 0
+    bus.onPublish(() => published++)
+    const answers = await Promise.all([
+      ...Array.from({ length: 61 }, (_, i) => store.markRead(`t${i}`, "tab-1", 100)),
+      store.markRead("nobody", "tab-1", 100),
+    ])
+    expect(answers).toEqual([...Array(61).fill(true), false])
+    expect(published).toBe(1)
+    const saved = JSON.parse(await readFile(path, "utf8")) as { items: { unread: boolean }[] }
+    expect(saved.items.filter((item) => item.unread)).toEqual([])
+  })
+
+  it("a failed shared write rejects every update in it and leaves none of them showing", async () => {
+    const { store, path } = await create()
+    await store.record("t1", "turn-complete", undefined, "tab-1")
+    const before = store.snapshot()
+    await rm(path)
+    await mkdir(join(path, "in-the-way"), { recursive: true })
+    const results = await Promise.allSettled([
+      store.record("t2", "turn-complete", undefined, "tab-1"),
+      store.markRead("t1", "tab-1", 100),
+    ])
+    expect(results.map((r) => r.status)).toEqual(["rejected", "rejected"])
+    expect(store.snapshot()).toEqual(before)
+  })
 
   it("persists attention episodes and replays the full snapshot", async () => {
     const { store, path, bus } = await create(123)

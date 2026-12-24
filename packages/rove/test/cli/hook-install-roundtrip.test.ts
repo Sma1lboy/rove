@@ -9,17 +9,17 @@ const mocks = vi.hoisted(() => ({
   close: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({
   connectIfRunning: mocks.connectIfRunning,
 }))
 
 import { runHookSubcommand } from "@sma1lboy/rove-api/cli/hook-cmd.ts"
-import { CopilotHookAdapter } from "@sma1lboy/rove-core/engine/copilot-local/hook-adapter.ts"
-import { DevinHookAdapter } from "@sma1lboy/rove-core/engine/devin-local/hook-adapter.ts"
-import { DroidHookAdapter } from "@sma1lboy/rove-core/engine/droid-local/hook-adapter.ts"
-import type { EngineHookAdapter } from "@sma1lboy/rove-core/engine/hook-adapter.ts"
-import { QodercliHookAdapter } from "@sma1lboy/rove-core/engine/qodercli-local/hook-adapter.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { CopilotHookAdapter } from "@sma1lboy/rove-core/engine/adapters/copilot-local/hook-adapter.ts"
+import { DevinHookAdapter } from "@sma1lboy/rove-core/engine/adapters/devin-local/hook-adapter.ts"
+import { DroidHookAdapter } from "@sma1lboy/rove-core/engine/adapters/droid-local/hook-adapter.ts"
+import { QodercliHookAdapter } from "@sma1lboy/rove-core/engine/adapters/qodercli-local/hook-adapter.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import type { EngineHookAdapter } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
 
 function installedHookArgv(file: string): string[][] {
   const text = readFileSync(file, "utf8")

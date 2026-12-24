@@ -1,4 +1,12 @@
+import { createStore } from "../../store.ts"
+
 const KEPT = "rove.web.drafts"
+export const NEW_SESSION_DRAFT = "form/new-session"
+export const REVIEW_NOTES_DRAFT = "form/review-notes"
+const MOVED = [
+  ["rove.web.newSession.prompt", NEW_SESSION_DRAFT],
+  ["rove.web.noteDrafts", REVIEW_NOTES_DRAFT],
+] as const
 const drafts = new Map<string, string>()
 const listeners = new Set<() => void>()
 
@@ -8,20 +16,58 @@ export function restoreDrafts(): void {
     const raw: unknown = JSON.parse(sessionStorage.getItem(KEPT) ?? "{}")
     if (!raw || typeof raw !== "object") return
     for (const [key, text] of Object.entries(raw)) if (typeof text === "string" && text !== "") drafts.set(key, text)
+    for (const [old, key] of MOVED) {
+      const text = sessionStorage.getItem(old)
+      if (text && !drafts.has(key)) setDraft(key, text)
+      sessionStorage.removeItem(old)
+    }
   } catch {}
 }
-restoreDrafts()
 
 export const draftKey = (taskId: string, tabId: string): string => `${taskId}/${tabId}`
 
 export const getDraft = (key: string): string => drafts.get(key) ?? ""
 
+const sending = createStore<Readonly<Record<string, { readonly by: number; readonly text: string } | undefined>>>({})
+export const draftHeld = (key: string): boolean => sending.get()[key] !== undefined
+export const onDraftHeld = (listener: () => void): (() => void) => sending.subscribe(listener)
+
+const unsaid = (key: string, now: string): string => {
+  const held = sending.get()[key]
+  return held ? leftAfterSend(now, held.text) : now
+}
+
+function save(): void {
+  try {
+    sessionStorage.setItem(
+      KEPT,
+      JSON.stringify(
+        Object.fromEntries(
+          [...drafts].flatMap(([key, text]) => {
+            const rest = unsaid(key, text)
+            return rest ? [[key, rest]] : []
+          }),
+        ),
+      ),
+    )
+  } catch {}
+}
+
+export function holdDraft(key: string): () => void {
+  const step = (by: number) => {
+    const held = sending.get()[key]
+    const now = (held?.by ?? 0) + by
+    sending.set({ ...sending.get(), [key]: now > 0 ? { by: now, text: held?.text ?? getDraft(key) } : undefined })
+    save()
+  }
+  step(1)
+  return () => step(-1)
+}
+
 export function setDraft(key: string, text: string): void {
   if (text === "") drafts.delete(key)
   else drafts.set(key, text)
-  try {
-    sessionStorage.setItem(KEPT, JSON.stringify(Object.fromEntries(drafts)))
-  } catch {}
+  save()
   for (const listener of listeners) listener()
 }
 
@@ -31,6 +77,7 @@ export function subscribeDrafts(listener: () => void): () => void {
   listeners.add(listener)
   return () => listeners.delete(listener)
 }
+restoreDrafts()
 
 const CJK = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\u3000-\u303f\uff00-\uffef]/u
 const OPEN_PUNCT = /[([{«“‘]$/
@@ -94,9 +141,14 @@ export function appendQuote(key: string, quote: string): void {
   setDraft(key, typed === "" ? quote : `${typed}\n\n${quote}`)
 }
 
+export const composerFor = (key: string) =>
+  document.querySelector<HTMLFormElement>(`[data-composer="${CSS.escape(key)}"]`)
+
 export function appendAndFocus(key: string, text: string): void {
   appendQuote(key, text)
-  const field = document.querySelector<HTMLTextAreaElement>(`[data-composer="${CSS.escape(key)}"] textarea`)
+  const field = composerFor(key)?.querySelector("textarea")
+  const openIosKeyboardWithinTap = () => field?.focus()
+  openIosKeyboardWithinTap()
   requestAnimationFrame(() => {
     field?.focus()
     field?.setSelectionRange(field.value.length, field.value.length)

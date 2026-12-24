@@ -1,7 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
-import { repoLabel } from "./rail-labels.ts"
 import { roundKey, roundsAmong } from "./rail-rounds.ts"
 import type { WorkspaceViews } from "./rail-views.ts"
 import {
@@ -42,8 +41,8 @@ export function stateOf(task: TaskRow): RailState {
   return task.pr?.lifecycle === "open" || task.status === "done" ? "ready" : "idle"
 }
 
-export const rowRepo = (task: TaskRow | undefined): string | undefined =>
-  task && !isNoProject(task) && !isBot(task) ? repoLabel(task.repo) : undefined
+export const rowRepo = (task: TaskRow | undefined, nameOf: (task: TaskRow) => string): string | undefined =>
+  task && !isNoProject(task) && !isBot(task) ? nameOf(task) : undefined
 
 function stateGroups(tasks: readonly TaskRow[], input: RailInput): ProjectGroup[] {
   const ordered = orderTasks(tasks, input.sort)

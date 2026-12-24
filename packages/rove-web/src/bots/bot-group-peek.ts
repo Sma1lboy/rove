@@ -1,9 +1,12 @@
 import type { GroupAround, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
-import { type UIEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { scrollToEnd, staysPinned, threadScrollHandlers } from "../transcript/transcript-follow.ts"
 import { toast } from "../ui.ts"
+
+const NEAR_END = 50
 
 export interface Peek {
   readonly ref: string
@@ -76,31 +79,35 @@ export function useGroupScroll(args: {
   const list = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   const top = useRef(0)
+  const touchY = useRef(0)
   const [away, setAway] = useState(false)
-
-  useLayoutEffect(() => {
+  const keepAtEnd = () => {
     const box = scroll.current
+    if (!box || !follow.current) return
+    follow.current = staysPinned(box, true, top.current, NEAR_END)
+    if (follow.current) scrollToEnd(box, top)
+  }
+  const followAgain = () => {
+    follow.current = true
+    top.current = 0
+  }
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: keepAtEnd reads only refs
+  useLayoutEffect(() => {
     const body = list.current
-    if (!box || !body) return
-    const pin = () => {
-      if (follow.current) box.scrollTop = box.scrollHeight
-    }
-    pin()
-    const observer = new ResizeObserver(pin)
+    if (!body) return
+    const observer = new ResizeObserver(keepAtEnd)
     observer.observe(body)
+    if (scroll.current) observer.observe(scroll.current)
     return () => observer.disconnect()
   }, [])
 
-  useLayoutEffect(() => {
-    if (follow.current && scroll.current) scroll.current.scrollTop = scroll.current.scrollHeight
-  })
+  useLayoutEffect(keepAtEnd)
 
   const toLatest = () => {
-    const box = scroll.current
-    if (!box) return
-    follow.current = true
+    followAgain()
     setAway(false)
-    box.scrollTop = box.scrollHeight
+    keepAtEnd()
   }
 
   const peek = usePeek(model, id)
@@ -146,7 +153,8 @@ export function useGroupScroll(args: {
   const unpeek = () => {
     const back = was.current
     peek.close()
-    follow.current = back === null
+    if (back === null) followAgain()
+    else follow.current = false
     requestAnimationFrame(() => {
       const box = scroll.current
       if (box) box.scrollTop = back ?? box.scrollHeight
@@ -166,19 +174,26 @@ export function useGroupScroll(args: {
     onOpenThread(got.thread, ref)
   }
 
-  const onScroll = (e: UIEvent<HTMLDivElement>) => {
-    const el = e.currentTarget
-    const near = el.scrollHeight - el.scrollTop - el.clientHeight < 50
-    if (near || el.scrollTop < top.current) follow.current = near && !peek.view
-    top.current = el.scrollTop
-    setAway(!follow.current)
-  }
+  const scrolls = threadScrollHandlers({
+    pinned: follow,
+    lastTop: top,
+    touchY,
+    edge: NEAR_END,
+    away: NEAR_END,
+    setAway,
+    note: () => {
+      if (peek.view) follow.current = false
+      setAway(!follow.current)
+    },
+    canOlder: false,
+    older: () => {},
+  })
 
   const resetForReload = () => {
     was.current = null
     if (peek.view) unpeek()
-    follow.current = true
+    followAgain()
   }
 
-  return { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, onScroll, resetForReload }
+  return { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, scrolls, resetForReload }
 }

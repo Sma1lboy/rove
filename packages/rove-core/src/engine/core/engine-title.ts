@@ -15,8 +15,10 @@ export function stripEngineStatusPrefix(title: string, vendor: VendorId | null |
   return stripStatusPrefix(title, vendor ? engineStatusPrefixes(vendor) : ALL_STATUS_PREFIXES)
 }
 
-export function engineTitleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null {
-  return titleTurnHint(engineSpec(vendor).terminalTitle, title)
+export function engineTitleTurnHint(vendor: VendorId, title: string, statusLost = false): "working" | "rest" | null {
+  const { terminalTitle, programStatus } = engineSpec(vendor)
+  const bare = !terminalTitle?.statusPrefixes?.some((prefix) => title.trim().startsWith(prefix))
+  return statusLost && programStatus && bare ? null : titleTurnHint(terminalTitle, title)
 }
 
 export function programStatusTurnOver(app: string | undefined, msg: string | undefined): boolean {

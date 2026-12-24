@@ -1,5 +1,5 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { ISSUE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-issues"
+import { ISSUE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/work/handlers-issues.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 

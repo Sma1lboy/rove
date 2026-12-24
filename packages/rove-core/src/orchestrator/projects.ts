@@ -1,5 +1,9 @@
-import { type ProjectIntent, projectRejection, rejectionReason } from "@sma1lboy/rove-core/state/project-eligibility.ts"
-import { addSavedRepo, isGitRepo, removeSavedRepo, storedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import {
+  type ProjectIntent,
+  projectRejection,
+  rejectionReason,
+} from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
+import { addSavedRepo, isGitRepo, removeSavedRepo, storedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { normalizeMainRepo } from "./core-helpers.ts"
 
 export class ProjectCoordinator {

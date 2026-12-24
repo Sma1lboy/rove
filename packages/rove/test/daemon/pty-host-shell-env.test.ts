@@ -1,6 +1,6 @@
-import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
-import type { PtyChild, PtyDriver } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
+import type { PtyChild, PtyDriver } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 
 function spawnedEnv(): Readonly<Record<string, string | undefined>> {

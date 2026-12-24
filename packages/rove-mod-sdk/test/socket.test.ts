@@ -7,7 +7,7 @@ import { RoveSocket } from "../src/socket.ts"
 
 let server: Server | null = null
 
-function fakeDaemon(onFrame: (frame: { id: string; name: string }, sock: Socket) => void): string {
+function fakeDaemon(onFrame: (frame: { id: string; name: string; payload?: unknown }, sock: Socket) => void): string {
   const path = join(mkdtempSync(join(tmpdir(), "rove-sdk-sock-")), "d.sock")
   server = createServer((sock) => {
     let buf = ""
@@ -86,7 +86,9 @@ describe("RoveSocket.onClose", () => {
 
 describe("RoveSocket.hello", () => {
   it("reports the RUNNING daemon's build and channel list", async () => {
+    let asked: unknown
     const path = fakeDaemon((frame, sock) => {
+      asked = frame.payload
       const payload = {
         protocolVersion: 4,
         minProtocolVersion: 2,
@@ -101,6 +103,7 @@ describe("RoveSocket.hello", () => {
     expect(info.roveVersion).toBe("0.9.142")
     expect(info.capabilities).toEqual(["task.snapshot"])
     expect(info.protocolVersion).toBe(4)
+    expect(asked).toEqual({ tasks: false })
     client.close()
   })
 })

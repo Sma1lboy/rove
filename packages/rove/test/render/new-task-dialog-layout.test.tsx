@@ -184,7 +184,7 @@ async function compactForm(width: number, height: number) {
   const frame = await h.frame()
   const lines = frame.split("\n")
   const create = lines.findIndex((line) => line.includes("[ Create ]"))
-  const legendEnd = lines.findLastIndex((line, index) => index < create && /\bcancel\b/.test(line))
+  const legendEnd = lines.findLastIndex((line, index) => index < create && /\bcancel\b|\bdraft\b/.test(line))
   return { h, frame, scroll: scrollBox(h)!, create, legendEnd }
 }
 
@@ -233,7 +233,7 @@ function FocusWalk(props: { tab: DialogTab; onDone: (seen: readonly Field[]) => 
 }
 
 test.each(["existing", "clone", "adopt"] as const)(
-  "%s: Tab stops only on rows the dialog renders: engine, model and declared effort yes, depth never",
+  "%s: Tab stops only on rows the dialog renders: engine, model and declared effort",
   async (tab) => {
     let seen: readonly Field[] = []
     await renderComponent(
@@ -250,7 +250,6 @@ test.each(["existing", "clone", "adopt"] as const)(
       },
     )
     await settle()
-    expect([...seen], "Tab stops on the depth row, which this dialog does not render").not.toContain("tier")
     expect([...seen], "Tab no longer reaches the effort row").toContain("effort")
     expect([...seen], "Tab no longer reaches the model row").toContain("model")
     expect([...seen], "Tab no longer reaches the engine row").toContain("engine")

@@ -1,5 +1,5 @@
-import { mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/json-hooks.ts"
-import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
+import { LEGACY_PRE_RENAME_RUNTIME_NAME as OLD } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { describe, expect, it } from "vitest"
 
 const events = [{ event: "SessionStart", verb: "session-start" }] as const

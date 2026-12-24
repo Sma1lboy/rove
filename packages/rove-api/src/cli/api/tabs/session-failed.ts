@@ -1,4 +1,4 @@
-import type { HostedSessionClient } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+import type { HostedSessionClient } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { ApiError } from "../verbs/types.ts"
 import { ensurePtyHost } from "./pty-delivery.ts"
 

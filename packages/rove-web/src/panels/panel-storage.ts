@@ -3,6 +3,7 @@ import type { PanelKind } from "./panel-model.ts"
 import { type Column, type DiffScope, type TaskPanel, inKindOrder, newPanel, showFile } from "./panel-model.ts"
 
 export const REMEMBERED_TASKS = 50
+export const REMEMBERED_WIDTHS = 500
 
 const KINDS: readonly string[] = ["files", "chat", "diff", "browser", "quota", "bot"] satisfies readonly PanelKind[]
 
@@ -13,7 +14,7 @@ function parseColumn(raw: unknown): Column | null {
   const r = raw as Record<string, unknown>
   if (r.kind === "files" || r.kind === "chat" || r.kind === "quota" || r.kind === "bot") return { kind: r.kind }
   if (r.kind === "diff" && typeof r.path === "string" && r.path !== "") {
-    return { kind: "diff", path: r.path, scope: scopeOf(r.scope) }
+    return { kind: "diff", path: r.path, scope: scopeOf(r.scope), ...(r.auto === true ? { auto: true } : {}) }
   }
   return r.kind === "browser" ? parseBrowser(r.tabs, r.active, r.recent, r.next) : null
 }
@@ -75,7 +76,8 @@ export function parsePanel(raw: unknown): TaskPanel | null {
     const col = parseColumn(entry)
     if (col && !columns.some((c) => c.kind === col.kind)) columns.push(col)
   }
-  const panel = { columns: inKindOrder(columns), weights: parseWeights(r.weights, columns) }
+  const width = typeof r.width === "number" && Number.isFinite(r.width) && r.width > 0 ? { width: r.width } : {}
+  const panel = { columns: inKindOrder(columns), weights: parseWeights(r.weights, columns), ...width }
   const file = r.columns.find((c) => c?.kind === "file" && typeof c.path === "string" && c.path !== "")
   return file ? showFile(panel, file.path) : panel
 }
@@ -96,6 +98,22 @@ function entriesOf(raw: string | null): [string, unknown][] {
   }
 }
 
+function evict(panels: Readonly<Record<string, TaskPanel>>): Record<string, TaskPanel> {
+  const entries = Object.entries(panels)
+  const widthOnly = ([, panel]: [string, TaskPanel]) => panel.columns.length === 0 && panel.width !== undefined
+  const whole = new Set(
+    entries
+      .filter((entry) => !widthOnly(entry))
+      .slice(-REMEMBERED_TASKS)
+      .map(([id]) => id),
+  )
+  const widths = entries
+    .filter(([id, panel]) => !whole.has(id) && panel.width !== undefined)
+    .slice(-REMEMBERED_WIDTHS)
+    .map(([id, { width }]) => [id, { columns: [], weights: {}, width }] as const)
+  return Object.fromEntries([...widths, ...entries.filter(([id]) => whole.has(id))])
+}
+
 export function remember(
   panels: Readonly<Record<string, TaskPanel>>,
   taskId: string,
@@ -103,15 +121,14 @@ export function remember(
 ): Record<string, TaskPanel> {
   const next = Object.fromEntries(Object.entries(panels).filter(([id]) => id !== taskId))
   next[taskId] = panel
-  for (const id of Object.keys(next).slice(0, -REMEMBERED_TASKS)) delete next[id]
-  return next
+  return evict(next)
 }
 
 export function loadPanels(
   stored: string | null,
   legacy: { tab: string | null; url: string | null },
 ): Record<string, TaskPanel> {
-  let panels: Record<string, TaskPanel> = {}
+  const panels: Record<string, TaskPanel> = {}
   for (const [id, raw] of entriesOf(stored)) {
     const panel = parsePanel(raw)
     if (panel) panels[id] = panel
@@ -120,7 +137,30 @@ export function loadPanels(
   const urls = new Map(entriesOf(legacy.url))
   const old = [...new Set([...views.keys(), ...urls.keys()])].filter((id) => !(id in panels))
   const migrated = Object.fromEntries(old.map((id) => [id, fromLegacy(views.get(id), urls.get(id))]))
-  panels = { ...migrated, ...panels }
-  for (const id of Object.keys(panels).slice(0, -REMEMBERED_TASKS)) delete panels[id]
+  return evict({ ...migrated, ...panels })
+}
+
+const KEY = "rove.web.panels"
+const LEGACY_VIEW_KEY = "rove.web.panelTab"
+const LEGACY_URL_KEY = "rove.web.panelUrl"
+
+const storage = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage)
+
+export function readPanels(): Record<string, TaskPanel> {
+  const store = storage()
+  if (!store) return {}
+  const legacy = { tab: store.getItem(LEGACY_VIEW_KEY), url: store.getItem(LEGACY_URL_KEY) }
+  const panels = loadPanels(store.getItem(KEY), legacy)
+  if (legacy.tab !== null || legacy.url !== null) {
+    store.setItem(KEY, JSON.stringify(panels))
+    store.removeItem(LEGACY_VIEW_KEY)
+    store.removeItem(LEGACY_URL_KEY)
+  }
   return panels
+}
+
+export function savePanels(panels: Readonly<Record<string, TaskPanel>>, changed: Iterable<string>): void {
+  let saved = readPanels()
+  for (const id of changed) saved = remember(saved, id, panels[id] ?? { columns: [], weights: {} })
+  storage()?.setItem(KEY, JSON.stringify(saved))
 }

@@ -14,6 +14,7 @@ import {
   withRecentRow,
 } from "../../../tui/panes/sidebar/tree-core"
 import type { KVContext } from "../../context/kv"
+import { useNeedsYou } from "./fold-summary"
 import { useSidebarGroups } from "./use-sidebar-groups"
 
 export interface TreeStateOpts {
@@ -120,10 +121,12 @@ export function useTreeState(opts: TreeStateOpts): TreeState {
 
   const recentTask = opts.recentTask ?? null
   const machines = opts.machines ?? EMPTY_MACHINES
+  const needsYou = useNeedsYou(!searching && collapsedProjects.size > 0)
   const { rows, totalCount } = useMemo(() => {
     const all = buildRowsFromGroups({
       groups,
       collapsedProjects: searching ? undefined : collapsedProjects,
+      needsYou,
       collapsedTasks: searching ? undefined : folds.collapsed,
       openedTasks: folds.opened,
       selectedTaskId: selectedTaskId ?? undefined,
@@ -141,7 +144,18 @@ export function useTreeState(opts: TreeStateOpts): TreeState {
       ),
       totalCount: total,
     }
-  }, [groups, collapsedProjects, searching, query, recentTask, folds, selectedTaskId, machines, opts.branchTick])
+  }, [
+    groups,
+    collapsedProjects,
+    needsYou,
+    searching,
+    query,
+    recentTask,
+    folds,
+    selectedTaskId,
+    machines,
+    opts.branchTick,
+  ])
   rowsRef.current = rows
   const flatIds = useMemo(() => treeFlatIds(rows), [rows])
 

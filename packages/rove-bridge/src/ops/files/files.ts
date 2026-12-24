@@ -1,4 +1,5 @@
-import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { isAbsolute } from "node:path"
+import { FILE_PART_MAX_BYTES } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import {
   type DiffComment,
@@ -6,20 +7,22 @@ import {
   formatDiffComments,
   unsentComments,
 } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
-import { listFiles } from "@sma1lboy/rove-core/worktree/git-status.ts"
+import { listFiles, listIgnoredFiles } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import { BridgeError, optInt } from "../../transport/protocol.ts"
 import { absPath, bool, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
+import { type ListFiles, createListing } from "./listing.ts"
+import { outsideOnOlderRove } from "./older-rove.ts"
+import { createSearchOps } from "./search.ts"
 
 const MAX_FILES = 50_000
 const MAX_NOTES = 200
 const NOTE_MAX = 4_000
 const PATH_MAX = 1_024
+const ANY_PATH_MAX = 4_096
 const MAX_LINE = 10_000_000
 const CODE_MAX = 8_000
-const FILES_FRESH_MS = 10_000
-const FILES_STALE_MS = 60_000
 const WORKTREES_FRESH_MS = 30_000
 const WORKTREES_STALE_MS = 5 * 60_000
 
@@ -44,6 +47,7 @@ const stateNoteStore: NoteStore = {
 
 interface FilesDeps {
   readonly listFiles: (worktree: string) => Promise<string[]>
+  readonly listIgnored?: (worktree: string) => Promise<string[]>
   readonly notes: NoteStore
   readonly now: () => number
   readonly newId: () => string
@@ -51,6 +55,7 @@ interface FilesDeps {
 
 const defaultDeps: FilesDeps = {
   listFiles: (worktree) => listFiles(worktree),
+  listIgnored: (worktree) => listIgnoredFiles(worktree),
   notes: stateNoteStore,
   now: Date.now,
   newId: () => crypto.randomUUID(),
@@ -88,17 +93,11 @@ interface TaskListRes {
   readonly tasks: readonly { readonly id: string; readonly kind?: string; readonly worktreePath?: string | null }[]
 }
 
-async function runFilesList(deps: FilesDeps, filesCache: SwrCache<string, string[]>, args: Args, api: BridgeApi) {
-  const id = taskId(args)
-  const viaVerb = async () => (await api.verb<{ files: string[] }>("worktree-files", [flag("task-id", id)])).files
-  const local = api.machineOf?.(id) ? undefined : (await taskWorktree<TaskWorktreeShape>(api, id)).worktree
-  const all =
-    !local || isRemoteWorkspace(local)
-      ? await viaVerb()
-      : await filesCache.get(local, () => deps.listFiles(local), { fresh: args.refresh === true })
-  const truncated = all.length > MAX_FILES
-  const root = local && !isRemoteWorkspace(local) ? { root: local } : {}
-  return { files: truncated ? all.slice(0, MAX_FILES) : all, truncated, ...root }
+async function runFilesList(list: ListFiles, args: Args, api: BridgeApi) {
+  const { files, key, root } = await list(taskId(args), api, args.refresh === true ? "fresh" : "current")
+  if (args.known === key) return { unchanged: true }
+  const truncated = files.length > MAX_FILES
+  return { files: truncated ? files.slice(0, MAX_FILES) : files, truncated, replyKey: key, ...(root ? { root } : {}) }
 }
 
 function runReviewAdd(deps: FilesDeps, args: Args) {
@@ -109,7 +108,9 @@ function runReviewAdd(deps: FilesDeps, args: Args) {
   const code = optText(args, "code", CODE_MAX)
   const note: DiffComment = {
     id: deps.newId(),
-    filePath: relPath(args, "filePath"),
+    filePath: isAbsolute(text(args, "filePath", PATH_MAX))
+      ? text(args, "filePath", PATH_MAX)
+      : relPath(args, "filePath"),
     ...(startLine !== undefined && startLine !== line ? { startLine } : {}),
     line,
     body: text(args, "body", NOTE_MAX),
@@ -117,8 +118,12 @@ function runReviewAdd(deps: FilesDeps, args: Args) {
     createdAt: deps.now(),
   }
   deps.notes.update(id, (cur) => {
-    if (cur.length >= MAX_NOTES) throw new BridgeError("TOO_MANY_NOTES", `a task keeps at most ${MAX_NOTES} notes`)
-    return [...cur, note]
+    if (cur.length < MAX_NOTES) return [...cur, note]
+    const sent = cur.filter((c) => c.sentAt !== undefined).sort((a, b) => (a.sentAt ?? 0) - (b.sentAt ?? 0))
+    if (sent.length === 0)
+      throw new BridgeError("TOO_MANY_NOTES", `a task keeps at most ${MAX_NOTES} notes that are not sent yet`)
+    const oldest = new Set(sent.slice(0, cur.length - MAX_NOTES + 1).map((c) => c.id))
+    return [...cur.filter((c) => !oldest.has(c.id)), note]
   })
   return { note }
 }
@@ -130,12 +135,12 @@ function runReviewEdit(deps: FilesDeps, args: Args) {
   let note: DiffComment | undefined
   deps.notes.update(id, (cur) =>
     cur.map((c) => {
-      if (c.id !== noteId) return c
+      if (c.id !== noteId || c.sentAt !== undefined) return c
       note = { ...c, body }
       return note
     }),
   )
-  if (!note) throw new BridgeError("NOT_FOUND", "no such note")
+  if (!note) throw new BridgeError("NOT_FOUND", "no such note waiting to be sent")
   return { note }
 }
 
@@ -147,9 +152,11 @@ async function runReviewSend(deps: FilesDeps, sending: Set<string>, args: Args, 
   if (unsent.length === 0) return { sent: 0, delivered: true }
   sending.add(id)
   try {
-    const worktree = await taskWorktree<TaskWorktreeShape>(api, id)
-      .then((r) => r.worktree)
-      .catch(() => undefined)
+    const worktree = api.machineOf?.(id)
+      ? undefined
+      : await taskWorktree<TaskWorktreeShape>(api, id)
+          .then((r) => r.worktree)
+          .catch(() => undefined)
     const prompt = formatDiffComments(unsent, worktree)
     const res = await api.verb<{
       delivered?: boolean
@@ -166,9 +173,11 @@ async function runReviewSend(deps: FilesDeps, sending: Set<string>, args: Args, 
           (res.targetState ? `engine is ${res.targetState}` : "not confirmed"),
       }
     }
-    const batch = new Set(unsent.map((c) => c.id))
+    const delivered = new Map(unsent.map((c) => [c.id, c.body]))
     const sentAt = deps.now()
-    deps.notes.update(id, (cur) => cur.map((c) => (batch.has(c.id) && c.sentAt === undefined ? { ...c, sentAt } : c)))
+    deps.notes.update(id, (cur) =>
+      cur.map((c) => (c.sentAt === undefined && delivered.get(c.id) === c.body ? { ...c, sentAt } : c)),
+    )
     return { sent: unsent.length, delivered: true }
   } finally {
     sending.delete(id)
@@ -238,11 +247,12 @@ async function runWorktreesRemove(
 export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
   const spec = (s: OpSpec): OpSpec => s
   const sending = new Set<string>()
-  const filesCache = new SwrCache<string, string[]>({
-    maxEntries: 32,
-    freshMs: FILES_FRESH_MS,
-    staleMs: FILES_STALE_MS,
+  const list = createListing(deps)
+  const ignored = createListing({
+    listFiles: deps.listIgnored ?? (async () => []),
     now: deps.now,
+    flags: ["--ignored"],
+    besideFiles: deps.listFiles,
   })
   const worktreesCache = new SwrCache<string, { readonly projects: readonly WorktreeProjectRow[] }>({
     maxEntries: 4,
@@ -251,19 +261,37 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
     now: deps.now,
   })
   return {
+    ...createSearchOps(list, ignored, deps.now),
     "files.list": spec({
       kind: "read",
       destructive: false,
       wraps: "listFiles(worktree) — tracked + untracked-not-ignored files",
-      run: (args, { api }) => runFilesList(deps, filesCache, args, api),
+      run: (args, { api }) => runFilesList(list, args, api),
     }),
     "file.read": spec({
       kind: "read",
       destructive: false,
       wraps:
-        "rove api worktree-file — one markdown/HTML/SVG/image/PDF file of the task's worktree (real path confined to it, 5 MB cap), base64",
+        "rove api worktree-file — one markdown/HTML/SVG/image/PDF/CSS/JS/font file on the task's computer (5 MB cap), base64",
       async run(args, { api }) {
-        return api.verb("worktree-file", [flag("task-id", taskId(args)), flag("path", relPath(args, "path"))])
+        return api
+          .verb("worktree-file", [flag("task-id", taskId(args)), flag("path", text(args, "path", ANY_PATH_MAX))])
+          .catch(outsideOnOlderRove)
+      },
+    }),
+    "file.part": spec({
+      kind: "read",
+      destructive: false,
+      wraps: "rove api worktree-file-part — one byte range (2 MB at most) of any file on the task's computer, base64",
+      async run(args, { api }) {
+        const offset = optInt(args, "offset", 0, Number.MAX_SAFE_INTEGER) ?? 0
+        const length = optInt(args, "length", 1, FILE_PART_MAX_BYTES) ?? FILE_PART_MAX_BYTES
+        return api.verb("worktree-file-part", [
+          flag("task-id", taskId(args)),
+          flag("path", text(args, "path", ANY_PATH_MAX)),
+          flag("offset", String(offset)),
+          flag("length", String(length)),
+        ])
       },
     }),
     "review.list": spec({

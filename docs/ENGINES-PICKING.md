@@ -13,8 +13,8 @@ Settings → Engines lists the engines installed on this machine. Your default e
 | Engine | Levels | Flag |
 |---|---|---|
 | `claude` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
-| `codex` | `none`, `low`, `medium`, `high`, `xhigh`, `max` | `-c model_reasoning_effort=<level>` |
-| `pi`, `omp` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | `--thinking <level>` |
+| `codex` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent` | `-c model_reasoning_effort=<level>` |
+| `pi`, `omp` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (`omp` adds `auto`) | `--thinking <level>` |
 | `antigravity` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
 
 For Antigravity, model ids with a tier suffix (such as `gemini-4-neon-high`) override `--effort`. Pin the bare id (such as `gemini-4-neon`) to control tier with effort.
@@ -33,13 +33,7 @@ Models pass verbatim in each engine's spelling (Claude alias or id, Codex slug, 
 
 Set a model with `rove api add --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Switching a session to a different engine clears its pinned model and effort.
 
-The TUI New session page remembers the model and effort you last started each engine with and opens on them, also when you switch engines on the page. Clear the model and pick no effort to go back to the engine defaults. Starting by depth leaves the remembered pick alone.
-
-## Auto routing
-
-Start a session by depth (`swift`, `standard`, `deep`) instead of picking engine, model, and effort manually. Configure tiers in Settings → **Auto routing** (`autoRouting.<tier>.*` in [Configuration](CONFIGURATION.md)). Invalid or logged-out tiers fail early with `TIER_UNAVAILABLE`.
-
-Pass `--tier auto` to classify depth from your prompt (off until configured in Settings).
+The TUI New session page remembers the model and effort you last started each engine with and opens on them, also when you switch engines on the page. Clear the model and pick no effort to go back to the engine defaults.
 
 ## Workspace trust
 
@@ -50,13 +44,31 @@ Before launching into a Rove-created worktree, Rove pre-trusts that directory in
 | `claude` | `~/.claude.json` | `CLAUDE_CONFIG_DIR` |
 | `codex` | `~/.codex/config.toml` | `CODEX_HOME` |
 | `bob` | `~/.bob/trustedFolders.json` | — |
-| `copilot` | `~/.copilot/config.json` | — |
+| `copilot` | `~/.copilot/config.json` | `COPILOT_HOME` |
 | `kimi` | `~/.kimi-code/workspace-trust/` | `KIMI_CODE_HOME` |
 | `pi` | `~/.pi/agent/trust.json` | `PI_CODING_AGENT_DIR` |
 | `antigravity` | `~/.gemini/antigravity-cli/settings.json` | — |
 | `omp`, `opencode` | None required | — |
 
 Other contrib, mod, and custom engines (including Cursor Agent) may show their own interactive trust prompt once in the terminal.
+
+Rove leaves a Claude config alone when it is a symbolic link, read-only, unreadable or not valid JSON. Claude then asks.
+
+### Claude commands that switch accounts
+
+A shell function or script such as `claudecpa` can set `CLAUDE_CONFIG_DIR` itself, just before it runs `claude`. For these commands Rove waits until the wrapper starts `claude`, then writes the trust into the account that `claude` is about to use. Your default account's file is not touched.
+
+Rove does this only for worktrees it created, never for a parent folder, the main checkout, a worktree you adopted, or a folder the wrapper moves to.
+
+Claude asks its own trust question when Rove cannot tell which account is in use:
+
+- the wrapper runs Claude by a full path, through `npx`, or in a way that resets `PATH`
+- the wrapper does not pass Rove's arguments (`"$@"`) on to `claude`
+- you are on Windows
+
+The session then shows as waiting for you: `rove api get-task` reports `permission_needed`, and the Inbox lists it.
+
+For the other engines in the table, Rove writes to the account in its own environment, so a wrapper or an [engine profile](ENGINES-PROFILES.md) with its own config folder may still ask once per worktree.
 
 ## Engine update prompts
 

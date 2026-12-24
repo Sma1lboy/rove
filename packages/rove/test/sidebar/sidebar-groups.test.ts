@@ -169,9 +169,9 @@ describe("project identity and labels across machines", () => {
     const repos = [
       { repo: "/a/i/rove", hostLabel: "narwhal" },
       { repo: "/b/i/rove", hostLabel: "narwhal" },
-      { repo: "/c/i/rove", hostLabel: "vps" },
+      { repo: "/x/a/i/rove", hostLabel: "vps" },
     ]
-    expect(sidebarProjectLabel("/a/i/rove", repos, "narwhal")).toBe("narwhal:i/rove")
+    expect(sidebarProjectLabel("/a/i/rove", repos, "narwhal")).toBe("narwhal:a/i/rove")
   })
 })
 

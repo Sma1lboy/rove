@@ -1,8 +1,8 @@
-import { randomBytes } from "node:crypto"
+import { createHash, randomBytes } from "node:crypto"
 import { linkSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import { link, mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import { dirname } from "node:path"
-import { isProcessAlive } from "../runtime/socket-guard.ts"
+import { isProcessAlive } from "./process-alive.ts"
 
 export interface LockfileOptions {
   readonly forceTakeover?: boolean
@@ -53,7 +53,7 @@ export async function acquire(lockPath: string, opts: LockfileOptions = {}): Pro
       `[rove] removing stale lockfile at ${lockPath} (was held by pid ${holderPid}` +
         `${alive ? ", forced" : ", process gone"})`,
     )
-    releaseSync(lockPath, holder)
+    removeStaleLock(lockPath, holder)
   }
 }
 
@@ -114,7 +114,7 @@ export function acquireSync(lockPath: string, timeoutMs = 5_000): string {
       continue
     }
     console.warn(`[rove] removing stale lockfile at ${lockPath} (was held by pid ${holderPid}, process gone)`)
-    releaseSync(lockPath, holder)
+    removeStaleLock(lockPath, holder, timeoutMs)
   }
 }
 
@@ -124,5 +124,24 @@ export function releaseSync(lockPath: string, token: string): void {
     unlinkSync(lockPath)
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code !== "ENOENT") throw err
+  }
+}
+
+export function removeStaleLock(lockPath: string, holder: string, timeoutMs?: number): void {
+  const claim = `${lockPath}.stale-${createHash("sha1").update(holder).digest("hex").slice(0, 16)}`
+  const token = acquireSync(claim, timeoutMs)
+  try {
+    releaseSync(lockPath, holder)
+  } finally {
+    releaseSync(claim, token)
+  }
+}
+
+export function withLockSync<T>(lockPath: string, run: () => T): T {
+  const token = acquireSync(lockPath)
+  try {
+    return run()
+  } finally {
+    releaseSync(lockPath, token)
   }
 }

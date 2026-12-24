@@ -1,9 +1,23 @@
 import type { ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
+import { CountPill } from "@sma1lboy/rove-ui/count-badge.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
+import {
+  GlassButton,
+  PhoneFoldRow,
+  PhoneGroup,
+  PhoneGroupHead,
+  PhoneNavRow,
+  PhoneStatusRow,
+} from "@sma1lboy/rove-ui/phone.tsx"
+import { SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { type ReactNode, memo, useEffect } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { botLine, botPose, freshBots, isBot } from "../bots/bots.ts"
 import type { Hello } from "../bridge.ts"
+import { useChatsDown } from "../connectors/chat-health.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { pendingCount } from "../inbox/inbox.ts"
 import { lastReply, remember, useRemembered } from "../lib/remembered.ts"
 import { openComputers } from "../machines/computers-dialog.tsx"
 import { nameCurrentComputer } from "../machines/computers.ts"
@@ -17,30 +31,28 @@ import { relayed } from "../relay/relay-transport.ts"
 import { PrChip } from "../review/pr-chip.tsx"
 import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.ts"
 import { useMode } from "../sessions/task-colors.ts"
+import { appShell } from "../shell/app-shell.ts"
 import { backToTasks, enterWorkspace, listReturns, narrowPane, openPage, openSessions } from "../shell/layout.ts"
 import { openInbox, openSettings } from "../shell/lazy-views.tsx"
+import { fromTab, navState } from "../shell/nav-history.ts"
 import { DOWN_GRACE_MS, useDownFor } from "../shell/status-bar.tsx"
+import { tc } from "../shell/tui-copy.ts"
 import { useSelector, useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { botGroupFocus, newSession, page, startNewTask, temporarySession } from "../ui.ts"
-import { BOT_AVATAR_LAND, BOT_AVATAR_ROW } from "../ui/bot.ts"
-import { EngineIcon } from "../ui/engine-icon.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon, type IconName } from "../ui/icon.tsx"
-import { ComputerSwitch, PhoneGroupHead, PhoneStatusRow } from "../ui/phone-rows.tsx"
-import { PhonePage, type PhoneTab, PhoneTabBar } from "../ui/phone.tsx"
-import { CHILD_INDENT, guideClass, projectHead } from "../ui/rail.ts"
-import { SHEET_SEP, SheetRow } from "../ui/sheet.tsx"
-import { StatusGlyph } from "../ui/status-orb.tsx"
-import { SwipeRow } from "../ui/swipe-row.tsx"
+import { EngineIcon } from "../ui/brand/engine-icon.tsx"
+import { BOT_AVATAR_LAND, BOT_AVATAR_ROW } from "../ui/chat/bot.ts"
+import { ComputerSwitch } from "../ui/phone/phone-rows.tsx"
+import { PHONE_FLOAT_BUTTON, PhonePage, type PhoneTab, PhoneTabBar } from "../ui/phone/phone.tsx"
+import { CHILD_INDENT, guideClass, projectHead } from "../ui/rail/rail.ts"
+import { StatusGlyph } from "../ui/status/status-orb.tsx"
 import { modPane, morePages, sessionLine2 } from "./phone-rows.ts"
-import { openArchive } from "./rail-archive.tsx"
 import { agentless } from "./rail-glyphs.ts"
 import { BotLineText, BotUnread, groupSlotData, rowSlotData, sameRailRowProps } from "./rail-row.tsx"
 import { openViewMenu } from "./rail-sort.ts"
 import type { RailRowProps } from "./rail-view.tsx"
-import { BOTS_KEY } from "./rail.ts"
+import { AUTO_FOLD_CHILDREN, BOTS_KEY } from "./rail.ts"
 
 function PhoneRowThemedSlot({
   props,
@@ -137,7 +149,6 @@ function PhoneRailRowInner(props: RailRowProps) {
           {props.repo && <span className="max-w-24 flex-none truncate text-subtle">{props.repo}</span>}
           {line.branch && <span className="min-w-0 truncate font-mono">{line.branch}</span>}
           {line.behind && <span className="flex-none tabular-nums">{line.behind}</span>}
-          {row.fold?.collapsed && <span className="flex-none text-subtle">+{row.fold.count}</span>}
           {task.pinned && !bot && <Mark is="pin" className="text-subtle" />}
           {props.cloud && <CloudMark label={props.cloud} />}
         </>
@@ -154,16 +165,40 @@ function PhoneRailRowInner(props: RailRowProps) {
   ) : (
     native
   )
-  return props.swipe ? (
+  const swiped = props.swipe ? (
     <SwipeRow left={props.swipe.left} right={props.swipe.right} ground="paper">
       {button}
     </SwipeRow>
   ) : (
     button
   )
+  const fold = row.fold
+  if (!fold || (!fold.collapsed && fold.count <= AUTO_FOLD_CHILDREN)) return swiped
+  return (
+    <>
+      {swiped}
+      <PhoneFoldRow
+        label={fold.collapsed ? t("rail.children.show", { count: fold.count }) : t("rail.children.hide")}
+        a11y={tc("tasks", fold.collapsed ? "menu.expandChildren" : "menu.collapseChildren")}
+        expanded={!fold.collapsed}
+        onToggle={props.onToggleFold}
+      />
+    </>
+  )
 }
 
 export const PhoneRailRow = memo(PhoneRailRowInner, sameRailRowProps)
+
+export function PhoneSearchButton() {
+  useLocale()
+  return (
+    <div className={PHONE_FLOAT_BUTTON}>
+      <GlassButton label={t("menu.searchSessions")} onClick={() => openSessions("", "active", true)}>
+        <Icon name="search" size="lg" />
+      </GlassButton>
+    </div>
+  )
+}
 
 export function PhoneRailNote({ model }: { model: AppModel }) {
   useLocale()
@@ -181,16 +216,12 @@ export function PhoneRailNote({ model }: { model: AppModel }) {
   )
 }
 
-function iosShell(): { postMessage(body: string): void } | undefined {
-  return Reflect.get(globalThis, "webkit")?.messageHandlers?.shell
-}
-
 export function PhoneComputer({ model }: { model: AppModel }) {
   useLocale()
   const live = useStore(model.client.conn).hello
   const hello = live ?? lastReply<Hello>(model, "hello")
   const host = hello ? (hello.name ?? hello.host.replace(/\.(local|lan|home|localdomain)$/i, "")) : undefined
-  const shell = iosShell()
+  const shell = appShell()
   useEffect(() => {
     if (live) remember(model, "hello", undefined, live)
   }, [model, live])
@@ -235,13 +266,16 @@ export function PhoneTabs({ model }: { model: AppModel }) {
   useLocale()
   const pane = useStore(narrowPane)
   const pageOn = useStore(page)
+  useStore(navState)
   const draft = useStore(newSession)
   const view = useStore(narrowView)
   const group = useStore(botGroupFocus)
   const payload = useStore(model.tasks)
+  const allTabs = useStore(model.tabs)
   const selection = useStore(model.selection)
   const routines = useRoutinesNeedingYou(model)
   const skillGap = useStore(skillMissing).length > 0
+  const chatsDown = useChatsDown(model.client)
   const task = payload?.tasks.find((row) => row.id === selection.taskId)
   const list = pane === "sidebar"
   const composing = !list && pageOn === null && draft !== null && !temporarySession(draft)
@@ -256,7 +290,7 @@ export function PhoneTabs({ model }: { model: AppModel }) {
         ? "bots"
         : pageOn === "inbox"
           ? "inbox"
-          : pageOn === null || pageOn === "sessions" || pageOn === "compare"
+          : pageOn === null || (pageOn === "sessions" && fromTab() !== "more") || pageOn === "compare"
             ? "sessions"
             : "more"
   const go: Record<Tab, () => void> = {
@@ -270,16 +304,17 @@ export function PhoneTabs({ model }: { model: AppModel }) {
     more: () => openPage("more"),
   }
   const counts: Partial<Record<Tab, number>> = {
-    inbox: payload?.attention.filter((row) => row.unread).length ?? 0,
+    inbox: pendingCount(payload, allTabs),
     more: routines,
   }
   const tabs: PhoneTab[] = ORDER.map((id) => ({
     id,
     label: t(`rail.tabs.${id}`),
+    caption: id === "new" ? t("rail.tabs.newShort") : undefined,
     icon: ICONS[id],
     active: current === id,
     count: counts[id],
-    dot: id === "more" && skillGap,
+    dot: id === "more" && (skillGap || chatsDown !== null),
     lead: id === "new",
     onClick: go[id],
   }))
@@ -296,24 +331,28 @@ export function MorePage({ model }: { model: AppModel }) {
   useLocale()
   const routines = useRoutinesNeedingYou(model)
   const skillGap = useStore(skillMissing).length > 0
+  const chatsDown = useChatsDown(model.client)
   const pages = morePages(usePageNav(model), useStore(model.mods), (key) => {
     modPane.set(key)
     openPage("mods")
   })
-  const row = (key: string, icon: IconName, label: string, run: () => void, note?: string) => (
-    <SheetRow key={key} data-more-row={key} onClick={run}>
-      <Icon name={icon} size="md" className="flex-none text-muted-foreground" />
-      <span className="min-w-0 flex-1 truncate">{label}</span>
-      {note && <span className="flex-none font-sans text-meta font-semibold text-primary tabular-nums">{note}</span>}
-    </SheetRow>
+  const row = (key: string, icon: IconName | ReactNode, label: string, run: () => void, note?: ReactNode) => (
+    <PhoneNavRow
+      key={key}
+      data-more-row={key}
+      icon={typeof icon === "string" ? <Icon name={icon as IconName} size="lg" /> : icon}
+      label={label}
+      note={note}
+      onClick={run}
+    />
   )
   return (
     <PhonePage title={t("rail.tabs.more")} keep="more">
-      <div className="flex flex-col">
+      <PhoneGroup>
         {pages.map((link) =>
           row(
             link.id,
-            link.icon,
+            link.mark?.("lg") ?? link.icon,
             link.label,
             link.id === "mods"
               ? () => {
@@ -321,19 +360,26 @@ export function MorePage({ model }: { model: AppModel }) {
                   link.onOpen()
                 }
               : link.onOpen,
-            link.id === "routines" && routines > 0 ? `${routines}` : undefined,
+            link.id === "routines" && routines > 0 ? (
+              <CountPill count={routines} />
+            ) : link.id === "connectors" && chatsDown ? (
+              <span className="flex-none font-sans text-meta text-primary">{t("rail.connectorCue")}</span>
+            ) : undefined,
           ),
         )}
-        <hr className={SHEET_SEP} />
-        {row("archive", "archive", t("menu.archiveTitle"), () => openArchive(model, []))}
+      </PhoneGroup>
+      <PhoneGroup>
+        {row("archive", "archive", t("menu.archiveTitle"), () => openSessions("", "archived"))}
         {row(
           "settings",
           "settings",
           t("rail.settings"),
           () => openSettings(model),
-          skillGap ? t("rail.skillCue") : undefined,
+          skillGap ? (
+            <span className="flex-none font-sans text-meta text-primary">{t("rail.skillCue")}</span>
+          ) : undefined,
         )}
-      </div>
+      </PhoneGroup>
     </PhonePage>
   )
 }

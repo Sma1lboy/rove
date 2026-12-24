@@ -1,10 +1,11 @@
 import { unlink } from "node:fs/promises"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { EngineHistory, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { isJsonlLineWithinBound } from "../../history/file-bounds"
 import { type HistoryRange, fullHistory, readJsonlWindow } from "../../history/history-window.ts"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../../history/task-transcript.ts"
 import { scanJsonlFromEnd } from "../../history/transcript-tail.ts"
+import { codexContextParts } from "./context-parts.ts"
 import { codexContextFromRecord, codexFold, parseJsonl, parseRolloutRaw } from "./history-parse"
 import {
   type HistoryDeps,
@@ -146,9 +147,13 @@ export const codexHistoryReader: EngineHistoryReader = {
   readHistoryWindow: (id, range) => historyWindow(id, defaultHistoryDeps, range),
   readUsageSnapshot: async (sessionId) => {
     const file = await findRolloutFile(sessionId)
-    return file ? (await scanJsonlFromEnd(file, codexContextFromRecord)).value : undefined
+    if (!file) return undefined
+    const snapshot = (await scanJsonlFromEnd(file, codexContextFromRecord)).value
+    if (!snapshot?.context_tokens) return snapshot
+    return { ...snapshot, ...(await codexContextParts(file, snapshot.context_tokens)) }
   },
   readSessionModel: (sessionId) => readSessionModel(sessionId),
   transcriptPath: async (sessionId) => (await findRolloutFile(sessionId)) ?? null,
   latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(worktree),
+  cutter: async () => (await import("./cut.ts")).codexCutter((id) => findRolloutFile(id)),
 }

@@ -1,6 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Fold, Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { dropDraft, useFormDraft } from "../terminal/composer/form-draft.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { deliver } from "../transcript/outbox.tsx"
 import { toast } from "../ui.ts"
@@ -18,21 +23,11 @@ import {
   BOT_FILE_TOP,
   BOT_FOLD_TOGGLE,
   BOT_LINE_LEAD,
-} from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { Fold, Swap } from "../ui/motion.tsx"
-import { ToolbarSearch } from "../ui/toolbar-search.tsx"
+} from "../ui/chat/bot.ts"
+import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { botTab } from "./bots.ts"
 
-type Draft = { draft: string; base: string; conflict: string | null }
-const drafts = new WeakMap<AppModel, Map<string, Draft>>()
-const draftsOf = (model: AppModel): Map<string, Draft> => {
-  const files = drafts.get(model) ?? new Map<string, Draft>()
-  drafts.set(model, files)
-  return files
-}
+const NO_EDIT = { draft: null as string | null, base: "", conflict: null as string | null }
 
 interface FileTarget {
   model: AppModel
@@ -48,17 +43,22 @@ export function askBotFile({ model, taskId, name, tabId = botTab([]), busy }: Fi
 
 export function BotFile(props: FileTarget & { text: string }) {
   const { model, taskId, name } = props
-  const key = `${taskId}/${name}`
+  const editKey = `form/bot-file/${taskId}/${name}`
+  const askKey = `form/bot-file-ask/${taskId}/${name}`
   const [saved, setSaved] = useState<string | null>(null)
-  const [draft, setDraft] = useState<string | null>(() => draftsOf(model).get(key)?.draft ?? null)
-  const [base, setBase] = useState(() => draftsOf(model).get(key)?.base ?? "")
-  const [conflict, setConflict] = useState<string | null>(() => draftsOf(model).get(key)?.conflict ?? null)
-  useEffect(() => {
-    const files = draftsOf(model)
-    if (draft === null || (draft === base && conflict === null)) files.delete(key)
-    else files.set(key, { draft, base, conflict })
-  }, [model, key, draft, base, conflict])
-  const [ask, setAsk] = useState<string | null>(null)
+  const edited = useFormDraft(editKey, NO_EDIT)
+  const { base, conflict } = edited.now
+  const unsaved = edited.now.draft !== null && (edited.now.draft !== base || conflict !== null)
+  const [open, setOpen] = useState<"edit" | "ask" | null>(unsaved ? "edit" : null)
+  const draft = open === "edit" ? edited.now.draft : null
+  const setDraft = (text: string) => edited.patch({ draft: text })
+  const asked = useFormDraft(askKey, { ask: "" })
+  const ask = open === "ask" ? asked.now.ask : null
+  const setAsk = (text: string) => asked.patch({ ask: text })
+  const leave = () => {
+    if (!unsaved) edited.clear()
+    setOpen(null)
+  }
   useEffect(() => {
     if (props.busy) return
     model.client.request<{ files: Record<string, string> }>("bots.files", { taskId }).then(
@@ -69,7 +69,8 @@ export function BotFile(props: FileTarget & { text: string }) {
   const send = (): void => {
     const what = ask?.trim()
     if (!what) return
-    setAsk(null)
+    asked.clear()
+    setOpen(null)
     void askBotFile(props, what).catch(() => {})
   }
   const [busy, setBusy] = useState(false)
@@ -94,19 +95,21 @@ export function BotFile(props: FileTarget & { text: string }) {
   }
   const edit = () =>
     during(async () => {
+      if (unsaved) return setOpen("edit")
       const fresh = await model.client.request<{ files: Record<string, string> }>("bots.files", { taskId })
       setSaved(fresh.files[name] ?? "")
-      setBase(fresh.files[name] ?? "")
-      setConflict(null)
-      setDraft(fresh.files[name] ?? "")
+      edited.patch({ draft: fresh.files[name] ?? "", base: fresh.files[name] ?? "" })
+      setOpen("edit")
     })
   const latest = conflict ?? base
   const added = conflict?.startsWith(base) ? conflict.slice(base.length) : ""
   const addAdded = () => {
     if (draft === null || conflict === null) return
-    setDraft(draft + (draft.endsWith("\n") || added.startsWith("\n") ? "" : "\n") + added)
-    setBase(conflict)
-    setConflict(null)
+    edited.patch({
+      draft: draft + (draft.endsWith("\n") || added.startsWith("\n") ? "" : "\n") + added,
+      base: conflict,
+      conflict: null,
+    })
   }
   const save = () =>
     during(async () => {
@@ -119,12 +122,12 @@ export function BotFile(props: FileTarget & { text: string }) {
       })
       if (result.conflict !== undefined) {
         setSaved(result.conflict)
-        setConflict(result.conflict)
+        edited.patch({ conflict: result.conflict })
         return
       }
-      draftsOf(model).delete(key)
       setSaved(draft)
-      setDraft(null)
+      edited.clear()
+      setOpen(null)
     })
   return (
     <div className={BOT_FILE} data-tp-part="bot-file">
@@ -136,7 +139,7 @@ export function BotFile(props: FileTarget & { text: string }) {
               variant="icon"
               aria-label={t("bots.fileAsk", { name })}
               title={t("bots.fileAsk", { name })}
-              onClick={() => setAsk("")}
+              onClick={() => setOpen("ask")}
             >
               <Icon name="sparkles" />
             </Button>
@@ -164,7 +167,7 @@ export function BotFile(props: FileTarget & { text: string }) {
             onChange={(e) => setAsk(e.target.value)}
             onKeyDown={(e) => {
               if (composing(e)) return
-              if (e.key === "Escape") setAsk(null)
+              if (e.key === "Escape") leave()
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault()
                 send()
@@ -172,7 +175,14 @@ export function BotFile(props: FileTarget & { text: string }) {
             }}
           />
           <div className={BOT_FILE_ACTIONS}>
-            <Button onClick={() => setAsk(null)}>{t("dialog.cancel")}</Button>
+            <Button
+              onClick={() => {
+                setOpen(null)
+                dropDraft(askKey, () => setOpen("ask"))
+              }}
+            >
+              {t("dialog.cancel")}
+            </Button>
             <Button tone="primary" disabled={ask.trim() === ""} onClick={send}>
               {t("bots.fileAskSend")}
             </Button>
@@ -191,7 +201,7 @@ export function BotFile(props: FileTarget & { text: string }) {
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={(e) => {
               if (composing(e)) return
-              if (e.key === "Escape") setDraft(null)
+              if (e.key === "Escape") leave()
               if (conflict === null && e.key === "Enter" && (e.metaKey || e.ctrlKey)) void save()
             }}
           />
@@ -224,7 +234,14 @@ export function BotFile(props: FileTarget & { text: string }) {
               ))}
           </Fold>
           <div className={BOT_FILE_ACTIONS}>
-            <Button disabled={busy} onClick={() => setDraft(null)}>
+            <Button
+              disabled={busy}
+              onClick={() => {
+                setOpen(null)
+                if (unsaved) dropDraft(editKey, () => setOpen("edit"))
+                else edited.clear()
+              }}
+            >
               {t("dialog.cancel")}
             </Button>
             <Button tone="primary" disabled={busy || draft === latest} onClick={() => void save()}>

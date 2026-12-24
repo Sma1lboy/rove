@@ -1,14 +1,15 @@
 #!/usr/bin/env bun
 import { resolve } from "node:path"
-import { hasHelpFlag, matchFlagValue, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { hasHelpFlag, matchFlagValue, switchFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { rejectionReason } from "@sma1lboy/rove-core/state/project-eligibility.ts"
+import { rejectionReason } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
 import { BUILTIN_VENDORS, type VendorId, coerceVendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { matchPathGlob } from "../lib/path-glob.ts"
 import { isPathLikeArg } from "./commands/open-dir-cmd.ts"
+import { ADD_USAGE, ADOPT_USAGE, REMOVE_USAGE } from "./help/project-usage.ts"
 import { type CommandHandler, DYNAMIC_COMMANDS } from "./index-commands.ts"
 import type { openLocalOrchestrator } from "./runtime/orchestrator-bridge.ts"
 import { topLevelUsage } from "./usage.ts"
@@ -16,15 +17,6 @@ import { topLevelUsage } from "./usage.ts"
 const bridge = () => import("./runtime/orchestrator-bridge.ts")
 
 const CLI_NAME = ROVE_PRODUCT_NAME
-
-const ADD_USAGE = [
-  `Usage: ${CLI_NAME} add [path]`,
-  `       ${CLI_NAME} add --remote --host <host> --user <user> --path <basePath> [--port N] [--key [path] | --password]`,
-  "",
-  "Save a repo for the new-task picker. With --remote, register an SSH-backed",
-  "project whose worktrees live on <host>; engine launch over SSH is pending.",
-  "",
-].join("\n")
 
 async function runAddSubcommand(rest: readonly string[]): Promise<void> {
   const remoteFlag = switchFlag(rest, "--remote")
@@ -52,7 +44,7 @@ async function runAddSubcommand(rest: readonly string[]): Promise<void> {
     process.exit(2)
   }
   const target = resolve(process.cwd(), expandTilde(arg && arg.length > 0 ? arg : "."))
-  const { addSavedRepo } = await import("@sma1lboy/rove-core/state/repos.ts")
+  const { addSavedRepo } = await import("@sma1lboy/rove-core/state/repos/repos.ts")
   const result = addSavedRepo(target)
   if (result.rejected) {
     process.stderr.write(
@@ -69,23 +61,6 @@ async function runAddSubcommand(rest: readonly string[]): Promise<void> {
 }
 
 const PURGE_FLAG = "--purge-credentials"
-
-const REMOVE_USAGE = [
-  `Usage: ${CLI_NAME} remove [path] [--purge-credentials]`,
-  "",
-  "Forget a saved project (drop it from the new-task picker). Non-destructive:",
-  "the repo's files, worktrees, branches and tasks all stay on disk. A remote",
-  "(ssh://) project also has its stored connection config dropped.",
-  "",
-  "  path defaults to the current directory. Pass an exact saved entry (e.g. a",
-  "  remote `ssh://user@host` key) to remove it verbatim. Run with no match to",
-  "  print the current saved projects.",
-  "",
-  "  --purge-credentials  also delete the remote project's SSH password from",
-  "                       the OS keychain. Off by default: forgetting a project",
-  "                       should not silently destroy a stored secret.",
-  "",
-].join("\n")
 
 async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
   if (rest[0] === "help" || hasHelpFlag(rest)) {
@@ -107,7 +82,9 @@ async function runRemoveSubcommand(rest: readonly string[]): Promise<void> {
     process.stderr.write(`${CLI_NAME} remove: unexpected argument "${positional[1]}"\n\n${REMOVE_USAGE}`)
     process.exit(2)
   }
-  const { getRemoteRepoConfig, getSavedRepos, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos.ts")
+  const { getRemoteRepoConfig, getSavedRepos, resolveRepoRoot } = await import(
+    "@sma1lboy/rove-core/state/repos/repos.ts"
+  )
   const saved = getSavedRepos()
   if (saved.length === 0) {
     console.log("no saved projects to remove.")
@@ -196,20 +173,6 @@ async function adoptWorktreesInto(
   }
 }
 
-const ADOPT_USAGE = [
-  `Usage: ${CLI_NAME} adopt [glob] [--repo <path>] [--vendor <v>] [--yes]`,
-  "",
-  `Import existing git worktrees in a repo as ${CLI_NAME} tasks.`,
-  "No glob → dry-run listing. With a glob → list matches; --yes adopts them.",
-  "",
-  "Options:",
-  "  --repo <path>   Repo to scan (default: current directory)",
-  "  --vendor <v>    Engine vendor for adopted tasks",
-  "  -y, --yes       Actually adopt the matched worktrees",
-  "  -h, --help      Print this help",
-  "",
-].join("\n")
-
 function adoptUsageError(message: string): never {
   process.stderr.write(`${CLI_NAME} adopt: ${message}\n\n${ADOPT_USAGE}\n`)
   process.exit(2)
@@ -249,7 +212,7 @@ async function runAdoptSubcommand(args: readonly string[]): Promise<void> {
     }
   }
 
-  const { getCustomEngineIds, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos.ts")
+  const { getCustomEngineIds, resolveRepoRoot } = await import("@sma1lboy/rove-core/state/repos/repos.ts")
   const repo = resolveRepoRoot(resolve(process.cwd(), expandTilde(repoArg && repoArg.length > 0 ? repoArg : ".")))
 
   const typed = vendorArg?.trim()

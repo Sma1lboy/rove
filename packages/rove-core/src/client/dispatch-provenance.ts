@@ -1,7 +1,7 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/cwd-task"
-import { DISPATCH_PROMPT_HEAD_CHARS } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { DISPATCH_PROMPT_HEAD_CHARS } from "@sma1lboy/rove-daemon/daemon/stores/dispatch-ledger.ts"
+import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 
 export type Dispatcher = NonNullable<SerializedTask["dispatcher"]>
 
@@ -34,8 +34,8 @@ let identityWarning: string | null = null
 
 async function realProbe(): Promise<SelfSessionProbe> {
   const [{ openHostedSessionHost, listHostedSessions }, { psSnapshot }] = await Promise.all([
-    import("@sma1lboy/rove-core/engine/hosted-session.ts"),
-    import("@sma1lboy/rove-core/engine/foreground.ts"),
+    import("@sma1lboy/rove-core/engine/session/hosted-session.ts"),
+    import("@sma1lboy/rove-core/engine/session/foreground.ts"),
   ])
   return {
     sessions: async () => {
@@ -74,7 +74,7 @@ async function groupSelf(probe?: SelfSessionProbe): Promise<Dispatcher | null> {
   if (!runs.length) return null
   try {
     const p = probe ?? (await realProbe())
-    const { hasAncestor, parsePsSnapshot } = await import("@sma1lboy/rove-core/engine/foreground.ts")
+    const { hasAncestor, parsePsSnapshot } = await import("@sma1lboy/rove-core/engine/session/foreground.ts")
     const rows = parsePsSnapshot(await p.ps())
     const run = runs.find(
       (r) => rows.find((row) => row.pid === r.pid)?.args.includes(r.nonce) && hasAncestor(rows, p.pid, r.pid),
@@ -88,7 +88,7 @@ async function groupSelf(probe?: SelfSessionProbe): Promise<Dispatcher | null> {
 }
 
 async function sessionGroup(taskId: string, tabId: string): Promise<Pick<Dispatcher, "group">> {
-  const { GROUP_TAB_PREFIX, isGroupTab } = await import("@sma1lboy/rove-daemon/daemon/group-tab")
+  const { GROUP_TAB_PREFIX, isGroupTab } = await import("@sma1lboy/rove-daemon/daemon/tasks/group-tab.ts")
   if (!isGroupTab(tabId)) return {}
   const { listBots } = await import("@sma1lboy/rove-core/bots/store.ts")
   const { readMemberSession } = await import("@sma1lboy/rove-core/bots/group-session.ts")
@@ -107,7 +107,7 @@ async function resolveSelfSession(env: NodeJS.ProcessEnv, probe?: SelfSessionPro
     const key = `${taskId}::${tabId}`
     const session = (await p.sessions()).find((s) => s.key === key && s.alive)
     if (session?.pid) {
-      const { hasAncestor, parsePsSnapshot } = await import("@sma1lboy/rove-core/engine/foreground.ts")
+      const { hasAncestor, parsePsSnapshot } = await import("@sma1lboy/rove-core/engine/session/foreground.ts")
       if (hasAncestor(parsePsSnapshot(await p.ps([session.pid, p.pid])), p.pid, session.pid)) {
         identityWarning = null
         return { taskId, tabId, ...(await sessionGroup(taskId, tabId)) }
@@ -131,8 +131,8 @@ export async function ownSession(
 ): Promise<Dispatcher | null> {
   const self = await verifiedSelfSession(env, probe)
   if (!self) return null
-  const listed = await daemon.request<{ tasks: SerializedTask[] }>("task.list", {}).catch(() => ({ tasks: [] }))
-  return { ...self, taskId: resolvePtyOwner(listed.tasks, self.taskId, self.tabId) }
+  const tasks = await taskRows(daemon, ["id", "ptyAlias"]).catch(() => [])
+  return { ...self, taskId: resolvePtyOwner(tasks, self.taskId, self.tabId) }
 }
 
 export async function dispatcherEnvPayload(

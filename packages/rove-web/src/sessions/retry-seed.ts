@@ -2,7 +2,18 @@ import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { TaskRow } from "rove-bridge/protocol"
 import type { NewSessionStart } from "../ui.ts"
 
+export interface CodeOn {
+  readonly machine: string
+  readonly inPlace?: boolean
+}
+
+export function rerunPlace(task: Pick<TaskRow, "machine">, code: CodeOn | undefined): Record<string, unknown> {
+  if (code) return { machine: code.machine, ...(code.inPlace ? { noWorktree: true } : {}) }
+  return task.machine ? { machine: task.machine.id, engineThere: true, sentBefore: true } : {}
+}
+
 export interface RetryBrief {
+  readonly codeOn?: CodeOn
   readonly prompt: string
   readonly repo: string
   readonly engine?: string
@@ -19,10 +30,11 @@ export function retrySeed(task: RetryRow, brief: RetryBrief): NewSessionStart {
     ...(ungrouped ? { ungrouped: true as const } : { repo: brief.repo }),
     ...(brief.baseRef ? { baseBranch: brief.baseRef } : {}),
     ...(extras.length > 0 ? { extras } : {}),
-    ...(task.machine ? { machine: task.machine.id } : {}),
+    ...(task.machine ? { machine: task.machine.id, engineThere: true as const } : {}),
+    ...(brief.codeOn ? { machine: brief.codeOn.machine } : {}),
     prompt: brief.prompt,
     ...(brief.engine ? { engine: brief.engine } : {}),
-    worktree: task.kind === "task",
+    worktree: brief.codeOn ? !brief.codeOn.inPlace : task.kind === "task",
     retryOf: { id: task.id, label: task.label },
   }
 }
@@ -33,11 +45,11 @@ export function seededRepos(start: string | undefined, seed: Pick<NewSessionStar
 
 export function seededBases(
   start: string | undefined,
-  seed: Pick<NewSessionStart, "baseBranch" | "extras">,
+  seed: Pick<NewSessionStart, "machine" | "baseBranch" | "extras">,
 ): Readonly<Record<string, string>> {
   if (!start) return {}
   return {
-    ...(seed.baseBranch ? { [start]: seed.baseBranch } : {}),
+    ...(seed.baseBranch && !seed.machine ? { [start]: seed.baseBranch } : {}),
     ...Object.fromEntries((seed.extras ?? []).flatMap((e) => (e.baseRef ? [[e.repo, e.baseRef]] : []))),
   }
 }

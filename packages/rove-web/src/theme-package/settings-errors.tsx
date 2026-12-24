@@ -1,8 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { Button } from "../ui/button.tsx"
-import { SETTINGS_NOTE } from "../ui/settings.ts"
-import { TP_ERROR_BOX, TP_ERROR_STACK } from "../ui/theme-package.ts"
+import { TP_ERROR_BOX, TP_ERROR_STACK } from "../ui/pages/theme-package.ts"
 import { switchToDefaultTheme, useThemePackages } from "./runtime.ts"
 
 export function ThemePackageNotes({ model }: { readonly model: AppModel }) {

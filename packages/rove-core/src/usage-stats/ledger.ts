@@ -1,9 +1,10 @@
 import { createHash } from "node:crypto"
-import { constants, type Stats } from "node:fs"
-import { mkdir, open, readFile, readdir, realpath, rename, stat, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import type { Stats } from "node:fs"
+import { mkdir, readFile, realpath, rename, stat, writeFile } from "node:fs/promises"
+import { dirname } from "node:path"
 import { MAX_JSONL_LINE_CHARS } from "../engine/history/file-bounds.ts"
 import { localDay } from "../lib/pure/local-day.ts"
+import { readSlice, walk, yielder } from "./log-files.ts"
 import { entryCost } from "./prices.ts"
 import type { EngineUsageLog, JsonlUsageLog, ParseState, UsageEntry } from "./types.ts"
 
@@ -12,9 +13,6 @@ const CACHE_VERSION = 2
 const CHUNK = 1024 * 1024
 const TAIL = 4096
 const HEAD = 4096
-const MAX_DEPTH = 6
-const SLICE_MS = 12
-const STAT_CONCURRENCY = 8
 
 type Cells = [number, number, number, number, number, number, number]
 
@@ -49,6 +47,10 @@ export interface UsageRow {
   readonly entries: number
   readonly cost: number
   readonly unpricedTokens: number
+}
+
+export interface UsageFileRow extends UsageRow {
+  readonly path: string
 }
 
 export interface UsageLedgerSnapshot {
@@ -120,6 +122,13 @@ function freshFile(st: Stats): FileCache {
   }
 }
 
+interface CellRow {
+  readonly engine: string
+  readonly path: string
+  readonly key: string
+  readonly c: Cells
+}
+
 interface Owners {
   readonly owner: Map<string, string>
 }
@@ -137,64 +146,13 @@ export interface LedgerOptions {
   readonly onProgress?: (done: number, total: number) => void
 }
 
-async function walk(
-  root: string,
-  since: number,
-  depth: number,
-  out: { path: string; st: Stats }[],
-  tick: () => Promise<void>,
-) {
-  let entries: import("node:fs").Dirent[]
-  try {
-    entries = await readdir(root, { withFileTypes: true })
-  } catch {
-    return
-  }
-  await tick()
-  const dirs: string[] = []
-  const files: string[] = []
-  for (const entry of entries) {
-    const path = join(root, entry.name)
-    if (entry.isDirectory()) {
-      if (depth < MAX_DEPTH) dirs.push(path)
-    } else if (entry.isFile() && entry.name.endsWith(".jsonl")) files.push(path)
-  }
-  for (let i = 0; i < files.length; i += STAT_CONCURRENCY) {
-    const slice = files.slice(i, i + STAT_CONCURRENCY)
-    const stats = await Promise.all(slice.map((p) => stat(p).catch(() => null)))
-    for (let j = 0; j < slice.length; j++) {
-      const st = stats[j]
-      if (st && st.mtimeMs >= since) out.push({ path: slice[j] as string, st })
-    }
-  }
-  for (const dir of dirs) await walk(dir, since, depth + 1, out, tick)
-}
-
-function yielder(): () => Promise<void> {
-  let slice = Date.now()
-  return async () => {
-    if (Date.now() - slice < SLICE_MS) return
-    await new Promise<void>((r) => setImmediate(r))
-    slice = Date.now()
-  }
-}
-
-async function readSlice(path: string, from: number, length: number): Promise<Buffer> {
-  const handle = await open(path, constants.O_RDONLY | constants.O_NONBLOCK)
-  try {
-    const buf = Buffer.alloc(length)
-    return buf.subarray(0, (await handle.read(buf, 0, length, from)).bytesRead)
-  } finally {
-    await handle.close()
-  }
-}
-
 export class UsageLedger {
   private data: LedgerFile | null = null
   private loadedFresh = false
   private activeScan: Promise<UsageLedgerSnapshot> | null = null
   private lastSnapshot: UsageLedgerSnapshot | null = null
   private readonly owners: Owners = { owner: new Map() }
+  private queried: readonly CellRow[] = []
 
   constructor(private readonly opts: LedgerOptions) {}
 
@@ -314,7 +272,7 @@ export class UsageLedger {
       done = work.length - queue.length
     }
     if (dirty) await this.save(data)
-    const extraEngineRows: { engine: string; key: string; c: Cells }[] = []
+    const queried: CellRow[] = []
     for (const [engine, log] of this.opts.logs) {
       if (log.kind !== "query") continue
       const seen = new Set<string>()
@@ -328,10 +286,36 @@ export class UsageLedger {
           addTo(buckets, entry)
         }
       } catch {}
-      for (const [key, c] of Object.entries(buckets)) extraEngineRows.push({ engine, key, c })
+      for (const [key, c] of Object.entries(buckets)) queried.push({ engine, path: "", key, c })
       await tick()
     }
-    return this.buildSnapshot(data, sinceDay, throughDay, work.length, this.now(), extraEngineRows)
+    this.queried = queried
+    return this.buildSnapshot(data, sinceDay, throughDay, work.length, this.now())
+  }
+
+  private *cellRows(data: LedgerFile): Generator<CellRow> {
+    for (const [engine, files] of Object.entries(data.files))
+      for (const [path, file] of Object.entries(files)) {
+        for (const [key, c] of Object.entries(file.buckets)) yield { engine, path, key, c }
+        if (!file.pending) continue
+        const one: Record<string, Cells> = {}
+        addTo(one, file.pending)
+        for (const [key, c] of Object.entries(one)) yield { engine, path, key, c }
+      }
+    yield* this.queried
+  }
+
+  private *rowsBetween(data: LedgerFile, since: string, through: string): Generator<UsageFileRow> {
+    for (const { engine, path, key, c } of this.cellRows(data)) {
+      const [day = "", model = ""] = key.split("\t")
+      if (day < since || day > through) continue
+      const [input, output, cacheRead, cacheWrite, entries, cost, unpricedTokens] = c
+      yield { day, engine, model, path, input, output, cacheRead, cacheWrite, entries, cost, unpricedTokens }
+    }
+  }
+
+  fileRows(since: string, through: string): UsageFileRow[] {
+    return this.data ? [...this.rowsBetween(this.data, since, through)] : []
   }
 
   private buildSnapshot(
@@ -340,37 +324,22 @@ export class UsageLedger {
     throughDay: string,
     filesCount: number,
     scannedAt: number,
-    extra: readonly { engine: string; key: string; c: Cells }[] = [],
   ): UsageLedgerSnapshot {
     const rows = new Map<string, UsageRow>()
-    const add = (engine: string, key: string, c: Cells) => {
-      const [day = "", model = ""] = key.split("\t")
-      if (day < sinceDay || day > throughDay) return
-      const id = `${engine}\t${key}`
+    for (const { path: _, ...row } of this.rowsBetween(data, sinceDay, throughDay)) {
+      const id = `${row.engine}\t${row.day}\t${row.model}`
       const p = rows.get(id)
       rows.set(id, {
-        day,
-        engine,
-        model,
-        input: (p?.input ?? 0) + c[0],
-        output: (p?.output ?? 0) + c[1],
-        cacheRead: (p?.cacheRead ?? 0) + c[2],
-        cacheWrite: (p?.cacheWrite ?? 0) + c[3],
-        entries: (p?.entries ?? 0) + c[4],
-        cost: (p?.cost ?? 0) + c[5],
-        unpricedTokens: (p?.unpricedTokens ?? 0) + c[6],
+        ...row,
+        input: (p?.input ?? 0) + row.input,
+        output: (p?.output ?? 0) + row.output,
+        cacheRead: (p?.cacheRead ?? 0) + row.cacheRead,
+        cacheWrite: (p?.cacheWrite ?? 0) + row.cacheWrite,
+        entries: (p?.entries ?? 0) + row.entries,
+        cost: (p?.cost ?? 0) + row.cost,
+        unpricedTokens: (p?.unpricedTokens ?? 0) + row.unpricedTokens,
       })
     }
-    for (const [engine, files] of Object.entries(data.files))
-      for (const file of Object.values(files)) {
-        for (const [key, c] of Object.entries(file.buckets)) add(engine, key, c)
-        if (file.pending) {
-          const one: Record<string, Cells> = {}
-          addTo(one, file.pending)
-          for (const [key, c] of Object.entries(one)) add(engine, key, c)
-        }
-      }
-    for (const item of extra) add(item.engine, item.key, item.c)
     return {
       since: sinceDay,
       through: throughDay,

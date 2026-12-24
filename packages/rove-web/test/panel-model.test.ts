@@ -3,6 +3,7 @@ import { type BrowserColumn, browserUrl } from "../src/browser/browser-tabs.ts"
 import { type PanelPush, applyPlan, planPanelPush } from "../src/panels/panel-contract.ts"
 import {
   type TaskPanel,
+  autoScope,
   closeColumn,
   columnOf,
   columnWeights,
@@ -11,6 +12,7 @@ import {
   moveDivider,
   newPanel,
   resetWidths,
+  restoreDiff,
   setWidths,
   showBrowser,
   showDiff,
@@ -37,6 +39,12 @@ describe("opening columns", () => {
     expect(parsePanel(JSON.parse(JSON.stringify(panel)))).toEqual(panel)
   })
 
+  test("a file opened at a line forgets the line when it is opened again without one", () => {
+    const at = showFile(newPanel(), "src/a.ts", undefined, { line: 12 })
+    expect(browser(at).tabs[0]?.jump?.line).toBe(12)
+    expect(browser(showFile(at, "src/a.ts")).tabs[0]?.jump).toBeUndefined()
+  })
+
   test("a File column stored before files were Browser tabs comes back as a tab", () => {
     const stored = { columns: [{ kind: "files" }, { kind: "file", path: "src/a.ts" }], weights: {} }
     expect(parsePanel(stored)).toEqual(showFile(newPanel(), "src/a.ts"))
@@ -52,7 +60,7 @@ describe("opening columns", () => {
 
   test("a kind alone opens Diff on the whole worktree and the Browser blank", () => {
     const panel = showKind(showKind(newPanel(), "diff"), "browser")
-    expect(columnOf(panel, "diff")).toEqual({ kind: "diff", path: ".", scope: "working" })
+    expect(columnOf(panel, "diff")).toEqual({ kind: "diff", path: ".", scope: "working", auto: true })
     expect(browserUrl(browser(panel).tabs[0] as never)).toBe("")
   })
 })
@@ -76,7 +84,33 @@ describe("the Diff column", () => {
   test("closing it forgets the file: reopening starts on the whole worktree", () => {
     const panel = closeColumn(showDiff(newPanel(), "a.ts", "task"), "diff")
     expect(columnOf(panel, "diff")).toBeUndefined()
-    expect(columnOf(showKind(panel, "diff"), "diff")).toEqual({ kind: "diff", path: ".", scope: "working" })
+    expect(columnOf(showKind(panel, "diff"), "diff")).toEqual({ kind: "diff", path: ".", scope: "working", auto: true })
+  })
+})
+
+describe("the range Diff opens on", () => {
+  const clean = { added: 0, deleted: 0, ahead: 2 }
+
+  test("nothing uncommitted and commits to read shows the whole branch; anything else shows uncommitted work", () => {
+    expect(autoScope(clean, "working")).toBe("task")
+    expect(autoScope({ ...clean, added: 1 }, "working")).toBe("working")
+    expect(autoScope({ ...clean, ahead: 0 }, "working")).toBe("working")
+    expect(autoScope({ unreadable: true }, "working")).toBe("working")
+    expect(autoScope(undefined, "working")).toBe("working")
+  })
+
+  test("an agent that starts editing again does not pull the whole branch away from its reader", () => {
+    expect(autoScope({ ...clean, added: 3 }, "task")).toBe("task")
+  })
+
+  test("a range picked by hand is kept, through a reload too, and is not automatic any more", () => {
+    const picked = showDiff(showKind(newPanel(), "diff"), ".", "working")
+    expect(columnOf(picked, "diff")).toEqual({ kind: "diff", path: ".", scope: "working" })
+    expect(parsePanel(picked)).toEqual(picked)
+    const auto = showKind(newPanel(), "diff")
+    expect(parsePanel(auto)).toEqual(auto)
+    const opened = restoreDiff(picked, { kind: "diff", path: "a.ts", scope: "working", auto: true })
+    expect(columnOf(opened, "diff")).toEqual({ kind: "diff", path: "a.ts", scope: "working" })
   })
 })
 

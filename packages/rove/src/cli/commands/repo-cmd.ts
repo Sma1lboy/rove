@@ -1,14 +1,14 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { hasHelpFlag, matchFlagValue } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { hasHelpFlag, matchFlagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
-const REPO_USAGE = [
+export const REPO_USAGE = [
   `Usage: ${CLI_NAME} repo <show|set|unset> [path] [options]`,
   "",
   "Manage a repo's per-user init override (state.json fallback for repos",
@@ -119,7 +119,7 @@ export async function runRepoSubcommand(args: readonly string[]): Promise<void> 
   }
 
   const { getRepoInitOverride, setRepoInitOverride, resolveRepoRoot } = await import(
-    "@sma1lboy/rove-core/state/repos.ts"
+    "@sma1lboy/rove-core/state/repos/repos.ts"
   )
 
   if (verb === "show") {
@@ -131,7 +131,7 @@ export async function runRepoSubcommand(args: readonly string[]): Promise<void> 
     }
     const repo = resolveRepoRoot(resolve(process.cwd(), expandTilde(pathArg ?? ".")))
     const override = getRepoInitOverride(repo)
-    const { describeRepoInitSources } = await import("@sma1lboy/rove-core/state/repo-init.ts")
+    const { describeRepoInitSources } = await import("@sma1lboy/rove-core/state/repos/repo-init.ts")
     const sources = describeRepoInitSources(repo)
     console.log(`repo: ${repo}`)
     for (const group of [sources.script, sources.prompt]) {

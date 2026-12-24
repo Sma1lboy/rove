@@ -1,7 +1,12 @@
-import { reconcileStableRows } from "@sma1lboy/rove-core/lib/stable-rows.ts"
+import { reconcileStableRows } from "@sma1lboy/rove-core/lib/pure/display/stable-rows.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { pathIdentity, pathSyntax } from "@sma1lboy/rove-daemon/path-identity"
+import { pathIdentity } from "@sma1lboy/rove-daemon/path-identity.ts"
+
+export {
+  projectLabel as sidebarProjectLabel,
+  repoFolder as repoBasename,
+} from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 
 export type TaskSortMode = "default" | "recent" | "attention" | "name"
 
@@ -30,10 +35,6 @@ export function compareName(a: Task, b: Task): number {
 export function taskTime(task: Task): number {
   const parsed = Date.parse(task.updatedAt || task.createdAt)
   return Number.isFinite(parsed) ? parsed : 0
-}
-
-export function repoBasename(repo: string): string {
-  return pathSyntax(repo).basename(repo) || repo
 }
 
 export function sidebarProjectKey(repo: string, machineId = "local"): string {
@@ -82,61 +83,6 @@ export function sidebarProjectKeyResolver(tasks: readonly Task[]): ProjectKeyOf 
     const id = repoIdOf.get(key)
     return (id && home.get(id)?.key) || key
   }
-}
-
-function repoIdTail(id: string): string | null {
-  return id.startsWith("root:") ? null : id.split("/").slice(-2).join("/")
-}
-
-export interface LabelledProject {
-  readonly repo: string
-  readonly repoId?: string
-}
-
-export function sidebarRepoLabel(project: LabelledProject, all: readonly LabelledProject[]): string {
-  const base = repoBasename(project.repo)
-  const others = all.filter((other) => other !== project && repoBasename(other.repo) === base)
-  if (others.length === 0) return base
-  const id = project.repoId
-  const tail = id ? repoIdTail(id) : null
-  if (id && tail) {
-    const tailRepeats = others.some((other) => other.repoId && other.repoId !== id && repoIdTail(other.repoId) === tail)
-    return tailRepeats ? id : tail
-  }
-  return sidebarProjectLabel(
-    project.repo,
-    others.map((other) => other.repo),
-  )
-}
-
-export interface LabelledRepo {
-  readonly repo: string
-  readonly hostLabel?: string
-}
-
-export function sidebarProjectLabel(
-  repo: string,
-  repos: readonly (string | LabelledRepo)[],
-  hostLabel?: string,
-): string {
-  const base = repoBasename(repo)
-  const host = hostLabel ?? ""
-  const others = repos
-    .map((entry) => (typeof entry === "string" ? { repo: entry } : entry))
-    .filter((entry) => entry.repo !== repo || (entry.hostLabel ?? "") !== host)
-  const collisions = others.filter((entry) => repoBasename(entry.repo) === base)
-  if (collisions.length === 0) return base
-  if (collisions.some((entry) => (entry.hostLabel ?? "") === host)) {
-    const tail = pathTail(repo)
-    const tailRepeats = collisions.some((entry) => (entry.hostLabel ?? "") !== host && pathTail(entry.repo) === tail)
-    return tailRepeats && host ? `${host}:${tail}` : tail
-  }
-  return host ? `${host}:${base}` : base
-}
-
-function pathTail(repo: string): string {
-  const syntax = pathSyntax(repo)
-  return syntax.normalize(repo).split(syntax.sep).filter(Boolean).slice(-2).join("/")
 }
 
 export function resolveCursorTarget(selectedId: string | null, flatIds: readonly string[], cursor: number): number {

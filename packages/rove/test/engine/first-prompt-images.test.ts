@@ -1,10 +1,13 @@
 import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { type HostedSessionRpc, writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { afterEach, beforeEach, expect, test, vi } from "vitest"
+import { INPUT_SCREEN } from "./input-screen.ts"
+
+const RULE = "─".repeat(40)
 
 let home: string
 let images: string[]
@@ -48,7 +51,9 @@ test.each(["claude", "antigravity"])("%s confirms every image before a single su
     if (name === "pty.write") return writes.push(args.data)
     const count = writes.length
     const screen =
-      vendor === "claude" ? `❯ [Image #${count}]` : `> input\r\n? for shortcuts\r\n📎 ${count} media attached`
+      vendor === "claude"
+        ? `${RULE}\r\n❯ [Image #${count}]\r\n${RULE}`
+        : `${RULE}\r\n> input\r\n${RULE}\r\n? for shortcuts\r\n📎 ${count} media attached`
     return { alive: true, data: Buffer.from(screen).toString("base64") }
   })
   await writeHostedPrompt({ request }, result.key, message.text, { ready: true, vendor, images: message.images })
@@ -68,11 +73,15 @@ test("unrecognized engines, external paths, symlinks and pasted examples stay te
   expect(launch("pi").command.at(-1)).toContain("images[0]:")
 })
 test("an exit before acknowledgement leaves the prompt unsent", async () => {
-  const request = vi
-    .fn()
-    .mockResolvedValueOnce({ alive: true, data: Buffer.from("❯ ").toString("base64") })
-    .mockResolvedValueOnce({})
-    .mockResolvedValueOnce({ alive: false })
+  let wrote = false
+  const request = vi.fn(async (name: string) => {
+    if (name === "pty.list") return { sessions: [] }
+    if (name === "pty.write") {
+      wrote = true
+      return {}
+    }
+    return wrote ? { alive: false } : { alive: true, data: Buffer.from(INPUT_SCREEN).toString("base64") }
+  }) as unknown as HostedSessionRpc["request"] & { mock: { calls: unknown[][] } }
   await expect(
     writeHostedPrompt({ request }, "key", "Compare", { vendor: "claude", ready: true, images }),
   ).rejects.toThrow("acknowledge")

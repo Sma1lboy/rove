@@ -1,8 +1,9 @@
 import path from "node:path"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import { type JsonlUsageLog, type UsageEntry, finite } from "../../../usage-stats/types.ts"
 import { userHome, vendorConfigHome, xdgConfigHome } from "../../core/vendor-home.ts"
 import { listProfilesForVendor } from "../../routing/profiles.ts"
+import { encodeCwd } from "./history.ts"
 
 export function parseClaudeUsageLine(line: string): UsageEntry | null {
   const record: unknown = JSON.parse(line)
@@ -36,5 +37,6 @@ export const claudeUsageLog: JsonlUsageLog = {
     path.join(xdgConfigHome(userHome()), "claude", "projects"),
     ...listProfilesForVendor("claude").flatMap((profile) => (profile.dir ? [path.join(profile.dir, "projects")] : [])),
   ],
+  folderOf: encodeCwd,
   parse: (line) => parseClaudeUsageLine(line),
 }

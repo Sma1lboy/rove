@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { WorkspaceRoot } from "../../src/tui-react/workspace/host"
 import { setUiEventReporter } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
 import { renderComponent, waitForFrameText } from "./harness"
@@ -140,6 +140,7 @@ test("the global New task opens on No folder and starts a no-folder session with
   expect(await openCall).toEqual({
     dir: homedir(),
     noProject: true,
+    title: "hello there",
     vendor: expect.any(String),
     model: "m-1",
     modelEffort: expect.any(String),

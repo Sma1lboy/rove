@@ -9,8 +9,8 @@ const mocks = vi.hoisted(() => ({
 vi.mock("../../src/tui-react/workspace/actions/mod-file-open", () => ({
   tryModFileOpen: mocks.tryModFileOpen,
 }))
-vi.mock("@sma1lboy/rove-core/lib/editor-launch.ts", () => ({ resolveEditorLaunch: mocks.resolveEditorLaunch }))
-vi.mock("@sma1lboy/rove-core/lib/open-path-external.ts", () => ({ openExternally: mocks.openExternally }))
+vi.mock("@sma1lboy/rove-core/lib/node/editor-launch.ts", () => ({ resolveEditorLaunch: mocks.resolveEditorLaunch }))
+vi.mock("@sma1lboy/rove-core/lib/node/process/open-path-external.ts", () => ({ openExternally: mocks.openExternally }))
 
 const { useFileOpenActions } = await import("../../src/tui-react/workspace/hooks/use-file-open-actions")
 

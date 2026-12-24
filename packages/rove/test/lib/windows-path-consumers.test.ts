@@ -1,9 +1,9 @@
-import { sameHistoryWorktree } from "@sma1lboy/rove-core/engine/history-worktree.ts"
-import { relativeToWorktree } from "@sma1lboy/rove-core/lib/editor-launch.ts"
-import { splitPathForDirSuggest } from "@sma1lboy/rove-core/lib/path-helpers.ts"
-import { tildify } from "@sma1lboy/rove-core/lib/path-home.ts"
-import { matchTaskByCwd, tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/cwd-task"
-import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/protocol-compat"
+import { historyWorktree } from "@sma1lboy/rove-core/engine/history/history-worktree.ts"
+import { relativeToWorktree } from "@sma1lboy/rove-core/lib/node/editor-launch.ts"
+import { splitPathForDirSuggest } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
+import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/contracts/protocol-compat.ts"
+import { matchTaskByCwd, tasksAtWorktreePath } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 import { expect, it } from "vitest"
 
 it("attributes Windows hooks to the most specific saved worktree", () => {
@@ -21,7 +21,7 @@ it("accepts the same daemon home in native and git spelling", () => {
 })
 
 it("finds engine history with a trailing directory separator", () => {
-  expect(sameHistoryWorktree("C:\\repo\\", "C:/repo")).toBe(true)
+  expect(historyWorktree("C:/repo")("C:\\repo\\")).toBe(true)
 })
 
 it("shortens a native Windows home and completes native directory input", () => {

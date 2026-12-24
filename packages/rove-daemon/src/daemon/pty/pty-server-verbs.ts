@@ -8,8 +8,8 @@ import {
   HANDOFF_IN_PROGRESS,
   HANDOFF_UNSUPPORTED,
   PTY_STOP_REFUSED,
-  PTY_WRITE_FAILED,
   type PtyCheckedOpenResult,
+  type PtyWriteResult,
 } from "../contracts/protocol.ts"
 import { objectPayload, optionalBoolean, requireString } from "../handlers/handler-validators.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
@@ -112,11 +112,8 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
   },
   "pty.write": (req, _client, deps) => {
     const payload = objectPayload(req.payload)
-    const key = requireString(payload, "key")
-    if (!deps.ptys.write(key, typeof payload.data === "string" ? payload.data : "")) {
-      throw Object.assign(new Error(`pty write failed on ${key}`), { name: PTY_WRITE_FAILED })
-    }
-    return {}
+    const data = typeof payload.data === "string" ? payload.data : ""
+    return { written: deps.ptys.write(requireString(payload, "key"), data) } satisfies PtyWriteResult
   },
   "pty.resize": (req, _client, deps) => {
     const payload = objectPayload(req.payload)
@@ -163,6 +160,7 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
       pid: process.pid,
       rssBytes: process.memoryUsage().rss,
       sessions,
+      emptyIsFinal: true,
       admissionToken: admissionTokenFrom(sessions),
       stats: deps.ptys.statsWithoutFlush(),
       ...(deps.version ? { version: deps.version } : {}),
@@ -203,7 +201,7 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
 }
 
 export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
-  if (ADMISSION_VERBS.has(req.name) && deps.handingOff?.()) {
+  if ((ADMISSION_VERBS.has(req.name) && deps.handingOff?.()) || (req.name === "pty.list" && deps.ptys.handedOver)) {
     throw Object.assign(new Error(`${HANDOFF_IN_PROGRESS}: pty host is handing off; retry on the new host`), {
       name: HANDOFF_IN_PROGRESS,
     })

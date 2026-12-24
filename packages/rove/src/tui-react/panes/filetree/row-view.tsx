@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { memo } from "react"
 import { type StatWidths, statCell, statusToken } from "../../../tui/panes/filetree/pane-core"
 import { type Row, truncatePathTail } from "../../../tui/panes/filetree/rows"
@@ -43,7 +43,7 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
       >
         {bar}
         <box flexGrow={1} paddingRight={1}>
-          <text fg={theme.textMuted} attributes={TextAttributes.BOLD} wrapMode="none">
+          <text fg={theme.textMuted} attributes={TextAttributes.BOLD} wrapMode="none" truncate>
             {`${indent}${row.expanded ? "▾" : "▸"} ${row.name}/`}
           </text>
         </box>
@@ -63,10 +63,10 @@ export const FileTreeRowView = memo(function FileTreeRowView(props: FileTreeRowP
       >
         {bar}
         <box flexDirection="row" flexGrow={1} paddingRight={1}>
-          <text fg={theme.info} wrapMode="none">
+          <text fg={theme.info} wrapMode="none" flexShrink={0}>
             {`${indent}${row.textMatch ? "≡ " : "  "}`}
           </text>
-          <text fg={theme.text} wrapMode="none">
+          <text fg={theme.text} wrapMode="none" truncate flexShrink={1}>
             {label}
           </text>
         </box>

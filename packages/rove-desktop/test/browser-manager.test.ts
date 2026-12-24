@@ -4,15 +4,15 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { BrowserWindow, WebContents, WebContentsView } from "electron"
-import type { BrowserActionEvent, BrowserBounds, BrowserTabInfo } from "../src/browser-protocol"
-import type { ManagedTab } from "../src/browser-tab"
+import type { BrowserActionEvent, BrowserBounds, BrowserTabInfo } from "../src/browser/browser-protocol"
+import type { ManagedTab } from "../src/browser/browser-tab"
 
 mock.module("electron", () => ({
   WebContentsView: class {},
   session: { fromPartition: () => ({ setPermissionRequestHandler: () => {}, setPermissionCheckHandler: () => {} }) },
 }))
 
-const { BrowserManager } = await import("../src/browser-manager")
+const { BrowserManager } = await import("../src/browser/browser-manager")
 
 const dirs: string[] = []
 afterEach(() => {

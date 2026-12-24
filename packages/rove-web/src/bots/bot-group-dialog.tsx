@@ -1,4 +1,9 @@
 import { type BotGroup, GROUP_LIMIT } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CheckRow } from "@sma1lboy/rove-ui/check-row.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -6,14 +11,10 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, botGroupFocus, closeDialog, dialog } from "../ui.ts"
-import { BOT_AVATAR_ROW, BOT_DIALOG_BODY, BOT_ROW_SUB } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { CheckRow } from "../ui/check-row.tsx"
-import { ConfirmDialog, DialogActions, DialogShell, useSubmit } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { SectionPending } from "../ui/stale.tsx"
-import { INPUT } from "../ui/text.ts"
+import { BOT_AVATAR_ROW, BOT_DIALOG_BODY, BOT_ROW_SUB } from "../ui/chat/bot.ts"
+import { ConfirmDialog, DialogActions, DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { dropSends } from "../unsent/log.ts"
 import { forgetGroup } from "./bot-group-messages.ts"
 import { GroupFace } from "./bot-group-rows.tsx"
 import {
@@ -88,7 +89,7 @@ export function GroupDialog({
       saved(next)
     })
   return (
-    <DialogShell title={t(group ? "bots.editGroup" : "bots.newGroup")}>
+    <DialogShell title={t(group ? "bots.editGroup" : "bots.newGroup")} typed={draftName !== "" && name !== ""}>
       <form
         className={BOT_DIALOG_BODY}
         onSubmit={(e) => {
@@ -267,6 +268,7 @@ export function dissolveGroup(model: AppModel, group: BotGroup) {
         })
         goneGroups.add(group.id)
         forgetGroup(group.id)
+        dropSends((send) => send.args.id === group.id)
         groupsChanged()
         if (botGroupFocus.get() === group.id) botGroupFocus.set(null)
       }}

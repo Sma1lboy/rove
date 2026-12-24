@@ -1,11 +1,11 @@
 import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
-import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { isHomeDir } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task, TaskId, TaskRoutineLink, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { lineageRootId } from "@sma1lboy/rove-daemon/task-tree"
-import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace"
+import { lineageRootId } from "@sma1lboy/rove-daemon/task-tree.ts"
+import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace.ts"
 import { canonPath, normalizeMainRepo, randomDirTaskSuffix, repoWorkingDir, titleFromRepo } from "./core-helpers.ts"
 import type { CreateTaskInput } from "./create-task-input.ts"
 import { RemoteParentUnsupportedError, TaskDeletingError, TaskNotFoundError } from "./errors.ts"
@@ -67,7 +67,6 @@ export async function createTaskRow(deps: CreateDeps, input: CreateTaskInput): P
     ...(input.command?.trim() ? { command: input.command.trim() } : {}),
     ...(input.modelEffort ? { modelEffort: input.modelEffort } : {}),
     ...(input.model?.trim() ? { model: input.model.trim() } : {}),
-    ...(input.tier?.trim() ? { tier: input.tier.trim() } : {}),
     ...(input.profile?.trim() ? { profile: input.profile.trim() } : {}),
     ...(input.groupId ? { groupId: input.groupId } : {}),
     ...(input.dispatcher ? { dispatcher: input.dispatcher } : {}),

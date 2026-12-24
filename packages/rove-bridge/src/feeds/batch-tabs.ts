@@ -1,10 +1,10 @@
-import { listSessionsOrNull, openPtyHost } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
+import { listSessionsOrNull, openPtyHost } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
 import {
   engineProcessIn,
   foregroundEngineIn,
   parsePsSnapshot,
   psSnapshot,
-} from "@sma1lboy/rove-core/engine/foreground.ts"
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import {
@@ -14,10 +14,10 @@ import {
   taskEngineArgv,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { PtySessionExit, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { ptyScopeFor, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import { readPtyExitRecords } from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { PtySessionExit, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { ptyScopeFor, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import { readPtyExitRecords } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import type { RoveOps } from "../rove-ops.ts"
 import { BridgeError, type TabRow } from "../transport/protocol.ts"
 import type { RowStatuses } from "./row-status.ts"
@@ -33,7 +33,7 @@ export async function readLocalTabsBatch(
   client: RoveDaemonClient,
   taskIds: readonly string[],
   statuses: RowStatuses | null | undefined,
-  toRows: (rows: readonly TaskTabRow[], status?: RowStatuses[string]["tabs"]) => TabRow[],
+  toRows: (rows: readonly TaskTabRow[], status?: RowStatuses[string]["tabs"], vendor?: string) => TabRow[],
   localTasks?: () => readonly SerializedTask[],
   readState?: () => Record<string, unknown>,
 ): Promise<Record<string, TabRow[]>> {
@@ -117,7 +117,7 @@ export async function readLocalTabsBatch(
     const rawSnap = stateFile[terminalTabsKey(task.id)] as TabsState | undefined
     const snapshot = rawSnap && Array.isArray(rawSnap.tabs) ? rawSnap : undefined
     const joined = joinTaskTabs(snapshot, task.id, visible, exits, liveVendors, engineAlive)
-    out[task.id] = toRows(joined, statuses?.[task.id]?.tabs)
+    out[task.id] = toRows(joined, statuses?.[task.id]?.tabs, task.vendor)
   }
   return out
 }

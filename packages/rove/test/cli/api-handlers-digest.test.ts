@@ -1,6 +1,6 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { buildDigest, buildOutcomes } from "@sma1lboy/rove-api/cli/api/handlers-digest.ts"
-import type { AutomationRun, TaskOutcome } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { buildDigest, buildOutcomes } from "@sma1lboy/rove-api/cli/api/handlers/task/handlers-digest.ts"
+import type { AutomationRun, TaskOutcome } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 

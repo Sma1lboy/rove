@@ -163,7 +163,7 @@ Neutrality already ships:
 
 Gemini is contrib-only: it has no history and no usage. The race primitive
 also exists: `add --count N`, `--agents claude:2,codex:1`, `collect --group`,
-`delete --group`, and auto-routing tiers. Multi-engine racing with automatic
+and `delete --group`. Multi-engine racing with automatic
 review only needs the judge.
 
 ## Shrinking the surface

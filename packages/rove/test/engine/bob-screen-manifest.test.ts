@@ -1,5 +1,5 @@
-import { BOB_SCREEN_MANIFEST } from "@sma1lboy/rove-core/engine/bob-local/screen.ts"
-import { classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
+import { BOB_SCREEN_MANIFEST } from "@sma1lboy/rove-core/engine/adapters/bob-local/screen.ts"
+import { classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { describe, expect, it } from "vitest"
 
 describe("bob screen manifest", () => {

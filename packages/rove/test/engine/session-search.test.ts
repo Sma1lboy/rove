@@ -4,9 +4,9 @@ import path from "node:path"
 import {
   type SearchableTask,
   matchMessages,
-  prefilterToken,
+  prefilterTokens,
   searchTasks,
-} from "@sma1lboy/rove-core/engine/session-search.ts"
+} from "@sma1lboy/rove-core/engine/history/session-search.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { describe, expect, it, vi } from "vitest"
 
@@ -16,6 +16,8 @@ const fake = vi.hoisted(() => ({
   files: new Map<string, string>(),
   bytes: 0,
   wholeReads: 0,
+  looking: 0,
+  mostAtOnce: 0,
 }))
 
 vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", () => ({
@@ -23,16 +25,19 @@ vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", () => ({
     tabs: (fake.tabs.get(taskId) ?? []).map((sessionId) => ({ id: `tab-${sessionId}`, kind: "engine", sessionId })),
   }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/engine-presets.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/core/engine-presets.ts", () => ({
   sessionProtocol: (v: string) => v,
 }))
-vi.mock("@sma1lboy/rove-core/engine/registry.ts", async () => {
-  const { claudeFold } = await import("@sma1lboy/rove-core/engine/claude-code-local/history-parse.ts")
-  const { fullHistory, readJsonlWindow } = await import("@sma1lboy/rove-core/engine/history-window.ts")
+vi.mock("@sma1lboy/rove-core/engine/core/registry.ts", async () => {
+  const { claudeFold } = await import("@sma1lboy/rove-core/engine/adapters/claude-code-local/history-parse.ts")
+  const { fullHistory, readJsonlWindow } = await import("@sma1lboy/rove-core/engine/history/history-window.ts")
   return {
     supportsStructuredHistory: () => true,
-    protocolEntry: () => ({
+    protocolEntry: (vendor: string) => ({
       history: {
+        ...(vendor === "matched"
+          ? { matchSession: async (_dir: string, o: { prompt?: string }) => o.prompt ?? null }
+          : {}),
         listSessionIdsForWorktree: async () => [],
         readHistory: async (id: string) => {
           fake.wholeReads++
@@ -45,7 +50,12 @@ vi.mock("@sma1lboy/rove-core/engine/registry.ts", async () => {
           fake.bytes += window.bytesRead ?? 0
           return window
         },
-        transcriptPath: async (id: string) => fake.files.get(id) ?? null,
+        transcriptPath: async (id: string) => {
+          fake.mostAtOnce = Math.max(fake.mostAtOnce, ++fake.looking)
+          await new Promise((done) => setImmediate(done))
+          fake.looking--
+          return fake.files.get(id) ?? null
+        },
         latestTranscriptMtimeForWorktree: async () => 0,
       },
     }),
@@ -68,7 +78,7 @@ describe("search matching", () => {
       msg("system", [{ type: "text", text: "rotate-token" }]),
       msg("assistant", [{ type: "text", text: "Done: rotate-token now revokes devices." }], "2026-11-01T00:01:00Z"),
     ]
-    expect(matchMessages(messages, "rotate-token", 10)).toEqual([
+    expect(matchMessages(messages, "rotate-token", 10)).toMatchObject([
       { role: "user", at: "2026-11-01T00:00:00Z", snippet: "Please fix the Rotate-Token banner" },
       { role: "assistant", at: "2026-11-01T00:01:00Z", snippet: "Done: rotate-token now revokes devices." },
     ])
@@ -98,9 +108,9 @@ describe("search matching", () => {
   })
 
   it("prefilters on the longest piece a JSONL file stores verbatim", () => {
-    expect(prefilterToken('the "quoted" thing')).toBe("quoted")
-    expect(prefilterToken("C:\\Users\\rove")).toBe("Users")
-    expect(prefilterToken("推送通知")).toBe("推送通知")
+    expect(prefilterTokens('the "quoted" thing')[0]).toBe("quoted")
+    expect(prefilterTokens("C:\\Users\\rove")[0]).toBe("users")
+    expect(prefilterTokens("推送通知")[0]).toBe("推送通知")
   })
 })
 
@@ -117,8 +127,8 @@ describe("searchTasks", () => {
   it("reports a partial page when the limit stops the scan inside its last batch", async () => {
     fake.tabs.set("t1", ["a", "b", "c"])
     fake.sessions.set("a", said("deploy the relay"))
-    fake.sessions.set("b", said("deploy the relay"))
-    fake.sessions.set("c", said("deploy the relay"))
+    fake.sessions.set("b", said("deploy the relay again"))
+    fake.sessions.set("c", said("deploy the relay twice"))
     const result = await searchTasks([task("t1")], "relay", 2)
     expect(result.matches).toHaveLength(2)
     expect(result.truncated).toBe(true)
@@ -130,6 +140,22 @@ describe("searchTasks", () => {
     const result = await searchTasks([task("t2")], "the   signing", 5)
     expect(result.matches.map((m) => m.snippet)).toEqual(["rotate the signing key today"])
     expect(result.truncated).toBe(false)
+  })
+
+  it("looks for the files of hundreds of conversations a few at a time, newest and earlier ones alike", async () => {
+    fake.tabs.set("t4", ["now"])
+    fake.sessions.set("now", said("the relay is up"))
+    fake.mostAtOnce = 0
+    const links = Array.from({ length: 300 }, (_, i) => ({ taskId: "t4", sessionId: `old-${i}` }))
+    const result = await searchTasks([task("t4")], "relay", 5, { links })
+    expect(result.matches.map((m) => m.taskId)).toEqual(["t4"])
+    expect(fake.mostAtOnce).toBeLessThanOrEqual(64)
+  })
+
+  it("loads the prompt a task list leaves out before matching a session by it", async () => {
+    fake.sessions.set("first message", said("rename the bridge"))
+    const lean = { ...task("t3"), vendor: "matched", loadPrompt: async () => "first message" } as SearchableTask
+    expect((await searchTasks([lean], "bridge", 5)).matches.map((m) => m.taskId)).toEqual(["t3"])
   })
 })
 
@@ -164,7 +190,7 @@ describe("searchTasks over a transcript file", () => {
     fake.tabs.set("big", ["s-cap"])
     fake.files.set("s-cap", file)
     fake.bytes = 0
-    const capped = await searchTasks([task], "ancient", 10, 1500, 256 * 1024)
+    const capped = await searchTasks([task], "ancient", 10, { scanBytes: 256 * 1024 })
     expect(capped.matches).toEqual([])
     expect(capped.truncated).toBe(true)
     expect(fake.bytes).toBeLessThan(1024 * 1024)

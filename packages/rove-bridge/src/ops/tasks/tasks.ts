@@ -1,11 +1,11 @@
-import type { TaskExtraRepo, TaskPRStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { rollupPr } from "@sma1lboy/rove-daemon/task-tree"
+import type { TaskExtraRepo, TaskPRStatus } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { rollupPr } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { engineFor } from "../../feeds/task-rows.ts"
 import { knownEngineRows } from "../../rove-ops-engines.ts"
 import type { EngineRow } from "../../rove-ops.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { flag, taskId } from "../args.ts"
+import { codeWorktree, flag, taskId } from "../args.ts"
 import type { Args, OpContext, OpSpec, OpTable } from "../types.ts"
 import { knownRepo, taskOpDeps } from "./tasks-shared.ts"
 import { TASK_WRITE_OPS } from "./tasks-write.ts"
@@ -45,6 +45,11 @@ interface GetTaskResult {
 
 async function engineIdOf(t: GetTaskResult["task"], ctx: OpContext): Promise<string | undefined> {
   if (!t.command || t.command === t.vendor) return t.vendor
+  const away = ctx.api.machineOf?.(t.id)
+  if (away !== undefined) {
+    const there = await ctx.api.verb<{ engines?: EngineRow[] }>("engine-list", [], away)
+    return engineFor(t as SerializedTask, there.engines ?? [])?.id ?? t.vendor
+  }
   const cmd = t.command.trim()
   const known = knownEngineRows()
   if (known.some((e) => e.id === cmd || e.command === cmd)) {
@@ -54,12 +59,24 @@ async function engineIdOf(t: GetTaskResult["task"], ctx: OpContext): Promise<str
   return engineFor(t as SerializedTask, res?.engines ?? [])?.id ?? t.vendor
 }
 
+async function codePlace(id: string, api: OpContext["api"]) {
+  const code = api.codeOf?.(id)
+  if (!code) return {}
+  const { task } = await codeWorktree<GetTaskResult["task"]>(api, id)
+  const inPlace = (task.kind ?? "task") !== "task"
+  return {
+    repo: inPlace ? task.worktreePath : task.repo,
+    ...(task.baseRef && !inPlace ? { baseRef: task.baseRef } : {}),
+    codeOn: { machine: code.machine, ...(inPlace ? { inPlace: true } : {}) },
+  }
+}
+
 async function taskGet(args: Args, ctx: OpContext): Promise<unknown> {
   const id = taskId(args)
   let t: GetTaskResult["task"] | undefined
   if (ctx.api.localTask && ctx.api.machineOf?.(id) === undefined) {
     const cached = ctx.api.localTask(id)
-    if (cached) t = cached as unknown as GetTaskResult["task"]
+    if (cached && !cached.hasPrompt) t = cached as unknown as GetTaskResult["task"]
     else t = (await ctx.api.rpc<GetTaskResult>("task.get", { taskId: id })).task
   }
   if (!t) {
@@ -106,6 +123,7 @@ async function taskGet(args: Args, ctx: OpContext): Promise<unknown> {
           }
         : {}),
       ...(t.report ? { report: { summary: t.report.summary ?? "", at: t.report.at } } : {}),
+      ...(args.rerun === true ? await codePlace(id, ctx.api) : {}),
     },
   }
 }
@@ -137,7 +155,11 @@ interface CollectRow {
 
 async function taskInfo(args: Args, ctx: OpContext): Promise<unknown> {
   const id = taskId(args)
-  const res = await ctx.api.verb<{ tasks?: readonly CollectRow[] }>("collect", [flag("task-ids", id)])
+  const res = await ctx.api.verb<{ tasks?: readonly CollectRow[] }>(
+    "collect",
+    [flag("task-ids", id)],
+    ctx.api.machineOf?.(id),
+  )
   const row = res.tasks?.[0]
   if (!row) throw new BridgeError("NOT_FOUND", `no task ${id}`)
   return {

@@ -368,14 +368,8 @@ the same take to encoder noise.
   `rove api routine-delete` in its `afterTake`, leaving the same three rows the
   stills were framed on. It stops short of `run now` for the same folder-trust
   reason the kanban take stops short of Start.
-- **`auto-routing` is the one film that spends real money, so it has a
-  stand-in mode.** The take calls the real classifier (needs
-  `TYPESAFE_API_KEY`, or one stored in `~/.rove/secrets.json`) and then four
-  engine sessions. `ROUTING_DRY_RUN=1 bun e2e/film.ts take auto-routing`
-  points `deep` at an engine that only echoes, so every beat can be checked
-  without the engine half; copy that cast out of `e2e/films/` and delete it.
-  A plain `render` skips a film with no committed cast and prints one line
-  for it; `render auto-routing` by name fails until one exists.
+- A plain `render` skips a film with no committed cast and prints one line
+  for it.
 - **Stills ship at 1×, and `--scale=2` is currently broken.** `--scale` should
   raise only raster density while the viewport — and so the terminal's cell
   grid — stays fixed. At 2 the TUI now comes back ONE column wide, with larger

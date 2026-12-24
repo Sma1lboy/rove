@@ -1,21 +1,23 @@
 import type { en as tasksEn } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import { useEffect, useState } from "react"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { useEffect } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
-import { lastReply, requestRemembered } from "../lib/remembered.ts"
+import { lastReply, requestRemembered, useLastReply } from "../lib/remembered.ts"
 import { hideTip, showTip } from "../lib/tooltip.ts"
 import type { AppModel } from "../model.ts"
+import { capital } from "../mods/pages-kit.ts"
 import type { NavRow } from "../rail/rail.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { CLOUD_MARK } from "../ui/rail.ts"
-import { REMOTE_NOTICE } from "../ui/shell.ts"
+import { CLOUD_MARK } from "../ui/rail/rail.ts"
+import { REMOTE_NOTICE } from "../ui/shell/shell.ts"
 
 export interface MachineRow {
   readonly alias: string
   readonly hostLabel: string
+  readonly address?: string
   readonly state: "connecting" | "online" | "offline" | "unsupported" | "mismatch"
   readonly version: string | null
   readonly reason?: string | null
@@ -26,6 +28,7 @@ export interface MachineRow {
 }
 
 const POLL_MS = 10_000
+const NO_MACHINES: readonly MachineRow[] = []
 
 export const e2bReady = (model: AppModel): boolean =>
   lastReply<{ sandboxes?: string[] }>(model, "machines.list")?.sandboxes?.includes("e2b") === true
@@ -36,6 +39,11 @@ export function machineLabel(row: MachineRow, words: (typeof tasksEn)["machine"]
   const word = words[row.state]
   if (row.state === "mismatch") return row.version ? `${name} · ⚠ v${row.version} (${word})` : `${name} · ⚠ ${word}`
   return `${name} · ${word}`
+}
+
+export function machineStatus(row: MachineRow, words: (typeof tasksEn)["machine"]): string {
+  if (row.state === "online") return row.version ? `v${row.version}` : ""
+  return capital(words[row.state])
 }
 
 export function remoteLabel(
@@ -103,25 +111,18 @@ export function RemoteNotice({ host, onMachines }: { host: string; onMachines: (
 export function useMachines(model: AppModel): readonly MachineRow[] {
   const conn = useStore(model.client.conn)
   const remote = useStore(model.remote)
-  const [rows, setRows] = useState<readonly MachineRow[]>(
-    () => lastReply<{ machines: MachineRow[] }>(model, "machines.list")?.machines ?? [],
-  )
+  const rows = useLastReply<{ machines: MachineRow[] }>(model, "machines.list")?.machines ?? NO_MACHINES
   const reachability = [...new Set(remote.map((task) => `${task.machine?.id}:${task.machine?.stale ?? false}`))].join()
   // biome-ignore lint/correctness/useExhaustiveDependencies: reachability is a refetch trigger the body doesn't read
   useEffect(() => {
     if (conn.state !== "open") return
-    let live = true
     const load = () =>
-      requestRemembered<{ machines: MachineRow[] }>(model, "machines.list").then(
-        (r) => live && setRows(r.machines),
+      requestRemembered(model, "machines.list").then(
+        () => {},
         () => {},
       )
     void load()
-    const stop = everyVisible(POLL_MS, load)
-    return () => {
-      live = false
-      stop()
-    }
+    return everyVisible(POLL_MS, load)
   }, [model.client, conn.state, reachability])
   return rows
 }

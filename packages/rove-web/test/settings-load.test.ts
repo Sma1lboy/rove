@@ -19,7 +19,7 @@ g.localStorage ??= {
   setItem: (k: string, v: string) => void memory.set(k, v),
   removeItem: (k: string) => void memory.delete(k),
 }
-const { SectionPending } = await import("../src/ui/stale.tsx")
+const { SectionPending } = await import("../src/ui/controls/stale.tsx")
 
 test("a section whose read failed says why and offers a retry, instead of loading forever", () => {
   const html = renderToStaticMarkup(

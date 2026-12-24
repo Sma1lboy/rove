@@ -2,23 +2,24 @@ import { createHash } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
-import { ROVE_SKILL_VERSION } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { ROVE_SKILL_VERSION } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { describe, expect, test } from "vitest"
 
 const ROOT = fileURLToPath(new URL("../../../../", import.meta.url))
 const SKILL_DIR = join(ROOT, ".agents", "skills", "rove")
 
 const FINGERPRINT = {
-  version: 199,
+  version: 227,
   sha256: {
-    "SKILL.md": "8cc289f1205ee779d31696d6e4a977b84c11a3e43a7b5e0565dbe69e7dde2395",
-    "references/api-flags.md": "b3e48318eaf1d58d054176948a6bba92479102cd2ef99325b0332a3777c5f698",
-    "references/bots-and-inbox.md": "8a22eb67756c1a579b89669c850a1fe51399216e1675e54b694b56f94cbe4ddc",
-    "references/coordination.md": "46d7b7d5ade2bfdd49f917caf5200eee0e1beadf0ad9bc8b42da0304658136d7",
-    "references/lifecycle.md": "96bfea8e0b49414cfc3e525edb9797dbac8d88c689c75a4309e108eeab20259c",
-    "references/mods.md": "aa15d0fb266c3540e0e1202953c1432d5b07f17a98454d95a40ad8c5437589a4",
-    "references/routing.md": "5e8e168d74fcfe736497bbeb07d2b886c4138fbcf35e910587d442de82661fb5",
+    "SKILL.md": "8ee418ad61530babfc9e4c884af3ec132a975ab637da275538275ce6228ae6c7",
+    "references/api-flags.md": "f75e3b25e5aa9cf532cecd6a85c43d44b3b0b83aeb914c7b48daf124a98b793b",
+    "references/bots-and-inbox.md": "4493f0a56eedea73c341d534c1276486420a28d40659381c683097d045b0a05d",
+    "references/coordination.md": "34430b7ef008a08bfaa7d2ffd6a30b193016f569a1f2c0f816e3121a1f5b231e",
+    "references/lifecycle.md": "69f08c4e323efca207cf3fba282bcb7e4462bc3cc5b9cebd41fbe0701a6f84e1",
+    "references/mods.md": "557598ffc07f2fdd75e6bff1039059b1169b68a845ff38e70cb0df436fcfe975",
+    "references/routing.md": "bec8836edc444d8e51c60755208afe2e2c1087a54c8ec4f4061220f499be9500",
     "references/side-panel.md": "d81b3f5550e5ce72ef8f11eccb537dab1fcd516b36199bad092445e0065e298f",
+    "references/spaces.md": "9cf7bddc70fca7ca3a1420231c5f7844c6361357d3c12af26258e6a46a17f6b4",
     "references/themes.md": "3a6117f3c94f488b8a514909dba39d672ca346be701374c493ae5a11b92032e8",
   },
 } as const
@@ -38,7 +39,7 @@ function howToFix(): string {
     .join("\n")
   return [
     "",
-    `Bump ROVE_SKILL_VERSION to ${next} in packages/rove-core/src/lib/skill-install.ts, set the`,
+    `Bump ROVE_SKILL_VERSION to ${next} in packages/rove-core/src/lib/node/skill-install.ts, set the`,
     `\`<!-- rove-skill-version: ${next} -->\` marker in BOTH .agents/skills/rove/SKILL.md`,
     "and claude-plugin/skills/rove/SKILL.md, then paste this into FINGERPRINT:",
     "",

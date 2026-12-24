@@ -1,10 +1,11 @@
 import { afterAll, beforeEach, expect, test } from "bun:test"
+import { CHAT_FOLD_BODY, CHAT_ROW, CHAT_ROW_LEAD } from "@sma1lboy/rove-ui/chat-row.tsx"
 import { renderToStaticMarkup } from "react-dom/server"
 import { locale } from "../src/i18n/index.ts"
-import { LiveStatus, ScreenBlocks } from "../src/transcript/screen-chat-view.tsx"
+import { TurnStatus } from "../src/transcript/live/turn-status.tsx"
+import { ScreenBlocks } from "../src/transcript/screen-chat-view.tsx"
 import type { Entry, ToolLine } from "../src/transcript/transcript-data.ts"
-import { NoticeRow, Thinking, ToolRow } from "../src/transcript/transcript-parts.tsx"
-import * as s from "../src/ui/transcript.ts"
+import { NoticeRow, Thinking, ToolRow, ToolsFold } from "../src/transcript/transcript-parts.tsx"
 
 const prevWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 const fakeWindow = { matchMedia: () => ({ matches: false }), setTimeout, clearTimeout }
@@ -61,9 +62,9 @@ test("expandable notices, expandable tool calls, thinking and live notes share o
     for (const html of [noticeHtml, toolHtml, thinkingHtml, liveNoteHtml]) {
       expect(html).toContain('data-row-lead="fold"')
       expect(html).toContain("data-fold-chevron")
-      expect(html).toContain(s.CHAT_ROW_LEAD)
-      expect(html).toContain(s.CHAT_ROW)
-      expect(html).toContain(s.CHAT_FOLD_BODY)
+      expect(html).toContain(CHAT_ROW_LEAD)
+      expect(html).toContain(CHAT_ROW)
+      expect(html).toContain(CHAT_FOLD_BODY)
       expect(html).not.toContain("w-1.5")
       expect(html).not.toContain("group-open/fold")
     }
@@ -84,7 +85,7 @@ test("static, running and live-status rows share the same leading slot width and
   const runningToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed={false} running show={{}} />)
   const doneToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed={false} show={{}} />)
   const failedToolHtml = renderToStaticMarkup(<ToolRow tool={staticTool} failed show={{}} />)
-  const liveStatusHtml = renderToStaticMarkup(<LiveStatus text="Read /tmp/a.png" />)
+  const liveStatusHtml = renderToStaticMarkup(<TurnStatus live="T/tab-1" running="Read a.png" />)
   const liveToolHtml = renderToStaticMarkup(
     <ScreenBlocks
       blocks={[{ kind: "tool", name: "Read", arg: "/tmp/a.png", state: "running", result: [], diff: [] }]}
@@ -95,8 +96,8 @@ test("static, running and live-status rows share the same leading slot width and
   )
 
   for (const html of [runningToolHtml, doneToolHtml, failedToolHtml, liveStatusHtml, liveToolHtml]) {
-    expect(html).toContain(s.CHAT_ROW_LEAD)
-    expect(html).toContain(s.CHAT_ROW)
+    expect(html).toContain(CHAT_ROW_LEAD)
+    expect(html).toContain(CHAT_ROW)
     expect(html).not.toContain("font-sans")
     expect(html).not.toContain("text-body")
   }
@@ -105,4 +106,23 @@ test("static, running and live-status rows share the same leading slot width and
   expect(liveToolHtml).toContain('data-row-lead="running"')
   expect(doneToolHtml).toContain('data-row-lead="ok"')
   expect(failedToolHtml).toContain('data-row-lead="failed"')
+})
+
+test("hovering a tool call pops nothing up: no row, fold, group or status text carries a title", () => {
+  const tool: ToolLine = { callId: "c1", name: "Bash", summary: "git log", full: "git log --oneline -n 20" }
+  const html = renderToStaticMarkup(
+    <ToolsFold count={2} bad={1}>
+      <ToolRow tool={{ callId: "c2", name: "Read", summary: "a.ts" }} failed={false} show={{}} />
+      <ToolRow tool={tool} failed show={{}} />
+      <ToolRow tool={tool} failed={false} running show={{}} />
+      <ScreenBlocks
+        blocks={[{ kind: "tool", state: "ok", name: "Read", arg: "a.ts", result: [], diff: [] }]}
+        details={NO_DETAILS}
+        menu={null}
+        onAnswer={() => {}}
+      />
+      <TurnStatus live="t" running="Read a.ts" />
+    </ToolsFold>,
+  )
+  expect(html).not.toContain("title=")
 })

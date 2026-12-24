@@ -1,15 +1,15 @@
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
-import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { errorMessage, errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
+import { getSavedRepos, isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
-import { DEFAULT_TASK_VENDOR, type Task, type TaskStatus, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
+import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { nextVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export interface TaskActionLogger {
   error(message?: unknown, ...optionalParams: unknown[]): void
@@ -53,7 +53,7 @@ export interface TaskActionContext {
   readonly tasks: () => readonly Task[]
   readonly confirm: (prompt: ConfirmPrompt) => Promise<boolean>
   readonly promptText: (initial: string, opts?: TextPromptOpts) => Promise<string | undefined>
-  readonly pickStatus?: (current: TaskStatus) => Promise<TaskStatus | undefined>
+  readonly engineIds?: (taskId: string) => Promise<readonly VendorId[]> | undefined
   readonly pickEngine?: (opts: EnginePickOpts) => Promise<EnginePick | undefined>
   readonly pickProject?: (projects: readonly string[], ungrouped: boolean) => Promise<string | null | undefined>
   readonly copyText?: (text: string) => Promise<boolean>
@@ -79,7 +79,7 @@ export async function renameTaskFlow(ctx: TaskActionContext, taskId: string): Pr
     await ctx.orch.setTitle(taskId, next)
   } catch (err) {
     ctx.logger.error(`${ctx.logPrefix} task.rename failed:`, err)
-    ctx.notifyError?.(t("tasks.toast.renameFailed", { error: errorMessage(err) }))
+    ctx.notifyError?.(failedText(err, errorWithHint(err), (error) => t("tasks.toast.renameFailed", { error })))
     return
   }
   await ctx.reload?.()
@@ -118,18 +118,28 @@ export async function applyVendorChange(
     await ctx.orch.setVendor(taskId, next, opts.effort, opts.model)
   } catch (err) {
     ctx.logger.error(`${ctx.logPrefix} task.setVendor failed:`, err)
-    ctx.notifyError?.(t("tasks.toast.switchEngineFailed", { error: errorMessage(err) }))
+    ctx.notifyError?.(failedText(err, errorWithHint(err), (error) => t("tasks.toast.switchEngineFailed", { error })))
     return false
   }
   if (!opts.silentSuccess) ctx.notifyInfo?.(t("tasks.toast.engineSwitched", { engine: engineDisplayName(next) }))
   return true
 }
 
+async function engineChoices(ctx: TaskActionContext, taskId: string): Promise<readonly VendorId[] | undefined> {
+  try {
+    return await (ctx.engineIds?.(taskId) ?? availableEngineIds())
+  } catch (err) {
+    ctx.notifyError?.(t("tasks.toast.switchEngineFailed", { error: errorWithHint(err) }))
+    return undefined
+  }
+}
+
 export async function pickVendorFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
   if (!task || !ctx.pickEngine) return
   const current = task.vendor ?? DEFAULT_TASK_VENDOR
-  const engines = await availableEngineIds()
+  const engines = await engineChoices(ctx, taskId)
+  if (!engines) return
   const pick = await ctx.pickEngine({
     engines: engines.length > 0 ? engines : [current],
     current,
@@ -146,25 +156,10 @@ export async function pickVendorFlow(ctx: TaskActionContext, taskId: string): Pr
 export async function cycleVendorFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((t) => t.id === taskId)
   if (!task || !ctx.orch || task.connector === BOT_CONNECTOR) return
-  const engines = await availableEngineIds()
+  const engines = await engineChoices(ctx, taskId)
+  if (!engines) return
   const next = nextVendorWithin(engines, task.vendor ?? DEFAULT_TASK_VENDOR)
   if (!(await applyVendorChange(ctx, taskId, next))) return
-  await ctx.reload?.()
-}
-
-export async function setStatusFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
-  const task = ctx.tasks().find((t) => t.id === taskId)
-  if (!task || !ctx.orch || !ctx.pickStatus) return
-  const next = await ctx.pickStatus(task.status)
-  if (!next || next === task.status) return
-  try {
-    await ctx.orch.setStatus(taskId, next)
-  } catch (err) {
-    ctx.logger.error(`${ctx.logPrefix} task.status failed:`, err)
-    ctx.notifyError?.(t("tasks.toast.setStatusFailed", { status: task.status, error: errorMessage(err) }))
-    return
-  }
-  ctx.notifyInfo?.(t("tasks.toast.statusSet", { status: next }))
   await ctx.reload?.()
 }
 

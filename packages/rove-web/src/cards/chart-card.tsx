@@ -1,10 +1,10 @@
 import type { ChartCard } from "@sma1lboy/rove-core/cards/cards.ts"
+import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useLayoutEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { showTip } from "../lib/tooltip.ts"
-import { Swap } from "../ui/motion.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import * as s from "../ui/transcript.ts"
+import * as s from "../ui/chat/transcript.ts"
 
 const COLORS = ["var(--accent)", "var(--info)", "var(--success)", "var(--warning)", "var(--merged)", "var(--error)"]
 const LABEL_GAP = 8

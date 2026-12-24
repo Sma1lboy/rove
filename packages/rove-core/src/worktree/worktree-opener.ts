@@ -1,7 +1,8 @@
 import { spawn } from "node:child_process"
 import { existsSync } from "node:fs"
 import { basename, delimiter, isAbsolute, join } from "node:path"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { execHostForWorktreePath } from "../exec/resolve.ts"
 
 export type WorktreeOpener = {
   readonly id: string
@@ -110,7 +111,7 @@ export function buildOpenWorktreeCommand(worktreePath: string, opener: WorktreeO
 }
 
 export function openWorktree(worktreePath: string, opener: WorktreeOpener, deps: SpawnDeps = {}): boolean {
-  if (!worktreePath) return false
+  if (!worktreePath || execHostForWorktreePath(worktreePath).isRemote) return false
   const spawnFn = deps.spawn ?? spawn
   const [command, args] = buildOpenWorktreeCommand(worktreePath, opener)
   try {

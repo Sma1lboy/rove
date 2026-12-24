@@ -1,3 +1,4 @@
+import { relativeAgo } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { locale } from "../i18n/index.ts"
 
 type At = number | string | Date
@@ -10,8 +11,11 @@ export const clockSeconds = (at: At): string => new Date(at).toLocaleTimeString(
 export const day = (at: At): string => new Date(at).toLocaleDateString(tag(), DAY)
 export const dayClock = (at: At): string => new Date(at).toLocaleString(tag(), { ...DAY, ...TIME })
 export const weekdayClock = (at: At): string => new Date(at).toLocaleString(tag(), { weekday: "short", ...TIME })
-export const weekdayDayClock = (at: At): string =>
-  new Date(at).toLocaleString(tag(), { weekday: "short", ...DAY, ...TIME })
+export const weekdayDayClock = (at: At, timeZone?: string): string =>
+  new Date(at).toLocaleString(tag(), { weekday: "short", ...DAY, ...TIME, timeZone })
+export const ago = (at: At, now = Date.now()): string => relativeAgo(new Date(at).getTime(), tag(), now)
+export const sundayBasedWeekday = (weekday: number): string =>
+  new Date(Date.UTC(2023, 0, 1 + weekday)).toLocaleDateString(tag(), { weekday: "short", timeZone: "UTC" })
 
 const DAY_MS = 86_400_000
 export const isFarRun = (at: At, now = Date.now()): boolean => new Date(at).getTime() - now >= DAY_MS

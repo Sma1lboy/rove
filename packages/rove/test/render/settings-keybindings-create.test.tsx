@@ -7,7 +7,7 @@ import { join } from "node:path"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
 import { reloadUserKeybindings } from "../../src/tui/context/keybindings-user"
-import { act, renderComponent } from "./harness"
+import { act, openSettingsSection, renderComponent } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -41,7 +41,7 @@ test("the first saved binding creates keybindings.yaml from the starter", async 
     return await frame()
   }
 
-  await press("j")
+  await openSettingsSection({ frame, mockInput }, "keys")
   expect(await frame()).toContain("not created yet")
   await press("l")
   await press("j")

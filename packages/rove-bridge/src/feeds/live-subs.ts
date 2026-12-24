@@ -1,6 +1,7 @@
-import { mkdirSync, watch } from "node:fs"
-import { basename, dirname } from "node:path"
+import { mkdirSync } from "node:fs"
+import { dirname } from "node:path"
 import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { watchTarget } from "@sma1lboy/rove-daemon/daemon/automations/watch-target.ts"
 import type { ServerWebSocket } from "bun"
 import { sendFrame } from "../transport/peer.ts"
 import { BridgeError, pushEvent, str } from "../transport/protocol.ts"
@@ -21,6 +22,8 @@ function target(args: Readonly<Record<string, unknown>>): { taskId: string; tabI
 function subscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, unknown>>) {
   const { taskId, tabId, path, key } = target(args)
   ws.data.transcriptSubs.get(key)?.()
+  mkdirSync(dirname(path), { recursive: true })
+  const unwatch = watchTarget(path, () => check())
   let live = readHeadlessLive(path)
   let sent = JSON.stringify(live)
   const check = (): void => {
@@ -28,19 +31,14 @@ function subscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, 
     const now = JSON.stringify(live)
     if (now === sent) return
     sent = now
-    sendFrame(ws, pushEvent("live.update", { taskId, tabId, live }))
+    sendFrame(ws, pushEvent("live.update", { taskId, tabId, live, at: Date.now() }))
   }
-  mkdirSync(dirname(path), { recursive: true })
-  const name = basename(path)
-  const watcher = watch(dirname(path), (_event, file) => {
-    if (file === name) check()
-  })
   const recheck = setInterval(check, RECHECK_MS)
   ws.data.transcriptSubs.set(key, () => {
-    watcher.close()
+    unwatch()
     clearInterval(recheck)
   })
-  return { live }
+  return { live, at: Date.now() }
 }
 
 function unsubscribeLive(ws: ServerWebSocket<Conn>, args: Readonly<Record<string, unknown>>) {

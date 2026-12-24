@@ -1,30 +1,26 @@
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, usePageFocus, usePageKeys } from "../mods/pages-kit.ts"
 import { SourceSwitch } from "../rail/source-switch.tsx"
-import { useNarrow } from "../shell/layout.ts"
 import { openNewSessionFrom, page, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { codeText } from "../ui/code-text.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import {
-  PAGE_SCROLL,
-  PAGE_TITLE,
   PG_GROW,
   PG_LIST,
   PG_NOTICE,
-  PG_PENDING,
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
-  SOURCE_TOP,
   pgRowClass,
   pgRowNameClass,
-} from "../ui/page.ts"
-import { PhonePage } from "../ui/phone.tsx"
-import { Pending, staleClass } from "../ui/stale.tsx"
+} from "../ui/shell/page.ts"
 import { type ReviewPr, type ReviewQueueReply, reviewSeed } from "./review-queue.ts"
 
 const CHECKS = {
@@ -97,7 +93,6 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
   const refresh = useRef(false)
   const root = usePageFocus()
   const list = useRef<HTMLDivElement>(null)
-  const phone = useNarrow()
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
   useEffect(() => {
@@ -197,16 +192,18 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
   const now = Date.now()
   const body = (
     <>
-      {error ? (
-        <p className="text-error">
-          {error} <Button onClick={() => setTick((n) => n + 1)}>{t("settings.retry")}</Button>
-        </p>
-      ) : reply === null ? (
-        <Pending rows={6} row="h-11" className={PG_PENDING} />
+      {error || reply === null ? (
+        <SectionPending
+          failed={error !== null}
+          error={error ?? ""}
+          rows={6}
+          row="h-11"
+          onRetry={() => setTick((n) => n + 1)}
+        />
       ) : reply.reason ? (
-        <p className="text-muted-foreground">{codeText(t(GH_REASON[reply.reason]))}</p>
+        <PageEmpty>{codeText(t(GH_REASON[reply.reason]))}</PageEmpty>
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground">{t("reviewQueue.empty")}</p>
+        <PageEmpty>{t("reviewQueue.empty")}</PageEmpty>
       ) : (
         <div className={`${PG_LIST} ${staleClass(stale)}`} aria-busy={stale || undefined} ref={list}>
           {rows.map((pr, index) => (
@@ -229,21 +226,9 @@ export function ReviewQueueView({ model }: { model: AppModel }) {
       {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
     </>
   )
-  if (phone)
-    return (
-      <PhonePage title={t("reviewQueue.title")} rootRef={root}>
-        <SourceSwitch />
-        {body}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
-      <div className={SOURCE_TOP}>
-        <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{t("reviewQueue.title")}</h1>
-        <SourceSwitch />
-      </div>
+    <Page title={t("reviewQueue.title")} tools={<SourceSwitch />} rootRef={root}>
       {body}
-    </div>
+    </Page>
   )
 }

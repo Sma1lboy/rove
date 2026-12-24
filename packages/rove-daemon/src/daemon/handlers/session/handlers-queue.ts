@@ -1,0 +1,186 @@
+import { ROVE_API_VERSION } from "@sma1lboy/rove-mod-sdk/contract"
+import { deliveryFooter } from "../../contracts/delivery-contracts.ts"
+import type { DocNotice } from "../../contracts/doc-contracts.ts"
+import { logDaemonError } from "../../infra/crash-log.ts"
+import { noteSend } from "../../infra/sent-once.ts"
+import { ptyScopeFor } from "../../pty/pty-alias.ts"
+import { type PromptQueue, type QueuedPrompt, UNSURE } from "../../stores/prompt-queue.ts"
+import { optionalBoolean, optionalString, requireString } from "../handler-validators.ts"
+import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
+import { docNotice } from "../work/handlers-docs.ts"
+
+function queueOf(ctx: DaemonHandlerContext): PromptQueue {
+  if (!ctx.promptQueue) throw new Error("this daemon has no prompt queue")
+  return ctx.promptQueue
+}
+
+export function awaitingMenu(
+  ctx: Pick<DaemonHandlerContext, "rowStatus" | "promptQueue">,
+  taskId: string,
+  tabId: string,
+): boolean {
+  const status = ctx.rowStatus?.list().tasks[taskId]?.tabs[tabId]
+  if (status?.kind === "needs-input" && !status.pane) return true
+  return ctx.promptQueue?.restUnconfirmed(taskId, tabId, ctx.rowStatus?.answeredAt(taskId, tabId)) === true
+}
+
+export function heldBack(
+  ctx: Pick<DaemonHandlerContext, "activity" | "rowStatus" | "promptQueue">,
+  item: Pick<QueuedPrompt, "taskId" | "tabId">,
+): string | null {
+  const state = ctx.activity.stateOf(item.taskId, item.tabId)
+  if (state === "permission_needed" || awaitingMenu(ctx, item.taskId, item.tabId)) return "awaiting-permission"
+  if (state === "running" || state === "rate_limited") return "busy"
+  return null
+}
+
+function docNoteFor(
+  ctx: DaemonHandlerContext,
+  { taskId, tabId, text }: QueuedPrompt,
+  vendor?: string,
+): DocNotice | null {
+  const row = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId && tab.kind === "engine")
+  const engine = typeof row?.vendor === "string" ? row.vendor : vendor
+  if (text.trimStart().startsWith("/") || !ctx.runtime.wantsDocNote?.({ taskId, tabId, engine })) return null
+  try {
+    return docNotice({ taskId, tabId }, ctx)
+  } catch (err) {
+    logDaemonError("queue-doc-note", err)
+    return null
+  }
+}
+
+export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt): Promise<string | null> {
+  const task = ctx.orch.getTask(item.taskId)
+  if (!task || task.deletion || !task.worktreePath) return "task is gone"
+  const blocked = heldBack(ctx, item)
+  if (blocked) return blocked
+  let deliveryId: string | null = null
+  let writing = false
+  let news: DocNotice | null = null
+  const giveBack = () => {
+    if (news?.text) docNotice({ taskId: item.taskId, tabId: item.tabId, giveBack: news.taken }, ctx)
+  }
+  try {
+    if (item.expectReport || (task.requireReport === true && !item.notice)) {
+      const delivery = await ctx.deliveries.arm({
+        taskId: task.id,
+        tabId: item.tabId,
+        source: "send",
+        promptHead: item.text,
+      })
+      deliveryId = delivery.id
+    }
+    news = docNoteFor(ctx, item, task.vendor)
+    const said = news?.text ? `${news.text}\n\n${item.text}` : item.text
+    const text = deliveryId ? `${said}\n\n${deliveryFooter(deliveryId, ctx.runtime.roveApiInvocation())}` : said
+    writing = true
+    const result = await ctx.runtime.deliverPromptToLiveEngineTabDetailed(
+      {
+        id: task.id,
+        vendor: task.vendor,
+        command: task.command,
+        worktreePath: task.worktreePath,
+        scope: ptyScopeFor(ctx.orch.listTasks(), task.id),
+        tabId: item.tabId,
+        once: `queue-${item.id}-${item.at}`,
+      },
+      text,
+    )
+    if (result.outcome !== "delivered") {
+      giveBack()
+      if (deliveryId) await ctx.deliveries.cancel(deliveryId)
+      return result.outcome
+    }
+    if (deliveryId) await ctx.deliveries.setTab(deliveryId, result.tabId)
+    return null
+  } catch (err) {
+    logDaemonError("queue-handover", err)
+    if (writing) return UNSURE
+    if (deliveryId) await ctx.deliveries.cancel(deliveryId).catch(() => {})
+    return err instanceof Error ? err.message : String(err)
+  }
+}
+
+export const QUEUE_HANDLERS: readonly DaemonRequestHandler[] = [
+  {
+    name: "queue.add",
+    handle(payload, ctx) {
+      const taskId = requireString(payload, "taskId")
+      const task = ctx.orch.getTask(taskId)
+      if (!task || task.deletion) throw new Error(`task not found: ${taskId}`)
+      const tabId = requireString(payload, "tabId")
+      const added = queueOf(ctx).add({
+        taskId,
+        tabId,
+        text: requireString(payload, "text"),
+        expectReport: optionalBoolean(payload, "expectReport") === true,
+      })
+      const once = optionalString(payload, "once")
+      if (once && added.queued) {
+        const { item, position } = added
+        const result = { ok: true, taskId, tabId, queued: true, queueId: item.id, position }
+        noteSend("daemon", once, { result: { apiVersion: ROVE_API_VERSION, ok: true, result } })
+      }
+      return added
+    },
+  },
+  {
+    name: "queue.list",
+    handle(payload, ctx) {
+      const queue = queueOf(ctx)
+      for (const item of queue.list()) if (!ctx.orch.getTask(item.taskId)) queue.cancel(item.id)
+      return { items: queue.rows(optionalString(payload, "taskId")) }
+    },
+  },
+  {
+    name: "queue.edit",
+    handle(payload, ctx) {
+      const text = requireString(payload, "text")
+      if (text.trim().length === 0) throw new Error("text is empty; take the prompt back with queue.cancel instead")
+      return queueOf(ctx).edit(requireString(payload, "id"), text)
+    },
+  },
+  {
+    name: "queue.cancel",
+    handle(payload, ctx) {
+      return queueOf(ctx).cancel(requireString(payload, "id"))
+    },
+  },
+  {
+    name: "queue.send",
+    handle(payload, ctx) {
+      return queueOf(ctx).sendNow(requireString(payload, "id"))
+    },
+  },
+  {
+    name: "queue.setAside",
+    handle(payload, ctx) {
+      const back = payload.bringBack
+      if (Array.isArray(back)) {
+        queueOf(ctx).bringBack(back.map(String))
+        return { items: [] }
+      }
+      return { items: queueOf(ctx).setAside(requireString(payload, "taskId"), requireString(payload, "tabId")) }
+    },
+  },
+  {
+    name: "send.check",
+    handle(payload, ctx) {
+      const taskId = requireString(payload, "taskId")
+      const named = optionalString(payload, "tabId")
+      const tabs = named
+        ? [named]
+        : [
+            ...new Set([
+              ...Object.keys(ctx.rowStatus?.list().tasks[taskId]?.tabs ?? {}),
+              ...(ctx.promptQueue?.tabsOf(taskId) ?? []),
+            ]),
+          ]
+      return {
+        awaiting: tabs.filter((tab) => awaitingMenu(ctx, taskId, tab)),
+        settleMs: Math.max(0, ...tabs.map((tab) => ctx.promptQueue?.settleLeft(taskId, tab) ?? 0)),
+      }
+    },
+  },
+]

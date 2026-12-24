@@ -6,6 +6,12 @@ export const fileAddress = (path: string): string => `${FILE}${path}`
 
 export const filePath = (url: string): string | null => (url.startsWith(FILE) ? url.slice(FILE.length) : null)
 
+const DOC = "doc:"
+
+export const docAddress = (name: string): string => `${DOC}${name}`
+
+export const docOf = (url: string): string | null => (url.startsWith(DOC) ? url.slice(DOC.length) : null)
+
 export function fileShown(path: string, root: string | undefined): string {
   return root && !path.startsWith("/") ? `${root.replace(/\/$/, "")}/${path}` : path
 }
@@ -20,16 +26,27 @@ export function elidePath(path: string, fits: (text: string) => boolean): string
   return parts.length > 1 ? `…/${parts.at(-1)}` : path
 }
 
-export function normalizePath(input: string, root: string | undefined): string | "outside" | null {
+function tidyPath(path: string): string {
+  const parts: string[] = []
+  for (const part of path.split("/")) {
+    if (part === "..") parts.pop()
+    else if (part && part !== ".") parts.push(part)
+  }
+  return `/${parts.join("/")}`
+}
+
+export function pathFrom(path: string, root: string | undefined): string {
+  const base = root?.replace(/\/$/, "")
+  return base && path.startsWith(`${base}/`) ? path.slice(base.length + 1) : path
+}
+
+export function normalizePath(input: string, root: string | undefined): string | null {
   const text = input.trim().replace(/^file:\/\//i, "")
-  let rel: string
-  if (text.startsWith("./")) rel = text.slice(2)
-  else if (text.startsWith("/")) {
-    const base = root?.replace(/\/$/, "")
-    if (!base || !text.startsWith(`${base}/`)) return "outside"
-    rel = text.slice(base.length + 1)
-  } else return null
-  return rel && !rel.split("/").includes("..") ? fileAddress(rel) : "outside"
+  if (!/^\.{0,2}\/(?!\/)/.test(text)) return null
+  if (!text.startsWith("/") && !root)
+    return text.startsWith("./") && text.length > 2 ? fileAddress(text.slice(2)) : null
+  const full = tidyPath(text.startsWith("/") ? text : `${root}/${text}`)
+  return full === "/" ? null : fileAddress(pathFrom(full, root))
 }
 
 export function isLoopbackHost(hostname: string): boolean {

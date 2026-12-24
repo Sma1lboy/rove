@@ -1,4 +1,14 @@
-import { type ReactNode, useRef, useState } from "react"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { cn } from "@sma1lboy/rove-ui/cn.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
+import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { SETTINGS_NAME, SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { type ReactNode, useEffect, useRef, useState } from "react"
 import { type PairedPhone, describeAgent, roveAppOf } from "rove-bridge/protocol"
 import { renderSVG } from "uqr"
 import { t, useLocale } from "../i18n/index.ts"
@@ -8,29 +18,20 @@ import type { AppModel } from "../model.ts"
 import { phoneLabel } from "../rail/phone-label.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { cn } from "../ui/cn.ts"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { CopiedLabel, CopiedNote, CopyButton, useCopied, writeClipboard } from "../ui/controls/copy-button.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   PairCodeButton,
-  PhoneConfirmSheet,
   PhoneConnectorActionRow,
   PhoneConnectorHeader,
   PhoneConnectorLink,
   PhoneConnectorSection,
   PhoneConnectorStackRow,
-} from "../ui/connectors-phone.tsx"
-import { CONNECTOR_ACTIONS } from "../ui/connectors.ts"
-import { CopiedLabel, CopiedNote, CopyButton, useCopied, writeClipboard } from "../ui/copy-button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { Dots } from "../ui/dots.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { Arrive } from "../ui/motion.tsx"
-import { PhoneGroup } from "../ui/phone.tsx"
-import { SETTINGS_NAME, SETTINGS_NOTE, bentoCardClass, foldClass } from "../ui/settings.ts"
-import { CardFold } from "../ui/showcase.tsx"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
+} from "../ui/pages/connectors-phone.tsx"
+import { CONNECTOR_ACTIONS } from "../ui/pages/connectors.ts"
+import { bentoCardClass, foldClass } from "../ui/pages/settings.ts"
+import { CardFold } from "../ui/pages/showcase.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -42,6 +43,7 @@ interface Pairing {
 }
 
 const PHONES_POLL_MS = 5000
+const PUSHED_POLL_MS = 60_000
 
 export { phoneLabel }
 
@@ -52,7 +54,12 @@ function deviceLabel(userAgent: string | undefined): string | null {
 }
 
 function usePairedPhones(model: AppModel) {
-  const read = useRemembered<{ phones: PairedPhone[] }>(model, "phone.list", undefined, { poll: PHONES_POLL_MS })
+  const [cue, setCue] = useState(0)
+  const [poll, setPoll] = useState(PHONES_POLL_MS)
+  const read = useRemembered<{ phones: PairedPhone[]; pushed?: boolean }>(model, "phone.list", undefined, { poll, cue })
+  const pushed = !read.stale && read.value?.pushed === true
+  useEffect(() => setPoll(pushed ? PUSHED_POLL_MS : PHONES_POLL_MS), [pushed])
+  useEffect(() => model.client.on("phones", () => setCue((n) => n + 1)), [model])
   return { phones: read.value?.phones ?? null, failed: read.failed ? (read.error ?? "") : null, load: read.reload }
 }
 
@@ -98,14 +105,13 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
           <p className="m-0 font-mono text-meta text-subtle">{deviceId}</p>
         </PhoneConnectorStackRow>
         {confirming && (
-          <PhoneConfirmSheet
+          <ConfirmInline
             title={deviceLabel(phone.userAgent) ?? c("phoneUnknown")}
             body={c("phoneForgetBody")}
-            confirmLabel={c("phoneForget")}
-            cancelLabel={t("dialog.cancel")}
+            action={c("phoneForget")}
             busy={busy}
             onConfirm={() => void forget()}
-            onClose={() => setConfirming(false)}
+            onCancel={() => setConfirming(false)}
           />
         )}
       </>
@@ -252,7 +258,7 @@ export function PhoneConnector({ model, example }: { model: AppModel; example?: 
   return (
     <section>
       <div className={bentoCardClass()} ref={card}>
-        <ConnectorHead mark={<Icon name="device-mobile" size="xl" />} name={c("phone")} note={c("phoneNote")} />
+        <CardHead mark={<Icon name="device-mobile" size="xl" />} name={c("phone")} note={c("phoneNote")} />
         {example && <CardFold open={showExample}>{example}</CardFold>}
         <div className={CONNECTOR_ACTIONS}>
           {open ? (

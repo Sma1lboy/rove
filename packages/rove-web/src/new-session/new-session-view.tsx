@@ -1,3 +1,4 @@
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
@@ -8,6 +9,7 @@ import { useLinkBadges } from "../review/link-badges.tsx"
 import { seededBases, seededRepos } from "../sessions/retry-seed.ts"
 import { SessionAction } from "../sessions/session-action.tsx"
 import { useEngineChoice } from "../sessions/task-dialogs.tsx"
+import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop } from "../transcript/attachments.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
 import {
@@ -19,9 +21,7 @@ import {
   startNewUngrouped,
   temporarySession,
 } from "../ui.ts"
-import * as C from "../ui/composer.ts"
-import { useGrow, useKeyboardScroll } from "../ui/grow.ts"
-import { FIELD } from "../ui/link-badge.ts"
+import * as C from "../ui/chat/composer.ts"
 import {
   CardMicFace,
   CardTake,
@@ -30,8 +30,10 @@ import {
   SendButton,
   composerAttach,
   composerHold,
-} from "../ui/term-composer.tsx"
-import { useTightBar } from "../ui/tight-bar.ts"
+} from "../ui/chat/term-composer.tsx"
+import { useKeyboardScroll } from "../ui/controls/grow.ts"
+import { useTightBar } from "../ui/controls/tight-bar.ts"
+import { FIELD } from "../ui/review/link-badge.ts"
 import { CtrlDictation } from "../voice/ctrl-dictation.tsx"
 import { DictationButton, talksFirst, useVoiceHosted } from "../voice/dictation-button.tsx"
 import { voiceTouch } from "../voice/this-browser.ts"
@@ -40,7 +42,14 @@ import { BranchChips } from "./new-session-branch.tsx"
 import { ATTACHMENTS_KEY, WORKTREE_KEY, usePromptDraft } from "./new-session-draft.ts"
 import { EngineChip, ModelChip, useEnginePicks } from "./new-session-engines.tsx"
 import { NewSessionFrame, useFallbackRepo } from "./new-session-frame.tsx"
-import { ComposerNote, MachineChip, remoteEmpty, useRemotePlain, useRemoteTarget } from "./new-session-machine.tsx"
+import {
+  AgentPlaceChip,
+  ComposerNote,
+  MachineChip,
+  remoteEmpty,
+  useRemoteProbe,
+  useRemoteTarget,
+} from "./new-session-machine.tsx"
 import { AdvancedOptions, ComposerMore } from "./new-session-more.tsx"
 import { useRepoProbes } from "./new-session-probes.ts"
 import { remoteCheckout, remoteRef } from "./new-session-remote.ts"
@@ -75,9 +84,9 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const [bases, setBases] = useState<Readonly<Record<string, string>>>(() => seededBases(startOf(lastSaved), seed))
   const [branchName, setBranchName] = useState("")
   const [repoQuery, setRepoQuery] = useState("")
-  const [prompt, setPrompt] = usePromptDraft(seed.prompt, !seed.retryOf)
+  const [prompt, setPrompt] = usePromptDraft(seed)
   const [pickedModel, setPickedModel] = useState("")
-  const { run, request, busy, blocked, error, setError, retry } = useSessionAttempt(
+  const { run, request, busy, blocked, error, failure, setError, retry } = useSessionAttempt(
     model.client,
     seed.retryOf ? seed : undefined,
   )
@@ -99,15 +108,15 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const [listening, setListening] = useState(false)
 
   const talks = voiceTouch() && voiceHosted === true
-  const at_ = useRemoteTarget(model, { machine: seed.machine, repo: seed.repo }, choice)
-  const { machines, machine, remote, machineName, remoteList, engineThere, shown } = at_
+  const at_ = useRemoteTarget(model, seed, choice)
+  const { machine, remote, machineName, remoteList, engineThere, shown } = at_
   const { pick: remotePick, setPick: setRemotePick, base: remoteBase, setBase: setRemoteBase } = at_
   const [advanced, expand] = useState(remote || at_.auto)
   const sh = useShellPick(shown, !remote)
   // biome-ignore lint/correctness/useExhaustiveDependencies: machine is the trigger, not read
   useEffect(() => setError(null), [machine])
   const fileDrop = useFileDrop((files) => void attach(files))
-  const targets = remote || sh.on ? null : fileDrop
+  const targets = sh.on ? null : fileDrop
   const engineId = shown.engine
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the starting project is read once
@@ -132,7 +141,8 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const plain = repos.some((path) => probes[path]?.git === false)
   const inPlace = !remote && startsInPlace(worktree, plain, pickedCount)
   const remotePath = remote ? remoteCheckout(remotePick, remoteList.repos) : null
-  const remotePlain = useRemotePlain(model, machine, remotePath)
+  const remoteProbe = useRemoteProbe(model, machine, remotePath)
+  const remotePlain = remoteProbe?.git === false
   const remoteCheckoutPath = engineThere ? null : remotePath
   const remoteInPlace = remoteCheckoutPath !== null && !worktree && !remotePlain
   const primary = repos[0] ?? ""
@@ -225,7 +235,12 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
 
   const showModel = !(remote && engineThere) && !picks.comparing && !sh.on && models.length > 0
   const canSchedule = !remote && !ungrouped && !picks.comparing && !sh.on
-  const hasOptions = machines.length > 0 || at_.e2b || showModel || remote || canSchedule
+  const pickMachine = (alias: string): void => {
+    repoTouched.current = true
+    at_.switchTo(alias, primary)
+    setRepoQuery("")
+    setUngrouped(false)
+  }
   if (slow) return <PreparingWorktree title={prompt} />
   return (
     <NewSessionFrame seed={seed} scroller={scroller}>
@@ -238,32 +253,15 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         }}
       >
         {seed.retryOf && <SessionAction seed={seed} source={seed.retryOf.label} target={engineName} />}
-        {hasOptions && (
-          <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
-            {(machines.length > 0 || at_.e2b) && (
-              <MachineChip
-                at={at_}
-                onPick={(alias) => {
-                  repoTouched.current = true
-                  at_.switchTo(alias, primary)
-                  setRepoQuery("")
-                  setUngrouped(false)
-                }}
-                onSilent={() => openMachines(model)}
-              />
-            )}
-            {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
-            <ComposerMore
-              busy={busy}
-              onLater={canSchedule ? (at) => void start(at) : undefined}
-              onInvalid={setError}
-              agentPlace={remote ? { machine: machineName, there: engineThere, onPick: at_.setEngineThere } : undefined}
-            />
-          </AdvancedOptions>
-        )}
+        <AdvancedOptions open={advanced} onToggle={() => expand(!advanced)}>
+          <MachineChip at={at_} onPick={pickMachine} onManage={() => openMachines(model, pickMachine)} />
+          {remote && <AgentPlaceChip machine={machineName} there={engineThere} onPick={at_.setEngineThere} />}
+          {showModel && <ModelChip models={models} model={modelValue} onModel={setPickedModel} />}
+          <ComposerMore busy={busy} onLater={canSchedule ? (at) => void start(at) : undefined} onInvalid={setError} />
+        </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
-          {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />}
+          <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
           <div className={C.PROMPT_BOX}>
             {badges.layer}
             <textarea
@@ -315,7 +313,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             {!(listening && !talks) && (
               <SendButton
                 label={t("newSession.start")}
-                disabled={blocked || busy || !(prompt.trim() || sh.on || (!remote && attachments.length))}
+                disabled={blocked || busy || !(prompt.trim() || sh.on || attachments.length)}
                 card={!talks}
               />
             )}
@@ -401,6 +399,22 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         <ComposerNote
           progress={busy ? progress : ""}
           error={error}
+          hint={
+            remoteProbe?.denied && !remoteList.problem
+              ? t("newSession.remoteFolderDenied", { machine: machineName })
+              : undefined
+          }
+          failure={
+            failure && (
+              <EngineFailure
+                model={model}
+                failure={failure}
+                elsewhere={remote && engineThere}
+                busy={busy}
+                onRetry={retry ? () => void start(retry.at) : undefined}
+              />
+            )
+          }
           busy={busy}
           onRetry={retry ? () => void start(retry.at) : undefined}
         />

@@ -5,6 +5,9 @@ import {
   type GroupTurn,
   groupBusy,
 } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { JumpToLatest } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Sheet } from "@sma1lboy/rove-ui/sheet.tsx"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { requestRemembered, useRemembered } from "../lib/remembered.ts"
@@ -14,12 +17,9 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { groupAt } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { JumpToLatest } from "../ui/chat-composer.tsx"
-import { Sheet } from "../ui/sheet.tsx"
-import { PANE } from "../ui/shell.ts"
-import { Pending, SectionPending } from "../ui/stale.tsx"
-import { CHAT, CHAT_THREAD } from "../ui/transcript.ts"
+import { CHAT, CHAT_JUMP, CHAT_THREAD } from "../ui/chat/transcript.ts"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
+import { PANE } from "../ui/shell/shell.ts"
 import { useGroupActions } from "./bot-group-actions.tsx"
 import { ActivityStrip } from "./bot-group-activity.tsx"
 import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
@@ -140,7 +140,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     localStorage.setItem(SIDE_KEY, open ? "1" : "0")
   }
 
-  const { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, onScroll, resetForReload } = useGroupScroll({
+  const { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, scrolls, resetForReload } = useGroupScroll({
     model,
     id,
     turn,
@@ -250,7 +250,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         ) : (
           <GroupBack back={back} />
         )}
-        <div className={CHAT_THREAD} ref={scroll} onScroll={onScroll}>
+        <div className={CHAT_THREAD} ref={scroll} {...scrolls} data-quote-to={groupDraftKey(id)}>
           <div ref={list} className="mx-auto w-full max-w-3xl pt-3 pb-2">
             {!group &&
               (gone ? (
@@ -302,7 +302,11 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
             {peek.view ? (
               <JumpToLatest label={t("bots.peekBack")} onClick={unpeek} />
             ) : (
-              away && <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
+              away && (
+                <div className={CHAT_JUMP}>
+                  <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
+                </div>
+              )
             )}
             <ActivityStrip model={model} id={id} turn={turnIn(shown)} runs={runs} task={task} reload={read.reload} />
             <GroupComposer

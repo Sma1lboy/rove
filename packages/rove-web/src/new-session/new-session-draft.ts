@@ -1,31 +1,30 @@
 import { useState } from "react"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
+import { NEW_SESSION_DRAFT, appendQuote, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
+import { type NewSessionStart, actionDraftKey } from "../ui.ts"
 
-const PROMPT_KEY = "rove.web.newSession.prompt"
 export const ATTACHMENTS_KEY = "rove.web.newSession.attachments"
 
-let draft = sessionStorage.getItem(PROMPT_KEY) ?? ""
+export const promptDraft = (): string => getDraft(NEW_SESSION_DRAFT)
 
-export function promptDraft(): string {
-  return draft
-}
-
-export function keepDraft(text: string): void {
-  draft = text
-  try {
-    sessionStorage.setItem(PROMPT_KEY, text)
-  } catch {}
-}
+export const keepDraft = (text: string): void => setDraft(NEW_SESSION_DRAFT, text)
 
 export const WORKTREE_KEY = "rove.web.newSession.worktree"
 
-export function usePromptDraft(initial?: string, remember = true) {
+const given = new WeakSet<NewSessionStart>()
+
+export function usePromptDraft(seed: NewSessionStart) {
+  const retry = useFormDraft(actionDraftKey(seed), { prompt: seed.prompt ?? "" })
   const [prompt, setPromptState] = useState(() => {
-    if (!remember) return initial ?? ""
-    if (initial !== undefined) keepDraft(initial)
+    if (seed.prompt && !seed.retryOf && !given.has(seed)) {
+      given.add(seed)
+      if (!promptDraft().includes(seed.prompt)) appendQuote(NEW_SESSION_DRAFT, seed.prompt)
+    }
     return promptDraft()
   })
+  if (seed.retryOf) return [retry.now.prompt, (text: string) => retry.patch({ prompt: text })] as const
   const setPrompt = (text: string): void => {
-    if (remember) keepDraft(text)
+    keepDraft(text)
     setPromptState(text)
   }
   return [prompt, setPrompt] as const

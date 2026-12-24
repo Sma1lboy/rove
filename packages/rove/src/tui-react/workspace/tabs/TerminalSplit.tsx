@@ -1,9 +1,9 @@
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
-import { SPLIT_STYLE_KEY, normalizeSplitStyle } from "@sma1lboy/rove-core/state/split-style.ts"
+import { SPLIT_STYLE_KEY, normalizeSplitStyle } from "@sma1lboy/rove-core/state/prefs/split-style.ts"
 import {
   type SplitLeaf,
   type SplitNode,
@@ -44,6 +44,7 @@ import { useBindings } from "../../lib/keymap"
 import { Terminal } from "../../panes/terminal/Terminal"
 import type { EngineExit, UsageLimit } from "../../panes/terminal/engine-exit-banner"
 import { useDialog } from "../../ui/dialog"
+import { type PaneFocus, useActiveLeaf } from "./hooks/use-active-leaf"
 import { useTitleSubscriptions } from "./title-subscriptions"
 
 type LeafCommand = readonly string[] | null
@@ -64,7 +65,9 @@ export function TerminalSplit(props: {
   initialInput?: string
   firstMessage?: FirstPrompt
   engineBin?: string
+  engineVendor?: VendorId
   splitTree: PersistedSplit | null
+  focusPane?: PaneFocus | null
   onSplitChange: (next: PersistedSplit | null) => void
   onExit?: (info?: { deadOnAttach?: boolean }) => void
   resetToken?: number
@@ -82,10 +85,7 @@ export function TerminalSplit(props: {
   const kv = useKV()
   const state = props.splitTree ?? UNSPLIT
 
-  const [activeLeaf, setActiveLeaf] = useState<string>(state.activeLeafId)
-  useEffect(() => {
-    setActiveLeaf((props.splitTree ?? UNSPLIT).activeLeafId)
-  }, [props.splitTree])
+  const [activeLeaf, setActiveLeaf] = useActiveLeaf(state, props.focusPane ?? null)
 
   const fullState = (): PersistedSplit => ({ ...state, activeLeafId: activeLeaf })
 
@@ -183,6 +183,7 @@ export function TerminalSplit(props: {
           initialInput={leaf.content === null ? props.initialInput : undefined}
           firstMessage={leaf.content === null ? props.firstMessage : undefined}
           engineBin={leaf.content === null ? props.engineBin : undefined}
+          engineVendor={leaf.content === null ? props.engineVendor : undefined}
           terminalPresentation={leaf.content === null ? props.terminalPresentation : undefined}
           engineExit={leaf.content === null ? props.engineExit : undefined}
           usageLimit={leaf.content === null ? props.usageLimit : undefined}
@@ -276,6 +277,7 @@ export function TerminalSplit(props: {
       initialInput={props.initialInput}
       firstMessage={props.firstMessage}
       engineBin={props.engineBin}
+      engineVendor={props.engineVendor}
       terminalPresentation={props.terminalPresentation}
       engineExit={props.engineExit}
       usageLimit={props.usageLimit}

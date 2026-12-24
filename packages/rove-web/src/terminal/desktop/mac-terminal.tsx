@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from "react"
 import { macHost, onMacEvent } from "../../desktop/mac-host.ts"
+import { isMachineAway, useMachineRetry } from "../../machines/machine-away.ts"
 import { exitIsReset } from "../../sessions/reset-guard.ts"
 import { terminalTheme } from "../../settings/prefs-theme.ts"
 import { prefsStore } from "../../settings/prefs.ts"
-import { TERM_BODY, TERM_HOST, TERM_PANE } from "../../ui/shell.ts"
+import { TERM_BODY, TERM_HOST, TERM_PANE } from "../../ui/shell/shell.ts"
+import { startFailureOf } from "../failure/engine-failure.tsx"
 import { type Notice, streamKey } from "../term-contract.ts"
-import { focusedTerm, registerTerm } from "../term-control.ts"
+import { focusedTerm, registerTerm, termFor } from "../term-control.ts"
 import { XTERM_THEME, syncTermColors } from "../term-look.ts"
 import { TermNotice } from "../term-notice.tsx"
 import { createAcks, resetPayload, streamPayload } from "../term-wire.ts"
@@ -109,7 +111,7 @@ export function MacTerminal(props: TerminalViewProps) {
       } catch (err) {
         if (generation === n) {
           held = null
-          setNotice({ kind: "failed", message: String(err) })
+          setNotice({ kind: "failed", message: String(err), away: isMachineAway(err) })
         }
       }
     }
@@ -233,13 +235,16 @@ export function MacTerminal(props: TerminalViewProps) {
       open = false
     }
   }, [client, taskId, tabId, leafId, expected, attempt])
+  useMachineRetry(notice.kind === "failed" && notice.away === true && notice, () => void termFor(expected)?.reattach())
   const reopen = async (restartExited: boolean) => {
     setReopening(true)
     try {
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
+      await props.model.refreshTabsNow(taskId)
       retry((n) => n + 1)
     } catch (e) {
-      setNotice({ kind: "failed", message: String(e) })
+      if (startFailureOf(e)) retry((n) => n + 1)
+      else setNotice({ kind: "failed", message: String(e) })
     } finally {
       setReopening(false)
     }

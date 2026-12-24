@@ -1,10 +1,15 @@
+import type { BotLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { draftKey } from "../terminal/composer/term-drafts.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { hasParked } from "../terminal/term-pool.ts"
-import { toast } from "../ui.ts"
+import { liveKey } from "../transcript/headless-live.ts"
+import { outbox, unanswered } from "../transcript/outbox-store.ts"
+import { closeDialogWithoutRestore, page, toast } from "../ui.ts"
+import { sendFromBox } from "../unsent/box.ts"
 import { PEEK_LINES, type TerminalReply, tailOf } from "./inbox.ts"
 
 export async function readTail(client: BridgeClient, taskId: string, tabId: string): Promise<string[]> {
@@ -12,6 +17,8 @@ export async function readTail(client: BridgeClient, taskId: string, tabId: stri
     await client.request<TerminalReply>("output.read", { taskId, tab: tabId, source: "terminal", limit: PEEK_LINES }),
   )
 }
+
+export const gateDraftKey = (gateId: string): string => `gate/${gateId}`
 
 interface SendReply {
   readonly delivered: boolean
@@ -21,16 +28,30 @@ interface SendReply {
 export async function sendReply(
   model: AppModel,
   taskId: string,
-  tabId: string | undefined,
+  tabId: string,
   prompt: string,
-): Promise<boolean> {
+  box = draftKey(taskId, tabId),
+): Promise<"sent" | "unsure" | null> {
   try {
-    const res = await model.client.request<SendReply>("tab.send", { taskId, tabId, prompt })
+    const res = await sendFromBox<SendReply>(model.client, box, "tab.send", {
+      taskId,
+      tabId,
+      prompt,
+      aside: true,
+    })
     if (!res.delivered) {
       toast(t("layout.composerNotSent", { reason: res.reason ?? "" }), "error")
-      return false
+      return null
     }
-    return true
+    const left = outbox.get()[liveKey(taskId, tabId)]?.some((item) => unanswered(item) && item.text === prompt)
+    if (!left) return "sent"
+    const run = () => {
+      closeDialogWithoutRestore()
+      page.set(null)
+      model.select(taskId, tabId)
+    }
+    toast(t("chatbar.leftUnsent"), "error", { label: t("chatbar.leftOpen"), run, taskId, tabId })
+    return "unsure"
   } catch (err) {
     const code = err instanceof BridgeRequestError ? err.code : undefined
     toast(
@@ -43,7 +64,7 @@ export async function sendReply(
             : String(err),
       "error",
     )
-    return false
+    return null
   }
 }
 
@@ -66,7 +87,7 @@ export async function pressKeys(model: AppModel, taskId: string, tabId: string, 
 export async function answerGate(
   model: AppModel,
   gateId: string,
-  answer: { readonly option: string } | { readonly text: string },
+  answer: ({ readonly option: string } | { readonly text: string }) & { readonly look?: BotLook },
 ): Promise<boolean> {
   try {
     const res = await model.client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer })

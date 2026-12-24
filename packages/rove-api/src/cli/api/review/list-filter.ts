@@ -1,6 +1,6 @@
-import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { TASK_ACTIVITY_STATES } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { repoFilter } from "../handlers/handler-helpers.ts"
 import { type ActivityView, activityView, readActivityRegistry } from "../tabs/activity-view.ts"
 import { TASK_STATUSES } from "../tabs/task-statuses.ts"
@@ -97,7 +97,6 @@ const TASK_FIELDS = {
   prStatus: true,
   modelEffort: true,
   model: true,
-  tier: true,
   profile: true,
   groupId: true,
   groupTitle: true,
@@ -115,6 +114,7 @@ const TASK_FIELDS = {
   ptyAlias: true,
   requireReport: true,
   worktreeOnly: true,
+  worktreeRemoved: true,
   prompt: true,
   baseRef: true,
   worktreeName: true,
@@ -127,11 +127,23 @@ const TASK_FIELDS = {
   repoId: true,
   createdAt: true,
   updatedAt: true,
-} satisfies Record<keyof SerializedTask, true>
+} satisfies Record<Exclude<keyof SerializedTask, "hasPrompt">, true>
 
 export const LIST_FIELDS: readonly string[] = [...Object.keys(TASK_FIELDS), "repoCount", "activity"]
 
 export const HEAVY_FIELDS = ["prompt", "prStatus", "sessionPrs"] as const
+
+type TaskField = keyof SerializedTask
+
+export const isTaskField = (name: string): name is TaskField => name in TASK_FIELDS
+
+export const SLIM_TASK_FIELDS: readonly TaskField[] = Object.keys(TASK_FIELDS)
+  .filter(isTaskField)
+  .filter((name) => !(HEAVY_FIELDS as readonly string[]).includes(name))
+
+export function promptlessTasks(daemon: Pick<DaemonRpc, "request">): Promise<SerializedTask[]> {
+  return taskRows(daemon, [...SLIM_TASK_FIELDS, "prStatus", "sessionPrs"])
+}
 
 export function slimTasks<T extends object>(tasks: readonly T[]): T[] {
   return tasks.map((task) => {

@@ -2,7 +2,7 @@ import { type MouseEvent, useMemo } from "react"
 import { t } from "../i18n/index.ts"
 import { appendAndFocus } from "../terminal/composer/term-drafts.ts"
 import { menu, toast } from "../ui.ts"
-import { writeClipboard } from "../ui/copy-button.tsx"
+import { writeClipboard } from "../ui/controls/copy-button.tsx"
 import { replyQuote } from "./chat-picker.ts"
 import { type Entry, entryCopyText } from "./transcript-data.ts"
 
@@ -10,7 +10,10 @@ export type EntryActs = {
   text: (entry: Entry) => string
   copy: (entry: Entry) => void
   quote?: (entry: Entry) => void
-  menu?: (e: MouseEvent, entry: Entry) => void
+  remember?: (entry: Entry) => void
+  rewind?: (entry: Entry) => void
+  fork?: (entry: Entry, message: string) => Promise<void>
+  menu?: (e: MouseEvent, entry: Entry, forkAt?: string) => void
 }
 
 export function useEntryActs(o: {
@@ -18,8 +21,10 @@ export function useEntryActs(o: {
   remembers: boolean
   failed: ReadonlySet<string>
   declined: ReadonlySet<string>
+  rewind?: (entry: Entry) => void
+  fork?: (entry: Entry, message: string) => Promise<void>
 }): EntryActs {
-  const { draft, remembers, failed, declined } = o
+  const { draft, remembers, failed, declined, rewind, fork } = o
   return useMemo(() => {
     const text = (entry: Entry) => entryCopyText(entry, failed, declined)
     const said = (entry: Entry) => text(entry).trim()
@@ -30,18 +35,22 @@ export function useEntryActs(o: {
     if (!draft) return { text, copy }
     const draftIn = (text: string | null) => text && appendAndFocus(draft, text)
     const quote = (entry: Entry) => draftIn(replyQuote(said(entry)))
-    const openMenu = (e: MouseEvent, entry: Entry) => {
+    const remember = (entry: Entry) => draftIn(t("transcript.rememberDraft", { text: said(entry) }))
+    const openMenu = (e: MouseEvent, entry: Entry, forkAt?: string) => {
       if (!said(entry) || window.getSelection()?.toString()) return
       e.preventDefault()
       const items = [
         { label: t("transcript.copy"), run: () => copy(entry) },
         { label: t("chatbar.quote"), run: () => quote(entry) },
-        { label: t("transcript.remember"), run: () => draftIn(t("transcript.rememberDraft", { text: said(entry) })) },
+        { label: t("transcript.remember"), run: () => remember(entry) },
+        ...(rewind && entry.ref ? [{ label: t("rewind.act"), run: () => rewind(entry) }] : []),
+        ...(fork && forkAt ? [{ label: t("rewind.fork"), run: () => void fork(entry, forkAt) }] : []),
       ]
       menu.set({ x: e.clientX, y: e.clientY, target: e.currentTarget as HTMLElement, items })
     }
-    return { text, copy, quote, menu: remembers ? openMenu : undefined }
-  }, [draft, remembers, failed, declined])
+    const acts = { text, copy, quote, rewind, fork }
+    return remembers ? { ...acts, remember, menu: openMenu } : acts
+  }, [draft, remembers, failed, declined, rewind, fork])
 }
 
 type ToolState = {

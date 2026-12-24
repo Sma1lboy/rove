@@ -1,5 +1,5 @@
 import { isPlaceholderDerivedBranch, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
   Task,
   TaskId,
@@ -12,14 +12,14 @@ import type {
   VendorId,
 } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import type { AutoFixState } from "@sma1lboy/rove-daemon/auto-fix-ci"
-import type { ReparentResult, TaskDispatcher } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { SESSION_PR_CAP } from "@sma1lboy/rove-daemon/daemon/session-prs"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { detectLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language"
-import { type TaskTodo, type TodoOp, applyTodoOps, checkNotes } from "@sma1lboy/rove-daemon/task-notes"
-import { childrenOf, lineageRootId, subtreeIds } from "@sma1lboy/rove-daemon/task-tree"
-import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace"
+import type { AutoFixState } from "@sma1lboy/rove-daemon/auto-fix-ci.ts"
+import type { ReparentResult, TaskDispatcher } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { SESSION_PR_CAP } from "@sma1lboy/rove-daemon/daemon/pr/session-prs.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { detectLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language.ts"
+import { type TaskTodo, type TodoOp, applyTodoOps, checkNotes } from "@sma1lboy/rove-daemon/task-notes.ts"
+import { childrenOf, lineageRootId, subtreeIds } from "@sma1lboy/rove-daemon/task-tree.ts"
+import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import { samePrStatus } from "../monitor/pr-status.ts"
 import { deriveRepoBranch, readBranchPrefix, stripBranchPrefix } from "./branch-prefix.ts"
 import { uniqueBranchName } from "./branch-style.ts"
@@ -75,7 +75,7 @@ export class TaskEditor {
     }
   }
 
-  async setBranch(id: TaskId | string, branch: string): Promise<void> {
+  async setBranch(id: TaskId | string, branch: string, onPhase?: (name: string) => void): Promise<void> {
     const trimmed = branch.trim()
     if (!trimmed) throw new Error("setBranch: branch is required (empty or whitespace-only rejected)")
     const task = this.requireTask(id)
@@ -87,11 +87,11 @@ export class TaskEditor {
     const renamed: { path: string; from: string }[] = []
     try {
       if (task.worktreePath) {
-        await this.worktrees.renameBranch(task.worktreePath, task.branch, trimmed)
+        await this.worktrees.renameBranch(task.worktreePath, task.branch, trimmed, onPhase)
         renamed.push({ path: task.worktreePath, from: task.branch })
       }
       for (const extra of extras) {
-        await this.worktrees.renameBranch(extra.worktreePath, extra.branch, trimmed)
+        await this.worktrees.renameBranch(extra.worktreePath, extra.branch, trimmed, onPhase)
         renamed.push({ path: extra.worktreePath, from: extra.branch })
       }
     } catch (err) {
@@ -105,11 +105,13 @@ export class TaskEditor {
         ? { extraRepos: task.extraRepos.map((x) => (extras.includes(x) ? { ...x, branch: trimmed } : x)) }
         : {}),
     })
+    onPhase?.("store")
     if (!task.worktreePath) return
     for (const holder of this.store.list()) {
       if (holder.id === task.id || holder.kind !== "task" || holder.branch !== task.branch) continue
       if (holder.worktreePath && samePath(holder.worktreePath, task.worktreePath)) {
         await this.store.update(holder.id, { branch: trimmed })
+        onPhase?.("store-shared")
       }
     }
   }

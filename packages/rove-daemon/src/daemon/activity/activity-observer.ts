@@ -1,7 +1,10 @@
+import type { ProgramStatus } from "../pty/osc-signals.ts"
 import { isGroupTab } from "../tasks/group-tab.ts"
 import type { ProgramStatusEvent } from "./program-status-event"
 
+import { ABSENT_MS } from "../../client/emptied-host.ts"
 import { logDaemonInfo } from "../infra/crash-log.ts"
+import { isProcessAlive } from "../infra/paths.ts"
 import type { DaemonActivityRegistry } from "./activity-registry.ts"
 
 export const DEFAULT_OBSERVER_POLL_MS = 10_000
@@ -9,6 +12,7 @@ export const DEFAULT_SILENCE_MS = 30_000
 export const DEFAULT_WALK_EVERY_TICKS = 6
 export const DEFAULT_UNSUBSCRIBED_EVERY_TICKS = 6
 export const DEFAULT_CORRECT_AFTER_MS = 20_000
+export const PANE_LEAF = /^leaf-\d+$/
 const WRAPPED_LAUNCH_MARK = "Engine exited (code"
 
 export interface ObservedPtySession {
@@ -21,13 +25,26 @@ export interface ObservedPtySession {
   readonly restored?: boolean
   readonly command?: readonly string[]
   readonly generation?: string
+  readonly exit?: { readonly code: number | null; readonly signal: string | null } | null
+  readonly interruptedAt?: number
+}
+
+export interface LookedTab {
+  readonly taskId: string
+  readonly tabId: string
+  readonly engine: string | null | undefined
+  readonly status?: ProgramStatus["state"]
 }
 
 export interface ActivityObserverIo {
+  onLooked?(tabs: readonly LookedTab[]): void
+  onTurnOver?(taskId: string, tabId: string): void | Promise<void>
   onProgramStatusEvent?(event: ProgramStatusEvent): void | Promise<void>
   listSessions(): Promise<readonly ObservedPtySession[] | null>
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: string; pid: number } | null>>
-  titleTurnHint(vendor: string, title: string): "working" | "rest" | null
+  titleTurnHint(vendor: string, title: string, statusLost: boolean): "working" | "rest" | null
+  screenAsks?(vendor: string, key: string, announced: boolean): Promise<boolean | null>
+  onScreenAsks?(taskId: string, tabId: string, asks: boolean, since?: number): void | Promise<void>
   onEngineEvidence?(
     taskId: string,
     tabId: string,
@@ -59,6 +76,7 @@ export interface ActivityObserverOptions {
   readonly walkEveryTicks?: number
   readonly unsubscribedEveryTicks?: number
   readonly correctAfterMs?: number
+  readonly absentMs?: number
   readonly log?: (event: string, message: string) => void
   readonly ownerOf?: (taskId: string, tabId: string) => string
 }
@@ -67,6 +85,7 @@ interface SessionTrack {
   readonly taskId: string
   readonly key: string
   readonly tabId: string
+  readonly pane: boolean
   firstSeenAt: number
   lastTotalBytes: number
   lastTitle: string
@@ -75,6 +94,9 @@ interface SessionTrack {
   enginePid: number | null
   generation?: string
   bannerWatch?: { offset: number; scannedBytes: number }
+  walkedAt?: number
+  shellSince?: number
+  screenRead?: { readonly bytes: number; readonly asks: boolean; readonly since?: number }
 }
 
 interface ObserverState {
@@ -85,10 +107,12 @@ interface ObserverState {
   readonly walkEvery: number
   readonly unsubscribedEvery: number
   readonly correctAfterMs: number
+  readonly absentMs: number
   readonly log: (event: string, message: string) => void
   readonly ownerOf: (taskId: string, tabId: string) => string
   readonly tracks: Map<string, SessionTrack>
   readonly corpseEnd: Map<string, number>
+  unreachableSince?: number
   tickCount: number
   unsubscribedTicks: number
   stopped: boolean
@@ -98,9 +122,10 @@ interface ObserverState {
 
 function applyRestObservation(
   state: ObserverState,
-  track: Pick<SessionTrack, "taskId" | "tabId" | "vendor">,
+  track: Pick<SessionTrack, "taskId" | "tabId" | "vendor" | "pane">,
   why: string,
 ): void {
+  if (track.pane) return
   const outcome = state.activity.observeTab(track.taskId, track.tabId, "rest", {
     ...(track.vendor ? { vendor: track.vendor } : {}),
     correctHookRunningAfterMs: state.correctAfterMs,
@@ -119,15 +144,18 @@ function reconcileSessionTracks(
   const live: SessionTrack[] = []
   const newborn = new Set<string>()
   for (const s of sessions) {
-    const parts = s.key.split("::")
-    if (parts.length !== 2 || !parts[0] || !parts[1] || isGroupTab(parts[1])) continue
+    const [keyTask, keyTab, leaf, ...rest] = s.key.split("::")
+    if (!keyTask || !keyTab || rest.length > 0 || isGroupTab(keyTab)) continue
+    if (leaf !== undefined && !PANE_LEAF.test(leaf)) continue
+    const pane = leaf !== undefined
+    const tabId = pane ? `${keyTab}::${leaf}` : keyTab
     seen.add(s.key)
     if (!s.alive) {
       if (s.restored) state.corpseEnd.set(s.key, s.totalBytes)
       const track = state.tracks.get(s.key)
       applyRestObservation(
         state,
-        track ?? { taskId: state.ownerOf(parts[0], parts[1]), tabId: parts[1], vendor: undefined },
+        track ?? { taskId: state.ownerOf(keyTask, keyTab), tabId, vendor: undefined, pane },
         "session exited",
       )
       state.tracks.delete(s.key)
@@ -141,9 +169,10 @@ function reconcileSessionTracks(
     let track = state.tracks.get(s.key)
     if (!track) {
       track = {
-        taskId: state.ownerOf(parts[0], parts[1]),
+        taskId: state.ownerOf(keyTask, keyTab),
         key: s.key,
-        tabId: parts[1],
+        tabId,
+        pane,
         firstSeenAt: now,
         lastTotalBytes: s.totalBytes,
         lastTitle: s.title,
@@ -154,7 +183,7 @@ function reconcileSessionTracks(
       }
       state.tracks.set(s.key, track)
       newborn.add(s.key)
-      if (s.command?.some((arg) => arg.includes(WRAPPED_LAUNCH_MARK))) {
+      if (!pane && s.command?.some((arg) => arg.includes(WRAPPED_LAUNCH_MARK))) {
         track.bannerWatch = state.listedBefore
           ? { offset: state.corpseEnd.get(s.key) ?? 0, scannedBytes: -1 }
           : { offset: s.totalBytes, scannedBytes: s.totalBytes }
@@ -172,6 +201,7 @@ function reconcileSessionTracks(
   for (const [key, track] of state.tracks) {
     if (seen.has(key) && sessions.some((s) => s.key === key && s.alive)) continue
     applyRestObservation(state, track, "session gone")
+    void readScreen(state, track, null).catch(() => {})
     state.tracks.delete(key)
   }
   return { live, newborn }
@@ -187,7 +217,12 @@ async function walkForegroundEngines(
   effects: Array<void | Promise<void>>,
 ): Promise<boolean> {
   const toWalk = live.filter(
-    (t) => walkTick || newborn.has(t.key) || t.vendor === undefined || (t.vendor === null && t.lastActivityAt === now),
+    (t) =>
+      walkTick ||
+      newborn.has(t.key) ||
+      t.vendor === undefined ||
+      (t.vendor === null && t.lastActivityAt === now) ||
+      (typeof t.vendor === "string" && t.enginePid !== null && !isProcessAlive(t.enginePid)),
   )
   if (toWalk.length === 0) return true
   const pidByKey = new Map<string, number>()
@@ -204,7 +239,8 @@ async function walkForegroundEngines(
       const pid = pidByKey.get(track.key)
       if (pid === undefined || !verdicts.has(pid)) continue
       const found = verdicts.get(pid) ?? null
-      if (found === null && typeof track.vendor === "string") {
+      const left = found === null && !track.pane
+      if (left && typeof track.vendor === "string") {
         effects.push(
           state.io.onEngineExit?.({
             taskId: track.taskId,
@@ -214,9 +250,11 @@ async function walkForegroundEngines(
             pid: track.enginePid,
           }),
         )
-      } else if (found === null && track.vendor === undefined && bootWalk) {
+      } else if (left && track.vendor === undefined && bootWalk) {
         effects.push(state.io.onEngineAbsentAtStart?.({ taskId: track.taskId, tabId: track.tabId, key: track.key }))
       }
+      track.walkedAt = now
+      track.shellSince = found ? undefined : (track.shellSince ?? now)
       track.vendor = found?.vendor ?? null
       track.enginePid = found?.pid ?? null
       if (found) {
@@ -257,6 +295,27 @@ function scanExitBanners(
   }
 }
 
+async function readScreen(state: ObserverState, track: SessionTrack, vendor: string | null): Promise<void> {
+  const last = track.screenRead
+  const bytes = track.lastTotalBytes
+  const announced = state.activity.stateOf(track.taskId, track.tabId) === "permission_needed"
+  let asks: boolean | null = false
+  if (vendor === null) {
+    if (!last?.asks || state.activity.hookAsks(track.taskId, track.tabId)) return
+  } else if (last?.bytes !== bytes) asks = (await state.io.screenAsks?.(vendor, track.key, announced)) ?? null
+  else if (last.asks && !announced) asks = true
+  else return
+  if (asks === null || state.stopped) return
+  const since = asks ? (last?.since ?? Date.now()) : undefined
+  await state.io.onScreenAsks?.(track.taskId, track.tabId, asks, since)
+  track.screenRead = { bytes, asks, since }
+}
+
+function statusLost({ programStatusEvent: event }: ObservedPtySession): boolean {
+  if (!event) return true
+  return event.guessed === true && (event.status?.state === "working" || event.status?.state === "blocked")
+}
+
 function evaluateLiveTracks(
   state: ObserverState,
   sessions: readonly ObservedPtySession[],
@@ -267,19 +326,24 @@ function evaluateLiveTracks(
   for (const track of live) {
     const session = sessions.find((s) => s.key === track.key)
     if (!session || track.vendor === undefined) continue
-    effects.push(
-      state.io.onEngineEvidence?.(track.taskId, track.tabId, { walkVendor: track.vendor, title: session.title }),
-    )
+    if (!track.pane)
+      effects.push(
+        state.io.onEngineEvidence?.(track.taskId, track.tabId, { walkVendor: track.vendor, title: session.title }),
+      )
     if (session.programStatusEvent && state.io.onProgramStatusEvent) {
       effects.push(state.io.onProgramStatusEvent(session.programStatusEvent))
-      if (session.programStatusEvent.status !== null) continue
+      if (session.programStatusEvent.status !== null && !session.programStatusEvent.guessed) continue
     }
+    effects.push(readScreen(state, track, track.vendor))
+    if (track.pane) continue
     if (track.vendor === null) {
       applyRestObservation(state, track, "no engine in foreground")
+      if (track.walkedAt === now && track.shellSince !== now)
+        effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
       continue
     }
     const silentForMs = now - (track.lastActivityAt ?? track.firstSeenAt)
-    const hint = state.io.titleTurnHint(track.vendor, session.title)
+    const hint = state.io.titleTurnHint(track.vendor, session.title, statusLost(session))
     const claimWorking = (why: string): void => {
       const outcome = state.activity.observeTab(track.taskId, track.tabId, "working", {
         vendor: track.vendor ?? undefined,
@@ -288,8 +352,12 @@ function evaluateLiveTracks(
         state.log("activity-observe", `seeded running for ${track.taskId}/${track.tabId} (${why})`)
       }
     }
-    if (hint === "rest") applyRestObservation(state, track, "engine title at rest")
-    else if (track.lastActivityAt !== null && now - track.lastActivityAt < state.silenceMs) claimWorking("live output")
+    if (hint === "rest") {
+      applyRestObservation(state, track, "engine title at rest")
+      if (state.activity.stateOf(track.taskId, track.tabId) === "idle")
+        effects.push(state.io.onTurnOver?.(track.taskId, track.tabId))
+    } else if (track.lastActivityAt !== null && now - track.lastActivityAt < state.silenceMs)
+      claimWorking("live output")
     else if (hint === "working" && silentForMs < state.silenceMs) claimWorking("working title frame")
     else if (silentForMs >= state.silenceMs) {
       applyRestObservation(state, track, `no output for ${Math.round(silentForMs / 1000)}s`)
@@ -298,7 +366,7 @@ function evaluateLiveTracks(
   effects.push(
     state.io.onLiveEngines?.(
       live.flatMap((t) =>
-        typeof t.vendor === "string"
+        typeof t.vendor === "string" && !t.pane
           ? [
               {
                 key: t.key,
@@ -318,6 +386,7 @@ function evaluateLiveTracks(
 
 async function runActivityObserverTick(state: ObserverState): Promise<void> {
   const effects: Array<void | Promise<void>> = []
+  let looked: readonly LookedTab[] | undefined
   try {
     const subscribed = state.hasSubscribers()
     if (!subscribed && state.unsubscribedTicks++ % state.unsubscribedEvery !== 0) return
@@ -326,20 +395,35 @@ async function runActivityObserverTick(state: ObserverState): Promise<void> {
     const listed = await state.io.listSessions()
     if (state.stopped) return
     if (listed === null) {
+      state.unreachableSince ??= Date.now()
+      if (Date.now() - state.unreachableSince < state.absentMs) return
       for (const track of state.tracks.values()) {
         state.activity.observeTab(track.taskId, track.tabId, "rest", {})
       }
       return
     }
+    state.unreachableSince = undefined
     const now = Date.now()
     const { live, newborn } = reconcileSessionTracks(state, listed, now)
     if (!(await walkForegroundEngines(state, listed, live, newborn, walkTick, now, effects))) return
     scanExitBanners(state.io, live, effects)
     if (state.stopped) return
     evaluateLiveTracks(state, listed, live, now, effects)
+    const statuses = new Map(
+      listed.map(({ key, programStatusEvent: event }) => [key, event?.guessed ? undefined : event?.status?.state]),
+    )
+    looked = live
+      .filter((track) => !track.pane)
+      .map(({ taskId, tabId, vendor, key }) => ({
+        taskId,
+        tabId,
+        engine: vendor,
+        status: statuses.get(key),
+      }))
   } catch {
   } finally {
     await Promise.allSettled(effects)
+    if (looked && !state.stopped) state.io.onLooked?.(looked)
   }
 }
 
@@ -358,6 +442,7 @@ export function startActivityObserver(
     walkEvery: Math.max(1, options.walkEveryTicks ?? DEFAULT_WALK_EVERY_TICKS),
     unsubscribedEvery: Math.max(1, options.unsubscribedEveryTicks ?? DEFAULT_UNSUBSCRIBED_EVERY_TICKS),
     correctAfterMs: options.correctAfterMs ?? DEFAULT_CORRECT_AFTER_MS,
+    absentMs: options.absentMs ?? ABSENT_MS,
     log: options.log ?? logDaemonInfo,
     ownerOf: options.ownerOf ?? ((taskId: string) => taskId),
     tracks: new Map<string, SessionTrack>(),

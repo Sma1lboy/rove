@@ -6,6 +6,7 @@ import type {
   ChatConnectorSettings,
   ChatConnectorStatus,
 } from "./chat-connector.ts"
+import { type ConnectorHealth, type ConnectorHealthMap, connectorHealthIn } from "./health.ts"
 
 export type ChatConnectorLoader = () => Promise<ChatConnectorModule>
 
@@ -39,27 +40,43 @@ export async function runConnectorCli(id: string, argv: readonly string[]): Prom
   await (await loadChatConnector(id)).runCli(argv)
 }
 
-export async function startChatConnectors(ctx: ChatConnectorContext): Promise<readonly ChatConnector[]> {
+export async function startChatConnectors(
+  ctx: Omit<ChatConnectorContext, "health">,
+  healthChanged: (all: ConnectorHealthMap) => void = () => {},
+): Promise<readonly ChatConnector[]> {
   const started: ChatConnector[] = []
+  const all = new Map<string, ConnectorHealth>()
+  const report = (id: string) => (health: ConnectorHealth | null) => {
+    if (health) all.set(id, health)
+    else all.delete(id)
+    healthChanged(Object.fromEntries(all))
+  }
   for (const [id, load] of loaders) {
     try {
       const connector = (await load()).createConnector()
-      await connector.start(ctx)
+      await connector.start({ ...ctx, health: report(id) })
       started.push(connector)
     } catch (err) {
       ctx.log("connector", `${id} did not start: ${err instanceof Error ? err.message : String(err)}`)
+      report(id)({ state: "down", fault: "stopping" })
     }
   }
   return started
 }
 
-export function chatConnectorStatuses(): Promise<
-  readonly ({ readonly id: string; readonly connectable: boolean } & ChatConnectorStatus)[]
-> {
+export function chatConnectorStatuses(
+  health: ConnectorHealthMap | null,
+): Promise<readonly ({ readonly id: string; readonly connectable: boolean } & ChatConnectorStatus)[]> {
   return Promise.all(
     [...loaders].map(async ([id, load]) => {
       const mod = await load()
-      return { id, connectable: mod.connect !== undefined, ...mod.status() }
+      const status = mod.status()
+      return {
+        id,
+        connectable: mod.connect !== undefined,
+        ...status,
+        ...(status.connected ? { health: connectorHealthIn(id, health) } : {}),
+      }
     }),
   )
 }

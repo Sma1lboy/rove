@@ -1,5 +1,14 @@
-import { type BrowserColumn, blankBrowser, openFileTab, openUrl, rereadFileTab } from "../browser/browser-tabs.ts"
+import type { RowChanges } from "rove-bridge/protocol"
+import {
+  type BrowserColumn,
+  blankBrowser,
+  jumpInTab,
+  openFileTab,
+  openUrl,
+  rereadFileTab,
+} from "../browser/browser-tabs.ts"
 import { fileAddress } from "../browser/browser-url.ts"
+import { type FilePlace, jumpTo } from "../browser/file-jump.ts"
 
 export const PANEL_KINDS = ["bot", "quota", "files", "diff", "chat", "browser"] as const
 export type PanelKind = (typeof PANEL_KINDS)[number]
@@ -8,12 +17,19 @@ export type DiffScope = "working" | "branch" | "task" | "turn"
 
 export type Column =
   | { readonly kind: "files" | "chat" | "quota" | "bot" }
-  | { readonly kind: "diff"; readonly path: string; readonly scope: DiffScope; readonly at?: number }
+  | {
+      readonly kind: "diff"
+      readonly path: string
+      readonly scope: DiffScope
+      readonly auto?: true
+      readonly at?: number
+    }
   | BrowserColumn
 
 export interface TaskPanel {
   readonly columns: readonly Column[]
   readonly weights: Readonly<Partial<Record<PanelKind, number>>>
+  readonly width?: number
 }
 
 export const COLUMN_MIN_PX = 220
@@ -66,14 +82,15 @@ function addColumn(panel: TaskPanel, col: Column): TaskPanel {
 export function showKind(panel: TaskPanel, kind: PanelKind): TaskPanel {
   if (columnOf(panel, kind)) return panel
   const col: Column =
-    kind === "diff" ? { kind, path: ".", scope: "working" } : kind === "browser" ? blankBrowser() : { kind }
+    kind === "diff" ? { kind, path: ".", scope: "working", auto: true } : kind === "browser" ? blankBrowser() : { kind }
   return addColumn(panel, col)
 }
 
-export function showFile(panel: TaskPanel, path: string, at?: number): TaskPanel {
+export function showFile(panel: TaskPanel, path: string, at?: number, place?: FilePlace): TaskPanel {
+  const jump = place && jumpTo(place)
   const open = columnOf(panel, "browser")
-  if (open?.kind !== "browser") return addColumn(panel, openFileTab(blankBrowser(), fileAddress(path), at))
-  const next = openFileTab(open, fileAddress(path), at)
+  if (open?.kind !== "browser") return addColumn(panel, openFileTab(blankBrowser(), fileAddress(path), at, jump))
+  const next = openFileTab(open, fileAddress(path), at, jump)
   return next === open ? panel : replaceColumn(panel, next)
 }
 
@@ -81,19 +98,38 @@ export function rereadFile(panel: TaskPanel, path: string, at: number): TaskPane
   return editBrowser(panel, (col) => rereadFileTab(col, fileAddress(path), at))
 }
 
-export function showDiff(panel: TaskPanel, path: string, scope: DiffScope, at?: number): TaskPanel {
-  const col: Column = at === undefined ? { kind: "diff", path, scope } : { kind: "diff", path, scope, at }
+export type DiffColumn = Extract<Column, { kind: "diff" }>
+
+export function restoreDiff(panel: TaskPanel, col: DiffColumn): TaskPanel {
   const open = columnOf(panel, "diff")
-  if (!open) return addColumn(panel, col)
-  return open.kind === "diff" && open.path === path && open.scope === scope && (at === undefined || open.at === at)
-    ? panel
-    : replaceColumn(panel, col)
+  if (open?.kind !== "diff") return addColumn(panel, col)
+  const { auto, ...rest } = col
+  const next: DiffColumn = auto && !open.auto && open.scope === col.scope ? rest : col
+  const same = open.path === next.path && open.scope === next.scope && open.auto === next.auto && open.at === next.at
+  return same ? panel : replaceColumn(panel, next)
 }
 
-export function showBrowser(panel: TaskPanel, url: string, opts?: { readonly newTab?: boolean }): TaskPanel {
+export function showDiff(panel: TaskPanel, path: string, scope: DiffScope, at?: number): TaskPanel {
+  const open = columnOf(panel, "diff")
+  const same = open?.kind === "diff" && !open.auto && open.path === path && open.scope === scope
+  if (same && (at === undefined || open.at === at)) return panel
+  return restoreDiff(panel, { kind: "diff", path, scope, ...(at === undefined ? {} : { at }) })
+}
+
+export function autoScope(changes: RowChanges | undefined, was: DiffScope): DiffScope {
+  if (was === "task" || !changes || "unreadable" in changes) return was
+  return changes.added + changes.deleted === 0 && (changes.ahead ?? 0) > 0 ? "task" : was
+}
+
+export function showBrowser(
+  panel: TaskPanel,
+  url: string,
+  opts?: { readonly newTab?: boolean; readonly place?: FilePlace },
+): TaskPanel {
   const open = columnOf(panel, "browser")
-  if (open?.kind === "browser") return replaceColumn(panel, openUrl(open, url, opts))
-  return addColumn(panel, openUrl(blankBrowser(), url, opts))
+  const shown = openUrl(open?.kind === "browser" ? open : blankBrowser(), url, opts)
+  const next = opts?.place ? jumpInTab(shown, url, jumpTo(opts.place)) : shown
+  return open?.kind === "browser" ? replaceColumn(panel, next) : addColumn(panel, next)
 }
 
 export function restoreBrowser(panel: TaskPanel, browser: BrowserColumn): TaskPanel {
@@ -103,7 +139,7 @@ export function restoreBrowser(panel: TaskPanel, browser: BrowserColumn): TaskPa
 export function closeColumn(panel: TaskPanel, kind: PanelKind): TaskPanel {
   if (!columnOf(panel, kind)) return panel
   const { [kind]: _gone, ...weights } = panel.weights
-  return { columns: panel.columns.filter((col) => col.kind !== kind), weights }
+  return { ...panel, columns: panel.columns.filter((col) => col.kind !== kind), weights }
 }
 
 export function editBrowser(panel: TaskPanel, edit: (col: BrowserColumn) => BrowserColumn | null): TaskPanel {
@@ -149,6 +185,12 @@ export function setWidths(panel: TaskPanel, widths: readonly number[]): TaskPane
 
 export function resetWidths(panel: TaskPanel): TaskPanel {
   return Object.keys(panel.weights).length === 0 ? panel : { ...panel, weights: {} }
+}
+
+export function setPanelWidth(panel: TaskPanel, px: number | null): TaskPanel {
+  if ((panel.width ?? null) === px) return panel
+  const { width: _old, ...rest } = panel
+  return px === null ? rest : { ...rest, width: px }
 }
 
 export function moveDivider(widths: readonly number[], index: number, delta: number, min: number): number[] {

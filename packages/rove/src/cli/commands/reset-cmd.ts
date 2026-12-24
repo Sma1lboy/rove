@@ -3,42 +3,44 @@ import { unlink } from "node:fs/promises"
 import { join } from "node:path"
 import { createInterface } from "node:readline"
 import { kvStatePath, legacyRoveKvStatePath, legacyRoveStateDir, roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { drainWorktreePool, listPoolEntries } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
 import {
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
   defaultPtyFreezeDir,
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
-} from "@sma1lboy/rove-daemon/daemon/paths"
-import { clearFrozenSessions } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
+} from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { clearFrozenSessions } from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
+import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { stopLegacyTmux } from "../doctor/legacy-tmux.ts"
 import { stampResetGate } from "../reset-gate.ts"
 import { taskCount } from "../runtime/state-file-peek.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
+export function resetUsage(): string {
+  return [
+    `Usage: ${CLI_NAME} reset [--hard] [--yes]`,
+    "",
+    "Recover a wedged install: stop the daemon, Hosted PTY host, and any pre-v0.8 tmux sessions.",
+    "This ends background terminal and engine sessions; the next launch starts fresh.",
+    "Never touches your git worktrees; only drops pre-warmed spare checkouts no task has taken.",
+    "",
+    "Options:",
+    "  --hard        Also DELETE the task index and the whole settings file",
+    "                (saved projects, custom engines, theme, language, onboarding)",
+    "  -y, --yes     Skip the interactive confirmation. REQUIRED without a terminal;",
+    "                a non-interactive run without it exits 2 and changes nothing.",
+    "  -h, --help    Print this help",
+    "",
+  ].join("\n")
+}
+
 function printUsage(out: Pick<typeof process.stderr, "write">): void {
-  out.write(
-    [
-      `Usage: ${CLI_NAME} reset [--hard] [--yes]`,
-      "",
-      "Recover a wedged install: stop the daemon, Hosted PTY host, and any pre-v0.8 tmux sessions.",
-      "This ends background terminal and engine sessions; the next launch starts fresh.",
-      "Never touches your git worktrees; only drops pre-warmed spare checkouts no task has taken.",
-      "",
-      "Options:",
-      "  --hard        Also DELETE the task index and the whole settings file",
-      "                (saved projects, custom engines, theme, language, onboarding)",
-      "  -y, --yes     Skip the interactive confirmation. REQUIRED without a terminal;",
-      "                a non-interactive run without it exits 2 and changes nothing.",
-      "  -h, --help    Print this help",
-      "",
-    ].join("\n"),
-  )
+  out.write(resetUsage())
 }
 
 function stateSummary(path: string): string[] {
@@ -145,6 +147,11 @@ export async function runResetSubcommand(argv: readonly string[]): Promise<void>
 
   console.log("")
   const daemon = await stopDaemonProcess(daemonSocket, defaultDaemonPidPath())
+  if (daemon.method === "survived") {
+    console.error(`  daemon: still running (pid ${daemon.pid}) after SIGKILL. Stop it, then run rove reset again.`)
+    process.exitCode = 1
+    return
+  }
   console.log(
     daemon.method === "absent"
       ? "  daemon: was not running (cleared any stale socket/pidfile)"

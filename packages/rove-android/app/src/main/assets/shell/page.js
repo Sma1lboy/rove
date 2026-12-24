@@ -44,9 +44,10 @@
   let back = null
   let looking = 0
   const WAYS = '[data-nav="back"],[data-nav="close"],dialog[open],[role="menu"],[role="listbox"]'
+  const TAB_AWAY = '[data-phone-tabs] [aria-current="page"]:not([data-tab="sessions"])'
   const look = () => {
     looking = 0
-    const now = [...document.querySelectorAll(WAYS)].some((way) => way.getClientRects().length > 0)
+    const now = [...document.querySelectorAll(WAYS)].some((way) => way.getClientRects().length > 0) || !!document.querySelector(TAB_AWAY)
     if (now !== back) tell("back", String((back = now)))
   }
   const later = () => {
@@ -54,7 +55,7 @@
   }
   new MutationObserver(later).observe(document, {
     subtree: true, childList: true, attributes: true,
-    attributeFilter: ["open", "role", "data-nav", "class", "style", "hidden"],
+    attributeFilter: ["open", "role", "data-nav", "aria-current", "class", "style", "hidden"],
   })
   later()
 

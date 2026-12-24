@@ -2,22 +2,36 @@
 
 import { afterAll, afterEach, beforeAll } from "bun:test"
 import { EventEmitter } from "node:events"
-import { mkdtempSync } from "node:fs"
+import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { type CapturedFrame, RGBA } from "@opentui/core"
 import { type MockInput, type MockMouse, type TestRenderer, createTestRenderer } from "@opentui/core/testing"
 import { type Root, createRoot } from "@opentui/react"
-import { setPrefixHudClock } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
-import { SIDEBAR_ROWS_KEY } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
-import { type ReactNode, act } from "react"
+import { resetPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
+import { resetPrefixHud, setPrefixHudClock } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
+import { modPageErrorState } from "@sma1lboy/rove-client/lib/page-errors.ts"
+import { SECTIONS, type SectionId } from "@sma1lboy/rove-client/settings/model.ts"
+import { SIDEBAR_ROWS_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-rows.ts"
+import { DEFAULT_THEME_MODE } from "@sma1lboy/rove-core/theme/theme-data.ts"
+import { type ReactNode, act, useEffect } from "react"
+import { draftsPath, flushDrafts, loadDrafts } from "../../src/state/drafts"
 import { FocusProvider } from "../../src/tui-react/context/focus"
 import { KVProvider, useKV } from "../../src/tui-react/context/kv"
 import { NotificationsProvider } from "../../src/tui-react/context/notifications"
-import { ThemeProvider } from "../../src/tui-react/context/theme"
+import {
+  DEFAULT_THEME,
+  ThemeProvider,
+  setFocusAccent,
+  setTheme,
+  setThemeMode,
+  setTransparentBackground,
+} from "../../src/tui-react/context/theme"
 import { registerBundledMods } from "../../src/tui-react/pages/bundled-pages"
 import { registerCorePages } from "../../src/tui-react/pages/core-pages"
 import { DialogProvider } from "../../src/tui-react/ui/dialog"
+import { resetRowStatusForTests } from "../../src/tui-react/workspace/sidebar/row-status-sync"
+import { resetTabsSyncForTests } from "../../src/tui-react/workspace/tabs/tabs-sync"
 
 registerCorePages()
 registerBundledMods(() => true)
@@ -65,6 +79,19 @@ function unmount(renderer: TestRenderer): void {
 
 EventEmitter.defaultMaxListeners = 200
 
+function resetSharedState(): void {
+  resetPrefixHud()
+  resetPrefixConfiguration()
+  resetTabsSyncForTests()
+  resetRowStatusForTests()
+  modPageErrorState.set([])
+  setTheme("light", DEFAULT_THEME)
+  setTheme("dark", DEFAULT_THEME)
+  setThemeMode(DEFAULT_THEME_MODE)
+  setFocusAccent("primary")
+  setTransparentBackground(true)
+}
+
 afterEach(() => {
   setPrefixHudClock(null)
   for (const renderer of [...liveRenderers.keys()]) {
@@ -72,6 +99,10 @@ afterEach(() => {
       unmount(renderer)
     } catch {}
   }
+  resetSharedState()
+  flushDrafts()
+  rmSync(draftsPath(), { force: true })
+  loadDrafts()
 })
 
 export function installAdvanceablePrefixHudClock(): { advance(ms: number): void } {
@@ -102,6 +133,12 @@ export function installAdvanceablePrefixHudClock(): { advance(ms: number): void 
   }
 }
 
+function FlushOnUnmount() {
+  const { flush } = useKV()
+  useEffect(() => () => void flush(), [flush])
+  return null
+}
+
 function AnsweredPrompts(props: { children: ReactNode }): ReactNode {
   const kv = useKV()
   if (kv.get(SIDEBAR_ROWS_KEY, undefined) === undefined) kv.setQuiet(SIDEBAR_ROWS_KEY, "twoLine")
@@ -115,7 +152,13 @@ function withProviders(ui: ReactNode, flags: ProviderFlags | undefined): ReactNo
   if (dialog) node = <DialogProvider>{node}</DialogProvider>
   if (focus) node = <FocusProvider>{node}</FocusProvider>
   if (kv === "answered") node = <AnsweredPrompts>{node}</AnsweredPrompts>
-  if (kv) node = <KVProvider>{node}</KVProvider>
+  if (kv)
+    node = (
+      <KVProvider>
+        <FlushOnUnmount />
+        {node}
+      </KVProvider>
+    )
   if (theme) node = <ThemeProvider theme="claude">{node}</ThemeProvider>
   return node
 }
@@ -126,6 +169,13 @@ export function colorsJson(value: unknown): string {
 
 export function settle(ms = 60): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms))
+}
+
+export async function openSettingsSection(h: Pick<RenderHandle, "mockInput" | "frame">, id: SectionId): Promise<void> {
+  for (let i = SECTIONS.findIndex((section) => section.id === id); i > 0; i--) {
+    act(() => h.mockInput.pressKey("j"))
+    await h.frame()
+  }
 }
 
 export async function waitForFrameText(

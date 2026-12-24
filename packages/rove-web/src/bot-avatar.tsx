@@ -1,4 +1,6 @@
 import { PlushBot } from "@meowsora/bloub/plush"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type ReactNode, memo, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { PLUSH_STATE, plushOf } from "./bots/bot-plush.ts"
@@ -18,9 +20,7 @@ import {
   botFace,
   botFaceBadge,
   botFaceMotion,
-} from "./ui/bot.ts"
-import { Button } from "./ui/button.tsx"
-import { Icon } from "./ui/icon.tsx"
+} from "./ui/chat/bot.ts"
 
 const PAT_SQUASH = { scale: ["1 1", "1.08 0.84", "0.97 1.04", "1.04 0.92", "1 1"] }
 

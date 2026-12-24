@@ -1,16 +1,17 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
+import { ACTIONS, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { SETTINGS_FLASH, SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { reportProblem } from "../shell/report-problem.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { codeText } from "../ui/code-text.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { TEXTAREA } from "../ui/form.ts"
-import { useGrow } from "../ui/grow.ts"
-import { Segmented } from "../ui/segmented.tsx"
-import { FEEDBACK_BAR, FEEDBACK_FOOTNOTE, SETTINGS_FLASH, SETTINGS_INPUT, SETTINGS_NOTE } from "../ui/settings.ts"
-import { ACTIONS } from "../ui/text.ts"
+import { FEEDBACK_BAR, FEEDBACK_FOOTNOTE } from "../ui/pages/settings.ts"
 
 type Kind = "bug" | "idea" | "question"
 type Reply = { filed: boolean; url: string; number?: number; hint?: string }
@@ -31,8 +32,8 @@ export function issueTitle(text: string): string {
 }
 
 export function FeedbackSection({ model }: { model: AppModel }) {
-  const [kind, setKind] = useState<Kind>("bug")
-  const [text, setText] = useState("")
+  const { now, patch, clear } = useFormDraft("form/feedback", { kind: "bug" as Kind, text: "" })
+  const { kind, text } = now
   const grow = useGrow(text)
   const [busy, setBusy] = useState(false)
   const [reply, setReply] = useState<Reply | null>(null)
@@ -47,18 +48,18 @@ export function FeedbackSection({ model }: { model: AppModel }) {
         setBusy(true)
         setReportFailed(false)
         reportProblem(model, empty ? undefined : { text: text.trim(), kind })
-          .catch(() => setReportFailed(true))
+          .then(clear, () => setReportFailed(true))
           .finally(() => setBusy(false))
       }}
     >
       <p className={`m-0 ${SETTINGS_NOTE} ${FEEDBACK_FOOTNOTE}`}>{codeText(t("settings.feedback.hint"))}</p>
       <textarea
         ref={grow}
-        className={`${SETTINGS_INPUT} ${TEXTAREA} w-full`}
+        className={`${INPUT} ${TEXTAREA}`}
         aria-label={t("settings.feedback.prompt")}
         placeholder={t("settings.feedback.prompt")}
         value={text}
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => patch({ text: e.target.value })}
       />
       {(reply || reportFailed) && (
         <p className={`m-0 ${SETTINGS_NOTE} break-words`}>
@@ -79,7 +80,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
           label={t("settings.feedback.kindLabel")}
           value={kind}
           picks={(Object.keys(KIND_LABEL) as Kind[]).map((k) => ({ value: k, label: t(KIND_LABEL[k]) }))}
-          onPick={setKind}
+          onPick={(next) => patch({ kind: next })}
         />
         <div className={ACTIONS}>
           <Button
@@ -93,7 +94,7 @@ export function FeedbackSection({ model }: { model: AppModel }) {
                 .request<Reply>("feedback.send", { title: issueTitle(text), body: text.trim(), kind })
                 .then((r) => {
                   setReply(r)
-                  if (r.filed) setText("")
+                  if (r.filed) clear()
                 })
                 .catch((err) => toast(errorText(err), "error"))
                 .finally(() => setBusy(false))

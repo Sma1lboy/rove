@@ -12,8 +12,8 @@ import {
   type PrViewRunner,
   SETTLED_BACKOFF_MS,
   runPrStatusPass as runPrStatusPassRaw,
-} from "@sma1lboy/rove-daemon/daemon/pr-status-collector"
-import { canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/session-prs"
+} from "@sma1lboy/rove-daemon/daemon/pr/pr-status-collector.ts"
+import { canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/pr/session-prs.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 
@@ -161,4 +161,24 @@ describe("canonicalPrUrl", () => {
   ])("%j is rejected", (input) => {
     expect(canonicalPrUrl(input)).toBeUndefined()
   })
+})
+
+test("only an archived task without an open PR rests, and unarchiving it polls at once", async () => {
+  const { id } = await orch.createTask({ repo: "/repo" })
+  await store.update(id, { worktreePath: "/wt/resting", branch: "resting" })
+  const seen: (boolean | undefined)[] = []
+  const run: PrViewRunner = async (_wt, _branch, _pinned, _open, resting) => {
+    seen.push(resting)
+    return { kind: "empty" }
+  }
+  const schedule: PrPollSchedule = new Map()
+  const pass = (now: number) => runPrStatusPass(orch, { run, now, at: "t", schedule, rand: noJitter })
+  await store.update(id, { archived: true })
+  await pass(0)
+  await pass(1)
+  expect(seen).toEqual([true])
+  await store.update(id, { archived: false })
+  await pass(2)
+  await pass(3)
+  expect(seen).toEqual([true, false])
 })

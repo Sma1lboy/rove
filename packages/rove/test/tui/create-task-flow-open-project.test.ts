@@ -1,11 +1,11 @@
 import { beforeEach, describe, expect, test, vi } from "vitest"
 
 const saved = vi.hoisted(() => ({ repos: ["/repos/codefox"] }))
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({
   getSavedRepos: () => saved.repos,
   addSavedRepo: (path: string) => ({ added: false, path, total: 1 }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/routing/account-detect.ts", () => ({
   availableEngineIds: async () => ["claude"],
 }))
 

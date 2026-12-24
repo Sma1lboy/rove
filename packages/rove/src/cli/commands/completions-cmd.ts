@@ -10,7 +10,7 @@ export interface CompletionsCommandDeps {
   readonly home?: string
 }
 
-function completionUsage(cliName: ProductCliName): string {
+export function completionUsage(cliName: ProductCliName = ROVE_PRODUCT_NAME): string {
   return [
     `Usage: ${cliName} completions <bash|zsh|fish> [--path|--install]`,
     "",
@@ -88,6 +88,6 @@ export async function runCompletionsSubcommand(
     process.stdout.write(readFileSync(shipped, "utf8"))
     return
   }
-  const { API_VERBS } = await import("@sma1lboy/rove-api/cli/api/verbs.ts")
+  const { API_VERBS } = await import("@sma1lboy/rove-api/cli/api/verbs/verbs.ts")
   process.stdout.write(generateCompletions(shell, cliName, mergeSubVerbs(API_VERBS)))
 }

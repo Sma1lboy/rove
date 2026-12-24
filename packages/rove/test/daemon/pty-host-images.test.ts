@@ -1,9 +1,9 @@
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it } from "vitest"
 
 class QuietChild {
-  static nextPid = 7000
+  static nextPid = -7000
   readonly pid = QuietChild.nextPid++
   readonly exited = new Promise<PtyExit>(() => {})
   constructor(readonly emit: (data: string) => void) {}

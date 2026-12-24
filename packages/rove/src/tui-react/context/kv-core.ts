@@ -1,6 +1,6 @@
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_WIDTH_KEY } from "@sma1lboy/rove-core/state/sidebar-collapsed.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { SIDEBAR_COLLAPSED_KEY, SIDEBAR_WIDTH_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-collapsed.ts"
 import {
   loadStateFile,
   readStateFileStrict,
@@ -8,8 +8,8 @@ import {
   updateStateFile,
 } from "@sma1lboy/rove-core/state/store.ts"
 import { TERMINAL_TABS_PREFIX } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import { isUnpublishedStateKey } from "@sma1lboy/rove-daemon/daemon/state-watcher"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { isUnpublishedStateKey } from "@sma1lboy/rove-daemon/daemon/runtime/state-watcher.ts"
 import { FILES_OPEN_KEY } from "../../state/files-pane.ts"
 
 const WRITE_DEBOUNCE_MS = 250

@@ -4,12 +4,12 @@ import { afterAll, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir, tmpdir } from "node:os"
 import { join, sep } from "node:path"
-import { identifiableEngineIds } from "@sma1lboy/rove-core/engine/engine-spec.ts"
-import { createEngineHookAdapter } from "@sma1lboy/rove-core/engine/hook-adapter.ts"
-import { engineSkillDir } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { identifiableEngineIds } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
+import { createEngineHookAdapter } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
+import { engineSkillDir } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
-import { act, renderComponent, waitForFrameText } from "./harness"
+import { act, openSettingsSection, renderComponent, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -68,8 +68,7 @@ test("an engine config written by an older Rove reads outdated, and the install 
   })
   const press = (key: string): void => act(() => mockInput.pressKey(key))
 
-  press("j")
-  press("j")
+  await openSettingsSection({ frame, mockInput }, "engines")
   press("l")
   for (let i = 0; i < 4; i++) press("k")
   await waitForFrameText(async () => ((await frame()).includes("Checking…") ? "" : "probed"), "probed")
@@ -88,9 +87,7 @@ test("an engine with no hook adapter says so instead of reading as broken", asyn
     height: 44,
     providers: { kv: true, dialog: true },
   })
-  act(() => mockInput.pressKey("j"))
-  act(() => mockInput.pressKey("j"))
-  await frame()
+  await openSettingsSection({ frame, mockInput }, "engines")
   act(() => mockInput.pressKey("l"))
 
   const text = await frame()

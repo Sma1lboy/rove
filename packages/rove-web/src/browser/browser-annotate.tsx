@@ -1,11 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { type MouseEvent, type PointerEvent, type RefObject, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon, type IconName } from "../ui/icon.tsx"
-import { ANNOTATE_BAR, ANNOTATE_INPUT, ANNOTATE_LAYER } from "../ui/panel.ts"
+import { ANNOTATE_BAR, ANNOTATE_INPUT, ANNOTATE_LAYER } from "../ui/shell/panel.ts"
 import { captureBackdropWithMarks, captureElement } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import { browserHost } from "./browser-tabs.ts"
@@ -113,8 +113,8 @@ export function BrowserAnnotate({
         ? await captureBackdropWithMarks(backdrop, svgRef.current, fileName)
         : await captureElement(el, fileName)
       const delivered = await deliverToSession(model, taskId, { files: [file] })
-      if (!delivered) {
-        toast(t("browser.noEngine"), "error")
+      if (delivered !== "sent") {
+        if (delivered === "none") toast(t("browser.noEngine"), "error")
         setBusy(false)
         return
       }

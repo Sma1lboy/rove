@@ -12,11 +12,11 @@ import {
   setModSetting,
 } from "@sma1lboy/rove-client/lib/mods-core.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
-import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import { withEngineVersions } from "@sma1lboy/rove-core/engine/engine-version.ts"
-import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/integration-status.ts"
-import { reloadModEngines } from "@sma1lboy/rove-core/engine/mod-engines.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { type EngineStatus, detectEngineStatuses } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { withEngineVersions } from "@sma1lboy/rove-core/engine/routing/engine-version.ts"
+import { type EngineIntegration, engineIntegrations } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
+import { reloadModEngines } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { BUNDLED_MODS, isBundledModInstalled, setBundledModInstalled } from "../../../bundled-mods"
@@ -33,12 +33,11 @@ export function useAccountProbes(section: SectionId, vendors: readonly VendorId[
   const [statuses, setStatuses] = useState<readonly EngineStatus[] | null>(null)
   const key = vendors.join(",")
   useEffect(() => {
-    if (section !== "engines" && section !== "autoRouting") return
+    if (section !== "engines") return
     let cancelled = false
     void detectEngineStatuses(key ? key.split(",") : []).then(async (s) => {
       if (cancelled) return
       setStatuses(s)
-      if (section !== "engines") return
       const versioned = await withEngineVersions(s)
       if (!cancelled) setStatuses(versioned)
     })

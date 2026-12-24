@@ -37,6 +37,10 @@ export class AutomationsStore {
   private automations: Automation[] = []
   private runs: AutomationRun[] = []
   private readonly reserved = new Map<string, number>()
+  private readonly openRuns = new Map<
+    string,
+    Pick<AutomationRun, "automationId" | "runNumber" | "scheduledFor" | "trigger">
+  >()
 
   constructor(
     private readonly path: string,
@@ -229,14 +233,33 @@ export class AutomationsStore {
     })
   }
 
-  reserveRun(automationId: string): { id: string; runNumber: number } {
+  async rearm(id: string, scheduledFor: number): Promise<boolean> {
+    return await this.enqueue(async () => {
+      const current = this.get(id)
+      if (!current?.enabled || !current.nextRunAt || Date.parse(current.nextRunAt) <= scheduledFor) return false
+      const next: Automation = { ...current, nextRunAt: new Date(scheduledFor).toISOString() }
+      this.automations = this.automations.map((a) => (a === current ? next : a))
+      await this.commit()
+      return true
+    })
+  }
+
+  reserveRun(
+    automationId: string,
+    open?: { readonly scheduledFor: number; readonly trigger: AutomationRun["trigger"] },
+  ): { id: string; runNumber: number } {
     const recorded = this.runs.reduce(
       (n, run) => (run.automationId === automationId ? Math.max(n, run.runNumber) : n),
       0,
     )
     const runNumber = Math.max(recorded, this.reserved.get(automationId) ?? 0) + 1
     this.reserved.set(automationId, runNumber)
-    return { id: randomUUID(), runNumber }
+    const id = randomUUID()
+    if (open) {
+      const scheduledFor = new Date(open.scheduledFor).toISOString()
+      this.openRuns.set(id, { automationId, runNumber, scheduledFor, trigger: open.trigger })
+    }
+    return { id, runNumber }
   }
 
   async recordRun(
@@ -246,6 +269,9 @@ export class AutomationsStore {
   ): Promise<AutomationRun> {
     return await this.enqueue(async () => {
       const { id, runNumber } = reserved ?? this.reserveRun(input.automationId)
+      const settled = this.getRun(id)
+      if (settled) return settled
+      this.closeRun(id)
       const run: AutomationRun = { ...input, id, runNumber }
       this.runs = [...this.runs, run]
       if (route) {
@@ -256,6 +282,24 @@ export class AutomationsStore {
       await this.commit()
       return run
     })
+  }
+
+  closeRun(runId: string): void {
+    this.openRuns.delete(runId)
+  }
+
+  async cutOffOpenRuns(): Promise<void> {
+    for (const [id, { runNumber, ...run }] of [...this.openRuns]) {
+      await this.recordRun(
+        {
+          ...run,
+          status: "dispatch_failed",
+          at: new Date(this.now()).toISOString(),
+          error: "cut off: the daemon stopped while this run was starting; its prompt may not have arrived",
+        },
+        { id, runNumber },
+      )
+    }
   }
 
   getRun(runId: string): AutomationRun | undefined {

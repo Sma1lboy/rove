@@ -1,10 +1,28 @@
 import type { BridgeClient } from "../bridge.ts"
+import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { type Store, createStore } from "../store.ts"
+import { focusedTerm } from "../terminal/term-control.ts"
+import { toast } from "../ui.ts"
 
 export type PushState = "unsupported" | "blocked" | "off" | "on"
 
+const CHOICE_KEY = "rove.web.push"
+type Choice = "on" | "off" | "asked"
+const choice = () => localStorage.getItem(CHOICE_KEY) as Choice | null
+const choose = (next: Choice) => localStorage.setItem(CHOICE_KEY, next)
+
+export const pushNow: Store<PushState | null> = createStore<PushState | null>(null)
+let reachable = false
+
 export function pushSupported(): boolean {
-  return window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window
+  return (
+    !window.roveDesktop &&
+    window.isSecureContext &&
+    "serviceWorker" in navigator &&
+    "PushManager" in window &&
+    "Notification" in window
+  )
 }
 
 const registration = (): Promise<ServiceWorkerRegistration> => navigator.serviceWorker.register("sw.js")
@@ -35,15 +53,57 @@ export async function enablePush(client: BridgeClient): Promise<PushState> {
     applicationServerKey: fromB64url(publicKey) as BufferSource,
   })
   await client.request("push.subscribe", { subscription: sub.toJSON() })
+  choose("on")
+  pushNow.set("on")
   return "on"
 }
 
+async function heldElsewhere(client: BridgeClient): Promise<boolean> {
+  const { publicKey } = await client.request<{ publicKey: string }>("push.key")
+  const held = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()
+  return held?.options.applicationServerKey ? keyOf(held.options.applicationServerKey) !== publicKey : false
+}
+
+export async function startPush(client: BridgeClient): Promise<void> {
+  if (!pushSupported()) return
+  const elsewhere = await heldElsewhere(client)
+  reachable = true
+  const state = await pushState(client)
+  pushNow.set(state)
+  const chosen = choice()
+  if (chosen === "off") return void (state === "on" && (await disablePush(client)))
+  if (state === "on" && !chosen) choose("on")
+  if (state !== "off" || Notification.permission !== "granted" || elsewhere) return
+  await enablePush(client)
+  if (!chosen) toast(t("inbox.pushOn"), "info", { label: t("inbox.pushOff"), run: () => void disablePush(client) })
+}
+
+export function askForPush(client: BridgeClient): void {
+  const chosen = choice()
+  if (!reachable || chosen === "off" || chosen === "asked" || Notification.permission !== "default") return
+  if (navigator.userActivation?.isActive === false) return
+  choose("asked")
+  void enablePush(client).catch(() => undefined)
+}
+
+export function askFromTerminal(model: AppModel): () => void {
+  const onKey = (event: KeyboardEvent) => {
+    if (event.key !== "Enter" || event.isComposing || !focusedTerm.get()) return
+    const { taskId } = model.selection.get()
+    if (taskId && model.engineTarget(taskId).tabId) askForPush(model.client)
+  }
+  window.addEventListener("keydown", onKey, true)
+  return () => window.removeEventListener("keydown", onKey, true)
+}
+
 export async function disablePush(client: BridgeClient): Promise<PushState> {
+  choose("off")
   const sub = await (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription()
   if (sub) {
     await client.request("push.unsubscribe", { endpoint: sub.endpoint })
     await sub.unsubscribe()
   }
+  pushNow.set("off")
   return "off"
 }
 

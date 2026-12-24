@@ -2,11 +2,12 @@
 
 import { TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { tildify } from "@sma1lboy/rove-core/lib/path-home.ts"
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { intlLocale } from "@sma1lboy/rove-core/i18n/index.ts"
+import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { relativeAgo } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { dirtyRefusalReason } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import type { WorktreeAuditRow, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { type ReactNode, useEffect, useState } from "react"
 import { clampCursor } from "../../tui/component/new-task-dialog/state"
 import { useNotifications } from "../context/notifications"
@@ -286,13 +287,20 @@ export function WorktreesPage(props: { orchestrator: RemoteOrchestrator | null; 
                         <text fg={chrome.markerColor} wrapMode="none">
                           {chrome.marker}
                         </text>
-                        <box flexDirection="row" justifyContent="space-between" flexGrow={1} paddingLeft={1}>
-                          <text fg={theme.textMuted} wrapMode="none">
+                        <box
+                          flexDirection="row"
+                          justifyContent="space-between"
+                          flexGrow={1}
+                          flexShrink={1}
+                          gap={2}
+                          paddingLeft={1}
+                        >
+                          <text fg={theme.textMuted} wrapMode="none" truncate flexShrink={1}>
                             {tildify(row.path)}
                           </text>
                           {row.createdAtMs > 0 ? (
-                            <text fg={theme.textMuted} wrapMode="none">
-                              {t("worktrees.row.created", { age: relativeAge(row.createdAtMs) })}
+                            <text fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+                              {t("worktrees.row.created", { ago: relativeAgo(row.createdAtMs, intlLocale()) })}
                             </text>
                           ) : null}
                         </box>

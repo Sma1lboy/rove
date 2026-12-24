@@ -2,12 +2,12 @@ import { spawnSync } from "node:child_process"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { mkdir } from "node:fs/promises"
 import { dirname, join } from "node:path"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
-import { defaultTasksIndexPath, resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
-import { SANDBOX_WATCH_ENV } from "@sma1lboy/rove-daemon/daemon/sandbox-watch"
-import { setBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods"
-import { modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { defaultTasksIndexPath, resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
+import { SANDBOX_WATCH_ENV } from "@sma1lboy/rove-daemon/daemon/worktree/sandbox-watch.ts"
+import { setBuiltinModInstalled } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
+import { modStateDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
 import { parseSandboxArgs } from "./dev-sandbox-args.ts"
 import { sandboxChildEnv, sandboxRuntimePaths } from "./dev-sandbox-env.ts"
 import {
@@ -62,7 +62,7 @@ async function stopSandbox(target: string): Promise<boolean> {
   const paths = sandboxRuntimePaths(target)
   const daemon = await stopDaemonProcess(paths.daemonSocket, paths.daemonPidPath, { homeDir: target })
   const pty = await stopDaemonProcess(paths.ptySocket, paths.ptyPidPath, { force: true, homeDir: target })
-  return daemon.method !== "refused" && pty.method !== "refused"
+  return ![daemon.method, pty.method].some((method) => method === "refused" || method === "survived")
 }
 
 async function sweepSandboxes(): Promise<void> {

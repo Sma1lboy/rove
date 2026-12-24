@@ -43,6 +43,7 @@ async function board(
   issues: readonly unknown[],
   engineStates?: ReadonlyMap<string, TaskEngineState>,
   tasks?: readonly unknown[],
+  size = { width: 120, height: 30 },
 ) {
   const { frame } = await renderComponent(
     <KanbanPage
@@ -53,7 +54,7 @@ async function board(
       onOpenTask={() => {}}
       {...(engineStates ? { engineStates } : {})}
     />,
-    { width: 120, height: 30, providers: { dialog: true, kv: true, notifications: true } },
+    { ...size, providers: { dialog: true, kv: true, notifications: true } },
   )
   await settle()
   return await frame()
@@ -194,3 +195,20 @@ test("narrow board shows a lane strip and only the selected lane's cards", async
   expect(text).toContain("story-1")
   expect(text).not.toContain("story-2")
 })
+
+test.each([
+  { width: 90, height: 30 },
+  { width: 120, height: 30 },
+  { width: 60, height: 20 },
+])(
+  "a full backlog scrolls inside its column at $width by $height; no header or card title is squeezed out",
+  async (size) => {
+    const text = await board(
+      Array.from({ length: 12 }, (_, i) => issue(i + 1, { body: "several words of story\n".repeat(6) })),
+      undefined,
+      undefined,
+      size,
+    )
+    for (const line of ["Kanban", "rove", "Backlog (12)", "story-", "2026-08-01"]) expect(text).toContain(line)
+  },
+)

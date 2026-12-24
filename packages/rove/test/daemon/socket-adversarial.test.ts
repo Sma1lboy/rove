@@ -1,5 +1,8 @@
-import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { DAEMON_PROTOCOL_VERSION, MIN_COMPATIBLE_PROTOCOL_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  DAEMON_PROTOCOL_VERSION,
+  MIN_COMPATIBLE_PROTOCOL_VERSION,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { type DaemonHarness, bootDaemonHarness, waitFor } from "./harness.ts"
 

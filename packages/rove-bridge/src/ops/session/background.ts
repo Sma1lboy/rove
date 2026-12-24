@@ -1,13 +1,9 @@
-import { execFile } from "node:child_process"
 import { open, realpath, stat } from "node:fs/promises"
-import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
-import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { type Holder, fileHolders, tabCommands } from "@sma1lboy/rove-core/engine/session/background-running.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { BackgroundCommand } from "@sma1lboy/rove-core/types/engine.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { taskId, text } from "../args.ts"
 import type { BridgeApi, OpTable } from "../types.ts"
@@ -18,12 +14,6 @@ const TAIL_BYTES = 64 * 1024
 const TAIL_LINES = 400
 const TERM_WAIT_MS = 3000
 const ID = /^[\w-]{1,64}$/
-
-export interface Holder {
-  readonly pid: number
-  readonly pgid: number
-  readonly ppid: number
-}
 
 export interface BackgroundRow {
   readonly id: string
@@ -48,39 +38,8 @@ export interface BackgroundDeps {
 async function sessionCommands(api: BridgeApi, id: string): Promise<readonly BackgroundCommand[]> {
   if (api.machineOf?.(id) !== undefined) return []
   const task = (await api.rpc<{ task: SerializedTask }>("task.get", { taskId: id })).task
-  const worktree = task.worktreePath
-  if (!worktree || isRemoteWorkspace(worktree)) return []
   const tab = canonicalEngineTab(readTabsSnapshot(id)?.tabs ?? [])
-  const vendor = ((tab?.kind === "engine" ? tab.vendor : undefined) ?? task.vendor) as VendorId | undefined
-  if (!vendor) return []
-  const entry = protocolEntry(vendor)
-  if (!entry.backgroundCommands) return []
-  const pinned = tab?.kind === "engine" ? tab.sessionId : undefined
-  const session = pinned ?? (await taskSessionId(entry.history, worktree, task, tab?.id))
-  return session ? entry.backgroundCommands(await entry.history.readHistory(session)) : []
-}
-
-export function parseLsof(out: string): Map<string, Holder[]> {
-  const byPath = new Map<string, Holder[]>()
-  let cur: { pid: number; pgid: number; ppid: number } | null = null
-  for (const line of out.split("\n")) {
-    const value = line.slice(1)
-    if (line[0] === "p") cur = { pid: Number(value), pgid: 0, ppid: 0 }
-    else if (!cur) continue
-    else if (line[0] === "g") cur.pgid = Number(value)
-    else if (line[0] === "R") cur.ppid = Number(value)
-    else if (line[0] === "n" && !byPath.get(value)?.some((h) => h.pid === cur?.pid))
-      byPath.set(value, [...(byPath.get(value) ?? []), { ...cur }])
-  }
-  return byPath
-}
-
-function lsof(paths: readonly string[]): Promise<Map<string, Holder[]> | null> {
-  return new Promise((done) => {
-    execFile("lsof", ["-F", "pgRn", "--", ...paths], { timeout: 5000 }, (err, stdout) => {
-      done(err && (err as NodeJS.ErrnoException).code === "ENOENT" ? null : parseLsof(stdout))
-    })
-  })
+  return (await tabCommands(task, tab?.kind === "engine" ? tab : undefined)) ?? []
 }
 
 async function readTail(path: string): Promise<{ text: string; truncated: boolean }> {
@@ -101,7 +60,7 @@ async function readTail(path: string): Promise<{ text: string; truncated: boolea
 
 const realDeps: BackgroundDeps = {
   commands: sessionCommands,
-  holders: lsof,
+  holders: fileHolders,
   mtime: (path) =>
     stat(path).then(
       (s) => Math.round(s.mtimeMs),

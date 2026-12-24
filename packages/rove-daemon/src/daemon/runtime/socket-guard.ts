@@ -1,11 +1,11 @@
-import { spawnSync } from "node:child_process"
 import { randomBytes } from "node:crypto"
-import { readFileSync } from "node:fs"
 import { link, lstat, open, readFile, rename, stat, unlink, writeFile } from "node:fs/promises"
 import { type Server, connect } from "node:net"
 import { basename, dirname, join, resolve as resolvePath } from "node:path"
+import { LockfileError, removeStaleLock } from "../infra/lockfile.ts"
 import { OWNER_ONLY_FILE_MODE, tightenFilePermissions } from "../infra/owner-only.ts"
 import { isWindowsPipePath } from "../infra/paths.ts"
+import { isProcessAlive } from "../infra/process-alive.ts"
 
 export const DEFAULT_SOCKET_WATCH_MS = 5000
 
@@ -152,7 +152,11 @@ async function withSocketTakeoverLock<T>(socketPath: string, fn: () => Promise<T
         Number.isInteger(holderPid) && holderPid > 1 && holderPid !== process.pid && !isProcessAlive(holderPid)
       const staleHolder = Date.now() - mtimeMs > TAKEOVER_LOCK_STALE_MS
       if (deadHolder || staleHolder) {
-        await releaseTakeoverLock(lockPath, holder).catch(() => {})
+        try {
+          removeStaleLock(lockPath, holder, 0)
+        } catch (err) {
+          if (!(err instanceof LockfileError)) await releaseTakeoverLock(lockPath, holder).catch(() => {})
+        }
         continue
       }
       if (Date.now() >= deadline) {
@@ -290,29 +294,6 @@ export async function listenOnUnixSocket(
   }
 }
 
-function isZombie(pid: number): boolean {
-  try {
-    if (process.platform === "linux") {
-      const procStat = readFileSync(`/proc/${pid}/stat`, "utf8")
-      return procStat.slice(procStat.lastIndexOf(")") + 2).startsWith("Z")
-    }
-    if (process.platform === "win32") return false
-    return spawnSync("ps", ["-o", "stat=", "-p", String(pid)], { encoding: "utf8" }).stdout.startsWith("Z")
-  } catch {
-    return false
-  }
-}
-
-export function isProcessAlive(pid: number): boolean {
-  if (!Number.isInteger(pid) || pid <= 0) return false
-  try {
-    process.kill(pid, 0)
-  } catch (err) {
-    return (err as NodeJS.ErrnoException).code !== "ESRCH"
-  }
-  return !isZombie(pid)
-}
-
 export async function readPidFile(pidPath: string): Promise<number | null> {
   try {
     const raw = await readFile(pidPath, "utf8")
@@ -323,20 +304,24 @@ export async function readPidFile(pidPath: string): Promise<number | null> {
   }
 }
 
-async function unlinkPidIfUnowned(pidPath: string): Promise<void> {
+async function unlinkPidIfUnowned(pidPath: string, unrelatedPid: number | null = null): Promise<void> {
   const pid = await readPidFile(pidPath)
-  if (pid !== null && pid !== process.pid && isProcessAlive(pid)) return
+  if (pid !== null && pid !== unrelatedPid && pid !== process.pid && isProcessAlive(pid)) return
   await unlink(pidPath).catch(() => {})
 }
 
-export async function cleanupStaleSocket(socketPath: string, pidPath: string): Promise<void> {
+export async function cleanupStaleSocket(
+  socketPath: string,
+  pidPath: string,
+  unrelatedPid: number | null = null,
+): Promise<void> {
   if (isWindowsPipePath(socketPath)) {
-    await unlinkPidIfUnowned(pidPath)
+    await unlinkPidIfUnowned(pidPath, unrelatedPid)
     return
   }
   const run = async (): Promise<void> => {
     const survivor = await readPidFile(pidPath)
-    if (survivor !== null && survivor !== process.pid && isProcessAlive(survivor)) return
+    if (survivor !== null && survivor !== unrelatedPid && survivor !== process.pid && isProcessAlive(survivor)) return
     const probe = await probeUnixSocket(socketPath)
     if (probe.state === "alive" || probe.state === "busy") return
     if (probe.state === "stale") await unlink(socketPath).catch(() => {})
@@ -347,7 +332,7 @@ export async function cleanupStaleSocket(socketPath: string, pidPath: string): P
   } catch (err) {
     const code = (err as NodeJS.ErrnoException).code
     if (code === "ENOENT" || code === "ENOTDIR") {
-      await unlinkPidIfUnowned(pidPath)
+      await unlinkPidIfUnowned(pidPath, unrelatedPid)
       return
     }
     throw err

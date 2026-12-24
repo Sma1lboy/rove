@@ -1,6 +1,7 @@
 import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { FILE_READ_MAX_BYTES, readPreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
@@ -33,22 +34,26 @@ describe("readPreviewFile", () => {
       path: "docs/report.md",
       mime: "text/markdown",
       size: 4,
+      version: (await readFilePart(tree, "docs/report.md", 0, 1)).version,
       base64: Buffer.from("# hi").toString("base64"),
     })
   })
 
-  it("refuses a path that is absolute, climbs out, or is empty", async () => {
-    expect(await refused(join(outside, "secret.md"))).toBe("BAD_ARGS")
-    expect(await refused("../outside/secret.md")).toBe("BAD_ARGS")
-    expect(await refused("docs/../../outside/secret.md")).toBe("BAD_ARGS")
+  it("reads a file outside the worktree, by its path or through a link", async () => {
+    symlinkSync(join(outside, "secret.md"), join(tree, "link.md"))
+    for (const path of [join(outside, "secret.md"), "../outside/secret.md", "link.md"]) {
+      const file = await readPreviewFile(tree, path)
+      expect([Buffer.from(file.base64, "base64").toString(), file.outside]).toEqual(["secret", true])
+    }
     expect(await refused("")).toBe("BAD_ARGS")
   })
 
-  it("refuses a symlink that points out of the worktree, file or directory", async () => {
-    symlinkSync(join(outside, "secret.md"), join(tree, "link.md"))
-    symlinkSync(outside, join(tree, "linkdir"))
-    expect(await refused("link.md")).toBe("BAD_ARGS")
-    expect(await refused("linkdir/secret.md")).toBe("BAD_ARGS")
+  it("reads the css, js and fonts a page uses, typed by the real file", async () => {
+    writeFileSync(join(tree, "docs", "app.js"), "go()")
+    expect((await readPreviewFile(tree, "docs/app.js")).mime).toBe("text/javascript")
+    writeFileSync(join(tree, ".env"), "KEY=1")
+    symlinkSync(join(tree, ".env"), join(tree, "env.js"))
+    expect(await refused("env.js")).toBe("NOT_PREVIEWABLE")
   })
 
   it("follows a symlink that stays inside, typed by its target", async () => {

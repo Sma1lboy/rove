@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import type { ReactNode } from "react"
 import { IssueDetailDialogView, type IssueDetailOutcome } from "../../src/bundled-mods/kanban/issue-detail-dialog"
 import { act, renderComponent, settle } from "./harness"
@@ -19,6 +19,7 @@ const DONE_ISSUE: Issue = { ...OPEN_ISSUE, id: 5, status: "done" }
 function drawer(issue: Issue, onSubmit: (outcome: IssueDetailOutcome) => void): ReactNode {
   return (
     <IssueDetailDialogView
+      draftKey={crypto.randomUUID()}
       issue={issue}
       engines={["claude"]}
       defaultVendor="claude"

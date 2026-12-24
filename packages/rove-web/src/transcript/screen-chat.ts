@@ -1,4 +1,5 @@
-import { screenChatParser } from "@sma1lboy/rove-core/engine/screen-chat.ts"
+import { screenChatParser } from "@sma1lboy/rove-core/engine/screen/screen-chat.ts"
+import { screenRows } from "@sma1lboy/rove-core/engine/screen/screen-rows.ts"
 import type {
   ScreenBlock,
   ScreenChat,
@@ -6,15 +7,15 @@ import type {
   ScreenMode,
   ScreenPart,
   ScreenRow,
-  ScreenRun,
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import type { Terminal } from "@xterm/xterm"
 import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
 import { liveGhosttyScreen } from "../terminal/desktop/desktop-ghostty-pool.ts"
 import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contract.ts"
 import { liveHandle } from "../terminal/term-pool.ts"
+import { liveKey } from "./headless-live.ts"
+import { outbox } from "./outbox-store.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
 
 export const CODEX_SHOW = { output: true, edits: true }
@@ -25,40 +26,6 @@ const KEY_CHARS = 40
 const KEY_MIN = 8
 const LOOK_BACK = 40
 const SHORT_BACK = 8
-
-export function screenRows(term: Terminal): ScreenRow[] {
-  const buffer = term.buffer.active
-  const cell = buffer.getNullCell()
-  const rows: ScreenRun[][] = []
-  for (let y = 0; y < term.rows; y++) {
-    const line = buffer.getLine(buffer.baseY + y)
-    const runs: ScreenRun[] = []
-    let key = ""
-    for (let x = 0; line && x < term.cols; x++) {
-      line.getCell(x, cell)
-      if (cell.getWidth() === 0) continue
-      const fg = cell.isFgDefault() ? undefined : cell.isFgRGB() ? hex(cell.getFgColor()) : `p${cell.getFgColor()}`
-      const bg = cell.isBgDefault() ? undefined : cell.isBgRGB() ? hex(cell.getBgColor()) : `p${cell.getBgColor()}`
-      const style = `${cell.isBold()}|${cell.isDim()}|${fg}|${bg}`
-      const last = runs.at(-1)
-      const text = cell.getChars() || " "
-      if (last && style === key) runs[runs.length - 1] = { ...last, text: last.text + text }
-      else
-        runs.push({
-          text,
-          ...(cell.isBold() ? { bold: true as const } : {}),
-          ...(cell.isDim() ? { dim: true as const } : {}),
-          ...(fg ? { fg } : {}),
-          ...(bg ? { bg } : {}),
-        })
-      key = style
-    }
-    rows.push(runs)
-  }
-  return rows
-}
-
-const hex = (color: number): string => `#${color.toString(16).padStart(6, "0")}`
 
 const letters = (text: string): string => text.replace(/[^\p{L}\p{N}]+/gu, "").toLowerCase()
 
@@ -318,7 +285,10 @@ export function useChatReadable(model: AppModel, taskId: string | undefined): bo
   const picked = useStore(model.selection).tabId
   const tab =
     tabs?.find((row) => row.id === picked && row.kind === "engine") ?? tabs?.find((row) => row.kind === "engine")
-  return tab !== undefined && tab.engineAlive !== false && screenChatParser(tab.engineProtocol ?? undefined) !== null
+  const engine = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)?.engine
+  const unsent = useStore(outbox)[liveKey(taskId ?? "", tab?.id ?? "")]
+  if (!tab || (tab.engineAlive === false && !unsent?.length)) return false
+  return screenChatParser(tab.engineProtocol ?? engine?.protocol ?? engine?.id ?? undefined) !== null
 }
 
 export function useEngineTab(model: AppModel, taskId: string): string | undefined {

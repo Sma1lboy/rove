@@ -16,6 +16,7 @@ export interface Home {
 }
 
 const SHELL = "bash --norc --noprofile -i"
+const STAND_INS = ".stand-ins"
 const GIT_ID = {
   GIT_AUTHOR_NAME: "dev",
   GIT_AUTHOR_EMAIL: "dev@example.com",
@@ -27,7 +28,8 @@ const GIT_ID = {
 
 export function homeEnv(root: string, extra: Record<string, string> = {}): Record<string, string> {
   const home = join(root, "home")
-  return buildFixtureEnv({ root, home, ports: {}, homePolicy: "redirect", extra: { ...GIT_ID, LANG: "en_US.UTF-8", ...extra } })
+  const env = buildFixtureEnv({ root, home, ports: {}, homePolicy: "redirect", extra: { ...GIT_ID, LANG: "en_US.UTF-8", ...extra } })
+  return { ...env, PATH: `${join(home, STAND_INS)}:${env.PATH}` }
 }
 
 export function rove(h: Pick<Home, "env" | "roveDir">, args: readonly string[], cwd = h.roveDir): string {
@@ -68,10 +70,10 @@ printf 'export const VERSION = "1.0.0"\\n' > src/version.ts && git add -A && git
   )
 }
 
-export async function seedHome(name: HomeName, root: string, roveDir: string, version: string, theme?: string): Promise<Home> {
+export async function seedHome(name: HomeName, root: string, roveDir: string, version: string, theme?: string, login = SHELL): Promise<Home> {
   const h: Home = { name, root, home: join(root, "home"), env: homeEnv(root), roveDir }
   try {
-    await seed(h, version, theme)
+    await seed(h, version, login, theme)
   } catch (err) {
     stopHome(h)
     throw err
@@ -89,10 +91,12 @@ export async function worktree(h: Home, taskId: string): Promise<string> {
   }
 }
 
-async function seed(h: Home, version: string, theme?: string): Promise<void> {
+async function seed(h: Home, version: string, loginCommand: string, theme?: string): Promise<void> {
   const { name, root, env } = h
   await mkdir(join(h.home, ".runtime"), { recursive: true })
   await chmod(join(h.home, ".runtime"), 0o700)
+  await mkdir(join(h.home, STAND_INS))
+  await writeFile(join(h.home, STAND_INS, "scutil"), "#!/bin/sh\necho 'Demo Mac'\n", { mode: 0o755 })
   await writeFixtureWebToken(h.home)
   await writeFile(join(h.home, ".zshrc"), "PROMPT='%# '\n")
   if (name === "empty") {
@@ -117,7 +121,7 @@ async function seed(h: Home, version: string, theme?: string): Promise<void> {
   await seedRepo(root, web$, env)
   const add = (repo: string, title: string, name: string, more: string[] = ["--no-parent"], command = SHELL) =>
     api(h, ["add", "--repo", repo, ...more, "--title", title, "--worktree-name", name, "--command", command, "--start"]) as { taskId: string }
-  const login = add(api$, "Fix login redirect loop", "heron")
+  const login = add(api$, "Fix login redirect loop", "heron", undefined, loginCommand)
   const limit = add(api$, "Add rate limiting to /auth", "otter")
   const dark = add(web$, "Dark mode for settings page", "lynx")
   const react = add(web$, "Upgrade React to 19", "ibis", undefined, "helper")
@@ -136,7 +140,7 @@ printf '\\n## Rate limits\\n\\n20 requests per minute per IP.\\n' >> README.md`,
     root,
     await worktree(h, login.taskId),
     `printf 'export function redirectTo(p: string) {\\n  return p.startsWith("/") ? p : "/"\\n}\\n' > src/redirect.ts
-sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md
+sed 's/Demo project./Demo project, now with safe redirects./' README.md > README.next && mv README.next README.md
 mkdir -p docs/shots
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAoklEQVR42u3RAQ0AAAjDsLtEClpxgw9oMgVrpkuHiwWABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAAuwAAuwAAswYAEWYAEWYAEWYMACLMACLMACLMCAXQAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAf7VAvK99yXPjyelAAAAAElFTkSuQmCC' | base64 -d > docs/01.png
 printf '%s' 'iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAoklEQVR42u3RAQ0AAAjDsLvEFAZxgw9oMgVrqkeHiwWABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAAuwAAuwAAswYAEWYAEWYAEWYMACLMACLMACLMCAXQAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAf7VAkgblLC1+FhxAAAAAElFTkSuQmCC' | base64 -d > docs/shots/02.png
@@ -179,7 +183,24 @@ HTML`,
     api(h, ["add", "--repo", web$, "--no-parent", "--count", "2", "--command", SHELL, "--prompt", "echo layout", "--title", "Try two navbar layouts"])
   } catch {
   }
+  await seedRound(h)
   if (theme) await seedTheme(h, { api: api$, web: web$ }, theme)
+}
+
+async function seedRound(h: Home): Promise<void> {
+  const tasks = (api(h, ["list"]) as { tasks: { id: string; title: string; repo: string }[] }).tasks
+  const round = tasks.filter((task) => task.title.startsWith("Try two navbar layouts"))
+  const ledger: string[] = []
+  for (const [i, task] of round.entries()) {
+    const dir = await worktree(h, task.id)
+    const commit = (file: string, body: string) =>
+      sh(h.root, dir, `printf '${body}' > src/${file} && git add -A && git commit -qm "navbar: ${file}"`, h.env)
+    commit("navbar.ts", `export const NAVBAR = "${i === 0 ? "top" : "side"}"\\nexport const HEIGHT = ${i === 0 ? 48 : 0}\\n`)
+    const head = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, env: h.env, encoding: "utf8" }).trim()
+    ledger.push(JSON.stringify({ id: `out-${i}`, taskId: task.id, repo: task.repo, verdict: i === 0 ? "PASS" : "BLOCK", findingCount: i * 2, head }))
+    if (i > 0) commit("menu.ts", "export const MENU = [\"home\", \"docs\"]\\n")
+  }
+  await writeFile(join(h.home, ".rove", "outcomes.jsonl"), `${ledger.join("\n")}\n`)
 }
 
 export async function settled(h: Home): Promise<void> {

@@ -1,7 +1,7 @@
 import type { CanvasAddon } from "@xterm/addon-canvas"
 import { WebglAddon } from "@xterm/addon-webgl"
 import type { FontWeight, Terminal } from "@xterm/xterm"
-import { requireChunk } from "../../desktop/version-reload.ts"
+import { requireChunk } from "../../lib/chunk-load.ts"
 import { prefsStore } from "../../settings/prefs.ts"
 import { record } from "../../shell/crash-log.ts"
 
@@ -71,6 +71,16 @@ function webglAlive(): boolean {
   return alive
 }
 
+type CharSize = { readonly width: number; readonly height: number; measure(): void }
+
+function cellMoved(term: Terminal): boolean {
+  const size = (term as unknown as { _core?: { _charSizeService?: CharSize } })._core?._charSizeService
+  if (!size) return false
+  const { width, height } = size
+  size.measure()
+  return size.width !== width || size.height !== height
+}
+
 function renderServiceOf(term: Terminal): RenderServiceInternals | undefined {
   return (term as unknown as { _core?: { _renderService?: RenderServiceInternals } })._core?._renderService
 }
@@ -104,7 +114,7 @@ class TerminalRendererController implements TerminalRenderer {
     private readonly refit: () => void,
   ) {
     this.start()
-    document.fonts.addEventListener("loadingdone", this.redraw)
+    document.fonts.addEventListener("loadingdone", this.fontCame)
     this.offWeight = prefsStore.subscribe(() => {
       const next = prefsStore.get().prefs.termFontWeight
       if (next === this.lastWeight) return
@@ -238,6 +248,11 @@ class TerminalRendererController implements TerminalRenderer {
     if (this.glCanvas) this.glObserver = this.watch(this.glCanvas)
   }
 
+  private fontCame = (): void => {
+    if (cellMoved(this.term)) this.refit()
+    this.redraw()
+  }
+
   private redraw = (): void => {
     const renderer = this.webgl ?? this.canvas
     if (!renderer) return
@@ -288,7 +303,7 @@ class TerminalRendererController implements TerminalRenderer {
 
   dispose(): void {
     this.disposed = true
-    document.fonts.removeEventListener("loadingdone", this.redraw)
+    document.fonts.removeEventListener("loadingdone", this.fontCame)
     this.offWeight()
     document.removeEventListener("visibilitychange", this.onShown)
     this.el?.removeEventListener("contextlost", this.onLost2d, true)

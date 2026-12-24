@@ -21,7 +21,7 @@ vi.mock("@sma1lboy/rove-core/client/daemon-session.ts", () => ({
 
 const { runApiSubcommand } = await import("@sma1lboy/rove-api/cli/api-cmd.ts")
 const { resetVerifiedSelfSession, takeIdentityWarning, verifiedSelfSession } = await import(
-  "@sma1lboy/rove-api/cli/api/dispatcher.ts"
+  "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
 )
 
 let stdoutSpy: MockInstance
@@ -144,7 +144,7 @@ describe("runApiSubcommand", () => {
   test("a daemon-backed verb runs against the session and always closes it", async () => {
     fake.request.mockResolvedValue({ tasks: [] })
     await runApiSubcommand(["list"])
-    expect(fake.request).toHaveBeenCalledWith("task.list")
+    expect(fake.request).toHaveBeenCalledWith("task.list", { fields: expect.arrayContaining(["id", "title"]) })
     expect(fake.closed).toBe(1)
     expect(JSON.parse(stdoutText())).toHaveProperty("tasks")
   })

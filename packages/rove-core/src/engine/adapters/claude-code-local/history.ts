@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { appendFile, mkdir, readdir, realpath, stat, unlink } from "node:fs/promises"
 import path from "node:path"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { EngineContextSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { EngineHistoryReader } from "../../core/registry.ts"
 import { vendorConfigHome } from "../../core/vendor-home"
@@ -153,7 +153,7 @@ async function findSessionPath(sessionId: string, deps: Pick<HistoryDeps, "proje
 function probedParts(
   sessionId: string,
   context: number,
-): Pick<EngineContextSnapshot, "context_parts" | "context_window_tokens"> {
+): Pick<EngineContextSnapshot, "context_parts" | "context_costs" | "context_window_tokens"> {
   const probe = probedContext(sessionId)
   if (!probe) return {}
   const counted = probe.parts.filter((part) => !part.deferred)
@@ -165,6 +165,7 @@ function probedParts(
       { key: "messages", tokens: context - fixed },
       ...probe.parts.filter((part) => part.deferred),
     ],
+    ...(probe.costs.length ? { context_costs: probe.costs } : {}),
     ...(probe.windowTokens && probe.windowTokens >= context ? { context_window_tokens: probe.windowTokens } : {}),
   }
 }
@@ -311,10 +312,21 @@ export const claudeHistoryReader: EngineHistoryReader = {
   readSessionModel: (sessionId, worktree) => readSessionModel(sessionId, worktree),
   probeContext: (sessionId) => probeSessionContext(sessionId),
   async transcriptPath(sessionId, worktree) {
-    const files = await listSessionFilesForWorktree(worktree)
-    return files.find((f) => f.sessionId === sessionId)?.path ?? null
+    if (!worktree) return null
+    const under = async (cwd: string) => {
+      const file = path.join(vendorConfigHome("claude"), "projects", encodeCwd(cwd), `${sessionId}.jsonl`)
+      return (await stat(file).catch(() => null))?.isFile() ? file : null
+    }
+    const real = async () => {
+      const cwd = await realpath(worktree).catch(() => worktree)
+      return cwd === worktree ? null : under(cwd)
+    }
+    const file = (await under(worktree)) ?? (await real())
+    if (file) sessionPaths.set(sessionId, file)
+    return file
   },
   transcriptFile: (sessionId, worktree, home) =>
     path.posix.join(home, ".claude", "projects", encodeCwd(worktree), `${sessionId}.jsonl`),
   latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(worktree),
+  cutter: async () => (await import("./cut.ts")).claudeCutter((id) => findSessionPath(id, defaultDeps)),
 }

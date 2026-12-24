@@ -2,7 +2,7 @@ import { execFile, spawnSync } from "node:child_process"
 import { existsSync, mkdirSync } from "node:fs"
 import { dirname, isAbsolute, join, resolve } from "node:path"
 import { homeDir } from "../env.ts"
-import { isRemoteRepoKey } from "../state/remote-repos.ts"
+import { isRemoteRepoKey } from "../state/repos/remote-repos.ts"
 import { loadStateFile, updateStateFile } from "../state/store.ts"
 import { type RepoIdentity, normalizeRemoteUrl, repoIdentity } from "./repo-identity.ts"
 
@@ -120,6 +120,7 @@ export async function cloneRepo(
   ref: { readonly id: string; readonly cloneUrl: string },
   home?: string,
 ): Promise<string> {
+  if (ref.id.split("/").includes("..")) throw new Error(`${ref.cloneUrl} does not name a repository`)
   const dir = cloneDirFor(ref.id, home)
   if (repoIdentity(dir)) return dir
   mkdirSync(dirname(dir), { recursive: true })

@@ -1,8 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
-import { PhoneBrowserMore, tabName, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
+import { PhoneBrowserMore, tabName, useLeaveGoneFile, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
 import { t } from "../i18n/index.ts"
+import { worktreeGone } from "../lib/optimistic.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
 import { RemoteNotice } from "../machines/machines-view.tsx"
 import { type AppModel, selectedRow } from "../model.ts"
@@ -10,11 +12,19 @@ import { PagesHost } from "../mods/pages-host.tsx"
 import { LaunchView } from "../new-session/launches.tsx"
 import { awaitsTerminal } from "../new-session/opening-session.ts"
 import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/preparing-worktree.tsx"
-import { type NarrowView, chatAtMenu, narrowView, openNarrowView } from "../panels/panel-layout.ts"
+import {
+  type NarrowView,
+  chatAtMenu,
+  followNarrowView,
+  forgetTrail,
+  narrowView,
+  openNarrowView,
+} from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
+import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
 import { AttemptsStrip } from "../review/attempts-strip.tsx"
 import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
@@ -32,6 +42,8 @@ import { packageView } from "../theme-package/package-view.ts"
 import { PhoneSlot, ShellData, usePackageDraws } from "../theme-package/phone-slots.tsx"
 import { themePackageStore, useActiveThemePackage } from "../theme-package/runtime.ts"
 import { chatSidebar, useChatMode } from "../transcript/chat-mode.ts"
+import { sendPlain } from "../transcript/outbox-store.ts"
+import { useWaking } from "../transcript/outbox-store.ts"
 import { useChatReadable } from "../transcript/screen-chat.ts"
 import {
   type NewSessionStart,
@@ -40,6 +52,7 @@ import {
   botGroupFocus,
   launchFocus,
   newSession,
+  openMenu,
   openNewSessionFor,
   page,
   settingsAt,
@@ -47,11 +60,13 @@ import {
   temporarySession,
   toast,
 } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { DitherWave } from "../ui/dither-wave.tsx"
+import { DitherWave } from "../ui/brand/dither-wave.tsx"
+import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
+import { PHONE_HEAD_PUSHED, PHONE_HEAD_ROOT, PHONE_UNDER_BARS, PHONE_UNDER_TABS } from "../ui/phone/phone.tsx"
 import {
   CHAT_MAIN,
   HEAD_FLOAT,
+  HEAD_ROW,
   PANE,
   PANE_COVER,
   PHONE_BOT_MAIN,
@@ -60,14 +75,14 @@ import {
   TERM_UNDER_CHAT,
   WORKSPACE,
   WORKSPACE_FRAME,
-} from "../ui/shell.ts"
-import { tpPaneCardClass } from "../ui/theme-package.ts"
+} from "../ui/shell/shell.ts"
+import { onNarrowChange } from "./layout.ts"
 import {
-  ArchivedPane,
   ExternalMessage,
   NewSessionView,
   PhoneBotButton,
   PhoneBotHead,
+  RestingPane,
   TranscriptView,
   WorktreesView,
 } from "./lazy-views.tsx"
@@ -129,6 +144,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const settingsOpen = useStore(settingsAt)
   const settingsOn = settingsOpen !== null && !narrow
   const taskInk = useTaskColor(task?.id)
+  const waking = useWaking(task?.id)
   const composing = useStore(newSession)
   const preparing = useSlowSetup(useStore(model.preparing))
   const starting = useStore(model.opening).has(task?.id ?? "")
@@ -143,6 +159,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const ownView = useStore(packageView)
   const shell = useContext(ShellData)
   const drawsView = usePackageDraws("package.view")
+  const ownHead = usePackageDraws("phone.sessionHeader")
   const panelOn = view !== "terminal" && narrow && !!task
   const chatPicked = useChatMode(task?.id)
   const chatSide = useStore(chatSidebar)
@@ -153,23 +170,27 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const browserTab = usePhoneBrowserTab(narrow && view === "browser" ? task?.id : undefined)
+  useLeaveGoneFile(model, task?.id, browserTab?.tab)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   useEffect(() => {
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId)
     return model.selection.subscribe(() => {
-      settingsAt.set(null)
-      page.set(null)
-      newSession.set(null)
-      launchFocus.set(null)
       const next = model.selection.get()
+      if (next.taskId !== last.taskId || !model.fillingTab) {
+        settingsAt.set(null)
+        page.set(null)
+        newSession.set(null)
+        launchFocus.set(null)
+      }
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
-      if (next.taskId !== last.taskId || next.tabId !== last.tabId) openNarrowView(next.taskId, next.tabId)
+      followNarrowView(last, next)
       last = next
     })
   }, [model])
   useEffect(() => trackNav(model), [model])
+  useEffect(() => onNarrowChange(forgetTrail), [])
   if (settingsOn) {
     return (
       <main key="settings" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
@@ -177,10 +198,14 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       </main>
     )
   }
+  const drawsHead = narrow && !ownHead
+  const underTabs = narrow ? PHONE_UNDER_TABS : ""
+  const rootPage = drawsHead ? `${PHONE_UNDER_BARS} ${PHONE_HEAD_ROOT}` : underTabs
+  const pushedPage = drawsHead ? `${PHONE_UNDER_BARS} ${PHONE_HEAD_PUSHED}` : underTabs
   if (pageOn === "worktrees") {
     return (
-      <main key="worktrees" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} />} />}
+      <main key="worktrees" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${pushedPage}`}>
+        {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} page />} />}
         <Suspense fallback={null}>
           <WorktreesView model={model} />
         </Suspense>
@@ -188,18 +213,16 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
     )
   }
   if (pageOn) {
+    const inGroup = pageOn === "bots" && groupOn
+    const root = pageOn === "inbox" || pageOn === "more" || pageOn === "bots"
     return (
-      <main key="page" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
-        {narrow && !(pageOn === "bots" && groupOn) && (
-          <PhoneSlot
-            slot="phone.sessionHeader"
-            fallback={
-              <NarrowBackBar
-                client={model.client}
-                root={pageOn === "inbox" || pageOn === "more" || pageOn === "bots"}
-              />
-            }
-          />
+      <main
+        key="page"
+        data-tp-region="workspace"
+        className={`${WORKSPACE} ${WORKSPACE_FRAME} ${inGroup ? "" : root ? rootPage : pushedPage}`}
+      >
+        {narrow && !inGroup && (
+          <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} root={root} page />} />
         )}
         <PagesHost model={model} page={pageOn} />
       </main>
@@ -245,7 +268,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const blank = !narrow && !task && !remoteTask && !!payload && payload.tasks.length + remote.length > 0
   const seed = composing ?? (blank ? NO_FOLDER : null)
   if (seed) return sourceId(seed) || composerKept ? null : <ComposerPane model={model} narrow={narrow} seed={seed} />
-  if (task?.archived) {
+  if (task && (task.archived || waking || (worktreeGone(task) && !starting))) {
     return (
       <main key="archived" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME}`}>
         {narrow && (
@@ -253,7 +276,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
         )}
         <div className={PANE}>
           <Suspense fallback={null}>
-            <ArchivedPane model={model} task={task} />
+            <RestingPane model={model} task={task} />
           </Suspense>
         </div>
       </main>
@@ -277,9 +300,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
     ? {
         ...sessionSlotData(model, task, tabs, selection.tabId, pack?.manifest, mode, narrow, ownView),
         onSend: (prompt: string) =>
-          void model.client
-            .request("tab.send", { ...model.engineTarget(task.id), prompt })
-            .catch((e) => toast(String(e), "error")),
+          void sendPlain(model.client, { ...model.engineTarget(task.id), aside: true }, prompt),
       }
     : null
   const withBody = (pane: ReactNode) =>
@@ -298,10 +319,25 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 client={model.client}
                 taskId={task?.id}
                 tabId={selection.tabId}
-                title={browserTab ? tabName(browserTab.tab) : task?.title}
+                title={browserTab ? tabName(browserTab.tab) : task?.label}
+                onTitle={
+                  task && !bot && !browserTab
+                    ? (e) =>
+                        openMenu(
+                          e,
+                          sessionRowMenu(model, task, undefined, () => {}, true),
+                        )
+                    : undefined
+                }
                 action={
                   task && browserTab ? (
-                    <PhoneBrowserMore model={model} taskId={task.id} tabId={selection.tabId} bot={bot} />
+                    <PhoneBrowserMore
+                      key={`${task.id} ${selection.tabId}`}
+                      model={model}
+                      taskId={task.id}
+                      tabId={selection.tabId}
+                      bot={bot}
+                    />
                   ) : task && phoneBot ? (
                     <PhoneBotButton model={model} task={task} />
                   ) : undefined
@@ -314,13 +350,15 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
           />
         </div>
       )}
-      {task && !phoneBot && (
-        <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
-          <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
-        </div>
-      )}
-      {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
-      {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
+      <div className={chatOn || !narrow ? HEAD_ROW : "contents"}>
+        {task && !phoneBot && (
+          <div className={chatOn || !narrow ? HEAD_FLOAT : "contents"}>
+            <TabStrip model={model} task={task} tabs={tabs} narrow={narrow} />
+          </div>
+        )}
+        {task && !task.groupId && <StackStrip model={model} taskId={task.id} />}
+        {task?.groupId && <AttemptsStrip model={model} taskId={task.id} groupId={task.groupId} />}
+      </div>
       {withBody(
         <div className={PANE} style={taskInk ? ({ "--task-ink": taskInk } as CSSProperties) : undefined}>
           {task && <DitherWave key={task.id} id={task.id} createdAt={task.createdAt} />}

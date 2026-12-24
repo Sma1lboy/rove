@@ -5,20 +5,23 @@ import {
   type GroupBoard,
   type GroupHandoff,
 } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Checkbox } from "@sma1lboy/rove-ui/check-row.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
+import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
+import { SECTION, SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type FormEvent, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { Remembered } from "../lib/remembered.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
+import { dropDraft, useFormDraft } from "../terminal/composer/form-draft.ts"
 import { toast } from "../ui.ts"
-import { BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { EASE_COLORS, Fold } from "../ui/motion.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import { SectionPending } from "../ui/stale.tsx"
-import { INPUT } from "../ui/text.ts"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
 
 export const boardFailed = (err: unknown) =>
@@ -59,20 +62,13 @@ function Item(props: {
       data-board-kind={item.kind}
     >
       {item.kind === "todo" ? (
+        // biome-ignore lint/a11y/noLabelWithoutControl: Checkbox is the control
         <label className="mt-0.5 flex-none cursor-pointer">
-          <input
-            type="checkbox"
-            className="peer sr-only"
+          <Checkbox
             checked={done}
             aria-label={item.text}
             onChange={() => props.run("bots.boardDone", { item: item.id, done: !done })}
           />
-          <span
-            aria-hidden="true"
-            className={`grid size-4 place-items-center rounded-sm border-hairline transition-colors peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring ${done ? "border-primary bg-primary text-primary-foreground" : "border-border-strong bg-card text-transparent"}`}
-          >
-            <Icon name="check" size="xs" />
-          </span>
         </label>
       ) : (
         <span
@@ -151,11 +147,11 @@ export function BoardPane(props: {
   sentNames?: ReadonlyMap<string, string>
 }) {
   const { model, id, read } = props
-  const [adding, setAdding] = useState(false)
   const [more, setMore] = useState<boolean | null>(null)
-  const [kind, setKind] = useState<BoardKind>("point")
-  const [text, setText] = useState("")
-  const [url, setUrl] = useState("")
+  const formKey = `form/board/${id}`
+  const { now, patch, clear, touched } = useFormDraft(formKey, { kind: "point" as BoardKind, text: "", url: "" })
+  const { kind, text, url } = now
+  const [adding, setAdding] = useState(touched)
   const box = useRef<HTMLElement>(null)
   const first = props.marked[0]
   const loaded = !!read.value
@@ -181,8 +177,7 @@ export function BoardPane(props: {
       })
       .then((res) => {
         if (res.same) toast(t("bots.boardSame"))
-        setText("")
-        setUrl("")
+        clear()
         setAdding(false)
       })
       .catch((err: unknown) => toast(boardFailed(err), "error"))
@@ -230,7 +225,7 @@ export function BoardPane(props: {
             label={t("bots.sideBoard")}
             value={kind}
             picks={KINDS.map((k) => ({ value: k, label: t(KIND_LABEL[k]) }))}
-            onPick={setKind}
+            onPick={(next) => patch({ kind: next })}
           />
           <input
             className={INPUT}
@@ -240,7 +235,7 @@ export function BoardPane(props: {
             autoFocus
             placeholder={t("bots.boardText")}
             aria-label={t("bots.boardText")}
-            onChange={(e) => setText(e.currentTarget.value)}
+            onChange={(e) => patch({ text: e.currentTarget.value })}
           />
           {kind === "link" && (
             <input
@@ -250,14 +245,20 @@ export function BoardPane(props: {
               maxLength={500}
               placeholder={t("bots.boardUrl")}
               aria-label={t("bots.boardLink")}
-              onChange={(e) => setUrl(e.currentTarget.value)}
+              onChange={(e) => patch({ url: e.currentTarget.value })}
             />
           )}
           <div className="flex gap-2">
             <Button type="submit" size="sm" tone="primary" disabled={!text.trim()}>
               {t("bots.boardAdd")}
             </Button>
-            <Button size="sm" onClick={() => setAdding(false)}>
+            <Button
+              size="sm"
+              onClick={() => {
+                setAdding(false)
+                dropDraft(formKey, () => setAdding(true))
+              }}
+            >
               {t("bots.boardCancel")}
             </Button>
           </div>

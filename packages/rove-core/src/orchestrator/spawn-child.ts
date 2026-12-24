@@ -1,12 +1,12 @@
 import { isAbsolute, relative, resolve, sep } from "node:path"
 import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { isGitRepo, isRemoteRepoKey, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
+import { isGitRepo, isRemoteRepoKey, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import type { SpawnChildInput } from "@sma1lboy/rove-daemon/daemon/child-contracts"
-import type { TaskDispatcher } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { gitRepoOf, lineageRootId, taskCwd } from "@sma1lboy/rove-daemon/task-tree"
+import type { SpawnChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type { TaskDispatcher } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { gitRepoOf, lineageRootId, taskCwd } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { canonPath } from "./core-helpers.ts"
 import type { CreateTaskInput } from "./create-task-input.ts"
 import {
@@ -45,7 +45,6 @@ export interface ChildRowFields {
   readonly prompt?: string
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
 }
@@ -59,12 +58,12 @@ export function sharedChildRow(parent: Task, workspace: string, fields: ChildRow
     status: "backlog",
     kind: parent.kind === "task" ? "task" : "dir",
     ...(isUngrouped(parent) ? { noProject: true } : {}),
+    ...(parent.workspace?.backend === "remote" ? { workspace: parent.workspace } : {}),
     title: fields.title,
     vendor: fields.vendor,
     ...(command ? { command } : {}),
     ...(fields.modelEffort ? { modelEffort: fields.modelEffort } : {}),
     ...(fields.model ? { model: fields.model } : {}),
-    ...(fields.tier ? { tier: fields.tier } : {}),
     ...(fields.profile ? { profile: fields.profile } : {}),
     ...(fields.groupId ? { groupId: fields.groupId } : {}),
     ...(fields.dispatcher ? { dispatcher: fields.dispatcher } : {}),
@@ -98,7 +97,6 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
     prompt: input.prompt,
     modelEffort: input.modelEffort,
     model: input.model,
-    tier: input.tier,
     profile: input.profile ?? (inherit ? parent.profile : undefined),
     groupId: input.groupId,
   }
@@ -132,7 +130,6 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
     projectIntent: "derived",
     modelEffort: common.modelEffort,
     model: common.model,
-    tier: common.tier,
     profile: common.profile,
     groupId: common.groupId,
     branch: input.branch,

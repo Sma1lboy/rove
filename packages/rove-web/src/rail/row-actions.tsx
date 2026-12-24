@@ -1,4 +1,5 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
+import type { SwipeAction } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { askBotMenu } from "../bots/ask-bot.ts"
 import { inviteBot } from "../bots/bot-group-dialog.tsx"
@@ -8,13 +9,16 @@ import { openSaveRole } from "../bots/bot-roles.tsx"
 import { isBot, isRoveBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { prefixHint } from "../keys/user-keys.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
 import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
+import { canFork, codeHost, ownsCode } from "../review/code-home.ts"
+import { prSettled } from "../review/pr-strip.ts"
+import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { openRetry } from "../sessions/retry.tsx"
 import { newChatHere, openScratchShell, openTab } from "../sessions/task-dialogs.tsx"
 import {
-  archiveFlow,
   deleteTaskDialog,
   fixChecksFlow,
   forgetProjectDialog,
@@ -23,24 +27,23 @@ import {
   syncBaseFlow,
 } from "../sessions/task-flows.tsx"
 import { FieldNotesDialog } from "../sessions/taskops-dialogs.tsx"
-import { openCompare, openSessions } from "../shell/layout.ts"
+import { backToTasks, openCompare, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { splitMenu } from "../split/split-actions.tsx"
-import { type MenuItem, dialog, openNewSessionFrom, startNewTask, startNewUngrouped, toast } from "../ui.ts"
-import { ChoiceDialog, ConfirmDialog, TextDialog } from "../ui/dialogs.tsx"
-import type { SwipeAction } from "../ui/swipe-row.tsx"
+import { forgetUnsent } from "../transcript/outbox-store.ts"
+import {
+  type MenuItem,
+  dialog,
+  openNewSessionFrom,
+  phoneRowMenu,
+  startNewTask,
+  startNewUngrouped,
+  toast,
+  tuckRare,
+} from "../ui.ts"
+import { ChoiceDialog, ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import { toggleMoveMode } from "./move-mode.ts"
 import { isNoProject } from "./rail.ts"
-
-const STATUSES = ["backlog", "in_progress", "in_review", "done", "canceled", "error"] as const
-const STATUS_KEYS: Record<(typeof STATUSES)[number], string> = {
-  backlog: "status.backlog",
-  in_progress: "status.inProgress",
-  in_review: "status.inReview",
-  done: "status.done",
-  canceled: "status.canceled",
-  error: "status.error",
-}
 
 const bound = (binding: string): Pick<MenuItem, "binding" | "key"> => ({
   binding,
@@ -171,6 +174,7 @@ function pinItem(model: AppModel, task: TaskRow): MenuItem {
   return {
     label: task.pinned ? t("menu.unpin") : t("menu.pin"),
     section: "edit",
+    phoneTop: true,
     ...bound("sidebar.pin"),
     run: () =>
       void model.act("task.pin", { taskId: task.id, pinned: !task.pinned }).catch((e) => toast(String(e), "error")),
@@ -217,9 +221,10 @@ function botMenu(model: AppModel, task: TaskRow): MenuItem[] {
             body={tc("tasks", "confirm.deleteBotBody")}
             confirmLabel={tc("tasks", "confirm.deleteBotConfirm")}
             onConfirm={() =>
-              model
-                .act<{ trash?: string }>("bots.delete", { taskId: task.id })
-                .then((res) => toast(tc("tasks", "toast.botDeleted", { title: task.label, path: res?.trash ?? "" })))
+              model.act<{ trash?: string }>("bots.delete", { taskId: task.id }).then((res) => {
+                forgetUnsent(task.id)
+                toast(tc("tasks", "toast.botDeleted", { title: task.label, path: res?.trash ?? "" }))
+              })
             }
           />,
         ),
@@ -232,6 +237,7 @@ function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
     {
       label: t("menu.closeTab"),
       section: "tab",
+      phoneTop: true,
       run: () =>
         dialog.set(
           <ConfirmDialog
@@ -248,7 +254,7 @@ function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
   ]
 }
 
-function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null, local: boolean): MenuItem[] {
+function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
   const items: MenuItem[] = [{ label: t("menu.newChat"), section: "open", run: () => void newChatHere(model, task.id) }]
   if (!tab || tab.kind === "engine")
     items.push({
@@ -296,7 +302,8 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null, local
           .catch((e) => toast(String(e), "error")),
     })
   }
-  if (task.kind === "task" && !task.machine && !task.noProject && !task.noWorktree) {
+  const host = codeHost(task)
+  if (canFork(task)) {
     items.push({
       label: t("taskops.forkTitle"),
       section: "open",
@@ -304,7 +311,7 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null, local
       run: () => openNewSessionFrom({ forkOf: task.id }),
     })
   }
-  if (task.hasPrompt) {
+  if (task.hasPrompt && !(task.machine && task.workspaceOn)) {
     items.push({
       label: tc("tasks", "menu.runAgain"),
       section: "open",
@@ -317,14 +324,14 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null, local
       run: () => void openRetry(model, task),
     })
   }
-  if (local) {
-    items.push({
-      label: tc("tasks", "menu.openEditor"),
-      section: "open",
-      ...bound("tasks.openWorktree"),
-      run: () => void openEditorFlow(model, task.id),
-    })
-  }
+  items.push({
+    label: tc("tasks", "menu.openEditor"),
+    section: "open",
+    ...bound("tasks.openWorktree"),
+    ...(host
+      ? { rare: true, unavailable: t("elsewhere.editor", { host }) }
+      : { run: () => void openEditorFlow(model, task) }),
+  })
   return items
 }
 
@@ -347,22 +354,12 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
       section: "edit",
       rare: true,
       ...bound("sidebar.localMerge"),
-      run: () => toggleMoveMode(),
+      run: () => {
+        backToTasks()
+        toggleMoveMode()
+      },
     })
   }
-  items.push({
-    label: t("menu.setStatus"),
-    section: "edit",
-    rare: true,
-    children: STATUSES.map(
-      (s): MenuItem => ({
-        label: t(STATUS_KEYS[s]),
-        checked: s === task.status,
-        run: () =>
-          void model.act("task.setStatus", { taskId: task.id, status: s }).catch((e) => toast(String(e), "error")),
-      }),
-    ),
-  })
   if (local && !task.routine && !task.parentTaskId && !task.extraRepoCount) {
     items.push({
       label: tc("tasks", "menu.moveToProject"),
@@ -390,7 +387,7 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
   return items
 }
 
-function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem[] {
+function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
   const c = model.client
   const items: MenuItem[] = []
   if (task.pr?.checkState === "failing") {
@@ -398,10 +395,10 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
       label: tc("tasks", "menu.fixChecks"),
       section: "git",
       key: prefixHint("files.fixChecks"),
-      run: () => void fixChecksFlow(model, task.id, t("taskops.fixSent")),
+      run: () => void fixChecksFlow(model, task.id),
     })
   }
-  if (task.kind === "task" && task.branch && local) {
+  if (ownsCode(task) && task.branch && !task.machine?.stale) {
     items.push({
       label: tc("tasks", "menu.syncBase"),
       section: "git",
@@ -427,8 +424,12 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
         ),
     })
   }
-  if (task.kind === "task" && task.branch) {
-    items.push({ label: t("menu.land"), section: "git", run: () => void landFlow(model, task) })
+  if (ownsCode(task) && task.branch && !prSettled(task, everyRow(model))) {
+    items.push({
+      label: codeHost(task) ? t("taskops.publishButton") : tc("tasks", "menu.land"),
+      section: "git",
+      run: () => void landFlow(model, task),
+    })
   }
   const copies: MenuItem[] = [{ label: t("menu.copyWhat.id"), run: () => void copy(task.id, t("menu.what.id")) }]
   if (task.branch)
@@ -446,6 +447,7 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
   items.push({
     label: tc("tasks", task.archived ? "menu.unarchive" : "menu.archive"),
     section: "danger",
+    phoneTop: true,
     run: () => void archiveFlow(model, task),
   })
   items.push({
@@ -458,14 +460,18 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow, local: boolean): Me
   return items
 }
 
+export function sessionTabMenu(model: AppModel, task: TaskRow, tab: TabRow, phone: boolean): MenuItem[] {
+  return (phone ? phoneRowMenu : tuckRare)(taskMenu(model, task, tab), t("menu.more"))
+}
+
 export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {
   const items = tab ? tabMenuItems(model, task, tab) : []
   if (isBot(task)) return [...items, ...botMenu(model, task)]
   const local = !task.machine
   return [
     ...items,
-    ...openMenuItems(model, task, tab, local),
+    ...openMenuItems(model, task, tab),
     ...editMenuItems(model, task, local),
-    ...gitAndTailMenuItems(model, task, local),
+    ...gitAndTailMenuItems(model, task),
   ]
 }

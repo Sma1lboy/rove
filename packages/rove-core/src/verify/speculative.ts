@@ -388,7 +388,7 @@ export async function probeBatchSpeculativeMerge(
     }
   }
 
-  let currentTree = (await git(repoRoot, ["rev-parse", `${baseOid}^{tree}`])).trim()
+  let current = baseOid
   const mergedTaskIds: string[] = []
   let failedTaskId: string | null = null
   let conflictingFiles: string[] = []
@@ -399,13 +399,14 @@ export async function probeBatchSpeculativeMerge(
       const mb = (await git(repoRoot, ["merge-base", baseOid, m.headOid])).trim()
       if (mb) branchBase = mb
     } catch {}
-    const res = await probeMergeTree(repoRoot, branchBase, currentTree, m.headOid)
+    const res = await probeMergeTree(repoRoot, branchBase, current, m.headOid)
     if (!res.mergeable || !res.treeOid) {
       failedTaskId = m.taskId
       conflictingFiles = res.conflictingFiles
       break
     }
-    currentTree = res.treeOid
+    const commit = ["commit-tree", res.treeOid, "-p", baseOid, "-m", "rove merge check"]
+    current = (await git(repoRoot, ["-c", "user.name=Rove", "-c", "user.email=rove@localhost", ...commit])).trim()
     mergedTaskIds.push(m.taskId)
   }
 
@@ -415,7 +416,7 @@ export async function probeBatchSpeculativeMerge(
       baseOid,
       mergedTaskIds,
       failedTaskId,
-      treeOid: failedTaskId ? null : currentTree,
+      treeOid: failedTaskId ? null : (await git(repoRoot, ["rev-parse", `${current}^{tree}`])).trim(),
       conflictingFiles,
     },
   }

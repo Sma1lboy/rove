@@ -1,0 +1,22 @@
+export const MC = "flex flex-col font-sans text-meta"
+export const machineSection = (first: boolean): string =>
+  `flex flex-col gap-1 ${first ? "pb-2.5" : "border-t-hairline border-border py-2.5"}`
+export const MC_HEAD = "flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5"
+export const MC_NAME = "min-w-0 text-foreground wrap-anywhere"
+export const MC_NOTE = "m-0 text-muted-foreground wrap-anywhere"
+export const MC_ACTIONS = "flex flex-wrap gap-x-3.5 gap-y-1 pt-0.5 whitespace-nowrap"
+export const MC_GROUP = "mt-1.5 mb-0.5 text-subtle-foreground"
+export const MC_ITEM = "flex min-w-0 items-baseline gap-2 pl-2"
+export const MC_ITEM_TITLE = "min-w-0 flex-1 truncate text-left"
+export const MC_ITEM_META = "min-w-0 max-w-[55%] flex-none truncate text-muted-foreground"
+
+export const MCP_RULE = "m-0 ml-4 h-0 border-0 border-t-hairline border-border"
+export const MCP_NOTE = "m-0 pr-4 pb-2.5 pl-15 font-sans text-meta leading-[1.45] wrap-anywhere"
+export const MCP_STEPS = "flex flex-col gap-2 px-4 pt-1 pb-3 font-sans text-meta"
+export const MCP_FORM = "flex flex-col gap-2 px-4 pt-1 pb-3"
+export const MCP_SUB = "min-w-0 truncate"
+export const MCP_SHEET_HEAD = "flex items-start justify-between gap-3 px-5 pt-2 pb-3"
+export const MCP_SHEET_NAME = "m-0 font-sans text-display font-semibold text-foreground wrap-anywhere"
+export const MCP_SHEET_SUB = "m-0 pt-0.5 font-sans text-meta text-muted-foreground wrap-anywhere"
+export const MCP_SHEET_MAIN = "flex px-2 pb-2"
+export const MCP_SHEET_MORE = "flex flex-col pb-1 pl-3 font-sans text-meta"

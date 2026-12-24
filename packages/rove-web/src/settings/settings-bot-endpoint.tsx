@@ -1,12 +1,14 @@
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Group, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { remember, useRemembered } from "../lib/remembered.ts"
 import { toast } from "../ui.ts"
-import { errorText } from "../ui/dialogs.tsx"
-import { Group, Row, TextRow } from "../ui/settings-rows.tsx"
-import { SETTINGS_INPUT } from "../ui/settings.ts"
-import { SectionPending, Stale } from "../ui/stale.tsx"
+import { TextRow } from "../ui/controls/settings-rows.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 
 interface Endpoint {
   readonly baseUrl: string
@@ -49,7 +51,7 @@ export function BotEndpoint({ client }: { client: BridgeClient }) {
         />
         <Row label={t("bots.endpointKey")} hint={t("bots.endpointKeyHint")} settingId="bots.endpoint.key">
           <input
-            className={SETTINGS_INPUT}
+            className={INPUT}
             type="password"
             autoComplete="off"
             spellCheck={false}

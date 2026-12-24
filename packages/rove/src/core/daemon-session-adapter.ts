@@ -3,41 +3,52 @@ import {
   engineResumeArgv,
   sessionProtocol,
   withPinnedSessionId,
-} from "@sma1lboy/rove-core/engine/engine-presets.ts"
+} from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
+import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
+import { handOver } from "@sma1lboy/rove-core/engine/headless/hand-over.ts"
+import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { hearsFromItsHook } from "@sma1lboy/rove-core/engine/hooks/doc-note.ts"
 import {
   awaitEngineProcess,
   deliverToHostedKey,
   ensureHostedEngine,
   ensureHostedSessionHost,
   findHostedEngineKey,
-  hostedSessionFailureLine,
+  hostedStartFailure,
   hostedTaskKeys,
   killHostedSessions,
   listHostedSessions,
   openHostedSessionHost,
   pastePromptWhenEngineUp,
-} from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { launchReposOf, trustExtraRepos } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
-import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/trust-worktree.ts"
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { TaskDeletingError } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
-import { type GatewayEndpointEnv, fetchHeadlessGatewayEnv } from "@sma1lboy/rove-core/state/provider-gateway.ts"
-import type { PromptDeliveryIntent } from "@sma1lboy/rove-core/state/repo-init.ts"
+import {
+  type GatewayEndpointEnv,
+  fetchHeadlessGatewayEnv,
+} from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
+import type { PromptDeliveryIntent } from "@sma1lboy/rove-core/state/repos/repo-init.ts"
 import {
   applyTabOps,
   markCliTabSession,
   publishCliTabSnapshot,
   readDaemonTabs,
 } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
-import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automation-env"
-import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type PtyScope, type TeardownScope, hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
+import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
+import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
+import {
+  type SerializedTask,
+  engineGone,
+  mayHaveLanded,
+  refusedAtMenu,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
+import { type PtyScope, type TeardownScope, hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 
 async function getTask(link: DaemonRpcClient, taskId: string): Promise<SerializedTask> {
   const { task } = await link.request<{ task: SerializedTask }>("task.get", {
@@ -79,6 +90,8 @@ export async function ensureTaskSessionAdapter(link: DaemonRpcClient, taskId: st
         model: task.model,
       })[0]
       await pastePromptWhenEngineUp(host.rpc, launch.key, engineBin, launch.firstMessage, {
+        vendor: task.vendor,
+        launchedAt: (opened.respawned && opened.offset) || 0,
         initMarkerPath: launch.initMarkerPath,
         initTimeoutMs: launch.initTimeoutMs,
       }).catch(() => false)
@@ -98,7 +111,7 @@ export async function startTaskSessionWithPromptAdapter(
     readonly resumedPrompt?: string
     readonly envPolicy?: AutomationEnvPolicy
   } = {},
-): Promise<{ started: boolean; error?: string; resumed?: boolean }> {
+): Promise<{ started: boolean; error?: string; resumed?: boolean; atMenu?: true }> {
   const { task, worktreePath, repos } = await ensureTaskWorktree(link, taskId)
   await link.request("task.observeLanguage", { taskId, text: prompt }).catch(() => {})
   const base = engineLaunchArgv({
@@ -122,7 +135,7 @@ export async function startTaskSessionWithPromptAdapter(
     const start = async (
       argv: readonly string[],
       text: string,
-    ): Promise<{ started: boolean; error?: string; key: string }> => {
+    ): Promise<{ started: boolean; error?: string; atMenu?: true; key: string }> => {
       const launch = taskEngineLaunch(
         task,
         worktreePath,
@@ -134,27 +147,40 @@ export async function startTaskSessionWithPromptAdapter(
       )
       const opened = await ensureHostedEngine(host.rpc, worktreePath, launch)
       if (!opened.alive) return { started: false, error: "hosted session did not open", key: launch.key }
-      const wait = { initMarkerPath: launch.initMarkerPath, initTimeoutMs: launch.initTimeoutMs }
+      const launchedAt = (opened.respawned && opened.offset) || 0
+      const { initMarkerPath, initTimeoutMs } = launch
+      const wait = { vendor: task.vendor, launchedAt, initMarkerPath, initTimeoutMs }
       const reattached = opened.created === false && opened.respawned !== true
       const paste = launch.firstMessage ?? (reattached ? text : undefined)
-      const up = paste
-        ? await pastePromptWhenEngineUp(host.rpc, launch.key, base[0], paste, wait)
-        : await awaitEngineProcess(host.rpc, launch.key, base[0], wait)
+      let up: object | null
+      try {
+        up = paste
+          ? await pastePromptWhenEngineUp(host.rpc, launch.key, base[0], paste, wait)
+          : await awaitEngineProcess(host.rpc, launch.key, base[0], wait)
+      } catch (err) {
+        if (!refusedAtMenu(err)) throw err
+        return { started: false, error: (err as Error).message, atMenu: true, key: launch.key }
+      }
       if (up !== null) return { started: true, key: launch.key }
       if (reattached) {
         const error = "NOT_DELIVERED: tab-1 was already open and the prompt could not be pasted into its engine"
         return { started: false, error, key: launch.key }
       }
-      return { started: false, error: await startFailureReason(host.rpc, launch.key), key: launch.key }
+      return {
+        started: false,
+        error: await startFailureReason(host.rpc, launch.key, task.vendor ?? DEFAULT_TASK_VENDOR, launchedAt),
+        key: launch.key,
+      }
     }
     if (resumeArgv) {
       const resumed = await start(resumeArgv, options.resumedPrompt ?? prompt)
       if (resumed.started) return { started: true, resumed: true }
+      if (resumed.atMenu) return { started: false, error: resumed.error, atMenu: true }
       await killHostedSessions(host.rpc, [resumed.key], { wait: true })
     }
     const pinned = withPinnedSessionId(base, task.vendor)
     const { key: _key, ...fresh } = await start(pinned.argv, prompt)
-    if (fresh.started) {
+    if (fresh.started || fresh.atMenu) {
       await publishCliTabSnapshot(link, taskId, pinned.sessionId)
       await markCliTabSession(link, taskId, "tab-1", pinned.sessionId)
     }
@@ -164,10 +190,16 @@ export async function startTaskSessionWithPromptAdapter(
   }
 }
 
-async function startFailureReason(rpc: Parameters<typeof hostedSessionFailureLine>[0], key: string): Promise<string> {
-  const tail = await hostedSessionFailureLine(rpc, key)
+async function startFailureReason(
+  rpc: Parameters<typeof hostedStartFailure>[0],
+  key: string,
+  vendor: VendorId,
+  launchedAt: number,
+): Promise<string> {
+  const { reason, failure } = await hostedStartFailure(rpc, key, vendor, launchedAt)
+  if (failure && reason) return reason
   const base = "engine process never started"
-  return tail ? `${base}; last session output: ${tail}` : base
+  return reason ? `${base}; last session output: ${reason}` : base
 }
 
 function taskEngineLaunch(
@@ -226,8 +258,14 @@ export async function deliverPromptToLiveEngineAdapter(
     if (!key) return false
     const presence = await enginePresence(sessions.find((s) => s.key === key)?.pid, engineArgv)
     if (presence.kind !== "engine") return false
-    return (await deliverToHostedKey(host.rpc, key, prompt, { vendor: presence.vendor })) !== null
-  } catch {
+    return (
+      (await deliverToHostedKey(host.rpc, key, prompt, {
+        vendor: presence.vendor ?? task.vendor,
+        engineBin: engineArgv,
+      })) !== null
+    )
+  } catch (err) {
+    if (refusedAtMenu(err)) throw err
     return false
   } finally {
     host.close()
@@ -252,10 +290,12 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
   | { outcome: "wrong-engine" }
   | { outcome: "delivered"; tabId: string }
   | { outcome: "no-session" }
+  | { outcome: "awaiting-permission"; error?: string }
   | { outcome: "no-engine"; tabId: string }
 > {
   const host = await openHostedSessionHost()
   if (!host) return { outcome: "no-session" }
+  let tabId = "tab-1"
   try {
     const sessions = await listHostedSessions(host.rpc)
     const engineArgv = engineLaunchArgv({
@@ -266,6 +306,7 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
       ? hostedKeyFor(task.id, "tab-1", task.scope)
       : findHostedEngineKey(sessions, task.id, engineArgv[0], task.scope)
     if (!key) return { outcome: "no-session" }
+    tabId = tabIdFromHostedKey(key)
     const presence = await enginePresence(sessions.find((s) => s.key === key)?.pid, engineArgv)
     if (
       task.standing &&
@@ -276,16 +317,28 @@ export async function deliverPromptToLiveEngineDetailedAdapter(
     )
       return { outcome: "wrong-engine" }
     if (presence.kind !== "engine") {
-      return { outcome: "no-engine", tabId: tabIdFromHostedKey(key) }
+      return { outcome: "no-engine", tabId }
     }
-    const delivered = await deliverToHostedKey(host.rpc, key, prompt, { vendor: presence.vendor })
-    return delivered === null ? { outcome: "no-session" } : { outcome: "delivered", tabId: tabIdFromHostedKey(key) }
-  } catch {
+    const delivered = await deliverToHostedKey(host.rpc, key, prompt, {
+      vendor: presence.vendor ?? task.vendor,
+      engineBin: engineArgv,
+    })
+    return delivered === null ? { outcome: "no-session" } : { outcome: "delivered", tabId }
+  } catch (err) {
+    if (mayHaveLanded(err)) throw err
+    if (refusedAtMenu(err)) return { outcome: "awaiting-permission", error: (err as Error).message }
+    if (engineGone(err)) return { outcome: "no-engine", tabId }
     return { outcome: "no-session" }
   } finally {
     host.close()
   }
 }
+
+export const wantsDocNoteAdapter = (target: { taskId: string; tabId: string; engine?: string }): boolean =>
+  !hearsFromItsHook({
+    engine: target.engine,
+    headless: readHeadlessLive(headlessLivePath(target.taskId, target.tabId)) !== null,
+  })
 
 export async function deliverPromptToLiveEngineTabDetailedAdapter(
   target: {
@@ -295,11 +348,25 @@ export async function deliverPromptToLiveEngineTabDetailedAdapter(
     readonly command?: string
     readonly worktreePath: string
     readonly scope?: PtyScope
+    readonly once?: string
   },
   prompt: string,
 ): Promise<
-  { outcome: "delivered"; tabId: string } | { outcome: "no-session" } | { outcome: "no-engine"; tabId: string }
+  | { outcome: "delivered"; tabId: string }
+  | { outcome: "no-session" | "busy" }
+  | { outcome: "awaiting-permission"; error?: string }
+  | { outcome: "no-engine"; tabId: string }
 > {
+  if (target.once !== undefined) {
+    const live = readHeadlessLive(headlessLivePath(target.id, target.tabId))
+    if (live?.ask) return { outcome: "awaiting-permission" }
+    if (live?.working) return { outcome: "busy" }
+    if (live?.took) {
+      const outcome = await handOver(target.id, target.tabId, { id: target.once, text: prompt, ask: "" })
+      if (outcome === "unknown") throw new Error("the session did not say whether it took this message")
+      return outcome === "taken" ? { outcome: "delivered", tabId: target.tabId } : { outcome: "awaiting-permission" }
+    }
+  }
   const host = await openHostedSessionHost()
   if (!host) return { outcome: "no-session" }
   try {
@@ -319,8 +386,15 @@ export async function deliverPromptToLiveEngineTabDetailedAdapter(
     })
     const presence = await enginePresence(session.pid, engineArgv)
     if (presence.kind !== "engine") return { outcome: "no-engine", tabId: target.tabId }
-    const delivered = await deliverToHostedKey(host.rpc, key, prompt, { vendor: presence.vendor })
+    const delivered = await deliverToHostedKey(host.rpc, key, prompt, {
+      vendor: presence.vendor ?? target.vendor,
+      engineBin: engineArgv,
+    })
     return delivered === null ? { outcome: "no-session" } : { outcome: "delivered", tabId: target.tabId }
+  } catch (err) {
+    if (refusedAtMenu(err)) return { outcome: "awaiting-permission", error: (err as Error).message }
+    if (engineGone(err)) return { outcome: "no-engine", tabId: target.tabId }
+    throw err
   } finally {
     host.close()
   }

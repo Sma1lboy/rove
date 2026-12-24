@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import { TextAttributes } from "@opentui/core"
-import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
-import type { BoardColumnKey, IssueBoardColumn } from "@sma1lboy/rove-core/state/issue-board.ts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { TaskGroup } from "@sma1lboy/rove-core/lib/node/task-group.ts"
+import type { BoardColumnKey, IssueBoardColumn } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import type { ReactNode } from "react"
 import type { CursorFollow } from "../../tui-react/lib/use-cursor-follow"
 import { host, hostFn } from "./host"
@@ -82,7 +82,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactNode {
         paddingRight={1}
       >
         {(opts?.header ?? true) ? (
-          <box flexDirection="row" justifyContent="space-between">
+          <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
             <text fg={columnAccent[col.key]} attributes={TextAttributes.BOLD} wrapMode="none">
               {t(COLUMN_LABEL_KEY[col.key])} ({col.issues.length + col.hiddenCount})
             </text>
@@ -96,6 +96,9 @@ export function KanbanBoard(props: KanbanBoardProps): ReactNode {
         <scrollbox
           ref={props.follow.scrollRef}
           flexGrow={1}
+          flexShrink={1}
+          flexBasis={0}
+          minHeight={0}
           paddingTop={1}
           paddingRight={1}
           verticalScrollbarOptions={{ showArrows: false, trackOptions: { foregroundColor: "transparent" } }}
@@ -125,7 +128,7 @@ export function KanbanBoard(props: KanbanBoardProps): ReactNode {
     if (!active) return null
     return (
       <box flexDirection="column" flexGrow={1} paddingTop={1}>
-        <box flexDirection="row" gap={2}>
+        <box flexDirection="row" gap={2} flexShrink={0}>
           {columns.map((col) => (
             <text
               key={col.key}

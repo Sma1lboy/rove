@@ -11,11 +11,12 @@ import {
   resolveRoveSpawn,
   testDaemonResponds,
   tryAcquireSpawnLock,
-} from "@sma1lboy/rove-daemon/client/daemon-process"
-import { isProcessAlive, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
+} from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { isProcessAlive, stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const SOCK_DIR = process.platform === "darwin" ? "/tmp" : tmpdir()
+const SHORT_WAITS = { helloMs: 500, busyGraceMs: 2_000, lockWaitMs: 2_000 }
 const servers: Server[] = []
 const openSockets = new Set<import("node:net").Socket>()
 type EventedServer = Server & { once(event: "error", listener: (err: Error) => void): void }
@@ -217,12 +218,14 @@ describe("ensureDaemonReachable under a held spawn lock", () => {
     const socketPath = join(SOCK_DIR, `rove-dpr-wait-mute-${process.pid}.sock`)
     const pidPath = join(dir, "daemon.pid")
     const restoreEnv = overrideRoveEnv({ DAEMON_SOCKET_PATH: socketPath, DAEMON_PID_PATH: pidPath, HOME_DIR: dir })
-    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "daemon", "start"], {
+      stdio: "ignore",
+    })
     await listenAt(socketPath)
     writeFileSync(pidPath, String(daemon.pid))
     writeFileSync(join(dir, "daemon.pid.spawn-lock"), "")
     try {
-      const err = await ensureDaemonReachable(() => ["true"]).then(
+      const err = await ensureDaemonReachable(() => ["true"], "autospawn", SHORT_WAITS).then(
         () => undefined,
         (e: unknown) => e,
       )
@@ -265,7 +268,9 @@ describe("ensureDaemonReachable when the daemon is busy, not dead", () => {
       TAB_ID: undefined,
     })
 
-    const busyDaemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const busyDaemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "daemon", "start"], {
+      stdio: "ignore",
+    })
     const busyPid = busyDaemon.pid
 
     const seen: string[] = []
@@ -275,7 +280,7 @@ describe("ensureDaemonReachable when the daemon is busy, not dead", () => {
       expect(busyPid).toBeGreaterThan(0)
       writeFileSync(pidPath, String(busyPid))
 
-      const outcome = await ensureDaemonReachable().then(
+      const outcome = await ensureDaemonReachable(undefined, "autospawn", { helloMs: SHORT_WAITS.helloMs }).then(
         (value) => ({ value, error: undefined }),
         (error: unknown) => ({ value: undefined, error }),
       )
@@ -294,6 +299,60 @@ describe("ensureDaemonReachable when the daemon is busy, not dead", () => {
   }, 30_000)
 })
 
+describe("ensureDaemonReachable inside an engine session", () => {
+  async function reach(name: string, handler: (sock: import("node:net").Socket) => void, busyGraceMs: number) {
+    const dir = mkdtempSync(join(tmpdir(), `rove-session-${name}-`))
+    const socketPath = join(SOCK_DIR, `rove-dpr-${name}-${process.pid}.sock`)
+    const spawned = join(dir, "spawned")
+    const restoreEnv = overrideRoveEnv({
+      DAEMON_SOCKET_PATH: socketPath,
+      DAEMON_PID_PATH: join(dir, "daemon.pid"),
+      HOME_DIR: dir,
+      TASK_ID: "01SESSION",
+      TAB_ID: "tab-1",
+    })
+    await listenAt(socketPath, handler)
+    try {
+      const outcome = await ensureDaemonReachable(() => ["/bin/sh", "-c", `echo x > ${spawned}`], "autospawn", {
+        helloMs: 200,
+        busyGraceMs,
+      }).then(
+        (value) => (value === socketPath ? "reached" : value),
+        (err: unknown) => String(err),
+      )
+      return { outcome, spawned: existsSync(spawned) }
+    } finally {
+      restoreEnv()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it("waits for a daemon that is slow for a moment, asking nothing but hello", async () => {
+    const seen: string[] = []
+    expect(await reach("slow", busyThenHealthy(3, seen), 10_000)).toEqual({ outcome: "reached", spawned: false })
+    expect(new Set(seen)).toEqual(new Set(["hello"]))
+  })
+
+  it("waits through a daemon that stops answering, goes away and comes back", async () => {
+    let connections = 0
+    const restarting = (sock: import("node:net").Socket): void => {
+      connections += 1
+      if (connections === 2) sock.once("data", () => sock.destroy())
+      else if (connections > 2) helloResponder(sock)
+    }
+    expect(await reach("restart", restarting, 10_000)).toEqual({ outcome: "reached", spawned: false })
+  })
+
+  it("gives up on one that never answers and leaves it alone", async () => {
+    const seen: string[] = []
+    const { outcome, spawned } = await reach("mute", busyThenHealthy(Number.POSITIVE_INFINITY, seen), 500)
+    expect(outcome).toContain("not restarting it from inside an engine session")
+    expect(spawned).toBe(false)
+    expect(seen.length).toBeGreaterThan(1)
+    expect(new Set(seen)).toEqual(new Set(["hello"]))
+  })
+})
+
 describe("ensureDaemonReachable when a live daemon never answers", () => {
   it("leaves it running when two installs' clients take turns, instead of each replacing it with its own", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-mute-daemon-"))
@@ -306,7 +365,9 @@ describe("ensureDaemonReachable when a live daemon never answers", () => {
       TASK_ID: undefined,
       TAB_ID: undefined,
     })
-    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "daemon", "start"], {
+      stdio: "ignore",
+    })
     const daemonPid = daemon.pid as number
     const seen: string[] = []
     await listenAt(socketPath, busyThenHealthy(Number.POSITIVE_INFINITY, seen))
@@ -314,7 +375,11 @@ describe("ensureDaemonReachable when a live daemon never answers", () => {
       writeFileSync(pidPath, String(daemonPid))
       const spawnedBy = join(dir, "spawned-by")
       for (const install of ["global", "source"]) {
-        const err = await ensureDaemonReachable(() => ["/bin/sh", "-c", `echo ${install} >> ${spawnedBy}`]).then(
+        const err = await ensureDaemonReachable(
+          () => ["/bin/sh", "-c", `echo ${install} >> ${spawnedBy}`],
+          "autospawn",
+          SHORT_WAITS,
+        ).then(
           () => undefined,
           (e: unknown) => e,
         )
@@ -345,7 +410,9 @@ describe("ensureDaemonReachable on a stale install", () => {
       TAB_ID: undefined,
     })
 
-    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)"], { stdio: "ignore" })
+    const daemon = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "daemon", "start"], {
+      stdio: "ignore",
+    })
     const daemonPid = daemon.pid as number
     const seen: string[] = []
     await listenAt(socketPath, busyThenHealthy(Number.POSITIVE_INFINITY, seen))
@@ -358,7 +425,7 @@ describe("ensureDaemonReachable on a stale install", () => {
 
     try {
       writeFileSync(pidPath, String(daemonPid))
-      const err = await ensureDaemonReachable(resolveSpawn).then(
+      const err = await ensureDaemonReachable(resolveSpawn, "autospawn", SHORT_WAITS).then(
         () => undefined,
         (e: unknown) => e,
       )

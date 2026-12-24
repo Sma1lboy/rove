@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { PtyChild, PtyDriver } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { PtyChild, PtyDriver } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let dir: string
@@ -30,7 +30,7 @@ afterEach(async () => {
 const driver: PtyDriver = () => {
   spawned++
   return {
-    pid: 3000 + spawned,
+    pid: -3000 - spawned,
     exited: new Promise(() => {}),
     write() {},
     resize() {},

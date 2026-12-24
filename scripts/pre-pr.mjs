@@ -24,8 +24,9 @@ import {
   touchedAreas,
   untaggedChangesets,
 } from "./pre-pr-checks.mjs"
+import { setUpRunEnv } from "./pre-pr-env.mjs"
 import { buildRoveFastTestJob } from "./pre-pr-rove-tests.mjs"
-import { WINDOWS_HARNESS, buildHeavyJobs, createPool, pool, webAlignJobs } from "./pre-pr-suites.mjs"
+import { WINDOWS_HARNESS, addWebWalks, buildHeavyJobs, createPool, pool } from "./pre-pr-suites.mjs"
 import { runTypecheck } from "./pre-pr-typecheck.mjs"
 import { cacheSummary, watchPrePr } from "./pre-pr-watch.mjs"
 import { wslDistro, wslScript } from "./pre-pr-wsl.mjs"
@@ -129,7 +130,7 @@ const ROVE = join(ROOT, "packages", "rove")
 const HARNESS = join(ROOT, "packages", "rove-harness")
 const bun = (args, cwd, env) => ({ cmd: "bun", args, cwd, env })
 
-const harnessJob = (tests) => job("harness PTY lifecycle", [bun(["run", "test", ...tests], HARNESS)])
+const harnessJob = (tests) => job("harness PTY lifecycle", [bun(["run", "test", ...tests, `--maxWorkers=${suiteWorkers}`], HARNESS)])
 
 const heavyJobs = (touched) =>
   buildHeavyJobs({
@@ -140,6 +141,7 @@ const heavyJobs = (touched) =>
     bun,
     packageTestJob,
     bashPath,
+    workers: suiteWorkers,
   })
 
 const SCRIPT_TESTS = [
@@ -148,8 +150,11 @@ const SCRIPT_TESTS = [
   "scripts/strip-rove-session-env.test.mjs",
   "scripts/ui-evidence.test.mjs",
   "scripts/pre-pr.test.mjs",
+  "scripts/browser-walks.test.mjs",
+  "scripts/walk-crashes.test.mjs",
   "scripts/pre-pr-rove-tests.test.mjs",
   "scripts/pre-pr-cache.test.mjs",
+  "scripts/pre-pr-env.test.mjs",
   "scripts/pre-pr-typecheck.test.mjs",
   "scripts/web-ui-gate.test.mjs",
   "scripts/comment-gate.test.mjs",
@@ -167,6 +172,7 @@ async function ensureSdk() {
   return job("rove-mod-sdk build", [bun(["--filter", "@sma1lboy/rove-mod-sdk", "build"])])()
 }
 
+let suiteWorkers = 1
 let cachedParallel = null
 function canUseBunParallel() {
   if (cachedParallel === null) {
@@ -210,10 +216,10 @@ function incrementalJob(cache, name, match, configMatch, full, partial) {
 
 function packageTestJob(name, manifests, cache) {
   const entry = Object.entries(manifests).find(([, pkg]) => pkg?.name === name)
-  const cmds = entry
-    ? [bun(packageTestCommand(join(ROOT, "packages", entry[0]), entry[1], canUseBunParallel()).args, packageTestCommand(join(ROOT, "packages", entry[0]), entry[1], canUseBunParallel()).cwd ?? ROOT)]
-    : [bun(["--filter", name, "test"])]
-  return cachedJob(cache, `${name} tests`, "pkg-test", name, cmds)
+  const { args, cwd } = entry
+    ? packageTestCommand(join(ROOT, "packages", entry[0]), entry[1], canUseBunParallel(), suiteWorkers)
+    : { args: ["--filter", name, "test"], cwd: null }
+  return cachedJob(cache, `${name} tests`, "pkg-test", name, [bun(args, cwd ?? ROOT)])
 }
 
 function typecheckJob(typecheckArgs, manifests, cache) {
@@ -249,10 +255,10 @@ function fastJobs(touched, includeAlways = true, cache = null) {
   if (includeAlways)
     jobs.unshift(
       cachedJob(cache, "rove architecture guards", "arch-guards", null, [
-        bun(["x", "vitest", "run", "test/architecture"], ROVE),
+        bun(["x", "vitest", "run", "test/architecture", "--minWorkers=1", `--maxWorkers=${suiteWorkers}`], ROVE),
       ]),
     )
-  const roveJob = buildRoveFastTestJob({ root: ROOT, roveDir: ROVE, touched, bun, cache, cachedJob })
+  const roveJob = buildRoveFastTestJob({ root: ROOT, roveDir: ROVE, touched, bun, cache, cachedJob, workers: suiteWorkers })
   if (roveJob) jobs.push(roveJob)
   if (touchedAreas(touched).docs) jobs.push(job("docs site build", [bun(["run", "--filter", "@sma1lboy/rove-docs", "build"])]))
   if (touchedAreas(touched).uiDocs)
@@ -347,8 +353,10 @@ function diffChecks(opts, body, state) {
 
 async function main() {
   const opts = parseArgs(process.argv.slice(2))
+  suiteWorkers = opts.jobs
   if (opts.watch) return watchPrePr(ROOT)
   LOGS = mkdtempSync(join(tmpdir(), "rove-pre-pr-"))
+  setUpRunEnv()
   const range = `origin/${opts.base}...HEAD`
   const typecheckArgs = rootScriptArgs("typecheck", ["run", "typecheck"])
   const typecheckCmd = bun(typecheckArgs)
@@ -393,7 +401,7 @@ async function main() {
     if (opts.full) {
       buildPromise = job("build", [buildCmd])()
     } else if (!distro) {
-      p.add(cachedJob(cache, "rove architecture guards", "arch-guards", null, [bun(["x", "vitest", "run", "test/architecture"], ROVE)]))
+      p.add(cachedJob(cache, "rove architecture guards", "arch-guards", null, [bun(["x", "vitest", "run", "test/architecture", "--minWorkers=1", `--maxWorkers=${suiteWorkers}`], ROVE)]))
       for (const name of ALWAYS) p.add(packageTestJob(name, manifests, cache))
     }
   }
@@ -441,7 +449,7 @@ async function main() {
     return errors.length === 0
   })
   if (!opts.quick) {
-    for (const j of webAlignJobs(touched, job, bun, HARNESS)) p.add(j)
+    addWebWalks({ touched, job, bun, harness: HARNESS, site: join(tmpdir(), "web-site"), add: p.add })
     if (touched.some((f) => /\.(tsx?|jsx?|mjs)$/.test(f))) {
       p.add(
         job("file-size-cap", [

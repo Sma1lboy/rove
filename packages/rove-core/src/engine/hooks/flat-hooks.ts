@@ -1,6 +1,6 @@
-import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
-import { quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { roveHookInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
+import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import {
   type HookEventSpec,
   type HookSettingsParse,

@@ -31,6 +31,7 @@ export function useEngineExit(io: {
   if (!view) return undefined
   return {
     code: view.code,
+    signal: view.signal,
     onRetry: () => {
       if (getDefaultLiveEngines().resolve(key)) {
         redraw((n) => n + 1)

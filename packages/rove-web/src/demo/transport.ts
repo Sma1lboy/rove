@@ -1,12 +1,18 @@
+import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
+import type { SessionTask } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
 import bots from "./bots-fixture.json"
 import { demoImageReply } from "./demo-images.ts"
+import { demoMediaReply } from "./demo-media.ts"
+import { demoDocs } from "./docs.ts"
+import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./files.ts"
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
-import { demoUsageStats } from "./usage-stats.ts"
+import { demoSpaces, spaceNews } from "./spaces.ts"
+import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
 import { demoWidgets } from "./widgets.ts"
 
@@ -30,6 +36,23 @@ const botTurns = [
 const unreadDemo = query.has("unread") && query.has("bots")
 const longDemo = query.has("long") && query.has("bots")
 const lag = Number(query.get("lag")) || 0
+if (query.has("children"))
+  also(
+    "tasks.subscribe",
+    "tasks",
+    ["Invoice list query", "Cursor encoding", "Page size limit", "API docs", "Client SDK", "Load test"].map(
+      (title, i): Json => ({
+        id: `T-WORK-${i + 1}`,
+        kind: "task",
+        status: i < 2 ? "in_progress" : "done",
+        repo: "/work/payments-api",
+        label: title,
+        title,
+        parentTaskId: "T-WORK",
+        branch: `feat/pagination-${i + 1}`,
+      }),
+    ),
+  )
 if (query.has("bots")) {
   const extra = bots as unknown as { tasks: Json[]; gates: Json[]; routines: Json[]; tabs: Obj; ops: Obj }
   also("tasks.subscribe", "tasks", [
@@ -149,6 +172,20 @@ function resolve(value: Json, now: number): Json {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v, now)]))
 }
 
+function firstOpened(): number {
+  const key = "rove.demo.openedAt"
+  const now = Date.now()
+  try {
+    const kept = Number(sessionStorage.getItem(key))
+    if (kept) return kept
+    sessionStorage.setItem(key, String(now))
+  } catch {}
+  return now
+}
+const openedAt = firstOpened()
+
+const placed = new Set<string>()
+
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (
     op.startsWith("bots.group") ||
@@ -160,10 +197,22 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     return demoGroups(op, args) as unknown as Json
   if (query.has("archive") && ["builtinMods.list", "repos.list", "issue.repos", "issue.list"].includes(op))
     return demoKanban(op, args) as unknown as Json
+  if (op.startsWith("doc.")) return demoDocs(op, args, now) as unknown as Json
+  if (op.startsWith("space.") && !placed.has(op)) return demoSpaces(op, args) as Json
   if (op.startsWith("widgets.")) return demoWidgets(op, args) as unknown as Json
   const image = demoImageReply(op, args)
   if (image) return image
+  const file = placed.has(op) ? null : demoFile(op, args)
+  if (file) return file as unknown as Json
+  const media = placed.has(op) ? null : demoMediaReply(op, args)
+  if (media) return media
   if (op === "usage.stats") return demoUsageStats(now) as unknown as Json
+  if (op === "usage.receipt") return demoReceipt(now) as unknown as Json
+  if (op === "usage.outcomes") return demoOutcomes(now) as unknown as Json
+  if (op === "usage.sessions") {
+    const { tasks, archived } = ops["tasks.subscribe"] as unknown as Record<string, SessionTask[] | undefined>
+    return demoUsageSessions(now, [...(tasks ?? []), ...(archived ?? [])]) as unknown as Json
+  }
   if (op === "tab.send" && /^\/clear\b/i.test(String(args.prompt ?? "").trim())) return { delivered: true }
   if (op === "tasks.tabs" && Array.isArray(args.taskIds)) {
     const tabsByTask: Obj = {}
@@ -177,6 +226,16 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "prefs.set" && isObj(ops["prefs.get"]) && isObj(ops["prefs.get"].prefs) && typeof args.key === "string") {
     ops["prefs.get"].prefs[args.key] = args.value ?? null
     return { prefs: ops["prefs.get"].prefs }
+  }
+  if (op === "files.text" || op === "files.save") return demoTextFile(op, args) as unknown as Json
+  if (op === "files.browse") return demoBrowse(args) as unknown as Json
+  if (op === "files.search") return demoSearch(args).end as unknown as Json
+  if (op === "files.find") {
+    const listed = answer("files.list", { taskId: args.taskId ?? null }, now)
+    return demoFind(
+      args,
+      isObj(listed) && Array.isArray(listed.files) ? (listed.files as string[]) : [],
+    ) as unknown as Json
   }
   const files = ops["bots.files"]
   if (op === "bots.fileSave" && isObj(files) && typeof args.taskId === "string") {
@@ -227,10 +286,18 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (op === "routine.runs" && args.id === "r-b3" && ops["bots.routines"]) entry = { runs: bots.weeklyRuns }
   if (op === "routine.runs" && isObj(entry) && Array.isArray(entry.runs))
     entry = { runs: entry.runs.filter((run) => isObj(run) && run.automationId === args.id) }
+  if (op === "routine.preview")
+    entry = {
+      runs: nextCronRuns(String(args.schedule), now, 3).map((at) => new Date(at).toISOString()),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      computer: "MacBook Pro",
+    }
   if (isObj(entry) && entry.$by !== undefined) {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
     entry = entry[fields.map((f) => String(args[String(f)] ?? "")).join(":")] ?? entry["*"] ?? {}
   }
+  if (op === "tasks.subscribe" && isObj(entry) && entry.attention)
+    entry = { ...entry, attention: resolve(entry.attention, openedAt) }
   return resolve(entry, now)
 }
 
@@ -345,8 +412,10 @@ class DemoSocket {
       pose: demoPose,
       put: (op: string, value: Json) => {
         ops[op] = value
+        placed.add(op)
       },
       push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
+      drop: () => this.onclose?.(new Event("close")),
       say: (role: string, text: string) => this.said(role, text),
       quiet: (part: "start" | "end") => {
         const data = longChatAdd(() => (part === "start" ? quietStart(0) : quietEnd()))
@@ -394,14 +463,23 @@ class DemoSocket {
         try {
           result = answer(op, args)
         } catch (err) {
-          const refused = { code: "DEMO_FAILED", message: err instanceof Error ? err.message : String(err) }
+          const code = (err as { code?: string }).code ?? "DEMO_FAILED"
+          const refused = { code, message: err instanceof Error ? err.message : String(err) }
           this.onmessage?.({ data: JSON.stringify({ id, ok: false, error: refused }) })
           return
         }
+        if (op === "files.search")
+          this.onmessage?.({
+            data: JSON.stringify({
+              event: "op.progress",
+              data: { id, line: JSON.stringify(demoSearch(args ?? {}).files) },
+            }),
+          })
         this.onmessage?.({ data: JSON.stringify({ id, ok: true, result }) })
         if (op === "tab.send" && /^\/clear\b/i.test(String(args?.prompt ?? "").trim())) this.cleared(args)
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
+        for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
         if (op === "gate.answer")
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },

@@ -3,7 +3,7 @@ import {
   isForeignDaemonHome,
   isProtocolCompatible,
   normalizeChannelFilter,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { describe, expect, it } from "vitest"
 
 describe("isProtocolCompatible", () => {

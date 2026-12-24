@@ -1,6 +1,6 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, it } from "vitest"
 
@@ -9,7 +9,11 @@ const task = (id: string, extra: Partial<Task> = {}) => ({ id, title: id, repo: 
 function fakeLocal() {
   const tasks = createStateCell<Task[]>([task("local-1")])
   const machines = createStateCell<unknown>(null)
-  const orch = { tasksSignal: () => tasks, rawChannelSignal: () => machines } as unknown as RemoteOrchestrator
+  const orch = {
+    tasksSignal: () => tasks,
+    rawChannelSignal: () => machines,
+    sendFarTasksWith: () => {},
+  } as unknown as RemoteOrchestrator
   return { orch, tasks, machines }
 }
 
@@ -63,8 +67,10 @@ describe("MachineFeed", () => {
     expect(feed.tasksSignal().get()[1]?.origin?.stale).toBe(true)
     machines.set(online)
     expect(activity()).toBeDefined()
+    machines.set({ ...online, live: { ...online.live, asks: { box: { attention: [], gates: [] } } } })
     machines.set(null)
     expect(activity()).toBeUndefined()
+    expect(feed.liveSignal().get().asks.has("box")).toBe(true)
     expect(feed.tasksSignal().get()[1]).toBe(remote)
   })
 

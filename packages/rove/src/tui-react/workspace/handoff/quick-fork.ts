@@ -1,18 +1,19 @@
 import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/attachments.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/node/attachments.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { FORK_UNSUPPORTED_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import type { SpawnChildInput } from "@sma1lboy/rove-core/orchestrator/spawn-child.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
-import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_BASE_REF, getCurrentBranch } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import { useEffect, useState } from "react"
+import { sentDraft } from "../../../state/drafts"
 import type { QuickTaskComposerOptions, QuickTaskResult } from "../../component/quick-task-composer"
 import { useLatest } from "../../lib/use-latest"
 import { useSessionAction } from "../actions/use-session-action"
@@ -26,6 +27,7 @@ export function quickForkComposerOptions(
   branchFrom: string = repo,
 ): QuickTaskComposerOptions {
   return {
+    draftKey: `quick-task/${repo}`,
     repoLabel: repoBasename(repo),
     engines,
     defaultVendor,
@@ -43,7 +45,6 @@ export function quickForkDefaultVendor(detected: readonly VendorId[]): VendorId 
 interface EngineFields {
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly title?: string
   readonly extraRepos?: readonly string[]
   readonly forkFrom?: string
@@ -81,7 +82,6 @@ async function createQuickForkTask(
     vendor,
     ...(fields.modelEffort ? { modelEffort: fields.modelEffort } : {}),
     ...(fields.model ? { model: fields.model } : {}),
-    ...(fields.tier ? { tier: fields.tier } : {}),
     ...(fields.title ? { title: fields.title } : {}),
     ...(fields.extraRepos?.length ? { extraRepos: fields.extraRepos.map((repo) => ({ repo })) } : {}),
   }
@@ -122,6 +122,8 @@ export async function runQuickFork(
     return undefined
   }
 }
+
+export const runAgainDraftKey = (taskId: string): string => `run-again/${taskId}`
 
 export function runAgainBase(task: Task) {
   return task.baseRef ?? getCurrentBranch(task.worktreePath || task.repo) ?? DEFAULT_BASE_REF
@@ -228,6 +230,7 @@ export function useQuickFork(
     )
     if (result.attempts > 1) {
       const outcome = await runQuickForkRound(orch, repo, { ...result, prompt, attempts: result.attempts })
+      if (outcome.created.length > 0) result.sent?.()
       if (outcome.failures.length > 0) {
         hooks.notifyError(
           `${hooks.t("quickTask.roundPartial", {
@@ -258,11 +261,14 @@ export function useQuickFork(
         },
       },
     )
-    if (taskId) await orch.setPrompt(taskId, prompt).catch(() => undefined)
+    if (!taskId) return
+    result.sent?.()
+    await orch.setPrompt(taskId, prompt).catch(() => undefined)
   }
 
   async function onRunAgain(task: Task): Promise<void> {
-    await runAgainTask(orch, task, {
+    const sent = sentDraft(runAgainDraftKey(task.id))
+    const started = await runAgainTask(orch, task, {
       ...hooks,
       signal: begin(),
       selectTask(taskId) {
@@ -270,6 +276,7 @@ export function useQuickFork(
         hooks.selectTask(taskId)
       },
     })
+    if (started) sent()
   }
 
   function initialPromptFor(taskId: string | undefined): string | undefined {

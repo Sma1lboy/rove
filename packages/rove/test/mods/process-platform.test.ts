@@ -1,7 +1,7 @@
 import { ChildProcess } from "node:child_process"
 import { PassThrough } from "node:stream"
-import { runModHook } from "@sma1lboy/rove-daemon/mods/hook-run"
-import { ModHost } from "@sma1lboy/rove-daemon/mods/mod-host"
+import { runModHook } from "@sma1lboy/rove-daemon/mods/hook-run.ts"
+import { ModHost } from "@sma1lboy/rove-daemon/mods/mod-host.ts"
 import { type MockInstance, afterEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ spawn: vi.fn(), execFile: vi.fn() }))
@@ -14,7 +14,7 @@ vi.mock("node:fs", async (original) => ({
   mkdirSync: vi.fn(),
   appendFileSync: vi.fn(),
 }))
-vi.mock("@sma1lboy/rove-daemon/daemon/log-rotate", () => ({ rotateLogIfNeeded: vi.fn() }))
+vi.mock("@sma1lboy/rove-daemon/daemon/infra/log-rotate.ts", () => ({ rotateLogIfNeeded: vi.fn() }))
 
 const pid = 123456
 function childProcess() {

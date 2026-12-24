@@ -1,23 +1,23 @@
-import { installedEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { ENGINE_PROTOCOLS, engineProtocolKey } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineSpec } from "@sma1lboy/rove-core/engine/engine-spec.ts"
+import { ENGINE_PROTOCOLS, engineProtocolKey } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineSpec } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { installedEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import {
+  ENGINE_PROFILES_STATE_KEY,
+  isValidProfileName,
+  listProfilesForVendor,
+  parseEngineProfiles,
+} from "@sma1lboy/rove-core/engine/routing/profiles.ts"
 import {
   defaultEngineCommand,
   engineCommandKey,
   engineNameKey,
   engineRenamedFrom,
   humanizeSlug,
-} from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import {
-  ENGINE_PROFILES_STATE_KEY,
-  isValidProfileName,
-  listProfilesForVendor,
-  parseEngineProfiles,
-} from "@sma1lboy/rove-core/engine/profiles.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
-import { inEngineOrder } from "@sma1lboy/rove-core/state/repos.ts"
-import { getGlobalDefaultVendor, setGlobalDefaultVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+} from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
+import { getGlobalDefaultVendor, setGlobalDefaultVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { ALL_VENDORS, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useEffect, useState } from "react"

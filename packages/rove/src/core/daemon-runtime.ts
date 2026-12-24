@@ -1,28 +1,34 @@
-import { parsePorcelain } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
+import { hostname } from "node:os"
 import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
-import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { MAGPIE_ENGINE, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/magpie.ts"
+import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { MAGPIE_ENGINE, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/core/magpie.ts"
 import {
   protocolUpgradeFromLiveSession,
   protocolWriteBackFromLiveSession,
-} from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
-import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/quota-pool.ts"
-import { protocolEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/core/protocol-sniff.ts"
+import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import {
   engineEntry,
   engineTitleTurnHint,
   programStatusTurnOver,
   vendorsWithQuotaProbe,
-} from "@sma1lboy/rove-core/engine/registry.ts"
-import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/turn-detector.ts"
+} from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { toolCallEnd, toolCallsNaming } from "@sma1lboy/rove-core/engine/history/tool-calls.ts"
+import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
+import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
+import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { collectQuotaUsage, quotaEnabled } from "@sma1lboy/rove-core/engine/routing/quota-pool.ts"
+import { classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
+import { commandsRunning } from "@sma1lboy/rove-core/engine/session/background-running.ts"
+import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { hostedScreen } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
+import { engineDisplayName, roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { knownFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { buildCIPromptForWorktree } from "@sma1lboy/rove-core/github/ci-prompt.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { spawnCapture } from "@sma1lboy/rove-core/lib/poll-scheduling.ts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { spawnCapture } from "@sma1lboy/rove-core/lib/node/process/poll-scheduling.ts"
 import {
   GH_PR_VIEW_FIELDS,
   classifyGhFailure,
@@ -32,29 +38,31 @@ import {
 } from "@sma1lboy/rove-core/monitor/pr-status.ts"
 import { type Orchestrator, PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { startWorktreePoolSweep } from "@sma1lboy/rove-core/orchestrator/worktree/pool.ts"
-import { SpotlightManager } from "@sma1lboy/rove-core/orchestrator/worktree/spotlight.ts"
-import { patchMcpConfig, readRawMcpConfig } from "@sma1lboy/rove-core/state/mcp.ts"
-import { readRawProviderGatewayConfig } from "@sma1lboy/rove-core/state/provider-gateway.ts"
+import { patchMcpConfig, readRawMcpConfig } from "@sma1lboy/rove-core/state/integrations/mcp.ts"
+import { readRawProviderGatewayConfig } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
+import { preferredReleaseChannel, updateDelayHours } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import {
   getCustomEngineIds,
   getPersistedString,
   getSavedRepos,
   setPersistedString,
-} from "@sma1lboy/rove-core/state/repos.ts"
+} from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { stateFileTabsPersistence } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
-import { preferredReleaseChannel, updateDelayHours } from "@sma1lboy/rove-core/state/update-channel.ts"
-import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, isTaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { turnsUsd } from "@sma1lboy/rove-core/usage-stats/prices.ts"
 import { CURRENT_VERSION, checkLatestVersion } from "@sma1lboy/rove-core/version.ts"
-import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
-import { gitBinary } from "@sma1lboy/rove-daemon/daemon/git-binary"
-import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
-import { parseAheadBehind } from "@sma1lboy/rove-daemon/daemon/worktree-changes-collector"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
+import { defaultPtyHostSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
+import { gitBinary } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
+import { parseAheadBehind, runGitStatus } from "@sma1lboy/rove-daemon/daemon/worktree/worktree-changes-collector.ts"
+import { TextFileError } from "@sma1lboy/rove-daemon/text-file.ts"
 import { descendantSnapshot } from "../engine/proc-descendants.ts"
 import { latestTranscriptMtime } from "../monitor/activity.ts"
 import { deriveTitleFromSession, deriveTitleFromSessionId } from "../monitor/auto-title.ts"
@@ -71,6 +79,7 @@ import {
   startTaskSessionWithPromptAdapter,
   stopTaskEngineTabAdapter,
   tearDownTaskSessionAdapter,
+  wantsDocNoteAdapter,
 } from "./daemon-session-adapter.ts"
 import {
   listUnreadableWorktreesAdapter,
@@ -87,14 +96,15 @@ function resolveProtocolUpgradeAndLearnPreset(
   return protocolUpgradeFromLiveSession(task, evidence)
 }
 
+function asInboundDenied(err: { readonly message: string; readonly data?: { readonly hint?: unknown } }): never {
+  throw new TextFileError("INBOUND_DENIED", `${err.message} (${err.data?.hint})`)
+}
+
 export const daemonRuntime: DaemonRuntimeAdapter = {
   currentVersion: CURRENT_VERSION,
   tabsPersistence: stateFileTabsPersistence,
   startAttachmentSweep,
   startWorktreePoolSweep,
-  createSpotlightController(opts) {
-    return new SpotlightManager(opts)
-  },
   startMachineHub(bus) {
     let stop: (() => void) | null = null
     let stopped = false
@@ -110,7 +120,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   async deliverToBot(socketPath, binding, prompt, source) {
     const [{ RoveDaemonClient }, { BOT_TAB }, { ensureBotSession }, { recordInbound }, { createRoveOps }] =
       await Promise.all([
-        import("@sma1lboy/rove-daemon/client"),
+        import("@sma1lboy/rove-daemon/client/index.ts"),
         import("@sma1lboy/rove-core/connectors/bot-entry.ts"),
         import("@sma1lboy/rove-core/bots/session.ts"),
         import("@sma1lboy/rove-core/connectors/inbound-log.ts"),
@@ -126,7 +136,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       if (bot.paused) throw unavailable("paused")
       const { tasks } = await client.request<{
         tasks: { id: string; archived?: boolean; deletion?: { phase?: string } }[]
-      }>("task.list")
+      }>("task.list", { fields: ["id", "archived", "deletion"] })
       const task = tasks.find((row) => row.id === bot.taskId)
       if (!task || task.archived || task.deletion?.phase === "queued" || task.deletion?.phase === "running")
         throw unavailable("its session is gone or being deleted")
@@ -150,15 +160,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   },
   async invokeApi(verb, params, socketPath, route) {
     const [{ executeVerb, errorEnvelope }, { daemonCaller }, { RoveDaemonClient }] = await Promise.all([
-      import("@sma1lboy/rove-api/cli/api/invoke.ts"),
-      import("@sma1lboy/rove-api/cli/api/types.ts"),
-      import("@sma1lboy/rove-daemon/client"),
+      import("@sma1lboy/rove-api/cli/api/runtime/invoke.ts"),
+      import("@sma1lboy/rove-api/cli/api/verbs/types.ts"),
+      import("@sma1lboy/rove-daemon/client/index.ts"),
     ])
+    let insideWorktree: string | undefined
     if (route?.forwarded) {
-      const { inboundRefusal } = await import("../cli/api/inbound.ts")
+      const { deniedClasses, inboundRefusal } = await import("../cli/api/inbound.ts")
       const denied = inboundRefusal(verb)
       if (denied) {
-        const { ApiError } = await import("@sma1lboy/rove-api/cli/api/types.ts")
+        const { ApiError } = await import("@sma1lboy/rove-api/cli/api/verbs/types.ts")
         return errorEnvelope(
           new ApiError(
             `this machine refuses "${denied}" verbs from other machines (${verb} from ${route.from ?? "a hub"})`,
@@ -167,24 +178,37 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
           ),
         )
       }
+      if (deniedClasses().includes("terminals")) insideWorktree = `inbound:${hostname()}`
     }
     const client = new RoveDaemonClient(socketPath)
     try {
       await client.connect()
-      const { invokeRouted } = await import("@sma1lboy/rove-core/machines/forward.ts")
+      const [{ invokeRouted }, { holdsTask }] = await Promise.all([
+        import("@sma1lboy/rove-core/machines/forward.ts"),
+        import("@sma1lboy/rove-core/machines/ask-machine.ts"),
+      ])
       return await invokeRouted({
         verb,
         params,
         machine: route?.machine,
         forwarded: route?.forwarded,
-        isLocalTask: (id) =>
-          client.request("task.get", { taskId: id }).then(
-            () => true,
-            () => false,
-          ),
+        isLocalTask: holdsTask(client),
         runHere: async (p) => {
           const run = () =>
-            executeVerb(verb, { params: p }, { client, caller: daemonCaller(route?.forwarded === true, route?.from) })
+            executeVerb(
+              verb,
+              { params: p },
+              {
+                client,
+                caller: {
+                  ...daemonCaller(route?.forwarded === true, route?.from),
+                  ...(insideWorktree ? { insideWorktree } : {}),
+                },
+                once: route?.once,
+                signal: route?.signal,
+                progress: route?.progress,
+              },
+            )
           if (!route?.cursorImages) return run()
           const { withCursorImages } = await import("@sma1lboy/rove-core/engine/session/session-launch.ts")
           return withCursorImages(run)
@@ -195,6 +219,18 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     } finally {
       client.close()
     }
+  },
+  async refuseFileOutside(worktree, path) {
+    const { deniedClasses } = await import("../cli/api/inbound.ts")
+    if (!deniedClasses().includes("terminals")) return
+    const { refusePathOutside } = await import("@sma1lboy/rove-api/cli/api/runtime/file-limit.ts")
+    await refusePathOutside(worktree, path, `inbound:${hostname()}`).catch(asInboundDenied)
+  },
+  async refuseUnknownProject(tasks, path, use) {
+    const { deniedClasses } = await import("../cli/api/inbound.ts")
+    if (!deniedClasses().includes("terminals")) return
+    const { refuseUnknownProject } = await import("@sma1lboy/rove-api/cli/api/runtime/project-limit.ts")
+    await refuseUnknownProject(`inbound:${hostname()}`, tasks, path, use).catch(asInboundDenied)
   },
   async openSandbox(onProgress) {
     const { createSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
@@ -220,12 +256,23 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
         ? t("automations.switchStartup", { name, engine })
         : t("automations.switchRecovered", { name, engine }),
   routinePausedTitle: (name, count) => t("automations.pausedAfterFailures", { name, count }),
+  spacePressText: ({ name, space, job }) => ({
+    question:
+      name === null
+        ? t("gates.spacePressUnnamed", { space, job })
+        : t("gates.spacePress", { name: JSON.stringify(name), space, job }),
+    run: t("gates.spaceRun"),
+    decline: t("gates.spaceDecline"),
+    prompt: t("gates.spacePrompt"),
+    promptHidden: t("gates.spacePromptHidden"),
+  }),
   preferredDirectoryVendor: resolvePreferredVendor,
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,
   isTaskStatus,
   isEngineActivityKind,
   affectsActivityState,
+  hookReport,
   async foregroundEngines(pids) {
     const rows = parsePsSnapshot(await descendantSnapshot([...pids]))
     const out = new Map<number, { vendor: VendorId; pid: number } | null>()
@@ -235,17 +282,40 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     }
     return out
   },
-  titleTurnHint: (vendor, title) => engineTitleTurnHint(sessionProtocol(vendor), title),
+  titleTurnHint: (vendor, title, statusLost) => engineTitleTurnHint(sessionProtocol(vendor), title, statusLost),
   programStatusTurnOver,
   requiresTaskSession: (vendor) => !!protocolEntry(vendor).history.matchSession,
   matchLaunchedSession(task, vendor) {
     if (!task.worktreePath || !task.prompt || sessionProtocol(vendor) !== "antigravity") return
     return protocolEntry(vendor).history.matchSession?.(task.worktreePath, task)
   },
+  commandsRunning,
+  readTurnFailure: (vendor, session) => protocolEntry(vendor).readTurnFailure?.(session),
+  signInCommand(vendor, note) {
+    const failure = knownFailure(sessionProtocol(vendor), note)
+    return failure?.cause === "signIn" ? (failure.fix ?? null) : null
+  },
+  async screenAsks(vendor, key, homeDir, announced) {
+    const { screenManifest, promptScreen } = protocolEntry(vendor)
+    const manifest = screenManifest ?? (announced ? promptScreen : undefined)
+    if (!manifest) return null
+    const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
+    try {
+      await client.connect()
+      const screen = await hostedScreen(client, key)
+      return screen === null ? null : classifyScreen(manifest, screen) === "blocked"
+    } catch {
+      return null
+    } finally {
+      client.close()
+    }
+  },
   canResumeEngine: (vendor) => engineResumeArgv([vendor ?? "engine"], vendor, "probe") !== null,
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
   readEngineTurns: async (vendor, transcriptPath) => (await protocolEntry(vendor).readTurns?.(transcriptPath)) ?? [],
+  toolCallEnd,
+  toolCallsNaming,
   turnsUsd,
   checkLatestVersion: () => {
     const state = loadStateFile()
@@ -257,13 +327,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   conversationTitle: (tab, vendor, rawTitle) => conversationTitle(tab as unknown as TerminalTab, vendor, rawTitle),
   createEngineTurnDetector: (vendor) => createEngineTurnDetector(sessionProtocol(vendor)),
   async runWorktreeStatus(worktreePath, signal, baseRef) {
-    const result = await spawnCapture(gitBinary(), ["status", "--porcelain=v1"], {
-      cwd: worktreePath,
-      env: readOnlyGitProcessEnv(),
-      signal,
-    })
-    if (result.status !== 0) throw new Error("git status failed")
-    const counts = parsePorcelain(result.stdout)
+    const counts = await runGitStatus(worktreePath, signal)
     const base = await resolveBaseRefCached(worktreePath, baseRef, signal)
     if (!base) return counts
     const drift = await driftCached(worktreePath, base, async () => {
@@ -309,6 +373,8 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       ...(snapshot.context_window_tokens === undefined ? {} : { contextWindowTokens: snapshot.context_window_tokens }),
       ...(snapshot.context_tokens_approximate ? { approximate: true } : {}),
       ...(snapshot.context_parts ? { parts: snapshot.context_parts } : {}),
+      ...(snapshot.context_parts_estimated ? { partsEstimated: true } : {}),
+      ...(snapshot.context_costs?.length ? { costs: snapshot.context_costs } : {}),
     }
   },
   probeEngineContext: async (vendor, sessionId, taskId) => {
@@ -326,6 +392,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   deliverPromptToLiveEngine: deliverPromptToLiveEngineAdapter,
   deliverPromptToLiveEngineDetailed: deliverPromptToLiveEngineDetailedAdapter,
   deliverPromptToLiveEngineTabDetailed: deliverPromptToLiveEngineTabDetailedAdapter,
+  wantsDocNote: wantsDocNoteAdapter,
   getPersistedString,
   buildCIPrompt: (worktree, state) => buildCIPromptForWorktree(worktree, state as never),
   setPersistedString,

@@ -1,6 +1,6 @@
-import { ISSUE_STATUSES, type RepoIssues } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import { ISSUE_STATUSES, type RepoIssues } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { daemonOf, simpleRpc } from "../handlers/handler-helpers.ts"
-import { issueUpdate } from "../handlers/handlers-tasks.ts"
+import { issueUpdate } from "../handlers/task/handlers-tasks.ts"
 import { csvOf } from "../review/list-filter.ts"
 import { F } from "./flags.ts"
 import type { VerbContext, VerbSpec } from "./types.ts"

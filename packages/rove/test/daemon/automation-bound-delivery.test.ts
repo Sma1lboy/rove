@@ -1,14 +1,14 @@
 import { existsSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { dispatchAutomation } from "@sma1lboy/rove-daemon/daemon/automation-dispatch"
+import { dispatchAutomation } from "@sma1lboy/rove-daemon/daemon/automations/automation-dispatch.ts"
 import {
   runAutomationOnce,
   startAutomationRunner,
   sweepAutomations,
-} from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations-store"
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import { AutomationsStore } from "@sma1lboy/rove-daemon/daemon/automations/automations-store.ts"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { describe, expect, it, vi } from "vitest"
 import { NOW, REPO, automation, fakeDeps } from "./automation-runner-fixtures.ts"
 
@@ -138,6 +138,69 @@ describe("existing-tab routine delivery", () => {
     }
     expect(f.deliverTab).not.toHaveBeenCalled()
     expect(f.store.runsFor(f.routine.id)[0]?.status).toBe("skipped_cancelled")
+  })
+
+  it("a daemon stop ends a precheck at once, and the scheduled run starts again on the next daemon", async () => {
+    const f = await fixture()
+    const entered = join(f.dir, "entered")
+    await f.store.update(f.routine.id, {
+      precheck: { command: `[ -f '${entered}' ] || { touch '${entered}'; sleep 60; }`, timeoutSeconds: 120 },
+    })
+    const stop = new AbortController()
+    const sweep = sweepAutomations({ ...f.deps, stopping: stop.signal })
+    await vi.waitFor(() => expect(existsSync(entered)).toBe(true), { timeout: 15_000, interval: 50 })
+    stop.abort()
+    await sweep
+    expect(f.deliverTab).not.toHaveBeenCalled()
+    expect(f.store.runsFor(f.routine.id)).toMatchObject([
+      { status: "skipped_cancelled", error: expect.stringMatching(/cut off.*starts again/) },
+    ])
+
+    const restarted = new AutomationsStore(f.path, () => NOW)
+    await restarted.init()
+    await sweepAutomations({ ...f.deps, store: restarted })
+    expect(f.deliverTab).toHaveBeenCalledTimes(1)
+    await sweepAutomations({ ...f.deps, store: restarted })
+    expect(f.deliverTab).toHaveBeenCalledTimes(1)
+  })
+
+  it("a daemon stop records a half-run script as failed, not as a skip", async () => {
+    const f = await fixture()
+    const entered = join(f.dir, "entered")
+    const routine = await f.store.update(f.routine.id, {
+      script: { command: `touch '${entered}'; sleep 60`, timeoutSeconds: 120 },
+    })
+    const stop = new AbortController()
+    const run = runAutomationOnce({ ...f.deps, stopping: stop.signal }, routine!, {
+      trigger: "manual",
+      scheduledFor: NOW,
+    })
+    await vi.waitFor(() => expect(existsSync(entered)).toBe(true), { timeout: 15_000, interval: 50 })
+    stop.abort()
+    expect(await run).toBe("script_failed")
+    expect(f.store.runsFor(f.routine.id)[0]?.error).toContain("cut off")
+  })
+
+  it("a delivery still hanging when the daemon exits is recorded once, as failed", async () => {
+    const f = await fixture()
+    const { promise: entered, resolve: onEntered } = Promise.withResolvers<void>()
+    const { promise: delivery, resolve: deliver } = Promise.withResolvers<void>()
+    const runtime = {
+      ...f.deps.runtime,
+      deliverPromptToLiveEngineTabDetailed: async (target: { tabId: string }) => {
+        onEntered()
+        await delivery
+        return { outcome: "delivered" as const, tabId: target.tabId }
+      },
+    }
+    const run = runAutomationOnce({ ...f.deps, runtime }, f.routine, { trigger: "manual", scheduledFor: NOW })
+    await entered
+    await f.store.cutOffOpenRuns()
+    deliver()
+    await run
+    expect(f.store.runsFor(f.routine.id)).toMatchObject([
+      { status: "dispatch_failed", error: expect.stringContaining("cut off") },
+    ])
   })
 
   it("a claimed occurrence is not replayed if the process dies before delivering", async () => {

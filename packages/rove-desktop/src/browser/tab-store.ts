@@ -1,5 +1,5 @@
-import type { BrowserTabInfo } from "../browser-protocol"
-import { type ManagedTab, tabInfoOf } from "../browser-tab"
+import type { BrowserTabInfo } from "./browser-protocol"
+import { type ManagedTab, tabInfoOf } from "./browser-tab"
 import { normalizeComparableUrl } from "./action-helpers"
 
 export class BrowserTabStore {

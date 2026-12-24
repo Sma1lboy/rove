@@ -1,10 +1,14 @@
-import { engineForkArgv, engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import {
+  engineForkArgv,
+  engineResumeArgv,
+  withPinnedSessionId,
+} from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/core/trust-worktree.ts"
 import {
   type EngineSessionLaunchTask,
   type EngineSessionProtocolGates,
   buildEngineSessionLaunch,
-} from "@sma1lboy/rove-core/engine/session-launch.ts"
-import { trustEngineWorktree } from "@sma1lboy/rove-core/engine/trust-worktree.ts"
+} from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { TabSpawn } from "./terminal-tab-spawn"
@@ -67,7 +71,9 @@ export function engineTabSpawnFor(
   })
   return {
     command: launch.command,
-    ...(launch.firstMessage ? { firstMessage: launch.firstMessage, engineBin: base[0] } : {}),
+    ...(launch.firstMessage
+      ? { firstMessage: launch.firstMessage, engineBin: base[0], engineVendor: tab.vendor ?? opts.task.vendor }
+      : {}),
   }
 }
 

@@ -1,4 +1,4 @@
-import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 
 import { mkdir, open, rename, unlink } from "node:fs/promises"
 import { homedir } from "node:os"
@@ -10,11 +10,11 @@ import {
   recoverIndexFromDisk,
 } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-core/product.ts"
-import { isHomeDir } from "@sma1lboy/rove-core/state/project-eligibility.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
+import { isHomeDir } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
 import type { Task, TaskId, TaskIndex } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { ulid } from "./ulid.ts"
 
 export interface TaskIndexStoreOptions {
@@ -39,7 +39,8 @@ export class TaskIndexStore {
   private readonly path: string
   private readonly legacyPath: string
   private readonly lockPath: string
-  private cache: { version: typeof CURRENT_VERSION; tasks: Task[] } = { version: CURRENT_VERSION, tasks: [] }
+  private cache: { version: typeof CURRENT_VERSION; tasks: readonly Task[] } = { version: CURRENT_VERSION, tasks: [] }
+  private indexed: { readonly tasks: readonly Task[]; readonly at: ReadonlyMap<string, number> } | undefined
   private loaded = false
   private listeners = new Set<TaskIndexListener>()
   private saveChain: Promise<void> = Promise.resolve()
@@ -115,13 +116,14 @@ export class TaskIndexStore {
   private async doSave(): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true })
 
-    const dirty = new Set(this.dirtyIds)
-    const removed = new Map(this.removedIds)
-
     const lockToken = await acquireWithRetry(this.lockPath)
     let cacheChanged = false
     try {
       const disk = await readDiskIndex(this.path, this.legacyPath)
+      const dirty = new Set(this.dirtyIds)
+      const removed = new Map(this.removedIds)
+      this.dirtyIds.clear()
+      this.removedIds.clear()
       const merged = mergeTasksWithDisk(this.cache.tasks, disk.tasks, dirty, removed, disk.removed)
       const payload: TaskIndex = {
         version: CURRENT_VERSION,
@@ -142,28 +144,16 @@ export class TaskIndexStore {
         await rename(tmpPath, this.path)
       } catch (err) {
         await unlink(tmpPath).catch(() => {})
+        for (const id of dirty) this.dirtyIds.add(id)
+        for (const [id, at] of removed) this.removedIds.set(id, at)
         throw err
       }
 
-      for (const id of dirty) this.dirtyIds.delete(id)
-      for (const id of removed.keys()) this.removedIds.delete(id)
-
-      const present = new Set(this.cache.tasks.map((t) => t.id))
-      for (const task of merged.tasks) {
-        if (present.has(task.id)) continue
-        this.cache.tasks.push(task)
-        cacheChanged = true
-      }
-
+      const added = merged.tasks.filter((task) => this.indexOf(task.id) < 0)
       const tombstoned = new Set(merged.removed.map((t) => t.id))
-      if (tombstoned.size > 0) {
-        for (let i = this.cache.tasks.length - 1; i >= 0; i--) {
-          const entry = this.cache.tasks[i]
-          if (!entry || !tombstoned.has(entry.id)) continue
-          this.cache.tasks.splice(i, 1)
-          cacheChanged = true
-        }
-      }
+      const kept = this.cache.tasks.filter((task) => !tombstoned.has(task.id))
+      cacheChanged = added.length > 0 || kept.length < this.cache.tasks.length
+      if (cacheChanged) this.cache.tasks = [...kept, ...added]
     } finally {
       await release(this.lockPath, lockToken).catch((err) => {
         console.error("[rove TaskIndexStore] index lock release failed:", err)
@@ -174,7 +164,17 @@ export class TaskIndexStore {
 
   get(id: TaskId | string): Task | undefined {
     this.assertLoaded()
-    return this.cache.tasks.find((t) => t.id === id)
+    return this.cache.tasks[this.indexOf(id)]
+  }
+
+  private indexOf(id: string): number {
+    const { tasks } = this.cache
+    if (this.indexed?.tasks !== tasks) {
+      const at = new Map<string, number>()
+      for (const [i, task] of tasks.entries()) if (!at.has(task.id)) at.set(task.id, i)
+      this.indexed = { tasks, at }
+    }
+    return this.indexed.at.get(id) ?? -1
   }
 
   list(): Task[] {
@@ -192,12 +192,11 @@ export class TaskIndexStore {
       createdAt: now,
       updatedAt: now,
     })
-    this.cache.tasks.push(task)
+    this.cache.tasks = [...this.cache.tasks, task]
     this.dirtyIds.add(task.id)
     await this.saveOrRollback(task.id, () => {
-      const at = this.cache.tasks.indexOf(task)
-      if (at < 0) return false
-      this.cache.tasks.splice(at, 1)
+      if (!this.cache.tasks.includes(task)) return false
+      this.cache.tasks = this.cache.tasks.filter((t) => t !== task)
       return true
     })
     this.notifyListeners()
@@ -206,8 +205,7 @@ export class TaskIndexStore {
 
   async update(id: TaskId | string, patch: Partial<Task>): Promise<Task> {
     this.assertLoaded()
-    const idx = this.cache.tasks.findIndex((t) => t.id === id)
-    if (idx < 0) throw new Error(`task not found: ${id}`)
+    const idx = this.indexOf(id)
     const existing = this.cache.tasks[idx]
     if (!existing) throw new Error(`task not found: ${id}`)
 
@@ -222,12 +220,12 @@ export class TaskIndexStore {
       createdAt: existing.createdAt,
       updatedAt: new Date().toISOString(),
     })
-    this.cache.tasks[idx] = next
+    this.cache.tasks = this.cache.tasks.with(idx, next)
     this.dirtyIds.add(String(id))
     await this.saveOrRollback(String(id), () => {
       const at = this.cache.tasks.indexOf(next)
       if (at < 0) return false
-      this.cache.tasks[at] = existing
+      this.cache.tasks = this.cache.tasks.with(at, existing)
       return true
     })
     this.notifyListeners()
@@ -236,7 +234,7 @@ export class TaskIndexStore {
 
   async move(id: TaskId | string, delta: -1 | 1, withinIds?: readonly string[]): Promise<Task> {
     this.assertLoaded()
-    const task = this.cache.tasks.find((t) => t.id === id)
+    const task = this.get(id)
     if (!task) throw new Error(`task not found: ${id}`)
     const ids = withinIds?.length ? withinIds : this.cache.tasks.map((t) => t.id)
     const pos = ids.indexOf(String(id))
@@ -244,22 +242,19 @@ export class TaskIndexStore {
     const targetId = ids[pos + delta]
     if (!targetId) return task
 
-    const fromIdx = this.cache.tasks.findIndex((t) => t.id === id)
-    const toIdx = this.cache.tasks.findIndex((t) => t.id === targetId)
-    if (fromIdx < 0 || toIdx < 0 || fromIdx === toIdx) return task
+    const fromIdx = this.indexOf(id)
+    const toIdx = this.indexOf(targetId)
+    if (toIdx < 0 || fromIdx === toIdx) return task
 
-    const [moved] = this.cache.tasks.splice(fromIdx, 1)
-    if (!moved) return task
     const adjustedToIdx = fromIdx < toIdx ? toIdx - 1 : toIdx
     const insertAt = delta > 0 ? adjustedToIdx + 1 : adjustedToIdx
-    const next: Task = { ...moved, updatedAt: new Date().toISOString() }
-    this.cache.tasks.splice(insertAt, 0, next)
+    const next: Task = { ...task, updatedAt: new Date().toISOString() }
+    this.cache.tasks = this.cache.tasks.toSpliced(fromIdx, 1).toSpliced(insertAt, 0, next)
     this.dirtyIds.add(String(id))
     await this.saveOrRollback(String(id), () => {
       const at = this.cache.tasks.indexOf(next)
       if (at < 0) return false
-      this.cache.tasks.splice(at, 1)
-      this.cache.tasks.splice(Math.min(fromIdx, this.cache.tasks.length), 0, moved)
+      this.cache.tasks = this.cache.tasks.toSpliced(at, 1).toSpliced(fromIdx, 0, task)
       return true
     })
     this.notifyListeners()
@@ -268,22 +263,20 @@ export class TaskIndexStore {
 
   async moveToFront(id: TaskId | string, withinIds: readonly string[]): Promise<Task> {
     this.assertLoaded()
-    const task = this.cache.tasks.find((t) => t.id === id)
+    const task = this.get(id)
     if (!task) throw new Error(`task not found: ${id}`)
     if (!withinIds.includes(String(id))) throw new Error(`task not movable in current group: ${id}`)
     if (withinIds[0] === String(id)) return task
 
-    const fromIdx = this.cache.tasks.indexOf(task)
-    const toIdx = this.cache.tasks.findIndex((t) => t.id === withinIds[0])
+    const fromIdx = this.indexOf(id)
+    const toIdx = this.indexOf(withinIds[0] ?? "")
     const next: Task = { ...task, updatedAt: new Date().toISOString() }
-    this.cache.tasks.splice(fromIdx, 1)
-    this.cache.tasks.splice(toIdx, 0, next)
+    this.cache.tasks = this.cache.tasks.toSpliced(fromIdx, 1).toSpliced(toIdx, 0, next)
     this.dirtyIds.add(String(id))
     await this.saveOrRollback(String(id), () => {
       const at = this.cache.tasks.indexOf(next)
       if (at < 0) return false
-      this.cache.tasks.splice(at, 1)
-      this.cache.tasks.splice(Math.min(fromIdx, this.cache.tasks.length), 0, task)
+      this.cache.tasks = this.cache.tasks.toSpliced(at, 1).toSpliced(fromIdx, 0, task)
       return true
     })
     this.notifyListeners()
@@ -294,7 +287,7 @@ export class TaskIndexStore {
     this.assertLoaded()
     const lifted = new Set(ids)
     if (lifted.has(anchorId)) throw new Error(`cannot move a block beside itself: ${anchorId}`)
-    const prior = this.cache.tasks.slice()
+    const prior = this.cache.tasks
     const block = prior.filter((t) => lifted.has(t.id))
     const rest = prior.filter((t) => !lifted.has(t.id))
     const anchor = rest.findIndex((t) => t.id === anchorId)
@@ -302,12 +295,12 @@ export class TaskIndexStore {
     if (block.length === 0) return
     const at = side === "after" ? anchor + 1 : anchor
     const next = [...rest.slice(0, at), ...block, ...rest.slice(at)]
-    this.cache.tasks.splice(0, this.cache.tasks.length, ...next)
+    this.cache.tasks = next
     try {
       await this.save()
     } catch (err) {
       if (this.cache.tasks.length === next.length && this.cache.tasks.every((t, i) => t === next[i])) {
-        this.cache.tasks.splice(0, this.cache.tasks.length, ...prior)
+        this.cache.tasks = prior
         this.notifyListeners()
       }
       throw err
@@ -317,16 +310,16 @@ export class TaskIndexStore {
 
   async remove(id: TaskId | string): Promise<boolean> {
     this.assertLoaded()
-    const idx = this.cache.tasks.findIndex((t) => t.id === id)
+    const idx = this.indexOf(id)
     const removed = this.cache.tasks[idx]
-    if (idx < 0 || !removed) return false
-    this.cache.tasks.splice(idx, 1)
+    if (!removed) return false
+    this.cache.tasks = this.cache.tasks.toSpliced(idx, 1)
     this.dirtyIds.delete(String(id))
     this.removedIds.set(String(id), new Date().toISOString())
     await this.saveOrRollback(String(id), () => {
-      if (this.cache.tasks.some((t) => t.id === removed.id)) return false
+      if (this.indexOf(id) >= 0) return false
       this.removedIds.delete(String(id))
-      this.cache.tasks.splice(Math.min(idx, this.cache.tasks.length), 0, removed)
+      this.cache.tasks = this.cache.tasks.toSpliced(idx, 0, removed)
       return true
     })
     this.notifyListeners()

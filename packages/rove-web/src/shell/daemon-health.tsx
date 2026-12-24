@@ -4,7 +4,7 @@ import { t } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { createStore } from "../store.ts"
 import { dialog, toast } from "../ui.ts"
-import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import { scheduleIdle } from "./boot/boot-cache.ts"
 import { tc } from "./tui-copy.ts"
 
@@ -24,8 +24,9 @@ async function check(client: BridgeClient): Promise<boolean> {
     const info = await client.request<{ stale: boolean; daemonVersion: string | null; bridgeVersion: string }>(
       "daemon.info",
     )
-    daemonHealth.set({ stale: info.stale, daemonVersion: info.daemonVersion, bridgeVersion: info.bridgeVersion })
-    return info.stale
+    const stale = info.stale || client.replaced.get()
+    daemonHealth.set({ stale, daemonVersion: info.daemonVersion, bridgeVersion: info.bridgeVersion })
+    return stale
   } catch {
     return daemonHealth.get().stale
   }
@@ -38,10 +39,16 @@ export function useDaemonHealth(client: BridgeClient): void {
       cancelIdle?.()
       cancelIdle = scheduleIdle(() => void check(client), INITIAL_DELAY_MS)
     })
+    const offReplaced = client.replaced.subscribe(() => {
+      if (!client.replaced.get()) return
+      daemonHealth.set({ ...daemonHealth.get(), stale: true })
+      toast(t("connect.updated"), "error", { label: t("layout.refreshRove"), run: () => refreshRove(client) })
+    })
     const stop = everyVisible(POLL_MS, () => void check(client))
     return () => {
       cancelIdle?.()
       off()
+      offReplaced()
       stop()
     }
   }, [client])
@@ -54,6 +61,7 @@ export function refreshRove(client: BridgeClient): void {
   }
   dialog.set(
     <ConfirmDialog
+      tone="primary"
       title={tc("update", "refresh.confirmTitle")}
       body={t("layout.refreshConfirm")}
       confirmLabel={tc("update", "refresh.confirmLabel")}

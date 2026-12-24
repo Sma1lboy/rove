@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { cleanSettings, fileStem, snapshotNotes } from "../src/snapshot-notes"
+import { cleanSettings, fileStem, snapshotNotes } from "../src/shell/snapshot-notes"
 
 test("settings from disk fall back field by field and start off", () => {
   expect(cleanSettings(undefined)).toEqual({ enabled: false, modifier: "shift", includeText: true, sound: true })

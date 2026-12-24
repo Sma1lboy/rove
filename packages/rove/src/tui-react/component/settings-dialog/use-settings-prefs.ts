@@ -11,76 +11,72 @@ import {
   EDITOR_KIND_KEY,
   type EditorKind,
   normalizeEditorKind,
-} from "@sma1lboy/rove-core/lib/editor-prefs.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/notify-state.ts"
+} from "@sma1lboy/rove-core/lib/pure/editor-prefs.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { RELEASE_CHANNELS, type ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
-import { AUTO_STATUS_KEY } from "@sma1lboy/rove-core/state/auto-status.ts"
 import {
   COLORBLIND_KEY,
   type ColorblindMode,
   DEFAULT_COLORBLIND,
   normalizeColorblind,
-} from "@sma1lboy/rove-core/state/colorblind.ts"
-import { DISPATCHER_KEY } from "@sma1lboy/rove-core/state/dispatcher.ts"
+} from "@sma1lboy/rove-core/state/prefs/colorblind.ts"
+import { DISPATCHER_KEY } from "@sma1lboy/rove-core/state/prefs/dispatcher.ts"
 import {
   DEFAULT_GLYPH_SET,
   GLYPH_SET_KEY,
   type GlyphSetName,
   normalizeGlyphSet,
-} from "@sma1lboy/rove-core/state/glyph-set.ts"
+} from "@sma1lboy/rove-core/state/prefs/glyph-set.ts"
 import {
   DEFAULT_RUNNING_TITLE,
   RUNNING_TITLE_KEY,
   type RunningTitle,
   normalizeRunningTitle,
-} from "@sma1lboy/rove-core/state/running-title.ts"
+} from "@sma1lboy/rove-core/state/prefs/running-title.ts"
 import {
   DEFAULT_SCROLLBACK_ROWS,
   SCROLLBACK_ROWS_KEY,
   normalizeScrollbackRows,
-} from "@sma1lboy/rove-core/state/scrollback.ts"
-import { ARCHIVE_ON_LAST_TAB_CLOSE_KEY, isArchiveOnLastTabClose } from "@sma1lboy/rove-core/state/sidebar-archive.ts"
-import { RAIL_FOLD_STYLE_KEY } from "@sma1lboy/rove-core/state/sidebar-collapsed.ts"
-import { SIDEBAR_ROWS_KEY, type SidebarRowStyle, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
+} from "@sma1lboy/rove-core/state/prefs/scrollback.ts"
 import {
   DEFAULT_SOUND_VOLUME,
   SOUND_VOLUME_KEY,
   nextSoundVolume,
   normalizeSoundVolume,
-} from "@sma1lboy/rove-core/state/sound-volume.ts"
-import { SPLIT_STYLE_KEY, type SplitStyle, normalizeSplitStyle } from "@sma1lboy/rove-core/state/split-style.ts"
+} from "@sma1lboy/rove-core/state/prefs/sound-volume.ts"
+import { SPLIT_STYLE_KEY, type SplitStyle, normalizeSplitStyle } from "@sma1lboy/rove-core/state/prefs/split-style.ts"
 import {
   TAB_STRIP_HIDE_SINGLE_KEY,
   TAB_STRIP_MODES,
   TAB_STRIP_MODE_KEY,
   type TabStripMode,
   resolveTabStripMode,
-} from "@sma1lboy/rove-core/state/tab-strip.ts"
+} from "@sma1lboy/rove-core/state/prefs/tab-strip.ts"
 import {
   DEFAULT_TASK_COLORS,
   TASK_COLORS_KEY,
   type TaskColors,
   normalizeTaskColors,
-} from "@sma1lboy/rove-core/state/task-colors.ts"
+} from "@sma1lboy/rove-core/state/prefs/task-colors.ts"
 import {
   UPDATE_CHANNEL_KEY,
   UPDATE_NOTIFY_KEY,
   normalizeReleaseChannel,
   updateNotifyEnabled,
-} from "@sma1lboy/rove-core/state/update-channel.ts"
+} from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import {
   USAGE_SHOWS,
   USAGE_SHOW_KEY,
   type UsageShow,
   normalizeUsageShow,
-} from "@sma1lboy/rove-core/state/usage-show.ts"
+} from "@sma1lboy/rove-core/state/prefs/usage-show.ts"
 import {
   DEFAULT_WORKING_BORDER,
   WORKING_BORDER_KEY,
   type WorkingBorder,
   normalizeWorkingBorder,
-} from "@sma1lboy/rove-core/state/working-border.ts"
+} from "@sma1lboy/rove-core/state/prefs/working-border.ts"
 import {
   PROJECT_DIR_TOKEN,
   PROJECT_SIBLING_BASE,
@@ -90,7 +86,17 @@ import {
   hasProjectDirToken,
   normalizeWorktreeBase,
   worktreeBaseKindOf,
-} from "@sma1lboy/rove-core/state/worktree-base.ts"
+} from "@sma1lboy/rove-core/state/repos/worktree-base.ts"
+import {
+  ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
+  isArchiveOnLastTabClose,
+} from "@sma1lboy/rove-core/state/sidebar/sidebar-archive.ts"
+import { RAIL_FOLD_STYLE_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-collapsed.ts"
+import {
+  SIDEBAR_ROWS_KEY,
+  type SidebarRowStyle,
+  normalizeSidebarRows,
+} from "@sma1lboy/rove-core/state/sidebar/sidebar-rows.ts"
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
 import type { KVContext } from "../../context/kv"
 import { useT } from "../../i18n"
@@ -155,9 +161,6 @@ function appearanceAndChromePrefs(kv: KVContext) {
   function remoteProjectsEnabled(): boolean {
     return kv.get("experimental.remoteProjects", false) === true
   }
-  function autoStatusOn(): boolean {
-    return kv.get(AUTO_STATUS_KEY, false) === true
-  }
   function dispatcherOn(): boolean {
     return kv.get(DISPATCHER_KEY, false) === true
   }
@@ -194,8 +197,6 @@ function appearanceAndChromePrefs(kv: KVContext) {
       kv.set(USAGE_SHOW_KEY, USAGE_SHOWS[(USAGE_SHOWS.indexOf(usageShow()) + 1) % USAGE_SHOWS.length]),
     remoteProjectsEnabled,
     toggleRemoteProjects: () => kv.set("experimental.remoteProjects", !remoteProjectsEnabled()),
-    autoStatusOn,
-    toggleAutoStatus: () => kv.set(AUTO_STATUS_KEY, !autoStatusOn()),
     dispatcherOn,
     toggleDispatcher: () => kv.set(DISPATCHER_KEY, !dispatcherOn()),
     railFoldStyle,

@@ -1,5 +1,5 @@
 import { join } from "node:path"
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { CLAUDE_HOOK_EVENT_MAP, ClaudeHookAdapter } from "../adapters/claude-code-local/hook-adapter.ts"
 import { userHome } from "../core/vendor-home.ts"

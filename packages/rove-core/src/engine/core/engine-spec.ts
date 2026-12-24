@@ -1,5 +1,5 @@
-import { argvHasFlag, bypassFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
+import { argvHasFlag, bypassFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import type { RemoteNotesFile } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { EngineCapabilities } from "@sma1lboy/rove-core/types/engine.ts"
 import {
@@ -14,7 +14,7 @@ import { trustBobWorktree } from "../adapters/bob-local/trust.ts"
 import { claudeCapabilities, claudeIdentity } from "../adapters/claude-code-local/capabilities.ts"
 import { claudeRemoteNotes, claudeRemoteWorkspaceArgv } from "../adapters/claude-code-local/remote-workspace.ts"
 import { codexCapabilities, codexIdentity } from "../adapters/codex-local/capabilities.ts"
-import { codexSessionIdFromTitle } from "../adapters/codex-local/terminal-title.ts"
+import { CODEX_ATTENTION_PREFIXES, codexSessionIdFromTitle } from "../adapters/codex-local/terminal-title.ts"
 import { trustCodexWorktree } from "../adapters/codex-local/trust.ts"
 import { COPILOT_SCREEN_MANIFEST } from "../adapters/copilot-local/screen.ts"
 import { trustCopilotWorktree } from "../adapters/copilot-local/trust.ts"
@@ -71,6 +71,14 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     displayName: claudeIdentity.shortName,
     defaultCommand: ["claude"],
     installCommand: "npm install -g @anthropic-ai/claude-code",
+    loginCommand: "claude auth login",
+    updateCommand: "claude update",
+    startFailures: {
+      signIn: /^(Not logged in|Invalid API key|Login expired|Please run \/login)\b/,
+      outdated: /^It looks like your version of Claude Code \(.*\) needs an update/,
+      usageLimit: /^You've hit your [\w ]*limit\b|^Credit balance is too low\b/,
+      badCommand: /^error: (unknown option|option .* argument)/,
+    },
     listModels: async () => CLAUDE_MODELS,
     modelArgv: (base, model) => [...base, "--model", model],
     addDirArgv: (base, dirs) => [...base, ...dirs.map((dir) => `--add-dir=${dir}`)],
@@ -91,6 +99,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       defaultSourceDir: (deps) => vendorConfigHome("claude", deps),
       sharedSubdirs: ["skills", "plugins"],
       mergeJsonFiles: ["settings.json"],
+      settingsFile: "settings.json",
     },
     versionArgs: ["--version"],
     capabilities: claudeCapabilities,
@@ -99,12 +108,18 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       modes: HEADLESS_MODES,
       load: () => import("../adapters/claude-code-local/headless.ts").then((m) => m.runClaudeHeadless),
     },
-    trustWorktreeArgv: (paths) => [...roveCliInvocation({ sameInstall: true }), "_trust-claude-worktree", ...paths],
+    trustWorktreeArgv: (paths, opts) => [
+      ...roveCliInvocation({ sameInstall: true }),
+      "_trust-claude-worktree",
+      ...(opts?.exact ? ["--exact"] : []),
+      ...paths,
+    ],
     terminalTitle: {
       ownsStatus: true,
       statusPrefixes: ["✳", "⠂", "⠐", "◐", "◑"],
       workingPrefixes: ["⠂", "⠐", "◐", "◑"],
     },
+    promptScreen: { rules: [{ state: "blocked", bottomLines: 3, all: ["esc to cancel"] }] },
     programStatus: { app: "claude-code", turnOverWhileWorking: /^\d+ [\w ,]+ still running$/ },
     sessionIdentity: {
       pinFlag: "--session-id",
@@ -122,6 +137,13 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     displayName: codexIdentity.shortName,
     defaultCommand: ["codex"],
     installCommand: "npm install -g @openai/codex",
+    loginCommand: "codex login",
+    startFailures: {
+      signIn:
+        /^(Error: |unexpected status 401 Unauthorized: )?(Not logged in\b|Your .*\bPlease log out and sign in again\b)/,
+      usageLimit: /^(Error: )?You['’]ve hit your usage limit\b/,
+      badCommand: /^error: (unexpected argument|invalid value|a value is required)/,
+    },
     effortLevels: ["low", "medium", "high", "xhigh", "max", "ultra", "persistent"],
     effortArgv: (base, level) => [...base, "-c", `model_reasoning_effort=${level}`],
     listModels: listCodexModels,
@@ -159,6 +181,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       defaultSourceDir: (deps) => vendorConfigHome("codex", deps),
       sharedSubdirs: ["skills"],
       mergeJsonFiles: ["hooks.json"],
+      settingsFile: "config.toml",
     },
     errorLine: /^\s*■\s+\S/,
     trustWorktree: trustCodexWorktree,
@@ -168,8 +191,9 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     terminalTitle: {
       ownsStatus: true,
       launchArgs: ["-c", 'tui.terminal_title=["activity","thread-title"]'],
-      statusPrefixes: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
+      statusPrefixes: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏", ...CODEX_ATTENTION_PREFIXES],
       workingPrefixes: ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"],
+      attentionPrefixes: CODEX_ATTENTION_PREFIXES,
       sessionIdFromTitle: codexSessionIdFromTitle,
     },
     sessionIdentity: {

@@ -1,28 +1,26 @@
-import { en as upEn, zh as upZh } from "@sma1lboy/rove-core/i18n/messages/update.ts"
 import type { ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import type { ReleaseNotesRangeItem, UpdateInfo } from "@sma1lboy/rove-core/version.ts"
-import { useEffect, useRef, useState } from "react"
+import { Button, buttonClass } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { PhoneActions } from "@sma1lboy/rove-ui/phone.tsx"
+import { Sheet } from "@sma1lboy/rove-ui/sheet.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
+import { useCallback, useEffect, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
-import { locale, t, useLocale } from "../i18n/index.ts"
+import { locale, t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { usePrefs } from "../settings/prefs.ts"
 import { openPage } from "../shell/layout.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { closeDialog, dialog, page } from "../ui.ts"
-import { Button, buttonClass } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { PAGE_TITLE } from "../ui/page.ts"
-import { PhoneActions, PhonePage } from "../ui/phone.tsx"
-import { Sheet } from "../ui/sheet.tsx"
-import { HEAD_CHIP } from "../ui/shell.ts"
-import { Pending, Stale } from "../ui/stale.tsx"
-import { ACTIONS } from "../ui/text.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import {
   RELEASE_NOTES,
+  UPDATE_BODY,
   UPDATE_LOG_TOGGLE,
   UPDATE_OUTPUT,
-  UPDATE_PAGE,
   UPDATE_SCROLL,
   UPDATE_STEPS,
   UPDATE_VERSIONS,
@@ -31,8 +29,12 @@ import {
   WHATS_NEW_SHEET_BODY,
   WHATS_NEW_SHEET_FOOT,
   updateStepClass,
-} from "../ui/update.ts"
+} from "../ui/pages/update.ts"
+import { Page } from "../ui/shell/page-frame.tsx"
+import { PG_ACTIONS } from "../ui/shell/page.ts"
+import { HEAD_CHIP } from "../ui/shell/shell.ts"
 import { ReleaseNotes } from "./release-notes.tsx"
+import { SEEN_VERSION_KEY, newer } from "./seen-version.ts"
 
 interface CheckReply {
   readonly current: string
@@ -48,7 +50,8 @@ const fill = (text: string, p: Record<string, string>) => text.replace(/\{(\w+)\
 const releaseUrl = (version: string) => `https://github.com/Sma1lboy/rove/releases/tag/v${version}`
 
 export function useCatalog() {
-  return useLocale() === "zh" ? upZh : upEn
+  useLocale()
+  return tuiCopy("update")
 }
 
 export function versionLabel(version: string, info: UpdateInfo | null, u: { sourceBuild: string }): string {
@@ -147,10 +150,14 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   const { run, setRun, poll } = useUpdateRun(client)
   const host = useRef<HTMLDivElement>(null)
   const phone = useNarrow()
-  useEffect(() => {
-    host.current?.focus()
+  const check = useCallback(() => {
+    setChecked(false)
     void checkForUpdate(client).finally(() => setChecked(true))
   }, [client])
+  useEffect(() => {
+    host.current?.focus()
+    check()
+  }, [check])
 
   const info = state?.info ?? null
   const current = state?.current ?? ""
@@ -233,14 +240,14 @@ export function UpdateView({ client }: { client: BridgeClient }) {
         <span className="text-muted-foreground">{u.current}</span> <b>{versionLabel(current, info, u)}</b>{" "}
         <span className="text-muted-foreground">{u.latest}</span>{" "}
         {latestUnknown ? (
-          <b className="text-muted-foreground">{u.latestUnknown}</b>
+          <b className="text-muted-foreground">–</b>
         ) : checked ? (
           <b className={hasUpdate ? "text-warning" : "text-success"}>v{latest}</b>
         ) : (
           <span className="text-muted-foreground">…</span>
         )}
       </p>
-      {latestUnknown && <p className="text-muted-foreground">{u.registryRetry}</p>}
+      {latestUnknown && <SectionPending failed error={t("pages.phone.updateUnreachable")} onRetry={check} />}
       {upToDate && (
         <p className={info.source ? "text-muted-foreground" : "text-success"}>
           {info.source ? u.sourceNote : u.upToDate}
@@ -288,63 +295,55 @@ export function UpdateView({ client }: { client: BridgeClient }) {
     </>
   )
   const actions = (
-    <div className={`${ACTIONS} pt-2.5`}>
+    <div className={PG_ACTIONS}>
       {url ? (
-        <a className={buttonClass()} href={url} target="_blank" rel="noopener noreferrer" aria-keyshortcuts="r">
+        <a
+          className={buttonClass({ size: "lg" })}
+          href={url}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-keyshortcuts="r"
+        >
           {u.actions.openRelease}
         </a>
       ) : (
-        <span className="text-muted-foreground">{u.releaseUrlUnavailable}</span>
+        <span className="text-meta text-muted-foreground">{u.releaseUrlUnavailable}</span>
       )}
       {installed && (
-        <Button tone="primary" disabled={restarting} onClick={() => activate("restart")}>
+        <Button tone="primary" size="lg" disabled={restarting} onClick={() => activate("restart")}>
           {u.webRestart}
         </Button>
       )}
       {canUpdate && (
-        <Button tone="primary" aria-keyshortcuts="u" onClick={() => activate("update")}>
+        <Button tone="primary" size="lg" aria-keyshortcuts="u" onClick={() => activate("update")}>
           {u.actions.updateNow}
         </Button>
       )}
     </div>
   )
-  if (phone)
-    return (
-      <PhonePage
-        title={t("rail.update")}
-        rootRef={host}
-        action={
-          installed
-            ? { label: u.webRestart, tone: "accent", disabled: restarting, onClick: () => activate("restart") }
-            : canUpdate
-              ? {
-                  label: t("pages.phone.updateTo", { version: latest }),
-                  tone: "accent",
-                  onClick: () => activate("update"),
-                }
-              : { label: t("pages.phone.viewNotes"), disabled: !url, onClick: () => activate("release") }
-        }
-      >
-        {notesBody}
-        {own && <NotesRange notes={[own]} />}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={UPDATE_PAGE} tabIndex={0} ref={host} onKeyDown={onKey}>
-      <h1 className={PAGE_TITLE}>{t("rail.update")}</h1>
-      <div className={UPDATE_SCROLL}>{notesBody}</div>
-      {actions}
-    </div>
+    <Page
+      title={t("rail.update")}
+      rootRef={host}
+      onKeyDown={onKey}
+      tools={phone ? undefined : actions}
+      action={
+        installed
+          ? { label: u.webRestart, tone: "accent", disabled: restarting, onClick: () => activate("restart") }
+          : canUpdate
+            ? {
+                label: t("pages.phone.updateTo", { version: latest }),
+                tone: "accent",
+                onClick: () => activate("update"),
+              }
+            : { label: t("pages.phone.viewNotes"), disabled: !url, onClick: () => activate("release") }
+      }
+      fill
+    >
+      <div className={phone ? UPDATE_BODY : UPDATE_SCROLL}>{notesBody}</div>
+      {phone && own && <NotesRange notes={[own]} />}
+    </Page>
   )
-}
-
-const SEEN_KEY = "rove.whatsNewSeenVersion"
-const semver = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number)
-const newer = (a: string, b: string) => {
-  const [x, y] = [semver(a), semver(b)]
-  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0)
-  return false
 }
 
 let loadedOn: string | null = null
@@ -352,8 +351,8 @@ let loadedOn: string | null = null
 export function maybeShowWhatsNew(client: BridgeClient, version: string): void {
   loadedOn ??= version
   if (version !== loadedOn) return
-  const seen = localStorage.getItem(SEEN_KEY)
-  localStorage.setItem(SEEN_KEY, version)
+  const seen = localStorage.getItem(SEEN_VERSION_KEY)
+  localStorage.setItem(SEEN_VERSION_KEY, version)
   if (!seen || !newer(version, seen)) return
   void client
     .request<{ notes: ReleaseNotesRangeItem | null }>("release.notes", {

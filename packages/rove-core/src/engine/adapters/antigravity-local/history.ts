@@ -1,13 +1,13 @@
-import { readdir } from "node:fs/promises"
+import { readdir, stat } from "node:fs/promises"
 import { join } from "node:path"
 import { fileURLToPath } from "node:url"
 import type { ContentBlock, Message } from "@sma1lboy/rove-core/types/engine.ts"
-import type { EngineHistoryReader } from "../../core/registry.ts"
+import type { EngineHistoryReader, MatchSession } from "../../core/registry.ts"
 import { userHome } from "../../core/vendor-home.ts"
 import { EMPTY_HISTORY } from "../../history/empty-history.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../../history/file-bounds"
 import { type HistoryRange, type JsonlFold, fullHistory, readJsonlWindow } from "../../history/history-window.ts"
-import { sameHistoryWorktree } from "../../history/history-worktree"
+import { historyWorktree } from "../../history/history-worktree"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../../history/task-transcript.ts"
 
 export interface AntigravityConversation {
@@ -50,14 +50,25 @@ export function antigravityMetadataPath(home: string = userHome()): string {
   return join(home, ".gemini", "antigravity-cli", "cache", "conversation_metadata.json")
 }
 
-async function worktreeConversations(
-  worktree: string,
+interface FirstInput {
+  readonly text: string
+  readonly timestamp: string
+}
+function parseFirstInput(raw: string): FirstInput | undefined {
+  for (const line of raw.split("\n")) {
+    if (!line.trim()) continue
+    const step = JSON.parse(line) as Step
+    if (step.type !== "USER_INPUT") continue
+    if (typeof step.content !== "string" || !step.created_at) return
+    return { text: userText(step.content), timestamp: step.created_at }
+  }
+}
+
+async function knownConversations(
   read: (file: string) => Promise<string>,
   includeUnassigned = false,
 ): Promise<AntigravityConversation[]> {
-  if (!worktree) return []
-  const raw = await read(antigravityMetadataPath()).catch(() => "")
-  const entries = parseConversationMetadata(raw)
+  const entries = parseConversationMetadata(await read(antigravityMetadataPath()).catch(() => ""))
   if (includeUnassigned && read === readTextFileBounded) {
     const known = new Set(entries.map((c) => c.id))
     const brains = await readdir(join(userHome(), ".gemini", "antigravity-cli", "brain"), {
@@ -67,9 +78,40 @@ async function worktreeConversations(
       if (brain.isDirectory() && !known.has(brain.name)) entries.push({ id: brain.name, dirs: [], updatedMs: 0 })
     }
   }
-  return entries.filter(
-    (c) => (includeUnassigned && !c.dirs.length) || c.dirs.some((dir) => sameHistoryWorktree(dir, worktree)),
-  )
+  return entries
+}
+
+async function worktreeConversations(
+  worktree: string,
+  read: (file: string) => Promise<string>,
+): Promise<AntigravityConversation[]> {
+  if (!worktree) return []
+  return (await knownConversations(read)).filter((c) => c.dirs.some(historyWorktree(worktree)))
+}
+
+function antigravitySessionMatcher(read: (file: string) => Promise<string>): MatchSession {
+  let known: Promise<AntigravityConversation[]> | undefined
+  const inputs = new Map<string, Promise<FirstInput | undefined>>()
+  const prefix = read === readTextFileBounded ? transcriptPrefix : read
+  const firstInput = (id: string): Promise<FirstInput | undefined> => {
+    const input = inputs.get(id) ?? prefix(antigravityTranscriptPath(id)).then(parseFirstInput)
+    inputs.set(id, input)
+    return input
+  }
+  return async (worktree, origin) => {
+    if (!worktree || !origin.prompt?.trim() || !origin.createdAt) return null
+    const oldest = Date.parse(origin.createdAt) - START_WINDOW_MS
+    known ??= knownConversations(read, true)
+    const here = historyWorktree(worktree)
+    const candidates = (await known).filter(
+      (c) => (!c.updatedMs || c.updatedMs >= oldest) && (!c.dirs.length || c.dirs.some(here)),
+    )
+    return matchFirstInput(
+      origin,
+      candidates.map((c) => c.id),
+      firstInput,
+    )
+  }
 }
 
 export const antigravityTranscriptPath = (id: string, home: string = userHome()): string =>
@@ -172,27 +214,8 @@ export function antigravityHistoryReader(
 ): EngineHistoryReader {
   return {
     ...EMPTY_HISTORY,
-    async matchSession(worktree, origin) {
-      if (!origin.prompt?.trim() || !origin.createdAt) return null
-      const conversations = await worktreeConversations(worktree, read, true)
-      const prefix = read === readTextFileBounded ? transcriptPrefix : read
-      return matchFirstInput(
-        origin,
-        conversations
-          .filter((c) => !c.updatedMs || c.updatedMs >= Date.parse(origin.createdAt ?? "") - START_WINDOW_MS)
-          .map((c) => c.id),
-        async (id) => {
-          const raw = await prefix(antigravityTranscriptPath(id))
-          for (const line of raw.split("\n")) {
-            if (!line.trim()) continue
-            const step = JSON.parse(line) as Step
-            if (step.type !== "USER_INPUT") continue
-            if (typeof step.content !== "string" || !step.created_at) return
-            return { text: userText(step.content), timestamp: step.created_at }
-          }
-        },
-      )
-    },
+    matchSession: (worktree, origin) => antigravitySessionMatcher(read)(worktree, origin),
+    sessionMatcher: () => antigravitySessionMatcher(read),
     readHistory: async (id) =>
       parseAntigravityTranscript(await read(antigravityTranscriptPath(id)).catch(() => ""), id),
     ...(read === readTextFileBounded
@@ -208,8 +231,14 @@ export function antigravityHistoryReader(
       parseAntigravitySessionModel(await read(antigravityTranscriptPath(id)).catch(() => "")),
     transcriptPath: async (id) => {
       const path = antigravityTranscriptPath(id)
-      const prefix = read === readTextFileBounded ? transcriptPrefix : read
-      return (await prefix(path).catch(() => "")) ? path : null
+      const written =
+        read === readTextFileBounded
+          ? await stat(path).then(
+              (info) => info.isFile() && info.size > 0,
+              () => false,
+            )
+          : Boolean(await read(path).catch(() => ""))
+      return written ? path : null
     },
     listSessionIdsForWorktree: async (worktree) => (await worktreeConversations(worktree, read)).map((c) => c.id),
     latestTranscriptMtimeForWorktree: async (worktree) =>

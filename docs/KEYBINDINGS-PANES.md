@@ -24,7 +24,7 @@ Row verbs (`b`, `v`, `o`, `d`, `r`, `shift+p`, `shift+m`) act on the highlighted
 
 Right-click any workspace, session, or tab row for its context menu (`j`/`k` move, `enter` runs, `esc` closes; web menus also accept letter shortcuts):
 
-- **Session rows:** New session (child in same directory), New shell, New session from this branch, Continue in another engine, Set status, Copy session ID / branch / path, Run again, Land into base branch, Open in editor, Rename branch, Change engine, Mute notifications, Delete.
+- **Session rows:** New session (child in same directory), New shell, New session from this branch, Continue in another engine, Copy session ID / branch / path, Run again, Land into base branch, Open in editor, Rename branch, Change engine, Mute notifications, Delete.
 - **Workspace headers:** Group and sort, Move to top / up / down, Field notes (`rove api note`).
 - **Tab strip:** Rename tab (`F2`), Close tab (`ctrl+w` / `ctrl+a` `w`), Copy tab address (`--task-id <id> --tab <tab>`), Close other tabs.
 
@@ -106,4 +106,4 @@ Every page closes with `q`, `esc`, or `ctrl+c`:
 | Settings → Engines | `j`/`k` move; `space` toggle; `enter` command; `r` rename; `d` default; `x` reset/remove |
 | Settings → Keybindings | `j`/`k` move; `enter` record; `backspace` reset; `x` unbind |
 
-In the Kanban story drawer: `tab`/`shift+tab` walks fields, `ctrl+enter` starts or opens the session, `ctrl+s` saves a new story, `esc` cancels new or saves existing, and `ctrl+c` discards edits.
+In the Kanban story drawer: `tab`/`shift+tab` walks fields, `ctrl+enter` starts or opens the session, `ctrl+s` saves a new story, `esc` keeps a new story as a draft or saves an existing one, and `ctrl+c` leaves without saving; the text is there when you open the story again.

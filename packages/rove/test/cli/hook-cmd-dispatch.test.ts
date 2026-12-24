@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync } from "node:fs"
+import { existsSync, mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -23,16 +23,17 @@ const mocks = vi.hoisted(() => ({
   },
 }))
 
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({
   connectIfRunning: mocks.connectIfRunning,
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/hook-adapter.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/hooks/hook-adapter.ts", () => ({
   createEngineHookAdapter: vi.fn((vendor: string) => ({ ...mocks.adapter, vendor })),
   activityHookAdapters: vi.fn(() =>
     HOOK_VENDORS.map((vendor) => ({
       ...mocks.adapter,
       vendor,
+      ...(vendor === "codex" ? { turnContext: (text: string) => `<${text}>` } : {}),
       ...(vendor === "claude" ? { externallyManagedHooks: async () => (mocks.roveModEnabled() ? {} : undefined) } : {}),
     })),
   ),
@@ -41,7 +42,9 @@ vi.mock("@sma1lboy/rove-core/engine/hook-adapter.ts", () => ({
 const HOOK_VENDORS = ["claude", "codex", "kimi", "pi", "omp", "cursor"]
 
 import { ensureGlobalRoveHooks, runHookSubcommand } from "@sma1lboy/rove-api/cli/hook-cmd.ts"
-import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
+import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
+import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { HookSpool, hookSpoolDir } from "@sma1lboy/rove-daemon/daemon/activity/hook-spool.ts"
 
 let home: string
 let originalHome: string | undefined
@@ -111,6 +114,23 @@ describe("runHookSubcommand — activity verbs", () => {
       kind: "awaiting-input",
     })
     vi.unstubAllEnvs()
+  })
+
+  it("prints what changed in followed documents as context, only for an engine that reads it and only at a turn's start", async () => {
+    vi.stubEnv("ROVE_TASK_ID", "t7")
+    vi.stubEnv("ROVE_TAB_ID", "tab-2")
+    const out = vi.spyOn(process.stdout, "write").mockReturnValue(true)
+    mocks.request.mockImplementation(async (name: string) => (name === "doc.notice" ? { text: "plan.md changed" } : {}))
+    await runHookSubcommand(["turn-start", "--engine", "codex"])
+    expect(mocks.request).toHaveBeenLastCalledWith("doc.notice", { taskId: "t7", tabId: "tab-2" })
+    expect(out.mock.calls).toEqual([["<plan.md changed>"]])
+    out.mockClear()
+    await runHookSubcommand(["turn-start", "--engine", "kimi"])
+    await runHookSubcommand(["turn-complete", "--engine", "codex"])
+    mocks.request.mockImplementation(async (name: string) => (name === "doc.notice" ? { text: null } : {}))
+    await runHookSubcommand(["turn-start", "--engine", "codex"])
+    expect(out).not.toHaveBeenCalled()
+    out.mockRestore()
   })
 
   it("an explicit --task-id still beats the env identity (tabId rides along)", async () => {
@@ -215,10 +235,25 @@ describe("runHookSubcommand — activity verbs", () => {
     expect(mocks.request).toHaveBeenCalledWith("engine.reportEvent", expect.objectContaining({ cwd: "/from/payload" }))
   })
 
-  it("drops the event silently when no daemon is running (never spawns one)", async () => {
+  it("drops the event silently when no daemon is running and no session is named (never spawns one)", async () => {
     mocks.connectIfRunning.mockResolvedValue(null)
     await runHookSubcommand(["turn-complete"])
     expect(mocks.request).not.toHaveBeenCalled()
+    expect(existsSync(hookSpoolDir(home))).toBe(false)
+  })
+
+  it("keeps a session's event for the next daemon when none is running", async () => {
+    mocks.connectIfRunning.mockResolvedValue(null)
+    vi.stubEnv("ROVE_TASK_ID", "T1")
+    stubStdin({ cwd: "/w" })
+    const before = Date.now() - process.uptime() * 1000
+    await runHookSubcommand(["turn-complete", "--engine", "claude"])
+    const got: { report: unknown; at: number }[] = []
+    const spool = new HookSpool(home)
+    await spool.start(async (record, at) => got.push({ report: hookReport(record), at }), "/d.sock")
+    await spool.stop()
+    expect(got).toEqual([{ report: { taskId: "T1", kind: "turn-complete", engine: "claude" }, at: expect.any(Number) }])
+    expect(Math.abs((got[0]?.at ?? 0) - before)).toBeLessThan(1_000)
   })
 
   it("treats malformed stdin JSON as an empty payload (cwd falls back to the process)", async () => {

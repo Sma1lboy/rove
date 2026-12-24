@@ -5,6 +5,7 @@ import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import { type PollCadenceConfig, type PollScheduleState, maybeStartScheduledRun } from "../runtime/poll-scheduling.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import { startTicker } from "../runtime/ticker.ts"
+import { type WorktreeFileWatch, createWorktreeFileWatch } from "./worktree-file-watch.ts"
 import { runGitStatus } from "./worktree-status-runner.ts"
 export { runGitStatus, parseAheadBehind, countPorcelain, type AheadBehind } from "./worktree-status-runner.ts"
 import { worktreeFingerprint } from "./worktree-probe.ts"
@@ -16,7 +17,9 @@ function isRemoteRepoKey(value: string): boolean {
 }
 
 function sameWorktreeChanges(a: WorktreeChanges, b: WorktreeChanges): boolean {
-  return a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead
+  return (
+    a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead && a.head === b.head
+  )
 }
 
 export const DEFAULT_WORKTREE_CHANGES_TICK_MS = 2_000
@@ -73,6 +76,7 @@ export interface WorktreeChangesCollectorOptions {
   readonly quietMaxMs?: number
   readonly busyIntervalMs?: number
   readonly probe?: (worktreePath: string, baseRef?: string) => string | null
+  readonly files?: WorktreeFileWatch
 }
 
 export class WorktreeChangesCollector {
@@ -107,6 +111,7 @@ export class WorktreeChangesCollector {
       }
       for (const path of this.queued.keys()) if (!tracked.has(path)) this.queued.delete(path)
       if (pruned) this.publish()
+      this.options.files?.retain(tracked)
       const busy = this.busyPaths(tasks)
       for (const [path, baseRef] of tracked) {
         if (!this.entries.get(path)?.inFlight) this.queued.set(path, { baseRef, busy: busy.has(path) })
@@ -119,6 +124,7 @@ export class WorktreeChangesCollector {
 
   stop(): void {
     this.stopped = true
+    this.options.files?.close()
     this.queued.clear()
     if (this.drainHandle) clearImmediate(this.drainHandle)
     if (this.publishTimer) clearTimeout(this.publishTimer)
@@ -175,7 +181,8 @@ export class WorktreeChangesCollector {
     const moved = probe !== entry.probe || (entry.wasBusy === true && !busy)
     if (!moved) {
       const busyMs = this.options.busyIntervalMs ?? WORKTREE_CHANGES_BUSY_INTERVAL_MS
-      if (busy ? now < (entry.startedAt ?? 0) + busyMs : now < (entry.quietUntil ?? 0)) return
+      const unchanged = busy && probe !== null && this.options.files?.unchanged(worktreePath) === true
+      if (now < (busy && !unchanged ? (entry.startedAt ?? 0) + busyMs : (entry.quietUntil ?? 0))) return
     }
     if (moved || busy) entry.quietMs = quietIntervalMs
     const cadence = this.options.cadence ?? {
@@ -189,6 +196,7 @@ export class WorktreeChangesCollector {
       cadence,
       (signal) => {
         entry.probe = probe
+        this.options.files?.markRead(worktreePath)
         entry.wasBusy = busy
         entry.startedAt = Date.now()
         entry.quietUntil = entry.startedAt + (entry.quietMs ?? quietIntervalMs)
@@ -260,6 +268,7 @@ export function startWorktreeChangesCollector(
     hasSubscribers,
     run: runtime.runWorktreeStatus,
     ...(activeTaskIds ? { activeTaskIds } : {}),
+    ...(process.platform === "darwin" ? { files: createWorktreeFileWatch() } : {}),
   })
   return startTicker({
     name: "worktree-changes-collector",

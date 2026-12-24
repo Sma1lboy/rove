@@ -1,10 +1,14 @@
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { buildWorkItemPrompt, startWorkItem, workItemTaskTitle } from "@sma1lboy/rove-daemon/daemon/work-item-start"
-import { type WorkItem, WorkItemCache, fetchWorkItems } from "@sma1lboy/rove-daemon/daemon/work-items"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import {
+  buildWorkItemPrompt,
+  startWorkItem,
+  workItemTaskTitle,
+} from "@sma1lboy/rove-daemon/daemon/stores/work-item-start.ts"
+import { type WorkItem, WorkItemCache, fetchWorkItems } from "@sma1lboy/rove-daemon/daemon/stores/work-items.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function item(overrides: Partial<WorkItem> = {}): WorkItem {

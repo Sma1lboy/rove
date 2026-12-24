@@ -4,27 +4,27 @@ import {
   formatEventTriggers,
   routineRunResponseState,
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
-import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
 import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { PhoneActions, PhoneFact, PhoneGroup, PhoneStatusRow } from "@sma1lboy/rove-ui/phone.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
+import { Stale, staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type ComponentProps, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
-import { weekdayClock } from "../lib/when.ts"
 import { capital, capitalOr, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { PhoneStatusRow } from "../ui/phone-rows.tsx"
-import { PhoneActions, PhoneFact, PhoneGroup } from "../ui/phone.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "../ui/sheet.tsx"
-import { Pending, Stale, staleClass } from "../ui/stale.tsx"
-import { LookDots } from "../ui/status-dots.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { LookDots } from "../ui/status/status-dots.tsx"
 import { Delivers, type RoutineDetail } from "./routine-detail.tsx"
 import { OUTCOMES, type Outcome, SOURCES, filterRuns, formatDuration, runDurationMs } from "./routine-run-log.ts"
 import { runEngineLabel, useRunStatusText } from "./routine-run-log.tsx"
 import { responseText, runErrorText } from "./routine-run-text.ts"
+import { nextRunText } from "./routine-schedule.tsx"
+import { WebhookAddress } from "./routine-webhook.tsx"
 import { routineLook } from "./routines-data.ts"
 
 const SHOWN = 20
-const CARD_TEXT = "m-0 px-3 py-2.5 text-body whitespace-pre-wrap wrap-anywhere text-ink"
+const CARD_TEXT = "m-0 px-4 py-2.5 text-body whitespace-pre-wrap wrap-anywhere text-ink"
 
 export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onClose: () => void }) {
   const { auto } = useCopy()
@@ -42,9 +42,15 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
   const eventsText = formatEventTriggers(routine)
   const triggerLabel =
     mode === "hybrid" ? auto.triggerHybrid : mode === "event" ? auto.triggerEvent : auto.triggerSchedule
-  const nextAt = routine.nextRunAt ? Date.parse(routine.nextRunAt) : Number.NaN
   const shown = filterRuns(runs, outcome === "all" ? null : outcome)
   const last = filterRuns(runs, null)[0]
+  const lastTask = last?.taskId
+  const edit =
+    props.onEdit &&
+    ((startAt?: "schedule") => {
+      props.onClose()
+      props.onEdit?.(startAt)
+    })
   const responded = runs.filter((run) => run.response)
   return (
     <Sheet label={routine.name} title={routine.name} onClose={props.onClose}>
@@ -55,17 +61,13 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               <PhoneFact label={t("pages.routineTrigger")}>{triggerLabel}</PhoneFact>
               {routine.schedule && (
                 <>
-                  <PhoneFact label={t("pages.routineSchedule")}>
+                  <PhoneFact label={t("pages.routineSchedule")} onClick={edit && (() => edit("schedule"))}>
                     {capitalOr(describeCronWith(routine.schedule, cronT)) ?? (
                       <span className="font-mono">{routine.schedule}</span>
                     )}
                   </PhoneFact>
                   <PhoneFact label={t("pages.routineNext")}>
-                    {routine.enabled
-                      ? Number.isFinite(nextAt)
-                        ? `${capital(when(routine.nextRunAt))} · ${weekdayClock(nextAt)}`
-                        : "—"
-                      : auto.paused}
+                    {routine.enabled ? nextRunText(routine.nextRunAt, props.zone, when) : auto.paused}
                   </PhoneFact>
                 </>
               )}
@@ -75,9 +77,10 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 </PhoneFact>
               )}
               {routine.webhook && (
-                <PhoneFact label={t("pages.routineWebhook")}>
-                  <span className="font-mono">{routineWebhookPath(routine.id)}</span>
-                </PhoneFact>
+                <div className="flex flex-col gap-1 px-4 py-2.5 font-sans text-body">
+                  <span className="text-muted-foreground">{t("pages.routineWebhook")}</span>
+                  <WebhookAddress id={routine.id} />
+                </div>
               )}
 
               <PhoneFact label={t("pages.routineProject")}>{props.project}</PhoneFact>
@@ -86,7 +89,10 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                   <Delivers routine={routine} targetTitle={props.targetTitle} onOpen={props.onOpenDelivery} />
                 </PhoneFact>
               )}
-              <PhoneFact label={t("pages.phone.lastRun")}>
+              <PhoneFact
+                label={t("pages.phone.lastRun")}
+                onClick={lastTask ? () => props.openRun(lastTask, last?.tabId) : undefined}
+              >
                 {last
                   ? `${capital(statusText(last))} · ${when(last.at)}`
                   : props.historyNotice || props.runsPending
@@ -97,7 +103,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
 
             {props.engine && (
               <PhoneGroup inset label={t("pages.routineEngine")}>
-                <div className="px-3 py-2">{props.engineList}</div>
+                <div className="px-4 py-2">{props.engineList}</div>
               </PhoneGroup>
             )}
             <PhoneGroup inset label={t(routine.script ? "pages.phone.script" : "pages.phone.prompt")}>
@@ -112,7 +118,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
             </PhoneGroup>
 
             <div className="flex flex-col gap-2">
-              <p className="m-0 px-3 font-sans text-meta text-subtle">{t("runLog.title")}</p>
+              <p className="m-0 px-4 font-sans text-meta text-subtle">{t("runLog.title")}</p>
               <Segmented
                 label={t("runLog.title")}
                 value={outcome}
@@ -123,9 +129,9 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 onPick={(next) => setFilter({ of: routine.id, outcome: next })}
               />
               {props.runsPending ? (
-                <Pending rows={3} className="px-3" />
+                <Pending rows={3} className="px-4" />
               ) : shown.length === 0 ? (
-                <p className="m-0 px-3 font-sans text-body text-muted-foreground">
+                <p className="m-0 px-4 font-sans text-body text-muted-foreground">
                   {props.historyNotice ?? (runs.length === 0 ? auto.noRuns : t("runLog.empty"))}
                 </p>
               ) : (
@@ -145,7 +151,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 </Stale>
               )}
               {shown.length > SHOWN && (
-                <p className="m-0 px-3 font-sans text-meta text-muted-foreground">
+                <p className="m-0 px-4 font-sans text-meta text-muted-foreground">
                   {t("runLog.more", { count: shown.length - SHOWN })}
                 </p>
               )}
@@ -153,7 +159,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
 
             <PhoneGroup inset label={t("pages.phone.responses")}>
               {props.runsPending ? (
-                <Pending rows={2} className="px-3 py-1" />
+                <Pending rows={2} className="px-4 py-1" />
               ) : responded.length === 0 ? (
                 <p className={`${CARD_TEXT} font-sans text-muted-foreground`}>
                   {props.historyNotice ?? t("pages.phone.noResponses")}
@@ -162,7 +168,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 responded.map((run) => (
                   <div
                     key={run.id}
-                    className={`flex flex-col gap-1 px-3 py-2.5 ${staleClass(props.runsStale === true)}`}
+                    className={`flex flex-col gap-1 px-4 py-2.5 ${staleClass(props.runsStale === true)}`}
                   >
                     <span className="font-sans text-meta text-muted-foreground">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
                     <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
@@ -173,7 +179,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
               )}
             </PhoneGroup>
           </div>
-          <div className="flex flex-none px-3 pt-2">
+          <div className="flex flex-none px-4 pt-2">
             <PhoneActions
               actions={[
                 { label: t("pages.phone.more"), glyph: <Mark is="more" />, onClick: () => setMore(true) },
@@ -190,16 +196,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
             <Sheet label={t("pages.phone.more")} onClose={() => setMore(false)}>
               {(close) => (
                 <div className={SHEET_LIST}>
-                  {props.onEdit && (
-                    <SheetRow
-                      onClick={() => {
-                        props.onClose()
-                        props.onEdit?.()
-                      }}
-                    >
-                      {t("pages.editRoutine")}
-                    </SheetRow>
-                  )}
+                  {edit && <SheetRow onClick={() => edit()}>{t("pages.editRoutine")}</SheetRow>}
                   {props.engine && (
                     <SheetRow
                       onClick={() => {

@@ -1,7 +1,7 @@
-import { bypassFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { bypassFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { antigravityCapabilities } from "../adapters/antigravity-local/capabilities.ts"
 import { trustAntigravityWorktree } from "../adapters/antigravity-local/trust.ts"
-import { listModelLines } from "../routing/model-lists.ts"
+import { listDevinModels, listModelLines } from "../routing/model-lists.ts"
 import {
   AMP,
   ANTIGRAVITY,
@@ -73,9 +73,45 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     },
   },
   grok: { displayName: "Grok CLI", defaultCommand: ["grok"], screenManifest: GROK },
-  droid: { displayName: "Droid", defaultCommand: ["droid"], screenManifest: DROID },
-  amp: { displayName: "Amp", defaultCommand: ["amp"], screenManifest: AMP },
-  devin: { displayName: "Devin", defaultCommand: ["devin"], processNames: ["devin-cli"], screenManifest: DEVIN },
+  droid: {
+    displayName: "Droid",
+    defaultCommand: ["droid"],
+    screenManifest: DROID,
+    permissionBypass: { argv: (argv) => [...argv, "--auto", "high"], present: ["--auto"] },
+    sessionIdentity: {
+      sessionControlFlags: ["-r", "--resume", "--last", "--fork", "--fork-at"],
+      resumeArgv: (base, id) => [...base, "--resume", id],
+      forkArgv: (base, sourceId) => [...base, "--fork", sourceId],
+    },
+  },
+  amp: {
+    displayName: "Amp",
+    defaultCommand: ["amp"],
+    installCommand: "npm install -g @ampcode/cli",
+    screenManifest: AMP,
+    firstMessageDelivery: "paste",
+    sessionIdentity: {
+      sessionControlFlags: ["threads", "thread", "t", "last", "l"],
+      resumeArgv: (base, id) => [...base.slice(0, 1), "threads", "continue", id, ...base.slice(1)],
+    },
+  },
+  devin: {
+    displayName: "Devin",
+    defaultCommand: ["devin"],
+    processNames: ["devin-cli"],
+    screenManifest: DEVIN,
+    firstMessageArgv: (argv, text) => [...argv, "--", text],
+    listModels: listDevinModels,
+    modelArgv: (base, model) => [...base, "--model", model],
+    permissionBypass: {
+      argv: (argv) => [...argv, "--permission-mode", "dangerous"],
+      present: ["--permission-mode"],
+    },
+    sessionIdentity: {
+      sessionControlFlags: ["-c", "--continue", "-r", "--resume"],
+      resumeArgv: (base, id) => [...base, "--resume", id],
+    },
+  },
   qodercli: {
     displayName: "Qoder CLI",
     defaultCommand: ["qodercli"],

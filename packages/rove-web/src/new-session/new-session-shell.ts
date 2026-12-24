@@ -1,6 +1,8 @@
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
+import type { AppModel } from "../model.ts"
+import { closeDialogWithoutRestore, settingsAt, toast } from "../ui.ts"
 import { type StartInput, spawnArgs } from "./new-session.ts"
 
 export const SHELL = ":shell"
@@ -49,4 +51,15 @@ export async function startShell(request: Request, place: ShellPlace, command: s
       : await request<{ taskId: string }>("task.openCheckout", { repo: place, title })
   await request("tab.new", { taskId, kind: "shell", own: true, ...run })
   return taskId
+}
+
+export function runInShell(model: AppModel, command: string): void {
+  void startShell((op, args) => model.client.request(op, args), null, command)
+    .then((id) => {
+      if (!id) return
+      closeDialogWithoutRestore()
+      settingsAt.set(null)
+      model.selectWhenListed(id)
+    })
+    .catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
 }

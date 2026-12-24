@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { createBridgeApi } from "../src/ops/api.ts"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
 import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
@@ -357,6 +357,10 @@ describe("task.archive", () => {
     expect(forced.calls.at(-1)).toEqual({ verb: "archive", argv: [`--task-id=${T}`, "--force=true"] })
     const restored = await run("task.archive", { taskId: T, archived: false, force: true }, { unarchive: { ids: [T] } })
     expect(restored.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`] })
+    const undone = await run("task.archive", { taskId: T, archived: false, only: [T, "c"] }, { unarchive: {} })
+    expect(undone.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`, `--only=${T},c`] })
+    const adopted = await run("task.archive", { taskId: T, archived: false, adopt: ["c"] }, { unarchive: {} })
+    expect(adopted.calls.at(-1)).toEqual({ verb: "unarchive", argv: [`--task-id=${T}`, "--adopt=c"] })
   })
 
   test.each([["TASK_BUSY: an engine is still working or waiting on you in t1", "TASK_BUSY"]])(
@@ -377,6 +381,8 @@ describe("task.archive", () => {
     await refused("task.archive", { taskId: T })
     await refused("task.archive", { taskId: T, archived: "true" })
     await refused("task.archive", { taskId: "--x", archived: true })
+    await refused("task.archive", { taskId: T, archived: false, only: ["--x"] })
+    await refused("task.archivePreflight", { taskIds: [] })
   })
 })
 

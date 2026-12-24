@@ -3,20 +3,20 @@ import { existsSync, rmSync } from "node:fs"
 import { isAbsolute } from "node:path"
 import { type MarketplaceResult, fetchMarketplace } from "@sma1lboy/rove-client/lib/mod-market.ts"
 import { type ModRowView, readModRows, setModEnabled } from "@sma1lboy/rove-client/lib/mods-core.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { FEEDBACK_KINDS, isFeedbackKind } from "@sma1lboy/rove-core/lib/feedback.ts"
-import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { FEEDBACK_KINDS, isFeedbackKind } from "@sma1lboy/rove-core/lib/node/feedback.ts"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { isDaemonVersionStale } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { isDaemonVersionStale } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import {
   BUILTIN_MODS,
   type BuiltinModId,
   installedBuiltinMods,
   isBuiltinModId,
   setBuiltinModInstalled,
-} from "@sma1lboy/rove-daemon/mods/builtin-mods"
-import { modCheckoutDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry"
+} from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
+import { modCheckoutDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { type UsageStore, usageStore } from "../../feeds/usage-store.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { bool, flag, optText, tabId, taskId, text } from "../args.ts"
@@ -178,7 +178,7 @@ function runPluginRemove(deps: SettingsDeps, args: Args) {
   return { id, ...deps.removeMod(id) }
 }
 
-function listBuiltinMods(deps: SettingsDeps) {
+export function listBuiltinMods(deps: Pick<SettingsDeps, "installedMods"> = realDeps) {
   const installed = new Set(deps.installedMods())
   return {
     mods: BUILTIN_MODS.map((mod) => ({

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test"
-import { DEFAULT_GLYPHS } from "@sma1lboy/rove-core/lib/glyphs.ts"
-import { chipAttentionKind } from "@sma1lboy/rove-core/lib/notify-state.ts"
-import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import { DEFAULT_GLYPHS } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
+import { chipAttentionKind } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
+import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { rowStatusGlyph } from "../../src/lib/row-status-glyph"
 import { notifyTurns } from "../../src/tui-react/workspace/tabs/hooks/use-tab-turn-state"
 

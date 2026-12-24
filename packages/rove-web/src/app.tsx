@@ -1,16 +1,19 @@
 import type { PhoneBarSlotData, SlotShellData } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { type CSSProperties, useEffect, useState } from "react"
 import { isBot } from "./bots/bots.ts"
+import { watchChatConnectors } from "./connectors/chat-health.ts"
 import { useDesktopMenu } from "./desktop/desktop-menu.ts"
 import { followIosShell } from "./desktop/ios-widget.ts"
 import { checkForUpdate, maybeShowWhatsNew } from "./desktop/update-view.tsx"
 import { t, useLocale } from "./i18n/index.ts"
+import { pendingCount } from "./inbox/inbox.ts"
 import { useEscapeInterrupt } from "./keys/esc-interrupt.ts"
 import { useModChords } from "./keys/mod-keys.ts"
 import { PrefixHud } from "./keys/prefix-guide.tsx"
 import { usePrefixLayer } from "./keys/prefix.tsx"
 import { loadUserKeys } from "./keys/user-keys.ts"
 import { useWorkspaceKeys } from "./keys/workspace-keys.tsx"
+import { requireChunk } from "./lib/chunk-load.ts"
 import { everyVisible } from "./lib/every-visible.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { usePageNav } from "./mods/pages-host.tsx"
@@ -18,11 +21,10 @@ import { checkSkill } from "./mods/skill-status.ts"
 import {
   type NarrowView,
   PANEL_BOT_PX,
-  PANEL_MIN_PX,
-  clampPanelWidth,
   narrowView,
+  panelDrag,
   panelExpanded,
-  panelWidth,
+  panelWidthCss,
 } from "./panels/panel-layout.ts"
 import { usePanelShown, useTaskPanel } from "./panels/panel-state.ts"
 import { SidePanel } from "./panels/side-panel.tsx"
@@ -36,21 +38,22 @@ import { passwordLoginOn } from "./relay/login.ts"
 import { PairWaitScreen, usePairWait } from "./relay/pair-wait.tsx"
 import { PairingPrompt } from "./relay/pairing-prompt.tsx"
 import { relayed } from "./relay/relay-transport.ts"
-import { followTaskLinks } from "./relay/web-push.ts"
+import { askFromTerminal, followTaskLinks, startPush } from "./relay/web-push.ts"
 import { usePrefsApply } from "./settings/prefs-apply.ts"
 import { resolveMode } from "./settings/prefs-theme.ts"
 import { setPref, usePrefs } from "./settings/prefs.ts"
-import { backSwiping } from "./shell/back-swipe.ts"
+import { backSwiping } from "./shell/back/back-swipe.ts"
+import { followSystemBack } from "./shell/back/system-back.ts"
 import { scheduleIdle } from "./shell/boot/boot-cache.ts"
 import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
+import { LocaleNotice } from "./shell/boot/locale-notice.tsx"
 import { useDaemonHealth } from "./shell/daemon-health.tsx"
 import { DocumentTitle } from "./shell/document-title.tsx"
 import {
-  CELL_PX,
-  MIN_WORKSPACE_WIDTH,
   backToTasks,
   enterWorkspace,
   narrowPane,
+  openSpaceFromLink,
   surfaceFor,
   taskOnScreen,
   useNarrow,
@@ -59,6 +62,7 @@ import {
   ConnectScreen,
   LoginScreen,
   SettingsDialog,
+  SpaceChecks,
   openInbox,
   openSettings,
   preloadViews,
@@ -66,17 +70,19 @@ import {
 import { Overlays } from "./shell/overlays.tsx"
 import { StatusBar } from "./shell/status-bar.tsx"
 import { Workspace } from "./shell/workspace-view.tsx"
-import { useStore } from "./store.ts"
+import { useSelector, useStore } from "./store.ts"
 import { preloadTerminal } from "./terminal/term-pool.ts"
 import { ThemePackageBoundary, ThemePackageErrorBanner } from "./theme-package/boundaries.tsx"
 import { SlotExtrasProvider, ThemeSlot } from "./theme-package/declarative.tsx"
 import { packageView, showPackageView } from "./theme-package/package-view.ts"
 import { PhoneBarData, PhoneSlot, ShellData, usePackageDraws } from "./theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "./theme-package/runtime.ts"
+import { leaveEarlierChat } from "./transcript/transcript-focus.ts"
 import {
   botGroupFocus,
   dialog,
   dismissSessionAction,
+  launchFocus,
   layoutMoving,
   newSession,
   openNewSessionFromLink,
@@ -84,9 +90,9 @@ import {
   settingsAt,
   startNewUngrouped,
 } from "./ui.ts"
-import { PhoneBarHost } from "./ui/phone.tsx"
-import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell.ts"
-import { tpShellClass } from "./ui/theme-package.ts"
+import { tpShellClass } from "./ui/pages/theme-package.ts"
+import { PhoneBarHost } from "./ui/phone/phone.tsx"
+import { APP_SHELL, RAIL_PEEK_EDGE, appClass } from "./ui/shell/shell.ts"
 import { followIosWidgets } from "./widgets/widget-feed.ts"
 
 export function App({ model }: { model: AppModel }) {
@@ -117,7 +123,7 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => {
     if (!hello) return
     const check = () =>
-      void import("./desktop/update-prompt.tsx").then(({ maybeAskToUpdate }) =>
+      void requireChunk(import("./desktop/update-prompt.tsx")).then(({ maybeAskToUpdate }) =>
         checkForUpdate(model.client).then(maybeAskToUpdate),
       )
     const cancelIdle = scheduleIdle(() => {
@@ -135,9 +141,11 @@ function Shell({ model }: { model: AppModel }) {
     preloadTerminal()
     preloadViews()
     return scheduleIdle(() => {
-      void Promise.all([import("./sessions/legacy-adopt-prompt.tsx"), import("./relay/connect-nudge.tsx")]).then(
-        ([{ maybeAskLegacyAdopt }, { maybeNudgeConnectors }]) =>
-          maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model)),
+      void Promise.all([
+        requireChunk(import("./sessions/legacy-adopt-prompt.tsx")),
+        requireChunk(import("./relay/connect-nudge.tsx")),
+      ]).then(([{ maybeAskLegacyAdopt }, { maybeNudgeConnectors }]) =>
+        maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model)),
       )
     }, 2000)
   }, [hello, model])
@@ -164,6 +172,7 @@ function Shell({ model }: { model: AppModel }) {
       stop()
     }
   }, [model.client])
+  useEffect(() => watchChatConnectors(model.client), [model.client])
   useModChords(model)
   useWorkspaceKeys(model)
   useDesktopMenu(model)
@@ -172,7 +181,10 @@ function Shell({ model }: { model: AppModel }) {
   usePrefsApply(model)
   useDaemonHealth(model.client)
   useEffect(() => {
-    model.onSelect = enterWorkspace
+    model.onSelect = () => {
+      leaveEarlierChat()
+      enterWorkspace()
+    }
     const off = newSession.subscribe(() => {
       if (newSession.get() !== null) {
         model.cancelPreparation()
@@ -183,13 +195,17 @@ function Shell({ model }: { model: AppModel }) {
       if (model.client.conn.get().state === "retrying") dismissSessionAction()
     })
     openNewSessionFromLink()
+    openSpaceFromLink()
     return () => {
       off()
       disconnect()
     }
   }, [model])
   useEffect(() => followTaskLinks(model), [model])
+  useEffect(() => askFromTerminal(model), [model])
+  useEffect(() => model.client.onOpen(() => void startPush(model.client).catch(() => undefined)), [model])
   useEffect(() => followIosShell(model), [model])
+  useEffect(followSystemBack, [])
   useEffect(() => followIosWidgets(model.client, (id) => openSettings(model, "widgets", id)), [model])
   const selection = useStore(model.selection)
   const payload = useStore(model.tasks)
@@ -206,8 +222,9 @@ function Shell({ model }: { model: AppModel }) {
   const peek = useStore(railPeek)
   const pinned = useStore(railWidth)
   const pane = useStore(narrowPane)
-  const backing = useStore(backSwiping) === "app"
-  const panelPinned = useStore(panelWidth)
+  const swiping = useStore(backSwiping)
+  const backing = swiping === "app" || swiping === "covered"
+  const panelDragged = useStore(panelDrag)
   const panelWide = useStore(panelExpanded)
   const pageOn = useStore(page)
   const dragging = useStore(layoutMoving) === "drag"
@@ -217,7 +234,8 @@ function Shell({ model }: { model: AppModel }) {
   const task = selectedRow(payload, selection.taskId) ?? reachable ?? null
   const remoteTask = reachable ? undefined : remote.find((row) => row.id === selection.taskId)
   const panelShown = usePanelShown(task?.id ?? null)
-  const sideCols = useTaskPanel(task?.id ?? "").columns
+  const taskPanel = useTaskPanel(task?.id ?? "")
+  const sideCols = taskPanel.columns
   const panelColumns = sideCols.length
   const botOnly = panelColumns > 0 && sideCols.every((col) => col.kind === "bot")
   const ownView = useStore(packageView)
@@ -225,10 +243,9 @@ function Shell({ model }: { model: AppModel }) {
   const surface = narrow
     ? surfaceFor(pane, !!task || !!remoteTask || preparing, pageOn !== null || composing || viewOn)
     : null
-  useEffect(
-    () => model.setTaskShown(taskOnScreen(surface, pageOn !== null || composing, preparing)),
-    [model, surface, pageOn, composing, preparing],
-  )
+  const launching = useStore(launchFocus) !== null
+  const covered = pageOn !== null || composing || settingsOn || viewOn || launching
+  useEffect(() => model.setTaskShown(taskOnScreen(surface, covered, preparing)), [model, surface, covered, preparing])
   const groupOn = useStore(botGroupFocus)
   const shownId = task?.id ?? null
   const shownBot = isBot(task)
@@ -259,17 +276,15 @@ function Shell({ model }: { model: AppModel }) {
   // biome-ignore lint/correctness/useExhaustiveDependencies: the package is the trigger
   useEffect(() => packageView.set(null), [pack?.id])
   const pages = usePageNav(model)
+  const unread = useSelector(model.tabs, (tabs) => pendingCount(payload, tabs))
   const openPx = clampRailWidth(pinned ?? packRailWidth ?? RAIL_DEFAULT_PX)
+  const panelPinned = panelDragged && panelDragged.taskId === task?.id ? panelDragged.px : taskPanel.width
   const panelWant = panelPinned ?? packPanelWidth ?? (botOnly ? PANEL_BOT_PX : null)
-  const panelPx = panelWant === null ? null : clampPanelWidth(panelWant, folded ? 0 : openPx)
   const share = Math.max(1, panelColumns)
-  const autoW =
-    `max(${PANEL_MIN_PX}px, min(calc((100% - var(--rail-w)) * ${share} / ${share + 2}), ` +
-    `calc(100% - var(--rail-w) - ${MIN_WORKSPACE_WIDTH * CELL_PX}px)))`
   const railVars = {
     "--rail-w": folded ? "0px" : settingsOn ? `max(${openPx}px, calc(50% - ${380 - openPx / 2}px))` : `${openPx}px`,
     "--rail-open-w": `${folded ? clampRailWidth(RAIL_DEFAULT_PX) : openPx}px`,
-    "--panel-w": panelPx !== null ? `${panelPx}px` : autoW,
+    "--panel-w": panelWidthCss(panelWant ?? `calc((100% - var(--rail-w)) * ${share} / ${share + 2})`),
   } as CSSProperties
   const grid = (
     <div
@@ -277,9 +292,11 @@ function Shell({ model }: { model: AppModel }) {
         panel: (panelShown || framed) && (!!task || !!remoteTask) && !narrow && !settingsOn,
         expanded: panelWide && (panelShown || framed) && !narrow,
         surface: surface && backing ? "back" : surface,
+        covered: swiping === "covered",
         folded: folded && !narrow,
         peek: folded && peek && !narrow,
         dragging,
+        tabs: narrow && !ownTabs,
       })} ${!narrow ? tpShellClass(packFrame) : ""}`}
       style={narrow ? undefined : railVars}
     >
@@ -300,7 +317,7 @@ function Shell({ model }: { model: AppModel }) {
       )}
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
-      {surface && !ownTabs && <PhoneBarHost show={surface === "content"} />}
+      {surface && !ownTabs && <PhoneBarHost show={surface === "content" && !backing} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
       <PrefixHud model={model} />
       <StatusBar model={model} narrow={narrow} />
@@ -319,7 +336,7 @@ function Shell({ model }: { model: AppModel }) {
     onToggleRail: () => railFolded.set(!folded),
     mode,
     onSetMode: (next) => void setPref(model.client, "themeMode", next),
-    unreadCount: payload?.attention.filter((row) => row.unread).length ?? 0,
+    unreadCount: unread,
     pages,
     onNewSession: () => startNewUngrouped(),
     onOpenSettings: () => openSettings(model),
@@ -354,6 +371,8 @@ function Shell({ model }: { model: AppModel }) {
       <ShellData value={shell}>
         <PhoneBarData value={phone}>
           <div className={APP_SHELL}>
+            <LocaleNotice />
+            <SpaceChecks client={model.client} />
             <ThemePackageErrorBanner client={model.client} onOpenSettings={() => openSettings(model, "appearance")} />
             {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
             <PhoneSlot slot="phone.topBar" fallback={null} />

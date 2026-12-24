@@ -1,20 +1,58 @@
 import { createHash } from "node:crypto"
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { dirname, join } from "node:path"
+import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { HOOK_ENV_NAMES } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
-import { quoteShellArg } from "@sma1lboy/rove-core/lib/shell-command.ts"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
+import { quoteShellArg } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
+import { HOOK_SPOOL_DIR, HOOK_SPOOL_MARKER } from "@sma1lboy/rove-daemon/daemon/activity/hook-spool.ts"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 
 export function roveCliShimDir(invocation: readonly string[]): string {
   const install = createHash("sha1").update(invocation.join("\0")).digest("hex").slice(0, 8)
   return join(roveStateDir(), "bin", install)
 }
 
-export function roveCliShimScript(dir: string, argv: readonly string[]): string {
+const ZSH = ["/bin/zsh", "/usr/bin/zsh"]
+
+function hookSpoolScript(): string[] {
+  const env = HOOK_ENV_NAMES.map((name) => `"${name}=$${name}"`).join(" ")
+  return [
+    'if [ "$1" = hook ] && [ -z "$ROVE_HOOK_DEBUG" ]; then case "$2" in',
+    `${ENGINE_ACTIVITY_KINDS.join("|")})`,
+    '  d="${ROVE_HOME_DIR:-$HOME}/.rove"',
+    `  s="$d/${HOOK_SPOOL_DIR}"`,
+    `  if { IFS= read -r p && IFS= read -r k; } <"$s/${HOOK_SPOOL_MARKER}" &&`,
+    '    { IFS= read -r q; } <"$d/daemon.pid" && [ "$p" = "$q" ] &&',
+    '    [ "${ROVE_DAEMON_SOCKET_PATH:-$k}" = "$k" ] && kill -0 "$p" &&',
+    "    zmodload zsh/system zsh/datetime && zmodload -F zsh/files b:zf_mv b:zf_rm; then",
+    "    umask 077",
+    '    f="$s/$EPOCHREALTIME-$$"',
+    "    if {",
+    `      printf '%s\\0' "$PWD" "$((ARGC-1))" "\${@:2}" ${env} '' && e=0 || e=1`,
+    "      w=0.5",
+    '      while [ ! -t 0 ] && sysread -s 65536 -t "$w" b; do',
+    '        syswrite -- "$b" || { e=1; break; }',
+    "        case \"$b\" in *'}'|*'}'$'\\n') w=0.05;; *) w=0.5;; esac",
+    "      done",
+    "      [ $e = 0 ]",
+    '    } >"$f.tmp" && zf_mv "$f.tmp" "$f"; then exit 0; fi',
+    '    zf_rm -f "$f.tmp"',
+    "    exec </dev/null",
+    "  fi 2>/dev/null;;",
+    "esac; fi",
+  ]
+}
+
+export function roveCliShimScript(
+  dir: string,
+  argv: readonly string[],
+  zsh: string | null = ZSH.find((path) => existsSync(path)) ?? null,
+): string {
   const [b, e, d] = [argv[0] ?? "", argv.at(-1) ?? "", dir].map((v) => quoteShellArg(v))
   return [
-    "#!/bin/sh",
+    ...(zsh ? [`#!${zsh} -f`, ...hookSpoolScript()] : ["#!/bin/sh"]),
     `if [ -x ${b} ] && [ -f ${e} ]; then exec ${argv.map((v) => quoteShellArg(v)).join(" ")} "$@"; fi`,
     `PATH=$(printf '%s' ":$PATH:" | awk -v d=${d} 'BEGIN{RS=":";ORS=":"} $0!="" && $0!=d')`,
     'PATH="${PATH%:}"',
@@ -24,15 +62,18 @@ export function roveCliShimScript(dir: string, argv: readonly string[]): string 
   ].join("\n")
 }
 
-export function ensureRoveCliShim(dir: string, argv: readonly string[]): string {
-  const path = join(dir, "rove")
-  const script = roveCliShimScript(dir, argv)
+export function installShim(path: string, script: string): void {
   try {
-    if (readFileSync(path, "utf8") === script) return dir
+    if (readFileSync(path, "utf8") === script) return
   } catch {}
-  mkdirSync(dir, { recursive: true })
-  writeFileSync(path, script)
-  chmodSync(path, 0o755)
+  mkdirSync(dirname(path), { recursive: true })
+  const staging = `${path}.${process.pid}`
+  writeFileSync(staging, script, { mode: 0o755 })
+  renameSync(staging, path)
+}
+
+export function ensureRoveCliShim(dir: string, argv: readonly string[]): string {
+  installShim(join(dir, "rove"), roveCliShimScript(dir, argv))
   return dir
 }
 
@@ -51,6 +92,7 @@ export function keepSharedRoveCliShim(
     } catch {}
   }
   claim()
+  roveCliShimExport(invocation)
   return startFileWatchTrigger({ filePath: join(dir, "rove"), debounceMs: 50, onTrigger: claim, onError: () => {} })
 }
 

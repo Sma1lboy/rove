@@ -1,13 +1,15 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { menuClass } from "@sma1lboy/rove-ui/menu.tsx"
 import { OptionList } from "@sma1lboy/rove-ui/option-list.tsx"
+import { TOAST_TILE_ACTION, TOAST_TILE_CARD } from "@sma1lboy/rove-ui/toaster.tsx"
 import { Command, CommandInput, CommandItem, CommandList } from "@ui-sdk/react/command"
 import { type CSSProperties, useRef, useState } from "react"
-import { Button } from "../ui/button.tsx"
-import { CK, CK_AGE, CK_GLYPH, CK_NAME, CK_ROW } from "../ui/checks.ts"
-import { DIFF_FILE_NAME, DIFF_GUTTER, OLD_GUTTER, diffCodeClass, diffRowClass, diffSignClass } from "../ui/diff-row.ts"
-import { EngineIcon } from "../ui/engine-icon.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { PEEK, PEEK_CHOICES, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "../ui/inbox-peek.ts"
+import { EngineIcon } from "../ui/brand/engine-icon.tsx"
+import { KICKER } from "../ui/controls/text.ts"
+import { PEEK, PEEK_CHOICES, PEEK_FIELD, PEEK_QUESTION, PEEK_REPLY, PEEK_TAIL } from "../ui/pages/inbox-peek.ts"
+import { INBOX_AGE, INBOX_BADGE, INBOX_LINE } from "../ui/pages/inbox.ts"
 import {
   KB_CARD_FOOT,
   KB_CARD_HEAD,
@@ -17,8 +19,8 @@ import {
   kbCardTitleClass,
   kbLaneClass,
   kbLaneDotClass,
-} from "../ui/kanban.ts"
-import { INBOX_AGE, INBOX_BADGE, INBOX_LINE } from "../ui/overlay.ts"
+} from "../ui/pages/kanban.ts"
+import { USG_BAR, USG_DAY, USG_SEG } from "../ui/pages/usage.ts"
 import {
   PR_LIST_GLYPH,
   PR_LIST_ITEM,
@@ -27,7 +29,16 @@ import {
   PR_LIST_STATE,
   PR_LIST_STATS,
   PR_LIST_TITLE,
-} from "../ui/rail.ts"
+} from "../ui/rail/rail.ts"
+import { CK, CK_AGE, CK_GLYPH, CK_NAME, CK_ROW } from "../ui/review/checks.ts"
+import {
+  DIFF_FILE_NAME,
+  DIFF_GUTTER,
+  OLD_GUTTER,
+  diffCodeClass,
+  diffRowClass,
+  diffSignClass,
+} from "../ui/review/diff-row.ts"
 import {
   SEARCH_HEAD,
   SEARCH_MARK,
@@ -36,11 +47,8 @@ import {
   SEARCH_ROW_TITLE,
   SEARCH_SNIPPET,
   searchRowClass,
-} from "../ui/search.ts"
-import { LookDots } from "../ui/status-dots.tsx"
-import { INPUT, KICKER } from "../ui/text.ts"
-import { TOAST_TILE_ACTION, TOAST_TILE_CARD } from "../ui/toaster.tsx"
-import { USG_BAR, USG_DAY, USG_SEG } from "../ui/usage.ts"
+} from "../ui/shell/search.ts"
+import { LookDots } from "../ui/status/status-dots.tsx"
 import { at, typed, useHeld, useT } from "./clock.ts"
 import { CLAUDE_ICON, CODEX_ICON, COPILOT_ICON, KIMI_ICON } from "./icons.ts"
 

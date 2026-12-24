@@ -17,7 +17,7 @@ import {
 import { newPairingCode, normalizePairingCode } from "@sma1lboy/rove-core/machines/relay/wire.ts"
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
 import { RELAY_IDLE_CLOSE_MS } from "@sma1lboy/rove-core/machines/tunnel.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { afterAll, describe, expect, it, vi } from "vitest"
 import { relayGate } from "../../src/machines/relay-gate.ts"
 import { startRelay } from "./relay-fixture.ts"
@@ -32,8 +32,8 @@ afterAll(() => {
   for (const dir of dirs) rmSync(dir, { recursive: true, force: true })
 })
 
-function fakeDaemon(path: string): { seen: { name: string; payload: unknown }[]; server: Server } {
-  const seen: { name: string; payload: unknown }[] = []
+function fakeDaemon(path: string): { seen: { name: string; payload: unknown; from?: string }[]; server: Server } {
+  const seen: { name: string; payload: unknown; from?: string }[] = []
   const server = createServer((conn) => {
     let buf = ""
     conn.on("data", (chunk) => {
@@ -41,7 +41,7 @@ function fakeDaemon(path: string): { seen: { name: string; payload: unknown }[];
       for (let nl = buf.indexOf("\n"); nl !== -1; nl = buf.indexOf("\n")) {
         const frame = JSON.parse(buf.slice(0, nl))
         buf = buf.slice(nl + 1)
-        seen.push({ name: frame.name, payload: frame.payload })
+        seen.push({ name: frame.name, payload: frame.payload, from: frame.from })
         conn.write(
           `${JSON.stringify({ type: "response", id: frame.id, payload: { name: frame.name, echo: frame.payload } })}\n`,
         )
@@ -110,13 +110,14 @@ describe("machine relay", () => {
     }
     await expect.poll(() => ensureRelayForwards("gpu", config, controller), { timeout: 10_000 }).toBe(true)
 
-    const client = new RoveDaemonClient(localDaemonSocketPath("gpu", controller, config))
+    const client = new RoveDaemonClient(localDaemonSocketPath("gpu", controller, config), "spoofed")
     const invoked = await client.request<{ echo: Record<string, unknown> }>("api.invoke", {
       verb: "list",
       forwarded: false,
       from: "spoofed",
     })
     expect(invoked.echo).toMatchObject({ verb: "list", forwarded: true, from: "relay:laptop" })
+    expect(daemon.seen.map((s) => s.from)).toEqual(daemon.seen.map(() => "relay:laptop"))
     await expect(client.request("task.delete", { taskId: "x" })).rejects.toMatchObject({ name: "RelayDenied" })
     await expect(client.request("daemon.stop", {})).rejects.toMatchObject({ name: "RelayDenied" })
     expect(daemon.seen.map((s) => s.name)).not.toContain("task.delete")

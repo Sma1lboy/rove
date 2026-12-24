@@ -2,14 +2,14 @@ import { examplesEn, examplesZh } from "./connector-examples.ts"
 import { webhooksEn, webhooksZh } from "./connector-webhooks.ts"
 
 export const connectorsEn = {
-  group: { connected: "Connected", start: "Start here", next: "Try next", more: "More connections" },
+  group: { connected: "Set up", start: "Start here", next: "Try next", more: "More connections" },
   rowNote: {
     github: "Open pull requests from a session.",
     phone: "Continue a session on your phone.",
     lark: "Ask a bot in a DM or mention it in a group.",
     weixin: "Message a bot from WeChat.",
     e2b: "Run a session in a cloud sandbox.",
-    machines: "Check GitHub access across computers.",
+    machines: "Add computers and check their GitHub sign-in.",
     inbox: "Receive events from personal assistants and other apps, by token or webhook.",
     mcp: "Let a desktop client use Rove.",
   },
@@ -68,7 +68,8 @@ export const connectorsEn = {
   phoneForget: "Forget",
   phoneForgetBody: "This phone is signed out and its code stops working. To use it again, pair it again.",
   phoneForgetFailed: "Couldn't forget the phone: {error}",
-  chatSince: "Connected since {date}",
+  chatSince: "Set up on {date}",
+  chatStatus: "Status",
   chatBot: "Account",
   chatAnswers: "Answered by",
   chatNoBot: "No bot",
@@ -247,14 +248,14 @@ export const connectorsEn = {
 }
 
 export const connectorsZh: typeof connectorsEn = {
-  group: { connected: "已连接", start: "从这里开始", next: "接下来试试", more: "更多连接" },
+  group: { connected: "已设置", start: "从这里开始", next: "接下来试试", more: "更多连接" },
   rowNote: {
     github: "在会话里直接开 PR。",
     phone: "在手机上接着用同一个会话。",
     lark: "私聊 Bot，或在群里 @ 它。",
     weixin: "在微信里给 Bot 发消息。",
     e2b: "让会话在云端沙箱里运行。",
-    machines: "查看每台电脑的 GitHub 登录。",
+    machines: "添加电脑，查看每台的 GitHub 登录。",
     inbox: "接收个人助手和其他应用发来的事件，走 token 或 webhook。",
     mcp: "让桌面客户端使用 Rove。",
   },
@@ -312,7 +313,8 @@ export const connectorsZh: typeof connectorsEn = {
   phoneForget: "移除",
   phoneForgetBody: "这台手机会被登出，它的配对码也随之失效。要再用，重新配对即可。",
   phoneForgetFailed: "移除手机失败：{error}",
-  chatSince: "{date} 起已连接",
+  chatSince: "{date} 设置",
+  chatStatus: "状态",
   chatBot: "账号",
   chatAnswers: "由谁回复",
   chatNoBot: "没有 bot",

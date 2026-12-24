@@ -4,6 +4,7 @@ const discover = vi.hoisted(() => vi.fn())
 const tunnelListeners = vi.hoisted(() => [] as ((state: string) => void)[])
 vi.mock("@sma1lboy/rove-core/machines/discover.ts", () => ({ discoverMachine: discover, learnedFrom: () => ({}) }))
 vi.mock("@sma1lboy/rove-core/machines/tunnel.ts", () => ({
+  OFFLINE_RETRY_MAX_MS: 30_000,
   startTunnel: () => ({
     alias: "box",
     daemonSocketPath: "/tmp/none.sock",
@@ -20,7 +21,7 @@ vi.mock("@sma1lboy/rove-core/machines/registry.ts", async (importOriginal) => ({
   ...(await importOriginal<object>()),
   updateMachine: () => {},
 }))
-vi.mock("@sma1lboy/rove-daemon/client", () => ({ RoveDaemonClient: class {} }))
+vi.mock("@sma1lboy/rove-daemon/client/index.ts", () => ({ RoveDaemonClient: class {} }))
 vi.mock("@sma1lboy/rove-client/client/remote-orchestrator.ts", () => {
   const signal = <T>(value: T) => ({ get: () => value, subscribe: () => () => {} })
   return {
@@ -32,6 +33,8 @@ vi.mock("@sma1lboy/rove-client/client/remote-orchestrator.ts", () => {
       engineStateSignal = () => signal(new Map())
       worktreeChangesSignal = () => signal(new Map())
       rowTokensSignal = () => signal(new Map())
+      attentionInboxSignal = () => signal([])
+      rowStatus = { onChanged: () => () => {}, list: async () => ({ tasks: {} }) }
       tabs = { onChanged: () => () => {} }
       daemonVersionSignal = () => signal("0.9.300")
     },

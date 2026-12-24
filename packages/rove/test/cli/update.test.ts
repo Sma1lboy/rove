@@ -1,4 +1,4 @@
-import { updaterShell } from "@sma1lboy/rove-core/lib/updater-shell.ts"
+import { updaterShell } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import {
   PACKAGE_NAME,
   UPDATE_COMMAND,
@@ -148,7 +148,7 @@ describe("runUpdateSubcommand", () => {
     }).catch(() => undefined)
 
     expect(out.join("")).toContain("daemon restart")
-    expect(out.join("")).toContain("pty host")
+    expect(out.join("")).toContain("pty-host handoff")
   })
 
   it("exits with the update script status", async () => {

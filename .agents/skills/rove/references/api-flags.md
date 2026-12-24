@@ -79,29 +79,37 @@ context             --repo --limit(20) --text
 digest              --repo --since-days(7)
 agent-turns         --task-id --repo --since-days(7) --limit(200)
 inspect             --task-id
-read-output         --task-id --tab --source{auto|history|terminal}(auto) --cursor --final
-                    --limit
+read-output         --task-id --tab --session --source{auto|history|terminal}(auto)
+                    --cursor --final --limit
 queue-list          --task-id
 search              --query(REQ) --repo --limit(20)
 watch               --task-ids <a,b,c> --group --until(REQ) <STATE[,STATE]> --timeout
 ports               --task-id --all
 viewers             --task-id
 review-comments     --task-id(REQ)
-worktree-files      --task-id(REQ)
+worktree-files      --task-id(REQ) --dir --ignored
 worktree-file       --task-id(REQ) --path(REQ)
+worktree-file-part  --task-id(REQ) --path(REQ) --offset --length
+worktree-search     --task-id(REQ) --query(REQ) --match-case --whole-word --regex --dir
+worktree-text       --task-id(REQ) --path(REQ) --known --from
+                    --encoding{utf-8|gb18030|big5|shift_jis|euc-kr|windows-1252|utf-16le|utf-16be}
 worktree-diff       --task-id(REQ)
 worktree-diff-file  --task-id(REQ) --path(REQ) --scope{branch|working|task|turn}(REQ)
                     --turn --base --ignore-whitespace
 worktree-refs       --task-id(REQ)
-deliveries          --task-id(REQ) --limit
+doc-list            --task-id
+deliveries          --task-id --since-days --limit
 should-run          --task-id(REQ) --tab
 outcomes            --repo --task-id --verdict{PASS|WARN|BLOCK|SKIPPED} --writer
                     --verifier --limit(50)
 integrate           --repo --task-ids <a,b,c> --group --base --check --timeout(180)
                     --limit(12)
-distill-guards      --repo --min-count(2) --limit(200)
 gates               --repo --task-id --status{open|answered|withdrawn|all}(open)
 page-list           --task-id
+space-list          (none)
+space-check         --space(REQ)
+space-get           --space(REQ) --key
+space-versions      --space(REQ)
 bots                (none)
 group-info          (none)
 group-history       --before --limit --thread
@@ -125,8 +133,11 @@ prompt its `status` (`awaiting`, `reported`, `missing`, `skipped`), the report
 A `skipped` row is a tick `send --if-runnable` refused: `skipped` is
 the verdict (`reason`, `detail`, `until`, `gateIds`) and `repeats` counts the
 identical refusals (same tab, same reason) that one row stands for. A loop that
-wakes a task reads `deliveries --limit 5` for what the last ticks did, instead
-of a growing notes file.
+wakes a task reads `deliveries --task-id <id> --limit 5` for what the last ticks
+did, instead of a growing notes file. Without `--task-id` one call covers every
+session (archived too; each row has its `taskId`): use it instead of asking
+session by session. `--since-days N` keeps the recent rows, for one task or all;
+both add `total` and `truncated`. 50 rows are kept per session.
 
 `pty-list` is what `NO_ENGINE_TAB`'s hint points at: when `.tabs[]` and reality
 disagree, it is the ground truth for what is actually alive — key, alive, pid,
@@ -150,55 +161,64 @@ needs numbers, not when you want to know what a task is doing.
 
 <!-- generated:begin drive -->
 ```text
-send               --task-id --repo --prompt|--prompt-file --tab --replace
-                   --reviewed-handoff --command --respawn --plain --allow-empty
-                   --expect-report --if-runnable --queue --interrupt
-dispatch           --task-id(REQ) --prompt|--prompt-file(REQ) --tab
-interrupt          --task-id --task-ids <a,b,c> --group --all --tab
-resume-quota       --task-id --all
-queue-edit         --id(REQ) --prompt|--prompt-file(REQ)
-queue-cancel       --id(REQ)
-note               --task-id(REQ) --text(REQ)
-note-list          --repo(REQ)
-note-delete        --repo(REQ) --id(REQ)
-pane-open          --task-id --tab --command --direction{right|down}(right)
-                   --placement{split|tab}(split) --title
-pane-close         --task-id --title(REQ) --tab
-pane-graphics      --task-id --tab(REQ) --image-id
-tab-close          --task-id(REQ) --tab(REQ)
-tab-new            --task-id(REQ) --kind{shell|engine|editor|pane|viewport}(REQ) --command
-                   --latest --file --line --pane --tab --view-task --type --own
-tab-split          --task-id(REQ) --tab(REQ) --action{open|close|rename|reset}(REQ)
-                   --direction{right|down}(right) --leaf --title --cols --rows
-tab-revive         --task-id(REQ) --tab(REQ) --restart-exited
-panel-show         --task-id --view{browser|files|diff}(REQ) --url --path
-web                --action{tab|nav|snap|batch|eval|fetch|handoff|screenshot}(REQ)
-                   --tab-action{list|new|close|focus|handoff}(list) --id --task-id --url
-                   --go{back|forward|reload}
-                   --wait-until{load|domcontentloaded|none}(load) --interactive --root
-                   --max-nodes --expr --await(true) --steps --steps-file --method(GET)
-                   --headers --body --owner{human|agent} --reason --out --background
-                   --force --timeout
-notify             --title(REQ) --body --kind(done) --task-id --source --push
-prompt             --title(REQ) --placeholder --initial --timeout
-engine-report      --task-id
-                   --kind{session-start|turn-start|turn-complete|turn-failed|turn-interrupted|awaiting-input|session-end|tool-pre|tool-post|tool-failed|pre-compact|post-compact|subagent-start|subagent-stop}(REQ)
-                   --engine --tab --detail
-row-token          --task-id(REQ) --text --ttl(60) --keep --key(default)
-                   --tone{info|success|warning|error|muted} --clear
-set-active         --task-id --none
-verify             --task-id(REQ) --base --engine{codex|claude} --model --risk-only
-                   --if-risky --repair --allow-same-engine --dry-run --timeout(180)
-batch              --ops --file --concurrency(8) --sequential --stop-on-error
-report             --delivery --outcome{done|partial|blocked|failed} --summary --evidence
-                   --next --allow-empty --json
-attention-dismiss  --delivery(REQ)
-gate-raise         --task-id(REQ) --tab --question(REQ) --option --recommend --context
-                   --replaces
-gate-answer        --gate(REQ) --option --text
-gate-withdraw      --gate(REQ)
-page-publish       --file(REQ) --title --task-id --tab
-group-call         --member(REQ) --about
+send                 --task-id --repo --prompt|--prompt-file --tab --replace
+                     --reviewed-handoff --command --respawn --plain --ask --allow-empty
+                     --expect-report --if-runnable --queue --interrupt
+dispatch             --task-id(REQ) --prompt|--prompt-file(REQ) --tab
+interrupt            --task-id --task-ids <a,b,c> --group --all --tab
+resume-quota         --task-id --all
+interrupted-list     (none)
+interrupted-resume   --task-id --tab --all
+interrupted-dismiss  --task-id --tab --all
+queue-edit           --id(REQ) --prompt|--prompt-file(REQ)
+queue-cancel         --id(REQ)
+queue-send           --id(REQ)
+note                 --task-id(REQ) --text(REQ)
+note-list            --repo(REQ)
+note-delete          --repo(REQ) --id(REQ)
+pane-open            --task-id --tab --command --direction{right|down}(right)
+                     --placement{split|tab}(split) --title
+pane-close           --task-id --title(REQ) --tab
+pane-graphics        --task-id --tab(REQ) --image-id
+tab-close            --task-id(REQ) --tab(REQ)
+tab-new              --task-id(REQ) --kind{shell|engine|editor|pane|viewport}(REQ)
+                     --command --latest --file --line --pane --tab --view-task --type
+                     --own
+tab-split            --task-id(REQ) --tab(REQ) --action{open|close|rename|reset}(REQ)
+                     --direction{right|down}(right) --leaf --title --cols --rows
+tab-revive           --task-id(REQ) --tab(REQ) --restart-exited
+panel-show           --task-id --view{browser|files|diff}(REQ) --url --path
+web                  --action{tab|nav|snap|batch|eval|fetch|handoff|screenshot}(REQ)
+                     --tab-action{list|new|close|focus|handoff}(list) --id --task-id --url
+                     --go{back|forward|reload}
+                     --wait-until{load|domcontentloaded|none}(load) --interactive --root
+                     --max-nodes --expr --await(true) --steps --steps-file --method(GET)
+                     --headers --body --owner{human|agent} --reason --out --background
+                     --force --timeout
+notify               --title(REQ) --body --kind(done) --task-id --source --push
+prompt               --title(REQ) --placeholder --initial --timeout
+engine-report        --task-id
+                     --kind{session-start|turn-start|turn-complete|turn-failed|turn-interrupted|awaiting-input|session-end|tool-pre|tool-post|tool-failed|pre-compact|post-compact|subagent-start|subagent-stop}(REQ)
+                     --engine --tab --detail
+row-token            --task-id(REQ) --text --ttl(60) --keep --key(default)
+                     --tone{info|success|warning|error|muted} --clear
+set-active           --task-id --none
+verify               --task-id(REQ) --base --engine{codex|claude} --model --risk-only
+                     --if-risky --repair --allow-same-engine --dry-run --timeout(180)
+batch                --ops --file --concurrency(8) --sequential --stop-on-error
+report               --delivery --outcome{done|partial|blocked|failed} --summary
+                     --evidence --next --allow-empty --json
+attention-dismiss    --delivery(REQ)
+gate-raise           --task-id(REQ) --tab --question(REQ) --option --recommend --context
+                     --look --replaces
+gate-answer          --gate(REQ) --option --text
+gate-withdraw        --gate(REQ)
+page-publish         --file(REQ) --title --task-id --tab
+space-set            --space(REQ) --key(REQ) --value --remove --if-rev
+space-restore        --space(REQ) --version(REQ) --data
+space-share          --space(REQ) --role{view|operate}(REQ)
+space-unshare        --space(REQ) --role{view|operate}(REQ)
+group-call           --member(REQ) --about
 ```
 <!-- generated:end -->
 
@@ -285,17 +305,20 @@ clear the shared active task.
 
 <!-- generated:begin create,edit,lifecycle -->
 ```text
+worktree-write    --task-id(REQ) --path(REQ) --text(REQ) --more --staged --offset
+                  --encoding{utf-8|gb18030|big5|shift_jis|euc-kr|windows-1252|utf-16le|utf-16be}
+                  --base --force
 publish           --task-id(REQ) --remote
 pr-attach         --url(REQ) --task-id
 add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                   --sandbox{e2b} --engine-there --allow-fork --parent --no-parent
                   --no-worktree --handoff-from --no-dispatcher --isolate-in --title
                   --branch --base-branch --base-for --worktree-name --command --effort
-                  --tier{swift|standard|deep|auto} --model --profile --count
-                  --agents <claude:2,codex:1>
+                  --model --profile --count --agents <claude:2,codex:1>
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
                   --start --prompt|--prompt-file
+space-create      --title(REQ) --id --icon --sample{list|release-board} --npm --github
 update            --task-id --task-ids <a,b,c> --title --tab --branch --parent --project
                   --no-project --group --command --model --effort --pinned --kept
                   --connector --require-report{on|off} --auto-fix-ci{on|off}
@@ -306,6 +329,7 @@ theme-import      --list --terminal{ghostty|kitty|alacritty|wezterm} --name --fo
 bot-create        --name --id --engine --model --look --prompt --soul-file --gate --from
                   --template{rove} --hello --no-hello
 bot-rename        --name --id
+bot-look          --id --look
 group-board-add   --kind{point|todo|decision|link}(REQ) --text(REQ) --url
 group-board-done  --item(REQ)
 memory-add        --text --text-file --topic
@@ -317,8 +341,10 @@ land              --task-id(REQ) --verify --dry-run --strategy{merge|squash}(mer
 sync              --task-id(REQ) --repo
 delete            --task-id --task-ids <a,b,c> --group --cascade --force --delete-branch
                   --delete-remote --wait
-archive           --task-id --task-ids <a,b,c> --group --force --promote-children
-unarchive         --task-id --task-ids <a,b,c> --group
+archive           --task-id --task-ids <a,b,c> --group --force --dry-run
+                  --promote-children
+unarchive         --task-id --task-ids <a,b,c> --group --only <ID,ID> --adopt <ID,ID>
+fork-from         --task-id(REQ) --tab(REQ) --message(REQ) --through
 github-login      --cancel
 github-logout     (none)
 github-sync       --to(REQ)
@@ -356,13 +382,14 @@ ensure-worktree     --task-id(REQ)
 remove-worktree     --task-id(REQ) --force
 checkpoint-list     --task-id(REQ)
 checkpoint          --task-id(REQ)
-rewind              --task-id(REQ) --to(REQ) --force
 export-branch       --task-id(REQ)
 worktree-usage      --task-id --idle-days --merged
 worktree-reclaim    --idle-days --merged --dry-run
-spotlight           --task-id --repo --on --off --status
 discover-adoptable  --repo(REQ)
 adopt               --repo(REQ) --worktree(REQ) --branch --command --title
+rewind-preview      --task-id(REQ) --tab(REQ) --message --undo --include-hand
+rewind              --task-id(REQ) --tab --message --undo --to --only --include-hand
+                    --expect --force
 ```
 <!-- generated:end -->
 
@@ -555,6 +582,7 @@ Errors go to stderr as `{"error":{"message","code",...}}`. Most carry `hint`
 | `NO_ENGINE_TAB` | live tabs exist, none is an engine | `--tab tab-N` from `pty-list`, or `add --no-worktree` |
 | `TAB_NOT_FOUND` | `--tab` names a closed/unknown tab | `get-task` for the live `.tabs[]` |
 | `DISPATCHER_UNREACHABLE` | bare `send` reply, dispatcher gone | nothing alive to reply to — never silently spawns |
+| `UNCONFIRMED` | the session never said whether it took the message | look with `read-output` before sending it again |
 | `EMPTY_SUCCESS_REPORT` | `succeeded:` or `report --outcome done` from a branch with 0 commits | commit first, or say so with `--allow-empty` |
 | `SOURCE_CHANGED` | `read-output` cursor's target moved | re-read without the cursor |
 | `EMPTY_BRANCH` | `land` on zero commits ahead | the worker committed nothing |

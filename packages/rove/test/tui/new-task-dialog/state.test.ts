@@ -162,8 +162,6 @@ describe("nextField / firstFieldFor (per-tab field cycling)", () => {
     expect(nextField("prompt", "existing")).toBe("engine")
     expect(nextField("tabs", "clone")).toBe("engine")
     expect(nextField("engine", "existing")).toBe("repo")
-    expect(nextField("prompt", "existing", { tierVisible: true })).toBe("tier")
-    expect(nextField("tier", "existing")).toBe("engine")
     expect(nextField("engine", "existing", { effortVisible: true, modelVisible: true })).toBe("model")
     expect(nextField("engine", "existing", { effortVisible: true })).toBe("effort")
     expect(nextField("model", "existing", { effortVisible: true })).toBe("effort")

@@ -1,4 +1,4 @@
-import { DEFAULT_NARROW_BELOW, normalizeNarrowBelow } from "../../../state/narrow-layout"
+import { DEFAULT_NARROW_BELOW, normalizeNarrowBelow } from "../../../state/prefs/narrow-layout"
 
 export const NARROW_BREAKPOINT = DEFAULT_NARROW_BELOW
 

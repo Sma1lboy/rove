@@ -1,19 +1,21 @@
+import { CHOICES, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { sentenceCase } from "../mods/pages-kit.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { dialog, toast } from "../ui.ts"
-import { DialogActions, DialogShell, useSubmit } from "../ui/dialogs.tsx"
-import type { EngineIconData } from "../ui/engine-icon.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { CHIPS_ROW, CHOICES, FIELD, FIELD_LABEL, chipClass } from "../ui/form.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { Legend } from "../ui/legend.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { GLYPH, ROW_TITLE, rowClass } from "../ui/row.ts"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { HINT, INPUT } from "../ui/text.ts"
+import type { EngineIconData } from "../ui/brand/engine-icon.tsx"
+import { ChipRow } from "../ui/controls/chip-row.tsx"
+import { DialogActions, DialogShell, useSubmit } from "../ui/controls/dialogs.tsx"
+import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { HINT } from "../ui/controls/text.ts"
+import { GLYPH, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { offeredEngines } from "./new-session.ts"
 
 export interface PickerEngine {
@@ -105,7 +107,7 @@ export function ChangeEngineDialog(props: {
   const stepEffort = (delta: 1 | -1) => {
     if (choices.length === 0) return
     const at = Math.max(0, choices.indexOf(effort))
-    setEffort(choices[Math.max(0, Math.min(choices.length - 1, at + delta))] ?? "")
+    setEffort(choices[(at + delta + choices.length) % choices.length] ?? "")
   }
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -199,19 +201,15 @@ export function ChangeEngineDialog(props: {
         {choices.length > 0 && (
           <div className={FIELD}>
             <span className={`${FIELD_LABEL}`}>{sentenceCase(tc("tasks", "changeEngine.effortLabel"))}</span>
-            <div className={CHIPS_ROW}>
-              {choices.map((level) => (
-                <button
-                  key={level || "default"}
-                  type="button"
-                  aria-pressed={level === effort}
-                  className={chipClass(level === effort)}
-                  onClick={() => setEffort(level)}
-                >
-                  {level === "" ? tc("tasks", "changeEngine.noEffort") : level}
-                </button>
-              ))}
-            </div>
+            <ChipRow
+              label={sentenceCase(tc("tasks", "changeEngine.effortLabel"))}
+              value={effort}
+              onChange={setEffort}
+              choices={choices.map((level) => ({
+                id: level,
+                label: level === "" ? tc("tasks", "changeEngine.noEffort") : level,
+              }))}
+            />
           </div>
         )}
         <p className={`keys-only ${HINT}`}>

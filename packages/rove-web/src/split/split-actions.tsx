@@ -1,6 +1,7 @@
 import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
+import { leaveField } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import { prefixHint } from "../keys/user-keys.ts"
 import { type AppModel, preferredTab } from "../model.ts"
@@ -9,7 +10,7 @@ import { createStore } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
-import { ConfirmDialog, TextDialog } from "../ui/dialogs.tsx"
+import { ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import { hasLivePane, hostsEngine, isSplit, leafNames, leafSignature, leavesOf } from "./split-model.ts"
 
 export const activeLeaves = createStore<Readonly<Record<string, { readonly sig: string; readonly leaf: string }>>>({})
@@ -28,6 +29,25 @@ export function setActiveLeaf(taskId: string, tabId: string, split: SplitView, l
 export function focusLeaf(taskId: string, tab: TabRow, split: SplitView, leaf: string): void {
   setActiveLeaf(taskId, tab.id, split, leaf)
   termFor(streamKey(taskId, tab.id, leaf))?.focus()
+}
+
+export function selectPane(model: AppModel, taskId: string, tabId: string | null, pane?: string): void {
+  leaveField()
+  model.select(taskId, tabId)
+  if (!tabId || !pane) return
+  const show = () => {
+    const split = model.tabs.get()[taskId]?.find((row) => row.id === tabId)?.split
+    if (split && leavesOf(split.root).some((leaf) => leaf.id === pane)) setActiveLeaf(taskId, tabId, split, pane)
+  }
+  if (model.tabs.get()[taskId]) {
+    show()
+    return
+  }
+  const stop = model.tabs.subscribe(() => {
+    if (!model.tabs.get()[taskId]) return
+    stop()
+    show()
+  })
 }
 
 export function selectedTab(model: AppModel): { taskId: string; tab: TabRow } | null {
@@ -69,7 +89,10 @@ export function splitLeaf(
   const size = termFor(streamKey(taskId, tab.id, from))?.size()
   void editSplit(model, { taskId, tabId: tab.id, action: "open", direction, leafId: from, ...size }, (reply) => {
     if (!reply.changed) toast(t("layout.splitTooSmall"), "error")
-    else if (reply.split) setActiveLeaf(taskId, tab.id, reply.split, reply.leaf)
+    else if (reply.split) {
+      leaveField()
+      setActiveLeaf(taskId, tab.id, reply.split, reply.leaf)
+    }
   })
 }
 

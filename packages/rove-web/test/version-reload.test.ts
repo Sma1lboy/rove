@@ -2,13 +2,12 @@ import { expect, test } from "bun:test"
 import type { BridgeClient, ConnView } from "../src/bridge.ts"
 import {
   type BuildWatch,
-  importOutsideBuild,
   readServedBuild,
   reloadOnStaleChunk,
-  requireChunk,
   versionAction,
   watchBridgeVersion,
 } from "../src/desktop/version-reload.ts"
+import { importOutsideBuild, requireChunk } from "../src/lib/chunk-load.ts"
 import { createStore } from "../src/store.ts"
 
 test("the first hello names the version the page was served with", () => {
@@ -101,6 +100,23 @@ test("a chunk the server no longer has reloads the page once, not in a loop", ()
   target.dispatchEvent(later)
   expect(reloads).toBe(2)
   expect(later.defaultPrevented).toBe(true)
+})
+
+test("a chunk asked for while the bridge is away reloads the page once the bridge is back, not before", async () => {
+  const target = new EventTarget()
+  const answers = [false, false, true]
+  let asked = 0
+  const reloaded = new Promise<number>((done) => {
+    const reachable = async () => answers[asked++] ?? true
+    reloadOnStaleChunk(target, { storage: memoryStorage(), reachable, reload: () => done(asked) }, () => 100_000, 1)
+  })
+  const missing = () => {
+    const event = new Event("vite:preloadError", { cancelable: true })
+    target.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  expect([missing(), missing()]).toEqual([true, true])
+  expect(await reloaded).toBe(3)
 })
 
 test("a theme bundle that fails to import is not taken for a stale chunk", async () => {

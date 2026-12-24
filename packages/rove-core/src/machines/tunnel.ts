@@ -8,9 +8,12 @@ import {
   localPtySocketPath,
   machineSocketDir,
   machineSshArgs,
+  machineSshControl,
+  useStdioTransport,
 } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { clearUnreachable, markUnreachable } from "./reachability.ts"
 import { ensureRelayForwards, stopRelayForwards } from "./relay/link.ts"
-import { ensureStdioForwards, relayAnswers, stopStdioForwards, useStdioTransport } from "./stdio-forward.ts"
+import { daemonAnswers, ensureStdioForwards, stopStdioForwards } from "./stdio-forward.ts"
 
 const DIR_MODE = 0o700
 
@@ -39,6 +42,7 @@ export interface StartTunnelOptions {
 const BACKOFF_START_MS = 500
 export const OFFLINE_RETRY_MAX_MS = 30_000
 const HEALTH_INTERVAL_MS = 10_000
+const ATTEMPT_SLACK_MS = 45_000
 export const RELAY_IDLE_CLOSE_MS = HEALTH_INTERVAL_MS * 3
 
 export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
@@ -67,14 +71,14 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
     stop: () => {
       stopped = true
       if (isRelayMachine(opts.config)) stopRelayForwards(opts.alias, home)
-      else if (useStdioTransport(undefined, opts.config)) stopStdioForwards(opts.alias, home)
+      else if (useStdioTransport(undefined, opts.config)) stopStdioForwards(opts.alias, opts.config, home)
     },
   }
 
   const schedule = opts.setTimeoutFn ?? ((fn: () => void, ms: number) => setTimeout(fn, ms))
   const stdio = (): Promise<boolean> =>
     ensureStdioForwards({ alias: opts.alias, config: opts.config, home })
-      .then(() => relayAnswers(opts.alias, home))
+      .then((path) => daemonAnswers(path))
       .catch(() => false)
   const ensure =
     opts.ensureFn ??
@@ -90,13 +94,16 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
               remotePtySocket: opts.remotePtySocket,
               home,
             }))
-  const check = opts.checkFn ?? (() => socketAnswers(daemonSocketPath))
+  const check =
+    opts.checkFn ??
+    (isRelayMachine(opts.config) ? () => daemonAnswers(daemonSocketPath) : () => socketAnswers(daemonSocketPath))
 
   const attempt = async (): Promise<void> => {
     if (stopped) return
     const up = await ensure()
     if (stopped) return
     if (up) {
+      clearUnreachable(opts.alias, home)
       backoff = BACKOFF_START_MS
       setState("online")
       schedule(() => void health(), HEALTH_INTERVAL_MS)
@@ -105,15 +112,18 @@ export function startTunnel(opts: StartTunnelOptions): TunnelHandle {
     setState("offline")
     const wait = backoff
     backoff = Math.min(backoff * 2, OFFLINE_RETRY_MAX_MS)
+    markUnreachable({ ...opts.config, alias: opts.alias }, wait + ATTEMPT_SLACK_MS, home)
     schedule(() => void attempt(), wait)
   }
 
   const health = async (): Promise<void> => {
     if (stopped) return
     if (await check()) {
+      clearUnreachable(opts.alias, home)
       if (!stopped) schedule(() => void health(), HEALTH_INTERVAL_MS)
       return
     }
+    markUnreachable({ ...opts.config, alias: opts.alias }, ATTEMPT_SLACK_MS, home)
     setState("offline")
     void attempt()
   }
@@ -135,7 +145,7 @@ export async function ensureForwards(args: {
     return ensureRelayForwards(args.alias, args.config, home, args.signal).catch(() => false)
   if (useStdioTransport(undefined, args.config)) {
     return ensureStdioForwards({ alias: args.alias, config: args.config, home })
-      .then(() => relayAnswers(args.alias, home, args.signal))
+      .then((path) => daemonAnswers(path, args.signal))
       .catch(() => false)
   }
   const daemonLocal = localDaemonSocketPath(args.alias, home)
@@ -149,23 +159,16 @@ export async function ensureForwards(args: {
       rmSync(path, { force: true })
     } catch {}
   }
-  const base = machineSshArgs(args.alias, args.config, { home })
-  if ((await runSsh([...base, "true"], args.signal)) !== 0) return false
-  const target = base.at(-1) ?? args.alias
-  const flags = base.slice(0, -1)
-  const forwarded = await runSsh(
-    [
-      ...flags,
-      "-O",
-      "forward",
-      "-L",
-      `${daemonLocal}:${args.remoteDaemonSocket}`,
-      "-L",
-      `${ptyLocal}:${args.remotePtySocket}`,
-      target,
-    ],
-    args.signal,
-  )
+  if ((await runSsh([...machineSshArgs(args.alias, args.config, { home }), "true"], args.signal)) !== 0) return false
+  const forward = [
+    "-O",
+    "forward",
+    "-L",
+    `${daemonLocal}:${args.remoteDaemonSocket}`,
+    "-L",
+    `${ptyLocal}:${args.remotePtySocket}`,
+  ]
+  const forwarded = await runSsh(machineSshControl(args.alias, args.config, forward, { home }), args.signal)
   return forwarded === 0 && (await socketAnswers(daemonLocal))
 }
 

@@ -3,6 +3,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { landPreflight } from "@sma1lboy/rove-core/orchestrator/land-preflight.ts"
+import { landOutlook } from "@sma1lboy/rove-core/orchestrator/worktree/land-outlook.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
@@ -117,6 +118,7 @@ describe("landPreflight", () => {
     fs.writeFileSync(path.join(repo, "a.txt"), "edited\n")
     const pf = await landPreflight(task())
     expect(pf).toMatchObject({ refusal: "MAIN_CHECKOUT_DIRTY", baseDirty: true, landedOn: "main", ahead: 1 })
+    expect(pf).toMatchObject({ baseDir: repo, dirtyFiles: ["a.txt"] })
   })
 
   test("a branch git cannot resolve refuses with MISSING_REF and no count", async () => {
@@ -141,5 +143,49 @@ describe("landPreflight", () => {
     const pf = await landPreflight(task())
     expect(pf.message).toContain("EMPTY_BRANCH")
     expect(pf.message).toContain("feat")
+  })
+
+  test("a merged branch reads as landed until it has a new commit; one never committed to does not", async () => {
+    git(["branch", "untouched"], repo)
+    branchOneAhead()
+    git(["merge", "--no-ff", "-m", "Land feat", "feat"], repo)
+    expect(await landPreflight(task())).toMatchObject({ ahead: 0, refusal: "EMPTY_BRANCH", landed: true })
+    expect((await landPreflight(task({ branch: "untouched" }))).landed).toBeUndefined()
+    git(["checkout", "feat"], repo)
+    git(["commit", "--allow-empty", "-m", "more"], repo)
+    git(["checkout", "main"], repo)
+    const again = await landPreflight(task())
+    expect(again.ahead).toBe(1)
+    expect(again.landed).toBeUndefined()
+  })
+})
+
+describe("landOutlook", () => {
+  const at = { branch: "feat", landedOn: "main" }
+
+  test("names the files that would conflict and leaves both checkouts as they were", async () => {
+    git(["checkout", "-b", "feat"], repo)
+    fs.writeFileSync(path.join(repo, "a.txt"), "feat\n")
+    git(["commit", "-am", "feat"], repo)
+    git(["checkout", "main"], repo)
+    fs.writeFileSync(path.join(repo, "a.txt"), "main\n")
+    git(["commit", "-am", "main"], repo)
+    expect(await landOutlook(task(), at, false)).toEqual({ conflicts: ["a.txt"] })
+    expect((await landPreflight(task())).baseDirty).toBe(false)
+  })
+
+  test("says when the worktree stays, and why; a clean one of its own goes", async () => {
+    const wt = path.join(tmpRoot, "wt")
+    git(["worktree", "add", "-b", "feat", wt], repo)
+    fs.writeFileSync(path.join(wt, ".gitignore"), "*.env\n")
+    git(["add", "."], wt)
+    git(["commit", "-m", "feat"], wt)
+    const mine = task({ worktreePath: wt })
+    expect(await landOutlook(mine, at, false)).toEqual({})
+    expect(await landOutlook(mine, at, true)).toEqual({ keeps: { why: "shared" } })
+    fs.writeFileSync(path.join(wt, "key.env"), "k\n")
+    expect(await landOutlook(mine, at, false)).toEqual({ keeps: { why: "ignored", files: ["key.env"] } })
+    fs.writeFileSync(path.join(wt, "b.txt"), "b\n")
+    expect(await landOutlook(mine, at, false)).toEqual({ keeps: { why: "uncommitted", files: ["b.txt"] } })
   })
 })

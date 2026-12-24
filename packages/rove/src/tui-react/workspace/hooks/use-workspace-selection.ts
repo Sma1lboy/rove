@@ -1,8 +1,8 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TabsSnapshotKv } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
-import { readLastActiveTaskId } from "@sma1lboy/rove-core/state/last-active.ts"
+import { readLastActiveTaskId } from "@sma1lboy/rove-core/state/sidebar/last-active.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { aliasedKeys, isUnderKey } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import { aliasedKeys, isUnderKey } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { useEffect, useRef, useState } from "react"
 import { defaultShell } from "../../../tui/panes/terminal/pty-types"
 import { getDefaultPtyRegistry } from "../../../tui/panes/terminal/registry"
@@ -60,6 +60,7 @@ function reconcileTaskLifecycle(
       registry.releaseWhere((key) => key === id || key.startsWith(`${id}::`))
       forgetTaskTabs(kv, id)
       const task = tasks.find((candidate) => candidate.id === id)
+      if (task?.worktreeRemoved) continue
       notifyWorktreeGone?.({
         taskId: id,
         title: task?.title ?? id,
@@ -115,7 +116,8 @@ function reconcileSelectedTask(ctx: {
     ctx.onSelectedLeft?.()
     return
   }
-  if (selectedId && tasks.some((task) => task.id === selectedId && !task.deletion)) return
+  const chosen = ctx.userPickedRef.current || ctx.focusRestoredRef.current
+  if (selected && !selected.deletion && (chosen || !selected.archived)) return
   if (selectedId === null && ctx.parkedRef.current) return
   setSelectedId(firstSelectableTask(tasks, activeTaskId, readLastActiveTaskId())?.id ?? null)
 }

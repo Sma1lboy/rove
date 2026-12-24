@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test"
-import { type RawAxNode, buildSnapshot } from "../src/browser-snapshot"
+import { type RawAxNode, buildSnapshot } from "../src/browser/browser-snapshot"
 
 const SAMPLE_TREE: RawAxNode[] = [
   { nodeId: "1", role: { value: "RootWebArea" }, name: { value: "App" }, childIds: ["2", "3", "7"] },

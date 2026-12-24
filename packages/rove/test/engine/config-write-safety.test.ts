@@ -2,15 +2,15 @@ import { execFile, spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { ClaudeHookAdapter } from "@sma1lboy/rove-core/engine/claude-code-local/hook-adapter.ts"
-import { CodexHookAdapter } from "@sma1lboy/rove-core/engine/codex-local/hook-adapter.ts"
-import { trustCodexWorktree } from "@sma1lboy/rove-core/engine/codex-local/trust.ts"
-import { kimiTrustFilePath, trustKimiWorktree } from "@sma1lboy/rove-core/engine/kimi-local/trust.ts"
+import { ClaudeHookAdapter } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/hook-adapter.ts"
+import { CodexHookAdapter } from "@sma1lboy/rove-core/engine/adapters/codex-local/hook-adapter.ts"
+import { trustCodexWorktree } from "@sma1lboy/rove-core/engine/adapters/codex-local/trust.ts"
+import { kimiTrustFilePath, trustKimiWorktree } from "@sma1lboy/rove-core/engine/adapters/kimi-local/trust.ts"
 import {
   MAX_SHARED_CONFIG_BYTES,
   updateSharedJson,
   updateSharedJsonSync,
-} from "@sma1lboy/rove-core/engine/shared-config-write.ts"
+} from "@sma1lboy/rove-core/engine/core/shared-config-write.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { trustClaudeWorktree } from "../../src/engine/claude-code-local/trust.ts"
 import { corePath } from "../core-package.ts"
@@ -41,6 +41,18 @@ describe("Claude trust preserves invalid JSON", () => {
       expect(JSON.parse(fs.readFileSync(file, "utf8")).keep).toBe(42)
     },
   )
+
+  it("refuses a linked or read-only config instead of replacing it", () => {
+    const target = config("dotfiles/claude.json", '{"keep":1}')
+    const link = path.join(home, ".claude.json")
+    fs.symlinkSync(target, link)
+    expect(() => trustClaudeWorktree("/fixture/test", home)).toThrow("symlinked")
+    expect(fs.readlinkSync(link)).toBe(target)
+    fs.renameSync(target, link)
+    fs.chmodSync(link, 0o400)
+    if (process.getuid?.() !== 0) expect(() => trustClaudeWorktree("/fixture/test", home)).toThrow()
+    if (process.getuid?.() !== 0) expect(fs.readFileSync(link, "utf8")).toBe('{"keep":1}')
+  })
 })
 
 describe("Codex trust preserves TOML", () => {
@@ -193,8 +205,8 @@ describe("shared config IO rejection", () => {
 
   it("serializes real processes writing the same JSON config", async () => {
     const file = config("concurrent.json", '{"user":true}')
-    const source = corePath("engine/shared-config-write.ts")
-    const vendor = corePath("engine/vendor-home.ts")
+    const source = corePath("engine/core/shared-config-write.ts")
+    const vendor = corePath("engine/core/vendor-home.ts")
     const children = ["a", "b", "c", "d"].map((key) => {
       const script = `
         import { homedir } from 'node:os';
@@ -239,12 +251,12 @@ describe("shared config IO rejection", () => {
     const engine = new URL("../../src/engine/", import.meta.url).pathname
     const script = `
       import { homedir } from 'node:os';
-      import { vendorConfigHome } from ${JSON.stringify(corePath("engine/vendor-home.ts"))};
+      import { vendorConfigHome } from ${JSON.stringify(corePath("engine/core/vendor-home.ts"))};
       if (homedir() !== process.env.FIXTURE_HOME) throw Error('unsafe home');
       for (const v of ['claude', 'codex', 'kimi', 'copilot']) if (!vendorConfigHome(v).startsWith(homedir() + '/')) throw Error('unsafe profile');
       const { trustClaudeWorktree } = await import(${JSON.stringify(`${engine}claude-code-local/trust.ts`)});
-      const { trustCodexWorktree } = await import(${JSON.stringify(corePath("engine/codex-local/trust.ts"))});
-      const { ClaudeHookAdapter } = await import(${JSON.stringify(corePath("engine/claude-code-local/hook-adapter.ts"))});
+      const { trustCodexWorktree } = await import(${JSON.stringify(corePath("engine/adapters/codex-local/trust.ts"))});
+      const { ClaudeHookAdapter } = await import(${JSON.stringify(corePath("engine/adapters/claude-code-local/hook-adapter.ts"))});
       for (const trust of [trustClaudeWorktree, trustCodexWorktree]) {
         let refused = false; try { trust('/fixture/fifo', homedir()) } catch { refused = true }
         if (!refused) throw Error('expected refusal');

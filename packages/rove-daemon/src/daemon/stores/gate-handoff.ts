@@ -13,6 +13,7 @@ export function formatGateAnswer(gate: Gate): string {
   } else if (text) {
     lines.push(`Answer: ${text}`)
   }
+  if (gate.answer?.look) lines.push(`Look picked on the card: ${JSON.stringify(gate.answer.look)}`)
   return lines.join("\n")
 }
 

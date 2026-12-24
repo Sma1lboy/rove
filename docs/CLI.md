@@ -27,7 +27,7 @@ rove update dry-run    # print update command without running (alias: --dry-run)
 
 Channels: `latest` (stable releases), `nightly` (daily full-suite builds), and `next` (every `main` merge). The chosen channel saves to `update.channel` in `state.json`. On Windows, `rove update` requires Git for Windows' bash.
 
-**Updating files does not restart running processes.** Run `rove daemon restart` to reload the daemon (live sessions survive). Replacing the PTY host requires `rove reset`, which ends all live sessions. Run `rove doctor` to see which process is stale.
+**Updating files does not restart running processes.** Run `rove daemon restart` to reload the daemon (live sessions survive). Run `rove pty-host handoff` to move live sessions to a new PTY host; if it refuses, nothing changes, and only `rove reset` replaces the host, which ends all live sessions. Run `rove doctor` to see which process is stale.
 
 ## Launching
 
@@ -38,16 +38,6 @@ rove web        # serve web client on 127.0.0.1 (alias: rove --web)
 ```
 
 `rove web` accepts bridge flags (`--port`, `--preset`, `--rotate-token`, `--install`, `--start`, `--stop`, `--uninstall`); see [Web client](WEB-SECURITY.md#through-an-encrypted-relay). Unknown subcommands print usage and exit `2`.
-
-## Mirroring a worktree to the main repo (Spotlight)
-
-```bash
-rove api spotlight --task-id ID            # mirror worktree live into main repo (alias: --on)
-rove api spotlight --status [--repo PATH]  # check active spotlight(s)
-rove api spotlight --off [--repo PATH | --task-id ID]  # stop and restore main repo
-```
-
-Spotlight mirrors a local managed single-repo task's worktree into the main repository checkout without changing branches or `HEAD`, so fixed-path tools (Xcode, Android Studio, local servers) run the task's latest files. Requires a clean main repo and restores it losslessly on `--off`, task deletion, or daemon exit. See [Managing worktrees](WORKTREES.md#spotlight-main-repo-mirror).
 
 ## Moving a session to another machine
 
@@ -103,6 +93,8 @@ Options:
 ```
 
 `rove version` and `rove help` work as aliases for `-v` and `-h`.
+
+`--help` or `-h` after any command or verb (`rove machine update --help`) prints its usage and exits 0. It starts nothing, does not contact the daemon and changes nothing in `~/.rove`. Commands that pass arguments on only look at their own: `rove machine exec deck 'ls --help'` runs `ls --help` on `deck`.
 
 ## Exit codes
 

@@ -3,7 +3,7 @@ import { t } from "../i18n/index.ts"
 import { remember } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, toast } from "../ui.ts"
-import { ConfirmDialog } from "../ui/dialogs.tsx"
+import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 
 export interface ChatRows {
   readonly connectors: readonly {
@@ -104,5 +104,7 @@ export function handConnector(model: AppModel, o: Handoff & { readonly done: (ro
   }
   if (kind === "give") return void move().catch((err) => toast(said(err), "error"))
   const copy = handoffCopy(kind, names)
-  dialog.set(<ConfirmDialog title={copy.title} body={copy.body} confirmLabel={copy.confirm} onConfirm={move} />)
+  dialog.set(
+    <ConfirmDialog tone="primary" title={copy.title} body={copy.body} confirmLabel={copy.confirm} onConfirm={move} />,
+  )
 }

@@ -1,4 +1,4 @@
-import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export interface RowGlyphSet {
   readonly spinner: readonly string[]

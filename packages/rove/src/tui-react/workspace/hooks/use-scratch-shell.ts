@@ -1,15 +1,20 @@
 import { homedir } from "node:os"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { getGlobalDefaultVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { getGlobalDefaultVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { shellScratchTasks } from "../tabs/terminal-tabs-shared"
 
-export type ScratchModelPick = { readonly model?: string; readonly modelEffort?: string; readonly dir?: string }
+export type ScratchModelPick = {
+  readonly model?: string
+  readonly modelEffort?: string
+  readonly dir?: string
+  readonly sent?: () => void
+}
 
 export function useScratchShell(deps: {
   readonly orchestrator: RemoteOrchestrator
@@ -23,7 +28,7 @@ export function useScratchShell(deps: {
   const { orchestrator, enterTask, notifyError } = deps
 
   const openScratchShell = (vendor: VendorId | undefined, prompt?: string, pick?: ScratchModelPick): void => {
-    const { dir, ...modelPick } = pick ?? {}
+    const { dir, sent, ...modelPick } = pick ?? {}
     void orchestrator
       .openDirectoryTask({
         ...(dir ? { dir } : { dir: homedir(), noProject: true }),
@@ -34,6 +39,7 @@ export function useScratchShell(deps: {
         if (!vendor) shellScratchTasks.add(task.id)
         if (vendor && prompt) deps.seedPrompt(task.id, prompt)
         enterTask(task.id)
+        sent?.()
       })
       .catch((err) => notifyError(t("tasks.toast.scratchOpenFailed", { message: userFacingErrorMessage(err) })))
   }

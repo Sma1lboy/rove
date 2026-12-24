@@ -1,3 +1,4 @@
+import type { SpaceRequestName } from "@sma1lboy/rove-mod-sdk/contract"
 import type { ChannelName } from "./channels.ts"
 export type {
   PtyCheckedOpenResult,
@@ -50,7 +51,13 @@ export {
 } from "./protocol-compat.ts"
 
 export type DaemonFrame =
-  | { readonly type: "request"; readonly id: string; readonly name: DaemonRequestName; readonly payload?: unknown }
+  | {
+      readonly type: "request"
+      readonly id: string
+      readonly name: DaemonRequestName
+      readonly payload?: unknown
+      readonly from?: string
+    }
   | {
       readonly type: "response"
       readonly id: string
@@ -87,6 +94,7 @@ export type DaemonRequestName =
   | "task.autoFixCi"
   | "task.setParent"
   | "task.archive"
+  | "task.archivePreflight"
   | "task.scheduleStart"
   | "task.cancelScheduledStart"
   | "task.startScheduledNow"
@@ -97,6 +105,7 @@ export type DaemonRequestName =
   | "task.resumeQuota"
   | "task.checkpointList"
   | "task.checkpoint"
+  | "task.rewindPlan"
   | "task.rewind"
   | "task.exportBranch"
   | "task.move"
@@ -127,14 +136,30 @@ export type DaemonRequestName =
   | "ui.viewers"
   | "panel.show"
   | "activity.answered"
+  | "doc.list"
+  | "doc.read"
+  | "doc.write"
+  | "doc.create"
+  | "doc.rename"
+  | "doc.remove"
+  | "doc.restore"
+  | "doc.history"
+  | "doc.changes"
+  | "doc.version"
+  | "doc.restoreVersion"
+  | "doc.import"
+  | "doc.exportPreview"
+  | "doc.export"
+  | "doc.sharePreview"
+  | "doc.share"
+  | "doc.follows"
+  | "doc.follow"
+  | "doc.notice"
   | "worktree.discoverAdoptable"
   | "worktree.legacyAdopted"
   | "worktree.adopt"
   | "worktree.list"
   | "worktree.remove"
-  | "worktree.spotlightEnable"
-  | "worktree.spotlightDisable"
-  | "worktree.spotlightStatus"
   | "engine.reportEvent"
   | "attention.dismiss"
   | "attention.dismissRoutine"
@@ -179,12 +204,15 @@ export type DaemonRequestName =
   | "delivery.settle"
   | "delivery.report"
   | "delivery.list"
+  | "delivery.recent"
   | "dispatch.list"
   | "dispatch.record"
   | "queue.add"
   | "queue.list"
   | "queue.edit"
   | "queue.cancel"
+  | "queue.send"
+  | "queue.setAside"
   | "send.check"
   | "task.runnability"
   | "send.admit"
@@ -192,6 +220,8 @@ export type DaemonRequestName =
   | "workitem.list"
   | "workitem.start"
   | "session.deliver"
+  | "pr.check"
+  | "pr.merge"
   | "pr.failingChecks"
   | "pr.rerunFailedChecks"
   | "pr.reviewComments"
@@ -205,6 +235,7 @@ export type DaemonRequestName =
   | "ui.promptReply"
   | "mod.press"
   | "mod.submit"
+  | SpaceRequestName
   | "tab.open"
   | "tab.close"
   | "terminalTab.close"
@@ -250,6 +281,7 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
   "automation.emitEvent",
   "task.startScheduledNow",
   "task.resumeQuota",
+  "pr.merge",
   "pr.rerunFailedChecks",
   "pr.reviewComments",
   "task.ensureWorktree",
@@ -260,11 +292,14 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
   "worktree.adopt",
   "worktree.list",
   "worktree.remove",
-  "worktree.spotlightEnable",
-  "worktree.spotlightDisable",
   "task.checkpoint",
+  "task.rewindPlan",
   "task.rewind",
   "task.exportBranch",
+  "space.check",
+  "space.share",
+  "space.unshare",
+  "space.links.list",
 ])
 
 export type SubscribeRole = "gui" | "pane"
@@ -273,7 +308,8 @@ export type DaemonEventName =
   | ChannelName
   | "daemon.stopping"
   | "task.delta"
-  | `pty.${"data" | "exit" | "size" | "programStatus"}`
+  | "api.progress"
+  | `pty.${"data" | "exit" | "size" | "programStatus" | "closed"}`
 
 export interface DaemonError {
   readonly message: string
@@ -286,6 +322,29 @@ export const PTY_STOP_REFUSED = "PtyStopRefused"
 export const FOREIGN_HOME_STOP_REFUSED = "ForeignHomeStopRefused"
 
 export const PTY_WRITE_FAILED = "PtyWriteFailed"
+
+export interface PtyWriteResult {
+  readonly written?: boolean
+}
+
+export const INSIDE_WORKTREE = "inside-worktree"
+
+export const TYPED_NOT_SENT = "TYPED_NOT_SENT"
+
+export function mayHaveLanded(err: unknown): boolean {
+  return err instanceof Error && "code" in err && (err.code === "UNCONFIRMED" || err.code === TYPED_NOT_SENT)
+}
+
+export const AT_MENU = "AWAITING_PERMISSION"
+
+export const refusedAtMenu = (err: unknown): boolean => err instanceof Error && "code" in err && err.code === AT_MENU
+
+export const ENGINE_NOT_RUNNING = "ENGINE_NOT_RUNNING"
+
+export const ENGINE_PROBE_FAILED = "ENGINE_PROBE_FAILED"
+
+export const engineGone = (err: unknown): boolean =>
+  err instanceof Error && "code" in err && (err.code === ENGINE_NOT_RUNNING || err.code === ENGINE_PROBE_FAILED)
 
 export const HANDOFF_UNSUPPORTED = "HANDOFF_UNSUPPORTED"
 

@@ -4,8 +4,8 @@ import type {
   NodePtyChild,
   NodePtySpawn,
   PtySpawnRequest,
-} from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { bunTerminalDriver, nodePtyDriver } from "@sma1lboy/rove-daemon/daemon/pty-driver"
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { bunTerminalDriver, nodePtyDriver } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
 import { describe, expect, test } from "vitest"
 
 function fakeNodePty() {

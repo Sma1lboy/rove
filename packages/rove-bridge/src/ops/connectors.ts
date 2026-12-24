@@ -1,4 +1,5 @@
 import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
+import type { ConnectorHealthMap } from "@sma1lboy/rove-core/connectors/health.ts"
 import {
   chatConnectorStatuses,
   connectChatConnector,
@@ -79,11 +80,12 @@ export const connectorOps: OpTable = {
   "connectors.chat": {
     kind: "read",
     destructive: false,
-    wraps: "chatConnectorStatuses (each shipped chat connector, connected or not)",
-    run: async () => {
+    wraps: "chatConnectorStatuses (each shipped chat connector: set up or not, and whether messages arrive)",
+    run: async (_args, ctx) => {
       ensureBuiltInConnectors()
+      const daemon = await ctx.api.rpc<{ connectors?: ConnectorHealthMap }>("daemon.status", {}).catch(() => null)
       return {
-        connectors: (await chatConnectorStatuses()).map((row) => {
+        connectors: (await chatConnectorStatuses(daemon?.connectors ?? null)).map((row) => {
           const bot = row.bot ? getBot(row.bot) : null
           return { ...row, ...(bot?.taskId ? { botTaskId: bot.taskId, botName: bot.name } : {}) }
         }),

@@ -1,30 +1,32 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
-import { binaryAvailable, resolveEditorCommand } from "@sma1lboy/rove-core/lib/editor-launch.ts"
-import { updaterShell } from "@sma1lboy/rove-core/lib/updater-shell.ts"
+import { binaryAvailable, resolveEditorCommand } from "@sma1lboy/rove-core/lib/node/editor-launch.ts"
+import { updaterShell } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
+export function configUsage(): string {
+  return [
+    `Usage: ${CLI_NAME} config [--path]`,
+    "",
+    "Open Rove's user config (state.json — theme, locale, engine + editor prefs)",
+    "in your editor. The editor is your configured one (Settings → General →",
+    "Editor); left on Auto it is $VISUAL / $EDITOR, else the first of",
+    "nvim / vim / emacs / nano.",
+    "Saved edits reach every running Rove window on their own; a few",
+    "settings are read only at startup and wait for the next launch.",
+    "",
+    "Options:",
+    "  --path        Print the config file path and exit (don't open an editor)",
+    "  -h, --help    Print this help",
+    "",
+  ].join("\n")
+}
+
 function printUsage(out: Pick<typeof process.stderr, "write">): void {
-  out.write(
-    [
-      `Usage: ${CLI_NAME} config [--path]`,
-      "",
-      "Open Rove's user config (state.json — theme, locale, engine + editor prefs)",
-      "in your editor. The editor is your configured one (Settings → General →",
-      "Editor); left on Auto it is $VISUAL / $EDITOR, else the first of",
-      "nvim / vim / emacs / nano.",
-      "Saved edits reach every running Rove window on their own; a few",
-      "settings are read only at startup and wait for the next launch.",
-      "",
-      "Options:",
-      "  --path        Print the config file path and exit (don't open an editor)",
-      "  -h, --help    Print this help",
-      "",
-    ].join("\n"),
-  )
+  out.write(configUsage())
 }
 
 export async function runConfigSubcommand(argv: readonly string[] = []): Promise<void> {

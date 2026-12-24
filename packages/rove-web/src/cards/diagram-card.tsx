@@ -1,8 +1,8 @@
 import type { DiagramBox, DiagramCard } from "@sma1lboy/rove-core/cards/cards.ts"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Fragment } from "react"
 import { t } from "../i18n/index.ts"
-import { Mark } from "../ui/glyph.tsx"
-import * as s from "../ui/transcript.ts"
+import * as s from "../ui/chat/transcript.ts"
 
 function Box({ box, className }: { box: DiagramBox; className: string }) {
   return (

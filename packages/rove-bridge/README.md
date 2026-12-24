@@ -119,11 +119,12 @@ curl -s -o /dev/null -w '%{http_code}\n' https://rove.example.com/
 | `--preset cf` / `cloudflare` | Listen on 127.0.0.1; require Cloudflare Access. Needs `--cf-team`, `--cf-aud`, `--public-host`. |
 | `--preset relay` | `rove --web` only: dial out to a relay-kit Worker (`--relay-server <url>`); the browser comes back through it, end-to-end encrypted. See [`docs/WEB.md`](../../docs/WEB.md). |
 | `--rotate-relay` | New relay pairing code; every relay browser must pair again. |
-| `--relay-shell <dir>` | Write the page the relay Worker serves (`index.html`), then exit. |
+| `--relay-shell <dir>` | Write the files the relay Worker serves (page, icons, sandboxed frames, `_headers`), then exit. |
 | `--host <addr>` | Without a preset: an explicit listen address (repeatable). Plain `ws://`, so only for trusted networks. |
 | `--port <n>` | TCP port, default 7878. |
 | `--public-host <name>` | Hostname the phone dials over `wss://`. |
 | `--cf-team <team>` / `--cf-aud <tag>` | Cloudflare Access team and application AUD. |
+| `--frame-ancestors <origin>` | `rove --web` only: a site that may embed Rove in an iframe (repeatable; `frameAncestors` in `config.json`). See [`docs/WEB-SECURITY.md`](../../docs/WEB-SECURITY.md#embed-rove-in-another-page). |
 | `--rotate-token` | New token; every phone must pair again. |
 | `--no-qr` | Print the pairing URL without a QR code. |
 

@@ -1,5 +1,5 @@
 import type { ActiveGate } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { AttentionRow, GateRow } from "../transport/protocol.ts"
 
 export function gateRows(gates: readonly ActiveGate[], tasks: readonly SerializedTask[]): GateRow[] {
@@ -15,6 +15,7 @@ export function gateRows(gates: readonly ActiveGate[], tasks: readonly Serialize
       ...(g.recommended ? { recommended: g.recommended } : {}),
       ...(g.context ? { context: g.context } : {}),
       ...(g.group ? { group: g.group } : {}),
+      ...(g.look ? { look: g.look } : {}),
       status: g.status as GateRow["status"],
       ...(g.status === "answered" && g.handoff ? { handoff: g.handoff } : {}),
       createdAt: g.createdAt,

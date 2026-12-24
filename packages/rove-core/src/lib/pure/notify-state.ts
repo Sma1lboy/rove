@@ -147,6 +147,19 @@ export interface TaskAlert {
   readonly ask?: AskingEpisode
 }
 
+export interface FarSession {
+  readonly machine: string
+  readonly away: boolean
+}
+
+export function farSessions(
+  rows: readonly { readonly id: string; readonly machine?: { readonly id: string; readonly stale?: boolean } }[],
+): ReadonlyMap<string, FarSession> {
+  return new Map(
+    rows.flatMap(({ id, machine }) => (machine ? [[id, { machine: machine.id, away: machine.stale === true }]] : [])),
+  )
+}
+
 export function askingEpisodes<T extends AskingEpisode>(items: readonly T[]): T[] {
   return items.filter((item) => item.taskId !== null && !item.later && ASKING_STATES.has(item.state))
 }
@@ -158,17 +171,26 @@ export function silentAlert(alert: Pick<TaskAlert, "ask">, dispatched: boolean):
 export class AlertWatch {
   private states: ReadonlyMap<string, string> | null = null
   private seen: ReadonlySet<string> = new Set()
+  private met: ReadonlySet<string> = new Set()
   private readonly asking = new Set<string>()
+  private readonly heard = new Map<string, number>()
   private readonly held = new Map<string, ReturnType<typeof setTimeout>>()
 
   constructor(private readonly holdMs = DONE_HOLD_MS) {}
 
   next(
-    states: ReadonlyMap<string, string>,
+    read: ReadonlyMap<string, string>,
     episodes: readonly AskingEpisode[],
     emit: (alert: TaskAlert) => void,
+    far: ReadonlyMap<string, FarSession> = new Map(),
+    since: (key: string) => number | undefined = () => undefined,
   ): void {
     const before = this.states
+    const states = new Map([...read].map(([id, state]) => [id, far.get(id)?.away ? (before?.get(id) ?? "") : state]))
+    const firstLook = (id: string) => {
+      const there = far.get(id)
+      return there !== undefined && !this.met.has(there.machine)
+    }
     const asks = askingEpisodes(episodes).filter((ask) => ask.taskId !== null && states.has(ask.taskId))
     const keyOf = (ask: AskingEpisode) => `${ask.episodeKey ?? `${ask.taskId}:${ask.state}`}:${ask.at}`
     const open = new Set(asks.map((ask) => ask.taskId as string))
@@ -178,7 +200,7 @@ export class AlertWatch {
     const asked = new Set<string>()
     for (const ask of before ? asks : []) {
       const taskId = ask.taskId as string
-      if (this.seen.has(keyOf(ask))) continue
+      if (this.seen.has(keyOf(ask)) || firstLook(taskId)) continue
       this.asking.add(taskId)
       clearTimeout(this.held.get(taskId))
       this.held.delete(taskId)
@@ -187,10 +209,19 @@ export class AlertWatch {
       emit({ taskId, kind: "needs_input", ask })
     }
     for (const { key: taskId, kind } of attentionEdges(before, states, null, attentionKindFor)) {
+      if (firstLook(taskId)) continue
+      const quiet = [undefined, "", "idle"].includes(before?.get(taskId))
+      if (quiet && (since(taskId) ?? Number.POSITIVE_INFINITY) <= (this.heard.get(taskId) ?? -1)) continue
       if (kind === "done") this.hold(taskId, emit)
       else if (kind !== "needs_input" || !asked.has(taskId)) emit({ taskId, kind })
     }
-    this.states = new Map(states)
+    for (const [key, state] of states) {
+      if (before && !attentionKindFor(state)) continue
+      const filed = episodes.filter((item) => item.taskId === key).map((item) => item.at)
+      this.heard.set(key, Math.max(this.heard.get(key) ?? -1, since(key) ?? -1, ...filed))
+    }
+    this.states = states
+    this.met = new Set([...far.values()].filter((s) => !s.away || this.met.has(s.machine)).map((s) => s.machine))
     this.seen = new Set(asks.map(keyOf))
   }
 

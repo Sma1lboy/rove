@@ -1,6 +1,6 @@
 import { MachineHub } from "@sma1lboy/rove-client/machines/hub.ts"
-import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import type { MachinesPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { MachinesPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { startMachineAutoUpdate } from "./auto-update.ts"
 
 const PUBLISH_DEBOUNCE_MS = 50
@@ -22,6 +22,8 @@ export function startDaemonMachineHub(bus: Pick<DaemonEventBus, "publish" | "onP
         changes: Object.fromEntries(live.changes),
         tokens: Object.fromEntries(live.tokens),
         tabs: Object.fromEntries(live.tabs),
+        status: Object.fromEntries(live.status),
+        asks: Object.fromEntries(live.asks),
       },
     }
     bus.publish("machines", payload)

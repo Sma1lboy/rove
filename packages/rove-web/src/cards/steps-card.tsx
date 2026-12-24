@@ -1,11 +1,11 @@
 import type { StepsCard } from "@sma1lboy/rove-core/cards/cards.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import { MarkdownBody } from "../transcript/markdown/markdown-body.tsx"
-import { Button } from "../ui/button.tsx"
-import { Swap } from "../ui/motion.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import * as s from "../ui/transcript.ts"
+import * as s from "../ui/chat/transcript.ts"
 
 function Step({ step, n }: { step: StepsCard["steps"][number]; n?: number }) {
   return (

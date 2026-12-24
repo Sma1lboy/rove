@@ -1,4 +1,4 @@
-import { filterSubdirs, listSubdirs, splitPathForDirSuggest } from "@sma1lboy/rove-core/lib/path-helpers.ts"
+import { filterSubdirs, listSubdirs, splitPathForDirSuggest } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import { useMemo } from "react"
 
 export function useDerivedDir(value: string) {

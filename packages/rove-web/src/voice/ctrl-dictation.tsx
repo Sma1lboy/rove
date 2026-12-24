@@ -1,14 +1,16 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { createStore, useStore } from "../store.ts"
+import { questionNow } from "../transcript/headless-live.ts"
+import { backToBox, sendPlain } from "../transcript/outbox-store.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Dots } from "../ui/dots.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { PILL, PILL_BAR, PILL_HEARD, PILL_HINT, PILL_SLOT, PILL_STACK, PILL_WAVE } from "../ui/shell.ts"
-import { words } from "../ui/term-composer.tsx"
+import { words } from "../ui/chat/term-composer.tsx"
+import { PILL, PILL_BAR, PILL_HEARD, PILL_HINT, PILL_SLOT, PILL_STACK, PILL_WAVE } from "../ui/shell/shell.ts"
 import { DICTATE_MAC as MAC, dictateCode, keyName, otherModifierHeld, recordingKey } from "./dictate-key.ts"
 import { useVoiceHosted } from "./dictation-button.tsx"
 import { Dictation, type DictationResult, type LandingStage, landed } from "./dictation.ts"
@@ -24,10 +26,14 @@ const stageLabel = (stage?: string): string =>
       : t("voice.stage.recognizing")
 const BARS = Array.from({ length: 10 }, (_, i) => Math.sin((Math.PI * (i + 0.5)) / 10))
 
+const movedSince = (to: Target, ask: string | undefined): boolean =>
+  ask !== undefined && ask !== (questionNow(to.taskId, to.tabId) ?? ask)
+
 async function sendTake(
   client: BridgeClient,
   to: { readonly taskId: string; readonly tabId: string },
   result: DictationResult | null,
+  ask: string | undefined,
 ): Promise<void> {
   if (!result || result.sent) return
   if (!result.text) {
@@ -35,9 +41,8 @@ async function sendTake(
     else if (result.reason !== "short") toast(t("voice.nothing", { reason: result.reason ?? "" }))
     return
   }
-  await client.request("tab.send", { ...to, prompt: result.text }).catch((err: unknown) => {
-    toast(t("voice.failed", { error: err instanceof Error ? err.message : String(err) }), "error")
-  })
+  if (movedSince(to, ask)) backToBox(to.taskId, to.tabId, result.text)
+  else await sendPlain(client, { ...to, ...(ask === undefined ? { aside: true } : { ask }) }, result.text)
 }
 
 function PillWave({ level, seconds }: { level: number; seconds: number }) {
@@ -72,6 +77,7 @@ export function CtrlDictation(props: {
   readonly to?: Target
   readonly scope?: Target
   readonly onText?: (text: string, focus: boolean) => void
+  readonly onStart?: () => void
   readonly draft?: () => string
   readonly active: boolean
   readonly inline?: boolean
@@ -81,9 +87,10 @@ export function CtrlDictation(props: {
   const hosted = useVoiceHosted(client)
   const latest = useRef(props)
   latest.current = props
+  const asked = useRef<string | undefined>(undefined)
   const deliver = async (result: DictationResult | null) => {
     const { to, onText } = latest.current
-    if (to) return sendTake(client, to, result)
+    if (to) return sendTake(client, to, result, asked.current)
     if (!result || result.sent) return
     if (result.text) onText?.(result.text, true)
     else if (result.reason === "silent") toast(t("voice.silent"), "error")
@@ -110,7 +117,12 @@ export function CtrlDictation(props: {
     await started.current
     const to = latest.current.to
     const said = d.view.get().partial
-    const result = await d.stop(to ? async () => ({ ...to, prefix: "" }) : undefined)
+    const ask = asked.current
+    const result = await d.stop(
+      to && !movedSince(to, ask)
+        ? async () => ({ ...to, prefix: "", ...(ask === undefined ? { aside: true } : { ask }) })
+        : undefined,
+    )
     if (result?.session) {
       landingFor.current = result.session
       const session = result.session
@@ -135,6 +147,9 @@ export function CtrlDictation(props: {
     let press: Press | null = null
     let lastTap = 0
     const begin = () => {
+      const { to, onStart } = latest.current
+      asked.current = to && questionNow(to.taskId, to.tabId)
+      onStart?.()
       started.current = d.start(true)
     }
     const backOut = () => {

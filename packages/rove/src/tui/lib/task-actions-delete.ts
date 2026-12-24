@@ -1,6 +1,5 @@
 import type { TaskDeleteReply } from "@sma1lboy/rove-client/client/remote-orchestrator-writes.ts"
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { repoBasename } from "@sma1lboy/rove-client/sidebar/groups.ts"
 import { removeBot } from "@sma1lboy/rove-core/bots/session.ts"
 import { BOT_CONNECTOR, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import {
@@ -8,13 +7,16 @@ import {
   killHostedSessions,
   listHostedSessions,
   openHostedSessionHost,
-} from "@sma1lboy/rove-core/engine/hosted-session.ts"
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage, errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
+import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
+import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { dirtyRefusalReason } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import { childrenOf } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { type TeardownScope, teardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import { type TeardownScope, teardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { TaskActionContext, TaskActionLogger } from "./task-actions"
 
 async function stopHostedTask(
@@ -62,7 +64,12 @@ export async function finishDeletedTaskFlow(opts: {
 export async function forgetProjectFlow(ctx: TaskActionContext, repo: string): Promise<void> {
   if (!ctx.orch) return
   const ok = await ctx.confirm({
-    title: t("tasks.confirm.forgetProjectTitle", { title: repoBasename(repo) }),
+    title: t("tasks.confirm.forgetProjectTitle", {
+      title: projectLabel(
+        repo,
+        ctx.tasks().map((task) => task.repo),
+      ),
+    }),
     body: t("tasks.confirm.forgetProjectBody"),
     cancelLabel: t("tasks.confirm.cancel"),
     confirmLabel: t("tasks.confirm.forgetProjectConfirm"),
@@ -76,6 +83,17 @@ export async function forgetProjectFlow(ctx: TaskActionContext, repo: string): P
     return
   }
   await ctx.reload?.()
+}
+
+function deleteBody(tasks: readonly Task[], task: Task, deleteBranch: boolean): string {
+  const machine = task.workspace?.machine
+  const body = removalBody(
+    { id: task.id, kind: task.kind, machine },
+    machine ? listMachines().flatMap((m) => (m.sandbox ? [{ alias: m.alias, owner: m.sandbox.owner }] : [])) : [],
+    tasks.filter((row) => row.id !== task.id).map((row) => row.workspace?.machine),
+  )
+  if (body === "deleteBodyTask" && deleteBranch) return t("tasks.confirm.deleteBodyTaskBranch")
+  return t(`tasks.confirm.${body}`, machine ? { machine } : undefined)
 }
 
 export async function deleteTaskFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
@@ -120,13 +138,7 @@ export async function deleteTaskFlow(ctx: TaskActionContext, taskId: string): Pr
       title: t(task.kind === "dir" ? "tasks.confirm.deleteTitleDir" : "tasks.confirm.deleteTitle", {
         title: task.title,
       }),
-      body: t(
-        task.kind === "dir"
-          ? "tasks.confirm.deleteBodyDir"
-          : deleteBranch
-            ? "tasks.confirm.deleteBodyTaskBranch"
-            : "tasks.confirm.deleteBodyTask",
-      ),
+      body: deleteBody(ctx.tasks(), task, deleteBranch),
       cancelLabel: t("tasks.confirm.cancel"),
       confirmLabel: t("tasks.confirm.deleteConfirm"),
       danger: true,
@@ -148,6 +160,8 @@ async function removeTask(
   const cascadeOpt = cascade ? { cascade: true } : {}
   let reply: TaskDeleteReply | undefined
   let deleted = false
+  const notDeleted = (err: unknown): string =>
+    failedText(err, errorWithHint(err), (error) => t("tasks.toast.deleteFailed", { title: task.title, error }))
   try {
     reply = (await (deleteBranch || cascade
       ? orch.deleteTask(taskId, { ...(deleteBranch ? { deleteBranch: true } : {}), ...cascadeOpt })
@@ -169,12 +183,12 @@ async function removeTask(
           deleted = true
         } catch (forceErr) {
           ctx.logger.error(`${ctx.logPrefix} force delete failed:`, forceErr)
-          ctx.notifyError?.(t("tasks.toast.deleteFailed", { title: task.title, error: errorMessage(forceErr) }))
+          ctx.notifyError?.(notDeleted(forceErr))
         }
       }
     } else {
       ctx.logger.error(`${ctx.logPrefix} delete failed:`, err)
-      ctx.notifyError?.(t("tasks.toast.deleteFailed", { title: task.title, error: errorMessage(err) }))
+      ctx.notifyError?.(notDeleted(err))
     }
   }
   if (!deleted) return false

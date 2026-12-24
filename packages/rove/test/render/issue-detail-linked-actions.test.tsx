@@ -28,6 +28,7 @@ function flushFeed(): Promise<void> {
 function drawer(onSubmit: (outcome: IssueDetailOutcome) => void, orchestrator: RemoteOrchestrator | null): ReactNode {
   return (
     <IssueDetailDialogView
+      draftKey={crypto.randomUUID()}
       issue={LINKED_ISSUE}
       engines={["claude"]}
       defaultVendor="claude"

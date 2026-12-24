@@ -1,4 +1,4 @@
-import type { ToastOptions } from "@sma1lboy/rove-core/lib/notify-state.ts"
+import type { ToastOptions } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { describe, expect, test, vi } from "vitest"
@@ -70,7 +70,7 @@ describe("the row menu", () => {
 })
 
 describe("archiveTaskAction", () => {
-  function harness(archiveTask: (id: string, archived: boolean, force?: boolean) => Promise<void>, confirm = true) {
+  function harness(archiveTask: (id: string, archived: boolean, force?: boolean) => Promise<object>, confirm = true) {
     const info: string[] = []
     const infoOpts: (ToastOptions | undefined)[] = []
     const errors: string[] = []
@@ -98,7 +98,10 @@ describe("archiveTaskAction", () => {
 
   test("archives an unarchived task and restores an archived one", async () => {
     const calls: unknown[] = []
-    const h = harness(async (...args) => void calls.push(args))
+    const h = harness(async (...args) => {
+      calls.push(args)
+      return { changed: ["a"] }
+    })
     expect(await archiveTaskAction(h.deps, { id: toTaskId("a"), title: "Fix" })).toBe(true)
     expect(await archiveTaskAction(h.deps, { id: toTaskId("a"), title: "Fix", archived: true })).toBe(true)
     expect(calls).toEqual([
@@ -110,7 +113,10 @@ describe("archiveTaskAction", () => {
 
   test("the archive toast offers an Undo action that unarchives and notifies", async () => {
     const calls: unknown[] = []
-    const h = harness(async (...args) => void calls.push(args))
+    const h = harness(async (...args) => {
+      calls.push(args)
+      return { changed: ["a"] }
+    })
     expect(await archiveTaskAction(h.deps, { id: toTaskId("a"), title: "Fix" })).toBe(true)
     const action = h.infoOpts[0]?.action
     expect(action?.label).toBe("tasks.archive.undo")
@@ -119,7 +125,7 @@ describe("archiveTaskAction", () => {
     await Promise.resolve()
     expect(calls).toEqual([
       ["a", true, false, false],
-      ["a", false, false, false],
+      ["a", false, false, false, { changed: ["a"] }],
     ])
     expect(h.unarchived).toEqual(["a"])
     expect(h.info).toEqual(['tasks.archive.done {"title":"Fix"}', 'tasks.archive.restored {"title":"Fix"}'])
@@ -127,9 +133,9 @@ describe("archiveTaskAction", () => {
 
   test("a busy refusal asks once, and Archive anyway retries with force", async () => {
     const archive = vi
-      .fn<(id: string, archived: boolean, force?: boolean) => Promise<void>>()
+      .fn<(id: string, archived: boolean, force?: boolean) => Promise<object>>()
       .mockImplementationOnce(async () => busy())
-      .mockResolvedValue(undefined)
+      .mockResolvedValue({})
     const h = harness(archive)
     expect(await archiveTaskAction(h.deps, { id: toTaskId("a"), title: "Fix" })).toBe(true)
     expect(h.asked).toEqual(["Fix"])
@@ -142,7 +148,10 @@ describe("archiveTaskAction", () => {
 
   test("a session that owns a sandbox is archived only after the owner agrees to close it", async () => {
     const calls: unknown[] = []
-    const h = harness(async (...args) => void calls.push(args))
+    const h = harness(async (...args) => {
+      calls.push(args)
+      return { changed: ["a"] }
+    })
     const asked: string[] = []
     const deps = (agree: boolean) => ({
       ...h.deps,
@@ -159,11 +168,46 @@ describe("archiveTaskAction", () => {
     expect(asked).toEqual(["Fix box-1", "Fix box-1"])
   })
 
+  test("a conversation that can't reopen is named before anything stops, and a failed check doesn't block", async () => {
+    const calls: unknown[] = []
+    const h = harness(async (...args) => {
+      calls.push(args)
+      return { changed: ["a"] }
+    })
+    const asked: unknown[] = []
+    const deps = (agree: boolean) => ({
+      ...h.deps,
+      tasks: () => [{ id: toTaskId("kid"), title: "Kid", parentTaskId: toTaskId("a") }],
+      preflight: async () => [
+        { taskId: "a", live: 1 },
+        { taskId: "kid", live: 1, lost: true as const },
+      ],
+      confirmLost: async (title: string, lost: readonly string[]) => {
+        asked.push([title, lost])
+        return agree
+      },
+    })
+    const row = { id: toTaskId("a"), title: "Fix" }
+    expect(await archiveTaskAction(deps(false), row)).toBe(false)
+    expect(calls).toEqual([])
+    expect(await archiveTaskAction(deps(true), row)).toBe(true)
+    expect(asked).toEqual([
+      ["Fix", ["Kid"]],
+      ["Fix", ["Kid"]],
+    ])
+    expect(await archiveTaskAction({ ...deps(false), pickChildren: async () => "promote" as const }, row)).toBe(true)
+    const old = async () => {
+      throw new Error("unknown request: task.archivePreflight")
+    }
+    expect(await archiveTaskAction({ ...deps(false), preflight: old }, row)).toBe(true)
+    expect(asked).toHaveLength(2)
+  })
+
   test("declining leaves the task as it was, with no toast", async () => {
     const calls: unknown[] = []
     const h = harness(async (...args) => {
       calls.push(args)
-      busy()
+      return busy()
     }, false)
     expect(await archiveTaskAction(h.deps, { id: toTaskId("a"), title: "Fix" })).toBe(false)
     expect(calls).toHaveLength(1)
@@ -183,7 +227,12 @@ describe("archiveTaskAction", () => {
 test("archiving a task with children asks, and promote archives it alone", async () => {
   const calls: unknown[] = []
   const deps = {
-    orchestrator: { archiveTask: async (...args: unknown[]) => void calls.push(args) },
+    orchestrator: {
+      archiveTask: async (...args: unknown[]) => {
+        calls.push(args)
+        return {}
+      },
+    },
     confirmBusy: async () => true,
     pickChildren: async () => "promote" as const,
     tasks: () => [{ parentTaskId: toTaskId("a") }],

@@ -1,4 +1,4 @@
-import { embeddedTerminalEnv } from "@sma1lboy/rove-daemon/daemon/pty-env"
+import { embeddedTerminalEnv } from "@sma1lboy/rove-daemon/daemon/pty/pty-env.js"
 import { HostedTaskPty } from "./pty-hosted"
 import { MockTaskPty } from "./pty-mock"
 import { PipeTaskPty } from "./pty-pipe"

@@ -43,6 +43,8 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 | `ctrl+a` `w` | Close active split or tab (works in browsers too) |
 | `ctrl+a` `1` / `2` / `3` | Kanban / Routines / Issues (when mod installed) |
 | `ctrl+a` `z` | Toggle Files pane |
+| `ctrl+a` `g` | Web and desktop: open a file by name or path (proposed) |
+| `ctrl+a` `shift+f` | Web and desktop: search text in files (proposed) |
 | `ctrl+a` `,` | Open Settings |
 | `ctrl+a` `p` / `P` | Create PR for active or highlighted session |
 | `ctrl+a` `k` | Pull failing PR check logs into engine (proposed) |
@@ -51,7 +53,7 @@ Tap `ctrl+a`, then press the second key within 5 seconds. Press `esc` to cancel.
 
 `ctrl+a` `c` forks natively for Claude and Codex and hands off transcripts for other built-in engines ([Engines](./ENGINES-RESUME.md#resuming-and-forking)).
 
-**PROPOSED** In Continue and Run again, use `tab` or `shift+tab` to switch between the editable brief and the controls. In Continue, `ctrl+e` cycles engines. Click outside or choose **Keep draft** to leave an editable handoff in memory. Return to its source tab and click **Resume handoff** or use `ctrl+a` `c`. Sending, pressing `esc` or exiting the TUI clears the draft. Choosing a chip only selects the target. Press `enter` to confirm or `esc` to discard. Same-engine native forks keep history without sending a brief. `ctrl+a` `f` opens Fork with its branch and attempt controls.
+**PROPOSED** In Continue and Run again, use `tab` or `shift+tab` to switch between the editable brief and the controls. In Continue, `ctrl+e` cycles engines. Press `esc`, click outside or choose **Keep draft** to put an edited handoff away. Return to its source tab and click **Resume handoff** or use `ctrl+a` `c`; it is there after a restart too. Sending it or emptying the text clears it. Choosing a chip only selects the target. Press `enter` to confirm or `esc` to leave. Same-engine native forks keep history without sending a brief. `ctrl+a` `f` opens Fork with its branch and attempt controls.
 
 **PROPOSED** In the web Continue draft, press `enter` to send or open the engine picker if no destination is selected. Use `shift+enter` for a line break. While composing text, `enter` confirms the input method candidate.
 
@@ -73,7 +75,7 @@ When dictation is set up (Settings → Voice), a focused session pane in the bro
 | `ctrl+q` | Focus sidebar; press again there to quit immediately |
 | `ctrl+t` | Open New session page |
 | `ctrl+w` | Close active split, or active tab if unsplit |
-| `enter` | Reopen session when all tabs are closed |
+| `enter` | Reopen session when all tabs are closed; unarchive the archived session on screen (proposed) |
 | `ctrl+[` / `ctrl+]` | Previous / next tab (`ctrl+[` needs kitty protocol) |
 | `ctrl+1` … `ctrl+9` | Jump to tab N (needs kitty protocol) |
 | `ctrl+\` | Split right (needs kitty protocol) |
@@ -81,7 +83,7 @@ When dictation is set up (Settings → Voice), a focused session pane in the bro
 | `F2` | Rename active split, or tab if unsplit |
 | `F3` | Focus next split |
 | `F4` | Cycle focus forward |
-| `F5` | Confirm and reset active terminal |
+| `F5` | Confirm and reset active terminal; on another machine's session, reconnect without ending anything |
 | `F7` | Jump to next active Inbox item |
 | `s` in Inbox | **PROPOSED** — Move to Later or restore |
 
@@ -94,6 +96,23 @@ Whenever no text field has focus, `h` and `l` mirror `←` and `→` in pickers,
 ## Mod menus (PROPOSED)
 
 Enter opens the focused menu. ↑ and ↓ move through choices. Enter selects a choice or submits the custom field. Esc dismisses the menu and keeps the mod open.
+
+## Project docs editor (web, PROPOSED)
+
+While you edit a [project document](WEB-DOCS.md), `ctrl+s` (`cmd+s` on macOS) saves at once, `ctrl+f` (`cmd+f`) opens find and replace, `esc` closes it, and `tab` and `shift+tab` indent. To leave the editor with the keyboard, press `esc` and then `tab`.
+
+In formatted editing (PROPOSED), `/` at the start of a line or after a space opens the insert menu: `↑` and `↓` move, `enter` or `tab` inserts, `esc` closes it. These work on the text you are in (use `cmd` for `ctrl` on macOS):
+
+| Key | What it does |
+|---|---|
+| `ctrl+b` / `ctrl+i` / `ctrl+shift+s` / `ctrl+e` | Bold / italic / strikethrough / inline code |
+| `ctrl+alt+1` … `ctrl+alt+6`, `ctrl+alt+0` | Heading 1 to 6, plain text |
+| `ctrl+shift+8` / `ctrl+shift+7` / `ctrl+shift+b` / `ctrl+alt+c` | Bulleted list / numbered list / quote / code block |
+| `ctrl+z` / `ctrl+shift+z` | Undo / redo |
+| `tab` / `shift+tab` | Indent or outdent a list item, or move between table cells |
+| `enter` in a table | The cell below, adding a row at the end |
+| `ctrl+enter` | Leave a code block |
+| `ctrl`+click on a link | Open it |
 
 ## Web tab lists, pickers and controls (PROPOSED)
 

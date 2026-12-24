@@ -1,6 +1,16 @@
-import { type KeyboardEvent, type MouseEvent, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import {
+  type KeyboardEvent,
+  type MouseEvent,
+  type RefObject,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { deliverToSession } from "../browser/browser-deliver.ts"
-import { useDrawLimit, useRowHandlers } from "../diff/diff-line.tsx"
+import { jumpWaits, takeJump } from "../browser/file-jump.ts"
+import { useRowHandlers } from "../diff/diff-line.tsx"
 import { pairRows } from "../diff/diff-paint.ts"
 import { useDiffSearch } from "../diff/diff-search.tsx"
 import { useSyntax } from "../diff/diff-syntax.ts"
@@ -9,11 +19,28 @@ import { chatReference, noteRange, noteTarget } from "../diff/diff.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openDiff } from "../panels/panel-state.ts"
-import { type Note, locate } from "../review/review-notes.ts"
+import type { NoteDraft } from "../review/note-drafts.ts"
+import { type Note, type NotePlace, locate, sameRow } from "../review/review-notes.ts"
 import { useNoteComposer } from "../transcript/note-composer.tsx"
 import { type Preview, toast } from "../ui.ts"
 import type { PreviewData } from "./preview-data.ts"
 import { bridgeError } from "./preview-load.ts"
+
+const HEAD_SLACK_PX = 24
+
+function nextFile(host: HTMLElement | null, heads: readonly number[], cursor: number): number | null {
+  const box = host?.querySelector("[data-diff-scroll]")?.getBoundingClientRect()
+  if (!host || !box) return nextAfter(heads, cursor)
+  let reading = -1
+  let picked = -1
+  for (const el of host.querySelectorAll<HTMLElement>("[data-file-top]")) {
+    const head = Number(el.dataset.fileTop)
+    const { top } = el.getBoundingClientRect()
+    if (top <= box.top + HEAD_SLACK_PX) reading = head
+    if (head === cursor && top >= box.top && top < box.bottom) picked = head
+  }
+  return nextAfter(heads, Math.max(reading, picked))
+}
 
 export function usePreviewControls(args: {
   model: AppModel
@@ -30,30 +57,73 @@ export function usePreviewControls(args: {
   const [anchor, setAnchor] = useState<number | null>(null)
   const [picked, setPicked] = useState(false)
   const [sending, setSending] = useState(false)
+  const [reveal, setReveal] = useState<{ readonly to?: "start" | "center" }>({})
 
   useEffect(() => {
     if (shown.includes(cursor)) return
     let i = cursor
     while (i > 0 && rows[i]?.kind !== "file") i--
-    setCursor(i)
+    setCursor((cur) => (cur === cursor ? i : cur))
     setAnchor(null)
   }, [shown, cursor, rows])
 
+  const seen = useRef({ rows, stay: false })
+  useLayoutEffect(() => {
+    const was = seen.current.rows
+    if (was === rows) return
+    seen.current.rows = rows
+    const next = sameRow(was, cursor, rows)
+    if (next === cursor) return
+    seen.current.stay = next !== null
+    if (next !== null) setCursor(next)
+    setAnchor(null)
+    if (was[cursor]?.kind !== "file") setPicked((on) => on && next !== null)
+  }, [rows, cursor])
+
+  const { jump } = view
+  const ready = !data.stale && rows.length > 0
+  useLayoutEffect(() => {
+    if (!ready || !jumpWaits(jump)) return
+    takeJump(jump)
+    const exact = rows.findIndex((row) => row.newNo === jump.line)
+    setCursor(exact >= 0 ? exact : rows.length - 1)
+    setAnchor(null)
+    setPicked(false)
+    setReveal({ to: "center" })
+  }, [jump, ready, rows])
+
   const scrolled = useRef(false)
+  const revealed = useRef(reveal)
   useEffect(() => {
-    if (!scrolled.current) {
+    if (!scrolled.current && reveal.to !== "center") {
       scrolled.current = true
       return
     }
-    host.current?.querySelector(`[data-row="${cursor}"]`)?.scrollIntoView({ block: "nearest" })
-  }, [cursor, host])
+    scrolled.current = true
+    const to = revealed.current === reveal ? undefined : reveal.to
+    const stay = seen.current.stay && to !== "center"
+    seen.current.stay = false
+    if (stay) return
+    revealed.current = reveal
+    const at =
+      host.current?.querySelector(`[data-file-top="${cursor}"]`) ??
+      host.current?.querySelector(`[data-row="${cursor}"]`)
+    if (to === "center") at?.dispatchEvent(new Event("wheel"))
+    const spot = (to === "center" && at?.querySelector("[data-jump]")) || at
+    const tall = to === "center" && spot && spot.clientHeight > (spot.closest("[data-diff-scroll]")?.clientHeight ?? 0)
+    spot?.scrollIntoView({ block: tall ? "start" : (to ?? "nearest") })
+  }, [cursor, host, reveal])
 
   const target = noteTarget(rows, cursor, anchor)
   const composer = useNoteComposer({
     client: c,
     taskId: view.taskId,
+    path: view.path,
     rows,
+    notes: data.notes,
     target,
+    off: view.borrowed === true,
+    host,
     onSaved: (added) => {
       if (added) {
         setAnchor(null)
@@ -61,10 +131,9 @@ export function usePreviewControls(args: {
       }
       refreshNotes()
     },
-    focusView: () => host.current?.focus(),
   })
 
-  const showNote = (note: Note) => {
+  const showNote = (note: NotePlace) => {
     const at = locate(note, rows)
     const header = rows.findIndex((row) => row.kind === "file" && row.path === note.filePath)
     if (at) {
@@ -79,25 +148,30 @@ export function usePreviewControls(args: {
 
   const editNote = (note: Note) => {
     showNote(note)
-    if (view.path === "." || view.path === note.filePath) composer.edit(note)
+    composer.edit(note)
   }
 
-  const dropNote = (note: Note) =>
-    void c
-      .request("review.remove", { taskId: view.taskId, id: note.id })
-      .then(refreshNotes)
-      .catch((e) => toast(bridgeError(e).message, "error"))
+  const showDraft = (draft: NoteDraft) => {
+    showNote(draft)
+    window.requestAnimationFrame(() => composer.open(draft))
+  }
+
+  const dropNotes = async (notes: readonly Note[]) => {
+    try {
+      for (const note of notes) await c.request("review.remove", { taskId: view.taskId, id: note.id })
+    } catch (e) {
+      toast(bridgeError(e).message, "error")
+    }
+    refreshNotes()
+  }
 
   const askInChat = () => {
     const range = noteRange(rows, cursor, anchor)
     if (!range) return
     void deliverToSession(model, view.taskId, { text: chatReference(range), inline: true }).then(
-      (ok) => {
-        if (!ok) {
-          toast(t("files.mentionNoEngine"), "error")
-          return
-        }
-        setAnchor(null)
+      (delivered) => {
+        if (delivered === "none") toast(t("files.mentionNoEngine"), "error")
+        if (delivered === "sent") setAnchor(null)
       },
       (e) => toast(e instanceof Error ? e.message : String(e), "error"),
     )
@@ -126,7 +200,10 @@ export function usePreviewControls(args: {
     setAnchor(null)
     setPicked(false)
   }
-  const jumpFile = () => goto(nextAfter([...stats.keys()], cursor))
+  const jumpFile = () => {
+    goto(nextFile(host.current, [...stats.keys()], cursor))
+    setReveal({ to: "start" })
+  }
   const jumpComment = () =>
     goto(
       nextAfter(
@@ -138,7 +215,6 @@ export function usePreviewControls(args: {
   const search = useDiffSearch(rows, cursor, goto)
   const syntax = useSyntax(rows)
   const pairs = useMemo(() => pairRows(rows), [rows])
-  const draw = useDrawLimit(shown.length, shown.indexOf(cursor))
   const step = (by: 1 | -1) =>
     setCursor((cur) => {
       const at = Math.max(0, shown.indexOf(cur))
@@ -156,7 +232,7 @@ export function usePreviewControls(args: {
     else if (k === "c" && !e.ctrlKey) composer.add()
     else if (k === "x") {
       const hit = placed.find(({ at }) => at && cursor >= at.first && cursor <= at.last)
-      if (hit) dropNote(hit.note)
+      if (hit) void dropNotes([hit.note])
     } else if (k === "s") send()
     else if (k === "z") {
       const path = rows[cursor]?.path
@@ -193,9 +269,15 @@ export function usePreviewControls(args: {
       setCursor(i)
       setAnchor(null)
       setPicked(false)
+      setReveal({})
       if (path) toggleFold(path)
     },
-    viewedClick: toggleViewed,
+    viewedClick: (path: string) => {
+      const header = rows.findIndex((row) => row.kind === "file" && row.path === path)
+      if (header >= 0) goto(header)
+      setReveal({})
+      toggleViewed(path)
+    },
     editNote,
   })
   const lo = anchor === null ? cursor : Math.min(anchor, cursor)
@@ -211,7 +293,8 @@ export function usePreviewControls(args: {
     composer,
     showNote,
     editNote,
-    dropNote,
+    showDraft,
+    dropNotes,
     askInChat,
     send,
     jumpFile,
@@ -219,7 +302,6 @@ export function usePreviewControls(args: {
     search,
     syntax,
     pairs,
-    draw,
     onKey,
     selectDragged,
     stable,

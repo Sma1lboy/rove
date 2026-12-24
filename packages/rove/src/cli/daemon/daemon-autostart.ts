@@ -3,11 +3,11 @@ import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, join } from "node:path"
-import { roveCliInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
+import { roveCliInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { ensureDaemonReachable, resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/paths"
+import { ensureDaemonReachable, resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { readRoveHomeDirEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { defaultDaemonLogPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { shellQuote, xml } from "../../machines/reverse-tunnel.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
@@ -192,14 +192,16 @@ export async function runAutostart(): Promise<void> {
   await ensureDaemonReachable((subcommand) => [...resolveRoveSpawn(subcommand), "--resident"])
 }
 
+export const AUTOSTART_USAGE = `Usage: ${CLI_NAME} daemon autostart [on|off]\n`
+
 export async function autostartCommand(argv: readonly string[]): Promise<void> {
   const [action = "status", ...rest] = argv
   if (action === "--help" || action === "-h" || action === "help" || rest.includes("--help") || rest.includes("-h")) {
-    process.stdout.write(`Usage: ${CLI_NAME} daemon autostart [on|off]\n`)
+    process.stdout.write(AUTOSTART_USAGE)
     return
   }
   if (rest.length > 0 || !["status", "on", "off", "run"].includes(action)) {
-    process.stderr.write(`Usage: ${CLI_NAME} daemon autostart [on|off]\n`)
+    process.stderr.write(AUTOSTART_USAGE)
     process.exit(2)
   }
   if (action === "run") return runAutostart()

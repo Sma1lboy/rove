@@ -7,6 +7,7 @@ import { allTreeGuides, treeGuides } from "../src/rail/rail-blocks.ts"
 import type { NavRow } from "../src/rail/rail.ts"
 import { buildFileTree, flattenFileTree, visibleTree } from "../src/sessions/file-tree.ts"
 import { createStore } from "../src/store.ts"
+import { readSharded } from "../src/transcript/kept.ts"
 
 const origStorage = globalThis.localStorage
 
@@ -93,6 +94,30 @@ describe("remembered freshMs and debounced persistence", () => {
 })
 
 describe("universal transcript warm prefetch", () => {
+  test("a prefetch that fails leaves no error behind", async () => {
+    mockStorage()
+    const loose: unknown[] = []
+    const note = (err: unknown) => void loose.push(err)
+    process.on("unhandledRejection", note)
+    const client = {
+      conn: createStore({ state: "open", hello: null, failures: 0 }),
+      request: () => Promise.reject(new Error("deck is not answering")),
+    } as unknown as BridgeClient
+    const model = {
+      client,
+      tasks: createStore({ tasks: [{ id: "T-AWAY-1", label: "Away", repo: "/r" }], gates: [] }),
+      tabs: createStore({}),
+    } as unknown as AppModel
+    try {
+      warmTranscript(model, "T-AWAY-1", { immediate: true })
+      await Bun.sleep(5)
+      expect(inFlightRead("T-AWAY-1")).toBeUndefined()
+      expect(loose).toEqual([])
+    } finally {
+      process.off("unhandledRejection", note)
+    }
+  })
+
   test("warmTranscript prefetches regular non-bot sessions under taskId key and shares in-flight promise", async () => {
     mockStorage()
     let calls = 0
@@ -130,5 +155,7 @@ describe("universal transcript warm prefetch", () => {
     })
     await joined
     expect(inFlightRead("T-REG-1")).toBeUndefined()
+    const saved = readSharded<{ taskId: string }>("rove.web.transcript", "T-REG-1", "rove.web.transcript", () => true)
+    expect(saved?.taskId).toBe("T-REG-1")
   })
 })

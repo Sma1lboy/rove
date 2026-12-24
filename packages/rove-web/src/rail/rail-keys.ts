@@ -306,7 +306,9 @@ export function useRailKeys(
   const open = (row: Stop | undefined) => openRailStop(model, row)
   const verb = (row: Stop | undefined, id: RailId) => {
     if (row?.kind !== "task") return
-    findBinding(taskMenu(model, row.task, null), id)?.run?.()
+    const item = findBinding(taskMenu(model, row.task, null), id)
+    if (item?.unavailable) toast(item.unavailable)
+    else item?.run?.()
   }
 
   const onKeyDown = (e: KeyboardEvent) => {

@@ -1,13 +1,23 @@
 import type { SlotDecision } from "@sma1lboy/rove-core/theme/package/index.ts"
-import { type KeyboardEvent, type ReactNode, Suspense, createContext, useContext, useState } from "react"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  Suspense,
+  createContext,
+  useContext,
+  useState,
+  useSyncExternalStore,
+} from "react"
 import { t, useLocale } from "../i18n/index.ts"
+import { gateDraftKey } from "../inbox/inbox-peek.ts"
 import { type AppModel, selectedRow } from "../model.ts"
 import { getTranscriptView } from "../shell/open-actions.ts"
 import { createStore, useStore } from "../store.ts"
 import { TermComposer } from "../terminal/composer/term-composer.tsx"
+import { getDraft, setDraft, subscribeDrafts } from "../terminal/composer/term-drafts.ts"
 import type { TranscriptShow } from "../transcript/transcript-parts.tsx"
-import { Button } from "../ui/button.tsx"
-import { INPUT } from "../ui/text.ts"
 
 export const hostModel = createStore<AppModel | null>(null)
 
@@ -82,10 +92,11 @@ const NO_TASKS = createStore(null)
 function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?: string }) {
   useLocale()
   const [answered, setAnswered] = useState(false)
-  const [text, setText] = useState("")
+  const key = gateDraftKey(decision.id)
+  const text = useSyncExternalStore(subscribeDrafts, () => getDraft(key))
   const answer = (value: { option: string } | { text: string }) => {
     setAnswered(true)
-    decision.onAnswer(value)
+    void Promise.resolve<unknown>(decision.onAnswer(value)).then((sent) => sent === false && setAnswered(false))
   }
   return (
     <div className="flex flex-wrap items-center gap-2" data-tp-part="decision" data-answered={answered || undefined}>
@@ -116,7 +127,7 @@ function Decision({ decision, sendLabel }: { decision: SlotDecision; sendLabel?:
             value={text}
             disabled={answered}
             aria-label={decision.question}
-            onChange={(e) => setText(e.target.value)}
+            onChange={(e) => setDraft(key, e.target.value)}
           />
           <Button type="submit" data-tp-part="decision-option" disabled={answered || !text.trim()}>
             {sendLabel ?? t("inbox.gateAnswer")}

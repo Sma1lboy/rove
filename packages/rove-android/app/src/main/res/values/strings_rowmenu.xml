@@ -5,7 +5,6 @@
     <string name="rowmenu_rename">rename</string>
     <string name="rowmenu_pin">pin</string>
     <string name="rowmenu_unpin">unpin</string>
-    <string name="rowmenu_set_status">set status</string>
     <string name="rowmenu_sync_base">sync with base</string>
     <string name="rowmenu_sync_done">Merged %1$s into this worktree</string>
     <string name="rowmenu_sync_current">Already up to date with %1$s</string>
@@ -21,12 +20,6 @@
     <string name="rowmenu_unarchive">unarchive</string>
     <string name="rowmenu_save">save</string>
     <string name="rowmenu_cancel">cancel</string>
-    <string name="rowmenu_status_backlog">backlog</string>
-    <string name="rowmenu_status_in_progress">in progress</string>
-    <string name="rowmenu_status_in_review">in review</string>
-    <string name="rowmenu_status_done">done</string>
-    <string name="rowmenu_status_canceled">canceled</string>
-    <string name="rowmenu_status_error">error</string>
     <string name="rowmenu_archive_busy_title">Archive while it\'s working?</string>
     <string name="rowmenu_archive_busy_body">An engine in %1$s is still working or waiting on you. Archiving stops it.</string>
     <string name="rowmenu_archive_busy_confirm">archive anyway</string>

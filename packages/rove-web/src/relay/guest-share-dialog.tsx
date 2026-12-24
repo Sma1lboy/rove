@@ -1,15 +1,16 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { CopyButton } from "../ui/copy-button.tsx"
-import { DialogShell, errorText } from "../ui/dialogs.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { Pending } from "../ui/stale.tsx"
-import { ACTIONS, INPUT } from "../ui/text.ts"
+import { CopyButton } from "../ui/controls/copy-button.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
 
 interface Share {
   readonly taskId: string
@@ -66,11 +67,7 @@ export function GuestShareDialog({ model, task }: { model: AppModel; task: TaskR
           <p className="text-meta text-muted-foreground">{t("guest.expires", { time: timeOf(share.expiresAt) })}</p>
         )}
         {share && !share.link && <p className="text-meta text-muted-foreground">{t("guest.remakeHint")}</p>}
-        {error && (
-          <p className="text-error" role="alert">
-            {error}
-          </p>
-        )}
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           {share && (
             <Button disabled={busy} onClick={stop}>

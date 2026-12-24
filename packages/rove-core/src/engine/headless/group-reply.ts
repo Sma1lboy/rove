@@ -1,6 +1,6 @@
 import { writeFileSync } from "node:fs"
 import { createInterface } from "node:readline"
-import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { textFrames } from "../../bots/group-stream.ts"
 import { GROUP_ASK_MARK } from "../../bots/group.ts"
 import { botEngineFlags } from "../../bots/session.ts"
@@ -119,6 +119,8 @@ export async function runGroupReply([engine = "", model, mode, botId = ""]: stri
     },
     tool: ignore,
     output: ignore,
+    moved: ignore,
+    plan: ignore,
     compacting: ignore,
     compacted: ignore,
     update: ignore,

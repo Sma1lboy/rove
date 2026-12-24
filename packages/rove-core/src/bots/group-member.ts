@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto"
 import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import type { HeadlessAsk } from "../engine/headless/live.ts"
-import { parsePsSnapshot, psSnapshot } from "../engine/session/foreground.ts"
+import { signal, treeOf } from "../engine/session/process-tree.ts"
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { type GroupRunRecord, groupRunsDir, liveGroupRuns } from "./group-run-record.ts"
@@ -103,13 +103,6 @@ export function prepareDraft(dir: string, group: BotGroup, bot: BotRecord): void
   }
 }
 
-async function treeOf(root: number): Promise<number[]> {
-  const rows = parsePsSnapshot(await psSnapshot().catch(() => ""))
-  const out = [root]
-  for (let i = 0; i < out.length; i++) for (const r of rows) if (r.ppid === out[i]) out.push(r.pid)
-  return out
-}
-
 const alive = (pid: number): boolean => {
   try {
     process.kill(pid, 0)
@@ -119,20 +112,15 @@ const alive = (pid: number): boolean => {
   }
 }
 
-const signal = (pids: readonly number[], sig: NodeJS.Signals) => {
-  for (const pid of pids)
-    try {
-      process.kill(pid, sig)
-    } catch {}
-}
+const seenTree = (pid: number) => treeOf(pid).catch(() => [pid])
 
 export async function killGroupRun(pid: number): Promise<void> {
-  const tree = await treeOf(pid)
+  const tree = await seenTree(pid)
   signal([-pid], "SIGTERM")
   signal(tree, "SIGTERM")
   await new Promise((done) => setTimeout(done, KILL_MS))
   signal([-pid], "SIGKILL")
-  signal([...new Set([...tree, ...(await treeOf(pid))])], "SIGKILL")
+  signal([...new Set([...tree, ...(await seenTree(pid))])], "SIGKILL")
 }
 
 export function runMember(group: BotGroup, bot: BotRecord, input: string, opts: RunOptions): Promise<string> {

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr-gh-runner"
+import { makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr/pr-gh-runner.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 
@@ -37,6 +37,7 @@ beforeEach(() => {
   fs.mkdirSync(repo)
   const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim()
   git("init", "-q")
+  git("remote", "add", "origin", "git@ghe.corp.example:org/repo.git")
   git("-c", "user.email=t@t", "-c", "user.name=t", "commit", "-q", "--allow-empty", "-m", "x")
   head = git("rev-parse", "HEAD")
 })

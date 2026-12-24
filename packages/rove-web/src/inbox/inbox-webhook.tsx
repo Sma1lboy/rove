@@ -1,15 +1,15 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/form.ts"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { SETTINGS_NOTE } from "../ui/settings.ts"
-import { ACTIONS } from "../ui/text.ts"
+import { ChipRow } from "../ui/controls/chip-row.tsx"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
 import { type BoundBot, Secret, channelError } from "./inbox-channel.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -57,19 +57,12 @@ export function ModeChoices({
   return (
     <div className={FIELD}>
       <span className={FIELD_LABEL}>{c("hookReceives")}</span>
-      <div className={CHIPS_ROW}>
-        {modes.map((mode) => (
-          <Button
-            key={mode || "token"}
-            variant="row"
-            aria-pressed={value === mode}
-            className={chipClass(value === mode)}
-            onClick={() => onPick(mode)}
-          >
-            {c(`hookMode.${mode || "token"}`)}
-          </Button>
-        ))}
-      </div>
+      <ChipRow
+        label={c("hookReceives")}
+        value={value}
+        onChange={onPick}
+        choices={modes.map((mode) => ({ id: mode, label: c(`hookMode.${mode || "token"}`) }))}
+      />
       <p className={`${SETTINGS_NOTE} m-0`}>{c(`hookModeNote.${value || "token"}`)}</p>
     </div>
   )
@@ -126,7 +119,7 @@ function TurnOnDialog({ model, row, onDone }: { model: AppModel; row: WebhookRow
       <div className={DIALOG_BODY}>
         <ModeChoices value={mode} onPick={(m) => m && setMode(m)} />
         {agentOnly(row) && <p className="m-0 text-warning">{c("hookNeverAgent")}</p>}
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           <Button tone="primary" disabled={busy} onClick={() => void save()}>

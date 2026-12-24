@@ -1,4 +1,4 @@
-import type { CellPixelSize } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { CellPixelSize } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 
 export type { CellPixelSize }
 

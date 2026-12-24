@@ -3,7 +3,7 @@ import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { ulid } from "@sma1lboy/rove-core/orchestrator/index/ulid.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { DEFAULT_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf, promptTargetOf } from "../handlers/handler-helpers.ts"
 import type { RepoSetFields } from "../review/repo-set.ts"
 import { dispatcherEnvPayload } from "../runtime/dispatcher.ts"
@@ -19,7 +19,6 @@ import {
   launchedEngine,
   modelFor,
   profileFor,
-  tierFields,
 } from "./add-engine-fields.ts"
 import { type Placement, placedRequest } from "./add-parent.ts"
 
@@ -85,7 +84,6 @@ async function createParallelTasks(
     readonly choice: EngineChoice
     readonly effort: string | undefined
     readonly model: string | undefined
-    readonly tier: string | undefined
     readonly profile: string | undefined
     readonly dispatcher: Record<string, unknown>
   },
@@ -98,7 +96,7 @@ async function createParallelTasks(
       repo: opts.repo,
       groupId: opts.groupId,
       ...opts.dispatcher,
-      ...enginePayload(engine, opts.effort, opts.model, opts.tier, opts.profile),
+      ...enginePayload(engine, opts.effort, opts.model, opts.profile),
     }
     if (opts.title) payload.title = plan.length > 1 ? `${opts.title} #${i + 1}/${plan.length}` : opts.title
     if (opts.baseRef) payload.baseRef = opts.baseRef
@@ -177,9 +175,7 @@ export async function addParallel(
   const title = args.str("title") || deriveTitleFromPrompt(prompt)
   const baseRef = args.str("base-branch") ?? repoSet.primaryBaseRef
 
-  const picked = await tierFields(ctx, prompt)
-  const tier = picked.fields
-  const choice = tier?.choice ?? (await engineChoice(ctx))
+  const choice = await engineChoice(ctx)
   const plan: VendorId[] = agentsSpec
     ? parseAgentsSpec(agentsSpec)
     : buildCountPlan(count ?? 1, choice.vendor ?? DEFAULT_VENDOR)
@@ -189,8 +185,8 @@ export async function addParallel(
       "BAD_FLAG",
     )
   }
-  const effort = tier ? tier.effort : effortFor(ctx, plan)
-  const model = tier ? tier.model : modelFor(ctx, plan)
+  const effort = effortFor(ctx, plan)
+  const model = modelFor(ctx, plan)
   const profile = profileFor(ctx, plan)
   const warnings = foreignModelWarnings(plan, model)
   const groupId = ulid()
@@ -207,7 +203,6 @@ export async function addParallel(
     choice,
     effort,
     model,
-    tier: tier?.tier,
     profile,
     dispatcher,
   })
@@ -235,7 +230,6 @@ export async function addParallel(
     home: homeDir(),
     tasks,
     failures,
-    ...(picked.note ? { tierAuto: picked.note } : {}),
     ...(warnings.length > 0 ? { warnings } : {}),
   }
   if (failures.length > 0) {

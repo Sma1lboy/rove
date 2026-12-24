@@ -1,6 +1,5 @@
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
-import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
-import { homedir } from "node:os"
+import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 import { join, resolve } from "node:path"
 import {
   assertFixtureIsolation,
@@ -37,19 +36,6 @@ export const assertHeroIsolation = (): void => assertFixtureIsolation(HERO_HOME,
 export async function stopHeroStack(): Promise<void> {
   await stopDaemonProcess(PATHS.daemonSocket, PATHS.daemonPidPath)
   await stopDaemonProcess(PATHS.ptySocket, PATHS.ptyPidPath, { force: true })
-}
-
-function classifierKeyEnv(parent: NodeJS.ProcessEnv): Record<string, string> {
-  const name = "TYPESAFE_API_KEY"
-  const exported = parent[name]?.trim()
-  if (exported) return { [name]: exported }
-  try {
-    const stored = JSON.parse(readFileSync(join(homedir(), ".rove", "secrets.json"), "utf8")) as Record<string, unknown>
-    const value = stored[name]
-    return typeof value === "string" && value.trim() ? { [name]: value.trim() } : {}
-  } catch {
-    return {}
-  }
 }
 
 export const CAPTURE_SHELL_DIR: string = join(HERO_ROOT, "shell")
@@ -95,7 +81,7 @@ export function heroEnv(parent: NodeJS.ProcessEnv = process.env): Record<string,
     ports: PORTS,
     homePolicy: "keep",
     parentEnv: parent,
-    extra: { ...classifierKeyEnv(parent), ZDOTDIR: CAPTURE_SHELL_DIR, ROVE_FAKE_UPDATE: "0.0.0" },
+    extra: { ZDOTDIR: CAPTURE_SHELL_DIR, ROVE_FAKE_UPDATE: "0.0.0" },
   })
   for (const name of COLOR_SUPPRESSORS) delete env[name]
   return env

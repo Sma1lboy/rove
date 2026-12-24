@@ -1,6 +1,7 @@
+import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { cloneLabel } from "./new-session-remote.ts"
-import { isAbsolutePath, splitRepoRow } from "./new-task-paths.ts"
+import { isAbsolutePath } from "./new-task-paths.ts"
 
 export interface ComposerEngine {
   readonly id: string
@@ -59,11 +60,15 @@ export function partialRoundId(err: unknown): string | undefined {
 
 export const REPO_CAP = 8
 
-export function repoChipLabel(repos: readonly string[], clones: readonly string[] = []): string {
+export function repoChipLabel(
+  repos: readonly string[],
+  clones: readonly string[] = [],
+  known: readonly string[] = [],
+): string {
   const [primary, ...rest] = repos
   if (primary) {
     const extra = rest.length + clones.length
-    const name = splitRepoRow(primary).base
+    const name = projectLabel(primary, [...known, ...rest])
     return extra > 0 ? `${name} +${extra}` : name
   }
   const [first, ...more] = clones

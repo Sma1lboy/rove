@@ -1,14 +1,20 @@
 import { INBOX_SECTIONS, inboxSection } from "@sma1lboy/rove-client/lib/inbox.ts"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import type { AttentionRow, GateRow, TaskRow } from "rove-bridge/protocol"
 import { botOwners } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel, Visit } from "../model.ts"
-import { projectName } from "../rail/rail.ts"
-import { enterWorkspace } from "../shell/layout.ts"
+import { openedByPage } from "../panels/panel-layout.ts"
+import { openDiff } from "../panels/panel-state.ts"
+import { projectNamer } from "../rail/project-namer.ts"
+import { workToReview } from "../review/pr-strip.ts"
+import { enterWorkspace, isNarrow } from "../shell/layout.ts"
 import { scheduleWorkspaceFocus } from "../shell/pane-focus.ts"
+import { selectPane } from "../split/split-actions.tsx"
+import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { useStore } from "../store.ts"
-import { type MenuItem, closeDialogWithoutRestore, page } from "../ui.ts"
+import { type MenuItem, closeDialogWithoutRestore, page, toast } from "../ui.ts"
 import { openRoutineEpisode, updateEpisode } from "./inbox-open.ts"
 import type { PeekMode } from "./inbox-peek.tsx"
 import { availableAttention, isRoutineState, sortAttention } from "./inbox.ts"
@@ -18,13 +24,13 @@ export interface Card {
   readonly section: "attention" | "recent"
   readonly taskId: string | null
   readonly tabId: string | null
-  readonly identity: string
   readonly project: string
   readonly label: string
   readonly subtitle: string
   readonly at: number
   readonly attention?: AttentionRow
   readonly bot?: TaskRow
+  readonly task?: TaskRow
 }
 
 export interface Peek {
@@ -36,14 +42,22 @@ export interface Peek {
 
 const RECENT_MAX = 6
 
+export const PEEK_LABEL: Readonly<Record<PeekMode, string>> = {
+  reply: "inbox.phone.reply",
+  gate: "inbox.gateAnswer",
+  menu: "inbox.gateAnswer",
+  readonly: "inbox.showOutput",
+}
+
 function identityOf(
   task: TaskRow | undefined,
   fallback: string,
-  bot?: TaskRow,
-): Pick<Card, "identity" | "project" | "label" | "bot"> {
-  if (!task) return { identity: fallback, project: "", label: fallback }
-  const project = bot && bot !== task ? bot.label : projectName(task)
-  return { identity: `${project} › ${task.label}`, project, label: task.label, bot }
+  bot: TaskRow | undefined,
+  nameOf: (task: TaskRow) => string,
+): Pick<Card, "project" | "label" | "bot" | "task"> {
+  if (!task) return { project: "", label: fallback }
+  const project = bot && bot !== task ? bot.label : nameOf(task)
+  return { project, label: task.label, bot, task }
 }
 
 function buildAttentionCards(
@@ -53,6 +67,7 @@ function buildAttentionCards(
   owners: ReadonlyMap<string, TaskRow>,
   botId: string | undefined,
 ): Card[] {
+  const nameOf = projectNamer([...tasks.values()])
   const shownGroups = new Set<string>()
   const tabTitle = (taskId: string | null, tabId: string | null) =>
     (taskId && tabId && tabs[taskId]?.find((tab) => tab.id === tabId)?.title) || ""
@@ -68,11 +83,11 @@ function buildAttentionCards(
       return {
         key: group
           ? `a:gates:${group}`
-          : `a:${row.episodeKey ?? row.gateId ?? row.deliveryId ?? row.automationId ?? row.taskId}:${row.at}`,
+          : `a:${row.episodeKey ?? row.gateId ?? row.deliveryId ?? row.automationId ?? `${row.taskId}:${row.tabId}`}`,
         section: "attention",
         taskId: row.taskId,
         tabId: row.tabId,
-        ...identityOf(task, row.label ?? row.taskId ?? "", bot),
+        ...identityOf(task, row.label ?? row.taskId ?? "", bot, nameOf),
         subtitle: gateOf(row)?.question || tabTitle(row.taskId, row.tabId) || task?.branch || "",
         at: row.at,
         attention: row,
@@ -90,6 +105,7 @@ function buildRecentCards(
   botId: string | undefined,
 ): Card[] {
   if (botId) return []
+  const nameOf = projectNamer([...tasks.values()])
   const pending = (v: Visit) =>
     attention.some((c) => c.taskId === v.taskId && (!c.tabId || !v.tabId || c.tabId === v.tabId))
   const tabTitle = (taskId: string | null, tabId: string | null) =>
@@ -105,10 +121,40 @@ function buildRecentCards(
       section: "recent",
       taskId: v.taskId,
       tabId: v.tabId,
-      ...identityOf(tasks.get(v.taskId), v.taskId, owners.get(v.taskId)),
+      ...identityOf(tasks.get(v.taskId), v.taskId, owners.get(v.taskId), nameOf),
       subtitle: tabTitle(v.taskId, v.tabId) || tasks.get(v.taskId)?.branch || "",
       at: v.at,
     }))
+}
+
+export function opensChanges(
+  card: Pick<Card, "taskId" | "tabId" | "attention">,
+  rows: readonly TaskRow[],
+  from: { readonly narrow: boolean; readonly menu: boolean },
+): boolean {
+  if (from.narrow && !from.menu) return false
+  const { attention } = card
+  const task = rows.find((row) => row.id === card.taskId)
+  if (!task || attention?.state !== "turn_complete" || attention.gateId) return false
+  const asking = Object.values(task.tabStatus ?? {}).some((tab) => tab?.kind === "needs-input")
+  return !asking && task.rowStatus?.kind !== "needs-input" && workToReview(task, rows)
+}
+
+export function cursorAt(
+  cards: readonly Pick<Card, "key">[],
+  cursor: { readonly key: string; readonly at: number } | null,
+): number {
+  const at = cards.findIndex((card) => card.key === cursor?.key)
+  return at >= 0 ? at : Math.max(0, Math.min(cursor?.at ?? 0, cards.length - 1))
+}
+
+export function withOpenReply(
+  live: readonly Card[],
+  open: { readonly card: Card; readonly at: number } | null,
+  tasks: ReadonlyMap<string, unknown>,
+): readonly Card[] {
+  if (!open || !tasks.has(open.card.taskId ?? "")) return live
+  return [...live.slice(0, open.at), open.card, ...live.slice(open.at)]
 }
 
 function buildPeek(
@@ -122,9 +168,15 @@ function buildPeek(
   const gate = found?.status === "open" ? found : undefined
   const tabId = card.tabId ?? gate?.tabId ?? null
   const peekable =
-    !!row && !!task && !task.machine && !isRoutineState(row.state) && (!row.gateId || !!gate) && (!!tabId || !!gate)
+    !!row &&
+    !!task &&
+    !task.machine?.stale &&
+    !row.pane &&
+    !isRoutineState(row.state) &&
+    (!row.gateId || !!gate) &&
+    (!!tabId || !!gate)
   if (!peekable) return null
-  const atMenu = row?.state === "permission_needed" || (!!tabId && task?.tabStatus?.[tabId]?.kind === "needs-input")
+  const atMenu = row?.state === "permission_needed" || tabAtMenu(task, tabId)
   const mode: PeekMode = gate ? "gate" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
   const gates = gate?.group
     ? (gatesList ?? []).filter((g) => g.group === gate.group && g.status === "open")
@@ -133,7 +185,9 @@ function buildPeek(
 }
 
 export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNavigate?: () => void }) {
-  const payload = useStore(model.tasks)
+  const served = useStore(model.tasks)
+  const rows = useEveryRow(model)
+  const payload = served && { ...served, tasks: rows }
   const visits = useStore(model.visits)
   const tabs = useStore(model.tabs)
   const [now, setNow] = useState(Date.now())
@@ -144,7 +198,15 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
 
   const tasks = new Map((payload?.tasks ?? []).map((task) => [task.id, task]))
   const owners = botOwners(payload?.tasks ?? [])
-  const attention = buildAttentionCards(payload, tabs, tasks, owners, botId)
+  const [peeked, setPeeked] = useState<string | null>(null)
+  const replying = useRef<{ readonly card: Card; readonly at: number } | null>(null)
+  const live = buildAttentionCards(payload, tabs, tasks, owners, botId)
+  const at = live.findIndex((card) => card.key === peeked)
+  const shown = live[at]
+  if (peeked === null) replying.current = null
+  else if (shown)
+    replying.current = buildPeek(shown, tasks, payload?.gates)?.mode === "reply" ? { card: shown, at } : null
+  const attention = shown ? live : withOpenReply(live, replying.current, tasks)
   const groups = INBOX_SECTIONS.map((section) => ({
     section,
     rows: attention.filter((c) => c.attention && inboxSection(c.attention) === section),
@@ -152,13 +214,13 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
   const recent = buildRecentCards(visits, tabs, tasks, owners, attention, botId)
   const cards = [...attention, ...recent]
 
-  const [peeked, setPeeked] = useState<string | null>(null)
   const closePeek = () => setPeeked(null)
+  const closePeekOf = (card: Card) => setPeeked((now) => (now === card.key ? null : now))
   const togglePeek = (card: Card) => {
     if (card.attention && peeked !== card.key) void updateEpisode(model, card.attention)
     setPeeked(peeked === card.key ? null : card.key)
   }
-  const openTab = (card: Card) => {
+  const openTab = (card: Card, menu = false) => {
     if (card.attention && isRoutineState(card.attention.state)) {
       opts?.onNavigate?.()
       return openRoutineEpisode(model, card.attention)
@@ -168,16 +230,33 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
       opts?.onNavigate?.()
       closeDialogWithoutRestore()
       page.set(null)
-      model.select(card.taskId, card.tabId)
+      selectPane(model, card.taskId, card.tabId, card.attention?.pane)
+      if (opensChanges(card, payload?.tasks ?? [], { narrow: isNarrow(), menu })) {
+        openDiff({ taskId: card.taskId, path: ".", scope: "working" }, true)
+        openedByPage()
+      }
       enterWorkspace()
       scheduleWorkspaceFocus()
     }
   }
   const canHandle = (card: Card) =>
     !!card.attention && !card.attention.gateId && card.attention.state !== "decision_needed"
-  const active = attention.filter((card) => canHandle(card) && !card.attention?.later)
-  const ack = (card: Card) => card.attention && void updateEpisode(model, card.attention, "handle")
+  const active = live.filter((card) => canHandle(card) && !card.attention?.later)
+  const ack = (card: Card) => {
+    closePeekOf(card)
+    if (card.attention) void updateEpisode(model, card.attention, "handle")
+  }
   const ackAll = () => active.forEach(ack)
+  const replied = (card: Card) => {
+    toast(t("inbox.replied", { name: card.label }), "success")
+    if (canHandle(card) && !card.attention?.deliveryId) ack(card)
+    else closePeekOf(card)
+  }
+  const answerFirst = (card: Card) => {
+    if (!card.attention) return
+    if (peeked !== card.key && peekOf(card)) togglePeek(card)
+    toast(t("inbox.answerFirst"))
+  }
   const laterLabel = (card: Card) => t(card.attention?.later ? "inbox.restore" : "inbox.later")
   const later = (card: Card) =>
     card.attention && void updateEpisode(model, card.attention, card.attention.later ? "restore" : "later")
@@ -186,10 +265,10 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
   const menuOf = (card: Card): MenuItem[] => {
     const peek = peekOf(card)
     return [
-      ...(peek ? [{ label: t("inbox.phone.reply"), run: () => togglePeek(card) }] : []),
+      ...(peek ? [{ label: t(PEEK_LABEL[peek.mode]), run: () => togglePeek(card) }] : []),
       {
         label: t(card.attention?.state === "turn_complete" ? "inbox.jumpReview" : "inbox.phone.open"),
-        run: () => openTab(card),
+        run: () => openTab(card, true),
       },
       ...(canHandle(card)
         ? [
@@ -206,7 +285,7 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
     canHandle,
     later,
     laterLabel,
-    hasActive: active.length > 0,
+    active: active.length,
     recent,
     cards,
     now,
@@ -217,6 +296,8 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
     togglePeek,
     ack,
     ackAll,
+    replied,
+    answerFirst,
     peekOf,
     menuOf,
   }

@@ -1,5 +1,5 @@
 import type { WebContents } from "electron"
-import { type BrowserBounds, type ScreenshotResult, validateBrowserUrl } from "../browser-protocol"
+import { type BrowserBounds, type ScreenshotResult, validateBrowserUrl } from "./browser-protocol"
 import { writeScreenshotPng } from "./action-helpers"
 
 const MAX_WAIT_TIMEOUT_MS = 30_000

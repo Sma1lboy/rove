@@ -7,6 +7,9 @@ import { everyVisible } from "./every-visible.ts"
 import { recordPerf, startPerf } from "./perf-marks.ts"
 
 type Source = BridgeClient | { readonly client: BridgeClient }
+type Older<T> = (client: BridgeClient) => Promise<T>
+
+export const UNKNOWN_OP = "UNKNOWN_OP"
 
 const replies = new WeakMap<BridgeClient, Map<string, unknown>>()
 const fetchedAt = new WeakMap<BridgeClient, Map<string, number>>()
@@ -19,10 +22,12 @@ const watchers = new Map<string, Set<() => void>>()
 const KEPT_OPS: ReadonlySet<string> = new Set([
   "hello",
   "builtinMods.list",
+  "space.list",
   "usage.get",
   "usage.stats",
-  "turns.list",
-  "repo.digest",
+  "usage.sessions",
+  "usage.receipt",
+  "usage.outcomes",
   "engines.list",
   "routine.list",
   "routine.runs",
@@ -44,6 +49,7 @@ const KEPT_OPS: ReadonlySet<string> = new Set([
   "plugins.list",
   "machines.list",
   "background.list",
+  "doc.list",
 ])
 const KEPT_PREFIX = "rove.web.reply.v1."
 const KEPT_PER_OP = 8
@@ -89,6 +95,7 @@ function keep(op: string, key: string, value: unknown): void {
   const disk = diskMirror()
   if (!disk) return
   const at = keptAt(key)
+  if (disk.get(at) === value) return
   disk.set(at, value)
   keepEntry<Kept>(KEPT_PREFIX + op, KEPT_PER_OP, (entry) => entry.at === at, { at, value }, KEPT_MAX_CHARS)
 }
@@ -154,7 +161,7 @@ function fetchRemembered<T>(
   source: Source,
   op: string,
   params: Record<string, unknown> | undefined,
-  opts: { readonly freshMs?: number } | undefined,
+  opts: { readonly freshMs?: number; readonly older?: Older<T> } | undefined,
   trackPerf: boolean,
 ): Promise<T> {
   const client = clientOf(source)
@@ -197,11 +204,18 @@ function fetchRemembered<T>(
     byKey = new Map()
     inflight.set(client, byKey)
   }
+  const had = recall<T>(source, op, params).value
+  const known = (had as { replyKey?: unknown } | undefined)?.replyKey
   const req = client
-    .request<T>(op, params)
+    .request<T | { readonly unchanged: true }>(op, typeof known === "string" ? { ...params, known } : params)
+    .catch((err: unknown) => {
+      if (!opts?.older || (err as { code?: unknown } | undefined)?.code !== UNKNOWN_OP) throw err
+      return opts.older(client)
+    })
     .then((reply) => {
       endOpen?.()
-      return remember(source, op, params, reply)
+      const same = typeof known === "string" && (reply as { unchanged?: unknown } | undefined)?.unchanged === true
+      return remember(source, op, params, (same ? had : reply) as T)
     })
     .finally(() => {
       if (byKey.get(key) === req) byKey.delete(key)
@@ -256,7 +270,19 @@ export function useRemembered<T>(
   source: Source,
   op: string,
   params: Record<string, unknown> | undefined | null,
-  { poll, cue, freshMs }: { readonly poll?: number; readonly cue?: unknown; readonly freshMs?: number } = {},
+  {
+    poll,
+    cue,
+    freshMs,
+    hold = false,
+    older,
+  }: {
+    readonly poll?: number
+    readonly cue?: unknown
+    readonly freshMs?: number
+    readonly hold?: boolean
+    readonly older?: Older<T>
+  } = {},
 ): Remembered<T> {
   const client = clientOf(source)
   const key = params === null ? null : keyOf(op, params)
@@ -279,12 +305,12 @@ export function useRemembered<T>(
   // biome-ignore lint/correctness/useExhaustiveDependencies: `key` stands for params; tick and cue are re-read triggers
   useEffect(() => {
     const params = asked.current
-    if (params === null || !open) return
+    if (params === null || !open || hold) return
     const forced = forcedRef.current
     forcedRef.current = false
     let live = true
     const load = (respectFresh: boolean, finishOpen?: () => number) =>
-      fetchRemembered<T>(source, op, params, respectFresh && freshMs ? { freshMs } : undefined, false).then(
+      fetchRemembered<T>(source, op, params, { older, freshMs: respectFresh ? freshMs : undefined }, false).then(
         (value) => {
           finishOpen?.()
           if (live) setRead({ key, value, failed: false })
@@ -322,7 +348,7 @@ export function useRemembered<T>(
       if (staleTimer !== undefined) clearTimeout(staleTimer)
       stop?.()
     }
-  }, [client, op, key, open, poll, tick, cue, freshMs])
+  }, [client, op, key, open, poll, tick, cue, freshMs, hold])
   const last = key === null ? { value: undefined, kept: false } : recall<T>(source, op, params ?? undefined)
   const here = read?.key === key ? read : null
   const freshHit =
@@ -334,5 +360,6 @@ export function useRemembered<T>(
       const age = replyAge(source, op, params ?? undefined)
       return age !== null && age < freshMs
     })()
-  return resolveRemembered({ last, here, freshHit, reload })
+  const reply = resolveRemembered({ last, here, freshHit, reload })
+  return hold ? { value: reply.value, stale: false, failed: false, reload } : reply
 }

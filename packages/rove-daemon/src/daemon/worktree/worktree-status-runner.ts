@@ -2,8 +2,9 @@ import { spawn } from "node:child_process"
 import type { WorktreeChanges } from "../contracts/contracts.ts"
 import { gitBinary } from "./git-binary.ts"
 import { parsePorcelainRows } from "./git-porcelain.ts"
+import { readHeadSha, resolveGitDirs } from "./worktree-probe.ts"
 
-function runGit(worktreePath: string, args: readonly string[], signal: AbortSignal): Promise<string | null> {
+export function runGit(worktreePath: string, args: readonly string[], signal: AbortSignal): Promise<string | null> {
   return new Promise((resolve) => {
     let stdout = ""
     let settled = false
@@ -65,7 +66,9 @@ export async function runGitStatus(
 ): Promise<WorktreeChanges> {
   const stdout = await runGit(worktreePath, ["status", "--porcelain=v1"], signal)
   if (stdout === null) throw new Error("git status failed")
-  const counts = countPorcelain(stdout)
+  const dirs = resolveGitDirs(worktreePath)
+  const head = dirs ? readHeadSha(dirs) : null
+  const counts = { ...countPorcelain(stdout), ...(head ? { head } : {}) }
   if (!baseRef) return counts
   const drift = await countDrift(worktreePath, baseRef, signal)
   return drift === null ? counts : { ...counts, ...drift }

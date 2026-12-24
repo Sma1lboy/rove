@@ -44,6 +44,10 @@ export function hasHelpFlag(argv: readonly string[]): boolean {
   return false
 }
 
+export function hasHelpOutsideValues(argv: readonly string[]): boolean {
+  return argv.some((arg, i) => (arg === "--help" || arg === "-h") && !argv[i - 1]?.startsWith("--"))
+}
+
 export function parseStrictInt(raw: string | undefined, opts?: { min?: number; max?: number }): number | undefined {
   if (raw === undefined || !/^-?\d+$/.test(raw.trim())) return undefined
   const n = Number.parseInt(raw.trim(), 10)

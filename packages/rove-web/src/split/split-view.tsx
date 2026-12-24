@@ -1,16 +1,19 @@
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { useEffect } from "react"
 import type { SplitView, TabRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { usePrefs } from "../settings/prefs.ts"
 import { registerCommands } from "../shell/commands.ts"
 import { useStore } from "../store.ts"
+import { streamKey } from "../terminal/term-contract.ts"
 import type { EngineExit } from "../terminal/term-notice.tsx"
 import { TerminalView } from "../terminal/terminal-view.tsx"
 import { openMenu } from "../ui.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { SPLIT, splitAlertRing, splitAlertWash, splitLeafClass, splitName } from "../ui/shell.ts"
+import { SPLIT, splitAlertRing, splitAlertWash, splitLeafClass, splitName } from "../ui/shell/shell.ts"
+import { readPaneEnginesOnOutput } from "./pane-engine-reads.ts"
 import {
   activeLeafOf,
   activeLeaves,
@@ -94,9 +97,14 @@ registerCommands(() => [
   },
 ])
 
-const PANE_ENGINE_READ_MS = 4000
-
 const WHOLE: readonly LeafBox[] = [{ id: "leaf-1", x: 0, y: 0, w: 1, h: 1, left: false, top: false }]
+
+export function paneExit(tab: TabRow, deadSince: number | null): EngineExit | null {
+  const failure = tab.exit?.failure
+  const known = tab.engineAlive === false && failure !== undefined && failure.cause !== "unknown"
+  if ((deadSince === null && !known) || tab.alive === false) return null
+  return { code: tab.exit?.code ?? null, since: deadSince ?? 0, failure }
+}
 
 export function SplitPane({
   model,
@@ -112,20 +120,18 @@ export function SplitPane({
   const names = split ? leafNames(split, tabLabel(tab)) : new Map<string, string>()
   const several = isSplit(split)
   const { prefs } = usePrefs()
-  const liveStatus = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)?.tabStatus?.[tab.id] ?? tab.status
+  const liveStatus = useRow(model, taskId)?.tabStatus?.[tab.id] ?? tab.status
   const deadSince = tab.kind === "engine" && liveStatus?.reason === "dead" ? liveStatus.since : null
   useEffect(() => {
     if (deadSince !== null) void model.refreshTabsNow(taskId)
   }, [deadSince, model, taskId])
   useEffect(() => {
     if (!several) return
-    const timer = window.setInterval(() => {
-      if (!document.hidden) void model.refreshTabsNow(taskId)
-    }, PANE_ENGINE_READ_MS)
-    return () => window.clearInterval(timer)
-  }, [several, model, taskId])
-  const engineExit: EngineExit | null =
-    deadSince !== null && tab.alive !== false ? { code: tab.exit?.code ?? null, since: deadSince } : null
+    return readPaneEnginesOnOutput(model.client, `${streamKey(taskId, tab.id)}::`, () => {
+      void model.refreshTabsNow(taskId)
+    })
+  }, [several, model, taskId, tab.id])
+  const engineExit = paneExit(tab, deadSince)
   const usageLimit = tab.kind === "engine" && liveStatus?.reason === "rate_limited" ? { since: liveStatus.since } : null
   const boxes = split ? layoutSplit(split.root) : WHOLE
   return (

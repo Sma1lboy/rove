@@ -6,13 +6,30 @@ Style with Tailwind token classes in TSX and shared primitives/recipes in `src/u
 
 - Place new files and modules split out of near-cap files into their feature or layer subdirectory (`terminal/`, `rail/`, `transcript/`, `settings/`, `bots/`, `ui/`, etc.)—never flat at `src/` root (`packages/rove/test/architecture/dir-density.test.ts`). Keeping `src/` organized by domain lets future sessions locate features immediately by directory tree and search.
 
+## Where a component lives
+
+A generic piece is in `packages/rove-ui/src/` and is imported from there (`@sma1lboy/rove-ui/button.tsx`). `src/ui/` holds what needs rove-web itself: our copy, stores, layout, or one page's classes. `src/ui/` never re-exports Rove UI (`test/ui-homes.test.ts`), so a name has one file.
+
+| Folder in `src/ui/` | What is in it |
+| --- | --- |
+| `controls/` | Rove UI pieces with our labels filled in (`dialogs.tsx`, `settings-rows.tsx`, `stale.tsx`, `toaster.tsx`), text and form classes |
+| `chat/` | transcript rows and spacing, composers, attachments, bot chat |
+| `rail/` | session rows and the sidebar |
+| `shell/` | app frame, side panel, page and search layout |
+| `status/` | status dots, orb and status colours (`tone.ts`) |
+| `phone/` | phone bar, tab bar, phone rows |
+| `review/` | diff rows, checks, comparing attempts, link badges |
+| `brand/` | engine and browser logos, the Rove mark |
+| `pages/` | classes for one page only: settings, inbox, kanban, routines, usage, mods, machines, updates |
+
 ## Reuse before adding
 
 - Before adding any row, control, badge, disclosure, or icon, search `packages/rove-web/src/ui/` and sibling views first and reuse what already exists (add a variant there if none fits).
 - Second use of the same visual pattern → extract it into `packages/rove-web/src/ui/` instead of copying class lists or eyeballing sizes/spacing.
-- A settings page is built from `Group`, `Row`, `Toggle`, `Choice`, `TextRow`, `IntRow` (`packages/rove-web/src/ui/settings-rows.tsx`); a dialog from `DialogShell`, `TextDialog`, `ConfirmDialog`, `ChoiceDialog` (`packages/rove-web/src/ui/dialogs.tsx`). A dialog's buttons (`ACTIONS` as the last child of `DIALOG_BODY`) stay at the bottom while the body scrolls and do not move at its end; `bun run --filter rove-harness e2e:overlays` fails when they do, and `pre-pr` runs it when the dialog recipes change. A confirm under a setting is `ConfirmInline`, the top of a connector card is `ConnectorHead`, an error under a form is `ErrorLine`.
-- A boxed button is `<Button tone size>`: `tone` is `neutral` (default), `primary`, `danger` or `dangerQuiet`; `size` is `sm` (24px), `md` (28px, default, the height of an icon button) or `lg` (32px, the height of `Select` and `ToolbarSearch`, for a button in a bar next to them). `variant` is only for the kinds that are not a box (`link`, `icon`, `row`, `pill`…). Do not put `buttonClass()` on a raw `<button>`; it is for an `<a>` that has to look like a button. Its source is `packages/rove-ui/src/button.tsx` (Rove UI, the part of this library other projects install); `src/ui/button.tsx` re-exports it.
-- A context or dropdown menu is opened with `menu.set({ x, y, items, target })` (`ui.ts`); `Overlays` draws it with `Menu` from `packages/rove-ui/src/menu.tsx`, which takes the open state as a prop and reads no store, or with `MenuSheet` on a phone. `Chevron` and `Mark` live in `packages/rove-ui/src` too; `src/ui/chevron.tsx` and `src/ui/glyph.tsx` re-export them.
+- A settings page is built from `Group`, `Row`, `Toggle`, `Choice`, `TextRow`, `IntRow` (`packages/rove-web/src/ui/controls/settings-rows.tsx`); a dialog from `DialogShell`, `TextDialog`, `ConfirmDialog`, `ChoiceDialog` (`packages/rove-web/src/ui/controls/dialogs.tsx`). A dialog's buttons (`ACTIONS` as the last child of `DIALOG_BODY`) stay at the bottom while the body scrolls and do not move at its end; `bun run --filter rove-harness e2e:overlays` fails when they do, and `pre-pr` runs it when the dialog recipes change. `DialogShell` asks before a dismissal drops changed text; pass `keeps` when closing loses nothing (a search box, a form that saves on close). A form closes only after its save succeeds (`useSubmit`). A confirm under a setting is `ConfirmInline`, the top of a connector card is `CardHead`, an error under a form is `ErrorLine`.
+- A boxed button is `<Button tone size>`: `tone` is `neutral` (default), `primary`, `danger` or `dangerQuiet`; `size` is `sm` (24px), `md` (28px, default, the height of an icon button) or `lg` (32px, the height of `Select` and `ToolbarSearch`, for a button in a bar next to them). `variant` is only for the kinds that are not a box (`link`, `icon`, `row`, `pill`…). Do not put `buttonClass()` on a raw `<button>`; it is for an `<a>` that has to look like a button. Its source is `packages/rove-ui/src/button.tsx` (Rove UI, the part of this library other projects install).
+- A context or dropdown menu is opened with `menu.set({ x, y, items, target })` (`ui.ts`); `Overlays` draws it with `Menu` from `packages/rove-ui/src/menu.tsx`, which takes the open state as a prop and reads no store, or with `MenuSheet` on a phone. `Chevron` and `Mark` live in `packages/rove-ui/src` too.
+- A form with a text field keeps its text with `useFormDraft` (`terminal/composer/form-draft.ts`) and closes its **Cancel** through `cancelForm`; do not hold the text in `useState` or ask before closing.
 - In the PR body (`## Evidence`), name the `src/ui/` primitive(s) you reused or extracted.
 - `gallery.html` (`packages/rove-web/src/gallery/`, any rove-web dev server) lists every component in the source by kind and shows the pieces live, with made-up data and no bridge (sections that read the bridge run on the demo transport, so an op they need goes into `src/demo/web-fixture.json`). Look there before building; a piece you add to `src/ui` gets a tile in the same PR.
 - `everything.html` (same folder, `everything.tsx`) is the whole set on one page that scrolls down: `stress.tsx`'s boxes for stacking toasts, dialogs, menus and sheets, then one box per Rove UI item (its registry description, the example from `packages/rove-ui-docs/components/demos`, buttons for its other examples), then the gallery's own tiles for what rove-web keeps. A new library example shows up there by itself. A base example (`demos/<name>.tsx`) shows the piece where it is used, not alone.
@@ -38,7 +55,7 @@ Components (`src/ui`, `packages/rove-ui`) name colours the way shadcn does, so a
 
 - **Font sizes** (`tailwind.css` clears Tailwind's default scale — `text-xs`/`text-sm`/`text-base`/`text-lg`/`text-xl` do not exist): use only `text-meta` (12px), `text-body` (13px), `text-title` (14px), `text-display` (16px).
 - **Font families**: `font-sans` for prose, labels, controls; `font-mono` for transcript meta rows (tools, folds, notices, timestamps, code).
-- **Icons**: `<Icon name="copy" size="sm" />` (`packages/rove-ui/src/icon.tsx`, re-exported from `src/ui/icon.tsx`). Sizes are `xs` 12, `sm` 14 (default, what an icon button had), `md` 16, `lg` 22, `xl` 28, and `narrow=` gives the size under 560px; every size draws the same 1.33px line. Only `icon.tsx`, `glyph.tsx` and `chevron.tsx` import `@tabler/icons-react`: a new icon is one line in the `ICONS` table there. When `web:align` says one icon in a bar carries too much ink, give it a `FIT` entry there instead of a different size at the call site.
+- **Icons**: `<Icon name="copy" size="sm" />` (`packages/rove-ui/src/icon.tsx`). Sizes are `xs` 12, `sm` 14 (default, what an icon button had), `md` 16, `lg` 22, `xl` 28, and `narrow=` gives the size under 560px; every size draws the same 1.33px line. Only `icon.tsx`, `glyph.tsx` and `chevron.tsx` import `@tabler/icons-react`: a new icon is one line in the `ICONS` table there. When `web:align` says one icon in a bar carries too much ink, give it a `FIT` entry there instead of a different size at the call site.
   - Fold / directional chevrons: `<Chevron right={…} />`; symbols inside a line of text: `<Mark is="fold|down|back|check|x|…" />` (sized to the text).
 
 ## Chat & transcript building blocks
@@ -47,14 +64,35 @@ When adding or changing anything in the chat transcript or composer, pick from t
 
 | Need | Use | File |
 | --- | --- | --- |
-| Expandable summary row (`N tool calls`, notices, tool details, thinking, live notes) | `<ChatFoldRow>` (`ToolRow`, `NoticeRow`, `Thinking`) + `CHAT_TOOL_FULL`, `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx` |
-| Single tool / status / compacting line | `<ChatRow>` (`ToolRow`, `LiveStatus`, compacting), `CHAT_TOOL_NAME`, `CHAT_TOOL_TEXT`, `CHAT_TOOL_FAILED` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx` |
-| Inline running / ok / failed / fold indicator | `<ChatRowLeadMark lead="fold" \| "running" \| "ok" \| "failed" />`, shimmer `CHAT_TOOL_TEXT_RUNNING` / `LIVE_STATUS_TEXT`, waiting `<Dots />` | `packages/rove-web/src/ui/transcript-row.tsx`, `packages/rove-web/src/ui/transcript.ts`, `packages/rove-web/src/ui/dots.tsx` |
-| Session / bot / worker status glyph | `<StatusGlyph status={…} />` (switches `StatusDots` / `StatusOrb`) | `packages/rove-web/src/ui/status-orb.tsx`, `packages/rove-web/src/ui/status-dots.tsx` |
-| Status text tones | `TONE` (`text-success`, `text-warning`, `text-destructive`, `text-subtle-foreground`), `chatNoticeStatus` | `packages/rove-web/src/ui/tone.ts`, `packages/rove-web/src/ui/transcript.ts` |
-| Turn-level spacing (messages, notices, compaction, interrupted) | `mt-4` (`chatTurnClass`, `chatNoticeClass`, `chatCompactionClass`, `CHAT_INTERRUPTED`) | `packages/rove-web/src/ui/transcript.ts` |
-| Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-1.5`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/transcript.ts` |
-| Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-web/src/ui/button.tsx`, `packages/rove-web/src/ui/chat-composer.tsx`, `packages/rove-web/src/ui/term-composer.tsx` |
+| Expandable summary row (`N tool calls`, notices, tool details, thinking, live notes) | `<ChatFoldRow>` (`ToolRow`, `NoticeRow`, `Thinking`) + `CHAT_TOOL_FULL`, `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/chat/transcript-row.tsx`, `packages/rove-web/src/ui/chat/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx` |
+| Single tool / status / compacting line | `<ChatRow>` (`ToolRow`, compacting; `TurnStatus` for the line above the composer, which keeps its own clock and store so a tick never draws the thread), `CHAT_TOOL_NAME`, `CHAT_TOOL_TEXT`, `CHAT_TOOL_FAILED` | `packages/rove-web/src/ui/chat/transcript-row.tsx`, `packages/rove-web/src/ui/chat/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx`, `packages/rove-web/src/transcript/live/turn-status.tsx` |
+| Text of a tool or status row: always one line, never a hover title. A file (`file`) gives up its folder first, then the middle of its name, so the extension stays | `<RowText text file>` | `packages/rove-web/src/ui/chat/transcript-row.tsx` |
+| What a tool call does, in words (never a command or script as written) | `stepBrief` | `packages/rove-web/src/transcript/live/step-brief.ts` |
+| Inline running / ok / failed / fold indicator | `<ChatRowLeadMark lead="fold" \| "running" \| "ok" \| "failed" />`, shimmer `CHAT_TOOL_TEXT_RUNNING` / `LIVE_STATUS_TEXT`, waiting `<Dots />` | `packages/rove-web/src/ui/chat/transcript-row.tsx`, `packages/rove-web/src/ui/chat/transcript.ts`, `packages/rove-ui/src/dots.tsx` |
+| Session / bot / worker status glyph | `<StatusGlyph status={…} />` (switches `StatusDots` / `StatusOrb`) | `packages/rove-web/src/ui/status/status-orb.tsx`, `packages/rove-web/src/ui/status/status-dots.tsx` |
+| Status text tones | `TONE` (`text-success`, `text-warning`, `text-destructive`, `text-subtle-foreground`), `chatNoticeStatus` | `packages/rove-web/src/ui/status/tone.ts`, `packages/rove-web/src/ui/chat/transcript.ts` |
+| Turn-level spacing (messages, notices, compaction, interrupted) | `mt-4` (`chatTurnClass`, `chatNoticeClass`, `chatCompactionClass`, `CHAT_INTERRUPTED`) | `packages/rove-web/src/ui/chat/transcript.ts` |
+| Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-1.5`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/chat/transcript.ts` |
+| Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-ui/src/button.tsx`, `packages/rove-ui/src/chat-composer.tsx`, `packages/rove-web/src/ui/chat/term-composer.tsx` |
+
+## Pages: one frame, one look per element
+
+| Element | Use | Rule |
+| --- | --- | --- |
+| Page frame and head | `<Page title note tools primary>`, `<PageTabs>` (`ui/shell/page-frame.tsx`) | The title is the sidebar's name for the page. One muted line under it at most. The page's main action is `primary`: top right on desktop, the bottom bar on a phone. Switches and secondary buttons go in `tools`. `fill` for a page that scrolls inside itself, `wide` for a board |
+| Nothing here | `<PageEmpty action>` for a page or a tab of one; `HINT` / `PLACEHOLDER_LINE` inside a panel, menu or dialog | One sentence, and an action only when the page head has no button for it |
+| A read failed | `<SectionPending failed error onRetry>` | Same line and Retry everywhere, also above values that are still shown |
+| An action failed | `<ErrorLine>` | Never a hand-coloured `text-error` paragraph |
+| List row | `pgRowClass`, `PG_ROW_*`, group label `PG_GROUP_LABEL` | Row actions are icon buttons with `aria-label` and `title`, in `pgRowActionsClass` |
+| Confirm inside a page or card | `<ConfirmInline>` | Opens in place on desktop and as a sheet on a phone. A dialog's confirm stays `ConfirmDialog` |
+| Pick one of two or three | `<Segmented>` | Never two buttons with one coloured |
+| Pick one of a few, or of a set that wraps | `<ChipRow>` (`ui/controls/chip-row.tsx`) | One tab stop; arrows and `h` / `l` move the pick |
+| Pick one of many | `<Select>`, or `PickerMenu` in the composer | Never a native `<select>` |
+| Phone page | `<Page>`, or `<PhoneScreen>` for a settings overlay | Large title that shrinks into the top bar as the list scrolls; content runs under both bars; every left edge at 16px. A page never draws its own title or back button |
+| Phone list | `<PhoneGroup label>` with `<PhoneListRow>`, `<PhoneNavRow>` or `<PhoneStatusRow>`; shared desktop rows get the same card from `PG_LIST` / `SETTINGS_ROWS` | One card per group. Mark, text and trailing value each keep a column; separators start at the text (`data-rule`, or `--rule-x` on a hand-made row) and run to the right edge. Only a row that opens something ends in `<PhoneChevron>` |
+| Phone row text | Title first, up to two lines; then what happened, then where | Never a path before the title, a text bullet, or a state its group label already says |
+| Phone tab bar | `<PhoneTabBar>` | Every icon has a caption, its count sits on the icon's corner, and its dot sits beside the icon, inside the selected pill. The bars are translucent, and solid without `backdrop-filter` or with reduced transparency. Tapping a tab plays its icon's one short action (`tab-motion.ts`); nothing else sets it off |
+| Phone bulk action | A quiet button in the title's `trailing`, 44px high | Asks with `<ConfirmInline>` when it cannot be undone |
 
 ## Loading: one look for every region that shows bridge data
 
@@ -67,14 +105,15 @@ A region that shows something read from the bridge has three looks and no others
 | Loaded | The same wrapper, sharp. It comes into focus from a blur when it mounts | the same `Stale` / `staleClass` |
 
 - Read with `useRemembered(source, op, params, { poll, cue })` (`packages/rove-web/src/lib/remembered.ts`). It returns `{ value, stale, failed, error, reload }`. Do not hand-wire `useState(() => lastReply(...))` plus an effect, and do not add another private `useRead`.
+- A machine that is offline: pass `hold`, so nothing is sent to it. What was read before stays sharp, and one line names the machine (`compare-view.tsx`).
 - Mount the wrapper when the value arrives (`value ? <Stale …> : <Pending …>`), and give it a `key` when the person switches what it shows (a tab, a segment, a picked repo or bot), so it blurs in again.
-- A read that fails stops the placeholder: show the reason and a Retry (`SectionPending` in `ui/stale.tsx` does both). Bars that never end tell the person to keep waiting.
+- A read that fails stops the placeholder: show the reason and a Retry (`SectionPending` in `ui/controls/stale.tsx` does both). Bars that never end tell the person to keep waiting.
 - No "Loading…" line and no blank hole. The empty-state sentence ("No routines yet") shows only after a reply that is actually empty.
 - Page chrome (title, toolbar, buttons) stays outside the wrapper. A `filter` breaks `position: fixed` and sticky children while it is on, so wrap the list or body, not a container that holds menus or sticky bars. Terminals, canvases, iframes and the chat transcript are not wrapped.
 - An op whose last reply should survive a reload goes into `KEPT_OPS` in `remembered.ts`. Small lists only: no diffs, file contents or transcripts.
 - A chat keeps its own copy: a single bot in `transcript-load.ts`, a group in `bot-group-messages.ts` (`heldTurns`, `keepGroup`). Both show all their latest messages at once on first open, on return and after a reload; `bun run --filter rove-harness e2e:chat-open` fails when either does not, and `pre-pr` runs it when those files change. A chat with more history than one page sits at the bottom of its thread, so earlier pages load above the newest message without moving it; coming back reads on from where the copy ends (`refresh`) and never replaces it with the newest page, and the copy stored for a reload is the last pages that fit `KEPT_CHARS` (`transcript-kept.ts`). A single bot left while reading earlier messages opens again on that message (`transcript-place.ts` keeps the row and its offset per bot tab for the browser session, saved once scrolling stops, never per frame); a reply that arrived meanwhile turns `JumpToLatest` into "New messages", and a reader at the newest message keeps following. A message row draws again only when its own entry, its own tool calls' results, or a prop every row shares changes (`entryUnchanged` in `transcript-entry.ts`), so a new reply costs the same in a long chat as in a short one; `e2e:chat-open` counts the components one reply draws. A new per-row prop must be a stable value, not a closure made per render. `bun run --filter rove-harness bench:chat` times first open, return, reload and scrolling back on the demo's long chat (`demo.html?bots&long&lag=150`), or on a real one with `--url`; on a phone a reload stays in the chat, timed as its own row, apart from going back to the list and opening it.
 - To land on one Kanban card set `kanbanFocus` (`ui.ts`) and open the Kanban page; to return to one group message or board item set `groupAt` and call `openGroup`. A hand-off link opens `followUpDialog` first and never navigates by itself.
-- An old group message is opened with `usePeek` (`bot-group-peek.ts`): `bots.groupAround` returns the few turns around it and the chat draws those in place of its own list, which it leaves untouched. Never page through history to reach a message. Search in a group is `SearchPane` (`bot-group-search.tsx`) on `ToolbarSearch` and the `ui/search.ts` row classes; it says "none" only when the whole history was read. `e2e/web-group-find.ts` (part of `e2e:chat-open`) covers both at 1440 and 390 on `demo.html?bots&archive`.
+- An old group message is opened with `usePeek` (`bot-group-peek.ts`): `bots.groupAround` returns the few turns around it and the chat draws those in place of its own list, which it leaves untouched. Never page through history to reach a message. Search in a group is `SearchPane` (`bot-group-search.tsx`) on `ToolbarSearch` and the `ui/shell/search.ts` row classes; it says "none" only when the whole history was read. `e2e/web-group-find.ts` (part of `e2e:chat-open`) covers both at 1440 and 390 on `demo.html?bots&archive`.
 - In a group, only the owner moves something from talk to the board or out of the group: a bot's list is an `offer` on its reply (`OfferCard`), a hand-off goes through `handOffDialog` and `bots.handOff` with one message ref or board item id, and the server reads the text. Do not add a path where bot text or a client-supplied body writes the board or starts work.
 - On a phone a reload reopens the bot chat or group that was on screen, and only that one (`phone-return.ts`: `chatOnScreen` records it, `resumesChat` checks it against the kept page, group and selection); going back to the list clears it. `Recent` names and opens the last chat, group or bot. `bun run --filter rove-harness e2e:bot-return` walks it at 390 and 1440 on the demo.
 - Check each state in the demo: `demo.html?bots&load` shows a switch (Loaded / Slow 1.5 s / Never answers / Fails / Forget last values) that holds back every reply except the ones the shell needs.
@@ -87,15 +126,15 @@ A region that shows something read from the bridge has three looks and no others
 - Mark a toolbar with `data-align-controls` when its buttons, search fields and tab groups should share a height. The browser check compares visible controls on the same line, including wrapped fields.
 - Things that must start on one vertical line but sit too far apart in the tree for the check to pair them: put `data-align-left="<name>"` on each and `data-align-scope` on their common container. Side panels do this (`"panel"`: column title and view body, both on `PANEL_GUTTER`).
 - A new surface, row kind or state goes into the demo fixture (`packages/rove-web/src/demo/`) and, when it needs a click to reach, into `SCENES` in `web-align-scenes.ts`. What the demo cannot show, the check cannot guard.
-- Legitimate exception (art, a terminal, free-form content): `data-align-skip` on the container, with the reason in a comment.
+- Legitimate exception (art, a terminal, free-form content): `data-align-skip="<reason>"` on the container.
 
 | Need | Use | File |
 | --- | --- | --- |
-| Side-panel column title and view body | `PANEL_GUTTER` | `packages/rove-web/src/ui/panel.ts` |
-| Page list row: title and when on the first line, details on the second (sessions, issues, PRs to review, routines) | `pgRowClass`, `PG_ROW_LINE`, `pgRowNameClass`, `PG_ROW_WHEN`, `PG_ROW_SUB` | `packages/rove-web/src/ui/page.ts` |
-| First block under a page title (12px below it), and the tabs-and-search bar of a list page | `PG_LIST`, `PG_PENDING`, `PG_TOOLBAR` | `packages/rove-web/src/ui/page.ts` |
-| Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (on the `5.5` / 22px rail); reply prose and its actions (`CHAT_SAID`, `CHAT_FOOT`) start on the row lead's edge, so the column is inset the same on both sides | `packages/rove-web/src/ui/transcript.ts` |
-| Composer queue strip and toolbar horizontal inset | `CHAT_BAR`, `QueueRows` (`BAR_INSET`, `px-1`) | `packages/rove-web/src/ui/chat-composer.tsx` |
+| Side-panel column title and view body | `PANEL_GUTTER` | `packages/rove-web/src/ui/shell/panel.ts` |
+| Page list row: title and when on the first line, details on the second (sessions, issues, PRs to review, routines) | `pgRowClass`, `PG_ROW_LINE`, `pgRowNameClass`, `PG_ROW_WHEN`, `PG_ROW_SUB` | `packages/rove-web/src/ui/shell/page.ts` |
+| First block under a page title (12px below it), and the tabs-and-search bar of a list page | `PG_LIST`, `PG_TOOLBAR` | `packages/rove-web/src/ui/shell/page.ts` |
+| Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (on the `5.5` / 22px rail); reply prose and its actions (`CHAT_SAID`, `CHAT_FOOT`) start on the row lead's edge, so the column is inset the same on both sides | `packages/rove-web/src/ui/chat/transcript.ts` |
+| Composer queue strip and toolbar horizontal inset | `CHAT_BAR`, `QueueRows` (`BAR_INSET`, `px-1`) | `packages/rove-ui/src/chat-composer.tsx` |
 
 ## Evidence for a UI change
 

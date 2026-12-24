@@ -31,7 +31,7 @@ const mode = setting(ctx.configDir, "YOU_EXAMPLE_MODE", "fast")
 
 ## CLI helpers
 
-All helpers exec `$ROVE_BIN_PATH`. Use them for portable callbacks; use `RoveSocket` only for live push channels.
+All helpers exec `$ROVE_BIN_PATH`, on Windows too, where it can be a `.js` file. Use them for portable callbacks; use `RoveSocket` only for live push channels.
 
 | Export | Signature | Purpose |
 |---|---|---|
@@ -90,7 +90,7 @@ function connect(): void {
 }
 ```
 
-`DAEMON_CHANNELS`: `task.snapshot`, `issue.snapshot`, `tabs.changed`, `active-task`, `update`, `engine-state`, `row.status`, `attention.inbox`, `dispatch.snapshot`, `gates`, `task.tokens`, `ui-prefs`, `keybindings`, `state`, `machines`, `task.jobs`, `worktree.changes`, `transcript.activity`, `session.deliver`, `tab.open`, `tab.close`, `tab.add`, `tab.rename`, `engine.lifecycle`, `engine.event`, `notice.event`, `panel.show`, `usage.snapshot`, `usage.context`, `ui.prompt`, `graphics.write`, `mod.ui`.
+`DAEMON_CHANNELS`: `task.snapshot`, `issue.snapshot`, `tabs.changed`, `active-task`, `update`, `engine-state`, `row.status`, `attention.inbox`, `dispatch.snapshot`, `gates`, `task.tokens`, `ui-prefs`, `keybindings`, `state`, `machines`, `connectors`, `task.jobs`, `worktree.changes`, `transcript.activity`, `session.deliver`, `tab.open`, `tab.close`, `tab.add`, `tab.rename`, `engine.lifecycle`, `engine.event`, `notice.event`, `panel.show`, `usage.snapshot`, `usage.context`, `ui.prompt`, `graphics.write`, `mod.ui`.
 
 ## Pane kit
 

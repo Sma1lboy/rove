@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 const SETTLE_MS = 300

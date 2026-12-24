@@ -1,10 +1,14 @@
 export function shellCommandsInCodexExecScript(code: string): string | null {
   if (!/\btools\.\w+\(/.test(code)) return null
-  const quoted = [...code.matchAll(/\btools\.\w+\(\{\s*cmd\s*:\s*("(?:[^"\\]|\\.)*")/g)].map(([, cmd = '""']) => {
+  const quoted = [
+    ...code.matchAll(
+      /\btools\.\w+\(\{[^"'`{}]*?\bcmd\s*:\s*("(?:[^"\\]|\\[\s\S])*"|'(?:[^'\\]|\\[\s\S])*'|`(?:[^`\\]|\\[\s\S])*`)/g,
+    ),
+  ].map(([, cmd = '""']) => {
     try {
       return String(JSON.parse(cmd))
     } catch {
-      return cmd.slice(1, -1)
+      return cmd.slice(1, -1).replace(/\\([\s\S])/g, (_, char: string) => (char === "n" ? "\n" : char))
     }
   })
   return quoted.length > 0

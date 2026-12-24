@@ -4,12 +4,22 @@ export function relativeBuckets(absMs: number): { minutes: number; hours: number
   return { minutes, hours, days: Math.floor(hours / 24) }
 }
 
-export function relativeAge(ms: number, nowMs: number = Date.now()): string {
+function ageParts(ms: number, nowMs: number): [number, "second" | "minute" | "hour" | "day"] {
   const delta = Math.max(0, nowMs - ms)
-  const secs = Math.floor(delta / 1000)
-  if (secs < 60) return `${secs}s`
   const { minutes, hours, days } = relativeBuckets(delta)
-  if (minutes < 60) return `${minutes}m`
-  if (hours < 24) return `${hours}h`
-  return `${days}d`
+  if (minutes < 1) return [Math.floor(delta / 1000), "second"]
+  if (hours < 1) return [minutes, "minute"]
+  if (days < 1) return [hours, "hour"]
+  return [days, "day"]
+}
+
+export function relativeAge(ms: number, nowMs: number = Date.now()): string {
+  const [count, unit] = ageParts(ms, nowMs)
+  return `${count}${unit[0]}`
+}
+
+export function relativeAgo(ms: number, locale: string, nowMs: number = Date.now()): string {
+  const [count, unit] = ageParts(ms, nowMs)
+  const words = new Intl.RelativeTimeFormat(locale, { style: "narrow" }).format(-count, unit)
+  return words.replace(/(\d)(?=\p{Script=Han})/u, "$1 ")
 }

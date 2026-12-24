@@ -5,6 +5,7 @@ import { join } from "node:path"
 import type { DiffComment } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import { type NoteStore, createFilesOps } from "../src/ops/files/files.ts"
 import type { BridgeApi, OpTable } from "../src/ops/types.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 
 type Call = { kind: "verb" | "rpc"; name: string; payload: unknown }
 
@@ -70,15 +71,42 @@ describe("file.read", () => {
     expect(calls).toHaveLength(1)
   })
 
-  test.each(["../a.md", "/etc/a.md", "a/../../b.md"])(
-    "a path that is not relative (%s) never reaches the verb",
-    async (path) => {
-      const { run } = setup()
-      const { api, calls } = fakeApi({})
-      await expect(run("file.read", { taskId: "t1", path }, api)).rejects.toThrow("relative")
-      expect(calls).toEqual([])
-    },
-  )
+  test("the owner's files outside the worktree are asked for by their whole path, at once or in parts", async () => {
+    const { run } = setup()
+    const { api, calls } = fakeApi({ "worktree-file": () => ({}), "worktree-file-part": () => ({}) })
+    await run("file.read", { taskId: "t1", path: "/tmp/a.md" }, api)
+    await run("file.part", { taskId: "t1", path: "/tmp/a.mp4", offset: 7, length: 3 }, api)
+    expect(calls.map((call) => call.payload)).toEqual([
+      ["--task-id=t1", "--path=/tmp/a.md"],
+      ["--task-id=t1", "--path=/tmp/a.mp4", "--offset=7", "--length=3"],
+    ])
+    await expect(run("file.part", { taskId: "t1", path: "a.mp4", offset: -1 }, api)).rejects.toThrow("offset")
+  })
+})
+
+test("a computer whose Rove cannot open or list outside the worktree is said to be too old", async () => {
+  const { run } = setup()
+  const says = (code: string, message: string) => () => {
+    throw new BridgeError(code, message, { machine: "deck" })
+  }
+  const { api } = fakeApi({
+    "worktree-file": says("BAD_ARGS", "path must be relative to the worktree"),
+    "worktree-files": says("BAD_FLAG", 'unknown flag --dir for "worktree-files"'),
+  })
+  const far = { ...api, machineOf: () => "deck" }
+  for (const [op, args] of [
+    ["file.read", { path: "/tmp/a.md" }],
+    ["files.browse", { dir: "/tmp" }],
+  ] as const) {
+    await expect(run(op, { taskId: "t1", ...args }, far)).rejects.toMatchObject({
+      code: "MACHINE_VERSION_SKEW",
+      detail: { machine: "deck" },
+    })
+  }
+  const denied = fakeApi({ "worktree-file": says("INBOUND_DENIED", "no") }).api
+  await expect(run("file.read", { taskId: "t1", path: "/tmp/a.md" }, denied)).rejects.toMatchObject({
+    code: "INBOUND_DENIED",
+  })
 })
 
 describe("files.list", () => {
@@ -88,6 +116,7 @@ describe("files.list", () => {
     expect(await run("files.list", { taskId: "t1" }, api)).toEqual({
       files: ["a", "b"],
       truncated: false,
+      replyKey: expect.any(String),
       root: "/wt/t1",
     })
     expect(calls[0]).toEqual({ kind: "verb", name: "get-task", payload: ["--task-id=t1"] })
@@ -101,7 +130,7 @@ describe("files.list", () => {
       "get-task": () => ({ task: { worktreePath: link } }),
       "worktree-files": () => ({ files: ["there.ts"] }),
     })
-    expect(await run("files.list", { taskId: "t1" }, api)).toEqual({ files: ["there.ts"], truncated: false })
+    expect(await run("files.list", { taskId: "t1" }, api)).toMatchObject({ files: ["there.ts"], truncated: false })
   })
 
   test("a task without a worktree is refused and a flag-like id never reaches the verb", async () => {
@@ -126,7 +155,6 @@ describe("review notes", () => {
   })
 
   test.each([
-    { filePath: "/etc/passwd", line: 1, body: "x" },
     { filePath: "../x", line: 1, body: "x" },
     { filePath: "a", line: 0, body: "x" },
     { filePath: "a", line: 3, startLine: 5, body: "x" },
@@ -135,6 +163,30 @@ describe("review notes", () => {
     const { run, notes } = setup()
     await expect(run("review.add", { taskId: "t1", ...bad }, fakeApi({}).api)).rejects.toThrow()
     expect(notes.data.get("t1")).toBeUndefined()
+  })
+
+  test("a full list makes room by dropping its oldest sent note, never one still waiting to be sent", async () => {
+    const { run, notes } = setup()
+    const { api } = fakeApi({})
+    const stored = (sentFrom: number) =>
+      Array.from({ length: 200 }, (_, i) => ({
+        id: `o${i}`,
+        filePath: "a",
+        line: 1,
+        body: "x",
+        createdAt: i,
+        ...(i >= sentFrom ? { sentAt: 1000 - i } : {}),
+      }))
+    notes.data.set("t1", stored(150))
+    await run("review.add", { taskId: "t1", filePath: "a", line: 1, body: "new" }, api)
+    const ids = notes.data.get("t1")?.map((c) => c.id) ?? []
+    expect(ids).toHaveLength(200)
+    expect(ids).not.toContain("o199")
+    expect(ids).toContain("o0")
+    notes.data.set("t1", stored(200))
+    await expect(run("review.add", { taskId: "t1", filePath: "a", line: 1, body: "new" }, api)).rejects.toThrow(
+      "not sent yet",
+    )
   })
 
   test("edit rewrites one note's text in place and keeps its code, id and place in line", async () => {
@@ -160,6 +212,14 @@ describe("review notes", () => {
     expect(await run("review.remove", { taskId: "t1", id: "n1" }, api)).toEqual({ removed: true })
     expect(await run("review.remove", { taskId: "t1", id: "nope" }, api)).toEqual({ removed: false })
     expect(notes.data.get("t1")?.map((c) => c.id)).toEqual(["n2"])
+  })
+
+  test("a note for a session on another machine is not called gone because this disk lacks the file", async () => {
+    const { run } = setup()
+    const { api, calls } = fakeApi({ ...task, send: () => ({ delivered: true }) })
+    await run("review.add", { taskId: "t1", filePath: "a.ts", line: 2, body: "why" }, api)
+    await run("review.send", { taskId: "t1" }, { ...api, machineOf: () => "deck" })
+    expect(JSON.stringify(calls.find((c) => c.name === "send")?.payload)).not.toContain("no longer in the branch")
   })
 
   test("send pastes every unsent note as one plain prompt, then marks only those sent", async () => {
@@ -230,6 +290,26 @@ describe("review notes", () => {
       ["n1", 1000],
       ["late", undefined],
     ])
+  })
+
+  test("a note reworded while it is being sent stays unsent, and a sent one can't be reworded", async () => {
+    const { run, notes } = setup()
+    await run("review.add", { taskId: "t1", filePath: "a", line: 1, body: "old" }, fakeApi({}).api)
+    const slow = fakeApi({
+      ...task,
+      send: () => {
+        notes.update("t1", (cur) => cur.map((c) => ({ ...c, body: "new" })))
+        return { delivered: true }
+      },
+    })
+    await run("review.send", { taskId: "t1" }, slow.api)
+    expect(notes.data.get("t1")?.[0]).toMatchObject({ body: "new" })
+    expect(notes.data.get("t1")?.[0]?.sentAt).toBeUndefined()
+    const { api } = fakeApi({ ...task, send: () => ({ delivered: true }) })
+    await run("review.send", { taskId: "t1" }, api)
+    await expect(run("review.edit", { taskId: "t1", id: "n1", body: "later" }, api)).rejects.toMatchObject({
+      code: "NOT_FOUND",
+    })
   })
 
   test("a second send for the same task while one is pending is refused, and the notes go out once", async () => {

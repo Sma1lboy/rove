@@ -1,15 +1,16 @@
-import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 
 import { existsSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { hookConfigIssues } from "@sma1lboy/rove-core/engine/hook-config-check.ts"
+import { hookConfigIssues } from "@sma1lboy/rove-core/engine/hooks/hook-config-check.ts"
 import { homeDir, kvStatePath, roveStateDir } from "@sma1lboy/rove-core/env.ts"
-import { formatBytes } from "@sma1lboy/rove-core/lib/format-bytes.ts"
-import { skillOverview } from "@sma1lboy/rove-core/lib/skill-install.ts"
+import { skillOverview } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
+import { formatBytes } from "@sma1lboy/rove-core/lib/pure/display/format-bytes.ts"
 import { readableLegacyIndexPath } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { isStaleInstallError, resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { resolveNodeBinary } from "@sma1lboy/rove-daemon/client/pty-process"
+import { isStaleInstallError, resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { resolveNodeBinary } from "@sma1lboy/rove-daemon/client/pty-process.ts"
+import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import {
   defaultDaemonLogPath,
   defaultDaemonPidPath,
@@ -17,10 +18,9 @@ import {
   defaultPtyHostLogPath,
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
-  isProcessAlive,
-} from "@sma1lboy/rove-daemon/daemon/paths"
-import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { readPidFile } from "@sma1lboy/rove-daemon/daemon/server"
+} from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { runningDaemonPid } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
+import { readPidFile } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
@@ -33,6 +33,7 @@ import {
   daemonRestartFix,
   defaultFixRuntime,
   engineTabsManualFix,
+  handoffManualFix,
   humanOnlyFix,
   killOrphansManualFix,
   noEngineFix,
@@ -126,9 +127,10 @@ async function appendUnavailableProcess(
   socketPath: string,
 ): Promise<"wedged" | "down"> {
   const pid = await readPidFile(pidPath)
-  const wedged = pid !== null && pid !== undefined && isProcessAlive(pid)
-  if (wedged) out.push(`${label}: ✗ WEDGED — process alive (pid ${pid}) but socket is unreachable`)
-  else if (pid) out.push(`${label}: ✗ not running (stale pidfile → pid ${pid} is gone)`)
+  const alive = await runningDaemonPid(socketPath, pidPath)
+  const wedged = alive !== null
+  if (wedged) out.push(`${label}: ✗ WEDGED — process alive (pid ${alive}) but socket is unreachable`)
+  else if (pid) out.push(`${label}: ✗ not running (stale pidfile → pid ${pid} is not Rove)`)
   else out.push(`${label}: ✗ not running (no pidfile)`)
   if (existsSync(socketPath)) out.push(`          orphan socket file present: ${socketPath}`)
   return wedged ? "wedged" : "down"
@@ -199,8 +201,9 @@ async function appendPtyHostDoctor(out: string[], fixes: DoctorFix[], ptySocket:
       out.push(`         → \`${CLI_NAME} reset\` replaces it (ends every live terminal and engine session)`)
     } else if (hostVersion !== CURRENT_VERSION) {
       out.push(`         ⚠ stale build: pty host is v${hostVersion}, you launched v${CURRENT_VERSION}`)
-      out.push(`         → \`${CLI_NAME} reset\` replaces it (ends every live terminal and engine session)`)
-      fixes.push(resetManualFix(CLI_NAME, "resetPtyStale"))
+      out.push(`         → ${t("update.followUp.host", { cli: CLI_NAME })}`)
+      out.push(`         ${t("update.followUp.hostRefused", { cli: CLI_NAME })}`)
+      fixes.push(handoffManualFix(CLI_NAME))
     } else out.push(`         build: v${hostVersion}`)
     const stats = inventory.stats
     if (stats && typeof stats.ringBytes === "number" && typeof stats.ringCapacityBytes === "number") {
@@ -331,24 +334,26 @@ async function sweepOrphans(orphans: readonly Orphan[]): Promise<string[]> {
   return lines
 }
 
+export function doctorUsage(): string {
+  return [
+    `Usage: ${CLI_NAME} doctor [--report] [--fix] [--kill-orphans]`,
+    "",
+    "Read-only diagnosis of the daemon / Hosted PTY / engines / git / legacy tmux / state.",
+    "",
+    "Options:",
+    "  --report        Also write a bug bundle (diagnosis + recent logs + env) to a file",
+    "  --fix           Review the fixes one by one: safe ones run after a per-fix y/N,",
+    "                  risky ones (kill sessions, install software) are printed only",
+    "  --kill-orphans  End the process groups listed under `orphans:` (SIGTERM, then",
+    "                  SIGKILL). Not undoable — run plain `doctor` and read the list first",
+    "  -h, --help      Print this help",
+    "",
+  ].join("\n")
+}
+
 export async function runDoctorSubcommand(argv: readonly string[] = []): Promise<void> {
   if (argv.some((arg) => arg === "--help" || arg === "-h" || arg === "help")) {
-    process.stdout.write(
-      [
-        `Usage: ${CLI_NAME} doctor [--report] [--fix] [--kill-orphans]`,
-        "",
-        "Read-only diagnosis of the daemon / Hosted PTY / engines / git / legacy tmux / state.",
-        "",
-        "Options:",
-        "  --report        Also write a bug bundle (diagnosis + recent logs + env) to a file",
-        "  --fix           Review the fixes one by one: safe ones run after a per-fix y/N,",
-        "                  risky ones (kill sessions, install software) are printed only",
-        "  --kill-orphans  End the process groups listed under `orphans:` (SIGTERM, then",
-        "                  SIGKILL). Not undoable — run plain `doctor` and read the list first",
-        "  -h, --help      Print this help",
-        "",
-      ].join("\n"),
-    )
+    process.stdout.write(doctorUsage())
     return
   }
   const report = argv.some((arg) => arg === "--report")

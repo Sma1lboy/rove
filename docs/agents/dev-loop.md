@@ -24,7 +24,7 @@ Mechanics: [`docs/design/daemon.md`](../design/daemon.md).
 
 ## Per-repo init
 
-A repo can ship `.rove/init.sh` (runs before the engine, in the worktree) and `.rove/init-prompt.md` (the engine's first message). repo files win over the per-user state.json override. Mechanics: [`src/state/repo-init.ts`](../../packages/rove-core/src/state/repo-init.ts), user docs in [`CONFIGURATION.md`](../CONFIGURATION.md).
+A repo can ship `.rove/init.sh` (runs before the engine, in the worktree) and `.rove/init-prompt.md` (the engine's first message). repo files win over the per-user state.json override. Mechanics: [`src/state/repos/repo-init.ts`](../../packages/rove-core/src/state/repos/repo-init.ts), user docs in [`CONFIGURATION.md`](../CONFIGURATION.md).
 
 ## Layout
 
@@ -63,7 +63,7 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 ## Away and back
 
-`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:away` replays what happens when someone leaves rove-web and comes back, on a throwaway home with a real daemon, PTY host and `rove --web` bridge (never `~/.rove` or the owner's 7890). Sessions run a stand-in Claude (`e2e/away/claude.mjs`) that writes each line typed into it to its chat file, so a send can be counted, and chats are files the run appends to, so "a reply came while away" is one line. The page reaches the bridge through a TCP hop (`e2e/away/proxy.ts`) that can leave its connection open but dead (sleep), reset it (a network change) or refuse new ones (offline). Desktop scenarios run in Chromium, which can freeze the page the way a background tab is frozen; phone scenarios run in WebKit at 390×844, where "hidden" is a dispatched `visibilitychange`, so a real iOS freeze or a page dropped from memory is only approximated (a reload). About three minutes for all of them.
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:away` replays what happens when someone leaves rove-web and comes back, on a throwaway home with a real daemon, PTY host and `rove --web` bridge (never `~/.rove` or the owner's 7890). Sessions run a stand-in Claude (`e2e/away/claude.mjs`) that writes each line typed into it to its chat file, so a send can be counted, and chats are files the run appends to, so "a reply came while away" is one line. The page reaches the bridge through a TCP hop (`e2e/away/proxy.ts`) that can leave its connection open but dead (sleep), reset it (a network change) or refuse new ones (offline). Desktop scenarios run in Chromium, which can freeze the page the way a background tab is frozen; phone scenarios run in WebKit at 390×844, where "hidden" is a dispatched `visibilitychange`, so a real iOS freeze or a page dropped from memory is only approximated (a reload). The `-relay` scenarios go through a local relay Worker (`wrangler dev`) that serves the relay page of this checkout. About four minutes for all of them.
 
 - Each scenario prints `✓` or `✗` with the step that failed, its reason and a screenshot under `.scratch/web-away/<time>/`; the exit code is 1 when any failed. `--only <regex>` picks scenarios by id, `--keep` leaves the home, `--build` builds rove-web first.
 - A scenario is a list of named steps in `e2e/away/scenarios.ts`. Add one when a "came back and it was wrong" report comes in: the report's steps, then what the person should see.
@@ -71,6 +71,34 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 - The run never leaves processes or its home behind: on success, failure, a ceiling, or SIGINT/SIGTERM/SIGHUP it stops the bridge, the home's daemon and PTY host, and every process whose environment points into the home, waits until they are gone, then removes the home. A run killed with `-9` leaves its home, and the next run cleans it up (each home holds the pid of the run that owns it). Bots and engines in the home find the stand-in first on `PATH`, so nothing reaches a real model.
 - `phone-terminal-background` (`e2e/away/term-paint.ts`) reads the terminal's pixels from a screenshot, not the DOM, and fails when the light theme's background is not what is on screen: cold start into a session, a session made a moment ago, back from the home screen, a dark and light theme switch, and three sessions in a row. It runs in Chromium with the iPhone user agent, so it takes the 2D background Safari gets; WebKit's GPU canvas going black on a real iPhone is not reproduced by any browser here.
 - `--ci` runs only the scenarios marked `ci`: the ones that touch nothing outside the throwaway home. `desktop-rebuilt` moves the chunks in this checkout's `rove-web/dist` aside for a moment, and `desktop-daemon-restart` waits on a daemon restart, so both stay local. None is a `pre-pr` gate: the run needs a real daemon, two browsers and minutes of waiting on reconnects.
+
+## Tables, JSON and notebooks
+
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:data-files` opens generated CSV, TSV, JSON, JSON Lines and `.ipynb` files from **Files** at 1440 and 390 px, on a throwaway home with a real `rove --web`. The samples (`e2e/data-files/samples.ts`, `notebook-samples.ts`) are normal, broken, GBK, very wide and very large. It checks sorting, filters, search, folding, the source view, and that a notebook's scripts reach neither the page nor a local server that counts requests; it prints how long the large files take. `--only notebooks` runs that part, `--engine webkit` uses WebKit. `--shots` takes only the review pictures, `--out <dir>` picks where pictures go. Not a `pre-pr` gate.
+
+`bun --filter rove-harness e2e:mermaid` builds the gallery and the demo and draws diagrams in both ways, in a worker and on the page as through a relay: while a reply is written, after a theme change, broken, too large and hostile ones, in a chat and from a `.mmd` file. Add `webkit` to run WebKit too.
+
+`bun --filter rove-harness e2e:media` builds the demo and plays a recording, a sound and a broken file, on the desktop, on a phone and through a relay; add `webkit` to run WebKit too. The bridge's own range code serves the files, in 16 KB parts.
+
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:previews` opens tables, JSON, notebooks, diagrams and recordings the way a person reaches them: from a session's reply, a bot's reply, a group message, **Files**, a project document, and a session over ssh. It runs in Chromium and WebKit at 1440 and 390 px on a throwaway home with a real `rove --web`; the ssh computer is a stand-in that runs the commands in another folder. The `diagrams` part writes a reply piece by piece in a bot, a group and its side thread, then enlarges the diagram, shows its source and changes the theme; a terminal session gets its reply whole, because its unfinished words come from the screen. It also opens a 1.6 GB sound and checks that the bridge stays small. Playwright's WebKit on Linux cannot seek in that file: it asks for it without a range, and Bun sends a streamed answer without its length. The walk only plays it from the start there. `--engine webkit` and `--only session|bot|files|docs|group|diagrams|ssh|heavy` run a part, `--out <dir>` picks where pictures go. Playwright's WebKit on Linux sometimes crashes in its own drawing threads; that part then runs once more, and the output says so. A phone here is an emulated one, not iOS Safari. Not a `pre-pr` gate.
+
+`bun --filter rove-harness e2e:far-previews` opens the same files of a session on another computer that has Rove, from **Files** and from links in its chat. The two computers are one throwaway Linux: run `packages/rove-harness/e2e/far/setup.sh` there first (it uses sudo and changes the host name), then set `ROVE_WALK_BRIDGE` to the full path of `e2e/far/bridge.sh`. `ROVE_WALK_BROWSER=webkit` picks the browser, `files|files-phone|chat|chat-phone` runs a part, and `ROVE_DOCS_SHOTS=<dir>` saves pictures.
+
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:markdown-media` opens a Markdown file with a picture, a recording and a sound beside it, at 1440 and 390 px.
+
+## Same place after a reload
+
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:browser-place` checks that the side panel comes back where it was after a reload: proxied local pages, files and the Files list. It uses a throwaway home, a real `rove --web` and its real local proxy, at 1600 and 390 px and once without a service worker. `ROVE_BROWSER_PLACE_ONLY=desktop|phone|desktop-nosw` runs one of the three; `ROVE_BROWSER_PLACE_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
+
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:relay-ports` opens Rove through a local relay in Chromium and WebKit, at 1440 and 390 px, and checks that the panel shows its note in place of a `localhost` page. HTML files, notebooks, recordings and other sites still open. Not a `pre-pr` gate.
+
+`bun --filter rove-harness e2e:relay-open` (after the same build; `ROVE_WALK_BROWSER=webkit` for WebKit) opens Rove over a local relay and checks how much the first and second open take, that a changed or wrong file is refused, and that the terminal lines up before and after its font arrives. Not a `pre-pr` gate.
+
+## Finding files and searching text
+
+`bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:files` searches a session's files, opens results at their line, opens files by name, line and absolute path, and searches a folder outside the session, at 1440 and 390 px. It uses a throwaway home and a real `rove --web`. `ROVE_FILES_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.
+
+Measured on a checkout of 48,839 files (Apple silicon, load average about 15): the first listing takes 1.2 s; after that, ranking for one keystroke takes 14 to 27 ms at the median and 69 ms at most. A text search with 2 threads shows its first results after 0.38 s and ends after 6.7 s; one that finds nothing takes 1.9 to 7.8 s; a stopped search ends about 2 ms after the signal.
 
 ## Screenshot tour
 
@@ -91,6 +119,7 @@ It does not replace `web:shots` (one shot per page, compared with the last run, 
 
 - `bun run perf:web:fast` builds `rove-web` (pass `--no-build` to reuse `dist/`), measures bundle sizes and core/bridge micro-benchmarks, and writes JSON under `.scratch/web-perf/`.
 - `bun run perf:web` runs the full suite including headless Chromium E2E on `demo.html?bots` and live HTTP `Server-Timing` checks against `rove-bridge`'s static handler.
+- `bun run perf:web:scale` starts `rove --web` on a throwaway home with 75 live and 685 archived sessions and 12 MB chats, then measures first row, WebSocket bytes by op, session switch, scrolling, redraws per status change and 30 s of idle, at 1440 and 390 px. Build `rove-web` first; `--runs=1` is a quick pass, `--out=<file>` keeps the JSON.
 - Compare runs with `--out=<path>` and `--baseline=<path>` (prints `Before | After | Delta / Speedup` and flags >15% timing or >5% bundle regressions).
 - In the browser console, call `window.__rovePerf.summary()` / `window.__rovePerf.entries()` to inspect live boot, session-switch, view, and RPC spans.
 - Set `ROVE_PERF_TRACE=1` on `rove-bridge` to emit `[perf] <op> <source> <ms>ms` lines on stderr for `SwrCache`, `output.read`, and `term.attach` (off by default).

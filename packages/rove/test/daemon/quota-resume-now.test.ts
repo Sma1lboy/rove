@@ -2,17 +2,21 @@ import { mkdtempSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { DaemonTask, EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
-import { GatesStore } from "@sma1lboy/rove-daemon/daemon/gates-store"
+import type {
+  DaemonTask,
+  EngineActivityDetail,
+  TaskActivityState,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
-} from "@sma1lboy/rove-daemon/daemon/handlers"
-import { runnabilityDepsOf } from "@sma1lboy/rove-daemon/daemon/handlers-runnability"
-import { startQuotaResumeRunner } from "@sma1lboy/rove-daemon/daemon/quota-resume"
-import { evaluateRunnability } from "@sma1lboy/rove-daemon/daemon/runnability"
+} from "@sma1lboy/rove-daemon/daemon/handlers/handlers.ts"
+import { runnabilityDepsOf } from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-runnability.ts"
+import { startQuotaResumeRunner } from "@sma1lboy/rove-daemon/daemon/quota/quota-resume.ts"
+import { evaluateRunnability } from "@sma1lboy/rove-daemon/daemon/quota/runnability.ts"
+import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
+import { GatesStore } from "@sma1lboy/rove-daemon/daemon/stores/gates-store.ts"
 import { afterEach, describe, expect, it, vi } from "vitest"
 import { NOW, REPO } from "./automation-runner-fixtures.ts"
 

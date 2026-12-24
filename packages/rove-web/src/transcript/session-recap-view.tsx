@@ -1,12 +1,13 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
+import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useState } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { inboxBadge } from "../inbox/inbox.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { EASE_COLORS, Fold } from "../ui/motion.tsx"
-import { PG_GROW, PG_LIST } from "../ui/page.ts"
-import { TONE } from "../ui/tone.ts"
+import { PG_GROW, PG_LIST } from "../ui/shell/page.ts"
+import { TONE } from "../ui/status/tone.ts"
 import { groups, recap } from "./session-recap.ts"
 
 function read(key: string) {
@@ -50,7 +51,7 @@ export function SessionRecap({
   }, [key, baseline])
   if (!changes.length) return null
   return (
-    <section className={PG_LIST} aria-label={t("sessions.recap")}>
+    <section className={`${PG_LIST} mb-3`} aria-label={t("sessions.recap")}>
       <Button
         variant="row"
         aria-expanded={expanded}

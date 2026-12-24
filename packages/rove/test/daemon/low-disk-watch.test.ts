@@ -1,6 +1,10 @@
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { type DiskReading, LOW_DISK_REPEAT_MS, createLowDiskCheck } from "@sma1lboy/rove-daemon/daemon/low-disk-watch"
-import type { NoticeEventPayload } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { NoticeEventPayload } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  type DiskReading,
+  LOW_DISK_REPEAT_MS,
+  createLowDiskCheck,
+} from "@sma1lboy/rove-daemon/daemon/worktree/low-disk-watch.ts"
 import { describe, expect, it } from "vitest"
 
 const GIB = 1024 ** 3

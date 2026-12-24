@@ -1,25 +1,35 @@
-import type { ActivityEntry } from "@sma1lboy/rove-api/cli/api/context-view.ts"
+import type { ActivityEntry } from "@sma1lboy/rove-api/cli/api/tabs/context-view.ts"
 import type { ActiveGate, RowTokenMap, WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import type { RemoteAsks } from "@sma1lboy/rove-client/machines/hub.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import type { DiffRefs, PreviewScope } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import type { TurnRef } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { MUTED_TASKS_KEY, mutedTaskIds } from "@sma1lboy/rove-core/lib/notify-state.ts"
-import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/worktree-only.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { type EngineStatus, detectEngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { engineExitFailure } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
+import { MUTED_TASKS_KEY, mutedTaskIds } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
+import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/pure/worktree-only.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { WireSplitNode } from "@sma1lboy/rove-core/tabs/split-wire.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { isReopening } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { conversationTitle } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+import type { LandResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
+import { type PaneReader, farPaneReader, paneReader } from "./feeds/agent-pane.ts"
 import { readLocalTabsBatch } from "./feeds/batch-tabs.ts"
+import { farAsks } from "./feeds/far/asks.ts"
+import { linkedCheckouts, withCodeThere } from "./feeds/far/code.ts"
 import { gateRows } from "./feeds/gates.ts"
 import { type NewTabRequest, newTabInvocation, validateHandoffTarget } from "./feeds/new-tab.ts"
 import { rowLabels } from "./feeds/row-labels.ts"
@@ -48,6 +58,14 @@ import {
 
 export type { EngineRow } from "./rove-ops-engines.ts"
 
+export interface AgentPane {
+  readonly taskId: string
+  readonly tabId: string
+  readonly leafId?: string
+  readonly pid: number
+  readonly command: readonly string[]
+}
+
 export interface RoveOps {
   tasks(): Promise<TasksPayload>
   engines(opts?: EngineQueryOptions): Promise<readonly EngineRow[]>
@@ -60,17 +78,26 @@ export interface RoveOps {
   ): Promise<{
     landedOn: string
     commit: string
-    published?: { branch: string; prUrl: string | null; prError: string | null }
+    worktree?: LandResult["worktree"]
+    repos?: LandResult["repos"]
+    published?: {
+      branch: string
+      prUrl: string | null
+      prError: string | null
+      repos?: readonly PublishedRepo[]
+    }
   }>
   tabs(taskId: string): Promise<readonly TabRow[]>
+  paneReader(pane: AgentPane): Promise<PaneReader>
   tabsBatch?(taskIds: readonly string[]): Promise<Readonly<Record<string, readonly TabRow[]>>>
   newTab(taskId: string, tab: NewTabRequest): Promise<{ tabId: string; taskId?: string }>
   closeTab(taskId: string, tabId: string): Promise<void>
   reviveTab(taskId: string, tabId: string, restartExited?: boolean): Promise<{ revived: boolean; resumed: boolean }>
   worktreeOf(taskId: string): Promise<string>
   viewedSession(taskId: string, tabId: string): { taskId: string; tabId: string; cwd: string } | null
+  reopening?(taskId: string, tabId: string): boolean
   machineOf?(taskId: string): string | undefined
-  diffFiles(taskId: string): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
+  diffFiles(taskId: string, fresh?: boolean): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
   diffFile(
     taskId: string,
     path: string,
@@ -84,7 +111,11 @@ export interface RoveOps {
   dismissAttention(taskId: string, tabId?: string, deliveryId?: string): Promise<void>
 }
 
-export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[string]["tabs"]): TabRow[] {
+export function tabRows(
+  rows: readonly TaskTabRow[],
+  statuses?: RowStatuses[string]["tabs"],
+  taskVendor?: string,
+): TabRow[] {
   const nameOf = (vendor: string | null): string | null => (vendor ? engineDisplayName(vendor as VendorId) : null)
   return rows.map((t) => ({
     id: t.id,
@@ -110,11 +141,19 @@ export function tabRows(rows: readonly TaskTabRow[], statuses?: RowStatuses[stri
         : null,
     alive: t.alive,
     engineAlive: t.engineAlive,
-    ...(t.exit ? { exit: { code: t.exit.code, signal: t.exit.signal } } : {}),
+    ...(t.exit ? { exit: { code: t.exit.code, signal: t.exit.signal, ...exitFailure(t, taskVendor) } } : {}),
     ...(t.split ? { split: { activeLeafId: t.split.activeLeafId, root: splitView(t.split.root, nameOf) } } : {}),
     ...(t.viewOf ? { viewOf: t.viewOf } : {}),
+    ...(t.rewinds ? { rewinds: t.rewinds } : {}),
     ...(statuses?.[t.id] ? { status: statuses[t.id] } : {}),
   }))
+}
+
+function exitFailure(tab: TaskTabRow, taskVendor?: string): { readonly failure?: EngineStartFailure } {
+  if (tab.kind !== "engine" || !tab.exit) return {}
+  const vendor = (tab.exit.vendor ?? tab.vendor ?? tab.liveVendor ?? taskVendor ?? DEFAULT_TASK_VENDOR) as VendorId
+  const failure = engineExitFailure(vendor, tab.exit)
+  return failure ? { failure } : {}
 }
 
 function splitView(node: WireSplitNode, nameOf: (vendor: string | null) => string | null): SplitNodeView {
@@ -145,6 +184,8 @@ interface LiveRowSignals {
     readonly activity: ReadonlyMap<string, ActivityEntry>
     readonly changes: WorktreeChangesMap | null
     readonly tokens: RowTokenMap
+    readonly status?: ReadonlyMap<string, TaskStatus>
+    readonly asks?: ReadonlyMap<string, RemoteAsks>
   }
 }
 
@@ -167,13 +208,15 @@ async function buildTasksPayload(
   const labels = rowLabels([...tasks, ...remoteTasks])
   const localExtras = signals ? { changes: signals.changes(), tokens: signals.tokens(), labels } : undefined
   const pushed = signals?.remoteLive?.()
-  const remoteStatus = pushed ? remoteRowStatus(pushed.activity) : null
+  const remoteStatus = pushed ? remoteRowStatus(pushed.activity, pushed.status) : null
+  const asks = farAsks(pushed?.asks, remoteTasks)
   const remoteExtras = pushed ? { changes: pushed.changes, tokens: pushed.tokens, labels } : undefined
   const muted = mutedTaskIds(signals?.readState?.()[MUTED_TASKS_KEY])
+  const checkouts = taskRows(linkedCheckouts(tasks, remoteTasks), null, engineRows, now, remoteExtras)
   const rowsOf = (archived: boolean): TaskRow[] => {
     const pick = (list: readonly SerializedTask[]) =>
       list.filter((t) => (t.archived === true) === archived && !isUnlistedCheckout(t))
-    const local = taskRows(pick(tasks), localStatus, engineRows, now, localExtras)
+    const local = withCodeThere(taskRows(pick(tasks), localStatus, engineRows, now, localExtras), tasks, checkouts)
     const remote = taskRows(pick(remoteTasks), remoteStatus, engineRows, now, remoteExtras).map((row) => ({
       ...row,
       order: (row.order ?? 0) + tasks.length,
@@ -183,8 +226,8 @@ async function buildTasksPayload(
   const archived = rowsOf(true)
   return {
     tasks: rowsOf(false),
-    attention: attentionRows(inbox?.items ?? [], tasks),
-    gates: gateRows(signals?.gates() ?? [], tasks),
+    attention: [...attentionRows(inbox?.items ?? [], tasks), ...asks.attention],
+    gates: [...gateRows(signals?.gates() ?? [], tasks), ...asks.gates],
     ...(archived.length > 0 ? { archived } : {}),
   }
 }
@@ -206,8 +249,10 @@ async function readTabsBatch(
     Promise.all(
       remoteIds.map(async (id): Promise<[string, TabRow[]] | null> => {
         try {
-          const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", id)])
-          return [id, tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[id]?.tabs)]
+          const res = await api.verb<{ task?: { vendor?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
+            flag("task-id", id),
+          ])
+          return [id, tabRows(res.tabs ?? [], signals?.remoteLive?.().status?.get(id)?.tabs, res.task?.vendor)]
         } catch {
           return null
         }
@@ -219,29 +264,49 @@ async function readTabsBatch(
   return out
 }
 
-function readViewedSession(taskId: string, tabId: string, readState?: () => Record<string, unknown>) {
+function savedTab(taskId: string, tabId: string, readState?: () => Record<string, unknown>) {
   const snapshot = (readState ? readState() : loadStateFile())[terminalTabsKey(taskId)] as
     | { tabs?: TerminalTab[] }
     | undefined
-  const tab = snapshot?.tabs?.find((t) => t.id === tabId)
+  return snapshot?.tabs?.find((t) => t.id === tabId)
+}
+
+function readViewedSession(taskId: string, tabId: string, readState?: () => Record<string, unknown>) {
+  const tab = savedTab(taskId, tabId, readState)
   return tab?.kind === "engine" && tab.ptyTask
     ? { taskId: tab.ptyTask.id, tabId: tab.ptyTask.tabId ?? "tab-1", cwd: tab.ptyTask.worktree }
     : null
 }
 
 async function runLandTask(api: BridgeApi, taskId: string, strategy: "merge" | "squash") {
+  const code = api.codeOf?.(taskId)
   const res = await api.verb<{
     landedOn?: string
     commit?: string
     branch?: string
     pr?: { url: string } | null
     prError?: string
-  }>("land", [flag("task-id", taskId), flag("strategy", strategy)])
-  if (res.landedOn !== undefined) return { landedOn: res.landedOn, commit: res.commit ?? "" }
+    repos?: readonly PublishedRepo[] | LandResult["repos"]
+    othersUnread?: true
+    worktree?: LandResult["worktree"]
+  }>("land", [flag("task-id", code?.taskId ?? taskId), flag("strategy", strategy)], code?.machine)
+  if (res.landedOn !== undefined)
+    return {
+      landedOn: res.landedOn,
+      commit: res.commit ?? "",
+      ...(res.worktree ? { worktree: res.worktree } : {}),
+      ...(res.repos ? { repos: res.repos as LandResult["repos"] } : {}),
+    }
   return {
     landedOn: res.pr?.url ?? `${res.branch ?? "branch"} (pushed)`,
     commit: "",
-    published: { branch: res.branch ?? "", prUrl: res.pr?.url ?? null, prError: res.prError ?? null },
+    published: {
+      branch: res.branch ?? "",
+      prUrl: res.pr?.url ?? null,
+      prError: res.prError ?? null,
+      ...(res.repos && res.repos.length > 1 ? { repos: res.repos as readonly PublishedRepo[] } : {}),
+      ...(res.othersUnread ? { othersUnread: true } : {}),
+    },
   }
 }
 
@@ -320,8 +385,19 @@ export function createRoveOps(
         const rows = batch[taskId]
         if (rows) return rows
       }
-      const res = await api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", taskId)])
-      return tabRows(res.tabs ?? [], signals?.rowStatus?.()?.[taskId]?.tabs)
+      const res = await api.verb<{ task?: { vendor?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
+        flag("task-id", taskId),
+      ])
+      const status = signals?.remoteLive?.().status?.get(taskId) ?? signals?.rowStatus?.()?.[taskId]
+      return tabRows(res.tabs ?? [], status?.tabs, res.task?.vendor)
+    },
+
+    async paneReader({ taskId, tabId, leafId, pid, command }) {
+      if (api.machineOf?.(taskId) === undefined) return paneReader(pid, command)
+      const far = await api.verb<{ task?: { command?: string }; tabs?: readonly TaskTabRow[] }>("get-task", [
+        flag("task-id", taskId),
+      ])
+      return farPaneReader(far.tabs ?? [], far.task?.command, tabId, leafId)
     },
 
     tabsBatch: (taskIds) => readTabsBatch(client, api, signals, taskIds),
@@ -358,11 +434,15 @@ export function createRoveOps(
 
     worktreeOf,
     viewedSession: (taskId, tabId) => readViewedSession(taskId, tabId, signals?.readState),
+    reopening: (taskId, tabId) => {
+      const tab = savedTab(taskId, tabId, signals?.readState)
+      return tab !== undefined && isReopening(tab)
+    },
     machineOf: (taskId) => api.machineOf?.(taskId),
     ...diff,
 
     async dismissAttention(taskId, tabId, deliveryId) {
-      await client.request("attention.dismiss", {
+      await api.rpc("attention.dismiss", {
         taskId,
         ...(tabId ? { tabId } : {}),
         ...(deliveryId ? { deliveryId } : {}),

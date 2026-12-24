@@ -13,6 +13,7 @@ import {
   unsentComments,
 } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import { type ReactNode, type RefObject, useEffect, useMemo, useRef, useState } from "react"
+import { getDraft, loadDrafts, setDraft } from "../../state/drafts"
 import { mixInk } from "../../tui/lib/breathe"
 import { followScrollTop } from "../../tui/panes/filetree/pane-core"
 import { RenameTaskDialog } from "../component/rename-task-dialog"
@@ -84,18 +85,20 @@ function DiffReviewFooter(props: {
   return (
     <box
       flexDirection="row"
+      flexWrap="wrap"
+      columnGap={2}
       justifyContent="space-between"
       paddingLeft={1}
       paddingRight={1}
       flexShrink={0}
       backgroundColor={theme.background}
     >
-      <text fg={props.unsent > 0 ? theme.warning : theme.textMuted} wrapMode="none">
+      <text fg={props.unsent > 0 ? theme.warning : theme.textMuted} wrapMode="word">
         {here === props.comments.length
           ? t("ops.preview.review.count", { total: props.comments.length, unsent: props.unsent })
           : t("ops.preview.review.countElsewhere", { here, total: props.comments.length, unsent: props.unsent })}
       </text>
-      <text fg={theme.textMuted} wrapMode="none">
+      <text fg={theme.textMuted} wrapMode="word">
         {props.focused ? t("ops.preview.review.keysHint", reviewKeyCaps()) : t("ops.preview.review.focusHint")}
       </text>
     </box>
@@ -157,14 +160,19 @@ export function useDiffReview(args: {
     if (!review || !range) return
     const location =
       range.startLine != null ? `${args.relPath}:${range.startLine}-${range.line}` : `${args.relPath}:${range.line}`
-    const body = await RenameTaskDialog.show(dialog, "", {
+    const side = range.code.startsWith("-") ? "-" : "+"
+    const key = `review-note/${args.worktree}/${side}${location}`
+    loadDrafts()
+    const body = await RenameTaskDialog.show(dialog, getDraft(key), {
+      onType: (text) => setDraft(key, text),
       dialogTitle: t("ops.preview.review.noteDialogTitle", { location }),
       fieldLabel: t("ops.preview.review.noteFieldLabel"),
       submitLabel: t("ops.preview.review.noteSubmitLabel"),
       placeholder: t("ops.preview.review.notePlaceholder"),
     })
     if (!body) return
-    review.add({ filePath: args.relPath, line: range.line, startLine: range.startLine, body })
+    setDraft(key, "")
+    review.add({ filePath: args.relPath, ...range, body })
     setAnchor(null)
   }
 

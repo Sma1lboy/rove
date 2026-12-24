@@ -1,8 +1,8 @@
-import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process"
-import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type PtyScope, aliasKey, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
-import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/terminal-colors"
+import { ensurePtyHostReachable } from "@sma1lboy/rove-daemon/client/pty-process.ts"
+import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type PtyScope, aliasKey, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
+import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/tasks/terminal-colors.ts"
 import { readPersistedTerminalDefaultColors } from "../../theme/terminal-colors.ts"
 import {
   type HostedSessionClient,
@@ -81,10 +81,11 @@ export {
   listHostedSessionsOrNull,
   openHostedSessionHost,
   sessionArgvNamesEngine,
+  writeHosted,
 } from "./hosted-session-host.ts"
 export {
   awaitEngineProcess,
-  hostedSessionFailureLine,
+  hostedStartFailure,
   type PasteFirstMessageOptions,
   pastePromptWhenEngineUp,
 } from "./hosted-session-readiness.ts"

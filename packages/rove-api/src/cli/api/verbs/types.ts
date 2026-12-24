@@ -1,15 +1,17 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { ApiError } from "@sma1lboy/rove-core/lib/api-error.ts"
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import type { CheckoutUsage } from "@sma1lboy/rove-core/orchestrator/worktree/disk-usage.ts"
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { AliasTask, PtyScope, TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { AliasTask, PtyScope, TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import {
   type BuiltinModId,
   MOD_NOT_INSTALLED,
   builtinModMissingMessage,
   isBuiltinModInstalled,
-} from "@sma1lboy/rove-daemon/mods/builtin-mods"
+} from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
 import type { ListeningSocket } from "../tabs/listening-ports.ts"
 import type { LaunchSpec, Launched } from "../tabs/tab-launch.ts"
 import type { NewTabKind, OpenedTab } from "../tabs/tab-new.ts"
@@ -54,6 +56,9 @@ export interface FlagSpec {
   readonly default?: string
   readonly placeholder?: string
   readonly repeatable?: true
+  readonly file?: true | "folder" | "project" | "sent" | "sent-or-url" | "output"
+  readonly runs?: true
+  readonly emptyOk?: true
 }
 
 export interface ApiCaller {
@@ -62,6 +67,7 @@ export interface ApiCaller {
   readonly daemon?: true
   readonly forwarded?: true
   readonly from?: string
+  readonly insideWorktree?: string
 }
 
 export function daemonCaller(forwarded: boolean, from?: string): ApiCaller {
@@ -83,6 +89,9 @@ export interface VerbContext {
   readonly caller: ApiCaller
   readonly client: DaemonRpc | null
   readonly runtime: ApiRuntime
+  readonly once?: string
+  readonly signal?: AbortSignal
+  readonly progress?: (batch: unknown) => void | Promise<void>
 }
 
 type VerbHandler = (ctx: VerbContext) => Promise<unknown>
@@ -111,6 +120,7 @@ export interface VerbSpec {
   readonly flags: readonly FlagSpec[]
   readonly offline?: boolean
   readonly cliOnly?: boolean
+  readonly readsWorktree?: true
   readonly handler: VerbHandler
 }
 
@@ -163,7 +173,11 @@ export interface DeliveredPrompt {
   readonly promptEcho?: "confirmed" | "unconfirmed"
   readonly frozenTabs?: readonly RestoredTabRef[]
   readonly respawned?: true
+  readonly resumed?: true
+  readonly newConversation?: true
+  readonly previousSessionId?: string
   readonly reason?: string
+  readonly failure?: EngineStartFailure
 }
 
 export function promptMayHaveLanded(delivered: DeliveredPrompt): boolean {
@@ -184,6 +198,7 @@ export interface ApiRuntime {
     scope?: PtyScope,
   ): Promise<{ tabs: readonly TaskTabRowWithSession[]; running: boolean | null }>
   liveTaskIds(tasks: readonly AliasTask[]): Promise<ReadonlySet<string> | null>
+  menuOption(task: Pick<SerializedTask, "id" | "vendor">, tabId: string): Promise<string | undefined>
   closeTerminalTab(
     client: DaemonRpc,
     taskId: string,
@@ -203,7 +218,13 @@ export interface ApiRuntime {
     target: PromptTarget,
     tabId: string,
     worktree: string,
-    opts?: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean },
+    opts?: {
+      readonly replaceExited?: boolean
+      readonly awaitEngine?: boolean
+      readonly awaitInput?: boolean
+      readonly heldBefore?: boolean
+      readonly reopening?: true
+    },
   ): Promise<RevivedTab>
   resolveRepoRoot(absPath: string): Promise<string>
   isUsableRepo(absPath: string): Promise<boolean>

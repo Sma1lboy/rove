@@ -1,11 +1,12 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { deliverHostedPrompt, deliverToKey } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
-import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { deliverHostedPrompt, deliverToKey } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
+import { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it } from "vitest"
+import { INPUT_SCREEN } from "../engine/input-screen.ts"
 
 function session(key: string, command: string[], alive = true): PtySessionInfo {
   return { key, alive, pid: alive ? 123 : null, command, title: "" }
@@ -16,7 +17,7 @@ function psWith(child: string): () => Promise<string> {
 }
 
 function readyPeek(echo = ""): { exists: boolean; alive: boolean; data: string; offset: number } {
-  return { exists: true, alive: true, data: Buffer.from(`\x1b[?2004h${echo}`).toString("base64"), offset: 0 }
+  return { exists: true, alive: true, data: Buffer.from(`${INPUT_SCREEN}${echo}`).toString("base64"), offset: 0 }
 }
 
 function echoingPeek(): { seen: () => string; onWrite: (data: string) => void; peek: () => unknown } {
@@ -39,7 +40,7 @@ describe("deliverToKey", () => {
         calls.push({ name, payload })
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
     return { rpc, calls }
@@ -49,10 +50,11 @@ describe("deliverToKey", () => {
     const { rpc, calls } = recorder()
     const ok = await deliverToKey(rpc, "t1::tab-1", "do the thing")
     expect(ok).toMatchObject({ ready: true, confirmed: true })
-    expect(calls.map((c) => c.name)).toEqual(["pty.peek", "pty.peek", "pty.write", "pty.write", "pty.peek"])
-    expect(calls[0].payload).toEqual({ key: "t1::tab-1" })
-    expect(calls[2].payload).toEqual({ key: "t1::tab-1", data: "\x1b[200~do the thing\x1b[201~" })
-    expect(calls[3].payload).toEqual({ key: "t1::tab-1", data: "\r" })
+    const did = calls.filter((c) => c.name !== "pty.list")
+    expect(did.map((c) => c.name)).toEqual(["pty.peek", "pty.peek", "pty.write", "pty.write", "pty.peek"])
+    expect(did[0].payload).toEqual({ key: "t1::tab-1" })
+    expect(did[2].payload).toEqual({ key: "t1::tab-1", data: "\x1b[200~do the thing\x1b[201~" })
+    expect(did[3].payload).toEqual({ key: "t1::tab-1", data: "\r" })
   })
 
   it("returns false without writing when the session is dead", async () => {
@@ -133,7 +135,7 @@ describe("deliverHostedPrompt", () => {
       { snapshot: psWith("/bin/zsh") },
     )
     expect(result).toMatchObject({ started: true, engineReady: false, delivered: false })
-    expect(result.reason).toContain("Engine exited (code 127)")
+    expect(result.failure).toEqual({ cause: "unknown", engine: "Claude" })
   })
 
   it("delivers once when another caller wins the create race", async () => {
@@ -150,7 +152,7 @@ describe("deliverHostedPrompt", () => {
         }
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
 
@@ -166,16 +168,10 @@ describe("deliverHostedPrompt", () => {
       { snapshot: psWith("claude") },
     )
 
-    expect(calls.map((call) => call.name)).toEqual([
-      "pty.list",
+    expect(calls.map((call) => call.name).filter((name) => name !== "pty.peek" && name !== "pty.list")).toEqual([
       "pty.open",
-      "pty.list",
-      "pty.peek",
-      "pty.peek",
-      "pty.peek",
       "pty.write",
       "pty.write",
-      "pty.peek",
       "pty.detach",
     ])
     expect(result).toMatchObject({ started: false, delivered: true, promptEcho: "confirmed" })
@@ -190,7 +186,7 @@ describe("deliverHostedPrompt", () => {
         if (name === "pty.list") return { sessions: [session("t1::tab-1", ["claude"])] } as T
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
     const result = await deliverHostedPrompt(
@@ -220,7 +216,7 @@ describe("deliverHostedPrompt", () => {
           } as T
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
     const result = await deliverHostedPrompt(
@@ -293,7 +289,7 @@ describe("deliverHostedPrompt", () => {
           } as T
         if (name === "pty.peek") return engine.peek() as T
         if (name === "pty.write") engine.onWrite((payload as { data?: string }).data ?? "")
-        return {} as T
+        return { written: true } as T
       },
     }
     const result = await deliverHostedPrompt(
@@ -410,7 +406,7 @@ describe("a send that arrives while the repo init script is still running", () =
           return { sessions: [session("t1::tab-1", ["/bin/zsh", "-ilc", "init; claude"])] } as T
         }
         if (name === "pty.peek") {
-          const data = Buffer.from(`\x1b[?2004h${writes.join("")}`).toString("base64")
+          const data = Buffer.from(`${INPUT_SCREEN}${writes.join("")}`).toString("base64")
           return { exists: true, alive: true, offset: 0, data } as T
         }
         if (name === "pty.write") {

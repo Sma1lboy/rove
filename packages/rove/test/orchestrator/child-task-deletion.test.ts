@@ -14,8 +14,7 @@ let home: string
 let store: TaskIndexStore
 let orch: Orchestrator
 let worktrees: {
-  dirtyPaths: ReturnType<typeof vi.fn>
-  ignoredWork: ReturnType<typeof vi.fn>
+  pendingWork: ReturnType<typeof vi.fn>
   remove: ReturnType<typeof vi.fn>
   renameBranch: ReturnType<typeof vi.fn>
   pathExists: ReturnType<typeof vi.fn>
@@ -26,8 +25,7 @@ beforeEach(async () => {
   store = new TaskIndexStore({ homeDir: home })
   await store.load()
   worktrees = {
-    dirtyPaths: vi.fn(async () => []),
-    ignoredWork: vi.fn(async () => []),
+    pendingWork: vi.fn(async () => ({ dirty: [], ignored: [] })),
     remove: vi.fn(async () => {}),
     renameBranch: vi.fn(async () => {}),
     pathExists: vi.fn(async () => true),
@@ -113,7 +111,7 @@ describe("deleting tasks that share a directory", { timeout: DURABLE_WRITE_TIMEO
   it("does not dirty-gate an owner whose directory a child still uses", async () => {
     const owner = await row("owner")
     await row("child", { parent: owner, shares: owner })
-    worktrees.dirtyPaths.mockResolvedValue(["wip.ts"])
+    worktrees.pendingWork.mockResolvedValue({ dirty: ["wip.ts"], ignored: [] })
 
     await expect(orch.deleteTask(owner.id)).resolves.toBeUndefined()
   })
@@ -138,6 +136,36 @@ describe("deleting a task that has children", { timeout: DURABLE_WRITE_TIMEOUT_M
     await orch.deleteTask(top.id)
 
     expect(store.get(leaf.id)?.parentTaskId).toBeUndefined()
+  })
+
+  it("adopting promoted children back leaves one that was moved elsewhere where it is", async () => {
+    const grand = await row("grand")
+    const mid = await row("mid", { parent: grand })
+    const leaf = await row("leaf", { parent: mid })
+    const moved = await row("moved", { parent: mid })
+    const reposted = await row("reposted", { parent: mid })
+    const other = await row("other")
+
+    await orch.promoteChildren(mid.id)
+    await store.update(moved.id, { parentTaskId: other.id })
+    await store.update(reposted.id, { repo: "/elsewhere" })
+    await orch.adoptChildren(other.id, [leaf.id])
+    expect(store.get(leaf.id)?.parentTaskId).toBe(grand.id)
+    await orch.adoptChildren(mid.id, [leaf.id, moved.id, reposted.id, "gone"])
+
+    expect(store.get(leaf.id)?.parentTaskId).toBe(mid.id)
+    expect(store.get(moved.id)?.parentTaskId).toBe(other.id)
+    expect(store.get(reposted.id)?.parentTaskId).toBe(grand.id)
+  })
+
+  it("adopting back under an Ungrouped parent gives a project's child its project again", async () => {
+    const scratch = await row("scratch", { kind: "dir", noProject: true })
+    const child = await row("child", { kind: "dir", parent: scratch })
+    await orch.promoteChildren(scratch.id)
+    expect(store.get(child.id)?.noProject).toBe(true)
+    await orch.adoptChildren(scratch.id, [child.id])
+    expect(store.get(child.id)).toMatchObject({ parentTaskId: scratch.id })
+    expect(store.get(child.id)?.noProject).toBeUndefined()
   })
 
   it("keeps children of an Ungrouped parent Ungrouped once it is gone", async () => {
@@ -165,7 +193,10 @@ describe("deleting a task that has children", { timeout: DURABLE_WRITE_TIMEOUT_M
   it("queues nothing when any worktree in the subtree fails the dirty gate", async () => {
     const top = await row("top")
     const child = await row("child", { parent: top })
-    worktrees.dirtyPaths.mockImplementation(async (path: string) => (path === "/wt/child" ? ["wip.ts"] : []))
+    worktrees.pendingWork.mockImplementation(async (path: string) => ({
+      dirty: path === "/wt/child" ? ["wip.ts"] : [],
+      ignored: [],
+    }))
 
     await expect(orch.deleteTask(top.id, { cascade: true })).rejects.toThrow(DirtyWorktreeError)
 
@@ -223,7 +254,7 @@ describe("deleting an owner whose shared child survives", { timeout: DURABLE_WRI
     const owner = await row("owner")
     const mid = await row("mid", { parent: owner, shares: owner })
     await row("leaf", { parent: mid, shares: owner })
-    worktrees.dirtyPaths.mockResolvedValue(["wip.ts"])
+    worktrees.pendingWork.mockResolvedValue({ dirty: ["wip.ts"], ignored: [] })
 
     const results = await Promise.allSettled([
       orch.prepareTaskDeletion(mid.id, { cascade: true }),

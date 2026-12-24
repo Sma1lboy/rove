@@ -7,13 +7,16 @@ export function parseWorktreeChangesPayload(payload: unknown): Map<string, Workt
   if (!changes || typeof changes !== "object" || Array.isArray(changes)) return null
   const map = new Map<string, WorktreeChanges | null>()
   for (const [path, value] of Object.entries(changes as Record<string, unknown>)) {
-    const counts = value as { added?: unknown; deleted?: unknown; behind?: unknown; ahead?: unknown } | undefined
+    const counts = value as
+      | { added?: unknown; deleted?: unknown; behind?: unknown; ahead?: unknown; head?: unknown }
+      | undefined
     if (typeof counts?.added !== "number" || typeof counts.deleted !== "number") return null
     map.set(path, {
       added: counts.added,
       deleted: counts.deleted,
       ...(typeof counts.behind === "number" ? { behind: counts.behind } : {}),
       ...(typeof counts.ahead === "number" ? { ahead: counts.ahead } : {}),
+      ...(typeof counts.head === "string" ? { head: counts.head } : {}),
     })
   }
   const unreadable = (payload as { unreadable?: unknown } | undefined)?.unreadable

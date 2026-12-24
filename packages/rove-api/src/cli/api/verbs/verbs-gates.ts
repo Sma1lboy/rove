@@ -1,4 +1,4 @@
-import { gateAnswer, gateRaise, gateWithdraw, gates } from "../handlers/handlers-gates.ts"
+import { gateAnswer, gateRaise, gateWithdraw, gates } from "../handlers/work/handlers-gates.ts"
 import { F } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
 
@@ -43,6 +43,13 @@ export const GATE_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "TEXT",
         description: "≤ 4000 chars: why it matters and what each option costs.",
+      },
+      {
+        name: "look",
+        type: "string",
+        placeholder: "JSON",
+        description:
+          "Only when asking to create a bot: the face you picked for it, as in `bot-create --look`. The card draws it and the owner can change it there; `bot-create --gate` then uses what the card showed.",
       },
       {
         name: "replaces",

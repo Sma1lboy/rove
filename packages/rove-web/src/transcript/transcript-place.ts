@@ -1,5 +1,5 @@
 import { type RefObject, useCallback, useLayoutEffect, useRef, useState } from "react"
-import { CHAT_FOLD_STILL } from "../ui/transcript.ts"
+import { CHAT_FOLD_STILL } from "../ui/chat/transcript.ts"
 
 const KEY = "rove.web.chatPlace"
 const KEPT = 12
@@ -171,8 +171,15 @@ export function useReadingPlace(
       note()
     }
     el.addEventListener("toggle", folded, true)
-    return () => el.removeEventListener("toggle", folded, true)
-  }, [key, thread, note])
+    const grown = new ResizeObserver(() => {
+      frame.current ||= requestAnimationFrame(save)
+    })
+    if (el.firstElementChild) grown.observe(el.firstElementChild)
+    return () => {
+      el.removeEventListener("toggle", folded, true)
+      grown.disconnect()
+    }
+  }, [key, thread, note, save])
 
   return { unread, note }
 }

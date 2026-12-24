@@ -32,14 +32,17 @@ vi.mock("node:fs", async (importOriginal) => {
   return { ...actual, ...virtual, default: { ...actual, ...virtual } }
 })
 
-import { ClaudeBinaryNotFoundError, findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
-import { findCodexBinary } from "@sma1lboy/rove-core/engine/codex-local/binary.ts"
+import {
+  ClaudeBinaryNotFoundError,
+  findClaudeBinary,
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/binary.ts"
+import { findCodexBinary } from "@sma1lboy/rove-core/engine/adapters/codex-local/binary.ts"
 import {
   CopilotBinaryNotFoundError,
   type BinaryDiscoveryDeps as CopilotDeps,
   findCopilotBinary,
-} from "@sma1lboy/rove-core/engine/copilot-local/binary.ts"
-import { findKimiBinary } from "@sma1lboy/rove-core/engine/kimi-local/binary.ts"
+} from "@sma1lboy/rove-core/engine/adapters/copilot-local/binary.ts"
+import { findKimiBinary } from "@sma1lboy/rove-core/engine/adapters/kimi-local/binary.ts"
 
 beforeEach(() => {
   stubUserHome(HOME)

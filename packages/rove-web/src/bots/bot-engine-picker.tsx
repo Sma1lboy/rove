@@ -1,8 +1,8 @@
+import { ReadOnlyRow, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { Select } from "../ui/select.tsx"
-import { ReadOnlyRow, Row } from "../ui/settings-rows.tsx"
+import { Select } from "../ui/controls/select.tsx"
 import { useBotEngines, useKnownEngines } from "./bot-model.ts"
 
 export function useNewBotEngine(model: AppModel) {
@@ -21,5 +21,6 @@ export function useNewBotEngine(model: AppModel) {
         <Select label={t("bots.engine")} value={engine} picks={picks} onPick={setChosen} />
       </Row>
     ))
-  return { engine, picker }
+  const label = picks.find((p) => p.value === engine)?.label ?? engine
+  return { engine, label, picker }
 }

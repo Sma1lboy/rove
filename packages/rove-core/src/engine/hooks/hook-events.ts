@@ -63,5 +63,5 @@ export type TaskActivityState = DaemonTaskActivityState
 const _everyStateListed: readonly (typeof TASK_ACTIVITY_STATES)[number][] = [] as readonly TaskActivityState[]
 void _everyStateListed
 
-export { reduceActivity } from "@sma1lboy/rove-daemon/daemon/activity-reduce"
-import type { TaskActivityState as DaemonTaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts"
+export { reduceActivity } from "@sma1lboy/rove-daemon/daemon/activity/activity-reduce.ts"
+import type { TaskActivityState as DaemonTaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"

@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import { ENGINE_PROTOCOLS } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { ENGINE_PROTOCOLS } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { EngineProtocolPickerDialogView } from "../../src/tui-react/component/engine-protocol-picker-dialog"
 import { act, isolateHome, renderComponent, settle } from "./harness"
 

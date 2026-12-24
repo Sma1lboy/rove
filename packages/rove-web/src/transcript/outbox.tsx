@@ -1,19 +1,32 @@
+import { QueueRows } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useMemo } from "react"
 import { flyFromComposer } from "../bots/bot-hello.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
-import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { QueueRows } from "../ui/chat-composer.tsx"
-import { Dots } from "../ui/dots.tsx"
-import { Icon } from "../ui/icon.tsx"
-import * as s from "../ui/transcript.ts"
+import * as s from "../ui/chat/transcript.ts"
+import { LeftActions, editLeft, removeLeft } from "../unsent/left-notice.tsx"
 import { liveKey } from "./headless-live.ts"
 import { MarkdownView } from "./markdown-view.tsx"
-import { type Unsent, deliver, edit, landed, outbox, pending, sendError, sendNow, since, tip } from "./outbox-store.ts"
+import {
+  type Unsent,
+  deliver,
+  edit,
+  landed,
+  lost,
+  outbox,
+  pending,
+  sendError,
+  sendNow,
+  since,
+  tip,
+  unanswered,
+} from "./outbox-store.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
+import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 
 export {
@@ -27,11 +40,12 @@ export {
   queueRead,
   sendError,
   sendNow,
+  useWaking,
 } from "./outbox-store.ts"
 
 const STUCK_MS = 4000
 
-function Sent({ model, text }: { model: AppModel; text: string }) {
+function Sent({ model, taskId, text }: { model: AppModel; taskId: string; text: string }) {
   const said = splitImageRefs(text)
   return (
     <>
@@ -39,7 +53,7 @@ function Sent({ model, text }: { model: AppModel; text: string }) {
       {said.images.length > 0 && (
         <div className={s.CHAT_IMAGES}>
           {said.images.map((path) => (
-            <ImageRef key={path} model={model} path={path} />
+            <ImageRef key={path} model={model} path={path} read={attachmentRead(path, taskId)} />
           ))}
         </div>
       )}
@@ -53,6 +67,7 @@ export function Outbox({
   tabId,
   entries,
   idle,
+  dead,
   refresh,
   ask,
 }: {
@@ -61,12 +76,15 @@ export function Outbox({
   tabId: string
   entries: readonly Entry[]
   idle?: boolean
+  dead?: boolean
   refresh?: () => Promise<void>
   ask?: string
 }) {
   const key = liveKey(taskId, tabId)
   const all = useStore(outbox)[key]
-  const ahead = (all ?? []).some((item) => item.waits && !item.hold && item.failed === undefined)
+  const ahead = (all ?? []).some(
+    (item) => item.waits && !item.hold && item.failed === undefined && item.once === undefined,
+  )
   useEffect(() => {
     if (ask && ahead) void model.client.request("live.control", { taskId, tabId, op: "yield", id: ask }).catch(() => {})
   }, [ask, ahead, model, taskId, tabId])
@@ -76,32 +94,36 @@ export function Outbox({
     if (done.length > 0) edit(key, (old) => old.filter((item) => !done.includes(item)))
   }, [done, entries, key])
   useEffect(() => {
-    const stuck = idle ? (all ?? []).filter((item) => item.waits && !item.hold && item.failed === undefined) : []
+    const stuck =
+      idle || dead ? (all ?? []).filter((item) => item.waits && !item.hold && item.failed === undefined) : []
     if (stuck.length === 0) return
     let cancelled = false
-    const timer = window.setTimeout(async () => {
-      await Promise.allSettled(stuck.map((item) => pending.get(item.id)))
-      if (cancelled) return
-      await refresh?.()
-      if (!cancelled)
-        edit(key, (old) =>
-          old.map((item) => (stuck.includes(item) ? { ...item, failed: { unconfirmed: true } } : item)),
-        )
-    }, STUCK_MS)
+    const timer = window.setTimeout(
+      async () => {
+        await Promise.allSettled(stuck.map((item) => pending.get(item.id)))
+        if (cancelled) return
+        await refresh?.()
+        if (!cancelled)
+          edit(key, (old) =>
+            old.map((item) =>
+              stuck.includes(item) ? { ...item, failed: { unconfirmed: true }, sending: false } : item,
+            ),
+          )
+      },
+      dead ? 0 : STUCK_MS,
+    )
     return () => {
       cancelled = true
       window.clearTimeout(timer)
     }
-  }, [idle, all, key, refresh])
+  }, [idle, dead, all, key, refresh])
   const items = (all ?? []).filter(
-    (item) => !done.includes(item) && ((!item.hold && (!item.waits || item.sending)) || item.failed !== undefined),
+    (item) =>
+      !done.includes(item) &&
+      !lost.has(item.id) &&
+      ((!item.hold && (!item.waits || item.sending)) || item.failed !== undefined),
   )
-  const back = (item: Unsent): void => {
-    const draft = draftKey(taskId, tabId)
-    const typed = getDraft(draft)
-    setDraft(draft, typed.trim() ? `${item.text}\n${typed}` : item.text)
-    edit(key, (old) => old.filter((one) => one.id !== item.id))
-  }
+  const back = (item: Unsent) => editLeft(model, taskId, tabId, item)
   return items.map((item) => (
     <article key={item.id} className={s.chatTurnClass({ flash: false, role: "user" })} data-tp-part="unsent">
       <div
@@ -114,32 +136,27 @@ export function Outbox({
         }}
         className={s.chatBubble(item.failed !== undefined)}
       >
-        <Sent model={model} text={item.text} />
+        <Sent model={model} taskId={taskId} text={item.text} />
       </div>
-      {item.sending && !item.failed && (
+      {item.sending && (item.failed === undefined || unanswered(item)) && (
         <output className="text-subtle" aria-label={t("chatbar.sending")}>
           <Dots />
         </output>
       )}
-      {item.failed !== undefined && (
+      {item.failed !== undefined && !item.sending && (
         <div className={s.CHAT_UNSENT} role="alert">
-          <span className="min-w-0 truncate">
-            {typeof item.failed === "string" ? item.failed : t("chatbar.notArrived")}
-          </span>
-          <Button
-            variant="link"
-            onClick={() =>
+          <LeftActions
+            item={item}
+            why={typeof item.failed === "string" ? item.failed : unanswered(item) ? undefined : t("chatbar.notArrived")}
+            onAgain={() =>
               void deliver(model, taskId, tabId, item.text, item.waits === true, {
                 again: item.id,
                 hold: item.hold === true,
               }).catch(() => {})
             }
-          >
-            {t("chatbar.resend")}
-          </Button>
-          <Button variant="link" onClick={() => back(item)}>
-            {t("chatbar.queueEdit")}
-          </Button>
+            onEdit={() => back(item)}
+            onRemove={() => removeLeft(model, taskId, tabId, item)}
+          />
         </div>
       )}
     </article>
@@ -163,7 +180,11 @@ export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskI
       onNow={(item) =>
         void sendNow(model, taskId, tabId, Number(item.id)).catch((err) => toast(sendError(err), "error"))
       }
-      before={(item) => item.images.map((path) => <ImageRef key={path} model={model} path={path} tiny />)}
+      before={(item) =>
+        item.images.map((path) => (
+          <ImageRef key={path} model={model} path={path} read={attachmentRead(path, taskId)} tiny />
+        ))
+      }
     />
   )
 }

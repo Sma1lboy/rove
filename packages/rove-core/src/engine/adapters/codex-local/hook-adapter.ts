@@ -1,7 +1,7 @@
 import { join } from "node:path"
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { vendorConfigHome } from "../../core/vendor-home.ts"
-import { type EngineSessionRef, sessionRefFromPayload } from "../../hooks/hook-adapter-base.ts"
+import { type EngineSessionRef, promptContext, sessionRefFromPayload } from "../../hooks/hook-adapter-base.ts"
 import { JsonHookAdapter } from "../../hooks/json-hook-adapter.ts"
 import type { HookEventSpec } from "../../hooks/json-hooks.ts"
 
@@ -24,17 +24,21 @@ export function codexHooksPath(): string {
   return join(vendorConfigHome("codex"), "hooks.json")
 }
 
+const isOwnUpkeep = (payload?: Record<string, unknown>): boolean =>
+  payload?.transcript_path === null && payload.cwd === join(vendorConfigHome("codex"), "memories")
+
 export class CodexHookAdapter extends JsonHookAdapter {
   readonly vendor = "codex" as const
   readonly setupCommand = "/hooks"
   protected readonly eventMap = EVENT_MAP
+  readonly turnContext = promptContext
 
   globalSettingsPath(): string {
     return codexHooksPath()
   }
 
-  isUnattendedSession(env: NodeJS.ProcessEnv): boolean {
-    return Boolean(env.CODEX_THREAD_ID) || env.CLAUDECODE === "1"
+  isUnattendedSession(env: NodeJS.ProcessEnv, payload?: Record<string, unknown>): boolean {
+    return Boolean(env.CODEX_THREAD_ID) || env.CLAUDECODE === "1" || isOwnUpkeep(payload)
   }
 
   override activityDetailFromPayload(

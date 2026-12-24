@@ -1,7 +1,12 @@
-import { appendFile, mkdtemp, truncate, writeFile } from "node:fs/promises"
+import { appendFile, mkdtemp, truncate, utimes, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { STOP, followJsonl, scanJsonlFromEnd, startOfNthLast } from "@sma1lboy/rove-core/engine/transcript-tail.ts"
+import {
+  STOP,
+  followJsonl,
+  scanJsonlFromEnd,
+  startOfNthLast,
+} from "@sma1lboy/rove-core/engine/history/transcript-tail.ts"
 import { expect, it } from "vitest"
 
 const tmp = async (name: string) => path.join(await mkdtemp(path.join(tmpdir(), "rove-tail-")), name)
@@ -93,5 +98,7 @@ it("rereads a file rewritten in place at the same size", async () => {
   })
   expect((await follow(file))?.state).toEqual([1])
   await writeFile(file, `${JSON.stringify({ n: 7 })}\n`)
+  const later = new Date(Date.now() + 1000)
+  await utimes(file, later, later)
   expect((await follow(file))?.state).toEqual([7])
 })

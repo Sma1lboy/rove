@@ -16,11 +16,15 @@ import {
   rowIndex,
   sectionRows,
 } from "@sma1lboy/rove-client/settings/model.ts"
-import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
-import { enginesNeedingHookInstall, enginesWithHooksInstalled } from "@sma1lboy/rove-core/engine/integration-status.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
-import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
+import type { ConnectorHealthMap } from "@sma1lboy/rove-core/connectors/health.ts"
+import { engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import {
+  enginesNeedingHookInstall,
+  enginesWithHooksInstalled,
+} from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { LOCALE_KEY } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
+import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/prefs/permission-bypass.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { KVContext } from "../../context/kv"
@@ -42,8 +46,6 @@ import { SettingsSearchBar, SettingsSearchResults } from "./search-results"
 import { SettingsSectionBody } from "./section-body"
 import { SettingsSectionSidebar } from "./sections-general"
 import { useAppearanceSettings } from "./use-appearance-settings"
-import { useAutoRoutingSettings } from "./use-auto-routing-settings"
-import { useClassifierSettings } from "./use-classifier-settings"
 import { useEngineSettings } from "./use-engine-settings"
 import { useFeedbackForm } from "./use-feedback-form"
 import { useKeybindingEditor } from "./use-keybinding-editor"
@@ -62,6 +64,7 @@ export type SettingsDialogProps = {
 }
 
 const EMPTY_USAGE_SIGNAL = createStateCell<UsageSnapshotMap | null>(null)
+const NO_CONNECTORS = createStateCell<unknown>(null)
 
 export function SettingsDialog(props: SettingsDialogProps) {
   const dialog = useDialog()
@@ -88,6 +91,7 @@ export function SettingsDialog(props: SettingsDialogProps) {
   const appearance = useAppearanceSettings(props.kv, dialog, prefs)
   const engines = useEngineSettings(props.kv, dialog, (max) => setBodyRow((r) => Math.max(0, Math.min(r, max))))
   const usage = useAccessor(remote ? remote.usageSnapshotSignal() : EMPTY_USAGE_SIGNAL)
+  const connectors = useAccessor(remote ? remote.rawChannelSignal("connectors") : NO_CONNECTORS)
 
   const engineStatuses = useAccountProbes(section, engines.engineList())
   const engineList = engines
@@ -122,8 +126,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     setSkillError(installSkillNow())
     integrations.reprobe()
   }
-  const autoRouting = useAutoRoutingSettings(props.kv, dialog, engines.engineList, engineStatuses)
-  const classifier = useClassifierSettings(props.kv, dialog, section === "autoRouting")
   const keyEditor = useKeybindingEditor()
   const mods = useModSettings(section, dialog)
   const marketplace = useMarketplace(section, dialog, mods)
@@ -205,8 +207,6 @@ export function SettingsDialog(props: SettingsDialogProps) {
     appearance,
     updateCheck,
     engines,
-    autoRouting,
-    classifier,
     keyEditor,
     mods,
     marketplace,
@@ -289,12 +289,11 @@ export function SettingsDialog(props: SettingsDialogProps) {
               onInstallSkill={runSkillInstall}
               permissionBypass={permissionBypass()}
               onTogglePermissionBypass={() => props.kv.set(PERMISSION_BYPASS_KEY, !permissionBypass())}
-              autoRouting={autoRouting}
-              classifier={classifier}
               mods={mods}
               marketplace={marketplace}
               keyEditor={keyEditor}
               feedback={feedback}
+              connectors={(connectors as { health?: ConnectorHealthMap } | null)?.health ?? null}
               hasDaemon={hasDaemon}
               confirmReset={() => void confirmResetState(dialog, props.kv, renderer)}
               confirmRestartDaemon={() => void confirmRestartDaemon(dialog, props.orchestrator, renderer)}

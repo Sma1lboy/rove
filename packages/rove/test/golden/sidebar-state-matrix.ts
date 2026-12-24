@@ -2,10 +2,10 @@ import type { SidebarRowView } from "@/tui/panes/sidebar/row-view"
 import { buildSidebarRowView, rowIsLoading, withSpinnerFrame } from "@/tui/panes/sidebar/row-view"
 import { tabRowActivity } from "@/tui/panes/sidebar/tree-core"
 import { truncateBranchLabel } from "@/tui/panes/sidebar/view-core"
-import { DEFAULT_SPINNER_FRAMES } from "@sma1lboy/rove-core/engine/spinner-frames.ts"
+import { DEFAULT_SPINNER_FRAMES } from "@sma1lboy/rove-core/engine/screen/spinner-frames.ts"
 import { type Task, type TaskDeletionPhase, type TaskStatus, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { BUILTIN_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { RowStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { pad } from "./golden-file"
 
 export const NOW = 1_760_000_000_000

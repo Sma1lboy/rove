@@ -4,7 +4,9 @@ import { createRoot } from "react-dom/client"
 import { afterEach, describe, expect, test, vi } from "vitest"
 import { BridgeClient, BridgeRequestError } from "rove-web/src/bridge.ts"
 import { AppModel } from "rove-web/src/model.ts"
+import { promptDraft } from "rove-web/src/new-session/new-session-draft.ts"
 import { NewSessionView } from "rove-web/src/new-session/new-session-page.tsx"
+import { restoreDrafts } from "rove-web/src/terminal/composer/term-drafts.ts"
 import { newSession, toasts } from "rove-web/src/ui.ts"
 
 vi.hoisted(() => {
@@ -41,6 +43,7 @@ afterEach(async () => {
   root = undefined
   localStorage.clear()
   sessionStorage.clear()
+  restoreDrafts()
   vi.restoreAllMocks()
 })
 
@@ -286,7 +289,7 @@ describe("New session recovery", () => {
     expect(calls.filter((c) => c.op === "tab.new")).toHaveLength(1)
     expect(newSession.get()).toBeNull()
     expect(toasts.get().map((item) => item.text)).toContainEqual(expect.stringContaining("Engine unavailable"))
-    expect(sessionStorage.getItem("rove.web.newSession.prompt")).toBe("Review checkout")
+    expect(promptDraft()).toBe("Review checkout")
   })
 
   test("failed worktree delivery sends the edited prompt to the existing session", async () => {
@@ -329,5 +332,87 @@ describe("New session recovery", () => {
     expect(container.querySelector('[role="alert"]')?.textContent).toContain("Check Sessions")
     await submitTwice()
     expect(calls.filter((c) => c.op === "task.openScratch")).toHaveLength(1)
+  })
+})
+
+describe("An engine only the other computer has", () => {
+  const seed = { machine: "deck", engineThere: true, repo: "/there/api", prompt: "go" }
+
+  async function open(start: Parameters<typeof NewSessionView>[0]["seed"], listed = true) {
+    const { model, calls } = setup({
+      "machines.list": () => ({ machines: [{ alias: "deck", hostLabel: "deck", state: "online" }] }),
+      "machines.repos": () =>
+        listed
+          ? { repos: [{ id: "root:1", primary: "/there/api", checkouts: ["/there/api"] }] }
+          : new Promise(() => {}),
+      "machines.engines": () =>
+        listed
+          ? {
+              engines: [
+                { id: "claude", name: "Claude", installed: true },
+                { id: "helper", name: "Helper", installed: true },
+              ],
+            }
+          : new Promise(() => {}),
+      "task.spawn": () => ({ taskIds: ["T1"] }),
+    })
+    model.client.conn.set({ ...model.client.conn.get(), state: "open" })
+    root = createRoot(container)
+    await act(async () => root?.render(<NewSessionView model={model} seed={start} />))
+    await flush()
+    return calls
+  }
+
+  const engineChip = () => container.querySelector('button[data-field="engine"]') as HTMLButtonElement
+
+  async function comeBackToTheTab(calls: readonly MockReply[]) {
+    const before = calls.filter((c) => c.op === "engines.list").length
+    await act(async () => void document.dispatchEvent(new Event("visibilitychange")))
+    await flush()
+    expect(calls.filter((c) => c.op === "engines.list").length).toBeGreaterThan(before)
+  }
+
+  async function start(calls: readonly MockReply[]) {
+    await act(async () => {
+      container.querySelector("form")?.dispatchEvent(new Event("submit", { bubbles: true, cancelable: true }))
+    })
+    await flush()
+    return calls.find((c) => c.op === "task.spawn")?.args
+  }
+
+  test("stays picked after leaving the tab and coming back, and is the one that starts", async () => {
+    const calls = await open(seed)
+    await click(engineChip())
+    await click(buttonByText("Helper"))
+    expect(engineChip().textContent).toContain("Helper")
+    await comeBackToTheTab(calls)
+    expect(engineChip().textContent).toContain("Helper")
+    expect(await start(calls)).toMatchObject({ machine: "deck", engine: "helper" })
+  })
+
+  test("is kept when the form opens with it, and gives way once the agent runs here", async () => {
+    const calls = await open({ ...seed, engine: "helper" })
+    await comeBackToTheTab(calls)
+    expect(engineChip().textContent).toContain("Helper")
+    await click(buttonByText("Everything there"))
+    await click(buttonByText("Agent here, files there"))
+    expect(await start(calls)).toMatchObject({ machine: "deck", engine: "claude" })
+  })
+
+  test.each([true, false])("a retry there keeps its repo, base and engine (lists read: %s)", async (listed) => {
+    const calls = await open({ ...seed, engine: "helper", baseBranch: "feat/x" }, listed)
+    const kept = { machine: "deck", engine: "helper", repo: "/there/api", baseBranch: "feat/x" }
+    expect(await start(calls)).toMatchObject(kept)
+  })
+
+  test("its base branch is not carried to a repo of this computer", async () => {
+    const calls = await open({ ...seed, baseBranch: "feat/x" })
+    await click(container.querySelector('button[data-field="machine"]') as HTMLButtonElement)
+    await click(buttonByText("This machine"))
+    await flush()
+    const args = await start(calls)
+    expect(args).toMatchObject({ repo: "/w/finda-app" })
+    expect(args).not.toHaveProperty("baseBranch")
+    expect(JSON.stringify(args)).not.toContain("feat/x")
   })
 })

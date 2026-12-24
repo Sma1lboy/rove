@@ -1,6 +1,19 @@
+import { basename, dirname } from "node:path"
+import { execHostForWorktreePath } from "../exec/resolve.ts"
 import { t } from "../i18n"
-import { unquoteGitPath } from "../lib/pure/git-parsers"
-import { readWorktreeFile, runWorktreeGit, worktreeFileSize } from "./content"
+import { type PatchNote, patchPath, readStub, stubLine, stubPatch } from "../lib/pure/diff-patch"
+import { parseNumstatRows, unquoteGitPath } from "../lib/pure/git-parsers"
+import {
+  type WorktreeContentDeps,
+  type WorktreeGitResult,
+  readWorktreeFile,
+  runWorktreeGit,
+  worktreeFilePath,
+  worktreeFileSize,
+  worktreeFileSizes,
+} from "./content"
+import { filePath } from "./folder.ts"
+import { COUNTED_FILE_MAX } from "./git-status.ts"
 
 export function filetypeOf(relPath: string, firstLine?: string): string | undefined {
   const leaf = relPath.slice(relPath.lastIndexOf("/") + 1)
@@ -74,11 +87,7 @@ export function contentFirstLine(text: string): string {
   return nl < 0 ? text : text.slice(0, nl)
 }
 
-export type PatchNote =
-  | { readonly kind: "binary" }
-  | { readonly kind: "mode"; readonly from: string; readonly to: string }
-  | { readonly kind: "rename"; readonly from: string; readonly to: string }
-  | { readonly kind: "empty-file"; readonly change: "added" | "deleted" }
+export type { PatchNote } from "../lib/pure/diff-patch"
 
 export type PreviewData =
   | { readonly kind: "diff"; readonly text: string; readonly origPath?: string }
@@ -115,6 +124,10 @@ export function hunklessPatchNote(patch: string): PatchNote | null {
     else if (line.startsWith("new file mode ")) emptyChange = "added"
     else if (line.startsWith("deleted file mode ")) emptyChange = "deleted"
     else if (line.startsWith("Binary files ") || line.startsWith("GIT binary patch")) binary = true
+    else {
+      const stub = readStub(line)
+      if (stub) return stub
+    }
   }
   if (binary) return { kind: "binary" }
   if (renameFrom != null && renameTo != null) return { kind: "rename", from: renameFrom, to: renameTo }
@@ -123,46 +136,25 @@ export function hunklessPatchNote(patch: string): PatchNote | null {
   return null
 }
 
-function sidePath(field: string): string | null {
-  const raw = field.replace(/\t[\s\S]*$/, "")
-  if (raw === "/dev/null") return null
-  const path = unquoteGitPath(raw)
-  return path.startsWith("a/") || path.startsWith("b/") ? path.slice(2) : path
-}
-
-function headerPath(header: string): string {
-  if (header.startsWith('"')) return sidePath(unquoteGitPath(header)) ?? header
-  for (let i = header.indexOf(" b/"); i >= 0; i = header.indexOf(" b/", i + 1)) {
-    const a = sidePath(header.slice(0, i))
-    const b = sidePath(header.slice(i + 1))
-    if (a != null && a === b) return b
-  }
-  const last = header.lastIndexOf(" b/")
-  return (last >= 0 ? sidePath(header.slice(last + 1)) : null) ?? header
-}
-
 export function unifiedDiffFiles(text: string): UnifiedDiffFile[] {
   const files: UnifiedDiffFile[] = []
-  let current: { path: string; lines: string[]; rows: number; plus?: string; minus?: string } | null = null
+  let current: { path: string; lines: string[]; rows: number; inHunk: boolean } | null = null
   const push = () => {
     if (!current) return
     const patch = `${current.lines.join("\n")}\n`
-    const path = current.plus ?? current.minus ?? current.path
     const note = hunklessPatchNote(patch)
-    files.push({ path, text: patch, lines: current.rows, ...(note ? { note } : {}) })
+    files.push({ path: current.path, text: patch, lines: current.rows, ...(note ? { note } : {}) })
   }
   for (const line of text.split("\n")) {
     if (line.startsWith("diff --git ")) {
       push()
-      current = { path: headerPath(line.slice("diff --git ".length)), lines: [line], rows: 0 }
+      current = { path: patchPath(line, null) ?? line, lines: [line], rows: 0, inHunk: false }
       continue
     }
     if (!current) continue
     current.lines.push(line)
-    if (line.startsWith("rename to ")) current.path = unquoteGitPath(line.slice(10))
-    else if (line.startsWith("copy to ")) current.path = unquoteGitPath(line.slice(8))
-    else if (line.startsWith("+++ ")) current.plus = sidePath(line.slice(4)) ?? undefined
-    else if (line.startsWith("--- ")) current.minus = sidePath(line.slice(4)) ?? undefined
+    if (line.startsWith("@@")) current.inHunk = true
+    else if (!current.inHunk) current.path = patchPath(line, current.path) ?? current.path
     else if (/^[ +-]/.test(line)) current.rows += 1
   }
   push()
@@ -194,7 +186,15 @@ async function pairRename(
     const neu = fields[i + 2]
     i += 2
     if (orig == null || neu !== relPath) continue
-    const paired = await runWorktreeGit(worktree, ["--literal-pathspecs", "diff", spec, "--", relPath, orig])
+    const paired = await runWorktreeGit(worktree, [
+      ...SHOWN_BIG_FILE,
+      "--literal-pathspecs",
+      "diff",
+      spec,
+      "--",
+      relPath,
+      orig,
+    ])
     if (paired.status !== 0 || paired.stdout.trim().length === 0) return null
     return { text: paired.stdout, origPath: orig }
   }
@@ -204,17 +204,60 @@ async function pairRename(
 const UNTRACKED_DIFF_LIMIT = 200
 const UNTRACKED_SPAWNS = 8
 const COMBINED_BIG_FILE = ["-c", "core.bigFileThreshold=512k"]
+const SHOWN_FILE_MAX_MB = 64
+const SHOWN_BIG_FILE = ["-c", `core.bigFileThreshold=${SHOWN_FILE_MAX_MB}m`]
 const UNTRACKED_TEXT_BUDGET = 1024 * 1024
 
 function headerOnly(patch: string): string {
-  const out: string[] = []
-  for (const line of patch.split("\n")) {
-    if (line.startsWith("--- ")) continue
-    if (line.startsWith("+++ ")) return `${out.join("\n")}\nBinary files /dev/null and ${line.slice(4)} differ\n`
-    out.push(line)
-  }
-  return patch
+  const hunk = patch.search(/^@@/m)
+  if (hunk < 0) return patch
+  const head = patch.slice(0, hunk).replace(/^(---|\+\+\+) .*\n/gm, "")
+  const added = patch.slice(hunk).match(/^\+/gm)?.length ?? 0
+  return `${head}${stubLine({ kind: "large", added, deleted: 0 })}\n`
 }
+
+const BINARY_LINE = /^Binary files .*$/m
+
+export type DiffArgs = (...extra: string[]) => string[]
+
+async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string, env?: GitEnv): Promise<string> {
+  if (!BINARY_LINE.test(text)) return text
+  const res = await runWorktreeGit(worktree, [...SHOWN_BIG_FILE, ...diffArgs("--numstat", "-z")], { env })
+  const counts = new Map(parseNumstatRows(res.stdout).map((row) => [row.path, row]))
+  let path: string | null = null
+  let inHunk = false
+  return text
+    .split("\n")
+    .map((line) => {
+      if (line.startsWith("diff --git ")) inHunk = false
+      else if (line.startsWith("@@")) inHunk = true
+      if (inHunk) return line
+      path = patchPath(line, path)
+      if (!line.startsWith("Binary files ")) return line
+      const { added, deleted } = counts.get(path ?? "") ?? {}
+      return added == null || deleted == null ? line : stubLine({ kind: "large", added, deleted })
+    })
+    .join("\n")
+}
+
+type GitEnv = Readonly<Record<string, string>>
+
+export async function runDiff(
+  worktree: string,
+  relPath: string,
+  diffArgs: DiffArgs,
+  env?: GitEnv,
+): Promise<WorktreeGitResult> {
+  const combined = isCombinedPathspec(relPath)
+  const res = await runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : SHOWN_BIG_FILE), ...diffArgs()], {
+    env,
+  })
+  if (!combined || res.status !== 0) return res
+  return { ...res, stdout: await nameLargeText(worktree, diffArgs, res.stdout, env) }
+}
+
+const repoStub = (path: string): string | null =>
+  path.endsWith("/") ? stubPatch(path.slice(0, -1), { kind: "repo" }) : null
 
 async function untrackedAdditions(worktree: string, relPath: string): Promise<string> {
   const listed = await runWorktreeGit(worktree, [
@@ -227,32 +270,44 @@ async function untrackedAdditions(worktree: string, relPath: string): Promise<st
     relPath,
   ])
   if (listed.status !== 0) return ""
-  const files = listed.stdout.split("\0").filter(Boolean).slice(0, UNTRACKED_DIFF_LIMIT)
+  const all = listed.stdout.split("\0").filter(Boolean)
+  const files = all.slice(0, UNTRACKED_DIFF_LIMIT)
+  const rest = all.slice(UNTRACKED_DIFF_LIMIT)
+  const sizes = await worktreeFileSizes(worktree, files)
   const patches: string[] = new Array(files.length).fill("")
   let next = 0
   const worker = async () => {
     while (next < files.length) {
       const i = next++
       const file = files[i] as string
-      const added = await runWorktreeGit(worktree, [
-        ...COMBINED_BIG_FILE,
-        "diff",
-        "--no-index",
-        "--",
-        "/dev/null",
-        file,
-      ])
-      if (added.status === 0 || added.status === 1) patches[i] = added.stdout
+      const stub = repoStub(file) ?? ((sizes[i] ?? 0) > COUNTED_FILE_MAX ? stubPatch(file, { kind: "unlisted" }) : null)
+      if (stub) {
+        patches[i] = stub
+        continue
+      }
+      const diffArgs: DiffArgs = (...extra) => ["diff", ...extra, "--no-index", "--", "/dev/null", file]
+      const added = await runWorktreeGit(worktree, [...COMBINED_BIG_FILE, ...diffArgs()])
+      if (added.status === 0 || added.status === 1) patches[i] = await nameLargeText(worktree, diffArgs, added.stdout)
     }
   }
   await Promise.all(Array.from({ length: Math.min(UNTRACKED_SPAWNS, files.length) }, worker))
   let total = 0
-  return patches
-    .map((patch) => {
-      total += patch.length
-      return total > UNTRACKED_TEXT_BUDGET ? headerOnly(patch) : patch
-    })
-    .join("")
+  const shown = patches.map((patch) => {
+    total += patch.length
+    return total > UNTRACKED_TEXT_BUDGET ? headerOnly(patch) : patch
+  })
+  const listedOnly = rest.map((file) => repoStub(file) ?? stubPatch(file, { kind: "unlisted" }))
+  return [...shown, ...listedOnly].join("")
+}
+
+async function isUnborn(worktree: string): Promise<boolean> {
+  return (await runWorktreeGit(worktree, ["rev-parse", "--verify", "--quiet", "HEAD"])).status === 1
+}
+
+async function isSeparateRepo(worktree: string, relPath: string, deps: WorktreeContentDeps): Promise<boolean> {
+  const args = ["--literal-pathspecs", "ls-files", "--stage", "-z", "--", relPath]
+  const listed = await runWorktreeGit(worktree, args, deps)
+  return listed.stdout.startsWith("160000 ")
 }
 
 export async function loadPreviewData(
@@ -274,24 +329,31 @@ export async function loadPreviewData(
     }
     spec = sha
   }
-  const res = await runWorktreeGit(worktree, [
-    ...(isCombinedPathspec(relPath) ? COMBINED_BIG_FILE : []),
+  const combined = isCombinedPathspec(relPath)
+  const diffArgs: DiffArgs = (...extra) => [
     "--literal-pathspecs",
     "diff",
+    ...extra,
     ...(opts.ignoreWhitespace ? ["-w"] : []),
     spec,
     "--",
     relPath,
-  ])
-  if (res.status !== 0 && (range || isCombinedPathspec(relPath))) {
+  ]
+  const run = () => runDiff(worktree, relPath, diffArgs)
+  let res = await run()
+  if (res.status !== 0 && !range && (await isUnborn(worktree))) {
+    spec = (await runWorktreeGit(worktree, ["hash-object", "-t", "tree", "/dev/null"])).stdout.trim()
+    res = await run()
+  }
+  if (res.status !== 0 && (range || combined)) {
     const stderr = (res.stderr ?? "").trim()
     return { kind: "error", message: stderr || `git diff ${spec} exited with code ${res.status ?? -1}` }
   }
   let diff = res.status === 0 ? res.stdout : ""
-  if ((!range || range.working) && isCombinedPathspec(relPath)) diff += await untrackedAdditions(worktree, relPath)
+  if ((!range || range.working) && combined) diff += await untrackedAdditions(worktree, relPath)
   let origPath: string | undefined
   if (diff.trim().length > 0) {
-    if (!isCombinedPathspec(relPath)) {
+    if (!combined) {
       if (/^new file mode /m.test(diff)) {
         const paired = await pairRename(worktree, spec, relPath)
         if (paired) {
@@ -304,18 +366,41 @@ export async function loadPreviewData(
     }
     return { kind: "diff", text: diff, ...(origPath ? { origPath } : {}) }
   }
-  if (isCombinedPathspec(relPath)) return { kind: "empty" }
+  if (combined) return { kind: "empty" }
   return loadFileContent(worktree, relPath)
 }
 
-export async function loadFileContent(worktree: string, relPath: string): Promise<PreviewData> {
+export function loadFileAt(worktree: string, path: string): Promise<PreviewData> {
+  const full = filePath(worktree, path)
+  return loadFileContent(dirname(full), basename(full), { execForPath: () => execHostForWorktreePath(worktree) })
+}
+
+export async function loadFileContent(
+  worktree: string,
+  relPath: string,
+  deps: WorktreeContentDeps = {},
+): Promise<PreviewData> {
   if (isImagePath(relPath)) {
-    return { kind: "binary", image: true, sizeBytes: await worktreeFileSize(worktree, relPath) }
+    return { kind: "binary", image: true, sizeBytes: await worktreeFileSize(worktree, relPath, deps) }
   }
-  const text = await readWorktreeFile(worktree, relPath)
+  const max = SHOWN_FILE_MAX_MB * 1024 * 1024
+  let sizeBytes = await worktreeFileSize(worktree, relPath, deps)
+  let text: string | null = null
+  if ((sizeBytes ?? 0) <= max) {
+    text = await readWorktreeFile(worktree, relPath, max, deps)
+    if (text === null) sizeBytes = await worktreeFileSize(worktree, relPath, deps)
+  }
+  if (text === null && (sizeBytes ?? 0) > max) {
+    const exec = (deps.execForPath ?? execHostForWorktreePath)(worktree)
+    const head = await exec.run(["head", "-c", "8192", worktreeFilePath(worktree, relPath) ?? ""])
+    if (looksBinaryText(head.stdout)) return { kind: "binary", image: false, sizeBytes }
+    return { kind: "error", message: t("ops.preview.tooLarge", { path: relPath, max: SHOWN_FILE_MAX_MB }) }
+  }
+  if (text === null && (relPath.endsWith("/") || (await isSeparateRepo(worktree, relPath, deps))))
+    return { kind: "patch-note", note: { kind: "repo" }, sizeBytes: null }
   if (text === null) return { kind: "error", message: t("ops.preview.readFailed", { path: relPath }) }
   if (looksBinaryText(text)) {
-    return { kind: "binary", image: false, sizeBytes: await worktreeFileSize(worktree, relPath) }
+    return { kind: "binary", image: false, sizeBytes }
   }
   return { kind: "code", text }
 }

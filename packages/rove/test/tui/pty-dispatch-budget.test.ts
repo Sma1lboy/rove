@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync } from "node:fs"
 import { type Server, type Socket, createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type DaemonFrame, frameToLine } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { type DaemonFrame, frameToLine } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest"
 import { HostedTaskPty } from "../../src/tui/panes/terminal/pty-hosted"
 

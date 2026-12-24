@@ -1,10 +1,14 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { CodexHookAdapter, ROVE_CODEX_HOOK_EVENTS } from "@sma1lboy/rove-core/engine/codex-local/hook-adapter.ts"
+import {
+  CodexHookAdapter,
+  ROVE_CODEX_HOOK_EVENTS,
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/hook-adapter.ts"
+import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", () => ({
   roveCliInvocation: () => ["rove"],
   roveHookInvocation: () => ["rove"],
 }))
@@ -16,6 +20,20 @@ describe("CodexHookAdapter", () => {
     expect(adapter.isUnattendedSession({ CODEX_THREAD_ID: "parent-thread" })).toBe(true)
     expect(adapter.isUnattendedSession({ CLAUDECODE: "1" })).toBe(true)
     expect(adapter.isUnattendedSession({ CODEX_THREAD_ID: "", CLAUDECODE: "" })).toBe(false)
+  })
+
+  it("leaves out Codex's own background sessions, which tidy its memories", () => {
+    vi.stubEnv("CODEX_HOME", "/home/x/.codex")
+    const report = (cwd: string, transcript_path: string | null) =>
+      hookReport({
+        args: ["turn-start", "--engine", "codex"],
+        cwd: "/wt",
+        env: { ROVE_TASK_ID: "t1", ROVE_TAB_ID: "tab-1" },
+        stdin: JSON.stringify({ hook_event_name: "UserPromptSubmit", session_id: "s1", cwd, transcript_path }),
+      })
+    expect(report("/wt", null)).toMatchObject({ taskId: "t1", sessionId: "s1" })
+    expect(report("/home/x/.codex/memories", null)).toBeUndefined()
+    vi.unstubAllEnvs()
   })
 
   it("extracts session identity from a Stop payload", () => {

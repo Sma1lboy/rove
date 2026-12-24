@@ -2,10 +2,14 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { daemonRuntime } from "@/core/daemon-runtime"
-import { ingestAgentTurns } from "@sma1lboy/rove-daemon/daemon/agent-turns-ingest"
-import { AgentTurnsStore } from "@sma1lboy/rove-daemon/daemon/agent-turns-store"
-import type { AgentTurn, AgentTurnRecord, DaemonOrchestrator } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime"
+import { ingestAgentTurns } from "@sma1lboy/rove-daemon/daemon/activity/agent-turns-ingest.ts"
+import { AgentTurnsStore } from "@sma1lboy/rove-daemon/daemon/activity/agent-turns-store.ts"
+import type {
+  AgentTurn,
+  AgentTurnRecord,
+  DaemonOrchestrator,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 let dir: string | null = null
@@ -84,6 +88,22 @@ describe("AgentTurnsStore", () => {
     expect(store.list({ since: 5000 }).map((t) => t.id)).toEqual(["msg_b"])
     expect(store.list({ limit: 1 })).toHaveLength(1)
     expect(store.list().some((t) => t.taskId === "task-3")).toBe(false)
+  })
+
+  it("names each conversation of a task once, without the turns themselves", async () => {
+    const { store } = await createStore()
+    await store.record([
+      record({ sessionId: "s1", tabId: "tab-1" }),
+      record({ id: "msg_b", sessionId: "s1", tabId: "tab-1" }),
+      record({ id: "msg_c", sessionId: "s2" }),
+      record({ id: "msg_d", taskId: "task-2", sessionId: "s3" }),
+      record({ id: "msg_e" }),
+    ])
+    expect(store.conversations("task-1")).toEqual([
+      { taskId: "task-1", tabId: "tab-1", vendor: "claude", sessionId: "s1" },
+      { taskId: "task-1", vendor: "claude", sessionId: "s2" },
+    ])
+    expect(store.conversations()).toHaveLength(3)
   })
 
   it("drops a deleted task's turns", async () => {

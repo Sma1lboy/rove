@@ -1,4 +1,4 @@
-import { narrowUsageChip } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { narrowUsageChip } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import type {
   SlotActivityEvent,
   SlotChangedFile,
@@ -15,16 +15,20 @@ import type {
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
-import { answerGate } from "../inbox/inbox-peek.ts"
+import { answerGate, gateDraftKey } from "../inbox/inbox-peek.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { type AppModel, selectedRow } from "../model.ts"
 import { stateOf } from "../rail/rail-states.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { useStore } from "../store.ts"
+import { setDraft } from "../terminal/composer/term-drafts.ts"
 import { EMPTY, type ReadReply, addPage } from "../transcript/transcript-data.ts"
 import { useTranscript } from "../transcript/transcript-load.ts"
 import { engineColorForPack } from "./apply.ts"
+
+const contextTotals = (meter?: SlotContext | null): SlotContext | null =>
+  meter ? { percent: meter.percent, used: meter.used, window: meter.window } : null
 
 const POLL_MS = 15_000
 const ACTIVITY_SESSIONS = 24
@@ -332,7 +336,7 @@ export function useSlotExtras(
       : {}),
     ...(want("transcript") ? { transcript: transcript ?? [] } : {}),
     ...(want("usage") ? { usage: usageReadings(usage?.usage ?? [], manifest, mode) } : {}),
-    ...(want("context") ? { context: meter?.meter ?? null } : {}),
+    ...(want("context") ? { context: contextTotals(meter?.meter) } : {}),
     ...(want("checks") ? { checks: checks?.checks ?? [] } : {}),
     ...(want("activity") ? { activity: activity ?? [] } : {}),
     ...(want("decisions")
@@ -346,7 +350,11 @@ export function useSlotExtras(
               options: gate.options,
               recommended: gate.recommended,
               at: ms(gate.createdAt),
-              onAnswer: (answer: { option: string } | { text: string }) => void answerGate(model, gate.id, answer),
+              onAnswer: (answer: { option: string } | { text: string }) =>
+                answerGate(model, gate.id, answer).then((sent) => {
+                  if (sent) setDraft(gateDraftKey(gate.id), "")
+                  return sent
+                }),
             })),
         }
       : {}),

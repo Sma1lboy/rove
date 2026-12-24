@@ -1,4 +1,4 @@
-import { argvHasFlag, flagValue } from "@sma1lboy/rove-core/lib/argv.ts"
+import { argvHasFlag, flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { describe, expect, it } from "vitest"
 
 describe("flagValue", () => {

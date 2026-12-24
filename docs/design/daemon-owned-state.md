@@ -45,7 +45,7 @@ client. "Before" is how a running client saw another process's change.
 | Saved repos (projects) | `savedRepos` | rail from daemon tasks; picker and bridge read per call | unchanged, already live | a |
 | Repo settings, remote repos | `repoConfigs`, `remoteRepos`, `repoPrimary` | read per call | unchanged | a |
 | The last engine picked, default engine | `lastActiveVendor`, `defaultVendor` | read per call; Settings dialog seeded once | `state` push | a |
-| Engine settings | `customEngineIds`, `disabledEngineIds`, `engineOrder`, `engineCommand/Name/Protocol.*`, `autoRouting.*` | TUI kv snapshot, whole-key writes from it | `state` push; the two id lists change one id at a time against the file | a |
+| Engine settings | `customEngineIds`, `disabledEngineIds`, `engineOrder`, `engineCommand/Name/Protocol.*` | TUI kv snapshot, whole-key writes from it | `state` push; the two id lists change one id at a time against the file | a |
 | Diff review notes | `diffComments.<taskId>` | TUI kv snapshot; TUI write erased notes the phone added | `state` push | a |
 | Visual and notification prefs | `appearance.*`, `notifications.*`, `chat.tabStrip.*` | theme/mode/accent/locale live (`ui-prefs`), the rest kv snapshot | `state` push | a |
 | Editor, worktree base, scrollback, live-session cap, experiments, release channel | `editor.*`, `worktree.*`, `terminal.*`, `engine.*`, `experimental.*`, `update.channel` | read per call; Settings view kv snapshot | `state` push | a |
@@ -53,8 +53,9 @@ client. "Before" is how a running client saw another process's change.
 | Terminal tabs | `terminalTabs.*` | daemon tab store | unchanged | a |
 | Inbox items, gates, issues, routines | daemon stores | daemon RPCs + channels | unchanged | a |
 | Keybindings | `settings/keybindings.yaml` | daemon `keybindings` ping | unchanged | a |
+| Mod settings | `mods/<id>/config/.env` | read when the Mods section opens; unlocked rewrite dropped another client's setting | locked merge of the changed settings; not pushed | a |
 | Mods | `mods.json` | daemon mod runtime watches it | unchanged | a |
-| First-party mods installed | `builtin-mods.json` | read when the Mods section opens | unchanged; gap noted | a |
+| First-party mods installed | `builtin-mods.json` | read when the Mods section opens; unlocked rewrite dropped another client's install | locked change of one id; not pushed | a |
 | Inbox visit log (RECENT order) | TUI `inboxVisits`; web, iOS, Android each their own | per client | TUI copies follow changed remote visits, suppressing identical local-write echoes; web and phones keep their own | b for now |
 | Rail sort, project filter | `activeSortMode`, `tasksPane.projectFilter`; web localStorage | seeded once per host | unchanged: following another session's sort is a product call (`use-sidebar-host-state.tsx`) | b |
 | Rail fold/width, Files shown, split style, key hints, keys legend fold | `sidebar.*`, `files.open`, `hints.*`; web localStorage | per window | the kv core keeps `sidebar.collapsed`, `sidebar.width`, `files.open` per window when following | b |

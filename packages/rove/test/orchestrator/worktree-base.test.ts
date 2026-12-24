@@ -12,7 +12,7 @@ import {
   getWorktreeBaseOverride,
   normalizeWorktreeBase,
   worktreeBaseKindOf,
-} from "@sma1lboy/rove-core/state/worktree-base.ts"
+} from "@sma1lboy/rove-core/state/repos/worktree-base.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let tmpRoot: string

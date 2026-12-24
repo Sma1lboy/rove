@@ -1,10 +1,10 @@
 import { type GroupMember, type GroupRun, type GroupTurn, groupBusy } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openMenu, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Dots } from "../ui/dots.tsx"
 import { typing } from "./bot-group-messages.ts"
 import { FaceStack } from "./bot-group-rows.tsx"
 

@@ -5,7 +5,7 @@ import {
   type HistoryDeps,
   findLatestRolloutForWorktree,
   listSessionIdsForWorktree,
-} from "@sma1lboy/rove-core/engine/codex-local/session-files.ts"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/session-files.ts"
 import { expect, it } from "vitest"
 
 it("finds the same Windows conversation through Git and native cwd spellings", async () => {

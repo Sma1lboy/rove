@@ -1,5 +1,7 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { argvHasFlag, hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
+import { argvHasFlag, hasHelpFlag, parseStrictInt } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { checkHostKey } from "@sma1lboy/rove-core/machines/add/host-key.ts"
+import { type SetupRuntime, establishMachine } from "@sma1lboy/rove-core/machines/add/setup.ts"
 import { type DiscoverResult, learnedFrom, sshServerIsWindows } from "@sma1lboy/rove-core/machines/discover.ts"
 import {
   type MachineConfig,
@@ -25,15 +27,13 @@ import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
-import { checkHostKey } from "../../machines/host-key.ts"
 import {
   installReverseTunnel,
   reverseTunnelArgv,
   tunnelServicePath,
   uninstallReverseTunnel,
 } from "../../machines/reverse-tunnel.ts"
-import { type SetupRuntime, establishMachine } from "../../machines/setup.ts"
-import { INBOUND_CLASSES, deniedClasses, setInbound } from "../api/inbound.ts"
+import { COMMAND_CLASSES, INBOUND_CLASSES, deniedClasses, setInbound } from "../api/inbound.ts"
 import { defaultFixRuntime } from "../doctor/doctor-fix.ts"
 import { machineMcp } from "./machine-mcp.ts"
 import { machinePrimary } from "./machine-primary.ts"
@@ -161,7 +161,7 @@ async function add(argv: readonly string[]): Promise<void> {
   if (requested && !isValidMachineAlias(requested)) {
     usageError(`--alias must be letters/digits/._- and cannot be "local" (got "${requested}")`)
   }
-  const probeAlias = requested ?? sanitizeAlias(parsed.host)
+  const probeAlias = requested ?? sanitizeAlias(target.replace(/[^A-Za-z0-9_-]+/g, "-"))
   const config: MachineConfig = {
     host: parsed.host,
     ...(parsed.user ? { user: parsed.user } : {}),
@@ -447,6 +447,11 @@ function inbound(argv: readonly string[]): void {
     process.stdout.write(
       `${CLI_NAME} machine: other machines ${action === "allow" ? "may now" : "may no longer"} run "${cls}" verbs here. Denied: ${denied.length ? denied.join(", ") : "nothing"}\n`,
     )
+    const open = COMMAND_CLASSES.filter((c) => !denied.includes(c))
+    if (action === "deny" && cls === "terminals" && open.length > 0)
+      process.stdout.write(
+        `Other machines can still have an agent or a routine run commands here. To stop that, also deny: ${open.join(", ")}\n`,
+      )
     return
   }
   if (action !== undefined) usageError("inbound takes allow|deny <class>, or nothing to show the policy")

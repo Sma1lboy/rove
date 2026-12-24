@@ -29,7 +29,6 @@ const {
   closeDesktopBrowserTab,
   closePanelColumn,
   focusDesktopBrowserTab,
-  isBrowserDismissed,
   launchPanel,
   openActiveBrowser,
   openBrowser,
@@ -38,6 +37,7 @@ const {
   parkedBrowserOf,
   setActiveBrowserContext,
 } = await import("../src/panels/panel-state.ts")
+const { isBrowserDismissed } = await import("../src/panels/panel-marks.ts")
 const { panelOpen } = await import("../src/panels/panel-layout.ts")
 const { browserUrl } = await import("../src/browser/browser-tabs.ts")
 
@@ -84,6 +84,22 @@ test("the phone opens a session tab on the terminal until a view is picked there
   expect(narrowView.get()).toBe("terminal")
   openNarrowView("D", "tab-1")
   expect(narrowView.get()).toBe("chat")
+})
+
+test("a view picked before the session's tab is known stays when the tab arrives", async () => {
+  const { followNarrowView, narrowTo, narrowView, openNarrowView } = await import("../src/panels/panel-layout.ts")
+  const early = { taskId: "F", tabId: null }
+  const arrived = { taskId: "F", tabId: "tab-1" }
+  openNarrowView("F", null)
+  narrowTo("F", "files")
+  followNarrowView(early, arrived)
+  expect(narrowView.get()).toBe("files")
+  narrowTo("F", "browser")
+
+  followNarrowView(arrived, { taskId: "G", tabId: null })
+  expect(narrowView.get()).toBe("terminal")
+  followNarrowView({ taskId: "G", tabId: null }, arrived)
+  expect(narrowView.get()).toBe("browser")
 })
 
 test("toggling Browser off via launcher preserves open tabs and restores them on reopen", () => {

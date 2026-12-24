@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
-import { isProcessAlive as alive } from "@sma1lboy/rove-daemon/daemon/paths"
+import { isProcessAlive as alive } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import type { SpaceRelay } from "@sma1lboy/rove-mod-sdk/contract"
 import {
   PAIRED_PREFIX as PHONE_PREFIX,
   listDevices,
@@ -14,8 +16,15 @@ import {
 } from "../auth/auth.ts"
 import type { CredentialSockets } from "../auth/credential-sockets.ts"
 import { loginDeviceName } from "../auth/web-login.ts"
-import { BridgeError, roveAppOf } from "./protocol.ts"
+import { BridgeError, pushEvent, roveAppOf } from "./protocol.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
+
+export interface RelayRef {
+  current: { code: string; server: string } | null
+}
+
+export const relayPlace = (relay: RelayRef["current"]): SpaceRelay | undefined =>
+  relay ? { origin: relay.server, id: createHash("sha256").update(relay.code).digest("hex").slice(0, 12) } : undefined
 
 export function startRelay(
   deps: BridgeDeps,
@@ -163,9 +172,11 @@ export function pairedPhones(
   sockets: CredentialSockets,
   onRevoked?: (device: string) => void,
 ): NonNullable<BridgeDeps["phones"]> {
+  const changed = () => sockets.broadcast(pushEvent("phones", {}))
   return {
     seen: (credential, userAgent) => {
       noteDeviceSeen(devicesPath, credential, userAgent)
+      if (credential.startsWith(PHONE_PREFIX)) queueMicrotask(changed)
       const deviceId = roveAppOf(userAgent)?.deviceId
       const self = listDevices(devicesPath).find((d) => d.name === credential)
       if (!deviceId || !self || !credential.startsWith(PHONE_PREFIX)) return
@@ -195,6 +206,7 @@ export function pairedPhones(
       if (!device.startsWith(PHONE_PREFIX) || !revokeDevice(devicesPath, device)) return false
       sockets.closeCredential(device, "unpaired")
       onRevoked?.(device)
+      changed()
       return true
     },
   }

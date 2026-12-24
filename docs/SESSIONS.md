@@ -57,7 +57,8 @@ flowchart TB
 
 `rove pty-host handoff` starts a new PTY host from the currently installed Rove and moves every running session to it. Engines keep running with the same pid, scrollback and terminal size; open clients see the old host's socket close and reattach to the new one. The TUI and the web client retry for up to three seconds and replay only the output they missed; a session is shown as exited only if the new host does not have the same child or cannot be reached in that window. On macOS and Linux the old host passes each terminal's master side to the new host when starting it, then sends the session state (screen ring, modes, title) over a private pipe, so no terminal output is written to disk.
 
-- **Fails safe before the switch:** until the new host reports it is ready to take over, the old host keeps serving. If the new host fails to start, crashes, or times out (20 s), the old host kills it and carries on; nothing is lost.
+- **Fails safe:** the old host keeps every terminal until the new host reports it is ready. If the new host fails to start, crashes, or does not answer (20 s), the old host ends it and carries on with the same sessions; output printed meanwhile is shown, and what you typed is delivered. A session that ends just as the handoff starts does not stop the others from moving.
+- **All or none:** the new host checks that it received a separate terminal for every session before it takes over. A host from 0.9.345 or earlier that was itself started by a handoff can fail this check; its sessions then stay where they are, and only `rove reset` replaces it.
 - **After the switch:** the new host owns the sessions. It is not the parent of the moved processes, so it detects their exit by end-of-file on the terminal or the pid disappearing, and reports the exit code as unknown.
 - **Not supported:** Windows, and PTY hosts that cannot expose a raw terminal fd. The command answers `HANDOFF_UNSUPPORTED` and nothing changes; restarting the host there still ends live sessions and falls back to frozen screens. New sessions are refused with `HANDOFF_IN_PROGRESS` during the few hundred milliseconds a handoff takes.
 
@@ -68,7 +69,7 @@ While running, the PTY host freezes session screens to disk (up to 64 MB restore
 - **Process survival across reboot:** screens and transcripts restore, and commands relaunch on attach, but in-flight process memory is lost.
 - **Direct remote TUI attach:** sockets are local only; run the TUI over SSH or use [Machines](MACHINES.md) / [Web client](WEB.md).
 - **Missed-event replay:** reattaching resyncs from current state rather than replaying missed events.
-- **Unsent drafts:** typed drafts live only in the local client.
+- **Unsent drafts:** text you typed in a form stays when you press `esc`, click outside, switch sessions or a send fails, and goes once it is sent or you empty it. Each client keeps its own: a browser tab until you close it, the TUI in `~/.config/rove/drafts.json` on the machine it runs on.
 
 ## In this section
 

@@ -1,5 +1,5 @@
-import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-inbox"
-import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/relay-inbox"
+import { INBOX_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/inbox/handlers-inbox.ts"
+import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/stores/inbox/relay-inbox.ts"
 import { fakeDeps, link, tempStore } from "./automation-runner-fixtures.ts"
 
 const handler = (name: string) => INBOX_HANDLERS.find((h) => h.name === name)!

@@ -1,27 +1,30 @@
 import type { ScreenBlock } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import type { ReactNode } from "react"
-import { useEffect, useMemo } from "react"
+import { useCallback, useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
-import { t } from "../i18n/index.ts"
+import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
-import { useSelector } from "../store.ts"
+import { useSelector, useStore } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
-import { ChatRow } from "../ui/transcript-row.tsx"
-import * as s from "../ui/transcript.ts"
+import { ChatRow } from "../ui/chat/transcript-row.tsx"
+import * as s from "../ui/chat/transcript.ts"
 import { TypedMarkdown } from "./decode-text.tsx"
 import { FailedTurn } from "./failed-turn.tsx"
-import { doing, liveQuiet, unsettled, useHeadlessLive } from "./headless-live.ts"
+import { doing, liveKey, turnProgress, unsettled, unwritten, useHeadlessLive } from "./headless-live.ts"
+import { labelTool, stepBrief } from "./live/step-brief.ts"
+import { TurnStatus } from "./live/turn-status.tsx"
+import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
 import { Outbox } from "./outbox.tsx"
-import { LiveStatus, ScreenBlocks } from "./screen-chat-view.tsx"
+import { ScreenBlocks } from "./screen-chat-view.tsx"
 import { liveTail, noteDetails, screenIsLive, useEngineTab, useScreenChat } from "./screen-chat.ts"
-import type { Entry, Transcript } from "./transcript-data.ts"
+import type { Entry, ToolLine, Transcript } from "./transcript-data.ts"
 import { ToolRow, type TranscriptShow } from "./transcript-parts.tsx"
 
 const NOTE_SHOW: TranscriptShow = { output: true, edits: true }
 const NO_BLOCKS: readonly ScreenBlock[] = []
+const NO_TAILS: ReadonlyMap<number, number> = new Map()
 
 function buildNoteDetails(
   tail: ReturnType<typeof liveTail> | null,
@@ -63,23 +66,23 @@ function buildHeadlessResult(o: {
   entries: readonly Entry[]
   details: Map<number, ReactNode>
   compacting: boolean
-  doingNow: string
-  onTool: boolean
+  status: ReactNode
+  running: ToolLine | undefined
   savedError: string | undefined
   refresh?: () => Promise<void>
+  tails: ReadonlyMap<number, number>
 }) {
-  const { model, task, engineTab, headless, entries, details, compacting, doingNow, savedError } = o
+  const { model, task, engineTab, headless, entries, details, compacting, savedError } = o
   const toolId = headless.toolId
   const running =
-    toolId && headless.tool && !entries.slice(-12).some((entry) => entry.tools.some((tool) => tool.callId === toolId))
-      ? {
-          callId: toolId,
-          name: headless.tool.split(" ")[0] ?? "",
-          summary: headless.tool.split(" ").slice(1).join(" "),
-        }
+    toolId &&
+    headless.tool &&
+    !o.running &&
+    !entries.slice(-12).some((entry) => entry.tools.some((tool) => tool.callId === toolId))
+      ? labelTool(headless.tool, toolId)
       : null
   const settledText = unsettled(headless, entries)
-  const liveText = liveQuiet(headless.text, headless.working) ? "" : headless.text
+  const liveText = unwritten(headless, entries, turnProgress.get()[liveKey(task.id, engineTab)]?.progress?.startedAt)
   const texts = [
     ...(settledText !== "" ? [{ key: "unsettled", text: settledText }] : []),
     ...(liveText !== "" ? [{ key: "live", text: liveText }] : []),
@@ -117,6 +120,7 @@ function buildHeadlessResult(o: {
             tool={running}
             failed={false}
             running
+            plain
             output={headless.output}
             show={NOTE_SHOW}
           />
@@ -127,6 +131,7 @@ function buildHeadlessResult(o: {
             task={task}
             tabId={engineTab}
             error={headless.error}
+            failure={headless.failure}
             shown={headless.error === savedError}
             entries={entries}
           />
@@ -156,8 +161,9 @@ function buildHeadlessResult(o: {
         />
       </>
     ),
-    status: (headless.working || compacting) && !headless.ask && <LiveStatus text={doingNow} />,
-    onTool: o.onTool,
+    status: (headless.working || compacting) && !headless.ask && o.status,
+    onTool: !compacting && !!(o.running ?? headless.tool),
+    tails: o.tails,
   }
 }
 
@@ -177,8 +183,10 @@ export function useLiveChat(o: {
   status: ReactNode
   onTool: boolean
   screen: object | null
+  tails: ReadonlyMap<number, number>
 } {
   const { model, task, entries, transcript } = o
+  const locale = useLocale()
   const kind = task.rowStatus?.kind
   const shown = useEngineTab(model, task.id)
   const engineTab = o.tab ?? shown
@@ -196,47 +204,64 @@ export function useLiveChat(o: {
     [screen, live, entries, task.engine?.protocol],
   )
   const details = useMemo(() => buildNoteDetails(tail, transcript), [tail, transcript])
-  const last = entries
-    .slice(-3)
-    .flatMap((entry) => entry.tools)
-    .at(-1)
-  const open =
-    last &&
-    transcript &&
-    !transcript.outputs.has(last.callId) &&
-    !transcript.ended.has(last.callId) &&
-    !transcript.failed.has(last.callId)
-  const labelsKey = useSelector(model.tasks, (rows) =>
-    open ? (rows?.tasks.map((row) => `${row.id}:${row.label}`).join("|") ?? "") : "",
-  )
-  const brief = useMemo(
-    () =>
-      open && labelsKey !== undefined
-        ? roveApiBrief(last.input, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label)
-        : null,
-    [open, last, model, labelsKey],
-  )
-  const own = open ? ownFileBrief(last, true) : null
   const compacting = headless?.compacting === true
-  const step = compacting
-    ? t("transcript.compacting")
-    : open
-      ? (brief?.summary ?? own?.summary ?? `${last.name} ${last.summary}`)
-      : headless?.text
-        ? t("bots.writing")
-        : null
-  const doingNow = compacting
-    ? t("transcript.compacting")
-    : (brief?.summary ?? own?.summary ?? (headless?.tool || t("bots.thinking")))
-  const busy = (headless?.working === true || compacting) && !headless?.ask
+  const busy = headless ? (headless.working || compacting) && !headless.ask : screen?.working === true
+  const turn = useMemo(() => (busy ? runningTurn(entries) : null), [busy, entries])
+  const open = turn ? runningTool(turn, transcript) : undefined
+  const last = turn?.tools.filter((tool) => tool !== open).at(-1)
+  const labelsKey = useSelector(model.tasks, (rows) =>
+    turn?.tools.length
+      ? (rows?.tasks
+          .map((row) => `${row.id}:${row.label}`)
+          .sort()
+          .join("|") ?? "")
+      : "",
+  )
+  // biome-ignore lint/correctness/useExhaustiveDependencies: session names and the language are the cues
+  const lineOf = useCallback(
+    (tool: ToolLine | undefined, running: boolean) =>
+      tool && stepBrief(tool, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label, running),
+    [model, labelsKey, locale],
+  )
+  const onScreen = tail?.blocks.at(-1)
+  const drawn = onScreen?.kind === "tool" && onScreen.state === "running" ? onScreen : undefined
+  const runningStep = useMemo(
+    () =>
+      lineOf(open, true) ??
+      (headless?.tool
+        ? lineOf(labelTool(headless.tool), true)
+        : drawn && lineOf(labelTool(`${drawn.name} ${drawn.arg}`), true)),
+    [lineOf, open, headless?.tool, drawn],
+  )
+  const runningLine = runningStep?.line
+  const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
+  const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
+  const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
+  const step = compacting ? t("transcript.compacting") : (runningLine ?? (writing ? t("bots.writing") : null))
+  const status = busy && (
+    <TurnStatus
+      key={liveKey(task.id, engineTab ?? "")}
+      live={liveKey(task.id, engineTab ?? "")}
+      since={compacting ? undefined : turn?.since}
+      compacting={compacting}
+      running={runningLine}
+      last={lastStep?.line}
+      file={(runningStep ?? lastStep)?.file}
+      writing={writing}
+      plan={plan ? planText(plan) : undefined}
+      sign={screen ? screenSign(screen, turn?.tools.length ?? 0) : undefined}
+    />
+  )
+  const said = headless !== null && busy
   useEffect(() => {
-    if (busy ? step === null : !(task.id in doing.get())) return
+    if (said ? step === null : !(task.id in doing.get())) return
     const { [task.id]: _old, ...rest } = doing.get()
-    doing.set(busy && step ? { ...rest, [task.id]: step } : rest)
-  }, [busy, step, task.id])
+    doing.set(said && step ? { ...rest, [task.id]: step } : rest)
+  }, [said, step, task.id])
   const lastEntry = entries.at(-1)
   const savedError = lastEntry?.role === "system" ? lastEntry.text : undefined
   const sendTab = engineTab ?? (isBot(task) ? botTab([]) : null)
+  const dead = useStore(model.tabs)[task.id]?.find((row) => row.id === sendTab)?.engineAlive === false
   if (headless && engineTab) {
     return buildHeadlessResult({
       model,
@@ -246,10 +271,11 @@ export function useLiveChat(o: {
       entries,
       details,
       compacting,
-      doingNow,
-      onTool: !compacting && !!(brief ?? own ?? headless.tool),
+      status,
+      running: open,
       savedError,
       refresh: o.refresh,
+      tails: turn?.tails ?? NO_TAILS,
     })
   }
   return {
@@ -264,7 +290,9 @@ export function useLiveChat(o: {
             {screen.error}
           </ChatRow>
         )}
-        {sendTab && <Outbox model={model} taskId={task.id} tabId={sendTab} entries={entries} />}
+        {sendTab && (
+          <Outbox model={model} taskId={task.id} tabId={sendTab} entries={entries} dead={dead} refresh={o.refresh} />
+        )}
         {tail && (
           <ScreenBlocks
             blocks={tail.blocks}
@@ -281,7 +309,8 @@ export function useLiveChat(o: {
         )}
       </>
     ),
-    status: screen && live && screen.working && <LiveStatus text={screen.status?.text ?? ""} />,
-    onTool: false,
+    status,
+    onTool: runningLine !== undefined,
+    tails: tail?.from == null ? (turn?.tails ?? NO_TAILS) : NO_TAILS,
   }
 }

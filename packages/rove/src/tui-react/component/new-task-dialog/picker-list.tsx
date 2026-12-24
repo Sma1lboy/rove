@@ -14,7 +14,7 @@ export type PickerRow = {
   readonly dim?: string
 }
 
-function PickerItem(props: { focused: boolean; children: ReactNode }) {
+export function PickerItem(props: { focused: boolean; children: ReactNode }) {
   const focus = useDialogFocus<BoxRenderable>(props.focused)
   return (
     <box {...focus} flexShrink={0}>

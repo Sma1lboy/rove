@@ -1,20 +1,22 @@
+import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
 import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { botById } from "../bots/bots.ts"
 import { fileHome } from "../browser/file-home.ts"
+import { placeOf } from "../browser/file-jump.ts"
+import { openLinkedFile } from "../docs/doc-links.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { openFile } from "../panels/panel-state.ts"
 import { prEntries, prRepo } from "../review/pr-chip.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { openClaimDialog } from "../shell/open-actions.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { writeClipboard } from "../ui/copy-button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { PR_LIST_GLYPH } from "../ui/rail.ts"
-import { SessionPill } from "../ui/session-pill.tsx"
+import { SessionPill } from "../ui/chat/session-pill.tsx"
+import { writeClipboard } from "../ui/controls/copy-button.tsx"
+import { PR_LIST_GLYPH } from "../ui/rail/rail.ts"
 
 export interface MentionScope {
   readonly rows: TasksPayload | null
@@ -96,10 +98,12 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
   },
   file: {
     render: (id, { rows, model, taskId }) => {
-      const path = id.startsWith("/") ? id : `/${id}`
+      const { text, line, column } = parseFileQuery(id)
+      const path = text.startsWith("/") ? text : `/${text}`
       const home = fileHome(path, rows?.tasks ?? [], taskId)
       const label = path.split("/").pop() || path
-      if (!home) {
+      const at = taskId ?? home?.task.id
+      if (!at) {
         return (
           <Badge
             kind="file"
@@ -115,9 +119,8 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           kind="file"
           title={path}
           onClick={() => {
-            const at = taskId ?? home.task.id
             followLinkTo(model, at)
-            openFile(at, at === home.task.id ? home.rel : path)
+            openLinkedFile(model, at, path, placeOf(line, column))
           }}
           lead={<Mark is="file" />}
           label={label}

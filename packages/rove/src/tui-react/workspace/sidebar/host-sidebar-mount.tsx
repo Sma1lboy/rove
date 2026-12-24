@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import type { TaskSortMode } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { MUTED_TASKS_KEY, mutedTaskIds, toggleMutedTask } from "@sma1lboy/rove-core/lib/notify-state.ts"
-import { RAIL_FOLD_STYLE_KEY } from "@sma1lboy/rove-core/state/sidebar-collapsed.ts"
+import { MUTED_TASKS_KEY, mutedTaskIds, toggleMutedTask } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
+import { RAIL_FOLD_STYLE_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-collapsed.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { MutableRefObject } from "react"
@@ -106,7 +106,6 @@ export function HostSidebarMount(props: HostSidebarMountProps) {
       onPinRequest={(id) => void actions.togglePin(id)}
       isNotificationsMuted={(id) => mutedTaskIds(kv.get(MUTED_TASKS_KEY)).has(id)}
       onToggleMuteRequest={(id) => void kv.update(MUTED_TASKS_KEY, (current) => toggleMutedTask(current, id))}
-      onSetStatusRequest={(id) => void actions.setStatus(id)}
       onMoveToProjectRequest={(id) => void actions.moveToProject(id)}
       onCopyRequest={(id, field, tabId) => actions.copyTaskField(id, field, tabId)}
       onOpenEditorRequest={props.openTaskWorktree}

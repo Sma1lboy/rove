@@ -2,9 +2,10 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
+import { defaultCloneDeps } from "@sma1lboy/rove-core/orchestrator/worktree/clone-ignored.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { parseDuKb, parseIgnoredPaths } from "@sma1lboy/rove-core/orchestrator/worktree/salvage-ignored.ts"
-import { afterEach, beforeEach, expect, test } from "vitest"
+import { afterEach, beforeEach, expect, test, vi } from "vitest"
 
 let tmpRoot: string
 let repo: string
@@ -137,5 +138,63 @@ test("an ignored file named like a flag does not disarm the ignored-work gate", 
   expect(ignored).toContain("-weird.log")
 
   await expect(new GitWorktreeManager().remove(wt)).rejects.toThrow(/gitignored work/)
+  expect(fs.existsSync(path.join(wt, "HANDOFF.md"))).toBe(true)
+})
+
+const BIG = "x".repeat(70 * 1024 * 1024)
+const PLATFORMS = ["darwin", "linux"] as const
+
+test.each<[string, Record<string, string>, { darwin: number; linux: number }]>([
+  ["nothing ignored", {}, { darwin: 0, linux: 0 }],
+  [
+    "only installed dependencies",
+    { "node_modules/a/i.js": BIG, "pkg/node_modules/b/i.js": BIG },
+    { darwin: 0, linux: 0 },
+  ],
+  [
+    "small dependencies, which only macOS counts as regenerable",
+    { "node_modules/a/i.js": BIG, "pkg/node_modules/b/i.js": "x" },
+    { darwin: 0, linux: 1 },
+  ],
+  ["notes beside dependencies", { "node_modules/a/i.js": BIG, "HANDOFF.md": "notes" }, { darwin: 1, linux: 1 }],
+  ["an ignored folder", { ".scratch/plan.md": "x" }, { darwin: 1, linux: 1 }],
+  ["a loose log in a folder with nothing tracked", { "out/a.log": "x" }, { darwin: 1, linux: 1 }],
+  ["dependencies in a folder with nothing tracked", { "loose/node_modules/a/i.js": BIG }, { darwin: 1, linux: 1 }],
+  ["a name git quotes", { "node_modules/a/i.js": BIG, "笔 记.log": "x" }, { darwin: 1, linux: 1 }],
+])("the single status reaches the same verdict as the two it replaced: %s", async (_name, files, fullScans) => {
+  fs.mkdirSync(path.join(repo, "pkg"))
+  fs.writeFileSync(path.join(repo, "pkg", "index.ts"), "x")
+  git(repo, "add", "-A")
+  git(repo, "commit", "-qm", "pkg")
+  const wt = path.join(tmpRoot, "wt")
+  git(repo, "worktree", "add", "-q", wt, "-b", "wt")
+  for (const [file, body] of Object.entries(files)) {
+    fs.mkdirSync(path.dirname(path.join(wt, file)), { recursive: true })
+    fs.writeFileSync(path.join(wt, file), body)
+  }
+  const managers = PLATFORMS.map((platform) => ({
+    platform,
+    manager: new GitWorktreeManager(undefined, (exec) => ({ ...defaultCloneDeps(exec), platform })),
+  }))
+  for (const { platform, manager } of managers) {
+    const full = vi.spyOn(manager, "ignoredWork")
+    const found = await manager.pendingWork(wt)
+    expect(full, platform).toHaveBeenCalledTimes(fullScans[platform])
+    expect(found, platform).toEqual({ dirty: [], ignored: await manager.ignoredWork(wt) })
+  }
+
+  fs.writeFileSync(path.join(wt, "new file.ts"), "x")
+  for (const { manager } of managers) {
+    expect(await manager.pendingWork(wt)).toEqual({ dirty: await manager.dirtyPaths(wt), ignored: [] })
+  }
+})
+
+test("a check that breaks after the first status refuses instead of clearing the worktree", async () => {
+  const wt = path.join(tmpRoot, "wt")
+  git(repo, "worktree", "add", "-q", wt, "-b", "wt")
+  fs.writeFileSync(path.join(wt, "HANDOFF.md"), "notes")
+  const manager = new GitWorktreeManager()
+  vi.spyOn(manager, "ignoredWork").mockRejectedValue(new Error("boom"))
+  await expect(manager.remove(wt)).rejects.toThrow()
   expect(fs.existsSync(path.join(wt, "HANDOFF.md"))).toBe(true)
 })

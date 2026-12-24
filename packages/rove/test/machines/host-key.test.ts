@@ -1,5 +1,5 @@
+import { parseSshG } from "@sma1lboy/rove-core/machines/add/host-key.ts"
 import { describe, expect, it } from "vitest"
-import { parseSshG } from "../../src/machines/host-key.ts"
 
 const G = (lines: Record<string, string>): string =>
   Object.entries(lines)

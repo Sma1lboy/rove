@@ -1,20 +1,22 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Mark, type MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
-import { compactAge } from "../inbox/inbox.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
+import { ago } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { duration } from "../review/checks-data.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW } from "../ui/checks.ts"
-import { Chevron } from "../ui/chevron.tsx"
-import { Mark, type MarkName } from "../ui/glyph.tsx"
-import { Fold } from "../ui/motion.tsx"
-import { Pending, staleClass } from "../ui/stale.tsx"
-import { TONE, type Tone } from "../ui/tone.ts"
+import { Pending } from "../ui/controls/stale.tsx"
+import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW } from "../ui/review/checks.ts"
+import { TONE, type Tone } from "../ui/status/tone.ts"
 
 type Status = "running" | "completed" | "failed" | "stopped" | "ended"
 
@@ -96,7 +98,7 @@ function timing(row: BackgroundRow, now: number): string {
         ? t("files.background.ended")
         : t("files.background.exit", { code: row.exitCode })
       : t(`files.background.${row.status}`)
-  return row.endedAt ? `${state} · ${t("files.checks.finishedAgo", { age: compactAge(now - row.endedAt) })}` : state
+  return row.endedAt ? `${state} · ${ago(row.endedAt, now)}` : state
 }
 
 export function BackgroundSection({ model, task }: { model: AppModel; task: TaskRow }) {
@@ -146,7 +148,7 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
               </span>
               <Button
                 variant="row"
-                className={`${CK_NAME} flex items-baseline gap-1.5 text-left text-ink`}
+                className={`${CK_NAME} flex items-baseline gap-1.5 text-left text-ink touch:min-h-11 touch:items-center`}
                 title={row.command}
                 aria-expanded={shown}
                 onClick={() => toggle(row.id)}
@@ -157,12 +159,13 @@ export function BackgroundSection({ model, task }: { model: AppModel; task: Task
               <span className={CK_AGE}>{timing(row, now)}</span>
               {row.status === "running" && (
                 <Button
-                  hit="tight"
-                  className="flex-none whitespace-nowrap"
+                  variant="icon"
+                  aria-label={t("files.background.stop")}
+                  title={t("files.background.stop")}
                   disabled={stopping.has(row.id)}
                   onClick={() => stop(row.id)}
                 >
-                  {t("files.background.stop")}
+                  <Icon name="stop" />
                 </Button>
               )}
             </div>

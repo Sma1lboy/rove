@@ -1,9 +1,9 @@
 import { existsSync, readFileSync, rmSync, statSync, unlinkSync } from "node:fs"
 import { basename, join, resolve } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { hasHelpFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
@@ -328,29 +328,31 @@ function removeTheme(args: string[]): void {
   process.stdout.write(`removed theme "${name}" (${dest})\n`)
 }
 
+export function themeUsage(): string {
+  return [
+    `Usage: ${CLI_NAME} theme <command> [args]`,
+    "",
+    "Commands:",
+    "  list                          List bundled and user-installed themes",
+    "  add <source> [--name <name>]  Install a theme from a URL or local path: a theme JSON, a terminal",
+    "                                color scheme (Ghostty, Kitty, Alacritty, WezTerm, Xresources), a theme",
+    "                                package directory (theme.json + components/), or a package bundle",
+    "                                (one JSON file, such as https://rove.run/themes/<name>.package.json)",
+    "                                Pass --force to overwrite, --use to activate immediately",
+    `  import [terminal]             Auto-detect and import from a local terminal (${TERMINAL_IDS.join("|")})`,
+    "                                Switches Rove to the imported theme unless --no-use is passed",
+    "                                Pass --list to inspect detected configs, --name <name>, --force",
+    "  use <name>                    Switch to a bundled or installed theme; open Rove windows follow",
+    "  remove <name>                 Remove a user-installed theme",
+    "",
+    `User themes live under: ${userThemesDir()}`,
+    "Schema: https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
+    "",
+  ].join("\n")
+}
+
 function printUsage(out: NodeJS.WriteStream = process.stderr): void {
-  out.write(
-    [
-      `Usage: ${CLI_NAME} theme <command> [args]`,
-      "",
-      "Commands:",
-      "  list                          List bundled and user-installed themes",
-      "  add <source> [--name <name>]  Install a theme from a URL or local path: a theme JSON, a terminal",
-      "                                color scheme (Ghostty, Kitty, Alacritty, WezTerm, Xresources), a theme",
-      "                                package directory (theme.json + components/), or a package bundle",
-      "                                (one JSON file, such as https://rove.run/themes/<name>.package.json)",
-      "                                Pass --force to overwrite, --use to activate immediately",
-      `  import [terminal]             Auto-detect and import from a local terminal (${TERMINAL_IDS.join("|")})`,
-      "                                Switches Rove to the imported theme unless --no-use is passed",
-      "                                Pass --list to inspect detected configs, --name <name>, --force",
-      "  use <name>                    Switch to a bundled or installed theme; open Rove windows follow",
-      "  remove <name>                 Remove a user-installed theme",
-      "",
-      `User themes live under: ${userThemesDir()}`,
-      "Schema: https://raw.githubusercontent.com/sma1lboy/rove/main/packages/rove/src/tui/context/theme/theme.schema.json",
-      "",
-    ].join("\n"),
-  )
+  out.write(themeUsage())
 }
 
 export async function runThemeSubcommand(args: string[]): Promise<void> {

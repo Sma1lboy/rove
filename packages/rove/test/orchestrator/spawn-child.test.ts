@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { errorBody, toApiError } from "@sma1lboy/rove-api/cli/api/invoke.ts"
+import { errorBody, toApiError } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
 import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
@@ -219,6 +219,22 @@ describe("shared children", () => {
     expect(task.sharesWorkspaceOf).toBe(parent.id)
     expect(task.worktreePath).toBe(repo)
     expect(task.parentTaskId).toBe(parent.id)
+  })
+
+  test("a child of a session whose files are on another computer says so too", async () => {
+    const workspace = { backend: "remote" as const, machine: "far", path: "/home/bob/wt" }
+    const parent = await store.create({
+      repo,
+      title: "far",
+      branch: "",
+      worktreePath: repo,
+      status: "backlog",
+      kind: "dir",
+      vendor: "claude",
+      workspace: workspace as never,
+    })
+    const { task } = await orch.spawnChildTask({ parentTaskId: parent.id, worktree: false })
+    expect(task.workspace).toEqual(parent.workspace)
   })
 
   test("a child of an Ungrouped session stays in Ungrouped, under its parent", async () => {

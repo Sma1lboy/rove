@@ -1,19 +1,26 @@
 import { botSessionArchived, botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
 import type { CIFailingCheck, CIFailingChecksRead } from "@sma1lboy/rove-core/github/ci-prompt.ts"
-import type { LandPreflight } from "@sma1lboy/rove-core/orchestrator/land-preflight.ts"
 import type { LandResult } from "@sma1lboy/rove-core/orchestrator/land.ts"
 import type { SpawnChildInput, SpawnChildResult } from "@sma1lboy/rove-core/orchestrator/spawn-child.ts"
 import type { WorktreeResidue } from "@sma1lboy/rove-core/orchestrator/worktree/manager-remove.ts"
-import type { StoredFieldNote } from "@sma1lboy/rove-core/state/field-notes.ts"
+import type { StoredFieldNote } from "@sma1lboy/rove-core/state/issues/field-notes.ts"
 import type { Task, TaskId, TaskStatus, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { AdoptableWorktree, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { TaskDeleteOptions } from "@sma1lboy/rove-daemon/daemon/child-contracts"
-import type { Automation, AutomationRun, AutomationRunStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/issues-store"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/work-items"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
+import type { TaskDeleteOptions } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type {
+  Automation,
+  AutomationRun,
+  AutomationRunStatus,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SyncRepoResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+import type { LandPreflightResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { RepoIssues } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
+import type { WorkItem } from "@sma1lboy/rove-daemon/daemon/stores/work-items.ts"
+import { syncFailure } from "@sma1lboy/rove-daemon/daemon/worktree/sync-failure.ts"
 import { type RecentTaskEvent, deserializeTask } from "./remote-orchestrator-payloads.ts"
 
 type ReqName = Parameters<RoveDaemonClient["request"]>[0]
@@ -37,7 +44,6 @@ export async function createTaskOp(
     vendor?: VendorId
     modelEffort?: string
     model?: string
-    tier?: string
     profile?: string
     groupId?: string
     forkFrom?: string
@@ -121,16 +127,36 @@ export const setCommandOp = (
 export const setPinnedOp = (client: RoveDaemonClient, id: TaskId | string, pinned?: boolean): Promise<void> =>
   taskReq(client, "task.pin", id, { pinned })
 
-export const archiveTaskOp = (
+export interface ArchiveResult {
+  readonly changed?: readonly string[]
+  readonly promoted?: readonly string[]
+}
+
+export const archivePreflightOp = async (
+  client: RoveDaemonClient,
+  id: TaskId | string,
+): Promise<readonly ArchivePreflightRow[]> =>
+  (await client.request<{ tasks: ArchivePreflightRow[] }>("task.archivePreflight", { taskIds: [String(id)] })).tasks
+
+export const archiveTaskOp = async (
   client: RoveDaemonClient,
   id: TaskId | string,
   archived: boolean,
   force?: boolean,
   promote?: boolean,
-): Promise<void> =>
-  taskReq(client, "task.archive", id, { archived, force, promote }).then(() =>
-    botSessionArchived(client, String(id), archived),
-  )
+  back?: ArchiveResult,
+): Promise<ArchiveResult> => {
+  const res = await client.request<ArchiveResult>("task.archive", {
+    taskId: String(id),
+    archived,
+    force,
+    promote,
+    ...(back?.changed ? { only: back.changed } : {}),
+    ...(back?.promoted ? { adopt: back.promoted } : {}),
+  })
+  await botSessionArchived(client, String(id), archived)
+  return res ?? {}
+}
 
 export const moveTaskOp = (client: RoveDaemonClient, id: TaskId | string, delta: -1 | 1): Promise<void> =>
   taskReq(client, "task.move", id, { direction: delta < 0 ? "up" : "down" })
@@ -227,8 +253,9 @@ export const markAttentionReadOp = async (
     })
   ).updated
 
-export const landPreflightOp = async (client: RoveDaemonClient, id: TaskId | string): Promise<LandPreflight> =>
-  (await client.request<{ result: LandPreflight }>("task.landPreflight", { taskId: String(id) })).result
+export const landPreflightOp = async (client: RoveDaemonClient, id: TaskId | string): Promise<LandPreflightResult> =>
+  (await client.request<{ result: LandPreflightResult }>("task.landPreflight", { taskId: String(id), prs: true }))
+    .result
 
 export const landTaskOp = async (
   client: RoveDaemonClient,
@@ -275,10 +302,10 @@ export async function syncBaseOp(
   taskId: string,
 ): Promise<{ baseRef: string; alreadyCurrent: boolean }> {
   const res = await client.request<{
-    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly { ok: boolean; error?: string }[] }
+    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly SyncRepoResult[] }
   }>("task.syncBase", { taskId })
-  const failed = res.result.repos?.find((r) => !r.ok)
-  if (failed) throw new Error(failed.error ?? "sync failed")
+  const failed = syncFailure(res.result.repos)
+  if (failed) throw new Error(failed.message)
   return res.result
 }
 

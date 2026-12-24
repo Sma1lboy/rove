@@ -1,3 +1,4 @@
+import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { describe, expect, test } from "vitest"
 import { SYNC_CONFLICT, SYNC_DIRTY, parseConflictedPaths } from "../../src/orchestrator/sync-base"
 import { syncBaseAction } from "../../src/tui-react/workspace/actions/sync-base-action"
@@ -69,6 +70,14 @@ describe("syncBaseAction", () => {
     expect(await syncBaseAction(h.deps, "t1")).toBe(false)
     expect(h.attention).toEqual([])
     expect(h.errors).toEqual(['tasks.sync.failed {"error":"git merge origin/main failed"}'])
+  })
+
+  test("a computer that dropped before answering is not called a failed sync", async () => {
+    const h = deps(async () => {
+      throw new ApiError("may or may not have happened", "MACHINE_NO_ANSWER", { hint: "look there" })
+    })
+    expect(await syncBaseAction(h.deps, "t1")).toBe(false)
+    expect(h.errors).toEqual(["may or may not have happened — look there"])
   })
 })
 

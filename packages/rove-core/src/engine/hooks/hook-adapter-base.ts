@@ -1,4 +1,4 @@
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { HookEditOutcome } from "./json-hooks.ts"
 
@@ -27,17 +27,22 @@ export function sessionIdRefFromPayload(payload: Record<string, unknown>): Engin
   return sessionId ? { sessionId } : undefined
 }
 
+export const promptContext = (text: string): string =>
+  JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: text } })
+
 export interface EngineHookAdapter {
   readonly vendor: VendorId
   readonly setupCommand?: string
   supportsHooks(): boolean
   globalSettingsPath(): string
+  hookSourcePath?(): string
   activityDetailFromPayload(
     kind: EngineActivityKind,
     payload: Record<string, unknown>,
   ): EngineActivityDetail | undefined
   sessionFromPayload(payload: Record<string, unknown>): EngineSessionRef | undefined
-  isUnattendedSession?(env: NodeJS.ProcessEnv): boolean
+  isUnattendedSession?(env: NodeJS.ProcessEnv, payload?: Record<string, unknown>): boolean
+  turnContext?(text: string): string
   installActivityHooks(
     settingsFilePath: string,
     opts?: {

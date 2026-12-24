@@ -5,12 +5,16 @@ import {
   hasPrEventRoutine,
   startAutomationEventWatcher,
   webhookMatchesTriggers,
-} from "@sma1lboy/rove-daemon/daemon/automation-events"
-import { dueAutomations, sweepAutomations } from "@sma1lboy/rove-daemon/daemon/automation-runner"
-import { readWebhookEvent } from "@sma1lboy/rove-daemon/daemon/automation-webhook"
-import { type Automation, type DaemonTask, automationTriggerMode } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { AUTOMATION_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-automations"
+} from "@sma1lboy/rove-daemon/daemon/automations/automation-events.ts"
+import { dueAutomations, sweepAutomations } from "@sma1lboy/rove-daemon/daemon/automations/automation-runner.ts"
+import { readWebhookEvent } from "@sma1lboy/rove-daemon/daemon/automations/automation-webhook.ts"
+import {
+  type Automation,
+  type DaemonTask,
+  automationTriggerMode,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { AUTOMATION_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/work/handlers-automations.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { describe, expect, it } from "vitest"
 import { NOW, REPO, fakeDeps, tempStore } from "./automation-runner-fixtures.ts"
 
@@ -236,6 +240,7 @@ describe("webhook filtering and local event hooks", () => {
       runtime: deps.runtime,
       selfLink: deps.link,
       inbox: deps.inbox,
+      daemon: {},
     } as never
 
     const listEvents = (await listHandler.handle({ mode: "event" }, ctx)) as { automations: Automation[] }

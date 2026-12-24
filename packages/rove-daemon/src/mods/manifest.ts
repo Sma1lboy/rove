@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from "node:fs"
 import { basename, join } from "node:path"
-import { MOD_EVENT_NAMES, type ModEventName } from "@sma1lboy/rove-mod-sdk/contract"
+import { MOD_EVENT_NAMES, type ModEventName, type SpaceDeclaration } from "@sma1lboy/rove-mod-sdk/contract"
 import { parse as parseToml } from "smol-toml"
 import {
   MOD_PLATFORMS,
@@ -23,6 +23,7 @@ import {
   parseModProcess,
   parseModSettings,
 } from "./manifest-sections.ts"
+import { parseModSpaces } from "./manifest-spaces.ts"
 import { type ModWidget, parseModWidgets } from "./manifest-widgets.ts"
 
 export { MOD_PLATFORMS, type ModPlatform }
@@ -109,6 +110,7 @@ export interface ModManifest {
   readonly fileHandlers: readonly ModFileHandler[]
   readonly engines: readonly ModEngine[]
   readonly widgets: readonly ModWidget[]
+  readonly spaces: readonly SpaceDeclaration[]
   readonly process?: ModCommandSpec
 }
 
@@ -244,6 +246,7 @@ function parseCanonicalModManifest(text: string): ParsedModManifest {
   const engines = parseModEngines(raw.engines, LOCAL_ID_RE, RESERVED_ENGINE_IDS)
   const proc = parseModProcess(raw.process, warnings)
   const widgets = parseModWidgets(raw.widgets, LOCAL_ID_RE)
+  const spaces = parseModSpaces(raw.spaces)
 
   return {
     manifest: {
@@ -265,6 +268,7 @@ function parseCanonicalModManifest(text: string): ParsedModManifest {
       fileHandlers,
       engines,
       widgets,
+      spaces,
       ...(proc ? { process: proc } : {}),
     },
     warnings,

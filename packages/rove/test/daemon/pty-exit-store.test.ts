@@ -9,7 +9,7 @@ import {
   readPtyExitRecords,
   recordEngineExit,
   recordPtyExit,
-} from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let dir: string
@@ -161,6 +161,11 @@ describe("pty exit store", () => {
     mkdirSync(walled)
     expect(() => recordPtyExit(endInfo(), walled)).toThrow(/unreadable/)
     expect(statSync(walled).isDirectory()).toBe(true)
+  })
+
+  it("records an input line the terminal wrapped whole", () => {
+    recordPtyExit(endInfo({ cols: 21, tail: "$ run-the-long-comman \rd --flag\r\nfailed\r\n" }), path)
+    expect(readPtyExitRecords(path)["t1::tab-1"]?.tail).toEqual(["$ run-the-long-command --flag", "failed"])
   })
 
   it("plainTail honors CR overwrites, drops trailing blanks, and bounds the tail", () => {

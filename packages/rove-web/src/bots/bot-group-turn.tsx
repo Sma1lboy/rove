@@ -6,6 +6,11 @@ import {
   type GroupTurn,
   memberLabel,
 } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
 import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -15,14 +20,10 @@ import type { AppModel } from "../model.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
+import { TaskTitlesFrom } from "../transcript/transcript-parts.tsx"
 import { type MenuItem, menu, toast } from "../ui.ts"
-import { memberTone } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { CopyButton, writeClipboard } from "../ui/copy-button.tsx"
-import { Dots } from "../ui/dots.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { EASE_COLORS } from "../ui/motion.tsx"
+import { memberTone } from "../ui/chat/bot.ts"
+import { CopyButton, writeClipboard } from "../ui/controls/copy-button.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
 import { type GroupMsg, judgeFailures } from "./bot-group-messages.ts"
 import { OfferCard } from "./bot-group-offer.tsx"
@@ -104,18 +105,30 @@ function Face({ m, task, me }: { m: GroupMsg; task: (id: string) => TaskRow | un
   )
 }
 
-function Body({ m }: { m: GroupMsg }) {
+type Speaker = Pick<StreamActions, "model"> & { readonly task: (id: string) => TaskRow | undefined }
+
+function Words({ m, model, task }: { m: GroupMsg } & Speaker) {
+  const text = <MarkdownView source={m.text} />
+  if (!model || (m.who && !task(m.who.taskId))) return text
+  return (
+    <TaskTitlesFrom model={model} taskId={m.who?.taskId}>
+      {text}
+    </TaskTitlesFrom>
+  )
+}
+
+function Body({ m, ...speaker }: { m: GroupMsg } & Speaker) {
   if (m.live || (m.state === "stopped" && m.text))
     return (
       <div className="min-w-0 text-foreground" data-msg-live={m.live ? "" : undefined}>
-        <MarkdownView source={m.text} />
+        <Words m={m} {...speaker} />
         {m.live ? <Dots /> : <p className={NOTE}>{t("bots.cutShort")}</p>}
       </div>
     )
   if (m.state === "said" || m.state === "done")
     return m.text ? (
       <div className="msg-tail min-w-0 text-foreground">
-        <MarkdownView source={m.text} />
+        <Words m={m} {...speaker} />
       </div>
     ) : m.offer ? null : (
       <p className={NOTE}>{t("bots.wroteBoard")}</p>
@@ -271,7 +284,7 @@ export function Row(props: {
             <span className="truncate">{m.quote.excerpt}</span>
           </Button>
         )}
-        <Body m={m} />
+        <Body m={m} model={act.model} task={props.task} />
         {m.ask && act.answer && (
           <div data-group-ask={m.ask.id}>
             <ScreenBlocks
@@ -334,9 +347,7 @@ export function JudgeNote({ turn }: { turn: GroupTurn }) {
     <div className="ml-12.5 mt-1 flex flex-col gap-1" data-group-judge-failed="">
       {[...failed].map(([fault, members]) => (
         <div key={fault} data-judge-fault={fault} data-judge-names={members.map((m) => m.handle).join(" ")}>
-          <ErrorLine className="m-0 text-pretty font-sans text-meta">
-            {t(`bots.judgeFailed_${fault}`, { names: members.map((m) => m.name).join(", ") })}
-          </ErrorLine>
+          <ErrorLine>{t(`bots.judgeFailed_${fault}`, { names: members.map((m) => m.name).join(", ") })}</ErrorLine>
         </div>
       ))}
     </div>

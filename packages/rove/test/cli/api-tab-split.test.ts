@@ -7,7 +7,7 @@ const host = vi.hoisted(() => ({
   calls: [] as Array<{ name: string; payload: Record<string, unknown> }>,
   failOpen: false,
 }))
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
   ensureHostedSessionHost: async () => ({
     rpc: {
@@ -25,7 +25,7 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
   }),
 }))
 
-import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime.ts"
+import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
 import { type TabsDaemon, tabsDaemon } from "./tabs-daemon-fake.ts"
 
 let home: string

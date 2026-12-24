@@ -7,7 +7,7 @@ import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/ma
 import {
   pinnedConversation,
   runAutoTitlePass as runPassWithVendor,
-} from "@sma1lboy/rove-daemon/daemon/auto-title-poller"
+} from "@sma1lboy/rove-daemon/daemon/quota/auto-title-poller.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 
 let tmpRoot: string

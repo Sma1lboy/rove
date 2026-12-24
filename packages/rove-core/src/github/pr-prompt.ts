@@ -1,3 +1,4 @@
+import { type RepoTask, taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { spawnCapture } from "../lib/node/process/background-poll"
 import { readOnlyGitProcessEnv } from "../lib/node/process/git-env"
 import { recordSpawn } from "../lib/node/process/spawn-profile"
@@ -109,7 +110,29 @@ function loadTemplate(worktree: string): string {
   return readFirstNonEmptyRepoFile(worktree, PR_INSTRUCTION_FILENAME) ?? DEFAULT_PR_PROMPT_TEMPLATE
 }
 
+const DEFAULT_BRANCH = "the repository's default branch"
+
+export function unreadPRPrompt(branch: string): string {
+  const text = DEFAULT_PR_PROMPT_TEMPLATE.replace(
+    "{{dirtyCountSentence}}",
+    "Check `git status` for uncommitted changes.",
+  )
+    .replace("{{upstreamSentence}}\n", "")
+    .replace(" --base {{targetBranch}}", "")
+    .replaceAll("{{branch}}", () => branch)
+    .replaceAll("{{targetBranch}}", () => DEFAULT_BRANCH)
+  return `${text}\n\nIf this worktree has .rove/${PR_INSTRUCTION_FILENAME}, follow it.`
+}
+
 export async function buildPRPrompt(worktree: string, state?: PRPromptState): Promise<string> {
   const resolved = state ?? (await gatherPRPromptState(worktree))
   return renderPRPrompt(loadTemplate(worktree), resolved)
+}
+
+export function severalReposNote(task: Partial<RepoTask> | undefined): string {
+  if (!task?.extraRepos?.length) return ""
+  const repos = taskRepos({ id: "", repo: "", branch: "", ...task }).filter((repo) => repo.worktreePath)
+  if (repos.length < 2) return ""
+  const list = repos.map((repo) => `${repo.name} at ${repo.worktreePath} (branch ${repo.branch})`).join("; ")
+  return ` This session has several repositories: ${list}. Do this separately in each one that has changes, against its own base branch, and say how each one went.`
 }

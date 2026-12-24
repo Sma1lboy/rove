@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, truncateSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
@@ -20,7 +20,8 @@ const deps = {
     return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode }
   },
 }
-const checkpoint = (dir: string) => takeCheckpoint(deps, execHostForWorktreePath(dir), dir, "T1")
+const checkpoint = (dir: string, opts: Parameters<typeof takeCheckpoint>[4] = {}) =>
+  takeCheckpoint(deps, execHostForWorktreePath(dir), dir, "T1", opts)
 
 function repo(): string {
   const dir = mkdtempSync(join(tmpdir(), "rove-turn-"))
@@ -64,5 +65,50 @@ describe("turn diff", () => {
     await expect(worktreeTurnDiff(dir, "T1", ".", { turn: 9 })).rejects.toMatchObject({
       code: "CHECKPOINT_NOT_FOUND",
     })
+  })
+
+  test("a turn starts where its prompt found the files, and going back is not a turn", async () => {
+    const dir = repo()
+    writeFileSync(join(dir, "a.ts"), "a = 2\n")
+    await checkpoint(dir)
+    writeFileSync(join(dir, "a.ts"), "a = 2\nby hand\n")
+    await checkpoint(dir, { kind: "start" })
+    writeFileSync(join(dir, "a.ts"), "a = 2\nby hand\nby the agent\n")
+    await checkpoint(dir)
+    const last = async () => {
+      const diff = await worktreeTurnDiff(dir, "T1", ".")
+      return { turn: diff.turn, lines: diff.kind === "diff" && changed(diff.text) }
+    }
+    const turn = { turn: { n: 3, live: false }, lines: ["+by the agent"] }
+    expect(await last()).toEqual(turn)
+
+    await checkpoint(dir, { kind: "undo" })
+    writeFileSync(join(dir, "a.ts"), "a = 2\nby hand\n")
+    await checkpoint(dir, { kind: "rewind" })
+    expect(await last()).toEqual(turn)
+    expect((await worktreeTurns(dir, "T1")).map((t) => t.n)).toEqual([1, 3])
+  })
+
+  test("reading the latest turn stores nothing, and large files stay out of it", async () => {
+    const dir = repo()
+    writeFileSync(join(dir, "notes.txt"), "kept\n")
+    writeFileSync(join(dir, "log.txt"), "small\n")
+    mkdirSync(join(dir, "nested"))
+    git(join(dir, "nested"), "init", "-q")
+    git(join(dir, "nested"), "commit", "-q", "--allow-empty", "-m", "own")
+    await checkpoint(dir)
+    const stored = () => git(dir, "count-objects", "-v")
+    writeFileSync(join(dir, "log.txt"), "")
+    truncateSync(join(dir, "log.txt"), 9 * 1024 * 1024)
+    expect((await worktreeTurnDiff(dir, "T1", ".")).turn).toEqual({ n: 1, live: false })
+    const before = stored()
+    writeFileSync(join(dir, "a.ts"), "a = 2\n")
+    writeFileSync(join(dir, "new.ts"), "fresh\n")
+    const live = await worktreeTurnDiff(dir, "T1", ".")
+    expect(live.kind === "diff" && changed(live.text)).toEqual(["-a = 1", "+a = 2", "+fresh"])
+    const one = await worktreeTurnDiff(dir, "T1", "new.ts")
+    expect(one.kind === "diff" && changed(one.text)).toEqual(["+fresh"])
+    expect(stored()).toBe(before)
+    expect(git(dir, "status", "--short")).toBe(" M a.ts\n?? log.txt\n?? nested/\n?? new.ts\n?? notes.txt\n")
   })
 })

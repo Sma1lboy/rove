@@ -151,6 +151,11 @@ enabled mod declares a `tool.*` event hook** (`modsWantToolEvents` in
 such a mod takes effect on the next Rove start). The other activity hooks
 are always installed.
 
+A Rove started on a state directory of its own (`ROVE_HOME_DIR`: a sandbox, a
+test) shares the user's engine configs but not their mods or version, so its
+launch only adds hooks to engines that have none and leaves existing ones as
+they are. Installing from Settings always writes.
+
 ### Retired worktree hooks
 
 Rove installs no worktree hook today. Two were removed, and each launch
@@ -176,9 +181,14 @@ Worktree. A session starting in a worktree Rove did not create adds no task.
 legacy binary name on purpose — a hook file outlives the launcher that wrote
 it, so `roveHookInvocation()` persists the guaranteed `rove` alias rather than
 a name a future PATH may not carry. Two guarantees
-are load-bearing — it **never spawns the daemon** (an idle-stopped daemon
-means the event is simply dropped), and it **always exits 0** (a hook must
-never fail the engine's action).
+are load-bearing — it **never spawns the daemon** (a session's event waits in
+`~/.rove/hook-spool` for the next daemon; any other event is dropped), and it
+**always exits 0** (a hook must never fail the engine's action).
+
+Inside a Rove session the `rove` on `PATH` is a small zsh script. While a
+daemon is reading `~/.rove/hook-spool`, the script writes the event there and
+exits without starting the CLI ([ADR 0009c](../adr/0009c-hooks-and-self-relaunch.md) 5a–5f).
+Set `ROVE_HOOK_DEBUG=1` to force the CLI path.
 
 ## Activity state detection
 

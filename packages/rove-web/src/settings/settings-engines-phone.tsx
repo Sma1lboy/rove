@@ -1,11 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { PhoneChevron, PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { SETTINGS_FLASH } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useState } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
-import { PhoneGroup } from "../ui/phone.tsx"
+import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
 import {
-  ENG_PHONE_CHEVRON,
   ENG_PHONE_DEFAULT,
   ENG_PHONE_NAME,
   ENG_PHONE_OPEN,
@@ -14,12 +15,9 @@ import {
   ENG_SHEET_FACTS,
   ENG_SUB,
   ENG_TITLE,
-  SETTINGS_FLASH,
   engDotClass,
   engStatusClass,
-} from "../ui/settings.ts"
-import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "../ui/sheet.tsx"
-import { Switch } from "../ui/switch.tsx"
+} from "../ui/pages/settings.ts"
 import { ts } from "./settings-copy.ts"
 import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
 
@@ -71,7 +69,7 @@ function EngineRow(props: { engine: EngineSetting; icon: EngineIconData | undefi
           />
         </span>
       )}
-      <Chevron right className={ENG_PHONE_CHEVRON} />
+      <PhoneChevron />
     </div>
   )
 }

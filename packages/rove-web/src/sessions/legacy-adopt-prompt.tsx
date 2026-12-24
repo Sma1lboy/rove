@@ -1,13 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useState } from "react"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { closeDialog, dialog } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { ACTIONS } from "../ui/text.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
 
 const DISMISSED_KEY = "rove.web.legacyAdopt.dismissed"
 const LISTED = 6

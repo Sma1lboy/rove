@@ -31,18 +31,40 @@ const task = (extra: Partial<TaskRow> = {}): TaskRow =>
     status: "in_progress",
     ...extra,
   }) as TaskRow
-const model = { tasks: { get: () => ({ tasks: [] }) }, client: { request: async () => ({}) } } as unknown as AppModel
+const model = {
+  tasks: { get: () => ({ tasks: [] }) },
+  remote: { get: () => [] },
+  client: { request: async () => ({}) },
+} as unknown as AppModel
 const labels = (row: TaskRow) => taskMenu(model, row, null).map((item) => item.label)
 
 describe("a task on another machine keeps its menu", () => {
-  test("it drops only what this machine alone can do: editor, rail order, engine pick, sync with base, move to project, branch starts, forks, a guest link", () => {
+  test("it drops only what this machine alone can do: rail order, engine pick, move to project, branch starts, a guest link", () => {
     const here = labels(task())
     const there = labels(task({ machine: { id: "mac", label: "mac" } }))
     const dropped = here.filter((label) => !there.includes(label))
-    expect(dropped).toContain("Fork into a new worktree")
-    expect(dropped).toHaveLength(8)
-    expect(there.length).toBe(here.length - 8)
-    expect(there).toEqual(here.filter((label) => !dropped.includes(label)))
+    expect(dropped).toHaveLength(6)
+    expect(there.filter((label) => !here.includes(label))).toEqual(["Push & open PR"])
+  })
+})
+
+describe("an agent here with its code on another computer", () => {
+  const linked = task({ kind: "dir", workspaceOn: "far" })
+
+  test("fork works there; open in editor stays, says why not, and does nothing", () => {
+    for (const row of [linked, task({ machine: { id: "far", label: "far" } })]) {
+      const items = taskMenu(model, row, null)
+      const off = items.filter((item) => item.unavailable)
+      expect(items.find((item) => item.label === "Fork into a new worktree")?.run).toBeDefined()
+      expect(off.map((item) => item.label)).toEqual(["Open in editor"])
+      expect(off.every((item) => !item.run && item.unavailable?.includes("far"))).toBe(true)
+    }
+  })
+
+  test("can sync and publish that code while the computer answers", () => {
+    expect(labels(linked)).toContain("Push & open PR")
+    expect(labels({ ...linked, ownsBranch: false })).not.toContain("Push & open PR")
+    expect(labels({ ...linked, ownsBranch: false })).not.toContain("Fork into a new worktree")
   })
 })
 
@@ -105,6 +127,7 @@ test("asking a local bot drafts a session reference once on its engine tab witho
   const selected: string[][] = []
   const app = {
     tasks: { get: () => ({ tasks }) },
+    remote: { get: () => [] },
     tabs: { get: () => ({ scout: [{ id: "tab-2", kind: "engine" }] }) },
     select: (...args: string[]) => selected.push(args),
   } as unknown as AppModel

@@ -1,4 +1,12 @@
 import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mods.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
+import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { PHONE_ROW, PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -7,19 +15,12 @@ import { type ModRow, askRemove, setModEnabled, useBuiltinMods } from "../settin
 import { useNarrow } from "../shell/layout.ts"
 import { openSettings } from "../shell/lazy-views.tsx"
 import { dialog, openMenu, page } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { codeText } from "../ui/code-text.tsx"
-import { ConnectorHead } from "../ui/connector-head.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { MODS_MANAGER, MOD_CARD_META, MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/mods.ts"
-import { PAGE_SCROLL, PAGE_TITLE, PG_SUB, PG_TOP } from "../ui/page.ts"
-import { PHONE_ROW, PhoneGroup, PhonePage } from "../ui/phone.tsx"
-import { bentoCardClass } from "../ui/settings.ts"
-import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "../ui/sheet.tsx"
-import { SectionPending, staleClass } from "../ui/stale.tsx"
-import { Switch } from "../ui/switch.tsx"
-import { Tabs } from "../ui/tabs.tsx"
-import { TOOLBAR_HEIGHT } from "../ui/toolbar.ts"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { MOD_CARD_META, MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/pages/mods.ts"
+import { bentoCardClass } from "../ui/pages/settings.ts"
+
+import { Page, PageTabs } from "../ui/shell/page-frame.tsx"
+import { PG_SUB } from "../ui/shell/page.ts"
 import { hasIosWidgets } from "../widgets/widget-feed.ts"
 import { WidgetsDialog } from "../widgets/widgets-section.tsx"
 import {
@@ -64,13 +65,13 @@ function PhoneModRow(props: {
 }) {
   const text = (
     <>
-      <span className="w-full truncate font-sans text-body text-ink">{props.name}</span>
+      <span className="w-full truncate font-sans text-title text-foreground">{props.name}</span>
       <span className="w-full truncate font-sans text-meta text-muted-foreground">{props.meta}</span>
     </>
   )
   const TEXT = "flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
   return (
-    <div className={PHONE_ROW}>
+    <div className={`${PHONE_ROW} [--rule-x:--spacing(15)]`}>
       <ModMark name={props.name} icon={props.icon} glyph={props.glyph} />
       {props.onOpen ? (
         <Button
@@ -255,13 +256,10 @@ export function ModsManager({ model }: { model: AppModel }) {
   const feature = (id: Featured) => {
     setTab("market")
     setFeatured(id)
-    root.current?.querySelector("[data-mods-top]")?.scrollIntoView({ block: "end" })
+    root.current?.querySelector("h1")?.scrollIntoView({ block: "end" })
   }
   const tabs = (
-    <Tabs
-      boxed={!phone}
-      full={phone}
-      className={phone ? "" : TOOLBAR_HEIGHT}
+    <PageTabs
       label={copy.title}
       tabs={[
         { id: "market", label: t("mods.manage.tabMarket") },
@@ -283,43 +281,23 @@ export function ModsManager({ model }: { model: AppModel }) {
         <List model={model} mods={mods} stale={stale} builtin={builtin} reload={reload} />
         {!hasFlow(mods) && (
           <div className={bentoCardClass()} data-try-mod="flow">
-            <ConnectorHead
+            <CardHead
               mark={<ModMark name="GitHub Flow" glyph="brand-github" />}
               name="GitHub Flow"
               note={t("mods.manage.flowTry")}
             >
               <Button onClick={() => feature("flow")}>{t("mods.manage.preview")}</Button>
-            </ConnectorHead>
+            </CardHead>
           </div>
         )}
         <InstallFromGithub model={model} onDone={reload} />
       </>
     )
-  if (phone)
-    return (
-      <PhonePage title={copy.title} note={t("mods.manage.about")} rootRef={root}>
-        <span data-mods-top className="-mb-4" />
-        {tabs}
-        <div key={tab} className="@container flex flex-col gap-4 animate-blur-in motion-reduce:animate-none">
-          {body}
-        </div>
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
-      <div className={MODS_MANAGER}>
-        <div data-mods-top>
-          <div className={`${PG_TOP} items-center`}>
-            <h1 className={PAGE_TITLE}>{copy.title}</h1>
-            {tabs}
-          </div>
-          <p className={PG_SUB}>{t("mods.manage.about")}</p>
-        </div>
-        <div key={tab} className="flex flex-col gap-5 animate-blur-in motion-reduce:animate-none">
-          {body}
-        </div>
+    <Page title={copy.title} note={t("mods.manage.about")} tools={tabs} rootRef={root}>
+      <div key={tab} className="flex flex-col gap-5 narrow:gap-4 animate-blur-in motion-reduce:animate-none">
+        {body}
       </div>
-    </div>
+    </Page>
   )
 }

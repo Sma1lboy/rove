@@ -3,6 +3,7 @@ import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
 import { t } from "../i18n/index.ts"
 import { openRoutineEpisode, updateEpisode } from "../inbox/inbox-open.ts"
 import { availableAttention, isRoutineState, nextAttention } from "../inbox/inbox.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { openTab } from "../sessions/task-dialogs.tsx"
@@ -18,12 +19,14 @@ import {
 import { openHelp } from "../shell/help-view.tsx"
 import { openCommandPalette } from "../shell/open-actions.ts"
 import { focusPane } from "../shell/pane-focus.ts"
+import { selectPane } from "../split/split-actions.tsx"
 import { jumpToAlertPane, jumpToNextAlertPane, splitAlertsOf } from "../split/split-attention-store.ts"
 import { isSplit } from "../split/split-model.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 import { dialog, openNewSessionFor, page, toast } from "../ui.ts"
-import { TextDialog } from "../ui/dialogs.tsx"
+import { TextDialog } from "../ui/controls/dialogs.tsx"
 import { chordCandidates } from "./chord.ts"
+import { leaveField } from "./esc-interrupt.ts"
 
 export function typingInField(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -47,6 +50,7 @@ function go(model: AppModel, index: number): void {
   const { taskId, tabs } = current(model)
   const tab = tabs[index]
   if (!taskId || !tab) return
+  leaveField()
   model.select(taskId, tab.id)
 }
 
@@ -199,7 +203,7 @@ export function jumpToNextAttention(model: AppModel): void {
   }
   const row = nextAttention(
     availableAttention(payload, model.tabs.get()),
-    payload.tasks.map((task) => task.id),
+    everyRow(model).map((task) => task.id),
     selected,
   )
   if (!row) {
@@ -215,6 +219,6 @@ export function jumpToNextAttention(model: AppModel): void {
     (item) => item.taskId === row.taskId && (row.tabId === null || item.tabId === row.tabId),
   )
   if (targetAlert) jumpToAlertPane(model, targetAlert)
-  else model.select(row.taskId, row.tabId)
+  else selectPane(model, row.taskId, row.tabId, row.pane)
   void updateEpisode(model, row)
 }

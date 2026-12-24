@@ -4,13 +4,13 @@ import { chmod, mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises
 import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
-import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/lifecycle"
 import {
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
-} from "@sma1lboy/rove-daemon/daemon/paths"
+} from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { stopDaemonProcess } from "@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts"
 
 const PKG_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 export const DIST_ROVE_CLI = join(PKG_ROOT, "dist/cli/rove.js")
@@ -191,7 +191,7 @@ export async function applyTabOps(
   taskId: string,
   ops: readonly Record<string, unknown>[],
 ): Promise<void> {
-  const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client")
+  const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client/index.ts")
   const daemon = new RoveDaemonClient(defaultDaemonSocketPath(env.home))
   try {
     await daemon.request("tabs.apply", { taskId, ops })

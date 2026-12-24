@@ -1,8 +1,12 @@
-import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach"
-import { PTY_WRITE_FAILED, type PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach.ts"
+import {
+  PTY_WRITE_FAILED,
+  type PtyOpenResult,
+  type PtyWriteResult,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { SerializeAddon } from "@xterm/addon-serialize"
 import {
   getMachinePtyClient,
@@ -42,6 +46,7 @@ export class HostedTaskPty extends XtermTaskPty {
   private pendingResize: { cols: number; rows: number } | null = null
   private unsubs: (() => void)[] = []
   deadOnAttach = false
+  lostMachine: string | undefined
   private sessionPid: number | null | undefined = undefined
   private pendingExitPid: number | null = null
 
@@ -117,9 +122,10 @@ export class HostedTaskPty extends XtermTaskPty {
       const fresh = HostedTaskPty.createdFresh(res)
       if (opts.initialInput && fresh && !opts.machine) this.sendInput(opts.initialInput)
       if (opts.firstMessage && fresh && !opts.machine) {
-        void pastePromptWhenEngineUp(client, this.taskId, opts.engineBin, opts.firstMessage).catch((err) =>
-          logClientError("pty-hosted", err),
-        )
+        void pastePromptWhenEngineUp(client, this.taskId, opts.engineBin, opts.firstMessage, {
+          vendor: opts.engineVendor,
+          menuTimeoutMs: Number.POSITIVE_INFINITY,
+        }).catch((err) => logClientError("pty-hosted", err))
       }
       for (const data of this.pendingInput.splice(0)) this.sendInput(data)
       const exitedEarly = this.takeParkedExit()
@@ -135,7 +141,7 @@ export class HostedTaskPty extends XtermTaskPty {
       }
     } catch (err) {
       logClientError("pty-hosted", err)
-      this.remoteGone()
+      this.linkLost()
     }
   }
 
@@ -158,12 +164,12 @@ export class HostedTaskPty extends XtermTaskPty {
   private hostClosed(): void {
     const pid = this.sessionPid
     if (!this.opened || typeof pid !== "number" || this.hostOffset === null) {
-      this.remoteGone()
+      this.linkLost()
       return
     }
     void this.reattach(pid).catch((err) => {
       logClientError("pty-hosted", err)
-      this.remoteGone()
+      this.linkLost()
     })
   }
 
@@ -195,7 +201,7 @@ export class HostedTaskPty extends XtermTaskPty {
       return
     }
     if (!found) {
-      this.remoteGone()
+      this.linkLost()
       return
     }
     const { client, res } = found
@@ -296,10 +302,15 @@ export class HostedTaskPty extends XtermTaskPty {
 
   private sendInput(data: string): void {
     const client = this.client
-    void client?.request("pty.write", { key: this.taskId, data }).catch((err: unknown) => {
-      if (client !== this.client) return
-      if (!(err instanceof Error && err.name === PTY_WRITE_FAILED)) this.remoteGone()
-    })
+    void client?.request<PtyWriteResult | undefined>("pty.write", { key: this.taskId, data }).then(
+      (reply) => {
+        if (reply?.written === false) this.pendingInput.push(data)
+      },
+      (err: unknown) => {
+        if (client !== this.client) return
+        if (!(err instanceof Error && err.name === PTY_WRITE_FAILED)) this.linkLost()
+      },
+    )
   }
 
   protected sendResize(cols: number, rows: number): void {
@@ -351,6 +362,11 @@ export class HostedTaskPty extends XtermTaskPty {
       return
     }
     if (pid !== null && pid === this.sessionPid) this.remoteGone()
+  }
+
+  private linkLost(): void {
+    if (!this.killed) this.lostMachine = this.machine
+    this.remoteGone()
   }
 
   remoteGone(): void {

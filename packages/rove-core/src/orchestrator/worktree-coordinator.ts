@@ -3,8 +3,8 @@ import { taskWorktreePaths } from "@sma1lboy/rove-core/orchestrator/task-tree.ts
 import { PLACEHOLDER_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { Task, TaskId, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { gitRepoOf } from "@sma1lboy/rove-daemon/task-tree.ts"
 import type { AdoptableWorktree } from "../types/worktree.ts"
 import { deriveRepoBranch } from "./branch-prefix.ts"
 import { uniqueBranchName } from "./branch-style.ts"
@@ -132,7 +132,7 @@ export class WorktreeCoordinator {
     }
     try {
       await this.store.update(task.id, {
-        ...(primary ? { worktreePath: primary.path, branch } : {}),
+        ...(primary ? { worktreePath: primary.path, branch, worktreeRemoved: undefined } : {}),
         ...(extras ? { extraRepos: extras.extraRepos } : {}),
       })
     } catch (err) {
@@ -187,14 +187,13 @@ export class WorktreeCoordinator {
   }
 
   async discoverAdoptable(repo: string): Promise<readonly AdoptableWorktree[]> {
-    const all = await this.worktrees.listAll(repo)
     const linked = new Set(
       this.store
         .list()
         .flatMap((t) => taskWorktreePaths(t))
         .map((p) => this.canonPath(p)),
     )
-    return all.filter((wt) => !linked.has(this.canonPath(wt.path)))
+    return this.worktrees.listAll(repo, (path) => !linked.has(this.canonPath(path)))
   }
 
   async adopt(input: AdoptWorktreeInput): Promise<Task> {

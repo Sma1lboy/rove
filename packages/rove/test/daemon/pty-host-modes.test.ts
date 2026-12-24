@@ -1,11 +1,11 @@
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import type { FrozenPtySession, PtyFreezeSink } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import type { FrozenPtySession, PtyFreezeSink } from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { Terminal } from "@xterm/headless"
 import { describe, expect, it } from "vitest"
 
 class QuietChild {
-  static nextPid = 5000
+  static nextPid = -5000
   readonly pid = QuietChild.nextPid++
   readonly stdin: string[] = []
   readonly exited = new Promise<PtyExit>(() => {})

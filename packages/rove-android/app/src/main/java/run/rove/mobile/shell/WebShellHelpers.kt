@@ -77,7 +77,9 @@ internal val SHELL_SHIM_SCRIPT = """
 /**
  * Android Back, answered by the page: rove-web keeps no browser history, so the shell presses what the page itself
  * offers. Every back and close button of the phone layout is a rove-ui `NavButton` marked `data-nav`; the one on top
- * is pressed, else an open sheet or menu gets the Escape it closes on. `false` means the page has nowhere to go back to.
+ * is pressed, else an open sheet or menu gets the Escape it closes on. Bots, Inbox, More and New session have no back
+ * button since the phone tab bar (#3709), so Back there goes to the Sessions tab, as a Material bottom bar does.
+ * `false` means the page has nowhere to go back to.
  */
 internal val SHELL_BACK_SCRIPT = """
 (function () {
@@ -91,6 +93,10 @@ internal val SHELL_BACK_SCRIPT = """
   var open = document.querySelectorAll('dialog[open],[role="menu"],[role="listbox"]');
   if (open.length) {
     open[open.length - 1].dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', code: 'Escape', keyCode: 27, bubbles: true, cancelable: true }));
+    return true;
+  }
+  if (document.querySelector('[data-phone-tabs] [aria-current="page"]:not([data-tab="sessions"])')) {
+    document.querySelector('[data-phone-tabs] [data-tab="sessions"]').click();
     return true;
   }
   return false;

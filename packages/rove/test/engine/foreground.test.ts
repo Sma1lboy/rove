@@ -1,7 +1,7 @@
 import { mkdirSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { clearModEngines, registerModEngine } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
+import { clearModEngines, registerModEngine } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
 import {
   engineProcessIn,
   foregroundEngine,
@@ -9,7 +9,7 @@ import {
   hasAncestor,
   parsePsSnapshot,
   vendorFromArgv,
-} from "@sma1lboy/rove-core/engine/foreground.ts"
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 const REAL_TREE = `
@@ -245,5 +245,15 @@ describe("custom engine presets in the walk", () => {
 12 11 /opt/homebrew/bin/claude --model opus
 `)
     expect(foregroundEngineIn(rows, 10)?.vendor).toBe("claude")
+  })
+})
+
+describe("an engine written in a scripting language", () => {
+  const python = "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python"
+
+  it.each([python, "python3", "/usr/bin/python3.12", "ruby"])("is known by its script when %s runs it", (runner) => {
+    const rows = parsePsSnapshot(`42 1 /bin/zsh -il\n43 42 ${runner} /usr/local/bin/my-agent --fast`)
+    expect(engineProcessIn(rows, 42, ["my-agent", "--fast"])).toBe(true)
+    expect(engineProcessIn(rows, 42, ["other-agent"])).toBe(false)
   })
 })

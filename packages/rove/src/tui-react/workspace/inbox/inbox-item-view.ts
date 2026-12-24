@@ -1,8 +1,8 @@
 import type { RGBA } from "@opentui/core"
 import { intlLocale } from "@sma1lboy/rove-core/i18n/index.ts"
-import { DEFAULT_GLYPHS, type GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
+import { DEFAULT_GLYPHS, type GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 
 type ThemeColors = { warning: RGBA; success: RGBA; error: RGBA }
 
@@ -25,18 +25,6 @@ export function itemGlyph(state: AttentionInboxItem["state"], glyphs: GlyphSet =
 }
 
 export const GATE_ANSWERED_STATE_KEY = "workspace.inbox.state.gateAnswered"
-
-export function itemStateKey(state: AttentionInboxItem["state"]): string {
-  if (state === "permission_needed") return "workspace.inbox.state.needsInput"
-  if (state === "turn_complete") return "workspace.inbox.state.done"
-  if (state === "rate_limited") return "workspace.inbox.state.rateLimited"
-  if (state === "dead") return "workspace.inbox.state.dead"
-  if (state === "restored") return "workspace.inbox.state.restored"
-  if (state === "routine_failed") return "workspace.inbox.state.routineFailed"
-  if (state === "report_missing") return "workspace.inbox.state.reportMissing"
-  if (state === "decision_needed") return "workspace.inbox.state.decisionNeeded"
-  return "workspace.inbox.state.error"
-}
 
 export function reportMissingNote(item: Pick<AttentionInboxItem, "state" | "detail">): string | null {
   if (item.state !== "report_missing") return null

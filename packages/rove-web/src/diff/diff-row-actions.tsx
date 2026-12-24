@@ -1,8 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { t } from "../i18n/index.ts"
 import type { Note } from "../review/review-notes.ts"
-import { Button } from "../ui/button.tsx"
-import { DIFF_NOTE_TEXT, OLD_GUTTER, diffRowClass } from "../ui/diff-row.ts"
-import { Mark } from "../ui/glyph.tsx"
+import { DIFF_NOTE_TEXT, OLD_GUTTER, diffRowClass } from "../ui/review/diff-row.ts"
 
 export function DiffRowActions(props: {
   showRange: boolean
@@ -11,7 +11,7 @@ export function DiffRowActions(props: {
   onAsk: () => void
 }) {
   return (
-    <div className="absolute top-full right-3 z-1 flex gap-1.5">
+    <div data-selection-actions="" className="absolute top-full right-3 z-1 flex gap-1.5">
       <Button
         variant="floating"
         onMouseDown={(e) => e.preventDefault()}

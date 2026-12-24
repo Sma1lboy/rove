@@ -12,6 +12,7 @@ import {
   sortPaneAlerts,
   visiblePaneRing,
 } from "../src/split/split-attention.ts"
+import { tabAtMenu } from "../src/split/tab-at-menu.ts"
 
 function status(patch: Partial<TabStatus>): TabStatus {
   return { kind: "idle", since: 0, alive: true, restored: false, tracked: true, ...patch }
@@ -366,6 +367,30 @@ describe("collectPaneInputs", () => {
       paneLabel: "tests",
     })
     expect(inputs[1]?.status).toBeUndefined()
+  })
+
+  test("puts a split pane's prompt on that pane, and only that pane is at a menu", () => {
+    const task = {
+      id: "t1",
+      title: "Auth",
+      label: "Auth",
+      tabStatus: {
+        "tab-1": status({ kind: "needs-input", state: "permission_needed", since: 100, pane: "leaf-2" }),
+      },
+    } as unknown as TaskRow
+    const inputs = collectPaneInputs({
+      tasks: [task],
+      attention: [{ taskId: "t1", tabId: "tab-1", state: "permission_needed", pane: "leaf-2", unread: true, at: 100 }],
+      tabsByTask: { t1: [{ id: "tab-1", kind: "engine", title: null, split } as unknown as TabRow] },
+      selection: { taskId: null, tabId: null },
+      activeLeafFor: () => "leaf-1",
+      tabLabelOf: (tab) => tab.id,
+    })
+    expect(inputs.map((pane) => pane.attentionState)).toEqual([undefined, "permission_needed"])
+    expect(inputs.map((pane) => pane.status?.kind)).toEqual([undefined, "needs-input"])
+    expect(tabAtMenu(task, "tab-1", "leaf-1")).toBe(false)
+    expect(tabAtMenu(task, "tab-1")).toBe(false)
+    expect(tabAtMenu(task, "tab-1", "leaf-2")).toBe(true)
   })
 
   test("does not falsely mark the selected tab focused before its split layout loads", () => {

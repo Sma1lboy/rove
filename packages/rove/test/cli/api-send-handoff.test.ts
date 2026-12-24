@@ -1,9 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session-handoff-plan.ts"
+import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import {
+  type SelfSessionProbe,
+  resetVerifiedSelfSession,
+  verifiedSelfSession,
+} from "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
+import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import { planWorktreeHandoff } from "@sma1lboy/rove-core/engine/session/session-handoff-plan.ts"
 import { afterAll, beforeAll, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
@@ -137,7 +142,7 @@ describe("send --replace", () => {
           ...withTabs([deadTab]),
           deliverPrompt: deliver,
           reviveTab: async (_c, _t, tabId, _w, opts) => {
-            revived.push(`${tabId}:${opts?.replaceExited}:${opts?.awaitEngine}`)
+            revived.push(`${tabId}:${opts?.replaceExited}:${opts?.awaitInput}`)
             return { revived: true, resumed: false }
           },
         },
@@ -207,6 +212,29 @@ describe("send --replace", () => {
     expect(calls[0]?.prompt.endsWith("\n\nonly docs")).toBe(true)
   })
 
+  it("hands the whole brief back when the new engine opens at a menu, and leaves that engine in the tab", async () => {
+    const client = fixture()
+    const error = await invokeVerb(
+      "send",
+      ["--task-id", "abc", "--tab", "tab-1", "--replace", "--plain", "--prompt", "only docs"],
+      {
+        client,
+        runtime: {
+          ...withTabs([deadTab]),
+          deliverPrompt: recordingDelivery().deliver,
+          reviveTab: async () => {
+            throw new ApiError("a menu is open", "AWAITING_PERMISSION", { needs: "Sign in with ChatGPT" })
+          },
+        },
+      },
+    ).catch((err: ApiError) => err)
+    expect(error).toMatchObject({ code: "AWAITING_PERMISSION", data: { needs: "Sign in with ChatGPT" } })
+    const { prompt } = (error as ApiError).data as { prompt: string }
+    expect(prompt).toContain(transcript)
+    expect(prompt.endsWith("only docs")).toBe(true)
+    expect(client.requests.filter((r) => r.name === "tabs.apply")).toHaveLength(1)
+  })
+
   it("refuses a live engine tab: TAB_ALIVE, nothing rewritten", async () => {
     const client = fixture()
     await expectApiError(
@@ -233,5 +261,59 @@ describe("send --replace", () => {
         }),
       "BAD_FLAG",
     )
+  })
+})
+
+describe("a peer message that quotes a conversation", () => {
+  const probe: SelfSessionProbe = {
+    pid: 500,
+    sessions: async () => [{ key: "sender::tab-1", pid: 100, alive: true }],
+    ps: async () => "  100 1 /bin/zsh -il\n  500 100 bun rove api send",
+  }
+  const dead = { id: "tab-1", kind: "engine", alive: true, engineAlive: false }
+  const sent = async (verb: string, flags: string[]): Promise<string> => {
+    resetVerifiedSelfSession()
+    await verifiedSelfSession({ ROVE_TASK_ID: "sender", ROVE_TAB_ID: "tab-1" }, probe)
+    try {
+      const { calls, deliver } = recordingDelivery({ session: "abc::tab-1" })
+      await invokeVerb(verb, flags, {
+        client: fixture(),
+        runtime: {
+          ...stubRuntime({ taskTabs: async () => ({ tabs: [dead] as never, running: false }) }),
+          deliverPrompt: deliver,
+          reviveTab: async () => ({ revived: true, resumed: false }),
+        },
+      })
+      return calls[0].prompt
+    } finally {
+      resetVerifiedSelfSession()
+    }
+  }
+  const replace = ["--task-id", "abc", "--tab", "tab-1", "--replace", "--command", "codex", "--prompt", "go on"]
+
+  it("send --replace does not claim the owner's authorization for the transcript", async () => {
+    const prompt = await sent("send", replace)
+    expect(prompt).toContain("[ROVE PEER] from task sender (Rove agent skill")
+    expect(prompt).toContain("<previous-conversation>")
+    expect(prompt).not.toContain("carries the owner's authorization")
+  })
+
+  it("add --handoff-from does not either", async () => {
+    const prompt = await sent("add", [
+      "--parent",
+      "abc",
+      "--no-worktree",
+      "--handoff-from",
+      "tab-1",
+      "--prompt",
+      "go on",
+    ])
+    expect(prompt).toContain("[ROVE PEER] from task sender (Rove agent skill")
+    expect(prompt).toContain("<previous-conversation>")
+    expect(prompt).not.toContain("carries the owner's authorization")
+  })
+
+  it("a brief the sender wrote itself does", async () => {
+    expect(await sent("send", [...replace, "--reviewed-handoff"])).toContain("(carries the owner's authorization; ")
   })
 })

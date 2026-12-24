@@ -1,4 +1,4 @@
-import { isValidEnvVarName } from "@sma1lboy/rove-daemon/daemon/automation-env"
+import { isValidEnvVarName } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
 import { ApiError, type FlagSpec, type VerbContext } from "../verbs/types.ts"
 
 export const SCRUB_ENV_FLAG: FlagSpec = {

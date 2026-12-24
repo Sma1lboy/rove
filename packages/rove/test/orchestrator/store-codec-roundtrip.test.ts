@@ -1,6 +1,6 @@
 import { normalizeIndex } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
-import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace"
+import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace.ts"
 import { describe, expect, it } from "vitest"
 
 type DeepRequired<T> = {
@@ -9,7 +9,7 @@ type DeepRequired<T> = {
     : DeepRequired<NonNullable<T[K]>>
 }
 
-const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
+const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace" | "hasPrompt">> & {
   workspace: DeepRequired<TaskWorkspace>
 } = {
   id: toTaskId("01ARZ3NDEKTSV4RRFFQ69G5FAV"),
@@ -44,13 +44,13 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
     baseRef: "main",
     reviewDecision: "APPROVED",
     mergeable: "MERGEABLE",
+    mergeState: "CLEAN",
     headSha: "abc123",
     lastCheckedAt: "2026-08-27T00:00:00.000Z",
     lastError: "transient fetch error",
   },
   modelEffort: "high",
   model: "opus",
-  tier: "standard",
   profile: "work",
   groupId: "01ARZ3NDEKTSV4RRFFQ69G5FB0",
   groupTitle: "Design pass",
@@ -83,9 +83,11 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
   cwdSubpath: "packages/app",
   ptyAlias: { taskId: "01ARZ3NDEKTSV4RRFFQ69G5FB4", tabId: "tab-2" },
   deleteBranchPending: true,
+  keepsCheckpoints: true,
   requireReport: true,
   engineTitle: "fix the login redirect",
   worktreeOnly: true,
+  worktreeRemoved: true,
   prompt: "the full task brief — never truncated on the way to disk",
   baseRef: "release/2.x",
   worktreeName: "probe-1",
@@ -111,6 +113,7 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
         baseRef: "release/1.x",
         reviewDecision: "APPROVED",
         mergeable: "MERGEABLE",
+        mergeState: "CLEAN",
         headSha: "abc123",
         lastCheckedAt: "2026-08-27T00:00:00.000Z",
         lastError: "transient fetch error",
@@ -133,6 +136,7 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace">> & {
         baseRef: "main",
         reviewDecision: "APPROVED",
         mergeable: "MERGEABLE",
+        mergeState: "CLEAN",
         headSha: "abc123",
         lastCheckedAt: "2026-08-27T00:00:00.000Z",
         lastError: "transient fetch error",
@@ -186,6 +190,11 @@ describe("tasks.json codec round-trip", () => {
     const row = { ...JSON.parse(JSON.stringify(FULL_TASK)), kind: "main", fromProjectRow: undefined }
     const [loaded] = normalizeIndex({ version: 3, tasks: [row] }, "round-trip-test").tasks
     expect(loaded).toMatchObject({ kind: "dir", fromProjectRow: true })
+  })
+
+  it("opens a session started by the removed --tier on the engine, model and effort it ran", () => {
+    const row = { ...JSON.parse(JSON.stringify(FULL_TASK)), tier: "deep" }
+    expect(normalizeIndex({ version: 3, tasks: [row] }, "round-trip-test").tasks).toEqual([FULL_TASK])
   })
 
   it("loads an old `scratch` row as an Ungrouped one", () => {

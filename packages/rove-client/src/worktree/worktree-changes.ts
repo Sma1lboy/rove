@@ -1,8 +1,6 @@
-import { spawnSync } from "node:child_process"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { parsePorcelainRows } from "@sma1lboy/rove-core/lib/git-parsers.ts"
-import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
-import type { WorktreeChanges } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { parsePorcelainRows } from "@sma1lboy/rove-core/lib/pure/git-parsers.ts"
+import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
+import type { WorktreeChanges } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 
 export type { WorktreeChanges }
 
@@ -10,7 +8,9 @@ const ZERO: WorktreeChanges = { added: 0, deleted: 0 }
 
 export function sameWorktreeChanges(a: WorktreeChanges | null, b: WorktreeChanges | null): boolean {
   if (a === null || b === null) return a === b
-  return a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead
+  return (
+    a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead && a.head === b.head
+  )
 }
 
 export function pickPushedChanges(
@@ -22,21 +22,9 @@ export function pickPushedChanges(
   return ZERO
 }
 
-export function readWorktreeChanges(worktreePath: string): WorktreeChanges | null {
-  if (!worktreePath) return null
-  try {
-    recordSpawn("sidebar.worktreeChangesSync", ["git", "status", "--porcelain=v1"], worktreePath)
-    const out = spawnSync("git", ["status", "--porcelain=v1"], {
-      cwd: worktreePath,
-      encoding: "utf8",
-      stdio: ["ignore", "pipe", "pipe"],
-      env: readOnlyGitProcessEnv(),
-    })
-    if (out.status !== 0 || out.stdout === undefined || out.stdout === null) return null
-    return parsePorcelain(out.stdout)
-  } catch {
-    return null
-  }
+export async function readWorktreeChanges(worktreePath: string): Promise<WorktreeChanges | null> {
+  const { status, stdout } = await runWorktreeGit(worktreePath, ["status", "--porcelain=v1"])
+  return status === 0 ? parsePorcelain(stdout) : null
 }
 
 export function parsePorcelain(text: string): WorktreeChanges {

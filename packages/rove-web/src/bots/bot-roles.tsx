@@ -1,17 +1,16 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY, INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { remember, useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { cancelForm, useFormDraft } from "../terminal/composer/form-draft.ts"
 import { closeDialog, dialog, toast } from "../ui.ts"
-import { BOT_CONN_NOTE } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { ConfirmInline } from "../ui/confirm-inline.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { TEXTAREA } from "../ui/form.ts"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { ACTIONS, INPUT } from "../ui/text.ts"
+import { BOT_CONN_NOTE } from "../ui/chat/bot.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
 import type { BotRole } from "./bot-start.ts"
 
 type Roles = { roles: BotRole[] }
@@ -35,13 +34,15 @@ export function RoleDialog(props: {
   model: AppModel
   role: { id?: string; name: string; purpose: string }
   from?: string
+  taskId?: string
   heading?: string | null
   onDone: () => void
 }) {
   const { model, role, onDone } = props
   const { roles, unread } = useRoles(model)
-  const [name, setName] = useState(role.name)
-  const [purpose, setPurpose] = useState(role.purpose)
+  const key = `form/bot-role/${role.id ?? `from/${props.taskId}`}`
+  const form = useFormDraft(key, { name: role.name, purpose: role.purpose })
+  const { name, purpose } = form.now
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState("")
   const [removing, setRemoving] = useState(false)
@@ -50,7 +51,11 @@ export function RoleDialog(props: {
   const run = (work: () => Promise<unknown>): void => {
     setBusy(true)
     setError("")
-    work().then(onDone, (err) => {
+    const done = () => {
+      form.clear()
+      onDone()
+    }
+    work().then(done, (err) => {
       setBusy(false)
       setError(err instanceof Error ? err.message : String(err))
     })
@@ -62,7 +67,7 @@ export function RoleDialog(props: {
       toast(t("bots.roleRemoved", { name: role.name }))
     })
   return (
-    <DialogShell title={t(role.id ? "bots.roleEditTitle" : "bots.roleSaveTitle")} onClose={onDone}>
+    <DialogShell title={t(role.id ? "bots.roleEditTitle" : "bots.roleSaveTitle")} keeps onClose={onDone}>
       <form
         className={DIALOG_BODY}
         onSubmit={(e) => {
@@ -78,7 +83,7 @@ export function RoleDialog(props: {
           spellCheck={false}
           maxLength={80}
           value={name}
-          onChange={(e) => setName(e.target.value)}
+          onChange={(e) => form.patch({ name: e.target.value })}
         />
         <textarea
           className={`${INPUT} ${TEXTAREA} flex-none`}
@@ -87,7 +92,7 @@ export function RoleDialog(props: {
           maxLength={2000}
           rows={5}
           value={purpose}
-          onChange={(e) => setPurpose(e.target.value)}
+          onChange={(e) => form.patch({ purpose: e.target.value })}
         />
         <p className={BOT_CONN_NOTE}>
           {role.id
@@ -114,7 +119,7 @@ export function RoleDialog(props: {
                 {t("bots.roleRemove")}
               </Button>
             )}
-            <Button variant="link" onClick={onDone}>
+            <Button variant="link" onClick={() => cancelForm(key, onDone)}>
               {t("dialog.cancel")}
             </Button>
             <Button tone="primary" type="submit" disabled={busy || unread || taken || !called || !purpose.trim()}>
@@ -137,6 +142,7 @@ export function openSaveRole(model: AppModel, task: TaskRow): void {
             model={model}
             role={{ name: task.label, purpose: reply.purpose }}
             from={task.label}
+            taskId={task.id}
             heading={reply.heading}
             onDone={closeDialog}
           />,

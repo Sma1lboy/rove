@@ -2,14 +2,14 @@ import { execFileSync } from "node:child_process"
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { LEGACY_RECHECK_MS, makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr-gh-runner"
+import { LEGACY_RECHECK_MS, makeGhPrRunners, makeGhPrViewRunner } from "@sma1lboy/rove-daemon/daemon/pr/pr-gh-runner.ts"
 import {
   Lru,
   PR_DETAIL_MAX_AGE_MS,
   detailReusable,
   githubRepoFromRemotes,
   parseGhApiInclude,
-} from "@sma1lboy/rove-daemon/daemon/pr-repo-cache"
+} from "@sma1lboy/rove-daemon/daemon/pr/pr-repo-cache.ts"
 import { afterEach, beforeEach, describe, expect, test } from "vitest"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 
@@ -135,6 +135,48 @@ const runner = (cacheMax?: number) =>
   })
 
 describe("makeGhPrViewRunner open-PR fast path", () => {
+  test("an archived task's branch costs nothing past the shared list, and still finds a PR opened on it", async () => {
+    const wt = makeRepo("wt", "git@github.com:org/repo.git")
+    setOpenPrs([{ number: 2, ref: "b", sha: "s2" }], '"e1"')
+    const run = runner()
+    expect(await run(wt, "a", 1, false, true)).toEqual({ kind: "empty" })
+    expect(await run(wt, "b", undefined, false, true)).toMatchObject({ kind: "pr", view: { number: 2 } })
+    expect(calls().map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual(["api -i", "pr view"])
+  })
+
+  test("a repo with no remote, or a worktree that is gone, never starts gh", async () => {
+    const wt = makeRepo("wt", "git@github.com:org/repo.git")
+    execFileSync("git", ["remote", "remove", "origin"], { cwd: wt })
+    const run = runner()
+    expect(await run(wt, "a")).toEqual({ kind: "error", error: "no-remote" })
+    expect(await run(path.join(tmp, "gone"), "a")).toEqual({ kind: "error", error: "worktree-missing" })
+    expect(calls()).toEqual([])
+  })
+
+  test("the wait doubles while a branch without an open PR does not move", async () => {
+    setOpenPrs([], '"e1"')
+    const wt = makeRepo("wt", "git@github.com:org/repo.git")
+    const run = runner()
+    for (let elapsed = 0; elapsed < 12 * 60; elapsed += 10) {
+      await run(wt, "a")
+      clock += 10 * 60_000
+    }
+    const listed = calls().filter((c) => c.startsWith("pr list --head")).length
+    expect(listed).toBe(6)
+  })
+
+  test("a session's finished PR is read from the shared list until it is open again", async () => {
+    setOpenPrs([{ number: 1, ref: "a", sha: "s1" }], '"e1"')
+    const { runUrl } = makeGhPrRunners(daemonRuntime.prStatus.classify, daemonRuntime.prStatus.viewFields, {
+      now: () => clock,
+    })
+    const url = (n: number) => `https://github.com/org/repo/pull/${n}`
+    expect(await runUrl(url(7), tmp, true)).toEqual({ kind: "empty" })
+    expect(calls().filter((c) => c.startsWith("pr view"))).toEqual([])
+    expect(await runUrl(url(1), tmp, true)).toMatchObject({ kind: "pr", view: { number: 1 } })
+    expect(await runUrl(url(8), tmp, false)).toMatchObject({ kind: "pr", view: { number: 8 } })
+  })
+
   test("branches of one repo share a single list request, then reuse it via 304 without re-viewing", async () => {
     const wt = makeRepo("wt", "git@github.com:org/repo.git")
     setOpenPrs(

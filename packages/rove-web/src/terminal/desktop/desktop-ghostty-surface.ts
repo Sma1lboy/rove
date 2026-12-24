@@ -8,10 +8,13 @@ import {
   useState,
 } from "react"
 import type { BridgeClient } from "../../bridge.ts"
+import { terminalMayFocus } from "../../keys/esc-interrupt.ts"
+import { covered } from "../../lib/focus-trap.ts"
 import { exitIsReset } from "../../sessions/reset-guard.ts"
 import { terminalFontFamily, terminalFontSize, terminalTheme } from "../../settings/prefs-theme.ts"
 import { prefsStore } from "../../settings/prefs.ts"
 import { activeStream } from "../../ui.ts"
+import { startFailureOf } from "../failure/engine-failure.tsx"
 import { type Notice, SCROLL_PAGE_LINES } from "../term-contract.ts"
 import { focusedTerm, registerTerm } from "../term-control.ts"
 import { confirmTerminalReset } from "../terminal-reset.tsx"
@@ -88,7 +91,8 @@ export function useGhosttySurface(args: {
     const rect = host.getBoundingClientRect()
     hostRectRef.current = { left: rect.left, top: rect.top }
     const scale0 = window.devicePixelRatio || 2
-    const focusedOnMount = latest.current.focused !== false && shownRef.current && !quietNow.current
+    const focusedOnMount =
+      latest.current.focused !== false && shownRef.current && !quietNow.current && terminalMayFocus() && !covered()
     const leased = leaseGhosttySurface({
       bridge,
       expected,
@@ -297,13 +301,14 @@ export function useGhosttySurface(args: {
 
 export function useGhosttyRevive(args: {
   client: BridgeClient
+  model: TerminalViewProps["model"]
   taskId: string
   tabId: string
   surfaceId: string
   engineExit: TerminalViewProps["engineExit"]
   usageLimit: TerminalViewProps["usageLimit"]
 }) {
-  const { client, taskId, tabId, surfaceId, engineExit } = args
+  const { client, model, taskId, tabId, surfaceId, engineExit } = args
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const [answered, setAnswered] = useState<number | null>(null)
   const answeredExit = engineExit?.since === answered
@@ -317,11 +322,13 @@ export function useGhosttyRevive(args: {
     setRevive({ busy: true, error: null })
     try {
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
-      await desktopTerminal()?.reattach(surfaceId)
+      await Promise.all([desktopTerminal()?.reattach(surfaceId), model.refreshTabsNow(taskId)])
       setAnswered(engineExit?.since ?? null)
       setRevive({ busy: false, error: null })
     } catch (err) {
-      setRevive({ busy: false, error: err instanceof Error ? err.message : String(err) })
+      const known = startFailureOf(err) !== undefined
+      if (known) await Promise.all([desktopTerminal()?.reattach(surfaceId), model.refreshTabsNow(taskId)])
+      setRevive({ busy: false, error: known ? null : err instanceof Error ? err.message : String(err) })
     } finally {
       reopening.current = false
     }

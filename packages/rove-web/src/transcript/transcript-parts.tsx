@@ -1,24 +1,28 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { cn } from "@sma1lboy/rove-ui/cn.ts"
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useState } from "react"
-import type { TaskRow } from "rove-bridge/protocol"
+import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { botById, isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { useSelector } from "../store.ts"
-import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { cn } from "../ui/cn.ts"
-import { ChatFoldRow, ChatRow } from "../ui/transcript-row.tsx"
-import * as s from "../ui/transcript.ts"
+import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "../ui/chat/bot.ts"
+import { ChatFoldRow, ChatRow, RowText, columns } from "../ui/chat/transcript-row.tsx"
+import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
-import { renderLocalImage } from "./chat-images.tsx"
+import { renderLocalFile } from "./chat-images.tsx"
 import { headlessLive, liveKey } from "./headless-live.ts"
+import { stepBrief } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
+import { TaskTitles, useNoticeLabel } from "./notice-label.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
-import { type Entry, type Notice, type ToolLine, askedQuestions } from "./transcript-data.ts"
+import { type Entry, type ToolLine, askedQuestions, namesFile } from "./transcript-data.ts"
 
 export interface TranscriptShow {
   readonly thinking?: boolean
@@ -29,12 +33,18 @@ export interface TranscriptShow {
 }
 
 const OUTPUT_LINES = 8
+const PHONE_ROW_COLUMNS = 34
 const EDIT_LINES = 14
 
 export function duration(ms: number): string {
   if (ms < 1000) return `${Math.max(1, Math.round(ms))}ms`
   if (ms < 60_000) return `${(ms / 1000).toFixed(ms < 10_000 ? 1 : 0)}s`
   return `${Math.floor(ms / 60_000)}m ${String(Math.round((ms % 60_000) / 1000)).padStart(2, "0")}s`
+}
+
+export function runFor(ms: number): string {
+  const secs = Math.max(1, Math.floor(ms / 1000))
+  return secs < 60 ? `${secs}s` : duration(secs * 1000)
 }
 
 function editSides(input: unknown): { before: string; after: string } | null {
@@ -66,8 +76,6 @@ function EditBlock({ before, after }: { before: string; after: string }) {
   )
 }
 
-const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
-
 interface MadeBots {
   readonly find: (bot: { name: string; id?: string }) => TaskRow | undefined
   readonly open: (taskId: string) => void
@@ -82,18 +90,21 @@ function Elapsed({ since }: { since: number }) {
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [])
-  const secs = Math.max(1, Math.floor((now - since) / 1000))
   return (
     <span className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
-      {secs < 60 ? `${secs}s` : duration(secs * 1000)}
+      {runFor(now - since)}
     </span>
   )
 }
 
-function taskMetaKey(rows: ReturnType<AppModel["tasks"]["get"]>): string {
+export function taskMetaKey(rows: Pick<TasksPayload, "tasks" | "gates"> | null): string {
   if (!rows) return ""
   const tasks = rows.tasks
-    .map((r) => `${r.id}:${r.label}:${r.connector ?? ""}:${r.pr?.lifecycle ?? ""}:${r.pr?.number ?? ""}`)
+    .map(
+      (r) =>
+        `${r.id}:${r.label}:${r.workspace ?? ""}:${r.connector ?? ""}:${r.pr?.lifecycle ?? ""}:${r.pr?.number ?? ""}`,
+    )
+    .sort()
     .join("|")
   const gates = (rows.gates ?? []).map((g) => `${g.id}:${g.status}`).join("|")
   return `${tasks}#${gates}`
@@ -102,9 +113,14 @@ function taskMetaKey(rows: ReturnType<AppModel["tasks"]["get"]>): string {
 export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; children: ReactNode }) {
   const { model, children, taskId } = props
   const tasksKey = useSelector(model.tasks, taskMetaKey)
+  const farKey = useSelector(model.remote, (tasks) => taskMetaKey({ tasks, gates: [] }))
+  const own = taskId ?? null
+  const kept = useSelector(model.tasks, (all) => all?.archived?.some((row) => row.id === own) === true)
   const tab = useEngineTab(model, taskId ?? "")
   const outputKey = taskId && tab ? liveKey(taskId, tab) : null
   const rows = useMemo(() => (tasksKey === "" ? null : model.tasks.get()), [model, tasksKey])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: the keys say when the rows read from the model changed
+  const every = useMemo(() => rows && { ...rows, tasks: rowsAround(model, own) }, [model, rows, own, farKey, kept])
   const bots = useMemo<MadeBots>(
     () => ({
       find: ({ name, id }) => {
@@ -115,12 +131,15 @@ export function TaskTitlesFrom(props: { model: AppModel; taskId?: string; childr
     }),
     [rows, model],
   )
-  const mention = useCallback((href: string) => renderMention(href, { rows, model, taskId }), [rows, model, taskId])
-  const image = useCallback(
-    (href: string, fallback: ReactNode) => renderLocalImage(href, { rows, model, taskId }, fallback),
-    [rows, model, taskId],
+  const mention = useCallback(
+    (href: string) => renderMention(href, { rows: every, model, taskId }),
+    [every, model, taskId],
   )
-  const titleOf = useCallback((id: string) => rows?.tasks.find((row) => row.id === id)?.label, [rows])
+  const image = useCallback(
+    (href: string, fallback: ReactNode) => renderLocalFile(href, { rows: every, model, taskId }, fallback),
+    [every, model, taskId],
+  )
+  const titleOf = useCallback((id: string) => every?.tasks.find((row) => row.id === id)?.label, [every])
   return (
     <TaskTitles.Provider value={titleOf}>
       <Bots.Provider value={bots}>
@@ -150,23 +169,6 @@ function MadeBot({ bot }: { bot: { name: string; id?: string } }) {
       <span className={BOT_LINE_TEXT}>{task.label}</span>
     </Button>
   )
-}
-
-const ROVE_LABEL = {
-  report: "transcript.roveReport",
-  worker: "transcript.roveWorker",
-  gate: "transcript.roveGate",
-  routine: "transcript.roveRoutine",
-} as const
-
-export function useNoticeLabel(): (notice: Notice) => string {
-  const titleOf = useContext(TaskTitles)
-  return (notice) =>
-    !notice.rove
-      ? notice.kind
-      : notice.rove === "peer"
-        ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
-        : t(ROVE_LABEL[notice.rove])
 }
 
 export function CompactionRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {
@@ -222,6 +224,7 @@ type ToolRowProps = {
   ran?: number
   began?: number
   running?: boolean
+  plain?: boolean
   show: TranscriptShow
   className?: string
 }
@@ -311,10 +314,16 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
                   }),
               ...(kept.length > 0 && { summary: kept.join(" · ") }),
             }
-          : props.tool
+          : props.plain
+            ? { ...props.tool, full: props.tool.full ?? props.tool.summary, ...stepBrief(props.tool, titleOf, false) }
+            : props.tool
+  const cut = useNarrow() && columns(tool.name + tool.summary) > PHONE_ROW_COLUMNS
+  const full = tool.full ?? (cut ? tool.summary : undefined)
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
-  const matched = !sharedByRunningCalls?.toolId || sharedByRunningCalls.toolId === props.tool.callId
+  const liveId = sharedByRunningCalls?.toolId
+  const inThisScript = typeof props.tool.input === "string" && liveId?.startsWith("exec-")
+  const matched = !liveId || liveId === props.tool.callId || inThisScript
   const output = props.output ?? (props.running && matched ? sharedByRunningCalls?.output : "")
   const tail =
     !props.declined && picked.length === 0 && (show.output || props.running) && output
@@ -325,13 +334,13 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
         {tool.name}
       </span>
-      <span
+      <RowText
         key="text"
+        text={tool.summary}
+        file={tool === props.tool ? namesFile(tool.input) : "file" in tool && tool.file === true}
         className={props.running && !waiting ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
         data-tp-part="tool-arg"
-      >
-        {tool.summary}
-      </span>
+      />
       {props.running && props.began && !waiting ? <Elapsed key="elapsed" since={props.began} /> : null}
       {show.duration && props.ran !== undefined && (
         <span key="ran" className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
@@ -357,15 +366,10 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   }
   const spacing = cn(s.CHAT_ROW_STEP, props.className)
   const made = rove?.bot && !props.running && !props.failed ? <MadeBot bot={rove.bot} /> : null
-  if (!tool.full && !edit && !tail)
+  if (!full && !edit && !tail)
     return (
       <>
-        <ChatRow
-          lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"}
-          className={spacing}
-          title={`${question ? props.tool.name : tool.name} ${tool.summary}`}
-          {...marks}
-        >
+        <ChatRow lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"} className={spacing} {...marks}>
           {line}
         </ChatRow>
         {made}
@@ -379,15 +383,11 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         className={spacing}
         summary={line}
         summaryPart="tool-line"
-        summaryTitle={`${question ? props.tool.name : tool.name} ${rove ? tool.summary : (tool.full ?? tool.summary)}`.slice(
-          0,
-          600,
-        )}
         {...marks}
       >
-        {tool.full && (
+        {full && (
           <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-full">
-            {tool.full}
+            {full}
           </pre>
         )}
         {edit && <EditBlock {...edit} />}
@@ -411,6 +411,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
 
 export function ToolsFold(props: {
   count: number
+  earlier?: boolean
   bad: number
   open?: boolean
   className?: string
@@ -425,7 +426,7 @@ export function ToolsFold(props: {
       summaryPart="tools-summary"
       summary={
         <>
-          <span>{t("transcript.tools", { count: props.count })}</span>
+          <span>{t(props.earlier ? "transcript.toolsEarlier" : "transcript.tools", { count: props.count })}</span>
           {props.bad > 0 && (
             <span className={s.CHAT_TOOL_FAILED}>{t("transcript.toolsFailed", { count: props.bad })}</span>
           )}

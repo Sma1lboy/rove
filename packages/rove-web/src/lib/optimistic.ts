@@ -7,7 +7,7 @@ const patch =
   (id: string, change: Partial<TaskRow>): TasksEdit =>
   (payload) => ({ ...payload, tasks: payload.tasks.map((task) => (task.id === id ? { ...task, ...change } : task)) })
 
-export const provisioned = (id: string): TasksEdit => patch(id, { noWorktree: undefined })
+export const provisioned = (id: string): TasksEdit => patch(id, { noWorktree: undefined, worktreeRemoved: undefined })
 
 const renameEdit =
   (id: string, title: string): TasksEdit =>
@@ -49,10 +49,10 @@ function holdProjectPlace(rows: readonly TaskRow[], id: string): TaskRow[] {
 }
 
 export const archiveEdit =
-  (id: string, archived: boolean, promote = false): TasksEdit =>
+  (id: string, archived: boolean, promote = false, only?: readonly string[], adopt?: readonly string[]): TasksEdit =>
   (payload) => {
     const from = archived ? holdProjectPlace(payload.tasks, id) : (payload.archived ?? [])
-    const ids = promote ? new Set([id]) : subtree(from, id)
+    const ids = only ? new Set(only) : promote ? new Set([id]) : subtree(from, id)
     const parent = from.find((task) => task.id === id)?.parentTaskId
     const moved = from.filter((task) => ids.has(task.id)).map((task) => ({ ...task, archived }))
     const rest = from
@@ -60,7 +60,14 @@ export const archiveEdit =
       .map((task) => (promote && task.parentTaskId === id ? { ...task, parentTaskId: parent } : task))
     return archived
       ? { ...payload, tasks: rest, archived: [...(payload.archived ?? []), ...moved] }
-      : { ...payload, tasks: [...payload.tasks, ...moved], archived: rest }
+      : {
+          ...payload,
+          tasks: [
+            ...payload.tasks.map((task) => (adopt?.includes(task.id) ? { ...task, parentTaskId: id } : task)),
+            ...moved,
+          ],
+          archived: rest,
+        }
   }
 
 const deleteEdit =
@@ -86,9 +93,15 @@ const EDITS: Readonly<Record<string, (id: string, args: Args) => TasksEdit>> = {
   "task.pin": (id, a) => patch(id, { pinned: a.pinned === true }),
   "task.keep": (id, a) => patch(id, { kept: a.kept === true } as Partial<TaskRow>),
   "task.group": (id, a) => patch(id, { groupId: a.groupId, groupTitle: a.title } as Partial<TaskRow>),
-  "task.setStatus": (id, a) => patch(id, { status: a.status } as Partial<TaskRow>),
   "task.rename": (id, a) => renameEdit(id, String(a.title)),
-  "task.archive": (id, a) => archiveEdit(id, a.archived === true, a.promote === true),
+  "task.archive": (id, a) =>
+    archiveEdit(
+      id,
+      a.archived === true,
+      a.promote === true,
+      a.only as string[] | undefined,
+      a.adopt as string[] | undefined,
+    ),
   "task.delete": (id, a) => deleteEdit(id, a.cascade === true),
   "bots.delete": (id) => deleteEdit(id, false),
 }
@@ -97,4 +110,12 @@ export const EDITED_OPS: readonly string[] = Object.keys(EDITS)
 
 export function taskEdit(op: string, args: Args): TasksEdit | null {
   return EDITS[op]?.(String(args.taskId), args) ?? null
+}
+
+export const worktreeGone = (task: Pick<TaskRow, "worktreeRemoved" | "machine">): boolean =>
+  task.worktreeRemoved === true && !task.machine
+
+export function needsWorktree(rows: readonly TaskRow[] | undefined, taskId: string, reopen: boolean): boolean {
+  const row = rows?.find((task) => task.id === taskId)
+  return row?.noWorktree === true && (reopen || !worktreeGone(row))
 }

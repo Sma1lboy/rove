@@ -1,7 +1,11 @@
-import { executeVerb } from "@sma1lboy/rove-api/cli/api/invoke.ts"
-import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/types.ts"
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { executeVerb } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
+import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { outcomesLedgerPath } from "@sma1lboy/rove-core/env.ts"
+import { ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function fakeClient() {
@@ -30,6 +34,35 @@ describe("executeVerb", () => {
         nextCommandArgs: ["api", "schema"],
       }),
     })
+  })
+
+  it("outcomes returns the newest 50 by default and every record with --limit 0", async () => {
+    const home = mkdtempSync(join(tmpdir(), "rove-outcomes-"))
+    vi.stubEnv("ROVE_HOME_DIR", home)
+    try {
+      const ledger = outcomesLedgerPath()
+      expect(ledger.startsWith(home)).toBe(true)
+      mkdirSync(dirname(ledger), { recursive: true })
+      const row = (i: number) =>
+        JSON.stringify({
+          id: `o${i}`,
+          verdict: "PASS",
+          riskLevel: "L0",
+          writerVendor: "claude",
+          findingFiles: [],
+          usage: { inputTokens: 1, cachedInputTokens: 0, outputTokens: 1 },
+        })
+      writeFileSync(ledger, Array.from({ length: 60 }, (_, i) => row(i)).join("\n"))
+      const count = async (argv: string[]) => {
+        const envelope = await executeVerb("outcomes", { argv }, { client: null })
+        return envelope.ok ? (envelope.result as { records: unknown[] }).records.length : envelope.error.message
+      }
+      expect(await count([])).toBe(50)
+      expect(await count(["--limit", "0"])).toBe(60)
+    } finally {
+      vi.unstubAllEnvs()
+      rmSync(home, { recursive: true, force: true })
+    }
   })
 
   it("a transport caller gets honest refusals for what only the CLI process has", async () => {

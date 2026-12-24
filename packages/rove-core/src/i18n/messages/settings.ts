@@ -1,5 +1,4 @@
 import { en as appearanceEn, zh as appearanceZh } from "./settings-appearance"
-import { en as autoRoutingEn, zh as autoRoutingZh } from "./settings-auto-routing"
 import { en as devEn, zh as devZh } from "./settings-dev"
 import { en as engineCard, zh as engineCardZh } from "./settings-engines"
 import { en as modsEn, zh as modsZh } from "./settings-mods"
@@ -28,7 +27,7 @@ export const en = {
   sections: {
     general: "General",
     engines: "Engines",
-    autoRouting: "Auto routing",
+    connectors: "Chat apps",
     mods: "Mods",
     marketplace: "Marketplace",
     keys: "Keybindings",
@@ -193,7 +192,6 @@ export const en = {
     failedBody:
       "{file} could not be written ({keys}). Check its directory permissions and free disk space, then save again.",
   },
-  ...autoRoutingEn,
   ...engineCard,
   ...modsEn,
   keybindings: {
@@ -255,8 +253,8 @@ export const zh: typeof en = {
   groups: { preferences: "偏好", agents: "智能体", more: "更多" },
   sections: {
     general: "通用",
-    autoRouting: "自动路由",
     engines: "引擎",
+    connectors: "聊天软件",
     mods: "模组",
     marketplace: "模组市场",
     keys: "快捷键",
@@ -417,7 +415,6 @@ export const zh: typeof en = {
     failedTitle: "设置未能保存",
     failedBody: "{file} 写入失败（{keys}）。请检查目录权限和磁盘空间，再次保存。",
   },
-  ...autoRoutingZh,
   ...engineCardZh,
   ...modsZh,
   keybindings: {

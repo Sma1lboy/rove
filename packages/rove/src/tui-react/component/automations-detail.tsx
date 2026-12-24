@@ -2,7 +2,11 @@
 
 import { TextAttributes } from "@opentui/core"
 import { routineWebhookPath } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
-import { type Automation, type AutomationRun, formatEventTriggers } from "@sma1lboy/rove-daemon/daemon/contracts"
+import {
+  type Automation,
+  type AutomationRun,
+  formatEventTriggers,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { ReactNode } from "react"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
@@ -11,6 +15,7 @@ import { formatWhen } from "./automations-format"
 import { RunHistory, RunResponses } from "./automations-runs"
 
 export function AutomationsDetail(props: {
+  compact: boolean
   selected: Automation | undefined
   runs: readonly AutomationRun[]
   busy: boolean
@@ -31,15 +36,16 @@ export function AutomationsDetail(props: {
       marginTop={1}
       {...FRAME}
       borderColor={theme.border}
-      padding={1}
+      paddingX={1}
+      paddingY={props.compact ? 0 : 1}
       gap={2}
       {...(selected ? { flexGrow: 1, flexShrink: 1, flexBasis: 0 } : { flexShrink: 0 })}
     >
       {selected ? (
         <>
           <box flexDirection="column" flexGrow={1} flexShrink={1} flexBasis={0}>
-            <box flexDirection="row" justifyContent="space-between" gap={2}>
-              <text fg={theme.text} wrapMode="none" flexShrink={1} flexGrow={1}>
+            <box flexDirection="row" justifyContent="space-between" gap={2} flexShrink={0}>
+              <text fg={theme.text} wrapMode="none" truncate flexShrink={1} flexGrow={1}>
                 {selected.prompt}
               </text>
               <text
@@ -52,41 +58,43 @@ export function AutomationsDetail(props: {
                 {t("automations.runNow")}
               </text>
             </box>
-            <text fg={theme.textMuted} wrapMode="word">
-              {selected.target
-                ? t("automations.targetExisting", {
-                    task: props.targetTitle ?? selected.target.taskId,
-                    tab: selected.target.tabId,
-                  })
-                : t(
-                    selected.persistentSession
-                      ? selected.newConversation
-                        ? "automations.targetStandingNew"
-                        : "automations.targetStanding"
-                      : "automations.targetFresh",
-                  )}
-            </text>
-            {props.engineFull ? <text fg={theme.textMuted}>{props.engineFull}</text> : null}
-            {eventsText ? (
-              <text fg={theme.textMuted}>{t("automations.detailEvents", { events: eventsText })}</text>
-            ) : null}
-            {selected.webhook ? (
-              <text fg={theme.textMuted}>
-                {t("automations.detailWebhook", { path: routineWebhookPath(selected.id) })}
+            <scrollbox flexGrow={1} flexShrink={1} flexBasis={0} minHeight={0}>
+              <text fg={theme.textMuted} wrapMode="word">
+                {selected.target
+                  ? t("automations.targetExisting", {
+                      task: props.targetTitle ?? selected.target.taskId,
+                      tab: selected.target.tabId,
+                    })
+                  : t(
+                      selected.persistentSession
+                        ? selected.newConversation
+                          ? "automations.targetStandingNew"
+                          : "automations.targetStanding"
+                        : "automations.targetFresh",
+                    )}
               </text>
-            ) : null}
-            {selected.precheck ? (
-              <text fg={theme.textMuted}>{t("automations.precheck", { command: selected.precheck.command })}</text>
-            ) : null}
-            {props.lastFailure ? (
-              <text fg={theme.warning} wrapMode="word">
-                {t("automations.lastFailed", {
-                  when: formatWhen(props.lastFailure.at, now),
-                  reason: props.lastFailure.reason,
-                })}
-              </text>
-            ) : null}
-            <RunHistory runs={runs} now={now} onOpenTask={props.onOpenTask} />
+              {props.engineFull ? <text fg={theme.textMuted}>{props.engineFull}</text> : null}
+              {eventsText ? (
+                <text fg={theme.textMuted}>{t("automations.detailEvents", { events: eventsText })}</text>
+              ) : null}
+              {selected.webhook ? (
+                <text fg={theme.textMuted}>
+                  {t("automations.detailWebhook", { path: routineWebhookPath(selected.id) })}
+                </text>
+              ) : null}
+              {selected.precheck ? (
+                <text fg={theme.textMuted}>{t("automations.precheck", { command: selected.precheck.command })}</text>
+              ) : null}
+              {props.lastFailure ? (
+                <text fg={theme.warning} wrapMode="word">
+                  {t("automations.lastFailed", {
+                    when: formatWhen(props.lastFailure.at, now),
+                    reason: props.lastFailure.reason,
+                  })}
+                </text>
+              ) : null}
+              <RunHistory runs={runs} now={now} onOpenTask={props.onOpenTask} />
+            </scrollbox>
           </box>
           <box flexDirection="column" flexGrow={1} flexShrink={1} flexBasis={0}>
             <RunResponses runs={runs} now={now} />

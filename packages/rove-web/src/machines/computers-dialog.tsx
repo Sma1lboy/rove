@@ -1,17 +1,20 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { PairDigits } from "@sma1lboy/rove-ui/pair-digits.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { claimPairCode } from "../relay/pair-claim.ts"
+import { forgetPairingCaches } from "../relay/relay-cache.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { ShowPairCode } from "../relay/show-pair-code.tsx"
 import { useStore } from "../store.ts"
 import { dialog } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { Dots } from "../ui/dots.tsx"
-import { FIELD, FIELD_LABEL } from "../ui/form.ts"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { PairDigits } from "../ui/pair-digits.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
+import { HINT } from "../ui/controls/text.ts"
 import {
   COMPUTER_LIST,
   COMPUTER_NAME,
@@ -19,8 +22,8 @@ import {
   COMPUTER_ROW,
   PAIR_CODE_INPUT,
   PAIR_CODE_ROW,
-} from "../ui/pairing.ts"
-import { HINT } from "../ui/text.ts"
+} from "../ui/pages/pairing.ts"
+import { forgetPages } from "../unsent/pages.ts"
 import {
   type Computer,
   PAIR_HASH,
@@ -110,15 +113,15 @@ function PairByCode({ relay, onPaired }: { relay: string; onPaired: (computer: C
           </Button>
         </div>
       )}
-      {status && (
-        <p
-          className={status.tone === "error" ? "text-error" : HINT}
-          role={status.tone === "error" ? "alert" : "status"}
-        >
-          {status.text}
-          {busy && <Dots />}
-        </p>
-      )}
+      {status &&
+        (status.tone === "error" ? (
+          <ErrorLine>{status.text}</ErrorLine>
+        ) : (
+          <output className={`block ${HINT}`}>
+            {status.text}
+            {busy && <Dots />}
+          </output>
+        ))}
     </form>
   )
 }
@@ -174,9 +177,10 @@ function ComputersDialog({ model }: { model: AppModel }) {
                     if (!relayed)
                       return kept(client.request<Paired>("computers.forget", { server: c.server, code: c.code }))
                     const current = isCurrent(c)
+                    forgetPages(c)
                     forgetComputer(c)
-                    if (current) reloadTo(PAIR_HASH)
-                    else setList(savedComputers())
+                    if (!current) setList(savedComputers())
+                    void forgetPairingCaches(c.code).then(() => current && reloadTo(PAIR_HASH))
                   }}
                 >
                   {t("pairing.forget")}

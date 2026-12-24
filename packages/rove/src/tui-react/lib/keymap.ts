@@ -16,7 +16,7 @@ import { type BindingReachability, bindingReachability } from "@sma1lboy/rove-cl
 import { isKittyModifierKeyName } from "@sma1lboy/rove-client/keys/modifier-keys.ts"
 import { prefixHudHideDirect, prefixHudShowDirect } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { directGuideOptions } from "@sma1lboy/rove-client/keys/shortcut-reveal.ts"
-import { profileTick } from "@sma1lboy/rove-core/lib/render-profile.ts"
+import { profileTick } from "@sma1lboy/rove-core/lib/node/process/render-profile.ts"
 import { createContext, useContext, useEffect, useRef, useSyncExternalStore } from "react"
 import { capturePaletteActions } from "../../keys/palette-actions"
 import { useLatest } from "../lib/use-latest"
@@ -34,6 +34,11 @@ let releaseListener: ((evt: KeyEvent) => void) | null = null
 let ctrlHoldDetector: CtrlHoldDetector | null = null
 const supersededRenderers = new WeakSet<object>()
 
+function drawBeforeNextKey(keys: KeyHandler): void {
+  const handle = keys.processParsedKey.bind(keys)
+  keys.processParsedKey = (key) => flushSync(() => handle(key))
+}
+
 function ensureInstalled(renderer: ReturnType<typeof useRenderer>): void {
   if (!renderer) {
     throw new Error("useBindings: no renderer in scope; call inside a component rendered by @opentui/react.")
@@ -48,6 +53,7 @@ function ensureInstalled(renderer: ReturnType<typeof useRenderer>): void {
   resetPrefixState()
   installedRenderer = renderer
   installed = renderer.keyInput
+  drawBeforeNextKey(renderer.keyInput)
   ctrlHoldDetector = createCtrlHoldDetector({
     onReveal: () => {
       resetPrefixState()

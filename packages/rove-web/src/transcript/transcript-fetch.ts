@@ -14,7 +14,7 @@ const GONE = new Set(["TASK_NOT_FOUND", "NOT_FOUND", "FORBIDDEN", "BAD_ARGS", "U
 const RETRY_MS = [500, 1000, 2000, 4000, 8000]
 const RETRY_SLOW_MS = 15_000
 
-export type TranscriptTarget = { taskId: string; tab?: string }
+export type TranscriptTarget = { taskId: string; tab?: string; session?: string }
 export type ReadPage = (args: Record<string, unknown>) => Promise<ReadReply>
 
 export const codeOf = (err: unknown): string => (err instanceof BridgeRequestError ? err.code : "")

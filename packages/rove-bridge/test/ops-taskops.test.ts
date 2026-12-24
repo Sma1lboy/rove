@@ -5,6 +5,7 @@ import { join } from "node:path"
 import { absPath, isAbsPath } from "../src/ops/args.ts"
 import { type TaskOpsDeps, reorderDaemonTab, taskOps } from "../src/ops/tasks/taskops.ts"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 import { ENGINES, T, fakeApi, isolateTaskOpDeps } from "./task-ops-harness.ts"
 
 isolateTaskOpDeps()
@@ -13,6 +14,7 @@ const deps = (over: Partial<TaskOpsDeps> = {}): TaskOpsDeps => ({
   homeDir: () => "/home/me",
   buildCIPrompt: async (wt, s) => `fix ${s.branch} in ${wt}: ${s.checks.map((c) => c.jobName).join(",")}`,
   prPrompt: async (wt) => `open a PR from ${wt}`,
+  inputTyped: async () => false,
   reorderTab: async () => true,
   openExternal: () => {},
   reveal: () => {},
@@ -68,42 +70,6 @@ describe("task.syncBase", () => {
   })
 })
 
-describe("task.fixChecks", () => {
-  const task = { task: { worktreePath: "/wt", branch: "feat", prStatus: { number: 7 } } }
-  const failing = { checks: [{ jobName: "lint", conclusion: "failure", url: "u", tail: "t" }], totalFailing: 1 }
-
-  test("sends the rendered prompt to the engine as plain text on the asked tab", async () => {
-    const { result, calls } = await run(
-      "task.fixChecks",
-      { taskId: T, tabId: "tab-2" },
-      { "get-task": task, "pr.failingChecks": failing },
-    )
-    expect(result).toEqual({ outcome: "sent" })
-    expect(calls.at(-1)).toEqual({
-      verb: "send",
-      argv: [`--task-id=${T}`, "--plain", "--prompt=fix feat in /wt: lint", "--tab=tab-2"],
-    })
-  })
-
-  test("`gh` not answering and nothing red are different outcomes, and nothing is sent", async () => {
-    const down = await run(
-      "task.fixChecks",
-      { taskId: T },
-      { "get-task": task, "pr.failingChecks": { unavailable: { reason: "gh", detail: "gh: not logged in" } } },
-    )
-    expect(down.result).toEqual({ outcome: "unavailable", detail: "gh: not logged in" })
-    const green = await run("task.fixChecks", { taskId: T }, { "get-task": task, "pr.failingChecks": { checks: [] } })
-    expect(green.result).toEqual({ outcome: "none" })
-    expect([...down.calls, ...green.calls].some((c) => "verb" in c && c.verb === "send")).toBe(false)
-  })
-
-  test("a task with no worktree is refused before any log is fetched", async () => {
-    await expect(run("task.fixChecks", { taskId: T }, { "get-task": { task: {} } })).rejects.toMatchObject({
-      code: "NO_WORKTREE",
-    })
-  })
-})
-
 describe("task.prompt", () => {
   const task = (pr: object) => ({ task: { worktreePath: "/wt", branch: "feat", prStatus: pr } })
   const sent = (calls: readonly object[]) => calls.some((c) => "verb" in c && c.verb === "send")
@@ -132,28 +98,40 @@ describe("task.prompt", () => {
     expect(sent(calls)).toBe(false)
   })
 
+  test("commit and Create PR name every repository of a session that has several", async () => {
+    const extraRepos = [{ name: "api", repo: "/r/api", branch: "feat-2", worktreePath: "/wt-api" }]
+    const info = { task: { ...task({}).task, repo: "/r/web", extraRepos } }
+    for (const kind of ["commit", "createPR"]) {
+      const { result } = await run("task.prompt", { taskId: T, kind }, { "get-task": info })
+      const { prompt } = result as { prompt: string }
+      expect(prompt).toContain("web at /wt (branch feat); api at /wt-api (branch feat-2)")
+    }
+  })
+
   test("a PR without a known base still names a base to merge", async () => {
     const { result } = await run("task.prompt", { taskId: T, kind: "conflicts" }, { "get-task": task({}) })
     expect((result as { prompt: string }).prompt).toContain("This task's PR has merge conflicts with its base branch")
   })
 
-  test("fixCI renders the failing checks; no red check or no `gh` is not a prompt", async () => {
-    const failing = { checks: [{ jobName: "lint", conclusion: "failure", url: "u", tail: "t" }], totalFailing: 1 }
-    const info = task({ number: 7 })
-    const ok = await run("task.prompt", { taskId: T, kind: "fixCI" }, { "get-task": info, "pr.failingChecks": failing })
-    expect(ok.result).toEqual({ outcome: "ok", prompt: "fix feat in /wt: lint" })
-    const none = await run(
+  test("behind asks for the base to be merged in and pushed, since a local merge leaves the PR behind", async () => {
+    const { result } = await run("task.prompt", { taskId: T, kind: "behind" }, { "get-task": task({}) })
+    const prompt = (result as { prompt: string }).prompt
+    expect(prompt).toContain("is behind its base branch")
+    expect(prompt).toContain("then push")
+    expect(prompt).not.toContain("merge conflicts")
+  })
+
+  test("landConflicts names the local base branch and its checkout, not a PR", async () => {
+    const { result } = await run(
       "task.prompt",
-      { taskId: T, kind: "fixCI" },
-      { "get-task": info, "pr.failingChecks": { checks: [] } },
+      { taskId: T, kind: "landConflicts" },
+      { "get-task": task({}), "task.landPreflight": { result: { landedOn: "main", baseDir: "/repo" } } },
     )
-    expect(none.result).toEqual({ outcome: "none" })
-    const down = await run(
-      "task.prompt",
-      { taskId: T, kind: "fixCI" },
-      { "get-task": info, "pr.failingChecks": { unavailable: { reason: "gh", detail: "gh: down" } } },
-    )
-    expect(down.result).toEqual({ outcome: "unavailable", detail: "gh: down" })
+    const prompt = (result as { prompt: string }).prompt
+    expect(prompt).toContain("git merge main")
+    expect(prompt).toContain("/repo")
+    expect(prompt).toContain("Do not push")
+    expect(prompt).not.toContain("PR")
   })
 
   test("an unknown kind is refused", async () => {
@@ -406,6 +384,19 @@ describe("fs.subdirs and repo.probe", () => {
     )
     expect(repo.result).toEqual({ ok: true, repo: "C:\\w\\app", branches: [], current: null })
   })
+
+  test("probe on another machine says when that machine does not let this one look at the folder", async () => {
+    const { result } = await run(
+      "repo.probe",
+      { path: "/home/me/notes", machine: "deck" },
+      {
+        "repo-match": () => {
+          throw new BridgeError("INBOUND_DENIED", "not a project")
+        },
+      },
+    )
+    expect(result).toEqual({ ok: true, repo: "/home/me/notes", denied: true, branches: [], current: null })
+  })
 })
 
 describe("file.openExternal", () => {
@@ -479,5 +470,33 @@ describe("file.reveal / file.openTerminal", () => {
 
   test("a path that could end the typed line is refused", async () => {
     await expect(run("file.openTerminal", { taskId: T, path: "a\nrm -rf x/b" }, reply)).rejects.toThrow()
+  })
+})
+
+test("Create PR for a session on another machine names its own branch, not what git says at that path here", async () => {
+  const { api } = fakeApi({ "get-task": { task: { worktreePath: "/wt", branch: "feat", baseRef: "origin/main" } } })
+  const spec = taskOps(deps())["task.prompt"]
+  const reply = await spec?.run({ taskId: T, kind: "createPR" }, { api: { ...api, machineOf: () => "mac" } })
+  const { prompt } = reply as { prompt: string }
+  expect(prompt).toContain("The current branch is feat.")
+  expect(prompt).not.toContain("--base")
+  expect(prompt).not.toContain("{{")
+  expect(prompt).not.toContain("/wt")
+})
+
+test("a file of a session on another machine opens a terminal there, and is never looked up on this disk", async () => {
+  const { api, calls } = fakeApi({ "tab-new": { tabId: "tab-3" } })
+  const far = { api: { ...api, machineOf: () => "mac" } }
+  const ops = taskOps(
+    deps({
+      canonical: () => {
+        throw new Error("read this disk")
+      },
+    }),
+  )
+  await ops["file.openTerminal"]?.run({ taskId: T, path: "src/a.ts" }, far)
+  expect(calls).toMatchObject([{ verb: "tab-new", argv: expect.arrayContaining([expect.stringContaining("'src'")]) }])
+  await expect(ops["file.reveal"]?.run({ taskId: T, path: "src/a.ts" }, far)).rejects.toMatchObject({
+    code: "MACHINE_UNSUPPORTED",
   })
 })

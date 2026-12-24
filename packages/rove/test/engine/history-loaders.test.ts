@@ -1,6 +1,6 @@
-import { ACP_PROTOCOL } from "@sma1lboy/rove-core/engine/acp-local/adapter.ts"
-import { HISTORY_LOADERS, structuredHistoryReader } from "@sma1lboy/rove-core/engine/history-loaders.ts"
-import { engineEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
+import { ACP_PROTOCOL } from "@sma1lboy/rove-core/engine/adapters/acp-local/adapter.ts"
+import { engineEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { HISTORY_LOADERS, structuredHistoryReader } from "@sma1lboy/rove-core/engine/history/history-loaders.ts"
 import { BUILTIN_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
 import { describe, expect, test } from "vitest"
 

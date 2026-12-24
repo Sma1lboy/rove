@@ -4,7 +4,7 @@ import {
   engineListed,
   engineLogin,
   engineOfferable,
-} from "@sma1lboy/rove-core/engine/engine-health.ts"
+} from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import { describe, expect, it } from "vitest"
 
 const ready: EngineHealthFacts = { binaryFound: true, login: "yes", hooks: "installed", commandChosen: false }

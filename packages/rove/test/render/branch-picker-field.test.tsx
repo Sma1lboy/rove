@@ -19,3 +19,17 @@ test("the branch field wears the shared dialog label and well", async () => {
   expect((label?.attributes ?? 0) & TextAttributes.UNDERLINE).toBe(TextAttributes.UNDERLINE)
   expect(await frame()).toContain("╭")
 })
+
+test("a session on another computer is renamed without offering this computer's branches", async () => {
+  const { frame } = await renderComponent(
+    <BranchPickerDialogView
+      currentBranch=""
+      repo={process.cwd()}
+      host="studio"
+      onSubmit={() => {}}
+      onCancel={() => {}}
+    />,
+    { width: 90, height: 36, providers: { dialog: true } },
+  )
+  expect(await frame()).toContain("branches on studio are not listed here")
+})

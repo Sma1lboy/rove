@@ -1,8 +1,10 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
-import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/paths"
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
+import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
 import { withoutMemoryCitations } from "../adapters/codex-local/citation.ts"
+import type { TurnPhase, TurnPlan, TurnProgress } from "./turn-progress.ts"
 
 export const HEADLESS_SUBCOMMAND = "_headless"
 
@@ -29,15 +31,23 @@ export interface HeadlessModeError {
   readonly at: number
 }
 
+export interface HeadlessTaken {
+  readonly id: string
+  readonly refused?: true
+}
+
 export interface HeadlessLive {
   readonly pid: number
   readonly engine: string
   readonly working: boolean
+  readonly progress?: TurnProgress | null
   readonly checkin?: boolean
   readonly stopped?: boolean
   readonly sessionId?: string
   readonly followUps?: boolean
+  readonly followUpsKept?: boolean
   readonly defersCards?: boolean
+  readonly took?: readonly HeadlessTaken[]
   readonly compacting?: boolean
   readonly mode: HeadlessMode | null
   readonly modes: readonly HeadlessMode[]
@@ -55,13 +65,21 @@ export interface HeadlessLive {
   readonly modelError?: string | null
   readonly compactWindow?: number | null
   readonly error?: string | null
+  readonly failure?: EngineStartFailure | null
 }
 
 export type HeadlessControl =
   | { readonly op: "follow-up"; readonly id: string; readonly text: string }
   | { readonly op: "send-now"; readonly id: string }
-  | { readonly op: "answer"; readonly id: string; readonly key: string; readonly own?: true }
-  | { readonly op: "reply"; readonly text: string; readonly own?: true }
+  | { readonly op: "answer"; readonly id: string; readonly key: string }
+  | { readonly op: "reply"; readonly text: string; readonly own?: true; readonly ask?: string }
+  | {
+      readonly op: "message"
+      readonly id: string
+      readonly text: string
+      readonly own?: true
+      readonly ask?: string
+    }
   | { readonly op: "mode"; readonly mode: HeadlessMode }
   | { readonly op: "model"; readonly model: string }
   | { readonly op: "compactWindow"; readonly window: number | null }
@@ -118,6 +136,8 @@ export interface HeadlessHost {
   settle(text: string): void
   tool(label: string | null, id?: string): void
   output(text: string): void
+  moved(phase?: TurnPhase): void
+  plan(plan: TurnPlan | undefined): void
   compacting(active: boolean): void
   compacted(): void
   update(patch: {
@@ -129,7 +149,7 @@ export interface HeadlessHost {
   }): void
   turnStart(): void
   turnEnd(error?: string): void
-  ask(card: HeadlessAsk): Promise<string>
+  ask(card: HeadlessAsk, signal?: AbortSignal): Promise<string>
   keep(card: HeadlessAsk): void
   session(id: string): void
 }

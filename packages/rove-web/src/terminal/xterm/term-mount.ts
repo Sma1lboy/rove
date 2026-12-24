@@ -51,7 +51,7 @@ export interface MountOpts {
   readonly onExit: (code: number | null) => void
   readonly copyText: (text: string) => Promise<boolean>
   readonly pasteImage: () => Promise<void>
-  readonly focusOnMount: boolean
+  readonly focusOnMount: () => boolean
   readonly snapshot?: string
   readonly onPainted?: () => void
 }
@@ -84,7 +84,7 @@ function claimStreamOwnership(client: BridgeClient, expected: string) {
   }
 }
 
-function createPaintGate(term: Terminal, el: HTMLElement, onPainted?: () => void): (drawn: boolean) => void {
+function createPaintGate(term: Terminal, el: HTMLElement, onPainted: () => void): (drawn: boolean) => void {
   let paintedOnce = false
   let awaitingInk: { dispose(): void } | null = null
   const hasInk = () => {
@@ -108,8 +108,8 @@ function createPaintGate(term: Terminal, el: HTMLElement, onPainted?: () => void
     paintedOnce = true
     if (el.dataset) el.dataset.termPainted = "1"
     awaitingInk?.dispose()
-    if (drawn) requestAnimationFrame(() => onPainted?.())
-    else onPainted?.()
+    if (drawn) requestAnimationFrame(onPainted)
+    else onPainted()
   }
   return painted
 }
@@ -173,6 +173,7 @@ function createXtermStream(d: XtermStreamDeps) {
   let stream: string | null = null
   let alive = false
   let held: Array<{ bytes: Uint8Array; chars: number }> | null = null
+  let latestAttach = 0
 
   const replies = createReplyGate((data) => {
     if (stream && alive) void client.request("term.input", { stream, data }).catch(() => {})
@@ -243,21 +244,25 @@ function createXtermStream(d: XtermStreamDeps) {
   }
 
   const attach = async (): Promise<void> => {
-    held = []
+    const thisAttach = ++latestAttach
+    const queue: Array<{ bytes: Uint8Array; chars: number }> = []
+    held = queue
     stream = null
     try {
       const res = await requestTermAttach(client, o, term.cols, term.rows)
       ownership.markAttached()
-      if (!d.isDisposed()) applyAttached(res, held)
+      if (!d.isDisposed() && thisAttach === latestAttach) applyAttached(res, queue)
     } catch (err) {
-      if (d.isDisposed()) return
+      if (d.isDisposed() || thisAttach !== latestAttach) return
       const notice = noticeForAttachError(err)
       if (notice) o.setNotice(notice)
     } finally {
-      held = null
-      if (!stream) {
-        cover.lower()
-        painted(false)
+      if (thisAttach === latestAttach) {
+        held = null
+        if (!stream) {
+          cover.lower()
+          painted(false)
+        }
       }
     }
   }
@@ -403,12 +408,14 @@ export function mountTerminal(o: MountOpts): TermHandle {
   fit.fit()
   const cover = createCover(term, el, serialize)
   if (o.snapshot) cover.raise(o.snapshot)
-  if (o.focusOnMount) term.focus()
+  if (o.focusOnMount()) term.focus()
 
   const expected = streamKey(taskId, tabId, o.leafId)
   const ownership = claimStreamOwnership(client, expected)
   let disposed = false
-  const painted = createPaintGate(term, el, o.onPainted)
+  const painted = createPaintGate(term, el, () => {
+    if (!disposed) o.onPainted?.()
+  })
   const io = createXtermStream({
     o,
     expected,

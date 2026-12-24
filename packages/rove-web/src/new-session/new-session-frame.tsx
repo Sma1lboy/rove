@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
+import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { type ReactNode, type Ref, useEffect, useRef, useState } from "react"
 import { isBot } from "../bots/bots.ts"
 import { primaryModifier } from "../browser/desktop-browser.ts"
@@ -8,15 +12,21 @@ import type { AppModel } from "../model.ts"
 import { CancelAction, SessionAction, actionTitle, useCancelAction } from "../sessions/session-action.tsx"
 import { openTab, useEngineChoice } from "../sessions/task-dialogs.tsx"
 import { useStore } from "../store.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "../transcript/attachments.tsx"
 import { HandoffEngineChip } from "../transcript/chat-engine-chip.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
-import { type HandoffSource, type NewSessionStart, finishAction, newSession, temporarySession } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import * as C from "../ui/composer.ts"
-import { useGrow, useKeyboardScroll } from "../ui/grow.ts"
-import { ClipGlyph } from "../ui/term-composer.tsx"
-import { FORM_HEIGHT } from "../ui/toolbar.ts"
+import {
+  type HandoffSource,
+  type NewSessionStart,
+  actionDraftKey,
+  finishAction,
+  newSession,
+  temporarySession,
+} from "../ui.ts"
+import * as C from "../ui/chat/composer.ts"
+import { ClipGlyph } from "../ui/chat/term-composer.tsx"
+import { useKeyboardScroll } from "../ui/controls/grow.ts"
 import { modelChoices } from "./new-session.ts"
 
 export function useFallbackRepo(model: AppModel) {
@@ -62,7 +72,10 @@ export function HandoffComposer({
   const { engines, engine: target, setEngine } = useEngineChoice(model, undefined, sourceProtocol)
   const [selected, setSelected] = useState({ engine: "", model: "" })
   const modelId = selected.engine === target ? selected.model : ""
-  const [prompt, setPrompt] = useState("")
+  const [brief, setBrief] = useState("")
+  const form = useFormDraft(actionDraftKey(seed), { prompt: brief })
+  const { prompt } = form.now
+  const setPrompt = (text: string) => form.patch({ prompt: text })
   const [busy, setBusy] = useState(false)
   const submitting = useRef(false)
   const [error, setError] = useState<string | null>(null)
@@ -86,7 +99,7 @@ export function HandoffComposer({
       (res) => {
         if (!active) return
         if (res.kind === "handoff" && res.prompt) {
-          setPrompt(res.prompt)
+          setBrief(res.prompt)
           setStatus("ready")
         } else setStatus(res.kind === "no-transcript" ? "missing" : "failed")
       },
@@ -164,20 +177,16 @@ export function HandoffComposer({
             hint={replace ? t("newChat.replace") : t("newChat.review")}
           />
           {(status === "failed" || status === "missing") && (
-            <div role="alert">
+            <ErrorLine>
               {status === "missing" ? t("newChat.transcriptMissing") : t("newChat.failed")}{" "}
               {!prompt && (
                 <Button variant="link" onClick={() => setStatus("loading")}>
                   {t("newSession.retry")}
                 </Button>
               )}
-            </div>
+            </ErrorLine>
           )}
-          {error && (
-            <div role="alert" className="text-error">
-              {error}
-            </div>
-          )}
+          <ErrorLine>{error}</ErrorLine>
         </div>
         <ActionCard
           prompt={prompt}

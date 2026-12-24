@@ -1,5 +1,5 @@
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { describe, expect, it } from "vitest"
 import { engineExitOf } from "../../src/tui/workspace/engine-exit"
 
@@ -22,9 +22,9 @@ describe("engineExitOf", () => {
     expect(engineExitOf(engineTab, dead, hook, undefined)).toEqual({ code: 127 })
   })
 
-  it("reports no code when the daemon recorded none (killed by signal)", () => {
+  it("keeps the signal when the daemon recorded no code", () => {
     const hook = { state: "dead", detail: { exit: { code: null, signal: "SIGTERM" } } } as const
-    expect(engineExitOf(engineTab, dead, hook, undefined)).toEqual({ code: null })
+    expect(engineExitOf(engineTab, dead, hook, undefined)).toEqual({ code: null, signal: "SIGTERM" })
     expect(engineExitOf(engineTab, dead, undefined, undefined)).toEqual({ code: null })
   })
 

@@ -26,7 +26,6 @@ import run.rove.mobile.domain.*
 internal sealed interface RowRequest {
     data class Rename(val row: TaskRow) : RowRequest
     data class RenameBranch(val row: TaskRow) : RowRequest
-    data class Status(val row: TaskRow) : RowRequest
     data class ArchiveBusy(val row: TaskRow, val promote: Boolean) : RowRequest
     data class ArchiveChildren(val row: TaskRow, val count: Int) : RowRequest
     data class Copy(val row: TaskRow) : RowRequest
@@ -49,7 +48,6 @@ internal sealed interface RowRequest {
                 RowMenuItem.Rename -> R.string.rowmenu_rename
                 RowMenuItem.Pin -> R.string.rowmenu_pin
                 RowMenuItem.Unpin -> R.string.rowmenu_unpin
-                RowMenuItem.SetStatus -> R.string.rowmenu_set_status
                 RowMenuItem.SyncBase -> R.string.rowmenu_sync_base
                 RowMenuItem.FixChecks -> R.string.rowmenu_fix_checks
                 RowMenuItem.RenameBranch -> R.string.rowmenu_rename_branch
@@ -72,7 +70,6 @@ internal fun runRowMenuItem(model: AppModel, row: TaskRow, item: RowMenuItem, on
         RowMenuItem.NewShell -> model.action { model.repository.openShell(row.id).let { onOpen(Route.Task(it.taskId ?: row.id, it.tabId)) }; model.refresh() }
         RowMenuItem.Rename -> onRequest(RowRequest.Rename(row))
         RowMenuItem.RenameBranch -> onRequest(RowRequest.RenameBranch(row))
-        RowMenuItem.SetStatus -> onRequest(RowRequest.Status(row))
         RowMenuItem.SyncBase -> syncBase(model, row)
         RowMenuItem.FixChecks -> fixChecks(model, row)
         RowMenuItem.Copy -> onRequest(RowRequest.Copy(row))
@@ -172,19 +169,6 @@ private fun copy(model: AppModel, text: String?) {
         is RowRequest.RenameBranch -> TextPrompt(stringResource(R.string.rowmenu_rename_branch), request.row.branch, close) { branch ->
             model.action { model.repository.renameBranch(request.row.id, branch); model.refresh() }
         }
-        is RowRequest.Status -> AlertDialog(onDismissRequest = close, containerColor = Rove.c.paper,
-            title = { Text(stringResource(R.string.rowmenu_set_status), color = Rove.c.ink, style = Rove.face(17, FontWeight.SemiBold)) },
-            text = {
-                Column {
-                    TaskRowMenuLogic.STATUSES.forEach { status ->
-                        RoveMenuItem(stringResource(statusLabel(status)), selected = status == request.row.status) {
-                            close()
-                            model.action { model.repository.setTaskStatus(request.row.id, status); model.refresh() }
-                        }
-                    }
-                }
-            },
-            confirmButton = { TileLabel(stringResource(R.string.rowmenu_cancel), onClick = close) })
         is RowRequest.Confirm -> RowConfirm(model, request, close)
         is RowRequest.Copy -> PickDialog(stringResource(R.string.rowmenu_copy), close) {
             RoveMenuItem(stringResource(R.string.rowmenu_copy_id)) { close(); copy(model, request.row.id) }
@@ -233,15 +217,6 @@ private fun copy(model: AppModel, text: String?) {
                 }
             })
     }
-}
-
-private fun statusLabel(status: String) = when (status) {
-    "backlog" -> R.string.rowmenu_status_backlog
-    "in_progress" -> R.string.rowmenu_status_in_progress
-    "in_review" -> R.string.rowmenu_status_in_review
-    "done" -> R.string.rowmenu_status_done
-    "canceled" -> R.string.rowmenu_status_canceled
-    else -> R.string.rowmenu_status_error
 }
 
 @Composable internal fun TextPrompt(title: String, initial: String, onDismiss: () -> Unit, onSave: (String) -> Unit) {

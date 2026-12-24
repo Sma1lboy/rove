@@ -6,11 +6,11 @@ const state = vi.hoisted(() => ({
   diffExitCode: 1,
 }))
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({
   getPersistedString: (key: string) => state.persisted[key],
 }))
-vi.mock("@sma1lboy/rove-core/lib/git-env.ts", () => ({ readOnlyGitProcessEnv: () => ({}) }))
-const editorLaunch = await import("@sma1lboy/rove-core/lib/editor-launch.ts")
+vi.mock("@sma1lboy/rove-core/lib/node/process/git-env.ts", () => ({ readOnlyGitProcessEnv: () => ({}) }))
+const editorLaunch = await import("@sma1lboy/rove-core/lib/node/editor-launch.ts")
 
 let prevVisual: string | undefined
 let prevEditor: string | undefined

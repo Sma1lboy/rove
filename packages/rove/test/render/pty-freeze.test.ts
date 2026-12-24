@@ -2,9 +2,9 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { fileFreezeSink, loadFrozenSessions } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { DaemonFrame } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { fileFreezeSink, loadFrozenSessions } from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 
 const hosts: PtyHost[] = []
 const dirs: string[] = []

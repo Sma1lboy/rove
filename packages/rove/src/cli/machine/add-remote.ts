@@ -6,11 +6,11 @@ import {
   remoteKeychainRef,
   setKeychainPassword,
 } from "@sma1lboy/rove-core/exec/keychain.ts"
-import { hasHelpFlag, matchFlagValue, parseStrictInt } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { promptHidden } from "@sma1lboy/rove-core/lib/prompt-hidden.ts"
+import { promptHidden } from "@sma1lboy/rove-core/lib/node/process/prompt-hidden.ts"
+import { hasHelpFlag, matchFlagValue, parseStrictInt } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { addRemoteRepo, isRemoteProjectsEnabled } from "@sma1lboy/rove-core/state/repos.ts"
+import { addRemoteRepo, isRemoteProjectsEnabled } from "@sma1lboy/rove-core/state/repos/repos.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
@@ -23,7 +23,7 @@ export interface ParsedFlags {
   password?: true
 }
 
-const USAGE = `Usage: ${CLI_NAME} add --remote --host <host> --user <user> --path <basePath>
+export const USAGE = `Usage: ${CLI_NAME} add --remote --host <host> --user <user> --path <basePath>
                 [--port N] [--key [path] | --password]
 
 Register an experimental SSH-backed project. Worktrees are created on <host>

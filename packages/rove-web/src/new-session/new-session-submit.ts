@@ -1,6 +1,7 @@
 import { type Dispatch, type SetStateAction, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { askForPush } from "../relay/web-push.ts"
 import { retryCommandFrom } from "../sessions/retry-seed.ts"
 import { offerArchiveOriginal } from "../sessions/retry.tsx"
 import { rememberPreferredEngine } from "../sessions/task-dialogs.tsx"
@@ -126,7 +127,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     if (at) toast(t("newSession.laterSet", { time: formatStartsAt(at) }))
     if (early.left() || (seed.retryOf && !finishAction(seed))) return
     if (!seed.retryOf) keepDraft("")
-    if (!remote) clearAttachments()
+    clearAttachments()
     newSession.set(null)
     if (compared) openCompare(compared)
     else if (created) model.selectWhenListed(created)
@@ -135,7 +136,9 @@ export function useSessionSubmit(input: SessionSubmitInput) {
 
   const startRemote = async () => {
     if (!remotePick) return setError(t("newSession.needRepo"))
-    if (!prompt.trim()) return setError(t("newSession.needPrompt"))
+    const first = withRefs(expandPrompt(prompt).trim(), await readyAttachments())
+    if (!first) return setError(t("newSession.needPrompt"))
+    askForPush(model.client)
     const lacks = missingEngines?.has(engineId) && engineName
     if (lacks) return setError(t("newSession.engineMissingOn", { engine: lacks, machine: machineName }))
     setProgress(remoteProgress(remotePick, machineName))
@@ -144,11 +147,12 @@ export function useSessionSubmit(input: SessionSubmitInput) {
         pick: remotePick,
         machine,
         engine: engineId,
-        prompt: expandPrompt(prompt).trim(),
+        prompt: first,
         baseRef: remotePlain ? "" : remoteBase,
         ...(remoteInPlace && remoteCheckoutPath !== null ? { checkout: remoteCheckoutPath } : {}),
         engineThere,
         model: modelValue,
+        sentBefore: seed.engineThere === true && seed.machine === machine,
       })
       finish(created)
     } finally {
@@ -162,6 +166,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
     const text = expandPrompt(prompt)
     const first = withRefs(text.trim(), await readyAttachments())
     if (!first && !shellOn) return setError(t("newSession.needPrompt"))
+    askForPush(model.client)
     try {
       const list = [...repos]
       const cloneFirst = shellOn || startsInPlace(worktree, false, repos.length + toClones.length)
@@ -181,7 +186,7 @@ export function useSessionSubmit(input: SessionSubmitInput) {
       let created: string | undefined
       let compared: string | undefined
       const launched = (id: string) => showLaunch(model.client, id)
-      const mark = (id: string) => early.open(id, prompt)
+      const mark = (id: string) => early.open(id, prompt, first)
       const picked = list.map((path, i) => ({ repo: fresh[i]?.repo ?? path, baseRef: bases[path] ?? "" }))
       const only = (list.length + clones.length === 1 && !worktree) || plainNow
       const checkout = only ? (picked[0]?.repo ?? clones[0] ?? "") : null

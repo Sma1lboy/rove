@@ -4,7 +4,7 @@ import path from "node:path"
 import { readThread, switchedThread, threadKey, updateThread } from "@sma1lboy/rove-core/bots/chat-chain.ts"
 import { consumeHandoff, takeHandoff } from "@sma1lboy/rove-core/bots/chat-handoff.ts"
 import { BOT_CHECKIN, botHome } from "@sma1lboy/rove-core/bots/store.ts"
-import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { type HostHandoff, createSubmitter } from "@sma1lboy/rove-core/engine/headless/host-control.ts"
 import {
   type HostTurnState,

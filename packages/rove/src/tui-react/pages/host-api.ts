@@ -1,19 +1,24 @@
 import { EVENT_FEED_LIMIT, eventRows } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { engineDisplayName } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
+import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { registerMessages, t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { asAttachmentPaths, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/attachments.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { truncateEnd } from "@sma1lboy/rove-core/lib/truncate.ts"
-import { applyBoardAttention, buildIssueBoard, moveBoardSelection } from "@sma1lboy/rove-core/state/issue-board.ts"
-import { ISSUE_CHAT_PLACEMENTS, withImagePlaceholders } from "@sma1lboy/rove-core/state/issue-chat.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
-import { ISSUE_STATUSES } from "@sma1lboy/rove-daemon/daemon/issues-store"
-import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { asAttachmentPaths, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/node/attachments.ts"
+import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
+import { truncateEnd } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import {
+  applyBoardAttention,
+  buildIssueBoard,
+  moveBoardSelection,
+} from "@sma1lboy/rove-core/state/issues/issue-board.ts"
+import { ISSUE_CHAT_PLACEMENTS, withImagePlaceholders } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { ISSUE_STATUSES } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
+import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { sentDraft } from "../../state/drafts"
 import { clampCursor, stripNewlines } from "../../tui/component/new-task-dialog/state"
 import { taskGroupIn, taskGroupLabel, taskGroupTone } from "../../tui/panes/sidebar/task-group-view"
 import { FailureHint } from "../component/failure-hint"
@@ -23,11 +28,13 @@ import { useT } from "../i18n"
 import { pageCloseBindings, useBindings } from "../lib/keymap"
 import { lazyPage } from "../lib/lazy-page"
 import { useCursorFollow } from "../lib/use-cursor-follow"
+import { useFormDraft } from "../lib/use-form-draft"
 import { useGlobalMouseDown } from "../lib/use-global-mouse-down"
 import { usePromptPaste } from "../lib/use-prompt-paste"
 import { useTerminalSize } from "../lib/use-terminal-size"
 import { ContextMenu } from "../ui/context-menu"
 import { showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
+import { DialogBody } from "../ui/dialog-body"
 import { DialogConfirm } from "../ui/dialog-confirm"
 import {
   ChipButton,
@@ -55,6 +62,7 @@ export const pageHost = {
     useDialog,
     showDialog,
     useDialogPaddingX,
+    DialogBody,
     DialogConfirm,
     ChipButton,
     ChipRow,
@@ -71,6 +79,7 @@ export const pageHost = {
   projects: { getSavedRepos, isRemoteRepoKey, sidebarProjectLabel },
   tasks: { taskGroupIn, taskGroupLabel, taskGroupTone },
   engines: { availableEngineIds, engineDisplayName, quickForkDefaultVendor },
+  drafts: { useFormDraft, sentDraft },
   attachments: { asAttachmentPaths, captureClipboardAttachment, usePromptPaste },
   issues: {
     ISSUE_STATUSES,

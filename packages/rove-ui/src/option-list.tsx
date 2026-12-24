@@ -1,8 +1,9 @@
 import { Command, CommandInput, CommandItem, CommandList } from "@ui-sdk/react/command"
 import { Listbox, ListboxItem, ListboxSeparator, createListboxController } from "@ui-sdk/react/listbox"
-import { Fragment, type ReactNode, useEffect, useId, useRef, useState } from "react"
+import { Fragment, type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Chevron } from "./chevron"
 import { Mark } from "./glyph"
+import { rowsIn } from "./motion"
 import { usePhoneWide } from "./phone-wide"
 import {
   CHECK,
@@ -267,6 +268,7 @@ export function OptionList(props: {
     if (focus) list.focus()
     if (lit) list.highlight(null)
   }, [list, lit, focus])
+  useLayoutEffect(() => rowsIn(root.current?.querySelector("[role=listbox]") ?? null), [])
   const pinned = props.options.filter((o) => o.pinned)
   const item = (option: Option, i: number) => (
     <ListboxItem

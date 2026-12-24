@@ -1,9 +1,9 @@
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
   auditDeletionFailed,
   auditDeletionRemoved,
   auditDeletionRequested,
-} from "@sma1lboy/rove-daemon/daemon/task-deletion-audit"
+} from "@sma1lboy/rove-daemon/daemon/tasks/task-deletion-audit.ts"
 import { afterEach, describe, expect, test, vi } from "vitest"
 
 function capture(): { lines: string[]; restore: () => void } {

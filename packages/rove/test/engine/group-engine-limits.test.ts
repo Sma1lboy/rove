@@ -2,8 +2,8 @@ import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from 
 import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 import { botEngineFlags } from "@sma1lboy/rove-core/bots/session.ts"
-import { acpHeadless } from "@sma1lboy/rove-core/engine/acp-local/headless.ts"
-import { runCodexHeadless } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
+import { acpHeadless } from "@sma1lboy/rove-core/engine/adapters/acp-local/headless.ts"
+import { runCodexHeadless } from "@sma1lboy/rove-core/engine/adapters/codex-local/headless.ts"
 import { groupEngineArgs } from "@sma1lboy/rove-core/engine/headless/group-reply.ts"
 import type { HeadlessHost } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -103,6 +103,8 @@ const host = (asked: string[], turnEnd: (error?: string) => void): HeadlessHost 
     settle: ignore,
     tool: ignore,
     output: ignore,
+    moved: ignore,
+    plan: ignore,
     compacting: ignore,
     compacted: ignore,
     update: ignore,

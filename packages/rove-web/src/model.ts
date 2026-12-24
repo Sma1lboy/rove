@@ -1,15 +1,20 @@
-import { type ModPaneView, parseModUiPayload } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import { type ModPaneView, parseModUiPayload } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { InboxChannelRow, TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { applyTasksPatch, isTasksPatch } from "rove-bridge/tasks-patch"
 import { type BridgeClient, BridgeRequestError } from "./bridge.ts"
 import { nextSky } from "./celestial/visits.ts"
-import { type TasksEdit, provisioned, taskEdit } from "./lib/optimistic.ts"
+import { onAttended } from "./inbox/attended.ts"
+import { ViewingReport } from "./inbox/viewing.ts"
+import { type TasksEdit, needsWorktree, provisioned, taskEdit } from "./lib/optimistic.ts"
 import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
-import { fetchInstalledMods, installedMods } from "./mods/installed-mods.ts"
+import { type WithMods, fetchInstalledMods, installedMods, keepInstalledMods } from "./mods/installed-mods.ts"
+import { requestRows } from "./relay/rows.ts"
+import { ArchivedSync } from "./shell/boot/archived-rows.ts"
 import {
   type StoredSelection,
   type StoredVisit,
+  addStoredVisit,
   canPersistBoot,
   changedTaskIds,
   createBootPersister,
@@ -17,19 +22,19 @@ import {
   loadBootSnapshot,
   loadStoredSelection,
   loadStoredVisits,
+  saveSelection,
   scheduleIdle,
 } from "./shell/boot/boot-cache.ts"
 import { narrowPane } from "./shell/layout.ts"
 import { type Store, createStore } from "./store.ts"
-import { SELECTION_KEY, newSession, temporarySession, toast } from "./ui.ts"
+import { SELECTION_KEY, newSession, page, temporarySession, toast } from "./ui.ts"
 
 export type Selection = StoredSelection
 export type Visit = StoredVisit
 
-const NOTHING_SHOWN = "null"
 const TAB_READ_GAP_MS = 300
 const VISITS_KEY = "rove.web.visits"
-const VISITS_MAX = 20
+const SUBSCRIBE = { patches: true, archived: "later", builtinMods: true }
 
 export function selectedRow(payload: TasksPayload | null, taskId: string | null): TaskRow | undefined {
   if (!taskId) return undefined
@@ -40,6 +45,8 @@ export function selectedLeft(before: readonly TaskRow[], after: readonly TaskRow
   const live = (rows: readonly TaskRow[], id: string) => rows.some((task) => task.id === id && !task.deleting)
   return taskId !== null && live(before, taskId) && !live(after, taskId)
 }
+
+const pageHidden = () => typeof document !== "undefined" && document.visibilityState === "hidden"
 
 export class AppModel {
   readonly tasks: Store<TasksPayload | null> = createStore<TasksPayload | null>(null)
@@ -60,14 +67,16 @@ export class AppModel {
   private batchTabsSupported = true
   private syncing: Promise<void> | null = null
   private served: TasksPayload | null = null
+  private readonly archived: ArchivedSync
   hasLiveTasks = () => this.served !== null
   private readonly edits = new Map<TasksEdit, boolean>()
   private pendingSelect: string | null = null
   readonly opening = createStore<ReadonlySet<string>>(new Set())
   readonly preparing = createStore<string | null>(null)
   private selectIntent = 0
+  fillingTab = false
   private readonly provisioning = new Map<string, { intent: number; tabId: string | null }>()
-  private viewingSent = NOTHING_SHOWN
+  readonly viewing: ViewingReport
   private taskShown = true
   private readonly bootPersist: { readonly schedule: () => void; readonly flush: () => void }
   private cancelIdleMods: (() => void) | null = null
@@ -79,6 +88,14 @@ export class AppModel {
     opts?: { readonly cacheBoot?: boolean },
   ) {
     const cacheBoot = opts?.cacheBoot ?? true
+    this.viewing = new ViewingReport(client)
+    this.archived = new ArchivedSync(client, cacheBoot, {
+      get: () => this.served,
+      hold: (payload) => {
+        this.served = payload
+      },
+      accept: (payload) => this.acceptTasks(payload),
+    })
     this.bootPersist = createBootPersister(cacheBoot, () => ({
       boot: { tasks: this.tasks.get(), remote: this.remote.get(), tabs: this.tabs.get() },
       selectedTaskId: this.selection.get().taskId,
@@ -96,7 +113,7 @@ export class AppModel {
     }
     client.onOpen(() => {
       void this.resync()
-      this.viewingSent = NOTHING_SHOWN
+      this.viewing.reset()
       this.reportViewing()
       if (canPersistBoot()) {
         this.cancelIdleMods?.()
@@ -115,6 +132,7 @@ export class AppModel {
       })
     }
     if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+      onAttended(() => this.reportViewing())
       window.addEventListener("pagehide", () => {
         this.reportViewing(true)
         this.bootPersist.flush()
@@ -133,9 +151,11 @@ export class AppModel {
   }
 
   private resync(): Promise<void> {
-    this.syncing ??= this.client
-      .request<TasksPayload>("tasks.subscribe", { patches: true })
-      .then((payload) => this.acceptTasks(payload))
+    this.syncing ??= requestRows<WithMods<TasksPayload>>(this.client, "tasks.subscribe", SUBSCRIBE)
+      .then(({ builtinMods: mods, ...payload }) => {
+        if (mods) this.installedMods.set(keepInstalledMods(this.client, { mods }))
+        this.archived.snapshot(payload, this.selection.get().taskId, this.tasks.get())
+      })
       .catch(() => {})
       .finally(() => {
         this.syncing = null
@@ -161,12 +181,12 @@ export class AppModel {
     this.preparing.set(null)
   }
 
-  select(taskId: string, tabId: string | null = null): void {
+  select(taskId: string, tabId: string | null = null, reopen = false): void {
     markSessionSwitch(taskId)
     this.onSelect()
     const intent = ++this.selectIntent
     this.preparing.set(null)
-    if (this.tasks.get()?.tasks.find((task) => task.id === taskId)?.noWorktree) {
+    if (needsWorktree(this.tasks.get()?.tasks, taskId, reopen)) {
       this.preparing.set(taskId)
       if (this.provisioning.has(taskId)) this.provisioning.set(taskId, { intent, tabId })
       else void this.provisionThenSelect(taskId, { intent, tabId })
@@ -176,26 +196,20 @@ export class AppModel {
   }
 
   private rememberedTab(taskId: string, tabs: readonly TabRow[]): string | null {
+    const has = (id: string | null) => tabs.some((tab) => tab.id === id)
     const last = this.lastTabByTask.get(taskId)
-    if (last && tabs.some((tab) => tab.id === last)) return last
-    const hit = this.visits
-      .get()
-      .find((v) => v.taskId === taskId && v.tabId !== null && tabs.some((tab) => tab.id === v.tabId))
-    return hit?.tabId ?? null
+    if (last && has(last)) return last
+    return this.visits.get().find((v) => v.taskId === taskId && has(v.tabId))?.tabId ?? null
   }
 
-  private commitSelection(taskId: string, tabId: string | null): void {
+  private commitSelection(taskId: string, tabId: string | null, filling = false): void {
+    this.fillingTab = filling
     const tabs = this.tabs.get()[taskId] ?? []
     const next = { taskId, tabId: tabId ?? this.rememberedTab(taskId, tabs) ?? preferredTab(tabs)?.id ?? null }
     if (next.tabId) this.lastTabByTask.set(taskId, next.tabId)
     this.selection.set(next)
-    localStorage.setItem(SELECTION_KEY, JSON.stringify(next))
-    const visits = [
-      { ...next, at: Date.now() },
-      ...this.visits.get().filter((v) => v.taskId !== next.taskId || v.tabId !== next.tabId),
-    ].slice(0, VISITS_MAX)
-    this.visits.set(visits)
-    localStorage.setItem(VISITS_KEY, JSON.stringify(visits))
+    saveSelection(SELECTION_KEY, next)
+    this.visits.set(addStoredVisit(VISITS_KEY, next))
     this.reportViewing()
     this.bootPersist.schedule()
     if (!(taskId in this.tabs.get())) this.scheduleTabRefresh([taskId])
@@ -203,15 +217,9 @@ export class AppModel {
 
   reportViewing(leaving = false): void {
     const { taskId, tabId } = this.selection.get()
-    const hidden = leaving || (typeof document !== "undefined" && document.visibilityState === "hidden")
-    const shown =
-      hidden || !taskId || !this.taskShown ? null : { taskId, ...(tabId ? { tabId } : {}), ...this.viewingExtras() }
-    const key = JSON.stringify(shown)
-    if (key === this.viewingSent) return
-    this.viewingSent = key
-    void this.client.request("ui.viewing", shown ?? { taskId: null }).catch(() => {
-      if (this.viewingSent === key) this.viewingSent = NOTHING_SHOWN
-    })
+    const hidden = leaving || pageHidden()
+    const shown = !hidden && taskId && this.taskShown
+    this.viewing.send(shown ? { taskId, ...(tabId ? { tabId } : {}), ...this.viewingExtras() } : null, leaving)
   }
 
   private async provisionThenSelect(taskId: string, request: { intent: number; tabId: string | null }): Promise<void> {
@@ -234,7 +242,7 @@ export class AppModel {
   }
 
   selectWhenListed(taskId: string): void {
-    if (this.tasks.get()?.tasks.some((task) => task.id === taskId)) this.select(taskId)
+    if ([...(this.tasks.get()?.tasks ?? []), ...this.remote.get()].some((t) => t.id === taskId)) this.select(taskId)
     else this.pendingSelect = taskId
   }
 
@@ -244,6 +252,7 @@ export class AppModel {
   }
 
   isOpen(taskId: string): boolean {
+    if (!this.taskShown || pageHidden()) return false
     return this.selection.get().taskId === taskId || this.pendingSelect === taskId || this.opening.get().has(taskId)
   }
 
@@ -308,7 +317,7 @@ export class AppModel {
     if (this.served) this.acceptTasks(this.served, true)
     try {
       const result = await request()
-      if (this.edits.has(edit)) this.edits.set(edit, true)
+      void Promise.resolve(this.syncing).then(() => this.edits.has(edit) && this.edits.set(edit, true))
       return result
     } catch (err) {
       this.edits.delete(edit)
@@ -336,7 +345,9 @@ export class AppModel {
     if (nextRemote.length !== prevRemote.length || nextRemote.some((task, i) => task !== prevRemote[i])) {
       this.remote.set(nextRemote)
     }
-    this.tasks.set({ ...payload, tasks: payload.tasks.filter((task) => !task.machine) })
+    const archived = payload.archived ?? (payload.archivedKey ? this.tasks.get()?.archived : undefined)
+    this.tasks.set({ ...payload, archived, tasks: payload.tasks.filter((task) => !task.machine) })
+    this.archived.keep(served)
     if (firstLive) markPerf("boot:tasks-live", { detail: { tasks: payload.tasks.length } })
     this.bootPersist.schedule()
     if (selectedLeft(before, payload.tasks, this.selection.get().taskId)) this.leaveForNewTask()
@@ -368,11 +379,11 @@ export class AppModel {
     const composing = newSession.get()
     const pane = narrowPane.get()
     const none = { taskId: null, tabId: null }
+    saveSelection(SELECTION_KEY, none, this.selection.get().taskId)
     this.selection.set(none)
-    localStorage.setItem(SELECTION_KEY, JSON.stringify(none))
     this.reportViewing()
     if (!temporarySession(composing)) newSession.set(composing ?? { ungrouped: true, sky: nextSky() })
-    narrowPane.set(pane)
+    narrowPane.set(composing || page.get() ? pane : "sidebar")
   }
 
   private scheduleTabRefresh(taskIds?: readonly string[]): void {
@@ -480,7 +491,7 @@ export class AppModel {
     if (selected.taskId !== taskId) return
     const tabs = this.tabs.get()[taskId] ?? []
     if (tabs.some((tab) => tab.id === selected.tabId) || (selected.tabId === null && !preferredTab(tabs))) return
-    this.commitSelection(taskId, null)
+    this.commitSelection(taskId, null, true)
   }
 }
 

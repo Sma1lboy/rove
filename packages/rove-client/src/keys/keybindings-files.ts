@@ -127,6 +127,22 @@ export const FILES_BINDINGS: readonly RoveBinding[] = [
     description: "Close file search",
   },
   {
+    id: "files.quickOpen",
+    scope: "global",
+    keys: [],
+    prefixKeys: ["g"],
+    category: "Files",
+    description: "Open a file by name or path",
+  },
+  {
+    id: "files.searchText",
+    scope: "global",
+    keys: [],
+    prefixKeys: ["shift+f"],
+    category: "Files",
+    description: "Search text in files",
+  },
+  {
     id: "files.createPR",
     scope: "global",
     keys: [],

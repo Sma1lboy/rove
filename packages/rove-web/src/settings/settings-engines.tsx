@@ -1,23 +1,29 @@
 import { DndContext, useDraggable } from "@dnd-kit/core"
-import { engineListed } from "@sma1lboy/rove-core/engine/engine-health.ts"
+import { engineListed } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
+import { SETTINGS_FLASH, SETTINGS_GROUP_HINT } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useId, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { useDropSettle } from "../lib/drop-settle.ts"
 import { useRemembered } from "../lib/remembered.ts"
+import { moveTo } from "../lib/slide-order.ts"
 import type { AppModel } from "../model.ts"
 import { installSkill } from "../mods/skill-status.ts"
-import { startShell } from "../new-session/new-session-shell.ts"
+import { runInShell } from "../new-session/new-session-shell.ts"
 import { engineIconsChanged, readIconFile, useEngineIcons } from "../sessions/engine-icons.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { type MenuItem, closeDialogWithoutRestore, openMenu, settingsAt, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { EngineIcon, type EngineIconData } from "../ui/engine-icon.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { PhoneGroup } from "../ui/phone.tsx"
-import { Group, Row, Toggle } from "../ui/settings-rows.tsx"
+import { type MenuItem, openMenu, toast } from "../ui.ts"
+import { EngineIcon, type EngineIconData } from "../ui/brand/engine-icon.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import {
   ENG_ABOVE,
   ENG_ABSENT_COMMAND,
@@ -28,7 +34,6 @@ import {
   ENG_COLLAPSE_INNER,
   ENG_DETAIL_AREA,
   ENG_FACT_PATH,
-  ENG_FACT_TERM,
   ENG_GRIP,
   ENG_LIST,
   ENG_MAKE_DEFAULT,
@@ -39,22 +44,20 @@ import {
   ENG_SUMMARY,
   ENG_TITLE,
   ENG_UPTODATE,
+  SETTINGS_ACTIONS,
+  SETTINGS_BODY,
   engChevronClass,
   engCollapseClass,
   engDotClass,
-  engFactClass,
   engItemClass,
   engNameClass,
   engStatusClass,
-} from "../ui/settings.ts"
-import { SETTINGS_ACTIONS, SETTINGS_BODY, SETTINGS_FLASH, SETTINGS_GROUP_HINT } from "../ui/settings.ts"
-import { SectionPending, Stale } from "../ui/stale.tsx"
-import { Switch } from "../ui/switch.tsx"
+} from "../ui/pages/settings.ts"
 import { setPref, usePrefs } from "./prefs.ts"
 import { BotEndpoint } from "./settings-bot-endpoint.tsx"
 import { ts, tt } from "./settings-copy.ts"
 import { EngineFacts, EngineRename, type EngineSetting, type Run, TONE, health } from "./settings-engine-detail.tsx"
-import { moveTo, useEngineDrag } from "./settings-engines-drag.ts"
+import { useEngineDrag } from "./settings-engines-drag.ts"
 import { EnginesPhone } from "./settings-engines-phone.tsx"
 
 export function EnginesSection({ model }: { model: AppModel }) {
@@ -269,16 +272,16 @@ function EngineDetail(props: { id: string; engine: EngineSetting; icon: EngineIc
           )
         }
       >
-        <dt className={ENG_FACT_TERM}>{ts("engines.detail.icon")}</dt>
-        <dd className={engFactClass(false)}>
+        <dt className={FACT_TERM}>{ts("engines.detail.icon")}</dt>
+        <dd className={factClass(false)}>
           <div className={ENG_ACTIONS}>
             <IconPicker id={e.id} icon={props.icon} run={run} />
           </div>
         </dd>
         {e.profilable ? (
           <>
-            <dt className={ENG_FACT_TERM}>{t("settings.engines.profiles")}</dt>
-            <dd className={engFactClass(false, profiles.length === 0)}>
+            <dt className={FACT_TERM}>{t("settings.engines.profiles")}</dt>
+            <dd className={factClass(false, profiles.length === 0)}>
               {profiles.length === 0 && !adding ? <div>{t("settings.engines.profilesNone")}</div> : null}
               {profiles.map((profile) => (
                 <div key={profile.name} className={ENG_ACTIONS}>
@@ -374,15 +377,6 @@ function NotInstalled(props: {
   const [open, setOpen] = useState(false)
   const bodyId = useId()
   if (props.engines.length === 0) return null
-  const install = (command: string) =>
-    void startShell((op, args) => props.model.client.request(op, args), null, command)
-      .then((id) => {
-        if (!id) return
-        closeDialogWithoutRestore()
-        settingsAt.set(null)
-        props.model.selectWhenListed(id)
-      })
-      .catch((e) => toast(errorText(e), "error"))
   const rows = props.engines.map((e) => (
     <div key={e.id} className={props.narrow ? ENG_PHONE_ROW : ENG_ABSENT_ROW} data-engine-absent={e.id}>
       <EngineIcon icon={props.icons.get(e.id)} seed={e.name} large />
@@ -391,7 +385,7 @@ function NotInstalled(props: {
         {e.install ? <span className={ENG_ABSENT_COMMAND}>{e.install}</span> : null}
       </span>
       {e.install ? (
-        <Button className={ENG_ACTION_END} onClick={() => install(e.install ?? "")}>
+        <Button className={ENG_ACTION_END} onClick={() => runInShell(props.model, e.install ?? "")}>
           {ts("engines.install")}
         </Button>
       ) : null}

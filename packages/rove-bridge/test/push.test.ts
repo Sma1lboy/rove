@@ -3,6 +3,7 @@ import { createECDH } from "node:crypto"
 import { mkdtempSync, readFileSync, statSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import { admit, stillAdmitted } from "../src/auth/admit.ts"
 import { NoticeFeed } from "../src/feeds/notices.ts"
 import type { TasksPayload } from "../src/transport/protocol.ts"
 import { PushHub, type PushMessage } from "../src/transport/push.ts"
@@ -32,7 +33,7 @@ function hub(
     finished?: boolean
     holdMs?: number
     valid?: (c: string) => boolean
-    status?: number
+    answer?: () => number
     notices?: NoticeFeed
   } = {},
 ) {
@@ -52,11 +53,12 @@ function hub(
     notices: opts.notices,
     crossTask: () => opts.crossTask ?? true,
     finishedAlerts: () => opts.finished ?? true,
+    stateWord: (state) => state,
     holdMs: opts.holdMs ?? 0,
     credentialValid: opts.valid ?? (() => true),
     send: async (target, message) => {
       sent.push({ endpoint: target.endpoint, message })
-      return opts.status ?? 201
+      return opts.answer?.() ?? 201
     },
   })
   const push = (states: Record<string, string>, over?: Parameters<typeof tasks>[1]) => h.onTasks(tasks(states, over))
@@ -66,6 +68,40 @@ function hub(
 const FCM = "https://fcm.googleapis.com/fcm/send/a"
 
 describe("PushHub", () => {
+  test("a browser is still called whichever way it was let in, and dropped once that way closes", async () => {
+    const open = { token: "shared", localOpen: true, devices: ["phone"] }
+    const enter = (bearer: string, local: boolean) => {
+      const req = new Request("http://127.0.0.1/ws", { headers: { authorization: `Bearer ${bearer}` } })
+      const who = admit(
+        req,
+        { local, from: "127.0.0.1", log: () => {} },
+        { token: open.token, deviceOf: (t) => (t === "phone-token" ? "phone" : null) },
+      )
+      if (who instanceof Response) throw new Error(`refused: ${who.status}`)
+      return who.credential
+    }
+    const now = { ...open }
+    const { h, path, sent, push } = hub({ valid: (c) => stillAdmitted(c, now) })
+    h.subscribe(sub(`${FCM}1`), enter("shared", false))
+    h.subscribe(sub(`${FCM}2`), enter("phone-token", false))
+    h.subscribe(sub(`${FCM}3`), enter("", true))
+    await push({ a: "running" })
+    await push({ a: "turn_complete" })
+    expect(sent.map((s) => s.endpoint)).toEqual([`${FCM}1`, `${FCM}2`, `${FCM}3`])
+    const stillCalled = async (change: Partial<typeof now>) => {
+      Object.assign(now, change)
+      sent.length = 0
+      await push({ a: "running" })
+      await push({ a: "turn_complete" })
+      const stored = JSON.parse(readFileSync(path, "utf8")).subscriptions.map((s: { endpoint: string }) => s.endpoint)
+      expect(sent.map((s) => s.endpoint)).toEqual(stored)
+      return stored
+    }
+    expect(await stillCalled({ localOpen: false })).toEqual([`${FCM}1`, `${FCM}2`])
+    expect(await stillCalled({ devices: [] })).toEqual([`${FCM}1`])
+    expect(await stillCalled({ token: "rotated" })).toEqual([])
+  })
+
   test("keys and subscriptions live in an owner-only file; the task list is read only while someone is subscribed", () => {
     const { h, path, following } = hub()
     expect(statSync(path).mode & 0o777).toBe(0o600)
@@ -85,7 +121,9 @@ describe("PushHub", () => {
     expect(sent).toEqual([])
     await push({ a: "turn_complete", b: "permission_needed" })
     await push({ a: "turn_complete", b: "permission_needed" })
-    expect(sent).toEqual([{ endpoint: FCM, message: { taskId: "b", kind: "needs_input", title: "T b" } }])
+    expect(sent).toEqual([
+      { endpoint: FCM, message: { taskId: "b", kind: "needs_input", title: "T b", body: "permission_needed" } },
+    ])
   })
 
   test("nothing is pushed while a page is on screen, or with cross-task notices off", async () => {
@@ -192,12 +230,31 @@ describe("PushHub", () => {
     expect(revoked.sent).toEqual([])
     expect(JSON.parse(readFileSync(revoked.path, "utf8")).subscriptions).toEqual([])
 
-    const gone = hub({ status: 410 })
+    const gone = hub({ answer: () => 410 })
     gone.h.subscribe(sub(FCM), "phone")
     await gone.push({ a: "running" })
     await gone.push({ a: "error" })
     expect(gone.sent.length).toBe(1)
     expect(gone.h.subscribed(FCM, "phone")).toBe(false)
+  })
+
+  test("a push service that is failing or out of reach keeps the subscription", async () => {
+    const answers: (() => number)[] = [
+      () => 500,
+      () => 429,
+      () => {
+        throw new Error("offline")
+      },
+      () => 201,
+    ]
+    const { h, sent, push } = hub({ answer: () => answers.shift()?.() ?? 201 })
+    h.subscribe(sub(FCM), "phone")
+    for (let n = 1; n <= 4; n++) {
+      await push({ a: "running" })
+      await push({ a: "turn_complete" })
+      expect(sent).toHaveLength(n)
+      expect(h.subscribed(FCM, "phone")).toBe(true)
+    }
   })
 
   test("only a browser push service and well-formed keys can subscribe", () => {

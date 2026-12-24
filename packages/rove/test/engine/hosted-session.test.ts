@@ -7,7 +7,7 @@ import {
   killHostedSessions,
   listHostedSessions,
   pastePromptWhenEngineUp,
-} from "@sma1lboy/rove-core/engine/hosted-session.ts"
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { describe, expect, it, vi } from "vitest"
 
 function session(key: string) {
@@ -169,7 +169,7 @@ describe("deliverToHostedKey", () => {
           written += (payload as { data?: string })?.data ?? ""
           writes.push(name)
         }
-        return {} as T
+        return { written: true } as T
       },
     }
     return { rpc, calls, writes }
@@ -208,7 +208,13 @@ describe("deliverToHostedKey", () => {
   it("chooses the submit key without reading the ring: no peek between the paste and the key", async () => {
     const { rpc, calls } = echoingRpc("\u276f")
     await deliverToHostedKey(rpc, "t1::tab-1", "go")
-    expect(calls).toEqual(["pty.peek", "pty.peek", "pty.write", "pty.write", "pty.peek"])
+    expect(calls.filter((name) => name !== "pty.list")).toEqual([
+      "pty.peek",
+      "pty.peek",
+      "pty.write",
+      "pty.write",
+      "pty.peek",
+    ])
   })
 
   it("delivers even when the composer already holds text", async () => {

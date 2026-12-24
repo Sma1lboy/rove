@@ -1,5 +1,5 @@
 import type { RemoteNotesFile } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
-import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos.ts"
+import { getCustomEngineIds } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type {
   BackgroundCommand,
   EngineCapabilities,
@@ -8,13 +8,16 @@ import type {
   EngineQuotaUsage,
   Message,
 } from "@sma1lboy/rove-core/types/engine.ts"
+import type { EngineFailureKind } from "@sma1lboy/rove-core/types/start-failure.ts"
 import { type VendorId, isBuiltinVendor } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { EngineUsageLog } from "../../usage-stats/types.ts"
 import { ACP_PROTOCOL } from "../adapters/acp-local/adapter.ts"
 import { HEADLESS_MODES, type HeadlessEngine } from "../headless/live.ts"
+import type { ConversationCutter } from "../history/conversation-cut.ts"
 import { EMPTY_HISTORY } from "../history/history-readers.ts"
 import type { HistoryRange, HistoryWindow } from "../history/history-window.ts"
 import { type EngineHookAdapter, NoopHookAdapter } from "../hooks/hook-adapter-base.ts"
+import type { EngineActivityDetail } from "../hooks/hook-events.ts"
 import type { EngineTurnDetector } from "../hooks/turn-detectors.ts"
 import { UnknownTurnDetector } from "../hooks/turn-detectors.ts"
 import type {
@@ -45,13 +48,17 @@ export interface EngineProfileSpec {
   readonly defaultSourceDir: (deps?: VendorHomeDeps) => string
   readonly sharedSubdirs?: readonly string[]
   readonly mergeJsonFiles?: readonly string[]
+  readonly settingsFile?: string
 }
 
+export type MatchSession = (
+  worktree: string,
+  origin: import("../history/task-transcript.ts").TranscriptOrigin,
+) => Promise<string | null>
+
 export interface EngineHistoryReader {
-  matchSession?(
-    worktree: string,
-    origin: import("../history/task-transcript.ts").TranscriptOrigin,
-  ): Promise<string | null>
+  matchSession?: MatchSession
+  sessionMatcher?(): MatchSession
   listSessionIdsForWorktree(worktree: string): Promise<readonly string[]>
   readHistory(sessionId: string): Promise<readonly Message[]>
   readHistoryWindow?(sessionId: string, range: HistoryRange): Promise<HistoryWindow>
@@ -61,6 +68,7 @@ export interface EngineHistoryReader {
   transcriptPath(sessionId: string, worktree: string): Promise<string | null>
   transcriptFile?(sessionId: string, worktree: string, home: string): string
   latestTranscriptMtimeForWorktree(worktree: string): Promise<number>
+  cutter?(): Promise<ConversationCutter>
 }
 
 export interface EngineModel {
@@ -77,6 +85,9 @@ export interface EngineRegistryEntry {
   readonly icon?: EngineIcon
   readonly defaultCommand: readonly string[]
   readonly installCommand?: string
+  readonly loginCommand?: string
+  readonly updateCommand?: string
+  readonly startFailures?: Partial<Readonly<Record<EngineFailureKind, RegExp>>>
   readonly effortLevels?: readonly string[]
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]
   readonly listModels?: () => Promise<readonly EngineModel[]>
@@ -107,11 +118,16 @@ export interface EngineRegistryEntry {
   readonly firstMessageArgv?: (argv: readonly string[], text: string) => readonly string[]
   readonly processNames?: readonly string[]
   readonly trustWorktree?: (worktreePath: string) => void
-  readonly trustWorktreeArgv?: (worktrees: readonly string[]) => readonly string[]
+  readonly trustWorktreeArgv?: (worktrees: readonly string[], opts?: { readonly exact?: boolean }) => readonly string[]
   readonly readTurns?: EngineTurnReader
   readonly usageLog?: EngineUsageLog
+  readonly readTurnFailure?: (session: {
+    readonly id?: string
+    readonly transcriptPath?: string
+  }) => Promise<EngineActivityDetail | null>
   readonly backgroundCommands?: (messages: readonly Message[]) => readonly BackgroundCommand[]
   readonly screenManifest?: EngineScreenManifest
+  readonly promptScreen?: EngineScreenManifest
   readonly errorLine?: RegExp
   readonly foreignModel?: (model: string) => boolean
   readonly gatewayEnv?: (gateway: { readonly baseUrl: string; readonly token: string }) => Readonly<

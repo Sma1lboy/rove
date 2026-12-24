@@ -1,7 +1,7 @@
-import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/worktree-only.ts"
+import { isUnlistedCheckout } from "@sma1lboy/rove-core/lib/pure/worktree-only.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export function projectOf(task: Task): string | null {
   return isUngrouped(task) ? null : task.repo

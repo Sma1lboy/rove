@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs"
 import { isAbsolute, resolve } from "node:path"
-import { knownRegisteredEngineIds } from "@sma1lboy/rove-core/engine/mod-engine-ids.ts"
-import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/remote-repos.ts"
+import { knownRegisteredEngineIds } from "@sma1lboy/rove-core/engine/routing/mod-engine-ids.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
 import { ALL_VENDORS, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   type ApiCaller,
@@ -79,6 +79,7 @@ export const F = {
   promptFile: (): FlagSpec => ({
     name: "prompt-file",
     type: "string",
+    file: "sent",
     placeholder: "PATH",
     description:
       "Read the prompt from this file instead of --prompt (`-` = stdin). Use it whenever the text has backticks, $vars, or quotes you don't want the shell to touch. Exactly one of --prompt / --prompt-file.",
@@ -86,6 +87,8 @@ export const F = {
 }
 
 export const REPEAT_SEP = "\u0000"
+
+export const WEB_URL = /^https?:\/\//i
 
 function setFlag(flags: Map<string, string>, key: string, value: string, repeatable: ReadonlySet<string>): void {
   const prev = flags.get(key)
@@ -177,16 +180,26 @@ export function parseFlags(
   return { flags, pretty, help }
 }
 
+const RETIRED_FLAGS: Readonly<Record<string, string>> = {
+  "add --tier":
+    "--tier was removed: name the engine yourself with --command, --model and --effort (`rove api engine-list` shows what each engine takes)",
+}
+
 export function validateAgainstSpec(verb: VerbSpec, flags: Flags): void {
   const known = new Set(verb.flags.map((f) => f.name))
   for (const key of flags.keys()) {
     if (!known.has(key)) {
-      throw new ApiError(`unknown flag --${key} for "${verb.name}"`, "BAD_FLAG", helpStep(verb.name))
+      throw new ApiError(
+        RETIRED_FLAGS[`${verb.name} --${key}`] ?? `unknown flag --${key} for "${verb.name}"`,
+        "BAD_FLAG",
+        helpStep(verb.name),
+      )
     }
   }
   for (const f of verb.flags) {
     const satisfied =
       flags.get(f.name) ||
+      (f.emptyOk && flags.has(f.name)) ||
       (f.name === "prompt" && flags.get("prompt-file")) ||
       (verb.name === "add" &&
         f.name === "repo" &&
@@ -226,6 +239,15 @@ export class VerbArgs {
     private readonly caller: ApiCaller = cliCaller(),
   ) {}
 
+  readonly sent = new Map<string, string>()
+
+  readSent(path: string): string {
+    const text = this.sent.get(path)
+    if (text !== undefined) return text
+    if (this.caller.insideWorktree !== undefined) throw new Error("this caller may not read it")
+    return readFileSync(path, "utf8")
+  }
+
   private resolvePath(name: string, raw: string): string {
     const expanded = expandTilde(raw)
     if (isAbsolute(expanded)) return expanded
@@ -245,6 +267,24 @@ export class VerbArgs {
     this.spec(name)
     const v = this.flags.get(name)
     return v && v.length > 0 ? v : undefined
+  }
+
+  files(from: true | "folder" | "sent"): string[] {
+    return this.verb.flags.flatMap((f) => {
+      if (f.file !== from && !(from === "sent" && f.file === "sent-or-url")) return []
+      const value = this.str(f.name)
+      const values = f.repeatable ? this.list(f.name) : value === undefined ? [] : [value]
+      return f.file === "sent-or-url" ? values.filter((v) => !WEB_URL.test(v)) : values
+    })
+  }
+
+  targetTask(): string | undefined {
+    return this.verb.flags.some((f) => f.name === "task-id") ? this.str("task-id") : undefined
+  }
+
+  raw(name: string): string | undefined {
+    this.spec(name)
+    return this.flags.get(name)
   }
 
   present(name: string): boolean {
@@ -280,7 +320,7 @@ export class VerbArgs {
     }
     let text: string
     try {
-      text = readFileSync(file === "-" ? 0 : this.resolvePath("prompt-file", file), "utf8")
+      text = file === "-" ? readFileSync(0, "utf8") : this.readSent(this.resolvePath("prompt-file", file))
     } catch (err) {
       throw new ApiError(`cannot read --prompt-file ${file}: ${errorMessage(err)}`, "BAD_FLAG")
     }

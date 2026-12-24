@@ -1,12 +1,17 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { SETTINGS_VALUE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Group, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useCallback, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { FIELD_LABEL } from "../ui/form.ts"
-import { Choice, Group, Row } from "../ui/settings-rows.tsx"
-import { SETTINGS_ACTIONS, SETTINGS_FIELD, SETTINGS_INPUT, SETTINGS_STATUS, SETTINGS_VALUE } from "../ui/settings.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
+import { Choice } from "../ui/controls/settings-rows.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { SETTINGS_ACTIONS, SETTINGS_STATUS } from "../ui/pages/settings.ts"
 import { setVoiceAvailable } from "./dictation-button.tsx"
 import { ThisBrowserRow } from "./this-browser-row.tsx"
 
@@ -58,38 +63,13 @@ function useVoiceStatus(client: BridgeClient) {
     const timer = window.setInterval(() => void refresh(), POLL_MS)
     return () => window.clearInterval(timer)
   }, [moving, refresh])
-  return { status, error, setError, accept }
-}
-
-function RemoveButton(props: { label: string; ask: string; disabled: boolean; onConfirm: () => void }) {
-  const [asking, setAsking] = useState(false)
-  if (!asking) {
-    return (
-      <Button disabled={props.disabled} onClick={() => setAsking(true)}>
-        {props.label}
-      </Button>
-    )
-  }
-  return (
-    <>
-      <span className={SETTINGS_VALUE}>{props.ask}</span>
-      <Button
-        disabled={props.disabled}
-        onClick={() => {
-          setAsking(false)
-          props.onConfirm()
-        }}
-      >
-        {props.label}
-      </Button>
-      <Button onClick={() => setAsking(false)}>{t("voice.setup.cancel")}</Button>
-    </>
-  )
+  return { status, error, setError, accept, retry: () => void refresh() }
 }
 
 export function VoiceSection({ client }: { client: BridgeClient }) {
-  const { status, error, setError, accept } = useVoiceStatus(client)
+  const { status, error, setError, accept, retry } = useVoiceStatus(client)
   const [busy, setBusy] = useState(false)
+  const [asking, setAsking] = useState<"local" | "cloud" | null>(null)
   const setup = status?.setup
   const [fillingCloud, setFillingCloud] = useState(false)
   const [baseURL, setBaseURL] = useState("")
@@ -111,7 +91,7 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
       .finally(() => setBusy(false))
   }
 
-  if (!status) return <p className={SETTINGS_STATUS}>{error ?? "…"}</p>
+  if (!status) return <SectionPending failed={error !== null} error={error ?? ""} row="h-11" onRetry={retry} />
   if (!setup) return <p className={SETTINGS_STATUS}>{status.model ?? t("voice.setup.unavailable")}</p>
 
   const install = setup.install
@@ -179,12 +159,9 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
             {installing ? (
               <span className={SETTINGS_VALUE}>{t("voice.setup.installing")}</span>
             ) : current ? (
-              <RemoveButton
-                label={t("voice.setup.uninstall")}
-                ask={t("voice.setup.uninstallAsk")}
-                disabled={busy}
-                onConfirm={() => void act("voice.uninstall")}
-              />
+              <Button disabled={busy} onClick={() => setAsking("local")}>
+                {t("voice.setup.uninstall")}
+              </Button>
             ) : (
               !setup.blocked && (
                 <Button disabled={busy} onClick={() => void act("voice.install", { model: local?.id })}>
@@ -193,6 +170,18 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               )
             )}
           </Row>
+          {asking === "local" && current && (
+            <ConfirmInline
+              body={t("voice.setup.uninstallAsk")}
+              action={t("voice.setup.uninstall")}
+              busy={busy}
+              onCancel={() => setAsking(null)}
+              onConfirm={() => {
+                setAsking(null)
+                void act("voice.uninstall")
+              }}
+            />
+          )}
         </Group>
       )}
       {(shown === "cloud" || setup.cloud) && (
@@ -207,10 +196,10 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               setApiKey("")
             }}
           >
-            <label className={SETTINGS_FIELD}>
+            <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("voice.setup.baseURL")}</span>
               <input
-                className={`${SETTINGS_INPUT} font-mono`}
+                className={`${INPUT} font-mono`}
                 value={baseURL}
                 placeholder="https://api.openai.com/v1"
                 spellCheck={false}
@@ -218,10 +207,10 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
                 onChange={(e) => setBaseURL(e.target.value)}
               />
             </label>
-            <label className={SETTINGS_FIELD}>
+            <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("voice.setup.model")}</span>
               <input
-                className={`${SETTINGS_INPUT} font-mono`}
+                className={`${INPUT} font-mono`}
                 value={model}
                 placeholder="gpt-4o-mini-transcribe"
                 spellCheck={false}
@@ -229,10 +218,10 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
                 onChange={(e) => setModel(e.target.value)}
               />
             </label>
-            <label className={SETTINGS_FIELD}>
+            <label className={FIELD}>
               <span className={FIELD_LABEL}>{t("voice.setup.apiKey")}</span>
               <input
-                className={`${SETTINGS_INPUT} font-mono`}
+                className={`${INPUT} font-mono`}
                 type="password"
                 value={apiKey}
                 placeholder={setup.cloud?.hasKey ? t("voice.setup.keySaved") : ""}
@@ -242,16 +231,9 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
             </label>
             <div className={SETTINGS_ACTIONS}>
               {setup.cloud && (
-                <RemoveButton
-                  label={t("voice.setup.forget")}
-                  ask={t("voice.setup.forgetAsk")}
-                  disabled={busy}
-                  onConfirm={() => {
-                    setBaseURL("")
-                    setModel("")
-                    void act("voice.forgetCloud")
-                  }}
-                />
+                <Button disabled={busy} onClick={() => setAsking("cloud")}>
+                  {t("voice.setup.forget")}
+                </Button>
               )}
               <Button
                 type="submit"
@@ -261,9 +243,23 @@ export function VoiceSection({ client }: { client: BridgeClient }) {
               </Button>
             </div>
           </form>
+          {asking === "cloud" && (
+            <ConfirmInline
+              body={t("voice.setup.forgetAsk")}
+              action={t("voice.setup.forget")}
+              busy={busy}
+              onCancel={() => setAsking(null)}
+              onConfirm={() => {
+                setAsking(null)
+                setBaseURL("")
+                setModel("")
+                void act("voice.forgetCloud")
+              }}
+            />
+          )}
         </Group>
       )}
-      <ErrorLine className={SETTINGS_STATUS}>{error}</ErrorLine>
+      <ErrorLine className="py-3">{error}</ErrorLine>
     </>
   )
 }

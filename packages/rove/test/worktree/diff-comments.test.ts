@@ -77,7 +77,7 @@ const SAMPLE_DIFF = [
 
 describe("unifiedDiffRows", () => {
   it("mirrors opentui's unified row order with display line numbers", () => {
-    expect(unifiedDiffRows(SAMPLE_DIFF)).toEqual([
+    expect(unifiedDiffRows(SAMPLE_DIFF).map(({ kind, line }) => ({ kind, line }))).toEqual([
       { kind: "ctx", line: 1 },
       { kind: "del", line: 2 },
       { kind: "add", line: 2 },
@@ -98,16 +98,24 @@ describe("commentRange", () => {
   const rows = unifiedDiffRows(SAMPLE_DIFF)
 
   it("is a single line without an anchor", () => {
-    expect(commentRange(rows, 3, null)).toEqual({ line: 3 })
+    expect(commentRange(rows, 3, null)).toEqual({ line: 3, code: "+const c = 4" })
   })
 
   it("spans anchor..cursor in either direction", () => {
-    expect(commentRange(rows, 4, 2)).toEqual({ line: 4, startLine: 2 })
-    expect(commentRange(rows, 2, 4)).toEqual({ line: 4, startLine: 2 })
+    expect(commentRange(rows, 4, 2)).toEqual({
+      line: 4,
+      startLine: 2,
+      code: "+const b = 3\n+const c = 4\n const d = 5",
+    })
+    expect(commentRange(rows, 2, 4)).toEqual({
+      line: 4,
+      startLine: 2,
+      code: "+const b = 3\n+const c = 4\n const d = 5",
+    })
   })
 
   it("collapses a non-monotonic range to the cursor line", () => {
-    expect(commentRange(rows, 2, 1)).toEqual({ line: 2 })
+    expect(commentRange(rows, 2, 1)).toEqual({ line: 2, code: "+const b = 3" })
   })
 
   it("returns null when the cursor is out of range", () => {
@@ -143,6 +151,27 @@ describe("computeReviewPaint", () => {
     expect(paint.get(3)).toBe("note")
     expect(paint.get(4)).toBeUndefined()
     expect(paint.get(0)).toBe("cursor")
+  })
+})
+
+describe("a note on one side of the diff", () => {
+  const rows = unifiedDiffRows(SAMPLE_DIFF)
+  const noteOn = (row: number) => {
+    const range = commentRange(rows, row, null)
+    if (!range) throw new Error("no such row")
+    return comment(range)
+  }
+
+  it("tints and drops from its own row, not the row with the same number on the other side", () => {
+    const added = noteOn(2)
+    expect(computeReviewPaint(rows, 0, null, [added], "a.ts").get(1)).toBeUndefined()
+    expect(computeReviewPaint(rows, 0, null, [added], "a.ts").get(2)).toBe("note")
+    expect(commentAtRow(rows, 1, [added], "a.ts")).toBeUndefined()
+
+    const deleted = noteOn(1)
+    expect(computeReviewPaint(rows, 0, null, [deleted], "a.ts").get(1)).toBe("note")
+    expect(computeReviewPaint(rows, 0, null, [deleted], "a.ts").get(2)).toBeUndefined()
+    expect(commentAtRow(rows, 2, [deleted], "a.ts")).toBeUndefined()
   })
 })
 
@@ -357,6 +386,12 @@ describe("stale paths in the sent prompt", () => {
     mkdirSync(join(root, "src"), { recursive: true })
     writeFileSync(join(root, "src", "parser.js"), "x\n")
     expect(formatDiffComments([note], root)).not.toContain("no longer in the branch")
+  })
+
+  test("finds a note on a file outside the worktree by its own path", () => {
+    const filePath = join(root, "elsewhere.md")
+    writeFileSync(filePath, "x\n")
+    expect(formatDiffComments([{ ...note, filePath }], join(root, "wt"))).not.toContain("no longer in the branch")
   })
 
   test("with no worktree to check against, marks nothing", () => {

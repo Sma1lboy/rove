@@ -4,7 +4,7 @@ const pty = vi.hoisted(() => ({
   writes: [] as Array<{ key: string; data: string }>,
   sessions: [] as Array<{ key: string; alive: boolean; command: string }>,
 }))
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
   openHostedSessionHost: async () => ({
     rpc: {
@@ -21,7 +21,7 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
-function engine(state: string, options: { vendor?: string; live?: boolean } = {}) {
+function engine(state: string, options: { vendor?: string; live?: boolean; cancel?: object } = {}) {
   pty.writes.length = 0
   pty.sessions = options.live === false ? [] : [{ key: "t1::tab-1", alive: true, command: "claude" }]
   const busy = state !== "idle"
@@ -31,7 +31,7 @@ function engine(state: string, options: { vendor?: string; live?: boolean } = {}
       activity: { tasks: { t1: { state, at: 1 } }, tabs: { t1: { "tab-1": { state, at: 1 } } } },
     }),
     "queue.add": () => (busy ? { queued: true, item: { id: "q-1", tabId: "tab-1" }, position: 1 } : { queued: false }),
-    "queue.cancel": () => ({ cancelled: true }),
+    "queue.cancel": () => options.cancel ?? { cancelled: true },
   })
 }
 
@@ -83,5 +83,10 @@ describe("send --interrupt", () => {
     await expectApiError(() => send(client), "TAB_NOT_FOUND")
 
     expect(client.requests.find((r) => r.name === "queue.cancel")?.payload).toEqual({ id: "q-1" })
+  })
+
+  it("does not report a failed send when the held prompt was already going in", async () => {
+    const client = engine("running", { live: false, cancel: { cancelled: false, reason: "pasting" } })
+    expect(await send(client)).toMatchObject({ queued: true, queueId: "q-1", interrupted: false })
   })
 })

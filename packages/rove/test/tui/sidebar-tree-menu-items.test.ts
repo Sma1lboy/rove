@@ -32,6 +32,26 @@ const worktreeRow = (over: Partial<Task> = {}): TreeRow => ({ kind: "worktree", 
 const actions = (row: TreeRow, ctx = {}) => treeMenuItems(row, ctx).map((item) => item.action)
 
 describe("treeMenuItems", () => {
+  test("a session whose code is on another computer offers to push it there, not to merge here", () => {
+    const row = worktreeRow({ kind: "dir", branch: "" })
+    expect(actions(row)).not.toContain("land")
+    const items = treeMenuItems(row, { codeAway: "files" })
+    expect(items.find((item) => item.action === "land")?.labelKey).toBe("tasks.menu.publish")
+    expect(items.map((item) => item.action)).toContain("syncBase")
+  })
+
+  test("a session on another computer leaves out what can only be done from Rove on that computer", () => {
+    const row = worktreeRow({ hasPrompt: true, prStatus: { checkState: "failing" } as never })
+    const there = actions(row, { codeAway: "session" })
+    expect(actions(row).filter((action) => !there.includes(action))).toEqual([
+      "newChat",
+      "continueEngine",
+      "runAgain",
+      "openEditor",
+      "fixChecks",
+    ])
+  })
+
   test("a bot's row offers rename, pin, copy, hide and deleting the bot, and none of the session verbs", () => {
     const row = worktreeRow({ kind: "dir", branch: "", connector: "bot" })
     expect(actions(row)).toEqual(["rename", "pin", "copyId", "archive", "delete"])
@@ -80,7 +100,6 @@ describe("treeMenuItems", () => {
       "rename",
       "pin",
       "reorder",
-      "setStatus",
       "muteNotifications",
       "moveToProject",
       "copyId",
@@ -94,6 +113,11 @@ describe("treeMenuItems", () => {
       "archive",
       "delete",
     ])
+  })
+
+  test("a merged session with nothing new since is not offered Land", () => {
+    expect(actions(worktreeRow(), { settled: true })).not.toContain("land")
+    expect(actions(worktreeRow(), { settled: true })).toContain("archive")
   })
 
   test("the mute entry reads Unmute while the task is muted", () => {
@@ -167,11 +191,12 @@ describe("treeMenuItems", () => {
     expect(actions(worktreeRow())).not.toContain("runAgain")
     const withBrief = actions(worktreeRow({ prompt: "print the third line\n\nthen stop" }))
     const at = withBrief.indexOf("reorder")
-    expect(withBrief.slice(at, at + 3)).toEqual(["reorder", "runAgain", "setStatus"])
+    expect(withBrief.slice(at, at + 2)).toEqual(["reorder", "runAgain"])
   })
 
   test("an empty-string brief still counts — only an ABSENT one hides the entry", () => {
     expect(actions(worktreeRow({ prompt: "" }))).toContain("runAgain")
+    expect(actions(worktreeRow({ hasPrompt: true }))).toContain("runAgain")
   })
 
   test("pin reads the task's own state", () => {
@@ -234,7 +259,7 @@ describe("the chord an entry advertises", () => {
   })
 
   test("the menu-only verbs stay menu-only", () => {
-    const menuOnly = ["setStatus", "copyId", "copyTab", "copyBranch", "copyPath", "runAgain", "fieldNotes", "land"]
+    const menuOnly = ["copyId", "copyTab", "copyBranch", "copyPath", "runAgain", "fieldNotes", "land"]
     const withId = everyItem.flatMap((item) => (item.bindingId ? [item.action] : []))
     expect(withId.filter((action) => menuOnly.includes(action))).toEqual([])
   })

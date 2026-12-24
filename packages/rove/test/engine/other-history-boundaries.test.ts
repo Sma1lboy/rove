@@ -1,10 +1,10 @@
 import { mkdir, mkdtemp, open, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { fetchClaudeQuotaUsage } from "@sma1lboy/rove-core/engine/claude-code-local/quota.ts"
-import { usageFromRolloutRaw } from "@sma1lboy/rove-core/engine/codex-local/quota.ts"
-import { MAX_JSONL_LINE_CHARS } from "@sma1lboy/rove-core/engine/file-bounds.ts"
-import { parseSessionIndex } from "@sma1lboy/rove-core/engine/kimi-local/history.ts"
+import { fetchClaudeQuotaUsage } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/quota.ts"
+import { usageFromRolloutRaw } from "@sma1lboy/rove-core/engine/adapters/codex-local/quota.ts"
+import { parseSessionIndex } from "@sma1lboy/rove-core/engine/adapters/kimi-local/history.ts"
+import { MAX_JSONL_LINE_CHARS } from "@sma1lboy/rove-core/engine/history/file-bounds.ts"
 import { afterEach, expect, it, vi } from "vitest"
 
 afterEach(() => {

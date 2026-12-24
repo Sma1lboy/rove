@@ -1,4 +1,4 @@
-import { detectLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language"
+import { detectLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language.ts"
 import { describe, expect, test } from "vitest"
 
 describe("detectLanguage", () => {

@@ -47,7 +47,8 @@ export class DaemonLifetime {
   private readonly keepAlive: () => boolean
   private readonly resident: boolean
   private cancelIdle: (() => void) | null = null
-  private stopping = false
+  private readonly stop = new AbortController()
+  readonly stopSignal = this.stop.signal
 
   constructor(options: DaemonLifetimeOptions) {
     this.clients = options.clients
@@ -94,11 +95,11 @@ export class DaemonLifetime {
   }
 
   isStopping(): boolean {
-    return this.stopping
+    return this.stopSignal.aborted
   }
 
   markStopping(): void {
-    this.stopping = true
+    this.stop.abort()
     this.clearIdle()
   }
 
@@ -122,7 +123,7 @@ export class DaemonLifetime {
   }
 
   private shouldStayUp(): boolean {
-    if (this.stopping || this.resident || this.guiCount() > 0) return true
+    if (this.isStopping() || this.resident || this.guiCount() > 0) return true
     if (!this.keepAlive()) return false
     this.log("idle", "no gui, but a keep-alive hold is active — staying up")
     return true

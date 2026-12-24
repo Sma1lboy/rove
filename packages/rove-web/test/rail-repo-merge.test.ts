@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow } from "rove-bridge/protocol"
+import { projectNamer } from "../src/rail/project-namer.ts"
 import { rowRepo } from "../src/rail/rail-states.ts"
 import { projectName, railRows } from "../src/rail/rail.ts"
 import { sessionRepos } from "../src/sessions/sessions-data.ts"
@@ -41,9 +42,19 @@ describe("one project per repo across machines", () => {
   test("a bot called like a repo is named by its kind wherever a session's project is shown, and is no project", () => {
     const bot = task("Rove", "/home/.rove/bots/rove", { kind: "dir", connector: "bot" })
     const mine = task("mine", "/w/rove")
-    expect([rowRepo(bot), projectName(bot)]).toEqual([undefined, "Bots"])
-    expect([rowRepo(mine), projectName(mine)]).toEqual(["rove", "rove"])
+    expect([rowRepo(bot, projectName), projectName(bot)]).toEqual([undefined, "Bots"])
+    expect([rowRepo(mine, projectName), projectName(mine)]).toEqual(["rove", "rove"])
     expect(sessionRepos({ tasks: [bot, mine], archived: [] } as never)).toEqual(["/w/rove"])
+  })
+
+  test("a lone session row tells three same-named repos apart, and one repo's own sessions and copies do not clash", () => {
+    const one = task("one", "/work/app", { repoId: "root:aaa" })
+    const two = task("two", "/play/app", { repoId: "root:bbb" })
+    const hosted = task("hosted", "/srv/app", { repoId: "github.com/acme/app" })
+    const all = [one, task("again", "/work/app", { repoId: "root:aaa" }), two, hosted]
+    expect([one, two, hosted].map(projectNamer(all))).toEqual(["work/app", "play/app", "acme/app"])
+    const copies = [task("mine", "/w/rove", rove), onNarwhal("far", "/srv/code/rove", rove)]
+    expect(copies.map(projectNamer(copies))).toEqual(["rove", "rove"])
   })
 
   test("the same repo here and on another machine is ONE header; each row keeps its own machine", () => {
@@ -139,7 +150,7 @@ describe("one project per repo across machines", () => {
 })
 
 test("a Windows machine's project is headed by its folder name", async () => {
-  const { projectLabel } = await import("../src/rail/rail-labels.ts")
+  const { projectLabel } = await import("@sma1lboy/rove-core/lib/pure/repo-label.ts")
   expect(projectLabel("C:\\Users\\me\\Downloads\\FactoryWeb", [])).toBe("FactoryWeb")
 })
 

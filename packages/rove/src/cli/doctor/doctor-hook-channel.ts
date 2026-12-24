@@ -1,4 +1,4 @@
-import type { HookConfigIssue } from "@sma1lboy/rove-core/engine/hook-config-check.ts"
+import type { HookConfigIssue } from "@sma1lboy/rove-core/engine/hooks/hook-config-check.ts"
 
 interface InspectTabEntry {
   readonly source?: string

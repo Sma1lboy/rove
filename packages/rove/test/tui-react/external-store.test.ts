@@ -2,7 +2,7 @@ import {
   clearRecentStateChangesForTest,
   createStateCell,
   recentStateChangesForDiagnostics,
-} from "@sma1lboy/rove-core/lib/external-store.ts"
+} from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { describe, expect, it, vi } from "vitest"
 
 describe("createStateCell", () => {

@@ -44,7 +44,7 @@ function isExcludedTest(rel) {
 }
 
 function isFullTrigger(rel) {
-  return ROVE_FULL_TRIGGER_FILES.has(rel) || rel.startsWith("vendor/opentui/")
+  return ROVE_FULL_TRIGGER_FILES.has(rel) || rel.startsWith("vendor/opentui/") || rel.startsWith("patches/")
 }
 
 function isDaemonRelevant(rel) {
@@ -143,12 +143,12 @@ export function planRoveFastTests(touched, root, { exists = existsSync, listDir 
   return { mode: "related", includeSocket, files }
 }
 
-export function buildRoveFastTestJob({ root, roveDir, touched, bun, cache, cachedJob }) {
+export function buildRoveFastTestJob({ root, roveDir, touched, bun, cache, cachedJob, workers }) {
   const plan = planRoveFastTests(touched, root)
   if (plan.mode === "none") return null
 
   if (plan.mode === "full") {
-    const cmds = [bun(["x", "vitest", "run", "--passWithNoTests", "--minWorkers=1", "--maxWorkers=8"], roveDir)]
+    const cmds = [bun(["x", "vitest", "run", "--passWithNoTests", "--minWorkers=1", `--maxWorkers=${workers}`], roveDir)]
     if (plan.includeSocket) {
       cmds.push(
         bun(
@@ -160,7 +160,7 @@ export function buildRoveFastTestJob({ root, roveDir, touched, bun, cache, cache
             "--pool",
             "forks",
             "--minWorkers=1",
-            "--maxWorkers=4",
+            `--maxWorkers=${workers}`,
             "--passWithNoTests",
           ],
           roveDir,
@@ -181,11 +181,11 @@ export function buildRoveFastTestJob({ root, roveDir, touched, bun, cache, cache
         "--pool",
         "forks",
         "--minWorkers=1",
-        "--maxWorkers=4",
+        `--maxWorkers=${workers}`,
         "--passWithNoTests",
         ...plan.files,
       ]
-    : ["x", "vitest", "related", "--run", "--minWorkers=1", "--maxWorkers=8", "--passWithNoTests", ...plan.files]
+    : ["x", "vitest", "related", "--run", "--minWorkers=1", `--maxWorkers=${workers}`, "--passWithNoTests", ...plan.files]
   const env = plan.includeSocket ? { ROVE_INCLUDE_SOCKET: "1" } : undefined
   const label = plan.includeSocket ? "rove affected unit+socket tests" : "rove affected unit tests"
   return cachedJob(cache, label, "pkg-test", "@sma1lboy/rove", [bun(args, roveDir, env)])

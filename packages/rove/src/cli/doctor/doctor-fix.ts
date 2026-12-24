@@ -39,7 +39,7 @@ export function skillInstallFix(installCommand: string, stale: boolean): DoctorF
   }
 }
 
-type ResetReason = "resetDaemonWedged" | "resetPty" | "resetPtyStale" | "resetLegacy"
+type ResetReason = "resetDaemonWedged" | "resetPty" | "resetLegacy"
 
 export function resetManualFix(cliName: string, reason: ResetReason): DoctorFix {
   return {
@@ -48,6 +48,16 @@ export function resetManualFix(cliName: string, reason: ResetReason): DoctorFix 
     label: t(`doctor.fix.${reason}`),
     action: `${cliName} reset`,
     why: t("doctor.fix.resetWhy"),
+  }
+}
+
+export function handoffManualFix(cliName: string): DoctorFix {
+  return {
+    kind: "manual",
+    id: "pty-handoff",
+    label: t("doctor.fix.ptyStale"),
+    action: `${cliName} pty-host handoff`,
+    why: t("update.followUp.hostRefused", { cli: cliName }),
   }
 }
 

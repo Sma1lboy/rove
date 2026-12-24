@@ -4,14 +4,14 @@ import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
 import { ensureBotSession, setBotModel } from "@sma1lboy/rove-core/bots/session.ts"
 import { type BotRecord, botHome, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import { hasHelpFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} bot`
 
-const USAGE = `Usage:
+export const USAGE = `Usage:
   ${CLI} create NAME [--prompt TEXT | --soul-file PATH] [--hello TEXT] [--id ID] [--engine ENGINE]
                     [--model MODEL] [--look JSON] [--no-hello] [--json]
                                       make the bot, open its session and have it greet you.
@@ -19,7 +19,7 @@ const USAGE = `Usage:
                                       --soul-file: its whole SOUL.md; --hello: the first thing it does
   ${CLI} install URL|PATH [--id ID] [--engine ENGINE] [--no-hello] [--json]
                                       the same, from a bot package: JSON { name, id?, prompt?, soul?,
-                                      routines?, requires? }
+                                      look?, routines?, requires? }
   ${CLI} list [--json]
   ${CLI} show ID [--json]
   ${CLI} open ID [--json]             make sure the bot has its pinned session; prints the task id

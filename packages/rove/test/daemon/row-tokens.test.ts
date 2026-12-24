@@ -1,7 +1,12 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { DaemonRequestName } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  type DaemonHandlerContext,
+  createDaemonHandlerRegistry,
+  dispatchDaemonRequest,
+} from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import {
   ROW_TOKEN_DEFAULT_TTL_MS,
   ROW_TOKEN_MAX_PER_SOURCE,
@@ -12,12 +17,7 @@ import {
   RowTokenStore,
   clampRowTokenTtl,
   normalizeRowTokenText,
-} from "@sma1lboy/rove-daemon/daemon/row-tokens"
-import {
-  type DaemonHandlerContext,
-  createDaemonHandlerRegistry,
-  dispatchDaemonRequest,
-} from "@sma1lboy/rove-daemon/daemon/server"
+} from "@sma1lboy/rove-daemon/daemon/tasks/row-tokens.ts"
 import { describe, expect, it, vi } from "vitest"
 import { fakeCtx } from "./handler-test-context.ts"
 

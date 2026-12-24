@@ -1,7 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { CopyButton } from "../ui/copy-button.tsx"
+import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { crashLog } from "./crash-log.ts"
 
 type State = { error: Error | null; componentStack: string }

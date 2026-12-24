@@ -2,16 +2,20 @@ import { mkdtempSync } from "node:fs"
 import { rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { DaemonTask, EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
-import { type DeliveryDeps, trackDeliveryTurn } from "@sma1lboy/rove-daemon/daemon/delivery-ops"
-import { GatesStore } from "@sma1lboy/rove-daemon/daemon/gates-store"
+import type {
+  DaemonTask,
+  EngineActivityDetail,
+  TaskActivityState,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
-} from "@sma1lboy/rove-daemon/daemon/handlers"
-import { type RunnabilityDeps, evaluateRunnability } from "@sma1lboy/rove-daemon/daemon/runnability"
+} from "@sma1lboy/rove-daemon/daemon/handlers/handlers.ts"
+import { type RunnabilityDeps, evaluateRunnability } from "@sma1lboy/rove-daemon/daemon/quota/runnability.ts"
+import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
+import { type DeliveryDeps, trackDeliveryTurn } from "@sma1lboy/rove-daemon/daemon/stores/delivery-ops.ts"
+import { GatesStore } from "@sma1lboy/rove-daemon/daemon/stores/gates-store.ts"
 import { afterEach, describe, expect, it } from "vitest"
 import { NOW, REPO } from "./automation-runner-fixtures.ts"
 

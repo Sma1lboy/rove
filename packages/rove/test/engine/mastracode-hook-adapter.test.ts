@@ -1,14 +1,14 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/json-hooks.ts"
 import {
   MASTRACODE_HOOK_EVENT_MAP,
   MastracodeHookAdapter,
   mastracodeHooksPath,
   mergeMastracodeHooks,
   parseMastracodeHooks,
-} from "@sma1lboy/rove-core/engine/mastracode-local/hook-adapter.ts"
+} from "@sma1lboy/rove-core/engine/adapters/mastracode-local/hook-adapter.ts"
+import { ROVE_HOOK_VERSION } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const PROD = ["rove"]

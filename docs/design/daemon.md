@@ -130,8 +130,12 @@ sequenceDiagram
   Note over TUI,Daemon: bidirectional from here on
 ```
 
-`hello` returns the task list, so there is no separate `task.list` round
-trip. `subscribe` takes an optional channel filter (all channels when
+Replaying the last values brings the task list, so there is no separate
+`task.list` round trip. `hello` returns the list too unless the client sends
+`tasks: false`, which Rove's own windows do; they also subscribe with
+`taskPrompts: false` and read a prompt with `task.get` when they need it
+([ADR 0006](../adr/0006-client-copy-of-daemon-state.md), 11b).
+`subscribe` takes an optional channel filter (all channels when
 omitted); the daemon replays each populated channel's last value to the new
 subscriber, then broadcasts only the channels it asked for.
 
@@ -213,18 +217,32 @@ subscriber, then broadcasts only the channels it asked for.
 > sockets for the same home cannot both enter the factory. Different homes have
 > independent leases.
 >
+> The lease is released last, so shutdown is bounded: `server-resources.ts` gives
+> every cleanup step its own limit inside a 4 s total, logs a step that overruns
+> and goes on without it. The socket and pidfile go early; a stop that no longer
+> finds a pidfile reads the pid from the held lease (`home-lease.ts`).
+>
 > The lock database contains no application data and is never unlinked or
 > replaced: the inode must stay stable for exclusion to work. SQLite releases
 > the operating-system lock on process death, so a killed owner needs no stale
-> lock timeout. This supports local filesystems, like the Unix socket transport;
+> lock timeout. The lock lives exactly as long as the open database handle, so
+> `home-owner.ts` keeps a held lease referenced until it is released; a handle
+> only a pending promise knew about could be garbage-collected, and the lock with
+> it. This supports local filesystems, like the Unix socket transport;
 > a shared network filesystem is not a supported daemon home.
 >
 > `<home>/.rove/daemon.owner` retains the legacy `pid:socketPath` format. A new
 > daemon holding the lease still checks this record and both relevant sockets.
-> A responding or wedged socket, or a recorded PID that remains alive, refuses
-> takeover: an old daemon does not participate in the SQLite lock. PID reuse
-> can therefore require operator reconciliation of a stale record; uncertainty
-> does not authorize a second writer.
+> A responding or wedged socket refuses takeover, and so does a recorded PID that
+> is still alive, unless `process-record.ts` proves it is another process: its
+> command line is not a Rove daemon's, or it started after the record was
+> written. A PID that cannot be looked up still refuses.
+>
+> Any live PID used to refuse. That was deliberate: a daemon from before the
+> lease (September 2026) does not hold the lock, so with its socket gone the PID
+> was the only sign of it, and there was no way to tell it from a reused number.
+> After a crash or a reboot that number can belong to anything, and Rove then
+> did not start until someone deleted the record.
 >
 > Shutdown first stops accepting work, then cancels further collector passes
 > and drains admitted requests, deletion work, and background writes. The

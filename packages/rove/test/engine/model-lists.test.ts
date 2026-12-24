@@ -4,9 +4,10 @@ import { join } from "node:path"
 import {
   listPiModels,
   parseCodexModelCatalog,
+  parseDevinModelJson,
   parseOmpModelJson,
   parsePiModelTable,
-} from "@sma1lboy/rove-core/engine/model-lists.ts"
+} from "@sma1lboy/rove-core/engine/routing/model-lists.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("parsePiModelTable", () => {
@@ -119,5 +120,25 @@ describe("listPiModels", () => {
     chmodSync(join(binDir, "pi"), 0o755)
     await expect(listPiModels()).rejects.toThrow()
     await expect(listPiModels()).rejects.toThrow()
+  })
+})
+
+describe("parseDevinModelJson", () => {
+  it("reads a bare array or a `models` array of strings or objects, labelling by display name", () => {
+    expect(parseDevinModelJson(JSON.stringify(["opus", "swe-1-6-fast"]))).toEqual([
+      { id: "opus" },
+      { id: "swe-1-6-fast" },
+    ])
+    const json = JSON.stringify({
+      models: [{ id: "claude-opus-5-5", display_name: "Claude Opus 5.5" }, { name: "swe-1-6-fast" }, { family: "x" }],
+    })
+    expect(parseDevinModelJson(json)).toEqual([
+      { id: "claude-opus-5-5", label: "Claude Opus 5.5" },
+      { id: "swe-1-6-fast" },
+    ])
+  })
+
+  it("rejects a payload with no models so the caller falls back to the alias list", () => {
+    expect(() => parseDevinModelJson("{}")).toThrow(/model/)
   })
 })

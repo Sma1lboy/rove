@@ -1,6 +1,8 @@
 import type { ModRuntime } from "../../mods/runtime.ts"
 import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
+import { type OpenTurns, exitedByUser } from "../activity/open-turns.ts"
 import { startFileWatchTrigger } from "../automations/file-watch-trigger.ts"
+import { logDaemonError } from "../infra/crash-log.ts"
 import { defaultPtyExitsPath } from "../infra/paths.ts"
 import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
 import { type DeliveryDeps, markDeliveryMissing } from "../stores/delivery-ops.ts"
@@ -19,9 +21,10 @@ const KEY_RE = /^(.+?)::(.+)$/
 export interface PtyExitWatchOptions {
   readonly homeDir?: string
   readonly mods: () => Pick<ModRuntime, "handleUiReport"> | null
-  readonly activity?: Pick<DaemonActivityRegistry, "recordEngineDeath">
-  readonly inbox?: Pick<AttentionInboxStore, "recordEngineDeath">
+  readonly activity?: Pick<DaemonActivityRegistry, "recordEngineDeath" | "report">
+  readonly inbox?: Pick<AttentionInboxStore, "recordEngineDeath" | "record">
   readonly deliveries?: DeliveryDeps
+  readonly turns?: Pick<OpenTurns, "died" | "close">
   readonly log?: (line: string) => void
   readonly onStartupFailure?: (taskId: string, tabId: string) => void
   readonly ownerOf?: PtyOwnerResolver
@@ -54,7 +57,18 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
     const registry = opts.activity
     if (!registry && !opts.inbox && !opts.deliveries && !opts.onStartupFailure) return
     const death = engineDeathOf(record)
-    if (!death) return
+    if (!death) {
+      const [, quitTask, quitTab] = KEY_RE.exec(record.key) ?? []
+      if (!quitTask || !quitTab) return
+      const quitAt = finiteTime(record.at)
+      const owner = ownerOf(quitTask, quitTab, quitAt)
+      registry?.report(owner, "turn-interrupted", undefined, quitTab, undefined, undefined, undefined, quitAt)
+      opts.inbox
+        ?.record(owner, "turn-interrupted", undefined, quitTab, quitAt)
+        .catch((err) => opts.log?.(`pty-exit inbox: ${String(err)}`))
+      void opts.turns?.close(owner, quitTab)
+      return
+    }
     const { taskId: keyTask, tabId, exit, at } = death
     const taskId = ownerOf(keyTask, tabId, at)
     if (
@@ -66,6 +80,7 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
     )
       opts.onStartupFailure?.(taskId, tabId)
     registry?.recordEngineDeath(taskId, tabId, exit, at)
+    void opts.turns?.died(taskId, tabId, exit, at).catch((err) => opts.log?.(`pty-exit turn: ${String(err)}`))
     opts.inbox
       ?.recordEngineDeath(taskId, tabId, { exit }, at)
       .catch((err) => opts.log?.(`pty-exit inbox: ${String(err)}`))
@@ -95,6 +110,23 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
   return stop
 }
 
+export function sessionClosed(
+  activity: Pick<DaemonActivityRegistry, "report" | "clearTab" | "stateOf">,
+  ownerOf: PtyOwnerResolver,
+  turns?: Pick<OpenTurns, "report">,
+): (key: string, at: number) => void {
+  return (key, at) => {
+    const [, keyTask, tabId] = KEY_RE.exec(key) ?? []
+    if (!keyTask || !tabId) return
+    const taskId = ownerOf(keyTask, tabId.split("::")[0] ?? tabId, at)
+    if (tabId.includes("::")) return activity.clearTab(taskId, tabId)
+    const state = activity.stateOf(taskId, tabId)
+    if (state === "running" || state === "permission_needed")
+      activity.report(taskId, "turn-interrupted", undefined, tabId, undefined, undefined, undefined, at)
+    void turns?.report(taskId, tabId, "turn-interrupted", at).catch((err) => logDaemonError("session-closed", err))
+  }
+}
+
 export function engineDeathOf(record: PtyExitRecord): {
   taskId: string
   tabId: string
@@ -113,7 +145,7 @@ export function engineDeathOf(record: PtyExitRecord): {
 }
 
 function isEngineQuit(record: PtyExitRecord): boolean {
-  return record.layer === "engine" && record.code === null && record.signal === null
+  return exitedByUser(record) || (record.layer === "engine" && record.code === null && record.signal === null)
 }
 
 export function lastErrorLine(tail: readonly string[]): string | undefined {

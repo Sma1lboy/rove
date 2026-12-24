@@ -6,15 +6,15 @@ const mocks = vi.hoisted(() => ({
   spawnDetached: vi.fn(() => true),
 }))
 
-vi.mock("@sma1lboy/rove-daemon/mods/settings-env", () => ({
+vi.mock("@sma1lboy/rove-daemon/mods/settings-env.ts", () => ({
   findFileHandler: mocks.findFileHandler,
 }))
 
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", () => ({
   roveCliInvocation: mocks.roveCliInvocation,
 }))
 
-vi.mock("@sma1lboy/rove-core/lib/spawn-detached.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/process/spawn-detached.ts", () => ({
   spawnDetached: mocks.spawnDetached,
 }))
 

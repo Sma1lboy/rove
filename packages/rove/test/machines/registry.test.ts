@@ -30,6 +30,15 @@ describe("parseSshTarget", () => {
     expect(parseSshTarget("   ")).toBeNull()
     expect(parseSshTarget("@host")).toBeNull()
     expect(parseSshTarget("a b")).toBeNull()
+    for (const evil of [
+      "-oProxyCommand=touch /tmp/x",
+      "-oProxyCommand=x",
+      "me@-oProxyCommand=x",
+      "-l@host",
+      "a b@host",
+      "ho\u0007st",
+    ])
+      expect(parseSshTarget(evil)).toBeNull()
     expect(parseSshTarget("host:70000")).toBeNull()
   })
 })

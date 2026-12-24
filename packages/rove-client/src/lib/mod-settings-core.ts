@@ -1,4 +1,4 @@
-import type { ModSetting } from "@sma1lboy/rove-daemon/mods/manifest"
+import type { ModSetting } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 
 export interface ModSettingRowView {
   readonly key: string

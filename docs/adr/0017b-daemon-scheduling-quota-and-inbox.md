@@ -27,6 +27,10 @@
 11. `sessionHoldsPrompt` (`routine-prompt.ts`) re-sends the full prompt at least every `FULL_PROMPT_EVERY_RUNS` (20) runs to cover engines that do not report compaction, and treats a pruned run history as "not held". `withRoutineRunHeader` puts the prompt text last because models follow the language of the tokens nearest their turn.
 12. `fenced` (`routine-prompt.ts`) wraps untrusted external text in a random 12-hex-character tag (`randomBytes(6)`) so the sender cannot guess or forge the closing `<<<END EXTERNAL MESSAGE ...>>>` delimiter.
 
+### Attention inbox (`stores/attention-inbox.ts`)
+
+`AttentionInboxStore` runs the updates that arrive while its file is being written as one batch: each sees the result of those before it, and they share one write and one publish. A failed write puts the whole batch back and rejects every update in it. Before this, marking 61 items read wrote the file and broadcast the full inbox 61 times.
+
 ### Relay inbox, session PRs, and work items (`relay-inbox.ts`, `session-pr-poll.ts`, `session-prs.ts`, `work-items.ts`, `work-item-start.ts`)
 
 13. `RelayInboxStore` (`relay-inbox.ts`) stores the inbox address and sha256 token hashes in one `0600` JSON file, derives the inbox `id` from `agentKey` so only the key holder can serve it, and defaults envelopes without `kind` to `"agent"` only for legacy `routineId` tokens (otherwise `"notify"`). `defaultInboxDir` isolates external-message sessions in an empty directory so untrusted input starts beside no project files.

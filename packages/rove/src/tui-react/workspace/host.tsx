@@ -2,13 +2,13 @@
 
 import { useRenderer } from "@opentui/react"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { isNarrowWidth } from "@sma1lboy/rove-core/lib/narrow-mode.ts"
+import { isNarrowWidth } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import {
   DEFAULT_WORKING_BORDER,
   WORKING_BORDER_KEY,
   normalizeWorkingBorder,
-} from "@sma1lboy/rove-core/state/working-border.ts"
+} from "@sma1lboy/rove-core/state/prefs/working-border.ts"
 import { isValidElement, useEffect, useRef, useState } from "react"
 import { PrefixHud } from "../component/prefix-hud"
 import { ToastOverlay } from "../component/toast-overlay"
@@ -32,7 +32,6 @@ import { DialogConfirm } from "../ui/dialog-confirm"
 import { useWorkspaceTaskActions } from "./actions/host-task-actions"
 import { openTaskWorktreeFor } from "./actions/open-task-worktree"
 import { selfRefreshAction } from "./actions/self-refresh-action"
-import { requestCreatePR } from "./actions/use-create-pr"
 import { useQuickFork } from "./handoff/quick-fork"
 import { useDaemonState } from "./hooks/use-daemon-state"
 import { useEditorHandles } from "./hooks/use-editor-handles"
@@ -181,7 +180,12 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     seedPrompt: quickFork.seedPrompt,
   })
 
-  const filesPane = useFilesPane({ kv, focus })
+  const filesPane = useFilesPane({
+    kv,
+    focus,
+    narrow: isNarrowWidth(dims.width),
+    onTooNarrow: () => notifyInfo(t("workspace.filesTooNarrow")),
+  })
   const filesActions = useFilesPaneActions({
     onOpenFile: (relPath) => void editor.onOpenFile(relPath),
     onOpenDiff: editor.onOpenDiff,
@@ -268,12 +272,17 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
     },
     openInbox: inbox.show,
     reportProblem: scratch.reportProblem,
-    paletteSearch: { orchestrator: orch, tasks, openTask: openTaskOnTab(pages.closePage, activateTask) },
-    createPR: () => void editor.onCreatePR(),
-    createPRFor: (id) => {
-      requestCreatePR(id)
-      activateTask(id)
+    paletteSearch: {
+      orchestrator: orch,
+      tasks,
+      openTask: openTaskOnTab(pages.closePage, (id) => {
+        if (!tasks.find((task) => task.id === id)?.archived) return activateTask(id)
+        selectTask(id)
+        focus.setFocused("workspace")
+      }),
     },
+    createPR: () => void editor.onCreatePR(),
+    createPRFor: editor.onCreatePRFor,
     fixChecksFor: editor.onFixChecks,
     syncBaseFor: (id) => void taskActions.syncBase(id),
     enterMoveMode: () => {

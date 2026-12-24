@@ -1,11 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useState } from "react"
 import { BotAvatar, BotPat } from "../bot-avatar.tsx"
 import { BotHello } from "../bots/bot-hello.tsx"
 import { BotLookPicker } from "../bots/bot-look.tsx"
 import type { BotLook, BotPose } from "../bots/bots.ts"
-import { BOT_AVATAR_INLINE, BOT_AVATAR_ROW } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { Segmented } from "../ui/segmented.tsx"
+import { BOT_AVATAR_INLINE, BOT_AVATAR_ROW } from "../ui/chat/bot.ts"
 import { Named, Tile } from "./tile.tsx"
 
 const POSES: readonly BotPose[] = ["idle", "working", "waiting", "done", "failed", "asleep"]

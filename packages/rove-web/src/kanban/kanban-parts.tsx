@@ -1,4 +1,4 @@
-import type { IssueBoardColumn } from "@sma1lboy/rove-core/state/issue-board.ts"
+import type { IssueBoardColumn } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { recordPerf, startPerf } from "../lib/perf-marks.ts"
@@ -16,7 +16,7 @@ import {
   KB_CARD_ID,
   kbCardClass,
   kbCardTitleClass,
-} from "../ui/kanban.ts"
+} from "../ui/pages/kanban.ts"
 import type { EngineOption, Issue } from "./kanban-drawer.tsx"
 
 export interface Board {

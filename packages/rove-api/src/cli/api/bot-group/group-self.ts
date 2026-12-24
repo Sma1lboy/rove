@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs"
 import { readThread } from "@sma1lboy/rove-core/bots/group-store.ts"
 import type { BotGroup, GroupMember } from "@sma1lboy/rove-core/bots/group.ts"
 import { type BotRecord, listBots } from "@sma1lboy/rove-core/bots/store.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { type Dispatcher, ownSession } from "../runtime/dispatcher.ts"
 import { ApiError, type VerbContext } from "../verbs/types.ts"
@@ -62,7 +62,7 @@ export function textOf(ctx: VerbContext): string {
   if (file === "-" && !ctx.caller.cli)
     throw new ApiError("--text-file - reads stdin, which this caller cannot send", "BAD_FLAG")
   try {
-    return readFileSync(file === "-" ? 0 : (ctx.args.path("text-file") ?? ""), "utf8")
+    return file === "-" ? readFileSync(0, "utf8") : ctx.args.readSent(ctx.args.path("text-file") ?? "")
   } catch (err) {
     throw new ApiError(`cannot read --text-file ${file}: ${errorMessage(err)}`, "BAD_FLAG")
   }
@@ -73,6 +73,7 @@ export const TEXT_FLAGS = [
   {
     name: "text-file",
     type: "string",
+    file: "sent",
     placeholder: "PATH",
     description: "Read the text from this file (`-` = stdin). Use it for text with quotes, backticks or $.",
   },

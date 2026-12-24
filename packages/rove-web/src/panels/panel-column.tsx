@@ -1,20 +1,39 @@
-import { type PointerEvent, type RefObject, Suspense, useRef } from "react"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
+import { type ComponentProps, type PointerEvent, type RefObject, Suspense, useRef } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
-import { type BrowserColumn, browserUrl, mountedTabs, navigate, stepTab } from "../browser/browser-tabs.ts"
+import {
+  type BrowserColumn,
+  browserUrl,
+  followFrame,
+  mountedTabs,
+  navigate,
+  stepTab,
+  tabsInStableFrameOrder,
+} from "../browser/browser-tabs.ts"
+import { docOf } from "../browser/browser-url.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { todoCount } from "../kanban/task-todos.ts"
 import type { AppModel } from "../model.ts"
+import { PrStrip } from "../review/pr-strip.tsx"
 import { useMode } from "../sessions/task-colors.ts"
-import { BotPanel, BrowserView, ContextView, FilesView, PreviewHost, TranscriptView } from "../shell/lazy-views.tsx"
+import {
+  BotPanel,
+  BrowserView,
+  ContextView,
+  DocView,
+  FilesView,
+  PreviewHost,
+  TranscriptView,
+} from "../shell/lazy-views.tsx"
 import { useStore } from "../store.ts"
 import { TermComposer } from "../terminal/composer/term-composer.tsx"
 import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { useEngineTab } from "../transcript/screen-chat.ts"
-import { Icon } from "../ui/icon.tsx"
-import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, iconButton, sideHeadClass } from "../ui/panel.ts"
+import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, sideHeadClass } from "../ui/shell/panel.ts"
 import { panelExpanded } from "./panel-layout.ts"
 import {
   COLUMN_MIN_PX,
@@ -137,6 +156,23 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
   )
 }
 
+function TabView({ task, ...props }: ComponentProps<typeof BrowserView> & { task: TaskRow }) {
+  const url = browserUrl(props.tab)
+  const { jump } = props.tab
+  const name = docOf(url)
+  if (name === null) return <BrowserView {...props} />
+  return (
+    <DocView
+      key={name}
+      model={props.model}
+      task={task}
+      name={name}
+      shown={props.shown}
+      jump={jump?.url === url ? jump : undefined}
+    />
+  )
+}
+
 const tabKey = (tab: BrowserColumn["tabs"][number]): string => `${tab.id}:${browserUrl(tab)}`
 
 function BrowserTabs({
@@ -149,12 +185,13 @@ function BrowserTabs({
   const mounted = useRef<string[]>([])
   mounted.current = mountedTabs(mounted.current, column.active, column.tabs)
   const first = useRef(column.tabs.map(tabKey))
-  return column.tabs
+  return tabsInStableFrameOrder(column.tabs)
     .filter((tab) => mounted.current.includes(tab.id))
     .map((tab) => (
       <div key={tab.id} className={SIDE_VIEW} hidden={hidden || tab.id !== column.active}>
-        <BrowserView
+        <TabView
           model={model}
+          task={task}
           taskId={task.id}
           tab={tab}
           root={task.workspace}
@@ -163,6 +200,7 @@ function BrowserTabs({
           restored={restored && first.current.includes(tabKey(tab))}
           onClose={() => closeBrowserTab(task.id, tab.id)}
           onNavigate={(url) => editBrowserColumn(task.id, (col) => navigate(col, tab.id, url))}
+          onFollow={(from, url, how) => editBrowserColumn(task.id, (col) => followFrame(col, tab.id, from, url, how))}
           onStep={(at) => editBrowserColumn(task.id, (col) => stepTab(col, tab.id, at))}
         />
       </div>
@@ -177,10 +215,12 @@ export function ColumnView({
   restored,
   index,
   hidden = false,
+  filesOpen,
 }: {
   model: AppModel
   task: TaskRow
   column: Column
+  filesOpen: boolean
   narrow: boolean
   restored: boolean
   index: number
@@ -188,6 +228,7 @@ export function ColumnView({
 }) {
   const pack = useActiveThemePackage()
   const mode = useMode()
+  const withStrip = column.kind === "diff" && (narrow || !filesOpen)
   const defaultBody =
     column.kind === "browser" ? (
       <Suspense fallback={null}>
@@ -201,6 +242,7 @@ export function ColumnView({
           {column.kind === "chat" && !narrow && <ChatComposer model={model} taskId={task.id} />}
           {column.kind === "quota" && <ContextView model={model} task={task} active />}
           {column.kind === "bot" && <BotPanel model={model} task={task} />}
+          {withStrip && !narrow && <PrStrip model={model} task={task} why />}
           {column.kind === "diff" && (
             <PreviewHost
               key={task.id}
@@ -212,6 +254,7 @@ export function ColumnView({
               onClose={() => closePanelColumn(task.id, "diff")}
             />
           )}
+          {withStrip && narrow && <PrStrip model={model} task={task} narrow why />}
         </Suspense>
       </div>
     )

@@ -1,6 +1,6 @@
 import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/restore-terminal.ts"
+import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
 import { hasRestartableDaemon, removeTasksFileForReset } from "../../../tui/component/settings-dialog/actions-core"
 import type { KVContext } from "../../context/kv"
 import { t } from "../../i18n"
@@ -65,7 +65,7 @@ export async function installEngineHooks(): Promise<void> {
 
 export async function uninstallEngineHooks(): Promise<void> {
   try {
-    const { activityHookAdapters } = await import("@sma1lboy/rove-core/engine/hook-adapter.ts")
+    const { activityHookAdapters } = await import("@sma1lboy/rove-core/engine/hooks/hook-adapter.ts")
     await Promise.all(
       activityHookAdapters().map(async (adapter) => {
         try {

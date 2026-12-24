@@ -1,10 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { SETTINGS_VALUE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useEffect, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import { useStore } from "../store.ts"
-import { Button } from "../ui/button.tsx"
-import { Choice, Row } from "../ui/settings-rows.tsx"
-import { SETTINGS_VALUE } from "../ui/settings.ts"
+import { Choice } from "../ui/controls/settings-rows.tsx"
 import { DEFAULT_DICTATE_CODE, dictateCode, keyName, recordingKey, setDictateCode } from "./dictate-key.ts"
 import {
   type BrowserDictation,

@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "node:path"
-import { readUsageSnapshot } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { readUsageSnapshot } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { describe, expect, it } from "vitest"
 
 const assistant = (usage: Record<string, number> | undefined, id = "m") =>

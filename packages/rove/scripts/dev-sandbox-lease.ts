@@ -11,7 +11,7 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, sep } from "node:path"
-import { SANDBOX_TTL_MS } from "@sma1lboy/rove-daemon/daemon/sandbox-watch"
+import { SANDBOX_TTL_MS } from "@sma1lboy/rove-daemon/daemon/worktree/sandbox-watch.ts"
 
 export { SANDBOX_TTL_MS }
 export const LEASE_HEARTBEAT_MS = 5 * 60 * 1000

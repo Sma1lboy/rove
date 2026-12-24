@@ -11,9 +11,9 @@ import {
   parentDir,
   pathLeaf,
   stripTrailingSlash,
-} from "@sma1lboy/rove-core/lib/path-helpers.ts"
-import { normalizePastedPath } from "@sma1lboy/rove-core/lib/path-helpers.ts"
-import { pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity"
+} from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
+import { normalizePastedPath } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
+import { pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { useEffect, useMemo, useRef, useState } from "react"
 import {
   BROWSE_BACK_ROW,

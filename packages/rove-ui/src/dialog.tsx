@@ -1,7 +1,9 @@
 import { bindLayer, keepFocus } from "@ui-sdk/core"
-import { type ReactNode, useEffect, useRef, useState } from "react"
-import { Button } from "./button"
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from "react"
+import { createPortal, flushSync } from "react-dom"
+import { Button, type ButtonTone } from "./button"
 import { codeText } from "./code-text"
+import { showField, useTypedFields } from "./dialog-parts/typed-fields"
 import {
   ACTIONS,
   CHOICES,
@@ -10,10 +12,10 @@ import {
   DIALOG_BODY,
   DIALOG_CLOSE,
   DIALOG_CLOSE_GLASS,
+  DIALOG_GRAB,
   DIALOG_HEAD,
   DIALOG_TITLE,
   INPUT,
-  LINK,
   OVERLAY,
   TEXTAREA,
   choiceRowClass,
@@ -22,6 +24,7 @@ import {
 import { ErrorLine } from "./error-line"
 import { Mark } from "./glyph"
 import { useGrow } from "./grow"
+import { reducedMotion } from "./motion"
 import { usePhoneWide } from "./phone-wide"
 import { usePullDown } from "./pull-down"
 
@@ -29,13 +32,24 @@ export interface DialogChrome {
   onClose: () => void
   closeLabel?: string
   closeButton?: ReactNode
+  unsaved?: UnsavedWords
 }
 
-const chromeOf = ({ onClose, closeLabel, closeButton }: DialogChrome): DialogChrome => ({
+export interface UnsavedWords {
+  readonly title: string
+  readonly body: string
+  readonly discard: string
+  readonly keep: string
+}
+
+const chromeOf = ({ onClose, closeLabel, closeButton, unsaved }: DialogChrome): DialogChrome => ({
   onClose,
   closeLabel,
   closeButton,
+  unsaved,
 })
+
+const NO_RESTORE = { current: false }
 
 const sentence = (label: string): string => label.charAt(0).toUpperCase() + label.slice(1)
 
@@ -58,10 +72,92 @@ export function DialogClose({ label = "Close", onClick }: { label?: string; onCl
   )
 }
 
+const LEAVE_MS = 200
+const PRESS_MS = 100
+
+function holdHeight({ currentTarget: dialog }: { readonly currentTarget: HTMLElement }): void {
+  if (dialog.dataset.pressed !== undefined) return
+  dialog.style.height = `${dialog.offsetHeight}px`
+  dialog.dataset.pressed = ""
+  const over = new AbortController()
+  const release = () => {
+    over.abort()
+    window.setTimeout(() => {
+      dialog.style.height = ""
+      delete dialog.dataset.pressed
+    }, PRESS_MS)
+  }
+  for (const end of ["pointerup", "pointercancel", "blur"])
+    window.addEventListener(end, release, { signal: over.signal })
+}
+
+function leaveCopy(box: HTMLElement | null): void {
+  const ghost = box?.firstElementChild?.cloneNode(true)
+  if (!(ghost instanceof HTMLElement) || reducedMotion()) return
+  ghost.classList.add("is-leaving")
+  ghost.inert = true
+  ghost.setAttribute("aria-hidden", "true")
+  document.body.append(ghost)
+  window.setTimeout(() => ghost.remove(), LEAVE_MS)
+}
+
+export const askingToDiscard = (): boolean => document.querySelector("[data-discard-ask]") !== null
+
+export function useUnsaved({
+  form,
+  words,
+  typed = false,
+  closeLabel,
+  onDiscard,
+}: {
+  form: RefObject<HTMLElement | null>
+  words: UnsavedWords | undefined
+  typed?: boolean
+  closeLabel?: string
+  onDiscard: () => void
+}) {
+  const { changed, refocus, watch } = useTypedFields(form)
+  const box = useRef<HTMLDivElement>(null)
+  const [asking, setAsking] = useState(false)
+  const keep = () => {
+    leaveCopy(box.current)
+    flushSync(() => setAsking(false))
+    refocus()
+  }
+  return {
+    asking,
+    ask:
+      asking &&
+      words &&
+      createPortal(
+        <div ref={box} className="contents" data-discard-ask>
+          <ConfirmDialog
+            title={words.title}
+            body={words.body}
+            confirmLabel={words.discard}
+            cancelLabel={words.keep}
+            closeLabel={closeLabel}
+            restoreFocus={NO_RESTORE}
+            onClose={keep}
+            onConfirm={async () => onDiscard()}
+          />
+        </div>,
+        document.body,
+      ),
+    stays: () => {
+      const unsaved = words !== undefined && (typed || changed())
+      if (unsaved) setAsking(true)
+      return unsaved
+    },
+    watch,
+  }
+}
+
 export function DialogShell(
   props: {
     title: string
     children: ReactNode
+    typed?: boolean
     wide?: boolean
     restoreFocus?: { readonly current: boolean }
   } & DialogChrome,
@@ -75,10 +171,20 @@ export function DialogShell(
   restoreFocus.current = props.restoreFocus
   const [opener] = useState(() => (typeof document === "undefined" ? null : document.activeElement))
   const narrow = usePhoneWide()
-  const pull = usePullDown(close)
+  const { asking, ask, stays, watch } = useUnsaved({
+    form: ref,
+    words: props.unsaved,
+    typed: props.typed,
+    closeLabel: props.closeLabel,
+    onDiscard: close,
+  })
+  const leave = () => stays() || onClose.current()
+  const latestLeave = useRef(leave)
+  latestLeave.current = leave
+  const pull = usePullDown(close, undefined, stays)
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new onClose is the trigger to pull focus back in, as before
   useEffect(() => {
-    if (ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
+    if (!asking && ref.current && !ref.current.contains(document.activeElement)) ref.current.focus()
   }, [close])
   useEffect(() => {
     const el = ref.current
@@ -86,7 +192,7 @@ export function DialogShell(
     const unbind = bindLayer(el, {
       modal: true,
       contains: (node) => !overlay.current?.contains(node),
-      onDismiss: () => onClose.current(),
+      onDismiss: () => latestLeave.current(),
     })
     return () => {
       unbind()
@@ -100,17 +206,21 @@ export function DialogShell(
         ref={ref}
         tabIndex={-1}
         open
-        className={`${dialogClass(props.wide)} ${pull.className}`}
+        className={`${dialogClass(props.wide)} ${DIALOG_GRAB} ${pull.className}`}
         style={pull.style}
+        onPointerDown={holdHeight}
         aria-label={props.title}
         {...(narrow ? pull.bind : {})}
       >
         <div className={DIALOG_HEAD}>
           <h1 className={DIALOG_TITLE}>{props.title}</h1>
-          {props.closeButton ?? <DialogClose label={props.closeLabel} onClick={close} />}
+          {props.closeButton ?? <DialogClose label={props.closeLabel} onClick={leave} />}
         </div>
-        {props.children}
+        <div className="contents" {...watch} onTransitionEnd={showField}>
+          {props.children}
+        </div>
       </dialog>
+      {ask}
     </div>
   )
 }
@@ -203,7 +313,9 @@ export function ConfirmDialog(
     title: string
     body: string
     confirmLabel: string
+    tone?: Extract<ButtonTone, "danger" | "primary">
     cancelLabel?: string
+    restoreFocus?: { readonly current: boolean }
     onConfirm: () => Promise<void>
     secondary?: { readonly label: string; readonly onConfirm: () => Promise<void> }
     escalate?: {
@@ -237,22 +349,31 @@ export function ConfirmDialog(
       }
     })
   return (
-    <DialogShell title={(escalated && props.escalate?.title) || props.title} {...chromeOf(props)}>
+    <DialogShell
+      title={(escalated && props.escalate?.title) || props.title}
+      restoreFocus={props.restoreFocus}
+      {...chromeOf(props)}
+    >
       <div className={DIALOG_BODY}>
         <p className="whitespace-pre-line text-muted-foreground">
           {codeText(escalated && props.escalate?.body ? props.escalate.body(refusal) : props.body)}
         </p>
         {error && !(escalated && props.escalate?.body) && <ErrorLine>{error}</ErrorLine>}
         <div className={ACTIONS}>
-          <button type="button" className={LINK} onClick={props.onClose}>
+          <Button variant="link" onClick={props.onClose}>
             {props.cancelLabel ?? "Cancel"}
-          </button>
+          </Button>
           {props.secondary && !escalated && (
             <Button tone="danger" disabled={busy} onClick={() => go(true)}>
               {sentence(props.secondary.label)}
             </Button>
           )}
-          <Button ref={confirm} tone="danger" disabled={busy} onClick={() => go(false)}>
+          <Button
+            ref={confirm}
+            tone={escalated ? "danger" : (props.tone ?? "danger")}
+            disabled={busy}
+            onClick={() => go(false)}
+          >
             {sentence(escalated && props.escalate ? props.escalate.label : props.confirmLabel)}
           </Button>
         </div>
@@ -333,9 +454,9 @@ export function DialogActions({
 }) {
   return (
     <div className={ACTIONS}>
-      <button type="button" className={LINK} onClick={onCancel}>
+      <Button variant="link" onClick={onCancel}>
         {cancelLabel}
-      </button>
+      </Button>
       <Button type="submit" tone="primary" disabled={busy}>
         {sentence(submitLabel)}
       </Button>

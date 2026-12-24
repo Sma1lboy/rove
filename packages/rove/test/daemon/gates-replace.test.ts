@@ -1,5 +1,5 @@
 import { rm } from "node:fs/promises"
-import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts"
+import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { afterEach, describe, expect, it } from "vitest"
 import { type Call, TASK, gatesHarness } from "./gates-fixtures.ts"
 
@@ -36,6 +36,20 @@ describe("re-asking a decision gate", () => {
     expect(s.gates.get("g-1")?.status).toBe("withdrawn")
     await expect(s.call("gate.answer", { gateId: "g-1", option: "a" })).rejects.toThrow(/GATE_NOT_OPEN/)
     expect(s.gates.get("g-3")?.status).toBe("open")
+  })
+
+  it("a gate keeps the look it was raised with, and an owner's change to it is stored and told to the engine", async () => {
+    const s = await setup({ engine: "none" })
+    await raise(s.call, { look: { hair: "bob" } })
+    await raise(s.call)
+    expect(s.gates.get("g-1")?.look).toEqual({ hair: "bob" })
+    await s.call("gate.answer", { gateId: "g-1", option: "a", look: { hair: "twin" } })
+    await s.call("gate.answer", { gateId: "g-2", option: "a", look: { hair: "twin" } })
+    expect(s.gates.get("g-1")?.answer?.look).toEqual({ hair: "twin" })
+    expect(s.gates.get("g-2")?.answer).not.toHaveProperty("look")
+    const { text } = await s.call("gate.takeUndelivered", { taskId: TASK.id, tabId: "tab-2" })
+    expect(text).toContain('Look picked on the card: {"hair":"twin"}')
+    await expect(raise(s.call, { look: ["bob"] })).rejects.toThrow(/look must be an object/)
   })
 
   it("--replaces is refused, leaving every gate as it was, for answered, withdrawn, foreign, other-tab and held gates", async () => {

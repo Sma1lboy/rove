@@ -2,12 +2,12 @@ import { describe, expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { argvToParams } from "@sma1lboy/rove-api/cli/api/invoke.ts"
+import { argvToParams } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
-import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { RowStatus, TabStatus, TaskStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { RowStatus, TabStatus, TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { loadOrCreateToken } from "../src/auth/auth.ts"
 import { newTabInvocation } from "../src/feeds/new-tab.ts"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
@@ -360,7 +360,8 @@ describe("diff file path", () => {
     "%p could escape the worktree, so it is refused before git or the filesystem is touched",
     async (path) => {
       const client = { request: () => Promise.reject(new Error("daemon touched")) } as unknown as RoveDaemonClient
-      await expect(createRoveOps(client).diffFile("T1", path, "working")).rejects.toMatchObject({ code: "BAD_ARGS" })
+      const scope = path.startsWith("/") ? "branch" : "working"
+      await expect(createRoveOps(client).diffFile("T1", path, scope)).rejects.toMatchObject({ code: "BAD_ARGS" })
     },
   )
 })

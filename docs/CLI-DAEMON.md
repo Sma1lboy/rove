@@ -9,12 +9,14 @@ Control the background daemon, diagnose environment issues with `rove doctor`, o
 ```bash
 rove daemon status                         # status JSON; exit 1 if stopped
 rove daemon start [--resident]             # run in foreground
-rove daemon stop
+rove daemon stop                           # returns once the process is gone
 rove daemon restart                        # stop and respawn in background
 rove daemon relay [--pty] [--preamble]     # bridge stdio to daemon/PTY socket
 ```
 
 Bare `rove daemon` runs `status`. Logs write to `~/.rove/daemon.log`.
+
+`stop` prints `stopped` only when the old process has exited, normally within a few seconds. A daemon that does not finish is killed (`stopped (pid N did not stop in time and was killed)`). It exits `1` if the daemon refused or its process is still running. Hosted sessions keep running. A precheck or script that was running is cut off and [recorded that way](./ROUTINES-REPORTS.md#run-outcomes-and-reports). `daemon.log` names any part of the daemon that did not finish in time (`[daemon-shutdown]`).
 
 ### Headless hosts: `--resident`
 
@@ -56,7 +58,7 @@ See [Troubleshooting](./TROUBLESHOOTING.md).
 rove pty-host handoff
 ```
 
-Replaces the running PTY host with a fresh one from the installed Rove (for example after an upgrade) **without ending any session**. Prints the new host's pid and the number of sessions moved. macOS and Linux only; on other platforms it exits `1` with `HANDOFF_UNSUPPORTED`. If the new host fails before taking over, the old one keeps running and the command exits `1` with `HANDOFF_FAILED`. Details: [Sessions](./SESSIONS.md#live-handoff).
+Replaces the running PTY host with a fresh one from the installed Rove (for example after an upgrade) **without ending any session**. Afterwards it checks each session on the new host and prints the new host's pid and the number still running; if any were lost, it names them and exits `1`. macOS and Linux only; on other platforms it exits `1` with `HANDOFF_UNSUPPORTED`. If the new host fails at any point before it is ready, the old one keeps running with every session and the command exits `1` with `HANDOFF_FAILED`. A host from 0.9.345 or earlier that was itself started by a handoff may be unable to pass every session on; the command then moves none of them, and only `rove reset` replaces that host. Details: [Sessions](./SESSIONS.md#live-handoff).
 
 ## reset
 

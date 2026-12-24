@@ -7,12 +7,12 @@ import type {
   TaskEngineState,
   WorktreeChangesMap,
 } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { type Handoff, handoffOf } from "@sma1lboy/rove-client/lib/inbox.ts"
+import { type Handoff, handoffOf, itemStateKey } from "@sma1lboy/rove-client/lib/inbox.ts"
 import { sidebarProjectLabel } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { approxCharCells } from "@sma1lboy/rove-core/lib/display-width.ts"
-import type { GlyphSet } from "@sma1lboy/rove-core/lib/glyphs.ts"
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
-import { truncateEndCells } from "@sma1lboy/rove-core/lib/truncate.ts"
+import { approxCharCells } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import type { GlyphSet } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import { tabTitleStable } from "@sma1lboy/rove-core/tabs/terminal-tab-split.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
 import { useEffect, useMemo, useState } from "react"
@@ -39,14 +39,7 @@ import {
   partitionAttentionInboxAvailability,
   windowInboxRows,
 } from "./attention-inbox-core"
-import {
-  GATE_ANSWERED_STATE_KEY,
-  itemColor,
-  itemGlyph,
-  itemStateKey,
-  quotaResumeNote,
-  reportMissingNote,
-} from "./inbox-item-view"
+import { GATE_ANSWERED_STATE_KEY, itemColor, itemGlyph, quotaResumeNote, reportMissingNote } from "./inbox-item-view"
 import { readInboxVisits } from "./inbox-visits"
 
 function isDismissible(row: InboxRow | undefined): boolean {
@@ -382,7 +375,7 @@ export function AttentionInboxPane(props: {
                 handoff={routine || gate ? null : handoff(task)}
                 badge={{
                   glyph: gate?.undelivered ? glyphs.done : itemGlyph(item.state, glyphs),
-                  label: t(gate?.undelivered ? GATE_ANSWERED_STATE_KEY : itemStateKey(item.state)),
+                  label: t(gate?.undelivered ? GATE_ANSWERED_STATE_KEY : itemStateKey(item.state, item.detail)),
                   color: itemColor(item.state, theme),
                 }}
                 age={`${item.unread ? "• " : ""}${relativeAge(item.at, now)}`}

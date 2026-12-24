@@ -59,7 +59,9 @@ export async function groupFollow(browser: Browser, origin: string, shots?: stri
         if (!(await card(shop))) fail(`card #1 of ${shop}/shop did not open on its own board`)
         await shot(`card-${shop}`)
         await page.keyboard.press("Escape")
-        const back = page.getByRole("button", { name: "Back to Launch archive" })
+        const back = page
+          .locator("[data-sonner-toast][data-removed=false]")
+          .getByRole("button", { name: "Back to Launch archive" })
         if (!(await back.count())) {
           fail("nothing offered the way back to the group")
           break

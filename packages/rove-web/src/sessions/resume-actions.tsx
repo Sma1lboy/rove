@@ -1,11 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { navRowClass } from "@sma1lboy/rove-ui/nav-row.tsx"
 import { useEffect } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { actionDrafts, actionKey, finishAction, newSession, openNewSessionFrom, sourceId } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { RAIL_NAV, railNavRowClass } from "../ui/page.ts"
+import { RAIL_NAV } from "../ui/shell/page.ts"
 
 export function ResumeActions({ model }: { model: AppModel }) {
   const drafts = useStore(actionDrafts)
@@ -41,7 +42,7 @@ export function ResumeActions({ model }: { model: AppModel }) {
           <Button
             key={actionKey(seed)}
             variant="row"
-            className={`rail-nav-row ${railNavRowClass(false)} w-full shrink-0`}
+            className={`rail-nav-row ${navRowClass(false)} w-full shrink-0`}
             title={`${label} · ${name}`}
             onClick={() => openNewSessionFrom(seed)}
           >

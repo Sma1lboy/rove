@@ -1,9 +1,9 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
-import { buildPaneArgv, listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command"
-import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
+import { buildPaneArgv, listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command.ts"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []

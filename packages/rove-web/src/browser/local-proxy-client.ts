@@ -167,8 +167,9 @@ export function clearProxyTestState(): void {
 }
 
 export function canUseLocalProxy(isRelayed = relayed): boolean {
-  if (!isRelayed) return true
-  return typeof navigator !== "undefined" && "serviceWorker" in navigator
+  return (
+    !isRelayed || (Boolean(Reflect.get(globalThis, "webkit")?.messageHandlers?.port) && "serviceWorker" in navigator)
+  )
 }
 
 function addTraffic(bytes: number): void {
@@ -203,7 +204,7 @@ async function handleSwProxyFetch(
   transport: RelayTransport,
 ): Promise<void> {
   const path = typeof data.path === "string" ? data.path : ""
-  if (!path.startsWith("/__port/")) {
+  if (!canUseLocalProxy(true) || !path.startsWith("/__port/")) {
     port.postMessage({ type: "error", message: "invalid proxy path" })
     port.close()
     return
@@ -436,6 +437,7 @@ export async function requestProxyGrant(
   isRelayed = relayed,
   opts?: { readonly refresh?: boolean },
 ): Promise<LocalProxyGrant> {
+  if (!canUseLocalProxy(isRelayed)) throw new Error("SW_UNAVAILABLE")
   const swReady = await ensureProxyWorker(isRelayed)
   if (isRelayed && !swReady) {
     throw new Error("SW_UNAVAILABLE")
@@ -456,8 +458,11 @@ export async function requestProxyGrant(
   return granted
 }
 
-export function buildProxyFrameUrl(grant: LocalProxyGrant, targetUrl: string): string {
+export function buildProxyFrameUrl(
+  { basePath }: Pick<LocalProxyGrant, "basePath"> & Partial<LocalProxyGrant>,
+  targetUrl: string,
+): string {
   const parsed = new URL(targetUrl)
   const path = parsed.pathname.startsWith("/") ? parsed.pathname : `/${parsed.pathname}`
-  return `${grant.basePath.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
+  return `${basePath.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
 }

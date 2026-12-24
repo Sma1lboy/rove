@@ -1,16 +1,10 @@
 import { createHash } from "node:crypto"
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs"
+import { cpSync, existsSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { relayHeadersFile } from "rove-bridge/web-static"
 import { build } from "vite"
 import { relayClientUrl } from "./relay-client-urls.ts"
+import { relayLanguages } from "./relay-languages.ts"
+import { buildRelayStart } from "./relay-start.ts"
 
 const staged = process.argv[2]
 const out = staged ?? "dist"
@@ -20,6 +14,7 @@ if (existsSync(`${out}/build.json`))
 await build({
   base: "/relay-client/",
   logLevel: "warn",
+  plugins: [relayLanguages],
   experimental: { renderBuiltUrl: relayClientUrl },
   build: { outDir: `${out}/relay-client`, emptyOutDir: true, rolldownOptions: { output: { codeSplitting: false } } },
 })
@@ -38,7 +33,23 @@ for (const f of ["index.html", ...readdirSync(`${client}/assets`).map((a) => `as
   if (next !== text) writeFileSync(`${client}/${f}`, next)
 }
 
-const built = await Bun.build({ entrypoints: ["src/relay/relay-shell.ts"], target: "browser", minify: true })
+await buildRelayStart(out)
+
+const withoutTerminalAppStrings: Bun.BunPlugin = {
+  name: "without-terminal-app-strings",
+  setup(shell) {
+    shell.onLoad({ filter: /rove-core\/src\/i18n\/messages\/[^/]+\.ts$/ }, () => ({
+      contents: "export const en = {}, zh = {}",
+      loader: "ts",
+    }))
+  },
+}
+const built = await Bun.build({
+  entrypoints: ["src/relay/relay-shell.ts"],
+  target: "browser",
+  minify: true,
+  plugins: [withoutTerminalAppStrings],
+})
 if (!built.success) throw new AggregateError(built.logs, "relay shell build failed")
 const js = (await built.outputs[0]?.text()) ?? ""
 if (js.includes("</script")) throw new Error("relay shell bundle contains </script; it cannot be inlined")
@@ -48,11 +59,12 @@ const csp = [
   `script-src 'sha256-${hash}' blob:`,
   "style-src 'unsafe-inline'",
   "font-src blob: data:",
-  "img-src data: blob:",
+  "img-src 'self' data: blob:",
+  "manifest-src 'self'",
   "media-src data: blob:",
   "connect-src 'self' ws: wss:",
   "worker-src 'self'",
-  "frame-src 'self' https:",
+  "frame-src 'self' https: blob:",
   "base-uri 'none'",
   "form-action 'none'",
 ].join("; ")
@@ -107,6 +119,9 @@ const html = `<!doctype html>
     <meta name="referrer" content="no-referrer" />
     <meta http-equiv="Content-Security-Policy" content="${csp}" />
     <title>rove</title>
+    <link rel="icon" href="/favicon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
     <style>${css}</style>
   </head>
   <body>
@@ -115,9 +130,9 @@ const html = `<!doctype html>
   </body>
 </html>
 `
-mkdirSync(`${out}/relay`, { recursive: true })
+cpSync("public", `${out}/relay`, { recursive: true })
 writeFileSync(`${out}/relay/index.html`, html)
-if (existsSync("public/sw.js")) copyFileSync("public/sw.js", `${out}/relay/sw.js`)
+writeFileSync(`${out}/relay/_headers`, relayHeadersFile())
 if (staged) {
   const old = `${staged}-old`
   rmSync(old, { recursive: true, force: true })

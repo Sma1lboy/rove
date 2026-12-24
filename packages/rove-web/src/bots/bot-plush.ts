@@ -1,11 +1,6 @@
-import { COLORS, EXPRESSIONS, type ExpressionId } from "@meowsora/bloub"
-import {
-  PLUSH_CHARACTERS,
-  PLUSH_SHAPES,
-  type PlushCharacterId,
-  type PlushShapeId,
-  type PlushState,
-} from "@meowsora/bloub/plush"
+import type { ExpressionId } from "@meowsora/bloub"
+import type { PlushCharacterId, PlushShapeId, PlushState } from "@meowsora/bloub/plush"
+import { BODY_COLORS, CHARACTER_IDS, FACE_IDS, SHAPE_IDS } from "@sma1lboy/rove-core/bots/look.ts"
 import type { BotLook, BotPose } from "./bots.ts"
 
 export const PLUSH_STATE: Readonly<Record<BotPose, PlushState>> = {
@@ -34,10 +29,7 @@ export const HAIR_SHAPE: Readonly<Record<string, PlushShapeId>> = {
   helmet: "square",
 }
 
-const UNSEEN = new Set(["ink", "cream", "gray"])
-export const BODY_COLORS: readonly string[] = COLORS.filter((c) => !UNSEEN.has(c.id)).map((c) => c.hex)
-export const SHAPE_IDS: readonly PlushShapeId[] = PLUSH_SHAPES
-export const CHARACTER_IDS: readonly PlushCharacterId[] = PLUSH_CHARACTERS.map((c) => c.id)
+export { BODY_COLORS, CHARACTER_IDS, FACE_IDS, SHAPE_IDS }
 export const CHARACTER_NAMES: Readonly<Record<PlushCharacterId, string>> = {
   nexo: "Nexo",
   vita: "Vita",
@@ -46,7 +38,6 @@ export const CHARACTER_NAMES: Readonly<Record<PlushCharacterId, string>> = {
   yoshi: "Yoshi",
   fred: "Fred",
 }
-export const FACE_IDS: readonly ExpressionId[] = EXPRESSIONS.map((e) => e.id as ExpressionId)
 const SEED_FACES: readonly ExpressionId[] = ["neutral", "attentive", "happy", "curious", "proud", "shy", "excited"]
 
 export interface Plush {

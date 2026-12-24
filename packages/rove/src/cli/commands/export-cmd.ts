@@ -1,4 +1,4 @@
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
@@ -7,7 +7,7 @@ const CLI_NAME = ROVE_PRODUCT_NAME
 
 type ExportFormat = "json" | "csv" | "table"
 
-const EXPORT_USAGE = [
+export const EXPORT_USAGE = [
   `Usage: ${CLI_NAME} export [--json | --csv | --format <json|csv|table>]`,
   "",
   "Print the task list (from ~/.rove/tasks.json) to stdout. Read-only and",

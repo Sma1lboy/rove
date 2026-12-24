@@ -5,8 +5,8 @@ import { join } from "node:path"
 import {
   claudeRemoteNotes,
   claudeRemoteWorkspaceArgv,
-} from "@sma1lboy/rove-core/engine/claude-code-local/remote-workspace.ts"
-import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session-launch.ts"
+} from "@sma1lboy/rove-core/engine/adapters/claude-code-local/remote-workspace.ts"
+import { buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { addStaysHere } from "@sma1lboy/rove-core/machines/forward.ts"
 import { forwardPort, forwardedMcp } from "@sma1lboy/rove-core/machines/remote-mcp.ts"
 import {
@@ -21,8 +21,8 @@ import {
   rxScript,
 } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { RX_MARKER, windowsRxScript } from "@sma1lboy/rove-core/machines/windows-remote.ts"
-import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
-import { computeRepoId } from "@sma1lboy/rove-daemon/repo-id"
+import { serializeTask } from "@sma1lboy/rove-daemon/daemon/tasks/serialize-task.ts"
+import { computeRepoId } from "@sma1lboy/rove-daemon/repo-id.ts"
 import { describe, expect, test } from "vitest"
 import {
   bashHookReply,
@@ -61,6 +61,27 @@ describe("a workspace on another machine", () => {
     expect(readFileSync(join(worktree, "note.txt"), "utf8")).toBe("from stdin\n")
     expect(run("exit 7").status).toBe(7)
   })
+
+  test.each([
+    ["ssh", (ssh: string[], dir: string) => rxScript(ssh, dir)],
+    ["Windows", (ssh: string[], dir: string) => windowsRxScript(ssh, dir, false)],
+  ])(
+    "rx --help over %s prints its usage without connecting, and a command's own --help still goes there",
+    (_, script) => {
+      const dir = scratch()
+      const rx = join(dir, "rx")
+      writeFileSync(rx, script(["sh", "-c", `echo called >> '${dir}/ssh.log'`], dir))
+      chmodSync(rx, 0o755)
+      for (const flag of ["--help", "-h"]) {
+        const res = spawnSync(rx, [flag], { encoding: "utf8" })
+        expect(res.stdout).toContain("Usage: rx '<command>'")
+        expect(res.status).toBe(0)
+      }
+      expect(existsSync(join(dir, "ssh.log"))).toBe(false)
+      expect(spawnSync(rx, ["ls --help"], { encoding: "utf8" }).stdout).not.toContain("Usage: rx")
+      expect(existsSync(join(dir, "ssh.log"))).toBe(true)
+    },
+  )
 
   test("rx to a Windows machine drops the ssh shell's banner and passes output byte for byte and the exit code through", () => {
     const ssh = ["sh", "-c", `printf 'fastfetch banner\\n${RX_MARKER}\\r\\n'; cat; exit 7`]

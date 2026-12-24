@@ -1,9 +1,9 @@
 import type { TabsTransport } from "@sma1lboy/rove-client/client/remote-orchestrator-tabs.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { TabsState, TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import type { SharedTabs, TabOp, TabRow } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import { applyTabOps, diffTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import type { SharedTabs, TabOp, TabRow } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { applyTabOps, diffTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { useEffect } from "react"
 
 export const tabsByTask = new Map<string, TabsState>()

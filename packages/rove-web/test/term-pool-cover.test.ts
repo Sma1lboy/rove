@@ -29,6 +29,7 @@ afterAll(() => void Object.assign(globalThis, saved))
 
 mock.module("../src/terminal/ghostty/term-mount-ghostty.ts", () => ({
   mountGhosttyTerminal: async (o: { taskId: string; tabId: string; el: Node }) => {
+    if (o.taskId === "fails") throw new Error("Failed to fetch")
     o.el.dataset.of = o.taskId
     return {
       stream: `${o.taskId}::${o.tabId}`,
@@ -62,7 +63,7 @@ function lease(taskId: string, shown: boolean) {
       taskId,
       tabId: "tab-1",
       engine: "ghostty",
-      focusOnMount: false,
+      focusOnMount: () => false,
       shown: () => shown,
     },
     binding,
@@ -82,4 +83,12 @@ test("a reused terminal that sat hidden under a chat never covers the next sessi
   const after = lease("D", true)
   await after.leased
   expect(coverIn(after.host)).toBe("A")
+})
+
+test("a terminal that cannot load uncovers its session, so the message shows", async () => {
+  ;(await lease("E", true).leased).release()
+  const broken = lease("fails", true)
+  expect(coverIn(broken.host)).toBe("E")
+  await expect(broken.leased).rejects.toThrow("Failed to fetch")
+  expect(coverIn(broken.host)).toBeUndefined()
 })

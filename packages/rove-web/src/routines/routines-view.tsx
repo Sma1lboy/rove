@@ -4,6 +4,9 @@ import {
   matchesRoutineFilter,
   routineTriggerSubtitle,
 } from "@sma1lboy/rove-core/automations/automation-trigger-core.ts"
+
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { Stale, staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
@@ -24,15 +27,15 @@ import { useEngineIcons, useEnginesVersion } from "../sessions/engine-icons.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { dialog, routineFocus } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { PAGE, PAGE_TITLE, PG_ACTIONS, PG_LIST, PG_NOTICE, PG_TOP } from "../ui/page.ts"
-import { PhonePage } from "../ui/phone.tsx"
-import { RT_BODY, RT_DETAIL, RT_PAGE } from "../ui/routines.ts"
-import { Segmented } from "../ui/segmented.tsx"
-import { SectionPending, Stale, staleClass } from "../ui/stale.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { RT_BODY, RT_DETAIL } from "../ui/pages/routines.ts"
+
+import { Page, PageEmpty, PageTabs } from "../ui/shell/page-frame.tsx"
+import { PG_NOTICE } from "../ui/shell/page.ts"
 import { useRoutineActions, useRoutineKeys } from "./routine-actions.tsx"
 import { RoutineDetail } from "./routine-detail.tsx"
 import { routineEngineEditor } from "./routine-engine-editor.tsx"
+import { useSchedulePreview } from "./routine-schedule.tsx"
 import { RoutineSheet } from "./routine-sheet.tsx"
 import { type RoutinesReply, routineNeedsYou, whenText } from "./routines-data.ts"
 import { RoutinesDesktopList } from "./routines-list.tsx"
@@ -105,6 +108,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
       cue: tick,
     },
   )
+  const zone = useSchedulePreview(c, selected?.schedule).value
   const history = selected ? (selectedRuns.value?.runs ?? (selectedRuns.failed ? null : undefined)) : []
   const runs = history ?? []
 
@@ -197,6 +201,7 @@ export function RoutinesView({ model }: { model: AppModel }) {
     onRunNow: () => void runNow(),
     onToggle: () => void toggleEnabled(),
     onEdit: selected.script ? undefined : editRoutine,
+    zone,
     onDelete: requestDelete,
     onOpenDelivery: delivery ? () => openRun(delivery, selected.target?.tabId) : undefined,
     onChangeEngine: () => editor?.change(0),
@@ -206,18 +211,23 @@ export function RoutinesView({ model }: { model: AppModel }) {
   const triggerSub = (routine: Automation) => routineTriggerSubtitle(routine, cronT)
   const timingLabel = (routine: Automation) =>
     routine.enabled ? (routine.nextRunAt ? when(routine.nextRunAt) : auto.eventModeBadge) : auto.paused
-  const modePicker = listed.length > 0 && (
-    <Segmented
-      label={t("pages.routinesFilter")}
-      value={modeFilter}
-      picks={[
-        { value: "all" as const, label: t("pages.routinesFilterAll") },
-        { value: "schedule" as const, label: t("pages.routinesFilterSchedule") },
-        { value: "event" as const, label: t("pages.routinesFilterEvent") },
-      ]}
-      onPick={setModeFilter}
-    />
-  )
+  const modes = [
+    { value: "all" as const, label: t("pages.routinesFilterAll") },
+    { value: "schedule" as const, label: t("pages.routinesFilterSchedule") },
+    { value: "event" as const, label: t("pages.routinesFilterEvent") },
+  ]
+  const modePicker =
+    listed.length > 0 &&
+    (phone ? (
+      <PageTabs
+        label={t("pages.routinesFilter")}
+        value={modeFilter}
+        tabs={modes.map((mode) => ({ id: mode.value, label: mode.label }))}
+        onChange={setModeFilter}
+      />
+    ) : (
+      <Segmented label={t("pages.routinesFilter")} value={modeFilter} picks={modes} onPick={setModeFilter} />
+    ))
   const none = visible.length === 0 && (
     <p className="m-0 px-2 narrow:px-0 text-muted-foreground">{t("pages.routinesFilterEmpty")}</p>
   )
@@ -225,24 +235,16 @@ export function RoutinesView({ model }: { model: AppModel }) {
     <>
       <PendingStarts client={c} tick={tick} reload={reload} />
       {reply !== null && routines.failed && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-meta text-error">
-          <span>{routines.error ?? t("runLog.failed")}</span>
-          <Button variant="link" onClick={routines.reload}>
-            {t("settings.retry")}
-          </Button>
-        </div>
+        <SectionPending failed error={routines.error ?? t("runLog.failed")} onRetry={routines.reload} />
       )}
 
       {reply === null ? (
         <SectionPending failed={routines.failed} error={routines.error} rows={6} row="h-11" onRetry={routines.reload} />
       ) : listed.length === 0 ? (
-        <div className={PG_LIST}>
-          <p className="text-muted-foreground">{auto.empty}</p>
-          <p className="keys-only">{auto.emptyHint}</p>
-        </div>
+        <PageEmpty>{auto.empty}</PageEmpty>
       ) : phone ? (
-        <Stale stale={routines.stale}>
-          <div className="mb-2">{modePicker}</div>
+        <Stale stale={routines.stale} className="flex flex-col gap-5">
+          {modePicker}
           {none}
           <RoutinesPhoneList
             sections={sections}
@@ -250,6 +252,8 @@ export function RoutinesView({ model }: { model: AppModel }) {
             icons={icons}
             line2={(routine) => `${capital(triggerSub(routine))} · ${timingLabel(routine)}`}
             engine={(routine) => engineOf(routine)?.short}
+            failure={(routine) => (needsYou(routine) ? lastFailure[routine.id] : undefined)}
+            when={when}
             onPick={(routine) => {
               setCursorId(routine.id)
               setSheet(true)
@@ -290,40 +294,23 @@ export function RoutinesView({ model }: { model: AppModel }) {
       {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
     </>
   )
-  if (phone)
-    return (
-      <PhonePage
-        title={nav.automations}
-        rootRef={root}
-        note={
-          needAttention > 0
-            ? fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })
-            : undefined
-        }
-        primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}
-      >
-        {body}
-        {sheet && !dialogOpen && detailProps && <RoutineSheet {...detailProps} onClose={() => setSheet(false)} />}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={`${PAGE} ${RT_PAGE}`} tabIndex={0} ref={root}>
-      <div className={PG_TOP}>
-        <h1 className={PAGE_TITLE}>{t("pages.routinesTitle")}</h1>
-        <span className={PG_ACTIONS}>
-          {needAttention > 0 && (
-            <span className="text-error">
-              {fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })}
-            </span>
-          )}
-          <Button tone="primary" onClick={() => void createRoutine()}>
-            {t("pages.routineNew")}
-          </Button>
-        </span>
-      </div>
-
+    <Page
+      title={nav.automations}
+      note={
+        needAttention > 0
+          ? fill(t("pages.routinesNeedYouCount"), { count: String(needAttention), total: String(rows.length) })
+          : undefined
+      }
+      primary={{ label: t("pages.newRoutine"), onClick: () => void createRoutine() }}
+      rootRef={root}
+      fill
+      wide
+    >
       {body}
-    </div>
+      {phone && sheet && !dialogOpen && detailProps && (
+        <RoutineSheet {...detailProps} onClose={() => setSheet(false)} />
+      )}
+    </Page>
   )
 }

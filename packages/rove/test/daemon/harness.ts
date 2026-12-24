@@ -3,8 +3,12 @@ import { type Socket, connect } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { type DaemonServer, type DaemonServerOptions, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/server"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import {
+  type DaemonServer,
+  type DaemonServerOptions,
+  startDaemonServer,
+} from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { daemonRuntime } from "../../src/core/daemon-runtime.ts"
 
 export function fakeOrchestrator(overrides: Record<string, unknown> = {}): Orchestrator {
@@ -48,10 +52,11 @@ export interface RawDaemonSocket {
 }
 
 export interface DaemonHarnessOptions {
+  home?: string
   orchestrator?: Orchestrator
   server?: Partial<DaemonServerOptions>
   env?: Record<string, string>
-  seedHome?: (dir: string) => void
+  seedHome?: (dir: string) => void | Promise<void>
 }
 
 export interface DaemonHarness {
@@ -65,7 +70,7 @@ export interface DaemonHarness {
 }
 
 export async function bootDaemonHarness(opts: DaemonHarnessOptions = {}): Promise<DaemonHarness> {
-  const dir = mkdtempSync(join(tmpdir(), "rove-daemon-harness-"))
+  const dir = opts.home ?? mkdtempSync(join(tmpdir(), "rove-daemon-harness-"))
   const socketPath = join(dir, "daemon.sock")
   const pidPath = join(dir, "daemon.pid")
 
@@ -76,7 +81,7 @@ export async function bootDaemonHarness(opts: DaemonHarnessOptions = {}): Promis
   }
   setEnv("ROVE_HOME_DIR", dir)
   for (const [key, value] of Object.entries(opts.env ?? {})) setEnv(key, value)
-  opts.seedHome?.(dir)
+  await opts.seedHome?.(dir)
 
   const server = await startDaemonServer(() => opts.orchestrator ?? fakeOrchestrator(), {
     runtime: daemonRuntime,
@@ -166,7 +171,7 @@ export async function bootDaemonHarness(opts: DaemonHarnessOptions = {}): Promis
         if (value === undefined) Reflect.deleteProperty(process.env, key)
         else process.env[key] = value
       }
-      rmSync(dir, { recursive: true, force: true })
+      if (!opts.home) rmSync(dir, { recursive: true, force: true })
     },
   }
 }

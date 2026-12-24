@@ -1,20 +1,24 @@
 import path from "node:path"
 import { type ExecHost, LocalExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/git-env.ts"
+import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import type {
   CheckpointRecord,
+  RewindPlan,
+  RewindRequest,
   RewindResult,
+  TakeCheckpointOpts,
   TakeCheckpointResult,
-} from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import { DEFAULT_CLONE_DIRS } from "../../state/repos/worktree-clone.ts"
 import type { AdoptableWorktree, WorktreeInfo, WorktreeManager } from "../../types/worktree.ts"
-import { parseDirtyPaths } from "../dirty-paths.ts"
+import { parseDirtyPaths, splitIgnored } from "../dirty-paths.ts"
 import { checkoutProgressReader } from "./checkout-progress.ts"
 import {
   type CheckpointDeps,
   deleteTaskCheckpoints,
   listCheckpoints,
   moveTaskCheckpoints,
-  rewindTo,
+  settleRewinds,
   takeCheckpoint,
 } from "./checkpoint.ts"
 import { type CloneIgnoredDeps, cloneIgnoredDirs, defaultCloneDeps, regenerableDirNames } from "./clone-ignored.ts"
@@ -41,7 +45,16 @@ import { type RemoveOpts, removeWorktree } from "./manager-remove.ts"
 import { canonicalize, remoteWorktreePathFor, requireAbsolute, worktreePathFor } from "./paths.ts"
 import { WorktreePool } from "./pool.ts"
 import { resolveWorktreeStart } from "./resolve-start.ts"
-import { type IgnoredWorkProbe, smallIgnoredPaths } from "./salvage-ignored.ts"
+import { layOut } from "./rewind/lay-out.ts"
+import { cutOffIn } from "./rewind/put-back.ts"
+import { planRewind, rewind } from "./rewind/rewind.ts"
+import {
+  type IgnoredWorkProbe,
+  MAX_IGNORED_ENTRY_KB,
+  type PendingWork,
+  duKb,
+  smallIgnoredPaths,
+} from "./salvage-ignored.ts"
 import type { SalvageRecord } from "./salvage.ts"
 import { parseWorktreeListPorcelain } from "./worktree-list.ts"
 
@@ -162,8 +175,7 @@ export class GitWorktreeManager implements WorktreeManager {
         execForPath: (p) => this.execDeps.execForPath(p),
         findRepoFor: (exec, p) => this.findRepoFor(exec, p),
         currentBranch: (p) => this.currentBranch(p),
-        dirtyPaths: (p) => this.dirtyPaths(p),
-        ignoredWork: (p) => this.ignoredWork(p),
+        pendingWork: (p) => this.pendingWork(p),
         branchDeps: () => this.branchDeps(),
       },
       worktreePath,
@@ -213,8 +225,8 @@ export class GitWorktreeManager implements WorktreeManager {
     return listManaged(this.listDeps(), repo)
   }
 
-  listAll(repo: string): Promise<readonly AdoptableWorktree[]> {
-    return listAllAdoptable(this.listDeps(), repo)
+  listAll(repo: string, wanted?: (path: string) => boolean): Promise<readonly AdoptableWorktree[]> {
+    return listAllAdoptable(this.listDeps(), repo, wanted)
   }
 
   listAdoptablePaths(repo: string): Promise<readonly { readonly path: string; readonly branch: string }[]> {
@@ -251,6 +263,45 @@ export class GitWorktreeManager implements WorktreeManager {
     return parseDirtyPaths(out.stdout)
   }
 
+  async pendingWork(worktreePath: string): Promise<PendingWork> {
+    const exec = this.execAt(worktreePath)
+    const both = await this.runGit(exec, ["status", "--porcelain", "--ignored=matching"], {
+      cwd: worktreePath,
+      allowFail: true,
+      readOnly: true,
+    }).catch(() => null)
+    const seen = both?.exitCode === 0 ? splitIgnored(both.stdout) : null
+    const dirty = seen?.dirty ?? (await this.dirtyPaths(worktreePath))
+    if (dirty.length > 0 || seen?.ignored.length === 0) return { dirty, ignored: [] }
+    try {
+      if (seen && (await this.onlyDiscardable(exec, worktreePath, seen.ignored))) return { dirty, ignored: [] }
+      return { dirty, ignored: await this.ignoredWork(worktreePath) }
+    } catch {
+      return { dirty, ignored: "unknown" }
+    }
+  }
+
+  private async onlyDiscardable(exec: ExecHost, worktreePath: string, ignored: readonly string[]): Promise<boolean> {
+    if (!ignored.every((p) => p.endsWith("/") && DEFAULT_CLONE_DIRS.includes(path.posix.basename(p)))) return false
+    const parents = [...new Set(ignored.map((p) => path.posix.dirname(p)))].filter((p) => p !== ".")
+    if (parents.length > 0) {
+      const out = await this.runGit(exec, ["ls-files", "-z", "--", ...parents], {
+        cwd: worktreePath,
+        allowFail: true,
+        readOnly: true,
+        env: { GIT_LITERAL_PATHSPECS: "1" },
+      })
+      if (out.exitCode !== 0) return false
+      const tracked = out.stdout.split("\0")
+      if (!parents.every((parent) => tracked.some((file) => file.startsWith(`${parent}/`)))) return false
+    }
+    const regenerable = regenerableDirNames(exec, worktreePath, this.cloneDeps(exec))
+    const measured = ignored.filter((p) => !regenerable.includes(path.posix.basename(p)))
+    if (measured.length === 0) return true
+    const sizes = await duKb(exec, worktreePath, measured)
+    return measured.every((p) => (sizes.get(p) ?? 0) > MAX_IGNORED_ENTRY_KB)
+  }
+
   async ignoredWork(worktreePath: string): Promise<IgnoredWorkProbe> {
     const exec = this.execAt(worktreePath)
     return smallIgnoredPaths(exec, worktreePath, regenerableDirNames(exec, worktreePath, this.cloneDeps(exec)))
@@ -260,11 +311,7 @@ export class GitWorktreeManager implements WorktreeManager {
     return { runGit: (exec, args, opts) => this.runGit(exec, args, opts) }
   }
 
-  takeCheckpoint(
-    worktreePath: string,
-    taskId: string,
-    opts?: { readonly tabId?: string },
-  ): Promise<TakeCheckpointResult> {
+  takeCheckpoint(worktreePath: string, taskId: string, opts?: TakeCheckpointOpts): Promise<TakeCheckpointResult> {
     return takeCheckpoint(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId, opts)
   }
 
@@ -272,8 +319,22 @@ export class GitWorktreeManager implements WorktreeManager {
     return listCheckpoints(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId)
   }
 
-  rewindToCheckpoint(worktreePath: string, taskId: string, n: number): Promise<RewindResult> {
-    return rewindTo(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId, n)
+  layOut(worktreePath: string, checkpoint: CheckpointRecord): Promise<void> {
+    return layOut(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, checkpoint)
+  }
+
+  async settleRewinds(worktreePath: string): Promise<void> {
+    if (await cutOffIn(worktreePath))
+      await settleRewinds(this.checkpointDeps(), this.execAt(worktreePath), worktreePath)
+  }
+
+  planRewind(worktreePath: string, taskId: string, req: RewindRequest): Promise<RewindPlan> {
+    return planRewind(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId, req)
+  }
+
+  rewindToCheckpoint(worktreePath: string, taskId: string, req: number | RewindRequest): Promise<RewindResult> {
+    const request = typeof req === "number" ? { to: req } : req
+    return rewind(this.checkpointDeps(), this.execAt(worktreePath), worktreePath, taskId, request)
   }
 
   async deleteTaskCheckpoints(repo: string, taskId: string): Promise<number> {
@@ -308,8 +369,8 @@ export class GitWorktreeManager implements WorktreeManager {
     return hasLocalBranch(this.branchDeps(), worktreePath, branch)
   }
 
-  renameBranch(worktreePath: string, from: string, to: string): Promise<void> {
-    return renameBranch(this.branchDeps(), worktreePath, from, to)
+  renameBranch(worktreePath: string, from: string, to: string, onPhase?: (name: string) => void): Promise<void> {
+    return renameBranch(this.branchDeps(), worktreePath, from, to, onPhase)
   }
 
   private async tryDescribe(ctx: ExecCtx, worktreePath: string): Promise<WorktreeInfo | null> {

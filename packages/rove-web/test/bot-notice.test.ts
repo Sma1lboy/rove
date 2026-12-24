@@ -35,7 +35,8 @@ const tabs = ["tab-1", "tab-2"].map((id) => ({ id, kind: "engine", alive: true }
 function open(tasks: TaskRow[], available: TabRow[], tabId: string | undefined) {
   const selected: [string, string | null][] = []
   const model = {
-    tasks: { get: () => ({ tasks }) },
+    tasks: { get: () => ({ tasks: tasks.filter((task) => !task.machine) }) },
+    remote: { get: () => tasks.filter((task) => task.machine) },
     tabs: { get: () => ({ Yuzu: available }) },
     select: (id: string, tab: string | null) => selected.push([id, tab]),
   } as unknown as AppModel
@@ -51,6 +52,11 @@ test("Open stays on the notifying engine after the other live tab changes", () =
     tabStatus: { ...bot.tabStatus, "tab-1": { ...status, since: 33 } },
   }
   expect(open([later], tabs, target)).toEqual([["Yuzu", "tab-2"]])
+})
+
+test("Open works for a session on another computer", () => {
+  const far = { ...bot, machine: { id: "mac", label: "mac" } }
+  expect(open([far], tabs, "tab-2")).toEqual([["Yuzu", "tab-2"]])
 })
 
 test("a late click cannot reopen a hidden bot, and a closed tab opens the bot's default tab", () => {

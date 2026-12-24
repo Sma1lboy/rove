@@ -13,8 +13,10 @@ import {
   askSteps,
   outputTail,
 } from "../../headless/live.ts"
+import { planOf } from "../../headless/turn-progress.ts"
 import { findCodexBinary } from "./binary.ts"
 import { ASKING_POLICY, GROUP_POLICY, groupConfig } from "./group-policy.ts"
+import { toolOf } from "./tool-label.ts"
 
 export interface CodexHeadlessArgs {
   readonly resume?: string
@@ -97,23 +99,12 @@ interface Question {
   readonly options: readonly { readonly label: string; readonly description: string }[] | null
 }
 
-function toolOf(item: Json): string | null {
-  if (item.type === "commandExecution") return `Bash ${String(item.command ?? "").slice(0, 160)}`
-  if (item.type === "fileChange") {
-    const paths = Array.isArray(item.changes) ? (item.changes as { path?: string }[]).map((c) => c.path) : []
-    return `Edit ${paths.filter(Boolean).join(", ")}`.trim()
-  }
-  if (item.type === "mcpToolCall") return `${String(item.server)}.${String(item.tool)}`
-  if (item.type === "webSearch") return `WebSearch ${String(item.query ?? "")}`.trim()
-  return null
-}
-
 export function createCodexNotifier(
   host: Pick<
     HeadlessHost,
     "turnStart" | "stream" | "tool" | "settle" | "turnEnd" | "note" | "compacting" | "compacted"
   > &
-    Partial<Pick<HeadlessHost, "output" | "keep">>,
+    Partial<Pick<HeadlessHost, "output" | "keep" | "moved" | "plan">>,
   hooks?: { readonly onTurn?: (turnId: string) => void; readonly onModel?: (model: string) => void },
 ): (method: string, params: Record<string, unknown>) => void {
   let compacting = false
@@ -127,6 +118,7 @@ export function createCodexNotifier(
     const current = params.turn as Json | undefined
     const turnId = params.turnId ?? current?.id
     if (method !== "turn/started" && turn !== undefined && turnId && turnId !== turn) return
+    if (turnId && method !== "turn/started") host.moved?.()
     if (method === "turn/started") {
       tools.clear()
       active = ""
@@ -142,6 +134,7 @@ export function createCodexNotifier(
         compacting = true
         host.compacting(true)
       } else {
+        if (item.type === "reasoning") host.moved?.("thinking")
         const label = toolOf(item)
         if (label) {
           tools.set(id, { label, output: "" })
@@ -149,6 +142,10 @@ export function createCodexNotifier(
           host.tool(label, id)
         }
       }
+    } else if (method.startsWith("item/reasoning/")) host.moved?.("thinking")
+    else if (method === "turn/plan/updated") {
+      const steps = Array.isArray(params.plan) ? (params.plan as { status?: unknown }[]) : []
+      host.plan?.(planOf(steps.map((step) => step.status)))
     } else if (method === "item/commandExecution/outputDelta" || method === "item/fileChange/outputDelta") {
       const tool = tools.get(id)
       if (!tool) return
@@ -158,6 +155,8 @@ export function createCodexNotifier(
       if (item.type === "contextCompaction") {
         compacting = false
         host.compacted()
+      } else if (item.type === "reasoning") {
+        if (!active) host.moved?.("preparing")
       } else if (item.type === "agentMessage" && typeof item.text === "string") {
         host.settle(item.text)
         if (Array.isArray(item.questions))

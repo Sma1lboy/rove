@@ -1,12 +1,15 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { matching, step } from "./steps.ts"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
 import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
 import { SCENES } from "./web-align-scenes.ts"
+import { openWebSite } from "./web-site.ts"
 
 const WEB = resolve(import.meta.dirname, "../../rove-web")
 const AUDIT = process.argv.includes("--audit")
+const ONLY = process.argv.find((arg) => arg.startsWith("--only="))?.slice(7)
 const OUT = resolve(process.env.ROVE_ALIGN_DIR ?? join(WEB, "../../.scratch/web-align"))
 const STEP_MS = 5_000
 
@@ -25,12 +28,40 @@ async function click(page: Page, label: string): Promise<void> {
     await page.getByText(label.slice(5), {exact:true}).first().click({button:"right",timeout: STEP_MS})
     return
   }
+  if (label.startsWith("note:")) {
+    await page.getByText(label.slice(5)).filter({ visible: true }).first().evaluate((el) => {
+      const range = document.createRange()
+      range.selectNodeContents(el)
+      getSelection()?.removeAllRanges()
+      getSelection()?.addRange(range)
+    })
+    await page.locator("[data-note-selection]").click({ timeout: STEP_MS })
+    const form = page.locator("[data-doc-note-form]").filter({ visible: true })
+    await form.locator("textarea").fill("Say who gets the page after the third failure.")
+    await form.getByRole("button", { name: "Add note" }).click({ timeout: STEP_MS })
+    return
+  }
   if (label.startsWith("pick:")) {
     const id = label.slice(5)
     await page.locator(`[data-pick="${id}"]`).click({ timeout: STEP_MS })
     await page.locator(`[data-pick="${id}"][aria-pressed="true"]`).waitFor({ timeout: STEP_MS })
     const panel = page.locator(`[data-connector="${id}"], [data-role-card="${id}"]`)
     await panel.filter({ hasNot: page.locator('[aria-busy="true"]') }).waitFor({ timeout: STEP_MS })
+    return
+  }
+  if (label.startsWith("type:")) {
+    const [, field = "", text = ""] = label.split(":")
+    await page.locator(`input[aria-label="${field}"]`).filter({ visible: true }).fill(text, { timeout: STEP_MS })
+    await page.waitForTimeout(600)
+    return
+  }
+  if (label.startsWith("open:")) {
+    const selection = JSON.stringify({ taskId: label.slice(5), tabId: "tab-1" })
+    await page.evaluate((to) => sessionStorage.setItem("rove.web.selection", to), selection)
+    await page.reload()
+    const recent = page.getByRole("button", { name: /^Recent/ })
+    if ((page.viewportSize()?.width ?? 0) < 560) await recent.first().click({ timeout: STEP_MS })
+    await page.locator("[data-engine-failure]").filter({ visible: true }).first().waitFor({ timeout: STEP_MS })
     return
   }
   if (label.startsWith("run:")) {
@@ -45,13 +76,14 @@ async function click(page: Page, label: string): Promise<void> {
   const exact = { name: label, exact: true }
   const tries = [
     page.getByRole("menuitem", exact),
+    page.getByRole("radio", exact),
     page.getByRole("button", exact),
     page.getByRole("tab", exact),
-    page.getByRole("button", { name: label }),
+    page.getByRole("button", { name: new RegExp(`(?<!\\w)${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`, "i") }),
     page.getByText(label, { exact: true }),
   ]
   const any = tries.reduce((all, one) => all.or(one))
-  await any.filter({ visible: true }).first().waitFor({ timeout: STEP_MS })
+  await any.filter({ visible: true }).first().waitFor()
   for (const target of tries) {
     const hit = target.filter({ visible: true }).first()
     if (!(await hit.count())) continue
@@ -107,19 +139,8 @@ async function annotate(page: Page, findings: readonly AlignFinding[]): Promise<
   }, findings)
 }
 
-const server = process.env.ROVE_ALIGN_URL ? null : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
-const URL = process.env.ROVE_ALIGN_URL ?? `${origin}/demo.html?bots`
+const site = await openWebSite(process.env.ROVE_ALIGN_URL && new URL(process.env.ROVE_ALIGN_URL).origin)
+const PAGE = process.env.ROVE_ALIGN_URL ?? `${site.origin}/demo.html?bots`
 
 const KNOWN_ON_MAIN_ONLY_SHRINKS: readonly { has: string; why: string }[] = []
 
@@ -129,7 +150,7 @@ const report: { scene: string; size: Size; scheme: string; shot: string; finding
 const unreached: string[] = []
 await mkdir(OUT, { recursive: true })
 const browser = await chromium.launch()
-const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => SCENES.map((scene) => ({ size, scheme, scene }))))
+const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => matching(SCENES, ONLY, (scene, only) => scene.name === only).map((scene) => ({ size, scheme, scene }))))
 
 async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void> {
   const steps = size <= 390 && scene.phone !== undefined ? scene.phone : scene.steps
@@ -145,7 +166,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     const page = await context.newPage()
     page.setDefaultTimeout(30_000)
     const fixture = scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : ""
-    await page.goto(URL + fixture)
+    await page.goto(PAGE + fixture)
     await page.getByText("payments-api").first().waitFor()
     try {
       if (scene.name === "session-recap" && size <= 390) {
@@ -214,7 +235,7 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
           const saved = Reflect.get(window, "__roveDemo").answer("routine.list").automations.find((row: { id: string }) => row.id === "r-skip")
           return saved.prompt === text && saved.schedule === "0 9 * * MON-FRI"
         }, typed, { timeout: STEP_MS })
-        for (const step of steps.slice(size <= 390 ? 1 : 2)) await click(page, step)
+        for (const step of steps.slice(2)) await click(page, step)
       }
       if (scene.name === "routine-delivery") {
         await page.waitForFunction(() => JSON.parse(localStorage.getItem("rove.web.selection") ?? "{}").taskId === "B-ALFRED", null, { timeout: STEP_MS })
@@ -370,7 +391,7 @@ async function runRowInk(scheme: (typeof schemes)[number]): Promise<void> {
   const context = await browser.newContext({ viewport: SIZES[1440], colorScheme: scheme, deviceScaleFactor: 4, reducedMotion: "reduce" })
   try {
     const page = await context.newPage()
-    await page.goto(URL)
+    await page.goto(PAGE)
     const row = page.locator("button", { hasText: "Bump stripe SDK to 19" }).first()
     await row.waitFor()
     await settle(page)
@@ -391,12 +412,13 @@ try {
   await Promise.all(Array.from({ length: Number(process.env.ROVE_ALIGN_JOBS ?? 4) }, worker))
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }
 
 await writeFile(join(OUT, "report.json"), JSON.stringify({ report, unreached }, null, 1))
 const order = (r: (typeof report)[number]) => `${String(r.size).padStart(5, "0")}${r.scheme}${r.scene}`
 report.sort((a, b) => order(a).localeCompare(order(b)))
+for (const _ of report) step()
 const seen = new Set<string>()
 let total = 0
 let known = 0

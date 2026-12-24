@@ -22,12 +22,14 @@ export type {
   EngineActivityDetail,
   EngineActivityKind,
   TaskActivityState,
+  TurnInterruption,
 } from "./attention-contracts.ts"
 export {
   ATTENTION_INBOX_STATES,
   attentionInboxItemKey,
   isAttentionInboxState,
   isRoutineInboxState,
+  itemTab,
 } from "./attention-contracts.ts"
 
 export type {
@@ -43,6 +45,7 @@ export {
   DELIVERY_STALL_MS,
   DELIVERY_SUMMARY_MAX_CHARS,
   MAX_DELIVERIES_PER_TASK,
+  RECENT_DELIVERIES_DEFAULT_LIMIT,
   deliveryFooter,
 } from "./delivery-contracts.ts"
 export type { RunnabilityVerdict, SkipReason, SkipVerdict } from "./runnability-contracts.ts"
@@ -116,6 +119,7 @@ export interface TaskPRStatus {
   readonly baseRef?: string
   readonly reviewDecision?: string
   readonly mergeable?: string
+  readonly mergeState?: string
   readonly headSha?: string
   readonly lastCheckedAt?: string
   readonly lastError?: string
@@ -190,7 +194,6 @@ export interface DaemonTask {
   readonly prStatus?: TaskPRStatus
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
   readonly groupTitle?: string
@@ -206,6 +209,7 @@ export interface DaemonTask {
   readonly ptyAlias?: TaskPtyAlias
   readonly requireReport?: boolean
   readonly worktreeOnly?: boolean
+  readonly worktreeRemoved?: boolean
   readonly engineTitle?: string
   readonly prompt?: string
   readonly baseRef?: string
@@ -244,13 +248,13 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
     command?: string
     modelEffort?: string
     model?: string
-    tier?: string
     profile?: string
     groupId?: string
     dispatcher?: TaskDispatcher
     routine?: TaskRoutineLink
     extraRepos?: readonly { readonly repo: string; readonly baseRef?: string }[]
     forkFrom?: string
+    forkAt?: number
     parentTaskId?: string
     workspace?: TaskWorkspace
   }): Promise<DaemonTask>
@@ -270,7 +274,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
   ensureWorktree(id: string, opts?: { onProgress?: (percent: number) => void }): Promise<string>
   forgetProject(repo: string): Promise<void>
   setTitle(id: string, title: string, opts?: { fromEngine?: boolean }): Promise<void>
-  setBranch(id: string, branch: string): Promise<void>
+  setBranch(id: string, branch: string, onPhase?: (name: string) => void): Promise<void>
   observeLanguage(id: string, text: string): Promise<void>
   setVendor(id: string, vendor: VendorId, effort?: string, model?: string): Promise<void>
   setCommand(id: string, command: string, vendor?: VendorId): Promise<void>
@@ -285,6 +289,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
   setParent(id: string, parentId: string | null, replyTab?: string): Promise<ReparentResult>
   setArchived(id: string, archived: boolean): Promise<void>
   promoteChildren(id: string): Promise<void>
+  adoptChildren(id: string, childIds: readonly string[]): Promise<void>
   setRequireReport(id: string, required: boolean): Promise<void>
   setWorktreeOnly(id: string, on: boolean): Promise<void>
   moveTask(id: string, delta: -1 | 1): Promise<void>
@@ -384,11 +389,12 @@ export interface UpdateInfo {
   readonly hasUpdate: boolean
 }
 
-export type { EngineContextUsage } from "../activity/engine-context-usage.ts"
+export type { EngineContextCost, EngineContextUsage } from "../activity/engine-context-usage.ts"
 
 export interface WorktreeChanges {
   readonly added: number
   readonly deleted: number
   readonly behind?: number
   readonly ahead?: number
+  readonly head?: string
 }

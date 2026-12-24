@@ -1,9 +1,10 @@
-import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/mod-engines.ts"
-import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { normalizeWebArgv } from "../handlers/handlers-web.ts"
+import { ensureModEnginesLoaded } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
+import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { normalizeWebArgv } from "../handlers/session/handlers-web.ts"
 import { parseFlags, validateAgainstSpec } from "../verbs/flags.ts"
 import { ApiError, cliCaller } from "../verbs/types.ts"
 import { findVerb, unknownVerbError } from "../verbs/verbs.ts"
+import { takeFileLimit } from "./file-limit.ts"
 import { flagsToApiParams } from "./forward-cli.ts"
 import {
   DAEMON_UNREACHABLE_MESSAGE,
@@ -46,6 +47,7 @@ export async function runVerb(verbName: string, input: VerbInput, deps: VerbDeps
       hint: "run it as a CLI command on the machine whose daemon you are talking to",
     })
   }
+  const { params, limit } = takeFileLimit("params" in input ? input.params : {})
   const flags =
     "argv" in input
       ? parseFlags(
@@ -54,9 +56,10 @@ export async function runVerb(verbName: string, input: VerbInput, deps: VerbDeps
           repeatableFlagsOf(verb),
           knownFlagsOf(verb),
         ).flags
-      : paramsToFlags(verb, input.params)
+      : paramsToFlags(verb, params)
   validateAgainstSpec(verb, flags)
-  return callVerb(verb, flags, deps)
+  if (limit === undefined) return callVerb(verb, flags, deps)
+  return callVerb(verb, flags, { ...deps, caller: { insideWorktree: limit, ...(deps.caller ?? cliCaller()) } })
 }
 
 export async function executeVerb(verbName: string, input: VerbInput, deps: VerbDeps): Promise<ApiEnvelope> {

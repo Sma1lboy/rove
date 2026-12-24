@@ -1,7 +1,7 @@
 import { orderInbox } from "@sma1lboy/rove-client/lib/inbox.ts"
+import type { MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
 import type { AttentionRow, TabRow, TasksPayload } from "rove-bridge/protocol"
 import type { Tone } from "../rail/rail-glyphs.ts"
-import type { MarkName } from "../ui/glyph.tsx"
 
 export interface InboxBadge {
   readonly glyph: string
@@ -10,7 +10,8 @@ export interface InboxBadge {
   readonly stateKey: string
 }
 
-export function inboxBadge(state: string): InboxBadge {
+export function inboxBadge(state: string, interrupted = false): InboxBadge {
+  if (interrupted) return { glyph: "!", mark: "alert", tone: "attention", stateKey: "inbox.state.interrupted" }
   switch (state) {
     case "permission_needed":
       return { glyph: "?", mark: "question", tone: "warning", stateKey: "inbox.state.needsInput" }
@@ -60,6 +61,10 @@ export function availableAttention(
       row.state === "report_missing" || !row.tabId || tabs[row.taskId]?.some((tab) => tab.id === row.tabId) !== false
     )
   })
+}
+
+export function pendingCount(...args: Parameters<typeof availableAttention>): number {
+  return availableAttention(...args).filter((row) => !row.later).length
 }
 
 export function sortAttention(rows: readonly AttentionRow[], taskOrder: readonly string[]): AttentionRow[] {

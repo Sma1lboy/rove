@@ -8,6 +8,7 @@ import { DialogConfirm } from "../../ui/dialog-confirm"
 export function useTerminalReset(args: {
   readonly pty: TaskPty | null
   readonly acquireError: string | null
+  readonly machine: string | undefined
   readonly cwd: string | null | undefined
   readonly taskId: string | null | undefined
   readonly bodyGeometry: { cols: number; rows: number } | null
@@ -37,7 +38,7 @@ export function useTerminalReset(args: {
     const taskIdAtClick = args.taskId
     const geometryAtClick = args.bodyGeometry
     if (!cwdAtClick || !taskIdAtClick || !geometryAtClick) return
-    if (!ptyAtClick) {
+    if (!ptyAtClick || args.machine) {
       args.forceReacquire(cwdAtClick, taskIdAtClick, geometryAtClick)
       return
     }

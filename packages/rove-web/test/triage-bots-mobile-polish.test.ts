@@ -39,7 +39,7 @@ const { freezeRowOrder } = await import("../src/rail/rail-slide.ts")
 const { allCommands } = await import("../src/shell/commands.ts")
 const { paletteMatchScore, rankPaletteTasks } = await import("../src/shell/palette-view.tsx")
 const { closeDialogWithoutRestore, dialog } = await import("../src/ui.ts")
-const { SETTINGS_DIALOG, SETTINGS_OVERLAY } = await import("../src/ui/settings.ts")
+const { SETTINGS_DIALOG, SETTINGS_OVERLAY } = await import("../src/ui/pages/settings.ts")
 
 afterAll(() => {
   Object.defineProperty(globalThis, "localStorage", { configurable: true, writable: true, value: prevStorage })
@@ -156,7 +156,7 @@ describe("Mobile ergonomics and phone views sheet", () => {
   test("SETTINGS_DIALOG uses --vvh and clears bottom padding when keyboard is open", () => {
     expect(SETTINGS_DIALOG).toContain("w-narrow:h-(--vvh,100dvh)")
     expect(SETTINGS_DIALOG).not.toContain("w-narrow:h-dvh")
-    expect(SETTINGS_DIALOG).toContain("keyboard:pb-0")
+    expect(SETTINGS_DIALOG).toContain("w-narrow:pb-0")
     expect(SETTINGS_OVERLAY).toContain("w-narrow:top-(--vvt,0px)")
   })
 

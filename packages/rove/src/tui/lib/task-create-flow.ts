@@ -1,8 +1,8 @@
-import { availableEngineIds } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import { availableEngineIds } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { addSavedRepo, getSavedRepos, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos.ts"
-import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { addSavedRepo, getSavedRepos, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { DEFAULT_TASK_VENDOR, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import type { NewTaskDialogOptions, NewTaskInput } from "../component/new-task-dialog/state"
 import type { TaskActionContext } from "./task-actions"
@@ -13,8 +13,8 @@ export interface FirstPromptStart {
   readonly baseRef: string
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly extraRepos?: readonly string[]
+  readonly sent?: () => void
 }
 
 export interface CreateTaskContext extends TaskActionContext {
@@ -35,7 +35,7 @@ export interface CreateTaskContext extends TaskActionContext {
   readonly openScratch?: (
     vendor: VendorId,
     prompt?: string,
-    pick?: { model?: string; modelEffort?: string; dir?: string },
+    pick?: { model?: string; modelEffort?: string; dir?: string; sent?: () => void },
   ) => void
 }
 
@@ -102,7 +102,6 @@ async function createWorktreeAndStartEngine(
     readonly vendor: VendorId
     readonly modelEffort?: string
     readonly model?: string
-    readonly tier?: string
   },
   extraRepos: readonly string[],
 ): Promise<{ createdId?: string; engineFailed: boolean; aborted: boolean }> {
@@ -114,7 +113,6 @@ async function createWorktreeAndStartEngine(
       vendor: result.vendor,
       ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
       ...(result.model ? { model: result.model } : {}),
-      ...(result.tier ? { tier: result.tier } : {}),
       ...(extraRepos.length > 0 ? { extraRepos: extraRepos.map((repo) => ({ repo })) } : {}),
     })
     createdId = task.id
@@ -162,13 +160,14 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
       ...(model ? { model } : {}),
       ...(modelEffort ? { modelEffort } : {}),
       ...(dir ? { dir } : {}),
+      ...(result.sent ? { sent: result.sent } : {}),
     })
     return
   }
   const repo = addSavedRepo(result.repo).path
   const extraRepos = result.mode === "adopt" || result.mode === "open" ? [] : (result.extraRepos ?? []).map(mainRoot)
   ctx.rememberVendor(result.vendor)
-  if (result.mode !== "adopt" && result.mode !== "open" && !result.tier) {
+  if (result.mode !== "adopt" && result.mode !== "open") {
     ctx.rememberPick?.(result.vendor, { model: result.model, modelEffort: result.modelEffort })
   }
   ctx.onRepoSaved?.()
@@ -196,8 +195,8 @@ export async function createTaskFlow(ctx: CreateTaskContext, seed?: CreateTaskSe
       baseRef: result.baseRef,
       ...(result.modelEffort ? { modelEffort: result.modelEffort } : {}),
       ...(result.model ? { model: result.model } : {}),
-      ...(result.tier ? { tier: result.tier } : {}),
       ...(extraRepos.length > 0 ? { extraRepos } : {}),
+      ...(result.sent ? { sent: result.sent } : {}),
     })
     return
   }

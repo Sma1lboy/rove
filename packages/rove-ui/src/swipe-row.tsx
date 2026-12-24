@@ -2,7 +2,7 @@ import { bindDrag } from "@ui-sdk/core"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { haptic } from "./haptic"
 
-const EDGE_PX = 24
+export const EDGE_PX = 24
 const SLOP_PX = 16
 const COMMIT_PX = 120
 
@@ -35,6 +35,7 @@ export function SwipeRow(props: {
   return (
     <div
       className="relative overflow-hidden touch-pan-y"
+      data-swipes-right={props.right ? "" : undefined}
       onPointerDown={(e) => {
         if (e.pointerType !== "touch" || !e.isPrimary || e.clientX <= EDGE_PX) return
         const from = { x: e.clientX, y: e.clientY }

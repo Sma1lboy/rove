@@ -1,10 +1,10 @@
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const { logClientError } = vi.hoisted(() => ({ logClientError: vi.fn() }))
-vi.mock("@sma1lboy/rove-daemon/client/client-log", async (importActual) => ({
-  ...(await importActual<typeof import("@sma1lboy/rove-daemon/client/client-log")>()),
+vi.mock("@sma1lboy/rove-daemon/client/client-log.ts", async (importActual) => ({
+  ...(await importActual<typeof import("@sma1lboy/rove-daemon/client/client-log.ts")>()),
   logClientError,
 }))
 

@@ -1,28 +1,35 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT_FRAME } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
+import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect, useRef, useState } from "react"
 import { primaryModifier } from "../browser/desktop-browser.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { cycleStop } from "../keys/tab-stops.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { sentenceCase } from "../mods/pages-kit.ts"
-import { ChipRow } from "../review/chip-row.tsx"
+import { type CodeOn, rerunPlace } from "../sessions/retry-seed.ts"
 import { CancelAction, SessionAction } from "../sessions/session-action.tsx"
 import { useEngineChoice } from "../sessions/task-dialogs.tsx"
 import { openCompare } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
-import { useStore } from "../store.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
+import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { useAttachments, withRefs } from "../transcript/attachments.tsx"
-import { type NewSessionStart, finishAction, newSession, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import * as C from "../ui/composer.ts"
-import { errorText } from "../ui/dialogs.tsx"
-import { FIELD_LABEL } from "../ui/form.ts"
-import { useGrow, useKeyboardScroll } from "../ui/grow.ts"
-import { Pending } from "../ui/stale.tsx"
-import { INPUT_FRAME } from "../ui/text.ts"
-import { FORK_CONTROLS, FORM_HEIGHT } from "../ui/toolbar.ts"
+import { type NewSessionStart, actionDraftKey, finishAction, newSession, toast } from "../ui.ts"
+import * as C from "../ui/chat/composer.ts"
+import { ChipRow } from "../ui/controls/chip-row.tsx"
+import { FIELD_LABEL } from "../ui/controls/form.ts"
+import { useKeyboardScroll } from "../ui/controls/grow.ts"
+import { Pending } from "../ui/controls/stale.tsx"
+import { FORK_CONTROLS } from "../ui/controls/toolbar.ts"
 import { useSessionAttempt } from "./new-session-attempt.ts"
 import { EngineChip, useEnginePicks } from "./new-session-engines.tsx"
 import { ActionCard, NewSessionFrame } from "./new-session-frame.tsx"
+import { useEnginesOn } from "./new-session-machine.tsx"
 import { partialRoundId } from "./new-session.ts"
 
 const ATTEMPTS = ["1", "2", "3", "4", "5"] as const
@@ -33,12 +40,12 @@ type SourceProps = { model: AppModel; taskId: string; seed: NewSessionStart }
 
 export function ForkComposer({ model, taskId, seed }: SourceProps) {
   useLocale()
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
-  const choice = useEngineChoice(model)
-  const [prompt, setPrompt] = useState("")
-  const [attempts, setAttempts] = useState("1")
-  const [baseRef, setBaseRef] = useState(task?.branch ?? "main")
-  const { busy, error, setError, run } = useSessionAttempt(model.client)
+  const task = useRow(model, taskId)
+  const choice = useEnginesOn(model, task?.machine?.id ?? "", useEngineChoice(model))
+  const form = useFormDraft(actionDraftKey(seed), { prompt: "", attempts: "1", baseRef: task?.branch ?? "main" })
+  const { prompt, attempts, baseRef } = form.now
+  const setPrompt = (text: string) => form.patch({ prompt: text })
+  const { busy, error, failure, setError, run } = useSessionAttempt(model.client)
   const picks = useEnginePicks(choice, false)
   const uploads = useAttachments(model, setError, undefined, taskId)
   const { attachments, attach, ready } = uploads
@@ -56,6 +63,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
       try {
         res = await model.client.request("tab.forkTask", {
           repo: task.repo,
+          source: taskId,
           baseBranch: base,
           prompt: first,
           ...(pick ? { engine: pick } : {}),
@@ -96,7 +104,9 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
           } else if (primaryModifier(e) && !e.altKey && e.key.toLowerCase() === "e") {
             e.preventDefault()
             e.stopPropagation()
-            const pool = choice.engines.filter((engine) => engine.ready !== false)
+            const pool = choice.engines.filter(
+              (engine) => !choice.missing?.has(engine.id) && !("ready" in engine && engine.ready === false),
+            )
             const next = pool[(pool.findIndex((engine) => engine.id === pick) + 1) % pool.length]
             if (next) choice.setEngine(next.id)
           } else if (
@@ -132,7 +142,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
           submitLabel={t("taskops.forkSend")}
         />
         <div data-align-controls className={FORK_CONTROLS}>
-          <EngineChip choice={choice} picks={picks} available={false} missing={undefined} required />
+          <EngineChip choice={choice} picks={picks} available={false} missing={choice.missing} required />
           <label className="flex min-w-0 flex-1 basis-56 items-center gap-2">
             <span className={FIELD_LABEL}>{t("taskops.forkBranch")}</span>
             <input
@@ -140,25 +150,23 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
               data-field="fork-base"
               spellCheck={false}
               value={baseRef}
-              onChange={(e) => setBaseRef(e.target.value)}
+              onChange={(e) => form.patch({ baseRef: e.target.value })}
             />
           </label>
-          <div className="flex flex-wrap items-center gap-2">
-            <span className={FIELD_LABEL}>{sentenceCase(tc("quickTask", "attemptsLabel"))}</span>
-            <ChipRow
-              label={sentenceCase(tc("quickTask", "attemptsLabel"))}
-              field="attempts"
-              value={attempts}
-              onChange={setAttempts}
-              choices={ATTEMPTS.map((n) => ({ id: n, label: n }))}
-            />
-          </div>
+          {!task?.workspaceOn && (
+            <div className="flex flex-wrap items-center gap-2">
+              <span className={FIELD_LABEL}>{sentenceCase(tc("quickTask", "attemptsLabel"))}</span>
+              <ChipRow
+                label={sentenceCase(tc("quickTask", "attemptsLabel"))}
+                field="attempts"
+                value={attempts}
+                onChange={(n) => form.patch({ attempts: n })}
+                choices={ATTEMPTS.map((n) => ({ id: n, label: n }))}
+              />
+            </div>
+          )}
         </div>
-        {error && (
-          <p role="alert" className="text-error">
-            {error}
-          </p>
-        )}
+        {failure ? <EngineFailure model={model} failure={failure} busy={busy} /> : <ErrorLine>{error}</ErrorLine>}
       </form>
     </NewSessionFrame>
   )
@@ -169,19 +177,20 @@ interface BriefTask {
   readonly repo: string
   readonly engine?: string
   readonly baseRef?: string
+  readonly codeOn?: CodeOn
 }
 
 export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
   useLocale()
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const task = useRow(model, taskId)
   const [brief, setBrief] = useState<BriefTask | null>(null)
-  const { busy, blocked, error, setError, request, run } = useSessionAttempt(model.client, seed)
+  const { busy, blocked, error, failure, setError, request, run } = useSessionAttempt(model.client, seed)
   const area = useRef<HTMLTextAreaElement>(null)
   const grow = useGrow(brief?.prompt ?? "", area)
   const scroller = useKeyboardScroll(brief?.prompt)
   useEffect(() => {
     let active = true
-    void model.client.request<{ task: BriefTask }>("task.get", { taskId }).then(
+    void model.client.request<{ task: BriefTask }>("task.get", { taskId, rerun: true }).then(
       ({ task }) => {
         if (!active) return
         setBrief(task)
@@ -203,6 +212,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
         prompt: brief.prompt,
         ...(brief.engine ? { engine: brief.engine } : {}),
         ...(brief.baseRef ? { baseBranch: brief.baseRef } : {}),
+        ...rerunPlace(task, brief.codeOn),
       })
       if (!finishAction(seed)) return
       if (res.taskIds[0]) model.selectWhenListed(res.taskIds[0])
@@ -248,11 +258,7 @@ export function RunAgainComposer({ model, taskId, seed }: SourceProps) {
             </Button>
           </div>
         </div>
-        {error && (
-          <p role="alert" className="text-error">
-            {error}
-          </p>
-        )}
+        {failure ? <EngineFailure model={model} failure={failure} busy={busy} /> : <ErrorLine>{error}</ErrorLine>}
       </form>
     </NewSessionFrame>
   )

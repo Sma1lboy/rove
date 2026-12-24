@@ -1,4 +1,4 @@
-import { relativeAge, relativeBuckets } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { relativeAge, relativeAgo, relativeBuckets } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import { describe, expect, test } from "vitest"
 
 const MIN = 60_000
@@ -31,5 +31,22 @@ describe("relativeAge", () => {
   test("reads the same instant as the bucket consumers do", () => {
     expect(relativeAge(NOW - 100_000, NOW)).toBe("1m")
     expect(relativeAge(NOW - 100 * MIN, NOW)).toBe("1h")
+  })
+})
+
+describe("relativeAgo", () => {
+  const spans = [3_000, 5 * MIN, 3 * 60 * MIN, 28 * 24 * 60 * MIN]
+  const inLanguage = (locale: string) => spans.map((span) => relativeAgo(NOW - span, locale, NOW))
+
+  test("English keeps the short form", () => {
+    expect(inLanguage("en-US")).toEqual(["3s ago", "5m ago", "3h ago", "28d ago"])
+  })
+
+  test("Chinese spells the unit out", () => {
+    expect(inLanguage("zh-CN")).toEqual(["3 秒前", "5 分钟前", "3 小时前", "28 天前"])
+  })
+
+  test("a clock-skewed future stamp is never in the future", () => {
+    expect(relativeAgo(NOW + 5000, "en-US", NOW)).toBe("0s ago")
   })
 })

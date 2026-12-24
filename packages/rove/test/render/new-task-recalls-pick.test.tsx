@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { expect, test } from "bun:test"
-import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { NewTaskPage } from "../../src/tui-react/component/new-task-dialog"
 import { act, isolateHome, renderComponent, settle } from "./harness"
 

@@ -1,6 +1,6 @@
 import type { MachineReason, MachineStatus } from "@sma1lboy/rove-client/machines/hub.ts"
 import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
-import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
+import { type MachineEntry, listMachines, sshTargetOf } from "@sma1lboy/rove-core/machines/registry.ts"
 import {
   createSandboxMachine,
   disposeSandboxMachine,
@@ -16,6 +16,7 @@ import { BridgeError } from "../../transport/protocol.ts"
 import { flag } from "../args.ts"
 import type { Args, OpContext, OpTable } from "../types.ts"
 import { attempt, machineOf } from "./machine-outcome.ts"
+import { type ManageDeps, createManageOps, createOnce } from "./manage.ts"
 
 interface MachineRepo {
   readonly id: string
@@ -125,6 +126,8 @@ function pruneSoon(): void {
     })
 }
 
+const addressOf = (m: MachineEntry): string => `${sshTargetOf(m)}${m.port ? `:${m.port}` : ""}`
+
 const message = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
 function runMachinesList(store: MachineStore) {
@@ -132,10 +135,14 @@ function runMachinesList(store: MachineStore) {
   const registered = listMachines()
   const boxes = new Map(registered.flatMap((m) => (m.sandbox ? [[m.alias, m.sandbox] as const] : [])))
   const relayed = new Set(registered.flatMap((m) => (m.relay ? [m.alias] : [])))
+  const addresses = new Map(registered.flatMap((m) => (m.relay || m.sandbox ? [] : [[m.alias, addressOf(m)] as const])))
   const machines = store.get().map((row) => {
     const box = boxes.get(row.alias)
     if (relayed.has(row.alias)) return { ...row, relay: true }
-    if (!box) return row
+    if (!box) {
+      const address = addresses.get(row.alias)
+      return address ? { ...row, address } : row
+    }
     const unanswered =
       (row.state !== "online" && row.state !== "mismatch" && Boolean(row.reason)) ||
       (silent.has(row.alias) && row.state === "online")
@@ -202,8 +209,10 @@ async function runSandboxClose(args: Args) {
   return { ok: true }
 }
 
-export function createMachineOps(store: MachineStore = machineStore): OpTable {
+export function createMachineOps(store: MachineStore = machineStore, manage: Omit<ManageDeps, "rows"> = {}): OpTable {
+  const once = createOnce()
   return {
+    ...createManageOps({ rows: store, ...manage }),
     "machines.list": {
       kind: "read",
       destructive: false,
@@ -226,7 +235,7 @@ export function createMachineOps(store: MachineStore = machineStore): OpTable {
       async run(args, ctx) {
         const machine = machineOf(args)
         if (!machine) throw new BridgeError("BAD_ARGS", "machine must name a registered machine")
-        return attempt(ctx.api.verb<unknown>("machine-update", [flag("to", machine)]))
+        return once(machine, () => attempt(ctx.api.verb<unknown>("machine-update", [flag("to", machine)])))
       },
     },
     "machines.engines": {

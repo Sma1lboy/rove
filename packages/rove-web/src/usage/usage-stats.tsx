@@ -1,4 +1,4 @@
-import { compactTokens } from "@sma1lboy/rove-core/lib/usage-core.ts"
+import { compactTokens } from "@sma1lboy/rove-core/lib/pure/display/usage-core.ts"
 import type { UsageLedgerSnapshot } from "@sma1lboy/rove-core/usage-stats/ledger.ts"
 import type { RoveStats } from "@sma1lboy/rove-core/usage-stats/rove.ts"
 import {
@@ -8,17 +8,18 @@ import {
   heatLevel,
   summarize,
 } from "@sma1lboy/rove-core/usage-stats/summary.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { type CSSProperties, useEffect, useMemo, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { fill, useReload } from "../mods/pages-kit.ts"
+import { fill } from "../mods/pages-kit.ts"
 import { formatDuration } from "../routines/routine-run-log.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Fold } from "../ui/motion.tsx"
-import { SectionPending, Stale } from "../ui/stale.tsx"
-import { UsageFigure as Figure, UsageLine, UsageRule } from "../ui/usage-parts.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { UsageFigure as Figure, UsageLine, UsageRule } from "../ui/pages/usage-parts.tsx"
 import {
   USG_BAR,
   USG_BREAKDOWN,
@@ -40,8 +41,9 @@ import {
   USG_SUB,
   USG_SWATCH,
   usgHeatCell,
-} from "../ui/usage.ts"
+} from "../ui/pages/usage.ts"
 import { usd } from "./usage-data.ts"
+import { useScan } from "./use-scan.ts"
 
 interface StatsReply {
   readonly rove: RoveStats | null
@@ -56,12 +58,12 @@ interface StatsReply {
   }
 }
 
-const SCAN_POLL_MS = 3_000
-const IDLE_POLL_MS = 60_000
 const DAY_MS = 86_400_000
 
+const scanning = (reply: StatsReply) => reply.error === null && (reply.tokens === null || reply.scanning !== null)
+
 const short = (day: string) => day.slice(5)
-const percent = (n: number) =>
+export const percent = (n: number) =>
   n > 0 && n < 0.01 ? "<1%" : n < 1 && n >= 0.995 ? `${Math.floor(n * 1000) / 10}%` : `${Math.round(n * 100)}%`
 
 function span(ms: number): string {
@@ -238,18 +240,9 @@ function Tokens({ reply, nameOf, retry }: { reply: StatsReply; nameOf: (id: stri
 }
 
 export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: string) => string }) {
-  const [fast, setFast] = useState(true)
-  const [tick] = useReload(fast ? SCAN_POLL_MS : IDLE_POLL_MS)
   const [refused, setRefused] = useState(false)
-  const read = useRemembered<StatsReply>(model, "usage.stats", refused ? null : {}, {
-    cue: tick,
-    freshMs: fast ? 0 : 15_000,
-  })
+  const read = useScan<StatsReply>(model, "usage.stats", scanning, { off: refused })
   const now = read.value
-  const wantFast = !read.failed && (!now?.tokens || now.scanning !== null) && now?.error == null
-  useEffect(() => {
-    if (wantFast !== fast) setFast(wantFast)
-  }, [wantFast, fast])
   useEffect(() => {
     if (read.code === "LOCAL_ONLY" && !refused) setRefused(true)
   }, [read.code, refused])
@@ -266,14 +259,7 @@ export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: st
       : ""
   return (
     <Stale stale={read.stale} className="flex flex-col">
-      {read.failed && (
-        <div className="mb-2 flex flex-wrap items-center gap-2 text-meta text-error">
-          <span>{fill(t("usage.stats.failed"), { error: read.error ?? "" })}</span>
-          <Button variant="link" onClick={read.reload}>
-            {t("settings.retry")}
-          </Button>
-        </div>
-      )}
+      {read.failed && <SectionPending failed error={read.error} onRetry={read.reload} />}
       <section>
         <h2 className={USG_HEAD}>{t("usage.stats.rove")}</h2>
         {rove ? (
@@ -310,7 +296,7 @@ export function UsageStats({ model, nameOf }: { model: AppModel; nameOf: (id: st
         <Tokens reply={now} nameOf={nameOf} retry={read.reload} />
       </section>
       {now.error && now.tokens && (
-        <p className="m-0 mt-2 text-error">{fill(t("usage.stats.failed"), { error: now.error })}</p>
+        <ErrorLine className="mt-2">{fill(t("usage.stats.failed"), { error: now.error })}</ErrorLine>
       )}
       <UsageRule />
       <div className={`${USG_FOOT} flex-col items-start`}>

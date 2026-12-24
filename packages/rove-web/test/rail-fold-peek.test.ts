@@ -71,24 +71,36 @@ describe("a collapsed group still lists sessions that aren't idle", () => {
     expect(ids(fold([task("a", "idle"), task("b", "idle")], { openId: "a" }))).toEqual([APP, "a"])
   })
 
-  test("a running child of an idle parent shows alone at the top level, with no tree line and no drag", () => {
-    const rows = fold([task("p", "idle"), task("c", "running", { parentTaskId: "p" }), task("q", "running")])
-    expect(ids(rows)).toEqual([APP, "c", "q"])
-    expect(depths(rows)).toEqual([0, 1, 1])
-    expect(rows[1]?.kind === "task" && rows[1].orphan).toBe(true)
-    expect(rows[2]?.kind === "task" && rows[2].orphan).toBeUndefined()
-    expect(allTreeGuides(rows).every((g) => g === undefined)).toBe(true)
+  test("a shown child brings its idle parents, so it is clear whose it is, and idle siblings stay hidden", () => {
+    const rows = fold([
+      task("p", "idle"),
+      task("c", "running", { parentTaskId: "p" }),
+      task("s", "idle", { parentTaskId: "p" }),
+      task("q", "running"),
+    ])
+    expect(ids(rows)).toEqual([APP, "p", "c", "q"])
+    expect(depths(rows)).toEqual([0, 1, 2, 1])
+    expect(allTreeGuides(rows)[2]).toEqual(["elbow"])
   })
 
-  test("a shown child keeps its line under a shown ancestor, skipping the hidden generation", () => {
+  test("a pinned idle parent shows with its child, and hides when nothing under it shows", () => {
+    const parent = task("p", "idle", { pinned: true })
+    const child = (kind: RowStatus["kind"]) => task("c", kind, { parentTaskId: "p" })
+    const rows = fold([parent, child("running")])
+    expect(ids(rows)).toEqual([APP, "p", "c"])
+    expect(depths(rows)).toEqual([0, 1, 2])
+    expect(ids(fold([parent, child("idle")], { openId: "c" }))).toEqual([APP, "p", "c"])
+    expect(ids(fold([parent, child("idle")]))).toEqual([APP])
+  })
+
+  test("a shown grandchild brings the generation between", () => {
     const rows = fold([
       task("g", "running"),
       task("p", "idle", { parentTaskId: "g" }),
       task("c", "running", { parentTaskId: "p" }),
     ])
-    expect(ids(rows)).toEqual([APP, "g", "c"])
-    expect(depths(rows)).toEqual([0, 1, 2])
-    expect(allTreeGuides(rows)[2]).toEqual(["elbow"])
+    expect(ids(rows)).toEqual([APP, "g", "p", "c"])
+    expect(depths(rows)).toEqual([0, 1, 2, 3])
   })
 
   test("a parent whose children are folded away shows when any of them is running", () => {

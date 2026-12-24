@@ -27,7 +27,7 @@ const RUNNERS = new Set(["bun", "bunx", "node", "npx", "tsx", "deno"])
 const PREFIXES = new Set(["env", "exec", "command", "time", "nohup"])
 const ROVE = /(?:^|\/)rove(?:\.(?:ts|js|mjs))?$/
 
-function commandSegments(command: string): string[][] {
+export function commandSegments(command: string): string[][] {
   const text = command.replace(HEREDOC_BODY, "$1")
   const out: string[][] = []
   let words: string[] = []
@@ -59,7 +59,7 @@ function commandSegments(command: string): string[][] {
   return out
 }
 
-function roveWords(words: readonly string[]): readonly string[] | null {
+export function roveWords(words: readonly string[]): readonly string[] | null {
   let i = 0
   while (i < words.length && (/^[A-Za-z_]\w*=/.test(words[i] as string) || PREFIXES.has(words[i] as string))) i++
   if (RUNNERS.has(base(words[i] ?? ""))) {
@@ -160,6 +160,8 @@ function apiKey(verb: string, a: Args): string | null {
       return a.get("name") ? "botCreate" : null
     case "bot-rename":
       return a.get("name") ? (a.has("id") ? "botRename" : "botRenameSelf") : null
+    case "bot-look":
+      return a.has("look") ? "botLook" : "botLookParts"
     case "notify":
       return `notify${a.has("push") ? "Push" : ""}${a.get("title") ? "" : "Bare"}`
     case "page-publish":
@@ -172,6 +174,8 @@ function apiKey(verb: string, a: Args): string | null {
       return many ? `${verb}Many` : verb
     case "search":
       return a.get("query") ? verb : "searchBare"
+    case "deliveries":
+      return a.get("task-id") ? verb : "deliveriesAll"
     case "issue-create":
       return a.get("title") ? verb : "issueCreateBare"
     case "routine-create":

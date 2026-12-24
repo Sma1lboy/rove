@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { matchesSession, sessionRepos, sessionRows } from "../src/sessions/sessions-data.ts"
+import { matchesSession, saidIn, sessionRepos, sessionRows, sessionsFound } from "../src/sessions/sessions-data.ts"
 
 const row = (id: string, over: Partial<TaskRow> = {}): TaskRow =>
   ({ id, label: id, repo: "/r/app", kind: "task", updatedAt: "2026-11-01T00:00:00Z", ...over }) as TaskRow
@@ -33,4 +33,31 @@ test("archived session search matches branch names only in the current workspace
   const archived = [row("a", { branch: "Fix/Auth" }), row("b", { repo: "/r/other", branch: "fix/auth" }), row("c")]
   const rows = sessionRows({ ...payload, archived }, "/r/app", "archived")
   expect(rows.filter((task) => matchesSession(task, "auth")).map((task) => task.id)).toEqual(["a"])
+})
+
+test("a search lists active and archived sessions together, newest first, and only what was said in them", () => {
+  const active = [
+    row("a-refund", { updatedAt: "2026-11-02T00:00:00Z" }),
+    row("a-other"),
+    row("far", { machine: { label: "deck" } } as Partial<TaskRow>),
+  ]
+  const archived = [
+    row("b-refund", { archived: true, updatedAt: "2026-11-04T00:00:00Z" }),
+    row("old-engine", { archived: true }),
+  ]
+  expect(sessionsFound(active, archived, "refund").map((task) => task.id)).toEqual(["b-refund", "a-refund"])
+  const hit = (taskId: string) => ({
+    taskId,
+    title: taskId,
+    role: "user" as const,
+    at: "2026-11-01T00:00:00Z",
+    snippet: "refund",
+  })
+  const said = saidIn([...active, ...archived], {
+    matches: [hit("b-refund"), hit("elsewhere")],
+    skipped: [{ taskId: "old-engine" }, { taskId: "elsewhere" }],
+    truncated: false,
+  })
+  expect(said.hits.map((h) => h.taskId)).toEqual(["b-refund"])
+  expect(said.unread).toBe(1)
 })

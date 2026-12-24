@@ -14,7 +14,7 @@ const WINDOW = 15 * 60_000
 const MAC_CHROME =
   "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/142.0.0.0 Safari/537.36"
 
-function gateIn(now: () => Date = () => new Date()) {
+function gateIn(now: () => Date = () => new Date(), onChange?: () => void) {
   const devicesPath = join(mkdtempSync(join(tmpdir(), "gate-")), "devices.json")
   const gate = createPairingGate({
     devicesPath,
@@ -23,6 +23,7 @@ function gateIn(now: () => Date = () => new Date()) {
     interactive: false,
     log: () => {},
     now,
+    ...(onChange ? { onChange } : {}),
   })
   return { devicesPath, gate }
 }
@@ -33,6 +34,17 @@ const GRANT = { server: "https://relay.test", code: "long-relay-code", name: "Ma
 const ID = "0123456789abcdef0123456789abcdef"
 
 describe("pairing needs a yes at the computer", () => {
+  test("a request appearing or being answered is announced, so an open page need not poll", () => {
+    let told = 0
+    const { gate } = gateIn(undefined, () => told++)
+    gate.claim(ID, {})
+    expect(told).toBe(1)
+    gate.claim(ID, {})
+    expect(told).toBe(1)
+    gate.decide(gate.list()[0]?.id ?? "", true)
+    expect(told).toBe(2)
+  })
+
   test("a scanned link gets no socket until the computer allows it", async () => {
     const { devicesPath, gate } = gateIn()
     const token = addDevice(devicesPath, "phone-1", new Date(), WINDOW)

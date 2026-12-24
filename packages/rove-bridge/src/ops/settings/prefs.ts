@@ -1,4 +1,4 @@
-import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/glyphs.ts"
+import { GLYPH_SETS } from "@sma1lboy/rove-core/lib/pure/display/glyphs.ts"
 import { type StateSnapshot, loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { BUNDLED_THEME_JSONS } from "@sma1lboy/rove-core/theme/bundled.ts"
 import { loadUserThemes } from "@sma1lboy/rove-core/theme/loader.ts"

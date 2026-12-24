@@ -8,10 +8,12 @@ The terminal UI has three panes: **Tasks** (workspaces, sessions, and tabs), **W
 
 Click any pane or row to focus it. Press `F4` to cycle focus, `ctrl+a` `h`/`l` to move left/right, `ctrl+q` to return to the sidebar, and `→` from the sidebar to enter the active engine tab.
 
-- **Row menu:** right-click any session row for **New session** (child session in the same directory), **New shell**, **Open in editor**, **Run again**, **Rename**, **Pin**, **Set status**, **Sync with base**, **Land into base branch**, **Copy** (ID, branch, or path), **More** (**Continue in another engine…**, **New session from this branch**, **Move session to…**, **Rename branch**, **Change engine**, **Mute notifications**), **Archive**, and **Remove session**. A bot's row has its own short menu: **Rename**, **Pin**, **Copy session ID**, **Hide from sidebar** and **Delete bot…** ([Bots](./BOTS.md)).
+- **Row menu:** right-click any session row for **New session** (child session in the same directory), **New shell**, **Open in editor**, **Run again**, **Rename**, **Pin**, **Sync with base**, **Land into base branch**, **Copy** (ID, branch, or path), **More** (**Continue in another engine…**, **New session from this branch**, **Move session to…**, **Rename branch**, **Change engine**, **Mute notifications**), **Archive**, and **Remove session**. A bot's row has its own short menu: **Rename**, **Pin**, **Copy session ID**, **Hide from sidebar** and **Delete bot…** ([Bots](./BOTS.md)).
 - **Workspace menu:** right-click a workspace header for **New session**, **Field notes** (`↑`/`↓` browse, `d` retire), **Move to top / up / down**, and **Remove workspace**. Right-click **Scratch** for **New session (no folder)** or **New shell**.
 - **Tab menu:** right-click a workspace tab for **Rename tab**, **Close tab**, **Copy tab address**, **Copy session ID**, and **Close other tabs**.
 - **Sidebar width & fold:** drag the sidebar's right edge to resize (double-click to reset). Folded workspaces show their initial letter plus one numbered cell per tab (`ctrl+1`…`9`).
+- **Collapsed workspaces:** click a workspace header to collapse it. Sessions waiting for your answer and sessions that hit an error stay listed, under their parent session.
+- **Archived sessions:** `ctrl+a` `/` finds them by title. Opening one shows its conversation; press `enter` there to unarchive it.
 - **Files pane:** hidden by default. Toggle with `ctrl+a` `z` or the top-right **Files** button.
 
 With no sessions yet, the workspace shows a welcome panel checking installed engines and sign-ins (same check as `rove doctor`).
@@ -25,7 +27,9 @@ Press `x` in the sidebar to open the **Worktrees** page: lists all non-main work
 Below **70 columns** (configurable via `layout.narrowBelow`; `0` disables), the TUI switches to single-pane mode:
 
 - Sidebar and workspace alternate (`‹ Tasks` or `ctrl+q` returns to the sidebar; `↩ Recent` jumps back to your last session).
-- The Files pane is hidden, and the tab strip compresses to the active tab plus a `2/3` counter.
+- The Files pane is hidden (asking for it says the window is too narrow), and the tab strip compresses to the active tab plus a `2/3` counter.
+
+In a short window at any width, long forms and confirmations scroll: the focused field stays on screen, the buttons and key hints stay at the bottom, and a line says how many rows are above or below. Routines drop their frames to fit more rows.
 
 ## In this section
 

@@ -1,9 +1,9 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
-import { modConfigDir } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { readModSettings, writeModSettings } from "@sma1lboy/rove-daemon/mods/settings-env"
+import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { modConfigDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { readModSettings, writeModSettings } from "@sma1lboy/rove-daemon/mods/settings-env.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const dirs: string[] = []

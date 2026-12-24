@@ -1,5 +1,5 @@
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 

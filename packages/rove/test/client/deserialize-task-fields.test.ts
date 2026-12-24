@@ -1,5 +1,5 @@
 import { deserializeTask } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { describe, expect, it } from "vitest"
 
 type DeepRequired<T> = {
@@ -30,7 +30,6 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
   observedLanguage: "zh",
   modelEffort: "high",
   model: "opus",
-  tier: "standard",
   profile: "work",
   groupId: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
   groupTitle: "Design pass",
@@ -46,6 +45,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
     baseRef: "main",
     reviewDecision: "APPROVED",
     mergeable: "MERGEABLE",
+    mergeState: "CLEAN",
     headSha: "abc123",
     lastCheckedAt: "2026-08-30T00:00:00.000Z",
     lastError: "none",
@@ -80,7 +80,9 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
   ptyAlias: { taskId: "01ARZ3NDEKTSV4RRFFQ69G5FB0", tabId: "tab-2" },
   requireReport: true,
   worktreeOnly: true,
+  worktreeRemoved: true,
   prompt: "the full task brief — never truncated on the way off the wire",
+  hasPrompt: true,
   baseRef: "release/2.x",
   worktreeName: "probe-1",
   gitRepo: "/work/origin",
@@ -104,6 +106,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
         baseRef: "release/1.x",
         reviewDecision: "APPROVED",
         mergeable: "MERGEABLE",
+        mergeState: "CLEAN",
         headSha: "abc123",
         lastCheckedAt: "2026-08-27T00:00:00.000Z",
         lastError: "transient fetch error",
@@ -126,6 +129,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin">> = {
         baseRef: "main",
         reviewDecision: "APPROVED",
         mergeable: "MERGEABLE",
+        mergeState: "CLEAN",
         headSha: "abc123",
         lastCheckedAt: "2026-08-27T00:00:00.000Z",
         lastError: "transient fetch error",

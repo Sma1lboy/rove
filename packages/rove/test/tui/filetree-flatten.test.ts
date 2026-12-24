@@ -95,26 +95,26 @@ describe("readWorktreeChanges", () => {
     rmSync(repo, { recursive: true, force: true })
   })
 
-  test("returns null — not zeros — when the counts cannot be read", () => {
-    expect(readWorktreeChanges("")).toBeNull()
+  test("returns null — not zeros — when the counts cannot be read", async () => {
+    expect(await readWorktreeChanges("")).toBeNull()
     const notRepo = mkdtempSync(join(tmpdir(), "rove-not-repo-"))
     try {
-      expect(readWorktreeChanges(notRepo)).toBeNull()
+      expect(await readWorktreeChanges(notRepo)).toBeNull()
     } finally {
       rmSync(notRepo, { recursive: true, force: true })
     }
-    expect(readWorktreeChanges(join(tmpdir(), "rove-definitely-not-here-xyz"))).toBeNull()
+    expect(await readWorktreeChanges(join(tmpdir(), "rove-definitely-not-here-xyz"))).toBeNull()
   })
 
-  test("a genuinely clean worktree still reads as zeros, not unknown", () => {
-    expect(readWorktreeChanges(repo)).toEqual({ added: 0, deleted: 0 })
+  test("a genuinely clean worktree still reads as zeros, not unknown", async () => {
+    expect(await readWorktreeChanges(repo)).toEqual({ added: 0, deleted: 0 })
   })
 
-  test("counts untracked and modified files from real porcelain output", () => {
+  test("counts untracked and modified files from real porcelain output", async () => {
     writeFileSync(join(repo, "new.txt"), "hello")
     mkdirSync(join(repo, "sub"), { recursive: true })
     writeFileSync(join(repo, "sub", "extra.txt"), "hi")
-    const changes = readWorktreeChanges(repo)
+    const changes = await readWorktreeChanges(repo)
     expect(changes?.added).toBeGreaterThan(0)
     expect(changes?.deleted).toBe(0)
   })

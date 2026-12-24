@@ -38,6 +38,7 @@ function start(extra: Partial<BridgeDeps> = {}): { http: string; ws: string; lin
     deleteTask: unused,
     landTask: unused,
     tabs: async () => [],
+    paneReader: async () => "none",
     newTab: unused,
     closeTab: unused,
     reviveTab: unused,
@@ -112,6 +113,28 @@ describe("origin", () => {
 })
 
 describe("static client", () => {
+  test("only the app's own pages name the sites that may embed them, and nothing else in the policy moves", async () => {
+    const root = webRoot()
+    for (const name of ["widget-frame.html", "artifact-frame.html"]) writeFileSync(join(root, name), "<!doctype html>")
+    const plain = start({ web: { root } })
+    const listed = start({ web: { root }, frameAncestors: ["https://app.example.com", "http://localhost:4100"] })
+    const none = start({ web: { root }, frameAncestors: [] })
+    const policy = async (h: { http: string }, path: string) =>
+      (await fetch(`${h.http}${path}`)).headers.get("content-security-policy") ?? ""
+    for (const path of ["/", "/index.html", "/tasks/abc", "/widget-frame.html", "/artifact-frame.html"]) {
+      const before = await policy(plain, path)
+      expect(await policy(none, path)).toBe(before)
+      expect(await policy(listed, path)).toBe(
+        before.replace(
+          "frame-ancestors 'none'",
+          "frame-ancestors 'self' https://app.example.com http://localhost:4100",
+        ),
+      )
+    }
+    expect(await policy(listed, "/")).toContain("frame-ancestors 'self' https://app.example.com")
+    expect(await policy(listed, "/widget-frame.html")).toContain("frame-ancestors 'self'")
+  })
+
   test("serves the shell for / and client routes, assets by path, with a CSP", async () => {
     const h = start({ web: { root: webRoot() } })
     const shell = await fetch(`${h.http}/`)

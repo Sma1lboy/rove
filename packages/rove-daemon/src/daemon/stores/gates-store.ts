@@ -12,7 +12,9 @@ import {
   type Gate,
   type GateAnswerSurface,
   type GateInboxDetail,
+  type GateLook,
   type GateOption,
+  type GatePress,
   type GateStatus,
 } from "../contracts/gate-contracts.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
@@ -41,7 +43,9 @@ export interface RaiseGateInput {
   readonly recommended?: string
   readonly context?: string
   readonly forward?: string
+  readonly press?: GatePress
   readonly group?: string
+  readonly look?: GateLook
   readonly replaces?: string
 }
 
@@ -56,6 +60,9 @@ function isClosed(gate: Gate): boolean {
 
 const isWithdrawable = (gate: Gate): boolean =>
   gate.status === "open" || (gate.status === "answered" && gate.handoff === "undelivered")
+
+const isHeld = (gate: Pick<Gate, "forward" | "press">): boolean =>
+  gate.forward !== undefined || gate.press !== undefined
 
 const norm = (tabId: string | null | undefined): string => tabId ?? "tab-1"
 
@@ -97,8 +104,8 @@ function replaceable(gates: readonly Gate[], input: RaiseGateInput): Gate {
   if (old.taskId !== input.taskId) throw new Error(`GATE_NOT_REPLACEABLE: ${id} belongs to another task`)
   if (input.tabId && norm(input.tabId) !== norm(old.tabId))
     throw new Error(`GATE_NOT_REPLACEABLE: ${id} was raised from ${norm(old.tabId)}, not ${input.tabId}`)
-  if (old.forward !== undefined || input.forward !== undefined)
-    throw new Error(`GATE_NOT_REPLACEABLE: ${id} carries a held message; withdraw it instead`)
+  if (isHeld(old) || isHeld(input))
+    throw new Error(`GATE_NOT_REPLACEABLE: ${id} is held for the owner to let through; withdraw it instead`)
   return old
 }
 
@@ -210,7 +217,9 @@ export class GatesStore {
         ...(input.recommended ? { recommended: input.recommended } : {}),
         ...(input.context ? { context: input.context } : {}),
         ...(input.forward !== undefined ? { forward: input.forward } : {}),
+        ...(input.press ? { press: input.press } : {}),
         ...(group ? { group: group.slice(0, 200) } : {}),
+        ...(input.look ? { look: input.look } : {}),
         ...(old ? { replaces: old.id } : {}),
         status: "open",
         createdAt: old?.createdAt ?? this.now().toISOString(),
@@ -221,7 +230,10 @@ export class GatesStore {
     })
   }
 
-  async answer(id: string, input: { option?: string; text?: string; by: GateAnswerSurface }): Promise<Gate> {
+  async answer(
+    id: string,
+    input: { option?: string; text?: string; look?: GateLook; by: GateAnswerSurface },
+  ): Promise<Gate> {
     const text = input.text?.trim() || undefined
     if (input.option === undefined && text === undefined) throw new Error("answer needs an option or text")
     if (text !== undefined && text.length > GATE_ANSWER_TEXT_MAX)
@@ -230,7 +242,7 @@ export class GatesStore {
       const gate = gates.find((g) => g.id === id)
       if (!gate) throw new Error(`GATE_NOT_FOUND: no gate ${id}`)
       if (gate.status !== "open") throw new Error(`GATE_NOT_OPEN: ${id} is already ${gate.status}`)
-      if (gate.forward !== undefined && input.option === undefined)
+      if (isHeld(gate) && input.option === undefined)
         throw new Error(`BAD_OPTION: ${id} takes one of its options, not text`)
       if (input.option !== undefined && !gate.options.some((o) => o.key === input.option)) {
         const keys = gate.options.map((o) => o.key).join(", ")
@@ -241,10 +253,11 @@ export class GatesStore {
       const next: Gate = {
         ...gate,
         status: "answered",
-        handoff: gate.forward !== undefined && input.option !== GATE_FORWARD_SEND ? "delivered" : "undelivered",
+        handoff: isHeld(gate) && (gate.press || input.option !== GATE_FORWARD_SEND) ? "delivered" : "undelivered",
         answer: {
           ...(input.option !== undefined ? { option: input.option } : {}),
           ...(text !== undefined ? { text } : {}),
+          ...(gate.look && input.look ? { look: input.look } : {}),
           by: input.by,
           at: this.now().toISOString(),
         },
@@ -284,7 +297,7 @@ export class GatesStore {
   sameQuestionOpen(gate: Gate): Gate[] {
     const mine = questionKey(gate.question)
     return this.list({ taskId: gate.taskId }).filter((g) => {
-      if (g.id === gate.id || g.forward !== undefined) return false
+      if (g.id === gate.id || isHeld(g)) return false
       const theirs = questionKey(g.question)
       const [short, long] = mine.length <= theirs.length ? [mine, theirs] : [theirs, mine]
       return short.length >= 6 && long.startsWith(short)

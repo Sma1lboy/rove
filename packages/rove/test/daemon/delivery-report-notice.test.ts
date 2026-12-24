@@ -1,24 +1,24 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/attention-contracts"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/deliveries-store"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import type { TaskActivityState } from "@sma1lboy/rove-daemon/daemon/contracts/attention-contracts.ts"
 import {
   type DaemonHandlerContext,
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
-} from "@sma1lboy/rove-daemon/daemon/handlers"
-import { pasteQueued } from "@sma1lboy/rove-daemon/daemon/handlers-queue"
-import { PromptQueue } from "@sma1lboy/rove-daemon/daemon/prompt-queue"
+} from "@sma1lboy/rove-daemon/daemon/handlers/handlers.ts"
+import { pasteQueued } from "@sma1lboy/rove-daemon/daemon/handlers/session/handlers-queue.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
+import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
+import { PromptQueue } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const WORKER = { id: "w1", title: "fix login", branch: "auth/login-fix", dispatcher: { taskId: "m1", tabId: "tab-2" } }
 const SEAT = { id: "m1", kind: "dir", worktreePath: "/repo", vendor: "claude" }
 
 async function harness(
-  seat: { state?: TaskActivityState; menu?: boolean } = {},
+  seat: { state?: TaskActivityState; menu?: boolean; paste?: Promise<void> } = {},
   from?: { taskId: string; tabId: string },
 ) {
   const dir = mkdtempSync(join(tmpdir(), "rove-report-notice-"))
@@ -30,7 +30,9 @@ async function harness(
   const tasks: Record<string, unknown> = { w1: WORKER, m1: SEAT, s3: { ...SEAT, id: "s3" } }
   const bus = new DaemonEventBus()
   const now = { state: seat.state ?? "idle", menu: seat.menu === true, answeredAt: undefined as number | undefined }
+  const tracked: Promise<void>[] = []
   const ctx = {
+    track: (work: Promise<void>) => void tracked.push(work),
     deliveries,
     inbox,
     orch: { getTask: (id: string) => tasks[id], listTasks: () => [WORKER, SEAT], setWorkerReport: async () => {} },
@@ -41,6 +43,7 @@ async function harness(
     },
     runtime: {
       deliverPromptToLiveEngineTabDetailed: async (t: { id: string; tabId: string }, text: string) => {
+        await seat.paste
         pasted.push({ id: t.id, tabId: t.tabId, text })
         return { outcome: "delivered", tabId: t.tabId }
       },
@@ -63,17 +66,36 @@ async function harness(
   }
   const registry = createDaemonHandlerRegistry()
   const delivery = await deliveries.arm({ taskId: "w1", tabId: "tab-1", source: "send", promptHead: "fix it", from })
-  const report = () =>
+  const send = () =>
     dispatchDaemonRequest(
       registry,
       "delivery.report",
       { deliveryId: delivery.id, outcome: "done", summary: "login fixed\nlong detail", evidence: ["abc123"] },
       ctx,
     )
-  return { pasted, report, seatGoes, promptQueue }
+  const report = async () => {
+    const reply = await send()
+    if (!seat.paste) await Promise.all(tracked)
+    return reply
+  }
+  return { pasted, report, seatGoes, promptQueue, tracked }
 }
 
 describe("delivery.report on a dispatched worker", () => {
+  it("answers the worker once the report is saved, while the paste is still going, and shutdown can wait for it", async () => {
+    let landed = () => {}
+    const paste = new Promise<void>((resolve) => {
+      landed = resolve
+    })
+    const h = await harness({ paste })
+    expect(await h.report()).toMatchObject({ delivery: { report: { outcome: "done" } } })
+    expect(h.pasted).toEqual([])
+    expect(h.tracked).toHaveLength(1)
+    landed()
+    await Promise.all(h.tracked)
+    expect(h.pasted).toHaveLength(1)
+  })
+
   it("pastes one line with the outcome into the dispatcher's tab, asking nothing back", async () => {
     const h = await harness()
     await h.report()

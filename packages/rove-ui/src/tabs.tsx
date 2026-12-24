@@ -36,8 +36,8 @@ export function Tabs<Id extends string>({
           full
             ? "flex w-full gap-1 rounded-lg bg-card p-1"
             : boxed
-              ? "flex w-fit max-w-full flex-wrap gap-0.5 rounded-md border-hairline border-border bg-card p-0.5"
-              : "flex max-w-full flex-wrap gap-1",
+              ? "flex w-fit max-w-full flex-wrap gap-0.5 touch:gap-2 rounded-md border-hairline border-border bg-card p-0.5"
+              : "flex max-w-full flex-wrap gap-1 touch:gap-2",
           className,
         )}
       >
@@ -49,7 +49,7 @@ export function Tabs<Id extends string>({
               EASE_COLORS,
               full
                 ? "min-h-8 min-w-0 flex-1 truncate rounded-sm px-2 py-1.5 font-sans text-body font-medium touch:min-h-10"
-                : "relative rounded-sm px-2.5 py-0.75 font-sans text-meta font-medium whitespace-nowrap touch:after:absolute touch:after:content-[''] touch:after:-inset-x-0.5 touch:after:-top-2.5 touch:after:-bottom-3",
+                : "relative rounded-sm px-2.5 py-0.75 font-sans text-meta font-medium whitespace-nowrap touch:min-h-11 touch:min-w-11",
               "text-muted-foreground hover:text-foreground data-selected:text-foreground",
               "data-selected:bg-selected",
             )}

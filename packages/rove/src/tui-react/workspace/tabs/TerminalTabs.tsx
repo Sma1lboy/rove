@@ -1,20 +1,20 @@
 /** @jsxImportSource @opentui/react */
 
-import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineLaunchArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { remoteTaskOf } from "../hub-singleton.ts"
 
 import { prefixAction } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
-import { repoEnv } from "@sma1lboy/rove-core/engine/multi-repo-launch.ts"
-import { getCapabilities } from "@sma1lboy/rove-core/engine/registry.ts"
-import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import { repoEnv } from "@sma1lboy/rove-core/engine/core/multi-repo-launch.ts"
+import { getCapabilities } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { linkedWorktree } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import {
   ARCHIVE_ON_LAST_TAB_CLOSE_KEY,
   shouldArchiveOnLastTabClose,
-} from "@sma1lboy/rove-core/state/sidebar-archive.ts"
-import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+} from "@sma1lboy/rove-core/state/sidebar/sidebar-archive.ts"
 import { engineTabSpawnFor } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import { shellTabInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import type { TabSpawn } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
@@ -35,7 +35,7 @@ import {
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { buildDiffReview } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { terminalDrawsKitty } from "../../../tui/lib/terminal-graphics"
 import { warmHostedShell } from "../../../tui/panes/terminal/pty-hosted"
@@ -54,9 +54,12 @@ import { useLatest } from "../../lib/use-latest"
 import { PreviewScreen } from "../../ops/preview"
 import { useDialog } from "../../ui/dialog"
 import type { ChildSpawnRequest, QuickForkSource } from "../handoff/quick-fork"
-import { noteAnswerInput } from "../sidebar/row-status-sync"
+import type { HeldQueue } from "../queued/held-queue"
+import { QueuedLine } from "../queued/queued-line"
+import { noteAnswerInput, useTabRowStatus } from "../sidebar/row-status-sync"
 import { TerminalSplit } from "./TerminalSplit"
 import { activeLeafCells } from "./active-leaf-size"
+import type { PaneFocus } from "./hooks/use-active-leaf"
 import { useTabClose } from "./hooks/use-tab-close"
 import { useTabDialogs } from "./hooks/use-tab-dialogs"
 import { useTabHandoffs } from "./hooks/use-tab-handoffs"
@@ -99,6 +102,7 @@ export interface TerminalTabsProps {
   onScreenInput?: (tabId: string, blocked: boolean) => Promise<void>
   focused: boolean
   onRequestFocus?: () => void
+  queue?: HeldQueue
 }
 
 export function TerminalTabs(props: TerminalTabsProps): ReactNode {
@@ -315,6 +319,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
   const openNewShellRef = useLatest(newShell)
   const continueInEngineRef = useLatest(requestContinue)
 
+  const [paneFocus, setPaneFocus] = useState<PaneFocus | null>(null)
   useTabRequests({
     stateRef,
     propsRef,
@@ -324,6 +329,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     openNewConversationRef,
     openNewShellRef,
     continueInEngineRef,
+    focusPane: setPaneFocus,
   })
 
   useBindings(() => ({
@@ -338,6 +344,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
     }),
   }))
 
+  const activeStatus = useTabRowStatus(props.taskId, active.id)
   const activeIsSplit = isTabSplit(active.splitTree)
   const spawn = activeSpawn()
   useBindings(() => ({
@@ -380,6 +387,15 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           hookSessionId={props.hookTabStates?.get(active.id)?.sessionId}
         />
       ) : null}
+      {props.queue && active.kind === "engine" ? (
+        <QueuedLine
+          key={`queued-${active.id}`}
+          taskId={props.taskId}
+          tabId={active.id}
+          queue={props.queue}
+          status={activeStatus}
+        />
+      ) : null}
       {resumeLabel ? (
         <box flexDirection="row" paddingLeft={1} flexShrink={0}>
           <text fg={theme.primary} onMouseUp={requestContinue}>{`[ ${resumeLabel} ]`}</text>
@@ -407,11 +423,13 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           initialInput={spawn.initialInput}
           firstMessage={spawn.firstMessage}
           engineBin={spawn.engineBin}
+          engineVendor={spawn.engineVendor}
           terminalPresentation={
             active.kind === "engine" ? getCapabilities(active.vendor ?? props.vendor)?.terminalPresentation : undefined
           }
           onUserInput={active.kind === "engine" ? (data) => noteAnswerInput(data, props.taskId, active.id) : undefined}
           splitTree={active.splitTree ?? null}
+          focusPane={paneFocus?.tabId === active.id ? paneFocus : null}
           engineExit={engineExit}
           usageLimit={usageLimit}
           onSplitChange={(next) => update(setTabSplit(state, active.id, next))}

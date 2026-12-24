@@ -1,8 +1,8 @@
 import { closeSync, mkdtempSync, openSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let dir: string
@@ -46,7 +46,7 @@ describe("PtyHost live handoff", () => {
     h.emit("first-late\r\n")
     h.emit("last-late\r\n")
 
-    const [record] = h.host.releaseForHandoff(candidates)
+    const [record] = h.host.holdForHandoff(candidates, () => openSync(join(dir, "master"), "r")).sessions
 
     const ring = Buffer.from(record?.ringB64 ?? "", "base64").toString("utf8")
     expect(ring).toContain("before")

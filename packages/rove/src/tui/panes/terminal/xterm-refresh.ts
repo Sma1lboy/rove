@@ -1,10 +1,11 @@
+import { osc52Text } from "@sma1lboy/rove-core/lib/pure/osc52.ts"
 import type { TerminalStyleRewrite } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
 import {
   DEFAULT_TERMINAL_COLORS,
   type TerminalDefaultColors,
   formatDefaultColorReply,
   parseTerminalDefaultColors,
-} from "@sma1lboy/rove-daemon/daemon/terminal-colors"
+} from "@sma1lboy/rove-daemon/daemon/tasks/terminal-colors.ts"
 import type { Terminal as XtermHeadless } from "@xterm/headless"
 import type { CellPixelSize } from "../../lib/cell-pixel-size"
 import type { CursorPos, TerminalRow } from "./pty-types"
@@ -16,6 +17,14 @@ export function wireXtermChannels(
 ): void {
   term.onData(hooks.onReply)
   term.onTitleChange(hooks.onTitle)
+}
+
+export function wireXtermClipboardWrites(term: XtermHeadless, onWrite: (text: string) => void): void {
+  term.parser.registerOscHandler(52, (payload) => {
+    const text = osc52Text(payload)
+    if (text) onWrite(text)
+    return true
+  })
 }
 
 export function wireXtermDefaultColorQueries(

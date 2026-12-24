@@ -1,8 +1,9 @@
 import { basename, dirname } from "node:path"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
-import { absPath, bool, flag, oneOf, optText, taskId, text } from "../args.ts"
-import type { Args, OpContext, OpSpec, OpTable } from "../types.ts"
+import { absPath, bool, flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
+import type { Args, BridgeApi, OpContext, OpSpec, OpTable } from "../types.ts"
+import { ARCHIVE_OPS } from "./archive.ts"
 import {
   cloneFolder,
   cloneSource,
@@ -103,14 +104,9 @@ async function legacyCleanup(args: Args, ctx: OpContext): Promise<unknown> {
   return { taskId }
 }
 
-async function archive(args: Args, ctx: OpContext): Promise<unknown> {
-  const id = taskId(args)
-  const archived = bool(args, "archived")
-  const argv = [flag("task-id", id)]
-  if (archived && optBool(args, "force")) argv.push(flag("force", "true"))
-  if (archived && optBool(args, "promote")) argv.push(flag("promote-children", "true"))
-  const res = await ctx.api.verb<{ ids?: string[] }>(archived ? "archive" : "unarchive", argv)
-  return { ids: res.ids ?? [] }
+function renameBranch(api: BridgeApi, id: string, branch: string): Promise<unknown> {
+  const code = api.codeOf?.(id)
+  return api.verb("update", [flag("task-id", code?.taskId ?? id), flag("branch", branch)], code?.machine)
 }
 
 export const TASK_WRITE_OPS: OpTable = {
@@ -122,7 +118,7 @@ export const TASK_WRITE_OPS: OpTable = {
     done(c.api.verb("update", [flag("task-id", taskId(a)), flag("title", text(a, "title", 200))])),
   ),
   "task.setBranch": write("verb update --task-id --branch", (a, c) =>
-    done(c.api.verb("update", [flag("task-id", taskId(a)), flag("branch", gitRef(a, "branch"))])),
+    done(renameBranch(c.api, taskId(a), gitRef(a, "branch"))),
   ),
   "task.moveToProject": write("verb update --task-id --project|--no-project", (a, c) =>
     done(
@@ -197,7 +193,13 @@ export const TASK_WRITE_OPS: OpTable = {
   "task.resumeQuota": write("rpc task.resumeQuota", (a, c) =>
     done(c.api.rpc("task.resumeQuota", { taskId: taskId(a) })),
   ),
-  "task.archive": write("verb archive|unarchive --task-id [--force] [--promote-children]", archive),
+  "task.resumeInterrupted": write("verb interrupted-resume --task-id --tab|--all", (a, c) =>
+    c.api.verb(
+      "interrupted-resume",
+      a.taskId === undefined ? ["--all"] : [flag("task-id", taskId(a)), flag("tab", tabId(a))],
+    ),
+  ),
+  ...ARCHIVE_OPS,
   "task.move": write("rpc task.move", (a, c) =>
     done(c.api.rpc("task.move", { taskId: taskId(a), direction: oneOf(a, "direction", DIRECTIONS) })),
   ),

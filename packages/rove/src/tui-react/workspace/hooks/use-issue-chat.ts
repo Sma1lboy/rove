@@ -1,15 +1,15 @@
-import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import {
   type IssueChatPlacement,
   issueChatTaskTitle,
   issueProjectPrompt,
-} from "@sma1lboy/rove-core/state/issue-chat.ts"
-import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
-import { setLastActiveVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+} from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
+import { setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task, VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { getDefaultPtyRegistry } from "../../../tui/panes/terminal/registry"
 import { buildIssueChatBackgroundSpawn } from "../../../tui/workspace/issue-chat-spawn"
 import { useT } from "../../i18n"
@@ -80,6 +80,7 @@ export function useIssueChat(
       initialInput: spawn.initialInput,
       firstMessage: spawn.firstMessage,
       engineBin: spawn.engineBin,
+      engineVendor: spawn.engineVendor,
     })
     setTaskTabs(child.id, spawn.tabsSnapshot)
     await finish(request, child.id)
@@ -101,6 +102,7 @@ export function useIssueChat(
       initialInput: spawn.initialInput,
       firstMessage: spawn.firstMessage,
       engineBin: spawn.engineBin,
+      engineVendor: spawn.engineVendor,
     })
     setTaskTabs(task.id, spawn.tabsSnapshot)
     return { task }

@@ -2,8 +2,8 @@
 
 import { TextAttributes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
-import { openExternally } from "@sma1lboy/rove-core/lib/open-path-external.ts"
-import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/update-channel.ts"
+import { openExternally } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
+import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import {
   CURRENT_VERSION,
   type ReleaseNotesRangeItem,
@@ -127,7 +127,7 @@ export function UpdatePage(props: { onClose: () => void }) {
         </text>
       </box>
 
-      <box flexDirection="row" gap={2} flexShrink={0} paddingTop={1}>
+      <box flexDirection="row" flexWrap="wrap" columnGap={2} flexShrink={0} paddingTop={1}>
         <text fg={theme.textMuted} wrapMode="none">
           {t("update.current")}
         </text>

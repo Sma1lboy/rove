@@ -5,7 +5,8 @@ import {
   parseLsofListeners,
   parseProcNetTcp,
   scanListeningPorts,
-} from "@sma1lboy/rove-api/cli/api/listening-ports.ts"
+} from "@sma1lboy/rove-api/cli/api/tabs/listening-ports.ts"
+import { parseLsofCwds } from "@sma1lboy/rove-core/engine/session/process-cwd.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
@@ -158,6 +159,14 @@ describe("listener parsing", () => {
       { port: 3000, host: "*", pid: 501, command: "node" },
       { port: 9229, host: "::1", pid: 501, command: "node" },
       { port: 5173, host: "127.0.0.1", pid: 777, command: "vite" },
+    ])
+  })
+
+  it("reads one cwd per process from a batched lsof", () => {
+    const out = ["p501", "fcwd", "n/wt/a", "p777", "fcwd", "n/wt/b c", ""].join("\n")
+    expect([...parseLsofCwds(out)]).toEqual([
+      [501, "/wt/a"],
+      [777, "/wt/b c"],
     ])
   })
 

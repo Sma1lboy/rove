@@ -1,20 +1,20 @@
+import { Button, buttonClass } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { usePagePorts } from "../sessions/ports-strip.tsx"
-import { Button, buttonClass } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
+import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import {
   BROWSER_ACTIVITY_DOT,
   BROWSER_ACTIVITY_PILL,
   BROWSER_ERROR_ACTIONS,
   BROWSER_ERROR_CARD,
-  BROWSER_HANDOFF_BANNER,
   BROWSER_PROGRESS_BAR,
   BROWSER_PROGRESS_TRACK,
+  PANEL_BANNER,
   SIDE_EMPTY,
   SIDE_EMPTY_LIST,
-} from "../ui/panel.ts"
-import { ROW_TITLE, rowClass } from "../ui/row.ts"
+} from "../ui/shell/panel.ts"
 import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { approveProxyPort } from "./local-proxy-client.ts"
@@ -50,7 +50,7 @@ export function BrowserHandoffBanner({
   onDismiss: () => void
 }) {
   return (
-    <output className={BROWSER_HANDOFF_BANNER} data-browser-handoff="">
+    <output className={PANEL_BANNER} data-browser-handoff="">
       <span className="min-w-0 flex-1 truncate">
         <strong className="font-medium">{t("browser.handoffBanner")}</strong>
         {` · ${reason}`}

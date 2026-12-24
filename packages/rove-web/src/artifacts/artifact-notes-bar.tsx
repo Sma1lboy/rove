@@ -1,28 +1,20 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { INPUT, TEXTAREA } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { useState } from "react"
 import { resolveTaskTabId } from "../browser/browser-deliver.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { sendReply } from "../inbox/inbox-peek.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
+import { dropDraft, useFormDraft } from "../terminal/composer/form-draft.ts"
+import { setDraft } from "../terminal/composer/term-drafts.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { TEXTAREA } from "../ui/form.ts"
-import { useGrow } from "../ui/grow.ts"
-import { INPUT } from "../ui/text.ts"
-import {
-  type ArtifactNote,
-  addNote,
-  artifactNotes,
-  clearNotes,
-  dropNote,
-  editNote,
-  notesOf,
-  reviewMessage,
-} from "./artifact-notes.ts"
+import { addNote, artifactNotes, clearNotes, dropNote, editNote, notesOf, reviewMessage } from "./artifact-notes.ts"
 import { fileViewKey, notesAsked } from "./file-view-state.ts"
 
-const drafts = new Map<string, { where: string; body: string }>()
+const BLANK = { where: "", body: "" }
 
 export function ArtifactNotesBar({
   model,
@@ -45,40 +37,29 @@ export function ArtifactNotesBar({
   const asked = useStore(notesAsked) === key
   const [opened, setOpen] = useState(false)
   const open = opened || asked
-  const [editing, setEditing] = useState<string | null>(null)
   const [sending, setSending] = useState(false)
-  const [form, setFormState] = useState(() => drafts.get(key) ?? { where: "", body: "" })
-  const [formKey, setFormKey] = useState(key)
+  const noteKey = (id = "new") => `form/artifact-note/${key}/${id}`
+  const picked = useFormDraft(`form/artifact-note/${key}`, { editing: "" })
+  const edited = notes.find((note) => note.id === picked.now.editing)
+  const editing = edited?.id
+  const { now: form, patch: setForm, clear } = useFormDraft(noteKey(editing), edited ?? BLANK)
   const grow = useGrow(form.body)
-  if (formKey !== key) {
-    setFormKey(key)
-    setFormState(drafts.get(key) ?? { where: "", body: "" })
-    setEditing(null)
-  }
-  const setForm = (next: { where: string; body: string }) => {
-    drafts.set(key, next)
-    setFormState(next)
-  }
 
   const save = () => {
     const ok = editing
       ? editNote(taskId, path, editing, form.where, form.body)
       : addNote(taskId, path, form.where, form.body)
     if (!ok) return
-    setEditing(null)
-    setForm({ where: "", body: "" })
+    clear()
+    picked.clear()
   }
-  const startEdit = (note: ArtifactNote) => {
-    setEditing(note.id)
-    setForm({ where: note.where, body: note.body })
+  const forgetEdits = () => {
+    picked.clear()
+    for (const note of notes) setDraft(noteKey(note.id), "")
   }
   const send = async () => {
     if (sending) return
-    const pendingBody = !editing && form.body.trim() ? form.body.trim() : null
-    if (pendingBody) {
-      addNote(taskId, path, form.where, pendingBody)
-      setForm({ where: "", body: "" })
-    }
+    save()
     const list = notesOf(taskId, path)
     const message = reviewMessage(path, list)
     if (!message) return
@@ -88,11 +69,12 @@ export function ArtifactNotesBar({
       return
     }
     setSending(true)
-    const delivered = await sendReply(model, taskId, tabId, message)
+    const delivered = await sendReply(model, taskId, tabId, message, `notes/${taskId}/${path}`)
     setSending(false)
     if (!delivered) return
     clearNotes(taskId, path)
-    toast(t("artifactNotes.sent", { count: list.length }))
+    forgetEdits()
+    if (delivered === "sent") toast(t("artifactNotes.sent", { count: list.length }))
   }
 
   if (tucked && !open && notes.length === 0) return null
@@ -127,14 +109,14 @@ export function ArtifactNotesBar({
                     {note.where && <span className="text-muted-foreground">[{note.where}] </span>}
                     {note.body}
                   </p>
-                  <Button hit="tight" onClick={() => startEdit(note)}>
+                  <Button hit="tight" onClick={() => picked.patch({ editing: note.id })}>
                     {t("artifactNotes.edit")}
                   </Button>
                   <Button
                     hit="tight"
                     onClick={() => {
                       dropNote(taskId, path, note.id)
-                      if (editing === note.id) setEditing(null)
+                      setDraft(noteKey(note.id), "")
                     }}
                   >
                     {t("artifactNotes.drop")}
@@ -148,7 +130,7 @@ export function ArtifactNotesBar({
             value={form.where}
             placeholder={t("artifactNotes.where")}
             aria-label={t("artifactNotes.where")}
-            onChange={(e) => setForm({ ...form, where: e.target.value })}
+            onChange={(e) => setForm({ where: e.target.value })}
           />
           <textarea
             ref={grow}
@@ -157,7 +139,7 @@ export function ArtifactNotesBar({
             value={form.body}
             placeholder={t("artifactNotes.body")}
             aria-label={t("artifactNotes.body")}
-            onChange={(e) => setForm({ ...form, body: e.target.value })}
+            onChange={(e) => setForm({ body: e.target.value })}
             onKeyDown={(e) => {
               if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
                 e.preventDefault()
@@ -173,15 +155,22 @@ export function ArtifactNotesBar({
               <Button
                 hit="tight"
                 onClick={() => {
-                  setEditing(null)
-                  setForm({ where: "", body: "" })
+                  picked.clear()
+                  dropDraft(noteKey(editing), () => picked.patch({ editing }))
                 }}
               >
                 {t("artifactNotes.cancel")}
               </Button>
             )}
             {notes.length > 0 && (
-              <Button variant="link" className="ml-auto" onClick={() => clearNotes(taskId, path)}>
+              <Button
+                variant="link"
+                className="ml-auto"
+                onClick={() => {
+                  clearNotes(taskId, path)
+                  forgetEdits()
+                }}
+              >
                 {t("artifactNotes.clear")}
               </Button>
             )}

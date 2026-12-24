@@ -6,7 +6,7 @@ import {
   readTextFileIfRegular,
   readTextFileIfRegularSync,
   readTextFileSyncBounded,
-} from "@sma1lboy/rove-core/engine/file-bounds.ts"
+} from "@sma1lboy/rove-core/engine/history/file-bounds.ts"
 import { describe, expect, it } from "vitest"
 import { corePath } from "../core-package.ts"
 
@@ -47,7 +47,7 @@ describe("strict synchronous file reads", () => {
     const dir = fixture()
     const fifo = path.join(dir, "fifo")
     expect(spawnSync("mkfifo", [fifo]).status).toBe(0)
-    const source = corePath("engine/file-bounds.ts")
+    const source = corePath("engine/history/file-bounds.ts")
     const child = spawnSync(
       "bun",
       [

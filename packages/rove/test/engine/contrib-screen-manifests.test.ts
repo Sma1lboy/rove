@@ -1,5 +1,5 @@
-import { CONTRIB_ENGINES } from "@sma1lboy/rove-core/engine/contrib-engines.ts"
-import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
+import { CONTRIB_ENGINES } from "@sma1lboy/rove-core/engine/core/contrib-engines.ts"
+import { type EngineScreenManifest, classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { describe, expect, it } from "vitest"
 
 function manifest(id: string): EngineScreenManifest {
@@ -7,6 +7,18 @@ function manifest(id: string): EngineScreenManifest {
   if (!found) throw new Error(`no screen manifest for ${id}`)
   return found
 }
+
+describe("cursor screen manifest", () => {
+  it("reads the folder trust question as blocked", () => {
+    const screen = [
+      "Cursor Agent can execute code and access files in this directory.",
+      "Do you trust the contents of this directory?",
+      "[a] Trust this workspace",
+      "[q] Quit",
+    ].join("\n")
+    expect(classifyScreen(manifest("cursor"), screen)).toBe("blocked")
+  })
+})
 
 describe("cline screen manifest", () => {
   const cline = manifest("cline")

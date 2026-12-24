@@ -1,15 +1,22 @@
-import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { simpleRpc } from "../handlers/handler-helpers.ts"
-import { PANE_GRAPHICS_VERB } from "../handlers/handlers-graphics.ts"
-import { INTERRUPT_VERB } from "../handlers/handlers-interrupt.ts"
-import { PANE_CLOSE_VERB, PANE_VERB, TAB_CLOSE_VERB, TAB_NEW_VERB, TAB_SPLIT_VERB } from "../handlers/handlers-pane.ts"
-import { PANEL_SHOW_VERB } from "../handlers/handlers-panel.ts"
-import { QUEUE_CANCEL_VERB, QUEUE_EDIT_VERB } from "../handlers/handlers-queue.ts"
-import { RESUME_QUOTA_VERB } from "../handlers/handlers-resume-quota.ts"
-import { ROW_TOKEN_VERB } from "../handlers/handlers-row-token.ts"
-import { TAB_REVIVE_VERB } from "../handlers/handlers-tab-revive.ts"
-import { DISPATCH_VERB, note, setActive } from "../handlers/handlers-tasks.ts"
-import { WEB_VERB } from "../handlers/handlers-web.ts"
+import { PANE_GRAPHICS_VERB } from "../handlers/session/handlers-graphics.ts"
+import { INTERRUPT_VERB } from "../handlers/session/handlers-interrupt.ts"
+import {
+  PANE_CLOSE_VERB,
+  PANE_VERB,
+  TAB_CLOSE_VERB,
+  TAB_NEW_VERB,
+  TAB_SPLIT_VERB,
+} from "../handlers/session/handlers-pane.ts"
+import { PANEL_SHOW_VERB } from "../handlers/session/handlers-panel.ts"
+import { QUEUE_CANCEL_VERB, QUEUE_EDIT_VERB, QUEUE_SEND_VERB } from "../handlers/session/handlers-queue.ts"
+import { RESUME_QUOTA_VERB } from "../handlers/session/handlers-resume-quota.ts"
+import { TAB_REVIVE_VERB } from "../handlers/session/handlers-tab-revive.ts"
+import { WEB_VERB } from "../handlers/session/handlers-web.ts"
+import { ROW_TOKEN_VERB } from "../handlers/task/handlers-row-token.ts"
+import { DISPATCH_VERB, note, setActive } from "../handlers/task/handlers-tasks.ts"
+import { INTERRUPTED_DISMISS_VERB, INTERRUPTED_LIST_VERB, INTERRUPTED_RESUME_VERB } from "../tabs/interrupted-turns.ts"
 import { F } from "./flags.ts"
 import { ApiError, helpStep } from "./types.ts"
 import type { VerbSpec } from "./types.ts"
@@ -20,8 +27,12 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
   DISPATCH_VERB,
   INTERRUPT_VERB,
   RESUME_QUOTA_VERB,
+  INTERRUPTED_LIST_VERB,
+  INTERRUPTED_RESUME_VERB,
+  INTERRUPTED_DISMISS_VERB,
   QUEUE_EDIT_VERB,
   QUEUE_CANCEL_VERB,
+  QUEUE_SEND_VERB,
   {
     name: "note",
     group: "drive",

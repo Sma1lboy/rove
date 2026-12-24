@@ -1,14 +1,14 @@
 import { mkdirSync, mkdtempSync, rmSync, statSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env"
+import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
 import {
   OWNER_ONLY_DIR_MODE,
   OWNER_ONLY_FILE_MODE,
   ensureOwnerOnlyDir,
   ensureOwnerOnlyStateDir,
   tightenFilePermissions,
-} from "@sma1lboy/rove-daemon/daemon/owner-only"
+} from "@sma1lboy/rove-daemon/daemon/infra/owner-only.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 describe("owner-only state tree", () => {

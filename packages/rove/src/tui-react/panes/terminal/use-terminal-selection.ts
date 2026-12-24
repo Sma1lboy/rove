@@ -1,7 +1,6 @@
 import type { BoxRenderable } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { copyTextToSystemClipboard } from "../../../tui/lib/clipboard-copy"
 import type { TerminalRow } from "../../../tui/panes/terminal/pty"
 import type { TerminalSnapshotWindow } from "../../../tui/panes/terminal/pty-types"
 import {
@@ -17,8 +16,7 @@ import {
   pointerCell,
 } from "../../../tui/panes/terminal/terminal-selection"
 import type { RowWrapFlags } from "../../../tui/panes/terminal/terminal-wrap"
-import { useOptionalNotifications } from "../../context/notifications"
-import { useT } from "../../i18n"
+import { useTerminalCopy } from "./use-terminal-copy"
 
 const AUTO_SCROLL_MS = 50
 const AUTO_SCROLL_MAX_LINES = 5
@@ -110,8 +108,7 @@ export function useTerminalSelection(opts: UseTerminalSelectionOpts): UseTermina
   const autoScrollRef = useRef<ReturnType<typeof setInterval> | null>(null)
   const tickRef = useRef<() => void>(() => {})
   const renderer = useRenderer()
-  const notifications = useOptionalNotifications()
-  const t = useT()
+  const copyText = useTerminalCopy()
 
   const selection = useMemo<SelectionRange | null>(() => {
     if (!selAnchor || !selHead) return null
@@ -243,9 +240,7 @@ export function useTerminalSelection(opts: UseTerminalSelectionOpts): UseTermina
       const wrapped = live ? live.wrapped : opts.wrapped
       const text = extractShadowedSelection(snapshot, shadowRef.current, selection, wrapped)
       if (text.trim().length === 0) return
-      void copyTextToSystemClipboard(text, (payload) => renderer?.copyToClipboardOSC52(payload)).then((copied) => {
-        if (!copied) notifications?.notify({ kind: "error", taskId: "", tabId: "", title: t("tasks.toast.copyFailed") })
-      })
+      copyText(text)
     },
     noteAppScroll: () => {
       if (anchorRef.current) appScrolledRef.current = true

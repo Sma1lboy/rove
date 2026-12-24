@@ -1,5 +1,5 @@
-import type { HistoryDeps } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
-import { readHistory } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import type { HistoryDeps } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import { readHistory } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { describe, expect, it } from "vitest"
 
 function record(role: "user" | "assistant", text: string, ts: string): string {

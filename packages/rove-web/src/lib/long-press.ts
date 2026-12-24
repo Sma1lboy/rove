@@ -3,9 +3,11 @@ import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 const HOLD_MS = 500
 const SLOP_PX = 10
 const NATIVE = `input, textarea, select, [contenteditable], ${TERMINAL}`
+const SELECTS_WORDS = "[data-quote-to]"
 const RELEASE = ["mousedown", "mouseup", "click", "contextmenu"] as const
 
 export function longPressOpensMenus(): void {
+  let onWords = false
   let press: { timer: number; x: number; y: number; native: boolean } | null = null
   const cancel = () => {
     if (press) window.clearTimeout(press.timer)
@@ -29,7 +31,10 @@ export function longPressOpensMenus(): void {
     "pointerdown",
     (e) => {
       cancel()
+      onWords = false
       if (e.pointerType !== "touch" || !(e.target instanceof Element) || e.target.closest(NATIVE)) return
+      onWords = e.target.closest(SELECTS_WORDS) !== null
+      if (onWords) return
       const target = e.target
       const state = {
         x: e.clientX,
@@ -66,6 +71,7 @@ export function longPressOpensMenus(): void {
   document.addEventListener(
     "contextmenu",
     (e) => {
+      if (onWords) e.stopPropagation()
       if (press && e.isTrusted) press.native = true
     },
     true,

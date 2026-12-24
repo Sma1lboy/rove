@@ -1,3 +1,9 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY, INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { useEffect, useState } from "react"
 import type { TasksPayload } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
@@ -5,16 +11,11 @@ import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { openConnectors } from "../shell/layout.ts"
 import { dialog } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { CopyButton } from "../ui/copy-button.tsx"
-import { DialogShell, errorText } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { FIELD, FIELD_LABEL } from "../ui/form.ts"
-import { Icon } from "../ui/icon.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { Select } from "../ui/select.tsx"
-import { SETTINGS_INPUT, SETTINGS_NOTE } from "../ui/settings.ts"
-import { ACTIONS } from "../ui/text.ts"
+import { CopyButton } from "../ui/controls/copy-button.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
+import { Select } from "../ui/controls/select.tsx"
+
 import { IconChoices, type IconPick, iconEdit } from "./channel-mark.tsx"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
@@ -158,7 +159,7 @@ export function BindDialog({ model, row, onDone }: { model: AppModel; row: Chann
         <p className="m-0 text-warning">
           {c("inboxBindRisk")} {c("inboxBindLater")}
         </p>
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           <Button tone="primary" disabled={busy || pick === (row.bot?.id ?? "")} onClick={() => void save()}>
@@ -235,10 +236,10 @@ function EditDialog({ model, row, onDone }: { model: AppModel; row: ChannelRow; 
       >
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{c("inboxName")}</span>
-          <input className={SETTINGS_INPUT} spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
+          <input className={INPUT} spellCheck={false} value={name} onChange={(e) => setName(e.target.value)} />
         </label>
         <IconChoices model={model} value={pick} onPick={setPick} />
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           <Button type="submit" tone="primary" disabled={busy || !name.trim() || pick.reading}>
@@ -305,7 +306,7 @@ export function ClaimDialog({ model, link, taskId }: { model: AppModel; link: st
           </>
         )}
         {view.state === "refused" && <p className="m-0">{view.why}</p>}
-        <ErrorLine className="m-0">{error}</ErrorLine>
+        <ErrorLine>{error}</ErrorLine>
         <div className={ACTIONS}>
           <Button onClick={close}>{t("dialog.cancel")}</Button>
           {view.state === "ready" && (

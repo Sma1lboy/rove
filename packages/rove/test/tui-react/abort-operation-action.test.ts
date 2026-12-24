@@ -2,7 +2,8 @@ import { execFileSync } from "node:child_process"
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { describe, expect, test } from "vitest"
+import { addRemoteRepo } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
+import { describe, expect, test, vi } from "vitest"
 import { abortOperationAction } from "../../src/tui-react/workspace/actions/abort-operation-action"
 import { pausedGitOperation } from "../../src/tui/ops/conflict-prompt"
 
@@ -80,4 +81,16 @@ describe("abortOperationAction", () => {
     expect(run.asked).toEqual([])
     expect(run.errors).toEqual(["files.toast.noPausedOperation"])
   })
+})
+
+test("a paused rebase at the path of an ssh session is not this session's", () => {
+  const { worktree } = pausedRebase()
+  vi.stubEnv("ROVE_HOME_DIR", mkdtempSync(join(tmpdir(), "rove-abort-home-")))
+  try {
+    expect(pausedGitOperation(worktree)).toBe("rebase")
+    addRemoteRepo({ host: "far.test", user: "dev", basePath: worktree, auth: { kind: "key" } })
+    expect(pausedGitOperation(worktree)).toBeNull()
+  } finally {
+    vi.unstubAllEnvs()
+  }
 })

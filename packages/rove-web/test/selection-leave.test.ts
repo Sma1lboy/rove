@@ -7,11 +7,15 @@ Object.defineProperty(globalThis, "localStorage", {
 })
 const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
-const { newSession } = await import("../src/ui.ts")
+const { narrowPane } = await import("../src/shell/layout.ts")
+const { newSession, page } = await import("../src/ui.ts")
 
+const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 afterEach(() => {
   mock.restore()
   newSession.set(null)
+  if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
+  else Reflect.deleteProperty(globalThis, "window")
 })
 
 async function opened(tasks: readonly Record<string, unknown>[], archived: readonly Record<string, unknown>[] = []) {
@@ -78,4 +82,19 @@ test("a composer already up stays as it was", async () => {
   newSession.set(shown)
   push([{ id: "b" }])
   expect(newSession.get()).toBe(shown)
+})
+
+test("on a phone, a session archived while it is open goes back to the list; a page on screen stays", async () => {
+  const { model, push } = await opened([{ id: "a" }, { id: "b" }, { id: "c" }])
+  model.select("a")
+  narrowPane.set("workspace")
+  push([{ id: "b" }, { id: "c" }])
+  expect(narrowPane.get()).toBe("sidebar")
+  newSession.set(null)
+  model.select("b")
+  narrowPane.set("workspace")
+  page.set("kanban")
+  push([{ id: "c" }])
+  expect(narrowPane.get()).toBe("workspace")
+  page.set(null)
 })

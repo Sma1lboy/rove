@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, test } from "bun:test"
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parseFlags } from "@sma1lboy/rove-api/cli/api/flags.ts"
+import { parseFlags } from "@sma1lboy/rove-api/cli/api/verbs/flags.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { MAX_ATTACHMENT_BYTES, matchesMagic } from "../src/ops/files/attachments.ts"
 import { type TerminalOpDeps, terminalOps } from "../src/ops/session/terminal.ts"
@@ -334,6 +334,21 @@ describe("attachment.put", () => {
     expect(await promptOn("pc", `see ${stored}\n\nimages[0]: ${stored}\nfiles[1]: /etc/hosts`)).toBe(
       `see pc:${stored}\n\nimages[0]: pc:${stored}\nfiles[1]: /etc/hosts`,
     )
+  })
+
+  test("a message sent again to a session on another machine names its attachments there", async () => {
+    taskOpDeps.attachmentsDir = () => "/home/.rove/attachments"
+    taskOpDeps.sendToMachine = async (alias, path) => `${alias}:${path}`
+    taskOpDeps.isHere = (path) => !path.endsWith("attach-there.png")
+    const { api, calls } = fakeApi({ send: { delivered: true } })
+    const args = {
+      taskId: TASK,
+      tabId: "tab-1",
+      prompt: "images[0]: /home/.rove/attachments/attach-1.png\nimages[1]: /home/.rove/attachments/attach-there.png",
+    }
+    await terminalOps(deps())["tab.send"]?.run(args, { api: { ...api, machineOf: () => "pc" } })
+    expect(JSON.stringify(calls)).toContain("images[0]: pc:/home/.rove/attachments/attach-1.png")
+    expect(JSON.stringify(calls)).toContain("images[1]: /home/.rove/attachments/attach-there.png")
   })
 
   test("any other file is stored under its own extension, and a name cannot steer the path", async () => {

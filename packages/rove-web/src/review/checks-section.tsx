@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Mark, type MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
@@ -5,12 +9,9 @@ import { everyVisible } from "../lib/every-visible.ts"
 import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW, CK_TOGGLE } from "../ui/checks.ts"
-import { Chevron } from "../ui/chevron.tsx"
-import { Mark, type MarkName } from "../ui/glyph.tsx"
-import { Pending, staleClass } from "../ui/stale.tsx"
-import { TONE, type Tone } from "../ui/tone.ts"
+import { Pending } from "../ui/controls/stale.tsx"
+import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW, CK_TOGGLE } from "../ui/review/checks.ts"
+import { TONE, type Tone } from "../ui/status/tone.ts"
 import { AutoFixLine } from "./auto-fix-line.tsx"
 import {
   type CheckRow,
@@ -201,7 +202,7 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
                 <span className={CK_NAME} title={check.name}>
                   {check.name}
                 </span>
-                {timing && <span className={CK_AGE}>{t(timing.key, timing.vars)}</span>}
+                {timing && <span className={CK_AGE}>{timing}</span>}
                 {check.state === "fail" && check.runId && (
                   <Button hit="tight" className="flex-none whitespace-nowrap" onClick={() => showLog(check)}>
                     {log ? t("files.checks.hideLog") : t("files.checks.log")}
@@ -226,7 +227,7 @@ export function ChecksSection({ model, task }: { model: AppModel; task: TaskRow 
   return (
     <div onKeyDown={(e) => e.stopPropagation()}>
       <Checks model={model} task={task} />
-      <AutoFixLine model={model} task={task} />
+      {!task.workspaceOn && <AutoFixLine model={model} task={task} />}
     </div>
   )
 }

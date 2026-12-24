@@ -14,14 +14,14 @@ import {
   shouldAlert,
   shouldPlaySound,
   shouldShowToast,
-} from "@sma1lboy/rove-core/lib/notify-state.ts"
+} from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { type ReactNode, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { writeThroughRenderer } from "../../tui/lib/screen-refresh"
 import { pulse as pulseSound } from "../../tui/lib/sound"
 import { useOptionalKV } from "./kv"
 
-export type { NotificationKind, Toast, ToastAction, NotifyInput } from "@sma1lboy/rove-core/lib/notify-state.ts"
+export type { NotificationKind, Toast, ToastAction, NotifyInput } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 
 export interface NotificationsContext {
   readonly toasts: readonly Toast[]

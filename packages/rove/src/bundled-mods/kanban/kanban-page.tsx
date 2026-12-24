@@ -1,9 +1,9 @@
 /** @jsxImportSource @opentui/react */
 import { type BoxRenderable, TextAttributes } from "@opentui/core"
 import type { RemoteOrchestrator, TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
+import type { TaskGroup } from "@sma1lboy/rove-core/lib/node/task-group.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { Issue, IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import type { IssueChatStart } from "../../tui-react/workspace/hooks/use-issue-chat"
 import { host, hostFn } from "./host"
@@ -145,20 +145,24 @@ export function KanbanPage(props: {
     const board = activeBoard
     if (!board) return
     setSelectedId(issue.id)
+    const draftKey = `story/${board.repoRoot}#${issue.id}`
     void IssueDetailDialog.show(dialog, {
       issue,
+      draftKey,
       engines,
       defaultVendor: quickForkDefaultVendor(engines),
       engineLabel: engineDisplayName,
       orchestrator: props.orchestrator,
     }).then(async (outcome) => {
       if (!outcome) return
+      const sent = host().drafts.sentDraft(draftKey)
       const patch: { title?: string; body?: string } = {}
       if (outcome.title !== issue.title) patch.title = outcome.title
       if (outcome.body !== issue.body) patch.body = outcome.body
       if (patch.title !== undefined || patch.body !== undefined) {
         await props.orchestrator
           ?.mutateIssue(board.repoRoot, { type: "update", id: issue.id, ...patch })
+          .then(sent)
           .catch((err: unknown) => {
             console.error("[rove kanban] issue update failed:", err)
             notifyError(t("kanban.updateFailed", { id: String(issue.id), error: errorMessage(err) }))
@@ -209,8 +213,10 @@ export function KanbanPage(props: {
       created: new Date().toISOString().slice(0, 10),
       body: "",
     }
+    const draftKey = `story/${board.repoRoot}#new`
     void IssueDetailDialog.show(dialog, {
       issue: blank,
+      draftKey,
       mode: "create",
       engines,
       defaultVendor: quickForkDefaultVendor(engines),
@@ -219,12 +225,14 @@ export function KanbanPage(props: {
       if (!outcome || outcome.kind !== "create") return
       const orch = props.orchestrator
       if (!orch) return
+      const sent = host().drafts.sentDraft(draftKey)
       try {
         const state = await orch.mutateIssue(board.repoRoot, {
           type: "create",
           title: outcome.title,
           body: outcome.body,
         })
+        sent()
         reload()
         if (!outcome.start) return
         const created =
@@ -299,7 +307,7 @@ export function KanbanPage(props: {
 
   function projectSelector(active: KanbanBoardEntry): ReactNode {
     return (
-      <box flexDirection="row" justifyContent="space-between" paddingTop={1}>
+      <box flexDirection="row" justifyContent="space-between" paddingTop={1} flexShrink={0}>
         <box flexDirection="row" onMouseUp={() => cycleProject(1)}>
           <text fg={theme.primary} attributes={TextAttributes.BOLD} wrapMode="none" flexShrink={0}>
             {sidebarProjectLabel(active.repoRoot, repoRoots)}
@@ -341,7 +349,7 @@ export function KanbanPage(props: {
       paddingLeft={1}
       paddingRight={1}
     >
-      <box flexDirection="row" justifyContent="space-between" gap={2}>
+      <box flexDirection="row" justifyContent="space-between" gap={2} flexShrink={0}>
         <text attributes={TextAttributes.BOLD} fg={theme.text} wrapMode="none" flexShrink={0}>
           {t("kanban.title")}
         </text>

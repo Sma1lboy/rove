@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
-import { recentStateChangesForDiagnostics } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
+import { recentStateChangesForDiagnostics } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"

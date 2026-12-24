@@ -1,3 +1,4 @@
+import { readFinalMessage } from "@sma1lboy/rove-api/cli/api/tabs/read-output-final.ts"
 import {
   DEFAULT_PAGE_MESSAGES,
   DEFAULT_TAIL_LINES,
@@ -11,9 +12,8 @@ import {
   boundedTail,
   clipStrings,
   readTaskOutput,
-} from "@sma1lboy/rove-api/cli/api/read-output.ts"
-import { readFinalMessage } from "@sma1lboy/rove-api/cli/api/tabs/read-output-final.ts"
-import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-api/cli/api/tabs/read-output.ts"
+import type { EngineHistoryReader } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { Message } from "@sma1lboy/rove-core/types/engine.ts"
 import { beforeEach, describe, expect, it } from "vitest"
 import { expectApiError } from "./api-handler-fixtures.ts"
@@ -424,6 +424,11 @@ describe("read-output terminal tail shaping", () => {
     expect(capped.tail.length).toBe(TERMINAL_TAIL_LINES)
     expect(capped.truncated).toBe(true)
     expect(capped.tail[0]).toBe("l50")
+  })
+
+  it("a typed line that wrapped comes back whole when the terminal's width is known", () => {
+    const typed = "$ run-the-long-comman \rd --flag\r\nok\r\n"
+    expect(boundedTail(typed, 5, 21).tail).toEqual(["$ run-the-long-command --flag", "ok"])
   })
 
   it("a screen ending in blank rows still yields its last text lines", () => {

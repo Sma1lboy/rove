@@ -11,15 +11,14 @@ import {
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import type { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import type { TaskPRStatus } from "@sma1lboy/rove-core/types/task.ts"
-import { SESSION_PR_CAP } from "@sma1lboy/rove-daemon/daemon/session-prs"
+import { SESSION_PR_CAP } from "@sma1lboy/rove-daemon/daemon/pr/session-prs.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 let home: string
 let store: TaskIndexStore
 let orch: Orchestrator
 let fakeWorktrees: {
-  dirtyPaths: ReturnType<typeof vi.fn>
-  ignoredWork: ReturnType<typeof vi.fn>
+  pendingWork: ReturnType<typeof vi.fn>
   remove: ReturnType<typeof vi.fn>
 }
 
@@ -28,8 +27,7 @@ beforeEach(async () => {
   store = new TaskIndexStore({ homeDir: home })
   await store.load()
   fakeWorktrees = {
-    dirtyPaths: vi.fn(async () => []),
-    ignoredWork: vi.fn(async () => []),
+    pendingWork: vi.fn(async () => ({ dirty: [], ignored: [] })),
     remove: vi.fn(async () => {}),
   }
   orch = new Orchestrator({ store, worktrees: fakeWorktrees as unknown as GitWorktreeManager })
@@ -291,7 +289,7 @@ describe("deleteTask — safety ladder", () => {
 
   it("throws DirtyWorktreeError for a dirty worktree without force, keeping everything", async () => {
     const t = await makeTask({ worktreePath: "/wt/dirty" })
-    fakeWorktrees.dirtyPaths.mockResolvedValue(["notes.md"])
+    fakeWorktrees.pendingWork.mockResolvedValue({ dirty: ["notes.md"], ignored: [] })
 
     await expect(orch.deleteTask(t.id)).rejects.toThrow(DirtyWorktreeError)
     expect(fakeWorktrees.remove).not.toHaveBeenCalled()
@@ -301,7 +299,7 @@ describe("deleteTask — safety ladder", () => {
   it("the dirty refusal names the changed files, collapsing past ten into a count", async () => {
     const t = await makeTask({ worktreePath: "/wt/dirty" })
     const paths = Array.from({ length: 12 }, (_, i) => `src/f${i}.ts`)
-    fakeWorktrees.dirtyPaths.mockResolvedValue(paths)
+    fakeWorktrees.pendingWork.mockResolvedValue({ dirty: paths, ignored: [] })
 
     const err = await orch.deleteTask(t.id).catch((e: unknown) => e)
     expect(dirtyRefusalReason(err)).toBe(
@@ -311,11 +309,11 @@ describe("deleteTask — safety ladder", () => {
 
   it("force bypasses the dirty check and removes worktree + entry", async () => {
     const t = await makeTask({ worktreePath: "/wt/dirty" })
-    fakeWorktrees.dirtyPaths.mockResolvedValue(["notes.md"])
+    fakeWorktrees.pendingWork.mockResolvedValue({ dirty: ["notes.md"], ignored: [] })
 
     await orch.deleteTask(t.id, { force: true })
 
-    expect(fakeWorktrees.dirtyPaths).not.toHaveBeenCalled()
+    expect(fakeWorktrees.pendingWork).not.toHaveBeenCalled()
     expect(fakeWorktrees.remove).toHaveBeenCalledWith(
       "/wt/dirty",
       expect.objectContaining({ force: true, deleteBranch: false }),
@@ -325,7 +323,7 @@ describe("deleteTask — safety ladder", () => {
 
   it("a dirty-probe failure is treated as clean (remove decides on the missing dir)", async () => {
     const t = await makeTask({ worktreePath: "/wt/gone" })
-    fakeWorktrees.dirtyPaths.mockRejectedValue(new Error("not a worktree"))
+    fakeWorktrees.pendingWork.mockRejectedValue(new Error("not a worktree"))
 
     await orch.deleteTask(t.id)
 
@@ -347,7 +345,7 @@ describe("deleteTask — safety ladder", () => {
   it("a lazily-created task (no worktree yet) skips git entirely", async () => {
     const t = await makeTask()
     await orch.deleteTask(t.id)
-    expect(fakeWorktrees.dirtyPaths).not.toHaveBeenCalled()
+    expect(fakeWorktrees.pendingWork).not.toHaveBeenCalled()
     expect(fakeWorktrees.remove).not.toHaveBeenCalled()
     expect(orch.getTask(t.id)).toBeUndefined()
   })

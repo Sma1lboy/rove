@@ -1,15 +1,22 @@
 import type { RecentTaskEvent } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { detailFragment } from "@sma1lboy/rove-client/lib/issue-events-core.ts"
-import { roveApiInvocation } from "@sma1lboy/rove-core/engine/interactive-command.ts"
-import { issueChatTaskTitle, issueProjectPrompt, issueWorktreePrompt } from "@sma1lboy/rove-core/state/issue-chat.ts"
+import { nextCronRuns } from "@sma1lboy/rove-core/automations/cron-core.ts"
+import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import {
+  issueChatTaskTitle,
+  issueProjectPrompt,
+  issueWorktreePrompt,
+} from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
 import { ALL_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
-import { AUTOMATION_EVENT_KINDS } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { AUTOMATION_EVENT_KINDS } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { computerName } from "../../computer-name.ts"
 import { BridgeError, optBool, optInt, optStr } from "../../transport/protocol.ts"
 import { absPath, bool, flag, oneOf, optOneOf, optText, tabId, taskId, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
+import { gateId } from "./gates.ts"
 import { effortLevel, engineId, model } from "./tasks-shared.ts"
 
 const ISSUE_STATUSES = ["open", "doing", "hold", "done"] as const
@@ -219,7 +226,8 @@ export const pagesOps: OpTable = {
           }))
         return { events: rows }
       } catch (err) {
-        if (err instanceof Error && /task not found/i.test(err.message)) return { events: [] }
+        if (api.machineOf?.(id) === undefined && err instanceof Error && /task not found/i.test(err.message))
+          return { events: [] }
         throw err
       }
     },
@@ -230,6 +238,16 @@ export const pagesOps: OpTable = {
     destructive: false,
     wraps: "rove api routine-list",
     run: (_args, { api }) => api.verb("routine-list", []),
+  },
+  "routine.preview": {
+    kind: "read",
+    destructive: false,
+    wraps: "the daemon's cron parser: the next runs of a schedule on this computer's clock, with its zone and name",
+    run: async (args) => ({
+      runs: nextCronRuns(cron(args, "schedule"), Date.now(), 3).map((at) => new Date(at).toISOString()),
+      timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+      computer: computerName(),
+    }),
   },
   "routine.create": {
     kind: "write",
@@ -343,12 +361,18 @@ export const pagesOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps: "daemon RPC attention.update",
-    run: (args, { api }) =>
-      api.rpc("attention.update", {
-        action: oneOf(args, "action", ["read", "later", "restore", "handle"]),
-        at: optInt(args, "at", 0, Number.MAX_SAFE_INTEGER),
-        ...(args.gateId ? { gateId: taskId(args, "gateId") } : { key: text(args, "key", 1024) }),
-      }),
+    run: (args, { api }) => {
+      const gate = args.gateId ? gateId(args) : undefined
+      return api.rpc(
+        "attention.update",
+        {
+          action: oneOf(args, "action", ["read", "later", "restore", "handle"]),
+          at: optInt(args, "at", 0, Number.MAX_SAFE_INTEGER),
+          ...(gate ? { gateId: gate.id } : { key: text(args, "key", 1024) }),
+        },
+        gate ? gate.machine : args.taskId ? api.machineOf?.(taskId(args)) : undefined,
+      )
+    },
   },
   "attention.dismissRoutine": {
     kind: "write",

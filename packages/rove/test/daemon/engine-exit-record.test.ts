@@ -1,14 +1,16 @@
+import { spawnSync } from "node:child_process"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity-observer"
+import { keepAlive } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity/activity-observer.ts"
 import {
   engineExitCodeFromTail,
   readPtyExitRecords,
   recordEngineExit,
   recordPtyExit,
   wrapperBannerCodeFromTail,
-} from "@sma1lboy/rove-daemon/daemon/pty-exit-store"
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 let dir: string
@@ -35,6 +37,29 @@ describe("engine exit code scrape", () => {
     expect(wrapperBannerCodeFromTail(["", "  ⚠ Engine exited (code 137). Check Settings → Engines and"])).toBe(137)
     expect(wrapperBannerCodeFromTail(["% printf '⚠ Engine exited (code 1). Check Settings'"])).toBeNull()
     expect(wrapperBannerCodeFromTail(["Engine exited (code 1)", "% "])).toBeNull()
+  })
+})
+
+describe("the launch wrapper's last line", () => {
+  const ran = (code: number) => {
+    const sh = spawnSync("/bin/sh", ["-c", keepAlive(`(exit ${code})`)], {
+      encoding: "utf8",
+      env: { ...process.env, SHELL: "/usr/bin/true" },
+    })
+    return sh.stdout.split("\n")
+  }
+
+  it.each([129, 130, 137, 143])("a stop by a signal (%i) says so, and is still read back", (code) => {
+    const tail = ran(code)
+    expect(tail.join("\n")).toContain("It was stopped from outside; it did not fail on its own.")
+    expect(tail.join("\n")).not.toContain("Check Settings")
+    expect(wrapperBannerCodeFromTail(tail)).toBe(code)
+    expect(engineExitCodeFromTail(tail)).toBe(code)
+  })
+
+  it("a failure still points at the launch command", () => {
+    expect(ran(1).join("\n")).toContain("(code 1). Check Settings → Engines and fix the launch command.")
+    expect(ran(0).join("\n")).toContain("Engine ended.")
   })
 })
 

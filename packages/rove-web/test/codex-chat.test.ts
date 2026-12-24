@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test"
-import { screenChatParser } from "@sma1lboy/rove-core/engine/screen-chat.ts"
+import { screenChatParser } from "@sma1lboy/rove-core/engine/screen/screen-chat.ts"
 import { EMPTY, addPage } from "../src/transcript/transcript-data.ts"
 
 const read = (...lines: string[]) => screenChatParser("codex")?.(lines.map((text) => [{ text }]))

@@ -1,7 +1,7 @@
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log"
-import { isStaleInstallError, isUnresponsiveDaemonError } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { logClient, logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import { isStaleInstallError, isUnresponsiveDaemonError } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type CellPixelSize,
   type ChannelName,
@@ -11,7 +11,7 @@ import {
   type SubscribeRole,
   isForeignDaemonHome,
   isProtocolCompatible,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type OrchestratorSignals, deserializeTask } from "./remote-orchestrator-payloads.ts"
 
 export interface PerformInitOptions {
@@ -36,6 +36,7 @@ export async function runReconnectLoop(deps: {
   readonly shouldLogAttempt: (attempt: number) => boolean
   readonly onFatal?: (err: unknown) => void
   readonly onUnresponsive?: (message: string | null) => void
+  readonly maxDelayMs?: number
 }): Promise<void> {
   let delayMs = deps.spawnDaemon ? Math.floor(Math.random() * 400) : 500
   let attempt = 0
@@ -57,7 +58,7 @@ export async function runReconnectLoop(deps: {
       }
       if (isUnresponsiveDaemonError(err)) deps.onUnresponsive?.((err as Error).message)
       if (deps.shouldLogAttempt(attempt)) logClientError("orch-reconnect", err)
-      delayMs = delayMs === 0 ? 500 : Math.min(delayMs * 2, 3000)
+      delayMs = Math.min(Math.max(500, delayMs * 2), deps.maxDelayMs ?? 3000)
     }
   }
 }
@@ -68,6 +69,12 @@ export function singleFlightReconnect(
   let current: Promise<void> | null = null
   return (spawnDaemon) => {
     if (current) return current
+    logClient(
+      "orch",
+      spawnDaemon
+        ? "daemon socket closed — starting silent spawning reconnect loop"
+        : "daemon socket closed — starting non-spawning reconnect loop",
+    )
     const task = runReconnectLoop({ ...deps, spawnDaemon })
     current = task
     const clear = (): void => {
@@ -95,6 +102,7 @@ export async function performInit(
   }>("hello", {
     protocolVersion: DAEMON_PROTOCOL_VERSION,
     minProtocolVersion: MIN_COMPATIBLE_PROTOCOL_VERSION,
+    tasks: false,
   })
   const daemonVersion = typeof hello.protocolVersion === "number" ? hello.protocolVersion : DAEMON_PROTOCOL_VERSION
   const daemonMin = typeof hello.minProtocolVersion === "number" ? hello.minProtocolVersion : daemonVersion
@@ -132,7 +140,9 @@ export async function performInit(
     role: opts.role,
     channels: opts.channels,
     cellPixelSize: opts.cellPixelSize,
-    ...(opts.subscribesTasks && signals.taskWire ? { taskDelta: true } : {}),
+    ...(opts.subscribesTasks && signals.taskWire
+      ? { taskDelta: true, taskPrompts: opts.expectForeignHome === true }
+      : {}),
   })
   if (hello.capabilities?.includes("worktree.changes")) {
     if (signals.worktreeChangesAcc() === null) signals.setWorktreeChangesSig(new Map())

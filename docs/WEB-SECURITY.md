@@ -14,6 +14,7 @@
 | `--device phone` | Mint a dedicated token and link for one device |
 | `--list-devices` / `--revoke-device phone` | List device tokens or revoke one |
 | `--rotate-token` | Revoke shared and device tokens (keeps password) |
+| `--frame-ancestors <origin>` | Let one site [embed Rove](WEB-EMBED.md) in an iframe (repeatable) |
 
 ## Sign-in modes
 
@@ -84,6 +85,8 @@ printf '\n[assets]\ndirectory = "public"\n' >> wrangler.toml
 npx wrangler login && npx wrangler deploy
 rove --web --preset relay --relay-server https://your-worker.your-account.workers.dev
 ```
+
+`--relay-shell` writes the page, its icons, the frames that widget cards and HTML previews run in, and a `_headers` file with their security headers. A host other than Cloudflare needs those headers set by hand. After a Rove update that changes the page, run `--relay-shell` and `wrangler deploy` again.
 
 Run `rove --web --rotate-relay` to mint a new pairing code and disconnect every relayed browser.
 

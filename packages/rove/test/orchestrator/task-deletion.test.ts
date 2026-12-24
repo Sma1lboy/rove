@@ -17,8 +17,7 @@ let home: string
 let store: TaskIndexStore
 let orch: Orchestrator
 let worktrees: {
-  dirtyPaths: ReturnType<typeof vi.fn>
-  ignoredWork: ReturnType<typeof vi.fn>
+  pendingWork: ReturnType<typeof vi.fn>
   remove: ReturnType<typeof vi.fn>
   deleteTaskCheckpoints: Mock
 }
@@ -28,8 +27,7 @@ beforeEach(async () => {
   store = new TaskIndexStore({ homeDir: home })
   await store.load()
   worktrees = {
-    dirtyPaths: vi.fn(async () => []),
-    ignoredWork: vi.fn(async () => []),
+    pendingWork: vi.fn(async () => ({ dirty: [], ignored: [] })),
     remove: vi.fn(async () => {}),
     deleteTaskCheckpoints: vi.fn(async () => 0),
   }
@@ -186,7 +184,7 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
   it.each([false, true])("deleting a dirty dir task never touches its directory (force=%s)", async (force) => {
     const task = await orch.createTask({ repo: "/repo", title: "dir", vendor: "claude" })
     await store.update(task.id, { worktreePath: "/home/me/project", kind: "dir" })
-    worktrees.dirtyPaths.mockResolvedValueOnce(["notes.md"])
+    worktrees.pendingWork.mockResolvedValueOnce({ dirty: ["notes.md"], ignored: [] })
 
     await expect(orch.prepareTaskDeletion(task.id, { force })).resolves.toBe(true)
     await orch.beginTaskDeletion(task.id)
@@ -198,7 +196,7 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
 
   it("force does not escalate into branch deletion", async () => {
     const task = await makeTask("/wt/forced")
-    worktrees.dirtyPaths.mockResolvedValue(["notes.md"])
+    worktrees.pendingWork.mockResolvedValue({ dirty: ["notes.md"], ignored: [] })
 
     await orch.prepareTaskDeletion(task.id, { force: true })
     await orch.beginTaskDeletion(task.id)
@@ -231,19 +229,19 @@ describe("durable background task deletion", { timeout: DURABLE_WRITE_TIMEOUT_MS
 
   it("runs the dirty-worktree guard before accepting and force bypasses it", async () => {
     const task = await makeTask("/wt/dirty")
-    worktrees.dirtyPaths.mockResolvedValue(["notes.md"])
+    worktrees.pendingWork.mockResolvedValue({ dirty: ["notes.md"], ignored: [] })
 
     await expect(orch.prepareTaskDeletion(task.id)).rejects.toThrow(DirtyWorktreeError)
     expect(orch.getTask(task.id)?.deletion).toBeUndefined()
     expect(worktrees.remove).not.toHaveBeenCalled()
     await expect(orch.prepareTaskDeletion(task.id, { force: true })).resolves.toBe(true)
-    expect(worktrees.dirtyPaths).toHaveBeenCalledTimes(1)
+    expect(worktrees.pendingWork).toHaveBeenCalledTimes(1)
     expect(orch.getTask(task.id)?.deletion?.force).toBe(true)
   })
 
   it("orphaned worktree (dirty probe fails) still queues and completes cleanup", async () => {
     const task = await makeTask("/wt/gone")
-    worktrees.dirtyPaths.mockRejectedValue(new Error("ENOENT: no such file or directory"))
+    worktrees.pendingWork.mockRejectedValue(new Error("ENOENT: no such file or directory"))
 
     await expect(orch.prepareTaskDeletion(task.id)).resolves.toBe(true)
     await orch.beginTaskDeletion(task.id)
@@ -269,14 +267,14 @@ describe("dir tasks on the daemon's prepare→begin→finish path", { timeout: D
     const dir = await mkdtemp(join(tmpdir(), "rove-user-dir-"))
     try {
       const task = await orch.openDirectoryTask({ dir })
-      worktrees.dirtyPaths.mockResolvedValue(["notes.md"])
+      worktrees.pendingWork.mockResolvedValue({ dirty: ["notes.md"], ignored: [] })
 
       await expect(orch.prepareTaskDeletion(task.id)).resolves.toBe(true)
       await expect(orch.beginTaskDeletion(task.id)).resolves.toBe(true)
       await orch.finishTaskDeletion(task.id)
 
       expect(worktrees.remove).not.toHaveBeenCalled()
-      expect(worktrees.dirtyPaths).not.toHaveBeenCalled()
+      expect(worktrees.pendingWork).not.toHaveBeenCalled()
       expect(orch.getTask(task.id)).toBeUndefined()
     } finally {
       await rm(dir, { recursive: true, force: true })

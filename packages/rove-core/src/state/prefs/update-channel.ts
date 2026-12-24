@@ -1,0 +1,28 @@
+import { RELEASE_CHANNELS, type ReleaseChannel } from "../../release-channels.ts"
+import { channelOf } from "../../version.ts"
+import { type StateSnapshot, loadStateFile, patchStateFile } from "../store.ts"
+
+export const UPDATE_CHANNEL_KEY = "update.channel"
+export const UPDATE_DELAY_KEY = "update.delayHours"
+export const UPDATE_NOTIFY_KEY = "update.notify"
+
+export function normalizeReleaseChannel(value: unknown): ReleaseChannel | null {
+  return RELEASE_CHANNELS.includes(value as ReleaseChannel) ? (value as ReleaseChannel) : null
+}
+
+export function preferredReleaseChannel(state: StateSnapshot = loadStateFile()): ReleaseChannel {
+  return normalizeReleaseChannel(state[UPDATE_CHANNEL_KEY]) ?? channelOf()
+}
+
+export function updateNotifyEnabled(raw: unknown): boolean {
+  return raw !== false
+}
+
+export function rememberReleaseChannel(channel: ReleaseChannel): void {
+  patchStateFile({ [UPDATE_CHANNEL_KEY]: channel })
+}
+
+export function updateDelayHours(state: StateSnapshot = loadStateFile()): number {
+  const value = state[UPDATE_DELAY_KEY]
+  return typeof value === "number" && Number.isFinite(value) && value > 0 ? value : 0
+}

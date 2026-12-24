@@ -22,7 +22,7 @@ const fake = vi.hoisted(() => ({
   daemonClient: null as null | { request: ReturnType<typeof vi.fn>; close: ReturnType<typeof vi.fn> },
 }))
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({
   addSavedRepo: fake.addSavedRepo,
   isGitRepo: vi.fn(() => fake.isGitRepo),
   getSavedRepos: vi.fn(() => fake.savedRepos),
@@ -60,7 +60,7 @@ vi.mock("@sma1lboy/rove-core/exec/keychain.ts", () => ({
   deleteKeychainPassword: fake.deleteKeychainPassword,
   isKeychainSupported: vi.fn(() => fake.keychainSupported),
 }))
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({
   connectIfRunning: vi.fn(async () => fake.daemonClient),
 }))
 

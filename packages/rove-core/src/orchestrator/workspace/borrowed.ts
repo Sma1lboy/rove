@@ -1,4 +1,4 @@
-import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace"
+import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace.ts"
 import { repoWorkingDir } from "../core-helpers.ts"
 import type { MaterializeSpec, WorkspaceBackend, WorkspaceHandle } from "./types.ts"
 

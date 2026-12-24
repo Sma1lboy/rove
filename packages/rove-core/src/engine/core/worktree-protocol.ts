@@ -1,5 +1,5 @@
-import { autoStatusEnabled } from "@sma1lboy/rove-core/state/auto-status.ts"
-import { dispatcherEnabled } from "@sma1lboy/rove-core/state/dispatcher.ts"
+import { autoStatusEnabled } from "@sma1lboy/rove-core/state/prefs/auto-status.ts"
+import { dispatcherEnabled } from "@sma1lboy/rove-core/state/prefs/dispatcher.ts"
 import { argvHasFlag, roveApiInvocation } from "../session/interactive-command.ts"
 import { sessionProtocol } from "./engine-presets.ts"
 

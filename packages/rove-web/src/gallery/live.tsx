@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useState } from "react"
+import type { TaskRow } from "rove-bridge/protocol"
 import type { TabRow } from "rove-bridge/protocol"
 import { BotPanel } from "../bots/bot-panel.tsx"
 import { BotsView } from "../bots/bots-view.tsx"
@@ -10,8 +11,8 @@ import { AppModel } from "../model.ts"
 import { ModsManager } from "../mods/mods-manager.tsx"
 import { ModsView } from "../mods/mods-view.tsx"
 import { NewSessionView } from "../new-session/new-session-page.tsx"
-import { ArchivedPane } from "../rail/archived-pane.tsx"
 import { RailView } from "../rail/rail-view.tsx"
+import { RestingPane } from "../rail/resting-pane.tsx"
 import { AutoFixLine } from "../review/auto-fix-line.tsx"
 import { ChecksSection } from "../review/checks-section.tsx"
 import { PrChip } from "../review/pr-chip.tsx"
@@ -41,16 +42,16 @@ import { KeysSection } from "../settings/settings-keys.tsx"
 import { McpConnector } from "../settings/settings-mcp-connector.tsx"
 import { NotificationsSection } from "../settings/settings-notifications.tsx"
 import { PhoneConnector } from "../settings/settings-phone-connector.tsx"
-import { RoutingSection } from "../settings/settings-routing.tsx"
 import { CrashBoundary } from "../shell/crash-screen.tsx"
 import { WelcomePane } from "../shell/welcome-view.tsx"
 import { StackStrip } from "../split/stack-strip.tsx"
 import { createStore, useStore } from "../store.ts"
+import { EngineFailure } from "../terminal/failure/engine-failure.tsx"
 import { TabStrip } from "../terminal/tab-strip.tsx"
-import { ContextView } from "../transcript/context-view.tsx"
+import { ContextView } from "../transcript/context/context-view.tsx"
 import { actionDrafts } from "../ui.ts"
-import { Select } from "../ui/select.tsx"
-import { SETTINGS_BODY } from "../ui/settings.ts"
+import { Select } from "../ui/controls/select.tsx"
+import { SETTINGS_BODY } from "../ui/pages/settings.ts"
 import { UsageView } from "../usage/usage-page.tsx"
 import { UsageChips } from "../usage/usage-view.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
@@ -69,7 +70,6 @@ const SECTIONS: Record<string, () => ReactNode> = {
   Widgets: () => <WidgetsSection client={client} />,
   Keys: () => <KeysSection model={model} />,
   Engines: () => <EnginesSection model={model} />,
-  "Auto routing": () => <RoutingSection client={client} />,
   Voice: () => <VoiceSection client={client} />,
   About: () => <AboutSection client={client} />,
   Feedback: () => <FeedbackSection model={model} />,
@@ -104,10 +104,33 @@ const PAGES: Record<string, () => ReactNode> = {
   Worktrees: () => <WorktreesView model={model} />,
 }
 
+const FAILURES = [
+  { cause: "notInstalled", engine: "Codex", fix: "npm install -g @openai/codex" },
+  { cause: "signIn", engine: "Claude", fix: "claude auth login" },
+  { cause: "outdated", engine: "Claude", fix: "claude update" },
+  { cause: "usageLimit", engine: "Codex", output: "You've hit your usage limit. Try again at 9:00 PM." },
+  { cause: "badCommand", engine: "Claude", output: "zsh:1: command not found: cluade" },
+  { cause: "stopped", engine: "Claude" },
+  { cause: "unknown", engine: "Claude", output: "panic: could not open the config file" },
+] as const
+
 const PANELS: Record<string, () => ReactNode> = {
   "Bot panel": () => <On id="B-ALFRED" show={(task) => <BotPanel model={model} task={task} />} />,
   Files: () => <On id="T-WORK" show={(task) => <FilesView model={model} task={task} />} />,
   Checks: () => <On id="T-LAND" show={(task) => <ChecksSection model={model} task={task} />} />,
+  "Engine did not start": () => (
+    <div className="flex flex-col gap-4 p-4">
+      {FAILURES.map((failure) => (
+        <EngineFailure
+          key={failure.cause}
+          model={model}
+          failure={failure}
+          at={{ taskId: "T-NIGHTLY", tabId: "tab-1" }}
+          onRetry={() => {}}
+        />
+      ))}
+    </div>
+  ),
   "Background tasks": () => <On id="T-WORK" show={(task) => <BackgroundSection model={model} task={task} />} />,
   Context: () => <On id="B-ALFRED" show={(task) => <ContextView model={model} task={task} active />} />,
 }
@@ -224,7 +247,17 @@ const STRIPS: Record<string, () => ReactNode> = {
   "PR strip": () => <On id="T-LAND" show={(task) => <PrStrip model={model} task={task} />} />,
   "PR chip": () => <Tasks show={(tasks) => <PrChip tasks={tasks} />} />,
   "Auto-fix line": () => <On id="T-LAND" show={(task) => <AutoFixLine model={model} task={task} />} />,
-  "Archived pane": () => <On id="T-IDLE" show={(task) => <ArchivedPane model={model} task={task} />} />,
+  "Archived pane": () => (
+    <On id="T-IDLE" show={(task) => <RestingPane model={model} task={{ ...(task as TaskRow), archived: true }} />} />
+  ),
+  "Worktree removed pane": () => (
+    <On
+      id="T-IDLE"
+      show={(task) => (
+        <RestingPane model={model} task={{ ...(task as TaskRow), noWorktree: true, worktreeRemoved: true }} />
+      )}
+    />
+  ),
   "Usage chips": () => <UsageChips model={model} />,
 }
 

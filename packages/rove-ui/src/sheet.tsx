@@ -1,11 +1,10 @@
 import { bindLayer } from "@ui-sdk/core"
-import { type ComponentProps, type ReactNode, useEffect, useRef, useState } from "react"
+import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { haptic } from "./haptic"
 import { Icon } from "./icon"
+import { reducedMotion, rowsIn, turnRound } from "./motion"
 import { usePullDown } from "./pull-down"
-
-const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 const SCRIM = "fixed inset-x-0 top-(--vvt,0px) z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
 const PANEL =
@@ -32,6 +31,7 @@ export function Sheet(props: {
   title?: string
   header?: (close: () => void) => ReactNode
   restoreFocus?: { readonly current: boolean }
+  keepFocus?: boolean
   onClose: () => void
   children: (close: () => void) => ReactNode
 }) {
@@ -43,11 +43,21 @@ export function Sheet(props: {
   onClose.current = props.onClose
   const restoreFocus = useRef(props.restoreFocus)
   restoreFocus.current = props.restoreFocus
-  const close = () => (reducedMotion() ? onClose.current() : setLeaving(true))
+  const keepFocus = useRef(props.keepFocus)
+  const close = () => {
+    if (reducedMotion()) return onClose.current()
+    turnRound(panel.current)
+    turnRound(scrim.current)
+    setLeaving(true)
+  }
+  const latestClose = useRef(close)
+  latestClose.current = close
   useEffect(() => {
     const before = document.activeElement
-    if (!panel.current?.contains(before)) panel.current?.focus()
+    if (!keepFocus.current && !panel.current?.contains(before)) panel.current?.focus()
     return () => {
+      const now = document.activeElement
+      if (now && now !== document.body && !panel.current?.contains(now)) return
       if (restoreFocus.current?.current !== false && before instanceof HTMLElement && before.isConnected) before.focus()
     }
   }, [])
@@ -59,8 +69,7 @@ export function Sheet(props: {
       contains: (node) => !scrim.current?.contains(node),
       onDismiss: (reason, e) => {
         if (reason === "escape-key") e.stopImmediatePropagation()
-        if (reducedMotion()) onClose.current()
-        else setLeaving(true)
+        latestClose.current()
       },
     })
   }, [leaving])
@@ -68,6 +77,7 @@ export function Sheet(props: {
     <div
       ref={scrim}
       className={`${SCRIM} ${leaving ? "pointer-events-none animate-fade-out" : "motion-safe:animate-fade-in"}`}
+      onMouseDown={(e) => props.keepFocus && e.preventDefault()}
       onKeyDown={(e) => {
         if (e.key !== "Escape" || e.nativeEvent.isComposing || e.keyCode === 229) return
         e.stopPropagation()
@@ -80,8 +90,9 @@ export function Sheet(props: {
         tabIndex={-1}
         open
         aria-modal="true"
+        data-yields-focus={leaving || props.keepFocus ? "" : undefined}
         aria-label={props.label}
-        className={`${PANEL} ${pull.pulling ? pull.className : leaving ? "animate-sheet-out" : "motion-safe:animate-sheet-in"}`}
+        className={`${PANEL} ${pull.pulling ? pull.className : leaving ? "animate-sheet-out" : pull.moved ? "" : "motion-safe:animate-sheet-in"}`}
         style={pull.style}
         onAnimationEnd={(e) => leaving && e.target === e.currentTarget && props.onClose()}
         {...pull.bind}
@@ -116,11 +127,13 @@ export function PickSheet<T extends string | number>(props: {
   onClose: () => void
 }) {
   const current = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
   useEffect(() => current.current?.focus(), [])
+  useLayoutEffect(() => rowsIn(list.current), [])
   return (
     <Sheet label={props.title} title={props.title} onClose={props.onClose}>
       {(close) => (
-        <div className={SHEET_LIST}>
+        <div ref={list} className={SHEET_LIST}>
           {props.picks.map((pick) => {
             const on = pick.value === props.value
             return (

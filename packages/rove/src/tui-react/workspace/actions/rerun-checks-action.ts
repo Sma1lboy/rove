@@ -1,4 +1,5 @@
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { firstLine } from "../../../tui/lib/first-line"
 
 export interface RerunChecksDeps {
@@ -30,6 +31,6 @@ export async function rerunChecksAction(deps: RerunChecksDeps, taskId: string): 
       deps.notifyInfo(t("tasks.rerun.none"))
     }
   } catch (err) {
-    deps.notifyError(t("tasks.rerun.refused", { detail: err instanceof Error ? err.message : String(err) }))
+    deps.notifyError(failedText(err, errorWithHint(err), (detail) => t("tasks.rerun.refused", { detail })))
   }
 }

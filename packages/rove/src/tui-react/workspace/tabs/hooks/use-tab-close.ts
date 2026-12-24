@@ -1,4 +1,5 @@
 import { tabExitAction } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
+import { isReopening } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import {
   type TabsState,
   type TerminalTab,
@@ -12,6 +13,8 @@ import { getDefaultPtyRegistry } from "../../../../tui/panes/terminal/registry"
 import { noteClosedPtyKey } from "../../../../tui/workspace/closed-tab-suppress"
 import { releaseSplitLeaves } from "../TerminalSplit"
 import { releaseClosedTabPtys } from "../terminal-tabs-close"
+
+const REOPEN_POLL_MS = 200
 
 export interface TabCloseDeps {
   readonly stateRef: { readonly current: TabsState }
@@ -83,7 +86,21 @@ export function useTabClose(deps: TabCloseDeps): TabClose {
 
   function handleActiveExit(info?: { deadOnAttach?: boolean }): void {
     const active = deps.active
-    if (!deps.stateRef.current.tabs.some((tab) => tab.id === active.id)) return
+    const row = () => deps.stateRef.current.tabs.find((tab) => tab.id === active.id)
+    const reopening = () => {
+      const tab = row()
+      return tab !== undefined && isReopening(tab)
+    }
+    if (!row()) return
+    if (reopening()) {
+      getDefaultPtyRegistry().release(tabPtyKeyFor(taskId(), active))
+      const waiting = setInterval(() => {
+        if (reopening()) return
+        clearInterval(waiting)
+        if (row()) deps.bumpResetToken()
+      }, REOPEN_POLL_MS)
+      return
+    }
     const action = tabExitAction(active, info?.deadOnAttach === true, deps.resumeTriedRef.current.has(active.id))
     if (action === "resume") {
       deps.resumeTriedRef.current.add(active.id)

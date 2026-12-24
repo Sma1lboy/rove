@@ -1,20 +1,21 @@
 import { afterAll, afterEach, describe, expect, test } from "bun:test"
 import type { ReactElement } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { htmlDocument } from "../src/artifacts/artifact.ts"
+import { HTML_POLICY, htmlDocument } from "../src/artifacts/artifact.ts"
 import { BridgeRequestError } from "../src/bridge.ts"
 import { deliverToSession, sessionTarget } from "../src/browser/browser-deliver.ts"
 import { browserUrl } from "../src/browser/browser-tabs.ts"
 import type { AppModel } from "../src/model.ts"
 import { prefillEngine } from "../src/new-session/engine-prefill.ts"
 import { columnMinPx, columnTracks, columnWeights, newPanel, showDiff, showFile } from "../src/panels/panel-model.ts"
-import { archiveFlow, deleteTaskDialog } from "../src/sessions/task-flows.tsx"
+import { archiveFlow } from "../src/sessions/archive/archive-flow.tsx"
+import { deleteTaskDialog } from "../src/sessions/task-flows.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { type TermControl, registerTerm } from "../src/terminal/term-control.ts"
 import { setChatMode } from "../src/transcript/chat-mode.ts"
 import { activeStream, dialog, toasts } from "../src/ui.ts"
-import { SIDE_BODY } from "../src/ui/panel.ts"
-import { HEAD_FLOAT, appClass } from "../src/ui/shell.ts"
+import { SIDE_BODY } from "../src/ui/shell/panel.ts"
+import { HEAD_FLOAT, appClass } from "../src/ui/shell/shell.ts"
 
 const savedGlobals = (["localStorage", "window", "document", "HTMLElement"] as const).map(
   (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
@@ -56,7 +57,7 @@ Object.defineProperty(globalThis, "window", {
 })
 
 const { clearArtifactScroll, readArtifactScroll, writeArtifactScroll } = await import(
-  "../src/artifacts/artifact-view.tsx"
+  "../src/artifacts/artifact-scroll.ts"
 )
 const { clearFilesMemory, readFilesMemory, writeFilesMemory } = await import("../src/sessions/files-view.tsx")
 const { clearPreviewScroll, readPreviewScroll, writePreviewScroll } = await import("../src/sessions/preview-view.tsx")
@@ -64,9 +65,6 @@ const { clearPreviewScroll, readPreviewScroll, writePreviewScroll } = await impo
 const {
   applyPanelPush,
   closePanelColumn,
-  dismissBrowser,
-  isPanelDismissed,
-  isPanelUnread,
   launchPanel,
   openDiff,
   panelShown,
@@ -74,6 +72,7 @@ const {
   parkedDiffOf,
   useTaskPanel,
 } = await import("../src/panels/panel-state.ts")
+const { dismissBrowser, isPanelDismissed, isPanelUnread } = await import("../src/panels/panel-marks.ts")
 const { panelOpen } = await import("../src/panels/panel-layout.ts")
 const { columnOf } = await import("../src/panels/panel-model.ts")
 
@@ -108,7 +107,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
     } as unknown as AppModel
 
     const ok = await deliverToSession(model, "T-chat", { text: "@src/a.ts (line 12) ", inline: true })
-    expect(ok).toBe(true)
+    expect(ok).toBe("sent")
     expect(getDraft(draftKey("T-chat", "eng-1"))).toBe("Check @src/a.ts (line 12) ")
   })
 
@@ -126,8 +125,13 @@ describe("deliverToSession & prefillEngine handoffs", () => {
       tabs: { get: () => ({ "T-chat": [{ id: "eng-1", kind: "engine" }] }) },
       tasks: { get: () => ({ tasks: [] }) },
     } as unknown as AppModel
-    expect(await deliverToSession(chatModel, "T-chat", { text: "ship it", submit: true })).toBe(true)
-    expect(sent).toEqual([{ op: "tab.send", params: { taskId: "T-chat", tabId: "eng-1", text: "ship it" } }])
+    expect(await deliverToSession(chatModel, "T-chat", { text: "ship it", submit: true })).toBe("sent")
+    expect(sent).toEqual([
+      {
+        op: "tab.send",
+        params: { taskId: "T-chat", tabId: "eng-1", prompt: "ship it", once: expect.any(String), aside: true },
+      },
+    ])
 
     const pasted: string[] = []
     const inputs: string[] = []
@@ -135,7 +139,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
       stream: "T-term::eng-1",
       focus: () => {},
       input: (data) => inputs.push(data),
-      paste: (text) => pasted.push(text),
+      paste: () => {},
       scrollPages: () => {},
       hasSelection: () => false,
       copySelection: () => false,
@@ -146,11 +150,18 @@ describe("deliverToSession & prefillEngine handoffs", () => {
     const off = registerTerm(control)
     try {
       const termModel = {
+        client: {
+          request: async (_op: string, args: { text: string }) => {
+            pasted.push(args.text)
+            return { pasted: true }
+          },
+        },
+        remote: { get: () => [] },
         selection: { get: () => ({ taskId: "T-term", tabId: "eng-1" }) },
         tabs: { get: () => ({ "T-term": [{ id: "eng-1", kind: "engine" }] }) },
         tasks: { get: () => ({ tasks: [] }) },
       } as unknown as AppModel
-      expect(await deliverToSession(termModel, "T-term", { text: "fix ci", submit: true })).toBe(true)
+      expect(await deliverToSession(termModel, "T-term", { text: "fix ci", submit: true })).toBe("sent")
       expect(pasted).toEqual(["fix ci"])
       expect(inputs).toEqual(["\r"])
     } finally {
@@ -165,7 +176,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
       stream: "T-ghost-pr::eng-1",
       focus: () => {},
       input: () => {},
-      paste: (text) => pasted.push(text),
+      paste: () => {},
       scrollPages: () => {},
       hasSelection: () => false,
       copySelection: () => false,
@@ -177,11 +188,16 @@ describe("deliverToSession & prefillEngine handoffs", () => {
     try {
       const ghostModel = {
         client: {
-          request: async (op: string) => {
+          request: async (op: string, args: { text: string }) => {
             if (op === "term.input") rawTermInputCalls++
+            if (op === "term.paste") {
+              pasted.push(args.text)
+              return { pasted: true }
+            }
             throw new Error("NOT_ATTACHED")
           },
         },
+        remote: { get: () => [] },
         engineTarget: () => ({ taskId: "T-ghost-pr", tabId: "eng-1" }),
         selection: { get: () => ({ taskId: "T-ghost-pr", tabId: "eng-1" }) },
         select: () => {},
@@ -309,7 +325,7 @@ describe("side-panel CLS snap & 3-column min-widths", () => {
 
 describe("HTML artifact dark-mode document wrapper", () => {
   test("injects zero-specificity color-scheme style without any script tag", () => {
-    const doc = htmlDocument("<!doctype html><html><body><h1>Hi</h1></body></html>", "dark")
+    const doc = htmlDocument("<!doctype html><html><body><h1>Hi</h1></body></html>", "dark", HTML_POLICY)
     expect(doc.startsWith('<!doctype html><meta http-equiv="Content-Security-Policy"')).toBe(true)
     expect(doc).toContain(":where(html,body){color-scheme:dark;background:canvas;color:canvastext}")
     expect(doc).not.toContain("<script")
@@ -355,6 +371,7 @@ describe("async ConfirmDialog safety", () => {
   test("archiveFlow ConfirmDialog awaits task.archive instead of closing early", async () => {
     let resolveArchive!: () => void
     const model = {
+      remote: { get: () => [] },
       tasks: {
         get: () => ({
           tasks: [{ id: "child-1", parentTaskId: "T-arch" } as TaskRow],

@@ -1,13 +1,18 @@
 import { join, resolve } from "node:path"
-import { type EngineSessionRef, activityHookAdapters } from "@sma1lboy/rove-core/engine/hook-adapter.ts"
-import type { EngineActivityDetail } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { flagValue } from "@sma1lboy/rove-core/lib/argv.ts"
-import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
-import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
-import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { stateDirIsDefault } from "@sma1lboy/rove-core/engine/core/vendor-home.ts"
+import { activityHookAdapters } from "@sma1lboy/rove-core/engine/hooks/hook-adapter.ts"
+import { isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { hookEnv, hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
+import { installedHookState } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
+import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { getPersistedString, setPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { type HookRecord, writeHookRecord } from "@sma1lboy/rove-daemon/daemon/activity/hook-spool.ts"
+import type { DocNotice } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
+import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 
 const STDIN_READ_TIMEOUT_MS = 500
 
@@ -74,30 +79,19 @@ function isCompleteJson(text: string): boolean {
   }
 }
 
-async function readStdinPayload(): Promise<Record<string, unknown>> {
-  try {
-    const text = await readTextWithTimeout(() => readStdinText(isCompleteJson))
-    if (!text.trim()) return {}
-    const parsed = JSON.parse(text) as unknown
-    return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? (parsed as Record<string, unknown>) : {}
-  } catch {
-    return {}
-  }
-}
+export const HOOK_USAGE = [
+  "Usage: rove hook <cleanup|setup>",
+  "",
+  "User-facing hook maintenance (activity verbs are invoked internally by engines):",
+  "  cleanup   Remove settings-managed activity hooks after an engine mod takes over",
+  "  setup     Deprecated no-op that cleans up legacy WorktreeCreate sync hooks",
+  "",
+].join("\n")
 
 export async function runHookSubcommand(argv: readonly string[]): Promise<void> {
   const [verb, ...rest] = argv
   if (verb === "--help" || verb === "-h" || verb === "help") {
-    process.stdout.write(
-      [
-        "Usage: rove hook <cleanup|setup>",
-        "",
-        "User-facing hook maintenance (activity verbs are invoked internally by engines):",
-        "  cleanup   Remove settings-managed activity hooks after an engine mod takes over",
-        "  setup     Deprecated no-op that cleans up legacy WorktreeCreate sync hooks",
-        "",
-      ].join("\n"),
-    )
+    process.stdout.write(HOOK_USAGE)
     return
   }
   if (verb === "setup") {
@@ -109,54 +103,20 @@ export async function runHookSubcommand(argv: readonly string[]): Promise<void> 
     return
   }
   try {
-    if (!verb || !isEngineActivityKind(verb) || readRoveEnv("HEADLESS") === "1") return
-
-    const payload = await readStdinPayload()
-    const payloadFlag = flagValue(rest, "--payload")
-    if (payloadFlag) {
-      try {
-        const extra: unknown = JSON.parse(payloadFlag)
-        if (extra && typeof extra === "object" && !Array.isArray(extra)) {
-          Object.assign(payload, extra as Record<string, unknown>)
-        }
-      } catch {}
-    }
-    const taskId = flagValue(rest, "--task-id")
-    const envTaskId = process.env.ROVE_TASK_ID
-    const envTabId = process.env.ROVE_TAB_ID
-    const engine = flagValue(rest, "--engine")
-    const adapters = activityHookAdapters().filter((a) => !engine || a.vendor === engine)
-    if (!taskId && adapters.some((a) => a.isUnattendedSession?.(process.env) === true)) return
-    let cwd = typeof payload.cwd === "string" && payload.cwd ? payload.cwd : undefined
-    for (const adapter of adapters) {
-      if (cwd) break
-      cwd = adapter.cwdFromPayload?.(payload)
-    }
-    cwd ||= process.cwd()
-    let detail: EngineActivityDetail | undefined
-    for (const adapter of adapters) {
-      detail = adapter.activityDetailFromPayload(verb, payload)
-      if (detail) break
-    }
-    let session: EngineSessionRef | undefined
-    for (const adapter of adapters) {
-      session = adapter.sessionFromPayload(payload)
-      if (session) break
-    }
-
+    if (!verb || !isEngineActivityKind(verb)) return
+    const at = Date.now() - process.uptime() * 1000
+    const stdin = await readTextWithTimeout(() => readStdinText(isCompleteJson)).catch(() => "")
+    const record = { args: argv, cwd: process.cwd(), env: hookEnv(process.env), stdin }
+    const report = hookReport(record)
+    if (!report) return
     const client = await connectIfRunning()
-    if (!client) return
+    if (!client) {
+      if (report.taskId) await writeHookRecord(record, at)
+      return
+    }
     try {
-      const effectiveTaskId = taskId ?? envTaskId
-      await client.request("engine.reportEvent", {
-        ...(effectiveTaskId ? { taskId: effectiveTaskId } : { cwd }),
-        kind: verb,
-        ...(engine ? { engine } : {}),
-        ...(envTabId ? { tabId: envTabId } : {}),
-        ...(detail ? { detail } : {}),
-        ...(session ? { sessionId: session.sessionId } : {}),
-        ...(session?.transcriptPath ? { transcriptPath: session.transcriptPath } : {}),
-      })
+      await client.request("engine.reportEvent", report)
+      if (verb === "turn-start") await tellDocChanges(client, record)
     } finally {
       client.close()
     }
@@ -165,6 +125,15 @@ export async function runHookSubcommand(argv: readonly string[]): Promise<void> 
       console.error(`[rove hook] ${verb} failed:`, err instanceof Error ? err.message : String(err))
     }
   }
+}
+
+async function tellDocChanges(client: RoveDaemonClient, { args, env }: HookRecord): Promise<void> {
+  const engine = flagValue(args, "--engine")
+  const say = activityHookAdapters().find((a) => a.vendor === engine)?.turnContext
+  const { ROVE_TASK_ID: taskId, ROVE_TAB_ID: tabId } = env
+  if (!say || !taskId || !tabId) return
+  const { text } = await client.request<DocNotice>("doc.notice", { taskId, tabId })
+  if (text) process.stdout.write(say(text))
 }
 
 const SYNC_SETTING_KEY = "externalWorktreeSync"
@@ -184,10 +153,11 @@ function persistedSyncPath(stored: string | undefined): string | undefined {
   return stored
 }
 
-export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Promise<string[]> {
+export async function ensureGlobalRoveHooks(opts: { quiet?: boolean; atLaunch?: boolean } = {}): Promise<string[]> {
   const notices: string[] = []
   try {
     const toolEvents = modsWantToolEvents()
+    const addOnly = opts.atLaunch === true && !stateDirIsDefault()
     for (const a of activityHookAdapters()) {
       const external = await a.externallyManagedHooks?.()
       if (external) {
@@ -198,11 +168,11 @@ export async function ensureGlobalRoveHooks(opts: { quiet?: boolean } = {}): Pro
         continue
       }
       const enginePath = a.globalSettingsPath()
-      if (!enginePath) continue
+      if (!enginePath || (addOnly && installedHookState(a) !== "not-installed")) continue
       await a.installActivityHooks(enginePath, { toolEvents, quiet: opts.quiet })
       await a.removeWorktreeWatchHook(enginePath)
     }
-    await cleanupWorktreeSyncHook()
+    if (!addOnly) await cleanupWorktreeSyncHook()
   } catch {}
   return notices
 }

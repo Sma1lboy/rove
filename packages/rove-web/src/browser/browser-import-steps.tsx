@@ -1,12 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { t, useLocale } from "../i18n/index.ts"
-import { BrowserLogo } from "../ui/browser-logo.tsx"
-import { BROWSER_PICK_LIST } from "../ui/browser-picker-row.tsx"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { ACTIONS, HINT } from "../ui/text.ts"
+import { BrowserLogo } from "../ui/brand/browser-logo.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { HINT } from "../ui/controls/text.ts"
+import { BROWSER_PICK_LIST } from "../ui/pages/browser-picker-row.tsx"
 import { formatCookieDomainsPreview } from "./browser-import-helpers.ts"
 import {
   type DesktopBrowserImportSourceId,
@@ -47,7 +47,7 @@ export function BrowserImportFdaStep({
           <Icon name="shield-lock" size="lg" className="mt-0.5 text-primary" />
           <p className="text-body text-ink">{t("browserImport.fdaBody")}</p>
         </div>
-        {stillDenied && <ErrorLine className="text-meta">{t("browserImport.fdaStillDenied")}</ErrorLine>}
+        {stillDenied && <ErrorLine>{t("browserImport.fdaStillDenied")}</ErrorLine>}
         <div className={ACTIONS}>
           <Button variant="link" onClick={onBack} disabled={checking}>
             {t("dialog.cancel")}
@@ -137,7 +137,7 @@ export function BrowserImportDoneStep({
                   {item.ok ? (
                     <span className="truncate font-sans text-meta text-muted-foreground">{item.profileName}</span>
                   ) : (
-                    <span className="font-sans text-meta text-error">{item.error}</span>
+                    <ErrorLine>{item.error}</ErrorLine>
                   )}
                 </div>
               </div>

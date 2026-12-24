@@ -1,6 +1,6 @@
 /** @jsxImportSource @opentui/react */
 
-import { type EngineModel, engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { type EngineModel, engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useEffect, useMemo, useState } from "react"
 import { type PickerWindow, clampCursor, stripNewlines, windowAround } from "../../tui/component/new-task-dialog/state"

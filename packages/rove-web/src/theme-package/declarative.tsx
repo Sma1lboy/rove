@@ -1,4 +1,4 @@
-import type { ModNode } from "@sma1lboy/rove-core/lib/mods-core.ts"
+import type { ModNode } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import {
   type SlotDataKind,
   type SlotDataMap,
@@ -8,14 +8,14 @@ import {
   interpolateSlotTemplate,
 } from "@sma1lboy/rove-core/theme/package/index.ts"
 import { THEME_PACKAGE_FILE } from "@sma1lboy/rove-core/theme/package/index.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { type CSSProperties, type ReactNode, createContext, useContext, useEffect } from "react"
 import { useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import { useStore } from "../store.ts"
-import { Button } from "../ui/button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { modBoxClass, modTextClass } from "../ui/mods.ts"
+import { modBoxClass, modTextClass } from "../ui/pages/mods.ts"
 import {
   TP_DECL_PILL,
   TP_DECL_PRIMARY,
@@ -27,7 +27,7 @@ import {
   tpDensityRowClass,
   tpSlotSurfaceClass,
   tpSlotVariantClass,
-} from "../ui/theme-package.ts"
+} from "../ui/pages/theme-package.ts"
 import { SlotErrorBoundary } from "./boundaries.tsx"
 import { SessionTerminal, hostModel } from "./host-controls.tsx"
 import {

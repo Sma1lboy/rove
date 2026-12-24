@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
+import { Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
@@ -10,7 +14,6 @@ import {
   BOT_AVATAR_NEW,
   BOT_DIALOG_BODY,
   BOT_EMPTY,
-  BOT_HEAD,
   BOT_LOOK,
   BOT_LOOK_GRID,
   BOT_LOOK_SCROLL,
@@ -20,10 +23,9 @@ import {
   botLookPart,
   botLookSwatch,
   botLookWrap,
-} from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { ACTIONS } from "../ui/text.ts"
+} from "../ui/chat/bot.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { NB_LOOK_BODY } from "../ui/phone/bot-new.ts"
 import { BODY_COLORS, CHARACTER_IDS, CHARACTER_NAMES, FACE_IDS, SHAPE_IDS, plushOf } from "./bot-plush.ts"
 import type { BotLook } from "./bots.ts"
 import { botFaces, loadBotFace } from "./face/face-cache.ts"
@@ -78,17 +80,17 @@ export function BotLookPicker(props: { look: BotLook | null; repo?: string; onCh
     <div className={botLookWrap(edge.bottom)}>
       <div ref={scrollRef} className={BOT_LOOK_SCROLL} onScroll={syncScroll}>
         <div className={BOT_LOOK}>
-          <h4 className={BOT_HEAD}>{t("bots.lookCharacter")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.lookCharacter")}</h4>
           <div className={BOT_LOOK_GRID}>
             {CHARACTER_IDS.map((id) => part(CHARACTER_NAMES[id], plush.character === id, { character: id }))}
           </div>
-          <h4 className={BOT_HEAD}>{t("bots.lookShape")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.lookShape")}</h4>
           <div className={BOT_LOOK_GRID}>
             {SHAPE_IDS.map((shape) =>
               part(t(`bots.shape_${shape}`), !plush.character && plush.shape === shape, { ...own, shape }),
             )}
           </div>
-          <h4 className={BOT_HEAD}>{t("bots.lookColor")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.lookColor")}</h4>
           <div className={BOT_LOOK_SWATCHES}>
             {BODY_COLORS.map((color) => (
               <Button
@@ -112,7 +114,7 @@ export function BotLookPicker(props: { look: BotLook | null; repo?: string; onCh
               />
             </label>
           </div>
-          <h4 className={BOT_HEAD}>{t("bots.lookFace")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.lookFace")}</h4>
           <div className={BOT_LOOK_GRID}>
             {FACE_IDS.map((face) =>
               part(t(`bots.face_${face}`), plush.face === face, plush.character ? { ...look, face } : { ...own, face }),
@@ -123,6 +125,26 @@ export function BotLookPicker(props: { look: BotLook | null; repo?: string; onCh
       <div className={botLookFade("top", edge.top)} aria-hidden="true" />
       <div className={botLookFade("bottom", edge.bottom)} aria-hidden="true" />
     </div>
+  )
+}
+
+export function LookSheet(props: { look: BotLook; onChange: (look: BotLook) => void; onClose: () => void }) {
+  return (
+    <Sheet label={t("bots.faceEdit")} title={t("bots.faceEdit")} onClose={props.onClose}>
+      {(close) => (
+        <>
+          <BotAvatar task={NOBODY} className={BOT_AVATAR_NEW} face={{ images: {}, look: props.look }} followEyes />
+          <div className={NB_LOOK_BODY} data-look-sheet>
+            <BotLookPicker look={props.look} onChange={props.onChange} />
+          </div>
+          <div className="px-3">
+            <SheetRow tone="action" onClick={close}>
+              {t("dialog.done")}
+            </SheetRow>
+          </div>
+        </>
+      )}
+    </Sheet>
   )
 }
 

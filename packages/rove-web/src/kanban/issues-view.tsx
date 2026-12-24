@@ -1,7 +1,8 @@
-import { relativeAge } from "@sma1lboy/rove-core/lib/relative-time.ts"
+import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
-import { t } from "../i18n/index.ts"
-import { deviceHint } from "../keys/key-hints.ts"
+
+import { touchHint } from "../keys/key-hints.ts"
 import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import {
@@ -21,24 +22,19 @@ import { issuesSource } from "../review/review-queue.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { page, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import {
-  PAGE_SCROLL,
-  PAGE_TITLE,
   PG_GROW,
   PG_LIST,
   PG_NOTICE,
-  PG_PENDING,
   PG_ROW_LINE,
   PG_ROW_SUB,
   PG_ROW_WHEN,
-  SOURCE_TOP,
-  pgHintClass,
   pgRowClass,
   pgRowNameClass,
-} from "../ui/page.ts"
-import { PhonePage } from "../ui/phone.tsx"
-import { Pending, staleClass } from "../ui/stale.tsx"
+} from "../ui/shell/page.ts"
+import { IssueSheet } from "./issue-sheet.tsx"
 
 const LIMIT = 30
 const ISSUES_FRESH_MS = 15_000
@@ -63,14 +59,13 @@ function useErrorHint() {
       case "auth":
         return items.errorHint.auth
       default:
-        return fill(items.errorHint.fallback, { message: error })
+        return error
     }
   }
 }
 
 function IssueList({ model }: { model: AppModel }) {
   const { items: copy, nav } = useCopy()
-  const phone = useNarrow()
   const hint = useErrorHint()
   const c = model.client
   const payload = useStore(model.tasks)
@@ -106,6 +101,8 @@ function IssueList({ model }: { model: AppModel }) {
   const [cursor, setCursor] = useState(0)
   const [starting, setStarting] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  const [peek, setPeek] = useState<number | null>(null)
+  const narrow = useNarrow()
   const root = usePageFocus()
   const refresh = useRef(false)
 
@@ -178,9 +175,12 @@ function IssueList({ model }: { model: AppModel }) {
     model.select(taskId)
   }
 
-  const startSelected = async () => {
+  const startSelected = () => {
     const item = rows[at]
-    if (!item || !repo || starting) return
+    if (item) void start(item)
+  }
+  const start = async (item: WorkItem) => {
+    if (!repo || starting) return
     const linked = links[item.number]
     if (linked) {
       setNotice(fill(copy.openingLinked, { title: titleOf(linked) }))
@@ -190,12 +190,12 @@ function IssueList({ model }: { model: AppModel }) {
     setStarting(true)
     setNotice(fill(copy.starting, { number: item.number }))
     try {
-      const res = await c.request<{ started: boolean; taskId: string; title: string }>("workitem.start", {
+      const res = await c.request<{ started: boolean; taskId: string; title?: string }>("workitem.start", {
         repo,
         number: item.number,
       })
       if (res.started) openTask(res.taskId)
-      else setNotice(fill(copy.startedNoEngine, { title: res.title }))
+      else setNotice(fill(copy.startedNoEngine, { title: res.title ?? item.title }))
     } catch (err) {
       toast(fill(copy.startFailed, { number: item.number, error: errorMessage(err) }), "error")
     } finally {
@@ -233,7 +233,7 @@ function IssueList({ model }: { model: AppModel }) {
         setReloadTick((n) => n + 1)
         return true
       case "Enter":
-        void startSelected()
+        startSelected()
         return true
       default:
         return false
@@ -241,27 +241,26 @@ function IssueList({ model }: { model: AppModel }) {
   })
 
   const now = Date.now()
+  const age = (item: WorkItem) => {
+    const updated = Date.parse(item.updatedAt)
+    return Number.isFinite(updated) ? relativeAge(updated, now) : ""
+  }
+  const peeked = narrow ? rows.find((item) => item.number === peek) : undefined
   const body = (
     <>
-      {error ? (
-        <div className={PG_LIST}>
-          <p className="text-error">{error}</p>
-          <p className="text-muted-foreground">{deviceHint(hint(error))}</p>
-          <p>
-            <Button
-              onClick={() => {
-                refresh.current = true
-                setReloadTick((n) => n + 1)
-              }}
-            >
-              {t("settings.retry")}
-            </Button>
-          </p>
-        </div>
-      ) : items === null ? (
-        <Pending rows={6} row="h-11" className={PG_PENDING} />
+      {error || items === null ? (
+        <SectionPending
+          failed={error !== null}
+          error={error ? touchHint(hint(error)) : ""}
+          rows={6}
+          row="h-11"
+          onRetry={() => {
+            refresh.current = true
+            setReloadTick((n) => n + 1)
+          }}
+        />
       ) : rows.length === 0 ? (
-        <p className="text-muted-foreground">{copy.empty}</p>
+        <PageEmpty>{copy.empty}</PageEmpty>
       ) : (
         <div
           key={`${repo} ${mine}`}
@@ -278,7 +277,13 @@ function IssueList({ model }: { model: AppModel }) {
                 key={item.number}
                 data-row={index}
                 className={pgRowClass(index === at)}
-                onClick={() => (index === at ? void startSelected() : setCursor(index))}
+                onClick={() => {
+                  if (narrow) {
+                    setCursor(index)
+                    setPeek(item.number)
+                  } else if (index === at) startSelected()
+                  else setCursor(index)
+                }}
               >
                 <span className={PG_ROW_LINE}>
                   <span className={pgRowNameClass(false)}>{item.title}</span>
@@ -296,28 +301,28 @@ function IssueList({ model }: { model: AppModel }) {
         </div>
       )}
       {notice && <p className={`text-muted-foreground ${PG_NOTICE}`}>{notice}</p>}
+      {peeked && (
+        <IssueSheet
+          item={{ ...peeked, age: age(peeked) }}
+          linked={links[peeked.number] ? titleOf(links[peeked.number]) : null}
+          busy={starting}
+          onGo={() => void start(peeked)}
+          onClose={() => setPeek(null)}
+        />
+      )}
     </>
   )
-  if (phone)
-    return (
-      <PhonePage title={nav.issues} rootRef={root} note={repo ? projectLabel(repo, repos) : copy.noRepo}>
-        <SourceSwitch />
-        {body}
-      </PhonePage>
-    )
   return (
-    // biome-ignore lint/a11y/noNoninteractiveTabindex: the page takes the TUI page keys while focused
-    <div className={PAGE_SCROLL} tabIndex={0} ref={root}>
-      <div className={SOURCE_TOP}>
-        <h1 className={`${PAGE_TITLE} min-w-0 flex-1`}>{nav.issues}</h1>
-        <span className={`touch:empty:hidden! text-muted-foreground ${pgHintClass(false)}`}>
-          {repo ? projectLabel(repo, repos) : copy.noRepo}
-          {mine ? `  ${copy.assignedFilter}` : ""}
-        </span>
-        <SourceSwitch />
-      </div>
+    <Page
+      title={nav.issues}
+      note={[repo ? projectLabel(repo, repos) : copy.noRepo, mine ? copy.assignedFilter : ""]
+        .filter(Boolean)
+        .join(" · ")}
+      tools={<SourceSwitch />}
+      rootRef={root}
+    >
       {body}
-    </div>
+    </Page>
   )
 }
 

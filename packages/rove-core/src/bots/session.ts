@@ -1,7 +1,7 @@
 import { spawn } from "node:child_process"
 import { existsSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
-import type { DaemonRpc } from "../client/daemon-session.ts"
+import { type DaemonRpc, taskRows } from "../client/daemon-session.ts"
 import { engineProtocolKey, sessionProtocol } from "../engine/core/engine-presets.ts"
 import { engineSpec } from "../engine/core/engine-spec.ts"
 import { MAGPIE_ENGINE } from "../engine/core/magpie.ts"
@@ -17,7 +17,7 @@ import { engineCommandKey, engineNameKey } from "../engine/session/interactive-c
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { quoteShellArg } from "../lib/pure/shell-command.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
-import { getCustomEngineIds } from "../state/repos.ts"
+import { getCustomEngineIds } from "../state/repos/repos.ts"
 import { patchStateFile } from "../state/store.ts"
 import { readBotFile, writeBotFile } from "./bot-files.ts"
 import { soulIntro } from "./soul.ts"
@@ -136,7 +136,7 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   const command = botCommand(engine)
   const vendor = sessionProtocol(engine)
   if (bot.taskId) {
-    const { tasks } = await client.request<{ tasks: TaskRow[] }>("task.list")
+    const tasks: TaskRow[] = await taskRows(client, ["id", "title", "vendor", "command", "model", "deletion"])
     const task = tasks.find((t) => t.id === bot.taskId)
     if (task && task.deletion?.phase !== "queued" && task.deletion?.phase !== "running") {
       if (task.title !== bot.name) await client.request("task.rename", { taskId: task.id, title: bot.name })

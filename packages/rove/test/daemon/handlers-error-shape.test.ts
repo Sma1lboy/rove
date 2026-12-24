@@ -3,7 +3,7 @@ import {
   createDaemonHandlerRegistry,
   dispatchDaemonRequest,
   shapeDaemonError,
-} from "@sma1lboy/rove-daemon/daemon/server"
+} from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import { describe, expect, it } from "vitest"
 import { fakeCtx } from "./handler-test-context.ts"
 
@@ -42,7 +42,7 @@ describe("a stopped multi-repo land", () => {
 
     expect(failure).toBeInstanceOf(Error)
     expect(shapeDaemonError(failure)).toEqual({
-      message: "LAND_CONFLICT: merging 'b' hit conflicts — conflicted files: x",
+      message: "LAND_CONFLICT: merging 'b' hit conflicts — conflicted files: x (stopped at api; already landed: web)",
       name: "LandStoppedError",
       data: { stopped, repos },
     })

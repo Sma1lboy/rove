@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { parseModManifest, readModManifest, supportsPlatform } from "@sma1lboy/rove-daemon/mods/manifest"
+import { parseModManifest, readModManifest, supportsPlatform } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 import { describe, expect, it } from "vitest"
 
 const VALID = `

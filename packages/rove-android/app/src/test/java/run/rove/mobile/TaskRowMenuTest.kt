@@ -9,12 +9,12 @@ import run.rove.mobile.domain.RowMenuItem.*
 
 class TaskRowMenuTest {
     @Test fun aProjectsMainRowCanBeArchivedButNotPinnedOrRemoved() {
-        assertEquals(listOf(NewConversation, NewShell, Rename, SetStatus, Copy, ChangeEngine, Archive), TaskRowMenuLogic.items(TaskRow("m", kind = "main")))
+        assertEquals(listOf(NewConversation, NewShell, Rename, Copy, ChangeEngine, Archive), TaskRowMenuLogic.items(TaskRow("m", kind = "main")))
         assertEquals(Unarchive, TaskRowMenuLogic.items(TaskRow("m", kind = "main", archived = true)).last())
     }
     @Test fun aTaskRowOffersTheOppositeOfItsCurrentState() {
-        assertEquals(listOf(NewConversation, NewShell, Rename, Pin, SetStatus, Land, Copy, MoveToProject, ChangeEngine, SyncBase, RenameBranch, Archive, Remove), TaskRowMenuLogic.items(TaskRow("t", branch = "b")))
-        assertEquals(listOf(NewConversation, NewShell, Rename, Unpin, SetStatus, Copy, MoveToProject, ChangeEngine, Unarchive, Remove), TaskRowMenuLogic.items(TaskRow("t", pinned = true, archived = true)))
+        assertEquals(listOf(NewConversation, NewShell, Rename, Pin, Land, Copy, MoveToProject, ChangeEngine, SyncBase, RenameBranch, Archive, Remove), TaskRowMenuLogic.items(TaskRow("t", branch = "b")))
+        assertEquals(listOf(NewConversation, NewShell, Rename, Unpin, Copy, MoveToProject, ChangeEngine, Unarchive, Remove), TaskRowMenuLogic.items(TaskRow("t", pinned = true, archived = true)))
     }
     @Test fun aTabIsAtAMenuOnlyWhenTheDaemonSaysItNeedsInput() {
         val row = wireJson.decodeFromJsonElement<TaskRow>(wireJson.parseToJsonElement(

@@ -1,16 +1,20 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { macHost } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { giveTerminalFocus, terminalMayFocus } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
+import { useEveryRow } from "../lib/every-row.ts"
+import { covered } from "../lib/focus-trap.ts"
+import { useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { exitIsReset } from "../sessions/reset-guard.ts"
 import { useNarrow } from "../shell/layout.ts"
+import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "../ui/shell.ts"
-import { LINK } from "../ui/text.ts"
+import { TERM_BODY, TERM_HOST, TERM_PANE, TERM_QUOTE, TERM_SCROLLED } from "../ui/shell/shell.ts"
 import { CtrlDictation, focusedComposer } from "../voice/ctrl-dictation.tsx"
 import { talksFirst, useVoiceHosted } from "../voice/dictation-button.tsx"
 import { coverEngineInput, useInputCover } from "./composer/input-cover.ts"
@@ -21,6 +25,7 @@ import { readClipboardFiles as clipboardFiles, copyGhosttyText as copyText } fro
 import { DesktopGhosttyTerminal } from "./desktop/desktop-ghostty-terminal.tsx"
 import { useNativeGhosttyEnabled } from "./desktop/desktop-terminal.ts"
 import { MacTerminal } from "./desktop/mac-terminal.tsx"
+import { startFailureOf } from "./failure/engine-failure.tsx"
 import { type Notice, SCROLL_PAGE_LINES, type TermHandle, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm, termFor } from "./term-control.ts"
 import { dropFiles } from "./term-drop.ts"
@@ -67,22 +72,28 @@ export function TerminalView(props: TerminalViewProps) {
 function WebTerminal(props: TerminalViewProps) {
   const { client, taskId, tabId, leafId } = props
   const termEngine = useTermEngine()
-  const atMenu =
-    useStore(props.model.tasks)?.tasks.find((t) => t.id === taskId)?.tabStatus?.[tabId]?.kind === "needs-input"
+  const row = useEveryRow(props.model).find((t) => t.id === taskId)
+  const atMenu = tabAtMenu(row, tabId, leafId)
   useLocale()
   const host = useRef<HTMLDivElement>(null)
   const [notice, setNotice] = useState<Notice>({ kind: "none" })
   const [handle, setHandle] = useState<TermHandle | null>(null)
   const [scrolled, setScrolled] = useState(0)
+  const [mounts, setMounts] = useState(0)
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const latest = useRef(props)
   latest.current = props
+  useMachineRetry(
+    notice.kind === "failed" && notice.away === true && handle !== null && notice,
+    () => void handle?.reattach(),
+  )
   const inComposer = useStore(focusedComposer) !== null
   useVoiceHosted(client)
   const quiet = props.composer === true && talksFirst(client)
   const quietNow = useRef(quiet)
   quietNow.current = quiet
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry changes mounts to start the terminal again
   useEffect(() => {
     const el = host.current
     if (!el) return
@@ -112,7 +123,12 @@ function WebTerminal(props: TerminalViewProps) {
           engineProtocol: props.engineProtocol,
           cancelled: () => cancelled,
           shown: () => latest.current.shown !== false,
-          focusOnMount: latest.current.focused !== false && latest.current.shown !== false && !quietNow.current,
+          focusOnMount: () =>
+            latest.current.focused !== false &&
+            latest.current.shown !== false &&
+            !quietNow.current &&
+            terminalMayFocus() &&
+            !covered(),
         },
         {
           setNotice,
@@ -133,13 +149,18 @@ function WebTerminal(props: TerminalViewProps) {
             if (leased) await pasteClipboardImage(client, leased.handle)
           },
         },
-      ).then((taken) => {
-        if (cancelled) taken.release()
-        else {
-          leased = taken
-          setHandle(taken.handle)
-        }
-      })
+      ).then(
+        (taken) => {
+          if (cancelled) taken.release()
+          else {
+            leased = taken
+            setHandle(taken.handle)
+          }
+        },
+        (err) => {
+          if (!cancelled) setNotice({ kind: "failed", message: err instanceof Error ? err.message : String(err) })
+        },
+      )
     }
     if (!fonts || termEngine === "ghostty" || hasParked(client, taskId, tabId, leafId, termEngine)) {
       mount()
@@ -166,7 +187,7 @@ function WebTerminal(props: TerminalViewProps) {
       setHandle(null)
       leased?.release()
     }
-  }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol])
+  }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol, mounts])
 
   const coverPref = useStore(coverEngineInput)
   const covering = useNarrow() && coverPref && props.composer === true
@@ -216,14 +237,17 @@ function WebTerminal(props: TerminalViewProps) {
   }, [handle, client, taskId, tabId, leafId])
 
   const shouldFocus = props.focused === true && props.shown !== false && !quiet
+  const arrived = useRef<TermHandle | null>(null)
   useEffect(() => {
     if (!handle) return
-    if (shouldFocus) {
-      if (document.activeElement !== handle.term.textarea) handle.term.focus()
-    } else if (props.shown === false && document.activeElement === handle.term.textarea) {
-      handle.term.blur()
-    }
-  }, [shouldFocus, props.shown, handle])
+    const fresh = arrived.current !== handle
+    arrived.current = handle
+    if (shouldFocus)
+      return giveTerminalFocus(streamKey(taskId, tabId, leafId), fresh, () => {
+        if (document.activeElement !== handle.term.textarea) handle.term.focus()
+      })
+    if (props.shown === false && document.activeElement === handle.term.textarea) handle.term.blur()
+  }, [shouldFocus, props.shown, handle, taskId, tabId, leafId])
 
   const ownSession = !leafId || leafId === "leaf-1"
   const [answered, setAnswered] = useState<number | null>(null)
@@ -237,12 +261,14 @@ function WebTerminal(props: TerminalViewProps) {
     setRevive({ busy: true, error: null })
     try {
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
-      await mounted.reattach()
-      mounted.term.focus()
+      await Promise.all([mounted.reattach(), props.model.refreshTabsNow(taskId)])
+      giveTerminalFocus(streamKey(taskId, tabId, leafId), true, () => mounted.term.focus())
       setAnswered(props.engineExit?.since ?? null)
       setRevive({ busy: false, error: null })
     } catch (err) {
-      setRevive({ busy: false, error: err instanceof Error ? err.message : String(err) })
+      const known = startFailureOf(err) !== undefined
+      if (known) await Promise.all([mounted.reattach(), props.model.refreshTabsNow(taskId)]).catch(() => {})
+      setRevive({ busy: false, error: known ? null : err instanceof Error ? err.message : String(err) })
     } finally {
       reopening.current = false
     }
@@ -282,6 +308,7 @@ function WebTerminal(props: TerminalViewProps) {
           }
         />
         <TermNotice
+          composer={props.composer}
           notice={notice}
           engineExit={answeredExit ? null : (props.engineExit ?? null)}
           model={props.model}
@@ -289,7 +316,11 @@ function WebTerminal(props: TerminalViewProps) {
           tabId={tabId}
           revive={revive}
           onReopen={ownSession && handle ? (restartExited) => void reopen(handle, restartExited) : undefined}
-          onRetryAttach={handle ? () => void handle.reattach() : undefined}
+          onRetryAttach={() => {
+            if (handle) return void handle.reattach()
+            setNotice({ kind: "none" })
+            setMounts((n) => n + 1)
+          }}
           usageLimit={usageLimit !== null}
           onDismissLimit={usageLimit ? () => setDismissedLimit(usageLimit.since) : undefined}
         />
@@ -298,7 +329,7 @@ function WebTerminal(props: TerminalViewProps) {
             variant="floating"
             className={TERM_QUOTE}
             title={t("quote.title")}
-            onClick={() => quoteSelection(handle, taskId, tabId, atMenu)}
+            onClick={() => void quoteSelection(client, handle, { taskId, tabId, leafId }, atMenu)}
           >
             {t("quote.action")}
           </Button>
@@ -313,12 +344,12 @@ function WebTerminal(props: TerminalViewProps) {
         {scrolled > 0 && handle && (
           <div className={`mono ${TERM_SCROLLED}`}>
             <span className="text-warning">{terminalText("scrolledBack", { lines: scrolled })}</span>
-            <button type="button" className={LINK} onClick={() => handle.scrollToTop()}>
+            <Button variant="link" onClick={() => handle.scrollToTop()}>
               {terminalText("scrollFirst")}
-            </button>
-            <button type="button" className={LINK} onClick={() => handle.scrollToBottom()}>
+            </Button>
+            <Button variant="link" onClick={() => handle.scrollToBottom()}>
               {terminalText("scrollLatest")}
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -328,6 +359,7 @@ function WebTerminal(props: TerminalViewProps) {
           taskId={taskId}
           tabId={tabId}
           terminal={notice.kind === "none" && !props.engineExit ? handle : null}
+          stranded={!!props.engineExit || notice.kind === "exited"}
         />
       )}
       {handle && <TermKeyRow to={handle} atMenu={atMenu} />}

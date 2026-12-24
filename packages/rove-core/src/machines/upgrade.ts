@@ -1,6 +1,6 @@
 import { discoverMachine, remoteRove, runOnMachine } from "@sma1lboy/rove-core/machines/discover.ts"
 import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
-import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/update-channel.ts"
+import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 
 export interface UpgradeResult {
   readonly alias: string

@@ -1,4 +1,4 @@
-import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
+import type { EngineActivityDetail, TaskActivityState } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import type {
@@ -8,7 +8,7 @@ import type {
   EngineQuotaWindow,
   SerializedTask,
   UiPrefsPayload,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 
 export interface TaskEngineState {
   readonly state: TaskActivityState
@@ -126,6 +126,7 @@ export function parseContextUsagePayload(payload: unknown): Map<string, ContextU
       ...(typeof v.contextWindowTokens === "number" ? { contextWindowTokens: v.contextWindowTokens } : {}),
       ...(v.approximate === true ? { approximate: true } : {}),
       ...(Array.isArray(parts) ? { parts: parts.map(contextPart) } : {}),
+      ...(v.partsEstimated === true ? { partsEstimated: true } : {}),
     })
   }
   return map
@@ -299,7 +300,6 @@ export function deserializeTask(s: SerializedTask): Task {
     prStatus: s.prStatus,
     modelEffort: s.modelEffort,
     model: s.model,
-    tier: s.tier,
     ...(s.profile ? { profile: s.profile } : {}),
     groupId: s.groupId,
     groupTitle: s.groupTitle,
@@ -319,7 +319,9 @@ export function deserializeTask(s: SerializedTask): Task {
     ...(s.sessionPrs?.length ? { sessionPrs: s.sessionPrs } : {}),
     requireReport: s.requireReport,
     ...(s.worktreeOnly ? { worktreeOnly: true } : {}),
+    ...(s.worktreeRemoved ? { worktreeRemoved: true } : {}),
     prompt: s.prompt,
+    ...(s.hasPrompt ? { hasPrompt: true } : {}),
     baseRef: s.baseRef,
     worktreeName: s.worktreeName,
     ...(s.gitRepo ? { gitRepo: s.gitRepo } : {}),

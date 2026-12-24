@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/pre-rename-runtime"
+import { preRenameStateDir } from "@sma1lboy/rove-daemon/daemon/infra/pre-rename-runtime.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -18,7 +18,7 @@ vi.mock("node:readline", () => ({
   }),
 }))
 
-vi.mock("@sma1lboy/rove-daemon/daemon/lifecycle", () => ({
+vi.mock("@sma1lboy/rove-daemon/daemon/runtime/lifecycle.ts", () => ({
   stopDaemonProcess: mocks.stopDaemonProcess,
 }))
 

@@ -5,7 +5,7 @@ import { WORKTREE_REMOVE_CONCURRENCY, createLimiter } from "./concurrency.ts"
 import { GitCommandError, type GitRunOpts, type GitRunResult } from "./git.ts"
 import { type BranchDeps, deleteBranchAnchored } from "./manager-branch.ts"
 import { canonicalize, isUnderManagedWorktreesRoot, requireAbsolute } from "./paths.ts"
-import type { IgnoredWorkProbe } from "./salvage-ignored.ts"
+import type { IgnoredWorkProbe, PendingWork } from "./salvage-ignored.ts"
 import { type SalvageRecord, salvageWorktree } from "./salvage.ts"
 import { runRepoTeardown } from "./teardown.ts"
 import { parseWorktreeListPorcelain } from "./worktree-list.ts"
@@ -30,8 +30,7 @@ export interface RemoveDeps {
   execForPath(worktreePath: string): ExecHost
   findRepoFor(exec: ExecHost, worktreePath: string): Promise<string | null>
   currentBranch(worktreePath: string): Promise<string | null>
-  dirtyPaths(worktreePath: string): Promise<readonly string[]>
-  ignoredWork(worktreePath: string): Promise<IgnoredWorkProbe>
+  pendingWork(worktreePath: string): Promise<PendingWork>
   branchDeps(): BranchDeps
 }
 
@@ -127,11 +126,10 @@ async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: 
     const salvaged = await salvageWorktree({ runGit: (e, a, o) => deps.runGit(e, a, o) }, exec, worktreePath)
     opts?.onSalvage?.(salvaged)
   } else {
-    const dirty = await deps.dirtyPaths(worktreePath)
+    const { dirty, ignored } = await deps.pendingWork(worktreePath)
     if (dirty.length > 0) {
       throw new Error(dirtyRefusal(worktreePath, [], dirty))
     }
-    const ignored = await deps.ignoredWork(worktreePath)
     if (ignored === "unknown" || ignored.length > 0) {
       throw new Error(dirtyRefusal(worktreePath, ignored))
     }

@@ -4,7 +4,7 @@ import { E2ESession } from "@hsinsekai-nanami/core"
 import WebSocket from "ws"
 import { homeDir } from "../../env.ts"
 import type { MachineConfig } from "../registry.ts"
-import { localDaemonSocketPath, localPtySocketPath, machineSocketDir } from "../ssh-args.ts"
+import { localDaemonSocketPath, localPtySocketPath, machineSocketDir, sweepDeadSockets } from "../ssh-args.ts"
 import { daemonAnswers } from "../stdio-forward.ts"
 import { readLink } from "./store.ts"
 import {
@@ -44,6 +44,9 @@ export class RelayLink {
   private nextSid = 1
   private forgot: (() => void) | null = null
   private idle: ReturnType<typeof setTimeout> | null = null
+  private asking = 0
+  private epoch = 0
+  private established = false
   idleCloseMs = IDLE_CLOSE_MS
 
   constructor(
@@ -59,8 +62,25 @@ export class RelayLink {
     return this.ready
   }
 
+  async ask(run: () => Promise<boolean>, signal?: AbortSignal): Promise<boolean> {
+    if (signal?.aborted) return false
+    this.asking++
+    const giveUp = (): void => {
+      signal?.removeEventListener("abort", giveUp)
+      if (--this.asking === 0 && signal?.aborted && !this.established) this.close()
+    }
+    signal?.addEventListener("abort", giveUp)
+    try {
+      return await run()
+    } finally {
+      if (!signal?.aborted) giveUp()
+    }
+  }
+
   private async open(): Promise<boolean> {
+    const epoch = this.epoch
     const url = await clientUrl(this.server, this.secret)
+    if (epoch !== this.epoch) return false
     return new Promise<boolean>((resolve) => {
       const sock = openSocket(url)
       this.ws = sock
@@ -74,6 +94,7 @@ export class RelayLink {
         },
         onReady: () => {
           clearTimeout(timer)
+          this.established = true
           resolve(true)
         },
         onFrame: (frame) => this.onFrame(frame as LinkFrame),
@@ -89,6 +110,7 @@ export class RelayLink {
         resolve(false)
         if (this.ws !== sock) return
         this.ws = null
+        this.established = false
         this.session = null
         this.ready = null
         for (const local of this.streams.values()) local.destroy()
@@ -211,12 +233,16 @@ export class RelayLink {
     if (this.idle) clearTimeout(this.idle)
     this.idle = null
     const sock = this.ws
+    const established = this.established
+    this.epoch++
+    this.established = false
     this.ws = null
     this.ready = null
     for (const local of this.streams.values()) local.destroy()
     this.streams.clear()
     this.failExecs()
-    sock?.close(1000)
+    if (established) sock?.close(1000)
+    else sock?.terminate()
   }
 }
 
@@ -245,11 +271,13 @@ export async function ensureRelayForwards(
   const held = forwards.get(key)
   if (held && held.owner === owner) {
     if (idleCloseMs) held.link.idleCloseMs = idleCloseMs
-    return daemonAnswers(daemonPath, signal)
+    return held.link.ask(() => daemonAnswers(daemonPath, signal), signal)
   }
   if (held) stopRelayForwards(alias, home)
   if (!creds) return false
-  mkdirSync(machineSocketDir(alias, home), { recursive: true, mode: 0o700 })
+  const dir = machineSocketDir(alias, home)
+  mkdirSync(dir, { recursive: true, mode: 0o700 })
+  sweepDeadSockets(dir)
   removeOwnSocketsOnExit()
   const link = new RelayLink(creds.server, creds.secret)
   if (idleCloseMs) link.idleCloseMs = idleCloseMs
@@ -274,7 +302,7 @@ export async function ensureRelayForwards(
     stopRelayForwards(alias, home)
     return false
   }
-  return daemonAnswers(daemonPath, signal)
+  return link.ask(() => daemonAnswers(daemonPath, signal), signal)
 }
 
 export function stopRelayForwards(alias: string, home = homeDir()): void {

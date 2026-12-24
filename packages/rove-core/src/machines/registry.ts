@@ -1,5 +1,5 @@
 import { ApiError } from "../lib/pure/api-error.ts"
-import type { RemoteAuthConfig } from "../state/remote-repos.ts"
+import type { RemoteAuthConfig } from "../state/repos/remote-repos.ts"
 import { type StateSnapshot, loadStateFile, updateStateFile } from "../state/store.ts"
 
 const LOCAL_MACHINE_ID = "local"
@@ -14,6 +14,9 @@ export interface MachineConfig {
   readonly roveBin?: string
   readonly loginPath?: string
   readonly relayPreamble?: boolean
+  readonly label?: string
+  readonly strictHostKey?: true
+  readonly checkedAt?: string
   readonly addedAt?: string
   readonly mcp?: readonly MachineMcp[]
   readonly sandbox?: MachineSandbox
@@ -68,6 +71,8 @@ export function isValidMachineAlias(alias: string): boolean {
   return alias !== LOCAL_MACHINE_ID && alias.length <= 64 && ALIAS_RE.test(alias)
 }
 
+const UNSAFE_IN_TARGET = /^-|[\s\p{Cc}]/u
+
 export function parseSshTarget(target: string): { host: string; user?: string; port?: number } | null {
   const trimmed = target.trim()
   if (!trimmed) return null
@@ -80,7 +85,7 @@ export function parseSshTarget(target: string): { host: string; user?: string; p
   const host = bracketed ? (bracketed[1] ?? "") : portMatch ? (portMatch[1] ?? "") : rest
   const rawPort = bracketed ? bracketed[2] : portMatch?.[2]
   const port = rawPort ? Number(rawPort) : undefined
-  if (!host || /\s/.test(host)) return null
+  if (!host || UNSAFE_IN_TARGET.test(host) || (user && UNSAFE_IN_TARGET.test(user))) return null
   if (port !== undefined && (port < 1 || port > 65535)) return null
   return { host, ...(user ? { user } : {}), ...(port ? { port } : {}) }
 }
@@ -103,6 +108,11 @@ function isIpLiteral(host: string): boolean {
 export function sanitizeAlias(raw: string): string {
   const base = raw.split(".")[0] ?? raw
   return base.replace(/[^A-Za-z0-9._-]/g, "-").slice(0, 64)
+}
+
+export function freeMachineAlias(base: string): string {
+  if (!getMachine(base)) return base
+  for (let n = 2; ; n++) if (!getMachine(`${base}-${n}`)) return `${base}-${n}`
 }
 
 export function sshTargetOf(config: MachineConfig): string {

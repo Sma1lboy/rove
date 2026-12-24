@@ -1,9 +1,9 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type RefObject, useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
 import { canCapture, captureBox } from "./browser-capture.ts"
 import { deliverToSession, sessionTarget } from "./browser-deliver.ts"
 import {
@@ -121,7 +121,7 @@ export function PickButton({
         text: formatPick(picked),
         files: file ? [file] : undefined,
       })
-      if (!delivered) toast(t("browser.noEngine"), "error")
+      if (delivered === "none") toast(t("browser.noEngine"), "error")
     } catch (err) {
       toast(t("browser.captureFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
     } finally {
@@ -139,7 +139,7 @@ export function PickButton({
       aria-pressed={picking}
       onClick={() => void start()}
     >
-      <Icon name="pointer" />
+      <Icon name="pointer" narrow="md" />
     </Button>
   )
 }

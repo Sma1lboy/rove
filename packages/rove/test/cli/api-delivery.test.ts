@@ -2,7 +2,7 @@ import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { DELIVERY_SUMMARY_MAX_CHARS } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { DELIVERY_SUMMARY_MAX_CHARS } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
@@ -202,6 +202,22 @@ describe("deliveries", () => {
     const client = new FakeClient({ "delivery.list": () => ({ deliveries: [] }) })
     await invokeVerb("deliveries", ["--task-id", "t1", "--limit", "5"], { client, runtime: stubRuntime() })
     expect(client.requests[0]).toEqual({ name: "delivery.list", payload: { taskId: "t1", limit: 5 } })
+  })
+
+  it("asks once for every session when no task is named, or when a window is", async () => {
+    const reply = { deliveries: [], total: 0, truncated: false }
+    const client = new FakeClient({ "delivery.recent": () => reply })
+    const run = (...argv: string[]) => invokeVerb("deliveries", argv, { client, runtime: stubRuntime() })
+    expect(await run()).toEqual(reply)
+    await run("--since-days", "1", "--limit", "500")
+    await run("--task-id", "t1", "--since-days", "2")
+    expect(client.requests).toEqual([
+      { name: "delivery.recent", payload: {} },
+      { name: "delivery.recent", payload: { sinceDays: 1, limit: 500 } },
+      { name: "delivery.recent", payload: { taskId: "t1", sinceDays: 2 } },
+    ])
+    await expectApiError(() => run("--task-id", "", "--limit", "5"), "MISSING_FLAG")
+    expect(client.requests).toHaveLength(3)
   })
 })
 

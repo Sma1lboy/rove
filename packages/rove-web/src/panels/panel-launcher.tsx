@@ -1,19 +1,22 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ContextWedge } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
 import { inviteBot } from "../bots/bot-group-dialog.tsx"
 import { canGroup } from "../bots/bot-groups.ts"
 import { isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { chatSidebar, setChatMode, useChatMode } from "../transcript/chat-mode.ts"
-import { useContextPercent } from "../transcript/context-percent.ts"
+import { useContextPercent } from "../transcript/context/context-percent.ts"
 import { useChatReadable } from "../transcript/screen-chat.ts"
-import { Button } from "../ui/button.tsx"
-import { ContextWedge } from "../ui/chat-composer.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { ICON_BUTTON_DOT, PANEL_LAUNCH, iconButton } from "../ui/panel.ts"
+import { ICON_BUTTON_DOT, PANEL_LAUNCH } from "../ui/shell/panel.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
+import { panelUnreadKey, usePanelUnreadSet } from "./panel-marks.ts"
 import { columnOf } from "./panel-model.ts"
-import { launchPanel, panelUnreadKey, usePanelShown, usePanelUnreadSet, useTaskPanel } from "./panel-state.ts"
+import { launchPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 
 export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: string }) {
@@ -23,7 +26,7 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const unreadSet = usePanelUnreadSet()
   const sidebar = useStore(chatSidebar)
   const readable = useChatReadable(model, taskId)
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const task = useRow(model, taskId)
   const bot = isBot(task)
   const mode = useChatMode(taskId)
   const selection = useStore(model.selection)

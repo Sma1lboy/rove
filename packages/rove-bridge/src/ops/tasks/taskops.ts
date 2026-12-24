@@ -1,13 +1,13 @@
 import { existsSync, realpathSync, statSync } from "node:fs"
 import { homedir } from "node:os"
 import { dirname, extname, join, sep } from "node:path"
+import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import {
   type CIFailingCheck,
   type CIFailingChecksRead,
   buildCIPromptForWorktree,
 } from "@sma1lboy/rove-core/github/ci-prompt.ts"
-import { buildPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
-import { openExternally, revealInFileManager } from "@sma1lboy/rove-core/lib/open-path-external.ts"
+import { buildPRPrompt, severalReposNote, unreadPRPrompt } from "@sma1lboy/rove-core/github/pr-prompt.ts"
 import {
   expandHome,
   filterSubdirs,
@@ -17,7 +17,9 @@ import {
   normalizePastedPath,
   splitPathForDirSuggest,
   stripTrailingSlash,
-} from "@sma1lboy/rove-core/lib/path-helpers.ts"
+} from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
+import { openExternally, revealInFileManager } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
+import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import { moveTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import {
@@ -25,11 +27,15 @@ import {
   detectWorktreeOpener,
   openWorktree,
 } from "@sma1lboy/rove-core/worktree/worktree-opener.ts"
-import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import type { SyncRepoResult } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { SharedTabs, TabOp } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import { syncFailure } from "@sma1lboy/rove-daemon/daemon/worktree/sync-failure.ts"
 import { BridgeError, optStr } from "../../transport/protocol.ts"
-import { flag, isAbsPath, oneOf, tabId, taskId } from "../args.ts"
+import { codeWorktree, flag, isAbsPath, oneOf, tabId, taskId } from "../args.ts"
 import { attempt, machineOf } from "../machines/machine-outcome.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
+import { engineInputHasText } from "./input-typed.ts"
 import { effortLevel, engineId, model, optModel, taskOpDeps } from "./tasks-shared.ts"
 
 const SUBDIR_CAP = 200
@@ -39,6 +45,7 @@ export interface TaskOpsDeps {
   homeDir(): string
   buildCIPrompt: typeof buildCIPromptForWorktree
   prPrompt(worktree: string): Promise<string>
+  inputTyped: typeof engineInputHasText
   reorderTab(taskId: string, tabId: string, delta: -1 | 1, api: BridgeApi): Promise<boolean>
   openExternal(absPath: string): void
   reveal(absPath: string): void
@@ -92,6 +99,7 @@ const realDeps: TaskOpsDeps = {
   homeDir: homedir,
   buildCIPrompt: buildCIPromptForWorktree,
   prPrompt: buildPRPrompt,
+  inputTyped: engineInputHasText,
   reorderTab: reorderDaemonTab,
 }
 
@@ -115,6 +123,7 @@ async function probeThere(api: OpContext["api"], machine: string, a: Args) {
   const out = await attempt(
     api.verb<{ repo: string | null; folder?: boolean }>("repo-match", [flag("path", repo)], machine),
   )
+  if (!out.ok && out.reason === "denied") return { ok: true, repo, denied: true, branches: [], current: null }
   if (!out.ok || out.result.repo) return { ok: true, repo, branches: [], current: null }
   if (out.result.folder) return { ok: true, repo, git: false, branches: [], current: null }
   return { ok: false, repo, reason: `path does not exist: ${repo}` }
@@ -126,19 +135,45 @@ function clearable(args: Args, name: string, check: (a: Args, n: string) => stri
   return v === "" ? "" : check(args, name)
 }
 
-async function worktreeAndBranch(ctx: OpContext, id: string) {
-  const res = await ctx.api.verb<{
-    task: { worktreePath?: string; branch?: string; prStatus?: { number?: number; baseRef?: string } }
-  }>("get-task", [flag("task-id", id)])
-  const { worktreePath, branch, prStatus } = res.task
-  if (!worktreePath) throw new BridgeError("NO_WORKTREE", `task ${id} has no worktree yet`)
-  return { worktree: worktreePath, branch: branch ?? "", prNumber: prStatus?.number, baseRef: prStatus?.baseRef }
+async function codeOf(ctx: OpContext, id: string) {
+  const { task, worktree, away } = await codeWorktree<{
+    worktreePath?: string
+    repo?: string
+    branch?: string
+    extraRepos?: SerializedTask["extraRepos"]
+    prStatus?: SerializedTask["prStatus"]
+  }>(ctx.api, id)
+  const { branch = "", prStatus } = task
+  return {
+    worktree,
+    away,
+    branch,
+    prNumber: prStatus?.number,
+    baseRef: prStatus?.baseRef,
+    repos: severalReposNote(task),
+  }
 }
 
-const PR_PROMPT_KINDS = ["commit", "createPR", "fixCI", "conflicts", "comments"] as const
+const PR_PROMPT_KINDS = ["commit", "createPR", "conflicts", "landConflicts", "comments", "behind"] as const
 
 function conflictsPrompt(pr: string, base: string): string {
   return `${pr} has merge conflicts with ${base}. Fetch, merge ${base} into this branch, resolve every conflict keeping the intent of both sides, run the project's checks, then commit the merge and push.`
+}
+
+async function landConflictsPrompt(ctx: OpContext, id: string): Promise<string> {
+  const { result } = await ctx.api.rpc<{
+    result: { landedOn: string; baseDir: string; repos?: readonly { name: string; conflicts?: readonly string[] }[] }
+  }>("task.landPreflight", {
+    taskId: id,
+  })
+  const { landedOn, baseDir, repos = [] } = result
+  const repo = repos.length > 1 ? repos.find((row) => row.conflicts)?.name : undefined
+  const where = repo ? `this session's worktree of the ${repo} repository` : "this worktree"
+  return `${repo ? `The branch in ${where}` : "This branch"} has merge conflicts with the local branch ${landedOn}, which is checked out at ${baseDir}. Leave that checkout alone. In ${where}, commit anything uncommitted, run \`git merge ${landedOn}\`, resolve every conflict keeping the intent of both sides, run the project's checks, then commit the merge. Do not push.`
+}
+
+function behindPrompt(pr: string, base: string): string {
+  return `${pr} is behind ${base} and has to be brought up to date before it can merge. Fetch, merge ${base} into this branch, resolve any conflict keeping the intent of both sides, run the project's checks, then push.`
 }
 
 function commentsPrompt(pr: string): string {
@@ -148,14 +183,26 @@ function commentsPrompt(pr: string): string {
 const COMMIT_PROMPT =
   "Commit the uncommitted changes in this worktree. Review them with `git status` and `git diff`, split them into logical commits when they are unrelated, write each message in the style of this repo's recent `git log`, and do not push."
 
-async function confinedPath(deps: TaskOpsDeps, a: Args, api: BridgeApi): Promise<string> {
+function relativePath(a: Args): string {
   const rel = optStr(a, "path") ?? ""
   if (!rel || rel.length > PATH_MAX || rel.startsWith("/") || rel.includes("\0") || rel.split(/[\\/]/).includes("..")) {
     throw new BridgeError("BAD_ARGS", "path must be relative to the worktree")
   }
+  return rel
+}
+
+const typedCd = (dir: string) => `cd -- '${dir.replaceAll("'", "'\\''")}'`
+
+async function confinedPath(deps: TaskOpsDeps, a: Args, api: BridgeApi): Promise<string> {
+  const rel = relativePath(a)
+  const away = api.machineOf?.(taskId(a))
+  if (away !== undefined)
+    throw new BridgeError("MACHINE_UNSUPPORTED", "that file is on another machine", { machine: away })
   const got = await api.verb<{ task: { worktreePath?: string | null } }>("get-task", [flag("task-id", taskId(a))])
   const worktree = got.task.worktreePath
   if (!worktree) throw new BridgeError("NO_WORKTREE", "this task has no worktree yet")
+  if (execHostForWorktreePath(worktree).isRemote)
+    throw new BridgeError("MACHINE_UNSUPPORTED", "that file is on another machine")
   const root = deps.canonical(worktree)
   const abs = deps.canonical(join(worktree, rel))
   if (!root || !abs) throw new BridgeError("NOT_FOUND", `${rel} does not exist`)
@@ -192,11 +239,21 @@ async function readFailingChecksPrompt(
 
 async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const id = taskId(a)
-  const { worktree, branch, prNumber } = await worktreeAndBranch(ctx, id)
+  const { worktree, branch, prNumber } = await codeOf(ctx, id)
   const built = await readFailingChecksPrompt(deps, ctx, id, worktree, branch, prNumber)
   if (built.outcome !== "ok") return built
+  const tab = a.tabId === undefined || a.tabId === null ? undefined : tabId(a)
+  if (!ctx.api.machineOf?.(id)) {
+    const { tasks } = await ctx.api.rpc<{ tasks: SerializedTask[] }>("task.list")
+    const { tabs = [] } = await ctx.api.verb<{ tabs?: readonly TaskTabRow[] }>("get-task", [flag("task-id", id)])
+    if (await deps.inputTyped(tasks, tabs, id, tab))
+      throw new BridgeError(
+        "INPUT_TYPED",
+        "The agent's input has text you have not sent. Send or clear it, then try again.",
+      )
+  }
   const argv = [flag("task-id", id), "--plain", flag("prompt", built.prompt)]
-  if (a.tabId !== undefined && a.tabId !== null) argv.push(flag("tab", tabId(a)))
+  if (tab) argv.push(flag("tab", tab))
   await ctx.api.verb("send", argv)
   return { outcome: "sent" }
 }
@@ -204,13 +261,16 @@ async function runTaskFixChecks(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
 async function runTaskPrompt(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   const id = taskId(a)
   const kind = oneOf(a, "kind", PR_PROMPT_KINDS)
-  const { worktree, branch, prNumber, baseRef } = await worktreeAndBranch(ctx, id)
+  const { worktree, away, branch, prNumber, baseRef, repos } = await codeOf(ctx, id)
   const pr = prNumber === undefined ? "This task's PR" : `PR #${prNumber}`
-  if (kind === "createPR") return { outcome: "ok", prompt: await deps.prPrompt(worktree) }
-  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT }
+  if (kind === "createPR") {
+    return { outcome: "ok", prompt: (away ? unreadPRPrompt(branch) : await deps.prPrompt(worktree)) + repos }
+  }
+  if (kind === "commit") return { outcome: "ok", prompt: COMMIT_PROMPT + repos }
   if (kind === "conflicts") return { outcome: "ok", prompt: conflictsPrompt(pr, baseRef || "its base branch") }
-  if (kind === "comments") return { outcome: "ok", prompt: commentsPrompt(pr) }
-  return readFailingChecksPrompt(deps, ctx, id, worktree, branch, prNumber)
+  if (kind === "behind") return { outcome: "ok", prompt: behindPrompt(pr, baseRef || "its base branch") }
+  if (kind === "landConflicts") return { outcome: "ok", prompt: await landConflictsPrompt(ctx, id) }
+  return { outcome: "ok", prompt: commentsPrompt(pr) }
 }
 
 async function runTaskOpenEditor(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
@@ -244,14 +304,23 @@ async function runTaskOpenScratch(deps: TaskOpsDeps, a: Args, ctx: OpContext) {
   return { taskId: res.taskId }
 }
 
+async function terminalFolder(deps: TaskOpsDeps, a: Args, api: BridgeApi): Promise<string[]> {
+  if (api.machineOf?.(taskId(a)) !== undefined) {
+    const rel = relativePath(a)
+    return [`${typedCd(rel)} 2>/dev/null || ${typedCd(dirname(rel))}`]
+  }
+  const abs = await confinedPath(deps, a, api)
+  const rel = relativePath(a)
+  const dir = deps.isDir(abs) ? rel : dirname(rel)
+  return dir === "." ? [] : [typedCd(dir)]
+}
+
 async function runFileOpenTerminal(deps: TaskOpsDeps, a: Args, api: BridgeApi) {
   const id = taskId(a)
   const rel = (optStr(a, "path") ?? "").replace(/\/+$/, "")
   if ([...rel].some((ch) => ch < " " || ch === "\x7f"))
     throw new BridgeError("BAD_ARGS", "path has a control character")
-  const abs = await confinedPath(deps, { ...a, path: rel }, api)
-  const dir = deps.isDir(abs) ? rel : dirname(rel)
-  const extra = dir === "." ? [] : [flag("type", `cd -- '${dir.replaceAll("'", "'\\''")}'`)]
+  const extra = (await terminalFolder(deps, { ...a, path: rel }, api)).map((typed) => flag("type", typed))
   const opened = await api.verb<{ tabId?: string }>("tab-new", [flag("task-id", id), flag("kind", "shell"), ...extra])
   if (!opened.tabId) throw new BridgeError("SESSION_FAILED", "the shell tab did not open")
   return { tabId: opened.tabId }
@@ -275,10 +344,10 @@ async function runRepoProbe(a: Args, api: BridgeApi) {
 
 async function runTaskSyncBase(a: Args, api: BridgeApi) {
   const res = await api.rpc<{
-    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly { ok: boolean; error?: string }[] }
+    result: { baseRef: string; alreadyCurrent: boolean; repos?: readonly SyncRepoResult[] }
   }>("task.syncBase", { taskId: taskId(a) })
-  const failed = res.result.repos?.find((r) => !r.ok)
-  if (failed) throw new Error(failed.error ?? "sync failed")
+  const failed = syncFailure(res.result.repos)
+  if (failed) throw new Error(failed.message)
   return { baseRef: res.result.baseRef, alreadyCurrent: res.result.alreadyCurrent === true }
 }
 
@@ -326,7 +395,10 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
       destructive: false,
       wraps: "rpc task.landPreflight",
       async run(a, { api }) {
-        const res = await api.rpc<{ result: unknown }>("task.landPreflight", { taskId: taskId(a) })
+        const res = await api.rpc<{ result: unknown }>("task.landPreflight", {
+          taskId: taskId(a),
+          ...(a.prs === true ? { prs: true } : {}),
+        })
         return res.result
       },
     },
@@ -346,7 +418,7 @@ export function taskOps(deps: TaskOpsDeps = realDeps): OpTable {
       kind: "read",
       destructive: false,
       wraps:
-        "buildPRPrompt | rpc pr.failingChecks + buildCIPromptForWorktree | fixed text (commit, conflicts, comments); returns the prompt, sends nothing",
+        "buildPRPrompt | rpc task.landPreflight (landConflicts) | fixed text (commit, conflicts, comments, behind); returns the prompt, sends nothing",
       run: (a, ctx) => runTaskPrompt(deps, a, ctx),
     },
     "task.openEditor": {

@@ -16,8 +16,10 @@ import {
   IconArrowsSplit,
   IconAt,
   IconBell,
+  IconBold,
   IconBolt,
   IconBook,
+  IconBookmark,
   IconBrandAppleFilled,
   IconBrandGithub,
   IconBrandWechat,
@@ -53,6 +55,7 @@ import {
   IconFeather,
   IconFile,
   IconFileDiff,
+  IconFileSearch,
   IconFileUpload,
   IconFilter2,
   IconFlag,
@@ -63,13 +66,16 @@ import {
   IconGift,
   IconGitBranch,
   IconGitFork,
+  IconGitMerge,
   IconGitPullRequest,
   IconGripVertical,
   IconHammer,
   IconHandStop,
   IconHeartFilled,
+  IconHistory,
   IconInbox,
   IconInfoCircle,
+  IconItalic,
   IconKeyboard,
   IconKeyboardHide,
   IconLayoutKanban,
@@ -78,9 +84,13 @@ import {
   IconLeaf,
   IconLetterT,
   IconLink,
+  IconList,
   IconListCheck,
+  IconListNumbers,
+  IconListTree,
   IconMail,
   IconMapPin,
+  IconMarkdown,
   IconMessage,
   IconMessageCircle,
   IconMicrophone,
@@ -93,6 +103,7 @@ import {
   IconPhoto,
   IconPhotoOff,
   IconPinFilled,
+  IconPlanet,
   IconPlayerPlay,
   IconPlayerStopFilled,
   IconPlug,
@@ -105,10 +116,12 @@ import {
   IconRefresh,
   IconRepeat,
   IconRobot,
+  IconRocket,
   IconRun,
   IconSearch,
   IconSelect,
   IconSettings,
+  IconShare,
   IconShieldLock,
   IconShieldOff,
   IconShoppingCart,
@@ -117,6 +130,8 @@ import {
   IconSparkles,
   IconSquare,
   IconStarFilled,
+  IconStrikethrough,
+  IconTable,
   IconTerminal2,
   IconTrash,
   IconTrophy,
@@ -145,7 +160,9 @@ const ICONS = {
   at: IconAt,
   bell: IconBell,
   bolt: IconBolt,
+  bold: IconBold,
   book: IconBook,
+  bookmark: IconBookmark,
   "brand-apple-filled": IconBrandAppleFilled,
   "brand-github": IconBrandGithub,
   "brand-wechat": IconBrandWechat,
@@ -185,6 +202,7 @@ const ICONS = {
   feather: IconFeather,
   file: IconFile,
   "file-diff": IconFileDiff,
+  "file-search": IconFileSearch,
   "file-upload": IconFileUpload,
   filter: IconFilter2,
   flag: IconFlag,
@@ -196,6 +214,7 @@ const ICONS = {
   gift: IconGift,
   "git-branch": IconGitBranch,
   "git-fork": IconGitFork,
+  "git-merge": IconGitMerge,
   "git-pull-request": IconGitPullRequest,
   "grip-vertical": IconGripVertical,
   "hand-stop": IconHandStop,
@@ -203,6 +222,7 @@ const ICONS = {
   "heart-filled": IconHeartFilled,
   inbox: IconInbox,
   "info-circle": IconInfoCircle,
+  italic: IconItalic,
   keyboard: IconKeyboard,
   "keyboard-hide": IconKeyboardHide,
   "layout-kanban": IconLayoutKanban,
@@ -211,14 +231,19 @@ const ICONS = {
   leaf: IconLeaf,
   "letter-t": IconLetterT,
   link: IconLink,
+  list: IconList,
   "list-check": IconListCheck,
+  "list-numbers": IconListNumbers,
+  "list-tree": IconListTree,
   mail: IconMail,
   "map-pin": IconMapPin,
+  markdown: IconMarkdown,
   message: IconMessage,
   "message-circle": IconMessageCircle,
   microphone: IconMicrophone,
   minus: IconMinus,
   "mood-smile": IconMoodSmile,
+  history: IconHistory,
   more: IconDots,
   palette: IconPalette,
   paperclip: IconPaperclip,
@@ -227,6 +252,7 @@ const ICONS = {
   "photo-off": IconPhotoOff,
   "pin-filled": IconPinFilled,
   play: IconPlayerPlay,
+  planet: IconPlanet,
   plug: IconPlug,
   "plug-connected": IconPlugConnected,
   "point-filled": IconPointFilled,
@@ -237,10 +263,12 @@ const ICONS = {
   repeat: IconRepeat,
   reply: IconArrowBackUp,
   robot: IconRobot,
+  rocket: IconRocket,
   run: IconRun,
   search: IconSearch,
   select: IconSelect,
   settings: IconSettings,
+  share: IconShare,
   "shield-lock": IconShieldLock,
   "shield-off": IconShieldOff,
   "shopping-cart": IconShoppingCart,
@@ -250,6 +278,8 @@ const ICONS = {
   square: IconSquare,
   "star-filled": IconStarFilled,
   stop: IconPlayerStopFilled,
+  strikethrough: IconStrikethrough,
+  table: IconTable,
   terminal: IconTerminal2,
   undo: IconArrowBackUp,
   "users-group": IconUsersGroup,
@@ -260,6 +290,7 @@ const ICONS = {
 } as const
 
 export type IconName = keyof typeof ICONS
+export const isIconName = (name: string): name is IconName => Object.hasOwn(ICONS, name)
 
 const STEP = { xs: "size-3!", sm: "size-3.5!", md: "size-4!", lg: "size-5.5!", xl: "size-7!" } as const
 const NARROW = {
@@ -273,6 +304,7 @@ const NARROW = {
 export type IconSize = keyof typeof STEP
 
 const FIT: Partial<Record<IconName, string>> = {
+  bold: "*:scale-80",
   clock: "*:scale-88",
   copy: "*:scale-88",
   delete: "*:scale-88",
@@ -290,9 +322,11 @@ const shapeOf = (svg: SVGSVGElement): Shape | null =>
 function useMorphFromLast(name: IconName) {
   const ref = useRef<SVGSVGElement>(null)
   const last = useRef<Shape | null | undefined>(undefined)
+  const drawn = useRef<IconName | null>(null)
   useLayoutEffect(() => {
     const svg = ref.current
-    if (!svg) return
+    if (!svg || drawn.current === name) return
+    drawn.current = name
     const from = last.current
     const to = shapeOf(svg)
     last.current = to

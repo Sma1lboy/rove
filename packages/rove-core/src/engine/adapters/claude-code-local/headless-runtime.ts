@@ -52,7 +52,7 @@ export function createClaudeCanUseTool(host: HeadlessHost): CanUseTool {
       const questions = input.questions as Question[]
       const answers: Record<string, string> = {}
       const keys = await askSteps(
-        host,
+        { ask: (card) => host.ask(card, o.signal), keep: host.keep },
         id,
         questions.map((q) => ({
           label: q.header,
@@ -82,16 +82,19 @@ export function createClaudeCanUseTool(host: HeadlessHost): CanUseTool {
     }
     const always = o.suggestions && o.suggestions.length > 0
     const plan = typeof input.plan === "string" ? input.plan.split("\n") : null
-    const key = await host.ask({
-      id,
-      title: o.title ?? `Allow ${o.displayName ?? name}?`,
-      body: plan ?? [toolLabel(name, input), ...(o.description ? [o.description] : [])],
-      options: [
-        { key: "allow", label: "Allow" },
-        ...(always ? [{ key: "always", label: "Always allow" }] : []),
-        { key: "deny", label: "Deny" },
-      ],
-    })
+    const key = await host.ask(
+      {
+        id,
+        title: o.title ?? `Allow ${o.displayName ?? name}?`,
+        body: plan ?? [toolLabel(name, input), ...(o.description ? [o.description] : [])],
+        options: [
+          { key: "allow", label: "Allow" },
+          ...(always ? [{ key: "always", label: "Always allow" }] : []),
+          { key: "deny", label: "Deny" },
+        ],
+      },
+      o.signal,
+    )
     if (key === "allow") return { behavior: "allow", updatedInput: input }
     if (key === "always") return { behavior: "allow", updatedInput: input, updatedPermissions: o.suggestions }
     return { behavior: "deny", message: key === ASK_REPLIED ? APPROVAL_DEFERRED : "The user denied this." }
@@ -192,9 +195,16 @@ export async function readClaudeStream(params: {
       if (model) modelState.currentModel = model
       continue
     }
-    if (m.parent_tool_use_id) continue
+    if (m.parent_tool_use_id) {
+      host.moved()
+      continue
+    }
     if (m.type === "stream_event" && m.event) {
       const e = m.event
+      const block = e.type === "content_block_start" ? e.content_block?.type : undefined
+      if (block === "thinking" || block === "redacted_thinking") host.moved("thinking")
+      else if (block === "tool_use") host.moved("preparing")
+      else if (e.type === "content_block_delta") host.moved()
       if (e.type === "content_block_delta" && e.delta?.type === "text_delta" && e.delta.text) host.stream(e.delta.text)
       else if (e.type === "content_block_start" && e.content_block?.name === CHAT_TOOL)
         params.onChat?.(e.content_block.id)

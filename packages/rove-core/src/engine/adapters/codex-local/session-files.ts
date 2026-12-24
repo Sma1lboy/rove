@@ -2,7 +2,7 @@ import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
 import { vendorConfigHome } from "../../core/vendor-home"
 import { isJsonlLineWithinBound, readFirstLineBounded, readTextFileBounded } from "../../history/file-bounds"
-import { sameHistoryWorktree } from "../../history/history-worktree"
+import { historyWorktree } from "../../history/history-worktree"
 
 export interface HistoryDeps {
   sessionsDir(): string
@@ -32,6 +32,7 @@ export const defaultHistoryDeps: HistoryDeps = {
 const UUID_AT_END = /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/i
 const FULL_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const IO_CONCURRENCY = 8
+const COARSEST_STAMP_TICK_MS = 2000
 
 function sameStamp(a: FileStamp, b: FileStamp): boolean {
   return a.mtimeMs === b.mtimeMs && a.size === b.size && a.ctimeMs === b.ctimeMs && a.ino === b.ino && a.dev === b.dev
@@ -70,7 +71,7 @@ interface SessionFile {
 }
 
 class RolloutCatalog {
-  private directories = new Map<string, { stamp: FileStamp; names: string[] }>()
+  private directories = new Map<string, { stamp: FileStamp; names: string[]; settled: boolean }>()
   private metadata = new Map<string, SessionFile>()
   private located = new Map<string, string>()
   private refreshing: Promise<SessionFile[]> | undefined
@@ -87,14 +88,15 @@ class RolloutCatalog {
       this.directories.delete(dir)
       return []
     }
-    if (stamp?.ctimeMs !== undefined && hit && sameStamp(hit.stamp, stamp)) return hit.names
+    if (hit?.settled && sameStamp(hit.stamp, stamp)) return hit.names
+    const settled = stamp.ctimeMs !== undefined && Date.now() - stamp.ctimeMs > COARSEST_STAMP_TICK_MS
     let names: string[]
     try {
       names = (await this.deps.readdir(dir)).sort().reverse()
     } catch {
       return hit?.names ?? []
     }
-    if (stamp) this.directories.set(dir, { stamp, names })
+    this.directories.set(dir, { stamp, names, settled })
     return names
   }
 
@@ -209,7 +211,8 @@ export function findRolloutFile(
 
 export async function worktreeRollouts(worktree: string, deps: HistoryDeps = defaultHistoryDeps) {
   if (!worktree) return []
-  return (await catalog(deps).sessions()).filter((file) => sameHistoryWorktree(file.cwd, worktree))
+  const here = historyWorktree(worktree)
+  return (await catalog(deps).sessions()).filter((file) => here(file.cwd))
 }
 
 export async function listSessionIdsForWorktree(
@@ -224,9 +227,10 @@ export async function findLatestRolloutForWorktree(
   deps: HistoryDeps = defaultHistoryDeps,
 ): Promise<{ path: string; mtimeMs: number } | null> {
   if (!worktree) return null
+  const here = historyWorktree(worktree)
   let best: { path: string; mtimeMs: number } | null = null
   for (const file of await catalog(deps).sessions()) {
-    if (sameHistoryWorktree(file.cwd, worktree) && (!best || file.stamp.mtimeMs > best.mtimeMs))
+    if (here(file.cwd) && (!best || file.stamp.mtimeMs > best.mtimeMs))
       best = { path: file.path, mtimeMs: file.stamp.mtimeMs }
   }
   return best

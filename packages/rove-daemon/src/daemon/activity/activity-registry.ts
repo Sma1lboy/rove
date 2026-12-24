@@ -57,15 +57,20 @@ interface TabHookEntry extends HookSlot {
 interface TabEntry {
   hook?: TabHookEntry
   observed?: ObservedSlot
-  screen?: { readonly at: number }
+  screen?: { readonly at: number; readonly since?: number }
   effective: EffectiveActivity
 }
+
+const HELD_BY_OPEN_PROMPT: ReadonlySet<EngineActivityKind> = new Set(["turn-start", "turn-complete", "awaiting-input"])
+
+const promptKey = (taskId: string, tabId: string): string => `${taskId}::${tabId}`
 
 export type ObserveTabOutcome = "noop" | "observed-running" | "observed-idle" | "corrected-hook-running"
 
 export class DaemonActivityRegistry {
   private readonly activity = new Map<string, ActivityEntry>()
   private readonly tabActivity = new Map<string, Map<string, TabEntry>>()
+  private readonly openPrompts = new Set<string>()
   private readonly tabLineage = new Map<string, Map<string, { state: TaskActivityState; hookAt?: number }>>()
 
   constructor(
@@ -94,13 +99,19 @@ export class DaemonActivityRegistry {
     session?: EngineSessionInfo,
     vendor?: string,
     programAt?: number,
-  ): void {
-    const at = this.now()
+    at: number = this.now(),
+  ): boolean {
     if (tabId) {
+      const prompt = promptKey(taskId, tabId)
+      if (programAt === undefined) {
+        if (this.openPrompts.has(prompt) && HELD_BY_OPEN_PROMPT.has(kind)) return false
+        this.openPrompts.delete(prompt)
+      }
       const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
       const prevTab = tabs.get(tabId)
       const lineage = this.tabLineage.get(taskId) ?? new Map<string, { state: TaskActivityState; hookAt?: number }>()
       const previous = lineage.get(tabId)
+      if (at < Math.max(prevTab?.hook?.at ?? 0, previous?.hookAt ?? 0)) return true
       const state =
         programAt !== undefined && kind === "turn-complete"
           ? "turn_complete"
@@ -142,10 +153,11 @@ export class DaemonActivityRegistry {
       else this.tabActivity.delete(taskId)
       this.bus.publish("engine-state", this.payload(taskId, { state, detail, at: shownAt, session: tabSession }, tabId))
       this.publishRollup(taskId)
-      return
+      return true
     }
 
     const prev = this.activity.get(taskId)
+    if (prev && at < prev.at) return true
     if (prev?.lapse) clearTimeout(prev.lapse)
     const state = reduceActivity(prev?.state, kind, detail)
     const entry: ActivityEntry = {
@@ -160,6 +172,7 @@ export class DaemonActivityRegistry {
     }
     this.activity.set(taskId, entry)
     this.publishRollup(taskId)
+    return true
   }
 
   hasHookSince(taskId: string, tabId: string, at: number): boolean {
@@ -176,6 +189,8 @@ export class DaemonActivityRegistry {
     vendor?: string,
     programAt = this.now(),
   ): () => boolean {
+    if (kind === "awaiting-input") this.openPrompts.add(promptKey(taskId, tabId))
+    else this.openPrompts.delete(promptKey(taskId, tabId))
     this.report(taskId, kind, detail, tabId, undefined, vendor, programAt)
     const hook = this.tabActivity.get(taskId)?.get(tabId)?.hook
     if (hook?.lapse) {
@@ -185,6 +200,22 @@ export class DaemonActivityRegistry {
     const lineage = this.tabLineage.get(taskId)?.get(tabId)
     return () =>
       this.tabActivity.get(taskId)?.get(tabId)?.hook === hook && this.tabLineage.get(taskId)?.get(tabId) === lineage
+  }
+
+  hookAsks(taskId: string, tabId: string): boolean {
+    return (
+      this.tabActivity.get(taskId)?.get(tabId)?.hook?.state === "permission_needed" &&
+      !this.openPrompts.has(promptKey(taskId, tabId))
+    )
+  }
+
+  private hookAskOnScreen(taskId: string, tabId: string, entry: TabEntry, blocked: boolean, at: number): boolean {
+    if (blocked) {
+      entry.screen ??= { at }
+      return false
+    }
+    if (!entry.screen) return false
+    return this.report(taskId, "turn-start", undefined, tabId, undefined, undefined, undefined, at)
   }
 
   private rollup(taskId: string): RollupCandidate | undefined {
@@ -199,8 +230,12 @@ export class DaemonActivityRegistry {
   entryOf(
     taskId: string,
     tabId: string | null,
-  ): { readonly state: TaskActivityState; readonly detail?: EngineActivityDetail } | undefined {
+  ): Pick<EffectiveActivity, "state" | "at" | "detail" | "session" | "askingSince"> | undefined {
     return tabId ? this.tabActivity.get(taskId)?.get(tabId)?.effective : this.rollup(taskId)
+  }
+
+  tablessOf(taskId: string): { readonly state: TaskActivityState; readonly at: number } | undefined {
+    return this.activity.get(taskId)
   }
 
   private publishRollup(taskId: string): void {
@@ -209,6 +244,7 @@ export class DaemonActivityRegistry {
   }
 
   clearTab(taskId: string, tabId: string): void {
+    this.openPrompts.delete(promptKey(taskId, tabId))
     const tabs = this.tabActivity.get(taskId)
     const entry = tabs?.get(tabId)
     const lineage = this.tabLineage.get(taskId)
@@ -244,14 +280,14 @@ export class DaemonActivityRegistry {
     return this.activity.get(target.taskId)
   }
 
-  reportScreen(taskId: string, tabId: string, blocked: boolean): boolean {
+  reportScreen(taskId: string, tabId: string, blocked: boolean, at = this.now(), since?: number): boolean {
     if (!this.taskExists(taskId)) return false
     const tabs = this.tabActivity.get(taskId) ?? new Map<string, TabEntry>()
     const entry = tabs.get(tabId)
     const hook = entry?.hook
+    if (entry && this.hookAsks(taskId, tabId)) return this.hookAskOnScreen(taskId, tabId, entry, blocked, at)
     if ((hook && STICKY_STATES.has(hook.state)) || blocked === Boolean(entry?.screen)) return false
-    const at = this.now()
-    const screen = blocked ? { at } : undefined
+    const screen = blocked ? { at, since } : undefined
     const observed = entry?.observed ?? (hook ? undefined : { state: "idle" as const, at })
     const effective = recomputeTabActivity({ hook, observed, screen }, at)
     if (!effective) return false
@@ -317,6 +353,7 @@ export class DaemonActivityRegistry {
     const prev = tabs.get(tabId)
     if (prev?.hook && (prev.hook.programAt ?? prev.hook.at) > at) return
     if (prev?.hook?.lapse) clearTimeout(prev.hook.lapse)
+    this.openPrompts.delete(promptKey(taskId, tabId))
     const detail: EngineActivityDetail = {
       exit: {
         ...(exit.code !== undefined ? { code: exit.code } : {}),
@@ -369,6 +406,7 @@ export class DaemonActivityRegistry {
     this.tabLineage.delete(taskId)
     if (tabs) {
       for (const [tabId, tabEntry] of tabs) {
+        this.openPrompts.delete(promptKey(taskId, tabId))
         if (tabEntry.hook?.lapse) clearTimeout(tabEntry.hook.lapse)
         this.bus.publish("engine-state", { taskId, tabId, state: "idle", at: this.now() })
       }

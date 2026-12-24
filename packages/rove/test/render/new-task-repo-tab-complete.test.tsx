@@ -48,7 +48,6 @@ function stopsTo(target: Field, tab: DialogTab = "existing"): number {
       intentVisible: false,
       effortVisible: true,
       modelVisible: true,
-      tierVisible: false,
     })
     if (field === target) return i
   }

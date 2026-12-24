@@ -11,11 +11,15 @@ Run prompts or shell scripts automatically on a schedule or when events arrive. 
 ### From the TUI or web
 
 1. Press `ctrl+a` `2` (or click **Routines** in the sidebar) to open the page.
-2. Press `n` (or click **New routine**). Fill in **name**, **workspace**, **deliver to**, **prompt**, and either a **schedule** (cron) or an **event** trigger.
+2. Press `n` (or click **New routine**). Fill in **name**, **workspace**, **deliver to**, **prompt**, and either a **schedule** or an **event** trigger.
 3. Press `s` (or click **Run now**) to test it once right away without shifting the next scheduled run.
 4. Press `enter` (or click a run) to open the session it created.
 
 ![The New routine composer: name, repo picker and prompt above five labelled cron cells, with the hour cell selected and the schedule restated underneath as "weekdays at 12:00 · in 2d · Mon 12:00"](assets/routines-composer.png)
+
+On the web, pick how often it runs (weekdays, every day, weekly, monthly or every few hours) and a time. **Custom** takes a five-field cron expression and says which part is wrong when it cannot run. Below the choice you see the next three runs. They follow the clock of the computer Rove runs on, which is named there, not the clock of the phone or browser you are using. A schedule the choices cannot express opens under **Custom** as it was written, and saving without touching it leaves it unchanged. To change only the time, click the schedule in the routine's details.
+
+A run shown as **sent to a session** means the prompt reached a session, not that the work is done. Open the run to see how it went.
 
 Each new Git worktree resolves a local `--base-branch` at run time using the [same upstream check as session creation](./API-CREATE.md#create). A routine that reuses an existing worktree keeps its checkout.
 

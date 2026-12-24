@@ -9,8 +9,20 @@ enum PageScript: String {
     case lan
     /// On a relay page: answers rove-web's `local-proxy-client.ts` in place of the service worker WKWebView lacks,
     /// reports each `/__port/` iframe, and carries `PortFrames`' requests as `sw.js` would (redirects, 502 on failure).
-    /// A frame counts as shown only while nothing covers it. Its element picker gets a stand-in for what was tapped.
+    /// Its element picker gets a stand-in for what was tapped.
     case relayPorts = "relay-ports"
+    /// Remembers what each `blob:` address of the page holds; its content policy keeps `fetch` from reading them.
+    case blobs
+    /// Tells `HeldPicture` which picture a touch landed on.
+    case pictures
+    /// Follows the iframes a native view is drawn over: where each one is, and whether anything covers it.
+    case frames
+    /// Hands each PDF the page shows in an iframe to `PdfFrames`. Touches at the left edge then fall to the iframe's
+    /// parent, and its sideways overflow is cut because the page's swipe back never starts inside something that
+    /// scrolls sideways (the "Open" link's touch area sticks out 6px).
+    case pdf
+    /// The body of a function: scrolls what is in the middle of the page back to its top.
+    case toTop = "to-top"
     /// Inside a localhost page: takes the bridge shim's socket requests to `window.parent`, sends the page's own
     /// address spelled out (`http://localhost:5173/api`) to its own origin, and names the element tapped in pick mode.
     case portFrame = "port-frame"

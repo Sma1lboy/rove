@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { createBridgeApi } from "../src/ops/api.ts"
 import { FakePty, connect, fakeOps, start, stopServers } from "./server-harness.ts"
 
@@ -102,6 +102,29 @@ describe("verbs for a task on another machine", () => {
     expect(api.machineOf?.("far")).toBe("mac")
   })
 
+  test("a message keeps its key on the way there, so that machine can tell a repeat from a new one", async () => {
+    const keys: (string | undefined)[] = []
+    const api = createBridgeApi(client, {
+      machineOf: () => "mac",
+      forward: async (_alias, _verb, _params, { once }) => {
+        keys.push(once)
+        return { apiVersion: 1, ok: true, result: { delivered: true } } as never
+      },
+    })
+    await api.verb("send", ["--task-id=far", "--prompt=hi"], undefined, "k1")
+    expect(keys).toEqual(["k1"])
+  })
+
+  test("a link that drops before the answer leaves the message unknown, so it keeps its key", async () => {
+    const api = createBridgeApi(client, {
+      machineOf: () => "mac",
+      forward: async () =>
+        ({ apiVersion: 1, ok: false, error: { code: "MACHINE_NO_ANSWER", message: "lost" } }) as never,
+    })
+    const send = api.verb("send", ["--task-id=far", "--prompt=hi"], undefined, "k1")
+    await expect(send).rejects.toMatchObject({ code: "UNCONFIRMED", detail: undefined })
+  })
+
   test("a verb aimed at a machine by name runs there with no task id to route by", async () => {
     const forwarded: string[] = []
     const api = createBridgeApi(client, {
@@ -126,5 +149,56 @@ describe("verbs for a task on another machine", () => {
         }) as never,
     })
     await expect(api.verb("worktree-files", ["--task-id=far"])).rejects.toMatchObject({ code: "NO_WORKTREE" })
+  })
+
+  test("a verb the other Rove does not know is reported as too old", async () => {
+    const api = createBridgeApi(client, {
+      machineOf: () => "mac",
+      forward: async () =>
+        ({ apiVersion: 1, ok: false, error: { code: "MACHINE_VERSION_SKEW", message: "no" } }) as never,
+    })
+    await expect(api.verb("archive", ["--task-id=far"])).rejects.toMatchObject({
+      code: "MACHINE_VERSION_SKEW",
+      detail: { machine: "mac" },
+    })
+  })
+})
+
+describe("daemon requests for a session on another machine", () => {
+  const setup = () => {
+    const here: string[] = []
+    const there: string[] = []
+    const client = {
+      request: async (name: string, payload: { taskId?: string }) => {
+        here.push(`${name}:${payload?.taskId ?? ""}`)
+        if (name === "task.get") throw Object.assign(new Error("task not found"), { code: "TASK_NOT_FOUND" })
+        return {}
+      },
+    } as never
+    const api = createBridgeApi(client, {
+      machineOf: (id) => (id === "far" ? "mac" : undefined),
+      forward: async () => ({}) as never,
+      request: async (alias, name) => {
+        there.push(`${alias}:${name}`)
+        return {}
+      },
+      localTasks: () => [{ id: "near" }] as never,
+    })
+    return { api, here, there }
+  }
+
+  test("go to the machine the session is on, once", async () => {
+    const { api, here, there } = setup()
+    await api.rpc("pr.merge", { taskId: "far" })
+    await api.rpc("pr.merge", { taskId: "near" })
+    expect(there).toEqual(["mac:pr.merge"])
+    expect(here).toEqual(["pr.merge:near"])
+  })
+
+  test("a session nobody knows is an error, never run here", async () => {
+    const { api, here } = setup()
+    await expect(api.rpc("pr.merge", { taskId: "lost" })).rejects.toMatchObject({ code: "TASK_NOT_FOUND" })
+    await expect(api.rpc("pr.merge", {})).rejects.toMatchObject({ code: "BAD_ARGS" })
+    expect(here).toEqual(["task.get:lost"])
   })
 })

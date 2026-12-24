@@ -1,16 +1,17 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { type ReactNode, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { pickBotModel, useBotRuntime } from "../bots/bot-model.ts"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { EngineFailure, type StartFailure } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
-import * as b from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { Select } from "../ui/select.tsx"
-import { FORM_HEIGHT } from "../ui/toolbar.ts"
-import { ChatRow } from "../ui/transcript-row.tsx"
-import { CHAT_FAILED } from "../ui/transcript.ts"
+import * as b from "../ui/chat/bot.ts"
+import { ChatRow } from "../ui/chat/transcript-row.tsx"
+import { CHAT_FAILED } from "../ui/chat/transcript.ts"
+import { Select } from "../ui/controls/select.tsx"
 import { failedTurn, modelFailure } from "./failed-turn.ts"
 import { deliver } from "./outbox.tsx"
 import type { Entry } from "./transcript-data.ts"
@@ -39,6 +40,7 @@ export function FailedTurn(props: {
   task: TaskRow
   tabId: string
   error: string
+  failure?: StartFailure | null
   shown: boolean
   entries: readonly Entry[]
 }) {
@@ -50,6 +52,22 @@ export function FailedTurn(props: {
   const lost = modelFailure(props.error)
   const told = props.shown && lost !== null
   const picks = runtime.modelOptions.map((option) => ({ value: option.id, label: option.label }))
+  const again = () => {
+    setSending(true)
+    deliver(model, task.id, tabId, turn.sent, false).catch(() => setSending(false))
+  }
+  if (props.failure)
+    return (
+      <div className={b.BOT_FAILED_UNDER} data-tp-part="failed-turn">
+        <EngineFailure
+          model={model}
+          failure={props.failure}
+          at={{ taskId: task.id, tabId }}
+          busy={sending}
+          {...(turn.sent ? { onRetry: again } : {})}
+        />
+      </div>
+    )
   const body = (
     <div className={b.BOT_FAILED_BODY}>
       {!told && (
@@ -82,14 +100,7 @@ export function FailedTurn(props: {
           />
         )}
         {turn.sent !== "" && (
-          <Button
-            className={FORM_HEIGHT}
-            disabled={sending}
-            onClick={() => {
-              setSending(true)
-              deliver(model, task.id, tabId, turn.sent, false).catch(() => setSending(false))
-            }}
-          >
+          <Button className={FORM_HEIGHT} disabled={sending} onClick={again}>
             {t("transcript.turnSendAgain")}
           </Button>
         )}

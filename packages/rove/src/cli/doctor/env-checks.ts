@@ -1,11 +1,11 @@
-import type { BinaryStatus } from "@sma1lboy/rove-core/engine/account-detect.ts"
+import type { BinaryStatus } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import {
   describeAccount,
   detectEngineStatuses,
   probeableEngineIds,
   summarizeEngines,
-} from "@sma1lboy/rove-core/engine/engine-status.ts"
-import { withEngineVersions } from "@sma1lboy/rove-core/engine/engine-version.ts"
+} from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { withEngineVersions } from "@sma1lboy/rove-core/engine/routing/engine-version.ts"
 
 export interface GitProbeResult {
   readonly line: string

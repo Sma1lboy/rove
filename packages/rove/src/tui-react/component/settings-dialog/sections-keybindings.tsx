@@ -2,7 +2,7 @@
 
 import { TextAttributes } from "@opentui/core"
 import { PREFIX_KEY_ID } from "@sma1lboy/rove-client/keys/chord-recorder.ts"
-import { editableBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
+import { terminalBindings } from "@sma1lboy/rove-client/keys/editable-bindings.ts"
 import { groupBindings } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import {
@@ -19,7 +19,7 @@ import {
   rowIndex,
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { tKeys } from "@sma1lboy/rove-core/i18n/index.ts"
-import { tildify } from "@sma1lboy/rove-core/lib/path-home.ts"
+import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { userKeybindingsReport } from "../../../tui/context/keybindings-user"
 import { useKeymapVersion } from "../../context/keybindings"
 import { useTheme } from "../../context/theme"
@@ -163,7 +163,7 @@ export function KeybindingsSettingsSection(
           ))}
         </box>
       ) : null}
-      {groupBindings(editableBindings()).map((group) => (
+      {groupBindings(terminalBindings()).map((group) => (
         <box key={group.category} flexDirection="column" gap={0}>
           <text fg={theme.text} attributes={TextAttributes.BOLD}>
             {tKeys("category", group.category)}

@@ -85,3 +85,27 @@ test("leaving an action discards its restore point without replacing the ordinar
   }
   keepDraft("")
 })
+
+test("Escape keeps a fork's typed message with the fork, and a reload keeps both", async () => {
+  const ui = await import("../src/ui.ts")
+  const { getDraft, restoreDrafts, setDraft } = await import("../src/terminal/composer/term-drafts.ts")
+  ui.openNewSessionFrom({ forkOf: "A" })
+  ui.leaveAction()
+  expect(ui.actionDrafts.get()).toEqual([])
+
+  ui.openNewSessionFrom({ forkOf: "A" })
+  const seed = ui.newSession.get()
+  if (!seed) throw new Error("the fork did not open")
+  const key = ui.actionDraftKey(seed)
+  setDraft(key, '[["prompt","try the other way"]]')
+  ui.leaveAction()
+  expect(ui.newSession.get()).toBeNull()
+  restoreDrafts()
+  expect(getDraft(key)).toContain("try the other way")
+  expect(JSON.parse(kept.get("rove.web.actions") ?? "[]")).toMatchObject([{ forkOf: "A" }])
+  expect(getDraft(ui.actionDraftKey({ forkOf: "B" }))).toBe("")
+
+  ui.finishAction(seed)
+  expect(getDraft(key)).toBe("")
+  expect(kept.get("rove.web.actions")).toBe("[]")
+})

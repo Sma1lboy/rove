@@ -2,40 +2,58 @@ import pulseUrl from "@sma1lboy/rove-client/assets/pulse.wav?url"
 import {
   AlertWatch,
   type NotificationKind,
+  type TaskAlert,
+  farSessions,
   shouldAlert,
   shouldPlaySound,
   shouldShowToast,
   silentAlert,
-} from "@sma1lboy/rove-core/lib/notify-state.ts"
+} from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { useEffect, useRef } from "react"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { botNoticeTab, newBotReplies, openNotice } from "../bots/bot-notice.ts"
 import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
-import { showTaskNotice } from "../relay/web-push.ts"
+import { lateFile } from "../relay/relay-transport.ts"
+import { pushState, showTaskNotice } from "../relay/web-push.ts"
 import { prefsStore } from "../settings/prefs.ts"
-import { type ToastTone, dismissTaskToasts, toast, toasts } from "../ui.ts"
+import { type ToastTone, dismissGoneTaskToasts, dismissTaskToasts, toast } from "../ui.ts"
+import { attended, onAttended } from "./attended.ts"
+import { inboxBadge } from "./inbox.ts"
 
-const GLYPH: Record<NotificationKind, string> = { done: "✓", needs_input: "?", error: "✕" }
 const TONE: Record<NotificationKind, ToastTone> = { done: "success", needs_input: "question", error: "error" }
 
 export function chime(volume: number): void {
-  const audio = new Audio(pulseUrl)
-  audio.volume = Math.min(1, Math.max(0, volume))
-  void audio.play().catch(() => undefined)
+  void lateFile(pulseUrl)
+    .then((url) => {
+      const audio = new Audio(url)
+      audio.volume = Math.min(1, Math.max(0, volume))
+      return audio.play()
+    })
+    .catch(() => undefined)
 }
 
-function desktopNotice(taskId: string, kind: NotificationKind, title: string): void {
-  if (!document.hidden || typeof Notification === "undefined" || Notification.permission !== "granted") return
-  void showTaskNotice(taskId, kind, title, GLYPH[kind]).catch(() => undefined)
+async function desktopNotice(model: AppModel, task: TaskRow, kind: NotificationKind, body: string): Promise<void> {
+  if (attended() || typeof Notification === "undefined" || Notification.permission !== "granted") return
+  const told = model.viewing.saysAway()
+  model.reportViewing()
+  if (told && (await pushState(model.client).catch(() => "off")) === "on") return
+  await showTaskNotice(task.id, kind, task.label, body)
 }
 
 export function allowDesktopNotices(): void {
-  if (typeof Notification !== "undefined" && Notification.permission === "default") {
+  if (typeof Notification !== "undefined" && Notification.permission === "default")
     void Notification.requestPermission()
-  }
+}
+
+export const watching = (model: Pick<AppModel, "isOpen">, taskId: string) => model.isOpen(taskId) && attended()
+
+export function noticeState({ kind, ask }: Pick<TaskAlert, "kind" | "ask">, activity: string | undefined): string {
+  const state = ask?.state ?? (kind === "done" ? "turn_complete" : (activity ?? ""))
+  return t(inboxBadge(state).stateKey)
 }
 
 function noticeTitle(name: string, tabs: readonly TabRow[] | undefined, tabId: string | undefined): string {
@@ -46,16 +64,18 @@ function noticeTitle(name: string, tabs: readonly TabRow[] | undefined, tabId: s
   return `${name} · ${tabLabel(source)}`
 }
 
-function showNotice(model: AppModel, task: TaskRow, kind: NotificationKind, tabId?: string) {
+function showNotice(model: AppModel, task: TaskRow, kind: NotificationKind, state: string, tabId?: string) {
   const key = task.id
   const selected = model.selection.get()
   const otherTab = tabId && selected.taskId === key && selected.tabId && selected.tabId !== tabId
   if (model.isOpen(key) && !otherTab) return
-  toast(noticeTitle(task.label, model.tabs.get()[key], tabId), TONE[kind], {
+  dismissTaskToasts(key, tabId, true)
+  toast(`${noticeTitle(task.label, model.tabs.get()[key], tabId)} · ${state}`, TONE[kind], {
     label: t("workspace.openTask"),
     run: () => openNotice(model, key, tabId),
     taskId: key,
     tabId,
+    notice: true,
   })
 }
 
@@ -68,15 +88,13 @@ export function useCrossTaskNotices(model: AppModel): void {
       if (!payload) return
       const tasks = new Map<string, TaskRow>()
       const next = new Map<string, string>()
-      for (const task of payload.tasks) {
+      const rows = everyRow(model)
+      for (const task of rows) {
         if (task.archived || task.deleting) continue
         tasks.set(task.id, task)
         next.set(task.id, task.activity?.state ?? "")
       }
-      for (const item of toasts.get()) {
-        const id = item.action?.taskId
-        if (id && !tasks.has(id)) dismissTaskToasts(id)
-      }
+      dismissGoneTaskToasts(tasks)
       const before = previous.current
       previous.current = tasks
       const { prefs } = prefsStore.get()
@@ -87,40 +105,50 @@ export function useCrossTaskNotices(model: AppModel): void {
           const replies = newBotReplies(before.get(task.id), task, model.tabs.get()[task.id])
           if (!replies) continue
           byTab.add(task.id)
-          for (const id of replies) showNotice(model, task, "done", id)
+          for (const id of replies) showNotice(model, task, "done", noticeState({ kind: "done" }, undefined), id)
         }
       }
-      watch.next(next, payload.attention, (alert) => {
+      const call = (alert: TaskAlert) => {
         const { taskId: key, kind, ask } = alert
-        const task = model.tasks.get()?.tasks.find((row) => row.id === key)
+        const task = everyRow(model).find((row) => row.id === key)
         const { prefs } = prefsStore.get()
         if (!prefs.crossTask || !task || task.deleting) return
         if (!shouldAlert({ kind, turnEnd: true }, prefs.finishedAlerts, task.muted)) return
+        const state = noticeState(alert, task.activity?.state)
         if (shouldShowToast(kind, prefs.toast) && !(kind === "done" && byTab.has(key))) {
           showNotice(
             model,
             task,
             kind,
+            state,
             ask?.tabId ?? (isBot(task) ? botNoticeTab(task, model.tabs.get()[key]) : undefined),
           )
         }
         const silent = silentAlert(alert, task.dispatcherTaskId !== undefined)
-        if (!model.isOpen(key) && shouldPlaySound({ silent }, prefs.sound, task.muted)) {
+        if (!watching(model, key) && shouldPlaySound({ silent }, prefs.sound, task.muted)) {
           chime(prefs.soundVolume)
-          desktopNotice(key, kind, task.label)
+          void desktopNotice(model, task, kind, state).catch(() => undefined)
         }
-      })
+      }
+      watch.next(next, payload.attention, call, farSessions(rows), (id) => tasks.get(id)?.activity?.since)
     }
     const clearOpen = () => {
       const { taskId, tabId } = model.selection.get()
       if (taskId) dismissTaskToasts(taskId, tabId)
     }
+    const onVisible = () => {
+      if (watching(model, model.selection.get().taskId ?? "")) clearOpen()
+    }
     check()
     clearOpen()
+    document.addEventListener("visibilitychange", onVisible)
+    const offAttended = onAttended(onVisible)
     const offTasks = model.tasks.subscribe(check)
     const offSelection = model.selection.subscribe(clearOpen)
     return () => {
       watch.close()
+      document.removeEventListener("visibilitychange", onVisible)
+      offAttended()
       offTasks()
       offSelection()
     }

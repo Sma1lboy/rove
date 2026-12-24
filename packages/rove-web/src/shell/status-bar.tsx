@@ -1,13 +1,15 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { useRow } from "../lib/every-row.ts"
+
 import { memo, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import { type AppModel, selectedRow } from "../model.ts"
+import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
-import { STATUS_BAR, connDot } from "../ui/shell.ts"
-import { LINK } from "../ui/text.ts"
-import { TP_STATUS_BAR } from "../ui/theme-package.ts"
+import { TP_STATUS_BAR } from "../ui/pages/theme-package.ts"
+import { STATUS_BAR, connDot } from "../ui/shell/shell.ts"
 
 const CONNECTING_GRACE_MS = 1500
 export const DOWN_GRACE_MS = 8000
@@ -40,9 +42,8 @@ export const StatusBar = memo(function StatusBar({ model, narrow }: { model: App
 function StatusBarBody({ model, late }: { model: AppModel; late: boolean }) {
   const client = model.client
   const conn = useStore(client.conn)
-  const payload = useStore(model.tasks)
   const selection = useStore(model.selection)
-  const task = selectedRow(payload, selection.taskId)
+  const task = useRow(model, selection.taskId)
 
   const diffStats =
     task?.changes && !("unreadable" in task.changes)
@@ -53,9 +54,9 @@ function StatusBarBody({ model, late }: { model: AppModel; late: boolean }) {
       <span className={connDot(conn.state === "retrying")} />
       <span>{conn.state === "retrying" ? t("status.retrying", { count: conn.failures }) : t("status.connecting")}</span>
       {conn.state === "retrying" && (
-        <button type="button" className={LINK} onClick={() => client.retryNow()}>
+        <Button variant="link" hit="tight" onClick={() => client.retryNow()}>
           {t("status.retry")}
-        </button>
+        </Button>
       )}
     </footer>
   ) : (

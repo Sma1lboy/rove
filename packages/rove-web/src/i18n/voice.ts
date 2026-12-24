@@ -113,7 +113,6 @@ export const en = {
       failed: "Install failed: {line}",
       uninstall: "Uninstall",
       uninstallAsk: "Remove the model?",
-      cancel: "Cancel",
       cloudTitle: "Cloud endpoint",
       cloudHint:
         "Any OpenAI-compatible /audio/transcriptions service. The audio and your terms go there; the key stays on the Mac.",
@@ -242,7 +241,6 @@ export const zh: typeof en = {
       failed: "安装失败：{line}",
       uninstall: "卸载",
       uninstallAsk: "删除模型？",
-      cancel: "取消",
       cloudTitle: "云端服务",
       cloudHint: "任何兼容 OpenAI /audio/transcriptions 的服务。音频和你的术语会发到那里；密钥只存在这台 Mac 上。",
       baseURL: "Base URL",

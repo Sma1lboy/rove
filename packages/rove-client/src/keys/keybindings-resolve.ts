@@ -1,4 +1,4 @@
-import type { KeybindingsFile } from "@sma1lboy/rove-core/state/keybindings-file.ts"
+import type { KeybindingsFile } from "@sma1lboy/rove-core/state/prefs/keybindings-file.ts"
 import { DEFAULT_PREFIX_CONFIGURATION, type PrefixConfiguration, prefixFirstStrokes } from "./keymap-dispatch"
 import { type ModKeyBinding, extractModKeybindings } from "./keymap-mod-bindings"
 import {

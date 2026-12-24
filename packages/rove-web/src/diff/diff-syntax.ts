@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react"
-import { requireChunk } from "../desktop/version-reload.ts"
+import { requireChunk } from "../lib/chunk-load.ts"
 import type { DiffRow } from "./diff.ts"
 
 export type SyntaxKind = "comment" | "string" | "keyword" | "number" | "function" | "type" | "operator"
@@ -53,11 +53,18 @@ const BY_EXT: Readonly<Record<string, string>> = {
   vue: "markup",
   graphql: "graphql",
   gql: "graphql",
+  svelte: "markup",
+  zig: "zig",
+  zon: "zig",
+  ex: "elixir",
+  exs: "elixir",
+  mk: "makefile",
 }
 
 export function languageOf(path: string): string | null {
   const name = path.slice(path.lastIndexOf("/") + 1)
   if (/^dockerfile/i.test(name)) return "docker"
+  if (/^(?:gnu)?makefile$/i.test(name)) return "makefile"
   const dot = name.lastIndexOf(".")
   return dot > 0 ? (BY_EXT[name.slice(dot + 1).toLowerCase()] ?? null) : null
 }

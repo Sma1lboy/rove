@@ -1,9 +1,9 @@
 /** @jsxImportSource @opentui/react */
 
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
-import { CHANNEL_NAMES } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { connectOrStartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { CHANNEL_NAMES } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { queryCellPixelSize, takePrimedCellPixelSize } from "../../tui/lib/cell-pixel-size"
 import { createTerminalGraphics, installTerminalGraphics } from "../../tui/lib/terminal-graphics"
 import { getDefaultPtyRegistry } from "../../tui/panes/terminal/registry"
@@ -12,6 +12,7 @@ import { followBundledMods, registerBundledMods } from "../pages/bundled-pages"
 import { registerCorePages } from "../pages/core-pages"
 import { loadModPages } from "../pages/load-mod-pages"
 import { registerModsPage } from "../pages/mods-pages"
+import { registerSpacesPage } from "../pages/spaces-pages"
 import { WorkspaceRoot } from "./host"
 import type { BootDialogs } from "./host-pages"
 import { followRemoteActivity } from "./sidebar/row-status-sync"
@@ -47,6 +48,7 @@ export async function startWorkspaceHost(
       const stopRemoteStatus = followRemoteActivity(machines.liveSignal())
       registerCorePages()
       const stopModsPage = registerModsPage(orchestrator)
+      const stopSpacesPage = registerSpacesPage(orchestrator)
       registerBundledMods()
       const stopBundledMods = followBundledMods()
       void loadModPages()
@@ -61,6 +63,7 @@ export async function startWorkspaceHost(
         onDestroy: () => {
           stopBundledMods()
           stopModsPage()
+          stopSpacesPage()
           stopRemoteStatus()
           setMachineHub(null)
           machines.dispose()

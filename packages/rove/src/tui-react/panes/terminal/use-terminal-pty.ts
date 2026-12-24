@@ -1,6 +1,7 @@
 import { useRenderer } from "@opentui/react"
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import type {
   CursorPos,
@@ -41,6 +42,7 @@ export interface UseTerminalPtyOpts {
   initialInput?: string
   firstMessage?: FirstPrompt
   engineBin?: string
+  engineVendor?: VendorId
   defaultColors?: TaskPtyOpts["defaultColors"]
   alternateScreenStyleRewrites?: TaskPtyOpts["alternateScreenStyleRewrites"]
   resetToken?: number
@@ -76,7 +78,6 @@ function buildPtyLaunchOpts(
   geometry: { cols: number; rows: number },
   latest: UseTerminalPtyOpts,
   scheduleRefresh: ReturnType<typeof terminalFrameScheduler>,
-  includeMachine: boolean,
 ) {
   return {
     ...geometry,
@@ -84,10 +85,11 @@ function buildPtyLaunchOpts(
     initialInput: latest.initialInput,
     firstMessage: latest.firstMessage,
     engineBin: latest.engineBin,
+    engineVendor: latest.engineVendor,
     defaultColors: latest.defaultColors,
     alternateScreenStyleRewrites: latest.alternateScreenStyleRewrites,
     scheduleRefresh,
-    ...(includeMachine && latest.machine ? { machine: latest.machine } : {}),
+    ...(latest.machine ? { machine: latest.machine } : {}),
   }
 }
 
@@ -139,7 +141,7 @@ function tryAcquireAndPrimePty(
 ): { ok: true; handle: TaskPty; primed: TerminalFrame } | { ok: false; error: string } {
   let handle: TaskPty
   try {
-    handle = latest.registry.acquire(taskId, cwd, buildPtyLaunchOpts(geometry, latest, scheduleRefresh, true))
+    handle = latest.registry.acquire(taskId, cwd, buildPtyLaunchOpts(geometry, latest, scheduleRefresh))
   } catch (err) {
     return { ok: false, error: errorMessage(err) }
   }
@@ -215,10 +217,12 @@ export function useTerminalPty(opts: UseTerminalPtyOpts): UseTerminalPtyResult {
     (nextCwd: string, nextTaskId: string, geometry: { cols: number; rows: number }, expected?: TaskPty): void => {
       const latest = optsRef.current
       try {
-        const launchOpts = buildPtyLaunchOpts(geometry, latest, scheduleRefreshRef.current, false)
-        const fresh = expected
-          ? latest.registry.resetIfCurrent(nextTaskId, expected, nextCwd, launchOpts)
-          : latest.registry.reset(nextTaskId, nextCwd, launchOpts)
+        const launchOpts = buildPtyLaunchOpts(geometry, latest, scheduleRefreshRef.current)
+        const fresh = latest.machine
+          ? latest.registry.reconnect(nextTaskId, nextCwd, launchOpts)
+          : expected
+            ? latest.registry.resetIfCurrent(nextTaskId, expected, nextCwd, launchOpts)
+            : latest.registry.reset(nextTaskId, nextCwd, launchOpts)
         if (!fresh) return
         setPty(fresh)
         setFrameAndCommit(EMPTY_FRAME)

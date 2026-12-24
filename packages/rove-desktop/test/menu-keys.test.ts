@@ -9,7 +9,7 @@ import {
   pageOwns,
   viewMenu,
   windowMenu,
-} from "../src/menu-keys"
+} from "../src/shell/menu-keys"
 
 const items = (menu: MenuItemConstructorOptions) => menu.submenu as MenuItemConstructorOptions[]
 

@@ -8,6 +8,10 @@ reasoning is recorded so the next agent has the context.
 The user-facing vocabulary lives in [`../KEYBINDINGS.md`](../KEYBINDINGS.md).
 `F1` renders the live keymap and is authoritative over both.
 
+## PROPOSED — Open the queued messages from the keyboard
+
+2026-12-22 · The TUI line that says how many messages wait for a session opens its list by click only. No key is bound. Proposal: `prefix` `s` (show queue) in the session pane, which nothing in the prefix table uses today. The list itself takes the keys every TUI picker takes: arrows, `enter` and `esc`. Awaits owner sign-off.
+
 ## PROPOSED — Web tab lists, pickers and controls follow the WAI-ARIA keys
 
 2026-12-13 · `Tabs`, `OptionList` and `SearchList` in Rove UI now take their keyboard from UI SDK (`@ui-sdk/react`). New in rove-web: `←`/`→`, `home` and `end` move between tabs, which are one `tab` stop. In a picker, typing jumps to a choice, `↑`/`↓` wrap, `home`/`end`/`pgup`/`pgdn` move further, `space` picks, and in a search field the arrows wrap while typing stays in the field. These are the WAI-ARIA tabs, listbox and combobox patterns, so the keys are what a screen reader user and anyone used to native lists expect. Nothing that worked before moved: digits, `enter`, `esc` and `←` to go back, and `shift`/`cmd`/`ctrl`+`enter` to add a row, still do what they did. A list where you can pick several keeps one pick per press: each pick there runs an action (Mods), so `shift`+arrow ranges and `ctrl+a`/`cmd+a` are turned off. `Segmented`, `NumberField` and `ToolbarSearch` moved too: a segmented control is one `tab` stop that the arrows move through (radio group), a number field takes `pgup`/`pgdn` (ten steps), `home`/`end` (its range) and a held step button (spinbutton), and `esc` in a filled toolbar search empties it and keeps focus there, like a native search field. Resize grips on the session list and side panels became a `tab` stop (`separator`): `←`/`→` move 16px, `shift` with them 64px, and `esc` cancels a drag; a grip with no keyboard handler stays out of the tab order. The palette's `↑`/`↓` wrap. Menus fold case and accents when you type to jump, and the layer stack means `esc` closes the topmost menu, popover, dialog or sheet only, with focus going back to its opener. Plain buttons, switches and text fields stay native so `disabled`, outside-controlled events and `esc` in a settings field behave as before. Awaits owner sign-off.
@@ -706,6 +710,11 @@ alternative — rewording the copy down to `ctrl+e` only — was rejected: Enter
 is what the sidebar already uses to open the row, and the pane is the same
 gesture one pane over.
 
+**2026-12-22 — the same key unarchives an archived session (PROPOSED).** The
+pane shown for an archived session holds its conversation and no input, so
+`workspace.reopenSession` there restores the session. Picking an archived
+session in the command palette now only opens it. Waiting on owner sign-off.
+
 `ctrl+e` (`chat.tab.chooseEngine`) is re-registered on the same pane. That is
 not a second chord for one action; it is the existing chord staying
 answerable in the one state where its usual owner is unmounted.
@@ -737,7 +746,7 @@ entry that calls the same `orch.landTask` and confirm dialog as the
 Worktrees page's `l`. Landing is rare, irreversible from the row's point of
 view (the worktree goes with it), and every letter near `p` is either taken
 or too easy to fat-finger into a merge. Menu-only is the same sequencing
-answer `setStatus` and the two copies got: the capability exists now, and a
+answer the two copies got: the capability exists now, and a
 chord can be added later if reaching for the mouse turns out to be the
 friction rather than the safety.
 
@@ -990,10 +999,8 @@ modal and prints its own legend (`tab model`).
 only while the engine under the cursor declares a model flag; for copilot
 (and any engine without one) the row and the binding are both absent.
 
-**Also new, but no new keys:** the new-task dialog's DEPTH (auto-routing
-tier), EFFORT and MODEL rows ride the existing `tab` walk and `←→` chip
-stepping; Settings → Auto routing rows open the picker on the existing
-`enter`. The owner's call is only whether `tab` is the right hop inside the
+**Also new, but no new keys:** the new-task dialog's EFFORT and MODEL rows
+ride the existing `tab` walk and `←→` chip stepping. The owner's call is only whether `tab` is the right hop inside the
 picker, or whether the model input should instead sit behind a letter.
 
 ## Mods page keys (2026-10-19, PROPOSED)
@@ -1216,4 +1223,25 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 
 - **`/` on the Routines page opens a filter field**, as `/` already filters the sidebar, Files, Settings and `F1` help. It matches each typed word against a routine's name, workspace, trigger and engine.
 - **While typing, `↑`/`↓` move through the matches, `enter` keeps the filter and returns to the list keys, and `esc` clears it.** With a kept filter, `esc` clears it first and a second `esc` closes the page; `q` still closes at once.
+- Waiting on owner sign-off.
+
+## Open a file and search text on the web (2026-12-23, PROPOSED)
+
+- **`ctrl+a` `g` opens a file by name** ("go to"), and **`ctrl+a` `shift+f` searches text in files**. `f` alone stays Fork. `s` was left free for the queue proposal of 2026-12-22.
+- **Rove Desktop on macOS adds `cmd+p` and `cmd+shift+f`**, the keys most editors use. A browser keeps `cmd+p` for printing, so there it stays with the browser.
+- Both work with a session selected and only in the web client and Rove Desktop, so the TUI's Settings does not list them. The TUI's Files pane already searches names and text with `/`.
+- **`/` with the web Files pane focused moves to its search box**, as it does in the TUI. `esc` clears the search, and a second `esc` returns to the file list.
+- Waiting on owner sign-off.
+
+## Text editor keys in project docs (2026-12-23, PROPOSED)
+
+- **`ctrl+s` (`cmd+s` on macOS) saves the open document at once**, instead of opening the browser's Save dialog. Text also saves by itself after a pause.
+- **`ctrl+f` (`cmd+f`) opens find and replace inside the editor, `esc` closes it**, and `tab` / `shift+tab` indent. These are the editor library's own keys and work only while the editor has focus.
+- Waiting on owner sign-off.
+
+## Formatted editing in project docs (2026-12-23, PROPOSED)
+
+- **`/` at the start of a line or after a space opens an insert menu** in the document, with `↑` / `↓`, `enter` or `tab`, and `esc`. It stays closed while an input method is composing.
+- **The usual text keys work in the document**: `ctrl+b`, `ctrl+i`, `ctrl+e`, `ctrl+shift+s`, `ctrl+alt+0`…`6`, `ctrl+shift+7` / `8` / `b`, `ctrl+alt+c`, undo and redo, with `cmd` on macOS. They are the editor library's defaults and work only while the document has focus. `ctrl+f` finds, `ctrl+s` saves.
+- **`enter` in a table goes to the cell below and adds a row at the end**, and `ctrl+enter` leaves a code block.
 - Waiting on owner sign-off.

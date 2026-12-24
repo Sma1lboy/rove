@@ -54,9 +54,10 @@ import {
   groupMembers,
   interrupts,
 } from "@sma1lboy/rove-core/bots/group.ts"
-import { BOT_CONNECTOR, botLook, getBot } from "@sma1lboy/rove-core/bots/store.ts"
+import { newLook } from "@sma1lboy/rove-core/bots/look.ts"
+import { BOT_CONNECTOR, getBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { taskId, text } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
@@ -339,7 +340,7 @@ export const groupOps: OpTable = {
       "saveOwnerLook: the owner's own plush look (a ready-made character, or a shape, colour and face); a null look brings the default face back",
     async run(args) {
       try {
-        saveOwnerLook(args.look === null ? null : botLook(args.look))
+        saveOwnerLook(args.look === null ? null : newLook(args.look))
       } catch (err) {
         throw new BridgeError("BAD_ARGS", `look: ${err instanceof Error ? err.message : String(err)}`)
       }

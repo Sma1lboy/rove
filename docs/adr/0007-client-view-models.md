@@ -32,7 +32,7 @@
 ### Settings
 
 15. Each section is an ordered list of rows; a row's index is its position, and activation looks up `row.kind`. Adding or moving a row is one line.
-16. A row that depends on a mode is listed always (the auto-routing endpoint, `editor-custom`). A row that appears and disappears moves every row under it and the cursor with them. For the same reason the Dev section appends new experimental switches at the end.
+16. A row that depends on a mode is listed always (`editor-custom`). A row that appears and disappears moves every row under it and the cursor with them. For the same reason the Dev section appends new experimental switches at the end.
 17. Hook install and uninstall are each one row for all engines. Per-engine checkboxes would be a second switch next to the one each engine card already has.
 18. `displayEndpoint` shows the live URL in `custom`, the refused address in `refused`, and the remembered one otherwise. It never falls back to the raw mode value, which would print `Endpoint  jev`.
 19. `generalLabelLayout`: a General row sits right of the 14-cell section list and is cut without an ellipsis. Enough room gives a 30-cell label column and the hint; less gives the hint 18 cells and the label the rest; less than that drops the hint and stops padding. A flat 30-cell pad cut the label itself at 46 columns.

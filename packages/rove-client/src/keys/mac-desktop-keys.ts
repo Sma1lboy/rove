@@ -11,6 +11,8 @@ export const macDesktopChords = (chords: readonly string[]): string[] =>
 const MAC_ONLY: Readonly<Record<string, readonly string[]>> = {
   "palette.open": ["cmd+k"],
   "settings.open": ["cmd+,"],
+  "files.quickOpen": ["cmd+p"],
+  "files.searchText": ["cmd+shift+f"],
   "task.new.global": ["cmd+n"],
   "help.open": ["cmd+/", "f1"],
   "chat.tab.rename": ["cmd+shift+i", "f2"],

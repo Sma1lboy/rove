@@ -1,8 +1,8 @@
-import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
+import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { CommandTab, EngineTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { UpdateInfo } from "@sma1lboy/rove-core/version.ts"
-import type { ChannelName, NoticeEventPayload, SubscribeRole } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ChannelName, NoticeEventPayload, SubscribeRole } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type {
   CellPixelSize,
   TabClosePayload,
@@ -10,10 +10,10 @@ import type {
   TabRenamePayload,
   UiPrefsPayload,
   UiPromptPayload,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
-import type { TabsChangedPayload } from "@sma1lboy/rove-daemon/daemon/tabs-store"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
+import type { TabsChangedPayload } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import type {
   ActiveGate,
   AttentionInboxItem,
@@ -45,13 +45,14 @@ export interface RemoteOrchestratorOptions {
     roveVersion: string
   }) => void
   readonly ensureReachable?: () => Promise<unknown>
+  readonly reconnectMaxDelayMs?: number
   readonly role?: SubscribeRole
   readonly channels?: readonly ChannelName[]
   readonly cellPixelSize?: CellPixelSize | null
   readonly graphicsOut?: (data: Buffer) => void
 }
 
-export type RawChannel = "state" | "machines"
+export type RawChannel = "state" | "machines" | "connectors" | "spaces"
 
 export interface OrchestratorSignals {
   readonly writeGraphics: (data: Buffer) => void

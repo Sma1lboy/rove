@@ -1,4 +1,4 @@
-import type { PsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
+import type { PsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
 import {
   type HostedSessionRpc,
   type PromptWriteOutcome,
@@ -6,7 +6,7 @@ import {
   deliverToHostedKey,
   ensureHostedSessionHost,
   findHostedEngineKey,
-  hostedSessionFailureLine,
+  hostedStartFailure,
   hostedTaskKeys,
   isHostedTaskKey,
   killHostedSessions,
@@ -14,17 +14,20 @@ import {
   listHostedSessionsOrNull,
   openHostedSessionHost,
   pastePromptWhenEngineUp,
-} from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { enginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { enginePresence, noEngineMessage } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import {
   type EngineSessionLaunch,
   initMarkerSaysFinished,
   repoInitRunning,
-} from "@sma1lboy/rove-core/engine/session-launch.ts"
+} from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
-import type { PtyScope } from "@sma1lboy/rove-daemon/daemon/pty-alias"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { DEFAULT_TASK_VENDOR } from "@sma1lboy/rove-core/types/task.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import type { PtyScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { openAdmittedEngine } from "../add/engine-admission.ts"
 import { ApiError, type DeliveredPrompt } from "../verbs/types.ts"
 import { restoredTabsOf } from "./tab-respawn.ts"
@@ -82,12 +85,12 @@ export async function deliverOnceInitDone(
   engineBin: string | undefined,
   cwd: string,
   prompt: string,
-  snapshot?: PsSnapshot,
+  opts: { readonly snapshot?: PsSnapshot; readonly vendor?: VendorId } = {},
 ): Promise<DeliveredPrompt | null> {
   if (!repoInitRunning(cwd)) return null
   const outcome = await pastePromptWhenEngineUp(rpc, key, engineBin, prompt, {
     initMarkerPath: worktreeInitMarkerPath(cwd),
-    snapshot,
+    ...opts,
   })
   if (outcome) return { session: key, pane: key, started: false, ...outcomeFields(outcome) }
   throw new ApiError(
@@ -99,7 +102,7 @@ export async function deliverOnceInitDone(
 
 async function deliverToExistingEngine(
   rpc: PtyHostRpc,
-  target: { readonly id: string; readonly engineBin?: string },
+  target: { readonly id: string; readonly engineBin?: string; readonly vendor?: VendorId },
   existingKey: string,
   sessions: readonly PtySessionInfo[],
   cwd: string,
@@ -112,28 +115,38 @@ async function deliverToExistingEngine(
     throw engineProbeFailedError(`task ${target.id}'s engine tab (${existingKey})`)
   }
   if (presence.kind !== "engine") {
-    const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, snapshot)
+    const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, {
+      snapshot,
+      vendor: target.vendor,
+    })
     if (waited) return waited
+    const { failure } = await hostedStartFailure(rpc, existingKey, target.vendor ?? DEFAULT_TASK_VENDOR)
     throw new ApiError(
-      `task ${target.id}'s engine tab (${existingKey}) has no live engine process — its engine exited into a plain shell`,
+      failure ? startFailureText(failure) : noEngineMessage(`${existingKey.split("::")[1]} of task ${target.id}`),
       "ENGINE_NOT_RUNNING",
       {
+        ...(failure ? { taskId: target.id, tabId: existingKey.split("::")[1], failure } : {}),
         hint: "start a new conversation for this prompt with `add --no-worktree`",
         nextCommandArgs: ["api", "add", "--parent", target.id, "--no-worktree", "--prompt", prompt],
       },
     )
   }
-  const outcome = await deliverToKey(rpc, existingKey, prompt, { vendor: presence.vendor })
+  const outcome = await deliverToKey(rpc, existingKey, prompt, {
+    vendor: presence.vendor ?? target.vendor,
+    engineBin: target.engineBin,
+    snapshot,
+  })
   return { session: existingKey, pane: existingKey, started: false, ...outcomeFields(outcome) }
 }
 
 async function awaitFreshLaunchOutcome(
   rpc: PtyHostRpc,
-  target: { readonly engineBin?: string },
+  target: { readonly engineBin?: string; readonly vendor?: VendorId },
   launch: EngineSessionLaunch,
   open: Awaited<ReturnType<typeof openAdmittedEngine>>,
   prompt: string,
   disclose: { readonly frozenTabs?: ReturnType<typeof restoredTabsOf> },
+  launchedAt: number,
   snapshot?: PsSnapshot,
 ): Promise<DeliveredPrompt> {
   const started = open.created !== false || open.respawned === true
@@ -149,13 +162,18 @@ async function awaitFreshLaunchOutcome(
   }
   if (launch.firstMessage) {
     const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, launch.firstMessage, {
+      vendor: target.vendor,
+      launchedAt,
       initMarkerPath: launch.initMarkerPath,
       initTimeoutMs: launch.initTimeoutMs,
     })
     return { session: launch.key, pane: launch.key, started, ...outcomeFields(outcome), ...disclose }
   }
   if (open.created === false && open.respawned !== true) {
-    const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, prompt, { snapshot })
+    const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, prompt, {
+      vendor: target.vendor,
+      snapshot,
+    })
     return { session: launch.key, pane: launch.key, started, ...outcomeFields(outcome), ...disclose }
   }
   const pendingInit: DeliveredPrompt = {
@@ -188,7 +206,8 @@ async function awaitFreshLaunchOutcome(
       started,
       engineReady: false,
       delivered: false,
-      reason: (await hostedSessionFailureLine(rpc, launch.key)) ?? ENGINE_NOT_OBSERVED_REASON,
+      reason: ENGINE_NOT_OBSERVED_REASON,
+      ...(await hostedStartFailure(rpc, launch.key, target.vendor ?? DEFAULT_TASK_VENDOR, launchedAt)),
       ...disclose,
     }
   }
@@ -206,6 +225,7 @@ export async function deliverHostedPrompt(
   rpc: PtyHostRpc,
   target: {
     readonly id: string
+    readonly vendor?: VendorId
     readonly engineBin?: string
     readonly scope?: PtyScope
     readonly firstConversation?: boolean
@@ -237,6 +257,7 @@ export async function deliverHostedPrompt(
 
   const frozen = restoredTabsOf(sessions, target.id, launch.key)
   const disclose = frozen.length > 0 ? { frozenTabs: frozen } : {}
+  const launchedAt = sessions.find((session) => session.key === launch.key && session.restored)?.totalBytes ?? 0
   const staleCanonical = sessions.find((session) => session.key === launch.key && !session.alive)
   if (staleCanonical && staleCanonical.restored !== true) await rpc.request("pty.kill", { key: launch.key })
 
@@ -256,7 +277,7 @@ export async function deliverHostedPrompt(
     },
   )
   try {
-    return await awaitFreshLaunchOutcome(rpc, target, launch, open, prompt, disclose, opts?.snapshot)
+    return await awaitFreshLaunchOutcome(rpc, target, launch, open, prompt, disclose, launchedAt, opts?.snapshot)
   } finally {
     await rpc.request("pty.detach", { key: launch.key }).catch(() => {})
   }

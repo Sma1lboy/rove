@@ -4,11 +4,12 @@ import { afterAll, expect, spyOn, test } from "bun:test"
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import * as engineStatus from "@sma1lboy/rove-core/engine/engine-status.ts"
+import * as engineStatus from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { currentLang, setLocaleLang } from "@sma1lboy/rove-core/i18n/index.ts"
 import { loadStateFile, patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { type KVContext, useKV } from "../../src/tui-react/context/kv"
-import { act, renderComponent, waitForFrameText } from "./harness"
+import { act, openSettingsSection, renderComponent, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -48,8 +49,7 @@ test("space switches the focused engine off and back on", async () => {
     return await frame()
   }
 
-  await press("j")
-  await press("j")
+  await openSettingsSection({ frame, mockInput }, "engines")
   await press("l")
   const enabled = await press("j")
   expect(markOf(enabled, "Codex")).toBe("available")
@@ -74,8 +74,7 @@ test("switching an engine off keeps the one another client switched off a moment
     act(() => mockInput.pressKey(key))
     return await frame()
   }
-  await press("j")
-  await press("j")
+  await openSettingsSection({ frame, mockInput }, "engines")
   await press("l")
   await press("j")
 
@@ -95,8 +94,7 @@ test("clicking the available mark toggles it instead of opening the command edit
     height: 40,
     providers: { kv: true, dialog: true },
   })
-  act(() => mockInput.pressKey("j"))
-  act(() => mockInput.pressKey("j"))
+  await openSettingsSection({ frame, mockInput }, "engines")
 
   const lines = (await frame()).split("\n")
   const y = lines.findIndex((line) => line.includes("Codex") && line.includes("●"))
@@ -136,8 +134,7 @@ test("one line per engine; a renamed engine keeps its registry name as a subtitl
     act(() => mockInput.pressKey(key))
     return await frame()
   }
-  await press("j")
-  await press("j")
+  await openSettingsSection({ frame, mockInput }, "engines")
   await press("l")
   await press("j")
   const text = await waitForFrameText(frame, "Not on PATH")
@@ -152,4 +149,43 @@ test("one line per engine; a renamed engine keeps its registry name as a subtitl
   expect(markOf(text, "Aider")).toBeUndefined()
   expect(text).toMatch(/Command\s+codex/)
   expect(text).toContain("Engine integrations")
+})
+
+test.each([
+  [80, "en"],
+  [60, "en"],
+  [60, "zh"],
+] as const)("every engine keeps its name, whole status and default mark %i columns wide in %s", async (width, lang) => {
+  process.env.ROVE_HOME_DIR = mkdtempSync(join(tmpdir(), "rove-engine-narrow-"))
+  const before = currentLang()
+  setLocaleLang(lang)
+  try {
+    const { frame, mockInput } = await renderComponent(<Driver />, {
+      width,
+      height: 60,
+      providers: { kv: true, dialog: true },
+    })
+    act(() => mockInput.pressKey("j"))
+    act(() => mockInput.pressKey("j"))
+    const text = await frame()
+    const lines = text.split("\n").map((line) =>
+      line
+        .replace("█", " ")
+        .replace(/[\u4e00-\u9fff]/g, "$& ")
+        .slice(17)
+        .trim(),
+    )
+    const rows = lines.slice(
+      lines.findIndex((line) => line.startsWith("Claude")),
+      lines.findIndex((line) => line.startsWith("+ ")),
+    )
+    for (const name of ["Claude", "Codex", "Copilot"]) {
+      expect(rows.some((row) => new RegExp(`^${name}( +●.*)?$`).test(row))).toBe(true)
+    }
+    expect(rows).not.toContain("")
+    expect(rows.join("\n")).not.toContain("...")
+    expect(rows.join("\n")).toMatch(lang === "zh" ? /默 认$/m : /default$/m)
+  } finally {
+    setLocaleLang(before)
+  }
 })

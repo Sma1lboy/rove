@@ -10,6 +10,7 @@ import {
   defaultPtyHostPidPath,
   defaultPtyHostSocketPath,
 } from "../daemon/infra/paths.ts"
+import { processOfRecord } from "../daemon/infra/process-record.ts"
 import { isUnderKey } from "../daemon/pty/pty-alias.ts"
 import { FREEZE_TTL_MS } from "../daemon/pty/pty-freeze-store.ts"
 import type { PtySessionInfo } from "../daemon/pty/pty-observability.ts"
@@ -17,6 +18,7 @@ import { isProcessAlive, stopDaemonProcess } from "../daemon/runtime/lifecycle.t
 import { readPidFile } from "../daemon/runtime/socket-guard.ts"
 import { type DaemonSocketState, probeDaemonSocket, resolveRoveSpawn, testDaemonResponds } from "./daemon-process.ts"
 import { spawnDetachedDaemon } from "./detached-spawn.ts"
+import { settledList } from "./emptied-host.ts"
 import { RoveDaemonClient } from "./index.ts"
 import { windowsPowershellPath } from "./win-detached-launch.ts"
 
@@ -196,7 +198,12 @@ export async function ensurePtyHostReachable(): Promise<string> {
 
   const recordedPid = await readPidFile(defaultPtyHostPidPath())
   const hostPid =
-    recordedPid !== null && recordedPid !== process.pid && isProcessAlive(recordedPid) ? recordedPid : null
+    recordedPid !== null &&
+    recordedPid !== process.pid &&
+    isProcessAlive(recordedPid) &&
+    processOfRecord(recordedPid, defaultPtyHostPidPath()) !== "other"
+      ? recordedPid
+      : null
   if (hostPid !== null || firstProbe === "wedged") {
     const deadline = Date.now() + BUSY_PTY_HOST_GRACE_MS
     let state: DaemonSocketState = firstProbe
@@ -284,8 +291,10 @@ export async function listPtyHostSessions(homeDir?: string): Promise<PtySessionI
   const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
   try {
     await client.connect()
-    const result = await client.request<{ sessions?: PtySessionInfo[] }>("pty.list")
-    return Array.isArray(result.sessions) ? result.sessions : null
+    const { sessions, emptyIsFinal } = await client.request<{ sessions?: PtySessionInfo[]; emptyIsFinal?: boolean }>(
+      "pty.list",
+    )
+    return Array.isArray(sessions) && settledList(homeDir, { sessions, emptyIsFinal }) ? sessions : null
   } catch (err) {
     if (err instanceof Error && "code" in err && (err.code === "ENOENT" || err.code === "ECONNREFUSED")) {
       const pid = await readPidFile(defaultPtyHostPidPath(homeDir))

@@ -1,17 +1,17 @@
 import { closeSync, openSync, readFileSync, readSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { reloadModEngines } from "@sma1lboy/rove-core/engine/mod-engines.ts"
-import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
+import { reloadModEngines } from "@sma1lboy/rove-core/engine/routing/mod-engines.ts"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import {
   currentModPlatform,
   modManifestPath,
   parseModManifest,
   supportsPlatform,
-} from "@sma1lboy/rove-daemon/mods/manifest"
-import { modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { readOutdatedCache } from "@sma1lboy/rove-daemon/mods/outdated-cache"
-import { type ModRegistryEntry, loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
-import { readModSettings, writeModSettings } from "@sma1lboy/rove-daemon/mods/settings-env"
+} from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { readOutdatedCache } from "@sma1lboy/rove-daemon/mods/outdated-cache.ts"
+import { type ModRegistryEntry, loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
+import { readModSettings, writeModSettings } from "@sma1lboy/rove-daemon/mods/settings-env.ts"
 import { type ModSettingRowView, modSettingRows } from "./mod-settings-core"
 import { modPageErrors } from "./page-errors"
 

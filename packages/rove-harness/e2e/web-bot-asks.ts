@@ -1,24 +1,12 @@
 import { writeFileSync } from "node:fs"
-import { resolve } from "node:path"
 import { type Locator, type Page, chromium } from "@playwright/test"
+import { step } from "./steps.ts"
+import { openWebSite } from "./web-site.ts"
 
-const WEB = resolve(import.meta.dirname, "../../rove-web")
 const STEP_MS = 10_000
 
-const server = process.env.ROVE_BOT_ASKS_URL
-  ? null
-  : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = process.env.ROVE_BOT_ASKS_URL ?? ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
+const site = await openWebSite(process.env.ROVE_BOT_ASKS_URL)
+const origin = site.origin
 
 const failures: string[] = []
 const shots = process.env.ROVE_BOT_ASKS_SHOTS
@@ -163,6 +151,7 @@ async function run(name: string, opts: { width: number; height: number; touch: b
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
   const check = (ok: boolean, what: string) => {
+    step()
     if (!ok) failures.push(`${name}: ${what}`)
   }
   const shot = async (label: string) => {
@@ -391,7 +380,7 @@ async function run(name: string, opts: { width: number; height: number; touch: b
 await run("desktop", { width: 1440, height: 900, touch: false })
 await run("phone", { width: 390, height: 844, touch: true })
 await browser.close()
-server?.kill()
+site.close()
 if (failures.length) {
   console.error(failures.join("\n"))
   process.exit(1)

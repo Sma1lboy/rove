@@ -1,17 +1,18 @@
 import { DndContext } from "@dnd-kit/core"
-import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
+import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { memo, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef } from "react"
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { isBot, watchNewBots } from "../bots/bots.ts"
 import { loadBotFace } from "../bots/face/face-cache.ts"
 import { UpdateChip } from "../desktop/update-view.tsx"
-import { t, useLocale } from "../i18n/index.ts"
+import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { leftToBot } from "../inbox/inbox-helpers.ts"
-import { availableAttention } from "../inbox/inbox.ts"
+import { pendingCount } from "../inbox/inbox.ts"
 import { useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { PageNav, PhoneBotsLink } from "../mods/pages-host.tsx"
 import { LaunchRows, useLaunches } from "../new-session/launches.tsx"
+import { ArchiveButton } from "../sessions/archive/archive-button.tsx"
 import { useEngineIcons } from "../sessions/engine-icons.ts"
 import { ResumeActions } from "../sessions/resume-actions.tsx"
 import { prefsStore } from "../settings/prefs.ts"
@@ -28,12 +29,10 @@ import { PhoneBarData } from "../theme-package/phone-slots.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { idlePrefetchTranscripts } from "../transcript/transcript-load.ts"
 import { launchFocus, newSession, page, settingsAt, startNewTask } from "../ui.ts"
-import { Legend } from "../ui/legend.tsx"
-import { RAIL_BODY_WRAP, RAIL_EMPTY, RAIL_SEARCH, railBody, railClass } from "../ui/rail.ts"
-import { RefreshRoveButton } from "../ui/refresh-rove-button.tsx"
-import { tpPaneCardClass } from "../ui/theme-package.ts"
+import { tpPaneCardClass } from "../ui/pages/theme-package.ts"
+import { RAIL_BODY_WRAP, RAIL_EMPTY, RAIL_SEARCH, railBody, railClass } from "../ui/rail/rail.ts"
+import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
 import { moveMode } from "./move-mode.ts"
-import { ArchiveButton } from "./rail-archive.tsx"
 import { PhoneRecent, RailGrip } from "./rail-chrome.tsx"
 import { useRowDrag } from "./rail-drag.ts"
 import { RailFoot } from "./rail-foot.tsx"
@@ -41,7 +40,7 @@ import { railGroup } from "./rail-group.ts"
 import { RailHead } from "./rail-head.tsx"
 import { openTaskRow, useRailFilters, useRailKeys } from "./rail-keys.ts"
 import { peekRail, railFolded, railPeek } from "./rail-layout.ts"
-import { PhoneRailNote } from "./rail-phone.tsx"
+import { PhoneRailNote, PhoneSearchButton } from "./rail-phone.tsx"
 import { clearPick, pickEscape, railPick } from "./rail-pick.tsx"
 import { railPins } from "./rail-pins.ts"
 import { buildRailModel, railStops, useRailRowHandlers } from "./rail-row-handlers.ts"
@@ -58,7 +57,7 @@ export type { RailRowProps }
 const EMPTY_TASKS: readonly TaskRow[] = []
 
 export const RailView = memo(function RailView({ model, narrow }: { model: AppModel; narrow: boolean }) {
-  const locale = useLocale()
+  useLocale()
   const payload: TasksPayload | null = useStore(model.tasks)
   const remoteTasks = useStore(model.remote)
   const machines = useMachines(model)
@@ -83,7 +82,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
     () => (statusFilter.filter ? allTasks.filter((task) => inStatusBucket(task, statusFilter.filter ?? "")) : allTasks),
     [allTasks, statusFilter.filter],
   )
-  const unread = useMemo(() => availableAttention(payload, tabs).filter((row) => !row.later).length, [payload, tabs])
+  const unread = useMemo(() => pendingCount(payload, tabs), [payload, tabs])
   const selectedId = selection.taskId
   const launching = useStore(launchFocus)
   const launches = useLaunches(model)
@@ -203,7 +202,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
   const frozen = useHoverFreeze(rows, { enabled: !narrow && !moving && !search.active, resetKey: freezeResetKey })
   const displayRows = frozen.rows
   const rowOrderKey = useMemo(() => displayRows.map((row) => row.id).join("\0"), [displayRows])
-  const words = (locale === "zh" ? tasksZh : tasksEn).machine
+  const words = tuiCopy("tasks").machine
   const offline = useMemo(() => new Set(machines.filter((m) => m.state !== "online").map((m) => m.alias)), [machines])
   const drag = useRowDrag(model, shown, !filters.search.active, filters.sort, sortOf, rowOrderKey)
   const { place, dragging } = drag.places(displayRows)
@@ -356,6 +355,7 @@ export const RailView = memo(function RailView({ model, narrow }: { model: AppMo
                 />
               </RailDragBody>
             </DndContext>
+            {narrow && allTasks.length > 0 && <PhoneSearchButton />}
             <ArchiveButton model={model} picked={picked} clear={clearPick} />
           </div>
           <RailFoot model={model} narrow={narrow} onSettings={openSettings} inbox={inbox} />

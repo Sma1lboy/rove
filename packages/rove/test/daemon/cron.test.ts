@@ -1,10 +1,12 @@
 import {
   cronMatches,
+  cronProblem,
   isValidCron,
   latestCronAtOrBefore,
   nextCronAfter,
+  nextCronRuns,
   parseCron,
-} from "@sma1lboy/rove-daemon/daemon/cron"
+} from "@sma1lboy/rove-daemon/daemon/automations/cron.ts"
 import { describe, expect, it } from "vitest"
 
 function at(y: number, mo: number, d: number, h = 0, mi = 0): number {
@@ -127,4 +129,20 @@ describe("nextCronAfter / latestCronAtOrBefore agree", () => {
       expect(latestCronAtOrBefore(expr, next, start)).toBe(next)
     },
   )
+})
+
+describe("cronProblem / nextCronRuns", () => {
+  it("names the field and the part that is wrong", () => {
+    expect(cronProblem("0 9 * * MON-FRI")).toBeNull()
+    expect(cronProblem("0 9 * *")).toEqual({ kind: "fields", got: 4 })
+    expect(cronProblem("0 25 * * *")).toEqual({ kind: "range", field: "hour", part: "25" })
+    expect(cronProblem("0 9 * * FUNDAY")).toEqual({ kind: "invalid", field: "weekday", part: "FUNDAY" })
+    expect(cronProblem("*/0 9 * * *")).toEqual({ kind: "invalid", field: "minute", part: "*/0" })
+  })
+
+  it("lists the next runs, and none for a date that never comes", () => {
+    const friday = at(2026, 7, 31, 14, 0)
+    expect(nextCronRuns("0 9 * * MON-FRI", friday, 2).map(iso)).toEqual(["2026-08-03 09:00", "2026-08-04 09:00"])
+    expect(nextCronRuns("0 0 31 2 *", friday, 3)).toEqual([])
+  })
 })

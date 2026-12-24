@@ -2,7 +2,7 @@
 
 import { RGBA } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { isThemePackage } from "@sma1lboy/rove-core/theme/package/types.ts"
 import { themeSupportsMode } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { type ReactNode, createContext, useContext, useEffect, useMemo, useState } from "react"

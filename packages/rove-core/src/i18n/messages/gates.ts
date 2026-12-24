@@ -16,14 +16,22 @@ export const en = {
     noteRequiredHint: "required, this question has no options",
     notePlaceholder: "type your answer",
     needsText: "Type an answer first.",
-    footerOptions: "↑/↓ choose · tab note · enter send · esc cancel",
-    footerNote: "enter send · esc cancel",
-    footerNoteWithOptions: "tab options · enter send · esc cancel",
+    footerOptions: "↑/↓ choose · tab note · enter send · esc keep draft",
+    footerNote: "enter send · esc keep draft",
+    footerNoteWithOptions: "tab options · enter send · esc keep draft",
   },
   toast: {
     answerFailed: "Could not send the answer: {error}",
     withdrawFailed: "Could not close the decision: {error}",
   },
+  spacePress:
+    'A guest calling themselves {name} came in through a link to the space "{space}" and pressed "{job}". Run it?',
+  spacePressUnnamed:
+    'A guest without a name came in through a link to the space "{space}" and pressed "{job}". Run it?',
+  spaceRun: "Run it",
+  spaceDecline: "Decline",
+  spacePrompt: "The job's prompt:",
+  spacePromptHidden: "The job's prompt is too long to show here. It is in the space's rove-mod.toml.",
 }
 
 export const zh: typeof en = {
@@ -44,12 +52,18 @@ export const zh: typeof en = {
     noteRequiredHint: "必填，这个问题没有选项",
     notePlaceholder: "输入你的回答",
     needsText: "请先输入回答。",
-    footerOptions: "↑/↓ 选择 · tab 备注 · enter 发送 · esc 取消",
-    footerNote: "enter 发送 · esc 取消",
-    footerNoteWithOptions: "tab 选项 · enter 发送 · esc 取消",
+    footerOptions: "↑/↓ 选择 · tab 备注 · enter 发送 · esc 暂存",
+    footerNote: "enter 发送 · esc 暂存",
+    footerNoteWithOptions: "tab 选项 · enter 发送 · esc 暂存",
   },
   toast: {
     answerFailed: "回答发送失败：{error}",
     withdrawFailed: "关闭决定失败：{error}",
   },
+  spacePress: "一位自称 {name} 的访客通过链接进入空间「{space}」，按了「{job}」。要运行吗？",
+  spacePressUnnamed: "一位没有留名字的访客通过链接进入空间「{space}」，按了「{job}」。要运行吗？",
+  spaceRun: "运行",
+  spaceDecline: "拒绝",
+  spacePrompt: "这个按钮的提示词：",
+  spacePromptHidden: "这个按钮的提示词太长，这里没有显示。完整内容在这个空间的 rove-mod.toml 里。",
 }

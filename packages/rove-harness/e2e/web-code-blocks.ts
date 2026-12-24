@@ -1,30 +1,18 @@
-import { resolve } from "node:path"
 import { type Browser, chromium } from "@playwright/test"
+import { step } from "./steps.ts"
+import { openWebSite } from "./web-site.ts"
 
-const WEB = resolve(import.meta.dirname, "../../rove-web")
-
-const server = process.env.ROVE_CODE_BLOCKS_URL
-  ? null
-  : Bun.spawn(["bunx", "vite", "dev"], { cwd: WEB, stdout: "pipe", stderr: "ignore" })
-let origin = process.env.ROVE_CODE_BLOCKS_URL ?? ""
-if (server) {
-  const decoder = new TextDecoder()
-  let seen = ""
-  for await (const chunk of server.stdout) {
-    seen += decoder.decode(chunk).replace(/\x1b\[[0-9;]*m/g, "")
-    origin = /Local:\s+(http:\/\/\S+?)\/?\s/.exec(seen)?.[1] ?? ""
-    if (origin) break
-  }
-  if (!origin) throw new Error(`vite did not start:\n${seen}`)
-}
+const site = await openWebSite(process.env.ROVE_CODE_BLOCKS_URL)
+const origin = site.origin
 
 const failures: string[] = []
 const shots = process.env.ROVE_CODE_BLOCKS_SHOTS
+const CODE = "[data-md-code]:not([data-md-diagram])"
 const CLAUDE_LIGHT_THEME = { "--paper": "#FAF9F5", "--surface": "#F0EEE6", "--inset": "#EAE7DF", "--line": "#D9D5CC", "--ink": "#1A1917", "--muted": "#5E5953", "--subtle": "#8D877D" }
 
 async function measure(browser: Browser, phone: boolean, scheme: "light" | "dark") {
   const context = await browser.newContext({
-    viewport: phone ? { width: 390, height: 1800 } : { width: 1280, height: 1800 },
+    viewport: phone ? { width: 390, height: 1800 } : { width: 1000, height: 1800 },
     hasTouch: phone,
     isMobile: phone,
     colorScheme: scheme,
@@ -32,12 +20,12 @@ async function measure(browser: Browser, phone: boolean, scheme: "light" | "dark
   const page = await context.newPage()
   page.setDefaultTimeout(10_000)
   await page.goto(`${origin}/gallery.html`)
-  await page.locator("[data-md-code]").first().waitFor({ state: "attached", timeout: 60_000 })
+  await page.locator(CODE).first().waitFor({ state: "attached", timeout: 60_000 })
   if (scheme === "light") await page.evaluate((vars) => {
     for (const [name, value] of Object.entries(vars)) document.documentElement.style.setProperty(name, value)
     document.documentElement.style.colorScheme = "light"
   }, CLAUDE_LIGHT_THEME)
-  const boxes = await page.locator("[data-md-code]").evaluateAll((all) =>
+  const boxes = await page.locator(CODE).evaluateAll((all) =>
     all.map((box) => {
       const pre = box.querySelector("pre") as HTMLElement
       const code = pre.querySelector("code") as HTMLElement
@@ -60,7 +48,7 @@ async function measure(browser: Browser, phone: boolean, scheme: "light" | "dark
     }),
   )
   if (shots) {
-    const body = page.locator("[data-md-code]").first().locator("xpath=..")
+    const body = page.locator(CODE).first().locator("xpath=..")
     await body.evaluate((el) => el.scrollIntoView({ block: "start" }))
     const clip = await body.boundingBox()
     if (clip) await page.screenshot({ path: `${shots}/code-${phone ? "phone" : "desktop"}-${scheme}.png`, clip })
@@ -73,6 +61,7 @@ const browser = await chromium.launch()
 try {
   for (const scheme of ["light", "dark"] as const) {
     for (const box of await measure(browser, true, scheme)) {
+      step()
       const below = box.clientBottom - box.codeBottom
       if (Math.abs(box.above - below) > 1)
         failures.push(`phone ${scheme}: "${box.text}" has ${box.above}px above its text and ${below}px below`)
@@ -83,11 +72,12 @@ try {
     }
   }
   const desktop = await measure(browser, false, "light")
+  for (const _ of desktop) step()
   if (!desktop.some((box) => box.scrolls)) failures.push("desktop: a long line wraps instead of scrolling")
   if (!desktop.every((box) => box.copyBeside)) failures.push("desktop: the copy button left the side of the box")
 } finally {
   await browser.close()
-  server?.kill()
+  site.close()
 }
 
 if (failures.length) {

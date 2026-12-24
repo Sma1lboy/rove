@@ -1,8 +1,8 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
-import { setLastActiveVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { Task, VendorId } from "@sma1lboy/rove-core/types/task.ts"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import { startTaskSessionWithPromptAdapter } from "../../../core/daemon-session-adapter"
 import { planRound } from "../../../core/round"
 

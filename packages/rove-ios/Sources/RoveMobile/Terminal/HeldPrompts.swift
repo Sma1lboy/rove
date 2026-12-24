@@ -50,7 +50,7 @@ final class HeldPrompts {
     }
 
     func cancel(_ id: String, session: TerminalSession) async {
-        _ = try? await session.client.request("queue.cancel", ["id": id])
+        _ = try? await session.client.request("queue.cancel", ["id": id, "taskId": session.taskId])
         await load(session: session)
     }
 }

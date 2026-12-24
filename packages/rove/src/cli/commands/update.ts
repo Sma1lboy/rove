@@ -1,8 +1,9 @@
 import { spawnSync } from "node:child_process"
-import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/updater-shell.ts"
+import { t } from "@sma1lboy/rove-core/i18n/index.ts"
+import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { DEFAULT_RELEASE_CHANNEL, RELEASE_CHANNELS, type ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
-import { preferredReleaseChannel, rememberReleaseChannel } from "@sma1lboy/rove-core/state/update-channel.ts"
+import { preferredReleaseChannel, rememberReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import {
   BREAKING_VERSIONS,
   CURRENT_VERSION,
@@ -125,56 +126,58 @@ export function parseUpdateArgs(args: readonly string[]): ParsedArgs {
   return { help: false, dryRun, list, version, channel }
 }
 
+export function updateUsage(): string {
+  return [
+    `Usage: ${CLI_NAME} update [version|channel|list|dry-run]`,
+    "",
+    "Runs Rove's GitHub-hosted update script. With [version] (e.g.",
+    "0.7.90) the script installs that exact release instead of the",
+    "head of your channel.",
+    "",
+    "Verbs (--flag spellings also accepted):",
+    "  list      Browse recent versions — a TUI page with release notes",
+    "            when interactive, plain text when piped",
+    "  dry-run   Print the command without running it",
+    "",
+    "Flags:",
+    "  --next             Install the newest build of main and stay on it",
+    "  --nightly          Install the nightly preview and stay on it",
+    "  --stable           Go back to stable releases and stay there",
+    "  --channel <name>   The same, by channel name. The bare name works",
+    "                     too: `update next`",
+    "",
+    "Channels:",
+    "  latest    Stable releases (default; also spelled `stable`)",
+    "  next      Every merge to main — newest, gated by the fast checks only",
+    "  nightly   Automated daily cut from main, behind the full suite",
+    "",
+    `Running: ${channelOf()} build. Following: ${preferredReleaseChannel()}`,
+    "",
+    "A channel you pick is remembered (state.json `update.channel`, also in",
+    "Settings → General), so a bare `update` and the update check follow it.",
+    "",
+    "Default command:",
+    `  ${UPDATE_COMMAND}`,
+    "",
+    "Script URL:",
+    `  ${UPDATE_SCRIPT_URL}`,
+    "",
+    "Manual fallback:",
+    `  ${recommendedGlobalInstallCommand()}`,
+    "",
+    "Examples:",
+    `  ${CLI_NAME} update`,
+    `  ${CLI_NAME} update 0.7.90`,
+    `  ${CLI_NAME} update --nightly`,
+    `  ${CLI_NAME} update --stable`,
+    `  ${CLI_NAME} update list`,
+    `  ${CLI_NAME} update dry-run`,
+    "",
+  ].join("\n")
+}
+
 function printUsage(out: Pick<typeof process.stderr, "write">): void {
-  out.write(
-    [
-      `Usage: ${CLI_NAME} update [version|channel|list|dry-run]`,
-      "",
-      "Runs Rove's GitHub-hosted update script. With [version] (e.g.",
-      "0.7.90) the script installs that exact release instead of the",
-      "head of your channel.",
-      "",
-      "Verbs (--flag spellings also accepted):",
-      "  list      Browse recent versions — a TUI page with release notes",
-      "            when interactive, plain text when piped",
-      "  dry-run   Print the command without running it",
-      "",
-      "Flags:",
-      "  --next             Install the newest build of main and stay on it",
-      "  --nightly          Install the nightly preview and stay on it",
-      "  --stable           Go back to stable releases and stay there",
-      "  --channel <name>   The same, by channel name. The bare name works",
-      "                     too: `update next`",
-      "",
-      "Channels:",
-      "  latest    Stable releases (default; also spelled `stable`)",
-      "  next      Every merge to main — newest, gated by the fast checks only",
-      "  nightly   Automated daily cut from main, behind the full suite",
-      "",
-      `Running: ${channelOf()} build. Following: ${preferredReleaseChannel()}`,
-      "",
-      "A channel you pick is remembered (state.json `update.channel`, also in",
-      "Settings → General), so a bare `update` and the update check follow it.",
-      "",
-      "Default command:",
-      `  ${UPDATE_COMMAND}`,
-      "",
-      "Script URL:",
-      `  ${UPDATE_SCRIPT_URL}`,
-      "",
-      "Manual fallback:",
-      `  ${recommendedGlobalInstallCommand()}`,
-      "",
-      "Examples:",
-      `  ${CLI_NAME} update`,
-      `  ${CLI_NAME} update 0.7.90`,
-      `  ${CLI_NAME} update --nightly`,
-      `  ${CLI_NAME} update --stable`,
-      `  ${CLI_NAME} update list`,
-      `  ${CLI_NAME} update dry-run`,
-      "",
-    ].join("\n"),
-  )
+  out.write(updateUsage())
 }
 
 async function printVersionList(io: RunDeps): Promise<void> {
@@ -213,15 +216,18 @@ async function warnBreakingCrossings(target: string | undefined, channel: Releas
   )
 }
 
-const FOLLOW_UP_NOTE = [
-  "",
-  `${CLI_NAME}: installed. Two background processes are still running the old build:`,
-  `  daemon    → \`${CLI_NAME} daemon restart\` (safe; never touches live sessions)`,
-  `  pty host  → only \`${CLI_NAME} reset\` replaces it, and that ends every live`,
-  "              terminal and engine session — do it when you can afford to.",
-  `Run \`${CLI_NAME} doctor\` to see which of the two is actually stale.`,
-  "",
-].join("\n")
+function followUpNote(): string {
+  const vars = { cli: CLI_NAME }
+  return [
+    "",
+    t("update.followUp.title", vars),
+    `  daemon    → ${t("update.followUp.daemon", vars)}`,
+    `  pty host  → ${t("update.followUp.host", vars)}`,
+    `              ${t("update.followUp.hostRefused", vars)}`,
+    t("update.followUp.doctor", vars),
+    "",
+  ].join("\n")
+}
 
 export async function runUpdateSubcommand(args: readonly string[], deps?: Partial<RunDeps>): Promise<void> {
   const io: RunDeps = {
@@ -265,7 +271,7 @@ export async function runUpdateSubcommand(args: readonly string[], deps?: Partia
   }
   if (result.status === 0) {
     if (parsed.channel !== undefined && parsed.version === undefined) io.channel.remember(parsed.channel)
-    io.stdout.write(FOLLOW_UP_NOTE)
+    io.stdout.write(followUpNote())
   }
   io.exit(result.status ?? 1)
 }

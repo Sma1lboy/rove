@@ -1,8 +1,8 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { RowStatusStore } from "@sma1lboy/rove-daemon/daemon/row-status-store"
-import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/server"
+import type { DaemonHandlerContext } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
+import { RowStatusStore } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
@@ -223,10 +223,28 @@ describe("panel.show", () => {
     })
     await dispatch("panel.show", { taskId: "t1", view: "files", path: "report.html" }, ctx)
     const shows = () => rec.published.filter((e) => e.channel === "panel.show").map((e) => e.payload)
-    writeFileSync(join(dir, "report.html"), "<p>two</p>")
+    writeFileSync(join(dir, "report.html"), "<p>changed</p>")
     await vi.waitFor(() => expect(shows().length).toBeGreaterThan(1), { timeout: 3000 })
     expect(shows()[1]).toMatchObject({ taskId: "t1", view: "files", path: "report.html", reload: true })
     await dispatch("panel.show", { taskId: "t1", view: "diff" }, ctx)
+  })
+
+  it("a file of an ssh session is not reloaded for a change at the same path on this computer", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-panel-"))
+    onTestFinished(() => rmSync(dir, { recursive: true, force: true }))
+    const repos: Record<string, string> = { far: "ssh://dev@far.test/srv", near: "/repo" }
+    const { ctx, rec } = fakeCtx({
+      getTask: (id: string) => (repos[id] ? { ...TASK, id, repo: repos[id], worktreePath: dir } : undefined),
+    })
+    writeFileSync(join(dir, "report.html"), "<p>one</p>")
+    for (const taskId of ["far", "near"])
+      await dispatch("panel.show", { taskId, view: "files", path: "report.html" }, ctx)
+    const reloads = () =>
+      rec.published.map((e) => e.payload as { taskId: string; reload?: true }).filter((shown) => shown.reload)
+    writeFileSync(join(dir, "report.html"), "<p>changed</p>")
+    await vi.waitFor(() => expect(reloads().length).toBeGreaterThan(0), { timeout: 3000 })
+    expect(new Set(reloads().map((shown) => shown.taskId))).toEqual(new Set(["near"]))
+    await dispatch("panel.show", { taskId: "near", view: "diff" }, ctx)
   })
 
   it("an unknown task is an error", async () => {

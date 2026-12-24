@@ -204,22 +204,6 @@ test("a press ON the menu still picks its entry", async () => {
   expect(await frame()).not.toContain("Delete")
 })
 
-test("Set status fires the row's callback with that row's task", async () => {
-  tabsByTask.clear()
-  const asked: string[] = []
-  const { frame, mockMouse, mockInput } = await renderComponent(tree({ onSetStatusRequest: (id) => asked.push(id) }), {
-    width: 40,
-    height: 24,
-  })
-  await step(frame, async () => mockMouse.click(2, lineOf(await frame(), "row-b"), RIGHT))
-  expect(await frame()).toContain("Set status")
-
-  await step(frame, () => mockInput.typeText("jjjjjj"))
-  await step(frame, () => mockInput.pressEnter())
-
-  expect(asked).toEqual(["b"])
-})
-
 test("the menu panel sits on `backgroundMenu`, a step above the inset it covers", async () => {
   const theme = applyDisplayOverlay(resolveTheme(BUNDLED_THEMES[DEFAULT_THEME], "dark"), "primary", true)
   expect(theme.backgroundMenu.toInts()).not.toEqual(theme.backgroundElement.toInts())

@@ -2,20 +2,42 @@ import { expect, test } from "bun:test"
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { clearWebStaticCache, prewarmWebFiles, serveWebFile } from "../src/transport/web-static.ts"
+import { clearWebStaticCache, prewarmWebFiles, relayHeadersFile, serveWebFile } from "../src/transport/web-static.ts"
 
-test("the widget frame is served sandboxed with no network, and nothing else gets that policy", async () => {
+test("the widget and artifact frames are served sandboxed with no network, and nothing else gets that policy", async () => {
   const root = mkdtempSync(join(tmpdir(), "rove-web-static-"))
   try {
-    for (const name of ["widget-frame.html", "index.html"]) writeFileSync(join(root, name), "<!doctype html>")
+    for (const name of ["widget-frame.html", "artifact-frame.html", "index.html"])
+      writeFileSync(join(root, name), "<!doctype html>")
     const policy = async (path: string): Promise<string> =>
       (await serveWebFile({ root }, new Request(`http://x${path}`)))?.headers.get("Content-Security-Policy") ?? ""
-    const frame = await policy("/widget-frame.html")
-    expect(frame).toContain("sandbox allow-scripts;")
-    expect(frame).not.toContain("allow-same-origin")
-    expect(frame).toContain("default-src 'none'")
-    expect(frame).not.toContain("connect-src")
+    for (const path of ["/widget-frame.html", "/artifact-frame.html"]) {
+      const frame = await policy(path)
+      expect(frame).toContain("sandbox allow-scripts;")
+      expect(frame).not.toContain("allow-same-origin")
+      expect(frame).toContain("default-src 'none'")
+      expect(frame).not.toMatch(/https?:|wss?:|\*|connect-src(?! 'none')|frame-src(?! 'none')/)
+      expect(frame).toContain("frame-ancestors 'self'")
+    }
     expect(await policy("/index.html")).toContain("frame-ancestors 'none'")
+    expect(await policy("/index.html")).toMatch(/frame-src [^;]*blob:/)
+
+    const relay = new Map(
+      relayHeadersFile()
+        .trim()
+        .split(/\n\n/)
+        .map((rule) => {
+          const [path, ...lines] = rule.split("\n")
+          return [path, new Headers(lines.map((line) => line.trim().split(/: (.*)/, 2) as [string, string]))] as const
+        }),
+    )
+    for (const path of ["/widget-frame.html", "/artifact-frame.html"]) {
+      const direct = await policy(path)
+      expect(relay.get(path)?.get("Content-Security-Policy")).toBe(direct)
+      expect(relay.get(path.replace(".html", ""))?.get("Content-Security-Policy")).toBe(direct)
+    }
+    expect(relay.get("/")?.get("Content-Security-Policy")).toBe("frame-ancestors 'none'")
+    expect(relay.get("/*")?.get("X-Content-Type-Options")).toBe("nosniff")
   } finally {
     rmSync(root, { recursive: true, force: true })
   }
@@ -82,6 +104,35 @@ test("serveWebFile emits Server-Timing for disk, ram-br, ram-gz, ram-raw, and ra
     expect(fast304?.headers.get("Server-Timing")).toMatch(/^static;desc="ram-304";dur=\d+\.\d{2}$/)
   } finally {
     clearWebStaticCache()
+    rmSync(root, { recursive: true, force: true })
+  }
+})
+
+test("the relay page's files come packed or in parts, and only out of the asset folders", async () => {
+  clearWebStaticCache()
+  const root = mkdtempSync(join(tmpdir(), "rove-web-static-packed-"))
+  try {
+    for (const dir of ["assets", "relay-client/assets"]) mkdirSync(join(root, dir), { recursive: true })
+    writeFileSync(join(root, "index.html"), "<!doctype html>")
+    writeFileSync(join(root, "assets/font.woff2"), "0123456789")
+    const js = "console.log(1)\n".repeat(200)
+    writeFileSync(join(root, "relay-client/assets/index.js"), js)
+    const get = async (path: string, range?: string) =>
+      (await serveWebFile({ root }, new Request(`http://x${path}`, range ? { headers: { range } } : {}))) as Response
+    const gz = await get("/packed/relay-client/assets/index.js.gz")
+    expect(gz.headers.get("Content-Encoding")).toBeNull()
+    expect(new TextDecoder().decode(Bun.gunzipSync(new Uint8Array(await gz.arrayBuffer())))).toBe(js)
+    expect(await (await get("/packed/relay-client/assets/index.js")).text()).toBe(js)
+    const part = await get("/packed/assets/font.woff2", "bytes=8-99")
+    expect([part.status, part.headers.get("Content-Range"), await part.text()]).toEqual([206, "bytes 8-9/10", "89"])
+    expect((await get("/packed/assets/font.woff2", "bytes=10-20")).status).toBe(416)
+    expect((await get("/packed/assets/gone.woff2")).status).toBe(404)
+    expect(await (await get("/packed/index.html")).text()).toBe("<!doctype html>")
+    for (const up of ["..%2F..%2F", "..%5C..%5C"])
+      expect((await get(`/packed/assets/${up}index.html`, "bytes=0-3")).status).not.toBe(206)
+    writeFileSync(join(root, "assets/a\\b.woff2"), "0123")
+    expect((await get("/packed/assets/a%5Cb.woff2", "bytes=0-3")).status).not.toBe(206)
+  } finally {
     rmSync(root, { recursive: true, force: true })
   }
 })

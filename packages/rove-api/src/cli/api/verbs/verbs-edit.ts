@@ -1,12 +1,13 @@
 import path from "node:path"
 import { botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
 import { listBots } from "@sma1lboy/rove-core/bots/store.ts"
-import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { GENERIC_PROTOCOL, resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { renameTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { TaskStatus } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { ReparentResult } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ReparentResult } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { DEFAULT_BATCH_CONCURRENCY, batchFailureRow, mapConcurrent, parseTaskIds } from "../handlers/batch-helpers.ts"
 import { daemonOf, simpleRpc } from "../handlers/handler-helpers.ts"
 import {
@@ -14,7 +15,7 @@ import {
   assertEngineAcceptsModel,
   taskEngine,
   vendorToRecord,
-} from "../handlers/handlers-engines.ts"
+} from "../handlers/session/handlers-engines.ts"
 import { ownSession, replyTabOf } from "../runtime/dispatcher.ts"
 import { TASK_STATUSES } from "../tabs/task-statuses.ts"
 import { F } from "./flags.ts"
@@ -101,7 +102,7 @@ async function reparentGroup(ctx: VerbContext, groupId: string): Promise<unknown
     )
   }
   const daemon = daemonOf(ctx)
-  const { tasks } = await daemon.request<{ tasks: SerializedTask[] }>("task.list")
+  const tasks = await taskRows(daemon, ["id", "groupId"])
   const members = tasks.filter((t) => t.groupId === groupId)
   if (members.length === 0) {
     throw new ApiError(`no tasks in group ${groupId}`, "TASK_NOT_FOUND", {

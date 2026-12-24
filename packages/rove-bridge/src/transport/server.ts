@@ -1,11 +1,14 @@
 import type { Server, ServerWebSocket } from "bun"
 import { admit, logDisconnect } from "../auth/admit.ts"
 import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "../auth/auth.ts"
+import { LOCAL_CREDENTIAL } from "../auth/local-access.ts"
 import { pairHello } from "../auth/pair-code.ts"
+import { computerName } from "../computer-name.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
 import { inboxHook } from "./inbox-hook.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
+import { OWNER_WAITING_MAX, sendAnswer } from "./outgoing.ts"
 import { peerOf, sendFrame } from "./peer.ts"
 import {
   BridgeError,
@@ -44,7 +47,8 @@ async function onMessage(
   }
   ws.data.lastOp = req.op
   try {
-    send(ws, responseOk(req.id, await handleRequest(deps, localProxy, ws, req)))
+    const frame = responseOk(req.id, await handleRequest(deps, localProxy, ws, req))
+    sendAnswer(ws, req.id, frame, ws.data.takesPieces, !ws.data.peer.local)
   } catch (err) {
     const code = err instanceof BridgeError ? err.code : "INTERNAL"
     const detail = err instanceof BridgeError ? err.detail : undefined
@@ -70,11 +74,15 @@ function createConnectionData(
     peer: resolvedPeer,
     viewer: `bridge-${++nextViewer}`,
     who: `device=${who.name} from=${from}`,
+    device: who.name,
     credential: who.credential,
     openedAt: Date.now(),
+    closed: new AbortController(),
     lastOp: "",
+    space: null,
     enginesProbed: false,
     nativeBrowser: resolvedPeer.nativeBrowser === true,
+    takesPieces: false,
     terminal: null,
     machineTerminals: new Map(),
     streamOwner: new Map(),
@@ -94,6 +102,7 @@ async function handleNonUpgradeHttp(
   req: globalThis.Request,
   server: Server<SocketConn>,
   deps: BridgeDeps,
+  localProxy: LocalPortProxy,
   local: boolean,
   from: string,
   log: (line: string) => void,
@@ -107,6 +116,8 @@ async function handleNonUpgradeHttp(
   if (req.method === "GET" && new URL(req.url).pathname === "/auth") {
     return Response.json({ open: local }, { headers: { "Cache-Control": "no-store" } })
   }
+  const media = await localProxy.media.serve(req, () => server.timeout(req, 0))
+  if (media) return media
   const bundle = await serveThemeBundle(req)
   if (bundle) return bundle
   if (deps.pairingGate && req.method === "POST" && new URL(req.url).pathname === "/pair/hello") {
@@ -138,7 +149,7 @@ async function handleFetch(
   const peer = server.requestIP(req)?.address
   const local = deps.signIn?.opens(req, peer) === true
   if (!upgrade) {
-    const early = await handleNonUpgradeHttp(req, server, deps, local, from, log)
+    const early = await handleNonUpgradeHttp(req, server, deps, localProxy, local, from, log)
     if (early) return early
   }
   const relayed = deps.tokenInQuery === true
@@ -157,7 +168,7 @@ async function handleFetch(
     return localProxy.handleHttp(req, proxied, { relayed })
   }
   if (!upgrade && deps.web) {
-    const file = await serveWebFile(deps.web, req, deps.relayOrigin?.())
+    const file = await serveWebFile(deps.web, req, deps.relayOrigin?.(), deps.frameAncestors)
     if (file) return file
   }
   const who = admit(req, { local, from, log }, deps)
@@ -175,6 +186,11 @@ function openClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>): void
   client.data.unsubscribePanels = deps.panels?.subscribe((p) => send(client, pushEvent("panel", p))) ?? null
   client.data.unsubscribeEngineEvents =
     deps.engineEvents?.subscribe((e) => send(client, pushEvent("engine.event", e))) ?? null
+  const { device, credential } = client.data
+  client.data.space =
+    deps.spaces?.join({ device, name: credential === LOCAL_CREDENTIAL ? computerName() : device }, (event, data) =>
+      send(client, pushEvent(event, data)),
+    ) ?? null
   if (deps.mods) {
     send(client, pushEvent("mods", { panes: deps.mods.current() }))
     client.data.unsubscribeMods = deps.mods.subscribe((panes) => send(client, pushEvent("mods", { panes })))
@@ -190,10 +206,12 @@ function openClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>): void
 
 function closeClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>, code: number): void {
   if (!client.data.peer.local) logDisconnect(client.data, code, deps.log)
+  client.data.closed.abort()
   deps.sockets?.remove(client)
   deps.phones?.seen(client.data.credential)
   deps.rowStatus?.setViewing(client.data.viewer, null, null)
   deps.push?.setVisible(client.data.viewer, false)
+  client.data.space?.leave()
   client.data.unsubscribeTasks?.()
   client.data.unsubscribeTabs?.()
   client.data.unsubscribeNotices?.()
@@ -233,6 +251,7 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
         openClientSocket(deps, ws as ServerWebSocket<Conn>)
       },
       maxPayloadLength: 8 * 1024 * 1024,
+      backpressureLimit: OWNER_WAITING_MAX,
       perMessageDeflate: deps.tokenInQuery !== true,
       message(ws, message) {
         if (isProxyWs(ws)) {

@@ -1,4 +1,4 @@
-import { parseRolloutRaw } from "@sma1lboy/rove-core/engine/codex-local/history-parse.ts"
+import { parseRolloutRaw } from "@sma1lboy/rove-core/engine/adapters/codex-local/history-parse.ts"
 import { expect, it } from "vitest"
 
 const row = (item: unknown) =>

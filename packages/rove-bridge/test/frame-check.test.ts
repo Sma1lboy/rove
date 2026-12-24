@@ -8,7 +8,7 @@ import {
   parseFrameHeaders,
   probeFrame,
   refusedAddress,
-} from "@sma1lboy/rove-daemon/daemon/frame-check"
+} from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 import { panelOps } from "../src/ops/session/panel.ts"
 
 describe("addresses the probe will not connect to", () => {

@@ -1,5 +1,9 @@
-import type { EnginePresence } from "@sma1lboy/rove-core/engine/session-engine-presence.ts"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { dirname, join } from "node:path"
+import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import type { EnginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({
@@ -19,7 +23,10 @@ const mocks = vi.hoisted(() => ({
   awaitEngineProcess: vi.fn(
     async (): Promise<{ pid: number; vendor: "claude" } | null> => ({ pid: 4242, vendor: "claude" }),
   ),
-  failureLine: vi.fn(async () => "⚠ Engine exited (code 127)."),
+  startFailure: vi.fn(async () => ({
+    reason: "Claude is not signed in",
+    failure: { cause: "signIn", engine: "Claude" },
+  })),
   paste: vi.fn(async (): Promise<{ bytes: number } | null> => ({ bytes: 1 })),
   buildLaunch: vi.fn(
     (input: {
@@ -33,7 +40,7 @@ const mocks = vi.hoisted(() => ({
   ),
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", () => ({
   ensureHostedSessionHost: mocks.ensureHost,
   openHostedSessionHost: mocks.openHost,
   ensureHostedEngine: mocks.ensureEngine,
@@ -43,11 +50,13 @@ vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", () => ({
   killHostedSessions: mocks.killSessions,
   deliverToHostedKey: mocks.deliver,
   awaitEngineProcess: mocks.awaitEngineProcess,
-  hostedSessionFailureLine: mocks.failureLine,
+  hostedStartFailure: mocks.startFailure,
   pastePromptWhenEngineUp: mocks.paste,
 }))
-vi.mock("@sma1lboy/rove-core/engine/session-launch.ts", () => ({ buildEngineSessionLaunch: mocks.buildLaunch }))
-vi.mock("@sma1lboy/rove-core/engine/session-engine-presence.ts", () => ({ enginePresence: mocks.enginePresence }))
+vi.mock("@sma1lboy/rove-core/engine/session/session-launch.ts", () => ({ buildEngineSessionLaunch: mocks.buildLaunch }))
+vi.mock("@sma1lboy/rove-core/engine/session/session-engine-presence.ts", () => ({
+  enginePresence: mocks.enginePresence,
+}))
 
 import {
   deliverPromptToLiveEngineAdapter,
@@ -147,7 +156,7 @@ describe("daemon session adapter", () => {
     mocks.awaitEngineProcess.mockResolvedValueOnce(null)
     await expect(startTaskSessionWithPromptAdapter(link(), "task-1", "do the thing")).resolves.toEqual({
       started: false,
-      error: "engine process never started; last session output: ⚠ Engine exited (code 127).",
+      error: "Claude is not signed in",
     })
     expect(mocks.awaitEngineProcess).toHaveBeenCalled()
   })
@@ -209,6 +218,50 @@ describe("daemon session adapter", () => {
       taskId: "task-1",
       ops: [{ op: "patch", id: "tab-1", set: { sessionId: newId, spawned: true } }],
     })
+  })
+
+  it("keeps the reopened conversation when its engine is at a menu, instead of closing it and starting another", async () => {
+    mocks.buildLaunch.mockReturnValueOnce({ key: "task-1::tab-1", command: ["codex"], firstMessage: "go on" })
+    mocks.paste.mockRejectedValueOnce(Object.assign(new Error("a menu is open"), { code: "AWAITING_PERMISSION" }))
+    await expect(startTaskSessionWithPromptAdapter(link("held-1"), "task-1", "go on")).resolves.toEqual({
+      started: false,
+      error: "a menu is open",
+      atMenu: true,
+    })
+    expect(mocks.killSessions).not.toHaveBeenCalled()
+    expect(mocks.ensureEngine).toHaveBeenCalledOnce()
+  })
+
+  it("tells the queue, a routine and quota resume that the engine is at a menu, so none retries it as a lost session", async () => {
+    mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
+    mocks.deliver.mockRejectedValue(Object.assign(new Error("a menu is open"), { code: "AWAITING_PERMISSION" }))
+    const target = { id: "task-3", vendor: "claude" as const, worktreePath: "/worktrees/story" }
+    try {
+      const atMenu = { outcome: "awaiting-permission", error: "a menu is open" }
+      expect(await deliverPromptToLiveEngineTabDetailedAdapter({ ...target, tabId: "tab-1" }, "go")).toEqual(atMenu)
+      expect(await deliverPromptToLiveEngineDetailedAdapter(target, "go")).toEqual(atMenu)
+      await expect(deliverPromptToLiveEngineAdapter(target, "go")).rejects.toThrow("a menu is open")
+    } finally {
+      mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true }])
+      mocks.deliver.mockResolvedValue({ bytes: 1 })
+    }
+  })
+
+  it("tells the queue and a routine that the engine exited before the message went in", async () => {
+    mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
+    mocks.deliver.mockRejectedValue(Object.assign(new Error("exited"), { code: "ENGINE_NOT_RUNNING" }))
+    const target = { id: "task-3", vendor: "claude" as const, worktreePath: "/worktrees/story" }
+    try {
+      const gone = { outcome: "no-engine", tabId: "tab-1" }
+      expect(await deliverPromptToLiveEngineTabDetailedAdapter({ ...target, tabId: "tab-1" }, "go")).toEqual(gone)
+      expect(await deliverPromptToLiveEngineDetailedAdapter(target, "go")).toEqual(gone)
+      expect(await deliverPromptToLiveEngineAdapter(target, "go")).toBe(false)
+      for (const [, , , opts] of mocks.deliver.mock.calls.slice(-3) as unknown as unknown[][])
+        expect(opts).toMatchObject({ engineBin: expect.arrayContaining(["claude"]) })
+    } finally {
+      mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true }])
+      mocks.deliver.mockResolvedValue({ bytes: 1 })
+    }
   })
 
   it("tears down a task session best-effort", async () => {
@@ -342,5 +395,32 @@ describe("daemon session adapter", () => {
       ),
     ).rejects.toThrow("transport lost after write")
     expect(mocks.close).toHaveBeenCalledOnce()
+  })
+
+  it("a routine's prompt left typed in the input box is not reported as a missing session, which would retry it", async () => {
+    mocks.listSessions.mockResolvedValueOnce([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
+    mocks.deliver.mockRejectedValueOnce(Object.assign(new Error("Enter failed"), { code: "TYPED_NOT_SENT" }))
+    await expect(
+      deliverPromptToLiveEngineDetailedAdapter(
+        { id: "task-3", vendor: "claude", worktreePath: "/worktrees/story" },
+        "daily report please",
+      ),
+    ).rejects.toThrow("Enter failed")
+  })
+
+  it("a queued prompt is not pushed into a bot that is asking or working", async () => {
+    vi.stubEnv("ROVE_HOME_DIR", mkdtempSync(join(tmpdir(), "rove-queue-adapter-")))
+    const path = headlessLivePath("task-3", "tab-1")
+    mkdirSync(dirname(path), { recursive: true })
+    const target = { id: "task-3", tabId: "tab-1", vendor: "claude" as const, worktreePath: "/w", once: "queue-q-1-0" }
+    const hand = (live: object) => {
+      writeFileSync(path, JSON.stringify({ pid: process.pid, engine: "claude", working: false, ask: null, ...live }))
+      return deliverPromptToLiveEngineTabDetailedAdapter(target, "next")
+    }
+    await expect(hand({ working: true })).resolves.toEqual({ outcome: "busy" })
+    await expect(hand({ ask: { id: "a" } })).resolves.toEqual({ outcome: "awaiting-permission" })
+    await expect(hand({ took: [{ id: "queue-q-1-0" }] })).resolves.toEqual({ outcome: "delivered", tabId: "tab-1" })
+    expect(mocks.deliver).not.toHaveBeenCalled()
+    vi.unstubAllEnvs()
   })
 })

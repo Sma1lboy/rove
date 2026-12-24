@@ -1,6 +1,6 @@
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import type { FrozenPtySession, PtyFreezeSink } from "@sma1lboy/rove-daemon/daemon/pty-freeze-store"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import type { FrozenPtySession, PtyFreezeSink } from "@sma1lboy/rove-daemon/daemon/pty/pty-freeze-store.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it, vi } from "vitest"
 
 class FakeChild {
@@ -150,6 +150,8 @@ describe("PtyHost freeze/restore", () => {
 
     h2.children[0].write("after")
     expect(h2.host.peek("t1::tab-1").offset).toBeGreaterThan(res.offset)
+    const { launchedAt } = h2.host.peek("t1::tab-1")
+    expect(replayText(h2.host.peek("t1::tab-1", launchedAt).data)).toBe("after")
   })
 
   it("respawn falls back to the FROZEN command when the open spec carries none", () => {

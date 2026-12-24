@@ -1,13 +1,13 @@
 import { readdir, rm, stat } from "node:fs/promises"
 import path from "node:path"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ContentBlock } from "@sma1lboy/rove-core/types/content.ts"
 import type { EngineHistory, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
 import type { EngineHistoryReader } from "../../core/registry.ts"
 import { vendorConfigHome } from "../../core/vendor-home"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../../history/file-bounds"
 import { createAppendParseCache } from "../../history/history-cache"
-import { sameHistoryWorktree } from "../../history/history-worktree"
+import { historyWorktree } from "../../history/history-worktree"
 import { scanJsonlFromEnd } from "../../history/transcript-tail.ts"
 import { copilotUsageToSnapshot } from "./usage"
 
@@ -49,10 +49,11 @@ export async function listSessionIdsForWorktree(
   worktree: string,
   deps: CopilotHistoryDeps = defaultDeps,
 ): Promise<string[]> {
+  const here = historyWorktree(worktree)
   const matches: { id: string; updatedAt: string }[] = []
   for (const dir of await listSessionDirs(deps)) {
     const workspace = await readWorkspace(dir, deps)
-    if (!sameHistoryWorktree(workspace.cwd, worktree)) continue
+    if (!here(workspace.cwd)) continue
     matches.push({ id: workspace.id ?? path.basename(dir), updatedAt: workspace.updatedAt ?? "" })
   }
   return matches.sort((a, b) => a.updatedAt.localeCompare(b.updatedAt)).map((m) => m.id)
@@ -63,10 +64,11 @@ export async function latestTranscriptMtimeForWorktree(
   deps: CopilotHistoryDeps = defaultDeps,
 ): Promise<number> {
   if (!worktree) return 0
+  const here = historyWorktree(worktree)
   let newest = 0
   for (const dir of await listSessionDirs(deps)) {
     const workspace = await readWorkspace(dir, deps)
-    if (!sameHistoryWorktree(workspace.cwd, worktree)) continue
+    if (!here(workspace.cwd)) continue
     try {
       const { mtimeMs } = await deps.stat(path.join(dir, "events.jsonl"))
       if (mtimeMs > newest) newest = mtimeMs

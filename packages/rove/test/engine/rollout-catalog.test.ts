@@ -6,8 +6,8 @@ import {
   findLatestRolloutForWorktree,
   findRolloutFile,
   listSessionIdsForWorktree,
-} from "@sma1lboy/rove-core/engine/codex-local/history.ts"
-import { describe, expect, it, vi } from "vitest"
+} from "@sma1lboy/rove-core/engine/adapters/codex-local/history.ts"
+import { describe, expect, it, onTestFinished, vi } from "vitest"
 
 const SID = "00000000-0000-0000-0000-000000000001"
 const OTHER = "00000000-0000-0000-0000-000000000002"
@@ -122,6 +122,9 @@ describe("Codex rollout catalog invalidation", () => {
         ),
       ),
     )
+    const later = Date.now() + 10_000
+    const clock = vi.spyOn(Date, "now").mockReturnValue(later)
+    onTestFinished(() => clock.mockRestore())
     await Promise.all(Array.from({ length: 50 }, (_, n) => findLatestRolloutForWorktree(`/wt/${n}`, f.deps)))
     expect(f.counts.readdir).toBe(4)
     expect(f.counts.stat).toBe(205)
@@ -152,4 +155,14 @@ it("retries a failed day listing even when its stat stamp stays unchanged", asyn
   expect(await findRolloutFile(SID, deps)).toBeUndefined()
   expect(await findRolloutFile(SID, deps)).toContain(SID)
   expect(day).toHaveBeenCalledTimes(2)
+})
+
+it("finds a session written within the same clock tick as the last listing", async () => {
+  const f = await fixture()
+  const frozen = { ...(await stat(f.day)), isFile: () => true }
+  const deps = { ...f.deps, stat: async (p: string) => (p === f.day ? frozen : stat(p)) }
+  expect(await findRolloutFile(OTHER, deps)).toBeUndefined()
+  const other = path.join(f.day, `rollout-2026-01-01T00-00-01-${OTHER}.jsonl`)
+  await writeFile(other, meta("/one"))
+  expect(await findRolloutFile(OTHER, deps)).toBe(other)
 })

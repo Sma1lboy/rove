@@ -21,7 +21,15 @@ import "prismjs/components/prism-sql.js"
 import "prismjs/components/prism-scss.js"
 import "prismjs/components/prism-graphql.js"
 import "prismjs/components/prism-docker.js"
+import "prismjs/components/prism-makefile.js"
+import "prismjs/components/prism-zig.js"
+import "prismjs/components/prism-elixir.js"
 import type { Span, SyntaxKind } from "./diff-syntax.ts"
+
+const markdown = Prism.languages.markdown as Record<string, unknown>
+for (const uncoloured of ["bold", "italic", "strike"]) delete markdown[uncoloured]
+const [underlined] = markdown.title as Prism.TokenObject[]
+Object.assign(underlined ?? {}, { pattern: /(^[ \t]*)\S.*(?:\n|\r\n?)(?:==+|--+)(?=[ \t]*$)/m, lookbehind: true })
 
 const KIND: Readonly<Record<string, SyntaxKind>> = {
   comment: "comment",

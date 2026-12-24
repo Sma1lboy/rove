@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
-import { readKeybindingsFile, resetKeybindingsFileCache } from "@sma1lboy/rove-core/state/keybindings-file.ts"
+import { readKeybindingsFile, resetKeybindingsFileCache } from "@sma1lboy/rove-core/state/prefs/keybindings-file.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 
 let tmpHome: string

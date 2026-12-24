@@ -1,4 +1,4 @@
-import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types"
+import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
 import { type VerbSpec, verbInstalled } from "../api/verbs/types.ts"
 import { VERBS, findVerb } from "../api/verbs/verbs.ts"
 
@@ -35,17 +35,19 @@ export const MCP_DESTRUCTIVE_VERBS: ReadonlySet<string> = new Set([
   "note-delete",
   "github-logout",
   "machine-update",
+  "space-share",
 ])
 
 const EXTRA_READONLY_VERBS: ReadonlySet<string> = new Set([
+  "interrupted-list",
   "note-list",
   "issue-list",
   "routine-list",
   "routine-runs",
   "workitem-list",
   "checkpoint-list",
+  "rewind-preview",
   "worktree-usage",
-  "discover-adoptable",
 ])
 
 export const MCP_DIRECT_VERB_NAMES: readonly string[] = [
@@ -58,6 +60,7 @@ export const MCP_DIRECT_VERB_NAMES: readonly string[] = [
   "worktree-diff",
   "worktree-diff-file",
   "worktree-files",
+  "worktree-search",
   "repo-list",
   "engine-list",
   "gates",
@@ -86,6 +89,7 @@ export const MCP_OPEN_WORLD_VERBS: ReadonlySet<string> = new Set([
   "workitem-start",
   "machine-update",
   "session-move",
+  "space-share",
   "web",
 ])
 
@@ -172,6 +176,10 @@ export function mcpParamPolicyDenialReason(
   params: Readonly<Record<string, unknown>>,
   mode: McpMode,
 ): string | null {
+  const command = mode === "readonly" ? findVerb(verbName)?.flags.find((f) => f.runs && f.name in params) : undefined
+  if (command) {
+    return `${verbName} --${command.name} runs a command, which readonly MCP mode does not allow (leave out ${command.name}, or enable standard or full mode)`
+  }
   if (mode === "full" || !isPrivilegedMcpWebCall(verbName, params)) return null
   const action = typeof params.action === "string" ? params.action : "web"
   return `web action "${action}" requires full MCP mode (authenticated page eval/fetch is blocked in ${mode} mode)`

@@ -99,10 +99,43 @@ export function scrollToEnd(el: HTMLElement | null, lastTop: RefObject<number>):
   lastTop.current = el.scrollTop
 }
 
-export function staysPinned(el: HTMLElement, pinned: boolean, lastTop: number, edge: number): boolean {
-  const below = el.scrollHeight - el.scrollTop - el.clientHeight
+const MEANT_MS = 300
+const KEYS_UP = new Set(["PageUp", "Home", "ArrowUp", " ", "Tab"])
+let keyed = Number.NEGATIVE_INFINITY
+let held = false
+
+if (typeof addEventListener === "function") {
+  const seen = { capture: true, passive: true }
+  const hold = (e: PointerEvent) => {
+    held = e.type === "pointerdown" || (held && e.type === "pointermove" && e.buttons > 0)
+  }
+  for (const type of ["pointerdown", "pointermove", "pointerup", "pointercancel"] as const)
+    addEventListener(type, hold, seen)
+  addEventListener(
+    "keydown",
+    ({ key, target }: KeyboardEvent) => {
+      const typing = target instanceof Element && target.closest("input, textarea, [contenteditable=true]")
+      if (KEYS_UP.has(key) && (!typing || key === "Tab")) keyed = performance.now()
+    },
+    seen,
+  )
+}
+
+export const meantToScroll = (): boolean => held || performance.now() - keyed < MEANT_MS
+
+export function staysPinned(
+  el: HTMLElement,
+  pinned: boolean,
+  lastTop: number,
+  edge: number,
+  meant = meantToScroll(),
+): boolean {
+  const end = el.scrollHeight - el.clientHeight
+  const below = end - el.scrollTop
   const movedUp = el.scrollTop < lastTop
-  if (movedUp && below > 0.5) return false
+  const resized = Math.abs(end - lastTop) > 1
+  const jumped = lastTop - el.scrollTop > el.clientHeight / 2
+  if (movedUp && below > 0.5 && (meant || !pinned || !resized || jumped)) return false
   return below < edge || pinned
 }
 
@@ -120,10 +153,10 @@ export function threadScrollHandlers(o: {
   return {
     onScroll: (e: UIEvent<HTMLDivElement>) => {
       const el = e.currentTarget
-      const below = el.scrollHeight - el.scrollTop - el.clientHeight
       o.pinned.current = staysPinned(el, o.pinned.current, o.lastTop.current, o.edge)
+      if (o.pinned.current && el.scrollTop < o.lastTop.current) scrollToEnd(el, o.lastTop)
       o.lastTop.current = el.scrollTop
-      o.setAway(below > o.away)
+      o.setAway(el.scrollHeight - el.scrollTop - el.clientHeight > o.away)
       o.note()
       if (el.scrollTop < o.edge && o.canOlder) o.older()
     },

@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process"
-import { embeddedTerminalEnv } from "@sma1lboy/rove-daemon/daemon/pty-env"
+import { embeddedTerminalEnv } from "@sma1lboy/rove-daemon/daemon/pty/pty-env.js"
 import type { TerminalInputModes } from "./keys-pure"
 import {
   type CursorPos,

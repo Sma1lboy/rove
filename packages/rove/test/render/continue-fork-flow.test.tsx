@@ -5,8 +5,8 @@ import { spawnSync } from "node:child_process"
 import * as fs from "node:fs"
 import * as os from "node:os"
 import * as path from "node:path"
-import * as detection from "@sma1lboy/rove-core/engine/account-detect.ts"
-import { encodeCwd } from "@sma1lboy/rove-core/engine/claude-code-local/history.ts"
+import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
+import * as detection from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { engineTabArgv } from "@sma1lboy/rove-core/tabs/terminal-tab-argv.ts"
 import type { EngineTab, TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { useState } from "react"
@@ -149,15 +149,15 @@ describe("continue and quick-fork dispatch", () => {
     }
   })
 
-  test("escape cancels a draft without dispatch or reopening", async () => {
+  test("escape puts a fork away without dispatching it, and the text is there next time", async () => {
     const { frame, mockInput, captured } = await mountFlow(tabs())
     act(() => captured.quickFork())
     await waitForFrameText(frame, "Fork")
-    await act(async () => mockInput.typeText("discard me"))
+    await act(async () => mockInput.typeText("finish me later"))
     act(() => mockInput.pressEscape())
     await waitFor(async () => !(await frame()).includes("Fork"))
     act(() => captured.quickFork())
-    expect(await waitForFrameText(frame, "Fork")).not.toContain("discard me")
+    expect(await waitForFrameText(frame, "Fork")).toContain("finish me later")
     expect(captured.forks).toHaveLength(0)
   })
 
@@ -260,7 +260,7 @@ describe("continue in another engine: where the handoff lands", () => {
     }
   }
 
-  test("a paused handoff is only offered at its source, resumes explicitly and clears on escape", async () => {
+  test("a paused handoff is only offered at its source, resumes explicitly, and is still offered after escape", async () => {
     await withOtherBot(async () => {
       const { frame, mockInput, mockMouse, captured } = await editOtherEngine(false)
       await act(async () => {
@@ -280,7 +280,7 @@ describe("continue in another engine: where the handoff lands", () => {
       expect(await frame()).toContain("▸ otherbot")
       act(() => mockInput.pressEscape())
       await waitFor(async () => !(await frame()).includes("Send handoff"))
-      expect(await frame()).not.toContain("Resume handoff")
+      expect(await waitForFrameText(frame, "Resume handoff")).not.toContain("Review only.")
       expect(captured.spawns).toHaveLength(0)
     })
   })

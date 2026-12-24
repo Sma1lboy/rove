@@ -1,12 +1,12 @@
 import { mkdtemp } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { programStatusTurnOver } from "@sma1lboy/rove-core/engine/registry.ts"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import { programStatusActivity } from "@sma1lboy/rove-daemon/daemon/program-status-activity"
-import type { ProgramStatusEvent } from "@sma1lboy/rove-daemon/daemon/program-status-event"
+import { programStatusTurnOver } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { programStatusActivity } from "@sma1lboy/rove-daemon/daemon/activity/program-status-activity.ts"
+import type { ProgramStatusEvent } from "@sma1lboy/rove-daemon/daemon/activity/program-status-event.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import { expect, it, vi } from "vitest"
 
 it("retains same-millisecond transitions, deduplicates recovery, and protects newer hooks on clear", async () => {
@@ -43,6 +43,7 @@ it("retains same-millisecond transitions, deduplicates recovery, and protects ne
     expect(state()).toBeUndefined()
     expect(inbox.snapshot()).toEqual([])
     await accept(event(6, "blocked"))
+    activity.report("task", "session-start", undefined, "tab-1")
     activity.report("task", "turn-start", undefined, "tab-1")
     await accept(event(7, null))
     expect(state()).toBe("running")
@@ -50,8 +51,56 @@ it("retains same-millisecond transitions, deduplicates recovery, and protects ne
     await accept(event(8, "done"))
     expect(state()).toBe("turn_complete")
     const restarted = programStatusActivity(activity, () => true, inbox)
-    await restarted({ ...event(9, "blocked"), at: now - 100 })
+    await restarted({ ...event(9, "working"), at: now - 100 })
     expect(state()).toBe("turn_complete")
+  } finally {
+    activity.close()
+  }
+})
+
+it("keeps a subagent's approval while another subagent's hooks report, until the terminal says it is over", async () => {
+  let now = 1000
+  const bus = new DaemonEventBus()
+  const activity = new DaemonActivityRegistry(bus, 60_000, () => now)
+  const closed: number[] = []
+  const accept = programStatusActivity(activity, () => true, undefined, undefined, undefined, {
+    now: () => now,
+    promptClosed: (_task, _tab, at) => closed.push(at),
+  })
+  const event = (revision: number, state: "working" | "blocked"): ProgramStatusEvent => ({
+    key: "task::tab-1",
+    generation: "one",
+    revision,
+    at: now,
+    status: { id: "", state, at: now, kind: "permission" },
+  })
+  try {
+    await accept(event(1, "blocked"))
+    now += 1000
+    for (const kind of ["turn-start", "turn-complete"] as const) {
+      activity.report("task", kind, undefined, "tab-1")
+      expect(activity.stateOf("task", "tab-1")).toBe("permission_needed")
+    }
+    const afterRestart = new DaemonActivityRegistry(bus, 60_000, () => now)
+    afterRestart.report("task", "turn-complete", undefined, "tab-1")
+    await programStatusActivity(afterRestart, () => true)({ ...event(1, "blocked"), at: 1000 })
+    expect(afterRestart.stateOf("task", "tab-1")).toBe("permission_needed")
+    const signedOut = new DaemonActivityRegistry(bus, 60_000, () => now)
+    signedOut.report("task", "turn-failed", { note: "Please run /login" }, "tab-1")
+    await programStatusActivity(signedOut, () => true, undefined, undefined, undefined, { authGraceMs: 0 })({
+      ...event(1, "blocked"),
+      at: 1000,
+      status: { id: "", state: "blocked", at: 1000, kind: "auth" },
+    })
+    expect(signedOut.stateOf("task", "tab-1")).toBe("error")
+    signedOut.close()
+    afterRestart.close()
+    now += 1000
+    await accept(event(2, "working"))
+    expect(activity.stateOf("task", "tab-1")).toBe("running")
+    expect(closed).toEqual([now - 1])
+    activity.report("task", "turn-complete", undefined, "tab-1")
+    expect(activity.stateOf("task", "tab-1")).toBe("turn_complete")
   } finally {
     activity.close()
   }
@@ -259,6 +308,74 @@ it("a Claude turn that ends with a background shell still running reads as done,
       status: { id: "", state: "working", at: now, msg: "1 shell still running" },
     })
     expect(state()?.state).toBe("running")
+  } finally {
+    activity.close()
+  }
+})
+
+it("takes a new PTY host's statuses however it numbers them, and nothing twice", async () => {
+  let now = 1000
+  const activity = new DaemonActivityRegistry(new DaemonEventBus(), 60_000, () => now)
+  const accept = programStatusActivity(activity, () => true)
+  const event = (host: number, revision: number, state: "working" | "blocked" | "done"): ProgramStatusEvent => ({
+    key: "task::tab-1",
+    generation: "one",
+    revision,
+    at: now,
+    host,
+    status: { id: "", state, at: now, kind: "permission" },
+  })
+  const state = () => activity.stateOf("task", "tab-1")
+  try {
+    await accept(event(1, 8, "working"))
+    const late = event(1, 9, "working")
+    now++
+    await accept(event(2, 1, "blocked"))
+    expect(state()).toBe("permission_needed")
+    await accept(late)
+    expect(state()).toBe("permission_needed")
+    now++
+    await accept(event(2, 2, "working"))
+    await accept(event(2, 1, "blocked"))
+    expect(state()).toBe("running")
+    now++
+    await accept(event(3, 1, "done"))
+    expect(state()).toBe("turn_complete")
+  } finally {
+    activity.close()
+  }
+})
+
+it("a status a new host only guessed never replaces what the daemon knows, and alone counts only as a prompt", async () => {
+  const guess = (generation: string, state: "working" | "blocked" | "done"): ProgramStatusEvent => ({
+    key: "task::tab-1",
+    generation,
+    revision: 1,
+    at: 5000,
+    host: 2,
+    guessed: true,
+    status: { id: "", state, at: 5000, kind: "permission" },
+  })
+  const activity = new DaemonActivityRegistry(new DaemonEventBus())
+  const state = () => activity.stateOf("task", "tab-1")
+  try {
+    const knows = programStatusActivity(activity, () => true)
+    await knows({ key: "task::tab-1", generation: "one", revision: 7, at: 1000, host: 1, status: null })
+    for (const old of ["working", "blocked"] as const) await knows(guess("one", old))
+    expect(state()).toBeUndefined()
+
+    const restarted = programStatusActivity(activity, () => true)
+    for (const old of ["working", "done"] as const) await restarted(guess("one", old))
+    expect(state()).toBeUndefined()
+    await restarted(guess("one", "blocked"))
+    expect(state()).toBe("permission_needed")
+    await restarted({
+      ...guess("one", "working"),
+      revision: 6000,
+      at: 6000,
+      guessed: undefined,
+    })
+    expect(state()).toBe("running")
   } finally {
     activity.close()
   }

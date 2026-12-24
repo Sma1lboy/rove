@@ -4,7 +4,7 @@ Fixes for SSH clipboard copy, right-click interception, kitty keyboard shortcuts
 
 ## Copy from the embedded terminal doesn't reach my clipboard (especially over SSH)
 
-Rove captures drag-selection and copies via both the local clipboard tool (`pbcopy`/`wl-copy`/`xclip`/`xsel`) and **OSC52**. Over SSH, only OSC52 reaches your local machine, so your local terminal must allow OSC52 clipboard writes:
+Rove captures drag-selection and copies via both the local clipboard tool (`pbcopy`/`wl-copy`/`xclip`/`xsel`) and **OSC52**. Over SSH, only OSC52 reaches your local machine, so your local terminal must allow OSC52 clipboard writes. Text that an engine copies itself (Codex and Claude Code do) goes the same way:
 
 | Local terminal | OSC52 setting |
 |---|---|
@@ -20,6 +20,13 @@ set -g set-clipboard on
 ```
 
 **Bypass anywhere:** hold **Option** (macOS) or **Shift** (Linux) while dragging to use your terminal's native selection.
+
+## In iTerm2, right-click → Copy copies one word and Cmd+C copies nothing
+
+The text you highlight by dragging is selected by Rove or the engine, not by iTerm2. iTerm2's right-click menu therefore selects the word under the pointer, and its Cmd+C has nothing to copy.
+
+- **Drag, let go, paste.** Letting go already copies the text in a shell tab, Claude Code and Codex with their default settings. Skip the right-click: it replaces what you just copied.
+- **Or hold Option while dragging** to make an iTerm2 selection. Right-click → Copy and Cmd+C then work on it, and you can leave mouse reporting on.
 
 ## Right-click opens my terminal's menu instead of Rove's
 

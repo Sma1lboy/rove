@@ -51,7 +51,8 @@ export function runAutomationPrecheck(
   shell = resolveLoginShell({ fallback: "/bin/sh" }),
   env?: Readonly<Record<string, string>>,
   envPolicy?: AutomationEnvPolicy,
-): Promise<AutomationPrecheckResult> {
+  stopping?: AbortSignal,
+): Promise<AutomationPrecheckResult & { readonly cutOff?: true }> {
   const startedAt = Date.now()
   const timeoutMs = Math.min(Math.max(precheck.timeoutSeconds, 1), MAX_TIMEOUT_SECONDS) * 1000
 
@@ -65,23 +66,34 @@ export function runAutomationPrecheck(
     })
   }
 
+  if (stopping?.aborted) {
+    return Promise.resolve({ exitCode: null, timedOut: false, stdout: "", stderr: "", durationMs: 0, cutOff: true })
+  }
+
   return new Promise((resolve) => {
     const out: (Buffer | string)[] = []
     const err: (Buffer | string)[] = []
     let settled = false
     let timedOut = false
 
-    const finish = (exitCode: number | null, timedOut: boolean): void => {
+    const finish = (exitCode: number | null, timedOut: boolean, cutOff = false): void => {
       if (settled) return
       settled = true
       clearTimeout(timer)
+      stopping?.removeEventListener("abort", stop)
       resolve({
         exitCode,
         timedOut,
         stdout: tail(out),
         stderr: tail(err),
         durationMs: Date.now() - startedAt,
+        ...(cutOff ? { cutOff: true as const } : {}),
       })
+    }
+
+    const stop = (): void => {
+      if (child) killGroup(child)
+      finish(null, false, true)
     }
 
     const timer = setTimeout(() => {
@@ -92,6 +104,7 @@ export function runAutomationPrecheck(
     timer.unref?.()
 
     let child: ReturnType<typeof spawn> | undefined
+    stopping?.addEventListener("abort", stop, { once: true })
     try {
       const childEnv = filterAutomationEnv(process.env, {
         ...envPolicy,
@@ -189,14 +202,19 @@ export async function precheckSkip(
   cwd: string,
   env: Readonly<Record<string, string>> | undefined,
   prev?: PrecheckSeen,
-): Promise<{ readonly precheckResult: AutomationPrecheckResult; readonly reason?: string }> {
+  stopping?: AbortSignal,
+): Promise<
+  { readonly precheckResult: AutomationPrecheckResult; readonly reason?: string } | { readonly cutOff: true }
+> {
   const result = await runAutomationPrecheck(
     precheck,
     cwd,
     undefined,
     { ...env, ...previousPrecheckEnv(prev) },
     automationEnvPolicy(routine),
+    stopping,
   )
+  if (result.cutOff) return { cutOff: true }
   const reason = precheckHold(precheck.fireOn ?? "pass", result, prev?.result)
   logOncePerChange(`precheck:${routine.id}`, "automation", reason ? `skip ${routine.name}: ${reason}` : undefined)
   return reason ? { precheckResult: result, reason } : { precheckResult: result }

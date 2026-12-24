@@ -6,7 +6,7 @@ import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orc
 import { formatChord } from "@sma1lboy/rove-client/keys/chord-glyphs.ts"
 import { findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { currentPrefixConfiguration } from "@sma1lboy/rove-client/keys/keymap-dispatch.ts"
-import { UPDATE_NOTIFY_KEY, updateNotifyEnabled } from "@sma1lboy/rove-core/state/update-channel.ts"
+import { UPDATE_NOTIFY_KEY, updateNotifyEnabled } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { type ReactNode, useState } from "react"
 import {

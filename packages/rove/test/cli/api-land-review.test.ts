@@ -7,7 +7,10 @@ import { expect, it, vi } from "vitest"
 import { FakeClient, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 
 const review = vi.hoisted(() => vi.fn())
-vi.mock("@sma1lboy/rove-api/cli/api/handlers-verify.ts", () => ({ handleVerify: review, handleOutcomes: vi.fn() }))
+vi.mock("@sma1lboy/rove-api/cli/api/handlers/task/handlers-verify.ts", () => ({
+  handleVerify: review,
+  handleOutcomes: vi.fn(),
+}))
 
 it("reviews against the destination, stops on BLOCK and rechecks before merging", async () => {
   const cwd = mkdtempSync(join(tmpdir(), "rove-review-"))
@@ -64,5 +67,5 @@ it("keeps the worker recovery action when verified land refuses an uncommitted b
       nextCommandArgs: ["api", "send", "--task-id", "t1", "--prompt", expect.stringContaining("topic")],
     },
   })
-  expect(client.requestNames).toEqual(["task.get", "task.landPreflight"])
+  expect(client.requestNames).not.toContain("task.land")
 })

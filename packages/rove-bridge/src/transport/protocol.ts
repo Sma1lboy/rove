@@ -1,7 +1,25 @@
-import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/row-status"
+import type { RewindRow } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
+import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
+import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export type { RowStatus, TabStatus }
-export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/dispatch-ledger"
+export type { ArchiveBlock, ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
+export type { PublishedRepo } from "@sma1lboy/rove-daemon/daemon/contracts/land-contracts.ts"
+export type { DispatchRow, DispatchSnapshot } from "@sma1lboy/rove-daemon/daemon/stores/dispatch-ledger.ts"
+export type { DiskText, TextWrite } from "@sma1lboy/rove-daemon/text-file.ts"
+export type {
+  DocChanges,
+  DocExportPreview,
+  DocSharedPage,
+  DocSharePreview,
+  DocFollowWhy,
+  DocSession,
+  DocVersion,
+  DocVersions,
+  ListedHistory,
+  RestoredText,
+} from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
+export type Pasted = { readonly pasted: true } | { readonly pasted: false; readonly reason: "no-agent" | "not-ready" }
 export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 
 export const BRIDGE_PROTOCOL_VERSION = 1
@@ -11,6 +29,7 @@ export const OPS = [
   "api.invoke",
   "tasks.subscribe",
   "tasks.list",
+  "tasks.archived",
   "engines.list",
   "repos.list",
   "task.create",
@@ -22,6 +41,7 @@ export const OPS = [
   "tab.close",
   "term.attach",
   "term.input",
+  "term.paste",
   "term.resize",
   "term.colors",
   "term.detach",
@@ -48,6 +68,7 @@ export const OPS = [
   "pairing.pending",
   "pairing.decide",
   "browser.proxyGrant",
+  "media.open",
   "guest.share",
   "guest.stop",
   "guest.list",
@@ -99,14 +120,20 @@ export interface TranscriptUpdatePush {
   readonly startedOver?: boolean
 }
 
-export type { FrameProbe as BrowserProbeResult } from "@sma1lboy/rove-daemon/daemon/frame-check"
+export type { FrameProbe as BrowserProbeResult } from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 
 export type TaskGroup = "waiting-on-you" | "landing" | "ready-for-review" | "working" | "idle" | "unknown"
 
 export type PrChipKind = "conflict" | "failing" | "passing"
 
 export type RowChanges =
-  | { readonly added: number; readonly deleted: number; readonly ahead?: number; readonly behind?: number }
+  | {
+      readonly added: number
+      readonly deleted: number
+      readonly ahead?: number
+      readonly behind?: number
+      readonly head?: string
+    }
   | { readonly unreadable: true }
 
 export interface RowTokenChip {
@@ -126,6 +153,9 @@ export interface TaskRowPr {
   readonly checkState: string
   readonly reviewDecision?: string
   readonly mergeable?: string
+  readonly mergeState?: string
+  readonly baseRef?: string
+  readonly headSha?: string
 }
 
 export interface BotSaid {
@@ -188,6 +218,7 @@ export interface TaskRow {
   readonly workspace?: string
   readonly ownsBranch?: boolean
   readonly noWorktree?: true
+  readonly worktreeRemoved?: true
 }
 
 export interface MachineTag {
@@ -197,6 +228,7 @@ export interface MachineTag {
 }
 
 export interface AttentionRow {
+  readonly pane?: string
   readonly episodeKey?: string
   readonly later?: boolean
   readonly taskId: string | null
@@ -209,6 +241,13 @@ export interface AttentionRow {
   readonly deliveryId?: string
   readonly automationId?: string
   readonly gateId?: string
+  readonly interrupted?: {
+    readonly reason: "engine_exit" | "restart"
+    readonly startedAt: number
+    readonly stoppedAt: number
+    readonly resumingAt?: number
+    readonly needs?: string
+  }
 }
 
 export interface GateRow {
@@ -220,6 +259,7 @@ export interface GateRow {
   readonly recommended?: string
   readonly context?: string
   readonly group?: string
+  readonly look?: Readonly<Record<string, unknown>>
   readonly status: "open" | "answered"
   readonly handoff?: "delivered" | "undelivered"
   readonly createdAt: string
@@ -232,6 +272,7 @@ export interface TasksPayload {
   readonly attention: readonly AttentionRow[]
   readonly gates: readonly GateRow[]
   readonly archived?: readonly TaskRow[]
+  readonly archivedKey?: string
   readonly inboxChannels?: readonly InboxChannelRow[]
 }
 
@@ -251,11 +292,18 @@ export interface TabRow {
   readonly conversation: string | null
   readonly alive: boolean | null
   readonly engineAlive: boolean | null
-  readonly exit?: { readonly code: number | null; readonly signal: string | null }
+  readonly exit?: {
+    readonly code: number | null
+    readonly signal: string | null
+    readonly failure?: EngineStartFailure
+  }
   readonly split?: SplitView
   readonly viewOf?: string
+  readonly rewinds?: readonly RewindRow[]
   readonly status?: TabStatus
 }
+
+export type { RewindRow }
 
 export type SplitNodeView =
   | {

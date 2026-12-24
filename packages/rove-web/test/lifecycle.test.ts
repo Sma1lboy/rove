@@ -69,7 +69,7 @@ Object.defineProperty(globalThis, "localStorage", {
 })
 const { mountTerminal } = await import("../src/terminal/xterm/term-mount.ts")
 
-const globals = ["window", "localStorage", "ResizeObserver", "document"] as const
+const globals = ["window", "localStorage", "sessionStorage", "ResizeObserver", "document"] as const
 const originals = globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const)
 afterEach(() => {
   mock.restore()
@@ -111,6 +111,7 @@ function modelHarness() {
       return timers.length
     },
   })
+  install("sessionStorage", undefined)
   install("localStorage", {
     getItem() {
       return null
@@ -309,15 +310,15 @@ test("the page reports what it shows to the daemon, and nothing once hidden", as
   calls.find((call) => call.op === "task.tabs")?.resolve({ tabs: [{ id: "tab-1", alive: true }] })
   await flush()
   const viewing = () => calls.filter((call) => call.op === "ui.viewing").map((call) => call.args)
-  expect(viewing()).toEqual([])
+  expect(viewing()).toEqual([{ taskId: null, attended: true }])
   model.select("A")
   model.select("A", "tab-1")
-  expect(viewing()).toEqual([{ taskId: "A", tabId: "tab-1" }])
+  const shown = { taskId: "A", tabId: "tab-1", attended: true }
   page.visibilityState = "hidden"
   onVisibility()
   page.visibilityState = "visible"
   onVisibility()
-  expect(viewing()).toEqual([{ taskId: "A", tabId: "tab-1" }, { taskId: null }, { taskId: "A", tabId: "tab-1" }])
+  expect(viewing()).toEqual([expect.anything(), shown, { taskId: null, attended: false }, shown])
 })
 
 function terminals(size = { clientWidth: 600, clientHeight: 400 }) {
@@ -351,7 +352,7 @@ function terminals(size = { clientWidth: 600, clientHeight: 400 }) {
       onExit() {},
       copyText: async () => true,
       pasteImage: async () => {},
-      focusOnMount: false,
+      focusOnMount: () => false,
     }).dispose
   const resolve = async (index: number) => {
     const call = calls.filter((call) => call.op === "term.attach")[index]

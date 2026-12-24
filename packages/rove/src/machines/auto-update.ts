@@ -1,14 +1,14 @@
 import type { MachineStatus } from "@sma1lboy/rove-client/machines/hub.ts"
-import type { ReadableState } from "@sma1lboy/rove-core/lib/external-store.ts"
+import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { farClient } from "@sma1lboy/rove-core/machines/ask-machine.ts"
 import { machineDaemonSocket } from "@sma1lboy/rove-core/machines/forward.ts"
 import { type MachineEntry, isRelayMachine, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type UpgradeResult, upgradeMachine } from "@sma1lboy/rove-core/machines/upgrade.ts"
 import { isWindowsMachine } from "@sma1lboy/rove-core/machines/windows-remote.ts"
+import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
-import { preferredReleaseChannel } from "@sma1lboy/rove-core/state/update-channel.ts"
 import { CURRENT_VERSION, checkLatestVersion, isNewerSemver } from "@sma1lboy/rove-core/version.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/crash-log"
+import { logDaemonInfo } from "@sma1lboy/rove-daemon/daemon/infra/crash-log.ts"
 
 export const MACHINES_AUTO_UPDATE_KEY = "machines.autoUpdate"
 
@@ -31,7 +31,7 @@ const DEFAULTS: AutoUpdateDeps = {
   busy: async (entry) => {
     const socketPath = await machineDaemonSocket(entry)
     if (!socketPath) return true
-    const client = new RoveDaemonClient(socketPath)
+    const client = farClient(socketPath)
     try {
       return ((await client.request<{ invoking?: number }>("daemon.status")).invoking ?? 0) > 0
     } catch {

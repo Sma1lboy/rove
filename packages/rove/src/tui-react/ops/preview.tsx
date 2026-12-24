@@ -4,9 +4,9 @@ import { type DiffRenderable, TextAttributes } from "@opentui/core"
 import { useRenderer } from "@opentui/react"
 import { bindByIds } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { formatBytes } from "@sma1lboy/rove-core/lib/format-bytes.ts"
-import { openExternally } from "@sma1lboy/rove-core/lib/open-path-external.ts"
+import { openExternally } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
+import { formatBytes } from "@sma1lboy/rove-core/lib/pure/display/format-bytes.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { worktreeFilePath } from "@sma1lboy/rove-core/worktree/content.ts"
 import type { DiffReviewApi } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import {
@@ -87,6 +87,8 @@ export function PreviewScreen(props: OpsPreviewArgs) {
     (data?.kind === "binary" || (data?.kind === "patch-note" && data.note.kind === "binary")) &&
     !execHostForWorktreePath(props.worktree).isRemote
 
+  const files = useMemo(() => (combined && data?.kind === "diff" ? unifiedDiffFiles(data.text) : []), [combined, data])
+  const listedOnly = files.filter((file) => file.note?.kind === "large" || file.note?.kind === "unlisted").length
   const diffRef = useRef<DiffRenderable | null>(null)
   const review = useDiffReview({
     review: combined ? undefined : props.review,
@@ -105,6 +107,12 @@ export function PreviewScreen(props: OpsPreviewArgs) {
         return t("ops.preview.renamedFrom", { origPath: note.from })
       case "empty-file":
         return t(note.change === "added" ? "ops.preview.emptyAdded" : "ops.preview.emptyDeleted")
+      case "large":
+        return t("ops.preview.large", { added: note.added, deleted: note.deleted })
+      case "unlisted":
+        return t("ops.preview.unlisted")
+      case "repo":
+        return t("ops.preview.repo")
       case "binary":
         return t(isImagePath(path) ? "ops.preview.imageChanged" : "ops.preview.binaryChanged")
     }
@@ -158,7 +166,13 @@ export function PreviewScreen(props: OpsPreviewArgs) {
           <text fg={theme.textMuted}>{t("ops.preview.renamedFrom", { origPath: data.origPath })}</text>
         ) : null}
         <text fg={theme.textMuted}>{t("ops.preview.closeHint")}</text>
-        {combined ? <text fg={theme.textMuted}>{t("ops.preview.notesPerFile")}</text> : null}
+        {listedOnly > 0 ? (
+          <text fg={theme.warning}>
+            {listedOnly === 1 ? t("ops.preview.listedOnlyOne") : t("ops.preview.listedOnly", { count: listedOnly })}
+          </text>
+        ) : combined ? (
+          <text fg={theme.textMuted}>{t("ops.preview.notesPerFile")}</text>
+        ) : null}
       </box>
       <box flexGrow={1} overflow="hidden">
         {data == null ? (
@@ -198,7 +212,7 @@ export function PreviewScreen(props: OpsPreviewArgs) {
             backgroundColor={theme.background}
             verticalScrollbarOptions={{ trackOptions: { foregroundColor: "transparent" } }}
           >
-            {unifiedDiffFiles(data.text).map((file) => (
+            {files.map((file) => (
               <box key={file.path} flexDirection="column" flexShrink={0} paddingBottom={1}>
                 <text fg={theme.accent} attributes={TextAttributes.BOLD} wrapMode="none">
                   {file.path}

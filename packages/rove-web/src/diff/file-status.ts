@@ -1,5 +1,5 @@
 import type { DiffFileRow } from "rove-bridge/protocol"
-import type { Tone } from "../ui/tone.ts"
+import type { Tone } from "../ui/status/tone.ts"
 
 const STRENGTH = ["renamed", "added", "untracked", "modified", "deleted", "conflict"] as const
 export type FileState = (typeof STRENGTH)[number]

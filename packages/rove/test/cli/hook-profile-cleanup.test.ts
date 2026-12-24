@@ -23,10 +23,10 @@ function runCleanup(stored: (home: string) => string | undefined) {
   }
   const script = `
       import { homedir } from 'node:os';
-      import { vendorConfigHome } from ${JSON.stringify(corePath("engine/vendor-home.ts"))};
+      import { vendorConfigHome } from ${JSON.stringify(corePath("engine/core/vendor-home.ts"))};
       if (homedir() !== process.env.FIXTURE_HOME) throw Error('unsafe home');
       for (const v of ['claude','codex','kimi','copilot']) if (!vendorConfigHome(v).startsWith(homedir() + '/')) throw Error('unsafe profile');
-      const { setPersistedString } = await import(${JSON.stringify(corePath("state/repos.ts"))});
+      const { setPersistedString } = await import(${JSON.stringify(corePath("state/repos/repos.ts"))});
       const { ensureGlobalRoveHooks } = await import(${JSON.stringify(apiPath("cli/hook-cmd.ts"))});
       const stored = ${JSON.stringify(stored(home)) ?? "undefined"};
       if (stored !== undefined) setPersistedString('externalWorktreeSync', stored);

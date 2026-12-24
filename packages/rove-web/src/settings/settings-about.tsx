@@ -1,19 +1,26 @@
 import { RELEASE_CHANNELS } from "@sma1lboy/rove-core/release-channels.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { SETTINGS_VALUE } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
+import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { checkForUpdate, updateState, useCatalog, versionLabel } from "../desktop/update-view.tsx"
+import { ownBuild, readServedBuild } from "../desktop/version-reload.ts"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { capital } from "../mods/pages-kit.ts"
 import { saveToken } from "../relay/auth.ts"
 import { signOut } from "../relay/login.ts"
+import { bridgeFetch } from "../relay/relay-transport.ts"
 import { openPage } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { closeDialog } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Choice, Group, Row, Toggle } from "../ui/settings-rows.tsx"
-import { SETTINGS_INPUT, SETTINGS_VALUE } from "../ui/settings.ts"
-import { SectionPending, Stale } from "../ui/stale.tsx"
+import { Choice } from "../ui/controls/settings-rows.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+
 import { type Prefs, setPref, usePrefs } from "./prefs.ts"
 import { ts } from "./settings-copy.ts"
 
@@ -161,10 +168,16 @@ function SignInRows({ client }: { client: BridgeClient }) {
         {shown === "password" && (
           <Row
             label={t(status.hasPassword ? "settings.about.passwordChange" : "settings.about.passwordSet")}
-            hint={error ?? t("settings.about.passwordHint", { min: status.minPassword })}
+            hint={
+              error ? (
+                <ErrorLine as="span">{error}</ErrorLine>
+              ) : (
+                t("settings.about.passwordHint", { min: status.minPassword })
+              )
+            }
           >
             <input
-              className={`${SETTINGS_INPUT} w-48`}
+              className={`${INPUT} max-w-48`}
               type="password"
               autoComplete="new-password"
               aria-label={t("settings.about.passwordField")}
@@ -184,20 +197,13 @@ function SignInRows({ client }: { client: BridgeClient }) {
 }
 
 function BuildRow() {
-  const mine = document
-    .querySelector<HTMLScriptElement>('script[src*="assets/index-"]')
-    ?.src.match(/index-([\w-]+)\.js/)?.[1]
+  const mine = ownBuild
   const [served, setServed] = useState<string | null>(null)
   useEffect(() => {
-    void fetch(document.baseURI, { cache: "no-store" })
-      .then((res) => res.text())
-      .then(
-        (html) => setServed(html.match(/assets\/index-([\w-]+)\.js/)?.[1] ?? null),
-        () => setServed(null),
-      )
+    void readServedBuild((path) => bridgeFetch(path, { cache: "no-store" })).then(setServed)
   }, [])
-  if (!mine) return null
-  const old = served !== null && served !== mine
+  if (!mine || served === null) return null
+  const old = served !== mine
   return (
     <Row
       settingId="about.build"

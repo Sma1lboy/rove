@@ -1,26 +1,28 @@
-import { type ReactNode, memo, useRef, useState } from "react"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { GlassButton, PhoneBar } from "@sma1lboy/rove-ui/phone.tsx"
+import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
+import { ResizeGrip } from "@sma1lboy/rove-ui/resize-grip.tsx"
+import { PickSheet } from "@sma1lboy/rove-ui/sheet.tsx"
+import { type MouseEvent, type ReactNode, memo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { openGroup, useGroups } from "../bots/bot-groups.ts"
 import type { BridgeClient } from "../bridge.ts"
 import { macHost, useMacToolbar } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { tasksText } from "../keys/keymap-text.ts"
+import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { LAUNCHED_KINDS, type NarrowView, narrowView, pickNarrowView } from "../panels/panel-layout.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { ICONS } from "../panels/panel-tabs.tsx"
 import { type NavPlace, backLabel, go, isLive, linkBack, narrowBack, navState, step } from "../shell/nav-history.ts"
-import { useSelector, useStore } from "../store.ts"
+import { useStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { GlassButton } from "../ui/nav-button.tsx"
-import { ICON_BUTTON_DOT, RAIL_BAR, iconButton } from "../ui/panel.ts"
-import { PhoneBar } from "../ui/phone.tsx"
-import { RefreshRoveButton } from "../ui/refresh-rove-button.tsx"
-import { ResizeGrip } from "../ui/resize-grip.tsx"
-import { GLYPH, ROW_TITLE, rowClass } from "../ui/row.ts"
-import { PickSheet } from "../ui/sheet.tsx"
+import { PHONE_HEAD_ROW, PhoneBarTitle, PhonePageHead } from "../ui/phone/phone.tsx"
+import { RefreshRoveButton } from "../ui/rail/refresh-rove-button.tsx"
+import { GLYPH, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
+import { ICON_BUTTON_DOT, RAIL_BAR } from "../ui/shell/panel.ts"
 import { lastGroup } from "./phone-return.ts"
 import { needsPerson } from "./rail-glyphs.ts"
 import {
@@ -81,7 +83,7 @@ export const RailBar = memo(function RailBar({ model, hidden = false }: { model:
   useLocale()
   const nav = useStore(navState)
   const folded = useStore(railFolded)
-  const hasWaiting = useSelector(model.tasks, (payload) => (payload?.tasks ?? []).some(needsPerson))
+  const hasWaiting = useEveryRow(model).some(needsPerson)
   const live = (place: NavPlace) => isLive(model, place)
   const fold = folded ? t("layout.railUnfold") : t("layout.railFold")
   const waiting = folded && hasWaiting
@@ -150,20 +152,24 @@ export function NarrowBackBar({
   tabId = null,
   isBot = false,
   title,
+  onTitle,
   action,
   center,
   onBack = narrowBack,
   root = false,
+  page = false,
 }: {
   client: BridgeClient
   taskId?: string
   tabId?: string | null
   isBot?: boolean
   title?: string
+  onTitle?: (e: MouseEvent) => void
   action?: ReactNode
   center?: ReactNode
   onBack?: () => void
   root?: boolean
+  page?: boolean
 }) {
   useLocale()
   const view = useStore(narrowView)
@@ -173,12 +179,20 @@ export function NarrowBackBar({
   const viewIcon = view === "terminal" ? "terminal" : ICONS[view]
   if (root)
     return (
-      <div className="flex h-11 items-center justify-end px-1">
-        <RefreshRoveButton client={client} />
-      </div>
+      <>
+        <PhonePageHead />
+        <div className={`pointer-events-none flex justify-end px-1 *:pointer-events-auto ${PHONE_HEAD_ROW}`}>
+          <RefreshRoveButton client={client} />
+        </div>
+      </>
     )
-  return (
-    <PhoneBar back={{ label: backLabel(), onClick: onBack }} title={center ? undefined : title} center={center}>
+  const bar = (
+    <PhoneBar
+      back={{ label: backLabel(), onClick: onBack }}
+      title={center || onTitle ? undefined : title}
+      center={center}
+    >
+      {onTitle && title && <PhoneBarTitle title={title} onMenu={onTitle} />}
       {action}
       {taskId && !action && (
         <GlassButton
@@ -201,6 +215,13 @@ export function NarrowBackBar({
       <RefreshRoveButton client={client} />
     </PhoneBar>
   )
+  if (!page) return bar
+  return (
+    <>
+      <PhonePageHead />
+      <div className={PHONE_HEAD_ROW}>{bar}</div>
+    </>
+  )
 }
 
 export function PhoneRecent(props: { model: AppModel; task: TaskRow | null; open: (taskId: string) => void }) {
@@ -215,7 +236,7 @@ export function PhoneRecent(props: { model: AppModel; task: TaskRow | null; open
 function RecentRow({ title, onOpen }: { title: string; onOpen: () => void }) {
   useLocale()
   return (
-    <button type="button" className={rowClass({ size: "rail" })} data-recent="" onClick={onOpen}>
+    <button type="button" className={`${rowClass({ size: "rail" })} narrow:px-4`} data-recent="" onClick={onOpen}>
       <span className={`${GLYPH} font-bold text-primary`}>
         <Mark is="jump" />
       </span>

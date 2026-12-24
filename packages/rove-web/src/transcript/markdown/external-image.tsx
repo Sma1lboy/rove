@@ -1,8 +1,8 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type ReactNode, useState } from "react"
 import { t } from "../../i18n/index.ts"
-import { Button } from "../../ui/button.tsx"
-import { Icon } from "../../ui/icon.tsx"
-import * as s from "../../ui/transcript.ts"
+import * as s from "../../ui/chat/transcript.ts"
 import { openGalleryFrom } from "../transcript-image.tsx"
 
 const allowed = new Set<string>()

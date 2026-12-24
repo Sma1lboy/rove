@@ -16,6 +16,7 @@ import {
 } from './pre-pr.mjs'
 import { ALWAYS, badBranchName, badCommitSubjects, prBodyWords, unjustifiedBumps } from './pre-pr-checks.mjs'
 import { deadRefs, hobbles } from './agent-text-gate.mjs'
+import { addWebWalks, createPool } from './pre-pr-suites.mjs'
 import { pickDistro, toWslPath, wslScript } from './pre-pr-wsl.mjs'
 
 const manifests = {
@@ -152,14 +153,18 @@ test('bunSupportsParallel enables --parallel only on Bun 1.4+', () => {
   assert.equal(bunSupportsParallel(''), false)
 })
 
-test('packageTestCommand adds --parallel only for bun test scripts when supported', () => {
+test('packageTestCommand caps bun test and vitest at the given workers', () => {
   assert.deepEqual(
-    packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, true),
-    { args: ['test', '--parallel', 'test'], cwd: '/repo/packages/rove-bridge' },
+    packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, true, 3),
+    { args: ['test', '--parallel=3', 'test'], cwd: '/repo/packages/rove-bridge' },
   )
   assert.deepEqual(
     packageTestCommand('/repo/packages/rove-bridge', { name: 'rove-bridge', scripts: { test: 'bun test test' } }, false),
     { args: ['--filter', 'rove-bridge', 'test'], cwd: null },
+  )
+  assert.deepEqual(
+    packageTestCommand('/repo/packages/rove-harness', { name: 'rove-harness', scripts: { test: 'vitest run' } }, true, 3),
+    { args: ['x', 'vitest', 'run', '--maxWorkers=3'], cwd: '/repo/packages/rove-harness' },
   )
   assert.deepEqual(
     packageTestCommand('/repo/packages/rove-landing', { name: '@sma1lboy/rove-landing', scripts: { test: 'node --test' } }, true),
@@ -199,4 +204,21 @@ test('an added minor or major changeset needs a bump line in the PR body', () =>
   assert.equal(unjustifiedBumps(['.changeset/a.md'], read, 'What changed').length, 1)
   assert.deepEqual(unjustifiedBumps(['.changeset/a.md'], read, 'x\nbump: minor — owner asked for a feature release'), [])
   assert.deepEqual(unjustifiedBumps(['.changeset/a.md'], () => '---\n"@sma1lboy/rove": patch\n---\n', null), [])
+})
+
+test('the browser walks wait for one web build and all open that one; a failed build runs none of them', async () => {
+  for (const buildOk of [true, false]) {
+    const ran = []
+    const pool = createPool(4)
+    const job = (name, commands) => async () => {
+      ran.push(...commands.map(({ args, env }) => [args[0], env?.ROVE_WEB_SITE_DIR ?? args[1]]))
+      return buildOk
+    }
+    const bun = (args, cwd, env) => ({ args, cwd, env })
+    const touched = ['packages/rove-web/src/shell/workspace-view.tsx']
+    addWebWalks({ touched, job, bun, harness: '/h', site: '/run/site', add: pool.add })
+    await pool.drain()
+    const walks = ['e2e/web-align.ts', 'e2e/web-bot-return.ts', 'e2e/web-phone-tabs.ts']
+    assert.deepEqual(ran, ['e2e/web-site.ts', ...(buildOk ? walks : [])].map((file) => [file, '/run/site']))
+  }
 })

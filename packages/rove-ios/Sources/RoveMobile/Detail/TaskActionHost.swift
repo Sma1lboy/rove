@@ -15,7 +15,6 @@ final class TaskActionHost {
         case branch(taskId: String)
         case engine(taskId: String)
         case modelEffort(taskId: String)
-        case status(taskId: String)
         case info(taskId: String)
         case delete(taskId: String)
         case removeWorktree(taskId: String)
@@ -263,8 +262,6 @@ struct TaskActionItems: View {
                 .accessibilityIdentifier("actionEngine")
             Button { host.request = .modelEffort(taskId: taskId) } label: { Label("Model & effort…", systemImage: "slider.horizontal.3") }
                 .accessibilityIdentifier("actionModel")
-            Button { host.request = .status(taskId: taskId) } label: { Label("Set status…", systemImage: "circle.dashed") }
-                .accessibilityIdentifier("actionStatus")
             Divider()
             Button { Task { await host.togglePin(taskId) } } label: { Label(plan.pin.title, systemImage: plan.pin.symbol) }
                 .accessibilityIdentifier("actionPin")
@@ -441,7 +438,6 @@ private struct TaskActionSheets: ViewModifier {
         case .branch(let id): BranchSheet(host: host, taskId: id)
         case .engine(let id): EngineSheet(host: host, taskId: id)
         case .modelEffort(let id): ModelEffortSheet(host: host, taskId: id)
-        case .status(let id): StatusSheet(host: host, taskId: id)
         case .info(let id): TaskInfoSheet(host: host, taskId: id)
         case .notes(let repo): FieldNotesView(repo: repo)
         case .confirmDelete(let id):

@@ -132,6 +132,7 @@ function showSoon(el: HTMLElement): void {
   else timer = window.setTimeout(show, SHOW_MS)
 }
 
+let touched = false
 let installed = false
 
 export function installTooltips(): void {
@@ -151,13 +152,21 @@ export function installTooltips(): void {
   document.addEventListener(
     "keydown",
     (e) => {
+      if (e.isTrusted) touched = false
       if (e.key === "Escape") hideTip()
     },
     true,
   )
-  document.addEventListener("pointerdown", hideTip, true)
+  document.addEventListener(
+    "pointerdown",
+    (e) => {
+      touched = e.pointerType === "touch"
+      hideTip()
+    },
+    true,
+  )
   document.addEventListener("focusin", (e) => {
-    const el = isFocusFromKeyboard() ? tipped(e.target) : null
+    const el = !touched && isFocusFromKeyboard() ? tipped(e.target) : null
     if (el) showSoon(el)
   })
   document.addEventListener("focusout", (e) => {

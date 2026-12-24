@@ -1,4 +1,5 @@
 import type { RelayTunnelClient, TunnelWebSocket } from "@hsinsekai-nanami/client"
+import { type Later, inOwnTask } from "./own-task.ts"
 import type { RelayProxySocket, RelayStreamInit, RelayTransport } from "./relay-transport.ts"
 
 export type Tunnel = Pick<RelayTunnelClient, "state" | "connect" | "fetch" | "openSocket">
@@ -11,7 +12,7 @@ function up(tunnel: Tunnel): Promise<void> {
   return tunnel.state === "ready" ? Promise.resolve() : tunnel.connect()
 }
 
-function createRelaySocketClass(tunnel: Tunnel): RelayTransport["WebSocket"] {
+function createRelaySocketClass(tunnel: Tunnel, later: Later): RelayTransport["WebSocket"] {
   class RelaySocket {
     static readonly OPEN = 1
     readyState = 0
@@ -37,10 +38,13 @@ function createRelaySocketClass(tunnel: Tunnel): RelayTransport["WebSocket"] {
         }
         this.sock = sock
         sock.onmessage = (data) =>
-          this.onmessage?.({ data: typeof data === "string" ? data : new TextDecoder().decode(data) })
+          later(() => this.onmessage?.({ data: typeof data === "string" ? data : new TextDecoder().decode(data) }))
         sock.onclose = () => this.closed()
-        this.readyState = 1
-        this.onopen?.(new Event("open"))
+        later(() => {
+          if (this.readyState === 3) return
+          this.readyState = 1
+          this.onopen?.(new Event("open"))
+        })
       } catch {
         this.closed()
       }
@@ -58,13 +62,13 @@ function createRelaySocketClass(tunnel: Tunnel): RelayTransport["WebSocket"] {
     private closed(): void {
       if (this.readyState === 3) return
       this.readyState = 3
-      this.onclose?.(new Event("close"))
+      later(() => this.onclose?.(new Event("close")))
     }
   }
   return RelaySocket as unknown as RelayTransport["WebSocket"]
 }
 
-async function relayFetch(tunnel: Tunnel, path: string, init: RequestInit = {}): Promise<Response> {
+async function relayFetch(tunnel: Tunnel, later: Later, path: string, init: RequestInit = {}): Promise<Response> {
   await up(tunnel)
   const body =
     typeof init.body === "string"
@@ -74,11 +78,13 @@ async function relayFetch(tunnel: Tunnel, path: string, init: RequestInit = {}):
         : init.body instanceof ArrayBuffer
           ? new Uint8Array(init.body)
           : undefined
-  const res = await tunnel.fetch(path, {
-    method: init.method,
-    headers: Object.fromEntries(new Headers(init.headers).entries()),
-    body,
-  })
+  const res = await tunnel
+    .fetch(path, {
+      method: init.method,
+      headers: Object.fromEntries(new Headers(init.headers).entries()),
+      body,
+    })
+    .finally(() => new Promise<void>(later))
   return new Response(NO_BODY.has(res.status) ? null : (res.bytes() as BodyInit), {
     status: res.status,
     headers: res.headers,
@@ -109,13 +115,14 @@ async function relayFetchStream(tunnel: Tunnel, path: string, init: RelayStreamI
 }
 
 export function relayTransport(tunnel: Tunnel): RelayTransport {
+  const later = inOwnTask()
   return {
-    fetch: (path, init) => relayFetch(tunnel, path, init),
+    fetch: (path, init) => relayFetch(tunnel, later, path, init),
     fetchStream: (path, init) => relayFetchStream(tunnel, path, init),
     async openProxySocket(path: string): Promise<RelayProxySocket> {
       await up(tunnel)
       return tunnel.openSocket(path)
     },
-    WebSocket: createRelaySocketClass(tunnel),
+    WebSocket: createRelaySocketClass(tunnel, later),
   }
 }

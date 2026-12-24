@@ -1,5 +1,5 @@
-export * from "@sma1lboy/rove-daemon/daemon/lockfile"
-import { LockfileError, acquire } from "@sma1lboy/rove-daemon/daemon/lockfile"
+export * from "@sma1lboy/rove-daemon/daemon/infra/lockfile.ts"
+import { LockfileError, acquire } from "@sma1lboy/rove-daemon/daemon/infra/lockfile.ts"
 
 const LOCK_RETRY_DELAY_MS = 25
 const LOCK_MAX_WAIT_MS = 5_000

@@ -76,19 +76,6 @@ final class TaskActionsTests: XCTestCase {
         XCTAssertEqual(L.dirtyDetail(BridgeError(code: "DIRTY_WORKTREE", message: "")), "the worktree holds uncommitted changes")
     }
 
-    // MARK: status
-
-    func testStatusLabelMapping() {
-        XCTAssertEqual(L.statusLabel("in_progress"), .inProgress)
-        XCTAssertEqual(L.statusLabel("in-progress"), .inProgress)
-        XCTAssertEqual(L.statusLabel("In Review"), .inReview)
-        XCTAssertEqual(L.statusLabel(" done "), .done)
-        XCTAssertNil(L.statusLabel(""))
-        XCTAssertNil(L.statusLabel("archived"))
-        XCTAssertEqual(TaskStatusLabel.allCases.count, 6)
-        XCTAssertEqual(TaskStatusLabel.inProgress.label, "in progress")
-    }
-
     // MARK: engine / model / effort
 
     func testEngineLookupPrefersIdThenRowThenCommand() throws {

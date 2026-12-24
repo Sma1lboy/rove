@@ -1,9 +1,9 @@
 import type { ThemeSlotId } from "@sma1lboy/rove-core/theme/package/index.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { TP_ERROR_ACTIONS, TP_ERROR_BADGE, TP_ERROR_BANNER, TP_ERROR_MSG } from "../ui/theme-package.ts"
+import { TP_ERROR_ACTIONS, TP_ERROR_BADGE, TP_ERROR_BANNER, TP_ERROR_MSG } from "../ui/pages/theme-package.ts"
 import {
   disableThemePackageAfterCrash,
   reportSlotCrash,

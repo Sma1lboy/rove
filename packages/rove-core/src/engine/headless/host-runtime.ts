@@ -2,8 +2,11 @@ import { mkdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
 import { saysQuiet, withoutQuietLine } from "../../bots/quiet.ts"
 import { cardTextStream } from "../../cards/cards.ts"
+import { withoutSentFrom } from "../../connectors/bot-entry.ts"
 import type { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
+import { knownFailure } from "../session/start-failure.ts"
+import { askQueue } from "./ask-queue.ts"
 import { followUps } from "./follow-ups.ts"
 import {
   ASK_REPLIED,
@@ -15,10 +18,20 @@ import {
   outputTail,
   replyKey,
 } from "./live.ts"
+import type { TurnPhase } from "./turn-progress.ts"
 
 const FLUSH_MS = 50
+const MOVED_MS = 1000
 export const idleTool = { tool: null, toolId: undefined, output: "" }
-export const idleTurn = { working: false, compacting: false, text: "", ask: null, typing: false, ...idleTool }
+export const idleTurn = {
+  working: false,
+  progress: null,
+  compacting: false,
+  text: "",
+  ask: null,
+  typing: false,
+  ...idleTool,
+}
 
 export const errorText = (err: unknown): string => (err instanceof Error ? err.message : String(err))
 
@@ -77,6 +90,7 @@ export function createLiveState(
   let state: Omit<HeadlessLive, "pid"> = {
     engine,
     followUps: true,
+    followUpsKept: true,
     defersCards: true,
     ...idleTurn,
     mode: null,
@@ -123,6 +137,7 @@ export interface HostTurnState {
 export interface HeadlessHostContext {
   readonly engine: string
   readonly cwd: string
+  readonly followUpsPath?: string | null
   readonly io: HostIO
   readonly live: LiveStateStore
   readonly reporter: ReturnType<typeof createDaemonReporter>
@@ -145,7 +160,14 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
       return
     }
     if (live.get().working || turn.checkin) return
-    live.set({ working: true, error: null, stopped: false })
+    const now = Date.now()
+    live.set({
+      working: true,
+      error: null,
+      failure: null,
+      stopped: false,
+      progress: { startedAt: now, movedAt: now, phase: "preparing" },
+    })
     io.title(true)
     report("turn-start")
   }
@@ -158,7 +180,7 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
       if (!turn.checkin) {
         if (!state.working) {
           turn.compactingIdle = true
-          live.set({ working: true, compacting: true, ...idleTool, error: null })
+          live.set({ working: true, compacting: true, ...idleTool, error: null, failure: null })
           io.title(true)
           report("turn-start")
         } else {
@@ -199,14 +221,15 @@ export function createHeadlessHostBridge(ctx: HeadlessHostContext): {
   }
   const reply = (text: string, own = false) => {
     io.fresh()
-    io.say(`> ${text}\n`)
+    io.say(`> ${withoutSentFrom(text)}\n`)
     defer(own)
     turn.submit(text.trim())
   }
   const busy = () => live.get().working || turn.checkin
-  const pending = followUps(busy, reply, () => {
+  const stop = () => {
     if (!turn.interrupted) turn.interrupt(false)
-  })
+  }
+  const pending = followUps(busy, reply, stop, ctx.followUpsPath)
   const host = buildHostCallbacks(ctx, { turnStart, setCompacting, compacted, keep, pending })
   return { host, turnStart, defer, reply, busy, pending }
 }
@@ -222,6 +245,33 @@ function buildHostCallbacks(
   },
 ): HeadlessHost {
   const { engine, cwd, io, live, turn, report } = ctx
+  const moved = (phase?: TurnPhase): void => {
+    const was = live.get().progress
+    if (!was) return
+    const now = Date.now()
+    if ((!phase || phase === was.phase) && now - was.movedAt < MOVED_MS) return
+    live.set({ progress: { ...was, movedAt: now, phase: phase ?? was.phase } })
+  }
+  const asks = askQueue(
+    (card) => {
+      io.fresh()
+      io.say(`\x1b[33m? ${card.title}\x1b[0m\n`)
+      for (const line of card.body) io.note(`  ${line}`)
+      card.options.forEach((option, i) => io.say(`  ${i + 1}) ${option.label}\n`))
+      live.set({ ask: card })
+      turn.answer = asks.answer
+      report("awaiting-input", { waiting: "permission", note: card.title })
+    },
+    () => {
+      turn.answer = null
+      moved()
+      live.set({ ask: null })
+      report("turn-start")
+      if (live.get().working || turn.checkin) return
+      report("turn-complete")
+      actions.pending.drain()
+    },
+  )
   return {
     cwd,
     say: io.say,
@@ -232,7 +282,9 @@ function buildHostCallbacks(
       if (live.get().text === "") io.fresh()
       io.prose.push(delta)
       actions.turnStart()
-      if (!turn.checkin) live.set({ text: live.get().text + delta })
+      if (turn.checkin) return
+      moved("writing")
+      live.set({ text: live.get().text + delta })
     },
     settle: (text) => {
       if (text.trim()) turn.accept()
@@ -248,6 +300,7 @@ function buildHostCallbacks(
         actions.turnStart()
       }
       io.prose.end()
+      moved("preparing")
       live.set({ settled: withoutQuietLine(text), text: "" })
     },
     tool: (label, toolId) => {
@@ -258,48 +311,47 @@ function buildHostCallbacks(
         io.note(`[tool] ${label}`)
         actions.turnStart()
       }
-      if (!turn.checkin) live.set({ tool: label, toolId, output: "" })
+      if (turn.checkin) return
+      moved(label ? "tool" : "preparing")
+      live.set({ tool: label, toolId, output: "" })
     },
     output: (text) => {
-      if (!turn.checkin && live.get().tool) live.set({ output: outputTail(text) })
+      const tail = outputTail(text)
+      if (turn.checkin || !live.get().tool || tail === live.get().output) return
+      moved()
+      live.set({ output: tail })
+    },
+    moved,
+    plan: (plan) => {
+      const was = live.get().progress
+      if (was) live.set({ progress: { ...was, movedAt: Date.now(), plan } })
     },
     compacting: actions.setCompacting,
     compacted: actions.compacted,
     update: live.set,
     turnStart: actions.turnStart,
     turnEnd: (error) => {
-      if (engine === "codex") turn.answer?.(ASK_REPLIED)
+      if (engine === "codex") asks.answerAll(ASK_REPLIED)
+      else if (error || turn.interrupted) asks.answerAll("deny")
+      const asking = asks.open() ? live.get().ask : null
       io.prose.end()
       io.fresh()
       if (turn.interrupted) io.note("Interrupted.")
       else if (error) io.say(`\x1b[31m${error}\x1b[0m\n`)
-      live.set({ ...idleTurn, error: turn.interrupted ? null : (error ?? null) })
+      const said = turn.interrupted ? undefined : error
+      live.set({ ...idleTurn, ask: asking, error: said ?? null, failure: said ? knownFailure(engine, said) : null })
       io.title(false)
-      if (!turn.checkin) report(turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
+      if (!asking && !turn.checkin)
+        report(turn.interrupted ? "turn-interrupted" : error ? "turn-failed" : "turn-complete")
       if (!turn.interrupted && !error) turn.accept()
       turn.checkin = false
       turn.handoff = null
       live.set({ checkin: false })
       turn.compactingIdle = false
       turn.interrupted = false
-      actions.pending.drain()
+      if (!asking) actions.pending.drain()
     },
-    ask: (card: HeadlessAsk) => {
-      io.fresh()
-      io.say(`\x1b[33m? ${card.title}\x1b[0m\n`)
-      for (const line of card.body) io.note(`  ${line}`)
-      card.options.forEach((option, i) => io.say(`  ${i + 1}) ${option.label}\n`))
-      live.set({ ask: card })
-      report("awaiting-input", { waiting: "permission", note: card.title })
-      return new Promise<string>((resolve) => {
-        turn.answer = (key) => {
-          turn.answer = null
-          live.set({ ask: null })
-          report("turn-start")
-          resolve(key)
-        }
-      })
-    },
+    ask: asks.ask,
     keep: actions.keep,
     session: (id) => {
       if (id === turn.sessionId) return

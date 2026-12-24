@@ -1,6 +1,7 @@
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
+import { type BotLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import {
   DEFAULT_BOT_ENGINE,
   botCheckins,
@@ -14,12 +15,10 @@ import {
   BOT_FILES,
   BOT_ROUTINE_TAG,
   type BotConnector,
-  type BotLook,
   type BotRecord,
   ROVE_BOT,
   botConnectorNote,
   botFileNote,
-  botLook,
   createBot,
   getBot,
   isCompactWindow,
@@ -29,8 +28,16 @@ import {
   roveBotPrompt,
   updateBot,
 } from "@sma1lboy/rove-core/bots/store.ts"
-import { findClaudeBinary } from "@sma1lboy/rove-core/engine/claude-code-local/binary.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { findClaudeBinary } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/binary.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { MAGPIE_ENGINE, type MagpieStatus, magpieStatus } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
+import {
+  engineEntry,
+  headlessEngineIds,
+  protocolEntry,
+  supportsStructuredHistory,
+} from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { slashCommands } from "@sma1lboy/rove-core/engine/core/slash-commands.ts"
 import { headlessModePath, keepMode } from "@sma1lboy/rove-core/engine/headless/kept-mode.ts"
 import {
   ASK_REPLIED,
@@ -40,24 +47,16 @@ import {
   readHeadlessLive,
   sendHeadlessControl,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { MAGPIE_ENGINE, type MagpieStatus, magpieStatus } from "@sma1lboy/rove-core/engine/magpie-bot.ts"
-import {
-  engineEntry,
-  headlessEngineIds,
-  protocolEntry,
-  supportsStructuredHistory,
-} from "@sma1lboy/rove-core/engine/registry.ts"
-import { slashCommands } from "@sma1lboy/rove-core/engine/slash-commands.ts"
-import { type TranscriptOrigin, taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
+import { type TranscriptOrigin, taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
+import { flag, oneOf, optText, tabId, taskId, taskOrigin, text } from "../args.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
 import { magpieModel, restartKeepingConversation } from "./bot-engine-restart.ts"
 import { moveBotEngine, switchPlan } from "./bot-engine-switch.ts"
@@ -83,9 +82,9 @@ export const chatDeps = {
   },
 }
 
-function lookOf(args: Args): BotLook {
+export function lookOf(args: Args): BotLook {
   try {
-    return botLook(args.look)
+    return newLook(args.look)
   } catch (err) {
     throw new BridgeError("BAD_ARGS", `look: ${err instanceof Error ? err.message : String(err)}`)
   }
@@ -103,7 +102,7 @@ const dropBot = (bot: BotRecord, api: BridgeApi): Promise<string> =>
     routine: (id) => api.rpc("automation.delete", { id }),
     routines: async () => (await api.rpc<{ automations: { id: string }[] }>("automation.list", {})).automations,
     session: async (taskId) => {
-      const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", {})
+      const { tasks } = await api.rpc<{ tasks: { id: string }[] }>("task.list", { fields: ["id"] })
       if (tasks.some((task) => task.id === taskId)) await api.rpc("task.delete", { taskId })
     },
   })
@@ -150,7 +149,9 @@ async function makeBot(args: Args, api: BridgeApi, asks: boolean) {
     } catch {}
   }
   if (old) {
-    const { tasks } = await api.rpc<{ tasks: { id: string; archived?: boolean }[] }>("task.list", {})
+    const { tasks } = await api.rpc<{ tasks: { id: string; archived?: boolean }[] }>("task.list", {
+      fields: ["id", "archived"],
+    })
     if (tasks.find((task) => task.id === id)?.archived) await api.verb("unarchive", [flag("task-id", id)])
   }
   const hello = optText(args, "hello", 400)
@@ -187,7 +188,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "sendHeadlessControl: answer the open question of a headless Claude session, close it because a message the owner typed in this chat is on its way (`yield`: a question takes that message as its answer and is not kept; an approval stays open), or switch its permission mode (the session's runner reads the line)",
+      "sendHeadlessControl: answer the open question of a headless Claude session, close it because a message the owner typed in this chat is on its way (`yield`: that message was written before the question, so it is not its answer and the question stays open in the Inbox), or switch its permission mode (the session's runner reads the line)",
     async run(args) {
       const task = taskId(args)
       const tab = tabId(args)
@@ -197,7 +198,7 @@ export const chatOps: OpTable = {
         args.op === "model"
           ? ({ op: "model", model: text(args, "model", 200) } as const)
           : args.op === "yield"
-            ? ({ op: "answer", id: text(args, "id", 200), key: ASK_REPLIED, own: true } as const)
+            ? ({ op: "answer", id: text(args, "id", 200), key: ASK_REPLIED } as const)
             : oneOf(args, "op", ["answer", "mode"]) === "mode"
               ? ({ op: "mode", mode: oneOf(args, "mode", HEADLESS_MODES) } as const)
               : ({ op: "answer", id: text(args, "id", 200), key: text(args, "key", 40) } as const)
@@ -237,7 +238,7 @@ export const chatOps: OpTable = {
       if (engine && worktree && !api.machineOf?.(id) && !isRemoteWorkspace(worktree)) {
         const pinned = tabRow?.kind === "engine" ? (tabRow.sessionId ?? undefined) : undefined
         const observed = await chatDeps
-          .historyModel(engine, worktree, pinned, task ?? undefined, tabRow?.id ?? tab)
+          .historyModel(engine, worktree, pinned, task ? taskOrigin(api, task) : undefined, tabRow?.id ?? tab)
           .catch(() => null)
         if (observed) return { engine, model: observed, source: "history", models, ...compactWindow }
       }

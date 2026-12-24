@@ -1,4 +1,4 @@
-import { add } from "../handlers/handlers-add.ts"
+import { add } from "../handlers/task/handlers-add.ts"
 import { TASK_STATUSES } from "../tabs/task-statuses.ts"
 import { F, FANOUT_CAP } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
@@ -43,7 +43,7 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "MACHINE",
         description:
-          "Run the agent HERE and keep its files and commands on that registered machine: it cuts the worktree (it needs Rove and git, no engine and no engine login), and the engine starts on this machine in a link directory. Every engine reaches the worktree with `rx '<command>'` (on the session's PATH; AGENTS.md there says how); an engine with its own wiring (claude) has its shell tool run there and gets read/write/edit tools for the files. --repo is resolved on that machine as with --machine (id, path there, --clone, --allow-fork); --branch and --base-branch apply there. Deleting the task deletes that worktree. With --no-worktree it works in that machine's checkout itself (--repo is its absolute path there; no --branch, --base-branch, --clone or --allow-fork), and deleting the task leaves the checkout. Conflicts with --count, --agents, --fork, --workspace, --isolate-in, --worktree-only, --tier and a second --repo (CONFLICTING_FLAGS). Returns { machine, remoteTaskId, remotePath } beside the usual fields. Works over SSH and for a machine paired through the relay (`rove machine pair`) alike.",
+          "Run the agent HERE and keep its files and commands on that registered machine: it cuts the worktree (it needs Rove and git, no engine and no engine login), and the engine starts on this machine in a link directory. Every engine reaches the worktree with `rx '<command>'` (on the session's PATH; AGENTS.md there says how); an engine with its own wiring (claude) has its shell tool run there and gets read/write/edit tools for the files. --repo is resolved on that machine as with --machine (id, path there, --clone, --allow-fork); --branch and --base-branch apply there. Deleting the task deletes that worktree. With --no-worktree it works in that machine's checkout itself (--repo is its absolute path there; no --branch, --base-branch, --clone or --allow-fork), and deleting the task leaves the checkout. Conflicts with --count, --agents, --fork, --workspace, --isolate-in, --worktree-only and a second --repo (CONFLICTING_FLAGS). Returns { machine, remoteTaskId, remotePath } beside the usual fields. Works over SSH and for a machine paired through the relay (`rove machine pair`) alike.",
       },
       {
         name: "sandbox",
@@ -56,7 +56,7 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         name: "engine-there",
         type: "bool",
         description:
-          "With --machine: run the engine itself on that machine, in its own daemon (the task is a row of that machine, and it needs the engine installed and signed in there). Without it, `add --machine X` is `add --workspace-on X`: the agent runs here and only its files and commands are on X. A request --workspace-on cannot serve (--count, --agents, --fork, --tier, --worktree-only, --workspace, --isolate-in, several --repo) runs on that machine as if this were set.",
+          "With --machine: run the engine itself on that machine, in its own daemon (the task is a row of that machine, and it needs the engine installed and signed in there). Without it, `add --machine X` is `add --workspace-on X`: the agent runs here and only its files and commands are on X. A request --workspace-on cannot serve (--count, --agents, --fork, --worktree-only, --workspace, --isolate-in, several --repo) runs on that machine as if this were set.",
       },
       {
         name: "allow-fork",
@@ -81,7 +81,7 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         name: "no-worktree",
         type: "bool",
         description:
-          "A new conversation in the parent's directory instead of a worktree of its own. The parent is --parent or the calling session; the child takes its repo, so --repo, --fork, --base-branch, --base-for, --branch, --worktree-name, --count, --agents and --isolate-in conflict with it. A parent whose engine never started has had no conversation, so this one runs in the parent itself: the reply's `taskId` is the parent's, nothing is created, and --effort/--model/--tier are refused (CONFLICTING_FLAGS).",
+          "A new conversation in the parent's directory instead of a worktree of its own. The parent is --parent or the calling session; the child takes its repo, so --repo, --fork, --base-branch, --base-for, --branch, --worktree-name, --count, --agents and --isolate-in conflict with it. A parent whose engine never started has had no conversation, so this one runs in the parent itself: the reply's `taskId` is the parent's, nothing is created, and --effort/--model are refused (CONFLICTING_FLAGS).",
       },
       {
         name: "handoff-from",
@@ -133,13 +133,6 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         placeholder: "LEVEL",
         description:
           "Reasoning effort for the FIRST session, not just later ones. Validated against the engine's declared levels (codex: none/low/medium/high/xhigh/max; pi and OMP: off/minimal/low/medium/high/xhigh/max; claude declares none) — free-form, since a mod engine may declare its own. With --agents, every engine in the plan must declare it.",
-      },
-      {
-        name: "tier",
-        type: "enum",
-        values: ["swift", "standard", "deep", "auto"],
-        description:
-          "Auto-routing tier: fills the engine, model and effort from the table in Settings → Auto routing (autoRouting.<tier>.* in state.json) and records the tier on the task (.task.tier). Exclusive with --command/--model/--effort/--agents (CONFLICTING_FLAGS). A tier whose target cannot start — engine not in engine-list, not logged in, model or effort its engine cannot carry — is refused up front (TIER_UNAVAILABLE) with the reason. `auto` asks the classifier named by `autoRouting.classifier` (OFF by default — nothing is sent anywhere until you set it, and with `jev` the prompt goes to TypeSafe, a third party that is not your engine vendor) to read --prompt and pick the tier; needs --prompt/--prompt-file, and NEVER fails the create — off, no key, a timeout, or an answer below `autoRouting.classifierThreshold` all create the task with the ordinary defaults and say so in `.tierAuto`.",
       },
       {
         name: "model",

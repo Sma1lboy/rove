@@ -9,6 +9,7 @@ vi.mock("@sma1lboy/rove-core/worktree/content.ts", async (importOriginal) => {
     ...actual,
     runWorktreeGit: vi.fn(),
     readWorktreeFile: vi.fn(),
+    worktreeFileSizes: vi.fn(async (_cwd: string, paths: readonly string[]) => paths.map(() => 1)),
     readLocalWorktreeHead: vi.fn(() => null),
   }
 })
@@ -147,11 +148,9 @@ describe("listFiles", () => {
     runGit.mockResolvedValue(ok("b.ts\na.ts\na.ts\n"))
     return listFiles("/repo").then((files) => {
       expect(files).toEqual(["a.ts", "b.ts"])
-      expect(runGit).toHaveBeenCalledWith(
-        "/repo",
-        ["ls-files", "--cached", "--others", "--exclude-standard", "--full-name"],
-        { signal: undefined },
-      )
+      expect(runGit).toHaveBeenCalledWith("/repo", ["ls-files", "--cached", "--others", "--exclude-standard"], {
+        signal: undefined,
+      })
     })
   })
 

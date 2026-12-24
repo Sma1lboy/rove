@@ -2,10 +2,11 @@
 
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
+import type { ConnectorHealthMap } from "@sma1lboy/rove-core/connectors/health.ts"
 import type { LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { ConnectorSettingsSection } from "./connectors/section"
 import type { SectionCursorProps } from "./rows"
-import { AutoRoutingSettingsSection } from "./sections-auto-routing"
 import { EngineSettingsSection } from "./sections-engines"
 import { GeneralSettingsSection } from "./sections-general"
 import { KeybindingsSettingsSection } from "./sections-keybindings"
@@ -13,8 +14,6 @@ import { MarketplaceSettingsSection } from "./sections-marketplace"
 import { DevSettingsSection, FeedbackSettingsSection } from "./sections-misc"
 import { ModSettingsSection } from "./sections-mods"
 import type { AppearanceSettings } from "./use-appearance-settings"
-import type { AutoRoutingSettings } from "./use-auto-routing-settings"
-import type { ClassifierSettings } from "./use-classifier-settings"
 import type { useEngineSettings } from "./use-engine-settings"
 import type { useFeedbackForm } from "./use-feedback-form"
 import type { KeybindingEditor } from "./use-keybinding-editor"
@@ -46,12 +45,11 @@ export type SettingsSectionBodyProps = SectionCursorProps & {
   onInstallSkill: () => void
   permissionBypass: boolean
   onTogglePermissionBypass: () => void
-  autoRouting: AutoRoutingSettings
-  classifier: ClassifierSettings
   mods: ModSettings
   marketplace: MarketplaceSection
   keyEditor: KeybindingEditor
   feedback: ReturnType<typeof useFeedbackForm>
+  connectors: ConnectorHealthMap | null
   hasDaemon: boolean
   confirmReset: () => void
   confirmRestartDaemon: () => void
@@ -110,10 +108,8 @@ export function SettingsSectionBody(props: SettingsSectionBodyProps) {
           onTogglePermissionBypass={props.onTogglePermissionBypass}
         />
       )
-    case "autoRouting":
-      return (
-        <AutoRoutingSettingsSection {...cursorProps} autoRouting={props.autoRouting} classifier={props.classifier} />
-      )
+    case "connectors":
+      return <ConnectorSettingsSection health={props.connectors} />
     case "mods":
       return (
         <ModSettingsSection

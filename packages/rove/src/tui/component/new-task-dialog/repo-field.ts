@@ -1,5 +1,5 @@
-import { joinDrill } from "@sma1lboy/rove-core/lib/path-helpers.ts"
-import { samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { joinDrill } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
+import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { type PickerMode, isRepoPathInput, splitRepoRow } from "./state"
 
 export function splitRepoInput(value: string, resolved: boolean): { name: string; dir: string } {

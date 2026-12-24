@@ -119,7 +119,7 @@ function resolveDragTask(
     return row.noProject || row.id === `project:${BOTS_KEY}` || !dragsWorkspace(state.railSortNow)
       ? null
       : (state.tasks.find((task) => task.repo === row.repo && !isNoProject(task)) ?? null)
-  if (row.kind !== "task" || row.depth !== 1 || row.orphan) return null
+  if (row.kind !== "task" || row.depth !== 1) return null
   if (state.pinsOnly) return row.task.pinned ? row.task : null
   const pinned = row.task.pinned && state.sortOf(row.task) !== null
   return isBot(row.task) || pinned || dragsSession(state.sortOf(row.task)) ? row.task : null

@@ -4,23 +4,34 @@ import { McpServerController } from "../../mcp/controller.ts"
 import { readActivityLiveness } from "../activity/activity-liveness.ts"
 import { type ActivityLivenessProbe, DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import { AgentTurnsStore, defaultAgentTurnsPath } from "../activity/agent-turns-store.ts"
+import { HeldReports } from "../activity/asks/held-reports.ts"
 import { EngineEventLog } from "../activity/engine-events-log.ts"
+import type { HookSpool } from "../activity/hook-spool.ts"
+import { OpenTurns } from "../activity/open-turns.ts"
 import { initAutomationsStore } from "../automations/automation-wiring.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
+import { CheckpointQueue } from "../checkpoints/checkpoint-queue.ts"
+import { snapshotTurn } from "../checkpoints/turn-snapshots.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
-import type { SpotlightController } from "../contracts/spotlight-contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
-import { defaultDeliveriesPath, defaultDispatchesPath, defaultRowTokensPath } from "../infra/paths.ts"
+import {
+  defaultDeliveriesPath,
+  defaultDispatchesPath,
+  defaultOpenTurnsPath,
+  defaultPtyHostPidPath,
+  defaultRowTokensPath,
+} from "../infra/paths.ts"
 import { makeGhPrUrlRunner } from "../pr/pr-gh-runner.ts"
 import { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
+import { readPidFile } from "../runtime/socket-guard.ts"
 import { startTicker } from "../runtime/ticker.ts"
+import { Spaces } from "../spaces/spaces.ts"
 import { AliasKeeper } from "../tasks/alias-keeper.ts"
 import { RowTokenStore } from "../tasks/row-tokens.ts"
 import { TaskDeletionRunner } from "../tasks/task-deletion-runner.ts"
 import { AttentionInboxStore, defaultAttentionInboxPath } from "./attention-inbox.ts"
-import { CheckpointQueue } from "./checkpoint-queue.ts"
 import { DeliveriesStore } from "./deliveries-store.ts"
 import { DispatchLedger } from "./dispatch-ledger.ts"
 import { migrateEngineTabs } from "./engine-tab-migration.ts"
@@ -30,7 +41,7 @@ import { IssuesStore, defaultIssuesStorePath } from "./issues-store.ts"
 import { NotesStore, defaultNotesStorePath } from "./notes-store.ts"
 import { PagesStore, checkPageNotes, defaultPagesStorePath } from "./pages.ts"
 import { PendingStartsStore, defaultPendingStartsPath } from "./pending-starts-store.ts"
-import { TabsStore } from "./tabs-store.ts"
+import { type TabsChangedPayload, TabsStore } from "./tabs-store.ts"
 import { TaskOutcomesStore, defaultTaskOutcomesPath } from "./task-outcomes.ts"
 import { WorkItemCache } from "./work-items.ts"
 
@@ -40,6 +51,8 @@ export interface DaemonStores {
   readonly activity: DaemonActivityRegistry
   readonly inbox: AttentionInboxStore
   readonly agentTurns: AgentTurnsStore
+  readonly openTurns: OpenTurns
+  readonly heldReports: HeldReports
   readonly outcomes: TaskOutcomesStore
   readonly deletions: TaskDeletionRunner
   readonly checkpoints: CheckpointQueue
@@ -57,7 +70,7 @@ export interface DaemonStores {
   readonly pendingStarts: PendingStartsStore
   readonly gateway: ProviderGatewayController
   readonly mcp: McpServerController
-  readonly spotlight?: SpotlightController
+  readonly spaces: Spaces
 }
 
 const PAGE_NOTES_TICK_MS = 60_000
@@ -159,7 +172,7 @@ async function initExternalControllers(
   runtime: DaemonRuntimeAdapter,
   homeDir: string | undefined,
   socketPath: string | undefined,
-  onSpotlightChange?: () => void,
+  onHoldChange?: () => void,
 ): Promise<{ gateway: ProviderGatewayController; mcp: McpServerController }> {
   const gateway = new ProviderGatewayController({
     loadConfig: () => runtime.loadProviderGatewayConfig?.(),
@@ -175,7 +188,7 @@ async function initExternalControllers(
     homeDir,
     log: (line) => logDaemonInfo("mcp", line),
     logError: (err) => logDaemonError("mcp", err),
-    onStateChange: onSpotlightChange,
+    onStateChange: onHoldChange,
   })
   await mcp.start()
   return { gateway, mcp }
@@ -186,30 +199,48 @@ export async function initDaemonStores(
   runtime: DaemonRuntimeAdapter,
   bus: DaemonEventBus,
   homeDir: string | undefined,
-  onSpotlightChange?: () => void,
+  onHoldChange?: () => void,
   socketPath?: string,
+  hookSpool?: Pick<HookSpool, "drain">,
 ): Promise<DaemonStores> {
   const core = await initAttentionAndStateStores(orch, runtime, bus, homeDir)
   const { tabs, aliases } = await initTabsAndAliases(orch, runtime, bus, homeDir)
-  const spotlight = runtime.createSpotlightController?.({
-    log: (line) => logDaemonInfo("spotlight", line),
-    logError: (err) => logDaemonError("spotlight", err),
-    onStateChange: onSpotlightChange,
+  const checkpoints = new CheckpointQueue()
+  const openTurns = new OpenTurns({
+    onTurn: (edge) => snapshotTurn(orch, checkpoints, edge),
+    path: defaultOpenTurnsPath(homeDir),
+    hostPid: () => readPidFile(defaultPtyHostPidPath(homeDir)),
+    hostGone: async () => (await listPtyHostSessions(homeDir))?.length === 0,
+    resumable: (taskId, tabId) => {
+      const task = orch.getTask(taskId)
+      const listed = tabs.get(taskId).state?.tabs.some((tab) => tab.id === tabId)
+      return !!task && !task.archived && !task.deletion && listed === true
+    },
+    onInterrupted: (taskId, tabId, cut, at) => core.inbox.recordInterrupted(taskId, tabId, cut, at),
+    drain: () => hookSpool?.drain() ?? Promise.resolve(),
+    ownerOf: (taskId, tabId) => aliases.ownerOf(taskId, tabId),
+  })
+  await openTurns.init()
+  bus.onPublish((event) => {
+    if (event.channel !== "tabs.changed") return
+    const { taskId, state } = event.payload as TabsChangedPayload
+    core.inbox
+      .dropClosedTabs(taskId, new Set(state?.tabs.map((tab) => tab.id)))
+      .catch((err) => logDaemonError("interrupted-tab-closed", err))
   })
   const recordOutcome = async (taskId: string) => {
     const task = orch.getTask(taskId)
     if (task) await core.outcomes.settleDeleted(task)
   }
   const clearTaskState = (taskId: string) =>
-    (spotlight
-      ? spotlight.stopForTask(taskId).catch((err) => logDaemonError("spotlight-stop-task", err))
-      : Promise.resolve()
-    )
-      .then(() => core.gates.withdrawTask(taskId).catch((err) => logDaemonError("gates-withdraw-task", err)))
+    core.gates
+      .withdrawTask(taskId)
+      .catch((err) => logDaemonError("gates-withdraw-task", err))
       .then(() => core.inbox.deleteTaskBestEffort(taskId))
       .finally(() => core.deliveries.deleteTaskBestEffort(taskId))
       .finally(() => recordOutcome(taskId).catch((err) => logDaemonError("task-outcomes-delete", err)))
       .finally(() => core.agentTurns.deleteTask(taskId).catch((err) => logDaemonError("agent-turns-delete", err)))
+      .finally(() => openTurns.closeTask(taskId))
       .finally(() => core.activity.clearTask(taskId))
       .finally(() => core.rowTokens.clearTask(taskId))
       .finally(() => tabs.forget(taskId))
@@ -217,11 +248,13 @@ export async function initDaemonStores(
   const automations = await initAutomationsStore(homeDir)
   const pendingStarts = new PendingStartsStore(defaultPendingStartsPath(homeDir))
   await pendingStarts.init()
-  const { gateway, mcp } = await initExternalControllers(runtime, homeDir, socketPath, onSpotlightChange)
+  const { gateway, mcp } = await initExternalControllers(runtime, homeDir, socketPath, onHoldChange)
   return {
     ...core,
+    openTurns,
+    heldReports: new HeldReports(),
     deletions,
-    checkpoints: new CheckpointQueue(),
+    checkpoints,
     issues: new IssuesStore(defaultIssuesStorePath(homeDir)),
     notes: new NotesStore(defaultNotesStorePath(homeDir)),
     automations,
@@ -234,16 +267,15 @@ export async function initDaemonStores(
     pendingStarts,
     gateway,
     mcp,
-    ...(spotlight ? { spotlight } : {}),
+    spaces: new Spaces({ ...(homeDir ? { homeDir } : {}), bus, tasks: () => orch.listTasks(), gates: core.gates }),
   }
 }
 
 export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
+  stores.heldReports.close()
   stores.activity.close()
   stores.rowTokens.close()
   stores.tabs.flush()
+  await stores.spaces.close()
   await stores.dispatches.close()
-  await stores.gateway.close()
-  await stores.mcp.close()
-  if (stores.spotlight) await stores.spotlight.closeAll()
 }

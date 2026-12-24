@@ -71,8 +71,10 @@ const MODULES = [
             pages: [
               ["WORKTREES.md", "rove/worktrees"],
               ["WORKTREES-FORK.md", "rove/worktrees/fork"],
+              ["WORKTREES-FORK-MESSAGE.md", "rove/worktrees/fork-message"],
               ["WORKTREES-LAND.md", "rove/worktrees/land"],
               ["WORKTREES-REMOVE.md", "rove/worktrees/remove"],
+              ["WORKTREES-REWIND.md", "rove/worktrees/rewind"],
               ["WORKTREES-CHECKPOINTS.md", "rove/worktrees/checkpoints"],
               ["WORKTREES-LAYERFS.md", "rove/worktrees/layerfs"],
             ],
@@ -82,6 +84,11 @@ const MODULES = [
             pages: [
               ["ENGINES.md", "rove/engines"],
               ["ENGINES-PICKING.md", "rove/engines/picking"],
+              ["ENGINES-CATALOG.md", "rove/engines/catalog"],
+              ["ENGINES-QUOTA.md", "rove/engines/quota"],
+              ["ENGINES-USAGE.md", "rove/engines/usage"],
+              ["ENGINES-HANDOFF.md", "rove/engines/handoff"],
+              ["ENGINES-PROFILES.md", "rove/engines/profiles"],
               ["ENGINES-ACTIVITY.md", "rove/engines/activity"],
               ["ENGINES-RESUME.md", "rove/engines/resume"],
               ["ENGINES-CUSTOM.md", "rove/engines/custom"],
@@ -152,9 +159,27 @@ const MODULES = [
             title: "Web client",
             pages: [
               ["WEB.md", "rove/web"],
+              ["WEB-SIDEBAR.md", "rove/web/sidebar"],
+              ["WEB-NEW-SESSION.md", "rove/web/new-session"],
+              ["WEB-CHAT.md", "rove/web/chat"],
+              ["WEB-SEARCH.md", "rove/web/search"],
+              ["WEB-FILES.md", "rove/web/files"],
+              ["WEB-FILES-SEARCH.md", "rove/web/files-search"],
+              ["WEB-FILES-EDIT.md", "rove/web/files-edit"],
               ["WEB-DICTATION.md", "rove/web/dictation"],
-              ["WEB-SECURITY.md", "rove/web/security"],
+              ["WEB-PHONE-LAYOUT.md", "rove/web/phone-layout"],
               ["WEB-PHONE.md", "rove/web/phone"],
+              ["WEB-SECURITY.md", "rove/web/security"],
+              ["WEB-EMBED.md", "rove/web/embed"],
+            ],
+          },
+          {
+            title: "Project docs",
+            pages: [
+              ["WEB-DOCS.md", "rove/web/docs"],
+              ["WEB-DOCS-NOTES.md", "rove/web/docs-notes"],
+              ["WEB-DOCS-HISTORY.md", "rove/web/docs-history"],
+              ["WEB-DOCS-SHARE.md", "rove/web/docs-share"],
             ],
           },
           {
@@ -174,7 +199,10 @@ const MODULES = [
               ["MACHINES.md", "rove/machines"],
               ["MACHINES-RUN.md", "rove/machines/run"],
               ["MACHINES-WORKSPACE.md", "rove/machines/workspace"],
+              ["MACHINES-INBOUND.md", "rove/machines/inbound"],
+              ["MACHINES-EXEC.md", "rove/machines/exec"],
               ["MACHINES-RELAY.md", "rove/machines/relay"],
+              ["MACHINES-RELAY-ACCESS.md", "rove/machines/relay-access"],
               ["MACHINES-TUNNEL.md", "rove/machines/reverse-tunnel"],
               ["MACHINES-SANDBOX.md", "rove/machines/e2b"],
               ["MACHINES-WINDOWS.md", "rove/machines/windows"],
@@ -201,10 +229,12 @@ const MODULES = [
               ["BOTS.md", "rove/bots"],
               ["BOTS-GROUPS.md", "rove/bots/groups"],
               ["BOTS-GROUPS-REPLIES.md", "rove/bots/group-replies"],
+              ["BOTS-GROUPS-TOOLS.md", "rove/bots/group-tools"],
               ["BOTS-GROUPS-BOARD.md", "rove/bots/group-board"],
               ["BOTS-CARDS.md", "rove/bots/cards"],
               ["BOTS-PACKAGES.md", "rove/bots/packages"],
               ["BOTS-ENGINES.md", "rove/bots/engines"],
+              ["BOTS-MAGPIE.md", "rove/bots/magpie"],
               ["BOTS-PANEL.md", "rove/bots/panel"],
               ["BOTS-CHECKINS.md", "rove/bots/check-ins"],
               ["BOTS-MANAGE.md", "rove/bots/manage"],
@@ -215,6 +245,15 @@ const MODULES = [
       {
         title: "Customize",
         pages: [
+          {
+            title: "Spaces",
+            pages: [
+              ["SPACES.md", "rove/spaces"],
+              ["SPACES-BUTTONS.md", "rove/spaces/buttons"],
+              ["SPACES-SHARE.md", "rove/spaces/share"],
+              ["SPACES-WRITE.md", "rove/spaces/write"],
+            ],
+          },
           {
             title: "Themes",
             pages: [

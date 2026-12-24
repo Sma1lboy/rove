@@ -5,6 +5,9 @@ export const GATE_FORWARD_MAX = 20_000
 export const GATE_FORWARD_SEND = "send"
 export const GATE_REVIEW_MAX = 400
 
+export type GateLook = Readonly<Record<string, unknown>>
+export const GATE_LOOK_MAX = 2000
+
 export type GateStatus = "open" | "answered" | "withdrawn"
 
 export type GateAnswerSurface = "tui" | "bridge" | "weixin" | "cli"
@@ -18,8 +21,15 @@ export interface GateOption {
 export interface GateAnswer {
   readonly option?: string
   readonly text?: string
+  readonly look?: GateLook
   readonly by: GateAnswerSurface
   readonly at: string
+}
+
+export const GATE_PRESS_RUN = "run"
+export interface GatePress {
+  readonly space: string
+  readonly run: string
 }
 
 export interface Gate {
@@ -33,7 +43,9 @@ export interface Gate {
   readonly recommended?: string
   readonly context?: string
   readonly forward?: string
+  readonly press?: GatePress
   readonly group?: string
+  readonly look?: GateLook
   readonly replaces?: string
   readonly status: GateStatus
   readonly answer?: GateAnswer

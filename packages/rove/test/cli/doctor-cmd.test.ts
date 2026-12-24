@@ -1,3 +1,4 @@
+import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -13,29 +14,29 @@ const mocks = vi.hoisted(() => ({
   listPresetIds: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/engine-status.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-status.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/routing/engine-status.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/routing/engine-status.ts")>()
   return { ...actual, detectEngineStatuses: mocks.detectEngineStatuses }
 })
 
-vi.mock("@sma1lboy/rove-core/engine/engine-presets.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-presets.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/core/engine-presets.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/core/engine-presets.ts")>()
   return { ...actual, listPresetIds: mocks.listPresetIds }
 })
 
-vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/account-detect.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/routing/account-detect.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/routing/account-detect.ts")>()
   return { ...actual, installedEngineIds: async () => [] }
 })
 
-vi.mock("@sma1lboy/rove-daemon/client", () => ({
+vi.mock("@sma1lboy/rove-daemon/client/index.ts", () => ({
   RoveDaemonClient: vi.fn().mockImplementation(() => ({
     request: mocks.request,
     close: mocks.close,
   })),
 }))
 
-vi.mock("@sma1lboy/rove-core/lib/skill-install.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/skill-install.ts", () => ({
   skillOverview: mocks.skillOverview,
 }))
 
@@ -129,7 +130,7 @@ describe("runDoctorSubcommand", () => {
     expect(output()).toContain("build: unknown — this host predates the version check")
   })
 
-  it("flags a pty host serving an older build than the CLI, and points at reset", async () => {
+  it("flags a pty host serving an older build than the CLI, and points at the handoff", async () => {
     mocks.request.mockImplementation(async (name: string) => {
       if (name === "daemon.status") return { daemonPid: 42, roveVersion: CURRENT_VERSION }
       if (name === "pty.list") return { sessions: [], version: "0.0.1-ancient" }
@@ -139,7 +140,7 @@ describe("runDoctorSubcommand", () => {
     await runDoctorSubcommand([])
 
     expect(output()).toContain(`⚠ stale build: pty host is v0.0.1-ancient, you launched v${CURRENT_VERSION}`)
-    expect(output()).toContain("reset")
+    expect(output()).toContain("pty-host handoff")
   })
 
   it("prints the whole terminal section, multiplexer and kitty probe included", async () => {
@@ -166,12 +167,13 @@ describe("runDoctorSubcommand", () => {
 
   it("still proposes reset for a WEDGED pty host (live pid, dead socket)", async () => {
     mocks.request.mockRejectedValue(new Error("not running"))
-    const { defaultPtyHostPidPath } = await import("@sma1lboy/rove-daemon/daemon/paths")
+    const { defaultPtyHostPidPath } = await import("@sma1lboy/rove-daemon/daemon/infra/paths.ts")
     const pidPath = defaultPtyHostPidPath()
     mkdirSync(join(pidPath, ".."), { recursive: true })
-    writeFileSync(pidPath, String(process.pid))
+    const host = spawn(process.execPath, ["-e", "setTimeout(() => {}, 60000)", "pty-host"], { stdio: "ignore" })
+    writeFileSync(pidPath, String(host.pid))
 
-    await runDoctorSubcommand(["--fix"])
+    await runDoctorSubcommand(["--fix"]).finally(() => host.kill("SIGKILL"))
 
     expect(output()).toContain("WEDGED")
     expect(output()).toMatch(/(rove|rove) reset/)

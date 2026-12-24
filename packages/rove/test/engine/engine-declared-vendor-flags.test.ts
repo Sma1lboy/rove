@@ -1,25 +1,25 @@
 import { execFileSync } from "node:child_process"
 import {
+  chmodSync,
   existsSync,
   mkdirSync,
-  mkdtempSync,
   readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
   writeFileSync,
 } from "node:fs"
-import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { execTempDir } from "../exec-temp-dir.ts"
 
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/invocation.ts")>()
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/node/process/invocation.ts")>()
   return { ...actual, roveCliInvocation: () => ["bun", ...actual.roveCliInvocation().slice(1)] }
 })
 
-vi.mock("@sma1lboy/rove-core/engine/engine-spec.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/engine-spec.ts")>()
+vi.mock("@sma1lboy/rove-core/engine/core/engine-spec.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/engine/core/engine-spec.ts")>()
   return {
     ...actual,
     engineSpec: (vendor: string) => {
@@ -37,13 +37,14 @@ vi.mock("@sma1lboy/rove-core/engine/engine-spec.ts", async (importOriginal) => {
   }
 })
 
-const { withEngineEffort, withEngineModel } = await import("@sma1lboy/rove-core/engine/interactive-command.ts")
-const { setRepoInitOverride } = await import("@sma1lboy/rove-core/state/repos.ts")
-const { engineLaunchArgv } = await import("@sma1lboy/rove-core/engine/engine-presets.ts")
-const { withWorktreeProtocol } = await import("@sma1lboy/rove-core/engine/worktree-protocol.ts")
-const { buildEngineSessionLaunch } = await import("@sma1lboy/rove-core/engine/session-launch.ts")
+const { withEngineEffort, withEngineModel } = await import("@sma1lboy/rove-core/engine/session/interactive-command.ts")
+const { setRepoInitOverride } = await import("@sma1lboy/rove-core/state/repos/repos.ts")
+const { engineLaunchArgv } = await import("@sma1lboy/rove-core/engine/core/engine-presets.ts")
+const { withWorktreeProtocol } = await import("@sma1lboy/rove-core/engine/core/worktree-protocol.ts")
+const { buildEngineSessionLaunch } = await import("@sma1lboy/rove-core/engine/session/session-launch.ts")
+const { worktreePathFor } = await import("@sma1lboy/rove-core/orchestrator/worktree/paths.ts")
 const { latestTranscriptMtime } = await import("../../src/monitor/activity.ts")
-const { encodeCwd } = await import("@sma1lboy/rove-core/engine/claude-code-local/history.ts")
+const { encodeCwd } = await import("@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts")
 
 const on = () => true
 
@@ -66,7 +67,7 @@ function registerClaudeWrapper(): void {
 }
 
 beforeEach(() => {
-  home = mkdtempSync(join(tmpdir(), "rove-declared-flags-"))
+  home = execTempDir("rove-declared-flags-")
   originalHome = process.env.ROVE_HOME_DIR
   originalClaudeConfigDir = process.env.CLAUDE_CONFIG_DIR
   process.env.ROVE_HOME_DIR = home
@@ -153,14 +154,23 @@ describe("a declared protocol reaches trust, delivery and history", () => {
   }
 
   const launchTrustFixture = (vendor: string, kind: "task" | "dir") => {
-    const checkout = join(home, "checkout")
+    const repo = join(home, "repo")
+    const checkout = worktreePathFor(repo, "checkout")
     const alias = join(home, "linked checkout")
-    mkdirSync(checkout)
+    const bin = join(home, "bin")
+    for (const dir of [repo, checkout, bin]) mkdirSync(dir, { recursive: true })
+    for (const [name, body] of [
+      ["claudecpa", 'exec claude "$@"'],
+      ["claude", `echo "$CLAUDE_CONFIG_DIR" > "${home}/ran"`],
+    ] as const) {
+      writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`)
+      chmodSync(join(bin, name), 0o755)
+    }
     symlinkSync(checkout, alias, "junction")
-    setRepoInitOverride(alias, { initScript: 'export CLAUDE_CONFIG_DIR="$PWD/profile"' })
+    setRepoInitOverride(repo, { initScript: 'export CLAUDE_CONFIG_DIR="$PWD/profile"' })
     const launch = buildEngineSessionLaunch({
-      task: { id: "probe", kind, repo: alias, vendor },
-      argv: ["true"],
+      task: { id: "probe", kind, repo, vendor },
+      argv: ["claudecpa", "--session-id", "11111111-2222-3333-4444-555555555555"],
       shell: "/bin/sh",
       worktreePath: alias,
       promptIntent: { kind: "none" },
@@ -168,17 +178,18 @@ describe("a declared protocol reaches trust, delivery and history", () => {
     execFileSync("sh", ["-c", launch.command[2] ?? ""], {
       cwd: alias,
       stdio: "ignore",
-      env: { ...process.env, HOME: home, SHELL: "true" },
+      env: { ...process.env, HOME: home, SHELL: "true", PATH: `${bin}:${process.env.PATH}` },
     })
+    expect(readFileSync(join(home, "ran"), "utf8").trim()).toMatch(/\/profile$/)
     expect(existsSync(join(home, ".claude", ".claude.json"))).toBe(false)
-    return join(checkout, "profile", ".claude.json")
+    return { checkout, file: join(checkout, "profile", ".claude.json") }
   }
 
   it("trusts the physical worktree in the wrapped engine's post-init profile", () => {
     registerClaudeWrapper()
-    const file = launchTrustFixture("claudecpa", "task")
+    const { checkout, file } = launchTrustFixture("claudecpa", "task")
     expect(JSON.parse(readFileSync(file, "utf8")).projects).toEqual({
-      [realpathSync(join(home, "checkout"))]: {
+      [realpathSync(checkout)]: {
         hasTrustDialogAccepted: true,
         hasCompletedProjectOnboarding: true,
       },
@@ -190,7 +201,7 @@ describe("a declared protocol reaches trust, delivery and history", () => {
     ["plainshim", "task"],
   ] as const)("leaves trust to the user for %s in a %s", (vendor, kind) => {
     writeState({ customEngineIds: ["plainshim"], "engineCommand.plainshim": "plain-shim" })
-    expect(existsSync(launchTrustFixture(vendor, kind))).toBe(false)
+    expect(existsSync(launchTrustFixture(vendor, kind).file)).toBe(false)
   })
 
   it("pastes a kimi-protocol preset's first message instead of putting it on argv", () => {

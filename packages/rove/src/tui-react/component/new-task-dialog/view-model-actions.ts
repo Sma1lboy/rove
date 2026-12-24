@@ -1,5 +1,5 @@
-import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/attachments.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { appendAttachmentRefs, stagePromptImage } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { DEFAULT_BASE_REF, isPlainFolder, validateRepoPath } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
 import {
@@ -12,10 +12,10 @@ import {
   prevDialogTab,
 } from "../../../tui/component/new-task-dialog/state"
 import type { Binding } from "../../lib/keymap"
-import type { TierChoice } from "./view-model"
 
 export interface SubmitExistingNewTaskArgs {
   readonly prompt: string
+  readonly sent: () => void
   readonly vendor: VendorId
   readonly attachments: readonly string[]
   readonly modelVisible: boolean
@@ -26,7 +26,6 @@ export interface SubmitExistingNewTaskArgs {
   readonly canOpenProject: boolean
   readonly baseRef: string
   readonly effort: string
-  readonly tier: TierChoice
   readonly extraPicked: readonly string[]
   readonly onSubmit: (v: NewTaskInput) => void
   readonly setSubmitError: (err: string | null) => void
@@ -48,7 +47,7 @@ export function submitExistingNewTask(args: SubmitExistingNewTaskArgs): void {
       mode: "scratch",
       ...(plain ? { dir: r } : {}),
       vendor: args.vendor,
-      ...(firstMessage ? { prompt: firstMessage } : {}),
+      ...(firstMessage ? { prompt: firstMessage, sent: args.sent } : {}),
       ...(model ? { model } : {}),
       ...(args.effort ? { modelEffort: args.effort } : {}),
     })
@@ -72,8 +71,7 @@ export function submitExistingNewTask(args: SubmitExistingNewTaskArgs): void {
     vendor: args.vendor,
     ...(args.effort ? { modelEffort: args.effort } : {}),
     ...(model ? { model } : {}),
-    ...(args.tier !== "manual" ? { tier: args.tier } : {}),
-    ...(firstMessage ? { prompt: firstMessage } : {}),
+    ...(firstMessage ? { prompt: firstMessage, sent: args.sent } : {}),
     ...(args.extraPicked.length > 0 ? { extraRepos: args.extraPicked } : {}),
   })
 }
@@ -89,7 +87,6 @@ export function advanceNewTaskField(opts: {
     extrasVisible: boolean
     effortVisible: boolean
     modelVisible: boolean
-    tierVisible: boolean
   }
 }): Field {
   if (opts.toNoFolder && opts.from === "repo") return "confirm"
@@ -154,7 +151,7 @@ export function buildNewTaskBindings(ctx: {
       : []),
     { key: "up", cmd: () => ctx.moveCursor(-1) },
     { key: "down", cmd: () => ctx.moveCursor(1) },
-    ...(field === "tabs" || field === "tier" || field === "engine" || field === "effort" || field === "intent"
+    ...(field === "tabs" || field === "engine" || field === "effort" || field === "intent"
       ? [
           { key: "left", cmd: () => ctx.stepSelector(-1) },
           { key: "right", cmd: () => ctx.stepSelector(1) },

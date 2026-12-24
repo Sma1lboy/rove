@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type FieldNote, NOTES_RETENTION_CAP, NotesStore } from "@sma1lboy/rove-daemon/daemon/notes-store"
+import { type FieldNote, NOTES_RETENTION_CAP, NotesStore } from "@sma1lboy/rove-daemon/daemon/stores/notes-store.ts"
 import { afterEach, describe, expect, it } from "vitest"
 
 const cleanups: string[] = []

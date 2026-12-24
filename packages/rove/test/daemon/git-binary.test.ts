@@ -1,7 +1,7 @@
 import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { resolveGitBinary } from "@sma1lboy/rove-daemon/daemon/git-binary"
+import { resolveGitBinary } from "@sma1lboy/rove-daemon/daemon/worktree/git-binary.ts"
 import { describe, expect, it } from "vitest"
 
 const real = () => process.execPath

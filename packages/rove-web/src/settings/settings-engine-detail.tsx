@@ -1,19 +1,18 @@
-import { type EngineHealthTone, engineHealth } from "@sma1lboy/rove-core/engine/engine-health.ts"
+import { type EngineHealthTone, engineHealth } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { INPUT_FRAME } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { type ReactNode, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
 import {
   ENG_ACTIONS,
   ENG_COMMAND_FORM,
   ENG_FACTS_RULED,
   ENG_FACT_COMMAND,
   ENG_FACT_PATH,
-  ENG_FACT_TERM,
   ENG_RENAME_INPUT,
   type EngTone,
-  engFactClass,
-} from "../ui/settings.ts"
-import { INPUT_FRAME } from "../ui/text.ts"
+} from "../ui/pages/settings.ts"
 import { ts } from "./settings-copy.ts"
 
 export interface EngineSetting {
@@ -87,11 +86,11 @@ export function EngineFacts({
   const hooksOff = e.hooks === "unsupported" || (e.hooks === "not-installed" && e.binaryFound === false)
   return (
     <dl className={ENG_FACTS_RULED}>
-      <dt className={ENG_FACT_TERM}>{ts("engines.detail.program")}</dt>
+      <dt className={FACT_TERM}>{ts("engines.detail.program")}</dt>
       {e.binaryFound === true ? (
-        <dd className={`${engFactClass(false)} ${ENG_FACT_PATH}`}>{e.binaryPath ?? e.binary}</dd>
+        <dd className={`${factClass(false)} ${ENG_FACT_PATH}`}>{e.binaryPath ?? e.binary}</dd>
       ) : (
-        <dd className={engFactClass(e.binaryFound === false, true)}>
+        <dd className={factClass(e.binaryFound === false, true)}>
           {ts(e.binaryFound === false ? "engines.detail.programMissing" : "engines.detail.programUnknown", {
             binary: e.binary,
           })}
@@ -99,32 +98,32 @@ export function EngineFacts({
       )}
       {e.command === undefined ? null : (
         <>
-          <dt className={ENG_FACT_TERM}>{ts("engines.detail.command")}</dt>
-          <dd className={`${engFactClass(false)} ${ENG_FACT_COMMAND}`}>
+          <dt className={FACT_TERM}>{ts("engines.detail.command")}</dt>
+          <dd className={`${factClass(false)} ${ENG_FACT_COMMAND}`}>
             {command ?? <span className={ENG_FACT_PATH}>{e.command}</span>}
           </dd>
         </>
       )}
-      <dt className={ENG_FACT_TERM}>{ts("engines.detail.signIn")}</dt>
-      <dd className={engFactClass(e.login === "no", e.login === "unknown")}>{signIn}</dd>
+      <dt className={FACT_TERM}>{ts("engines.detail.signIn")}</dt>
+      <dd className={factClass(e.login === "no", e.login === "unknown")}>{signIn}</dd>
       {e.hooks !== "installed" || e.configIssue ? (
         <>
-          <dt className={ENG_FACT_TERM}>{ts("engines.detail.reporting")}</dt>
-          <dd className={engFactClass(!hooksOff || Boolean(e.configIssue), true)}>{hooksSentence(e)}</dd>
+          <dt className={FACT_TERM}>{ts("engines.detail.reporting")}</dt>
+          <dd className={factClass(!hooksOff || Boolean(e.configIssue), true)}>{hooksSentence(e)}</dd>
         </>
       ) : null}
       {e.skill === "outdated" || e.skill === "not-installed" ? (
         <>
-          <dt className={ENG_FACT_TERM}>{ts("engines.detail.skill")}</dt>
-          <dd className={engFactClass(true)}>
+          <dt className={FACT_TERM}>{ts("engines.detail.skill")}</dt>
+          <dd className={factClass(true)}>
             {ts(e.skill === "outdated" ? "engines.detail.skillOutdated" : "engines.detail.skillMissing")}
           </dd>
         </>
       ) : null}
       {e.custom ? (
         <>
-          <dt className={ENG_FACT_TERM}>{ts("engines.detail.adapter")}</dt>
-          <dd className={engFactClass(false)}>
+          <dt className={FACT_TERM}>{ts("engines.detail.adapter")}</dt>
+          <dd className={factClass(false)}>
             {e.protocol
               ? ts("engines.detail.adapterDeclared", { protocol: e.protocol })
               : ts("engines.detail.adapterGeneric")}

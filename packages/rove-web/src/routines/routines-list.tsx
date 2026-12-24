@@ -2,18 +2,9 @@ import type { Automation, AutomationRunStatus } from "@sma1lboy/rove-core/automa
 import type { ReactNode, RefObject } from "react"
 import { t } from "../i18n/index.ts"
 import { fill } from "../mods/pages-kit.ts"
-import {
-  RT_GROUP,
-  RT_GROUP_COUNT,
-  RT_LIST,
-  RT_ROW_FAIL,
-  RT_ROW_LINE,
-  RT_ROW_SUB,
-  RT_WHEN,
-  rtNameClass,
-  rtRowClass,
-} from "../ui/routines.ts"
-import { LookDots } from "../ui/status-dots.tsx"
+import { RT_GROUP_COUNT, RT_LIST, RT_ROW_FAIL, RT_ROW_SUB } from "../ui/pages/routines.ts"
+import { PG_GROUP_LABEL, PG_ROW_LINE, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
+import { LookDots } from "../ui/status/status-dots.tsx"
 import { runErrorText } from "./routine-run-text.ts"
 import { routineLook } from "./routines-data.ts"
 
@@ -38,7 +29,7 @@ export function RoutinesDesktopList(props: {
       {props.sections.map((section) =>
         section.rows.length === 0 ? null : (
           <section key={section.key}>
-            <h2 className={RT_GROUP}>
+            <h2 className={PG_GROUP_LABEL}>
               {t(section.key)}
               <span className={RT_GROUP_COUNT}>{section.rows.length}</span>
             </h2>
@@ -51,12 +42,12 @@ export function RoutinesDesktopList(props: {
                 <div
                   key={routine.id}
                   data-row={index}
-                  className={rtRowClass(index === props.cursor)}
+                  className={pgRowClass(index === props.cursor)}
                   onClick={() => props.onPick(index)}
                 >
-                  <span className={RT_ROW_LINE}>
-                    <span className={rtNameClass(!routine.enabled)}>{routine.name}</span>
-                    <span className={RT_WHEN}>
+                  <span className={PG_ROW_LINE}>
+                    <span className={pgRowNameClass(!routine.enabled)}>{routine.name}</span>
+                    <span className={PG_ROW_WHEN}>
                       {props.timingLabel(routine)}
                       <LookDots look={routineLook(last, routine.enabled)} />
                     </span>

@@ -30,7 +30,6 @@ export function serializeTask(task: DaemonTask): SerializedTask {
     prStatus: task.prStatus,
     modelEffort: task.modelEffort,
     model: task.model,
-    tier: task.tier,
     ...(task.profile ? { profile: task.profile } : {}),
     groupId: task.groupId,
     groupTitle: task.groupTitle,
@@ -50,6 +49,7 @@ export function serializeTask(task: DaemonTask): SerializedTask {
     ...(task.sessionPrs?.length ? { sessionPrs: task.sessionPrs } : {}),
     requireReport: task.requireReport,
     ...(task.worktreeOnly ? { worktreeOnly: true } : {}),
+    ...(task.worktreeRemoved ? { worktreeRemoved: true } : {}),
     prompt: task.prompt,
     baseRef: task.baseRef,
     worktreeName: task.worktreeName,
@@ -60,6 +60,12 @@ export function serializeTask(task: DaemonTask): SerializedTask {
     createdAt: task.createdAt,
     updatedAt: task.updatedAt,
   }
+}
+
+export function withoutPrompt(row: SerializedTask): SerializedTask {
+  if (row.prompt === undefined) return row
+  const { prompt: _prompt, ...rest } = row
+  return { ...rest, hasPrompt: true }
 }
 
 function wireWorkspace(ws: TaskWorkspace, dir: string): WireWorkspace {

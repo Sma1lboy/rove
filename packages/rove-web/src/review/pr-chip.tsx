@@ -1,11 +1,12 @@
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { haptic } from "@sma1lboy/rove-ui/haptic.ts"
+import { SHEET_LIST, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import { type PrMark, leadPrMark, prMark, sessionPrMark } from "../rail/rail-glyphs.ts"
-import { Mark } from "../ui/glyph.tsx"
-import { haptic } from "../ui/haptic.ts"
 import {
   PR_CHIP,
   PR_CHIP_COUNT,
@@ -21,8 +22,7 @@ import {
   PR_LIST_TITLE,
   PR_SHEET_LIST,
   prListClass,
-} from "../ui/rail.ts"
-import { SHEET_LIST, Sheet, SheetRow } from "../ui/sheet.tsx"
+} from "../ui/rail/rail.ts"
 
 interface Entry {
   readonly task: TaskRow

@@ -5,11 +5,11 @@ import {
   parsePsSnapshot,
   psSnapshot,
   vendorFromArgv,
-} from "@sma1lboy/rove-core/engine/foreground.ts"
-import { type HostedSessionRpc, sessionArgvNamesEngine } from "@sma1lboy/rove-core/engine/hosted-session.ts"
+} from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { type HostedSessionRpc, sessionArgvNamesEngine } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { PtyCheckedOpenResult, PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { PtySessionInfo, PtySpawnSpec } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import type { PtyCheckedOpenResult, PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { PtySessionInfo, PtySpawnSpec } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { ApiError } from "../verbs/types.ts"
 
 export async function countLiveEngineSessions(

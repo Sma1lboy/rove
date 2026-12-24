@@ -1,6 +1,6 @@
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { serializeTask } from "@sma1lboy/rove-daemon/daemon/serialize-task"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { serializeTask } from "@sma1lboy/rove-daemon/daemon/tasks/serialize-task.ts"
 import { describe, expect, it } from "vitest"
 
 type DeepRequired<T> = {
@@ -9,7 +9,7 @@ type DeepRequired<T> = {
     : DeepRequired<NonNullable<T[K]>>
 }
 
-const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
+const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId" | "hasPrompt">> = {
   id: "01ARZ3NDEKTSV4RRFFQ69G5FAV",
   title: "wire fixture",
   repo: "/repo",
@@ -31,7 +31,6 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
   observedLanguage: "zh",
   modelEffort: "high",
   model: "opus",
-  tier: "standard",
   profile: "work",
   groupId: "01ARZ3NDEKTSV4RRFFQ69G5FAW",
   groupTitle: "Design pass",
@@ -47,6 +46,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
     baseRef: "main",
     reviewDecision: "APPROVED",
     mergeable: "MERGEABLE",
+    mergeState: "CLEAN",
     headSha: "abc123",
     lastCheckedAt: "2026-08-30T00:00:00.000Z",
     lastError: "none",
@@ -81,6 +81,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
   ptyAlias: { taskId: "01ARZ3NDEKTSV4RRFFQ69G5FB0", tabId: "tab-2" },
   requireReport: true,
   worktreeOnly: true,
+  worktreeRemoved: true,
   prompt: "the full task brief — never truncated on the way to the wire",
   baseRef: "release/2.x",
   worktreeName: "probe-1",
@@ -105,6 +106,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
         baseRef: "release/1.x",
         reviewDecision: "APPROVED",
         mergeable: "MERGEABLE",
+        mergeState: "CLEAN",
         headSha: "abc123",
         lastCheckedAt: "2026-08-27T00:00:00.000Z",
         lastError: "transient fetch error",
@@ -127,6 +129,7 @@ const FULL: DeepRequired<Omit<SerializedTask, "origin" | "repoId">> = {
         baseRef: "main",
         reviewDecision: "APPROVED",
         mergeable: "MERGEABLE",
+        mergeState: "CLEAN",
         headSha: "abc123",
         lastCheckedAt: "2026-08-27T00:00:00.000Z",
         lastError: "transient fetch error",

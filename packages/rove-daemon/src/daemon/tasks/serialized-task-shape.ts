@@ -22,7 +22,6 @@ export interface SerializedTask {
   readonly prStatus?: DaemonTask["prStatus"]
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly profile?: string
   readonly groupId?: string
   readonly groupTitle?: string
@@ -39,7 +38,9 @@ export interface SerializedTask {
   readonly ptyAlias?: DaemonTask["ptyAlias"]
   readonly requireReport?: DaemonTask["requireReport"]
   readonly worktreeOnly?: DaemonTask["worktreeOnly"]
+  readonly worktreeRemoved?: DaemonTask["worktreeRemoved"]
   readonly prompt?: DaemonTask["prompt"]
+  readonly hasPrompt?: true
   readonly baseRef?: DaemonTask["baseRef"]
   readonly worktreeName?: DaemonTask["worktreeName"]
   readonly gitRepo?: DaemonTask["gitRepo"]

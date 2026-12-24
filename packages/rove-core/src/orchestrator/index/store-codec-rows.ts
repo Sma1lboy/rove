@@ -16,12 +16,12 @@ import type {
 } from "@sma1lboy/rove-core/types/task.ts"
 import { toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { coerceVendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { coerceAutoFix } from "@sma1lboy/rove-daemon/auto-fix-ci"
-import { SESSION_PR_CAP, canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/session-prs"
-import { pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity"
-import { MAX_NOTES, coerceTodos } from "@sma1lboy/rove-daemon/task-notes"
-import { MULTI_REPO_CAP, REPO_NAME_RE, coerceDispatcherGroup } from "@sma1lboy/rove-daemon/task-tree"
-import { isWorkspaceBackendId } from "@sma1lboy/rove-daemon/workspace"
+import { coerceAutoFix } from "@sma1lboy/rove-daemon/auto-fix-ci.ts"
+import { SESSION_PR_CAP, canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/pr/session-prs.ts"
+import { pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { MAX_NOTES, coerceTodos } from "@sma1lboy/rove-daemon/task-notes.ts"
+import { MULTI_REPO_CAP, REPO_NAME_RE, coerceDispatcherGroup } from "@sma1lboy/rove-daemon/task-tree.ts"
+import { isWorkspaceBackendId } from "@sma1lboy/rove-daemon/workspace.ts"
 
 export function coerceTask(value: unknown): Task | null {
   if (!value || typeof value !== "object") return null
@@ -80,7 +80,6 @@ export function coerceTask(value: unknown): Task | null {
     prStatus: coercePRStatus(v.prStatus),
     ...(typeof v.modelEffort === "string" && v.modelEffort.length > 0 ? { modelEffort: v.modelEffort } : {}),
     ...(typeof v.model === "string" && v.model.length > 0 ? { model: v.model } : {}),
-    ...(typeof v.tier === "string" && v.tier.length > 0 ? { tier: v.tier } : {}),
     ...(typeof v.profile === "string" && v.profile.trim().length > 0 ? { profile: v.profile.trim() } : {}),
     ...(typeof v.groupId === "string" && v.groupId.length > 0 ? { groupId: v.groupId } : {}),
     ...(typeof v.groupTitle === "string" && v.groupTitle.length > 0 ? { groupTitle: v.groupTitle } : {}),
@@ -92,6 +91,7 @@ export function coerceTask(value: unknown): Task | null {
     ...(dispatcher ? { dispatcher } : {}),
     ...lineage,
     ...(v.deleteBranchPending === true ? { deleteBranchPending: true } : {}),
+    ...(v.keepsCheckpoints === true ? { keepsCheckpoints: true } : {}),
     ...(typeof v.prompt === "string" && v.prompt.length > 0 ? { prompt: v.prompt } : {}),
     ...(typeof v.baseRef === "string" && v.baseRef.trim().length > 0 ? { baseRef: v.baseRef } : {}),
     ...(typeof v.worktreeName === "string" && v.worktreeName.trim().length > 0 ? { worktreeName: v.worktreeName } : {}),
@@ -105,6 +105,7 @@ export function coerceTask(value: unknown): Task | null {
     ...(v.requireReport === true ? { requireReport: true } : {}),
     ...(typeof v.engineTitle === "string" && v.engineTitle ? { engineTitle: v.engineTitle } : {}),
     ...(v.worktreeOnly === true ? { worktreeOnly: true } : {}),
+    ...(v.worktreeRemoved === true ? { worktreeRemoved: true } : {}),
     ...(v.archived === true ? { archived: true } : {}),
     createdAt: v.createdAt,
     updatedAt: v.updatedAt,
@@ -280,6 +281,7 @@ function coercePRStatus(value: unknown): TaskPRStatus | undefined {
     ...(typeof v.baseRef === "string" ? { baseRef: v.baseRef } : {}),
     ...(typeof v.reviewDecision === "string" ? { reviewDecision: v.reviewDecision } : {}),
     ...(typeof v.mergeable === "string" ? { mergeable: v.mergeable } : {}),
+    ...(typeof v.mergeState === "string" ? { mergeState: v.mergeState } : {}),
     ...(typeof v.headSha === "string" ? { headSha: v.headSha } : {}),
     ...(typeof v.lastCheckedAt === "string" ? { lastCheckedAt: v.lastCheckedAt } : {}),
     ...(typeof v.lastError === "string" ? { lastError: v.lastError } : {}),

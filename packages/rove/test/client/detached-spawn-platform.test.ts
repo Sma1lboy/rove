@@ -18,8 +18,8 @@ vi.mock("node:child_process", async (importOriginal) => {
   }
 })
 
-vi.mock("@sma1lboy/rove-daemon/client", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/client")>()
+vi.mock("@sma1lboy/rove-daemon/client/index.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-daemon/client/index.ts")>()
   return {
     ...actual,
     RoveDaemonClient: class {
@@ -34,10 +34,10 @@ vi.mock("@sma1lboy/rove-daemon/client", async (importOriginal) => {
   }
 })
 
-const { spawnDetachedDaemon } = await import("@sma1lboy/rove-daemon/client/detached-spawn")
-const { dispatchPtyRequest } = await import("@sma1lboy/rove-daemon/daemon/pty-server-verbs")
-const { PTY_JOB_ENV, PTY_JOB_OWNER_ENV } = await import("@sma1lboy/rove-daemon/daemon/win-pty-job")
-const { defaultDaemonSocketPath } = await import("@sma1lboy/rove-daemon/daemon/paths")
+const { spawnDetachedDaemon } = await import("@sma1lboy/rove-daemon/client/detached-spawn.ts")
+const { dispatchPtyRequest } = await import("@sma1lboy/rove-daemon/daemon/pty/pty-server-verbs.ts")
+const { PTY_JOB_ENV, PTY_JOB_OWNER_ENV } = await import("@sma1lboy/rove-daemon/daemon/pty/win-pty-job.ts")
+const { defaultDaemonSocketPath } = await import("@sma1lboy/rove-daemon/daemon/infra/paths.ts")
 
 afterEach(() => {
   spawned.length = 0

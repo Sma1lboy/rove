@@ -1,4 +1,4 @@
-import { TabCloseBroker } from "@sma1lboy/rove-daemon/daemon/tab-close-broker"
+import { TabCloseBroker } from "@sma1lboy/rove-daemon/daemon/stores/tab-close-broker.ts"
 import { describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 

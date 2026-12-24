@@ -1,14 +1,9 @@
-import { en as autoEn, zh as autoZh } from "@sma1lboy/rove-core/i18n/messages/automations.ts"
-import { en as commonEn, zh as commonZh } from "@sma1lboy/rove-core/i18n/messages/common.ts"
-import { en as kanbanEn, zh as kanbanZh } from "@sma1lboy/rove-core/i18n/messages/kanban.ts"
-import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import { en as itemsEn, zh as itemsZh } from "@sma1lboy/rove-core/i18n/messages/workItems.ts"
+export { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { useCallback, useEffect, useRef, useState } from "react"
 import { isBot } from "../bots/bots.ts"
-import { useLocale } from "../i18n/index.ts"
+import { tuiCopy, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
-import { pathParts } from "../rail/rail-labels.ts"
 import { isNoProject } from "../rail/rail.ts"
 import { useStore } from "../store.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
@@ -30,14 +25,15 @@ export function sentenceCase<T>(copy: T): T {
 }
 
 export function useCopy() {
-  const zh = useLocale() === "zh"
+  useLocale()
+  const { nav, group } = tuiCopy("tasks")
   return {
-    kanban: sentenceCase(zh ? kanbanZh : kanbanEn),
-    auto: sentenceCase(zh ? autoZh : autoEn),
-    items: sentenceCase(zh ? itemsZh : itemsEn),
-    nav: (zh ? tasksZh : tasksEn).nav,
-    group: (zh ? tasksZh : tasksEn).group,
-    common: sentenceCase(zh ? commonZh : commonEn),
+    kanban: sentenceCase(tuiCopy("kanban")),
+    auto: sentenceCase(tuiCopy("automations")),
+    items: sentenceCase(tuiCopy("workItems")),
+    nav,
+    group,
+    common: sentenceCase(tuiCopy("common")),
   }
 }
 
@@ -62,13 +58,6 @@ export function errorMessage(err: unknown): string {
 
 export function repoKey(repo: string): string {
   return repo.replace(/^\/private\//, "/").replace(/\/+$/, "")
-}
-
-export function projectLabel(repo: string, all: readonly string[]): string {
-  const parts = pathParts(repo)
-  const base = parts[parts.length - 1] ?? repo
-  const clash = all.some((other) => other !== repo && pathParts(other).pop() === base)
-  return clash && parts.length > 1 ? `${parts[parts.length - 2]}/${base}` : base
 }
 
 export function mergeRepos(...lists: readonly (readonly string[])[]): string[] {
@@ -97,9 +86,9 @@ export function useSelectedRepo(model: AppModel): string | undefined {
   return payload?.tasks.find((task) => task.id === taskId)?.repo
 }
 
-export function useReload(ms: number): readonly [number, () => void] {
+export function useReload(ms: number | null): readonly [number, () => void] {
   const [tick, setTick] = useState(0)
-  useEffect(() => everyVisible(ms, () => setTick((n) => n + 1)), [ms])
+  useEffect(() => (ms === null ? undefined : everyVisible(ms, () => setTick((n) => n + 1))), [ms])
   return [tick, useCallback(() => setTick((n) => n + 1), [])]
 }
 

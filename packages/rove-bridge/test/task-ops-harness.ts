@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect } from "bun:test"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { type SharedTabs, type TabOp, applyTabOps } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import { type SharedTabs, type TabOp, applyTabOps } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { taskOpDeps } from "../src/ops/tasks/tasks-shared.ts"
 import { TASK_OPS } from "../src/ops/tasks/tasks.ts"
 import type { BridgeApi } from "../src/ops/types.ts"

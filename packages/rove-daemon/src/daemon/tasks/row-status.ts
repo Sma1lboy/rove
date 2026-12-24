@@ -18,6 +18,8 @@ export interface TabStatus extends RowStatus {
   readonly restored: boolean
   readonly tracked: boolean
   readonly engine?: string
+  readonly queue?: string
+  readonly pane?: string
 }
 
 export interface TaskStatus {
@@ -67,6 +69,12 @@ export function tabStatus(input: TabStatusInput): TabStatus {
     return { kind: "unseen", since: input.pending.at, ...(a ? { state: a.state } : {}), ...session }
   }
   return { kind: "idle", since: a?.at ?? 0, ...(a ? { state: a.state } : {}), ...session }
+}
+
+export function withPaneAsk(status: TabStatus, ask: { readonly pane: string; readonly at: number }): TabStatus {
+  if (STATUS_PRIORITY[status.kind] <= STATUS_PRIORITY["needs-input"]) return status
+  const { reason: _reason, autoResumes: _autoResumes, ...rest } = status
+  return { ...rest, kind: "needs-input", since: ask.at, state: "permission_needed", pane: ask.pane }
 }
 
 export function taskStatus(

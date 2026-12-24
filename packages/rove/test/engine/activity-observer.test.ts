@@ -4,12 +4,12 @@ import type {
   OrchestratorSignals,
   TaskEngineState,
 } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
-import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/foreground.ts"
-import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/registry.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity-observer"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
+import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { foregroundEngineIn, parsePsSnapshot } from "@sma1lboy/rove-core/engine/session/foreground.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { startActivityObserver } from "@sma1lboy/rove-daemon/daemon/activity/activity-observer.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { tabRowActivity } from "../../src/tui/panes/sidebar/tree-core"
 
@@ -34,6 +34,7 @@ function world(
     walkEveryTicks?: number
     walk?: (pid: number) => string | null
     sessions?: FakeSession[]
+    asks?: () => boolean | null
     scan?: (info: { key: string; sinceOffset: number }) => { offset: number; died: boolean } | null
   } = {},
 ) {
@@ -71,6 +72,8 @@ function world(
         return Promise.resolve(out)
       },
       titleTurnHint: engineTitleTurnHint,
+      screenAsks: async () => opts.asks?.() ?? null,
+      onScreenAsks: (taskId, tabId, asks) => void registry.reportScreen(taskId, tabId, asks),
       scanEngineExitBanner: opts.scan ? (info) => Promise.resolve(opts.scan?.(info) ?? null) : undefined,
     },
     () => true,
@@ -78,6 +81,7 @@ function world(
       pollMs: 15,
       silenceMs: opts.silenceMs ?? 60,
       correctAfterMs: opts.correctAfterMs ?? 0,
+      absentMs: 0,
       walkEveryTicks: opts.walkEveryTicks ?? 2,
       log: () => {},
     },
@@ -113,6 +117,54 @@ const waitFor = async (cond: () => boolean, timeoutMs = 1500): Promise<void> => 
 const wait = (ms: number) => vi.advanceTimersByTimeAsync(ms)
 
 describe("activity observer", () => {
+  it("shows a question on an engine's screen with no terminal view open, until the screen drops it or the engine quits", async () => {
+    let asks: boolean | null = null
+    const w = world({ asks: () => asks })
+    const session = { key: KEY, alive: true, pid: 42, title: "opencode", totalBytes: 100 }
+    w.state.sessions = [session]
+    w.state.engines.set(42, "opencode")
+    await wait(60)
+    asks = true
+    await waitFor(() => w.row("tab-1")?.state === "permission_needed")
+    asks = false
+    for (let bytes = 200; w.row("tab-1")?.state === "permission_needed"; bytes += 100) {
+      expect(bytes).toBeLessThan(1000)
+      w.state.sessions = [{ ...session, totalBytes: bytes }]
+      await wait(15)
+    }
+    asks = true
+    w.state.sessions = [{ ...session, totalBytes: 5000 }]
+    await waitFor(() => w.row("tab-1")?.state === "permission_needed")
+    w.state.engines.set(42, null)
+    await waitFor(() => w.row("tab-1")?.state !== "permission_needed")
+  })
+
+  it("reads the screen of an engine in a split pane, and claims nothing else for that pane", async () => {
+    let asks = false
+    const w = world({ asks: () => asks })
+    const session = { key: `${KEY}::leaf-2`, alive: true, pid: 42, title: "kimi", totalBytes: 100 }
+    w.state.sessions = [session]
+    w.state.engines.set(42, "kimi")
+    await wait(100)
+    expect(w.registry.debugSnapshot().tabs).toEqual({})
+    asks = true
+    w.state.sessions = [{ ...session, totalBytes: 200 }]
+    await waitFor(() => w.registry.stateOf(TASK, "tab-1::leaf-2") === "permission_needed")
+    w.state.engines.set(42, null)
+    await waitFor(() => w.registry.stateOf(TASK, "tab-1::leaf-2") === "idle")
+  })
+
+  it("notices an engine whose process ended on the next pass, not on the next full walk", async () => {
+    const w = world({ walkEveryTicks: 100_000, silenceMs: 1_000_000 })
+    const pid = 2 ** 30
+    w.state.sessions = [{ key: KEY, alive: true, pid, title: "⠂ working", totalBytes: 100 }]
+    w.state.engines.set(pid, "claude")
+    await waitFor(() => w.row("tab-1")?.state === "running")
+    w.state.engines.set(pid, null)
+
+    await waitFor(() => w.row("tab-1")?.state !== "running")
+  })
+
   it("re-seeds a busy session's dot on the first pass after a daemon restart", async () => {
     const w = world()
     w.state.sessions = [{ key: KEY, alive: true, pid: 42, title: "⠂ 修复构建失败", totalBytes: 100 }]

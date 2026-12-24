@@ -1,14 +1,14 @@
 import { INBOX_ICONS, inboxIcon, logoHash } from "@sma1lboy/rove-core/connectors/inbox-icons.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { readIconFile } from "../sessions/engine-icons.ts"
-import { Button } from "../ui/button.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/form.ts"
-import { Icon } from "../ui/icon.tsx"
-import { SETTINGS_NOTE } from "../ui/settings.ts"
+import { CHIPS_ROW, FIELD, FIELD_LABEL, chipClass } from "../ui/controls/form.ts"
 
 const c = (key: string, params?: Record<string, string | number>): string => t(`settings.connectors.${key}`, params)
 
@@ -115,7 +115,7 @@ export function IconChoices({
         }}
       />
       <p className={`${SETTINGS_NOTE} m-0`}>{c("inboxLogoNote")}</p>
-      <ErrorLine className="m-0">{error}</ErrorLine>
+      <ErrorLine>{error}</ErrorLine>
     </div>
   )
 }

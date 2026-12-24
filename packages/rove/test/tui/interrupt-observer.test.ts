@@ -1,4 +1,4 @@
-import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineTitleTurnHint } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { InterruptObserver } from "../../src/tui/workspace/interrupt-observer"
 
@@ -32,6 +32,8 @@ describe("engineTitleTurnHint", () => {
     expect(engineTitleTurnHint("claude", "◑ 修复构建失败")).toBe("working")
     expect(engineTitleTurnHint("claude", "✳ 修复构建失败")).toBe("rest")
     expect(engineTitleTurnHint("claude", "修复构建失败")).toBe("rest")
+    expect(engineTitleTurnHint("claude", "修复构建失败", true)).toBeNull()
+    expect(engineTitleTurnHint("claude", "✳ 修复构建失败", true)).toBe("rest")
   })
 
   it("reads codex's braille frame as working and a bare title as rest", () => {

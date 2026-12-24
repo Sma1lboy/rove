@@ -1,7 +1,7 @@
 import { closeSync, mkdirSync, openSync, readSync, statSync, writeFileSync } from "node:fs"
 import { dirname } from "node:path"
-import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
+import { setRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import { consumeHandoff, takeHandoff } from "../../bots/chat-handoff.ts"
 import { botHome } from "../../bots/store.ts"
 import { taskBot } from "../core/magpie-sessions.ts"
@@ -9,6 +9,7 @@ import { engineEntry } from "../core/registry.ts"
 import { createDaemonReporter } from "../hooks/daemon-reporter.ts"
 import type { EngineActivityDetail, EngineActivityKind } from "../hooks/hook-events.ts"
 import { isGroupTab } from "../session/group-tab.ts"
+import { followUpsPath } from "./follow-ups.ts"
 import {
   type HostHandoff,
   createControlDispatch,
@@ -89,6 +90,7 @@ function resolveHostPaths(cwd: string) {
   return {
     livePath: taskId && tabId ? headlessLivePath(taskId, tabId) : null,
     controlPath: taskId && tabId ? headlessControlPath(taskId, tabId) : null,
+    keptPath: taskId && tabId ? followUpsPath(taskId, tabId) : null,
     modePath: taskId && tabId && (bot || isBotHome(cwd)) ? headlessModePath(taskId, group ? "tab-1" : tabId) : null,
     modeHome: bot ? botHome(bot.id) : cwd,
     group,
@@ -104,9 +106,10 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   }
   const modes = entry.headless.modes
   setRoveEnv("HEADLESS", "1")
+  process.removeAllListeners("warning").on("warning", () => {})
   const name = entry.displayName
   const cwd = process.cwd()
-  const { livePath, controlPath, modePath, modeHome, group } = resolveHostPaths(cwd)
+  const { livePath, controlPath, keptPath, modePath, modeHome, group } = resolveHostPaths(cwd)
 
   const io = createHostIO(name)
   const reporter = createDaemonReporter(cwd, engine, group)
@@ -126,7 +129,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   const report = (kind: EngineActivityKind, detail?: EngineActivityDetail): void =>
     void reporter.report(kind, turn.sessionId, "", detail)
 
-  const bridge = createHeadlessHostBridge({ engine, cwd, io, live, reporter, turn, report })
+  const bridge = createHeadlessHostBridge({ engine, cwd, followUpsPath: keptPath, io, live, reporter, turn, report })
 
   let session: HeadlessSession
   try {
@@ -161,7 +164,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   turn.interrupt = (hard) => {
     turn.stops++
     live.set({ stopped: true })
-    if (live.get().ask) turn.answer?.("deny")
+    while (live.get().ask && turn.answer) turn.answer("deny")
     if (bridge.busy()) {
       turn.interrupted = true
       return void session.interrupt().catch(() => {})
@@ -190,6 +193,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     io,
   })
   stopControl = controlPath ? watchControl(controlPath, control) : () => {}
+  if (controlPath) live.set({ took: [] })
   wireHostStdin({ io, live, turn, modes, locked, setMode, defer: bridge.defer, shutdown })
 
   io.say(`${name} (headless). Type a message and press Enter.\n`)
@@ -201,6 +205,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     io.say(`> ${session.prompt}\n`)
     turn.submit(session.prompt)
   }
+  bridge.pending.drain()
   try {
     await session.done
   } catch (err) {

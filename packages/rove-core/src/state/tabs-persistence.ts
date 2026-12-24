@@ -1,6 +1,6 @@
 import { loadStateFile, patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
-import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
-import type { TabsPersistence } from "@sma1lboy/rove-daemon/daemon/tabs-store"
+import type { SharedTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
+import type { TabsPersistence } from "@sma1lboy/rove-daemon/daemon/stores/tabs-store.ts"
 
 export const TERMINAL_TABS_PREFIX = "terminalTabs."
 

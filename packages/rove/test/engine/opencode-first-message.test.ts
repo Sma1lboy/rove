@@ -1,7 +1,7 @@
-import { OPENCODE } from "@sma1lboy/rove-core/engine/contrib-screen-manifests.ts"
-import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/hosted-session-readiness.ts"
-import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { classifyScreen } from "@sma1lboy/rove-core/engine/screen-state.ts"
+import { OPENCODE } from "@sma1lboy/rove-core/engine/screen/contrib-screen-manifests.ts"
+import { classifyScreen } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
+import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/session/hosted-session-readiness.ts"
+import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const dialog =
@@ -43,7 +43,7 @@ describe("OpenCode first message behind the update dialog", () => {
       }
       throw new Error(`unexpected ${name}`)
     })
-    const outcome = await pastePromptWhenEngineUp(
+    const sending = pastePromptWhenEngineUp(
       { request: request as HostedSessionRpc["request"] },
       "task::tab-1",
       "opencode",
@@ -58,6 +58,12 @@ describe("OpenCode first message behind the update dialog", () => {
         },
       },
     )
+    if (ending === "timeout") {
+      await expect(sending).rejects.toMatchObject({ code: "AWAITING_PERMISSION" })
+      expect(writes).toEqual([])
+      return
+    }
+    const outcome = await sending
     if (ending === "dismiss") {
       expect(outcome?.confirmed).toBe(true)
       expect(writes).toEqual(["\x1b[200~fix it\x1b[201~", "\r"])

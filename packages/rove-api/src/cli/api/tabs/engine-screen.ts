@@ -1,9 +1,9 @@
-import { protocolSpec } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { screenErrorLine } from "@sma1lboy/rove-core/engine/screen-state.ts"
+import { protocolSpec } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { screenErrorLine } from "@sma1lboy/rove-core/engine/screen/screen-state.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PtyPeekResult, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type PtyScope, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty-alias"
+import type { PtyPeekResult, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type PtyScope, unclaimedSessions } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { ApiError } from "../verbs/types.ts"
 import { findEngineKey, listSessionsOrNull, openPtyHost } from "./pty-delivery.ts"
 import { type TerminalPeekPage, boundedTail } from "./read-output-page.ts"
@@ -48,6 +48,7 @@ export async function peekTaskTerminal(
       pid: res.pid,
       offset: res.offset,
       text: Buffer.from(res.data, "base64").toString("utf8"),
+      cols: res.cols,
       sinceValid: res.sinceValid,
       live: res.alive,
       exit: res.exit ?? null,
@@ -70,7 +71,7 @@ export async function engineScreenError(
     const alias = task.ptyAlias
     const page = await peekTaskTerminal(alias?.taskId ?? task.id, taskEngineArgv(task)[0], alias?.tabId)
     if (!page || page === "host-unreachable") return undefined
-    return screenErrorLine(pattern, boundedTail(page.text).tail, opts)
+    return screenErrorLine(pattern, boundedTail(page.text, undefined, page.cols).tail, opts)
   } catch {
     return undefined
   }

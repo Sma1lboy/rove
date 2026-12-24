@@ -1,10 +1,10 @@
-import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { controlsOwnSession } from "@sma1lboy/rove-core/engine/session-identity.ts"
+import { engineResumeArgv, withPinnedSessionId } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { controlsOwnSession } from "@sma1lboy/rove-core/engine/session/session-identity.ts"
 import { describe, expect, it, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", async (orig) => ({
-  ...(await orig<typeof import("@sma1lboy/rove-core/state/repos.ts")>()),
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", async (orig) => ({
+  ...(await orig<typeof import("@sma1lboy/rove-core/state/repos/repos.ts")>()),
   getPersistedString: (key: string) => (key === "engineProtocol.claudecpa" ? "claude" : ""),
   getCustomEngineIds: () => ["claudecpa"],
 }))

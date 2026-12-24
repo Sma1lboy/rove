@@ -158,10 +158,3 @@ struct RemoveWorktreeResult: Codable {
     var worktreePath: String?
     var branch: String?
 }
-
-/// The six lifecycle labels `set-status` accepts, in TUI order.
-enum TaskStatusLabel: String, CaseIterable, Identifiable {
-    case backlog, inProgress = "in_progress", inReview = "in_review", done, canceled, error
-    var id: String { rawValue }
-    var label: String { rawValue.replacingOccurrences(of: "_", with: " ") }
-}

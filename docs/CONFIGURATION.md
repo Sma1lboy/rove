@@ -14,10 +14,11 @@ rove config --path   # print the path to state.json
 | Path | Purpose | Edited by |
 |---|---|---|
 | `~/.config/rove/state.json` | Flat JSON preferences | Rove or you |
-| `~/.rove/secrets.json` | Stored API keys (never printed) | Settings → Auto routing |
+| `~/.rove/secrets.json` | Stored API keys (never printed) | Connectors → Bot endpoint |
 | `~/.rove/themes/` | User themes and [theme packages](./THEME-PACKAGES.md) | `rove theme add` or you |
-| `~/.rove/profiles/<vendor>/<name>/` | Isolated per-profile engine config directories ([Engine profiles](./ENGINES.md#engine-profiles)) | Rove |
+| `~/.rove/profiles/<vendor>/<name>/` | Isolated per-profile engine config directories ([Engine profiles](./ENGINES-PROFILES.md)) | Rove |
 | `~/.rove/attachments/` | Prompt and transcript attachments | Rove |
+| `~/.rove/sending/` | Temporary copies of large recordings being saved from another machine; removed by themselves | Rove |
 | `~/.rove/settings/keybindings.yaml` | Keybinding overrides | You or Settings → Keys |
 | `<repo>/.rove/init.sh` | Per-workspace worktree setup script | Committed in repo |
 | `<repo>/.rove/init-prompt.md` | Per-workspace initial prompt | Committed in repo |
@@ -42,6 +43,8 @@ In the web and desktop apps, **Make one with an agent** (Appearance) and **Chang
 ### Runtime path overrides
 
 **Set all four variables together with `ROVE_HOME_DIR`.** Changing only `ROVE_HOME_DIR` leaves a second Rove talking to your main daemon or PTY host.
+
+A daemon with its own `ROVE_HOME_DIR` does not update the Rove skill in your engines' folders; run `rove skill install` there if you want it.
 
 | Variable | Moves |
 |---|---|

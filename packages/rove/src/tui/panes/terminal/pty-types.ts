@@ -1,8 +1,9 @@
 import { parse } from "@ansi-tools/parser"
-import type { FirstPrompt } from "@sma1lboy/rove-core/engine/first-prompt.ts"
+import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 import type { TerminalStyleRewrite } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
-import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
-import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/terminal-colors"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
+import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/tasks/terminal-colors.ts"
 import type { MouseTransition, TerminalInputModes } from "./keys-pure"
 import type { SessionRecovery } from "./session-recovery"
 import type { Chunk } from "./sgr"
@@ -27,6 +28,7 @@ export type TaskPtyOpts = {
   initialInput?: string
   firstMessage?: FirstPrompt
   engineBin?: string
+  engineVendor?: VendorId
   restore?: ParkedScreen
 }
 
@@ -73,6 +75,7 @@ export interface TaskPtyLike {
   onData(cb: DataListener): () => void
   onExit(cb: () => void): () => void
   onTitleChange(cb: (title: string) => void): () => void
+  onClipboardWrite?(cb: (text: string) => void): () => void
   readonly shellPid?: number | null
   wheel(direction: "up" | "down", col: number, row: number, shift?: boolean): boolean
   click(
@@ -95,6 +98,7 @@ export interface TaskPtyLike {
   lastOutputAtMs?(): number | null
   capturePark?(): ParkedScreen | null
   deadOnAttach?: boolean
+  readonly lostMachine?: string
 }
 
 export const DEFAULT_COLS = 80

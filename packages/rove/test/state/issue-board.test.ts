@@ -5,8 +5,8 @@ import {
   compareIssues,
   issueColumnKey,
   moveBoardSelection,
-} from "@sma1lboy/rove-core/state/issue-board.ts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+} from "@sma1lboy/rove-core/state/issues/issue-board.ts"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { describe, expect, test } from "vitest"
 
 function issue(over: Partial<Issue> & { id: number }): Issue {

@@ -1,5 +1,5 @@
-import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
+import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import type { AccessVerifier } from "../auth/cf-access.ts"
 import type { CredentialSockets } from "../auth/credential-sockets.ts"
 import type { PairingGate, Where } from "../auth/pairing-gate.ts"
@@ -15,6 +15,7 @@ import type { RowStatusFeed } from "../feeds/row-status.ts"
 import type { TabFeed } from "../feeds/tab-feed.ts"
 import type { PtyHostClient, TerminalForwarder } from "../feeds/terminal.ts"
 import type { TranscriptFeed } from "../feeds/transcript-feed.ts"
+import type { SpaceFeed, SpaceSeat } from "../ops/spaces/space-feed.ts"
 import type { BridgeApi, OpTable } from "../ops/types.ts"
 import type { RoveOps } from "../rove-ops.ts"
 import type { WidgetHub } from "../widgets/hub.ts"
@@ -50,6 +51,7 @@ export interface BridgeDeps {
     subscribe(listener: (panes: readonly ModPaneView[]) => void): () => void
   }
   readonly dispatches?: Pick<DispatchFeed, "current" | "subscribe">
+  readonly spaces?: Pick<SpaceFeed, "join">
   readonly tabs?: Pick<TabFeed, "subscribe">
   readonly transcripts?: Pick<TranscriptFeed, "subscribe" | "poke">
   readonly rowStatus?: Pick<RowStatusFeed, "setViewing" | "noteInput"> & Partial<Pick<RowStatusFeed, "current">>
@@ -62,6 +64,7 @@ export interface BridgeDeps {
   readonly invoke?: (verb: string, params: ApiParams, machine?: string) => Promise<ApiEnvelope>
   readonly areaOps?: OpTable
   readonly web?: WebRoot
+  readonly frameAncestors?: readonly string[]
   readonly login?: WebLogin
   readonly signIn?: SignIn
   readonly publicHost?: string | null
@@ -77,11 +80,15 @@ export interface Conn {
   readonly peer: Peer
   readonly viewer: string
   readonly who: string
+  readonly device: string
   readonly credential: Credential
   readonly openedAt: number
+  readonly closed: AbortController
   lastOp: string
+  space: SpaceSeat | null
   enginesProbed: boolean
   nativeBrowser: boolean
+  takesPieces: boolean
   terminal: TerminalForwarder | null
   machineTerminals: Map<string, Promise<TerminalForwarder>>
   streamOwner: Map<string, TerminalForwarder>

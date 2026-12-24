@@ -17,14 +17,32 @@ const BASE_HEADERS: Readonly<Record<string, string>> = {
   "Referrer-Policy": "no-referrer",
 }
 
-const csp = (relay?: string): string => {
+const csp = (relay?: string, ancestors: readonly string[] = []): string => {
   const connect = relay ? `'self' ${relay} ${relay.replace(/^http/, "ws")}` : "'self'"
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'`
+  const embedders = ancestors.length ? `'self' ${ancestors.join(" ")}` : "'none'"
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:* 'self' blob:; frame-ancestors ${embedders}; base-uri 'none'; form-action 'none'`
 }
 
-export const WIDGET_FRAME_PATH = "/widget-frame.html"
-export const WIDGET_FRAME_CSP =
-  "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'"
+const FRAME_CSP: Readonly<Record<string, string>> = {
+  "/widget-frame.html":
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+  "/artifact-frame.html":
+    "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval' blob:; worker-src blob:; style-src 'unsafe-inline' data:; img-src data: blob:; font-src data:; media-src data: blob:; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
+}
+
+export function relayHeadersFile(): string {
+  const rule = (path: string, headers: Readonly<Record<string, string>>): string =>
+    `${path}\n${Object.entries(headers)
+      .map(([name, value]) => `  ${name}: ${value}\n`)
+      .join("")}`
+  const policy = (paths: readonly string[], value: string): string[] =>
+    paths.map((path) => rule(path, { "Content-Security-Policy": value }))
+  return [
+    rule("/*", BASE_HEADERS),
+    ...policy(["/", "/index", "/index.html"], "frame-ancestors 'none'"),
+    ...Object.entries(FRAME_CSP).flatMap(([path, value]) => policy([path, path.replace(/\.html$/, "")], value)),
+  ].join("\n")
+}
 
 const COMPRESSIBLE = new Set([".html", ".js", ".mjs", ".css", ".json", ".svg", ".map", ".txt", ".wasm", ".webmanifest"])
 
@@ -173,6 +191,7 @@ export async function prewarmWebFiles(web: WebRoot): Promise<void> {
 export function clearWebStaticCache(): void {
   assets.clear()
   inflight.clear()
+  packedOnce.clear()
   cachedBytes = 0
 }
 
@@ -233,7 +252,42 @@ function buildResponse(
   return new Response(req.method === "HEAD" ? null : (body as BodyInit), { headers })
 }
 
-export async function serveWebFile(web: WebRoot, req: Request, relay?: string): Promise<Response | null> {
+const PACKED = /^\/packed(\/(?:relay-client\/)?assets\/\w[\w.-]*?)(\.gz)?$/
+
+const packedOnce = new Map<string, { readonly of: string; readonly gz: Promise<Uint8Array | null> }>()
+
+async function packedFile(path: string): Promise<Uint8Array | null> {
+  const st = await stat(path)
+  const of = `${st.mtimeMs}:${st.size}`
+  const known = packedOnce.get(path)
+  if (known?.of === of) return known.gz
+  const gz = loadAsset(path, st).then((asset) => asset.gz)
+  packedOnce.set(path, { of, gz })
+  gz.catch(() => packedOnce.delete(path))
+  return gz
+}
+
+async function servePacked(root: string, req: Request, path: string, gz: boolean): Promise<Response> {
+  const file = resolve(root, `.${path}`)
+  const body = await (gz ? packedFile(file) : loadAsset(file).then((asset) => asset.raw)).catch(() => null)
+  if (!body) return missing()
+  const headers = { ...BASE_HEADERS, ...NO_STORE, "Content-Type": "application/octet-stream" }
+  const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.get("range") ?? "")
+  if (!range) return new Response(body as BodyInit, { headers })
+  const [from, to] = [Number(range[1]), Math.min(Number(range[2]), body.byteLength - 1)]
+  if (from > to) return new Response(null, { status: 416, headers })
+  return new Response(body.subarray(from, to + 1) as BodyInit, {
+    status: 206,
+    headers: { ...headers, "Content-Range": `bytes ${from}-${to}/${body.byteLength}` },
+  })
+}
+
+export async function serveWebFile(
+  web: WebRoot,
+  req: Request,
+  relay?: string,
+  ancestors?: readonly string[],
+): Promise<Response | null> {
   if (req.method !== "GET" && req.method !== "HEAD") return null
   const startMs = performance.now()
   const root = resolve(web.root)
@@ -243,6 +297,8 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
   } catch {
     return new Response("bad path\n", { status: 400 })
   }
+  const packed = PACKED.exec(pathname)
+  if (packed?.[1]) return servePacked(root, req, packed[1], packed[2] !== undefined)
   const target = resolve(root, `.${pathname}`)
   if (target !== root && !target.startsWith(root + sep)) return missing()
 
@@ -254,7 +310,7 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
       return buildResponse(
         req,
         touchAsset(target, cached),
-        { ...BASE_HEADERS, "Content-Security-Policy": csp(relay) },
+        { ...BASE_HEADERS, "Content-Security-Policy": csp(relay, ancestors) },
         "public, max-age=31536000, immutable",
         true,
         startMs,
@@ -279,7 +335,7 @@ export async function serveWebFile(web: WebRoot, req: Request, relay?: string): 
       ? BASE_HEADERS
       : {
           ...BASE_HEADERS,
-          "Content-Security-Policy": isFile && pathname === WIDGET_FRAME_PATH ? WIDGET_FRAME_CSP : csp(relay),
+          "Content-Security-Policy": (isFile && FRAME_CSP[pathname]) || csp(relay, ancestors),
         }
 
   const cached = assets.get(path)

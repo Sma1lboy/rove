@@ -1,8 +1,8 @@
 import { groupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { t } from "../../i18n/index.ts"
 import { TranscriptView } from "../../transcript/transcript-view.tsx"
-import { Button } from "../../ui/button.tsx"
-import { Dots } from "../../ui/dots.tsx"
 import { stopMember } from "../bot-group-activity.tsx"
 import type { SideProps } from "../bot-group-side.tsx"
 

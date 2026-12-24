@@ -1,13 +1,13 @@
 import { type Automation, routineQueue } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage } from "../mods/pages-kit.ts"
 import { ChangeEngineDialog } from "../new-session/engine-dialog.tsx"
 import { dialog, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { Swap } from "../ui/motion.tsx"
 
 type Choice = { vendor: string; model?: string }
 type Update = { engine: string; model: string; effort: string; engineFallback?: string }

@@ -1,11 +1,9 @@
-import { AUTO_ROUTING_TIERS, readAutoRoutingTable } from "@sma1lboy/rove-core/engine/auto-routing.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
-import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { asAttachmentPaths, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/attachments.ts"
-import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { asAttachmentPaths, captureClipboardAttachment } from "@sma1lboy/rove-core/lib/node/attachments.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { type VendorId, nextVendorWithin, prevVendorWithin } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useEffect, useState } from "react"
 import {
   type DialogTab,
   type ExistingIntent,
@@ -20,6 +18,7 @@ import {
   stripNewlines,
 } from "../../../tui/component/new-task-dialog/state"
 import { useBindings } from "../../lib/keymap"
+import { useFormDraft } from "../../lib/use-form-draft"
 import { usePromptPaste } from "../../lib/use-prompt-paste"
 import { useTerminalSize } from "../../lib/use-terminal-size"
 import { engineAcceptsModel, useModelField } from "../model-field"
@@ -48,9 +47,6 @@ export type NewTaskDialogProps = {
 
 const EMPTY_MAIN_REPOS: ReadonlySet<string> = new Set()
 
-export const TIER_CHOICES = [...AUTO_ROUTING_TIERS, "manual"] as const
-export type TierChoice = (typeof TIER_CHOICES)[number]
-
 export function useNewTaskViewModel(props: NewTaskDialogProps) {
   const active = props.focused !== false
 
@@ -64,9 +60,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   const effortLevels = engineEntry(vendor).effortLevels ?? []
   const [effortPick, setEffortPick] = useState(() => recall(vendor).modelEffort ?? "")
   const effort = effortLevels.includes(effortPick) ? effortPick : ""
-  const tierTable = useMemo(() => readAutoRoutingTable(), [])
-  const [tierPick, setTierPick] = useState<TierChoice>("manual")
-  const tierApplied = useRef<{ vendor: VendorId; effort: string; model: string } | null>(null)
   const [modelSeed, setModelSeed] = useState<{ vendor: VendorId; model: string; key: number } | null>(() => {
     const model = recall(vendor).model
     return model ? { vendor, model, key: 0 } : null
@@ -84,7 +77,9 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   const [intent, setIntent] = useState<ExistingIntent>("task")
 
   const [submitError, setSubmitError] = useState<string | null>(null)
-  const [prompt, setPrompt] = useState("")
+  const form = useFormDraft("new-task", { prompt: "" })
+  const { prompt } = form.now
+  const setPrompt = (text: string) => form.patch({ prompt: text })
   const [attachments, setAttachments] = useState<readonly string[]>([])
   const addAttachments = (paths: readonly string[]) =>
     setAttachments((prev) => [...prev, ...paths.filter((p) => !prev.includes(p))])
@@ -110,15 +105,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     initialVendor: modelSeed?.vendor,
     seedKey: modelSeed?.key,
   })
-  const applied = tierApplied.current
-  const tier: TierChoice =
-    tierPick !== "manual" &&
-    applied &&
-    applied.vendor === vendor &&
-    applied.effort === effort &&
-    applied.model === modelField.value.trim()
-      ? tierPick
-      : "manual"
   const repoField = useRepoField({
     defaultRepo: props.defaultRepo,
     savedRepos: props.savedRepos,
@@ -148,7 +134,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     vendor,
     modelEffort: effort || undefined,
     model: modelVisible ? modelField.value.trim() || undefined : undefined,
-    tier: tier !== "manual" ? tier : undefined,
     onSubmit: props.onSubmit,
     setField,
     setSubmitError,
@@ -170,6 +155,7 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
   const commitExisting = (): void =>
     submitExistingNewTask({
       prompt,
+      sent: form.sent(),
       vendor,
       attachments,
       modelVisible,
@@ -180,31 +166,11 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
       canOpenProject,
       baseRef: branch.baseRef,
       effort,
-      tier,
       extraPicked: extras.extraPicked,
       onSubmit: props.onSubmit,
       setSubmitError,
       setField,
     })
-
-  function pickTier(choice: TierChoice): void {
-    if (choice === "manual") {
-      setTierPick("manual")
-      return
-    }
-    const target = tierTable?.[choice]
-    if (!target) return
-    if (!vendors.includes(target.engine)) {
-      setSubmitError(t("newTask.error.tierUnavailable", { tier: t(`tasks.tier.${choice}`), engine: target.engine }))
-      return
-    }
-    const nextEffort = target.effort ?? ""
-    const nextModel = target.model ?? ""
-    applyPick(target.engine, { model: nextModel, modelEffort: nextEffort })
-    tierApplied.current = { vendor: target.engine, effort: nextEffort, model: nextModel }
-    setTierPick(choice)
-    setSubmitError(null)
-  }
 
   function commit(): void {
     if (tab === "clone") void clone.commitClone()
@@ -221,7 +187,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
       !(intent === "project" && canOpenProject),
     effortVisible: effortChoices.length > 0,
     modelVisible,
-    tierVisible: false,
   })
 
   const advanceField = (from: Field, toNoFolder = noFolder): Field =>
@@ -255,9 +220,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
       setTab(next)
       setSubmitError(null)
       setField("tabs")
-    } else if (field === "tier") {
-      const i = TIER_CHOICES.indexOf(tier)
-      pickTier(TIER_CHOICES[(i + dir + TIER_CHOICES.length) % TIER_CHOICES.length] ?? "manual")
     } else if (field === "engine") cycleEngine(dir)
     else if (field === "effort") {
       if (effortChoices.length === 0) return
@@ -320,9 +282,6 @@ export function useNewTaskViewModel(props: NewTaskDialogProps) {
     removeAttachment: (path: string) => setAttachments((prev) => prev.filter((p) => p !== path)),
     modelVisible,
     modelField,
-    tierVisible: tierTable !== null,
-    tier,
-    pickTier,
     field: active ? field : undefined,
     setField,
     advanceFrom: (from: Field) => setField(advanceField(from)),

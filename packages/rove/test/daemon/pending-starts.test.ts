@@ -1,11 +1,14 @@
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts"
-import { SCHEDULE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers-task-schedule"
-import { PendingStartsStore } from "@sma1lboy/rove-daemon/daemon/pending-starts-store"
-import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type ScheduledStartDeps, startScheduledStartRunner } from "@sma1lboy/rove-daemon/daemon/scheduled-start"
+import type { DaemonTask } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { SCHEDULE_HANDLERS } from "@sma1lboy/rove-daemon/daemon/handlers/task/handlers-task-schedule.ts"
+import {
+  type ScheduledStartDeps,
+  startScheduledStartRunner,
+} from "@sma1lboy/rove-daemon/daemon/quota/scheduled-start.ts"
+import { PendingStartsStore } from "@sma1lboy/rove-daemon/daemon/stores/pending-starts-store.ts"
 import { describe, expect, it, vi } from "vitest"
 
 const NOW = Date.parse("2026-11-11T09:00:00.000Z")
@@ -91,6 +94,20 @@ describe("pending starts", () => {
     await tickAt(deps, NOW)
     expect(calls).toHaveLength(1)
     expect(store.list()).toMatchObject([{ error: "NOT_A_REPO: gone" }])
+  })
+
+  it("with only files attached list under the usual new-session name, which the session itself is not given", async () => {
+    const store = new PendingStartsStore(home())
+    await store.init()
+    await store.add({ ...later, title: "", create: { via: "dir", dir: "/w/app", project: true } })
+
+    const list = SCHEDULE_HANDLERS.find((handler) => handler.name === "pendingStart.list")
+    const ctx = { pendingStarts: store, runtime: { placeholderTaskTitle: "(new task)" } }
+    expect(await list?.handle({}, ctx as never)).toMatchObject({ starts: [{ title: "(new task)" }] })
+
+    const { deps, calls } = harness(store, () => ({ ok: true, result: {} }))
+    await tickAt(deps, NOW)
+    expect(calls[0]).toBe("openDir:/w/app:undefined")
   })
 
   it("open a project's own checkout as a session with the prompt", async () => {

@@ -13,8 +13,17 @@ import type {
   VendorId,
   WorktreeChanges,
 } from "../contracts/contracts.ts"
-import type { SpotlightController } from "../contracts/spotlight-contracts.ts"
 import type { PtyScope, TeardownScope } from "../pty/pty-alias.ts"
+
+export type ProjectUse = "asks" | "adopts" | "removes"
+
+export type ProjectRow = Pick<DaemonTask, "kind" | "repo" | "gitRepo" | "worktreePath" | "extraRepos">
+
+export interface EngineTabRef {
+  readonly id: string
+  readonly vendor?: string
+  readonly sessionId?: string | null
+}
 
 export interface EngineTurnDetectorAdapter {
   latestActivity(worktreePath: string): Promise<{
@@ -31,17 +40,20 @@ export interface EngineTurnDetectorAdapter {
 
 export type { PollCadenceConfig, PollScheduleState } from "./poll-scheduling.ts"
 
+export interface SpacePressText {
+  readonly question: string
+  readonly run: string
+  readonly decline: string
+  readonly prompt: string
+  readonly promptHidden: string
+}
+
 export interface DaemonRuntimeAdapter {
   readonly currentVersion: string
   readonly tabsPersistence?: import("../stores/tabs-store.ts").TabsPersistence
   startMachineHub?(bus: Pick<import("./event-bus.ts").DaemonEventBus, "publish" | "onPublish">): () => void
   startAttachmentSweep?(log: (line: string) => void): () => void
   startWorktreePoolSweep?(log: (line: string) => void): () => void
-  createSpotlightController?(opts?: {
-    readonly log?: (line: string) => void
-    readonly logError?: (err: unknown) => void
-    readonly onStateChange?: () => void
-  }): SpotlightController
   invokeApi?(
     verb: string,
     params: ApiParams,
@@ -51,8 +63,13 @@ export interface DaemonRuntimeAdapter {
       readonly forwarded?: boolean
       readonly from?: string
       readonly cursorImages?: boolean
+      readonly once?: string
+      readonly signal?: AbortSignal
+      readonly progress?: (batch: unknown) => Promise<void>
     },
   ): Promise<ApiEnvelope>
+  refuseFileOutside?(worktree: string, path: string): Promise<void>
+  refuseUnknownProject?(tasks: readonly ProjectRow[], path: string, use: ProjectUse): Promise<void>
   botInfo?(
     id: string,
   ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null
@@ -81,24 +98,49 @@ export interface DaemonRuntimeAdapter {
   ): Promise<{ readonly error?: string; readonly output?: string }>
   engineSwitchTitle?(name: string, engine: string, reason: "startup" | "quota" | "recovered"): string
   routinePausedTitle?(name: string, count: number): string
+  spacePressText(press: { readonly name: string | null; readonly space: string; readonly job: string }): SpacePressText
   preferredDirectoryVendor?(): VendorId
   readonly defaultTaskVendor: VendorId
   readonly placeholderTaskTitle: string
   isTaskStatus(value: unknown): value is DaemonTask["status"]
   isEngineActivityKind(value: string): value is EngineActivityKind
   affectsActivityState(value: string): boolean
+  hookReport?(record: import("../activity/hook-spool.ts").HookRecord): Record<string, unknown> | undefined
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: VendorId; pid: number } | null>>
-  titleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null
+  titleTurnHint(vendor: VendorId, title: string, statusLost?: boolean): "working" | "rest" | null
   programStatusTurnOver?(app: string | undefined, msg: string | undefined): boolean
   requiresTaskSession?(vendor: VendorId): boolean
   matchLaunchedSession?(task: DaemonTask, vendor: VendorId): Promise<string | null> | undefined
   canResumeEngine?(vendor: VendorId | undefined): boolean
+  commandsRunning?(task: DaemonTask, tabs: readonly EngineTabRef[]): Promise<boolean | "unknown">
+  readTurnFailure?(
+    vendor: VendorId | undefined,
+    session: { readonly id?: string; readonly transcriptPath?: string },
+  ): Promise<import("../contracts/contracts.ts").EngineActivityDetail | null> | undefined
+  signInCommand?(vendor: VendorId | undefined, note: string): string | null
+  screenAsks?(vendor: VendorId, key: string, homeDir?: string, announced?: boolean): Promise<boolean | null>
   sessionProtocol(vendor: VendorId | undefined): VendorId
   resolveProtocolUpgrade?(
     task: Pick<DaemonTask, "vendor" | "command">,
     evidence: { readonly walkVendor: VendorId | null; readonly title: string },
   ): { command: string; vendor: VendorId } | null
   readEngineTurns(vendor: VendorId, transcriptPath: string): Promise<readonly AgentTurn[]>
+  toolCallsNaming?(
+    vendor: VendorId,
+    sessionId: string,
+    query: {
+      readonly words: readonly string[]
+      readonly cwd: string
+      readonly activeSince: number
+      readonly since: number
+      readonly until: number
+    },
+  ): Promise<readonly { readonly at: number; readonly callId: string; readonly input: unknown }[]>
+  toolCallEnd?(
+    vendor: VendorId,
+    sessionId: string,
+    query: { readonly callId: string; readonly cwd: string },
+  ): Promise<{ readonly at: number; readonly failed: boolean; readonly declined: boolean } | null>
   turnsUsd?(turns: readonly Pick<AgentTurn, "model" | "usage">[]): number | null
   checkLatestVersion(): Promise<UpdateInfo | null>
   latestTranscriptMtime(vendor: VendorId, worktreePath: string): Promise<number>
@@ -130,7 +172,7 @@ export interface DaemonRuntimeAdapter {
       readonly resumedPrompt?: string
       readonly envPolicy?: AutomationEnvPolicy
     },
-  ): Promise<{ started: boolean; error?: string; resumed?: boolean }>
+  ): Promise<{ started: boolean; error?: string; resumed?: boolean; atMenu?: true }>
   tearDownTaskSession(taskId: string, scope?: TeardownScope): Promise<void>
   stopTaskEngineTab(taskId: string, tabId: string, scope?: PtyScope): Promise<void>
   quotaEnabled?(vendor: VendorId): boolean
@@ -161,6 +203,7 @@ export interface DaemonRuntimeAdapter {
     | { readonly outcome: "wrong-engine" }
     | { readonly outcome: "delivered"; readonly tabId: string }
     | { readonly outcome: "no-session" }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   deliverPromptToLiveEngineTabDetailed(
@@ -171,13 +214,16 @@ export interface DaemonRuntimeAdapter {
       readonly command?: string
       readonly worktreePath: string
       readonly scope?: PtyScope
+      readonly once?: string
     },
     prompt: string,
   ): Promise<
     | { readonly outcome: "delivered"; readonly tabId: string }
-    | { readonly outcome: "no-session" }
+    | { readonly outcome: "no-session" | "busy" }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
+  wantsDocNote?(target: { readonly taskId: string; readonly tabId: string; readonly engine?: string }): boolean
   buildCIPrompt(
     worktree: string,
     state: {

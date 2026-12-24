@@ -1,13 +1,15 @@
 import { groupTabSession } from "@sma1lboy/rove-core/bots/group-session.ts"
-import { sessionProtocol } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { protocolEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/registry.ts"
+import { sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { protocolEntry, supportsStructuredHistory } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
-import { taskSessionId } from "@sma1lboy/rove-core/engine/task-transcript.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/engine-tabs"
-import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/file-watch-trigger"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
+import { taskOrigin } from "../ops/args.ts"
 import { readBridgeOutput } from "../ops/session/insight.ts"
 import type { BridgeApi } from "../ops/types.ts"
 import { BridgeError, type TranscriptUpdatePush } from "../transport/protocol.ts"
@@ -348,8 +350,9 @@ export function createBridgeTranscriptFeed(deps: {
       const reader = protocolEntry(vendor).history
       const pinnedId = tab?.kind === "engine" ? tab.sessionId : undefined
       if (pinnedId) return reader.transcriptPath(pinnedId, worktree)
-      const id = await taskSessionId(reader, worktree, task, tabId ?? tab?.id)
-      return id ? reader.transcriptPath(id, worktree) : null
+      const id = await taskSessionId(reader, worktree, taskOrigin(deps.api, task), tabId ?? tab?.id)
+      const left = tab?.kind === "engine" ? leftSessions(tab) : []
+      return id && !left.includes(id) ? reader.transcriptPath(id, worktree) : null
     },
   })
 }

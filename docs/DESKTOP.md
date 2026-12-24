@@ -34,6 +34,10 @@ Rove and the desktop shell update separately:
 - **Rove CLI and daemon:** use the **Update** page in the app to install the new package and restart the daemon and bridge.
 - **Desktop app:** checks the `desktop` GitHub release on launch and every six hours, or on demand via **Check for Updates…** (**Rove** menu on macOS, **Help** elsewhere). Download and install over the old app; running sessions stay alive in the daemon.
 
+## If the window crashes
+
+When the page in the window crashes, Rove Desktop reloads it by itself. Your sessions keep running, and unsaved text in an open file usually comes back, except the last two seconds or so of typing. In a very large file it may not. If it crashes again within a minute, a message with a **Reload** button shows instead. Each crash is in the [desktop log](DESKTOP-DIAGNOSTICS.md).
+
 ## Native Ghostty terminal (macOS)
 
 On macOS, Rove Desktop includes an opt-in native `libghostty` terminal renderer (off by default). Turn it on under **Settings → General → Terminal → Native Ghostty terminal** (or set `ROVE_DESKTOP_GHOSTTY=1` when launching from source):

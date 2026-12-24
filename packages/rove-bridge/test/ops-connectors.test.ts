@@ -15,9 +15,10 @@ afterEach(() => {
   rmSync(home, { recursive: true, force: true })
 })
 
-const chat = () => connectorOps["connectors.chat"]?.run({}, { api: fakeApi().api })
+const chat = (health: unknown = {}) =>
+  connectorOps["connectors.chat"]?.run({}, { api: fakeApi({ "daemon.status": { connectors: health } }).api })
 
-test("connectors.chat says WeChat and Lark are connected once each is bound", async () => {
+test("connectors.chat says each bound chat app is set up, and whether its messages arrive", async () => {
   home = mkdtempSync(join(tmpdir(), "rove-connectors-"))
   process.env.ROVE_HOME_DIR = home
   expect(await chat()).toEqual({
@@ -37,19 +38,38 @@ test("connectors.chat says WeChat and Lark are connected once each is bound", as
     join(home, ".rove", "lark", "config.json"),
     JSON.stringify({ botOpenId: "ou_bot", allow: [], savedAt: "2026-11-26T12:00:00.000Z" }),
   )
-  expect(await chat()).toEqual({
+  expect(await chat({ lark: { state: "down", fault: "keychain" } })).toEqual({
     connectors: [
-      { id: "weixin", connectable: false, connected: true, since: "2026-10-04T12:00:00.000Z", bot: null, allow: [] },
+      {
+        id: "weixin",
+        connectable: false,
+        connected: true,
+        health: { state: "starting" },
+        since: "2026-10-04T12:00:00.000Z",
+        bot: null,
+        allow: [],
+      },
       {
         id: "lark",
         connectable: true,
         connected: true,
+        health: { state: "down", fault: "keychain" },
         since: "2026-11-26T12:00:00.000Z",
         bot: null,
         allow: [],
         tone: "简短直接，像同事聊天，结论先说，不客套",
       },
     ],
+  })
+})
+
+test("a daemon that answers without connector health is not reported as receiving", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-connectors-"))
+  process.env.ROVE_HOME_DIR = home
+  mkdirSync(join(home, ".rove", "lark"), { recursive: true })
+  writeFileSync(join(home, ".rove", "lark", "config.json"), JSON.stringify({ botOpenId: "ou_bot" }))
+  expect(await connectorOps["connectors.chat"]?.run({}, { api: fakeApi().api })).toMatchObject({
+    connectors: [{ id: "weixin" }, { id: "lark", health: { state: "down", fault: "daemon" } }],
   })
 })
 

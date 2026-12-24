@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import { type Task, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { WorkspaceRoot } from "../../src/tui-react/workspace/host"
 import { setUiEventReporter } from "../../src/tui-react/workspace/tabs/terminal-tabs-shared"
@@ -102,4 +102,24 @@ test("a worktree vanishing under an unselected task raises the host's toast", as
   })
   const text = await waitForFrameText(frame, 'Worktree for "beta" is gone')
   expect(text).toContain("Closed 0 tab")
+})
+
+test("a worktree Rove removed itself raises no error, and one removed outside it still does", async () => {
+  const { orchestrator, tasks } = fakeOrchestrator([HELD, task("landed"), task("beta")])
+  const { frame } = await renderComponent(<WorkspaceRoot orchestrator={orchestrator} />, {
+    width: 80,
+    height: 24,
+    providers: { kv: "answered", focus: true, dialog: true, notifications: true },
+  })
+  await frame()
+
+  const landed = task("landed", { worktreePath: "", worktreeRemoved: true })
+  await act(async () => {
+    tasks.set([HELD, landed, task("beta")])
+  })
+  await act(async () => {
+    tasks.set([HELD, landed, task("beta", { worktreePath: "" })])
+  })
+  const text = await waitForFrameText(frame, 'Worktree for "beta" is gone')
+  expect(text).not.toContain('Worktree for "landed" is gone')
 })

@@ -86,7 +86,8 @@ export function jumpToAlertPane(model: AppModel, target: PaneAlert): void {
   const selected = model.selection.get()
   const sameTab = selected.taskId === target.taskId && selected.tabId === target.tabId
   const tab = model.tabs.get()[target.taskId]?.find((row) => row.id === target.tabId)
-  if (!sameTab) model.select(target.taskId, target.tabId)
+  if (sameTab) model.onSelect()
+  else model.select(target.taskId, target.tabId)
   if (tab?.split) {
     if (sameTab) focusLeaf(target.taskId, tab, tab.split, target.leafId)
     else setActiveLeaf(target.taskId, tab.id, tab.split, target.leafId)

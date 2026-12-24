@@ -1,7 +1,8 @@
-import { deliverHostedPrompt } from "@sma1lboy/rove-api/cli/api/pty-delivery.ts"
-import { ApiError } from "@sma1lboy/rove-api/cli/api/types.ts"
-import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import { deliverHostedPrompt } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
+import { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
+import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { describe, expect, it } from "vitest"
+import { INPUT_SCREEN } from "../engine/input-screen.ts"
 
 function session(key: string, command: string[], alive = true): PtySessionInfo {
   return { key, alive, pid: alive ? 123 : null, command, title: "" }
@@ -20,7 +21,7 @@ function echoingPeek(): { onWrite: (data: string) => void; peek: () => unknown }
     peek: () => ({
       exists: true,
       alive: true,
-      data: Buffer.from(`\x1b[?2004h${buffer}`).toString("base64"),
+      data: Buffer.from(`${INPUT_SCREEN}${buffer}`).toString("base64"),
       offset: 0,
     }),
   }

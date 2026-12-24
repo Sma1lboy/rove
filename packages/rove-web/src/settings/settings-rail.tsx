@@ -1,11 +1,11 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type KeyboardEvent as ReactKeyboardEvent, Suspense, useEffect, useRef } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { SettingsPaneBody, SettingsSearchPane } from "../shell/lazy-views.tsx"
 import { useStore } from "../store.ts"
 import { type PageId, dialog, menu, page, settingsAt } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
 import {
   SETTINGS_BODY,
   SETTINGS_CARD,
@@ -21,7 +21,7 @@ import {
   SETTINGS_SCROLL,
   SETTINGS_TITLE,
   settingsNavItemClass,
-} from "../ui/settings.ts"
+} from "../ui/pages/settings.ts"
 import { tt } from "./settings-copy.ts"
 import { SectionIcon } from "./settings-icons.tsx"
 import { sectionLabel } from "./settings-label.ts"
@@ -50,6 +50,7 @@ function backLabel(openPage: PageId | null): string {
     worktrees: t("settings.general.groupFiles"),
     inbox: t("inbox.phone.title"),
     more: t("rail.tabs.more"),
+    space: t("spaces.name"),
   }
   return t("settings.backTo", { page: name[openPage] })
 }

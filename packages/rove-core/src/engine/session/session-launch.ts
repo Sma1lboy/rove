@@ -2,20 +2,23 @@ import { AsyncLocalStorage } from "node:async_hooks"
 import { existsSync, readFileSync } from "node:fs"
 import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
-import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { isRemoteWorkspace, remoteBinDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automation-env"
-import { toPosixPath } from "@sma1lboy/rove-daemon/daemon/platform-shell"
-import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty-shell-session"
-import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree"
-import { readFieldNotes } from "../../state/field-notes.ts"
-import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../../state/repo-init.ts"
+import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
+import { sharedDocsDir } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
+import { toPosixPath } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
+import { ENGINE_STOP_CODES } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import { SHELL_SESSION_MARK } from "@sma1lboy/rove-daemon/daemon/pty/pty-shell-session.ts"
+import type { TaskRepoView } from "@sma1lboy/rove-daemon/task-tree.ts"
+import { readFieldNotes } from "../../state/issues/field-notes.ts"
+import { type PromptDeliveryIntent, resolveEngineLaunchInit } from "../../state/repos/repo-init.ts"
 import { protocolSpec, sessionProtocol } from "../core/engine-presets.ts"
 import { exposedRepos, multiRepoNote, repoEnv } from "../core/multi-repo-launch.ts"
 import { roveCliShimExport } from "../core/rove-cli-shim.ts"
 import { tmuxShimEnabled, tmuxShimExports } from "../core/tmux-shim-env.ts"
 import { withWorktreeProtocol } from "../core/worktree-protocol.ts"
+import { launchesEngineItself, wrappedLaunchPrefix } from "../core/wrapped-launch-trust.ts"
 import { NESTED_ENGINE_ENV_RESET } from "../hooks/hook-events.ts"
 import { prepareEngineProfileEnv } from "../routing/profiles.ts"
 import { type FirstPrompt, firstPromptImages } from "./first-prompt.ts"
@@ -39,10 +42,11 @@ export const ENGINE_EXIT_BANNER = /Engine exited \(code (\d+)\)/
 
 export function keepAlive(command: string): string {
   const banner = "\\n  ⚠ Engine exited (code %s). Check Settings → Engines and fix the launch command.\\n\\n"
+  const stopped = "\\n  Engine exited (code %s). It was stopped from outside; it did not fail on its own.\\n\\n"
   const note =
     "\\n\\033[2m  Engine ended. This tab is a shell in the same folder now; run the engine again to continue.\\033[0m\\n\\n"
   const suspended = `[ "$__rc" -gt 128 ] && case "$(kill -l "$__rc" 2>/dev/null)" in TSTP|STOP|TTIN|TTOU) true;; *) false;; esac`
-  return `${command}; __rc=$?; if ${suspended}; then :; elif [ "$__rc" -ne 0 ]; then printf '${banner}' "$__rc"; else printf '${note}'; fi; [ -n "$__rove_shell_session" ] || exec "\${SHELL:-/bin/sh}"`
+  return `${command}; __rc=$?; if ${suspended}; then :; elif case "$__rc" in ${ENGINE_STOP_CODES.join("|")}) true;; *) false;; esac; then printf '${stopped}' "$__rc"; elif [ "$__rc" -ne 0 ]; then printf '${banner}' "$__rc"; else printf '${note}'; fi; [ -n "$__rove_shell_session" ] || exec "\${SHELL:-/bin/sh}"`
 }
 
 export interface EngineInitLaunch {
@@ -235,10 +239,12 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     notes,
   )
   const repos = exposedRepos(input.task.repos)
-  if (repos) {
-    const extraDirs = repos.filter((r) => !r.primary).map((r) => r.worktreePath)
-    argv = protocolSpec(input.task.vendor).addDirArgv?.(argv, extraDirs) ?? argv
-  }
+  const docsDir = remote ? null : sharedDocsDir(input.task.repo)
+  const extraDirs = [
+    ...(repos ?? []).filter((r) => !r.primary).map((r) => r.worktreePath),
+    ...(docsDir ? [docsDir] : []),
+  ]
+  if (extraDirs.length) argv = protocol.addDirArgv?.(argv, extraDirs) ?? argv
   if (remote) argv = protocol.remoteWorkspace?.argv(argv, input.worktreePath) ?? argv
   const delivery = input.firstMessageDelivery ?? protocol.firstMessageDelivery ?? "argv"
   const firstText =
@@ -259,9 +265,15 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     .map(([key, value]) => `${key}=${quoteShellArg(value)} `)
     .join("")
   const engine = prefix + quoteShellArgv(argv, { bareSafe: !images })
-  const paths = [input.worktreePath, ...(repos ?? []).filter((r) => !r.primary).map((r) => r.worktreePath)]
-  const trust = !remote && input.task.kind === "task" ? protocol.trustWorktreeArgv?.(paths) : undefined
-  const script = engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engine}` : engine, {
+  const worktrees = [
+    { repo: input.task.repo, path: input.worktreePath },
+    ...(repos ?? []).filter((r) => !r.primary).map((r) => ({ repo: r.repo, path: r.worktreePath })),
+  ]
+  const trusts = !remote && input.task.kind === "task"
+  const itself = trusts && launchesEngineItself(input.argv, protocol)
+  const trust = itself ? protocol.trustWorktreeArgv?.(worktrees.map((w) => w.path)) : undefined
+  const wrapped = trusts && !itself ? wrappedLaunchPrefix(input.argv, protocol, worktrees) : ""
+  const script = engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engine}` : wrapped + engine, {
     initScript: launchInit.initScript,
     markerPath,
     timeoutSeconds: input.initTimeoutSeconds,

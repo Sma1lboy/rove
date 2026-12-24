@@ -82,14 +82,14 @@ writer). Types in [`contracts.ts`](../../packages/rove-daemon/src/daemon/contrac
 |---|---|
 | `dispatched` | Task created (or delivered into the standing session), engine started with the prompt |
 | `revived` | Standing session whose engine was not running (stopped after its last run), started again in the same worktree on the conversation its tab row holds |
-| `skipped_cancelled` | The routine was disabled, edited, deleted, or its runner stopped before delivery |
+| `skipped_cancelled` | The routine was disabled, edited, deleted, or its runner stopped before delivery. When the daemon stopped, the reason starts with `cut off:` and a scheduled occurrence is due again at the next start (the usual grace window applies) |
 | `skipped_precheck` | The precheck said there was nothing to do — **healthy** |
 | `skipped_blocked` | Should-run declined the tick: the target task is busy, awaiting the owner, rate limited, … (`blocked` carries the verdict; see `long-run-controls.md` § 2) — no alarm, the cause is already in the Inbox. A firing that would create a fresh task lands here too when the cached quota snapshot says the window is exhausted. `engine-dead` / `engine-error` have no Inbox row of their own and are recorded `dispatch_failed` instead |
 | `skipped_missed` | The occurrence was older than the grace window, or the sweep passed over it |
 | `skipped_unavailable` | The repo/worktree could not be resolved (or, with no project, the routine directory could not be made) |
-| `dispatch_failed` | Task created but its engine did not start |
+| `dispatch_failed` | Task created but its engine did not start, the engine sits at a menu it does not report (login, trust, update; `error` names the highlighted option, and a menu it does report stays `skipped_blocked`), or the daemon stopped while the run was starting and its prompt may not have arrived |
 | `ran` | A script routine's command exited 0 |
-| `script_failed` | A script routine's command exited non-zero, timed out or could not start |
+| `script_failed` | A script routine's command exited non-zero, timed out, could not start or was cut off by a daemon stop (never repeated: it may have done part of its work) |
 
 The "didn't run" reasons are deliberately distinct. Unattended automation
 is only trustworthy if a glance tells you whether a human is needed;
@@ -188,6 +188,10 @@ a turn to conclude "nothing to do". A shell command answers that for free.
 Failing closed is deliberate. A broken precheck must not silently degrade into
 "run every time", which is exactly the cost it exists to avoid. `automation-run-now`
 skips the precheck entirely — asking for it by hand IS the answer.
+
+A precheck that a stopping daemon cuts off has not answered. It is recorded
+`skipped_cancelled`, never `skipped_precheck`, and the next precheck does not
+see it as the previous result.
 
 ## Daemon lifetime
 

@@ -1,18 +1,23 @@
 import { type MachineEntry, dedupeMachines, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { MACHINE_LIST_DEADLINE_MS, withinDeadline } from "./deadline.ts"
 
 export { MACHINE_LIST_DEADLINE_MS, withinDeadline }
 
 export interface MergeDeps {
   readonly machines: () => readonly MachineEntry[]
-  readonly tasksOf: (entry: MachineEntry, signal: AbortSignal) => Promise<SerializedTask[] | null>
+  readonly tasksOf: (
+    entry: MachineEntry,
+    signal: AbortSignal,
+    fields?: readonly string[],
+  ) => Promise<SerializedTask[] | null>
   readonly deadlineMs: number
 }
 
 export async function mergeTaskList(
   local: { tasks?: SerializedTask[] },
   deps: Partial<MergeDeps> = {},
+  fields?: readonly string[],
 ): Promise<{ tasks: SerializedTask[]; unreachableMachines?: string[] }> {
   const machines = dedupeMachines((deps.machines ?? listMachines)())
   if (machines.length === 0) return local as { tasks: SerializedTask[] }
@@ -23,7 +28,7 @@ export async function mergeTaskList(
     origin: { machineId: "local", hostLabel: "local" },
   }))
   const answers = await Promise.all(
-    machines.map((entry) => withinDeadline((signal) => tasksOf(entry, signal), deadlineMs)),
+    machines.map((entry) => withinDeadline((signal) => tasksOf(entry, signal, fields), deadlineMs)),
   )
   const unreachableMachines: string[] = []
   machines.forEach((entry, i) => {

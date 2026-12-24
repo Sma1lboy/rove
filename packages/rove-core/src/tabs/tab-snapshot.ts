@@ -1,12 +1,13 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type SharedTabs, type TabOp, diffTabs } from "@sma1lboy/rove-daemon/daemon/tabs-ops"
+import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type SharedTabs, type TabOp, diffTabs } from "@sma1lboy/rove-daemon/daemon/stores/tabs-ops.ts"
 import { splitLeafPtyKey } from "./split-core.ts"
 import { type WireSplit, wireSplit } from "./split-wire.ts"
+import { type RewindRow, flippableRewinds, isReopening } from "./terminal-tab-shapes.ts"
 import {
   type TabsState,
   type TerminalTab,
@@ -23,6 +24,8 @@ export type TabExit = PtySessionExit & {
   readonly tail?: readonly string[]
   readonly layer?: "pty" | "engine"
   readonly atApproximate?: true
+  readonly atStart?: true
+  readonly vendor?: string
 }
 
 export interface TaskTabRow {
@@ -40,6 +43,7 @@ export interface TaskTabRow {
   readonly unregistered?: true
   readonly split?: WireSplit
   readonly viewOf?: string
+  readonly rewinds?: readonly RewindRow[]
 }
 
 export function taskEngineArgv(task: { readonly command?: string; readonly vendor?: string }): readonly string[] {
@@ -87,6 +91,27 @@ export async function applyTabOps(
 
 export async function readDaemonTabs(client: TabsRpc, taskId: string): Promise<TabsState | undefined> {
   return asTabsState((await client.request<DaemonTabsReply>("tabs.get", { taskId }))?.state)
+}
+
+export function fieldsBack(before: object, fields: readonly string[]) {
+  const old = before as Readonly<Record<string, unknown>>
+  return {
+    set: Object.fromEntries(fields.flatMap((field) => (old[field] === undefined ? [] : [[field, old[field]]]))),
+    unset: fields.filter((field) => old[field] === undefined),
+  }
+}
+
+const REOPEN_POLL_MS = 200
+
+export async function whenReopened(client: TabsRpc, taskId: string, tabId?: string): Promise<boolean> {
+  const busy = async () =>
+    (await readDaemonTabs(client, taskId).catch(() => undefined))?.tabs.some(
+      (t) => (!tabId || t.id === tabId) && isReopening(t),
+    ) === true
+  if (!(await busy())) return false
+  do await new Promise((resolve) => setTimeout(resolve, REOPEN_POLL_MS))
+  while (await busy())
+  return true
 }
 
 async function editTabs(client: TabsRpc, taskId: string, edit: (state: TabsState) => TabsState): Promise<void> {
@@ -188,21 +213,24 @@ export function joinTaskTabs(
   const engineExit = (key: string): TaskTabRow["exit"] => {
     const record = persistedExits[`${key}#engine`]
     if (!record) return null
-    const { code, signal, at, tail, atApproximate } = record
+    const { code, signal, at, tail, atApproximate, atStart, vendor } = record
     return {
       code,
       signal,
       at,
       layer: "engine",
       ...(atApproximate ? { atApproximate } : {}),
+      ...(atStart ? { atStart } : {}),
+      ...(vendor ? { vendor } : {}),
       ...(tail && tail.length > 0 ? { tail } : {}),
     }
   }
   const rows: TaskTabRow[] = (snapshot?.tabs ?? []).map((t) => {
     const key = tabPtyKeyFor(taskId, t)
-    const isAlive = unknown ? null : alive.has(key)
+    const seen = (is: boolean | null) => (is === false && isReopening(t) ? null : is)
+    const isAlive = seen(unknown ? null : alive.has(key))
     const walked = isAlive === true && liveVendors?.has(key) === true ? (liveVendors.get(key) ?? null) : undefined
-    const engineIsAlive = engineAliveOf(key, isAlive, engineAlive)
+    const engineIsAlive = seen(engineAliveOf(key, isAlive, engineAlive))
     return {
       id: t.id,
       kind: t.kind,
@@ -224,6 +252,9 @@ export function joinTaskTabs(
           }
         : {}),
       ...(t.kind === "engine" && t.ptyTask ? { viewOf: t.ptyTask.id } : {}),
+      ...(t.kind === "engine" && t.rewinds?.length
+        ? { rewinds: flippableRewinds(t.rewinds).map(({ back: _, ...row }) => row) }
+        : {}),
     }
   })
   for (const tabId of unregisteredTabIds(snapshot, taskId, rows0)) {

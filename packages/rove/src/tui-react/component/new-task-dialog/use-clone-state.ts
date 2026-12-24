@@ -1,4 +1,4 @@
-import { expandHome, joinPicked } from "@sma1lboy/rove-core/lib/path-helpers.ts"
+import { expandHome, joinPicked } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   cloneRepo,
@@ -29,7 +29,6 @@ type CloneStateArgs = {
   vendor: VendorId
   modelEffort?: string
   model?: string
-  tier?: string
   onSubmit: (v: NewTaskInput) => void
   setField: (f: Field) => void
   setSubmitError: (e: string | null) => void
@@ -77,7 +76,6 @@ async function runCloneCommit(ctx: {
     vendor: args.vendor,
     ...(args.modelEffort ? { modelEffort: args.modelEffort } : {}),
     ...(args.model ? { model: args.model } : {}),
-    ...(args.tier ? { tier: args.tier } : {}),
     cloned: { parentDir: expandHome(cloneParent.trim()) },
   })
 }

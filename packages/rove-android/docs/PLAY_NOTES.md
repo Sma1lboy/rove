@@ -12,7 +12,7 @@ No Mac is needed to review it. On the first screen tap **try a demo**. The app t
 - Task detail: a terminal replay of a Codex or Claude session, with the key row under it. `diff` in the header lists the changed files; tap a file to read its diff.
 - Bell icon: the inbox of items that need a reply.
 - Grid icon: board, routines, GitHub issues and worktrees.
-- Gear icon: settings, usage meters, engines and plugins.
+- Gear icon: settings, usage meters, engines and mods.
 
 Actions such as new task, land, send and delete answer "success" locally and change nothing. A strip at the top of every screen reads `demo · not connected to a mac`. The demo is not saved: relaunch the app and it is back on the first screen.
 

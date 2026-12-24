@@ -317,7 +317,8 @@ export async function measureRowInk(row: Element, png: string): Promise<AlignFin
   const paper = at(img.width >> 1, 1)
   const inked = (x: number, y: number) =>
     [0, 1, 2].some((c) => Math.abs((px[at(x, y) + c] ?? 0) - (px[paper + c] ?? 0)) > 48)
-  const marks = [lead, ...chips.children].flatMap((el) => {
+  const parts = [...chips.children].flatMap((el) => (el.matches(".chip") ? [...el.children] : [el]))
+  const marks = [lead, ...parts].flatMap((el) => {
     const r = el.getBoundingClientRect()
     const from = Math.max(0, Math.round((r.left - frame.left) * scale))
     const to = Math.min(img.width, Math.round((r.right - frame.left) * scale))

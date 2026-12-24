@@ -4,9 +4,12 @@ import { promises as fs, readFileSync } from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { promisify } from "node:util"
-import { getPersistedString } from "@sma1lboy/rove-core/state/repos.ts"
-import type { CheckpointRecord, TakeCheckpointResult } from "@sma1lboy/rove-daemon/daemon/checkpoint-contracts"
-import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace"
+import { getPersistedString } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import type {
+  CheckpointRecord,
+  TakeCheckpointResult,
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import { WORKSPACE_CAPABILITIES } from "@sma1lboy/rove-daemon/workspace.ts"
 import { worktreePathFor } from "../worktree/paths.ts"
 import type {
   DisposeTarget,
@@ -215,7 +218,8 @@ export class LayerfsBackend implements WorkspaceBackend {
   readonly checkpoints: WorkspaceCheckpointer = {
     take: (dir, opts) => this.take(dir, opts?.tabId),
     list: async (dir) => (await this.load(dir)).checkpoints,
-    rewind: async (dir, n) => {
+    rewind: async (dir, { to: n, who }) => {
+      if (who !== undefined) throw new Error("REWIND_UNSUPPORTED: this workspace can only go back as a whole")
       const s = await this.load(dir)
       const target = s.checkpoints.find((c) => c.n === n)
       if (!target) throw new Error(`CHECKPOINT_NOT_FOUND: checkpoint ${n} does not exist`)

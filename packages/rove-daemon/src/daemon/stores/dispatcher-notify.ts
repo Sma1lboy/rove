@@ -1,6 +1,6 @@
 import type { DaemonTask } from "../contracts/contracts.ts"
-import { awaitingMenu } from "../handlers/handlers-queue.ts"
 import type { DaemonHandlerContext } from "../handlers/handlers.ts"
+import { awaitingMenu } from "../handlers/session/handlers-queue.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { ptyScopeFor } from "../pty/pty-alias.ts"
 import { displayTaskTitle } from "../tasks/serialize-task.ts"
@@ -42,6 +42,10 @@ export async function pasteToDispatcher(
       logDaemonError("dispatcher-notify", err)
       return null
     })
+  if (result?.outcome === "awaiting-permission")
+    return (
+      ctx.promptQueue?.add({ taskId: to.taskId, tabId: to.tabId, text, notice: true, atMenu: true }).queued === true
+    )
   return result?.outcome === "delivered"
 }
 

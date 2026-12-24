@@ -1,4 +1,4 @@
-import type { ProjectIntent } from "@sma1lboy/rove-core/state/project-eligibility.ts"
+import type { ProjectIntent } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
 import type {
   TaskDispatcher,
   TaskId,
@@ -20,10 +20,10 @@ export interface CreateTaskInput {
   readonly command?: string
   readonly modelEffort?: string
   readonly model?: string
-  readonly tier?: string
   readonly profile?: string
   readonly workspace?: TaskWorkspace
   readonly forkFrom?: TaskId
+  readonly forkAt?: number
   readonly groupId?: string
   readonly dispatcher?: TaskDispatcher
   readonly worktreeOnly?: boolean

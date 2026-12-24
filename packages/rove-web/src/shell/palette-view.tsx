@@ -1,29 +1,29 @@
 import { matchesHelpAction } from "@sma1lboy/rove-client/keys/help-groups.ts"
-import { fuzzyMatch } from "@sma1lboy/rove-core/lib/fuzzy.ts"
-import { useEffect, useId, useMemo, useRef, useState } from "react"
+import { fuzzyMatch } from "@sma1lboy/rove-core/lib/pure/display/fuzzy.ts"
+import { prMatches } from "@sma1lboy/rove-core/lib/pure/pr/pr-query.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import { actionDesc, helpText } from "../keys/keymap-text.ts"
 import { prefixKey, userKeys } from "../keys/user-keys.ts"
 import { type Hit, MIN_CHARS } from "../lib/search-hits.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
-import { e2bReady, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
-import { openArchive } from "../rail/rail-archive.tsx"
+import { projectNamer } from "../rail/project-namer.ts"
 import { projectName } from "../rail/rail.ts"
 import { type IssuesSource, issuesSource } from "../review/review-queue.ts"
-import { archiveFlow } from "../sessions/task-flows.tsx"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { openTranscriptAt } from "../transcript/transcript-focus.ts"
 import { type PageId, closeDialogWithoutRestore, dialog, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { PALETTE_INPUT, PALETTE_LIST, PALETTE_NAME, paletteRow } from "../ui/shell.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { PALETTE_INPUT, PALETTE_LIST, PALETTE_NAME, paletteRow } from "../ui/shell/shell.ts"
 import { type Surface, type WebCommand, allCommands, appliesOn, currentSurface } from "./commands.ts"
-import { enterWorkspace, openPage } from "./layout.ts"
-import { HitEntry, Note, SectionHead, TaskEntry, useConversationHits } from "./palette-search.tsx"
+import { enterWorkspace, openPage, openSessions } from "./layout.ts"
+import { HitEntry, SaidNotes, SectionHead, TaskEntry, hitPlace, useConversationHits } from "./palette-search.tsx"
 import { scheduleWorkspaceFocus } from "./pane-focus.ts"
 import { reportProblem } from "./report-problem.ts"
 
@@ -94,7 +94,8 @@ export function paletteMatchScore(query: string, text: string): number {
 export function scorePaletteTask(query: string, task: TaskRow, visitRank: number): number {
   const titleScore = Math.max(paletteMatchScore(query, task.label), paletteMatchScore(query, task.title))
   const metaScore = Math.max(paletteMatchScore(query, task.branch), paletteMatchScore(query, projectName(task)))
-  const base = Math.max(titleScore > 0 ? titleScore + 50 : 0, metaScore)
+  const prScore = prMatches(query, [task.pr, ...(task.sessionPrs ?? [])]) ? 900 : 0
+  const base = Math.max(titleScore > 0 ? titleScore + 50 : 0, metaScore, prScore)
   if (base === 0) return 0
   const mru = visitRank >= 0 ? Math.max(0, 20 - visitRank) : 0
   return base + mru - (task.archived ? 200 : 0)
@@ -171,10 +172,9 @@ function PaletteDialog({
       score: q === "" ? 0 : Math.max(paletteMatchScore(q, row.name), paletteMatchScore(q, row.raw)),
     }))
     .sort((a, b) => b.score - a.score || a.index - b.index)
-  const machines = useMachines(model)
   const utilities = [
     { name: t("menu.archiveTitle"), kind: "archive" as const },
-    ...(machines.length > 0 || e2bReady(model) ? [{ name: t("machines.title"), kind: "machines" as const }] : []),
+    { name: t("machines.manage"), kind: "machines" as const },
   ].filter((entry) => matchesHelpAction(query, entry.name, ""))
   const reportEntries = [{ name: t("settings.feedback.report") }].filter((entry) =>
     matchesHelpAction(query, entry.name, ""),
@@ -183,6 +183,7 @@ function PaletteDialog({
     () => [...(payload?.tasks ?? []), ...remote, ...(payload?.archived ?? [])],
     [payload?.tasks, remote, payload?.archived],
   )
+  const nameOf = useMemo(() => projectNamer(allTasks), [allTasks])
   const { tasks, bestScore: bestTaskScore } = useMemo(
     () => rankPaletteTasks(query, allTasks, visits),
     [query, allTasks, visits],
@@ -194,6 +195,8 @@ function PaletteDialog({
   ].filter((entry) => q === "" || fuzzyMatch(q, entry.name))
   const said = useConversationHits(model, query)
   const hits = said.kind === "done" ? said.reply.matches : []
+  const here = (said.kind === "done" || said.kind === "failed") && said.query === q
+  const searching = q.length >= MIN_CHARS && !(here && !("waiting" in said))
   const bestActionScore =
     q === ""
       ? 0
@@ -217,6 +220,16 @@ function PaletteDialog({
     ...hits.map((hit): Entry => ({ kind: "hit", hit })),
   ]
   const index = Math.min(selected, Math.max(0, entries.length - 1))
+  const under = useRef<Entry | undefined>(undefined)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: only new results move rows under the cursor
+  useLayoutEffect(() => {
+    const was = under.current
+    const now = was?.kind === "hit" ? entries.findIndex((entry) => entry.kind === "hit" && entry.hit === was.hit) : -1
+    if (now >= 0) setSelected(now)
+  }, [said])
+  useLayoutEffect(() => {
+    under.current = entries[index]
+  })
 
   useEffect(() => {
     if (index !== hovered.current) list.current?.querySelector(".is-selected")?.scrollIntoView({ block: "nearest" })
@@ -225,12 +238,12 @@ function PaletteDialog({
 
   const open = (entry: Entry) => {
     restoreFocus.current = false
-    if (entry.kind === "archive") return openArchive(model, [])
     if (entry.kind === "machines") {
       openMachines(model)
       return
     }
     closeDialogWithoutRestore()
+    if (entry.kind === "archive") return openSessions("", "archived")
     if (entry.kind === "report") {
       origin?.focus()
       reportProblem(model).catch(() => toast(t("settings.feedback.reportFailed"), "error"))
@@ -247,7 +260,6 @@ function PaletteDialog({
       openPage(entry.id)
       return
     }
-    if (entry.kind === "task" && entry.task.archived) void archiveFlow(model, entry.task)
     if (entry.kind === "task") model.select(entry.task.id)
     else model.select(entry.hit.taskId, entry.hit.tabId ?? null)
     enterWorkspace()
@@ -255,15 +267,19 @@ function PaletteDialog({
     if (entry.kind === "hit") openTranscriptAt(entry.hit.taskId, entry.hit)
   }
 
+  const chosen = entries[index]
+  const waiting = searching && (!chosen || (chosen.kind === "hit" && !here))
+  const enter = useHeldEnter(query, waiting, (_, held) => {
+    const entry = held ? entries.find((one) => one.kind === "hit") : chosen
+    if (entry) open(entry)
+  })
   const onKeyDown = (e: React.KeyboardEvent) => {
     if (composing(e)) return
     const n = entries.length
     if (e.key === "ArrowDown") setSelected(n === 0 ? 0 : (index + 1) % n)
     else if (e.key === "ArrowUp") setSelected(n === 0 ? 0 : (index - 1 + n) % n)
-    else if (e.key === "Enter") {
-      const entry = entries[index]
-      if (entry) open(entry)
-    } else return
+    else if (e.key === "Enter") enter()
+    else return
     e.preventDefault()
   }
 
@@ -285,7 +301,7 @@ function PaletteDialog({
             onMouseEnter={() => hover(i)}
             onClick={() => open({ kind: "command", row })}
           >
-            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${row.name}`}</span>
+            <span className={PALETTE_NAME}>{row.name}</span>
           </button>
         )
       })}
@@ -301,7 +317,7 @@ function PaletteDialog({
             onMouseEnter={() => hover(i)}
             onClick={() => open({ kind: "page", ...entry })}
           >
-            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+            <span className={PALETTE_NAME}>{entry.name}</span>
           </Button>
         )
       })}
@@ -317,7 +333,7 @@ function PaletteDialog({
             onMouseEnter={() => hover(i)}
             onClick={() => open(entry)}
           >
-            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+            <span className={PALETTE_NAME}>{entry.name}</span>
           </Button>
         )
       })}
@@ -333,7 +349,7 @@ function PaletteDialog({
             onMouseEnter={() => hover(i)}
             onClick={() => open({ kind: "report", ...entry })}
           >
-            <span className={PALETTE_NAME}>{`${i === index ? "› " : "  "}${entry.name}`}</span>
+            <span className={PALETTE_NAME}>{entry.name}</span>
           </Button>
         )
       })}
@@ -348,8 +364,8 @@ function PaletteDialog({
           <TaskEntry
             key={task.id}
             id={rowId(i)}
-            title={task.label}
-            repo={task.archived ? t("search.archived", { repo: projectName(task) }) : projectName(task)}
+            task={task}
+            repo={task.archived ? t("search.archived", { repo: nameOf(task) }) : nameOf(task)}
             selected={i === index}
             onHover={() => hover(i)}
             onOpen={() => open({ kind: "task", task })}
@@ -359,7 +375,7 @@ function PaletteDialog({
     </>
   )
   return (
-    <DialogShell title={helpText("palette")} wide restoreFocus={restoreFocus}>
+    <DialogShell title={helpText("palette")} wide keeps restoreFocus={restoreFocus}>
       <div className={`${DIALOG_BODY} palette`} onKeyDown={onKeyDown}>
         <input
           className={PALETTE_INPUT}
@@ -382,9 +398,7 @@ function PaletteDialog({
           ref={list}
           style={{ maxHeight: `${Math.max(18, VISIBLE_ROWS) * 1.9}em` }}
         >
-          {entries.length === 0 && said.kind !== "searching" && (
-            <p className="text-muted-foreground">{helpText("noResults")}</p>
-          )}
+          {entries.length === 0 && !searching && <p className="text-muted-foreground">{helpText("noResults")}</p>}
           {tasksFirst ? (
             <>
               {renderTasks()}
@@ -397,16 +411,15 @@ function PaletteDialog({
             </>
           )}
           {said.kind !== "idle" && <SectionHead>{t("search.inConversations")}</SectionHead>}
-          {said.kind === "searching" && <Note>{t("search.searching")}</Note>}
-          {said.kind === "failed" && <Note error>{said.message}</Note>}
-          {said.kind === "done" && hits.length === 0 && <Note>{t("search.none", { query: said.query })}</Note>}
           {hits.map((hit) => {
             const i = next()
+            const task = allTasks.find((row) => row.id === hit.taskId)
             return (
               <HitEntry
                 key={`${hit.taskId}:${hit.tabId ?? ""}:${hit.at}:${i}`}
                 id={rowId(i)}
                 hit={hit}
+                place={hitPlace(hit, task, task && nameOf(task))}
                 query={said.kind === "done" ? said.query : ""}
                 selected={i === index}
                 onHover={() => hover(i)}
@@ -414,10 +427,11 @@ function PaletteDialog({
               />
             )
           })}
-          {said.kind === "done" && said.reply.truncated && <Note>{t("search.truncated")}</Note>}
-          {said.kind === "done" && said.reply.skipped.length > 0 && (
-            <Note>{t("search.skipped", { count: said.reply.skipped.length })}</Note>
-          )}
+          <SaidNotes
+            said={said}
+            none={hits.length === 0}
+            unread={said.kind === "done" ? said.reply.skipped.length : 0}
+          />
         </div>
         <p className="keys-only text-muted-foreground">{helpText("run")}</p>
       </div>

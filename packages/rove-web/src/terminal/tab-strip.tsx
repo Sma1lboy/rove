@@ -1,7 +1,8 @@
-import { tabStripVisible } from "@sma1lboy/rove-core/state/tab-strip.ts"
+import { tabStripVisible } from "@sma1lboy/rove-core/state/prefs/tab-strip.ts"
 import type { SessionHeaderSlotData, ThemePackageManifest } from "@sma1lboy/rove-core/theme/package/index.ts"
 import type { TabRow, TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
+import { leaveField } from "../keys/esc-interrupt.ts"
 import type { AppModel } from "../model.ts"
 import { PanelLauncher } from "../panels/panel-launcher.tsx"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
@@ -10,7 +11,7 @@ import { showPanel } from "../panels/panel-state.ts"
 import { VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { stateOf } from "../rail/rail-states.ts"
 import { tabLabel } from "../rail/rail.ts"
-import { taskMenu } from "../rail/row-actions.tsx"
+import { sessionTabMenu } from "../rail/row-actions.tsx"
 import { useMode } from "../sessions/task-colors.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { usePrefs } from "../settings/prefs.ts"
@@ -20,8 +21,8 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { packageView, showPackageView } from "../theme-package/package-view.ts"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
-import { openMenu, tuckRare } from "../ui.ts"
-import { TAB_STRIP, TAB_STRIP_RIGHT } from "../ui/panel.ts"
+import { openMenu } from "../ui.ts"
+import { TAB_STRIP, TAB_STRIP_RIGHT } from "../ui/shell/panel.ts"
 
 export function TabStrip({
   model,
@@ -44,8 +45,8 @@ export function TabStrip({
           key={tab.id}
           aria-selected={tab.id === selection.tabId}
           className={`group/tab flex items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 py-1 active:scale-97 motion-reduce:active:scale-none touch:select-none touch:touch-callout-none ${hidden ? "hidden" : ""} ${tab.id === selection.tabId ? "bg-inset text-ink" : "text-muted-foreground hover:bg-hover data-menu-open:bg-hover"}`}
-          onClick={() => model.select(task.id, tab.id)}
-          onContextMenu={(e) => openMenu(e, tuckRare(taskMenu(model, task, tab), t("menu.more")))}
+          onClick={() => openTab(model, task.id, tab.id)}
+          onContextMenu={(e) => openMenu(e, sessionTabMenu(model, task, tab, narrow))}
         >
           <span className="text-subtle group-aria-selected/tab:text-primary">{i + 1}</span>
           {tabLabel(tab)}
@@ -65,6 +66,11 @@ export function TabStrip({
       fallback={defaultStrip}
     />
   )
+}
+
+function openTab(model: AppModel, taskId: string, tabId: string): void {
+  leaveField()
+  model.select(taskId, tabId)
 }
 
 export function sessionSlotData(
@@ -95,7 +101,7 @@ export function sessionSlotData(
     tabs: tabs.map((tab) => ({ id: tab.id, label: tabLabel(tab), active: tab.id === tabId })),
     activeTab: activeTab ? tabLabel(activeTab) : undefined,
     tabCount: tabs.length,
-    onSelectTab: (id) => model.select(task.id, id),
+    onSelectTab: (id) => openTab(model, task.id, id),
     narrow,
     packageView: ownView,
     onPackageView: showPackageView,

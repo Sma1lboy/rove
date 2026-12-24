@@ -1,17 +1,19 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
+import { useInterrupted } from "../inbox/interrupted.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { openSettings } from "../shell/open-actions.ts"
 import { openNewSessionFor, openNewSessionFrom, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { termNotice } from "../ui/shell.ts"
-import { LINK } from "../ui/text.ts"
+import { termNotice } from "../ui/shell/shell.ts"
+import { EngineFailure, type StartFailure, useTabFailure } from "./failure/engine-failure.tsx"
 import type { Notice } from "./term-contract.ts"
 
 export interface EngineExit {
   readonly code: number | null
   readonly since: number
+  readonly failure?: StartFailure
 }
 
 export function noticeText(notice: Notice): string {
@@ -44,6 +46,7 @@ export function TermNotice(props: {
   readonly onRetryAttach?: () => void
   readonly usageLimit?: boolean
   readonly onDismissLimit?: () => void
+  readonly composer?: boolean
 }) {
   useLocale()
   const { notice, engineExit, model, taskId, tabId, revive } = props
@@ -52,7 +55,10 @@ export function TermNotice(props: {
   const lostEngine = notice.kind === "none" ? engineExit : null
   const limited = notice.kind === "none" && !lostEngine && props.usageLimit === true && !revive.error
   const [resuming, setResuming] = useState(false)
+  const interrupted = useInterrupted(model, taskId, tabId ?? null)
+  const exit = useTabFailure(model, taskId, tabId ?? null)
   if (notice.kind === "none" && !lostEngine && !limited) return null
+  if (props.composer && interrupted && notice.kind !== "failed" && !revive.error) return null
   const resumeAt = limited
     ? model.tasks.get()?.attention.find((row) => row.taskId === taskId && row.state === "rate_limited")?.resumeAt
     : undefined
@@ -71,23 +77,32 @@ export function TermNotice(props: {
           : t("workspace.usageLimit")
         : noticeText(notice)
 
+  const failure = lostEngine?.failure ?? (reopenable && !revive.error && exit?.cause === "stopped" ? exit : undefined)
+  if (failure)
+    return (
+      <div className={termNotice(false)}>
+        <EngineFailure
+          model={model}
+          failure={failure}
+          at={{ taskId, tabId: tabId ?? model.selection.get().tabId ?? "tab-1" }}
+          busy={revive.busy}
+          onRetry={props.onReopen && (() => props.onReopen?.(lostEngine !== null))}
+        />
+      </div>
+    )
+
   return (
     <div className={termNotice(notice.kind === "failed" || !!revive.error)}>
       <span>{text}</span>
       {props.onReopen && (reopenable || lostEngine) && (
-        <button
-          type="button"
-          className={LINK}
-          disabled={revive.busy}
-          onClick={() => props.onReopen?.(lostEngine !== null)}
-        >
+        <Button variant="link" hit="tight" disabled={revive.busy} onClick={() => props.onReopen?.(lostEngine !== null)}>
           {revive.busy ? t("workspace.reopening") : lostEngine ? t("workspace.retry") : t("workspace.reopen")}
-        </button>
+        </Button>
       )}
       {notice.kind === "failed" && props.onRetryAttach && (
-        <button type="button" className={LINK} onClick={props.onRetryAttach}>
+        <Button variant="link" hit="tight" onClick={props.onRetryAttach}>
           {t("workspace.retry")}
-        </button>
+        </Button>
       )}
       {limited && (
         <>
@@ -115,16 +130,16 @@ export function TermNotice(props: {
       )}
       {gone && (
         <>
-          <button type="button" className={LINK} onClick={() => openSettings(model, "engines")}>
+          <Button variant="link" hit="tight" onClick={() => openSettings(model, "engines")}>
             {t("workspace.engineSettings")}
-          </button>
-          <button
-            type="button"
-            className={LINK}
+          </Button>
+          <Button
+            variant="link"
+            hit="tight"
             onClick={() => openNewSessionFor(model.tasks.get()?.tasks.find((row) => row.id === taskId))}
           >
             {t("menu.newTask")}
-          </button>
+          </Button>
           <Button variant="link" hit="tight" onClick={handoff}>
             {t("menu.continueEngine")}
           </Button>

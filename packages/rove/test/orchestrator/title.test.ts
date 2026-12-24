@@ -33,6 +33,21 @@ describe("deriveTitleFromPrompt", () => {
     expect(deriveTitleFromPrompt("  add   a\n  feature ")).toBe("add a feature")
   })
 
+  it("takes only what the user wrote, not the lines that carry attached files", () => {
+    const attached = "files[0]: /Users/me/.rove/attachments/note.txt\nimages[1]: C:\\shots\\a b.png"
+    expect(deriveTitleFromPrompt(`Read the note\n${attached}`)).toBe("Read the note")
+    expect(deriveTitleFromPrompt("files[0]: is undefined here")).toBe("files[0]: is undefined here")
+  })
+
+  it("names a session after its files when they came without any words", () => {
+    expect(deriveTitleFromPrompt("files[0]: /Users/me/note.txt\nimages[1]: C:\\shots\\a b.png")).toBe(
+      "note.txt, a b.png",
+    )
+    const stored = "/Users/me/.rove/attachments/attach-20261110-811b0b9a"
+    expect(deriveTitleFromPrompt(`pdf[0]: ${stored}-季度报告.pdf`)).toBe("季度报告.pdf")
+    expect(deriveTitleFromPrompt(`images[0]: ${stored}.png`)).toBe("attach-20261110-811b0b9a.png")
+  })
+
   it("truncates with an ellipsis past the cap", () => {
     const long = "x".repeat(TITLE_CHAR_CAP + 20)
     const out = deriveTitleFromPrompt(long)

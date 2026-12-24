@@ -1,4 +1,4 @@
-import { sameHistoryWorktree } from "@sma1lboy/rove-core/engine/history-worktree.ts"
+import { historyWorktree } from "@sma1lboy/rove-core/engine/history/history-worktree.ts"
 import { expect, it } from "vitest"
 
 it.each([
@@ -10,5 +10,5 @@ it.each([
   [undefined, "/repo", false],
   ["", "", false],
 ])("compares history cwd %s with %s", (recorded, worktree, expected) => {
-  expect(sameHistoryWorktree(recorded, worktree)).toBe(expected)
+  expect(historyWorktree(worktree)(recorded)).toBe(expected)
 })

@@ -36,7 +36,17 @@ test.each(["MEMORY.md", "SOUL.md"])(
     const tabId = "tab-2"
     await askBotFile({ model, taskId, tabId, name, busy: true }, "Use short replies")
     expect(sent).toEqual([
-      { op: "tab.send", args: { taskId, tabId, prompt: expect.stringContaining(name), followUp: true } },
+      {
+        op: "tab.send",
+        args: {
+          taskId,
+          tabId,
+          prompt: expect.stringContaining(name),
+          once: expect.any(String),
+          aside: true,
+          followUp: true,
+        },
+      },
     ])
     const [failed] = outbox.get()[liveKey(taskId, tabId)] ?? []
     expect(failed.text).toContain("Use short replies")
@@ -48,5 +58,10 @@ test.each(["MEMORY.md", "SOUL.md"])(
 test("a file request with no engine selection uses the normal bot startup tab", async () => {
   const { model, sent } = bot()
   await askBotFile({ model, taskId, name: "MEMORY.md", busy: false }, "Send the brief weekly")
-  expect(sent).toEqual([{ op: "tab.send", args: { taskId, tabId: "tab-1", prompt: expect.any(String) } }])
+  expect(sent).toEqual([
+    {
+      op: "tab.send",
+      args: { taskId, tabId: "tab-1", prompt: expect.any(String), once: expect.any(String), aside: true },
+    },
+  ])
 })

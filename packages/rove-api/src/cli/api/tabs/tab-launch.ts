@@ -1,14 +1,15 @@
 import { realpathSync, statSync } from "node:fs"
 import { join } from "node:path"
-import { resolveEditorLaunch } from "@sma1lboy/rove-core/lib/editor-launch.ts"
+import { resolveEditorLaunch } from "@sma1lboy/rove-core/lib/node/editor-launch.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { type TabsRpc, allocateTab, closeTabsSnapshot, readDaemonTabs } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { type TerminalTab, findEditorTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { readPersistedTerminalDefaultColors } from "@sma1lboy/rove-core/theme/terminal-colors.ts"
-import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/protocol"
-import { type PaneLaunch, listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command"
-import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
+import type { PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { realFile } from "@sma1lboy/rove-daemon/daemon/infra/real-file.ts"
+import { type PaneLaunch, listPaneLaunches } from "@sma1lboy/rove-daemon/mods/pane-command.ts"
+import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { ApiError } from "../verbs/types.ts"
 import { ensureHostFor, sessionFailed } from "./session-failed.ts"
 import { collision, createdFresh } from "./tab-new.ts"
@@ -53,7 +54,9 @@ export function fileInside(worktree: string, rel: string): string {
   let root: string
   try {
     root = realpathSync(worktree)
-    abs = realpathSync(join(worktree, rel))
+    const real = realFile(join(worktree, rel))
+    if (real.found !== "file") throw new Error(real.found)
+    abs = real.path
   } catch {
     throw new ApiError(`${rel} does not exist in the worktree`, "FILE_NOT_FOUND")
   }

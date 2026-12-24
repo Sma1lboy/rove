@@ -3,13 +3,13 @@ import { failureHint } from "../../lib/failure-hint"
 import { spawnSync } from "node:child_process"
 import { readFileSync, rmSync } from "node:fs"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { flagValue } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { flagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { updateModRegistry } from "@sma1lboy/rove-core/state/mod-registry.ts"
-import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/paths"
-import { type BuiltinModId, isBuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods"
-import { buildModEnv } from "@sma1lboy/rove-daemon/mods/env"
+import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
+import { defaultDaemonSocketPath } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import { type BuiltinModId, isBuiltinModId } from "@sma1lboy/rove-daemon/mods/builtin-mods.ts"
+import { buildModEnv } from "@sma1lboy/rove-daemon/mods/env.ts"
 import {
   type ModManifest,
   type ModPlatform,
@@ -17,10 +17,10 @@ import {
   qualifiedActionId,
   readModManifest,
   supportsPlatform,
-} from "@sma1lboy/rove-daemon/mods/manifest"
-import { modCheckoutDir, modConfigDir, modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths"
-import { buildPaneArgv } from "@sma1lboy/rove-daemon/mods/pane-command"
-import { type ModRegistryEntry, loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry"
+} from "@sma1lboy/rove-daemon/mods/manifest.ts"
+import { modCheckoutDir, modConfigDir, modLogPath } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { buildPaneArgv } from "@sma1lboy/rove-daemon/mods/pane-command.ts"
+import { type ModRegistryEntry, loadModRegistry, removeModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { resolveModBinPath } from "./mod-bin-path.ts"
 import { builtinModRows, setBuiltinMod } from "./mod-builtin.ts"
 import { ModCliError, installMod, linkMod } from "./mod-install.ts"
@@ -30,33 +30,35 @@ const isBuiltin = (id: string): id is BuiltinModId =>
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
+export function modUsage(): string {
+  return [
+    `usage: ${CLI_NAME} mod <command>`,
+    "",
+    "  install <owner/repo[/subdir]> [--yes] [--ref <rev>]   clone from GitHub, preview, build, register",
+    "  install kanban | issues | magpie                      install a first-party mod (uninstall keeps its data)",
+    "  link <dir>                                            register a local mod directory (dev)",
+    "  list                                                  first-party mods, installed + linked mods",
+    "  search [query]                                        browse the marketplace (GitHub topic rove-mod)",
+    "  outdated                                              check GitHub-installed mods against upstream",
+    "  update <id…> | --all [--yes]                          reinstall stale mods from GitHub",
+    "  enable <id> | disable <id>                            toggle a mod without unregistering it",
+    "  unlink <id>                                           unregister a linked mod (files untouched)",
+    "  uninstall <id-or-spec>                                unregister + remove the managed checkout",
+    "  config-dir <id>                                       print the mod's config directory",
+    "  log <id> [-n <count>]                                 tail the mod's command-run log",
+    "  action list [--mod <id>]                           declared actions",
+    "  action invoke <mod-id.action-id>                   run an action now",
+    "  pane open <mod-id.pane-id> [--task <task-id>]      open a mod pane as a terminal tab (JSON:",
+    "                                                        clients — 0 = no attached UI performed the split)",
+    "  widget <mod-id.widget-id>                          run an iPhone widget's command once and check what it prints",
+    "",
+    "Marketplace: https://github.com/topics/rove-mod",
+    "",
+  ].join("\n")
+}
+
 function printUsage(out: NodeJS.WriteStream): void {
-  out.write(
-    [
-      `usage: ${CLI_NAME} mod <command>`,
-      "",
-      "  install <owner/repo[/subdir]> [--yes] [--ref <rev>]   clone from GitHub, preview, build, register",
-      "  install kanban | issues | magpie                      install a first-party mod (uninstall keeps its data)",
-      "  link <dir>                                            register a local mod directory (dev)",
-      "  list                                                  first-party mods, installed + linked mods",
-      "  search [query]                                        browse the marketplace (GitHub topic rove-mod)",
-      "  outdated                                              check GitHub-installed mods against upstream",
-      "  update <id…> | --all [--yes]                          reinstall stale mods from GitHub",
-      "  enable <id> | disable <id>                            toggle a mod without unregistering it",
-      "  unlink <id>                                           unregister a linked mod (files untouched)",
-      "  uninstall <id-or-spec>                                unregister + remove the managed checkout",
-      "  config-dir <id>                                       print the mod's config directory",
-      "  log <id> [-n <count>]                                 tail the mod's command-run log",
-      "  action list [--mod <id>]                           declared actions",
-      "  action invoke <mod-id.action-id>                   run an action now",
-      "  pane open <mod-id.pane-id> [--task <task-id>]      open a mod pane as a terminal tab (JSON:",
-      "                                                        clients — 0 = no attached UI performed the split)",
-      "  widget <mod-id.widget-id>                          run an iPhone widget's command once and check what it prints",
-      "",
-      "Marketplace: https://github.com/topics/rove-mod",
-      "",
-    ].join("\n"),
-  )
+  out.write(modUsage())
 }
 
 interface LoadedEntry {

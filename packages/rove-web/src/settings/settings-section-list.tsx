@@ -1,18 +1,17 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { PhoneGroup, PhoneNavRow } from "@sma1lboy/rove-ui/phone.tsx"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { PHONE_LIST, PHONE_ROW, PhoneGroup, PhoneTitle } from "../ui/phone.tsx"
 import {
   SETTINGS_CARD,
   SETTINGS_NAV,
-  SETTINGS_NAV_CHEVRON,
   SETTINGS_NAV_GROUP,
   SETTINGS_NAV_LABEL,
   SETTINGS_NAV_TITLE,
   SETTINGS_NAV_TOP,
   settingsNavItemClass,
-} from "../ui/settings.ts"
+} from "../ui/pages/settings.ts"
+import { PhoneScreen } from "../ui/phone/phone.tsx"
 import { SectionIcon } from "./settings-icons.tsx"
 import { sectionLabel } from "./settings-search.ts"
 import { type SettingsSection, visibleSectionGroups } from "./settings-sections.ts"
@@ -25,38 +24,34 @@ export function SectionList(props: {
   phoneResults?: ReactNode
   onPick: (id: SettingsSection) => void
   foot?: ReactNode
+  back: { label: string; onClick: () => void }
 }) {
   const groups = visibleSectionGroups()
   if (props.narrow)
     return (
-      <nav className={PHONE_LIST} aria-label={t("settings.title")}>
-        <PhoneTitle>{t("settings.title")}</PhoneTitle>
+      <PhoneScreen title={t("settings.title")} back={props.back}>
         {props.searchField}
         {props.searching ? (
           props.phoneResults
         ) : (
-          <>
+          <nav className="flex flex-col gap-5" aria-label={t("settings.title")}>
             {groups.map((group) => (
               <PhoneGroup key={group.id} label={t(`settings.groups.${group.id}`)}>
                 {group.sections.map((id) => (
-                  <Button
+                  <PhoneNavRow
                     key={id}
-                    variant="row"
-                    className={PHONE_ROW}
                     data-section={id}
+                    icon={<SectionIcon id={id} />}
+                    label={sectionLabel(id)}
                     onClick={() => props.onPick(id)}
-                  >
-                    <SectionIcon id={id} />
-                    {sectionLabel(id)}
-                    <Chevron right className={SETTINGS_NAV_CHEVRON} />
-                  </Button>
+                  />
                 ))}
               </PhoneGroup>
             ))}
             {props.foot}
-          </>
+          </nav>
         )}
-      </nav>
+      </PhoneScreen>
     )
   return (
     <nav className={SETTINGS_NAV} aria-label={t("settings.title")}>

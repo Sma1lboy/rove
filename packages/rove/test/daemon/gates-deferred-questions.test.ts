@@ -1,5 +1,12 @@
 import { rm } from "node:fs/promises"
-import { askQuestions } from "@sma1lboy/rove-core/engine/codex-local/headless.ts"
+import { askQuestions } from "@sma1lboy/rove-core/engine/adapters/codex-local/headless.ts"
+import { createControlDispatch, takeLine } from "@sma1lboy/rove-core/engine/headless/host-control.ts"
+import {
+  type HostTurnState,
+  createHeadlessHostBridge,
+  createHostIO,
+  createLiveState,
+} from "@sma1lboy/rove-core/engine/headless/host-runtime.ts"
 import {
   ASK_DEFERRED,
   ASK_IN_WORDS,
@@ -10,7 +17,7 @@ import {
   deferredGate,
   replyKey,
 } from "@sma1lboy/rove-core/engine/headless/live.ts"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { type Call, TASK, gatesHarness } from "./gates-fixtures.ts"
 
 const dirs: string[] = []
@@ -105,5 +112,76 @@ describe("a message interrupting a multi-question card", () => {
     expect(result.answers["Which colour?"]).toEqual({ answers: ["A"] })
     for (const q of unanswered) expect(result.answers[q]).toEqual({ answers: [ASK_DEFERRED] })
     expect((await s.call("gate.list")).gates).toHaveLength(3)
+  })
+})
+
+describe("a question set aside because the message was not written for it", () => {
+  async function engine() {
+    const s = await setup()
+    const raised: Promise<unknown>[] = []
+    const reporter = {
+      report: async () => {},
+      raiseGate: (gate: object) => {
+        const kept = s.call("gate.raise", { taskId: TASK.id, tabId: "tab-1", ...gate, report: false }).then(() => true)
+        raised.push(kept)
+        return kept
+      },
+    } as never
+    const read: string[] = []
+    const live = createLiveState("claude", [], null)
+    const turn = { sessionId: "", stops: 0, answer: null, accept: () => {} } as unknown as HostTurnState
+    turn.submit = (text) => void read.push(text)
+    vi.spyOn(process.stdout, "write").mockReturnValue(true)
+    const bridge = createHeadlessHostBridge({
+      engine: "claude",
+      cwd: "/",
+      io: createHostIO("Claude"),
+      live,
+      reporter,
+      turn,
+      report: () => {},
+    })
+    const control = createControlDispatch({ ...bridge, live, turn } as never)
+    const send = (op: object) => control(JSON.stringify(op))
+    const ask = (id: string) => bridge.host.ask({ id, title: `${id}?`, body: [], options, question: true })
+    const type = (text: string) => takeLine({ live, turn, defer: bridge.defer }, text)
+    const open = async () => {
+      await Promise.all(raised)
+      return (await s.call("gate.list")).gates
+    }
+    return { ...s, send, ask, type, open, read, live }
+  }
+  const options = [
+    { key: "0", label: "A" },
+    { key: "1", label: "B" },
+  ]
+  afterEach(() => vi.restoreAllMocks())
+
+  it.each([
+    ["an older message that was already on its way", { op: "answer", id: "B", key: ASK_REPLIED }],
+    ["words written under the question before it", { op: "reply", text: "blue", own: true, ask: "A" }],
+  ])("%s lets the engine go on, and the Inbox answer reaches it later", async (_name, op) => {
+    const e = await engine()
+    const waiting = e.ask("B")
+    e.send(op)
+    expect(await waiting).toBe(ASK_REPLIED)
+    const [gate] = await e.open()
+    expect(gate?.question).toBe("B?")
+
+    const next = e.ask("C")
+    expect((await e.call("gate.answer", { gateId: gate?.id, option: "2", by: "bridge" })).delivered).toBe(true)
+    e.type(e.delivered[0]?.text ?? "")
+    expect(e.read.at(-1)).toContain(`[ROVE GATE ${gate?.id} answered] B?\nAnswer: 2 — B`)
+    expect(await next).toBe(ASK_REPLIED)
+    expect((await e.open()).map((g) => g.question)).toEqual(["C?"])
+  })
+
+  it("words written under the open question still answer it", async () => {
+    const e = await engine()
+    const waiting = e.ask("B")
+    e.send({ op: "reply", text: "blue", own: true, ask: "B" })
+    expect(await waiting).toBe(ASK_SAID)
+    expect(e.read).toEqual(["blue"])
+    expect(await e.open()).toEqual([])
   })
 })

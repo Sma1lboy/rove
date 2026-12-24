@@ -54,6 +54,7 @@ Press `n` to create your first task. You need git and at least one agent CLI on 
 - **A board for the work ahead.** Kanban keeps issues per project and starts a session from a card; an agent can file and move cards with `rove api issue-*`. Install it with `rove mod install kanban` ([Work tracking](./docs/WORK-TRACKING.md)).
 - **Unattended work.** A prompt on a schedule, or when CI fails or a review is requested ([Routines](./docs/ROUTINES.md)).
 - **Every computer you code on.** Register a second machine over SSH and its sessions show up in the same sidebar ([Machines](./docs/MACHINES.md)).
+- **Your own pages.** Ask an agent for a release board or a tracker: it gets a row in the sidebar and keeps its data ([Spaces](./docs/SPACES.md)).
 - **Your colours.** Themes for the TUI and the web, from one JSON file up to a package with its own layout ([Themes](./docs/themes.md)).
 
 ## Open it anywhere

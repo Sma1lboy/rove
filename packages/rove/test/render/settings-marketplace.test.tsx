@@ -4,10 +4,10 @@ import { afterAll, expect, test } from "bun:test"
 import { mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry"
+import { saveModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 import { SettingsDialog } from "../../src/tui-react/component/settings-dialog"
 import { useKV } from "../../src/tui-react/context/kv"
-import { act, renderComponent, waitForFrameText } from "./harness"
+import { act, openSettingsSection, renderComponent, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -16,10 +16,6 @@ afterAll(() => {
   if (savedHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = savedHome
 })
-
-async function repeat(n: number, step: () => Promise<unknown>): Promise<void> {
-  for (let i = 0; i < n; i++) await step()
-}
 
 function Driver() {
   const kv = useKV()
@@ -71,7 +67,7 @@ test("Marketplace marks installed mods and reports an install it refused", async
       return await waitForFrameText(frame, outcome)
     }
 
-    await repeat(5, () => press("j"))
+    await openSettingsSection({ frame, mockInput }, "marketplace")
     const listing = await waitForFrameText(frame, "you/rove-thing")
     expect(listing).toContain("installed")
     expect(listing).not.toContain("★12")

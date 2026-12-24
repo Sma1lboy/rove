@@ -8,71 +8,73 @@ import {
 } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { appearanceChoices } from "@sma1lboy/rove-client/settings/appearance.ts"
 import { DEFAULT_LOCALE, LOCALES, isLocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
+import { defaultTransparentBackground } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import {
   DEFAULT_EDITOR_KIND,
   EDITOR_CUSTOM_KEY,
   EDITOR_KINDS,
   EDITOR_KIND_KEY,
   normalizeEditorKind,
-} from "@sma1lboy/rove-core/lib/editor-prefs.ts"
-import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/notify-state.ts"
-import { defaultTransparentBackground } from "@sma1lboy/rove-core/lib/persisted-ui-prefs.ts"
+} from "@sma1lboy/rove-core/lib/pure/editor-prefs.ts"
+import { FINISHED_ALERTS_KEY } from "@sma1lboy/rove-core/lib/pure/notify-state.ts"
 import { RELEASE_CHANNELS } from "@sma1lboy/rove-core/release-channels.ts"
-import { AUTO_STATUS_KEY } from "@sma1lboy/rove-core/state/auto-status.ts"
-import { COLORBLIND_KEY, DEFAULT_COLORBLIND, normalizeColorblind } from "@sma1lboy/rove-core/state/colorblind.ts"
-import { DISPATCHER_KEY } from "@sma1lboy/rove-core/state/dispatcher.ts"
-import { DEFAULT_GLYPH_SET, GLYPH_SET_KEY, normalizeGlyphSet } from "@sma1lboy/rove-core/state/glyph-set.ts"
-import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/permission-bypass.ts"
+import { AUTO_STATUS_KEY } from "@sma1lboy/rove-core/state/prefs/auto-status.ts"
+import { COLORBLIND_KEY, DEFAULT_COLORBLIND, normalizeColorblind } from "@sma1lboy/rove-core/state/prefs/colorblind.ts"
+import { DISPATCHER_KEY } from "@sma1lboy/rove-core/state/prefs/dispatcher.ts"
+import { DEFAULT_GLYPH_SET, GLYPH_SET_KEY, normalizeGlyphSet } from "@sma1lboy/rove-core/state/prefs/glyph-set.ts"
+import { PERMISSION_BYPASS_KEY } from "@sma1lboy/rove-core/state/prefs/permission-bypass.ts"
 import {
   DEFAULT_RUNNING_TITLE,
   RUNNING_TITLE_KEY,
   normalizeRunningTitle,
-} from "@sma1lboy/rove-core/state/running-title.ts"
+} from "@sma1lboy/rove-core/state/prefs/running-title.ts"
 import {
   DEFAULT_SCROLLBACK_ROWS,
   SCROLLBACK_ROWS_KEY,
   SCROLLBACK_ROWS_MAX,
   SCROLLBACK_ROWS_MIN,
   normalizeScrollbackRows,
-} from "@sma1lboy/rove-core/state/scrollback.ts"
-import { RAIL_FOLD_STYLE_KEY } from "@sma1lboy/rove-core/state/sidebar-collapsed.ts"
+} from "@sma1lboy/rove-core/state/prefs/scrollback.ts"
 import {
   DEFAULT_SOUND_VOLUME,
   SOUND_VOLUME_KEY,
   SOUND_VOLUME_STEPS,
   normalizeSoundVolume,
-} from "@sma1lboy/rove-core/state/sound-volume.ts"
-import { SPLIT_STYLE_KEY, normalizeSplitStyle } from "@sma1lboy/rove-core/state/split-style.ts"
+} from "@sma1lboy/rove-core/state/prefs/sound-volume.ts"
+import { SPLIT_STYLE_KEY, normalizeSplitStyle } from "@sma1lboy/rove-core/state/prefs/split-style.ts"
 import {
   STATUS_MARKS,
   STATUS_MARK_KEY,
   STATUS_MARK_NOTICE_KEY,
   normalizeStatusMark,
-} from "@sma1lboy/rove-core/state/status-mark.ts"
-import type { StateSnapshot } from "@sma1lboy/rove-core/state/store.ts"
+} from "@sma1lboy/rove-core/state/prefs/status-mark.ts"
 import {
   TAB_STRIP_HIDE_SINGLE_KEY,
   TAB_STRIP_MODES,
   TAB_STRIP_MODE_KEY,
   resolveTabStripMode,
-} from "@sma1lboy/rove-core/state/tab-strip.ts"
-import { DEFAULT_TASK_COLORS, TASK_COLORS_KEY, normalizeTaskColors } from "@sma1lboy/rove-core/state/task-colors.ts"
+} from "@sma1lboy/rove-core/state/prefs/tab-strip.ts"
+import {
+  DEFAULT_TASK_COLORS,
+  TASK_COLORS_KEY,
+  normalizeTaskColors,
+} from "@sma1lboy/rove-core/state/prefs/task-colors.ts"
 import {
   UPDATE_CHANNEL_KEY,
   UPDATE_NOTIFY_KEY,
   normalizeReleaseChannel,
-} from "@sma1lboy/rove-core/state/update-channel.ts"
+} from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import {
   USAGE_MASK_NAMES_KEY,
   USAGE_SHOWS,
   USAGE_SHOW_KEY,
   normalizeUsageShow,
-} from "@sma1lboy/rove-core/state/usage-show.ts"
+} from "@sma1lboy/rove-core/state/prefs/usage-show.ts"
 import {
   DEFAULT_WORKING_BORDER,
   WORKING_BORDER_KEY,
   normalizeWorkingBorder,
-} from "@sma1lboy/rove-core/state/working-border.ts"
+} from "@sma1lboy/rove-core/state/prefs/working-border.ts"
 import {
   PROJECT_SIBLING_BASE,
   WORKTREE_BASE_CUSTOM_KEY,
@@ -80,7 +82,9 @@ import {
   type WorktreeBaseKind,
   hasProjectDirToken,
   worktreeBaseKindOf,
-} from "@sma1lboy/rove-core/state/worktree-base.ts"
+} from "@sma1lboy/rove-core/state/repos/worktree-base.ts"
+import { RAIL_FOLD_STYLE_KEY } from "@sma1lboy/rove-core/state/sidebar/sidebar-collapsed.ts"
+import type { StateSnapshot } from "@sma1lboy/rove-core/state/store.ts"
 import {
   DEFAULT_THEME_MODE,
   FOCUS_ACCENT_SLOTS,
@@ -93,7 +97,7 @@ import {
   themeSupportsMode,
 } from "@sma1lboy/rove-core/theme/theme-data.ts"
 import { channelOf } from "@sma1lboy/rove-core/version.ts"
-import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/platform-shell"
+import { SESSION_SHELL_KEY, resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import { BridgeError } from "../../transport/protocol.ts"
 import {
   MAX_PINS,

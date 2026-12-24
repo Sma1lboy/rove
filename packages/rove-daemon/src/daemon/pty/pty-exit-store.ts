@@ -19,14 +19,15 @@ export interface PtyExitRecord {
   readonly vendor?: string
   readonly parentAlive?: boolean
   readonly atApproximate?: true
+  readonly atStart?: true
 }
 
 const MAX_RECORDS = 50
 const TAIL_LINES = 40
 const TAIL_LINE_CHARS = 500
 
-export function plainTail(raw: string): string[] {
-  const lines = terminalRows(raw, TAIL_LINE_CHARS)
+export function plainTail(raw: string, cols?: number): string[] {
+  const lines = terminalRows(raw, { cols, maxLineChars: TAIL_LINE_CHARS })
   while (lines.length > 0 && (lines[lines.length - 1] ?? "").trim() === "") lines.pop()
   return lines.slice(-TAIL_LINES)
 }
@@ -39,7 +40,7 @@ export function engineExitCodeFromTail(tail: readonly string[]): number | null {
   return null
 }
 
-const WRAPPER_BANNER_ROW = /^\s*(?:⚠\s*)?Engine exited \(code (\d+)\)\. Check Settings/
+const WRAPPER_BANNER_ROW = /^\s*(?:⚠\s*)?Engine exited \(code (\d+)\)\. (?:Check Settings|It was stopped)/
 
 export function wrapperBannerCodeFromTail(tail: readonly string[]): number | null {
   for (let i = tail.length - 1; i >= 0; i--) {
@@ -48,6 +49,8 @@ export function wrapperBannerCodeFromTail(tail: readonly string[]): number | nul
   }
   return null
 }
+
+export const ENGINE_STOP_CODES: readonly number[] = [129, 130, 137, 143]
 
 export const ENGINE_EXIT_BANNER = /Engine exited \(code (\d+)\)/
 
@@ -128,7 +131,7 @@ export function readPtyExitRecords(path = defaultPtyExitsPath()): Record<string,
 export function recordPtyExit(info: PtySessionEndInfo, path = defaultPtyExitsPath()): void {
   if (info.key.startsWith("::")) return
   if (info.exit.code === 0 && info.exit.signal === null) return
-  const tail = plainTail(info.tail)
+  const tail = plainTail(info.tail, info.cols)
   writeRecord(
     info.key,
     {
@@ -150,12 +153,14 @@ export interface EngineExitInfo {
   readonly pid: number | null
   readonly at: string
   readonly tail: string
+  readonly cols?: number
   readonly atApproximate?: true
+  readonly atStart?: true
 }
 
 export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPath()): void {
   if (info.key.startsWith("::")) return
-  const tail = plainTail(info.tail)
+  const tail = plainTail(info.tail, info.cols)
   writeRecord(
     `${info.key}#engine`,
     {
@@ -168,6 +173,7 @@ export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPat
       layer: "engine",
       ...(info.vendor ? { vendor: info.vendor } : {}),
       ...(info.atApproximate ? { atApproximate: true as const } : {}),
+      ...(info.atStart ? { atStart: true as const } : {}),
       parentAlive: true,
     },
     path,

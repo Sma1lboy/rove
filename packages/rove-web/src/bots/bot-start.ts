@@ -1,5 +1,5 @@
+import { freeLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { t } from "../i18n/index.ts"
-import { BODY_COLORS, SHAPE_IDS } from "./bot-plush.ts"
 import { BOT_WAKE, type BotLook } from "./bots.ts"
 
 export const ROLES = {
@@ -56,12 +56,6 @@ export interface BotRole {
 export interface RoleWithLook {
   readonly role: BotRole
   readonly look: BotLook
-}
-
-function freeLook(worn: readonly (BotLook | undefined)[]): BotLook {
-  const free = (all: readonly string[], key: "shape" | "color"): string =>
-    all.find((value) => !worn.some((look) => look?.[key] === value)) ?? (all[worn.length % all.length] as string)
-  return { shape: free(SHAPE_IDS, "shape"), color: free(BODY_COLORS, "color") }
 }
 
 export function roleLooks(count: number, worn: readonly (BotLook | undefined)[]): BotLook[] {

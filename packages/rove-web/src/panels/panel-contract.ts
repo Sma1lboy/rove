@@ -1,5 +1,5 @@
 import type { PanelKind } from "./panel-model.ts"
-import { type TaskPanel, rereadFile, showBrowser, showDiff, showFile, showKind } from "./panel-model.ts"
+import { type TaskPanel, rereadFile, restoreDiff, showBrowser, showFile, showKind } from "./panel-model.ts"
 
 export interface PanelPush {
   readonly taskId: string
@@ -57,6 +57,8 @@ export function applyPlan(panel: TaskPanel, plan: PanelPlan, at: number): TaskPa
   if (plan.reload) return plan.path ? rereadFile(panel, plan.path, at) : panel
   if (plan.url) return showBrowser(panel, plan.url, plan.newTab ? { newTab: true } : undefined)
   if (plan.path)
-    return plan.tab === "browser" ? showFile(panel, plan.path, at) : showDiff(panel, plan.path, "working", at)
+    return plan.tab === "browser"
+      ? showFile(panel, plan.path, at)
+      : restoreDiff(panel, { kind: "diff", path: plan.path, scope: "working", auto: true, at })
   return showKind(panel, plan.tab)
 }

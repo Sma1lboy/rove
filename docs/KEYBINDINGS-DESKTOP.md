@@ -15,6 +15,8 @@ Actions that only had a function key or a bare key also get a Mac key. The old k
 | `cmd+/` | Keybindings help | `F1` |
 | `cmd+j` | Jump to the next session that needs you | `F7` |
 | `cmd+f` | Search sessions, from any pane | `/` in the sidebar |
+| `cmd+p` | Open a file by name or path (proposed) | `ctrl+a` `g` |
+| `cmd+shift+f` | Search text in files (proposed) | `ctrl+a` `shift+f` |
 | `cmd+backspace` | Remove the session under the sidebar cursor | `d` |
 | `cmd+alt+r` | Reset the terminal | `F5` |
 | `cmd+plus` / `cmd+-` / `cmd+0` | Zoom in / out / actual size | |

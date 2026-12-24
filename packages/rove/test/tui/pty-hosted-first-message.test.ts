@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   request: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", () => ({ pastePromptWhenEngineUp: mocks.paste }))
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", () => ({ pastePromptWhenEngineUp: mocks.paste }))
 vi.mock("../../src/tui/panes/terminal/pty-hosted-client.ts", () => ({
   getSharedPtyClient: async () => ({ request: mocks.request, onLifecycle: () => () => {} }),
   routeAdd: () => {},
@@ -51,11 +51,15 @@ describe("HostedTaskPty first-message paste", () => {
       command: ["kimi"],
       firstMessage: "fix it",
       engineBin: "kimi",
+      engineVendor: "kimi",
       cols: 60,
       rows: 12,
     })
     await vi.waitFor(() => expect(mocks.paste).toHaveBeenCalledOnce())
-    expect(mocks.paste).toHaveBeenCalledWith(expect.anything(), "task-1::tab-1", "kimi", "fix it")
+    expect(mocks.paste).toHaveBeenCalledWith(expect.anything(), "task-1::tab-1", "kimi", "fix it", {
+      vendor: "kimi",
+      menuTimeoutMs: Number.POSITIVE_INFINITY,
+    })
     pty.detach()
   })
 

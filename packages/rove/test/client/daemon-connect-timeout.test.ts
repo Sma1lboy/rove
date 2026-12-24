@@ -1,5 +1,5 @@
-import { ConnectTimeoutError, RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { probeDaemonSocket } from "@sma1lboy/rove-daemon/client/daemon-process"
+import { probeDaemonSocket } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import { ConnectTimeoutError, RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 vi.mock("node:net", async (importActual) => {

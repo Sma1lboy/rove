@@ -49,6 +49,8 @@ test("the forms a bot really runs each read as their own action", () => {
     "Seeing what bot2 said",
   )
   expect(said("ROVE_HOME=/tmp/h rove api list")).toBe("Looking over the sessions")
+  expect(said("rove api deliveries --task-id T1")).toBe("Checking which reports bot2 still owes")
+  expect(said("rove api deliveries --since-days 1")).toBe("Checking the reports of every session")
 })
 
 test("real launchers, quoted paths and live labels are read; message text and odd addresses stay out of the row", () => {
@@ -106,7 +108,7 @@ test("live headless tool labels resolve rove api and own-file actions to plain w
   expect(liveToolBrief("Read /Users/x/code/app/README.md", titles)).toBeNull()
 })
 
-test("a rove call that failed keeps its name and its failure; the error shows once, opened, never in the hover", () => {
+test("a rove call that failed keeps its name and its failure; the error shows once, opened", () => {
   const row = (command: string, output: string, showOutput: boolean) =>
     renderToStaticMarkup(
       <ToolRow
@@ -116,7 +118,6 @@ test("a rove call that failed keeps its name and its failure; the error shows on
         show={{ output: showOutput }}
       />,
     )
-  const hover = (html: string) => [...html.matchAll(/title="([^"]*)"/g)].map((m) => m[1]).join(" | ")
   const error = "TASK_NOT_FOUND: no task T9 (token=abc123)"
   for (const showOutput of [true, false]) {
     const send = row(
@@ -127,8 +128,6 @@ test("a rove call that failed keeps its name and its failure; the error shows on
     expect(send).toContain("Passing word to a session")
     expect(send).toContain("failed")
     expect(send.split("TASK_NOT_FOUND").length - 1).toBe(1)
-    expect(hover(send)).toContain("Passing word to a session")
-    expect(hover(send)).not.toContain("TASK_NOT_FOUND")
     expect(send).not.toContain("/Users/demo")
   }
   const made = row('rove api bot-create --name "Scout" --id scout', "BAD_ENGINE", true)

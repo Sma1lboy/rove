@@ -1,19 +1,23 @@
-import { en as tasksEn, zh as tasksZh } from "@sma1lboy/rove-core/i18n/messages/tasks.ts"
-import { isDiskFull } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { useEffect, useState } from "react"
+import { isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { EMPTY_NOTE } from "@sma1lboy/rove-ui/popover-recipes.ts"
+import { type ReactNode, useEffect, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
-import { t, useLocale } from "../i18n/index.ts"
+import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
+import type { EngineChoice } from "../sessions/task-dialogs.tsx"
 import { openConnectors } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
-import { Button } from "../ui/button.tsx"
-import { CHIP_WORD, EMPTY_NOTE, NOTE } from "../ui/composer.ts"
-import { Icon } from "../ui/icon.tsx"
-import { ROW_TITLE_RUNNING } from "../ui/row.ts"
-import { BusyDots } from "../ui/status-dots.tsx"
+import type { NewSessionStart } from "../ui.ts"
+import { CHIP_WORD, NOTE } from "../ui/chat/composer.ts"
+import { ROW_TITLE_RUNNING } from "../ui/rail/row.ts"
+import { BusyDots } from "../ui/status/status-dots.tsx"
 import { showLaunch } from "./launches.tsx"
+import { TightLabel } from "./new-session-engines.tsx"
 import { ChipPopover, ChoiceMenu, SearchList } from "./new-session-menus.tsx"
 import type { ProbeResult } from "./new-session-probes.ts"
 import {
@@ -38,6 +42,7 @@ export const LOCAL = "local"
 export const AUTO = "auto"
 export const SANDBOX = "sandbox:e2b"
 const CONNECT_E2B = "sandbox:connect"
+const MANAGE = "manage"
 const SILENT = "sandbox:silent:"
 const AUTO_KEY = "rove.newSession.autoMachine"
 
@@ -99,11 +104,13 @@ export function useRemoteEngines(model: AppModel, machine: string): readonly Rem
 export function useEnginesOn<E extends { readonly id: string; readonly name: string }>(
   model: AppModel,
   machine: string,
-  choice: { readonly engines: readonly E[]; readonly engine: string; readonly setEngine: (id: string) => void },
+  choice: Pick<EngineChoice, "engine" | "wanted" | "setEngine"> & { readonly engines: readonly E[] },
 ) {
-  const there = enginesThere(choice.engines, useRemoteEngines(model, machine))
+  const listed = useRemoteEngines(model, machine)
+  const there = enginesThere(choice.engines, listed)
   const usable = there.rows.filter((e) => !there.missing.has(e.id))
-  const engine = usable.some((e) => e.id === choice.engine) ? choice.engine : (usable[0]?.id ?? choice.engine)
+  const known = [choice.wanted, choice.engine].find((id) => usable.some((e) => e.id === id)) ?? usable[0]?.id
+  const engine = (machine && listed.length === 0 ? choice.wanted : known) ?? choice.engine
   return { engines: there.rows, engine, setEngine: choice.setEngine, missing: machine ? there.missing : undefined }
 }
 
@@ -124,8 +131,8 @@ export function useCarriedPick(
 
 export function useRemoteTarget<E extends { readonly id: string; readonly name: string }>(
   model: AppModel,
-  seed: { readonly machine?: string | undefined; readonly repo?: string | undefined },
-  choice: { readonly engines: readonly E[]; readonly engine: string; readonly setEngine: (id: string) => void },
+  seed: Pick<NewSessionStart, "machine" | "repo" | "baseBranch" | "engineThere">,
+  choice: Pick<EngineChoice, "engine" | "wanted" | "setEngine"> & { readonly engines: readonly E[] },
 ) {
   const machines = useMachines(model)
   const [machine, setMachine] = useState(seed.machine ?? "")
@@ -133,11 +140,11 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const [sandbox, setSandbox] = useState(false)
   const e2b = e2bReady(model)
   const remoteList = useRemoteRepos(model, machine)
-  const [engineThere, setEngineThere] = useState(false)
+  const [engineThere, setEngineThere] = useState(seed.engineThere === true)
   const shown = useEnginesOn(model, engineThere ? machine : "", choice)
   usePrefetchRemoteRepos(model, machines)
   const [pick, setPick] = useState<RemotePick | null>(null)
-  const [base, setBase] = useState("")
+  const [base, setBase] = useState((seed.machine && seed.baseBranch) || "")
   const carry = useCarriedPick(model, remoteList, (carried) => setPick((now) => now ?? carried))
   // biome-ignore lint/correctness/useExhaustiveDependencies: seeded once per list load; a later pick or machine switch stands
   useEffect(() => {
@@ -165,8 +172,11 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     engineThere,
     setEngineThere,
     shown,
-    pick,
-    setPick,
+    pick: pick ?? (machine && machine === seed.machine && !remoteList.loaded ? seedRemotePick(seed.repo, []) : null),
+    setPick(next: RemotePick): void {
+      if (next.ref !== pick?.ref) setBase("")
+      setPick(next)
+    },
     base,
     setBase,
     switchTo(picked: string, localPick: string): void {
@@ -217,22 +227,22 @@ export function useRemoteRepos(model: AppModel, machine: string): RemoteRepos {
   return { repos: reply.repos, loaded: true, problem }
 }
 
-export function useRemotePlain(model: AppModel, machine: string, path: string | null): boolean {
-  const [hit, setHit] = useState<{ readonly key: string; readonly plain: boolean } | null>(null)
+export function useRemoteProbe(model: AppModel, machine: string, path: string | null): ProbeResult | undefined {
+  const [hit, setHit] = useState<{ readonly key: string; readonly probe: ProbeResult } | null>(null)
   const key = machine && path ? `${machine}\n${path}` : ""
   useEffect(() => {
     if (!key) return
     let stale = false
     requestRemembered<ProbeResult>(model, "repo.probe", { machine, path })
-      .then((res) => !stale && setHit({ key, plain: res.git === false }))
+      .then((probe) => !stale && setHit({ key, probe }))
       .catch(() => {})
     return () => {
       stale = true
     }
   }, [model, key, machine, path])
-  if (!key) return false
-  if (hit?.key === key) return hit.plain
-  return lastReply<ProbeResult>(model, "repo.probe", { machine, path })?.git === false
+  if (!key) return undefined
+  if (hit?.key === key) return hit.probe
+  return lastReply<ProbeResult>(model, "repo.probe", { machine, path })
 }
 
 export function remoteEmpty(machine: string, list: RemoteRepos): string {
@@ -243,13 +253,14 @@ export function remoteEmpty(machine: string, list: RemoteRepos): string {
 export function MachineChip({
   at,
   onPick,
-  onSilent,
+  onManage,
 }: {
   at: { readonly machines: readonly MachineRow[]; readonly e2b: boolean; readonly picked: string }
   onPick: (alias: string) => void
-  onSilent: () => void
+  onManage: () => void
 }) {
-  const words = (useLocale() === "zh" ? tasksZh : tasksEn).machine
+  useLocale()
+  const words = tuiCopy("tasks").machine
   const row = at.machines.find((m) => m.alias === at.picked)
   const name =
     at.picked === AUTO
@@ -274,7 +285,9 @@ export function MachineChip({
         <ChoiceMenu
           heading={t("newSession.machine")}
           options={[
-            { id: AUTO, label: t("newSession.machineAuto") },
+            ...(at.machines.length > 0 || at.e2b || at.picked === AUTO
+              ? [{ id: AUTO, label: t("newSession.machineAuto") }]
+              : []),
             { id: "", label: t("newSession.thisMachine") },
             ...at.machines
               .filter((m) => !m.sandbox)
@@ -289,6 +302,7 @@ export function MachineChip({
             at.e2b
               ? { id: SANDBOX, label: t("newSession.machineE2b") }
               : { id: CONNECT_E2B, label: t("newSession.machineE2bOff") },
+            { id: MANAGE, label: t("machines.manage") },
           ]}
           footer={
             at.picked === AUTO || at.picked === SANDBOX ? (
@@ -301,7 +315,7 @@ export function MachineChip({
           digits
           onPick={(id) => {
             if (id === CONNECT_E2B) openConnectors("e2b")
-            else if (id.startsWith(SILENT)) onSilent()
+            else if (id === MANAGE || id.startsWith(SILENT)) onManage()
             else onPick(id)
             close()
           }}
@@ -311,31 +325,38 @@ export function MachineChip({
   )
 }
 
-export interface AgentPlace {
-  readonly machine: string
-  readonly there: boolean
-  readonly onPick: (there: boolean) => void
-}
-
-export function AgentPlaceMenu(props: AgentPlace & { onBack: () => void }) {
+export function AgentPlaceChip(props: { machine: string; there: boolean; onPick: (there: boolean) => void }) {
   const { machine } = props
+  const here = t("machines.agentHere")
+  const there = t("machines.agentThere")
   return (
-    <ChoiceMenu
-      heading={t("newSession.agentPlace")}
-      options={[
-        { id: "", label: t("newSession.thisMachine") },
-        { id: "there", label: machine },
-      ]}
-      value={props.there ? "there" : ""}
-      digits
-      onBack={props.onBack}
-      onPick={(id) => props.onPick(id !== "")}
-      footer={
-        <p className={`${EMPTY_NOTE} text-muted-foreground`}>
-          {t(props.there ? "newSession.agentThereNote" : "newSession.agentHereNote", { machine })}
-        </p>
+    <ChipPopover
+      field="agent-place"
+      yields
+      title={t("machines.agentPlace")}
+      label={
+        <TightLabel
+          mark={<Icon name={props.there ? "cloud-computing" : "device-laptop"} narrow="lg" />}
+          word={props.there ? there : here}
+        />
       }
-    />
+    >
+      {(close) => (
+        <ChoiceMenu
+          heading={t("machines.agentPlace")}
+          options={[
+            { id: "", label: here, detail: t("machines.agentHereNote", { machine }) },
+            { id: "there", label: there, detail: t("machines.agentThereNote", { machine }) },
+          ]}
+          value={props.there ? "there" : ""}
+          digits
+          onPick={(id) => {
+            props.onPick(id !== "")
+            close()
+          }}
+        />
+      )}
+    </ChipPopover>
   )
 }
 
@@ -416,11 +437,23 @@ export async function spawnInSandbox(
 export function ComposerNote(props: {
   progress: string | null
   error: string | null
+  hint?: string
+  failure?: ReactNode
   busy: boolean
   onRetry: (() => void) | undefined
 }) {
   const { progress, error } = props
-  if (!progress && !error) return null
+  if (props.failure && !progress) return <div className={NOTE}>{props.failure}</div>
+  if (!progress && !error) {
+    if (!props.hint) return null
+    return (
+      <div className={NOTE}>
+        <output className="text-muted-foreground motion-safe:animate-fade-in" data-field="folder-denied">
+          {props.hint}
+        </output>
+      </div>
+    )
+  }
   return (
     <div className={NOTE}>
       {progress && (
@@ -431,13 +464,12 @@ export function ComposerNote(props: {
       )}
       {error && (
         <div
-          role="alert"
-          className="flex min-w-0 items-center gap-2 text-error motion-safe:animate-fade-in"
+          className="flex min-w-0 items-center gap-2 motion-safe:animate-fade-in"
           data-field={isDiskFull(error) ? "no-disk-space" : "start-error"}
         >
-          <span className="min-w-0 flex-1 max-h-24 overflow-y-auto [overflow-wrap:anywhere]">
+          <ErrorLine className="min-w-0 flex-1 max-h-24 overflow-y-auto">
             {isDiskFull(error) ? tc("tasks", "toast.noDiskSpace") : error}
-          </span>
+          </ErrorLine>
           {props.onRetry && (
             <Button hit="tight" disabled={props.busy} onClick={props.onRetry}>
               {t("newSession.retry")}

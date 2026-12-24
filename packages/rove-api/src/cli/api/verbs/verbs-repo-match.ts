@@ -1,4 +1,6 @@
-import { normalizeRemoteUrl, repoIdentity } from "@sma1lboy/rove-core/machines/repo-identity.ts"
+import { taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { repoIdLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
+import { normalizeRemoteUrl, repoIdentities } from "@sma1lboy/rove-core/machines/repo-identity.ts"
 import {
   type Checkout,
   findCheckouts,
@@ -7,19 +9,16 @@ import {
   primaryCheckouts,
   repoIdOf,
 } from "@sma1lboy/rove-core/machines/repo-ref.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isDirectory } from "../add/add-dir-session.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
+import { refuseProject } from "../runtime/project-limit.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
-export async function localCheckouts(ctx: VerbContext): Promise<Checkout[]> {
-  const { tasks } = await daemonOf(ctx).request<{ tasks: SerializedTask[] }>("task.list")
+async function localCheckouts(ctx: VerbContext, withRoot: boolean): Promise<Checkout[]> {
+  const tasks = await taskRows(daemonOf(ctx), ["repo"])
   const paths = [...new Set([...getSavedRepos(), ...tasks.map((t) => t.repo)])]
-  return paths.flatMap((path) => {
-    const identity = repoIdentity(path)
-    return identity ? [{ path, identity }] : []
-  })
+  return repoIdentities(paths, withRoot)
 }
 
 export async function resolveLocalRepo(
@@ -27,7 +26,7 @@ export async function resolveLocalRepo(
   want: { readonly origin?: string; readonly root?: string },
   allowFork = false,
 ): Promise<{ readonly repo: string | null; readonly fork?: string; readonly checkouts: string[]; searched: number }> {
-  const candidates = await localCheckouts(ctx)
+  const candidates = await localCheckouts(ctx, want.root !== undefined)
   const matches = findCheckouts(want, candidates)
   const id = want.origin ?? (want.root ? `root:${want.root}` : "")
   const picked = pickCheckout(matches, {
@@ -61,6 +60,7 @@ export const REPO_MATCH_VERB: VerbSpec = {
     {
       name: "path",
       type: "string",
+      file: "project",
       placeholder: "DIR",
       description: "A directory on this machine: is it a git repository, a plain folder, or neither.",
     },
@@ -68,6 +68,7 @@ export const REPO_MATCH_VERB: VerbSpec = {
   handler: async (ctx) => {
     const path = ctx.args.str("path")
     if (path) {
+      await refuseProject(ctx, path, "asks")
       const root = await ctx.runtime.resolveRepoRoot(path)
       const usable = await ctx.runtime.isUsableRepo(root)
       return {
@@ -93,17 +94,22 @@ export const REPO_LIST_VERB: VerbSpec = {
   brief: "List this machine's repos by id, with their checkouts.",
   group: "discover",
   summary:
-    "This machine's repos by id (`host/owner/name`, or `root:<sha>` with no origin): each with its checkouts and which one is primary. Read from the saved repos and every task's repo. Returns { repos: [{ id, primary, checkouts }] }.",
+    "This machine's repos by id (`host/owner/name`, or `root:<sha>` with no origin): each with a readable name, its checkouts and which one is primary. Read from the saved repos and every task's repo. Returns { repos: [{ name, id, primary, checkouts }] }.",
   flags: [],
   handler: async (ctx) => {
     const primaries = primaryCheckouts()
     const byId = new Map<string, string[]>()
-    for (const c of await localCheckouts(ctx)) {
+    for (const c of await localCheckouts(ctx, false)) {
       const id = repoIdOf(c.identity)
       if (!id) continue
       byId.set(id, [...(byId.get(id) ?? []), c.path])
     }
     const repos = [...byId].map(([id, checkouts]) => ({ id, primary: primaries[id] ?? null, checkouts }))
-    return { repos: repos.sort((a, b) => a.id.localeCompare(b.id)) }
+    const listed = repos.map(({ id, primary, checkouts }) => ({ id, path: primary ?? checkouts[0] ?? "" }))
+    const named = repos.map((repo) => ({
+      name: repoIdLabel({ id: repo.id, path: repo.primary ?? repo.checkouts[0] ?? "" }, listed),
+      ...repo,
+    }))
+    return { repos: named.sort((a, b) => a.id.localeCompare(b.id)) }
   },
 }

@@ -5,6 +5,7 @@ import type { EngineHistoryReader } from "../core/registry.ts"
 export interface TranscriptOrigin {
   readonly staleSessionId?: string
   readonly prompt?: string
+  readonly loadPrompt?: () => Promise<string | undefined>
   readonly createdAt?: string
 }
 
@@ -42,12 +43,18 @@ export async function transcriptPrefix(path: string): Promise<string> {
   }
 }
 
+export const withLoadedPrompt = async (origin: TranscriptOrigin): Promise<TranscriptOrigin> =>
+  origin.loadPrompt ? { ...origin, prompt: await origin.loadPrompt() } : origin
+
 export async function taskSessionId(
   reader: EngineHistoryReader,
   worktree: string,
   origin?: TranscriptOrigin,
   tabId = "tab-1",
 ): Promise<string | null> {
-  if (reader.matchSession) return tabId === "tab-1" && origin ? reader.matchSession(worktree, origin) : null
+  if (reader.matchSession) {
+    if (tabId !== "tab-1" || !origin) return null
+    return reader.matchSession(worktree, await withLoadedPrompt(origin))
+  }
   return (await reader.listSessionIdsForWorktree(worktree)).at(-1) ?? null
 }

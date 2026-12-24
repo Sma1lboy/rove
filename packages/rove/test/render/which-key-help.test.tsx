@@ -14,7 +14,7 @@ import {
 } from "@sma1lboy/rove-client/keys/prefix-hud.ts"
 import { PREFIX_TAP_PRESENTATION_KEY } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import { currentLang, setLocaleLang } from "@sma1lboy/rove-core/i18n/index.ts"
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { HelpDialog } from "../../src/tui-react/component/help-dialog"
 import { PrefixHud } from "../../src/tui-react/component/prefix-hud"
 import { ShortcutRevealProvider } from "../../src/tui-react/component/shortcut-reveal"
@@ -289,6 +289,27 @@ describe("which-key prefix guide", () => {
     const bottomBorderRow = rows.findIndex((row) => row.includes("╰"))
     expect(bottomBorderRow).toBeGreaterThan(overflowRow)
     expect(bottomBorderRow).toBeLessThan(height)
+  })
+
+  it.each([
+    { width: 120, height: 30 },
+    { width: 60, height: 20 },
+  ])("keeps its title, F1 line and frame on screen under a banner at $width by $height", async ({ width, height }) => {
+    const { frame, mockInput } = await renderComponent(
+      <box flexDirection="column" flexGrow={1}>
+        <text height={3} flexShrink={0}>
+          banner
+        </text>
+        <box flexGrow={1} minHeight={0} overflow="hidden">
+          <ProductionDirectGuideDriver />
+        </box>
+      </box>,
+      { width, height },
+    )
+    act(() => mockInput.pressKey("\x1b[57442;5u"))
+    const held = await waitForFrameText(frame, "Hold ctrl", { timeoutMs: CTRL_HOLD_THRESHOLD_MS + 5_000 })
+    expect(held).toContain("╰")
+    if (height === 20) expect(held).toContain("F1 for all shortcuts")
   })
 })
 

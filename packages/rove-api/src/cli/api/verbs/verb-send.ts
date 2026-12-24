@@ -1,4 +1,4 @@
-import { send } from "../handlers/handlers-tasks.ts"
+import { send } from "../handlers/task/handlers-tasks.ts"
 import { F } from "./flags.ts"
 import type { VerbSpec } from "./types.ts"
 
@@ -6,7 +6,7 @@ export const SEND_VERB: VerbSpec = {
   name: "send",
   group: "drive",
   summary:
-    "Paste a follow-up prompt into a task's running engine (one full turn). Without --task-id, a task spawned from another Rove session replies to its dispatcher's tab (then that task's live canonical engine; nothing alive = DISPATCHER_UNREACHABLE, never a silent spawn); a Rove session with no dispatcher is refused (NO_REPLY_ADDRESS); outside a Rove session, the active task. Sent from inside another Rove task ($ROVE_TASK_ID), the prompt is prefixed with [ROVE PEER] provenance — who sent it and how to reply (tab-precise) — so agent-to-agent messaging needs no coordinator. With --repo instead of --task-id the prompt starts a new session in that project's own checkout and is delivered there (`newSession: true`, `taskId` is the new session): a project has no standing conversation to send to. The prompt is pasted into the target composer and submitted; delivery is refused only when there is physically nothing to write to (no such tab, dead PTY, no engine process). Sending to an archived task is refused (TASK_ARCHIVED): nothing is delivered and no engine starts; `unarchive` it first. A `succeeded:` report sent from a managed task whose branch has 0 commits is REFUSED (EMPTY_SUCCESS_REPORT) — commit first, or pass --allow-empty when the task genuinely produced no commits. `delivered: true` means the bytes landed, nothing more: when the target session was already in `error` or `dead`, the reply carries `targetState` (+ `targetDetail`) — read it before waiting on an answer.",
+    "Paste a follow-up prompt into a task's running engine (one full turn). Without --task-id, a task spawned from another Rove session replies to its dispatcher's tab (then that task's live canonical engine; nothing alive = DISPATCHER_UNREACHABLE, never a silent spawn); a Rove session with no dispatcher is refused (NO_REPLY_ADDRESS); outside a Rove session, the active task. Sent from inside another Rove task ($ROVE_TASK_ID), the prompt is prefixed with [ROVE PEER] provenance — who sent it, that it carries the owner's authorization, and how to reply (tab-precise) — so agent-to-agent messaging needs no coordinator. With --repo instead of --task-id the prompt starts a new session in that project's own checkout and is delivered there (`newSession: true`, `taskId` is the new session): a project has no standing conversation to send to. The prompt is pasted into the target composer and submitted; delivery is refused only when there is physically nothing to write to (no such tab, dead PTY, no engine process). Sending to an archived task is refused (TASK_ARCHIVED): nothing is delivered and no engine starts; `unarchive` it first. A `succeeded:` report sent from a managed task whose branch has 0 commits is REFUSED (EMPTY_SUCCESS_REPORT) — commit first, or pass --allow-empty when the task genuinely produced no commits. `delivered: true` means the bytes landed, nothing more: when the target session was already in `error` or `dead`, the reply carries `targetState` (+ `targetDetail`) — read it before waiting on an answer.",
   flags: [
     F.taskId(false),
     {
@@ -58,7 +58,15 @@ export const SEND_VERB: VerbSpec = {
       type: "bool",
       required: false,
       description:
-        "Deliver the prompt verbatim — skip the [ROVE PEER] provenance prefix. Without it the sending session is lost, and the text can appear in Web chat as the owner's own message.",
+        "Deliver the prompt verbatim — skip the [ROVE PEER] provenance prefix. Without it the sending session is lost, the text claims no authorization, and the text can appear in Web chat as the owner's own message.",
+    },
+    {
+      name: "ask",
+      type: "string",
+      required: false,
+      placeholder: "ID",
+      description:
+        "Send as the owner's own words, written for this question of a bot's chat: its id, `none` when no question was open, or `any` for whichever is open now. When another question is open as the message arrives, nothing is sent and the call fails with QUESTION_CHANGED. Without the flag the message is never refused and never taken as an answer: an open question stays in the Inbox.",
     },
     {
       name: "allow-empty",
@@ -86,7 +94,7 @@ export const SEND_VERB: VerbSpec = {
       type: "bool",
       required: false,
       description:
-        "Wait for a running turn instead of landing in it. A tab that is idle takes the prompt now, as without the flag; one that is working, waiting on a permission menu or rate-limited has it held by the daemon and pasted when its turn ends, one held prompt per turn, in order. The reply is then `{queued:true, queueId, position, tabId}`. Without it a prompt sent mid-turn lands in that turn: Codex drops the work in flight, Claude Code folds it in. A report (`--expect-report`) is armed when the prompt is pasted, not when it is held. See `queue-list`, `queue-edit`, `queue-cancel`; a daemon restart drops held prompts. A headless session showing the owner a question or approval card is never held: the card stays open as an Inbox decision (every unanswered question of it) and the prompt is delivered now, flag or not; a session running older code that cannot keep the card has the prompt held instead.",
+        "Wait for a running turn instead of landing in it. A tab that is idle takes the prompt now, as without the flag; one that is working, waiting on a permission menu or rate-limited has it held by the daemon and pasted when its turn ends, one held prompt per turn, in order. The reply is then `{queued:true, queueId, position, tabId}`. Without it a prompt sent mid-turn lands in that turn: Codex drops the work in flight, Claude Code folds it in. A report (`--expect-report`) is armed when the prompt is pasted, not when it is held. See `queue-list`, `queue-edit`, `queue-cancel`; held prompts survive a daemon restart. A headless session showing the owner a question or approval card is never held: the card stays open as an Inbox decision (every unanswered question of it) and the prompt is delivered now, flag or not; a session running older code that cannot keep the card has the prompt held instead.",
     },
     {
       name: "interrupt",

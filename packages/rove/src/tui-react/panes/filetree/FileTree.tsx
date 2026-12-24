@@ -1,7 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { openExternally } from "@sma1lboy/rove-core/lib/open-path-external.ts"
+import { openExternally } from "@sma1lboy/rove-core/lib/node/process/open-path-external.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import {
   type GitScope,
   type StatusEntry,
@@ -10,7 +10,7 @@ import {
   statusFiles,
   statusFilesBranch,
 } from "@sma1lboy/rove-core/worktree/git-status.ts"
-import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env"
+import { readRoveEnv } from "@sma1lboy/rove-daemon/compat-env.ts"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { remoteChanges, remoteFiles } from "../../../machines/remote-worktree.ts"
 import { cachedFileList, rememberFileList } from "../../../tui/panes/filetree/file-list-cache"
@@ -18,9 +18,9 @@ import { type FileTreeTab, fileSearchBindings, fileTreeBindings } from "../../..
 import {
   type NavAction,
   collapseOrParentAction,
-  computePathBudget,
   computeStatWidths,
   expandOrDescendAction,
+  fitStatColumns,
   toggleDir,
   watchWorktree,
 } from "../../../tui/panes/filetree/pane-core"
@@ -245,9 +245,11 @@ export function FileTree(props: FileTreeProps) {
     setCursorIndex((i) => (i > rows.length - 1 ? rows.length - 1 : i))
   }, [rows])
 
-  const statWidths = useMemo(() => computeStatWidths(rows), [rows])
   const paneWidth = props.paneWidth ?? dims.width
-  const pathBudget = useMemo(() => computePathBudget(paneWidth, statWidths), [paneWidth, statWidths])
+  const { stats: statWidths, path: pathBudget } = useMemo(
+    () => fitStatColumns(paneWidth, computeStatWidths(rows)),
+    [paneWidth, rows],
+  )
 
   function applyNav(action: NavAction | null): void {
     if (!action) return

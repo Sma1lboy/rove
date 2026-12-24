@@ -31,7 +31,7 @@ Read-only GitHub issues via `gh` (`a` assigned to you, `tab` switch workspace, `
 
 ## Search
 
-Press `ctrl+a` `/` to open the command palette: searches commands, session titles, and conversation text (2+ characters, local sessions only; excludes tool output).
+Press `ctrl+a` `/` to open the command palette: searches commands, session titles, and conversation text (2+ characters; excludes tool output). Words can come in any order, and exact phrases are listed first. Results from other machines join the list as they answer, within 3 seconds, and a machine that did not answer or runs too old a Rove is named under it. Earlier conversations and closed tabs are searched too and marked "earlier conversation"; `enter` on one opens its session, and rove-web opens the conversation itself.
 
 ## Mods
 

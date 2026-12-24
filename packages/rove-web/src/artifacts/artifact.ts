@@ -1,4 +1,7 @@
-export type ArtifactKind = "md" | "html" | "svg" | "image" | "pdf"
+export type MediaKind = "video" | "audio"
+export type DrawnKind = "md" | "html" | "svg" | "image" | "pdf" | "mermaid"
+export type DataKind = "table" | "json" | "notebook"
+export type ArtifactKind = DrawnKind | DataKind | MediaKind
 
 const BY_EXTENSION: Readonly<Record<string, ArtifactKind>> = {
   md: "md",
@@ -12,12 +15,44 @@ const BY_EXTENSION: Readonly<Record<string, ArtifactKind>> = {
   gif: "image",
   webp: "image",
   pdf: "pdf",
+  csv: "table",
+  tsv: "table",
+  json: "json",
+  jsonc: "json",
+  jsonl: "json",
+  ndjson: "json",
+  geojson: "json",
+  mmd: "mermaid",
+  mermaid: "mermaid",
+  ipynb: "notebook",
+  mp4: "video",
+  m4v: "video",
+  mov: "video",
+  webm: "video",
+  mp3: "audio",
+  m4a: "audio",
+  aac: "audio",
+  wav: "audio",
+  ogg: "audio",
+  oga: "audio",
+  opus: "audio",
+  flac: "audio",
 }
+
+export const isDataKind = (kind: ArtifactKind | null): kind is DataKind =>
+  kind === "table" || kind === "json" || kind === "notebook"
 
 export function artifactKind(path: string): ArtifactKind | null {
   const name = path.slice(path.lastIndexOf("/") + 1)
   const dot = name.lastIndexOf(".")
   return dot < 0 ? null : (BY_EXTENSION[name.slice(dot + 1).toLowerCase()] ?? null)
+}
+
+export const isMedia = (kind: ArtifactKind | null): kind is MediaKind => kind === "video" || kind === "audio"
+
+export function mediaKind(path: string): MediaKind | null {
+  const kind = artifactKind(path)
+  return isMedia(kind) ? kind : null
 }
 
 export function bytesOf(base64: string): Uint8Array<ArrayBuffer> {
@@ -42,56 +77,15 @@ export function blobType(kind: "svg" | "image" | "pdf", path: string): string {
         : "image/png"
 }
 
-export const HTML_POLICY = "default-src 'none'; img-src data:; style-src 'unsafe-inline'"
+export const HTML_POLICY = "default-src 'none'; img-src data:; font-src data:; style-src 'unsafe-inline' data:"
 
-export function htmlDocument(source: string, mode?: "light" | "dark"): string {
-  const meta = `<meta http-equiv="Content-Security-Policy" content="${HTML_POLICY}">`
+const NO_DNS_HINTS = '<meta http-equiv="x-dns-prefetch-control" content="off">'
+
+export function htmlDocument(source: string, mode?: "light" | "dark", policy?: string): string {
+  const meta = policy ? `<meta http-equiv="Content-Security-Policy" content="${policy}">` : ""
   const theme = mode ? `<style>:where(html,body){color-scheme:${mode};background:canvas;color:canvastext}</style>` : ""
-  const head = `${meta}${theme}`
-  const doctype = /^\s*<!doctype[^>]*>/i.exec(source)
-  return doctype ? `${doctype[0]}${head}${source.slice(doctype[0].length)}` : `${head}${source}`
-}
-
-export const MAX_PAGE_IMAGES = 40
-export const MAX_PAGE_IMAGE_BYTES = 20 * 1024 * 1024
-
-const IMG_SRC = /(<img\b[^>]*?\ssrc\s*=\s*)(?:"([^"]*)"|'([^']*)'|([^\s>"'`=]+))/gi
-
-export function resolveImageRef(pagePath: string, src: string): string | null {
-  const ref = src.trim()
-  if (!ref || /^[a-z][a-z0-9+.-]*:/i.test(ref) || ref.startsWith("/") || ref.startsWith("\\")) return null
-  let rel: string
-  try {
-    rel = decodeURIComponent(ref.replace(/[?#].*$/, ""))
-  } catch {
-    return null
-  }
-  const parts = pagePath.split("/").slice(0, -1)
-  for (const seg of rel.split("/")) {
-    if (seg === "" || seg === ".") continue
-    if (seg !== "..") parts.push(seg)
-    else if (parts.pop() === undefined) return null
-  }
-  const out = parts.join("/")
-  const kind = artifactKind(out)
-  return kind === "image" || kind === "svg" ? out : null
-}
-
-export function pageImageRefs(html: string, pagePath: string): ReadonlyMap<string, string> {
-  const refs = new Map<string, string>()
-  for (const m of html.matchAll(IMG_SRC)) {
-    if (refs.size >= MAX_PAGE_IMAGES) break
-    const src = m[2] ?? m[3] ?? m[4] ?? ""
-    const rel = resolveImageRef(pagePath, src)
-    if (rel !== null) refs.set(src, rel)
-  }
-  return refs
-}
-
-export function inlinePageImages(html: string, urls: ReadonlyMap<string, string>): string {
-  if (urls.size === 0) return html
-  return html.replace(IMG_SRC, (all, pre: string, dq?: string, sq?: string, bare?: string) => {
-    const url = urls.get(dq ?? sq ?? bare ?? "")
-    return url ? `${pre}"${url}"` : all
-  })
+  const head = `${meta}${NO_DNS_HINTS}${theme}`
+  const body = policy ? source.replace(/<(?=(?:link|iframe|frame|object|embed)(?![a-z0-9-]))/gi, "<rove-off-") : source
+  const doctype = /^\s*<!doctype[^>]*>/i.exec(body)
+  return doctype ? `${doctype[0]}${head}${body.slice(doctype[0].length)}` : `${head}${body}`
 }

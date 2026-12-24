@@ -11,12 +11,14 @@ import {
   writeFileSync,
 } from "node:fs"
 import { basename, dirname, join } from "node:path"
-import { pathWithin } from "@sma1lboy/rove-daemon/path-identity"
-import { REMOTE_WORKSPACE_FILE } from "@sma1lboy/rove-daemon/repo-id"
+import { pathWithin } from "@sma1lboy/rove-daemon/path-identity.ts"
+import { REMOTE_WORKSPACE_FILE } from "@sma1lboy/rove-daemon/repo-id.ts"
 import { homeDir } from "../env.ts"
+import { HOLD_STDIN_OPEN, LOGIN_SHELL_COMMAND } from "../exec/remote-stop.ts"
 import { runAsync } from "../lib/node/process/run-async.ts"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command.ts"
 import {
+  RX_HELP,
   SSH_SHELL_IS_CMD,
   SSH_SHELL_PROBE,
   isWindowsPath,
@@ -103,10 +105,12 @@ export function rxScript(sshArgv: readonly string[], path: string, loginPath?: s
   return [
     "#!/bin/sh",
     "# Rove: run one command in this task's workspace on another machine.",
+    ...RX_HELP,
     `dir=${quoteShellArg(path)}`,
     `d=$(printf '%s' "$dir" | ${SED_QUOTE})`,
     `c=$(printf '%s' ${pre ? quoteShellArg(pre) : ""}"$1" | ${SED_QUOTE})`,
-    `exec ${quoteShellArgv(sshArgv)} "cd '$d' && exec \\"\\\${SHELL:-sh}\\" -lc '$c'"`,
+    ...(basename(sshArgv[0] ?? "") === "ssh" ? HOLD_STDIN_OPEN : ['watch="1 2"']),
+    `exec ${quoteShellArgv(sshArgv)} "cd '$d' && exec "${quoteShellArg(LOGIN_SHELL_COMMAND)}"'$watch' '$c'"`,
     "",
   ].join("\n")
 }

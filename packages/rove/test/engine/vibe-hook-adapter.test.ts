@@ -6,10 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const mocks = vi.hoisted(() => ({ connectIfRunning: vi.fn(), request: vi.fn(), close: vi.fn() }))
 
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", () => ({ connectIfRunning: mocks.connectIfRunning }))
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", () => ({ connectIfRunning: mocks.connectIfRunning }))
 
 import { runHookSubcommand } from "@sma1lboy/rove-api/cli/hook-cmd.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 
 const USER_HOOKS = `[[hooks]]
 name = "superset-notify-post-agent-turn"

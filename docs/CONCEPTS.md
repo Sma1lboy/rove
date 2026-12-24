@@ -35,7 +35,7 @@ CLI flags and on-disk files predate the Session and Workspace rename:
 
 Pick **No folder** on the New session page (`ctrl+t`) to open a session in `$HOME` under **Ungrouped**. It stays there until you move it with **Move session to…** or `rove api update --project <repo>`.
 
-Each Session has a label `status` (`backlog`, `in_progress`, `in_review`, `done`, `canceled`, `error`). Rove sets `in_progress` when the engine starts a turn; other changes are up to you via the row menu or `rove api update --status`. Changing status does not stop engines or delete files.
+Each Session has a label `status` (`backlog`, `in_progress`, `in_review`, `done`, `canceled`, `error`). Rove sets `in_progress` when the engine starts a turn; anything else is set with `rove api update --status`. Changing status does not stop engines or delete files.
 
 ### Deleting sessions and branches
 

@@ -1,3 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import {
   type KeyboardEvent as ReactKeyboardEvent,
   type ReactNode,
@@ -11,14 +14,11 @@ import { t, useLocale } from "../i18n/index.ts"
 import { workspaceText } from "../keys/keymap-text.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { backPanel, backSwiping } from "../shell/back-swipe.ts"
+import { backPanel, backSwiping } from "../shell/back/back-swipe.ts"
 import { narrowPane, useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { closeDialog, settingsAt } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { PhoneBar } from "../ui/phone.tsx"
 import {
   SETTINGS_BODY,
   SETTINGS_CLOSE,
@@ -31,8 +31,8 @@ import {
   SETTINGS_TITLE,
   SETTINGS_USAGE_CARD,
   settingsPageClass,
-} from "../ui/settings.ts"
-import { staleClass } from "../ui/stale.tsx"
+} from "../ui/pages/settings.ts"
+import { PhoneScreen } from "../ui/phone/phone.tsx"
 import { UsageChips } from "../usage/usage-view.tsx"
 import { VoiceSection } from "../voice/settings-voice.tsx"
 import { WidgetsSection } from "../widgets/widgets-section.tsx"
@@ -53,7 +53,6 @@ import {
   setSettingsSelected,
   settingsSearch,
 } from "./settings-rail-state.ts"
-import { RoutingSection } from "./settings-routing.tsx"
 import { SettingsSearchField } from "./settings-search-field.tsx"
 import { DesktopSearchResults, PhoneSearchResults } from "./settings-search-results.tsx"
 import { type SearchEngineItem, type WebSettingHit, searchWebSettings, sectionLabel } from "./settings-search.ts"
@@ -68,7 +67,6 @@ const BODY: Record<SettingsSection, (model: AppModel) => ReactNode> = {
   widgets: (m) => <WidgetsSection client={m.client} />,
   keys: (m) => <KeysSection model={m} />,
   engines: (m) => <EnginesSection model={m} />,
-  autoRouting: (m) => <RoutingSection client={m.client} />,
   voice: (m) => <VoiceSection client={m.client} />,
   about: (m) => <AboutSection client={m.client} />,
   feedback: (m) => <FeedbackSection model={m} />,
@@ -347,17 +345,7 @@ export function SettingsDialog({
         aria-label={t("settings.title")}
         onKeyDown={blurSettingsField}
       >
-        {narrow ? (
-          showList && (
-            <PhoneBar
-              frame="screen"
-              back={{
-                label: narrowPane.get() === "sidebar" ? workspaceText("narrowBack") : t("dialog.close"),
-                onClick: closeDialog,
-              }}
-            />
-          )
-        ) : (
+        {!narrow && (
           <Button
             variant="row"
             className={SETTINGS_CLOSE}
@@ -379,6 +367,10 @@ export function SettingsDialog({
                 <PhoneSearchResults query={query} results={results} onPick={pickResult} />
               ) : undefined
             }
+            back={{
+              label: narrowPane.get() === "sidebar" ? workspaceText("narrowBack") : t("dialog.close"),
+              onClick: closeDialog,
+            }}
             onPick={(id) => {
               clearSearch()
               setView({ section: id, drilled: true })
@@ -394,14 +386,6 @@ export function SettingsDialog({
         )}
         {showSection && (
           <div ref={narrow ? backPanel(back) : undefined} className={settingsPageClass(swiping)}>
-            {narrow && (
-              <PhoneBar
-                frame="screen"
-                back={{ label: t("settings.title"), onClick: back }}
-                title={sectionLabel(view.section)}
-                titleKind="heading"
-              />
-            )}
             {!narrow && searching ? (
               <DesktopSearchResults
                 query={query}
@@ -414,11 +398,21 @@ export function SettingsDialog({
                   searchRef.current?.focus()
                 }}
               />
+            ) : narrow ? (
+              <PhoneScreen
+                key={view.section}
+                title={sectionLabel(view.section)}
+                back={{ label: t("settings.title"), onClick: back }}
+                scrollRef={scrollRef}
+              >
+                <p className={SETTINGS_DESC}>{t(`settings.pages.${view.section}`)}</p>
+                <div className={`${SETTINGS_BODY} ${staleClass(false)}`}>{BODY[view.section](model)}</div>
+              </PhoneScreen>
             ) : (
               <div key={view.section} ref={scrollRef} className={SETTINGS_SCROLL}>
                 <div className={SETTINGS_COLUMN}>
                   <header className={SETTINGS_HEAD}>
-                    {!narrow && <h1 className={SETTINGS_TITLE}>{sectionLabel(view.section)}</h1>}
+                    <h1 className={SETTINGS_TITLE}>{sectionLabel(view.section)}</h1>
                     <p className={SETTINGS_DESC}>{t(`settings.pages.${view.section}`)}</p>
                   </header>
                   <div className={`${SETTINGS_BODY} ${staleClass(false)}`}>{BODY[view.section](model)}</div>

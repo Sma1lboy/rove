@@ -4,8 +4,8 @@ import { dayClock } from "../../lib/when.ts"
 import type { AppModel } from "../../model.ts"
 import { ChoiceMenu } from "../../new-session/new-session-menus.tsx"
 import { dialog, toast } from "../../ui.ts"
-import { MENU_NOTE } from "../../ui/composer.ts"
-import { ConfirmDialog } from "../../ui/dialogs.tsx"
+import { MENU_NOTE } from "../../ui/chat/composer.ts"
+import { ConfirmDialog } from "../../ui/controls/dialogs.tsx"
 
 interface Target {
   readonly taskId: string
@@ -20,6 +20,7 @@ export function confirmBotSwitch(
 ): void {
   dialog.set(
     <ConfirmDialog
+      tone="primary"
       title={t("bots.switchTitle", { engine: pick.name })}
       body={t("bots.switchBody", { engine: pick.name, from: pick.from })}
       confirmLabel={t("bots.switchConfirm")}
@@ -102,6 +103,7 @@ export function BotSessionsMenu(props: {
         const engine = name(pick.engine)
         dialog.set(
           <ConfirmDialog
+            tone="primary"
             title={t("bots.resumeTitle", { engine })}
             body={t("bots.resumeBody", { engine, when: dayClock(pick.at) })}
             confirmLabel={t("bots.resumeConfirm")}

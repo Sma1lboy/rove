@@ -74,6 +74,11 @@ export const en = {
   roleCopies: "Only this text comes from the role. Memory, chats, connectors and routines start empty.",
   roleKeep: "Save as my role",
   roleUpdate: "Update role {name}",
+  runs: "How it runs",
+  runsQuiet: "No check-ins",
+  runsAsks: "Asks first",
+  runsActs: "Acts without asking",
+  lookTap: "Tap to change look",
 }
 
 export const zh: typeof en = {
@@ -148,4 +153,9 @@ export const zh: typeof en = {
   roleCopies: "只带上角色里的这段文字。记忆、聊天、连接器和例行任务都是空的。",
   roleKeep: "存为我的角色",
   roleUpdate: "更新角色「{name}」",
+  runs: "运行方式",
+  runsQuiet: "不定时检查",
+  runsAsks: "先问再动手",
+  runsActs: "不问就动手",
+  lookTap: "点头像换外观",
 }

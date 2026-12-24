@@ -1,5 +1,5 @@
 import type { ComponentProps } from "react"
-import { ToolbarSearch } from "../ui/toolbar-search.tsx"
+import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { ts } from "./settings-copy.ts"
 
 export function SettingsSearchField(props: {

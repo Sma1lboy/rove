@@ -1,6 +1,7 @@
-import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr-failing-checks"
+import { homedir } from "node:os"
+import { ghText, parseFailedRunLog, runIdFromDetailsUrl } from "@sma1lboy/rove-daemon/daemon/pr/pr-failing-checks.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { optText, taskId, taskWorktree } from "../args.ts"
+import { codeWorktree, optText, taskId } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, OpContext, OpTable } from "../types.ts"
 
@@ -24,6 +25,8 @@ const LOG_TTL_MS = 60_000
 const MAX_CACHED = 24
 const LOG_LINES = 40
 const LOG_CHARS = 4000
+const PR_URL = /^https:\/\/[\w.-]+\/[\w.-]+\/[\w.-]+\/pull\/\d+$/
+const SHA = /^[0-9a-f]{40,64}$/
 const RUN_ID = /^\d{1,15}$/
 const RANK: Record<CheckState, number> = { fail: 0, pending: 1, pass: 2, skipped: 3 }
 
@@ -82,8 +85,11 @@ function checkRows(rollup: readonly unknown[]): CheckRow[] {
 
 interface PrTask {
   readonly worktreePath?: string
-  readonly prStatus?: { readonly number?: number }
+  readonly prStatus?: { readonly number?: number; readonly url?: string }
 }
+
+const slugOf = (url: string | undefined): string | undefined =>
+  url && PR_URL.test(url) ? url.replace(/^https:\/\//, "").replace(/\/pull\/\d+$/, "") : undefined
 
 type ChecksReply =
   | { readonly outcome: "ok"; readonly [k: string]: unknown }
@@ -107,9 +113,11 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
       wraps: "gh pr view <n> --json statusCheckRollup,mergeable,mergeStateStatus,reviewDecision,isDraft (cached 30s)",
       async run(a: Args, ctx: OpContext) {
         const id = taskId(a)
-        const { task, worktree } = await taskWorktree<PrTask>(ctx.api, id)
+        const { task, worktree, away } = await codeWorktree<PrTask>(ctx.api, id)
         const pr = task.prStatus?.number
         if (pr === undefined) return { outcome: "none" }
+        const url = task.prStatus?.url
+        if (away && !slugOf(url)) return { outcome: "unavailable", detail: "the pull request has no address to read" }
         const key = `${id}:${pr}`
         return checks.get(
           key,
@@ -118,11 +126,11 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
               [
                 "pr",
                 "view",
-                String(pr),
+                away && url ? url : String(pr),
                 "--json",
                 "statusCheckRollup,mergeable,mergeStateStatus,reviewDecision,isDraft",
               ],
-              worktree,
+              away ? homedir() : worktree,
               VIEW_TIMEOUT_MS,
             )
             if (!read.ok) return { outcome: "unavailable", detail: read.detail }
@@ -148,6 +156,26 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
       },
     },
 
+    "pr.check": {
+      kind: "read",
+      destructive: false,
+      wraps: "rpc pr.check: asks GitHub now whether the session's branch has a pull request",
+      run: (a: Args, { api }: OpContext) => api.rpc("pr.check", { taskId: taskId(a) }),
+    },
+
+    "pr.merge": {
+      kind: "write",
+      destructive: true,
+      wraps: "rpc pr.merge: gh pr merge --match-head-commit, only while the head is the one named and checks pass",
+      async run(a: Args, { api }: OpContext) {
+        const url = optText(a, "url", 300) ?? ""
+        const headSha = optText(a, "headSha", 64) ?? ""
+        if (!PR_URL.test(url)) throw new BridgeError("BAD_ARGS", "url must be a pull request")
+        if (!SHA.test(headSha)) throw new BridgeError("BAD_ARGS", "headSha must be a commit")
+        return api.rpc("pr.merge", { taskId: taskId(a), url, headSha })
+      },
+    },
+
     "pr.checkLog": {
       kind: "read",
       destructive: false,
@@ -158,11 +186,17 @@ export function prChecksOps(deps: PrChecksDeps = realDeps): OpTable {
         if (!RUN_ID.test(run)) throw new BridgeError("BAD_ARGS", "runId must be a run number")
         const job = optText(a, "job", 200) ?? ""
         if (!job) throw new BridgeError("BAD_ARGS", "job is required")
-        const { worktree } = await taskWorktree<PrTask>(ctx.api, id)
+        const { task, worktree, away } = await codeWorktree<PrTask>(ctx.api, id)
+        const slug = away ? slugOf(task.prStatus?.url) : undefined
+        if (away && !slug) return { outcome: "unavailable", detail: "the pull request has no address to read" }
         const loaded = await logs.get(
           `${worktree}:${run}`,
           async (): Promise<LogLoadResult> => {
-            const read = await deps.gh(["run", "view", run, "--log-failed"], worktree, LOG_TIMEOUT_MS)
+            const read = await deps.gh(
+              ["run", "view", run, "--log-failed", ...(slug ? ["-R", slug] : [])],
+              away ? homedir() : worktree,
+              LOG_TIMEOUT_MS,
+            )
             if (!read.ok) return { ok: false, detail: read.detail }
             return { ok: true, byJob: parseFailedRunLog(read.stdout, LOG_LINES) }
           },

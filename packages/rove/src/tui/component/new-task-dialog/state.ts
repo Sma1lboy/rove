@@ -1,10 +1,10 @@
 import { matchPathGlob } from "@/lib/path-glob"
-import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/repo-match.ts"
-import type { EnginePick } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { repoMatchRank, repoMatches } from "@sma1lboy/rove-core/lib/pure/repo-match.ts"
+import type { EnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AdoptableWorktree } from "@sma1lboy/rove-core/types/worktree.ts"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
-import { pathIdentity, pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity"
+import { pathIdentity, pathSyntax, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 
 export type NewTaskInput =
   | {
@@ -14,8 +14,8 @@ export type NewTaskInput =
       vendor: VendorId
       modelEffort?: string
       model?: string
-      tier?: string
       prompt?: string
+      sent?: () => void
       extraRepos?: readonly string[]
       cloned?: { parentDir: string }
     }
@@ -35,6 +35,7 @@ export type NewTaskInput =
       dir?: string
       vendor: VendorId
       prompt?: string
+      sent?: () => void
       model?: string
       modelEffort?: string
     }
@@ -65,7 +66,6 @@ export function prevDialogTab(tab: DialogTab): DialogTab {
 
 export type Field =
   | "tabs"
-  | "tier"
   | "engine"
   | "effort"
   | "model"
@@ -132,13 +132,11 @@ export function nextField(
     extrasVisible?: boolean
     effortVisible?: boolean
     modelVisible?: boolean
-    tierVisible?: boolean
   } = {},
 ): Field {
   if (field === "confirm") return "tabs"
   if (field === "tabs" && tab === "existing") return "prompt"
-  if (field === "tabs" || field === "prompt") return opts.tierVisible ? "tier" : "engine"
-  if (field === "tier") return "engine"
+  if (field === "tabs" || field === "prompt") return "engine"
   if (field === "engine") return opts.modelVisible ? "model" : opts.effortVisible ? "effort" : firstFieldFor(tab)
   if (field === "model") return opts.effortVisible ? "effort" : firstFieldFor(tab)
   if (field === "effort") return firstFieldFor(tab)
@@ -197,7 +195,7 @@ export function filterRepos(all: readonly string[], query: string): readonly str
   return all.filter((p) => repoMatches(p, q)).sort((a, b) => repoMatchRank(a, q) - repoMatchRank(b, q))
 }
 
-export { filterBranches } from "@sma1lboy/rove-core/lib/branch-match.ts"
+export { filterBranches } from "@sma1lboy/rove-core/lib/pure/branch-match.ts"
 
 export function windowAround(list: readonly string[], cursor: number, cap = PICKER_MAX_VISIBLE): PickerWindow {
   const total = list.length

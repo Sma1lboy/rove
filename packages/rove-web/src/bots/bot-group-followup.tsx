@@ -1,6 +1,9 @@
 import type { BotGroup, GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
-import { buildIssueBoard } from "@sma1lboy/rove-core/state/issue-board.ts"
-import { Facts } from "@sma1lboy/rove-ui/facts.tsx"
+import { buildIssueBoard } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Fact, Facts } from "@sma1lboy/rove-ui/facts.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { Board } from "../kanban/kanban-parts.tsx"
@@ -11,13 +14,9 @@ import { projectLabel, useCopy, useTaskRepos } from "../mods/pages-kit.ts"
 import { enterWorkspace, openPage } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { closeDialog, groupAt, kanbanFocus, toast } from "../ui.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { ErrorLine } from "../ui/error-line.tsx"
-import { Fact } from "../ui/fact.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { SectionPending } from "../ui/stale.tsx"
-import { HINT } from "../ui/text.ts"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
+import { HINT } from "../ui/controls/text.ts"
 import { type SentNames, places, sentWhere } from "./bot-group-handoff.tsx"
 import { dayLine } from "./bot-group-messages.ts"
 import { openGroup } from "./bot-groups.ts"
@@ -144,7 +143,7 @@ function FollowUp(props: {
           </ErrorLine>
         )}
         <p className={HINT}>{t("bots.followNote")}</p>
-        <div className="flex justify-end gap-2">
+        <div className={ACTIONS}>
           <Button onClick={closeDialog}>{t("bots.followClose")}</Button>
           <Button tone="primary" disabled={!now || "gone" in now} data-follow-open="" onClick={open}>
             {t(to.kind === "issue" ? "bots.followOpenCard" : "bots.followOpenSession")}

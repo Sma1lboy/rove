@@ -1,7 +1,7 @@
 import { connect } from "node:net"
 import { join } from "node:path"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { afterEach, expect, it } from "vitest"
 import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator, waitFor } from "./harness.ts"
 
@@ -71,7 +71,7 @@ it("the daemon disconnects a stalled reader whose queued RPC responses exceed th
   })
   const slow = await h.rawSocket()
   slow.socket.pause()
-  for (let i = 0; i < 20; i++) slow.request("task.list", {}, `rpc-${i}`)
+  for (let i = 0; i < 80; i++) slow.request("task.list", {}, `rpc-${i}`)
   expect(await waitFor(() => h?.server.clients.size === 0, 3000)).toBe(true)
   const healthy = h.client()
   await expect(healthy.request("daemon.status")).resolves.toBeDefined()

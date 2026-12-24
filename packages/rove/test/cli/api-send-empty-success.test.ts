@@ -3,7 +3,7 @@ import {
   type SelfSessionProbe,
   resetVerifiedSelfSession,
   verifiedSelfSession,
-} from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
+} from "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { FakeClient, expectApiError, recordingDelivery, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 

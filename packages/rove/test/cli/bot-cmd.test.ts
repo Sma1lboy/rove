@@ -3,14 +3,14 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
+import { resetVerifiedSelfSession, verifiedSelfSession } from "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { FakeClient, expectApiError, stubRuntime } from "./api-handler-fixtures.ts"
 
 const invocationOverride = vi.hoisted(() => ({ current: null as string[] | null }))
 
-vi.mock("@sma1lboy/rove-core/lib/invocation.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/invocation.ts")>()
+vi.mock("@sma1lboy/rove-core/lib/node/process/invocation.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/lib/node/process/invocation.ts")>()
   return {
     ...actual,
     roveCliInvocation: (opts?: { sameInstall?: boolean }) =>
@@ -29,8 +29,8 @@ import {
   updateBot,
 } from "@sma1lboy/rove-core/bots/store.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
-import { parseEngineCommand } from "@sma1lboy/rove-core/engine/interactive-command.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import { parseEngineCommand } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 
 let home: string
 let before: string | undefined

@@ -2,7 +2,7 @@
 
 import type { ScrollBoxRenderable } from "@opentui/core"
 import type { RowTokenMap, TaskEngineState, TaskJobState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
-import { treeGuides } from "@sma1lboy/rove-core/lib/tree-guides.ts"
+import { treeGuides } from "@sma1lboy/rove-core/lib/pure/display/tree-guides.ts"
 import { Fragment, memo, useMemo } from "react"
 import { SCRATCH_SECTION_ID, type TreeRow } from "../../../tui/panes/sidebar/tree-core"
 import { sidebarEmptyStateKey } from "../../../tui/panes/sidebar/view-core"

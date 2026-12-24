@@ -14,6 +14,7 @@ rove api send --task-id <id> --tab tab-1 --respawn --prompt "Continue from where
 
 - **Idle engines put away to save memory:** with `engine.idleEvictAbove` set, Rove freezes and stops the least recently active engines once more than that many run. It only picks a tab nobody has open, idle past `engine.idleEvictAfterMinutes`, with no pending delivery or routine, not pinned, and resumable by its engine. Opening the tab or `send --tab` (no `--respawn` needed) resumes it.
 - **Restart bursts:** after a PTY host restart, frozen tabs start a few at a time (`pty.restoreConcurrency`, spaced `pty.restoreStaggerMs` apart). The tab you are looking at goes first.
+- **Interrupted turns:** when an engine dies or the machine goes down mid-turn, the session shows when it stopped, with **Continue** and **Dismiss** above the composer in the web client, and the Inbox offers **Continue all**. Continue reopens the tab with its own conversation and sends one message, however many browsers press it. If the engine opens on a menu, such as login, folder trust or an update, nothing is typed: the session stays listed and says which option is highlighted, so answer it in the terminal and press Continue again. A turn you stopped, a clean quit, and an archived or deleted session are not offered. Headless: `rove api interrupted-list`, `interrupted-resume` and `interrupted-dismiss`. This needs an engine that reports its turns through Rove's hooks.
 - **Reopen without sending:** run `rove api tab-revive --task-id <id> --tab tab-1` (or click **Reopen session** in the web client). When an engine exited to its fallback shell, click **Retry** (or pass `--restart-exited`).
 
 ## Continue in another engine
@@ -22,7 +23,7 @@ Move a conversation to a different engine in the same directory using **Continue
 
 On Web and Desktop, choose the destination engine and review the editable first message. For a live session you can pick a suggested model when available. Replacement uses the destination engine’s default. The review shows up to 8,000 characters of recent conversation (up to 1,500 per turn) and the last request (up to 4,000), or the end of the selected terminal when history is unavailable. These are excerpt limits. The actual model context window depends on the engine.
 
-Remove sensitive text before sending. The destination shares the working directory. Rove omits the transcript link and sends your edited message with any attachments, without regenerating the brief. If preview fails, retry or type your own. Cancel discards the draft. A failed send keeps it open. Check for a newly created session before retrying.
+Remove sensitive text before sending. The destination shares the working directory. Rove omits the transcript link and sends your edited message with any attachments, without regenerating the brief. If preview fails, retry or type your own. Closing the form keeps your text for next time. In the browser, **Cancel** drops it and offers **Restore**. A failed send keeps it open. Check for a newly created session before retrying.
 
 - **Live engine:** opens the new engine as a child session sharing the same worktree so both run side by side.
 - **Dead engine:** replaces the tab in place with a fresh conversation seeded with the handoff brief, keeping the old transcript untouched on disk. Headless equivalent:

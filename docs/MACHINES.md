@@ -13,6 +13,16 @@ Your local daemon holds the SSH connections and shares them with every open TUI,
 
 ## Add, check, and remove a machine
 
+On the web, open **Add or manage machines…** from the command palette, Connectors → Machines, or the machine menu of a new session. Pick a host from `~/.ssh/config` or type its SSH address:
+
+- **First connection:** Rove shows the machine's key fingerprint and connects only after you press **Trust and connect**. A key that changed since the last connection is reported, never trusted for you.
+- **Login refused:** Rove shows a command to copy. Run it once in a terminal on this computer, type your password for that machine there, then press **Check again**.
+- **Rove missing or too old:** a button installs or updates it, next to the exact command it runs there.
+
+The same dialog checks an offline machine again, renames it (the alias used by the CLI stays), updates its Rove, and removes it. Relay pairings are added from the terminal.
+
+From a terminal:
+
 ```bash
 rove machine add narwhal
 rove machine add nahuel@mac-mini.local --alias narwhal
@@ -46,7 +56,10 @@ rove machine update [alias]     # update remote Rove to match this machine's cha
 Remote workspaces appear in the same sidebar with a dotted cloud mark (amber when offline; hover shows machine and version). Offline machines stay visible and reconnect automatically, within 30 seconds of coming back. While the link is down, the web and terminal sidebars keep remote sessions listed and stop showing their last activity as current. Reconnecting restores the activity reported by the remote daemon. A tab that exited during the outage no longer appears to be running.
 
 - **Same repo on two machines:** TUI labels it `rove` locally and `narwhal:rove` remotely. The web client merges both under one workspace header by repo ID, with each session still running on its own machine.
-- **Machines page (web):** shows connection status, version skew, and `rove machine doctor <alias>` hints for machines that have no rows yet or failed to connect.
+- **Machines dialog (web):** shows each machine's address, connection status, version and sessions, and says why a machine is not connected and what to do next.
+- **A remote session's menu (terminal):** rename, branch, engine, order, checks and New shell act on the remote machine. New session, Continue in another engine, Run again, Open in editor and Fix checks are left out: do those from Rove on that machine.
+- **A dropped link (terminal):** the pane says the connection was lost, not that the process exited. `F5` reconnects.
+- **Removing a machine:** sessions running there leave the list and keep running there. Sessions whose agent runs here but whose files are there stay listed, but their files, diffs and pull requests cannot be opened until the machine is added again at the same address.
 
 ## Move a session to another machine
 
@@ -83,7 +96,10 @@ rove api session-move --task-id ID --to local --delete-source
 ## In this section
 
 - [Run work on a machine](MACHINES-RUN.md)
+- [Limit what other machines may do](MACHINES-INBOUND.md)
+- [Run one command on a machine](MACHINES-EXEC.md)
 - [Pair through the relay (no SSH)](MACHINES-RELAY.md)
+- [What a paired computer can do](MACHINES-RELAY-ACCESS.md)
 - [Agent here, work there](MACHINES-WORKSPACE.md)
 - [Reverse tunnel](MACHINES-TUNNEL.md)
 - [E2B sandbox](MACHINES-SANDBOX.md)

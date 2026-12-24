@@ -36,7 +36,7 @@ export interface Entry {
   readonly theme?: true
 }
 
-const open = (title: string): Step[] => [{ click: title }, { wait: { css: ".xterm canvas" } }]
+const open = (title: string): Step[] => [{ click: title }, { wait: { css: ".term-host canvas" } }]
 const settings = (section: string, extra: Step[] = []): Step[] => [
   { click: { t: "rail.settings" } },
   { click: { css: `[data-section="${section}"]` } },
@@ -51,7 +51,22 @@ const pickProject: Step[] = [chip("repo"), { click: "acme-api" }]
 const inProject: Step[] = [...composer, ...pickProject]
 const extension = (name: string): Step[] => [{ click: { t: "rail.tabs.more" } }, { click: name }]
 const railKey = (...keys: string[]): Step[] => keys.map((press) => ({ press, on: ".rail" }))
-const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".xterm" } }]
+const phonePage: Readonly<Record<string, readonly Step[]>> = {
+  bots: [{ click: { t: "rail.tabs.bots" } }],
+  routines: extension("Routines"),
+  connectors: extension("Connectors"),
+  mods: extension("Mods"),
+  more: [{ click: { t: "rail.tabs.more" } }],
+  worktrees: railKey("x"),
+  update: railKey("u"),
+  usage: [...railKey("Control+a", "/"), { wait: { css: ".palette input" } }, { type: "usage" }, { click: { css: ".palette [role=option], .palette button" } }],
+}
+const phoneSettings = (section: string): Step[] => [
+  { click: { t: "rail.tabs.more" } },
+  { click: { t: "rail.settings" } },
+  { click: { css: `[data-section="${section}"]` } },
+]
+const shellFor = (title: string): Step[] => [...open(title), { click: { css: ".term-host" } }]
 
 const themed = (id: string, caption: string, title?: string, more: Partial<Entry> = {}): Entry => ({
   id: `theme-${id}`,
@@ -108,9 +123,12 @@ export const MANIFEST: readonly Entry[] = [
   },
 
   { id: "welcome", caption: "First run: welcome checklist", home: "empty", on: ["desktop", "phone"], variants: true, steps: [{ wait: { css: "[data-field=first-run-checks]" } }] },
-  { id: "empty-routines", caption: "Routines, none yet", home: "empty", on: ["desktop", "phone"], storage: page("routines") },
+  { id: "empty-routines", caption: "Routines, none yet", home: "empty", on: ["desktop", "phone"], storage: page("routines"), phoneSteps: phonePage.routines },
   { id: "empty-inbox", caption: "Inbox, empty", home: "empty", steps: [{ click: { t: "rail.inbox" } }] },
   { id: "empty-settings-engines", caption: "Settings › Engines on a fresh home", home: "empty", pages: 3, steps: settings("engines") },
+  ...PAGE_IDS.filter((id) => !["routines", "inbox", "kanban", "issues"].includes(id)).map(
+    (id): Entry => ({ id: `empty-${id}`, caption: `${id} on a fresh home`, home: "empty", on: phonePage[id] ? ["desktop", "phone"] : ["desktop"], storage: page(id), phoneSteps: phonePage[id] }),
+  ),
   { id: "sign-in", caption: "Sign in: token required", home: "token", on: ["desktop", "phone"] },
 
   { id: "sidebar", caption: "Sidebar with projects, a round and the inbox", on: ["desktop", "phone"], variants: true },
@@ -183,20 +201,20 @@ export const MANIFEST: readonly Entry[] = [
   { id: "rail-folded", caption: "Sidebar folded", steps: [...open("Fix login redirect loop"), { click: { label: "Fold the task list" } }] },
 
   { id: "inbox", caption: "Inbox", on: ["desktop", "phone"], variants: true, steps: [{ click: { t: "rail.inbox" } }] },
-  { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { click: "[ reply ]" }] },
+  { id: "inbox-reply", caption: "Inbox: replying to a task", steps: [{ click: { t: "rail.inbox" } }, { click: { css: '[role=dialog] [aria-label="Reply"]' } }] },
 
-  { id: "routines", caption: "Routines", on: ["desktop", "phone"], steps: [{ click: "Routines" }], phoneSteps: extension("Routines") },
+  { id: "routines", caption: "Routines", on: ["desktop", "phone"], variants: true, steps: [{ click: "Routines" }], phoneSteps: extension("Routines") },
   { id: "routine-ok", caption: "Routines: a passing routine", steps: [{ click: "Routines" }, { click: "Weekly dependency audit" }] },
   { id: "routine-failed-runs", caption: "Routines: runs filtered to failures", steps: [{ click: "Routines" }, { click: "Failed" }] },
   { id: "routine-delete", caption: "Routines: delete confirm", steps: [{ click: "Routines" }, { click: "Delete" }] },
   { id: "routine-paused", caption: "Routines: a paused prompt routine", steps: [{ click: "Routines" }, { click: "Weekly changelog draft" }] },
   { id: "routine-new", caption: "Routines: new routine", steps: [{ click: "Routines" }, { click: "New routine" }] },
 
-  { id: "kanban", caption: "Kanban", on: ["desktop", "phone"], steps: [{ click: "Kanban" }], phoneSteps: extension("Kanban") },
+  { id: "kanban", caption: "Kanban", on: ["desktop", "phone"], variants: true, steps: [{ click: "Kanban" }], phoneSteps: extension("Kanban") },
   { id: "kanban-card", caption: "Kanban: a card's detail", steps: [{ click: "Kanban" }, { click: "Retry failed webhooks" }] },
   { id: "kanban-new", caption: "Kanban: new card", steps: [{ click: "Kanban" }, { click: "New issue" }] },
   { id: "kanban-delete", caption: "Kanban: delete confirm", steps: [{ click: "Kanban" }, { right: "Retry failed webhooks" }, { click: "Delete issue" }] },
-  { id: "issues", caption: "Issues", on: ["desktop", "phone"], steps: [{ click: "Issues" }], phoneSteps: extension("Issues") },
+  { id: "issues", caption: "Issues", on: ["desktop", "phone"], variants: true, steps: [{ click: "Issues" }], phoneSteps: extension("Issues") },
   { id: "extensions", caption: "More page", on: ["phone"], phoneSteps: [{ click: { t: "rail.tabs.more" } }, { wait: "Kanban" }] },
 
   { id: "new-task", caption: "New session", on: ["desktop", "phone"], variants: true, steps: composer, phoneSteps: phoneComposer },
@@ -205,8 +223,8 @@ export const MANIFEST: readonly Entry[] = [
   { id: "new-task-model-menu", caption: "New session: model menu", steps: [...composer, chip("model")] },
   { id: "new-task-in-project", caption: "New session from a project's +", steps: [{ click: { css: 'button[title="New session"]' } }] },
   { id: "new-task-project", caption: "New session with a project picked", on: ["desktop", "phone"], steps: inProject, phoneSteps: [...phoneComposer, ...pickProject] },
-  { id: "new-task-more-menu", caption: "New session: more options", steps: [...inProject, chip("more")] },
-  { id: "new-task-later", caption: "New session: start later", steps: [...inProject, chip("more"), { click: { t: "newSession.later" } }] },
+  { id: "new-task-more-menu", caption: "New session: more options", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, chip("more")] },
+  { id: "new-task-later", caption: "New session: start later", steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a health check" }, chip("more"), { click: { t: "newSession.later" } }] },
   { id: "new-task-branch-menu", caption: "New session: base branch", steps: [...inProject, chip("branch")] },
   { id: "new-task-worktree-off", caption: "New session: worktree off", steps: [...inProject, { click: { t: "newSession.worktreeOn" } }] },
   {
@@ -215,16 +233,17 @@ export const MANIFEST: readonly Entry[] = [
     steps: [...inProject, { click: { css: "textarea" } }, { type: "Add a /health endpoint that reports the build sha" }],
   },
 
-  { id: "page-worktrees", caption: "Worktrees (sidebar key w)", steps: railKey("w") },
-  { id: "page-usage", caption: "Usage", storage: page("usage") },
-  { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", steps: [{ click: "acme-api" }] },
+  { id: "page-worktrees", caption: "Worktrees", on: ["desktop", "phone"], variants: true, storage: page("worktrees"), phoneSteps: phonePage.worktrees },
+  { id: "page-usage", caption: "Usage", on: ["desktop", "phone"], variants: true, storage: page("usage"), phoneSteps: phonePage.usage },
+  { id: "page-sessions", caption: "Sessions of a project (its name in the sidebar)", variants: true, steps: [{ click: "acme-api" }] },
   { id: "page-sessions-archived", caption: "Sessions: archived", steps: [{ click: "acme-api" }, { click: "Archived" }] },
-  { id: "page-bots", caption: "Bots", on: ["desktop", "phone"], storage: page("bots") },
-  { id: "page-mods", caption: "Mods", storage: page("mods") },
-  { id: "page-connectors", caption: "Connectors", on: ["desktop", "phone"], storage: page("connectors") },
-  { id: "page-update", caption: "Update (sidebar key u)", steps: railKey("u") },
+  { id: "page-bots", caption: "Bots", on: ["desktop", "phone"], variants: true, storage: page("bots"), phoneSteps: phonePage.bots },
+  { id: "page-mods", caption: "Mods", on: ["desktop", "phone"], variants: true, storage: page("mods"), phoneSteps: phonePage.mods },
+  { id: "page-connectors", caption: "Connectors", on: ["desktop", "phone"], variants: true, storage: page("connectors"), phoneSteps: phonePage.connectors },
+  { id: "page-update", caption: "Update", on: ["desktop", "phone"], variants: true, storage: page("update"), phoneSteps: phonePage.update },
   { id: "page-compare-empty", caption: "Compare with no round", storage: page("compare") },
-  { id: "page-compare", caption: "Compare: a round's two attempts", on: ["desktop", "phone"], steps: [{ click: "Try two navbar layouts" }] },
+  { id: "page-compare", caption: "Compare: a round's two attempts", on: ["desktop", "phone"], variants: true, steps: [{ click: "Try two navbar layouts" }] },
+  { id: "compare-land", caption: "Compare › Land this one: confirm", on: ["desktop", "phone"], steps: [{ click: "Try two navbar layouts" }, { wait: "src/menu.ts" }, { click: { t: "compare.land" } }, { wait: { t: "compare.landArchive" } }] },
 
   { id: "prefix-guide", caption: "Prefix guide (ctrl+a)", steps: railKey("Control+a") },
   { id: "palette", caption: "Command palette (ctrl+a /)", steps: [...railKey("Control+a", "/"), { wait: { css: ".palette input" } }] },
@@ -232,7 +251,6 @@ export const MANIFEST: readonly Entry[] = [
   { id: "help-keys", caption: "Keybindings help (F1)", steps: railKey("F1") },
 
   { id: "row-menu", caption: "Task row menu", steps: rowMenu("Fix login redirect loop") },
-  { id: "row-menu-status", caption: "Row menu › Set status", steps: rowMenu("Fix login redirect loop", { hover: "Set status" }) },
   { id: "row-menu-copy", caption: "Row menu › Copy", steps: rowMenu("Fix login redirect loop", { hover: "Copy" }) },
   { id: "row-menu-more", caption: "Row menu › More", steps: rowMenu("Fix login redirect loop", { hover: "More" }) },
   { id: "rename", caption: "Rename a task", steps: rowMenu("Fix login redirect loop", { click: "Rename" }) },
@@ -266,8 +284,9 @@ export const MANIFEST: readonly Entry[] = [
         on: section === "browser" ? ["desktop"] : ["desktop", "phone"],
         pages: 6,
         ...(section === "browser" ? { electron: "desktop" as const } : {}),
-        ...(section === "general" || section === "appearance" ? { variants: true as const } : {}),
+        variants: true,
         steps: settings(section),
+        phoneSteps: phoneSettings(section),
       }),
     ),
   ),

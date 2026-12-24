@@ -1,4 +1,4 @@
-import { spawnDetached } from "@sma1lboy/rove-core/lib/spawn-detached.ts"
+import { spawnDetached } from "@sma1lboy/rove-core/lib/node/process/spawn-detached.ts"
 
 export function systemOpenArgv(absPath: string, platform: NodeJS.Platform = process.platform): readonly string[] {
   if (platform === "darwin") return ["open", absPath]

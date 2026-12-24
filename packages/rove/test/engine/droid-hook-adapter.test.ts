@@ -5,8 +5,8 @@ import {
   DROID_HOOK_EVENT_MAP,
   DroidHookAdapter,
   droidSettingsPath,
-} from "@sma1lboy/rove-core/engine/droid-local/hook-adapter.ts"
-import { ROVE_HOOK_VERSION, mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/json-hooks.ts"
+} from "@sma1lboy/rove-core/engine/adapters/droid-local/hook-adapter.ts"
+import { ROVE_HOOK_VERSION, mergeActivityHooks, roveHookArgs } from "@sma1lboy/rove-core/engine/hooks/json-hooks.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const PROD = ["rove"]
@@ -45,6 +45,29 @@ describe("droid hook merge", () => {
       },
     ])
     expect(sessionStart(merge(dev, true))).toEqual([INSTALLED])
+  })
+})
+
+describe("droid hook events", () => {
+  it("covers the whole turn with only events Droid accepts", () => {
+    const events = new Set(DROID_HOOK_EVENT_MAP.map((e) => e.event))
+    expect(events).toEqual(
+      new Set([
+        "SessionStart",
+        "UserPromptSubmit",
+        "Stop",
+        "Notification",
+        "SessionEnd",
+        "PreCompact",
+        "SubagentStop",
+        "PreToolUse",
+        "PostToolUse",
+      ]),
+    )
+    const doc = merge({}, true)
+    expect(Object.keys(doc.hooks as object)).toEqual(
+      expect.arrayContaining(["UserPromptSubmit", "Stop", "Notification"]),
+    )
   })
 })
 

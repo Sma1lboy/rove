@@ -5,7 +5,7 @@ import { normalizeMainRepo } from "@sma1lboy/rove-core/orchestrator/core-helpers
 import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import type { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
-import { addSavedRepo } from "@sma1lboy/rove-core/state/repos.ts"
+import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -18,10 +18,9 @@ let store: TaskIndexStore
 let orch: Orchestrator
 let originalHome: string | undefined
 const worktrees = {
-  dirtyPaths: vi.fn(async () => [] as string[]),
+  pendingWork: vi.fn(async () => ({ dirty: [] as string[], ignored: [] as string[] })),
   remove: vi.fn(async () => {}),
   pathExists: vi.fn(async () => true),
-  ignoredWork: vi.fn(async () => [] as string[]),
 }
 
 function seedProject(repo: string): string {

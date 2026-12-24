@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
@@ -5,50 +9,33 @@ import { t, useLocale } from "../i18n/index.ts"
 import { dayClock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
+import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { TranscriptView } from "../transcript/transcript-view.tsx"
-import { Button } from "../ui/button.tsx"
-import { errorText } from "../ui/dialogs.tsx"
-import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "../ui/guest.ts"
-import { Icon } from "../ui/icon.tsx"
-import { RoveWordmark } from "../ui/rove-mark.tsx"
-import { CONNECT, CONNECT_CARD } from "../ui/shell.ts"
-import { KICKER } from "../ui/text.ts"
-import { CHAT_FLOAT } from "../ui/transcript.ts"
 
-import { GUEST_TOKEN_PREFIX } from "./auth.ts"
+import { GUEST_ASK_CARD, GUEST_ASK_FIELD, GUEST_DOT, GUEST_HEAD, GUEST_THREAD, GUEST_TITLE } from "../ui/pages/guest.ts"
 
-export { GUEST_TOKEN_PREFIX }
-const NAME_KEY = "rove.guest.name"
+import { CHAT_FLOAT } from "../ui/chat/transcript.ts"
+
+import { GUEST_NAME_KEY, GuestNotice } from "./guest-notice.tsx"
 
 const timeOf = dayClock
 
-function Notice({ title, body }: { title: string; body?: string }) {
-  return (
-    <div className={CONNECT}>
-      <div className={CONNECT_CARD}>
-        <RoveWordmark size={32} />
-        <h1 className={`${KICKER} text-muted-foreground`}>{title}</h1>
-        {body && <p className="text-muted-foreground">{body}</p>}
-      </div>
-    </div>
-  )
-}
-
-function AskBox({ model }: { model: AppModel }) {
-  const [name, setName] = useState(() => localStorage.getItem(NAME_KEY) ?? "")
-  const [text, setText] = useState("")
+function AskBox({ model, taskId }: { model: AppModel; taskId: string }) {
+  const [name, setName] = useState(() => localStorage.getItem(GUEST_NAME_KEY) ?? "")
+  const { now, patch, clear } = useFormDraft(`form/guest-ask/${taskId}`, { text: "" })
+  const { text } = now
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState<{ text: string; error?: boolean } | null>(null)
   const send = () => {
     const body = text.trim()
     if (!body || busy) return
     setBusy(true)
-    localStorage.setItem(NAME_KEY, name.trim())
+    localStorage.setItem(GUEST_NAME_KEY, name.trim())
     model.client
       .request("guest.ask", { text: body, name: name.trim() })
       .then(
         () => {
-          setText("")
+          clear()
           setNote({ text: t("guest.sent") })
         },
         (err) =>
@@ -71,8 +58,8 @@ function AskBox({ model }: { model: AppModel }) {
       }}
     >
       {note && (
-        <output className={`mb-2 px-1 text-meta ${note.error ? "text-error" : "text-muted-foreground"}`}>
-          {note.text}
+        <output className="mb-2 px-1 text-meta text-muted-foreground">
+          {note.error ? <ErrorLine as="span">{note.text}</ErrorLine> : note.text}
         </output>
       )}
       <div className={GUEST_ASK_CARD}>
@@ -83,7 +70,7 @@ function AskBox({ model }: { model: AppModel }) {
           placeholder={t("guest.askPlaceholder")}
           aria-label={t("guest.askPlaceholder")}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => patch({ text: e.target.value })}
           onKeyDown={(e) => {
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) {
               e.preventDefault()
@@ -146,11 +133,11 @@ export function GuestApp({ model }: { model: AppModel }) {
   useEffect(() => model.client.on("guest.ended", () => setStopped(true)), [model])
   useEffect(() => document.documentElement.style.setProperty("--fs-shift", "2px"), [])
   const ended = stopped || (conn.state === "retrying" && conn.hello === null && conn.failures >= 2)
-  if (ended) return <Notice title={t("guest.ended")} body={t("guest.endedBody")} />
-  if (!task || !guest) return <Notice title={t("guest.offline")} />
+  if (ended) return <GuestNotice title={t("guest.ended")} body={t("guest.endedBody")} />
+  if (!task || !guest) return <GuestNotice title={t("guest.offline")} />
   const live = conn.state === "open"
   return (
-    <div className="relative flex h-full min-h-0 flex-col font-sans">
+    <div className="relative flex h-full min-h-0 flex-col font-sans" data-no-wordmark>
       <header className={GUEST_HEAD}>
         <h1 className={GUEST_TITLE}>{guest.title}</h1>
         <p className="relative mt-2.5 mb-0 flex flex-wrap gap-x-3 pl-3.5 text-meta text-muted-foreground">
@@ -162,7 +149,7 @@ export function GuestApp({ model }: { model: AppModel }) {
       <div className={GUEST_THREAD}>
         <TranscriptView model={model} task={task} active footer={<span />} />
       </div>
-      <AskBox model={model} />
+      <AskBox model={model} taskId={task.id} />
     </div>
   )
 }

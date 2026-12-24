@@ -1,10 +1,10 @@
 import { describe, expect, test, vi } from "vitest"
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", () => ({
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", () => ({
   getSavedRepos: () => ["/repo"],
   addSavedRepo: vi.fn(() => ({ added: false, path: "/repo", total: 1 })),
 }))
-vi.mock("@sma1lboy/rove-core/engine/account-detect.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/routing/account-detect.ts", () => ({
   availableEngineIds: vi.fn(async () => ["claude"]),
 }))
 import type { RoveOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"

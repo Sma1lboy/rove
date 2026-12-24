@@ -2,7 +2,7 @@ import { useRef } from "react"
 import { t } from "../i18n/index.ts"
 import { useTyped } from "../transcript/decode-text.tsx"
 import { riseText } from "../transcript/markdown-view.tsx"
-import { CHAT_HELLO, CHAT_SAID, MD, MD_P } from "../ui/transcript.ts"
+import { CHAT_HELLO, CHAT_SAID, MD, MD_P } from "../ui/chat/transcript.ts"
 
 export function BotHello({ name, typed }: { name: string; typed: boolean }) {
   const type = useRef(typed).current

@@ -1,5 +1,5 @@
-import { runAsync } from "@sma1lboy/rove-core/lib/run-async.ts"
-import { canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/session-prs"
+import { runAsync } from "@sma1lboy/rove-core/lib/node/process/run-async.ts"
+import { canonicalPrUrl } from "@sma1lboy/rove-daemon/daemon/pr/session-prs.ts"
 import { simpleRpc } from "../handlers/handler-helpers.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 import { resolveTarget } from "./verbs-edit.ts"

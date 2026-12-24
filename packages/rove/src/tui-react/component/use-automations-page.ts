@@ -4,15 +4,20 @@ import {
   buildEventTriggerFromDraft,
   draftTriggerMode,
 } from "@sma1lboy/rove-core/automations/automation-composer-core.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
-import type { Automation, AutomationRun, AutomationRunStatus } from "@sma1lboy/rove-daemon/daemon/contracts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import type {
+  Automation,
+  AutomationRun,
+  AutomationRunStatus,
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { useEffect, useState } from "react"
+import { sentDraft } from "../../state/drafts"
 import { useNotifications } from "../context/notifications"
 import { useT } from "../i18n"
 import { useDialog } from "../ui/dialog"
 import { DialogConfirm } from "../ui/dialog-confirm"
-import { AutomationComposer } from "./automation-composer-dialog"
+import { AutomationComposer, NEW_ROUTINE_DRAFT } from "./automation-composer-dialog"
 
 const POLL_MS = 5_000
 
@@ -155,6 +160,7 @@ export function useAutomationActions(args: {
       ...(focusRepo ? { defaultRepo: focusRepo } : {}),
     })
     if (!draft) return
+    const sent = sentDraft(NEW_ROUTINE_DRAFT)
 
     setBusyId("new")
     try {
@@ -169,6 +175,7 @@ export function useAutomationActions(args: {
         ...(draft.target ? { target: draft.target } : {}),
       }
       await orch.createAutomation(payload)
+      sent()
       refetch()
     } catch (err) {
       console.error("[rove automations] create failed:", err)

@@ -3,11 +3,15 @@ import {
   parsePorcelain,
   sameWorktreeChanges,
 } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
-import { computeNextAllowedAt, createBackgroundPoller, spawnCapture } from "@sma1lboy/rove-core/lib/background-poll.ts"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { recordSpawn } from "@sma1lboy/rove-core/lib/spawn-profile.ts"
+import {
+  computeNextAllowedAt,
+  createBackgroundPoller,
+  spawnCapture,
+} from "@sma1lboy/rove-core/lib/node/process/background-poll.ts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { recordSpawn } from "@sma1lboy/rove-core/lib/node/process/spawn-profile.ts"
 
-export { shouldPoll } from "@sma1lboy/rove-core/lib/background-poll.ts"
+export { shouldPoll } from "@sma1lboy/rove-core/lib/node/process/background-poll.ts"
 
 export const POLL_TIMEOUT_MS = 4_000
 export const SLOW_REPO_RETRY_MS = 60_000

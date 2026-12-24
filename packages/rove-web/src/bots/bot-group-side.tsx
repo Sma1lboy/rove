@@ -7,6 +7,12 @@ import type {
   GroupThread,
   GroupTurn,
 } from "@sma1lboy/rove-core/bots/group.ts"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
+import { EASE_COLORS } from "@sma1lboy/rove-ui/recipes.ts"
+import { SECTION, SECTION_HEAD } from "@sma1lboy/rove-ui/section.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
@@ -16,15 +22,10 @@ import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
 import { dialog, toast } from "../ui.ts"
-import { BOT_SECTION as SECTION, BOT_HEAD as SECTION_HEAD } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { EASE_COLORS, Fold } from "../ui/motion.tsx"
-import { SectionPending } from "../ui/stale.tsx"
+import { SectionPending } from "../ui/controls/stale.tsx"
 import { ActivityStrip } from "./bot-group-activity.tsx"
 import { BoardPane } from "./bot-group-board.tsx"
-import { GroupComposer } from "./bot-group-composer.tsx"
+import { GroupComposer, groupDraftKey } from "./bot-group-composer.tsx"
 import { dissolveGroup } from "./bot-group-dialog.tsx"
 import { type GroupMsg, turnIn } from "./bot-group-messages.ts"
 import { SearchPane } from "./bot-group-search.tsx"
@@ -195,7 +196,11 @@ function ThreadPane(props: SideProps & { root: string }) {
             </strong>
             {read.value.quote.excerpt}
           </Button>
-          <div ref={box} className="mt-2 min-h-0 flex-1 overflow-y-auto border-t-hairline border-border pb-2">
+          <div
+            ref={box}
+            className="mt-2 min-h-0 flex-1 overflow-y-auto border-t-hairline border-border pb-2"
+            data-quote-to={groupDraftKey(group.id, root)}
+          >
             {more && (
               <Button variant="link" className="mx-auto block" data-thread-older="" onClick={() => void older()}>
                 {t("transcript.older")}

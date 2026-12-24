@@ -1,6 +1,6 @@
-import { remoteNotesFiles } from "@sma1lboy/rove-core/engine/engine-spec.ts"
+import { remoteNotesFiles } from "@sma1lboy/rove-core/engine/core/engine-spec.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { forwardVerb, machineRequest, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
 import { machineExecArgv } from "@sma1lboy/rove-core/machines/relay/exec-shim.ts"
@@ -15,18 +15,20 @@ import {
 import { NO_GITHUB_IN_SANDBOX, e2bStatus } from "@sma1lboy/rove-core/machines/sandbox.ts"
 import { isWindowsPath } from "@sma1lboy/rove-core/machines/windows-remote.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import type { ApiParams, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 import { openDirSession, startDirSession } from "./add-dir-session.ts"
 
-const LOCAL_ONLY = ["count", "agents", "fork", "workspace", "isolate-in", "worktree-only", "tier"]
+const LOCAL_ONLY = ["count", "agents", "fork", "workspace", "isolate-in", "worktree-only"]
 const NEW_WORKTREE_FLAGS = ["branch", "base-branch", "clone", "allow-fork"]
 
-export function checkAddOnMachine(ctx: VerbContext): void {
+export function checkAddOnMachine(ctx: VerbContext, forks = false): void {
   const { args } = ctx
   const inPlace = args.bool("no-worktree")
-  const clash = [...LOCAL_ONLY, ...(inPlace ? NEW_WORKTREE_FLAGS : [])].find((flag) => args.str(flag) !== undefined)
+  const clash = [...LOCAL_ONLY, ...(inPlace ? NEW_WORKTREE_FLAGS : [])].find(
+    (flag) => !(forks && flag === "fork") && args.str(flag) !== undefined,
+  )
   const repos = args.list("repo")
   if (clash || repos.length > 1) {
     throw new ApiError(
@@ -46,7 +48,7 @@ export function checkAddOnMachine(ctx: VerbContext): void {
 }
 
 export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiParams = {}): Promise<unknown> {
-  checkAddOnMachine(ctx)
+  checkAddOnMachine(ctx, forced.fork !== undefined)
   const { args } = ctx
   const daemon = daemonOf(ctx)
   const inPlace = args.bool("no-worktree")
@@ -60,7 +62,7 @@ export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiP
   }
   const repo = repos[0] ?? ""
   const placed = await placeThere(entry, repo, title, inPlace === true, {
-    repo,
+    ...(forced.fork === undefined ? { repo } : {}),
     "worktree-only": true,
     ...(title ? { title } : {}),
     ...NEW_WORKTREE_FLAGS.reduce<ApiParams>((acc, flag) => Object.assign(acc, pass(flag)), {}),

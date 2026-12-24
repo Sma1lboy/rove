@@ -8,10 +8,13 @@ import {
   rememberComputer,
   savedComputers,
 } from "../machines/computers.ts"
+import { appShell } from "../shell/app-shell.ts"
+import { relayFailure } from "./open/relay-failure.ts"
 import { claimPairCode } from "./pair-claim.ts"
 import { relayTransport } from "./relay-adapters.ts"
 import { CSS_ASSET, JS_ASSET, inlineAssets } from "./relay-assets.ts"
 import { type ClientCache, cachingTransport, keepOnlyBuild, pairingCache } from "./relay-cache.ts"
+import { handOff } from "./relay-handoff.ts"
 import { createRelayStatus } from "./relay-status.ts"
 import type { RelayTransport } from "./relay-transport.ts"
 
@@ -76,10 +79,6 @@ function mountSplashStatus() {
   })
 }
 
-function iosShell(): { postMessage(body: string): void } | undefined {
-  return Reflect.get(globalThis, "webkit")?.messageHandlers?.shell
-}
-
 function failureDetails(found: Pairing, err: unknown, diag: TunnelDiagEvent | null): string {
   const close = diag?.type === "disconnect" ? [diag.code, diag.reason].filter((v) => v !== null).join(" ") : ""
   const lines: [string, string][] = [
@@ -101,7 +100,7 @@ function desktopHome(): (() => Promise<boolean>) | undefined {
 }
 
 function showFailureActions(details: string): void {
-  const shell = iosShell()
+  const shell = appShell()
   const home = desktopHome()
   const switchEl = document.getElementById("relay-switch")
   if (switchEl && (shell || home)) {
@@ -222,61 +221,6 @@ function showPairForm(say: (text: string, tone: "info" | "loading" | "error") =>
   list.hidden = list.childElementCount === 0
 }
 
-function failure(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err)
-  if (/\b(4404|1011)\b|timed out|auth/i.test(message)) return t("relay.offline")
-  return t("relay.failed", { error: message })
-}
-
-const GLIDE_MS = 450
-const EASE = "cubic-bezier(0.2, 0, 0, 1)"
-const WORDMARK_WAIT_MS = 3000
-
-function shownWordmark(): HTMLElement | null {
-  const el = document.querySelector<HTMLElement>("[data-wordmark]")
-  const box = el?.getBoundingClientRect()
-  return el && box && box.width > 0 && box.height > 0 ? el : null
-}
-
-function handOff(): void {
-  const logo = document.getElementById("relay-logo")
-  if (!logo) return
-  logo.dataset.still = ""
-  const from = logo.getBoundingClientRect()
-  const overlay = document.createElement("div")
-  overlay.style.cssText = "position:fixed;inset:0;z-index:2147483647;pointer-events:none"
-  const ground = document.createElement("div")
-  ground.style.cssText = "position:absolute;inset:0;background:var(--rs-paper)"
-  logo.style.cssText = `position:fixed;margin:0;left:${from.left}px;top:${from.top}px;transform-origin:0 0`
-  overlay.append(ground, logo)
-  document.body.append(overlay)
-  const started = performance.now()
-  const settle = () => {
-    const target = document.fonts.status === "loaded" ? shownWordmark() : null
-    if (!target && performance.now() - started < WORDMARK_WAIT_MS) {
-      requestAnimationFrame(settle)
-      return
-    }
-    const still = matchMedia("(prefers-reduced-motion: reduce)").matches
-    const timing = { duration: GLIDE_MS, easing: EASE, fill: "forwards" as const }
-    if (target && !still) {
-      const to = target.getBoundingClientRect()
-      const scale = to.width / from.width
-      const dx = to.left + to.width / 2 - from.left - (from.width * scale) / 2
-      const dy = to.top + to.height / 2 - from.top - (from.height * scale) / 2
-      target.style.visibility = "hidden"
-      logo.animate({ transform: ["none", `translate(${dx}px, ${dy}px) scale(${scale})`] }, timing)
-      ground.animate({ opacity: [1, 0] }, timing).finished.then(() => {
-        target.style.visibility = ""
-        overlay.remove()
-      })
-    } else {
-      overlay.animate({ opacity: [1, 0] }, { ...timing, duration: 300 }).finished.then(() => overlay.remove())
-    }
-  }
-  requestAnimationFrame(settle)
-}
-
 async function loadClient(transport: RelayTransport, cache: ClientCache | null): Promise<void> {
   const shell = await transport.fetch("/relay-client/index.html")
   const doc = new DOMParser().parseFromString(await shell.text(), "text/html")
@@ -304,8 +248,8 @@ async function boot(): Promise<void> {
   const stopThemeColor = syncThemeColor()
   const splash = mountSplashStatus()
   const found = pairing()
-  if (!found || (location.hash === PAIR_HASH && !iosShell())) {
-    if (iosShell()) splash.info(t("relay.unpaired"))
+  if (!found || (location.hash === PAIR_HASH && !appShell())) {
+    if (appShell()) splash.info(t("relay.unpaired"))
     else showPairForm(sayOnSplash)
     return
   }
@@ -328,7 +272,7 @@ async function boot(): Promise<void> {
     stopThemeColor()
     splash.done()
   } catch (err) {
-    splash.error(failure(err), t("workspace.retry"))
+    splash.error(relayFailure(err, savedComputers().find(isCurrent)?.token), t("workspace.retry"))
     showFailureActions(failureDetails(found, err, diag))
   }
 }

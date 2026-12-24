@@ -2,22 +2,24 @@ import { type ChildProcess, spawn } from "node:child_process"
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { awaitPasteReady, writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import { awaitPasteReady, writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { OpenTurns, type TurnSession } from "@sma1lboy/rove-daemon/daemon/activity/open-turns.ts"
 import {
   HANDOFF_FAILED,
   HANDOFF_UNSUPPORTED,
   type PtyDataEventPayload,
   type PtyOpenResult,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty-server"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { TerminalForwarder } from "rove-bridge/terminal"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { handOffSessions } from "../../src/cli/pty-host-cmd.ts"
 import { HostedTaskPty } from "../../src/tui/panes/terminal/pty-hosted.ts"
 
 const HOST = join(import.meta.dirname, "fixtures", "pty-handoff-host.ts")
-const LOOP = 'while :; do if read -t 1 l; then eval "$l"; fi; echo tick; done'
+const LOOP = '(while echo tick; do sleep 1; done) & while IFS= read -r l; do eval "$l"; done'
 
 let dir: string
 let socketPath: string
@@ -37,14 +39,14 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const client of clients.splice(0)) client.close()
-  for (const pid of pids.splice(0)) kill(pid, "SIGKILL")
   try {
     kill(Number(readFileSync(pidPath, "utf8")), "SIGKILL")
   } catch {}
   for (const host of hosts.splice(0)) host.kill("SIGKILL")
+  for (const pid of pids.splice(0)) kill(pid, "SIGKILL")
   if (savedHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = savedHome
-  rmSync(dir, { recursive: true, force: true })
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
 })
 
 function kill(pid: number, signal: NodeJS.Signals): void {
@@ -152,6 +154,49 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
     expect(list.sessions.find((s) => s.key === "t1::tab-1")?.alive).toBe(false)
   }, 30_000)
 
+  it("does not report a working turn as interrupted while or after the host is replaced", async () => {
+    await bootHost()
+    const { client } = await connect()
+    await openLoop(client, "t5::tab-1")
+    const hostPid = async () => Number(readFileSync(pidPath, "utf8")) || null
+    const cut: string[] = []
+    const turns = new OpenTurns({
+      path: join(dir, "open-turns.json"),
+      hostPid,
+      hostGone: async () => !alive((await hostPid()) ?? 0),
+      resumable: () => true,
+      onInterrupted: async (_task, _tab, { reason }) => void cut.push(reason),
+      confirmMs: 0,
+    })
+    const poll = async (): Promise<number | null> => {
+      const askedAt = Date.now()
+      const probe = new RoveDaemonClient(socketPath)
+      const listed = await probe
+        .connect()
+        .then(() => probe.request<{ pid: number; sessions: TurnSession[] }>("pty.list"))
+        .catch(() => null)
+        .finally(() => probe.close())
+      await turns.reconcile(listed, askedAt)
+      return listed?.pid ?? null
+    }
+    await turns.report("t5", "tab-1", "turn-start", Date.now() - 1)
+    await poll()
+
+    let done = false
+    const handoff = client.request<{ pid: number }>("pty.handoff").finally(() => {
+      done = true
+    })
+    while (!done) await poll()
+    const { pid } = await handoff
+    await until(async () => (await poll()) === pid, "the new host to answer")
+    expect(cut).toEqual([])
+    expect(turns.list()).toMatchObject([{ taskId: "t5", hostPid: pid }])
+
+    kill(pid, "SIGKILL")
+    await until(async () => (await poll()) === null && turns.list().length === 0, "the lost host to be noticed")
+    expect(cut).toEqual(["restart"])
+  }, 30_000)
+
   it("keeps serving when the successor fails before commit", async () => {
     const oldHost = await bootHost({ ROVE_TEST_FAIL_SUCCESSOR: "1" })
     const { client, output } = await connect()
@@ -189,6 +234,57 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
     expect(await next.client.request("pty.kill", { key: "t3::tab-0", wait: true })).toMatchObject({ ended: true })
     await until(() => !alive(victim), "killed child to end")
   }, 60_000)
+
+  it("keeps every session its own across repeated handoffs, with sessions closed and opened in between", async () => {
+    await bootHost()
+    const own = new Map<string, number>()
+    const add = async (client: RoveDaemonClient, key: string) => {
+      own.set(key, (await openLoop(client, key)).pid as number)
+    }
+    const first = await connect()
+    for (let i = 0; i < 6; i++) await add(first.client, `t6::first-${i}`)
+    for (let round = 1; round <= 5; round++) {
+      const handed = await handOffSessions(socketPath)
+      expect(handed).toMatchObject({ kept: own.size, lost: [] })
+      const { client } = await connect()
+      for (const [key, pid] of own) {
+        const reply = join(dir, `${round}-${key.replaceAll(":", "_")}`)
+        await client.request("pty.write", { key, data: `echo $$ > ${reply}\n` })
+        await until(() => existsSync(reply) && readFileSync(reply, "utf8").trim(), `round ${round}: ${key} to answer`)
+        expect(Number(readFileSync(reply, "utf8"))).toBe(pid)
+      }
+      for (const key of [...own.keys()].slice(0, 2)) {
+        await client.request("pty.kill", { key, wait: true })
+        own.delete(key)
+      }
+      for (let i = 0; i < 3; i++) await add(client, `t6::${round}-${i}`)
+    }
+  }, 90_000)
+
+  it("moves nothing when the running host would hand one terminal to two sessions", async () => {
+    const oldHost = await bootHost({ ROVE_TEST_REPEAT_TERMINAL: "1" })
+    const { client } = await connect()
+    const opened = [await openLoop(client, "t7::tab-1"), await openLoop(client, "t7::tab-2")]
+    await expect(handOffSessions(socketPath)).rejects.toThrow("no session was moved")
+    expect((await client.request<{ pid: number }>("hello")).pid).toBe(oldHost.pid)
+    for (const [i, { pid }] of opened.entries()) {
+      const reply = join(dir, `kept-${i}`)
+      await client.request("pty.write", { key: `t7::tab-${i + 1}`, data: `echo $$ > ${reply}\n` })
+      await until(() => existsSync(reply) && readFileSync(reply, "utf8").trim(), "a session to answer")
+      expect(Number(readFileSync(reply, "utf8"))).toBe(pid)
+    }
+  }, 30_000)
+
+  it("names the sessions that did not survive the handoff", async () => {
+    const oldHost = await bootHost()
+    const { client } = await connect()
+    await openLoop(client, "t8::tab-1")
+    const victim = (await openLoop(client, "t8::tab-2")).pid as number
+    const handed = handOffSessions(socketPath)
+    await exitOf(oldHost)
+    kill(victim, "SIGKILL")
+    expect(await handed).toMatchObject({ kept: 1, lost: ["t8::tab-2"] })
+  }, 30_000)
 
   it("a multi-line message to a long-running session still arrives as one paste after the host is replaced", async () => {
     await bootHost()
@@ -289,7 +385,7 @@ describe.skipIf(process.platform === "win32")("pty host clients across a live ha
 })
 
 class FakeChild {
-  static nextPid = 3000
+  static nextPid = -3000
   readonly pid = FakeChild.nextPid++
   private settle!: (exit: PtyExit) => void
   readonly exited = new Promise<PtyExit>((resolve) => {
@@ -323,6 +419,32 @@ describe("pty.handoff refusals", () => {
       const list = await client.request<{ sessions: { alive: boolean }[] }>("pty.list")
       expect(list.sessions[0]?.alive).toBe(true)
       client.close()
+      await server.close()
+    }
+  })
+
+  it.skipIf(process.platform === "win32")("goes ahead when a session ends just as the handoff starts", async () => {
+    class EndingChild extends FakeChild {
+      override readonly pid = 2 ** 30
+      get handoff() {
+        setImmediate(() => this.kill("SIGHUP"))
+        return { fds: [], release: () => {} }
+      }
+    }
+    const server = await startPtyHostServer({
+      socketPath,
+      pidPath,
+      freezeDir: join(dir, "frozen"),
+      driver: () => new EndingChild() as unknown as PtyChild,
+      handoffCommand: () => ["false"],
+    })
+    try {
+      const { client } = await connect()
+      await client.request("pty.open", { key: "t5::tab-1", cwd: dir, command: ["x"] })
+      const err = await client.request("pty.handoff").catch((e: Error) => e)
+      expect((err as Error).name).toBe(HANDOFF_FAILED)
+      client.close()
+    } finally {
       await server.close()
     }
   })

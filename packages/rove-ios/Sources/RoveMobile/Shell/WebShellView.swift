@@ -64,6 +64,13 @@ struct WebShellView: UIViewRepresentable {
         // A LAN `http://` page is no secure context, so WebKit leaves out the clipboard, the microphone and worklets.
         config.userContentController.addUserScript(PageScript.lan.script(.atDocumentStart))
         config.userContentController.addScriptMessageHandler(context.coordinator.abilities, contentWorld: .page, name: "ability")
+        // A PDF in the page, which WebKit leaves blank in an iframe.
+        config.userContentController.addUserScript(PageScript.blobs.script(.atDocumentStart))
+        config.userContentController.addUserScript(PageScript.frames.script(.atDocumentStart))
+        config.userContentController.addUserScript(PageScript.pdf.script(.atDocumentStart))
+        config.userContentController.add(context.coordinator.pdfs, name: "pdf")
+        config.userContentController.addUserScript(PageScript.pictures.script(.atDocumentStart))
+        config.userContentController.add(context.coordinator.picture, name: "picture")
         // The computer's localhost ports in the Browser panel, when the page came through the relay.
         config.userContentController.addUserScript(PageScript.relayPorts.script(.atDocumentEnd))
         config.userContentController.add(context.coordinator.ports, name: "port")
@@ -75,7 +82,12 @@ struct WebShellView: UIViewRepresentable {
         web.navigationDelegate = context.coordinator
         web.uiDelegate = context.coordinator
         web.allowsBackForwardNavigationGestures = false
-        web.allowsLinkPreview = false
+        web.allowsLinkPreview = true
+        web.scrollView.scrollsToTop = false
+        let top = StatusBarTap(frame: .zero)
+        top.delegate = context.coordinator
+        web.insertSubview(top, at: 0)
+        context.coordinator.picture.attach(to: web)
         web.isOpaque = false
         web.backgroundColor = Theme.paperUI
         web.scrollView.backgroundColor = Theme.paperUI
@@ -106,7 +118,7 @@ struct WebShellView: UIViewRepresentable {
     }
 
     final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate,
-        UIGestureRecognizerDelegate {
+        UIGestureRecognizerDelegate, UIScrollViewDelegate {
         var parent: WebShellView
         /// When loads began failing; cleared by a load that lands. Back from the background the network often
         /// isn't up for the first load, so failures shorter than `failGrace` retry quietly instead of showing.
@@ -121,15 +133,15 @@ struct WebShellView: UIViewRepresentable {
         private var committed = false
         let abilities = PageAbilities()
         let ports = PortFrames()
+        let pdfs = PdfFrames()
+        let picture = HeldPicture()
 
         init(_ parent: WebShellView) { self.parent = parent }
 
         func load(_ web: WKWebView) {
             parent.onFail(nil)
-            listening = false
             committed = false
-            abilities.stop()
-            ports.reset(for: parent.computer)
+            dropPageState()
             // Always the paired link, fragment included: rove-web re-reads the token from it, so a page whose
             // storage was cleared signs back in without the user re-pairing.
             let url = parent.computer.url
@@ -140,6 +152,14 @@ struct WebShellView: UIViewRepresentable {
             } else {
                 web.load(URLRequest(url: url))
             }
+        }
+
+        private func dropPageState() {
+            listening = false
+            abilities.stop()
+            ports.reset(for: parent.computer)
+            pdfs.reset()
+            picture.reset()
         }
 
         func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
@@ -223,7 +243,7 @@ struct WebShellView: UIViewRepresentable {
             let mainFrame = action.targetFrame?.isMainFrame ?? true
             if !mainFrame, isPort(url) { return decisionHandler(.cancel) }
             if mainFrame, ["http", "https"].contains(url.scheme?.lowercased() ?? ""), !sameOrigin(url) {
-                UIApplication.shared.open(url)
+                OutsideLink.open(url, from: web)
                 return decisionHandler(.cancel)
             }
             decisionHandler(.allow)
@@ -247,26 +267,66 @@ struct WebShellView: UIViewRepresentable {
         }
 
         func downloadDidFinish(_ download: WKDownload) {
-            guard let file = saving.removeValue(forKey: download), let web = download.webView,
-                  var top = web.window?.rootViewController else { return }
-            while let shown = top.presentedViewController { top = shown }
-            let share = UIActivityViewController(activityItems: [file], applicationActivities: nil)
-            share.popoverPresentationController?.sourceView = web
-            top.present(share, animated: true)
+            guard let file = saving.removeValue(forKey: download), let web = download.webView else { return }
+            web.share(file)
         }
 
-        /// `window.open` / `target=_blank`: the page's own origin stays in the app, anything else goes to Safari.
+        /// A tap on the status bar. The page itself never scrolls; its lists do, and so do the native views over it.
+        func scrollViewShouldScrollToTop(_ scroll: UIScrollView) -> Bool {
+            guard let web = scroll.superview as? WKWebView else { return false }
+            if let over = web.subviews.last(where: { $0 !== scroll && $0 !== web.scrollView && !$0.isHidden && $0.alpha > 0 })?.firstScroller {
+                over.toTop(animated: true)
+            } else {
+                web.callAsyncJavaScript(PageScript.toTop.source, arguments: [:], in: nil, in: .page, completionHandler: nil)
+            }
+            return false
+        }
+
+        /// A held link; `HeldPicture` has the menu of a held picture.
+        func webView(_ web: WKWebView, contextMenuConfigurationForElement element: WKContextMenuElementInfo,
+                     completionHandler: @escaping (UIContextMenuConfiguration?) -> Void) {
+            guard let url = element.linkURL else { return completionHandler(nil) }
+            // The page's own files (`blob:`) mean nothing outside it.
+            guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return completionHandler(UIContextMenuConfiguration()) }
+            completionHandler(UIContextMenuConfiguration(actionProvider: { [weak self, weak web] _ in
+                UIMenu(title: url.absoluteString, children: [
+                    UIAction(title: String(localized: "Open"), image: UIImage(systemName: "safari")) { _ in
+                        if let web { self?.openHeld(url, from: web) }
+                    },
+                    UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "doc.on.doc")) { _ in
+                        UIPasteboard.general.url = url
+                    },
+                    UIAction(title: String(localized: "Share…"), image: UIImage(systemName: "square.and.arrow.up")) { _ in
+                        web?.share(url)
+                    },
+                ])
+            }))
+        }
+
+        /// A localhost link means the computer's port, which only the page can reach: it gets the tap it would have had.
+        /// One that left the page meanwhile opens nothing, since the phone's own localhost is never what it meant.
+        func openHeld(_ url: URL, from web: WKWebView) {
+            guard url.isLoopback else { return follow(URLRequest(url: url), from: web) }
+            web.callAsyncJavaScript("[...document.links].find((a) => a.href === href)?.click()",
+                                    arguments: ["href": url.absoluteString], in: nil, in: .page, completionHandler: nil)
+        }
+
+        /// `window.open` / `target=_blank`: the page's own origin loads here, anything else opens as an `OutsideLink`.
         func webView(_ web: WKWebView, createWebViewWith config: WKWebViewConfiguration,
                      for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
-            if let url = action.request.url {
-                // A blob the page made (Files' PDF "open") has nowhere to open outside the page: offer it as a file.
-                if url.scheme == "blob" {
-                    web.startDownload(using: action.request) { $0.delegate = self }
-                } else if isPort(url) {
-                    ports.present(url, from: web)
-                } else if sameOrigin(url) { web.load(action.request) } else { UIApplication.shared.open(url) }
-            }
+            follow(action.request, from: web)
             return nil
+        }
+
+        private func follow(_ request: URLRequest, from web: WKWebView) {
+            guard let url = request.url else { return }
+            // A blob the page made has nowhere to open outside the page: a PDF opens in the system's reader, anything
+            // else is offered as a file.
+            if url.scheme == "blob" {
+                if !pdfs.read(url, from: web) { web.startDownload(using: request) { $0.delegate = self } }
+            } else if isPort(url) {
+                ports.present(url, from: web)
+            } else if sameOrigin(url) { web.load(request) } else { OutsideLink.open(url, from: web) }
         }
 
         /// Hold-to-talk: the page's own origin gets the mic; iOS still asks the user once (NSMicrophoneUsageDescription).
@@ -289,7 +349,10 @@ struct WebShellView: UIViewRepresentable {
             }
         }
 
-        func webView(_ web: WKWebView, didCommit nav: WKNavigation!) { committed = true }
+        func webView(_ web: WKWebView, didCommit nav: WKNavigation!) {
+            dropPageState()
+            committed = true
+        }
 
         func webView(_ web: WKWebView, didFinish nav: WKNavigation!) {
             failingSince = nil
@@ -305,6 +368,39 @@ struct WebShellView: UIViewRepresentable {
         func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool {
             true
         }
+    }
+}
+
+/// Lies under the page to be told of a tap on the status bar: iOS tells one scroll view, and only one that is not at
+/// its top, which the page's own never leaves.
+final class StatusBarTap: UIScrollView {
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        autoresizingMask = [.flexibleWidth, .flexibleHeight]
+        contentInsetAdjustmentBehavior = .never
+        accessibilityElementsHidden = true
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { fatalError() }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        contentSize = CGSize(width: bounds.width, height: bounds.height + 1)
+        contentOffset.y = 1
+    }
+}
+
+extension UIView {
+    var firstScroller: UIScrollView? {
+        if let own = self as? UIScrollView { return own }
+        for view in subviews { if let found = view.firstScroller { return found } }
+        return nil
+    }
+}
+
+extension UIScrollView {
+    func toTop(animated: Bool) {
+        setContentOffset(CGPoint(x: contentOffset.x, y: -adjustedContentInset.top), animated: animated)
     }
 }
 

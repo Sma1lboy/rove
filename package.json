@@ -30,6 +30,7 @@
     "tour": "bun packages/rove-harness/e2e/tour/tour.ts",
     "perf:web": "bun packages/rove-harness/e2e/web-perf.ts",
     "perf:web:fast": "bun packages/rove-harness/e2e/web-perf.ts --fast",
+    "perf:web:scale": "bun packages/rove-harness/e2e/web-perf-scale.ts",
     "web:align": "bun --filter rove-harness web:align",
     "lint": "biome check biome.json package.json docs packages/rove packages/rove-daemon packages/rove-core packages/rove-client packages/rove-api packages/rove-mod-sdk packages/rove-bridge packages/rove-weixin packages/rove-lark packages/rove-web --config-path ./biome.json",
     "lint:fix": "biome check biome.json package.json docs packages/rove packages/rove-daemon packages/rove-core packages/rove-client packages/rove-api packages/rove-mod-sdk packages/rove-bridge packages/rove-weixin packages/rove-lark packages/rove-web --config-path ./biome.json --write",
@@ -50,6 +51,9 @@
     "smol-toml": "^1.9.1"
   },
   "trustedDependencies": ["electron", "node-pty"],
+  "patchedDependencies": {
+    "@hsinsekai-nanami/agent@0.2.4": "patches/@hsinsekai-nanami%2Fagent@0.2.4.patch"
+  },
   "overrides": {
     "postcss": "^8.5.28"
   }

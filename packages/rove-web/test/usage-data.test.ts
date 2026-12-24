@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test"
-import { byEngineModel, dayKey, lastDays, maskName, normalizeModel, runway, topTasks } from "../src/usage/usage-data.ts"
+import { localDay } from "@sma1lboy/rove-core/lib/pure/local-day.ts"
+import { byEngineModel, lastDays, normalizeModel, receiptOf } from "@sma1lboy/rove-core/usage-stats/receipt.ts"
+import { maskName, runway } from "../src/usage/usage-data.ts"
 
 const HOUR = 3_600_000
 const NOW = new Date(2026, 10, 6, 15, 0, 0).getTime()
@@ -18,7 +20,7 @@ describe("the usage window", () => {
     const window = lastDays([turn("a", 1, 100), turn("b", 2, 50, { vendor: "codex" }), turn("c", 26, 10)], NOW, 14, 500)
     expect(window.days).toHaveLength(14)
     const today = window.days.at(-1)
-    expect(today).toMatchObject({ day: dayKey(NOW), turns: 2, tokens: 150, byEngine: { claude: 100, codex: 50 } })
+    expect(today).toMatchObject({ day: localDay(NOW), turns: 2, tokens: 150, byEngine: { claude: 100, codex: 50 } })
     expect(window.days.at(-2)).toMatchObject({ turns: 1, tokens: 10 })
     expect(window.days[0]).toMatchObject({ turns: 0, tokens: 0 })
     expect(window.cutoff).toBeNull()
@@ -27,13 +29,13 @@ describe("the usage window", () => {
   test("a full page marks the oldest day and anything before it as partial", () => {
     const turns = [turn("a", 1, 1), turn("b", 50, 1), turn("c", 74, 1)]
     const window = lastDays(turns, NOW, 14, 3)
-    expect(window.cutoff?.day).toBe(dayKey(NOW - 74 * HOUR))
+    expect(window.cutoff?.day).toBe(localDay(NOW - 74 * HOUR))
     const partial = window.days.filter((day) => day.partial).map((day) => day.day)
-    expect(partial.at(-1)).toBe(dayKey(NOW - 74 * HOUR))
+    expect(partial.at(-1)).toBe(localDay(NOW - 74 * HOUR))
     expect(window.days.at(-1)?.partial).toBe(false)
   })
 
-  test("engine/model rows and top tasks rank by tokens; an engine that reports no tokens counts turns only", () => {
+  test("engine/model rows rank by tokens; an engine that reports no tokens counts turns only", () => {
     const turns = [
       turn("a", 1, 5),
       turn("b", 2, 90),
@@ -44,16 +46,13 @@ describe("the usage window", () => {
       ["opus", 95, 3],
       ["sonnet", 10, 1],
     ])
-    expect(topTasks(turns, 2).map((row) => [row.taskId, row.tokens])).toEqual([
-      ["b", 100],
-      ["a", 5],
-    ])
   })
 
   test("normalizes redundant engine prefixes and filters zero-token synthetic turns", () => {
     expect(normalizeModel("claude", "claude/claude-opus-5-5")).toBe("claude-opus-5-5")
     expect(normalizeModel("claude", "group/tonight-fable-5-2")).toBe("group/tonight-fable-5-2")
     expect(normalizeModel("claude", "<synthetic>")).toBe("unknown")
+    expect(normalizeModel("codex", "/Users/ada/llama.gguf")).toBe("/Users/ada/llama.gguf")
     const turns = [
       turn("a", 1, 100, { model: "claude-opus-5-5" }),
       turn("b", 2, 50, { model: "claude/claude-opus-5-5" }),
@@ -67,6 +66,31 @@ describe("the usage window", () => {
       ["unknown", 10, 1],
     ])
   })
+})
+
+test("a receipt names a local model by its file, keeps other names, and counts only its own days", () => {
+  const local = [
+    "/Users/ada/llama.gguf",
+    "file:///Users/ada/llama.gguf",
+    "claude//Users/ada/llama.gguf",
+    "claude/file:///Users/ada/llama.gguf",
+    "ollama//Users/ada/llama.gguf",
+    "~/models/llama.gguf",
+    "C:\\Users\\ada\\llama.gguf",
+    "claude/C:/Users/ada/llama.gguf",
+  ]
+  const turns = [...local, "group/tonight-fable-5-2", "claude/claude-opus-5-5"].map((model) =>
+    turn("a", 1, 10, { model }),
+  )
+  const receipt = receiptOf([...turns, turn("a", 15 * 24, 900)], NOW, 14)
+  expect(receipt.models.map((row) => [row.model, row.turns])).toEqual([
+    ["llama.gguf", local.length],
+    ["group/tonight-fable-5-2", 1],
+    ["claude-opus-5-5", 1],
+  ])
+  expect(receipt.models.reduce((sum, row) => sum + row.tokens, 0)).toBe(
+    receipt.days.reduce((sum, day) => sum + day.tokens, 0),
+  )
 })
 
 describe("quota runway", () => {

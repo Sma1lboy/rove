@@ -1,19 +1,20 @@
+import { taskPrompt } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import {
   type ExternalStore,
   type ReadableState,
   createStateCell,
   mapReadableState,
-} from "@sma1lboy/rove-core/lib/external-store.ts"
+} from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Orchestrator, Unsubscribe } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CURRENT_VERSION, type UpdateInfo } from "@sma1lboy/rove-core/version.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
-import { logClient } from "@sma1lboy/rove-daemon/client/client-log"
-import { ensureDaemonReachable, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process"
-import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc"
+import { ensureDaemonReachable, restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import {
   type CellPixelSize,
   type ChannelName,
+  type DaemonRequestName,
   type NoticeEventPayload,
   type SerializedTask,
   type SubscribeRole,
@@ -23,8 +24,8 @@ import {
   type UiPrefsPayload,
   type UiPromptPayload,
   isDaemonVersionStale,
-} from "@sma1lboy/rove-daemon/daemon/protocol"
-import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree"
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import type { ModPaneView } from "@sma1lboy/rove-daemon/mods/mod-tree.ts"
 import { performInit, singleFlightReconnect } from "./remote-orchestrator-connect.ts"
 import { handleOrchestratorEvent, writeGraphicsToStdout } from "./remote-orchestrator-events.ts"
 import {
@@ -71,10 +72,16 @@ export { liveRowTokens } from "./remote-orchestrator-payloads.ts"
 
 export type RoveOrchestrator = Orchestrator | RemoteOrchestrator
 
+export type FarRequest = (name: DaemonRequestName, payload: unknown) => Promise<unknown> | undefined
+
 export class RemoteOrchestrator {
+  private taskClient: RoveDaemonClient
   private readonly tasksAcc = createStateCell<Task[]>([], "orchestrator.tasks")
   private readonly taskWire = new TaskWire(this.tasksAcc.set, () =>
-    this.client.request<{ tasks?: SerializedTask[]; seq?: number }>("task.list", { published: true }),
+    this.client.request<{ tasks?: SerializedTask[]; seq?: number }>("task.list", {
+      published: true,
+      taskPrompts: this.expectForeignHome,
+    }),
   )
   private readonly activeTaskAcc = createStateCell<string | null>(null, "orchestrator.active-task")
   private readonly updateAcc = createStateCell<UpdateInfo | null>(null)
@@ -104,7 +111,12 @@ export class RemoteOrchestrator {
   private readonly uiPromptAcc = createStateCell<UiPromptPayload | null>(null)
   private readonly engineLifecycleAcc = createStateCell<EngineLifecycleMap>(new Map())
   private readonly uiPrefsAcc = createStateCell<UiPrefsPayload | null>(null)
-  private readonly rawAcc = { state: createStateCell<unknown>(null), machines: createStateCell<unknown>(null) }
+  private readonly rawAcc = {
+    state: createStateCell<unknown>(null),
+    machines: createStateCell<unknown>(null),
+    connectors: createStateCell<unknown>(null),
+    spaces: createStateCell<unknown>(null),
+  }
   private readonly keybindingsRevAcc = createStateCell<number | null>(null)
   private readonly connectionStateAcc = createStateCell<DaemonConnectionState>("online", "orchestrator.connection")
   private readonly staleInstallAcc = createStateCell<string | null>(null)
@@ -123,6 +135,7 @@ export class RemoteOrchestrator {
     private readonly client: RoveDaemonClient,
     options: RemoteOrchestratorOptions = {},
   ) {
+    this.taskClient = client
     this.ensureReachable = options.ensureReachable ?? ensureDaemonReachable
     this.role = options.role ?? "pane"
     this.cellPixelSize = options.cellPixelSize ?? null
@@ -137,6 +150,7 @@ export class RemoteOrchestrator {
       shouldLogAttempt: shouldLogReconnectAttempt,
       onFatal: (err) => this.staleInstallAcc.set(err instanceof Error ? err.message : String(err)),
       onUnresponsive: this.unresponsiveAcc.set,
+      maxDelayMs: options.reconnectMaxDelayMs,
     })
     this.tabs = new TabsChannel(client)
     this.rowStatus = new RowStatusChannel(client)
@@ -191,19 +205,19 @@ export class RemoteOrchestrator {
       this.engineTabStateAcc.set(new Map())
       this.engineLifecycleAcc.set(new Map())
       this.rawAcc.machines.set(null)
-      const spawnDaemon = this.role === "gui"
-      logClient(
-        "orch",
-        spawnDaemon
-          ? "daemon socket closed — starting silent spawning reconnect loop"
-          : "daemon socket closed — starting non-spawning reconnect loop",
-      )
-      void this.reconnectLoop(spawnDaemon)
+      this.rawAcc.connectors.set(null)
+      void this.reconnectLoop(this.role === "gui")
     })
   }
 
   private bind<A extends unknown[], R>(fn: (client: RoveDaemonClient, ...args: A) => R): (...args: A) => R {
-    return (...args) => fn(this.client, ...args)
+    return (...args) => fn(this.taskClient, ...args)
+  }
+
+  sendFarTasksWith(far: FarRequest): void {
+    const request = (name: DaemonRequestName, payload?: unknown) =>
+      far(name, payload) ?? this.client.request(name, payload)
+    this.taskClient = Object.create(this.client, { request: { value: request } }) as RoveDaemonClient
   }
 
   writeGraphics(data: Buffer): void {
@@ -268,7 +282,7 @@ export class RemoteOrchestrator {
   readonly engineLifecycleSignal = (): ReadableState<EngineLifecycleMap> => this.engineLifecycleAcc
   readonly uiPrefsSignal = (): ReadableState<UiPrefsPayload | null> => this.uiPrefsAcc
   readonly uiPrefsStore = (): ExternalStore<UiPrefsPayload | null> => this.uiPrefsAcc
-  readonly rawChannelSignal = (name: "state" | "machines"): ReadableState<unknown> => this.rawAcc[name]
+  readonly rawChannelSignal = (name: keyof typeof this.rawAcc): ReadableState<unknown> => this.rawAcc[name]
   readonly keybindingsRevSignal = (): ReadableState<number | null> => this.keybindingsRevAcc
   readonly keybindingsRevStore = (): ExternalStore<number | null> => this.keybindingsRevAcc
 
@@ -289,6 +303,8 @@ export class RemoteOrchestrator {
   readonly listTasks = (): Task[] => this.tasksAcc()
   readonly serializedTasks = (): readonly SerializedTask[] => this.taskWire.rows
   readonly getTask = (id: TaskId | string): Task | undefined => this.tasksAcc().find((task) => task.id === id)
+
+  readonly taskPrompt = (id: TaskId | string): Promise<string | undefined> => taskPrompt(this.taskClient, String(id))
 
   subscribeTasks(listener: (snapshot: readonly Task[]) => void): Unsubscribe {
     return subscribeTasksOp(this.tasksAcc, listener)
@@ -311,6 +327,7 @@ export class RemoteOrchestrator {
   readonly setCommand = this.bind(writes.setCommandOp)
   readonly setPinned = this.bind(writes.setPinnedOp)
   readonly archiveTask = this.bind(writes.archiveTaskOp)
+  readonly archivePreflight = this.bind(writes.archivePreflightOp)
   readonly moveTask = this.bind(writes.moveTaskOp)
   readonly moveProject = this.bind(writes.moveProjectOp)
   readonly setStatus = this.bind(writes.setStatusOp)

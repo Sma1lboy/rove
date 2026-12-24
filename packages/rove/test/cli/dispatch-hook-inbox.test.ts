@@ -2,13 +2,17 @@ import { spawnSync } from "node:child_process"
 import { mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity-registry"
-import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/attention-inbox"
-import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/event-bus"
-import type { PtyChild, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty-driver"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
-import { type PtyClientState, type PtyRequest, dispatchPtyRequest } from "@sma1lboy/rove-daemon/daemon/pty-server-verbs"
-import { createDaemonHandlerRegistry, dispatchDaemonRequest } from "@sma1lboy/rove-daemon/daemon/server"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import type { PtyChild, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
+import {
+  type PtyClientState,
+  type PtyRequest,
+  dispatchPtyRequest,
+} from "@sma1lboy/rove-daemon/daemon/pty/pty-server-verbs.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
+import { createDaemonHandlerRegistry, dispatchDaemonRequest } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
+import { AttentionInboxStore } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import { expect, it, vi } from "vitest"
 
 const bridge = vi.hoisted(() => ({
@@ -19,16 +23,16 @@ const bridge = vi.hoisted(() => ({
     throw new Error("not connected")
   },
 }))
-vi.mock("@sma1lboy/rove-daemon/client/daemon-process", async (original) => ({
+vi.mock("@sma1lboy/rove-daemon/client/daemon-process.ts", async (original) => ({
   ...(await original<object>()),
   connectIfRunning: async () => ({ request: bridge.daemon, close() {} }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/hosted-session.ts", async (original) => ({
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
   openHostedSessionHost: async () => ({ rpc: { request: bridge.pty }, close() {} }),
   ensureHostedSessionHost: async () => ({ rpc: { request: bridge.pty }, close() {} }),
 }))
-vi.mock("@sma1lboy/rove-core/engine/session-engine-presence.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/session/session-engine-presence.ts", () => ({
   enginePresence: async () => ({ kind: "engine", vendor: "codex" }),
 }))
 
@@ -39,6 +43,7 @@ import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { fakeCtx } from "../daemon/handler-test-context"
+import { INPUT_SCREEN } from "../engine/input-screen.ts"
 import { stubRuntime } from "./api-handler-fixtures"
 
 class SimulatedProvider implements PtyChild {
@@ -121,7 +126,7 @@ it("routes repository tasks through real dispatch, hosted paste, hook normalizat
           command: ["codex"],
           answersQueries: true,
         })
-        children[children.length - 1]?.emit("\x1b[?2004h")
+        children[children.length - 1]?.emit(INPUT_SCREEN)
         return { tab: { kind: "engine", id: "tab-1", title: null, ordinal: 1 }, session: `${target.id}::tab-1` }
       },
     })

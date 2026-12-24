@@ -1,8 +1,8 @@
 import { existsSync } from "node:fs"
 import { dirname, join } from "node:path"
-import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { roveHookInvocation } from "@sma1lboy/rove-core/lib/invocation.ts"
-import { quoteShellArgv } from "@sma1lboy/rove-core/lib/shell-command.ts"
+import type { EngineActivityDetail, EngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { roveHookInvocation } from "@sma1lboy/rove-core/lib/node/process/invocation.ts"
+import { quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { userHome, vendorConfigHome } from "../../core/vendor-home.ts"
 import type { EngineHookAdapter, EngineSessionRef } from "../../hooks/hook-adapter.ts"
 import {

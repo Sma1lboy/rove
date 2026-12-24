@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test"
+import { type Card, cursorAt, opensChanges, withOpenReply } from "../src/inbox/inbox-data.ts"
 import { leftToBot } from "../src/inbox/inbox-helpers.ts"
 import {
   PEEK_LINES,
@@ -6,6 +7,7 @@ import {
   inboxBadge,
   nextAttention,
   nextPeekTail,
+  pendingCount,
   sortAttention,
   tailOf,
 } from "../src/inbox/inbox.ts"
@@ -33,6 +35,24 @@ describe("Inbox peek", () => {
   test("a decision gate reads as needing a decision, not as an error", () => {
     expect(inboxBadge("decision_needed").stateKey).toBe("inbox.state.decision")
   })
+})
+
+test("only a finished session with unmerged work and no question open leads to its changes", () => {
+  const done = { taskId: "t", tabId: "tab-1", attention: { state: "turn_complete" } } as Card
+  const row = (over: object) => [{ id: "t", kind: "task", changes: { added: 3, deleted: 0 }, ...over }] as never
+  const desktop = { narrow: false, menu: false }
+  expect(opensChanges(done, row({}), desktop)).toBe(true)
+  expect(opensChanges(done, row({ changes: { added: 0, deleted: 0, ahead: 0 } }), desktop)).toBe(false)
+  expect(opensChanges(done, row({ tabStatus: { "tab-2": { kind: "needs-input" } } }), desktop)).toBe(false)
+  expect(opensChanges({ ...done, attention: { state: "permission_needed" } } as Card, row({}), desktop)).toBe(false)
+  expect(opensChanges({ ...done, attention: undefined }, row({}), desktop)).toBe(false)
+})
+
+test("on a phone, tapping a finished session shows its reply first; its menu still leads to the changes", () => {
+  const done = { taskId: "t", tabId: "tab-1", attention: { state: "turn_complete" } } as Card
+  const rows = [{ id: "t", kind: "task", changes: { added: 3, deleted: 0 } }] as never
+  expect(opensChanges(done, rows, { narrow: true, menu: false })).toBe(false)
+  expect(opensChanges(done, rows, { narrow: true, menu: true })).toBe(true)
 })
 
 test("decisions precede exceptions and review, Later stays out of F7", () => {
@@ -65,6 +85,8 @@ test("a known closed tab hides its engine item but keeps independent gates and d
   }
   expect(availableAttention(payload, {})).toEqual(payload.attention)
   expect(availableAttention(payload, { a: [{ id: "tab-2" }] })).toEqual([gate, delivery])
+  expect(pendingCount(payload, {})).toBe(payload.attention.length)
+  expect(pendingCount({ ...payload, attention: [{ ...gate, later: true }, delivery] }, {})).toBe(1)
 })
 
 test("a Webhooks row whose channel went to a bot leaves the rail until a session opens on it", () => {
@@ -72,4 +94,27 @@ test("a Webhooks row whose channel went to a bot leaves the rail until a session
   expect(leftToBot({ inboxBot: true }, [])).toBe(true)
   expect(leftToBot({ inboxBot: true }, [{ id: "tab-1" }])).toBe(false)
   expect(leftToBot({}, undefined)).toBe(false)
+})
+
+const card = (key: string, taskId = key) => ({ key, taskId }) as Card
+
+test("the selection stays on its item when others come and go, and falls to the next one when it leaves", () => {
+  const at = (keys: string, cursor: { key: string; at: number } | null) =>
+    cursorAt(
+      [...keys].map((key) => ({ key })),
+      cursor,
+    )
+  expect(at("abc", null)).toBe(0)
+  expect(at("nabc", { key: "b", at: 1 })).toBe(2)
+  expect(at("ac", { key: "b", at: 1 })).toBe(1)
+  expect(at("ab", { key: "c", at: 2 })).toBe(1)
+  expect(at("", { key: "a", at: 0 })).toBe(0)
+})
+
+test("an open reply keeps its item in place while its session works again, unless the session is gone", () => {
+  const open = { card: card("b"), at: 1 }
+  const keys = (tasks: string) =>
+    withOpenReply([card("a"), card("c")], open, new Map([...tasks].map((id) => [id, {}]))).map((c) => c.key)
+  expect(keys("abc")).toEqual(["a", "b", "c"])
+  expect(keys("ac")).toEqual(["a", "c"])
 })

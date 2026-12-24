@@ -4,7 +4,7 @@ import {
   childProbeCommand,
   liveChildCount,
   runChildProbe,
-} from "@sma1lboy/rove-daemon/client/pty-process"
+} from "@sma1lboy/rove-daemon/client/pty-process.ts"
 import { describe, expect, it } from "vitest"
 
 const ENV = { SystemRoot: "C:\\Windows", PATH: "C:\\tools\\bin" }

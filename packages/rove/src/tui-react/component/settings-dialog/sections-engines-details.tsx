@@ -1,10 +1,10 @@
 /** @jsxImportSource @opentui/react */
 
 import { type RGBA, TextAttributes } from "@opentui/core"
-import type { EngineAccount, EngineStatus } from "@sma1lboy/rove-core/engine/engine-status.ts"
-import type { EngineIntegration } from "@sma1lboy/rove-core/engine/integration-status.ts"
-import { displayWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import { tildify } from "@sma1lboy/rove-core/lib/path-home.ts"
+import type { EngineAccount, EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import type { EngineIntegration } from "@sma1lboy/rove-core/engine/routing/integration-status.ts"
+import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import type { ReactNode } from "react"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"

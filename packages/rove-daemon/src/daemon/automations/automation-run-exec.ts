@@ -102,6 +102,7 @@ export async function runAutomationScript(
   record: RecordRunFn,
   now: () => number,
   env?: Readonly<Record<string, string>>,
+  stopping?: AbortSignal,
 ): Promise<AutomationRunStatus> {
   const result = await runAutomationPrecheck(
     script,
@@ -109,6 +110,7 @@ export async function runAutomationScript(
     undefined,
     env,
     automationEnvPolicy(automation),
+    stopping,
   )
   const stdout = result.stdout.trim()
   const response = stdout ? { response: { text: stdout, at: new Date(now()).toISOString() } } : {}
@@ -121,7 +123,9 @@ export async function runAutomationScript(
       error: blocked ? `skipped: ${blocked.reason}${blocked.detail ? ` (${blocked.detail})` : ""}` : "script skipped",
     })
   }
-  const reason = formatPrecheckSkip(result).replace(/^precheck/, "script")
+  const reason = result.cutOff
+    ? "cut off: the daemon stopped while the script was running"
+    : formatPrecheckSkip(result).replace(/^precheck/, "script")
   const stderr = result.stderr.trim()
   logDaemonInfo("automation", `${automation.name}: ${reason}`)
   return await record("script_failed", {
@@ -197,9 +201,10 @@ export async function dispatchAndRecordRoutine(opts: {
   readonly precheck: RoutinePrecheckFire | undefined
   readonly routeRef: { current: ReturnType<typeof chooseEngine> }
   readonly cancelled: () => boolean
+  readonly cancel: () => Promise<AutomationRunStatus>
   readonly record: RecordRunFn
 }): Promise<AutomationRunStatus> {
-  const { deps, automation, args, reserved, now, precheck, routeRef, cancelled, record } = opts
+  const { deps, automation, args, reserved, now, precheck, routeRef, cancelled, cancel, record } = opts
   let outcome: DispatchOutcome
   let deliveryId: string | undefined
   let elided = false
@@ -259,6 +264,8 @@ export async function dispatchAndRecordRoutine(opts: {
   }
   if (outcome.status === "revived" && outcome.resumed) elided = elidedLive
   await settleDelivery(outcome.status === "dispatched" || outcome.status === "revived" ? outcome : null)
+
+  if (outcome.status === "skipped_cancelled" && !outcome.taskId) return await cancel()
 
   if (outcome.sessionTaskIdToSet) {
     const linked = await deps.store

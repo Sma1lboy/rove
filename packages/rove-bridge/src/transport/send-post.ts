@@ -47,8 +47,9 @@ export async function sendPost(
     return Response.json({ ok: true, result: await runTabSend(deps, args) }, { headers })
   } catch (err) {
     const code = err instanceof BridgeError ? err.code : "INTERNAL"
+    const detail = err instanceof BridgeError ? err.detail : undefined
     return Response.json(
-      { ok: false, error: { code, message: err instanceof Error ? err.message : String(err) } },
+      { ok: false, error: { ...detail, code, message: err instanceof Error ? err.message : String(err) } },
       { status: 400, headers },
     )
   }

@@ -1,13 +1,13 @@
 import { execFile } from "node:child_process"
-import { mkdirSync, statSync } from "node:fs"
+import { existsSync, mkdirSync, statSync } from "node:fs"
 import { dirname } from "node:path"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { promptAttachmentsDir } from "@sma1lboy/rove-core/env.ts"
 import { autoMachineFor, requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import { repoIdentity } from "@sma1lboy/rove-core/machines/repo-identity.ts"
 import { cloneDirFor, parseRepoRef } from "@sma1lboy/rove-core/machines/repo-ref.ts"
-import { getSavedRepos } from "@sma1lboy/rove-core/state/repos.ts"
-import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/vendor-prefs.ts"
+import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import {
   cloneRepo,
@@ -22,9 +22,10 @@ import {
   listLocalBranches,
   validateRepoPath,
 } from "@sma1lboy/rove-core/worktree/git-snapshot-async.ts"
-import { repoIdOf } from "@sma1lboy/rove-daemon/repo-id"
+import { repoIdOf } from "@sma1lboy/rove-daemon/repo-id.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { absPath, isAbsPath } from "../args.ts"
+import { copyThere } from "../files/attachments.ts"
 import type { Args, OpContext } from "../types.ts"
 
 export const taskOpDeps = {
@@ -61,17 +62,18 @@ export const taskOpDeps = {
   repoId: (path: string): string | undefined => repoIdOf(path),
   fetchPullHead,
   attachmentsDir: promptAttachmentsDir,
+  isHere: existsSync as (path: string) => boolean,
   sendToMachine: (alias: string, path: string): Promise<string> => sendFileToMachine(requireMachine(alias), path),
 }
 
-export async function promptOn(alias: string, prompt: string): Promise<string> {
+export async function promptOn(alias: string, prompt: string, mayBeThere?: (path: string) => boolean): Promise<string> {
   const dir = taskOpDeps.attachmentsDir()
   const refs = [...prompt.matchAll(/^(?:images|pdf|files)\[\d+\]: (.+)$/gm)].filter(
-    (m) => dirname(m[1] as string) === dir,
+    (m) => dirname(m[1] as string) === dir && !mayBeThere?.(m[1] as string),
   )
   let out = prompt
   for (const path of new Set(refs.map((m) => m[1] as string))) {
-    out = out.replaceAll(path, await taskOpDeps.sendToMachine(alias, path))
+    out = out.replaceAll(path, await copyThere(taskOpDeps, alias, path))
   }
   return out
 }
@@ -171,7 +173,7 @@ export async function checkAgentEngines(plan: ReadonlyArray<{ id: string }>, ctx
 export async function knownRepo(args: Args, ctx: OpContext, name = "repo"): Promise<string> {
   const repo = absPath(args, name)
   if (taskOpDeps.savedRepos().includes(repo)) return repo
-  const { tasks } = await ctx.api.rpc<{ tasks: ReadonlyArray<{ repo: string }> }>("task.list")
+  const { tasks } = await ctx.api.rpc<{ tasks: ReadonlyArray<{ repo: string }> }>("task.list", { fields: ["repo"] })
   if (!tasks.some((t) => t.repo === repo)) throw new BridgeError("UNKNOWN_REPO", `${repo} is not a known project`)
   return repo
 }

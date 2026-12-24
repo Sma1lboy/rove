@@ -1,3 +1,4 @@
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import {
   type ClipboardEvent,
   type KeyboardEvent,
@@ -11,8 +12,7 @@ import type { AppModel } from "../model.ts"
 import { createStore, useStore } from "../store.ts"
 import { insertAt } from "../terminal/composer/term-drafts.ts"
 import type { usePromptField } from "../transcript/prompt-field.ts"
-import { Mark } from "../ui/glyph.tsx"
-import * as L from "../ui/link-badge.ts"
+import * as L from "../ui/review/link-badge.ts"
 
 const MARK = "\u2063"
 const SLOT = "\u2003"
@@ -82,6 +82,8 @@ export function expandLinks(text: string, links: Readonly<Record<string, Link>>)
     .replace(TOKEN, (whole, label: string) => links[label.replaceAll(JOIN, "")]?.url ?? whole)
     .replace(/[\u2063\u2060]/g, "")
 }
+
+export const expandDraft = (text: string): string => expandLinks(text, shared.get())
 
 function snapOutsideTokens(value: string, from: number, to: number, prevCaret: number): readonly [number, number] {
   let a = from
@@ -245,7 +247,7 @@ export function useLinkBadges(o: {
       change(edit.next, edit.caret)
       return edit.caret
     },
-    expand: (text: string) => expandLinks(text, shared.get()),
+    expand: expandDraft,
     mention: (name: string, handle: string) => {
       const label = free(cut(name), `@${handle}`)
       setLinks(label, { url: `@${handle}`, mention: true })

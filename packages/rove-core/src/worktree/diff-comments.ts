@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto"
 import { existsSync } from "node:fs"
-import { join } from "node:path"
+import { resolve } from "node:path"
+import { execHostForWorktreePath } from "../exec/resolve.ts"
+import { isRemoteWorkspace } from "../machines/remote-workspace.ts"
 
 export type DiffComment = {
   readonly id: string
@@ -37,8 +39,12 @@ export function formatDiffComments(
   comments: readonly Pick<DiffComment, "filePath" | "startLine" | "line" | "body" | "code">[],
   worktreePath?: string,
 ): string {
+  const root =
+    worktreePath && !isRemoteWorkspace(worktreePath) && !execHostForWorktreePath(worktreePath).isRemote
+      ? worktreePath
+      : undefined
   return comments
-    .map((c) => formatDiffComment(c, worktreePath ? !existsSync(join(worktreePath, c.filePath)) : false))
+    .map((c) => formatDiffComment(c, root !== undefined && !existsSync(resolve(root, c.filePath))))
     .join("\n\n")
 }
 
@@ -49,8 +55,11 @@ export function unsentComments(comments: readonly DiffComment[]): readonly DiffC
 export type DiffRow = {
   readonly kind: "add" | "del" | "ctx"
   readonly line: number
+  readonly text: string
 }
 
+const QUOTE_ROWS = 40
+const QUOTE_WIDTH = 160
 const HUNK_HEADER = /^@@ -(\d+)(?:,\d+)? \+(\d+)(?:,\d+)? @@/
 
 export function unifiedDiffRows(diff: string): readonly DiffRow[] {
@@ -68,10 +77,10 @@ export function unifiedDiffRows(diff: string): readonly DiffRow[] {
     }
     if (!inHunk) continue
     const c = line[0]
-    if (c === "+") rows.push({ kind: "add", line: newLine++ })
-    else if (c === "-") rows.push({ kind: "del", line: oldLine++ })
+    if (c === "+") rows.push({ kind: "add", line: newLine++, text: line })
+    else if (c === "-") rows.push({ kind: "del", line: oldLine++, text: line })
     else if (c === " ") {
-      rows.push({ kind: "ctx", line: newLine })
+      rows.push({ kind: "ctx", line: newLine, text: line })
       oldLine++
       newLine++
     } else if (c !== "\\") inHunk = false
@@ -83,14 +92,29 @@ export function commentRange(
   rows: readonly DiffRow[],
   cursor: number,
   anchor: number | null,
-): { line: number; startLine?: number } | null {
+): { line: number; startLine?: number; code: string } | null {
   const cursorRow = rows[cursor]
   if (!cursorRow) return null
-  if (anchor == null || anchor === cursor) return { line: cursorRow.line }
-  const first = rows[Math.min(anchor, cursor)]
-  const last = rows[Math.max(anchor, cursor)]
-  if (!first || !last || first.line >= last.line) return { line: cursorRow.line }
-  return { line: last.line, startLine: first.line }
+  const only = { line: cursorRow.line, code: quote([cursorRow]) }
+  if (anchor == null || anchor === cursor) return only
+  const picked = rows.slice(Math.min(anchor, cursor), Math.max(anchor, cursor) + 1)
+  const first = picked[0]
+  const last = picked[picked.length - 1]
+  if (!first || !last || first.line >= last.line) return only
+  return { line: last.line, startLine: first.line, code: quote(picked) }
+}
+
+function quote(rows: readonly DiffRow[]): string {
+  return rows
+    .slice(0, QUOTE_ROWS)
+    .map((row) => row.text.slice(0, QUOTE_WIDTH + 1))
+    .join("\n")
+}
+
+function covers(c: DiffComment, row: DiffRow): boolean {
+  if (row.line < (c.startLine ?? c.line) || row.line > c.line) return false
+  const quoted = c.code?.split("\n") ?? []
+  return quoted.length === 0 || quoted.some((line) => line.startsWith("-") === (row.kind === "del"))
 }
 
 export type ReviewPaintKind = "cursor" | "range" | "note"
@@ -106,7 +130,7 @@ export function computeReviewPaint(
   const unsent = unsentComments(comments).filter((c) => c.filePath === filePath)
   if (unsent.length > 0) {
     rows.forEach((row, i) => {
-      if (unsent.some((c) => (c.startLine ?? c.line) <= row.line && row.line <= c.line)) paint.set(i, "note")
+      if (unsent.some((c) => covers(c, row))) paint.set(i, "note")
     })
   }
   if (anchor != null) {
@@ -128,7 +152,7 @@ export function commentAtRow(
   if (!row) return undefined
   for (let i = comments.length - 1; i >= 0; i -= 1) {
     const c = comments[i]
-    if (c && c.filePath === filePath && (c.startLine ?? c.line) <= row.line && row.line <= c.line) return c
+    if (c && c.filePath === filePath && covers(c, row)) return c
   }
   return undefined
 }
@@ -137,7 +161,7 @@ export function diffCommentsKey(taskId: string): string {
   return `diffComments.${taskId}`
 }
 
-type NewDiffComment = Pick<DiffComment, "filePath" | "startLine" | "line" | "body">
+type NewDiffComment = Pick<DiffComment, "filePath" | "startLine" | "line" | "body" | "code">
 
 export interface DiffReviewApi {
   readonly comments: readonly DiffComment[]

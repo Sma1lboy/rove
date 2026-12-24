@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import type { BoxRenderable, ScrollBoxRenderable } from "@opentui/core"
-import { subscribeBackgroundPolls } from "@sma1lboy/rove-core/lib/background-poll.ts"
-import { SIDEBAR_ROWS_KEY, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar-rows.ts"
+import { subscribeBackgroundPolls } from "@sma1lboy/rove-core/lib/node/process/background-poll.ts"
+import { SIDEBAR_ROWS_KEY, normalizeSidebarRows } from "@sma1lboy/rove-core/state/sidebar/sidebar-rows.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createSidebarController } from "../../../tui/panes/sidebar/controller"
@@ -116,12 +116,17 @@ export function SidebarTree(props: SidebarTreeProps) {
     const activeMoved = active !== prevActiveRef.current
     prevActiveRef.current = active
     const at = active === null ? -1 : ids.indexOf(active)
+    const unlisted = active !== null && at < 0 && !search.active
     if (activeMoved && at >= 0) {
       if (at !== cursorRef.current) setCursorIndex(at)
       return
     }
+    if (unlisted && (activeMoved || cursorRef.current < 0 || cursorRowIdRef.current === active)) {
+      setCursorIndex(-1)
+      return
+    }
     if (leavingSearch) {
-      setCursorIndex(at >= 0 ? at : 0)
+      setCursorIndex(at >= 0 ? at : unlisted ? -1 : 0)
       return
     }
     if (cursorRef.current >= ids.length) setCursorIndex(Math.max(0, ids.length - 1))
@@ -207,12 +212,14 @@ export function SidebarTree(props: SidebarTreeProps) {
   const rowElsRef = useRef<Map<number, BoxRenderable> | null>(null)
   if (rowElsRef.current === null) rowElsRef.current = new Map()
   const rowEls = rowElsRef.current
-  useEffect(() => {
+  const reveal = useLatest(() => {
     const scroll = scrollRef.current
     if (!scroll || cursorIndex < 0 || scroll.viewport.height <= 0) return
     const el = rowEls.get(cursorIndex)
     if (el) scroll.scrollChildIntoView(el.id)
-  }, [cursorIndex, rowEls])
+  })
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a moved cursor is the trigger
+  useEffect(() => reveal.current(), [cursorIndex])
 
   const outerRef = useRef<BoxRenderable | null>(null)
   const effectiveWidth = props.width ?? SIDEBAR_WIDTH
@@ -249,6 +256,7 @@ export function SidebarTree(props: SidebarTreeProps) {
   const onProjectContextMenu = useStableCallback(menu.openForProject)
   const setScrollRef = useCallback((r: ScrollBoxRenderable | null) => {
     scrollRef.current = r
+    r?.on("resize", () => reveal.current())
   }, [])
 
   return (

@@ -1,12 +1,16 @@
 import { GROUP_VERBS } from "../bot-group/verbs-group.ts"
 import { MEMORY_VERBS } from "../bot-group/verbs-memory.ts"
 import { BATCH_VERB } from "../handlers/handlers-batch.ts"
-import { BOT_VERBS } from "../handlers/handlers-bots.ts"
-import { DELIVERIES_VERB, REPORT_VERB } from "../handlers/handlers-delivery.ts"
-import { ENGINE_LIST_VERB } from "../handlers/handlers-engines.ts"
-import { ATTENTION_DISMISS_VERB, SHOULD_RUN_VERB } from "../handlers/handlers-runnability.ts"
-import { THEME_IMPORT_VERB } from "../handlers/handlers-theme.ts"
-import { TODO_VERB } from "../handlers/handlers-todo.ts"
+import { BOT_VERBS } from "../handlers/service/handlers-bots.ts"
+import { THEME_IMPORT_VERB } from "../handlers/service/handlers-theme.ts"
+import { DELIVERIES_VERB, REPORT_VERB } from "../handlers/session/handlers-delivery.ts"
+import { ENGINE_LIST_VERB } from "../handlers/session/handlers-engines.ts"
+import { ATTENTION_DISMISS_VERB, SHOULD_RUN_VERB } from "../handlers/session/handlers-runnability.ts"
+import { TODO_VERB } from "../handlers/task/handlers-todo.ts"
+import { FORK_FROM_VERB } from "../rewind/fork-from.ts"
+import { REWIND_VERBS } from "../rewind/verbs-rewind.ts"
+import { SPACE_VERBS } from "../spaces/verbs-spaces.ts"
+import { DOC_LIST_VERB } from "./docs/verbs-docs.ts"
 import { formatFullSchema, formatGroupSchema, formatSchemaIndex, verbSchema } from "./schema-format.ts"
 import { ApiError, VERB_ALIASES, VERB_GROUP_IDS, type VerbContext, type VerbGroup, type VerbSpec } from "./types.ts"
 import { ROUTINE_VERBS } from "./verbs-automations.ts"
@@ -76,6 +80,14 @@ const RETIRED_VERBS: Readonly<Record<string, { hint: string; nextCommandArgs: re
       },
     ]),
   ),
+  "distill-guards": {
+    hint: "distill-guards was removed: `outcomes` lists the past `verify` findings it was built from",
+    nextCommandArgs: ["api", "outcomes", "--help"],
+  },
+  spotlight: {
+    hint: "spotlight was removed: point the tool at the task's own worktree (`.task.worktreePath` in `get-task`)",
+    nextCommandArgs: ["api", "get-task", "--help"],
+  },
   "issue-set-status": {
     hint: "issue-set-status was folded into `issue-update`: pass --status",
     nextCommandArgs: ["api", "issue-update", "--help"],
@@ -164,6 +176,7 @@ export const VERBS: readonly VerbSpec[] = [
   ENGINE_LIST_VERB,
   ...READ_VERBS,
   ...REVIEW_VERBS,
+  DOC_LIST_VERB,
   REPO_MATCH_VERB,
   REPO_LIST_VERB,
   PUBLISH_VERB,
@@ -178,6 +191,7 @@ export const VERBS: readonly VerbSpec[] = [
   ATTENTION_DISMISS_VERB,
   ...GATE_VERBS,
   ...PAGE_VERBS,
+  ...SPACE_VERBS,
   ...FEEDBACK_VERBS,
   ...ISSUE_VERBS,
   ...ROUTINE_VERBS,
@@ -190,6 +204,8 @@ export const VERBS: readonly VerbSpec[] = [
   TODO_VERB,
   ...LIFECYCLE_VERBS,
   ...WORKTREE_VERBS,
+  ...REWIND_VERBS,
+  FORK_FROM_VERB,
   ...GITHUB_VERBS,
   MACHINE_UPDATE_VERB,
   SESSION_MOVE_VERB,

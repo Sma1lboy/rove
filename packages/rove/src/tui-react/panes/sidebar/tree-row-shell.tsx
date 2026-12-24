@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 
 import { type BoxRenderable, MouseButton } from "@opentui/core"
-import { charWidth } from "@sma1lboy/rove-core/lib/display-width.ts"
-import type { TreeGuide } from "@sma1lboy/rove-core/lib/tree-guides.ts"
+import { charWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import type { TreeGuide } from "@sma1lboy/rove-core/lib/pure/display/tree-guides.ts"
 import { type ReactNode, memo } from "react"
 import { mixInk } from "../../../tui/lib/breathe"
 import { SIDEBAR_WIDTH } from "../../../tui/panes/sidebar/view-core"

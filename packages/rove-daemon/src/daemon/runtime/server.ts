@@ -3,10 +3,11 @@ import { dirname } from "node:path"
 import { ptyHostHasLiveSessions } from "../../client/pty-process.ts"
 import { tightenInstalledModPermissions } from "../../mods/permissions.ts"
 import { warmRepoIds } from "../../repo-id.ts"
+import { HookSpool } from "../activity/hook-spool.ts"
 import type { DaemonStopReason } from "../activity/stop-reason.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
-import { pasteQueued } from "../handlers/handlers-queue.ts"
-import { type DaemonHandlerContext, createDaemonHandlerRegistry } from "../handlers/handlers.ts"
+import { type DaemonHandlerContext, createDaemonHandlerRegistry, dispatchDaemonRequest } from "../handlers/handlers.ts"
+import { pasteQueued } from "../handlers/session/handlers-queue.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { GraphicsImageIds } from "../infra/graphics-ids.ts"
 import { acquireHomeClaim } from "../infra/home-owner.ts"
@@ -14,6 +15,7 @@ import { ensureOwnerOnlyStateDir } from "../infra/owner-only.ts"
 import {
   defaultDaemonPidPath,
   defaultDaemonSocketPath,
+  defaultPromptQueuePath,
   defaultRepoIdsPath,
   isWindowsPipePath,
   resolveDaemonHomeDir,
@@ -23,6 +25,7 @@ import { PromptBroker } from "../stores/prompt-broker.ts"
 import { PromptQueue } from "../stores/prompt-queue.ts"
 import { closeDaemonStores, initDaemonStores } from "../stores/stores.ts"
 import { TabCloseBroker } from "../stores/tab-close-broker.ts"
+import { WorkerStops } from "../stores/worker-stops.ts"
 import { createDirectLink } from "../tasks/direct-link.ts"
 import { type ClientState, broadcast } from "./client-connection.ts"
 import { DaemonEventBus } from "./event-bus.ts"
@@ -62,8 +65,8 @@ export async function startDaemonServer(
   const socketPath = options.socketPath ?? defaultDaemonSocketPath(options.homeDir)
   const lease = await acquireHomeClaim({ homeDir, socketPath })
   const resources = new DaemonResources()
-  resources.defer(() => lease.release())
-  resources.defer(() => options.onStop?.())
+  resources.defer("home lease", () => lease.release())
+  resources.defer("core and connectors", () => options.onStop?.())
   try {
     const orch = await createOrchestrator()
     return await startOwnedServer(orch, options, resources)
@@ -92,11 +95,7 @@ async function initServerRuntimeState(
     idleGraceMs: resolveIdleGraceMs(),
     ...(process.env.ROVE_DAEMON_AUTOSPAWNED === "1" ? { firstGuiGraceMs: FIRST_GUI_GRACE_MS } : {}),
     keepAlive: () =>
-      stores.automations.hasEnabled() ||
-      ptyHold.isHeld() ||
-      (stores.spotlight?.hasActive() ?? false) ||
-      stores.mcp.isRunning() ||
-      (options.keepAlive?.() ?? false),
+      stores.automations.hasEnabled() || ptyHold.isHeld() || stores.mcp.isRunning() || (options.keepAlive?.() ?? false),
     resident,
     onIdleStop: () => void stopSoon("idle").catch((err) => logDaemonError("daemon-idle-shutdown", err)),
   })
@@ -104,14 +103,15 @@ async function initServerRuntimeState(
     probe: () => ptyHostHasLiveSessions(options.homeDir),
     onRelease: () => lifetime.reevaluateIdle(),
   })
-  resources.defer(() => lifetime.markStopping())
-  resources.defer(() => ptyHold.stop())
+  resources.defer("lifetime", () => lifetime.markStopping())
+  resources.defer("pty hold", () => ptyHold.stop())
 
   const bus = new DaemonEventBus()
   bus.onPublish((event) => {
     broadcast(clients, { type: "event", name: event.channel, payload: event.payload })
   })
 
+  const hookSpool = new HookSpool(homeDir)
   const stores = await initDaemonStores(
     orch,
     options.runtime,
@@ -119,19 +119,23 @@ async function initServerRuntimeState(
     options.homeDir,
     () => lifetime.reevaluateIdle(),
     socketPath,
+    hookSpool,
   )
-  resources.defer(() => closeDaemonStores(stores))
-  const rowStatus = createRowStatusStore({ bus, homeDir: options.homeDir, runtime: options.runtime, stores, lifetime })
-  resources.defer(() => rowStatus.close())
-  resources.defer(() => stores.deletions.drain())
-  resources.defer(() => stores.checkpoints.drain())
+  resources.defer("provider gateway", () => stores.gateway.close())
+  resources.defer("mcp server", () => stores.mcp.close())
+  resources.defer("stores", () => closeDaemonStores(stores))
+  resources.defer("routine runs", () => stores.automations.cutOffOpenRuns())
+  const rowStatus = createRowStatusStore({ bus, homeDir: options.homeDir, stores, lifetime })
+  resources.defer("row status", () => rowStatus.close())
+  resources.defer("task deletions", () => stores.deletions.drain())
+  resources.defer("checkpoints", () => stores.checkpoints.drain())
 
   await ensureOwnerOnlyStateDir(homeDir)
   if (!isWindowsPipePath(socketPath)) await mkdir(dirname(socketPath), { recursive: true })
   await mkdir(dirname(pidPath), { recursive: true })
   tightenInstalledModPermissions(options.homeDir)
 
-  return { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus }
+  return { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus, hookSpool }
 }
 
 function createServerBrokers(resources: DaemonResources) {
@@ -139,7 +143,7 @@ function createServerBrokers(resources: DaemonResources) {
   const graphics = new GraphicsImageIds()
   const prompts = new PromptBroker()
   const tabCloses = new TabCloseBroker()
-  resources.defer(() => {
+  resources.defer("prompts", () => {
     prompts.clear()
     tabCloses.clear()
   })
@@ -153,13 +157,16 @@ function createServerApi(
   clients: Set<ClientState>,
   lifetime: DaemonLifetime,
   resources: DaemonResources,
+  bus: DaemonEventBus,
 ): DaemonServer {
   return {
     socketPath,
     pidPath,
     startedAt,
     clients,
+    closed: resources.closed,
     reevaluateIdle: () => lifetime.reevaluateIdle(),
+    publish: (channel, payload) => bus.publish(channel, payload),
     close() {
       lifetime.markStopping()
       return resources.close()
@@ -196,13 +203,17 @@ async function startOwnedServer(
   const startedAt = options.startedAt ?? new Date()
   const clients = new Set<ClientState>()
   const requests = new Set<Promise<void>>()
+  const track = (work: Promise<void>): void => {
+    const pending = work.finally(() => requests.delete(pending))
+    requests.add(pending)
+  }
   let stopReason: DaemonStopReason = "stop"
 
   const state = await initServerRuntimeState(orch, options, resources, socketPath, pidPath, homeDir, clients, (r) =>
     stopSoon(r),
   )
-  const { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus } = state
-  const serverApi = createServerApi(socketPath, pidPath, startedAt, clients, lifetime, resources)
+  const { residentMarker, resident, lifetime, ptyHold, bus, stores, rowStatus, hookSpool } = state
+  const serverApi = createServerApi(socketPath, pidPath, startedAt, clients, lifetime, resources, bus)
   const stopSoon = createStopSoon(
     lifetime,
     (reason) => {
@@ -210,11 +221,11 @@ async function startOwnedServer(
     },
     () => serverApi,
   )
-  resources.defer(async () => {
-    await Promise.allSettled(requests)
+  resources.defer("requests", async () => {
+    while (requests.size > 0) await Promise.allSettled(requests)
   })
 
-  const core: DaemonCoreBundle = { orch, runtime, bus, stores, rowStatus, lifetime, clients, socketPath }
+  const core: DaemonCoreBundle = { orch, runtime, bus, stores, rowStatus, lifetime, clients, socketPath, hookSpool }
   const { handlers, graphics, prompts, tabCloses } = createServerBrokers(resources)
   const server = createDaemonSocketServer({
     clients,
@@ -236,6 +247,7 @@ async function startOwnedServer(
     resources,
     stopSoon,
     getSelfLink: () => selfLink,
+    promptQueue: () => promptQueue,
     handlerContext,
   })
   function handlerContext(clientId: number): DaemonHandlerContext {
@@ -253,6 +265,7 @@ async function startOwnedServer(
         homeDir,
         rawHomeDir: options.homeDir,
         stopSoon,
+        track,
       },
       clientId,
     )
@@ -266,8 +279,13 @@ async function startOwnedServer(
     undefined,
     undefined,
     (taskId, tabId) => rowStatus.answeredAt(taskId, tabId),
+    defaultPromptQueuePath(options.homeDir),
+    (taskId, tabId) => stores.openTurns.list().some((turn) => turn.taskId === taskId && turn.tabId === tabId),
   )
-  resources.defer(() => promptQueue.close())
+  resources.defer("prompt queue", () => promptQueue.close())
+  rowStatus.followQueue(promptQueue)
+  const workerStops = new WorkerStops(bus, () => handlerContext(0))
+  resources.defer("worker stops", () => workerStops.close())
 
   await bindAndArmDaemonSocket({
     server,
@@ -282,6 +300,11 @@ async function startOwnedServer(
     stopSoon,
     resources,
   })
+  resources.defer("hook spool", () => hookSpool.stop())
+  await hookSpool.start(async (record, at) => {
+    const report = runtime.hookReport?.(record)
+    if (report) await dispatchDaemonRequest(handlers, "engine.reportEvent", { ...report, at }, handlerContext(0))
+  }, socketPath)
   ptyHold.start()
   return serverApi
 }

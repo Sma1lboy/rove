@@ -1,16 +1,19 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { askingToDiscard } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { useEffect, useRef, useState } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { menu } from "../ui.ts"
-import { BOT_AVATAR_INLINE } from "../ui/bot.ts"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { Mark } from "../ui/glyph.tsx"
-import { Icon } from "../ui/icon.tsx"
-import { Legend } from "../ui/legend.tsx"
+import { BOT_AVATAR_INLINE } from "../ui/chat/bot.ts"
+import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { KICKER } from "../ui/controls/text.ts"
 import {
-  DIALOG_BODY,
   INBOX_ACTIONS,
   INBOX_ACTIONS_REST,
   INBOX_AGE,
@@ -25,11 +28,12 @@ import {
   INBOX_LABEL,
   INBOX_SUB,
   INBOX_TEXT,
-} from "../ui/overlay.ts"
-import { GLYPH, rowClass } from "../ui/row.ts"
-import { KICKER } from "../ui/text.ts"
-import { TONE_CLASS } from "../ui/tone.ts"
-import { type Card, useInbox } from "./inbox-data.ts"
+} from "../ui/pages/inbox.ts"
+import { GLYPH, rowClass } from "../ui/rail/row.ts"
+import { PageEmpty } from "../ui/shell/page-frame.tsx"
+import { TONE_CLASS } from "../ui/status/tone.ts"
+import { type Card, PEEK_LABEL, cursorAt, useInbox } from "./inbox-data.ts"
+import { InboxInterrupted } from "./inbox-interrupted.tsx"
 import { InboxBotFilter } from "./inbox-page.tsx"
 import { InboxPeek } from "./inbox-peek.tsx"
 import { compactAge, inboxBadge } from "./inbox.ts"
@@ -39,6 +43,12 @@ export { InboxPage } from "./inbox-page.tsx"
 export function InboxDialog({ model, botId }: { model: AppModel; botId?: string }) {
   const [bot, setBot] = useState(botId)
   return <InboxDesk model={model} botId={bot} onClearBot={() => setBot(undefined)} />
+}
+
+function focusRow(list: HTMLElement | null, at: number): void {
+  const item = list?.querySelectorAll("li")[at]
+  item?.scrollIntoView({ block: "nearest" })
+  item?.querySelector<HTMLButtonElement>("[data-inbox-main]")?.focus({ preventScroll: true })
 }
 
 function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: string; onClearBot: () => void }) {
@@ -51,13 +61,15 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     canHandle,
     later,
     laterLabel,
-    hasActive,
+    active: pending,
     recent,
     cards,
     now,
     open,
     ack,
     ackAll,
+    replied,
+    answerFirst,
     peekOf,
     menuOf,
     openTab,
@@ -70,9 +82,12 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     },
   })
   const list = useRef<HTMLDivElement>(null)
-  const [index, setIndex] = useState(0)
-  const clamped = cards.length === 0 ? 0 : Math.min(index, cards.length - 1)
+  const [cursor, setCursor] = useState<{ readonly key: string; readonly at: number } | null>(null)
+  const [confirming, setConfirming] = useState(false)
+  const clamped = cursorAt(cards, cursor)
   const current = cards[clamped]
+  const setIndex = (at: number) => setCursor(cards[at] ? { key: cards[at].key, at } : null)
+  if (current && (cursor?.key !== current.key || cursor.at !== clamped)) setIndex(clamped)
 
   const keyed = useRef(false)
   const ignoreHover = useRef(false)
@@ -81,44 +96,70 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
     keyed.current = true
     ignoreHover.current = true
     if (document.activeElement instanceof HTMLButtonElement) document.activeElement.blur()
-    setIndex((i) => Math.max(0, Math.min(cards.length - 1, Math.min(i, cards.length - 1) + by)))
+    setIndex(Math.max(0, Math.min(cards.length - 1, clamped + by)))
   }
   useEffect(() => {
-    if (keyed.current) {
-      const item = list.current?.querySelectorAll("li")[clamped]
-      item?.scrollIntoView({ block: "nearest" })
-      item?.querySelector<HTMLButtonElement>("[data-inbox-main]")?.focus({ preventScroll: true })
-    }
+    if (keyed.current) focusRow(list.current, clamped)
     keyed.current = false
   }, [clamped])
+  const shownKeys = [peeked, ...cards.map((card) => card.key)].join("\n")
+  const shownBefore = useRef(shownKeys)
+  useEffect(() => {
+    if (shownBefore.current === shownKeys) return
+    shownBefore.current = shownKeys
+    if (document.activeElement === document.body) focusRow(list.current, clamped)
+  }, [shownKeys, clamped])
 
-  const latest = useRef({ move, current, open, later, ack, ackAll, peeked, closePeek })
-  latest.current = { move, current, open, later, ack, ackAll, peeked, closePeek }
+  const askAll = () => pending > 0 && setConfirming(true)
+  const handleAll = () => {
+    setConfirming(false)
+    ackAll()
+  }
+  const handle = (card: Card, act: (card: Card) => void) => (canHandle(card) ? act(card) : answerFirst(card))
+  const state = {
+    move,
+    current,
+    open,
+    later,
+    ack,
+    handle,
+    askAll,
+    handleAll,
+    confirming,
+    setConfirming,
+    peeked,
+    closePeek,
+  }
+  const latest = useRef(state)
+  latest.current = state
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (askingToDiscard()) return
       const state = latest.current
+      const onButton = e.target instanceof HTMLButtonElement
+      const onRow = onButton && e.target.dataset.inboxMain !== undefined
+      if (state.confirming && (e.key === "Escape" || (e.key === "Enter" && (onRow || !onButton)))) {
+        e.preventDefault()
+        e.stopImmediatePropagation()
+        if (e.key === "Enter") state.handleAll()
+        else state.setConfirming(false)
+        return
+      }
       if (e.key === "Escape" && state.peeked !== null && !e.isComposing && e.keyCode !== 229) {
         e.preventDefault()
         e.stopImmediatePropagation()
         state.closePeek()
         return
       }
-      if (
-        e.defaultPrevented ||
-        e.metaKey ||
-        e.ctrlKey ||
-        e.altKey ||
-        (e.key === "Enter" && e.target instanceof HTMLButtonElement)
-      )
-        return
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || (e.key === "Enter" && onButton)) return
       if (e.target instanceof HTMLElement && e.target.closest("input, textarea")) return
       if (e.key === "ArrowDown" || e.key === "j") state.move(1)
       else if (e.key === "ArrowUp" || e.key === "k") state.move(-1)
       else if (e.key === "Enter" && state.current) state.open(state.current)
-      else if (e.key === "s" && state.current) state.later(state.current)
-      else if (e.key === "d" && state.current) state.ack(state.current)
-      else if (e.key === "D") state.ackAll()
+      else if (e.key === "s" && state.current) state.handle(state.current, state.later)
+      else if (e.key === "d" && state.current) state.handle(state.current, state.ack)
+      else if (e.key === "D") state.askAll()
       else return
       e.preventDefault()
     }
@@ -127,7 +168,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
   }, [])
 
   const renderCard = (card: Card) => {
-    const badge = card.attention ? inboxBadge(card.attention.state) : null
+    const badge = card.attention ? inboxBadge(card.attention.state, !!card.attention.interrupted) : null
     const done = badge?.tone === "success"
     const active = card === current
     const peek = peekOf(card)
@@ -153,6 +194,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             data-inbox-main=""
             title={done ? t("inbox.jumpReview") : undefined}
             type="button"
+            aria-current={active || undefined}
             className={`${rowClass({ selected: active })} ${INBOX_CARD_MAIN}`}
             onClick={() => open(card)}
           >
@@ -182,8 +224,8 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
               {peek && (
                 <Button
                   variant={peeking ? "iconOn" : "icon"}
-                  aria-label={t("inbox.phone.reply")}
-                  title={t("inbox.phone.reply")}
+                  aria-label={t(PEEK_LABEL[peek.mode])}
+                  title={t(PEEK_LABEL[peek.mode])}
                   aria-expanded={peeking}
                   onClick={() => togglePeek(card)}
                 >
@@ -221,6 +263,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             mode={peek.mode}
             gates={peek.gates}
             onOpenTab={() => openTab(card)}
+            onReplied={() => replied(card)}
           />
         )}
       </li>
@@ -235,13 +278,23 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
             <Legend text={t("inbox.hints")} />
           </p>
           {filterBot && <InboxBotFilter bot={filterBot} onClear={onClearBot} />}
-          {hasActive && (
-            <Button variant="pill" onClick={ackAll}>
+          {pending > 0 && (
+            <Button variant="pill" onClick={askAll}>
               {t("inbox.phone.ackAll")}
             </Button>
           )}
         </div>
-        {attention.length === 0 && <p className="mono text-muted-foreground">{t("inbox.empty")}</p>}
+        {confirming && (
+          <ConfirmInline
+            title={t("inbox.phone.ackAllTitle", { count: pending })}
+            body={t("inbox.phone.ackAllBody")}
+            action={t("inbox.phone.ackAll")}
+            onConfirm={handleAll}
+            onCancel={() => setConfirming(false)}
+          />
+        )}
+        <InboxInterrupted model={model} cards={attention} filtered={botId !== undefined} />
+        {attention.length === 0 && recent.length === 0 && <PageEmpty>{t("inbox.empty")}</PageEmpty>}
         {groups.map((group) => (
           <section key={group.section}>
             <h2 className={`${KICKER} text-muted-foreground ${INBOX_KICKER}`}>{t(`inbox.${group.section}`)}</h2>

@@ -5,11 +5,24 @@ import { createInterface } from "node:readline"
 import { setTimeout as delay } from "node:timers/promises"
 import { adoptLegacyConnector } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
 import type { ChatConnector, ChatConnectorContext } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
+import {
+  type ConnectorFault,
+  type ConnectorHealthTracker,
+  NO_HEALTH_TRACKER,
+  trackConnectorHealth,
+} from "@sma1lboy/rove-core/connectors/health.ts"
 import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
-import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client"
+import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { WATCH_SETTLE_MS } from "@sma1lboy/rove-daemon/daemon/automations/watch-target.ts"
+import { exponentialBackoff } from "@sma1lboy/rove-daemon/daemon/runtime/poll-scheduling.ts"
+import { exitFault, linkState } from "./fault.ts"
 import { LarkStore } from "./store.ts"
 
 const RECHECK_MS = 5_000
+const RESTART_MAX_MS = 5 * 60_000
+const HEALTHY_RUN_MS = 60_000
+const FAULT_GRACE_MS = 15_000
+const SAID_CAP = 4_000
 
 interface ActiveBridge {
   onLine(line: string): Promise<void>
@@ -20,6 +33,7 @@ export interface LarkConnectorDeps {
   readonly connectClient?: (socketPath: string) => Promise<RoveDaemonClient>
   readonly spawnConsumer?: () => ChildProcess
   readonly watchDir?: typeof watch
+  readonly faultGraceMs?: number
 }
 
 interface ConnectorState {
@@ -28,6 +42,7 @@ interface ConnectorState {
   readonly spawnConsumer: () => Promise<ChildProcess>
   readonly watchDir: typeof watch
   ctxRef: ChatConnectorContext | null
+  health: ConnectorHealthTracker
   client: RoveDaemonClient | null
   bridge: ActiveBridge | null
   child: ChildProcess | null
@@ -36,12 +51,13 @@ interface ConnectorState {
   dirWatcher: FSWatcher | null
   bound: boolean
   restartAt: number
+  quickExits: number
   activating: Promise<void> | null
   stopped: boolean
 }
 
 async function defaultConnectClient(socketPath: string): Promise<RoveDaemonClient> {
-  const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client")
+  const { RoveDaemonClient } = await import("@sma1lboy/rove-daemon/client/index.ts")
   const client = new RoveDaemonClient(socketPath)
   await client.connect()
   return client
@@ -72,6 +88,7 @@ function stopTimer(s: ConnectorState): void {
 
 function deactivate(s: ConnectorState): void {
   stopTimer(s)
+  s.health.clear()
   if (s.child) {
     s.child.kill("SIGTERM")
     s.child = null
@@ -98,14 +115,49 @@ async function consumeEvents(s: ConnectorState, ctx: ChatConnectorContext, activ
     return
   }
   s.child = p
-  if (p.stdout) createInterface({ input: p.stdout }).on("line", (line) => void activeBridge.onLine(line))
-  if (p.stderr) createInterface({ input: p.stderr }).on("line", (line) => line.trim() && log(line.slice(0, 300)))
-  p.on("error", (err) => log(`lark-cli did not start: ${err.message}`))
-  p.on("exit", (code) => {
-    if (s.child === p) s.child = null
-    s.restartAt = Date.now() + RECHECK_MS
-    log(`consume exited (${code})`)
+  s.health.starting()
+  const startedAt = Date.now()
+  let said = ""
+  let spawnFault: ConnectorFault | null = null
+  let ended = false
+  if (p.stdout) {
+    createInterface({ input: p.stdout }).on("line", (line) => {
+      if (s.child === p) s.health.receiving()
+      void activeBridge.onLine(line)
+    })
+  }
+  if (p.stderr) {
+    createInterface({ input: p.stderr }).on("line", (line) => {
+      if (!line.trim()) return
+      log(line.slice(0, 300))
+      said = `${said}${line}\n`.slice(-SAID_CAP)
+      if (s.child !== p) return
+      const link = linkState(line)
+      if (link === "up") s.health.receiving()
+      else if (link === "lost") s.health.failed("network")
+    })
+  }
+  const end = (code: number | null): void => {
+    if (s.child === p) {
+      s.child = null
+      ended = true
+      retryLater(code)
+    }
+    if (ended && !s.child && s.bound) s.health.failed(spawnFault ?? exitFault(said, code))
+  }
+  const retryLater = (code: number | null): void => {
+    const now = Date.now()
+    if (now - startedAt >= HEALTHY_RUN_MS) s.quickExits = 0
+    const waitMs = exponentialBackoff(RECHECK_MS, s.quickExits++, RESTART_MAX_MS)
+    s.restartAt = now + waitMs
+    log(`consume exited (${code}), next try in ${waitMs / 1000}s`)
+  }
+  p.on("error", (err: NodeJS.ErrnoException) => {
+    log(`lark-cli did not start: ${err.message}`)
+    spawnFault = err.code === "ENOENT" ? "missing" : "stopping"
   })
+  p.on("exit", end)
+  p.on("close", end)
   log("listening")
 }
 
@@ -200,7 +252,14 @@ function syncWatchers(s: ConnectorState): boolean {
   if (existsSync(s.store.dir)) {
     if (!s.dirWatcher) {
       try {
-        s.dirWatcher = s.watchDir(s.store.dir, { persistent: false }, () => tick(s))
+        s.dirWatcher = s.watchDir(s.store.dir, { persistent: false }, (_event, filename) => {
+          if (!filename || String(filename).startsWith("config.json")) {
+            s.quickExits = 0
+            s.restartAt = 0
+            setTimeout(() => tick(s), WATCH_SETTLE_MS)
+          }
+          tick(s)
+        })
         s.dirWatcher.on("error", () => {
           s.dirWatcher = closeWatcher(s.dirWatcher)
         })
@@ -222,6 +281,7 @@ export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector
     spawnConsumer: deps.spawnConsumer ? async () => deps.spawnConsumer!() : defaultSpawnConsumer,
     watchDir: deps.watchDir ?? watch,
     ctxRef: null,
+    health: NO_HEALTH_TRACKER,
     client: null,
     bridge: null,
     child: null,
@@ -230,6 +290,7 @@ export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector
     dirWatcher: null,
     bound: store.readConfig() !== null,
     restartAt: 0,
+    quickExits: 0,
     activating: null,
     stopped: false,
   }
@@ -237,6 +298,7 @@ export function createLarkConnector(deps: LarkConnectorDeps = {}): ChatConnector
   return {
     async start(ctx: ChatConnectorContext) {
       s.ctxRef = ctx
+      s.health = trackConnectorHealth((health) => ctx.health?.(health), deps.faultGraceMs ?? FAULT_GRACE_MS)
       s.stopped = false
       const watching = syncWatchers(s)
       const now = store.readConfig() !== null

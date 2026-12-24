@@ -10,8 +10,8 @@ it.skipIf(process.platform === "win32")("rejects FIFOs without blocking async or
   const file = path.join(dir, "pipe")
   const made = spawnSync("mkfifo", [file], { timeout: 2000 })
   expect(made.status).toBe(0)
-  const modulePath = corePath("engine/file-bounds.ts")
-  const detectorPath = corePath("engine/turn-detector.ts")
+  const modulePath = corePath("engine/history/file-bounds.ts")
+  const detectorPath = corePath("engine/hooks/turn-detector.ts")
   const script = `import {readTextFileBounded, readTextFileSyncBounded, readFirstLineBounded} from ${JSON.stringify(modulePath)};
     import {CodexTurnDetector, ClaudeTurnDetector} from ${JSON.stringify(detectorPath)};
     const path = ${JSON.stringify(file)};

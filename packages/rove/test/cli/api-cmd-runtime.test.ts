@@ -20,8 +20,8 @@ const mocks = vi.hoisted(() => ({
   publishCliTabSnapshot: vi.fn(),
 }))
 
-vi.mock("@sma1lboy/rove-core/state/repos.ts", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/state/repos.ts")>()
+vi.mock("@sma1lboy/rove-core/state/repos/repos.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@sma1lboy/rove-core/state/repos/repos.ts")>()
   return {
     ...actual,
     resolveMainRepoRoot: mocks.resolveMainRepoRoot,
@@ -33,19 +33,19 @@ vi.mock("@sma1lboy/rove-client/worktree/worktree-changes.ts", () => ({
   readWorktreeChanges: mocks.readWorktreeChanges,
 }))
 
-vi.mock("@sma1lboy/rove-core/lib/feedback.ts", () => ({
+vi.mock("@sma1lboy/rove-core/lib/node/feedback.ts", () => ({
   DEFAULT_FEEDBACK_KIND: "bug",
   FEEDBACK_KINDS: ["bug", "idea", "question"],
   isFeedbackKind: (value: string) => ["bug", "idea", "question"].includes(value),
   submitFeedback: mocks.submitFeedback,
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/interactive-command.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/session/interactive-command.ts", () => ({
   interactiveEngineCommand: mocks.interactiveEngineCommand,
   withClaudeSessionId: mocks.withClaudeSessionId,
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/session-launch.ts", () => ({
+vi.mock("@sma1lboy/rove-core/engine/session/session-launch.ts", () => ({
   buildEngineSessionLaunch: mocks.buildEngineSessionLaunch,
 }))
 
@@ -58,7 +58,7 @@ vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", async (importOriginal) => {
   }
 })
 
-vi.mock("@sma1lboy/rove-api/cli/api/pty-delivery.ts", () => ({
+vi.mock("@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts", () => ({
   openPtyHost: mocks.openPtyHost,
   ensurePtyHost: mocks.ensurePtyHost,
   deliverHostedPrompt: mocks.deliverHostedPrompt,
@@ -70,14 +70,14 @@ vi.mock("@sma1lboy/rove-api/cli/api/pty-delivery.ts", () => ({
   deliverToKey: vi.fn(async () => false),
 }))
 
-vi.mock("@sma1lboy/rove-core/engine/hosted-session-host.ts", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/hosted-session-host.ts")>()),
+vi.mock("@sma1lboy/rove-core/engine/session/hosted-session-host.ts", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@sma1lboy/rove-core/engine/session/hosted-session-host.ts")>()),
   openHostedSessionHost: mocks.openPtyHost,
   listHostedSessionsOrNull: mocks.listSessions,
 }))
 
 import { defaultApiRuntime, deliverPrompt, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { resetVerifiedSelfSession } from "@sma1lboy/rove-api/cli/api/dispatcher.ts"
+import { resetVerifiedSelfSession } from "@sma1lboy/rove-api/cli/api/runtime/dispatcher.ts"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 
 beforeEach(() => {
@@ -244,7 +244,7 @@ describe("realPromptDeliveryOps (deliverPrompt with the default ops)", () => {
     )
     expect(mocks.deliverHostedPrompt).toHaveBeenCalledWith(
       expect.anything(),
-      { id: "t1", engineBin: "claude", scope: { claimed: ["t1::tab-3"] } },
+      { id: "t1", vendor: "claude", engineBin: "claude", scope: { claimed: ["t1::tab-3"] } },
       "/wt/t1",
       "go",
       expect.objectContaining({ key: "t1::tab-1" }),

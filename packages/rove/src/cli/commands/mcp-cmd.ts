@@ -7,17 +7,23 @@ import {
 import { buildMcpTools } from "@sma1lboy/rove-api/cli/mcp/schema.ts"
 import { type McpStdioOptions, runMcpStdio } from "@sma1lboy/rove-api/cli/mcp/stdio.ts"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { argvHasFlag, hasHelpFlag, matchFlagValue, parseStrictInt, switchFlag } from "@sma1lboy/rove-core/lib/argv.ts"
+import {
+  argvHasFlag,
+  hasHelpFlag,
+  matchFlagValue,
+  parseStrictInt,
+  switchFlag,
+} from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { loadMcpConfig, patchMcpConfig } from "@sma1lboy/rove-core/state/mcp.ts"
+import { loadMcpConfig, patchMcpConfig } from "@sma1lboy/rove-core/state/integrations/mcp.ts"
 import {
   DEFAULT_MCP_MODE,
   mcpEndpointUrl,
   validateMcpBindHost,
   validateMcpMode,
-} from "@sma1lboy/rove-daemon/mcp/config"
-import { loadOrCreateMcpToken, readMcpToken } from "@sma1lboy/rove-daemon/mcp/token"
-import type { McpBindHost, McpMode, McpServerStatus, McpTokenInfo } from "@sma1lboy/rove-daemon/mcp/types"
+} from "@sma1lboy/rove-daemon/mcp/config.ts"
+import { loadOrCreateMcpToken, readMcpToken } from "@sma1lboy/rove-daemon/mcp/token.ts"
+import type { McpBindHost, McpMode, McpServerStatus, McpTokenInfo } from "@sma1lboy/rove-daemon/mcp/types.ts"
 import { defaultDaemonRequest } from "../daemon/daemon-request.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
@@ -31,7 +37,7 @@ export interface McpCliDeps {
   readonly runStdio?: (opts: McpStdioOptions) => Promise<void>
 }
 
-function usage(): string {
+export function usage(): string {
   return [
     `Usage: ${CLI_NAME} mcp [${SUBCOMMAND_VERBS.mcp.join("|")}] [options]`,
     "",

@@ -1,14 +1,19 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { matchFlagValue } from "@sma1lboy/rove-core/lib/argv.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { FEEDBACK_KINDS, type FeedbackKind, isFeedbackKind, submitFeedback } from "@sma1lboy/rove-core/lib/feedback.ts"
-import { expandTilde } from "@sma1lboy/rove-core/lib/path-home.ts"
+import {
+  FEEDBACK_KINDS,
+  type FeedbackKind,
+  isFeedbackKind,
+  submitFeedback,
+} from "@sma1lboy/rove-core/lib/node/feedback.ts"
+import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { matchFlagValue } from "@sma1lboy/rove-core/lib/pure/argv.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
-const FEEDBACK_USAGE = [
+export const FEEDBACK_USAGE = [
   `Usage: ${CLI_NAME} feedback --title <text> (--body <text> | --body-file <path>) [--kind bug|idea|question]`,
   "",
   "File a GitHub issue on the Rove repository using the GitHub CLI. Rove appends its",

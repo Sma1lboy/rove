@@ -1,14 +1,16 @@
+import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import type { KeyboardEvent, MouseEvent } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
-import { taskEdit } from "../lib/optimistic.ts"
+import { sendAll } from "../lib/send-all.ts"
 import type { AppModel } from "../model.ts"
+import { archiveMany } from "../sessions/archive/archive-flow.tsx"
 import { tc } from "../shell/tui-copy.ts"
 import { createStore } from "../store.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
-import { ConfirmDialog, TextDialog, errorText } from "../ui/dialogs.tsx"
+import { ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import type { NavRow } from "./rail.ts"
 
 export const railPick = createStore<{ readonly ids: ReadonlySet<string>; readonly anchor: string | null }>({
@@ -89,20 +91,21 @@ function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
         {
           label: t("menu.groupMany", { count }),
           section: "edit",
-          run: () =>
+          run: () => {
+            const groupId = crypto.randomUUID()
             dialog.set(
               <TextDialog
                 title={t("menu.groupName")}
                 submitLabel={t("menu.groupSubmit")}
                 onSubmit={async (title) => {
-                  clearPick()
-                  const groupId = crypto.randomUUID()
                   const results = await sendAll(model, tasks, "task.group", () => ({ groupId, title }))
                   const failed = results.flatMap((r) => (r.status === "rejected" ? [errorText(r.reason)] : []))
-                  if (failed.length > 0) toast(failed.join("\n"), "error")
+                  if (failed.length > 0) throw new Error(failed.join("\n"))
+                  clearPick()
                 }}
               />,
-            ),
+            )
+          },
         },
       ]
     : []
@@ -112,7 +115,7 @@ function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
     {
       label: t("menu.archiveMany", { count }),
       section: "danger",
-      run: () => void archiveMany(model, tasks),
+      run: () => void archiveMany(model, tasks, clearPick),
     },
     {
       label: t("menu.removeMany", { count }),
@@ -129,37 +132,6 @@ function pickMenu(model: AppModel, tasks: readonly TaskRow[]): MenuItem[] {
         ),
     },
   ]
-}
-
-function topmost(tasks: readonly TaskRow[]): TaskRow[] {
-  const picked = new Set(tasks.map((task) => task.id))
-  const parentOf = new Map(tasks.map((task) => [task.id, task.parentTaskId]))
-  return tasks.filter((task) => {
-    for (let up = task.parentTaskId; up; up = parentOf.get(up)) if (picked.has(up)) return false
-    return true
-  })
-}
-
-function sendAll(
-  model: AppModel,
-  tasks: readonly TaskRow[],
-  op: string,
-  args: (task: TaskRow) => Record<string, unknown>,
-): Promise<PromiseSettledResult<unknown>[]> {
-  const lanes = new Map<string, Promise<unknown>>()
-  return Promise.allSettled(
-    tasks.map((task) => {
-      const params = { taskId: task.id, ...args(task) }
-      const lane = task.machine?.id ?? ""
-      const send = (lanes.get(lane) ?? Promise.resolve()).then(() => model.client.request(op, params))
-      lanes.set(
-        lane,
-        send.catch(() => {}),
-      )
-      const edit = taskEdit(op, params)
-      return edit ? model.optimistic(edit, () => send) : send
-    }),
-  )
 }
 
 async function eachThenForce(
@@ -201,22 +173,6 @@ async function eachThenForce(
         if (lost.length > 0) toast(lost.join("\n"), "error")
       }}
     />,
-  )
-}
-
-export function archiveMany(model: AppModel, tasks: readonly TaskRow[]): Promise<void> {
-  return eachThenForce(
-    model,
-    topmost(tasks),
-    "task.archive",
-    () => ({ archived: true }),
-    "TASK_BUSY",
-    {
-      title: tc("tasks", "archive.busyTitle"),
-      body: t("menu.archiveManyBusy"),
-      confirm: tc("tasks", "archive.busyConfirm"),
-    },
-    (count) => toast(count === 1 ? t("menu.archivedOne") : t("menu.archivedMany", { count })),
   )
 }
 

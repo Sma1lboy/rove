@@ -2,8 +2,12 @@ import { afterEach, describe, expect, test } from "bun:test"
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { type HostedSessionRpc, awaitPasteReady, writeHostedPrompt } from "@sma1lboy/rove-core/engine/hosted-session.ts"
-import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty-host"
+import {
+  type HostedSessionRpc,
+  awaitPasteReady,
+  writeHostedPrompt,
+} from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 
 const hosts: PtyHost[] = []
 const dirs: string[] = []
@@ -69,7 +73,7 @@ describe("large prompt delivery into a cold engine", () => {
     const sink = join(scratch(), "got.txt")
     spawnFakeEngine(host, "t1::tab-1", sink, 1_600)
 
-    const { bytes } = await writeHostedPrompt(deliveryRpc(host), "t1::tab-1", BIG_PROMPT)
+    const { bytes } = (await writeHostedPrompt(deliveryRpc(host), "t1::tab-1", BIG_PROMPT)) ?? { bytes: 0 }
     await drained(sink, (got) => got.endsWith("TAIL-MARKER-7Q"))
 
     const got = received(sink)

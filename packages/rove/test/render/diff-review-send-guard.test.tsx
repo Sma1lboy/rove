@@ -33,7 +33,13 @@ function memoryKv(): DiffCommentsKv & { read: () => readonly DiffComment[] } {
   }
 }
 
-function ReviewHarness(props: { kv: DiffCommentsKv; deliver: boolean; focused?: boolean; relPath?: string }) {
+function ReviewHarness(props: {
+  kv: DiffCommentsKv
+  deliver: boolean
+  focused?: boolean
+  relPath?: string
+  diff?: string
+}) {
   const diffRef = useRef<DiffRenderable | null>(null)
   const [, setTick] = useState(0)
   const inner = buildDiffReview(props.kv, "t1", () => props.deliver)
@@ -57,7 +63,7 @@ function ReviewHarness(props: { kv: DiffCommentsKv; deliver: boolean; focused?: 
     review,
     relPath: props.relPath ?? REL,
     worktree: "/nonexistent",
-    diffText: DIFF,
+    diffText: props.diff ?? DIFF,
     focused: props.focused ?? true,
     diffRef,
   })
@@ -68,7 +74,7 @@ function ReviewHarness(props: { kv: DiffCommentsKv; deliver: boolean; focused?: 
           ref={(r: DiffRenderable | null) => {
             diffRef.current = r
           }}
-          diff={DIFF}
+          diff={props.diff ?? DIFF}
           view="unified"
           wrapMode="none"
           showLineNumbers={true}
@@ -151,6 +157,33 @@ test("x drops the note under the cursor", async () => {
   expect(kv.read()).toHaveLength(0)
 })
 
+test("a half-written note returns to its own line, not to the added line with the same number", async () => {
+  const diff = ["--- a/a.ts", "+++ b/a.ts", "@@ -1,1 +1,1 @@", "-const a = 1", "+const a = 2"].join("\n")
+  const handle = await renderComponent(<ReviewHarness kv={memoryKv()} deliver={false} diff={diff} />, {
+    width: 80,
+    height: 20,
+    providers: { dialog: true, notifications: true },
+  })
+  await waitForFrameText(handle.frame, "notes: 0")
+  const key = (text: string) => act(async () => await handle.mockInput.typeText(text))
+  const leave = async () => {
+    await act(async () => handle.mockInput.pressEscape())
+    for (let i = 0; i < 100 && (await handle.frame()).includes("Review note"); i++) await Bun.sleep(10)
+    expect(await handle.frame()).not.toContain("Review note")
+  }
+  await key("c")
+  await waitForFrameText(handle.frame, "Review note")
+  await key("why drop this")
+  await leave()
+  await key("j")
+  await key("c")
+  expect(await waitForFrameText(handle.frame, "Review note")).not.toContain("why drop this")
+  await leave()
+  await key("k")
+  await key("c")
+  expect(await waitForFrameText(handle.frame, "Review note")).toContain("why drop this")
+})
+
 const scratch = mkdtempSync(join(tmpdir(), "rove-preview-reload-"))
 afterAll(() => {
   rmSync(scratch, { recursive: true, force: true })
@@ -187,4 +220,15 @@ test("the footer offers the focus chord instead of chords that cannot fire", asy
     providers: { dialog: true, notifications: true },
   })
   await waitForFrameText(focused.frame, "s send · r reload")
+})
+
+test("a narrow pane still shows how many notes are unsent and every review key", async () => {
+  const kv = memoryKv()
+  const handle = await renderComponent(<ReviewHarness kv={kv} deliver={false} relPath="b.ts" />, {
+    width: 44,
+    height: 20,
+    providers: { dialog: true, notifications: true },
+  })
+  const frame = await waitForFrameText(handle.frame, "notes: 0 · 0 unsent")
+  for (const key of ["line", "range", "note", "drop", "send", "reload"]) expect(frame).toContain(` ${key}`)
 })

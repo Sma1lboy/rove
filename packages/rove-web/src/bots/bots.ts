@@ -1,3 +1,4 @@
+import type { BotLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { BOT_QUIET, saysQuiet, withoutQuietLine } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
@@ -10,14 +11,7 @@ export type BotAction = "idle" | "working" | "waiting" | "done"
 
 export type BotPose = BotAction | "failed" | "asleep"
 
-export interface BotLook {
-  readonly hair?: string
-  readonly color?: string
-  readonly acc?: readonly string[]
-  readonly shape?: string
-  readonly face?: string
-  readonly character?: string
-}
+export type { BotLook }
 
 export interface BotFace {
   readonly images: Partial<Record<BotAction, string>>

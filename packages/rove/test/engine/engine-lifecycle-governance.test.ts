@@ -1,5 +1,9 @@
-import { type EvictGuards, type LiveEngine, pickIdleEvictions } from "@sma1lboy/rove-daemon/daemon/engine-idle-evict"
-import { RestoreGate } from "@sma1lboy/rove-daemon/daemon/pty-restore-gate"
+import { RestoreGate } from "@sma1lboy/rove-daemon/daemon/pty/pty-restore-gate.ts"
+import {
+  type EvictGuards,
+  type LiveEngine,
+  pickIdleEvictions,
+} from "@sma1lboy/rove-daemon/daemon/quota/engine-idle-evict.ts"
 import { describe, expect, it } from "vitest"
 
 function fakeClock() {

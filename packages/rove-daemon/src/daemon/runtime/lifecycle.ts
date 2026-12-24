@@ -2,10 +2,13 @@ import { RoveDaemonClient } from "../../client/index.ts"
 import type { DaemonStopReason } from "../activity/stop-reason.ts"
 import { isForeignDaemonHome } from "../contracts/protocol-compat.ts"
 import { FOREIGN_HOME_STOP_REFUSED, PTY_STOP_REFUSED } from "../contracts/protocol.ts"
+import { heldHomeOwnerPid } from "../infra/home-lease.ts"
 import { resolveDaemonHomeDir } from "../infra/paths.ts"
-import { cleanupStaleSocket, isProcessAlive, readPidFile } from "./socket-guard.ts"
+import { isProcessAlive } from "../infra/process-alive.ts"
+import { processOfRecord, runsSomethingElse } from "../infra/process-record.ts"
+import { cleanupStaleSocket, readPidFile } from "./socket-guard.ts"
 
-export type DaemonStopMethod = "absent" | "graceful" | "sigterm" | "sigkill" | "refused"
+export type DaemonStopMethod = "absent" | "graceful" | "sigterm" | "sigkill" | "refused" | "survived"
 
 export interface StopDaemonResult {
   pid: number | null
@@ -14,13 +17,46 @@ export interface StopDaemonResult {
 
 export { isProcessAlive }
 
+const SIGTERM_AFTER_MS = 6_000
+const SIGKILL_AFTER_MS = 8_000
+const SIGKILL_WAIT_MS = 2_000
+
+export async function runningDaemonPid(
+  socketPath: string,
+  pidPath: string,
+  homeDir = resolveDaemonHomeDir(),
+): Promise<number | null> {
+  const owner = await heldHomeOwnerPid(homeDir, socketPath)
+  if (owner !== null && isProcessAlive(owner) && !runsSomethingElse(owner)) return owner
+  const filed = await readPidFile(pidPath)
+  return filed !== null && isProcessAlive(filed) && processOfRecord(filed, pidPath) === "ours" ? filed : null
+}
+
+async function exitsWithin(pid: number, ms: number): Promise<boolean> {
+  const deadline = Date.now() + ms
+  while (isProcessAlive(pid)) {
+    if (Date.now() >= deadline) return false
+    await new Promise((resolve) => setTimeout(resolve, 50))
+  }
+  return true
+}
+
+function signal(pid: number, name: NodeJS.Signals): void {
+  try {
+    process.kill(pid, name)
+  } catch {}
+}
+
 export async function foreignHomeOf(
   client: RoveDaemonClient,
   ownHome = resolveDaemonHomeDir(),
 ): Promise<string | null> {
   const { promise: timeout, resolve } = Promise.withResolvers<null>()
   const timer = setTimeout(() => resolve(null), 2000)
-  const hello = await Promise.race([client.request<{ homeDir?: string }>("hello", {}).catch(() => null), timeout])
+  const hello = await Promise.race([
+    client.request<{ homeDir?: string }>("hello", { tasks: false }).catch(() => null),
+    timeout,
+  ])
   clearTimeout(timer)
   const daemonHome = typeof hello?.homeDir === "string" ? hello.homeDir : undefined
   return daemonHome && isForeignDaemonHome(daemonHome, ownHome) ? daemonHome : null
@@ -36,10 +72,11 @@ export async function stopDaemonProcess(
   opts: { readonly reason?: DaemonStopReason; readonly force?: boolean; readonly homeDir?: string } = {},
 ): Promise<StopDaemonResult> {
   const homeDir = opts.homeDir ?? resolveDaemonHomeDir()
-  const oldPid = await readPidFile(pidPath)
-  const targetPid = oldPid !== null && oldPid !== process.pid ? oldPid : null
-  const wasAlive = targetPid !== null && isProcessAlive(targetPid)
-  let method: DaemonStopMethod = wasAlive ? "graceful" : "absent"
+  const filed = await readPidFile(pidPath)
+  const running = await runningDaemonPid(socketPath, pidPath, homeDir)
+  const oldPid = running ?? filed
+  const targetPid = running !== process.pid ? running : null
+  let method: DaemonStopMethod = targetPid !== null ? "graceful" : "absent"
 
   const client = new RoveDaemonClient(socketPath)
   if ((await foreignHomeOf(client, homeDir)) !== null) {
@@ -63,29 +100,16 @@ export async function stopDaemonProcess(
   client.close()
   if (refused) return { pid: oldPid, method: "refused" }
 
-  if (wasAlive && targetPid !== null) {
-    const deadline = Date.now() + 5000
-    let escalated = false
-    while (Date.now() < deadline) {
-      if (!isProcessAlive(targetPid)) break
-      if (!escalated && Date.now() - (deadline - 5000) > 2000) {
-        try {
-          process.kill(targetPid, "SIGTERM")
-        } catch {}
-        method = "sigterm"
-        escalated = true
-      }
-      await new Promise((resolve) => setTimeout(resolve, 50))
-    }
-    if (isProcessAlive(targetPid)) {
-      try {
-        process.kill(targetPid, "SIGKILL")
-        method = "sigkill"
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      } catch {}
+  if (targetPid !== null && !(await exitsWithin(targetPid, SIGTERM_AFTER_MS))) {
+    method = "sigterm"
+    signal(targetPid, "SIGTERM")
+    if (!(await exitsWithin(targetPid, SIGKILL_AFTER_MS - SIGTERM_AFTER_MS))) {
+      method = "sigkill"
+      signal(targetPid, "SIGKILL")
+      if (!(await exitsWithin(targetPid, SIGKILL_WAIT_MS))) method = "survived"
     }
   }
 
-  await cleanupStaleSocket(socketPath, pidPath)
+  await cleanupStaleSocket(socketPath, pidPath, running === null ? filed : null)
   return { pid: oldPid, method }
 }

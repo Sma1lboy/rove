@@ -2,6 +2,7 @@ import type { LocaleId } from "./locales"
 export { DEFAULT_LOCALE, LOCALES, type LocaleId, isLocaleId } from "./locales"
 import { en as automations, zh as automationsZh } from "./messages/automations"
 import { en as common, zh as commonZh } from "./messages/common"
+import { en as connectors, zh as connectorsZh } from "./messages/connectors"
 import { en as doctor, zh as doctorZh } from "./messages/doctor"
 import { en as files, zh as filesZh } from "./messages/files"
 import { en as gates, zh as gatesZh } from "./messages/gates"
@@ -16,6 +17,7 @@ import { en as ops, zh as opsZh } from "./messages/ops"
 import { en as quickTask, zh as quickTaskZh } from "./messages/quickTask"
 import { en as search, zh as searchZh } from "./messages/search"
 import { en as settings, zh as settingsZh } from "./messages/settings"
+import { en as spaceSample, zh as spaceSampleZh } from "./messages/spaces/sample"
 import { en as tasks, zh as tasksZh } from "./messages/tasks"
 import { en as terminal, zh as terminalZh } from "./messages/terminal"
 import { en as update, zh as updateZh } from "./messages/update"
@@ -43,9 +45,11 @@ export const en = {
   automations,
   workItems,
   gates,
+  connectors,
   doctor,
   mods,
   search,
+  spaceSample,
 }
 
 export type Messages = typeof en
@@ -70,9 +74,11 @@ const zh: Messages = {
   automations: automationsZh,
   workItems: workItemsZh,
   gates: gatesZh,
+  connectors: connectorsZh,
   doctor: doctorZh,
   mods: modsZh,
   search: searchZh,
+  spaceSample: spaceSampleZh,
 }
 
 export const CATALOGS: Record<LocaleId, Messages> = { en, zh }

@@ -15,22 +15,25 @@ export function createReveal(
   let done = false
   let waiting = false
   const painted = (drawn: boolean): void => {
-    if (done) return
+    if (done || gone()) return
     if (el.dataset) el.dataset.termPainted = "1"
     if (!drawn) {
       onPainted()
       return
     }
-    void gterm.readViewport().then(({ viewportRows }) => {
-      waiting = !viewportRows.some((row) => row.text.trim())
-      if (gone() || waiting || done) return
-      done = true
-      requestAnimationFrame(() => {
-        if (gone()) return
-        if (el.dataset) el.dataset.termReady = "1"
-        onPainted()
+    void gterm
+      .readViewport()
+      .then(({ viewportRows }) => {
+        waiting = !viewportRows.some((row) => row.text.trim())
+        if (gone() || waiting || done) return
+        done = true
+        requestAnimationFrame(() => {
+          if (gone()) return
+          if (el.dataset) el.dataset.termReady = "1"
+          onPainted()
+        })
       })
-    })
+      .catch(() => painted(false))
   }
   return {
     get done() {

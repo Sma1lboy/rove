@@ -1,8 +1,8 @@
 /** @jsxImportSource @opentui/react */
 import { type BoxRenderable, MouseButton, TextAttributes } from "@opentui/core"
-import type { TaskGroup } from "@sma1lboy/rove-core/lib/task-group.ts"
-import type { BoardColumnKey } from "@sma1lboy/rove-core/state/issue-board.ts"
-import type { Issue } from "@sma1lboy/rove-daemon/daemon/issues-store"
+import type { TaskGroup } from "@sma1lboy/rove-core/lib/node/task-group.ts"
+import type { BoardColumnKey } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
+import type { Issue } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import type { ReactNode } from "react"
 import { host, hostFn } from "./host"
 
@@ -45,6 +45,7 @@ export function KanbanCard(props: {
       paddingLeft={1}
       paddingRight={1}
       marginBottom={1}
+      flexShrink={0}
       onMouseUp={(evt: { button: number; x: number; y: number }) => {
         if (evt.button === MouseButton.RIGHT && props.onContextMenu) {
           props.onContextMenu(evt.x, evt.y)
@@ -54,7 +55,7 @@ export function KanbanCard(props: {
         else props.onSelect()
       }}
     >
-      <box flexDirection="row" justifyContent="space-between">
+      <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
         <text fg={fg} attributes={TextAttributes.BOLD} wrapMode="word" flexShrink={1}>
           {issue.title}
         </text>
@@ -62,14 +63,14 @@ export function KanbanCard(props: {
           #{issue.id}
         </text>
       </box>
-      <box height={2} overflow="hidden">
+      <box height={2} flexShrink={0} overflow="hidden">
         {description ? (
           <text fg={theme.textMuted} wrapMode="word">
             {description}
           </text>
         ) : null}
       </box>
-      <box flexDirection="row" justifyContent="space-between">
+      <box flexDirection="row" justifyContent="space-between" flexShrink={0}>
         <text fg={theme.textMuted} wrapMode="none">
           {issue.created}
         </text>

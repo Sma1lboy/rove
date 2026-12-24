@@ -4,7 +4,7 @@ import {
   type AutomationEventFilter,
   type AutomationEventKind,
   type AutomationEventTrigger,
-} from "@sma1lboy/rove-daemon/daemon/contracts"
+} from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { isValidCron } from "./cron-core"
 
 export { AUTOMATION_EVENT_KINDS, type AutomationEventKind, type AutomationEventTrigger }

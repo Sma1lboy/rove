@@ -1,7 +1,6 @@
 import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
-import { hasHelpFlag } from "@sma1lboy/rove-core/lib/argv.ts"
 import {
   type SkillTarget,
   bundledSkillDir,
@@ -9,14 +8,15 @@ import {
   installedSkillDiffersFromBundled,
   skillOverview,
   skillTargets,
-} from "@sma1lboy/rove-core/lib/skill-install.ts"
+} from "@sma1lboy/rove-core/lib/node/skill-install.ts"
+import { hasHelpFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
 const SKILL_VERBS = SUBCOMMAND_VERBS.skill
 
-function skillUsage(): string {
+export function skillUsage(): string {
   return [
     `usage: ${CLI_NAME} skill <verb>`,
     "",

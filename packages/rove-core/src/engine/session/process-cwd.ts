@@ -1,30 +1,36 @@
 import { readlinkSync } from "node:fs"
 
-export function parseLsofCwd(output: string): string | null {
+export function parseLsofCwds(output: string): Map<number, string> {
+  const cwds = new Map<number, string>()
+  let pid = 0
   for (const line of output.split("\n")) {
-    if (line.startsWith("n") && line.length > 1) return line.slice(1)
+    if (line.startsWith("p")) pid = Number.parseInt(line.slice(1), 10)
+    else if (line.startsWith("n") && line.length > 1 && !cwds.has(pid)) cwds.set(pid, line.slice(1))
   }
-  return null
+  return cwds
 }
 
-export type LsofCwd = (pid: number) => Promise<string>
-
-const lsofCwd: LsofCwd = async (pid) => {
-  const proc = Bun.spawn(["lsof", "-a", "-p", String(pid), "-d", "cwd", "-Fn"], {
+async function lsofCwds(pids: readonly number[]): Promise<string> {
+  const proc = Bun.spawn(["lsof", "-a", "-p", pids.join(","), "-d", "cwd", "-Fpn"], {
     stdout: "pipe",
     stderr: "ignore",
   })
   return await new Response(proc.stdout).text()
 }
 
-export async function processCwd(pid: number, lsof: LsofCwd = lsofCwd): Promise<string | null> {
-  if (!Number.isInteger(pid) || pid <= 0) return null
-  try {
-    return readlinkSync(`/proc/${pid}/cwd`)
-  } catch {}
-  try {
-    return parseLsofCwd(await lsof(pid))
-  } catch {
-    return null
+export async function processCwds(pids: readonly number[]): Promise<Map<number, string>> {
+  const cwds = new Map<number, string>()
+  const rest: number[] = []
+  for (const pid of pids) {
+    try {
+      cwds.set(pid, readlinkSync(`/proc/${pid}/cwd`))
+    } catch {
+      rest.push(pid)
+    }
   }
+  if (rest.length === 0 || process.platform === "linux") return cwds
+  try {
+    for (const [pid, cwd] of parseLsofCwds(await lsofCwds(rest))) cwds.set(pid, cwd)
+  } catch {}
+  return cwds
 }

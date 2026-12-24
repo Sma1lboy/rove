@@ -1,8 +1,8 @@
 import { resolve } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
-import { type ContextPayload, buildContext, renderContext } from "@sma1lboy/rove-api/cli/api/context-view.ts"
-import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { type ContextPayload, buildContext, renderContext } from "@sma1lboy/rove-api/cli/api/tabs/context-view.ts"
+import type { AttentionInboxItem } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { describe, expect, it } from "vitest"
 import { FakeClient, stubRuntime, taskFixture } from "./api-handler-fixtures.ts"
 

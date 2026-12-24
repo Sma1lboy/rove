@@ -1,10 +1,10 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useState } from "react"
-import { Button } from "../ui/button.tsx"
-import { Chevron } from "../ui/chevron.tsx"
-import { Chip } from "../ui/chip.tsx"
-import { Fold } from "../ui/motion.tsx"
-import { Segmented } from "../ui/segmented.tsx"
-import { ToolbarSearch } from "../ui/toolbar-search.tsx"
+import { Chip } from "../ui/controls/chip.tsx"
+import { ToolbarSearch } from "../ui/controls/toolbar-search.tsx"
 import { type Entry, INVENTORY } from "./inventory.ts"
 
 const WHICH = [

@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { NO_ID_TTL_MS, computeRepoId, repoIdOf } from "@sma1lboy/rove-daemon/repo-id"
+import { NO_ID_TTL_MS, computeRepoId, repoIdOf } from "@sma1lboy/rove-daemon/repo-id.ts"
 import { afterAll, describe, expect, test, vi } from "vitest"
 
 const scratch = mkdtempSync(join(tmpdir(), "rove-repo-id-"))
@@ -77,7 +77,7 @@ describe("repo id", () => {
     const cachePath = join(scratch, "repo-ids.json")
     const fresh = async () => {
       vi.resetModules()
-      return await import("@sma1lboy/rove-daemon/repo-id")
+      return await import("@sma1lboy/rove-daemon/repo-id.ts")
     }
 
     let mod = await fresh()

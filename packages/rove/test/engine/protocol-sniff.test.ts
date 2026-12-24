@@ -6,8 +6,8 @@ import {
   protocolWriteBackFromLiveSession,
   sniffProtocolFromSessions,
   sniffProtocolFromTitle,
-} from "@sma1lboy/rove-core/engine/protocol-sniff.ts"
-import { engineEntry } from "@sma1lboy/rove-core/engine/registry.ts"
+} from "@sma1lboy/rove-core/engine/core/protocol-sniff.ts"
+import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { BUILTIN_VENDORS } from "@sma1lboy/rove-core/types/vendor.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 

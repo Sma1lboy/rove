@@ -56,7 +56,7 @@ export type LifecycleEvent = "close"
 
 export class RoveDaemonClient implements DaemonRpcClient {
   private socket: Socket | null = null
-  private buffer = ""
+  private partialLine: string[] = []
   private nextId = 1
   private readonly pending = new Map<
     string,
@@ -68,7 +68,10 @@ export class RoveDaemonClient implements DaemonRpcClient {
   private disposed = false
   private taskListInflight: Promise<unknown> | null = null
 
-  constructor(readonly socketPath: string) {}
+  constructor(
+    readonly socketPath: string,
+    private readonly from?: string,
+  ) {}
 
   connect(): Promise<void> {
     if (this.socket) return Promise.resolve()
@@ -135,18 +138,21 @@ export class RoveDaemonClient implements DaemonRpcClient {
       role?: SubscribeRole
       cellPixelSize?: CellPixelSize | null
       taskDelta?: boolean
+      taskPrompts?: boolean
     } = {},
   ): Promise<unknown> {
     const payload: {
       channels?: readonly ChannelName[]
       role?: SubscribeRole
       taskDelta?: boolean
+      taskPrompts?: boolean
       cellPixelWidth?: number
       cellPixelHeight?: number
     } = {}
     if (opts.channels) payload.channels = opts.channels
     if (opts.role) payload.role = opts.role
     if (opts.taskDelta) payload.taskDelta = true
+    if (opts.taskPrompts === false) payload.taskPrompts = false
     if (opts.cellPixelSize) {
       payload.cellPixelWidth = opts.cellPixelSize.width
       payload.cellPixelHeight = opts.cellPixelSize.height
@@ -168,7 +174,7 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   request<T = unknown>(name: DaemonRequestName, payload?: unknown): Promise<T> {
-    if (name !== "task.list" || (payload as { published?: unknown } | undefined)?.published === true) {
+    if (name !== "task.list" || Object.keys(payload ?? {}).length > 0) {
       this.taskListInflight = null
       return this.send<T>(name, payload)
     }
@@ -200,7 +206,7 @@ export class RoveDaemonClient implements DaemonRpcClient {
       }
       this.pending.set(id, entry)
     })
-    socket.write(frameToLine({ type: "request", id, name, payload }))
+    socket.write(frameToLine({ type: "request", id, name, payload, ...(this.from ? { from: this.from } : {}) }))
     return promise
   }
 
@@ -264,7 +270,7 @@ export class RoveDaemonClient implements DaemonRpcClient {
       socket.once("connect", onConnect)
       socket.once("error", onError)
       const decoder = new StringDecoder("utf8")
-      this.buffer = ""
+      this.partialLine = []
       socket.on("data", (chunk) => this.onData(decoder.write(chunk)))
       socket.on("close", () => this.onSocketClose(socket))
     })
@@ -289,13 +295,12 @@ export class RoveDaemonClient implements DaemonRpcClient {
   }
 
   private onData(chunk: string): void {
-    this.buffer += chunk
-    let nl = this.buffer.indexOf("\n")
-    while (nl !== -1) {
-      const line = this.buffer.slice(0, nl)
-      this.buffer = this.buffer.slice(nl + 1)
+    const [head = "", ...lines] = chunk.split("\n")
+    this.partialLine.push(head)
+    for (const next of lines) {
+      const line = this.partialLine.join("")
+      this.partialLine = [next]
       if (line.trim().length > 0) this.onLine(line)
-      nl = this.buffer.indexOf("\n")
     }
   }
 

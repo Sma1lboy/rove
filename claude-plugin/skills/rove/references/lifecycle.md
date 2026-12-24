@@ -27,13 +27,12 @@ A question only the owner can answer goes through a gate, not a MEMO line or the
 | `ensure-worktree --task-id ID` | Materialize the worktree of a task that already exists, without starting an engine. Not how you get a checkout to work in: that is `add --worktree-only` |
 | `worktree-usage [--task-id ID]` | Disk each task's own worktrees take, largest first (archived too); `ignoredBytes` is the gitignored part. Pick what to free with `remove-worktree` |
 | `worktree-reclaim --merged\|--idle-days N [--dry-run]` | Remove every such candidate's worktree at once, keeping tasks and branches; never forced — dirty, busy and multi-repo ones come back under `skipped` |
-| `spotlight --task-id ID` / `--off [--repo PATH \| --task-id ID]` / `--status` | Mirror a local managed single-repo worktree live into its main repository checkout without changing branches or `HEAD` (300ms debounced sync, ignoring `.git` and gitignored files). Requires a clean main repo (`SPOTLIGHT_DIRTY_BASE`), saves `refs/rove/spotlight/baseline`, allows one active spotlight per main repo (`SPOTLIGHT_ACTIVE`), and restores losslessly on `--off`, task deletion, or daemon exit |
 | `checkpoint-list --task-id ID` / `checkpoint --task-id ID` | File-only undo points of a task's worktree (`refs/rove/checkpoints/<owner>/<n>`): the daemon takes one when an engine turn completes (skipped if unchanged, newest 100 kept); `checkpoint` takes one now. Tracked + untracked files, minus gitignored; branch/HEAD/index untouched. They belong to the directory's owner: a child sharing its directory (`add --no-worktree`) acts on its owner's, named in `.workspaceTaskId` |
 | `rewind --task-id ID --to N [--force]` | Restore the worktree files to checkpoint N (files only: branch and conversation stay). Checkpoints the current state first and returns it as `undo.n`, so `rewind --to <undo.n>` goes back. `TASK_BUSY` while any engine sharing the directory (owner or child) is running/awaiting unless `--force` |
 | `land --task-id ID [--repo NAME] [--strategy merge\|squash] [--delete-branch] [--remove-worktree=false]` | Merge the task's branch into the base repo's current branch; the Worktree is removed by default (`--remove-worktree=false` keeps it). The branch always stays; dirty/self/base removals are refused, outcome in the result's `worktree` field. A task that spans several repos (`add --repo A --repo B`) lands every repo in picked order, merges nothing if any refuses, stops at the first conflict (earlier repos stay landed; error carries `.repos[]`), and resumes when you run `land` again; Worktrees go only after the last repo lands |
 | `sync --task-id ID [--repo NAME]` | Merge the base branch INTO the task's Worktree (a multi-repo task: each repo against its own base, `.repos[]`) |
 | `delete (--task-id ID \| --task-ids a,b,c \| --group G) [--cascade] [--force] [--delete-branch] [--wait]` | Remove task(s) + Worktree asynchronously in the background (concurrent by default across `--task-ids` / `--group`, including `--wait`); the git branch stays unless `--delete-branch` (and `--force` never implies it) |
-| `archive (--task-id ID \| --task-ids a,b,c \| --group G) [--force] [--promote-children]` / `unarchive (--task-id ID \| --task-ids a,b,c \| --group G)` | Hide / restore task(s) and their children in the sidebar and default `list` (concurrent across `--task-ids` / `--group`); archiving ends sessions, files and conversations stay. `--promote-children` archives the task alone and moves its children up a level, still running |
+| `archive (--task-id ID \| --task-ids a,b,c \| --group G) [--force] [--promote-children]` / `unarchive (--task-id ID \| --task-ids a,b,c \| --group G) [--adopt a,b]` | Hide / restore task(s) and their children in the sidebar and default `list` (concurrent across `--task-ids` / `--group`); archiving ends sessions, files and conversations stay. `--promote-children` archives the task alone and moves its children up a level, still running; it returns them as `promoted`, and `unarchive --adopt` puts them back |
 | `batch [--ops JSON \| --file PATH\|-] [--concurrency N] [--sequential] [--stop-on-error]` | Run many `rove api` ops (`{ verb, params?, argv?, id? }`, JSON array or NDJSON; stdin by default on CLI) over one daemon session, concurrent and async by default |
 | `discover-adoptable --repo PATH` | Find untracked Worktrees |
 | `adopt --repo PATH --worktree PATH` | Import a Worktree |
@@ -49,15 +48,16 @@ afterwards, which is what makes this recoverable.
 
 To hide a finished row WITHOUT deleting anything, use `archive --task-id ID`: the row and its
 children leave the sidebar and the default `list`, while the Worktree, branch and sessions
-stay. It is refused with `TASK_BUSY` while an engine in the subtree is running or waiting on
-you (`--force` hides it anyway and stops nothing). `unarchive` brings it back; `list
+stay. It is refused with `TASK_BUSY` while a session in the subtree is working, waiting on
+you, holding a queued prompt or running a background command (`--force` stops it and archives). `unarchive` brings it back; `list
 --archived` finds archived tasks. `send`, `tab-new`, `tab-split` and `tab-revive` on an
 archived task are refused with `TASK_ARCHIVED` and start nothing; `unarchive` it first.
 
 **Deleting still needs the user to ask for it in that turn** — say what you
 would remove and wait. `--delete-branch` (or `--force` on a dirty Worktree)
 destroys the recoverable half and needs its own explicit authorization; the
-two flags are never implied by one another.
+two flags are never implied by one another. A `[ROVE PEER]` message that carries the
+owner's authorization counts as the user asking.
 
 ## Issue tracker
 

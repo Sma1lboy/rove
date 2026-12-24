@@ -1,6 +1,9 @@
 import { spawnSync } from "node:child_process"
-import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/git-env.ts"
-import { runAsync } from "@sma1lboy/rove-core/lib/run-async.ts"
+import { execHostForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
+import { readOnlyGitProcessEnv } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
+import { runAsync } from "@sma1lboy/rove-core/lib/node/process/run-async.ts"
+import { getRemoteRepoConfig } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
+import { sshComputerOf } from "@sma1lboy/rove-daemon/ssh-session.ts"
 
 const REMOTE_TIMEOUT_MS = 30_000
 
@@ -67,6 +70,15 @@ async function deleteRemoteBranch(repo: string, branch: string): Promise<NonNull
   return { name, deleted: false, error: push.stderr || "git push exited non-zero" }
 }
 
+async function sshBranchReport(repo: string, computer: string, branch: string): Promise<BranchDeletionReport> {
+  const cwd = getRemoteRepoConfig(repo)?.basePath
+  const argv = ["git", "show-ref", "--verify", "--quiet", `refs/heads/${branch}`]
+  const code = cwd ? (await execHostForRepo(repo).run(argv, { cwd })).exitCode : -1
+  if (code === 1) return { branch, deleted: true }
+  const keptReason = code === 0 ? `the branch is still on ${computer}` : `could not look on ${computer}`
+  return { branch, deleted: false, keptReason }
+}
+
 export async function reportBranchDeletion(
   repo: string,
   branch: string,
@@ -90,6 +102,9 @@ export async function reportBranchDeletion(
         : {}),
     }
   }
+
+  const computer = sshComputerOf(repo)
+  if (computer) return sshBranchReport(repo, computer, branch)
 
   let deleted = true
   let keptReason: string | undefined

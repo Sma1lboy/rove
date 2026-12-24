@@ -1,6 +1,6 @@
-import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
+import { type DotLook, dotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
+import type { MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
 import type { RowStatus, TabRow, TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import type { MarkName } from "../ui/glyph.tsx"
 import type { TaskNavRow } from "./rail.ts"
 
 export type Tone = "accent" | "muted" | "attention" | "warning" | "success" | "info" | "ink"
@@ -36,13 +36,10 @@ export const showsWhenFolded = (status: RowStatus | undefined): boolean => dotLo
 
 export const keepsUnderFold =
   (byId: ReadonlyMap<string, TaskRow>, openId: string | null | undefined) =>
-  (row: TaskNavRow): boolean =>
-    row.task.id === openId ||
-    showsWhenFolded(
-      row.fold?.collapsed
-        ? mostUrgentStatus([row.task, ...row.fold.descendantIds.flatMap((id) => byId.get(id) ?? [])])
-        : row.task.rowStatus,
-    )
+  (row: TaskNavRow): boolean => {
+    const ids = [row.task.id, ...(row.fold?.descendantIds ?? [])]
+    return ids.some((id) => id === openId) || showsWhenFolded(mostUrgentStatus(ids.flatMap((id) => byId.get(id) ?? [])))
+  }
 
 export function agentless(task: TaskRow, tabs: readonly TabRow[] | undefined): boolean {
   if (Object.values(task.tabStatus ?? {}).some((tab) => tab.engine)) return false

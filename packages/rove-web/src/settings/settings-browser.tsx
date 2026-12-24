@@ -1,3 +1,7 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Group, Row } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { useCallback, useEffect, useState } from "react"
 import { createPortal } from "react-dom"
 import {
@@ -13,14 +17,10 @@ import {
 import { type DesktopBrowserSource, desktopBrowser, hasDesktopBrowser } from "../browser/desktop-browser.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { toast } from "../ui.ts"
-import { BrowserLogo } from "../ui/browser-logo.tsx"
-import { Button } from "../ui/button.tsx"
-import { DialogShell } from "../ui/dialogs.tsx"
-import { DIALOG_BODY } from "../ui/overlay.ts"
-import { Group, Row } from "../ui/settings-rows.tsx"
-import { SETTINGS_STATUS } from "../ui/settings.ts"
-import { Pending } from "../ui/stale.tsx"
-import { ACTIONS } from "../ui/text.ts"
+import { BrowserLogo } from "../ui/brand/browser-logo.tsx"
+import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
+import { SETTINGS_STATUS } from "../ui/pages/settings.ts"
 
 interface CookieSummaryState {
   readonly count: number
@@ -162,7 +162,7 @@ export function BrowserSettingsSection() {
       loading ? (
         <Pending rows={1} row="h-5" className="w-48" />
       ) : (
-        t("settings.loadFailed", { error: loadError ?? "" })
+        <ErrorLine as="span">{t("settings.loadFailed", { error: loadError ?? "" })}</ErrorLine>
       )
     ) : summary.count > 0 ? (
       t("browserImport.savedCount", { count: summary.count, domains: summary.totalDomains })
@@ -178,7 +178,7 @@ export function BrowserSettingsSection() {
     loading && sources === null ? (
       <Pending rows={1} row="h-5" className="w-48" />
     ) : loadError ? (
-      t("settings.loadFailed", { error: loadError })
+      <ErrorLine as="span">{t("settings.loadFailed", { error: loadError })}</ErrorLine>
     ) : !sources || sources.length === 0 ? (
       t("browserImport.noBrowsers")
     ) : (

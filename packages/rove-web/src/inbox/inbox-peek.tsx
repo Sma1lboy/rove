@@ -1,12 +1,17 @@
 import { handoffOf } from "@sma1lboy/rove-client/lib/inbox.ts"
-import { useEffect, useRef, useState } from "react"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Arrive, Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
+import { focusAfterText } from "../keys/esc-interrupt.ts"
+import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { useStore } from "../store.ts"
+import { expandDraft } from "../review/link-badges.tsx"
+import { draftKey, getDraft, leftAfterSend, setDraft, subscribeDrafts } from "../terminal/composer/term-drafts.ts"
 import { MENU_KEYS } from "../terminal/term-keys.ts"
-import { Button } from "../ui/button.tsx"
-import { Icon } from "../ui/icon.tsx"
+import { usePromptField } from "../transcript/prompt-field.ts"
 import {
   PEEK,
   PEEK_CHOICES,
@@ -19,14 +24,14 @@ import {
   PEEK_QUESTION,
   PEEK_REPLY,
   PEEK_TAIL,
-} from "../ui/inbox-peek.ts"
-import { Arrive, Swap } from "../ui/motion.tsx"
-import { TONE } from "../ui/tone.ts"
-import { GateChoices, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
-import { pressKeys, readTail, sendReply } from "./inbox-peek.ts"
+} from "../ui/pages/inbox-peek.ts"
+import { TONE } from "../ui/status/tone.ts"
+import { GateChoices, GateFace, GateStepTabs, useGateSteps } from "./gate-asks.tsx"
+import { gateDraftKey, pressKeys, readTail, sendReply } from "./inbox-peek.ts"
 import { PEEK_LINES, type PeekTail, nextPeekTail } from "./inbox.ts"
 
 const REFRESH_MS = 2000
+const AFTER_SEND_MS = 600
 const BOTTOM_SLACK_PX = 24
 
 export type PeekMode = "reply" | "menu" | "gate" | "readonly"
@@ -38,9 +43,15 @@ function sameTail(a: PeekTail, b: PeekTail): boolean {
   return true
 }
 
-function useTail(model: AppModel, taskId: string, tabId: string | null): { lines: PeekTail; refresh: () => void } {
+function useTail(model: AppModel, taskId: string, tabId: string | null): { lines: PeekTail; readSoon: () => void } {
   const [lines, setLines] = useState<PeekTail>(null)
   const [tick, setTick] = useState(0)
+  const [asked, setAsked] = useState(0)
+  useEffect(() => {
+    if (!asked) return
+    const timer = window.setTimeout(() => setTick(asked), AFTER_SEND_MS)
+    return () => window.clearTimeout(timer)
+  }, [asked])
   // biome-ignore lint/correctness/useExhaustiveDependencies: tick is a trigger the body doesn't read
   useEffect(() => {
     if (!tabId) return
@@ -73,11 +84,11 @@ function useTail(model: AppModel, taskId: string, tabId: string | null): { lines
       document.removeEventListener("visibilitychange", onVisibility)
     }
   }, [model, taskId, tabId, tick])
-  return { lines, refresh: () => setTick((n) => n + 1) }
+  return { lines, readSoon: () => setAsked((n) => n + 1) }
 }
 
 function PeekHandoff({ model, taskId }: { model: AppModel; taskId: string }) {
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)
+  const task = useEveryRow(model).find((row) => row.id === taskId)
   const changes = task?.changes && !("unreadable" in task.changes) ? task.changes : null
   const handoff = handoffOf(task?.report, task?.pr, changes)
   if (!handoff) return null
@@ -104,16 +115,25 @@ export function InboxPeek(props: {
   mode: PeekMode
   gates?: readonly GateRow[]
   onOpenTab: () => void
+  onReplied: () => void
 }) {
   useLocale()
   const { model, taskId, tabId, mode } = props
   const steps = useGateSteps(model, props.gates ?? [])
   const gate = steps.current
-  const { lines, refresh } = useTail(model, taskId, tabId)
+  const { lines, readSoon } = useTail(model, taskId, tabId)
   const tail = useRef<HTMLPreElement>(null)
   const pinned = useRef(true)
-  const [text, setText] = useState("")
+  const body = useRef<HTMLDivElement>(null)
+  const field = useRef<HTMLTextAreaElement>(null)
+  const key = mode === "gate" && gate ? gateDraftKey(gate.id) : draftKey(taskId, tabId ?? "")
+  const readDraft = () => getDraft(key)
+  const text = useSyncExternalStore(subscribeDrafts, readDraft, readDraft)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (field.current && mode === "reply") focusAfterText(field.current)
+  }, [mode])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: lines is the trigger
   useEffect(() => {
@@ -121,33 +141,46 @@ export function InboxPeek(props: {
     if (el && pinned.current) el.scrollTop = el.scrollHeight
   }, [lines])
 
+  useEffect(() => {
+    const fold = body.current?.parentElement
+    if (!fold) return
+    const grown = new ResizeObserver(() => {
+      if (document.activeElement === field.current) field.current?.scrollIntoView({ block: "nearest" })
+    })
+    grown.observe(fold)
+    return () => grown.disconnect()
+  }, [])
+
   const run = async (act: () => Promise<boolean>) => {
     setBusy(true)
     const done = await act()
     setBusy(false)
-    if (done) window.setTimeout(refresh, 600)
+    if (done) readSoon()
     return done
   }
   const submit = async () => {
-    const prompt = text.trim()
+    const prompt = expandDraft(text).trim()
     if (!prompt || busy) return
-    const sent = await run(() =>
-      mode === "gate" && gate
-        ? steps.answer({ text: prompt })
-        : tabId
-          ? sendReply(model, taskId, tabId, prompt)
-          : Promise.resolve(false),
-    )
-    if (sent) setText("")
+    let replied = false
+    const sent = await run(async () => {
+      if (mode === "gate" && gate) return steps.answer({ text: prompt })
+      const reply = tabId ? await sendReply(model, taskId, tabId, prompt) : null
+      replied = reply === "sent"
+      return reply !== null
+    })
+    if (sent) setDraft(key, leftAfterSend(getDraft(key), text))
+    if (replied) props.onReplied()
   }
+  const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void submit() })
 
   return (
     <Arrive fresh plain leave={() => true}>
-      <div className={PEEK}>
+      <div ref={body} className={PEEK}>
         <PeekHandoff model={model} taskId={taskId} />
         {gate && <GateStepTabs steps={steps} />}
         {gate && <p className={PEEK_QUESTION}>{gate.question}</p>}
         {gate?.context && <p className={PEEK_CONTEXT}>{gate.context}</p>}
+        <GateFace steps={steps} />
         {tabId && (
           <pre
             ref={tail}
@@ -190,7 +223,9 @@ export function InboxPeek(props: {
               void submit()
             }}
           >
-            <input
+            <textarea
+              ref={field}
+              rows={1}
               className={PEEK_FIELD}
               value={text}
               disabled={busy}
@@ -198,7 +233,7 @@ export function InboxPeek(props: {
               aria-label={t("inbox.replyPlaceholder")}
               autoComplete="off"
               enterKeyHint="send"
-              onChange={(e) => setText(e.target.value)}
+              {...prompt}
             />
             <Button
               variant="icon"

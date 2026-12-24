@@ -116,7 +116,7 @@ rove api add --no-worktree --command codex --prompt "<prompt>"
 
 # Follow up. Use an explicit id for unattended work; the active task can drift.
 # From inside a Rove task this auto-prefixes [ROVE PEER] provenance
-# (sender + reply command) — `add --prompt` wears it too, so a dispatched
+# (sender, the owner's authorization, reply command) — `add --prompt` wears it too, so a dispatched
 # task's opening brief carries its reply address; --plain sends verbatim
 # without it, so the text can appear as the owner's own message in Web chat.
 #
@@ -222,8 +222,6 @@ rove api add --repo "$PWD" --command claude --model "<id as the user wrote it>" 
   --prompt "…"                                     # user named a model this turn
 # `--model` is gated per engine (BAD_MODEL when the engine has no model flag);
 # `engine-list` prints each engine's `models` as suggestions, never a closed set.
-# `--tier swift|standard|deep` fills engine+model+effort from Settings → Auto
-# effort instead — exclusive with --command/--model/--effort.
 ```
 
 Omit `--command` to use the repo's default engine. `engine-list`'s `protocol`

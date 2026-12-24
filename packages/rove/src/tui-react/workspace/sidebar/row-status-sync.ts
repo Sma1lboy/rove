@@ -1,15 +1,15 @@
 import type { RowStatusTransport } from "@sma1lboy/rove-client/client/remote-orchestrator-row-status.ts"
-import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hook-events.ts"
-import { createStateCell } from "@sma1lboy/rove-core/lib/external-store.ts"
-import { logClientError } from "@sma1lboy/rove-daemon/client/client-log"
+import type { TaskActivityState } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
+import { createStateCell } from "@sma1lboy/rove-core/lib/node/external-store.ts"
+import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
+import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/stores/row-status-store.ts"
 import {
   type RowStatus,
   type TabStatus,
   type TaskStatus,
   tabStatus,
   taskStatus,
-} from "@sma1lboy/rove-daemon/daemon/row-status"
-import type { RowStatusPayload } from "@sma1lboy/rove-daemon/daemon/row-status-store"
+} from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { useEffect, useSyncExternalStore } from "react"
 
 export type RowStatusMap = Readonly<Record<string, TaskStatus>>
@@ -139,7 +139,8 @@ function reportAnswered(taskId: string, tabId: string): void {
 
 export function noteAnswerInput(data: string, taskId: string, tabId: string): void {
   if (data !== "\r" && !data.endsWith("\r")) return
-  if (tabRowStatus(rowStatusCell.get(), taskId, tabId)?.kind !== "needs-input") return
+  const status = tabRowStatus(rowStatusCell.get(), taskId, tabId)
+  if (status?.kind !== "needs-input" || status.pane) return
   reportAnswered(taskId, tabId)
 }
 

@@ -2,10 +2,12 @@ import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { MenuState, MenuItem as UiMenuItem } from "@sma1lboy/rove-ui/menu-items.ts"
 import type { MouseEvent, ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import type { FileJump } from "./browser/file-jump.ts"
 import { type SkyScene, nextSky } from "./celestial/visits.ts"
 import type { DiffScope } from "./panels/panel-model.ts"
 import { SECTION_GROUPS, type SettingsSection } from "./settings/settings-sections.ts"
 import { createStore } from "./store.ts"
+import { getDraft, setDraft } from "./terminal/composer/term-drafts.ts"
 
 export type { MenuKeyHit, MenuState } from "@sma1lboy/rove-ui/menu-items.ts"
 export { menuKeyHit } from "@sma1lboy/rove-ui/menu-items.ts"
@@ -14,6 +16,7 @@ export interface MenuItem extends UiMenuItem {
   readonly binding?: string
   readonly children?: readonly MenuItem[]
   readonly rare?: boolean
+  readonly phoneTop?: boolean
 }
 
 export function tuckRare(items: readonly MenuItem[], label: string): MenuItem[] {
@@ -27,6 +30,22 @@ export function tuckRare(items: readonly MenuItem[], label: string): MenuItem[] 
   const more: MenuItem = { label, section: "more", children: rare.map(tucked) }
   const at = rest.findIndex((item) => item.section === "danger")
   return at < 0 ? [...rest, more] : [...rest.slice(0, at), more, ...rest.slice(at)]
+}
+
+export function phoneRowMenu(items: readonly MenuItem[], label: string): MenuItem[] {
+  const top = items.filter((item) => item.phoneTop)
+  const rest = items.filter((item) => !item.phoneTop)
+  const rename = rest.filter((item) => item.binding === "sidebar.rename")
+  const sections = [...new Set(rest.map((item) => item.section))]
+  const more = [
+    ...rename,
+    ...sections.flatMap((section) => {
+      const own = rest.filter((item) => item.section === section && !rename.includes(item))
+      return [...own.filter((item) => !item.rare), ...own.filter((item) => item.rare)]
+    }),
+  ]
+  const strip = ({ section: _, ...item }: MenuItem): MenuItem => item
+  return [...top.map(strip), ...(more.length ? [{ label, children: more }] : [])]
 }
 
 export function findBinding(items: readonly MenuItem[], binding: string): MenuItem | undefined {
@@ -45,14 +64,18 @@ export interface Toast {
   readonly text: string
   readonly tone: ToastTone
   readonly action?: ToastAction
+  readonly about?: string
   readonly leaving?: boolean
 }
 
 export interface ToastAction {
+  readonly of?: string
+  readonly outlivesTask?: true
   readonly label: string
   readonly run: () => void
   readonly taskId?: string
   readonly tabId?: string
+  readonly notice?: true
 }
 
 export const menu = createStore<MenuState | null>(null)
@@ -88,6 +111,7 @@ export interface Preview {
   readonly scope: DiffScope
   readonly file?: true
   readonly borrowed?: true
+  readonly jump?: FileJump
 }
 
 export const PAGE_IDS = [
@@ -104,6 +128,7 @@ export const PAGE_IDS = [
   "sessions",
   "inbox",
   "more",
+  "space",
 ] as const
 export type PageId = (typeof PAGE_IDS)[number]
 
@@ -124,18 +149,20 @@ function keptAcrossReload<T>(key: string, valid: (raw: unknown) => T | null) {
 }
 
 export const SELECTION_KEY = "rove.web.selection"
-export const page = keptAcrossReload<PageId>("rove.web.page", (raw) => PAGE_IDS.find((id) => id === raw) ?? null)
+export const pageId = (raw: unknown): PageId | null => PAGE_IDS.find((id) => id === raw) ?? null
+export const page = keptAcrossReload<PageId>("rove.web.page", pageId)
 export const inboxBot = keptAcrossReload<string>("rove.web.inboxBot", (raw) => (typeof raw === "string" ? raw : null))
 export interface SettingsAt {
   readonly section: SettingsSection
   readonly focus?: string
 }
 const SETTINGS_SECTIONS: readonly string[] = SECTION_GROUPS.flatMap((group) => [...group.sections])
+export function settingsSection(raw: unknown): SettingsSection | null {
+  return typeof raw === "string" && SETTINGS_SECTIONS.includes(raw) ? (raw as SettingsSection) : null
+}
 export const settingsAt = keptAcrossReload<SettingsAt>("rove.web.settings", (raw) => {
-  const section = raw && typeof raw === "object" ? (raw as { section?: unknown }).section : null
-  return typeof section === "string" && SETTINGS_SECTIONS.includes(section)
-    ? { section: section as SettingsSection }
-    : null
+  const section = settingsSection(raw && typeof raw === "object" ? (raw as { section?: unknown }).section : null)
+  return section && { section }
 })
 export const launchFocus = keptAcrossReload<string>("rove.web.launch", (raw) => (typeof raw === "string" ? raw : null))
 export const routineFocus = createStore<string | null>(null)
@@ -145,6 +172,7 @@ export const groupAt = createStore<{ readonly group: string; readonly from?: str
   null,
 )
 export const modFocus = keptAcrossReload<string>("rove.web.modFocus", (raw) => (typeof raw === "string" ? raw : null))
+export const spaceFocus = keptAcrossReload<string>("rove.web.space", (raw) => (typeof raw === "string" ? raw : null))
 export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (raw) =>
   typeof raw === "string" ? raw : null,
 )
@@ -157,6 +185,8 @@ export const botGroupFrom = keptAcrossReload<"rail" | "list">("rove.web.botGroup
 export const sessionsRepo = keptAcrossReload<string>("rove.web.sessionsRepo", (raw) =>
   typeof raw === "string" ? raw : null,
 )
+export const sessionsTab = createStore<"active" | "archived">("active")
+export const sessionsSearch = createStore(false)
 export const activeStream = createStore<string | null>(null)
 export interface HandoffSource {
   readonly taskId: string
@@ -172,6 +202,7 @@ export interface NewSessionStart {
   readonly repo?: string
   readonly baseBranch?: string
   readonly machine?: string
+  readonly engineThere?: true
   readonly prompt?: string
   readonly ungrouped?: true
   readonly engine?: string
@@ -188,23 +219,48 @@ export function temporarySession(start: NewSessionStart | null) {
   return !!(start && (start.loadingRetry || sourceId(start)))
 }
 
-export const actionDrafts = createStore<readonly NewSessionStart[]>([])
+const ACTIONS_KEY = "rove.web.actions"
+
+function loadActions(): readonly NewSessionStart[] {
+  try {
+    const raw: unknown = JSON.parse(sessionStorage.getItem(ACTIONS_KEY) ?? "[]")
+    return Array.isArray(raw) ? raw.filter((seed) => seed && typeof seed === "object" && sourceId(seed)) : []
+  } catch {
+    return []
+  }
+}
+
+export const actionDrafts = createStore<readonly NewSessionStart[]>(loadActions())
+actionDrafts.subscribe(() => {
+  try {
+    sessionStorage.setItem(ACTIONS_KEY, JSON.stringify(actionDrafts.get()))
+  } catch {}
+})
 
 export function actionKey(seed: NewSessionStart) {
   return JSON.stringify([seed.handoff?.taskId, seed.handoff?.tabId, seed.forkOf, seed.runAgain, seed.retryOf?.id])
 }
+
+export const actionDraftKey = (seed: NewSessionStart): string => `form/action/${actionKey(seed)}`
 
 export function finishAction(seed: NewSessionStart) {
   const active = newSession.get() === seed
   if (active) newSession.set(null)
   const all = actionDrafts.get()
   if (all.includes(seed)) actionDrafts.set(all.filter((s) => s !== seed))
+  setDraft(actionDraftKey(seed), "")
   return active
 }
 
 export function discardAction() {
   const seed = newSession.get()
   if (seed) finishAction(seed)
+}
+
+export function leaveAction() {
+  const seed = newSession.get()
+  if (seed && getDraft(actionDraftKey(seed)) !== "") newSession.set(null)
+  else discardAction()
 }
 
 export function dismissSessionAction() {
@@ -323,7 +379,7 @@ function removeToastRecord(id: number): void {
   toasts.set(toasts.get().filter((t) => t.id !== id))
 }
 
-export function toast(text: string, tone: ToastTone = "info", action?: ToastAction, ms?: number): void {
+export function toast(text: string, tone: ToastTone = "info", action?: ToastAction, ms?: number, about?: string): void {
   const duplicate = toasts
     .get()
     .some(
@@ -331,12 +387,14 @@ export function toast(text: string, tone: ToastTone = "info", action?: ToastActi
         !item.leaving &&
         item.text === text &&
         item.tone === tone &&
+        item.about === about &&
         item.action?.taskId === action?.taskId &&
-        item.action?.tabId === action?.tabId,
+        item.action?.tabId === action?.tabId &&
+        item.action?.of === action?.of,
     )
   if (duplicate) return
   const id = nextToast++
-  const item: Toast = { id, text, tone, ...(action ? { action } : {}) }
+  const item: Toast = { id, text, tone, ...(action ? { action } : {}), ...(about ? { about } : {}) }
   toasts.set([...toasts.get(), item])
   toastDriver?.push(item, ms ?? (action ? ACTION_TOAST_MS : TOAST_MS), removeToastRecord)
 }
@@ -353,12 +411,22 @@ export function dismissToast(id: number): void {
   toastDriver?.dismiss(id)
 }
 
-export function dismissTaskToasts(taskId: string, tabId?: string | null): void {
+export function dismissToastsAbout(about: string): void {
+  for (const item of toasts.get()) if (item.about === about) dismissToast(item.id)
+}
+
+export function dismissTaskToasts(taskId: string, tabId?: string | null, noticesOnly = false): void {
   for (const item of toasts.get()) {
     const action = item.action
+    if (noticesOnly && !action?.notice) continue
     if (action?.taskId === taskId && (tabId === undefined || !action.tabId || action.tabId === tabId))
       dismissToast(item.id)
   }
+}
+
+export function dismissGoneTaskToasts(here: ReadonlySet<string> | ReadonlyMap<string, unknown>): void {
+  for (const { action } of toasts.get())
+    if (action?.taskId && !action.outlivesTask && !here.has(action.taskId)) dismissTaskToasts(action.taskId)
 }
 
 export function closeDialog(): void {

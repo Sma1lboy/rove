@@ -1,4 +1,5 @@
 import type { SerializedTask } from "../contracts/protocol.ts"
+import { withoutPrompt } from "./serialize-task.ts"
 
 export interface TaskDelta {
   readonly seq: number
@@ -10,6 +11,10 @@ export interface TaskDelta {
 export interface TaskListState {
   readonly tasks: SerializedTask[]
   readonly seq: number
+}
+
+export function withoutPrompts(state: TaskListState): TaskListState {
+  return { ...state, tasks: state.tasks.map(withoutPrompt) }
 }
 
 function sameRow(a: SerializedTask, b: SerializedTask): boolean {

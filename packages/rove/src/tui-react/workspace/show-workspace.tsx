@@ -3,25 +3,32 @@
 import { existsSync } from "node:fs"
 import type { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SectionId } from "@sma1lboy/rove-client/settings/model.ts"
-import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/engine-presets.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import type { TranscriptOrigin } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { taskCwd, taskRepos } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import { DEFAULT_TASK_VENDOR, type Task } from "@sma1lboy/rove-core/types/task.ts"
-import { type ReactNode, useState } from "react"
+import { type ReactNode, useMemo, useState } from "react"
 import type { QuickTaskResult } from "../component/quick-task-composer"
 import { useOptionalKV } from "../context/kv"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useAccessor } from "../lib/use-accessor"
 import type { ChildSpawnRequest, QuickForkSource } from "./handoff/quick-fork"
+import { ArchivedPane } from "./panes/archived-pane"
 import { EmptyWorkspacePane } from "./panes/empty-workspace-pane"
 import { ExternalMessagePane } from "./panes/external-message-pane"
 import { WelcomePane } from "./panes/welcome-pane"
+import { daemonQueue } from "./queued/held-queue"
 import { useViewingReport } from "./sidebar/row-status-sync"
 import { TerminalTabs } from "./tabs/TerminalTabs"
 import { RemoteTerminalTabs } from "./tabs/remote-terminal-tabs"
 import { knownTaskTabs, tabsRevision } from "./tabs/terminal-tabs-shared"
+
+function withPromptLoader(orch: RemoteOrchestrator, task: Task | undefined): TranscriptOrigin | undefined {
+  return task?.hasPrompt ? { ...task, loadPrompt: () => orch.taskPrompt(task.id) } : task
+}
 
 export function ShowWorkspace(props: {
   task: Task | undefined
@@ -51,22 +58,24 @@ export function ShowWorkspace(props: {
   const viewingTaskId = localTask && props.task ? String(props.task.id) : null
   useViewingReport(viewingTaskId, viewingTaskId ? (knownTaskTabs(kv, viewingTaskId)?.activeId ?? null) : null)
   const [, recheckFolder] = useState(0)
+  const queue = useMemo(() => daemonQueue(props.orchestrator.rpc), [props.orchestrator])
+  if (props.task?.archived === true) {
+    const taskId = String(props.task.id)
+    return (
+      <ArchivedPane
+        key={taskId}
+        taskId={taskId}
+        orchestrator={props.orchestrator}
+        focused={props.focused}
+        onUnarchive={() => props.onArchiveTask?.(taskId)}
+      />
+    )
+  }
   if (!props.worktree) {
     if (!tasks.some((task) => !task.deletion)) return <WelcomePane onQuickTask={props.onQuickFork} />
     return (
       <box flexGrow={1} alignItems="center" justifyContent="center">
         <text fg={theme.textMuted}>{t("workspace.empty.selectTask")}</text>
-      </box>
-    )
-  }
-  if (props.task?.archived === true) {
-    const taskId = props.task.id
-    return (
-      <box flexGrow={1} alignItems="center" justifyContent="center" flexDirection="column" gap={1}>
-        <text fg={theme.textMuted}>{t("workspace.empty.archived")}</text>
-        <text fg={theme.primary} onMouseUp={() => void props.orchestrator.archiveTask(taskId, false)}>
-          {t("workspace.empty.unarchive")}
-        </text>
       </box>
     )
   }
@@ -157,6 +166,7 @@ export function ShowWorkspace(props: {
       modelEffort={props.task?.modelEffort}
       profile={props.task?.profile}
       focused={props.focused}
+      queue={props.task ? queue : undefined}
       onRequestFocus={props.onRequestFocus}
       onEditorTabReady={props.onEditorTabReady}
       onEngineSendReady={props.onEngineSendReady}
@@ -167,7 +177,7 @@ export function ShowWorkspace(props: {
       onQuickFork={props.onQuickFork}
       initialPrompt={props.initialPrompt}
       hookTabStates={props.task ? engineTabStates.get(props.task.id) : undefined}
-      origin={props.task ?? undefined}
+      origin={withPromptLoader(props.orchestrator, props.task)}
       taskTitle={props.task?.title}
       taskDispatched={props.task?.dispatcher !== undefined}
       onTabVisited={(tabId) => {

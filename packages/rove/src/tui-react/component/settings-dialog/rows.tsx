@@ -19,7 +19,8 @@ export function Row(props: {
     <box
       ref={props.rowRef}
       flexDirection="row"
-      gap={1}
+      flexWrap="wrap"
+      columnGap={1}
       paddingLeft={1}
       paddingRight={1}
       overflow="hidden"
@@ -29,12 +30,12 @@ export function Row(props: {
       <text
         fg={props.cursor ? theme.selectedListItemText : props.fg}
         attributes={props.bold ? TextAttributes.BOLD : undefined}
-        wrapMode="none"
+        wrapMode="word"
       >
         {props.children}
       </text>
       {props.hint ? (
-        <text fg={props.cursor ? theme.selectedListItemText : theme.textMuted} wrapMode="none" flexShrink={1}>
+        <text fg={props.cursor ? theme.selectedListItemText : theme.textMuted} wrapMode="word">
           {props.hint}
         </text>
       ) : null}

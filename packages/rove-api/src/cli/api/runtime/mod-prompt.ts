@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto"
 import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
-import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest"
+import { readModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 
 export function modPrompt(text: string): string {
   const id = process.env.ROVE_MOD_ID

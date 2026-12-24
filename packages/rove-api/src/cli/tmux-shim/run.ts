@@ -2,7 +2,6 @@ import { spawnSync } from "node:child_process"
 import { constants, accessSync } from "node:fs"
 import { delimiter, join } from "node:path"
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { openHostedSessionHost } from "@sma1lboy/rove-core/engine/hosted-session.ts"
 import {
   TMUX_SHIM_VERSION,
   isShimTmuxValue,
@@ -11,8 +10,9 @@ import {
   tmuxShimDir,
   tmuxShimExports,
   tmuxWindowId,
-} from "@sma1lboy/rove-core/engine/tmux-shim-env.ts"
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
+} from "@sma1lboy/rove-core/engine/core/tmux-shim-env.ts"
+import { openHostedSessionHost, writeHosted } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { leaves } from "@sma1lboy/rove-core/tabs/split-core.ts"
 import { splitLeafPtyKey } from "@sma1lboy/rove-core/tabs/split-core.ts"
@@ -21,8 +21,8 @@ import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.t
 import { shellIdentityInput } from "@sma1lboy/rove-core/tabs/terminal-tab-spawn.ts"
 import { tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/protocol"
+import { connectIfRunning } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { defaultApiRuntime } from "../api/runtime/runtime.ts"
 import { ApiError } from "../api/verbs/types.ts"
 import { COSMETIC_COMMANDS, type TmuxCommand, encodeKeys, expandFormat, lastValue, parseTmuxArgv } from "./parse.ts"
@@ -156,7 +156,8 @@ class Shim {
     const host = await openHostedSessionHost()
     if (!host) throw new ShimError("no PTY host is running")
     try {
-      await host.rpc.request("pty.write", { key: splitLeafPtyKey(tabPtyKeyFor(this.taskId, tab), leafId), data })
+      if ((await writeHosted(host.rpc, splitLeafPtyKey(tabPtyKeyFor(this.taskId, tab), leafId), data)) === false)
+        throw new ShimError(`can't find pane: ${tmuxPaneId(tab.id, leafId) ?? tab.id}`)
     } finally {
       host.close()
     }

@@ -1,11 +1,11 @@
-import { errorMessage } from "@sma1lboy/rove-core/lib/error-message.ts"
-import { isObject } from "@sma1lboy/rove-core/lib/is-object.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import {
   getCustomEngineIds,
   getDisabledEngineIds,
   getEngineOrder,
   inEngineOrder,
-} from "@sma1lboy/rove-core/state/repos.ts"
+} from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { BUILTIN_VENDORS, type BuiltinVendorId, type VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { findBobBinary } from "../adapters/bob-local/binary"
 import { findClaudeBinary } from "../adapters/claude-code-local/binary"
