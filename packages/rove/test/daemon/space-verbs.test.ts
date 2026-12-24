@@ -42,7 +42,7 @@ describe("rove api space-*", () => {
     const made = await run("space-create", "--title", "Release <board>", "--icon", "rocket")
     expect(made).toMatchObject({ space: "local.release-board/board", listed: true })
     expect(made.dir.startsWith(home)).toBe(true)
-    expect(readFileSync(made.page, "utf8")).toContain("<h1>Release &lt;board&gt;</h1>")
+    expect(readFileSync(made.page, "utf8")).toContain("<title>Release &lt;board&gt;</title>")
     expect(readFileSync(join(made.dir, "rove-mod.toml"), "utf8")).toContain('min_rove_version = "0.9.347"')
     expect(await run("space-list")).toMatchObject({
       spaces: [{ space: made.space, title: "Release <board>", icon: { name: "rocket" }, version: 1, shared: false }],

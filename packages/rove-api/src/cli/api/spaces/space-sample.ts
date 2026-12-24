@@ -37,6 +37,7 @@ export const samplePage = (title: string): string => `<!doctype html>
 <style>
   :root { color-scheme: light dark; font: 15px/1.5 system-ui, sans-serif; }
   body { margin: 0 auto; max-width: 40rem; padding: 1.5rem 1rem; }
+  [hidden] { display: none !important; }
   form { display: flex; gap: .5rem; }
   input { flex: 1; min-width: 0; }
   input, button { font: inherit; padding: .5rem .75rem; min-height: 44px; }
@@ -44,7 +45,6 @@ export const samplePage = (title: string): string => `<!doctype html>
   li { display: flex; align-items: center; gap: .5rem; border-bottom: 1px solid #8884; padding: .25rem 0; }
   li span { flex: 1; overflow-wrap: anywhere; }
 </style>
-<h1>${escapeHtml(title)}</h1>
 <form><input name="text" aria-label="New item" autocomplete="off" required><button>Add</button></form>
 <ul></ul>
 <p role="alert"></p>
