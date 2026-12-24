@@ -33,9 +33,9 @@ jobs:
       - name: Install and build both
         run: |
           for v in v345 v346; do
-            (cd $v && git submodule update --init --depth 1 vendor/opentui && bun install --frozen-lockfile && bun --filter @sma1lboy/rove-mod-sdk build && cd packages/rove-web && bun run build) > $v.log 2>&1 &
+            (cd $v && git submodule update --init --depth 1 vendor/opentui && { bun install --frozen-lockfile || bun install --frozen-lockfile || bun install --frozen-lockfile; } && bun --filter @sma1lboy/rove-mod-sdk build && cd packages/rove-web && bun run build) > $v.log 2>&1 &
           done
-          wait -n || { tail -40 v34*.log; exit 1; }; wait -n || { tail -40 v34*.log; exit 1; }
+          wait -n || { tail -n 40 v345.log; tail -n 40 v346.log; exit 1; }; wait -n || { tail -n 40 v345.log; tail -n 40 v346.log; exit 1; }
       - name: Install WebKit
         working-directory: v345/packages/rove-harness
         run: |

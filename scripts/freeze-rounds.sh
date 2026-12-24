@@ -3,11 +3,10 @@
 set -u
 mkdir -p "$3"; ulimit -c 0
 sudo sysctl -q kernel.core_pattern=core
-order=(A A B B A A B B A B); [ "$1" = 1 ] || order=(A B B A A B B A A B); [ $(($1 % 2)) = 0 ] && order=(B A A B B A A B B A)
+order=(A B B A A B B A A B); [ $(($1 % 2)) = 0 ] && order=(B A A B B A A B B A)
 cd "$4/packages/rove-harness" || exit 1
 for ((n = 0; n < $2; n++)); do
   if [ "${order[$n]}" = A ]; then label=0.9.345; at=$4; else label=0.9.346; at=$5; fi
-  [ "$1.$n" = 1.0 ] && label=selftest
   dir=$3/r$((n + 1))-$label; mkdir -p "$dir"
   DEBUG=pw:browser timeout -k 10 330 bun e2e/freeze-round.ts "$label" "$at" "$1.$((n + 1))" "$dir" > "$dir/log.txt" 2>&1
   code=$?
