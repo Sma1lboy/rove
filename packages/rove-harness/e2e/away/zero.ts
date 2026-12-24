@@ -54,13 +54,13 @@ const reading = async (run: Run): Promise<void> => {
 const SCRIPT = `#!/bin/bash
 printf '\\033[?25l'
 until [ -e "$1" ]; do sleep 0.1; done
-for i in $(seq 1 500); do printf 'row %04d of the numbered output\\r\\n' "$i"; sleep 0.02; done
+for i in $(seq 1 110); do printf 'row %04d of the numbered output\\r\\n' "$i"; sleep 0.06; done
 sleep 600
 `
 
 const terminal = async (run: Run): Promise<void> => {
   const { page, w } = run
-  await bridgeCall(w, "prefs.set", { key: "sessionWave", value: false })
+  if (!w.bridge.url.includes("code=")) await bridgeCall(w, "prefs.set", { key: "sessionWave", value: false })
   const script = join(w.a.home.root, "numbers.sh")
   await writeFile(script, SCRIPT)
   await chmod(script, 0o755)
