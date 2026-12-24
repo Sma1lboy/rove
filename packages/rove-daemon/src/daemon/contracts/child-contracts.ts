@@ -6,6 +6,12 @@ export interface TaskDeleteOptions {
   readonly cascade?: boolean
 }
 
+export interface CheckpointsLeft {
+  readonly taskId: string
+  readonly to: string
+  readonly count: number | null
+}
+
 export interface SpawnChildInput {
   readonly parentTaskId: string
   readonly worktreeOnly?: boolean

@@ -343,7 +343,7 @@ export class GitWorktreeManager implements WorktreeManager {
     return deleteTaskCheckpoints(this.checkpointDeps(), ctx.exec, ctx.dir, taskId)
   }
 
-  async moveTaskCheckpoints(repo: string, fromId: string, toId: string): Promise<number> {
+  async moveTaskCheckpoints(repo: string, fromId: string, toId: string): Promise<number | null> {
     const ctx = this.ctxFor(repo)
     requireAbsolute("repo", ctx.dir)
     return moveTaskCheckpoints(this.checkpointDeps(), ctx.exec, ctx.dir, fromId, toId)

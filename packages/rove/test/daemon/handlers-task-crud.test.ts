@@ -65,6 +65,17 @@ describe("daemon handler registry — tasks, issues, worktrees", () => {
       expect(rec.deletions).toEqual(["t1"])
     })
 
+    it("task.delete says which checkpoints were not handed over", async () => {
+      const left = { taskId: "t1", to: "t2", count: 2 }
+      const { ctx } = fakeCtx({
+        prepareTaskDeletion: async (_id: string, _opts: unknown, tell: (one: typeof left) => void) => {
+          tell(left)
+          return true
+        },
+      })
+      await expect(dispatch("task.delete", { taskId: "t1" }, ctx)).resolves.toMatchObject({ checkpointsLeft: [left] })
+    })
+
     it("task.delete unlinks the deleted task's issue and republishes the board", async () => {
       const { ctx, rec } = fakeCtx({
         getTask: () => TASK,

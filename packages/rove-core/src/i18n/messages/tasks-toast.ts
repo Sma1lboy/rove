@@ -23,6 +23,8 @@ export const en = {
 
   forgetProjectFailed: "Couldn't remove the workspace: {error}",
   deleteFailed: 'Couldn\'t delete "{title}": {error}',
+  checkpointsLeft: '{count} checkpoints of "{title}" did not move to "{to}", so it cannot go back to them.',
+  checkpointsLeftSome: 'Some checkpoints of "{title}" may not have moved to "{to}", so it cannot go back to them.',
   createFailed: "Couldn't create the session: {error}",
   engineStartFailed: "Session created; engine did not start",
   engineStartRetry: "{error}. Press ⏎ on the session to retry.",
@@ -68,6 +70,8 @@ export const zh: typeof en = {
 
   forgetProjectFailed: "移除工作区失败：{error}",
   deleteFailed: "删除「{title}」失败：{error}",
+  checkpointsLeft: "「{title}」有 {count} 个存档点没能转给「{to}」，在那里退不回去。",
+  checkpointsLeftSome: "「{title}」可能有存档点没能转给「{to}」，在那里退不回去。",
   createFailed: "创建会话失败：{error}",
   engineStartFailed: "会话已创建，引擎没有启动",
   engineStartRetry: "{error}。在会话上按 ⏎ 重试。",
