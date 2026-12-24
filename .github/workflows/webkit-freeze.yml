@@ -15,10 +15,8 @@ jobs:
       max-parallel: 4
       matrix:
         include:
-          - { machine: 1, page: edit, cpu: 0, id: edit-1 }
-          - { machine: 2, page: edit, cpu: 0, id: edit-2 }
-          - { machine: 1, page: beat, cpu: 0, id: beat-1 }
-          - { machine: 2, page: beat, cpu: 0, id: beat-2 }
+          - { machine: 3, page: beat, cpu: 0, id: beat-3 }
+          - { machine: 4, page: beat, cpu: 0, id: beat-4 }
     env:
       ROUNDS: 20
       FREEZE_PAGE: ${{ matrix.page }}
