@@ -39,8 +39,11 @@ jobs:
       - name: Install WebKit
         working-directory: v345/packages/rove-harness
         run: |
-          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk gdb > /dev/null
-          bunx playwright install --with-deps webkit
+          again() { for i in 1 2 3; do timeout -k 5 150 "$@" && return 0; echo "try $i failed: $*"; sudo pkill -9 apt-get; sudo dpkg --configure -a; done; return 1; }
+          again sudo apt-get update -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=15
+          again sudo apt-get install -y -qq -o Acquire::Retries=3 -o Acquire::http::Timeout=15 fonts-noto-cjk gdb
+          again bunx playwright install webkit
+          again bunx playwright install-deps webkit
       - name: Rounds
         timeout-minutes: 42
         run: bash v345/scripts/freeze-rounds.sh ${{ matrix.machine }} $ROUNDS "$RUNNER_TEMP/rounds" "$PWD/v345" "$PWD/v346"
