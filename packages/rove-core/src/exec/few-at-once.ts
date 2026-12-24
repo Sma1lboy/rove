@@ -21,6 +21,11 @@ const MOST = 4
 const UNANSWERED = new Set([-1, 255, 137, 143])
 const shared = new WeakMap<ExecHost, ExecHost>()
 
+export function alreadyFew(few: ExecHost): ExecHost {
+  shared.set(few, few)
+  return few
+}
+
 export function fewAtOnce(exec: ExecHost): ExecHost {
   if (!exec.isRemote) return exec
   const had = shared.get(exec)
@@ -42,6 +47,5 @@ export function fewAtOnce(exec: ExecHost): ExecHost {
   }
   const few = Object.create(exec, { run: { value: run } }) as ExecHost
   shared.set(exec, few)
-  shared.set(few, few)
-  return few
+  return alreadyFew(few)
 }
