@@ -5,9 +5,9 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { tuiCopy, useLocale } from "../i18n/index.ts"
-import { compactAge } from "../inbox/inbox.ts"
 import { recall, replyAge, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
+import { ago } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { dialog, page, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
@@ -274,9 +274,7 @@ export function WorktreesView({ model }: { model: AppModel }) {
                         <div className={PG_ROW_SUB}>
                           <span className={`${PG_GROW} font-mono select-text`}>{row.path}</span>
                           {row.createdAtMs > 0 && (
-                            <span className="flex-none">
-                              {fill(w.row.created, { age: compactAge(Date.now() - row.createdAtMs) })}
-                            </span>
+                            <span className="flex-none">{fill(w.row.created, { ago: ago(row.createdAtMs) })}</span>
                           )}
                         </div>
                       </div>

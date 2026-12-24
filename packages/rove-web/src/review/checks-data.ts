@@ -1,5 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
-import { compactAge } from "../inbox/inbox.ts"
+import { t } from "../i18n/index.ts"
+import { ago } from "../lib/when.ts"
 import { codeAway } from "./code-home.ts"
 
 export type CheckState = "fail" | "pending" | "pass" | "skipped"
@@ -53,19 +54,13 @@ export function duration(ms: number): string {
   return `${Math.floor(m / 60)}h${String(m % 60).padStart(2, "0")}m`
 }
 
-export function checkTiming(
-  check: CheckRow,
-  now: number,
-): { readonly key: string; readonly vars: Record<string, string> } | null {
+export function checkTiming(check: CheckRow, now: number): string | null {
   const { startedAt, completedAt, durationMs } = check
   if (check.state === "pending") {
-    return startedAt ? { key: "files.checks.runningFor", vars: { elapsed: duration(now - startedAt) } } : null
+    return startedAt ? t("files.checks.runningFor", { elapsed: duration(now - startedAt) }) : null
   }
-  if (durationMs === null) {
-    return completedAt ? { key: "files.checks.finishedAgo", vars: { age: compactAge(now - completedAt) } } : null
-  }
-  if (!completedAt) return { key: "files.checks.took", vars: { duration: duration(durationMs) } }
-  return { key: "files.checks.tookAgo", vars: { duration: duration(durationMs), age: compactAge(now - completedAt) } }
+  const parts = [durationMs === null ? null : duration(durationMs), completedAt ? ago(completedAt, now) : null]
+  return parts.filter(Boolean).join(" · ") || null
 }
 
 export type MergeTone = "success" | "warning" | "attention"
