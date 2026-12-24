@@ -133,7 +133,7 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       await push(page, "tabs", { taskId: o.taskId })
       const rewound = chat.locator('[data-tp-part="rewound"]')
       await rewound.waitFor()
-      if ((await mine.count()) > 0) fail("the message is still in the chat")
+      await mine.first().waitFor({ state: "detached", timeout: 2_000 }).catch(() => fail("the message is still in the chat"))
       const draft = await page.locator("textarea").filter({ visible: true }).first().inputValue()
       if (draft !== `${MINE}\n\nThen check the checkout page.`)
         fail(`the message box holds ${JSON.stringify(draft)}`)
@@ -173,9 +173,9 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
 }
 
 if (import.meta.main) {
-  const { chromium } = await import("@playwright/test")
+  const { engine } = await import("./browser.ts")
   const site = await openWebSite(process.env.ROVE_URL)
-  const browser = await chromium.launch()
+  const browser = await engine.launch()
   const failures = await rewindChat(browser, site.origin, process.env.ROVE_SHOTS)
   await browser.close()
   site.close()
