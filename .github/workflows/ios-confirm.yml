@@ -1,0 +1,59 @@
+name: iPhone unit tests
+on:
+  push:
+    branches: [ci/ios-confirm]
+permissions:
+  contents: read
+concurrency:
+  group: ios-confirm
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: macos-26
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - run: brew install xcodegen
+      - working-directory: packages/rove-ios
+        run: scripts/build-demo-web.sh && xcodegen generate
+      - name: Pick a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl bootstatus "$udid" -b
+      - name: The confirm test passes, then fails on the old words
+        working-directory: packages/rove-ios
+        run: |
+          T=testAConfirmNeverOffersTheSameWordTwice
+          run() {
+            xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd build-for-testing > "$1.build.log" 2>&1 && code=0 || code=$?
+            echo "$1 words: build exit $code"
+            grep -E "error:|\*\* TEST BUILD" "$1.build.log" || true
+            [ "$code" -eq 0 ] || { echo "the build failed"; exit 1; }
+            xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd test-without-building \
+              -only-testing:RoveMobileTests/SettingsTests > "$1.log" 2>&1 && code=0 || code=$?
+            echo "$1 words: test exit $code"
+            grep -E "error:|Test Case .*(passed|failed)|Executed" "$1.log" || true
+          }
+          count() { sed -nE 's/.*Executed ([0-9]+) tests?.*/\1/p' "$1.log" | sort -n | tail -1; }
+          run new
+          N=$(count new); echo "selected ${N:-0} tests"
+          [ "${N:-0}" -gt 0 ] || { echo "nothing was selected"; exit 1; }
+          grep -qE "$T\]' passed" new.log || { echo "not green on the new words"; exit 1; }
+          sed -i '' 's/"value" : "停用"/"value" : "关闭"/' Sources/RoveMobile/Localizable.xcstrings
+          git diff --stat -- Sources
+          ! git diff --quiet -- Sources || { echo "the old words did not go in"; exit 1; }
+          run old
+          M=$(count old); echo "selected ${M:-0} tests"
+          [ "${M:-0}" -eq "$N" ] || { echo "a different number of tests ran"; exit 1; }
+          grep -qE "$T\]' failed" old.log || { echo "expected red"; exit 1; }
+          [ "$(grep -cE "^Test Case .*' failed" old.log)" -eq 1 ] || { echo "another test failed too"; exit 1; }
+          echo "red as expected"
