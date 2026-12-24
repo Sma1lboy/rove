@@ -80,7 +80,7 @@ it("still takes a bridge's links when one space's data cannot be opened", async 
   const manifest = { id: "local.board", spaces: [said("broken"), said("board")] }
   spaces.sync([{ root: join(home, "mod"), manifest }])
   const links = ["broken", "board"].map((id) => ({ id, space: `local.board/${id}`, role: "operate" as const }))
-  await spaces.links({ bridge: "b1", web: "http://127.0.0.1:7890", links }, { client: 1, ask: () => {} })
+  await spaces.links({ bridge: "b1", web: "http://127.0.0.1:7890", sharing: true, links }, { client: 1, ask: () => {} })
   const { spaces: listed, web } = await spaces.list()
   expect(web).toBe("http://127.0.0.1:7890")
   expect(listed).toMatchObject([

@@ -26,6 +26,12 @@ export interface GateAnswer {
   readonly at: string
 }
 
+export const GATE_PRESS_RUN = "run"
+export interface GatePress {
+  readonly space: string
+  readonly run: string
+}
+
 export interface Gate {
   readonly inboxRead?: boolean
   readonly id: string
@@ -37,6 +43,7 @@ export interface Gate {
   readonly recommended?: string
   readonly context?: string
   readonly forward?: string
+  readonly press?: GatePress
   readonly group?: string
   readonly look?: GateLook
   readonly replaces?: string
