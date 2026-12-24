@@ -110,7 +110,7 @@ export function TopTools({ editor }: { editor: Editor }) {
   return (
     <DocGroup label={t("rich.tools")}>
       <DocTool
-        icon="letter-t"
+        icon="text-serif"
         menu
         label={t("rich.turnInto")}
         disabled={inTable || held.off.includes("text")}
@@ -126,7 +126,7 @@ export function TopTools({ editor }: { editor: Editor }) {
       </span>
       <span className={inTable ? "contents" : DOC_ROOMY}>
         <DocTool
-          icon="table"
+          icon="table-header"
           menu={inTable}
           label={t(inTable ? "rich.table" : "rich.blocks.table")}
           on={inTable || undefined}
