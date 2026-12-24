@@ -15,8 +15,9 @@ for step in "$@"; do
       git submodule update -q --init --depth 1 vendor/opentui
       bun install --frozen-lockfile | tail -1
       bun --filter @sma1lboy/rove-mod-sdk build > /dev/null
-      cp $HERE/../real.ts packages/rove-harness/e2e/real.ts
+      cp $HERE/../real.ts $HERE/../find-browser.ts $HERE/../shrink.ts packages/rove-harness/e2e/
     ) || echo "BAD build $name"
   fi
-  (cd $V/$name/packages/rove-harness && timeout 420 bun e2e/real.ts $name $engine $mode $rounds 2>&1) || echo "BAD $step"
+  script=real.ts; [ $mode = follow ] && script=shrink.ts
+  (cd $V/$name/packages/rove-harness && timeout 420 bun e2e/$script $name $engine $mode $rounds 2>&1) || echo "BAD $step"
 done

@@ -9,7 +9,7 @@ const kind = engine === "webkit" ? webkit : chromium
 const calm = process.env.ROVE_FIND_FRESH === "1"
 const states = calm ? ["fresh"] : ["fresh", "after 5 s", "reply growing"]
 const hows = keys ? ["ctrl+f"] : calm ? ["find", "focus"] : ["find", "shift+tab", "focus"]
-const jobs = [1, 2, 3, 4, 5].slice(0, Number(process.argv[5] ?? 5)).flatMap((n) => [true, false].flatMap((phone) => states.flatMap((state) => hows.map((how) => ({ n, phone, state, how })))))
+const jobs = [1, 2, 3, 4, 5, 6, 7, 8].slice(0, Number(process.argv[5] ?? 5)).flatMap((n) => [true, false].flatMap((phone) => states.flatMap((state) => hows.map((how) => ({ n, phone, state, how })))))
 const late = (ms: number) => new Promise<"late">((done) => setTimeout(() => done("late"), ms))
 
 async function one(page: Page, job: (typeof jobs)[number]) {
