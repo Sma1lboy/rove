@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto"
 import { stat } from "node:fs/promises"
 import { isAbsolute, join, normalize } from "node:path"
 import type { WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
@@ -80,7 +81,11 @@ async function versioned<T>(look: () => Promise<FilePart>, read: () => Promise<T
     (err) => (err?.code === "NOT_FOUND" ? null : undefined),
   )
   const data = await read()
-  return version === undefined || !data || typeof data !== "object" ? data : { ...data, version }
+  if (!data || typeof data !== "object") return data
+  const { kind, text } = data as { kind?: unknown; text?: unknown }
+  const whole = kind === "code" && typeof text === "string" && !text.includes("\0")
+  const rev = whole ? createHash("sha256").update(text).digest("hex") : undefined
+  return { ...data, ...(version === undefined ? {} : { version }), ...(rev === undefined ? {} : { rev }) }
 }
 
 export function createDiffOps(

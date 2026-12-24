@@ -69,6 +69,19 @@ describe("an answer that comes in pieces", () => {
     expect(client.conn.get().state).toBe("retrying")
   })
 
+  test.each([undefined, true])("a bridge that says acks: %p is told how much came only when it asks", async (acks) => {
+    FakeSocket.hello = { protocol: 1, acks }
+    const client = await connected()
+    for (let round = 0; round < 2; round++) {
+      const asked = ask(client, "long").catch((err) => err.code)
+      const all = pieces(idOf("long"), "x".repeat(200_000), 16_384)
+      for (const piece of all.slice(0, 9)) say(piece)
+      expect(last().arrived).toEqual(acks ? ["~65536", "~131072"] : [])
+      await back()
+      await asked
+    }
+  })
+
   test("half an answer is thrown away with its connection, and the next one starts anew", async () => {
     const client = await connected()
     const first = ask(client, "long").catch((err) => err.code)

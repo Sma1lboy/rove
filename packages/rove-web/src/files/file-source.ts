@@ -3,10 +3,13 @@ import { artifactKind, isMedia } from "../artifacts/artifact.ts"
 import { ENCODINGS, ENCODING_NAMES, type Encoding } from "../artifacts/data/decode.ts"
 import { fileViewKey } from "../artifacts/file-view-state.ts"
 import { BridgeRequestError } from "../bridge.ts"
+import { loadIgnoreWs } from "../diff/diff-viewed.ts"
 import { TextRefused, type TextSource } from "../editor/text-doc.ts"
 import { t } from "../i18n/index.ts"
 import { keptMap } from "../lib/kept/kept-map.ts"
+import { lastReply, replyOnItsWay } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
+import { diffCacheId, diffParams } from "../sessions/preview-load.ts"
 import { createStore } from "../store.ts"
 
 export interface FileSource extends TextSource {
@@ -57,10 +60,21 @@ export function fileSource(model: AppModel, taskId: string, path: string): FileS
     }
     return texts.join("")
   }
+  const viewed = async (): Promise<DiskText | undefined> => {
+    if (pickedEncodings.get(at)) return undefined
+    const view = { taskId: diffCacheId(model, taskId), path, scope: "working" } as const
+    const asked = diffParams(view, { file: true, ws: loadIgnoreWs(), base: null, turn: null })
+    type View = { kind?: string; text?: string; rev?: string } | null
+    const coming = replyOnItsWay<View>(model, "diff.file", asked)?.catch(() => undefined)
+    const got = (await coming) ?? lastReply<View>(model, "diff.file", asked)
+    return got?.kind === "code" && got.rev && got.text !== undefined ? { text: got.text, rev: got.rev } : undefined
+  }
   const whole = async (known?: string): Promise<DiskText | "unchanged" | null> => {
+    const shown = known ? undefined : await viewed()
     for (let tries = 0; tries < MAX_RESTARTS; tries++) {
-      const first = await part(0, known)
-      if (!first || first === "unchanged") return first
+      const first = await part(0, known ?? shown?.rev)
+      if (first === "unchanged") return shown ?? first
+      if (!first) return first
       const text = await rest(first)
       const { more: _, ...disk } = first
       if (text !== null) return { ...disk, text }

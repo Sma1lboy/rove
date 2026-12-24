@@ -89,6 +89,7 @@ export interface Conn {
   enginesProbed: boolean
   nativeBrowser: boolean
   takesPieces: boolean
+  saysArrived: boolean
   terminal: TerminalForwarder | null
   machineTerminals: Map<string, Promise<TerminalForwarder>>
   streamOwner: Map<string, TerminalForwarder>

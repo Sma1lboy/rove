@@ -4,14 +4,12 @@ import { join } from "node:path"
 import type { BrowserContext } from "@playwright/test"
 import { hand } from "./cross/page.ts"
 import { WIDE, check, editor, home, shoot, visit, walk } from "./docs/stand.ts"
-import { line } from "./slow-line.ts"
 import { worktree } from "./tour/seed.ts"
 
 const WEB = process.env.OPEN_WEB ?? "?"
 const LINE = "第 000000 行 城市里的人们写了很多字，这一行也不短\n"
 const REST = LINE.repeat(Math.floor((50 * 1024 * 1024 - 8192) / Buffer.byteLength(LINE)))
-const SLOW = process.env.WALK_SLOW !== undefined
-const GIVE_UP_MS = SLOW ? 200_000 : 60_000
+const GIVE_UP_MS = 60_000
 let work = ""
 
 const watch = () => {
@@ -72,7 +70,6 @@ const open = async (context: BrowserContext, task: string) => {
   await context.addInitScript(watch)
   const { quick, mode } = hand(false)
   const page = await visit(context, task, false)
-  if (SLOW) line.bytesPerMs = 1048.576
   const now = () => page.evaluate(() => Math.round(performance.now()))
   await quick(page, "typed-long.txt")
   const picked = await now()
@@ -96,9 +93,8 @@ const open = async (context: BrowserContext, task: string) => {
     console.log(busy())
     await shoot(page, `stuck-${WEB}-${Date.now()}`)
   }
-  if (SLOW) await shoot(page, "slow-end")
   const said_text = await page.locator("body").innerText().catch(() => "")
-  console.log(`  bytes through the line ${line.passed}, page says: ${said_text.replace(/\s+/g, " ").slice(-300)}`)
+  console.log(`  page says: ${said_text.replace(/\s+/g, " ").slice(-300)}`)
   check(`${WEB}: the editor comes`, came)
 }
 

@@ -4,8 +4,10 @@ import { BridgeClient } from "../../src/bridge.ts"
 export class FakeSocket {
   static readonly OPEN = 1
   static all: FakeSocket[] = []
+  static hello: object = { protocol: 1 }
   readyState = 0
   sent: { id: number; op: string; args?: unknown }[] = []
+  arrived: string[] = []
   onopen: (() => void) | null = null
   onclose: (() => void) | null = null
   onmessage: ((ev: { data: string }) => void) | null = null
@@ -13,7 +15,8 @@ export class FakeSocket {
     FakeSocket.all.push(this)
   }
   send(raw: string) {
-    this.sent.push(JSON.parse(raw))
+    if (raw.startsWith("~")) this.arrived.push(raw)
+    else this.sent.push(JSON.parse(raw))
   }
   close() {}
   open() {
@@ -22,7 +25,7 @@ export class FakeSocket {
   }
   answerHello() {
     const req = this.sent.filter((s) => s.op === "hello").at(-1)
-    if (req) this.onmessage?.({ data: JSON.stringify({ id: req.id, ok: true, result: { protocol: 1 } }) })
+    if (req) this.onmessage?.({ data: JSON.stringify({ id: req.id, ok: true, result: FakeSocket.hello }) })
   }
 }
 
@@ -71,6 +74,7 @@ export function push(ws = FakeSocket.all[0]) {
 export function fakePage() {
   beforeEach(() => {
     FakeSocket.all = []
+    FakeSocket.hello = { protocol: 1 }
     timers = []
     now = 1_000_000
     Date.now = () => now

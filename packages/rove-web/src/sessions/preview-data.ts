@@ -141,16 +141,12 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   useEffect(() => {
     let live = true
     let shownVersion: string | null | undefined
-    const req =
-      cacheId === view.taskId
-        ? requestRemembered<unknown>(
-            c,
-            "diff.file",
-            params,
-            nonce === 0 && !file ? { freshMs: DIFF_FRESH_MS } : undefined,
-          )
-        : c.request<unknown>("diff.file", params).then((data) => remember(c, "diff.file", cached, data))
-    req
+    const fresh = cacheId === view.taskId && nonce === 0 && !file
+    requestRemembered<unknown>(c, "diff.file", params, {
+      as: cached,
+      again: nonce > 0 && !file,
+      ...(fresh ? { freshMs: DIFF_FRESH_MS } : {}),
+    })
       .then((data) => {
         shownVersion = (data as { version?: string | null } | null)?.version
         return file ? readableSource(c, view, data) : data

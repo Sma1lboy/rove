@@ -8,7 +8,7 @@ import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
 import { inboxHook } from "./inbox-hook.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
-import { OWNER_WAITING_MAX, sendAnswer } from "./outgoing.ts"
+import { OWNER_WAITING_MAX, forgetAnswers, lineHasRoom, piecesArrived, sendAnswer, yieldsToOthers } from "./outgoing.ts"
 import { peerOf, sendFrame } from "./peer.ts"
 import {
   BridgeError,
@@ -36,6 +36,10 @@ async function onMessage(
   ws: ServerWebSocket<Conn>,
   raw: string,
 ): Promise<void> {
+  if (raw.startsWith("~")) {
+    piecesArrived(ws, Number(raw.slice(1)))
+    return
+  }
   let req: Request
   const area = deps.areaOps ?? AREA_OPS
   try {
@@ -48,7 +52,12 @@ async function onMessage(
   ws.data.lastOp = req.op
   try {
     const frame = responseOk(req.id, await handleRequest(deps, localProxy, ws, req))
-    sendAnswer(ws, req.id, frame, ws.data.takesPieces, !ws.data.peer.local)
+    sendAnswer(ws, req.id, frame, {
+      pieces: ws.data.takesPieces,
+      acks: ws.data.saysArrived,
+      yields: yieldsToOthers(req.op, req.args),
+      compress: !ws.data.peer.local,
+    })
   } catch (err) {
     const code = err instanceof BridgeError ? err.code : "INTERNAL"
     const detail = err instanceof BridgeError ? err.detail : undefined
@@ -83,6 +92,7 @@ function createConnectionData(
     enginesProbed: false,
     nativeBrowser: resolvedPeer.nativeBrowser === true,
     takesPieces: false,
+    saysArrived: false,
     terminal: null,
     machineTerminals: new Map(),
     streamOwner: new Map(),
@@ -207,6 +217,7 @@ function openClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>): void
 function closeClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>, code: number): void {
   if (!client.data.peer.local) logDisconnect(client.data, code, deps.log)
   client.data.closed.abort()
+  forgetAnswers(client)
   deps.sockets?.remove(client)
   deps.phones?.seen(client.data.credential)
   deps.rowStatus?.setViewing(client.data.viewer, null, null)
@@ -264,6 +275,9 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
           ws as ServerWebSocket<Conn>,
           typeof message === "string" ? message : message.toString("utf8"),
         )
+      },
+      drain(ws) {
+        lineHasRoom(ws)
       },
       close(ws, code, reason) {
         if (isProxyWs(ws)) {

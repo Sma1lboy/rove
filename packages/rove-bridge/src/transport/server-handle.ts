@@ -342,6 +342,7 @@ export async function handleRequest(
       }
       if (a.spaces === true) conn.space?.draws()
       if (a.pieces === true) conn.takesPieces = true
+      if (a.acks === true) conn.saysArrived = true
       return {
         protocol: BRIDGE_PROTOCOL_VERSION,
         apiVersion: ROVE_API_VERSION,
@@ -350,6 +351,7 @@ export async function handleRequest(
         name: await warmComputerName(),
         peer: conn.peer,
         localProxy: true,
+        acks: true,
         ...(deps.relayOrigin ? { relay: deps.relayOrigin() } : {}),
       }
     }

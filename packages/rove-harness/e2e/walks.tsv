@@ -135,3 +135,5 @@ rail-load.chromium	chromium	web	40		bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
 ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
 ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts
+open-long.chromium	chromium	web	20	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=chromium bun e2e/web-open-long.ts
+open-long.webkit	webkit	web webkit	50	1	ROVE_WALK_BROWSER=webkit OPEN_WEB=webkit bun e2e/web-open-long.ts

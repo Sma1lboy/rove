@@ -5,6 +5,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { readTextFile } from "@sma1lboy/rove-daemon/text-file.ts"
 import { textOps } from "../src/ops/files/text.ts"
 import type { BridgeApi } from "../src/ops/types.ts"
 import { createDiffOps } from "../src/rove-ops-diff.ts"
@@ -61,6 +62,25 @@ test("a file is shown as it is on disk now, not as it was a moment ago", async (
     const { version } = await readFilePart(worktreePath, "a.txt", 0, 1)
     expect(await shown()).toMatchObject({ kind: "code", text, version })
   }
+})
+
+test("a shown file names the version the editor knows it by, but only when its text is the file to the letter", async () => {
+  const worktreePath = mkdtempSync(join(tmpdir(), "rove-shown-"))
+  const ops = createDiffOps({} as BridgeApi, async (id) => ({ id, worktreePath }) as SerializedTask)
+  const revs = async (bytes: string | Uint8Array) => {
+    writeFileSync(join(worktreePath, "a.txt"), bytes)
+    const shown = (await ops.diffFile("t1", "a.txt", "working", false, undefined, true)) as {
+      text: string
+      rev?: string
+    }
+    const disk = readTextFile(worktreePath, "a.txt")
+    return { same: shown.rev === disk?.rev, letters: shown.text === disk?.text }
+  }
+  for (const text of ["", "one\r\ntwo", "城市😀\n"]) expect(await revs(text)).toEqual({ same: true, letters: true })
+  const marked = await revs("\uFEFFmarked")
+  expect(marked.same).toBe(marked.letters)
+  expect((await revs(new Uint8Array([0xb3, 0xc7, 0x0a]))).same).toBe(false)
+  expect((await revs(`${"a".repeat(9000)}\0tail`)).same).toBe(false)
 })
 
 test("a diff follows the file, also when as many lines changed as before", async () => {

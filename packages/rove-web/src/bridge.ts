@@ -1,6 +1,7 @@
 import { t } from "./i18n/index.ts"
 import { type Asks, CutShort, asksFor } from "./lib/cut-short.ts"
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
+import { type InPieces, Pieces } from "./lib/pieces.ts"
 import { machineErrorText } from "./machines/machine-error.ts"
 import { forgetToken } from "./relay/auth.ts"
 import { openBridgeSocket, relayed } from "./relay/relay-transport.ts"
@@ -17,6 +18,7 @@ export interface Hello {
   readonly name?: string
   readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
   readonly localProxy?: boolean
+  readonly acks?: boolean
   readonly relay?: string
   readonly guest?: { readonly taskId: string; readonly title: string; readonly expiresAt: string }
 }
@@ -44,7 +46,7 @@ const ANSWER_TEXT: Readonly<Record<string, string>> = {
   ANSWER_WAITS: "connect.answerWaits",
 }
 
-interface Pending {
+interface Pending extends InPieces {
   readonly op: string
   readonly asks: Asks
   readonly startedAt: number
@@ -52,9 +54,6 @@ interface Pending {
   readonly reject: (err: Error) => void
   readonly progress?: (line: string) => void
   readonly bytes: number
-  readonly pieces: string[]
-  arrived: number
-  big: boolean
   readonly again?: () => void
 }
 
@@ -84,8 +83,6 @@ const SEND_ON_RECONNECT = new Set([
   "attachment.part",
 ])
 const SLOW_UPLINK_BYTES_PER_MS = 32
-const PIECE = /^~(\d+) (\d+) (\d+) /
-const BIG_ANSWER_CHARS = 1024 * 1024
 const COALESCED_OPS = new Set([
   "pendingStart.list",
   "theme.packages",
@@ -106,6 +103,7 @@ export class BridgeClient {
   readonly replaced: Store<boolean> = createStore(false)
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
   private ws: WebSocket | null = null
+  private pieces: Pieces | null = null
   private nextId = 1
   private firstOpenMarked = false
   private readonly pending = new Map<number, Pending>()
@@ -366,10 +364,11 @@ export class BridgeClient {
     this.retryTimer = null
     const ws = openBridgeSocket(this.url, this.token ? ["rove.v1", `rove.bearer.${this.token}`] : ["rove.v1"])
     this.ws = ws
+    this.pieces = new Pieces((arrived) => this.conn.get().hello?.acks && ws.send(arrived))
     this.armDeadline(ws, CONNECT_DEADLINE_MS)
     ws.onmessage = (ev) => this.receive(String(ev.data))
     ws.onopen = () => {
-      this.request<Hello>("hello", { userAgent: navigator.userAgent, spaces: true, pieces: true }).then(
+      this.request<Hello>("hello", { userAgent: navigator.userAgent, spaces: true, pieces: true, acks: true }).then(
         (hello) => {
           this.clearDeadline()
           this.replaced.set(false)
@@ -433,17 +432,9 @@ export class BridgeClient {
   }
 
   private takePiece(raw: string): void {
-    const [head = "", id, at, total] = PIECE.exec(raw) ?? []
-    const waits = this.pending.get(Number(id))
-    if (!waits) return
-    if (Number(at) !== waits.arrived) {
-      if (this.ws) this.lost(this.ws)
-      return
-    }
-    waits.big = Number(total) >= BIG_ANSWER_CHARS
-    waits.pieces.push(raw.slice(head.length))
-    waits.arrived += raw.length - head.length
-    if (waits.arrived === Number(total)) this.take(waits.pieces.join(""))
+    const whole = this.pieces?.take(raw, this.pending)
+    if (whole === "broken" && this.ws) this.lost(this.ws)
+    else if (whole) this.take(whole)
   }
 
   private take(raw: string): void {

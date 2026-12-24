@@ -2,14 +2,18 @@ import { expect, test } from "bun:test"
 import type { DiskText } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../src/bridge.ts"
 import { TEXT_PART_CHARS, fileSource } from "../src/files/file-source.ts"
+import { lastReply, requestRemembered } from "../src/lib/remembered.ts"
 import type { AppModel } from "../src/model.ts"
+import { createStore } from "../src/store.ts"
+
+const ROWS = { tasks: createStore(null), remote: createStore([]) }
 
 type Args = Record<string, unknown>
 
 function open(answer: (op: string, args: Args, nth: number) => unknown, path = "a.txt") {
   const asked: Args[] = []
   const request = async (op: string, args: Args) => answer(op, args, asked.push({ op, ...args }))
-  return { asked, source: fileSource({ client: { request } } as unknown as AppModel, "T1", path) }
+  return { asked, source: fileSource({ client: { request }, ...ROWS } as unknown as AppModel, "T1", path) }
 }
 
 const cut = (text: string, rev: string, args: Args, size: number) => {
@@ -30,6 +34,39 @@ test("a long file is put together from its parts, and read again when it changes
     [4, "2"],
     [8, "2"],
   ])
+})
+
+test("Edit takes the text the view already has, or waits for it, and fetches only what the view did not have", async () => {
+  const model = (disk: { text: string; rev: string }, view: Promise<unknown>) => {
+    const asked: string[] = []
+    const request = async (op: string, args: Args) => {
+      asked.push(op)
+      if (op === "diff.file") return view
+      return { path: "/w/a.txt", file: args.known === disk.rev ? "unchanged" : disk }
+    }
+    return { asked, model: { client: { request }, ...ROWS } as unknown as AppModel }
+  }
+  const params = { taskId: "T1", path: "a.txt", scope: "working", content: true }
+  const seen = { kind: "code", text: "seen", rev: "1" }
+  for (const [disk, wanted] of [
+    [{ text: "never sent", rev: "1" }, "seen"],
+    [{ text: "newer", rev: "2" }, "newer"],
+  ] as const) {
+    const view = Promise.withResolvers<unknown>()
+    const { model: m, asked } = model(disk, view.promise)
+    const shown = requestRemembered(m, "diff.file", params)
+    const read = fileSource(m, "T1", "a.txt").read()
+    await Bun.sleep(1)
+    expect(asked).toEqual(["diff.file"])
+    view.resolve(seen)
+    await shown
+    expect(await read).toEqual({ text: wanted, rev: disk.rev })
+    expect(await fileSource(m, "T1", "a.txt").read()).toEqual({ text: wanted, rev: disk.rev })
+    expect(asked).toEqual(["diff.file", "files.text", "files.text"])
+  }
+  const lost = model({ text: "asked for", rev: "1" }, Promise.reject(new Error("lost")))
+  requestRemembered(lost.model, "diff.file", params).catch(() => {})
+  expect(await fileSource(lost.model, "T1", "a.txt").read()).toEqual({ text: "asked for", rev: "1" })
 })
 
 test("a long text is sent in parts and the last one saves it", async () => {
@@ -115,4 +152,17 @@ test("an older Rove is never sent a text of another encoding as UTF-8", async ()
   await expect(source.write("城".repeat(TEXT_PART_CHARS + 1), "1")).rejects.toThrow("older Rove")
   await expect(source.write("城", "1")).rejects.toThrow("older Rove")
   expect(asked.filter(({ op, encoding }) => op === "files.save" && !encoding)).toEqual([])
+})
+
+test("a reload asked for while an older request is on its way sends its own, and that answer is kept", async () => {
+  const answers: ((value: string) => void)[] = []
+  const client = { request: () => new Promise<string>((done) => answers.push(done)) } as unknown as AppModel["client"]
+  const older = requestRemembered<string>(client, "diff.file", { path: "a" })
+  const reload = requestRemembered<string>(client, "diff.file", { path: "a" }, { again: true })
+  const joined = requestRemembered<string>(client, "diff.file", { path: "a" })
+  expect(answers.length).toBe(2)
+  answers[0]?.("old")
+  answers[1]?.("new")
+  expect(await Promise.all([older, reload, joined])).toEqual(["old", "new", "new"])
+  expect(lastReply<string>(client, "diff.file", { path: "a" })).toBe("new")
 })

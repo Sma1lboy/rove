@@ -122,6 +122,10 @@ export function lastReply<T>(source: Source, op: string, params?: Record<string,
   return recall<T>(source, op, params).value
 }
 
+export function replyOnItsWay<T>(source: Source, op: string, params?: Record<string, unknown>): Promise<T> | undefined {
+  return inflight.get(clientOf(source))?.get(keyOf(op, params)) as Promise<T> | undefined
+}
+
 export function remember<T>(source: Source, op: string, params: Record<string, unknown> | undefined, value: T): T {
   const client = clientOf(source)
   const byKey = replies.get(client) ?? new Map<string, unknown>()
@@ -161,11 +165,19 @@ function fetchRemembered<T>(
   source: Source,
   op: string,
   params: Record<string, unknown> | undefined,
-  opts: { readonly freshMs?: number; readonly older?: Older<T> } | undefined,
+  opts:
+    | {
+        readonly freshMs?: number
+        readonly older?: Older<T>
+        readonly as?: Record<string, unknown>
+        readonly again?: boolean
+      }
+    | undefined,
   trackPerf: boolean,
 ): Promise<T> {
   const client = clientOf(source)
-  const key = keyOf(op, params)
+  const as = opts?.as ?? params
+  const key = keyOf(op, as)
   if (opts?.freshMs && opts.freshMs > 0) {
     const byKey = replies.get(client)
     const at = fetchedAt.get(client)?.get(key)
@@ -189,7 +201,7 @@ function fetchRemembered<T>(
     }
   }
   let byKey = inflight.get(client)
-  const pending = byKey?.get(key)
+  const pending = opts?.again ? undefined : byKey?.get(key)
   if (pending) {
     if (endOpen) {
       const done = endOpen
@@ -204,7 +216,7 @@ function fetchRemembered<T>(
     byKey = new Map()
     inflight.set(client, byKey)
   }
-  const had = recall<T>(source, op, params).value
+  const had = recall<T>(source, op, as).value
   const known = (had as { replyKey?: unknown } | undefined)?.replyKey
   const req = client
     .request<T | { readonly unchanged: true }>(op, typeof known === "string" ? { ...params, known } : params)
@@ -215,7 +227,7 @@ function fetchRemembered<T>(
     .then((reply) => {
       endOpen?.()
       const same = typeof known === "string" && (reply as { unchanged?: unknown } | undefined)?.unchanged === true
-      return remember(source, op, params, (same ? had : reply) as T)
+      return remember(source, op, as, (same ? had : reply) as T)
     })
     .finally(() => {
       if (byKey.get(key) === req) byKey.delete(key)
@@ -228,7 +240,7 @@ export function requestRemembered<T>(
   source: Source,
   op: string,
   params?: Record<string, unknown>,
-  opts?: { readonly freshMs?: number },
+  opts?: { readonly freshMs?: number; readonly as?: Record<string, unknown>; readonly again?: boolean },
 ): Promise<T> {
   return fetchRemembered<T>(source, op, params, opts, true)
 }

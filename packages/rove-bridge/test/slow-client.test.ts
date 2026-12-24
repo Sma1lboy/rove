@@ -18,6 +18,12 @@ const areaOps: OpTable = {
     wraps: "a text of the asked size",
     run: async ({ mb }) => ({ text: "a".repeat(Number(mb) * MB) }),
   },
+  "files.text": {
+    kind: "read",
+    destructive: false,
+    wraps: "a file of the asked size",
+    run: async ({ mb, path }) => ({ path, text: "b".repeat(Number(mb) * MB) }),
+  },
   "test.signs": {
     kind: "read",
     destructive: false,
@@ -103,7 +109,11 @@ async function stalled(url: string, path = "/") {
     sock.write(Buffer.concat([Buffer.from([0x81, 0x80 | body.length, 0, 0, 0, 0]), body]))
     return next
   }
-  return { ask, got, pieces, read: () => sock.resume(), closed: () => closed, drop: () => sock.destroy() }
+  const arrived = (chars: number) => {
+    const body = Buffer.from(`~${chars}`)
+    sock.write(Buffer.concat([Buffer.from([0x81, 0x80 | body.length, 0, 0, 0, 0]), body]))
+  }
+  return { ask, arrived, got, pieces, read: () => sock.resume(), closed: () => closed, drop: () => sock.destroy() }
 }
 
 test("short messages behind big ones all arrive, in the order they were sent", async () => {
@@ -208,11 +218,117 @@ test("a piece that is dropped ends the connection at once, one that only waits d
   const line = (answers: number[]) => {
     const seen = { sent: 0, ended: 0 }
     const send = () => answers[seen.sent++] ?? 1
-    sendAnswer({ send, terminate: () => seen.ended++, getBufferedAmount: () => 0 }, 1, "a".repeat(2 * MB), true)
+    sendAnswer({ send, terminate: () => seen.ended++, getBufferedAmount: () => 0 }, 1, "a".repeat(2 * MB), {
+      pieces: true,
+    })
     return seen
   }
   expect(line([1, -1, -1]).ended).toBe(0)
   expect(line([1, 1, 0])).toEqual({ sent: 3, ended: 1 })
+})
+
+const head = (piece: string) => (/^~(\d+) (\d+) (\d+) /.exec(piece) ?? []).slice(1).map(Number)
+const chars = (pieces: readonly string[]) =>
+  pieces.reduce(
+    (all, piece) => all + piece.length - piece.indexOf(" ", piece.indexOf(" ", piece.indexOf(" ") + 1) + 1) - 1,
+    0,
+  )
+
+test("a short answer and news go ahead of what is left of a large file, and the file still arrives whole", async () => {
+  const sockets = new CredentialSockets()
+  const c = await stalled(start({ areaOps, sockets }).url)
+  c.ask("hello", { pieces: true })
+  const file = c.ask("files.text", { mb: 50 })
+  await Bun.sleep(300)
+  const short = c.ask("test.short")
+  await Bun.sleep(50)
+  sockets.broadcast(pushEvent("news", "x"))
+  c.read()
+  await until(() => c.got.length === 3)
+  expect(c.got.map(({ id }) => id)).toEqual([1, short, undefined])
+  const [, , total = 0] = head(c.pieces[0] ?? "")
+  expect(chars(c.pieces)).toBeLessThan(total / 2)
+  await until(() => chars(c.pieces) === total)
+  let at = 0
+  for (const piece of c.pieces) {
+    expect(head(piece)).toEqual([file, at, total])
+    at += chars([piece])
+  }
+  c.drop()
+})
+
+test("an answer that is not a file keeps its place: nothing goes ahead of it", async () => {
+  const c = await stalled(start({ areaOps }).url)
+  c.ask("hello", { pieces: true })
+  c.ask("test.text", { mb: 50 })
+  c.ask("test.short")
+  c.read()
+  await until(() => c.got.length === 2)
+  const [, , total = 0] = head(c.pieces[0] ?? "")
+  expect(chars(c.pieces)).toBe(total)
+  c.drop()
+})
+
+test("a page that says what arrived is sent no more than a little ahead of it, though everything is read at once", async () => {
+  const c = await stalled(start({ areaOps }).url)
+  c.read()
+  c.ask("hello", { pieces: true, acks: true })
+  c.ask("files.text", { mb: 20 })
+  await until(() => c.pieces.length > 0)
+  await Bun.sleep(200)
+  expect(chars(c.pieces)).toBeLessThanOrEqual(MB)
+  const before = chars(c.pieces)
+  c.arrived(before * 100)
+  c.arrived(Number.NaN)
+  await Bun.sleep(100)
+  expect(chars(c.pieces)).toBe(before)
+  const [, , total = 0] = head(c.pieces[0] ?? "")
+  await until(() => {
+    c.arrived(chars(c.pieces))
+    return chars(c.pieces) === total
+  })
+  c.drop()
+})
+
+test("two files share the line, so a small one does not wait for a large one", async () => {
+  const c = await stalled(start({ areaOps }).url)
+  c.ask("hello", { pieces: true })
+  const large = c.ask("files.text", { mb: 50 })
+  await Bun.sleep(300)
+  const small = c.ask("files.text", { mb: 1 })
+  await Bun.sleep(100)
+  c.read()
+  const of = (id: number) => c.pieces.filter((piece) => head(piece)[0] === id)
+  const total = (id: number) => head(of(id)[0] ?? "")[2]
+  await until(() => of(small).length > 0 && chars(of(small)) === total(small))
+  expect(chars(of(large))).toBeLessThan((total(large) ?? 0) / 2)
+  await until(() => chars(of(large)) === total(large))
+  c.drop()
+})
+
+test("what still waits for a client counts against the limits, and is let go with its connection", async () => {
+  const h = start({ areaOps })
+  for (let round = 0; round < 4; round++) {
+    const c = await stalled(h.url)
+    c.ask("hello", { pieces: true, acks: true })
+    for (let i = 0; i < 3; i++) c.ask("files.text", { mb: 40 })
+    c.read()
+    await until(() => c.got.length === 2)
+    expect(c.got[1]?.code).toBe("ANSWER_WAITS")
+    expect(c.closed()).toBe(false)
+    c.drop()
+    await Bun.sleep(50)
+  }
+})
+
+test("many files that are not large count against the limits too", async () => {
+  const c = await stalled(start({ areaOps }).url)
+  c.ask("hello", { pieces: true, acks: true })
+  for (let i = 0; i < 130; i++) c.ask("files.text", { mb: 0.9 })
+  c.read()
+  await until(() => c.got.some(({ code }) => code === "ANSWER_WAITS"))
+  expect(c.closed()).toBe(false)
+  c.drop()
 })
 
 test("a page of another port that does not read is cut off, and an empty message is not a lost one", async () => {
