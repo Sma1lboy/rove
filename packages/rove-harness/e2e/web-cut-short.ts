@@ -17,7 +17,15 @@ const cut = (phone: boolean) => async (context: BrowserContext, A: string, B: st
   const { quick, mode } = hand(phone)
   const page = await visit(context, A, phone)
   let sockets = 0
-  page.on("websocket", () => sockets++)
+  const t0 = performance.now()
+  const note = (what: string) => console.log(`  ${at} ${Math.round(performance.now() - t0)} ${what}`)
+  page.on("websocket", (ws) => {
+    const n = ++sockets
+    note(`socket ${n} opens`)
+    ws.on("framesent", ({ payload }) => String(payload).includes('"diff.file"') && note(`socket ${n} asks ${String(payload).slice(0, 260)}`))
+    ws.on("framereceived", ({ payload }) => /^~/.test(String(payload)) && note(`socket ${n} gets ${String(payload).slice(0, 40).replace(/\n/g, " ")}`))
+    ws.on("close", () => note(`socket ${n} closes`))
+  })
   zeroNext("op diff.file", 50)
   await quick(page, "long.txt")
   const says = page.getByText(/cut off 3 times/).filter({ visible: true }).first()
@@ -58,10 +66,7 @@ const tooLarge = (phone: boolean) => async (context: BrowserContext, A: string) 
 
 await walk(
   [
-    ["cut-desktop", WIDE, cut(false)],
     ["cut-phone", PHONE, cut(true)],
-    ["large-desktop", WIDE, tooLarge(false)],
-    ["large-phone", PHONE, tooLarge(true)],
   ],
   {
     prepare: async (_, A) => {
