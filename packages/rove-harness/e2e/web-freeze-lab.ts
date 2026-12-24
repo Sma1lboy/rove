@@ -9,7 +9,7 @@ import { ENGINE, conflict, hand, has, long, panel } from "./cross/page.ts"
 import { PHONE, check, home, until, visit, walk } from "./docs/stand.ts"
 import { api, worktree } from "./tour/seed.ts"
 
-const CASES = ["base", "nogl", "noedit", "noconflict", "silent", "nopictures", "straight", "trace"] as const
+const CASES = ["base", "xterm", "noedit", "noconflict", "silent", "nopictures", "straight"] as const
 const CASE = (process.env.LAB_CASE ?? "base") as (typeof CASES)[number]
 if (!CASES.includes(CASE)) throw new Error(`LAB_CASE is one of ${CASES.join(", ")}`)
 const ROUNDS = Number(process.env.LAB_ROUNDS ?? 3)
@@ -49,6 +49,20 @@ const threads = (pid: string) =>
     const at = stat.slice(stat.lastIndexOf(")") + 2).split(" ")
     return { tid, name: read(`/proc/${pid}/task/${tid}/comm`), state: at[0], ticks: Number(at[11]) + Number(at[12]) }
   })
+const dumping = () => readdirSync("/proc").some((pid) => /^\d+$/.test(pid) && read(`/proc/${pid}/comm`).startsWith("systemd-coredum"))
+const cores = () => {
+  const text = run("sudo", ["-n", "coredumpctl", "list", "--no-pager", "--no-legend"], 20_000)
+  return text.split("\n").filter((row) => /SIG/.test(row))
+}
+const coreStack = (tag: string, row: string) => {
+  const pid = /\s(\d+)\s+\d+\s+\d+\s+SIG/.exec(row)?.[1]
+  if (!pid) return line("core", { tag, row, pid: "not read" })
+  const info = run("sudo", ["-n", "coredumpctl", "info", pid, "--no-pager"], 60_000)
+  const bt = run("sudo", ["-n", "coredumpctl", "debug", pid, "--debugger=gdb", "-A", "-batch -nx -ex 'set pagination off' -ex bt -ex 'info registers' -ex 'x/6i $pc' -ex 'info sharedlibrary' -ex 'thread apply all bt 40'"], 180_000)
+  const file = `core-${tag}-${pid}.txt`
+  writeFileSync(join(OUT, file), `${row}\n\n${info}\n\n==== gdb\n${bt}`)
+  line("core", { tag, row, file, top: info.split("\n").filter((l) => /^\s+(#\d+|Stack trace)/.test(l)).slice(0, 14) })
+}
 const stacks = async (tag: string) => {
   for (let shot = 1; shot <= 3; shot++) {
     for (const pid of browserPids()) {
@@ -71,9 +85,7 @@ const stacks = async (tag: string) => {
 
 const inPage = (which: string) => {
   if (window !== window.top) return
-  const w = window as unknown as Record<string, unknown>
   let frames = 0
-  let last = "start"
   const raf = window.requestAnimationFrame.bind(window)
   const tick = () => {
     frames++
@@ -84,48 +96,27 @@ const inPage = (which: string) => {
   setInterval(() => {
     n++
     const canvases = [...document.querySelectorAll("canvas")].map((c) => `${c.className || "gl"} ${c.width}x${c.height}`)
-    console.log(`BEAT ${n} frames=${frames} last=${last} seen=${document.visibilityState} canvases=${canvases.join(",")}`)
+    console.log(`BEAT ${n} frames=${frames} seen=${document.visibilityState} canvases=${canvases.join(",")}`)
     frames = 0
   }, 1000)
-  const real = HTMLCanvasElement.prototype.getContext as (...a: unknown[]) => unknown
-  if (which === "nogl")
-    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...more: unknown[]) {
-      return /webgl/.test(kind) ? null : real.call(this, kind, ...more)
-    } as never
-  if (which !== "trace") return
-  const wrap = (proto: object, owner: string, names: string[]) => {
-    for (const name of names) {
-      const old = (proto as Record<string, unknown>)[name]
-      if (typeof old !== "function") continue
-      ;(proto as Record<string, unknown>)[name] = function (this: unknown, ...args: unknown[]) {
-        last = `${owner}.${name}`
-        console.log(`IN ${last}`)
-        const got = (old as (...a: unknown[]) => unknown).apply(this, args)
-        console.log(`OUT ${last}`)
-        return got
-      }
+  const Real = window.Worker
+  let made = 0
+  window.Worker = class extends Real {
+    readonly n = ++made
+    constructor(url: string | URL, options?: WorkerOptions) {
+      super(url, options)
+      console.log(`WORKER ${this.n} made ${String(url).split("/").pop()}`)
+    }
+    terminate() {
+      console.log(`WORKER ${this.n} ended`)
+      super.terminate()
     }
   }
-  wrap(WebGL2RenderingContext.prototype, "gl", ["texImage2D", "texSubImage2D", "readPixels", "getError", "finish", "flush", "drawElementsInstanced", "drawElements", "bufferData", "clear", "getParameter", "linkProgram", "getProgramParameter", "getExtension"])
-  wrap(CanvasRenderingContext2D.prototype, "2d", ["getImageData", "putImageData", "drawImage", "measureText"])
-  wrap(HTMLCanvasElement.prototype, "canvas", ["getContext", "toDataURL", "toBlob"])
-  w.requestAnimationFrame = (act: FrameRequestCallback) =>
-    raf((at) => {
-      console.log("IN raf")
-      act(at)
-      console.log("OUT raf")
-    })
+  if (which === "xterm") history.replaceState(null, "", `${location.pathname}?term=xterm${location.hash}`)
 }
 
-const renderer = (page: Page) =>
-  page.evaluate(() => {
-    const gl = document.createElement("canvas").getContext("webgl2")
-    if (!gl) return "no webgl2"
-    const info = gl.getExtension("WEBGL_debug_renderer_info")
-    const said = `${gl.getParameter(gl.RENDERER)} | ${info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : "no info"}`
-    gl.getExtension("WEBGL_lose_context")?.loseContext()
-    return said
-  })
+const drawnBy = (page: Page) =>
+  page.evaluate(() => ({ url: location.search, xterm: document.querySelectorAll(".xterm").length, ghostty: document.querySelectorAll(".gespenst").length, agent: navigator.userAgent }))
 
 const go = (n: number) => async (context: BrowserContext) => {
   const tag = `${CASE}-${n}`
@@ -134,16 +125,19 @@ const go = (n: number) => async (context: BrowserContext) => {
   const kept: string[] = []
   let beat = Date.now()
   let out = 0
+  let crashed = 0
+  const had = new Set(cores())
   await context.addInitScript(inPage, CASE)
   context.on("page", (page) => {
     page.on("console", (msg) => {
       const text = msg.text()
       if (text.startsWith("BEAT")) beat = Date.now()
-      if (!/^(BEAT|IN|OUT) /.test(text) && msg.type() !== "error") return
+      if (text.startsWith("WORKER")) line("worker", { tag, text })
+      if (!/^(BEAT|WORKER) /.test(text) && msg.type() !== "error") return
       kept.push(`${new Date().toISOString().slice(11, 23)} ${text}`)
       if (kept.length > 4000) kept.splice(0, 2000)
     })
-    page.on("crash", () => line("CRASH", { tag }))
+    page.on("crash", () => { crashed = Date.now(); line("CRASH", { tag, beatAgo: crashed - beat }) })
     page.on("websocket", (socket) => socket.on("framereceived", ({ payload }) => { out += payload.length }))
   })
   await writeFile(join(chat.dir, name), long("alpha"))
@@ -169,28 +163,30 @@ const go = (n: number) => async (context: BrowserContext) => {
     await page.locator("dialog[open]").getByText("Terminal", { exact: true }).filter({ visible: true }).click()
   }
   await view.first().waitFor()
-  await page.locator(".xterm").filter({ visible: true }).first().waitFor()
-  if (CASE !== "nogl") line("draws with", { tag, by: await renderer(page).catch((e) => String(e)) })
+  await page.locator(".term-host canvas").filter({ visible: true }).first().waitFor()
+  line("draws with", { tag, by: await drawnBy(page).catch((e) => String(e)) })
   const from = Date.now()
   out = 0
   let frozen = 0
   while (Date.now() - from < SECONDS * 1000 && !frozen) {
     const picture = CASE === "nopictures" ? null : await race(6000, () => page.screenshot({ timeout: 200_000 }))
-    if (Date.now() - beat > 6000) frozen = Date.now()
+    if (crashed || Date.now() - beat > 6000) frozen = Date.now()
     else if (picture && picture.got !== "ok") line("slow picture", { tag, picture, beatAgo: Date.now() - beat })
     await Bun.sleep(1500)
   }
-  line("watched", { tag, seconds: Math.round((Date.now() - from) / 1000), frozen: frozen > 0, beatAgo: Date.now() - beat, terminalBytes: out, load: loadavg()[0]?.toFixed(1) })
+  line("watched", { tag, seconds: Math.round((Date.now() - from) / 1000), frozen: frozen > 0, crashed: crashed > 0, dumping: dumping(), beatAgo: Date.now() - beat, terminalBytes: out, load: loadavg()[0]?.toFixed(1) })
   if (frozen) {
     line("last words", { tag, said: kept.slice(-12) })
-    await stacks(tag)
-    while (Date.now() - beat > 3000 && Date.now() - frozen < 180_000) await Bun.sleep(1000)
-    line("after waiting", { tag, back: Date.now() - beat <= 3000, waited: Date.now() - frozen })
+    if (!crashed && !dumping()) await stacks(tag)
+    while (!crashed && Date.now() - beat > 3000 && Date.now() - frozen < 180_000) await Bun.sleep(1000)
+    line("after waiting", { tag, back: !crashed && Date.now() - beat <= 3000, crashed: crashed > 0, dumping: dumping(), waited: Date.now() - frozen })
   }
+  await until(async () => !dumping(), 120_000)
+  for (const row of cores().filter((one) => !had.has(one))) coreStack(tag, row)
   writeFileSync(join(OUT, `beats-${tag}.txt`), kept.join("\n"))
   say("the page keeps running", !frozen)
   if (!typed || CASE === "noconflict") return
-  if (frozen) await race(10_000, () => page.close())
+  if (frozen) await race(10_000, () => page.close({ runBeforeUnload: false }))
   const again = await context.newPage()
   again.setDefaultTimeout(15_000)
   const opened = await race(60_000, async () => {

@@ -180,3 +180,17 @@ fixed-unloaded-5	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-comb
 fixed-quote-new	webkit	site webkit	1400	ROVE_WALK_BROWSER=webkit bun e2e/web-quote-lab.ts new
 fixed-quote-old	webkit	site webkit	1400	ROVE_WALK_BROWSER=webkit bun e2e/web-quote-lab.ts old
 crash-unloaded	webkit	web webkit	400	bun e2e/web-stall-lab.ts unloaded
+again-base-1	webkit	web webkit	900	LAB_CASE=base ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-base-2	webkit	web webkit	900	LAB_CASE=base ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-xterm-1	webkit	web webkit	900	LAB_CASE=xterm ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-xterm-2	webkit	web webkit	900	LAB_CASE=xterm ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-noedit-1	webkit	web webkit	900	LAB_CASE=noedit ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-noedit-2	webkit	web webkit	900	LAB_CASE=noedit ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-noconflict-1	webkit	web webkit	900	LAB_CASE=noconflict ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-noconflict-2	webkit	web webkit	900	LAB_CASE=noconflict ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-silent-1	webkit	web webkit	900	LAB_CASE=silent ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-silent-2	webkit	web webkit	900	LAB_CASE=silent ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-nopictures-1	webkit	web webkit	900	LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-nopictures-2	webkit	web webkit	900	LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-straight-1	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-straight-2	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
