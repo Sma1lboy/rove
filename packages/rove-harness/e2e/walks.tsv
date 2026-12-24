@@ -58,8 +58,10 @@ rich-editor.chromium	chromium	site	87	bun e2e/web-rich-editor.ts
 rich-editor.webkit	webkit	site webkit	106	bun e2e/web-rich-editor.ts webkit
 rich-long.chromium	chromium	site		bun e2e/web-rich-long.ts
 rich-long.webkit	webkit	site webkit		bun e2e/web-rich-long.ts webkit
-mermaid.both	both	site web webkit		bun e2e/web-mermaid.ts webkit
-media.both	both	site web webkit		bun e2e/web-media.ts webkit
+mermaid.chromium	chromium	site web		bun e2e/web-mermaid.ts
+mermaid.webkit	webkit	site web webkit		bun e2e/web-mermaid.ts webkit
+media.chromium	chromium	site web		bun e2e/web-media.ts
+media.webkit	webkit	site web webkit		bun e2e/web-media.ts webkit
 artifact-sandbox.chromium	chromium	web		bun e2e/artifact-sandbox.ts
 artifact-sandbox.webkit	webkit	web webkit		bun e2e/artifact-sandbox.ts webkit
 widget-sandbox.chromium	chromium	web		bun e2e/widget-sandbox.ts
@@ -68,7 +70,8 @@ data-files.chromium	chromium	web		bun e2e/web-data-files.ts --engine chromium --
 previews.chromium	chromium	web	175	bun e2e/web-previews.ts --engine chromium --out /tmp/shots/previews
 data-files.webkit	webkit	web webkit		bun e2e/web-data-files.ts --engine webkit --out /tmp/shots/data-files
 previews.webkit	webkit	web webkit	209	bun e2e/web-previews.ts --engine webkit --out /tmp/shots/previews
-relay-ports.both	both	web webkit		bun e2e/web-relay-ports.ts --out /tmp/shots/relay-ports
+relay-ports.chromium	chromium	web		bun e2e/web-relay-ports.ts --engine chromium --out /tmp/shots/relay-ports
+relay-ports.webkit	webkit	web webkit		bun e2e/web-relay-ports.ts --engine webkit --out /tmp/shots/relay-ports
 browser-place.chromium	chromium	web	167	bun e2e/web-browser-place.ts
 away-desktop-baseline.both	both	web webkit	22	bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
 away-desktop-bot-asleep.both	both	web webkit	32	bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep
@@ -130,3 +133,4 @@ swipe-breaks.chromium	chromium	site		bun e2e/web-swipe-breaks.ts
 swipe-breaks.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-swipe-breaks.ts
 source-view.chromium	chromium	site		bun e2e/web-source-view.ts
 group-plays.webkit	webkit	web webkit	60	bun e2e/web-previews.ts --engine webkit --only group --out /tmp/shots/previews
+chat-quote.chromium	chromium	web		bun e2e/web-chat-quote.ts

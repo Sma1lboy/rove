@@ -23,6 +23,10 @@ on:
       repeat:
         description: Times each (1-10)
         default: "1"
+      overlay:
+        description: Lay the temporary walks over the commit
+        type: boolean
+        default: true
   push:
     branches: [ci/batch-walks-none]
   pull_request:
@@ -69,7 +73,7 @@ jobs:
     strategy:
       fail-fast: false
       # The account runs 20 jobs at once; the rest stay free for CI and releases.
-      max-parallel: 8
+      max-parallel: 4
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
@@ -90,6 +94,7 @@ jobs:
         run: git submodule update --init --depth 1 vendor/opentui
 
       - name: Walks that follow Back, and say more when they fail
+        if: inputs.overlay
         run: cp -rv .walk-tools/scripts/overlay/. packages/rove-harness/e2e/
 
       - name: Setup Bun
