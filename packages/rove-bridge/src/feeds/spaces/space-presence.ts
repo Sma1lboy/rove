@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
-import { type SpaceChannels, spaceErrorOf } from "@sma1lboy/rove-mod-sdk/contract"
+import { type SpaceChannels, type SpaceRelay, spaceErrorOf } from "@sma1lboy/rove-mod-sdk/contract"
 import type { GuestNews } from "../../auth/spaces/guest-view.ts"
 import type { SpaceLinks } from "../../auth/spaces/space-links.ts"
 import type { BridgeArgs } from "../../cli-args.ts"
@@ -19,7 +19,7 @@ export function webAddress(args: Pick<BridgeArgs, "hosts" | "publicHost" | "clou
 export class SpacePresence {
   private readonly bridge = randomUUID()
   private web: string | null = null
-  private relay: () => string | undefined = () => undefined
+  private relay: () => SpaceRelay | undefined = () => undefined
   private links: SpaceLinks | undefined
   private telling: Promise<void> = Promise.resolve()
 

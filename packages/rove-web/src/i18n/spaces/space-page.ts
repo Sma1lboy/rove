@@ -2,6 +2,7 @@ export const en = {
   spaces: {
     name: "Space",
     gone: "This space is no longer installed.",
+    elsewhere: "This space is on another computer, and this device is not paired with it.",
     empty: "This space has no page yet.",
     tooOld: "This browser cannot open a space safely. It needs iOS 26 or Safari 26, or newer.",
     cut: "The space could not be loaded over this connection.",
@@ -81,6 +82,7 @@ export const zh: typeof en = {
   spaces: {
     name: "空间",
     gone: "这个空间已经不在了。",
+    elsewhere: "这个空间在另一台电脑上，这台设备还没和它配对。",
     empty: "这个空间还没有页面。",
     tooOld: "这个浏览器不能安全地打开空间，需要 iOS 26 / Safari 26 或更新的版本。",
     cut: "这条连接没能把空间加载出来。",

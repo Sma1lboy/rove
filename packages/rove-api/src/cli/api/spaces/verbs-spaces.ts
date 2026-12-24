@@ -105,7 +105,7 @@ async function spaceList(ctx: VerbContext): Promise<unknown> {
       ...info,
       ...filesOf(info.space),
       ...(web ? { url: spaceUrl(web, info.space) } : {}),
-      ...(relay ? { relayUrl: spaceUrl(relay, info.space) } : {}),
+      ...(relay ? { relayUrl: spaceUrl(relay.origin, info.space, relay.id) } : {}),
     })),
     ...(web ? { web } : {}),
   }

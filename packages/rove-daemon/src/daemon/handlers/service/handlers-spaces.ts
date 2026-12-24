@@ -8,6 +8,7 @@ import {
   type SpaceChannels,
   SpaceError,
   type SpaceLinkRole,
+  type SpaceRelay,
   type SpaceRequestName,
   type SpaceRequests,
   spaceMay,
@@ -60,10 +61,12 @@ function count(payload: Payload, key: string): number {
 export const isConfirmed = (payload: Payload, ctx: Pick<DaemonHandlerContext, "clientId" | "spaces">): boolean =>
   payload.confirmed === true && ctx.spaces?.bridges.isBridge(ctx.clientId) === true
 
-function relayOf(said: unknown): string | undefined {
-  const url = typeof said === "string" && URL.canParse(said) ? new URL(said) : null
+function relayOf(said: unknown): SpaceRelay | undefined {
+  const { origin, id } = (said ?? {}) as Partial<Record<keyof SpaceRelay, unknown>>
+  const url = typeof origin === "string" && URL.canParse(origin) ? new URL(origin) : null
   if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password) return undefined
-  return url.origin
+  if (typeof id !== "string" || !/^[0-9a-f]{12}$/.test(id)) return undefined
+  return { origin: url.origin, id }
 }
 
 function asked<Name extends Exclude<SpaceRequestName, "space.list" | "space.links" | "space.answer">>(

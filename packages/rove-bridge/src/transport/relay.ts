@@ -1,9 +1,11 @@
 import { execFileSync } from "node:child_process"
+import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { dirname, join } from "node:path"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
 import { isProcessAlive as alive } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
+import type { SpaceRelay } from "@sma1lboy/rove-mod-sdk/contract"
 import {
   PAIRED_PREFIX as PHONE_PREFIX,
   listDevices,
@@ -20,6 +22,9 @@ import { type BridgeDeps, startBridgeServer } from "./server.ts"
 export interface RelayRef {
   current: { code: string; server: string } | null
 }
+
+export const relayPlace = (relay: RelayRef["current"]): SpaceRelay | undefined =>
+  relay ? { origin: relay.server, id: createHash("sha256").update(relay.code).digest("hex").slice(0, 12) } : undefined
 
 export function startRelay(
   deps: BridgeDeps,

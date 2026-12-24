@@ -13,7 +13,7 @@ import { webAddress } from "./feeds/spaces/space-presence.ts"
 import { startInboxAgent } from "./inbox-agent.ts"
 import { buildBridgeDeps, connectBridgeRuntime } from "./run-wiring.ts"
 import { printSetup } from "./setup.ts"
-import { type RelayRef, claimRelay, startRelay } from "./transport/relay.ts"
+import { type RelayRef, claimRelay, relayPlace, startRelay } from "./transport/relay.ts"
 import { type BridgeDeps, startBridgeServer } from "./transport/server.ts"
 import { exitWithStdinHolder } from "./transport/stdin-lease.ts"
 import { type WebRoot, prewarmWebFiles } from "./transport/web-static.ts"
@@ -177,7 +177,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   else if (relayServer) relayRef.current = startRelay(deps, relayServer, bridgeDir, args.rotateRelay)
   if (opts.web) {
     const web = webAddress(args, servers[0]?.port ?? args.port)
-    void runtime.spaces.answerAt(web, () => relayRef.current?.server)
+    void runtime.spaces.answerAt(web, () => relayPlace(relayRef.current))
   }
   if (claimRelay(bridgeDir)) startInboxAgent(runtime.api, (line) => console.error(line))
 

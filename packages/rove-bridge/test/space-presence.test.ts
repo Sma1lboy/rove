@@ -2,8 +2,10 @@ import { expect, spyOn, test } from "bun:test"
 import { mkdtempSync, rmSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
+import type { SpaceRelay } from "@sma1lboy/rove-mod-sdk/contract"
 import { SpaceLinks } from "../src/auth/spaces/space-links.ts"
 import { SpacePresence, webAddress } from "../src/feeds/spaces/space-presence.ts"
+import { type RelayRef, relayPlace } from "../src/transport/relay.ts"
 
 test("the address given to the daemon is one a browser on this computer can open", () => {
   const at = (hosts: string[], more = {}) => webAddress({ hosts, publicHost: null, cloudflare: null, ...more }, 7890)
@@ -45,17 +47,23 @@ test("the relay's address goes along once it runs, also when it starts later, an
   const told: unknown[] = []
   const presence = new SpacePresence({
     request: async <T>(_name: string, payload?: unknown) => {
-      told.push((payload as { relay?: string }).relay)
+      told.push((payload as { relay?: SpaceRelay }).relay)
       return {} as T
     },
   })
-  let relay: string | undefined
-  await presence.answerAt("http://127.0.0.1:7890", () => relay)
-  relay = "https://relay.example"
+  const code = "k".repeat(43)
+  let relay: RelayRef["current"] = null
+  await presence.answerAt("http://127.0.0.1:7890", () => relayPlace(relay))
+  relay = { server: "https://relay.example", code }
   await presence.tell()
-  relay = undefined
+  relay = null
   await presence.tell()
-  expect(told).toEqual([undefined, "https://relay.example", undefined])
+  expect(told).toEqual([
+    undefined,
+    { origin: "https://relay.example", id: expect.stringMatching(/^[0-9a-f]{12}$/) },
+    undefined,
+  ])
+  expect(JSON.stringify(told)).not.toContain(code)
 })
 
 test("a link on its way is in whatever the daemon is told meanwhile, and a refused list sends guests back in", async () => {

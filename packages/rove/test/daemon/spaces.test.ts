@@ -198,7 +198,8 @@ describe("a space and the web page", () => {
     const web = "http://127.0.0.1:7979"
     const wrong: SpaceChannels["space.ask"][] = []
     other.onChannel("space.ask", (payload) => wrong.push(payload))
-    await ask("space.links", { bridge: "b0", web, relay: "https://relay.example", sharing: false, links: [] }, other)
+    const relay = { origin: "https://relay.example", id: "0123456789ab" }
+    await ask("space.links", { bridge: "b0", web, relay, sharing: false, links: [] }, other)
     expect((await ask("space.list", {})).web).toBe(web)
     const { client, asks } = await bridge()
     const { spaces: _, ...where } = await ask("space.list", {})
