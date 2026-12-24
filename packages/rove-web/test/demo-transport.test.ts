@@ -21,6 +21,11 @@ describe("the iPhone demo's bridge", () => {
     const hits = answer("sessions.search", { query: "x" }, now) as { matches: { at: string }[] }
     expect(hits.matches[0]?.at).toBe("2026-11-27T11:48:00.000Z")
   })
+  test("a question that was already waiting keeps its time, so asking again does not announce it as new", () => {
+    const at = (now: number) =>
+      (answer("tasks.subscribe", {}, now) as { attention: { at: number }[] }).attention.map((ask) => ask.at)
+    expect(at(Date.now() + 60_000)).toEqual(at(Date.now()))
+  })
   test("a setting reads back changed; an unknown op answers empty", () => {
     answer("prefs.set", { key: "theme", value: "nord" })
     expect((answer("prefs.get") as { prefs: { theme: string } }).prefs.theme).toBe("nord")
