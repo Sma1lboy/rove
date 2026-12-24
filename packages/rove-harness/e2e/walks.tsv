@@ -133,3 +133,11 @@ space-board.chromium	chromium	-	10		bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20		ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40		bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+dropped-answers.chromium	chromium	web	540	20	bun e2e/web-file-edges.ts dropped
+cut-short.chromium	chromium	web	200	4	ROVE_DOCS_SHOTS=/tmp/shots/cut-short bun e2e/web-cut-short.ts
+long-edit.chromium	chromium	web	54	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=chromium bun e2e/web-open-long.ts
+long-view.chromium	chromium	web	54	1	ROVE_WALK_BROWSER=chromium OPEN_HOW=view OPEN_GIVE_UP=60 OPEN_WEB=chromium bun e2e/web-open-any.ts
+long-slow.chromium	chromium	web	240	1	ROVE_WALK_BROWSER=chromium WALK_SLOW=1 OPEN_KBS=1024 OPEN_WEB=chromium bun e2e/web-open-any.ts
+long-edit.webkit	webkit	web webkit	54	1	ROVE_WALK_BROWSER=webkit OPEN_WEB=webkit bun e2e/web-open-long.ts
+long-view.webkit	webkit	web webkit	54	1	ROVE_WALK_BROWSER=webkit OPEN_HOW=view OPEN_GIVE_UP=60 OPEN_WEB=webkit bun e2e/web-open-any.ts
+long-slow.webkit	webkit	web webkit	240	1	ROVE_WALK_BROWSER=webkit WALK_SLOW=1 OPEN_KBS=1024 OPEN_WEB=webkit bun e2e/web-open-any.ts

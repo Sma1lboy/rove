@@ -10,6 +10,7 @@ import { inboxHook } from "./inbox-hook.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { OWNER_WAITING_MAX, sendAnswer } from "./outgoing.ts"
 import { peerOf, sendFrame } from "./peer.ts"
+import { askedFor } from "./probe-zero.ts"
 import {
   BridgeError,
   type Request,
@@ -46,6 +47,7 @@ async function onMessage(
     return
   }
   ws.data.lastOp = req.op
+  askedFor(ws, req)
   try {
     const frame = responseOk(req.id, await handleRequest(deps, localProxy, ws, req))
     sendAnswer(ws, req.id, frame, ws.data.takesPieces, !ws.data.peer.local)
