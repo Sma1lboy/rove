@@ -155,3 +155,6 @@ space-people.chromium	chromium	web	100		ROVE_WALK_BROWSER=chromium bun e2e/web-s
 space-people.webkit	webkit	web webkit	240		ROVE_WALK_BROWSER=webkit bun e2e/web-space-people.ts --out /tmp/shots
 space-jobs.chromium	chromium	web	32		ROVE_WALK_BROWSER=chromium bun e2e/web-space-jobs.ts --out /tmp/shots
 space-jobs.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
+plush-shots.chromium	chromium	site	60		BOT_SHOTS=/tmp/shots bun e2e/bot-shots.ts
+plush-types.chromium	chromium	-	300		cd ../.. && bun run typecheck && bun scripts/pre-pr-typecheck.mjs && echo "walk steps: 1 of 1, 0 skipped"
+plush-avatars.chromium	chromium	-	60		bun e2e/web-bot-avatars.ts && echo "walk steps: 1 of 1, 0 skipped"
