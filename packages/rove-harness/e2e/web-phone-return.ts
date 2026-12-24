@@ -3,6 +3,8 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { ENGINE, hand, panel } from "./cross/page.ts"
 import { PHONE, type Step, address, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
+import { arrivals, unsaved, unsent } from "./phone-return/kept.ts"
+import { previews } from "./phone-return/previews.ts"
 import { api, worktree } from "./tour/seed.ts"
 import { drag, finger } from "./web-swipe-breaks.ts"
 
@@ -217,6 +219,10 @@ const steps: Step[] = [
   ["ways", PHONE, ways],
   ["terminal", PHONE, terminal],
   ["lost", PHONE, lost],
+  ["previews", PHONE, previews],
+  ["unsaved", PHONE, unsaved],
+  ["unsent", PHONE, unsent],
+  ["arrivals", PHONE, arrivals],
   ["links", PHONE, links],
   ["tabs", PHONE, tabs],
   ["crashes", PHONE, crashes],
@@ -227,6 +233,6 @@ const steps: Step[] = [
 await walk(steps, {
   prepare: async (_, A) => {
     work = await worktree(home, A)
-    for (const name of ["a.txt", "b.txt", "gone.txt"]) await writeFile(join(work, name), `words of ${name}\n`)
+    for (const name of ["a.txt", "b.txt", "c.txt", "gone.txt"]) await writeFile(join(work, name), `words of ${name}\n`)
   },
 })
