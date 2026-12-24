@@ -313,7 +313,7 @@ export class AppModel {
     if (this.served) this.acceptTasks(this.served, true)
     try {
       const result = await request()
-      if (this.edits.has(edit)) this.edits.set(edit, true)
+      void Promise.resolve(this.syncing).then(() => this.edits.has(edit) && this.edits.set(edit, true))
       return result
     } catch (err) {
       this.edits.delete(edit)
