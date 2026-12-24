@@ -15,8 +15,10 @@ import { registerDisclaimSearchDir, resolveDisclaimHelper } from "./shell/discla
 import { watchFolders } from "./shell/folders"
 import { openLog, watchMemory, writeLog } from "./shell/memory-log"
 import { type MenuKeys, chordSet, cleanKeys, commandItem, menuTemplate, pageOwns, sameKeys } from "./shell/menu-keys"
+import { reloadAfterCrash } from "./shell/page-crash"
 import { findUpdate } from "./shell/self-update"
 import { type Setup, openSetup } from "./shell/setup"
+import { smokeTest } from "./shell/smoke-test"
 import { watchSnapshots } from "./shell/snapshot"
 import { reportWindowFocus } from "./shell/window-focus"
 
@@ -212,6 +214,7 @@ function createWindow(started: Started): void {
     if (!isMainFrame || code === -3) return
     log(`page failed to load: ${code} ${description}`)
   })
+  reloadAfterCrash(win, { quitting: () => quitting, systemLanguage: () => app.getLocale(), ask: explain, log })
   if (process.platform === "darwin" || process.platform === "win32") {
     const markShell = () => {
       const full = win?.isFullScreen() ?? false
@@ -226,56 +229,13 @@ function createWindow(started: Started): void {
   reportWindowFocus(win)
   if (process.env.ROVE_DESKTOP_DEBUG) win.webContents.on("console-message", (e) => log(`page: ${e.message}`))
   win.on("page-title-updated", (_e, title) => app.setBadgeCount(Number(/^\((\d+)\)/.exec(title)?.[1] ?? 0)))
-  smokeTest(win)
+  smokeTest(win, log)
   win.on("closed", () => {
     browserManager.setWindow(null, bridge?.origin ?? null)
     ghosttyManager.setWindow(null, null)
     win = null
     if (!quitting && process.platform !== "darwin") app.quit()
   })
-
-  function smokeTest(window: BrowserWindow): void {
-    const target = process.env.ROVE_DESKTOP_SMOKE
-    if (!target) return
-    const task = Number(process.env.ROVE_DESKTOP_SMOKE_TASK ?? "")
-    window.webContents.once("did-finish-load", () => {
-      setTimeout(() => {
-        const open = Number.isInteger(task) && task > 0
-        void window.webContents
-          .executeJavaScript(
-            open
-              ? `(() => {
-                  const rows = [...document.querySelectorAll("[data-rail-body] button")];
-                  rows[${task - 1}]?.click();
-                  return "clicked ${task}";
-                })()`
-              : `"no task"`,
-          )
-          .then(() => new Promise((resolve) => setTimeout(resolve, open ? 9_000 : 0)))
-          .then(() =>
-            window.webContents.executeJavaScript(
-              `JSON.stringify({
-            title: document.title,
-            rail: document.querySelectorAll("[data-rail-body] button").length,
-            terminals: document.querySelectorAll(".xterm").length,
-            canvases: document.querySelectorAll(".xterm canvas").length,
-            rows: document.querySelectorAll(".xterm-rows div").length,
-            dpr: window.devicePixelRatio,
-            text: (document.body.innerText || "").slice(0, 160),
-          })`,
-            ),
-          )
-          .then(async (facts: string) => {
-            const image = await window.webContents.capturePage()
-            writeFileSync(target, image.toPNG())
-            log(`smoke: ${facts} badge=${app.getBadgeCount()}`)
-            log(`smoke: wrote ${target}`)
-          })
-          .catch((err: unknown) => log(`smoke failed: ${redact(err instanceof Error ? err.message : String(err))}`))
-          .finally(() => app.quit())
-      }, 6_000)
-    })
-  }
 
   rememberBounds(win)
   void win.loadURL(started.url)
