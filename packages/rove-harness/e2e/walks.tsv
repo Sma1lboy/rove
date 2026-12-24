@@ -89,6 +89,11 @@ previews.webkit	webkit	web webkit	209		bun e2e/web-previews.ts --engine webkit -
 relay-ports.chromium	chromium	web			bun e2e/web-relay-ports.ts --engine chromium --out /tmp/shots/relay-ports
 relay-ports.webkit	webkit	web webkit			bun e2e/web-relay-ports.ts --engine webkit --out /tmp/shots/relay-ports
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
+browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop bun e2e/web-browser-place.ts
+browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts
+browser-place-no-worker.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop-nosw bun e2e/web-browser-place.ts
+preview-links.chromium	chromium	-	60		bun e2e/web-preview-links.ts
+preview-links.webkit	webkit	webkit	60		ROVE_WALK_BROWSER=webkit bun e2e/web-preview-links.ts
 away-desktop-baseline.both	both	web webkit	22		bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
 away-desktop-bot-asleep.both	both	web webkit	32		bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep
 away-desktop-bridge-restart.both	both	web webkit	24		bun e2e/web-away.ts --only '^desktop-bridge-restart$' --out /tmp/shots/away-desktop-bridge-restart
