@@ -30,6 +30,7 @@ const hop = hopFrom(Number(new URL(bridge.url).port))
 const port = await new Promise<number>((done) => hop.listen(0, "127.0.0.1", () => done((hop.address() as { port: number }).port)))
 const address = new URL(bridge.url)
 address.port = String(port)
+address.hash = `token=${(await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()}`
 
 const began = Date.now()
 const device = bootPhone()
@@ -82,6 +83,7 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
       check(`${what}: ${err instanceof Error ? err.message : err}`, false)
     }
     phone.guard()
+    const lost = done === 0
     if (failed.length && shots < 30 && checks > from) picture(join(OUT, `${name}-${round}-${what.replace(/\W+/g, "-")}.png`)), shots++
     const live = processes()
     for (const pid of live.GPU) seen.GPU.add(pid)
@@ -89,7 +91,9 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
     const reports = crashReports(since)
     if (reports.length) throw new Stopped(`crash reports: ${reports.join(", ")}`)
     const errors = await phone.run((_, h) => h.errors()).catch(() => ["the page did not answer"])
+    if (lost) await phone.run(() => document.body.innerText.slice(0, 600)).then((text) => console.log(`  on screen: ${JSON.stringify(text)}`), () => {})
     console.log(`  ${what}: ${Math.round((Date.now() - at) / 100) / 10} s${errors.length ? `, page errors ${JSON.stringify(errors).slice(0, 400)}` : ""}`)
+    if (lost) break
   }
   const last = tally()
   starts += last.boots
