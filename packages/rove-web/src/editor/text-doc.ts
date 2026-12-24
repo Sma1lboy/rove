@@ -6,6 +6,7 @@ import { requestErrorText } from "../lib/request-error.ts"
 import { currentComputer } from "../machines/computers.ts"
 import { createStore, useStore } from "../store.ts"
 import { dismissToastsAbout, toast } from "../ui.ts"
+import { type Sent, isSent } from "./sent-text.ts"
 import { DRAFTS, type Drafts } from "./text-drafts.ts"
 
 export interface TextSource {
@@ -100,7 +101,7 @@ export class TextDoc {
   private owed: string | null = null
   private movedTo: string | null = null
   private toldLocked = false
-  private sent: string | null = null
+  private sent: Sent | null = null
   private undoing: TextSnapshot | null = null
   private writing: Promise<void> = Promise.resolve()
   private left: Promise<unknown> | null = null
@@ -152,8 +153,8 @@ export class TextDoc {
     this.drafts.flush()
   }
 
-  private crossing(s: TextState): string | undefined {
-    return s.phase === "ready" && this.sent !== null && this.sent !== s.text ? this.sent : undefined
+  private crossing(s: TextState): Sent | undefined {
+    return s.phase === "ready" && this.sent !== null && !isSent(s.text, this.sent) ? this.sent : undefined
   }
 
   private pending(s = this.state.get()): boolean {
@@ -248,15 +249,24 @@ export class TextDoc {
     else if (revOf(disk) === revOf(s.disk)) {
       if (s.conflict) this.put({ conflict: undefined })
       this.resume()
-    } else if (!this.pending(s) && disk?.text !== this.sent) this.adopt(disk)
+    } else if (!this.pending(s) && !isSent(disk?.text, this.sent)) this.adopt(disk)
     else this.meet(disk)
   }
 
   private meet(disk: DiskText | null, sent = this.sent, kept = this.state.get().conflict?.kept): void {
-    if (!kept && disk && !disk.readOnly && (disk.text === this.state.get().text || disk.text === sent)) {
+    if (!kept && disk && !disk.readOnly && (disk.text === this.state.get().text || isSent(disk.text, sent))) {
       this.saved(disk.text, disk.rev)
       this.resume()
-    } else this.put({ conflict: kept ? { disk, kept } : { disk } })
+    } else {
+      this.put({ conflict: kept ? { disk, kept } : { disk } })
+      this.forgetSent(disk)
+    }
+  }
+
+  private forgetSent(disk: DiskText | null): void {
+    if (this.sent === null || disk?.readOnly === "encoding") return
+    this.sent = null
+    this.keepDraft()
   }
 
   private first(disk: DiskText | null): void {
@@ -269,11 +279,11 @@ export class TextDoc {
       return
     }
     const shown = disk?.readOnly ? undefined : disk?.text
-    if (!draft || (shown === draft.text && draft.sent === undefined)) {
+    if (!draft || (shown === draft.text && (draft.sent === undefined || draft.base !== revOf(disk)))) {
       this.adopt(disk)
       return
     }
-    const landed = draft.sent !== undefined && shown === draft.sent
+    const landed = isSent(shown, draft.sent)
     this.sent = landed ? null : (draft.sent ?? null)
     const same = landed || draft.base === revOf(disk)
     this.put({
@@ -285,6 +295,7 @@ export class TextDoc {
       error: undefined,
       outside: this.state.get().outside + 1,
     })
+    if (!same) this.forgetSent(disk)
     this.schedule()
   }
 

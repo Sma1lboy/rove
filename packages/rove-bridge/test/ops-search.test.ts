@@ -59,7 +59,7 @@ describe("files.find", () => {
   test("ranks by name, with opened and changed files first", async () => {
     const { run } = setup(() => ["app/index.ts", "lib/index.ts", "web/index.ts", "README.md"])
     const { api } = apiOf(here)
-    expect(await run("files.find", { query: "index", recent: ["web/index.ts"] }, { api })).toEqual({
+    expect(await run("files.find", { query: "index", recent: ["web/index.ts"], ignored: true }, { api })).toEqual({
       hits: [{ path: "web/index.ts", recent: true }, { path: "lib/index.ts", changed: true }, { path: "app/index.ts" }],
       total: 4,
     })
@@ -168,7 +168,10 @@ describe("files.find", () => {
       },
     }
     const { api } = apiOf(verbs, ["t1"])
-    expect(await run("files.find", { query: "far" }, { api })).toEqual({ hits: [{ path: "far.ts" }], total: 1 })
+    expect(await run("files.find", { query: "far", ignored: true }, { api })).toEqual({
+      hits: [{ path: "far.ts" }],
+      total: 1,
+    })
   })
 })
 

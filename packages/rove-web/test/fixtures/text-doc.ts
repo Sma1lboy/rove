@@ -1,7 +1,7 @@
 import { expect } from "bun:test"
 import type { DiskText } from "rove-bridge/protocol"
 import { TextDoc, type TextSource } from "../../src/editor/text-doc.ts"
-import { textDrafts } from "../../src/editor/text-drafts.ts"
+import { type Drafts, textDrafts } from "../../src/editor/text-drafts.ts"
 import { storage } from "./draft-storage.ts"
 
 const PATIENCE_MS = 5000
@@ -16,7 +16,7 @@ export async function until(ready: () => boolean): Promise<void> {
 
 const rev = (text: string) => `rev:${text}`
 
-export function setup(initial: string | null, key = "k") {
+export function setup(initial: string | null, key = "k", room?: number) {
   const file = {
     text: initial,
     writes: [] as string[],
@@ -56,14 +56,14 @@ export function setup(initial: string | null, key = "k") {
       return { rev: rev(text), ...(file.locked ? { locked: true } : {}) }
     },
   }
-  const disks = storage()
+  const disks = storage(room)
   const windows = { one: textDrafts(disks, "one"), two: textDrafts(disks, "two") }
-  const open = async (window: keyof typeof windows = "one") => {
+  const open = async (window: keyof typeof windows | Drafts = "one") => {
     const left: string[] = []
     const locked: string[] = []
     const doc = new TextDoc(
       source,
-      windows[window],
+      typeof window === "string" ? windows[window] : window,
       () => left.push(doc.state.get().text),
       () => locked.push(doc.state.get().text),
     )

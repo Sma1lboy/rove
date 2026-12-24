@@ -1,5 +1,6 @@
 import { chmod, mkdir, rename, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { cutNotes } from "./note-fit.ts"
 import { type Edge, PHONE, WIDE, bytes, holds, openEditor, until, utf8 } from "./edge-page.ts"
 
 export type Scene = readonly [name: string, run: (edge: Edge, file: (name: string, text: string) => Promise<string>) => Promise<void>]
@@ -214,9 +215,9 @@ export const TOGETHER: readonly Scene[] = [
     check("opening the file again asks about nothing", asked === 0, asked)
   }],
   ["the browser has no room for the text", async ({ browser, at, check }, file) => {
-    for (const [name, look] of [["desktop", WIDE], ["phone", PHONE]] as const) {
+    for (const [name, look, widths] of [["desktop", WIDE, [1440]], ["narrow panel", { viewport: { width: 700, height: 900 } }, [700]], ["phone", PHONE, [390, 375]]] as const) {
       const path = await file(`full-${name}.txt`, "one")
-      const { page, type, conflict, text } = await openEditor(await browser.newContext(look), at, path)
+      const { page, type, conflict, text, act } = await openEditor(await browser.newContext(look), at, path)
       const note = page.getByText("Not stored yet: save or copy this text.").filter({ visible: true })
       await type(" first")
       await writeFile(path, "theirs")
@@ -230,8 +231,8 @@ export const TOGETHER: readonly Scene[] = [
       })
       await type(" and more than fits")
       check(`${name}: the editor says the text is not stored`, await until(() => note.isVisible()))
-      const cut = await note.evaluate((one) => one.scrollWidth > one.clientWidth).catch(() => true)
-      check(`${name}: and says it in full`, !cut)
+      const cut = await cutNotes(page, "unstored", widths)
+      check(`${name}: and says it in full`, cut.length === 0, cut)
       const asked = page.waitForEvent("dialog", { timeout: 10_000 }).catch(() => null)
       await page.close({ runBeforeUnload: true })
       const dialog = await asked
@@ -242,6 +243,9 @@ export const TOGETHER: readonly Scene[] = [
         for (const key of Object.keys(localStorage)) if (key.startsWith("fill")) localStorage.removeItem(key)
       })
       check(`${name}: the note goes once there is room`, await until(async () => (await note.count()) === 0))
+      await act("Keep my edits")
+      const kept = await cutNotes(page, "held", widths)
+      check(`${name}: the note about edits that were kept is shown in full`, kept.length === 0, kept)
     }
   }],
   ["desktop and phone", async ({ browser, at, check }, file) => {

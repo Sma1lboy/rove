@@ -20,10 +20,10 @@ import { useNarrow } from "../shell/layout.ts"
 import { LongMarkdown } from "../transcript/markdown/long-markdown.tsx"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { openMenu } from "../ui.ts"
-import { DOC_TEXT, DOC_TOOLS } from "../ui/controls/editor.ts"
+import { DOC_BAR, DOC_NOTE, DOC_TEXT, DOC_TOOLS } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
-import { BROWSER, BROWSER_BAR, SIDE_EMPTY } from "../ui/shell/panel.ts"
+import { BROWSER, SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { addToMessage, docMenu, findRenamed, followRename } from "./doc-actions.tsx"
 import { DocHistory } from "./doc-history.tsx"
 import { DocLinks } from "./doc-links.tsx"
@@ -204,24 +204,26 @@ export function DocView({
     )
   return (
     <div ref={root} className={BROWSER} data-doc={name}>
-      <div className={`${BROWSER_BAR} px-2`}>
-        <Segmented
-          label={t("docs.mode")}
-          value={history ? "history" : !readOnly && (editing || long) ? "edit" : "read"}
-          picks={[
-            ...(long ? [] : [{ value: "read" as const, label: t("docs.read") }]),
-            ...(readOnly ? [] : [{ value: "edit" as const, label: t("docs.edit") }]),
-            { value: "history", label: t("docs.history") },
-          ]}
-          onPick={(mode) => {
-            setHistory(mode === "history")
-            show(null)
-            if (mode === "history" || long || readOnly) return
-            docEditing.set(source.key, mode === "edit")
-            setEditing(mode === "edit")
-          }}
-        />
-        <div className="flex min-w-0 flex-1">
+      <div className={DOC_BAR}>
+        <div className="mr-auto min-w-0">
+          <Segmented
+            label={t("docs.mode")}
+            value={history ? "history" : !readOnly && (editing || long) ? "edit" : "read"}
+            picks={[
+              ...(long ? [] : [{ value: "read" as const, label: t("docs.read") }]),
+              ...(readOnly ? [] : [{ value: "edit" as const, label: t("docs.edit") }]),
+              { value: "history", label: t("docs.history") },
+            ]}
+            onPick={(mode) => {
+              setHistory(mode === "history")
+              show(null)
+              if (mode === "history" || long || readOnly) return
+              docEditing.set(source.key, mode === "edit")
+              setEditing(mode === "edit")
+            }}
+          />
+        </div>
+        <div className={DOC_NOTE}>
           <SaveNote doc={doc} />
         </div>
         {formattable && (

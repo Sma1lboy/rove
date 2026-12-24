@@ -1,5 +1,6 @@
 import type { DiskText } from "rove-bridge/protocol"
 import { type Store, createStore } from "../store.ts"
+import { type Sent, sentMark } from "./sent-text.ts"
 
 const PREFIX = "rove.web.textDraft "
 const WINDOW = "rove.web.textWindow"
@@ -13,7 +14,7 @@ export interface Draft {
   readonly text: string
   readonly base: string | null
   readonly held: boolean
-  readonly sent?: string
+  readonly sent?: Sent
   readonly encoding?: DiskText["encoding"]
 }
 
@@ -147,7 +148,7 @@ export function textDrafts(
             write(key, JSON.stringify(stored))
           } catch (err) {
             if (draft.sent === undefined) throw err
-            write(key, JSON.stringify({ ...stored, sent: undefined }))
+            write(key, JSON.stringify({ ...stored, sent: sentMark(draft.sent) }))
           }
         }
         failed(key, false)
