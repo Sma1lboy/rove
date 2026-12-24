@@ -55,7 +55,7 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^files[.]' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^quote-lab' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat }}
           SHARD_SECONDS: 1
