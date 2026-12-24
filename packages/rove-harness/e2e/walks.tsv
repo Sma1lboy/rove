@@ -133,3 +133,5 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+chat-end-0-build	webkit	webkit	200	bash e2e/chat-end/build.sh
+chat-end-1	webkit	webkit	160	bun e2e/chat-end-turns.ts $RUNNER_TEMP/versions 1 5 v347 main fix stack
