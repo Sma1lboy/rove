@@ -1,4 +1,3 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
@@ -8,6 +7,8 @@ import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { OpenSpace } from "./open-space.tsx"
 import { ShareSpaceDialog } from "./share-dialog.tsx"
 import { spacesOf } from "./space-list.ts"
+import { SpaceTool } from "./space-tool.tsx"
+import { SpaceVersions } from "./space-versions.tsx"
 
 export function SpaceView({ model }: { model: AppModel }) {
   useLocale()
@@ -28,9 +29,14 @@ export function SpaceView({ model }: { model: AppModel }) {
         wide
         bleed
         tools={
-          <Button onClick={() => dialog.set(<ShareSpaceDialog client={client} space={info.space} />)}>
-            {t("spaces.share.button")}
-          </Button>
+          <>
+            <SpaceVersions client={client} info={info} />
+            <SpaceTool
+              icon="share"
+              label={t("spaces.share.button")}
+              onClick={() => dialog.set(<ShareSpaceDialog client={client} space={info.space} />)}
+            />
+          </>
         }
       >
         <OpenSpace client={client} info={info} onSession={openSession} />
