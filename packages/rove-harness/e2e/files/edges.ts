@@ -329,7 +329,43 @@ const CUTS: readonly Scene[] = [0, 1].flatMap((again) => (["before", "after"] as
   }]
 }))))
 
-export const APART = () => [...STAGGERED, ...CUTS]
+const STALE: readonly Scene[] = [0, 1, 2, 3].flatMap((again) => (["at once", "when back", "after watching"] as const).flatMap((mode) => (["desktop", "phone"] as const).map((leads): Scene => {
+  const name = `staggered stale ${leads}, types ${mode} ${again}`
+  return [name, async ({ browser, at, check }, file) => {
+    const path = await file(`stale-${leads}-${mode.replace(/ /g, "-")}-${again}.txt`, "one")
+    const desk = await openEditor(await browser.newContext(WIDE), at, path)
+    const hand = await openEditor(await browser.newContext(PHONE), at, path)
+    const [first, second] = leads === "desktop" ? [desk, hand] : [hand, desk]
+    const says = () => first.page.locator("output").filter({ visible: true }).allInnerTexts().catch(() => [] as string[])
+    const disk = async () => (await utf8(path)) ?? ""
+    const cut = first.cutAtSave("after")
+    await first.type(" F")
+    const ready = (await until(cut)) && (await until(async () => (await disk()) === "one F")) && (await second.shows("one F", 20_000))
+    if (!ready) return check(`${name}: SETUP the first text reached the disk and the other editor`, false, await disk())
+    await second.type(" S")
+    if (!(await until(async () => (await disk()) === "one F S", 20_000))) return check(`${name}: SETUP the other text reached the disk`, false, await disk())
+    const before = await first.text()
+    const back = Date.now()
+    await first.cut(false)
+    let updated: number | null = null
+    if (mode === "when back") await until(async () => !(await says()).some((words) => /not saved|not connected/i.test(words)), 30_000)
+    if (mode === "after watching") updated = (await until(async () => (await first.text()).includes("S") || (await first.conflict(0)), 60_000)) ? Date.now() - back : null
+    const seen = await first.text()
+    const askedBefore = await first.conflict(0)
+    const typedAt = Date.now() - back
+    if (!askedBefore) await first.type(" M")
+    const landed = await until(async () => (await first.conflict(0)) || (await disk()).includes("M"), 60_000)
+    let lost = false
+    for (const end = Date.now() + 8_000; Date.now() < end; await Bun.sleep(100)) lost ||= !(await disk()).includes("S")
+    const asked = await first.conflict(0)
+    const end = [await disk(), await first.text(), await second.text()]
+    console.log(`  STALE ${mode} ${leads} before=${JSON.stringify(before)} stale=${!seen.includes("S")} askedBefore=${askedBefore} typedAt=${typedAt}ms updated=${updated}ms asked=${asked} landed=${landed} lost=${lost} says=${JSON.stringify(await says())} end=${JSON.stringify(end)}`)
+    check(`${name}: the other text stays on disk`, !lost && (end[0] as string).includes("S"), end)
+    check(`${name}: the new text is saved or it asks`, landed, end)
+  }]
+})))
+
+export const APART = () => STALE
 
 const STAGGERED: readonly Scene[] = Array.from({ length: 11 }, (_, step) => 1500 + step * 100).flatMap((gap) =>
   (["desktop", "phone"] as const).map((leads): Scene => [`staggered ${gap} ms, ${leads} first`, async ({ browser, at, check }, file) => {
