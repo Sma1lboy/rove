@@ -6,6 +6,9 @@ on:
       jobs:
         description: Rounds of each job, as JSON
         default: '["[1,2]"]'
+      walks:
+        description: Walks of each round, as JSON
+        default: '["docs","browser-place"]'
       machines:
         description: Machines at once
         type: choice
@@ -17,13 +20,14 @@ permissions:
 
 env:
   OLD: 5bfb5bf931d9fc1c3c6ffd2615c9819f134d6811
-  NEW: b51c3c42998a01fc8e814484c6fd0c485b307862
+  CUT: 0bcdddc37ce2783d95f3674078bccfd3317b7817
+  MAIN: b51c3c42998a01fc8e814484c6fd0c485b307862
 
 jobs:
   pairs:
     name: rounds ${{ matrix.rounds }}
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 135
     strategy:
       fail-fast: false
       max-parallel: ${{ fromJSON(inputs.machines) }}
@@ -37,8 +41,13 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.NEW }}
-          path: new
+          ref: ${{ env.CUT }}
+          path: cut
+          persist-credentials: false
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.MAIN }}
+          path: main
           persist-credentials: false
       - uses: actions/checkout@v5
         with:
@@ -49,27 +58,31 @@ jobs:
         with:
           bun-version: 1.3.14
           no-cache: true
-      - name: Install and build both sides
+      - name: Install and build the three sides
         timeout-minutes: 10
         run: |
-          for side in old new; do
+          for side in old cut main; do
             (cd $side && git submodule update --init --depth 1 vendor/opentui && bun install --frozen-lockfile && bun --filter @sma1lboy/rove-mod-sdk build && cd packages/rove-web && bun run build)
           done
       - name: Install WebKit, fonts and ffmpeg
         timeout-minutes: 10
-        working-directory: new/packages/rove-harness
+        working-directory: main/packages/rove-harness
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk ffmpeg elfutils > /dev/null
           bunx playwright install --with-deps chromium webkit
           ls ~/.cache/ms-playwright
+      - name: Note the processor and the free disk
+        run: |
+          mkdir -p "$RUNNER_TEMP/walks"
+          (lscpu | grep -E '^(Model name|Flags)'; df -h /) | tee "$RUNNER_TEMP/walks/machine.txt"
       - name: Give the machine a made-up name
         run: |
           echo "127.0.0.1 walk-machine" | sudo tee -a /etc/hosts > /dev/null
           sudo hostname walk-machine
       - name: Put the fake engine on PATH
         run: |
-          printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/new/packages/rove-harness/e2e/away/claude.mjs" | sudo tee /usr/local/bin/claude > /dev/null
+          printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/main/packages/rove-harness/e2e/away/claude.mjs" | sudo tee /usr/local/bin/claude > /dev/null
           sudo chmod +x /usr/local/bin/claude
       - name: Watch for browser crashes, and try it on a crash made on purpose
         timeout-minutes: 4
@@ -79,9 +92,10 @@ jobs:
           nohup node .walk-tools/scripts/walk-crashes.mjs watch > /dev/null 2>&1 &
           node .walk-tools/scripts/walk-crashes.mjs try
       - name: Pairs
-        timeout-minutes: 70
+        timeout-minutes: 110
         env:
           ROUNDS: ${{ matrix.rounds }}
+          WALKS: ${{ inputs.walks }}
           JOB_NAME: rounds ${{ matrix.rounds }}
           WALK_OUT: ${{ runner.temp }}/walks
         run: node .walk-tools/scripts/crash-pairs.mjs

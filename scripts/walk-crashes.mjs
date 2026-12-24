@@ -93,6 +93,7 @@ export async function collect(out, since) {
       const program = basename(/^\s*Executable: (.+)$/m.exec(info)?.[1] ?? "unknown")
       const text = `${program} ${pid}\n${crashText(info, rowsOf(pid))}\n`
       writeFileSync(join(out, `crash-${pid}.txt`), text)
+      if (!/^#1 /m.test(text)) writeFileSync(join(out, `info-${pid}.txt`), info)
       stacks.push({ text, thread: /Stack trace of thread (\d+)/.exec(info)?.[1] })
     }
     ask("sudo", "rm", "-f", core)

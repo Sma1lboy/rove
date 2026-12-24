@@ -8,6 +8,14 @@ import { collect } from "./walk-crashes.mjs"
 
 const LIMIT_SECONDS = 900
 const WALKS = { docs: "e2e/web-docs.ts", "browser-place": "e2e/web-browser-place.ts" }
+const ORDERS = [
+  ["old", "cut", "main"],
+  ["cut", "main", "old"],
+  ["main", "old", "cut"],
+  ["old", "main", "cut"],
+  ["cut", "old", "main"],
+  ["main", "cut", "old"],
+]
 const out = process.env.WALK_OUT
 const machine = `${process.env.JOB_NAME} ${process.env.RUNNER_NAME ?? hostname()}`
 
@@ -24,7 +32,8 @@ function kindOf(text) {
 
 for (const round of JSON.parse(process.env.ROUNDS))
   for (const [index, [walk, file]] of Object.entries(WALKS).entries()) {
-    const order = (round + index) % 2 ? ["old", "new"] : ["new", "old"]
+    if (!JSON.parse(process.env.WALKS).includes(walk)) continue
+    const order = ORDERS[(round - 1 + index * 10) % 6]
     for (const [place, side] of order.entries()) {
       const id = `pair-${walk}-${round}-${side}`
       const shots = join(out, id)
