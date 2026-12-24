@@ -105,15 +105,35 @@ describe("rove api space-*", () => {
     const bridge = hub.client()
     const links = [{ id: "l1", space, role: "operate" }]
     const link = { id: "l1", space, role: "operate", createdAt: 1, openedAt: null }
+    let relay: unknown
     const announce = (now: unknown[]) =>
-      bridge.request("space.links", { bridge: "b1", web: WEB, sharing: true, links: now })
+      bridge.request("space.links", { bridge: "b1", web: WEB, relay, sharing: true, links: now })
     bridge.onChannel("space.ask", ({ id }: SpaceChannels["space.ask"]) => {
       const out = { link, url: "https://example.test/s/1" }
       void announce(links).then(() => bridge.request("space.answer", { bridge: "b1", id, out }))
     })
     await bridge.subscribe({ channels: ["spaces"], role: "pane" })
     await announce([])
-    expect((await run("space-list")).spaces).toMatchObject([{ url: `${WEB}/?space=local.board%2Fboard` }])
+    const url = `${WEB}/?space=local.board%2Fboard`
+    const first = async () => ((await run("space-list")).spaces as { relayUrl?: string }[])[0]
+    const near = await first()
+    expect(near).toMatchObject({ url })
+    expect(near).not.toHaveProperty("relayUrl")
+    const relayUrl = async (said: unknown) => {
+      relay = said
+      await announce([])
+      return (await first())?.relayUrl
+    }
+    const id = "0123456789ab"
+    const origin = "https://relay.example"
+    const paired = `${origin}/?space=local.board%2Fboard&on=${id}`
+    expect(await relayUrl({ origin, id })).toBe(paired)
+    expect(await relayUrl({ origin: `${origin}/path?a=1#code=secret`, id })).toBe(paired)
+    for (const bad of ["https://me:secret@relay.example", "ftp://relay.example", "relay", undefined])
+      expect(await relayUrl({ origin: bad, id })).toBeUndefined()
+    for (const bad of ["0123456789AB", `${id}c`, "secret", undefined])
+      expect(await relayUrl({ origin, id: bad })).toBeUndefined()
+    for (const bad of [origin, null, undefined]) expect(await relayUrl(bad)).toBeUndefined()
     expect(await run("space-get", "--space", space)).not.toHaveProperty("warning")
     expect(await share()).toEqual({ link, url: "https://example.test/s/1" })
     expect(await run("space-get", "--space", space)).toHaveProperty("warning")

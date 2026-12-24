@@ -1,5 +1,6 @@
 import { NARROW_BREAKPOINT, narrowSurface } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { useSyncExternalStore } from "react"
+import { t } from "../i18n/index.ts"
 import { chatLeftOpen, resumesChat } from "../rail/phone-return.ts"
 import { createStore } from "../store.ts"
 import {
@@ -16,6 +17,7 @@ import {
   sessionsTab,
   settingsAt,
   spaceFocus,
+  toast,
 } from "../ui.ts"
 import { loadStoredSelection } from "./boot/boot-cache.ts"
 
@@ -64,13 +66,30 @@ export function openSpace(space: string): void {
   openPage("space")
 }
 
-export function openSpaceFromLink(): void {
+function takeSpaceFromLink(): string | null {
   const url = new URL(window.location.href)
   const space = url.searchParams.get("space")
-  if (!space) return
+  if (!space) return null
   url.searchParams.delete("space")
+  url.searchParams.delete("on")
   history.replaceState(history.state, "", url)
-  openSpace(space)
+  return space
+}
+
+export const spaceElsewhere = createStore(false)
+
+export function refuseSpaceFromLink(): void {
+  if (takeSpaceFromLink() === spaceFocus.get() && page.get() === "space") page.set(null)
+  spaceElsewhere.set(true)
+}
+
+export function openSpaceFromLink(): void {
+  if (spaceElsewhere.get()) {
+    spaceElsewhere.set(false)
+    toast(t("spaces.elsewhere"))
+  }
+  const space = takeSpaceFromLink()
+  if (space) openSpace(space)
 }
 export function openCompare(groupId: string): void {
   compareGroup.set(groupId)

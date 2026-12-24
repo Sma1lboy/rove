@@ -16,6 +16,7 @@ import { installPerfGlobal } from "./lib/perf-marks.ts"
 import { revealScrollbarsOnScroll } from "./lib/scroll-reveal.ts"
 import { installTooltips } from "./lib/tooltip.ts"
 import { followVisualViewport } from "./lib/viewport.ts"
+import { computerOfLink } from "./machines/linked-computer.ts"
 import { AppModel } from "./model.ts"
 import { watchPanel } from "./panels/panel-report.ts"
 import { openWithoutToken, passwordLoginOn } from "./relay/login.ts"
@@ -26,6 +27,7 @@ import { applyCachedTheme } from "./settings/prefs-apply.ts"
 import { swipeBackToTasks } from "./shell/back/back-swipe.ts"
 import { captureErrors } from "./shell/crash-log.ts"
 import { CrashBoundary } from "./shell/crash-screen.tsx"
+import { refuseSpaceFromLink } from "./shell/layout.ts"
 import "./tailwind.css"
 import { preloadTerminal } from "./terminal/term-pool.ts"
 import { toast } from "./ui.ts"
@@ -93,23 +95,29 @@ function startGuestSpace(token: string): void {
   })
 }
 
-const token = storedToken()
-if (token?.startsWith(GUEST_TOKEN_PREFIX)) startGuest(token)
-else if (token?.startsWith(SPACE_TOKEN_PREFIX)) startGuestSpace(token)
-else if (token) start(token)
-else if (!relayed && rememberedOpenAuth()) start("")
-else {
-  const authCheck = openWithoutToken()
-  const passwordCheck = passwordLoginOn()
-  void authCheck.then((open) => {
-    if (open) {
-      rememberOpenAuth(true)
-      start("")
-      return
-    }
-    rememberOpenAuth(false)
-    void Promise.all([passwordCheck, localeReady, requireChunk(import("./shell/boot/lazy-auth.tsx"))]).then(
-      ([password, , { ConnectScreen, LoginScreen }]) => show(password ? <LoginScreen /> : <ConnectScreen />),
-    )
-  })
+function begin(): void {
+  const token = storedToken()
+  if (token?.startsWith(GUEST_TOKEN_PREFIX)) startGuest(token)
+  else if (token?.startsWith(SPACE_TOKEN_PREFIX)) startGuestSpace(token)
+  else if (token) start(token)
+  else if (!relayed && rememberedOpenAuth()) start("")
+  else {
+    const authCheck = openWithoutToken()
+    const passwordCheck = passwordLoginOn()
+    void authCheck.then((open) => {
+      if (open) {
+        rememberOpenAuth(true)
+        start("")
+        return
+      }
+      rememberOpenAuth(false)
+      void Promise.all([passwordCheck, localeReady, requireChunk(import("./shell/boot/lazy-auth.tsx"))]).then(
+        ([password, , { ConnectScreen, LoginScreen }]) => show(password ? <LoginScreen /> : <ConnectScreen />),
+      )
+    })
+  }
 }
+
+const linked = computerOfLink(relayed)
+if (linked === "unknown") refuseSpaceFromLink()
+if (linked !== "switching") begin()

@@ -11,9 +11,9 @@ import { type BridgeArgs, type BridgeConfig, type TailscaleInfo, parseBridgeArgs
 import { warmComputerName } from "./computer-name.ts"
 import { webAddress } from "./feeds/spaces/space-presence.ts"
 import { startInboxAgent } from "./inbox-agent.ts"
-import { type RelayRef, buildBridgeDeps, connectBridgeRuntime } from "./run-wiring.ts"
+import { buildBridgeDeps, connectBridgeRuntime } from "./run-wiring.ts"
 import { printSetup } from "./setup.ts"
-import { claimRelay, startRelay } from "./transport/relay.ts"
+import { type RelayRef, claimRelay, relayPlace, startRelay } from "./transport/relay.ts"
 import { type BridgeDeps, startBridgeServer } from "./transport/server.ts"
 import { exitWithStdinHolder } from "./transport/stdin-lease.ts"
 import { type WebRoot, prewarmWebFiles } from "./transport/web-static.ts"
@@ -171,11 +171,14 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   })
   const servers = bindBridgeServers(deps, args, opts)
   void runtime.feed.refresh().catch(() => {})
-  if (opts.web) void runtime.spaces.answerAt(webAddress(args, servers[0]?.port ?? args.port))
   const relayServer = args.relayServer ?? (opts.web && config.relayServer ? relayOriginOf(config.relayServer) : null)
   if (relayServer && !claimRelay(bridgeDir))
     console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)
   else if (relayServer) relayRef.current = startRelay(deps, relayServer, bridgeDir, args.rotateRelay)
+  if (opts.web) {
+    const web = webAddress(args, servers[0]?.port ?? args.port)
+    void runtime.spaces.answerAt(web, () => relayPlace(relayRef.current))
+  }
   if (claimRelay(bridgeDir)) startInboxAgent(runtime.api, (line) => console.error(line))
 
   printBanner({

@@ -51,7 +51,7 @@ Per-machine GitHub authentication via `gh` (runs in the target machine's daemon)
 A [space](SPACES.md) is named `<mod>/<space>`. These verbs answer only on the computer the space is on.
 
 - `space-create --title T [--id NAME] [--icon NAME] [--sample list|release-board] [--npm PACKAGE] [--github OWNER/REPO]`: writes and installs a working space. Never overwrites one.
-- `space-list`: names, titles, versions, the `page` and `manifest` files to edit, and the address of each while `rove --web` runs.
+- `space-list`: names, titles, versions, the `page` and `manifest` files to edit, and two addresses of each: `url` for a browser on this computer while `rove --web` runs, and `relayUrl` for a paired phone or another paired computer while the relay runs.
 - `space-check --space S`: opens the newest page out of sight in an open web page and returns its errors. `clients: 0` means nothing was tried.
 - `space-get --space S [--key K]`: the data, or one row. `warning` means strangers may have written it.
 - `space-set --space S --key K (--value JSON | --remove) [--if-rev N]`: writes one row. Only this can write keys under `ext/`.

@@ -22,7 +22,10 @@ rove api space-check --space local.release-board/board
   has Rove's web page open, so nothing was tried: say that, do not say it was checked.
 - No name or place given ("add a column")? Pick one that fits, do it, and say what you picked. Do not
   stop to ask: another name is one more sentence, and every save can be put back.
-- Tell the user its name in the sidebar. Do not open a browser of your own.
+- Tell the user its name in the sidebar. Do not open a browser of your own. Asked for its address, give
+  `relayUrl` from `space-list` for a phone or another computer (one already paired with this one), and `url`
+  only for a browser on this computer. No `relayUrl`: the relay is not running, so say the sidebar name. To let
+  other people in, share it instead.
 
 ## The page
 
