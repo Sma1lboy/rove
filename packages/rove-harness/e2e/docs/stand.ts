@@ -174,8 +174,33 @@ interface Around {
 }
 
 const T0 = Date.now()
+const beats = new Map<string, number>()
+let looks = 0
+const root$ = (...args: string[]) => { const r = Bun.spawnSync(["sudo", ...args]); return r.stdout.toString() + r.stderr.toString() }
+const frames = (text: string, most: number) => text.split("\n").filter((l) => /^(#|Thread |\[Current|Program terminated)/.test(l)).slice(0, most).map((l) => l.slice(0, 260)).join("\n")
+const BT = ["-batch", "-nx", "-ex", "set pagination off", "-ex", "set debuginfod enabled off"]
+const armCores = () => {
+  console.log(root$("bash", "-c", `mkdir -p /tmp/cores && chmod 777 /tmp/cores && sysctl -w kernel.core_pattern=/tmp/cores/%p%E && prlimit --pid ${process.pid} --core=unlimited:unlimited && (command -v gdb || apt-get install -y -qq gdb > /dev/null 2>&1; command -v gdb)`))
+}
+const onStall = () => {
+  for (const [id, last] of beats) {
+    if (looks >= 4 || Date.now() - last < 10_000) continue
+    beats.delete(id)
+    looks++
+    console.log(`~${at()} STALL ${id} silent ${Date.now() - last} ms`)
+    const pids = Bun.spawnSync(["pgrep", "-f", "WebProcess"]).stdout.toString().trim().split("\n").filter(Boolean)
+    for (const pid of pids) console.log(`~stack ${pid}\n${frames(root$("timeout", "60", "gdb", "-p", pid, ...BT, "-ex", "thread 1", "-ex", "bt 45"), 60)}`)
+  }
+}
+const readCores = () => {
+  for (const file of Bun.spawnSync(["ls", "/tmp/cores"]).stdout.toString().trim().split("\n").filter(Boolean)) {
+    const exe = file.slice(file.indexOf("!")).replaceAll("!", "/")
+    console.log(`~core ${file.split("!")[0]} ${exe.split("/").pop()}\n${frames(root$("timeout", "120", "gdb", exe, `/tmp/cores/${file}`, ...BT, "-ex", "bt 45"), 60)}`)
+  }
+}
 export const at = () => ((Date.now() - T0) / 1000).toFixed(1)
 export async function walk(steps: readonly Step[], { prepare, after }: Around = {}): Promise<never> {
+  armCores()
   const root = await mkdtemp(join(tmpdir(), PREFIX))
   await sweepStale(tmpdir(), console.log)
   claim(root)
@@ -192,6 +217,7 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     bridge = await startBridge(home)
     browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED, logger: { isEnabled: (name: string) => name === "browser", log: (_n: string, _s: string, m: string | Error) => console.log(`~${at()} browser ${String(m).slice(0, 300)}`) } })
     const watch = setInterval(() => {
+      onStall()
       const out = Bun.spawnSync(["ps", "-eo", "pid,rss,cputimes,args", "--sort=-rss"]).stdout.toString().split("\n")
       const mine = out.filter((l) => /WebKit|MiniBrowser|WPE|bun |node /.test(l)).slice(0, 7).map((l) => { const [pid, rss, cpu, ...args] = l.trim().split(/\s+/); return `${pid}:${Math.round(Number(rss) / 1024)}M:${cpu}s:${(args[0] as string).split("/").pop()}` })
       console.log(`~${at()} ps ${mine.join(" ")}`)
@@ -206,9 +232,10 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
         let n = 0
         ctx.on("page", (page) => {
           const id = `${name}#${n++}`
-          page.on("console", (m) => m.text().startsWith("~beat") && console.log(`~${at()} ${id} ${m.text()}`))
+          page.on("console", (m) => { if (m.text().startsWith("~beat")) { beats.set(id, Date.now()); console.log(`~${at()} ${id} ${m.text()}`) } })
+          page.on("close", () => beats.delete(id))
           page.on("console", (m) => m.type() === "error" && console.log(`~${at()} ${id} console ${m.text().slice(0, 200)}`))
-          page.on("crash", () => console.log(`~${at()} ${id} CRASH`))
+          page.on("crash", () => { beats.delete(id); console.log(`~${at()} ${id} CRASH`) })
         })
         await ctx.addInitScript(() => {
           if (window !== window.top) return
@@ -234,6 +261,8 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     if (home) stopHome(home)
     await release(root, false)
   }
+  await Bun.sleep(3000)
+  readCores()
   console.log("~kernel " + Bun.spawnSync(["bash", "-c", "free -m; nproc; sudo dmesg | grep -iE 'segfault|oom|killed|trap|webkit' | tail -20; coredumpctl list --no-pager 2>&1 | tail -5"]).stdout.toString())
   if (failures.length) console.error(`\n${failures.length} failed:\n${failures.join("\n")}`)
   console.log(`LAB ${failures.length ? "red" : "green"}`)
