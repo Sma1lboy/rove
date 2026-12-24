@@ -44,10 +44,12 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   await editor(one).waitFor()
   await editor(one).click()
   await one.keyboard.type("# Plan\n\nShip the limiter first.\n\n")
-  const cdp = await context.newCDPSession(one)
-  await cdp.send("Input.imeSetComposition", { text: "xian", selectionStart: 4, selectionEnd: 4 })
-  await Bun.sleep(1200)
-  await cdp.send("Input.insertText", { text: "先做限流，再改登录。" })
+  if (browser.browserType().name() === "chromium") {
+    const cdp = await context.newCDPSession(one)
+    await cdp.send("Input.imeSetComposition", { text: "xian", selectionStart: 4, selectionEnd: 4 })
+    await Bun.sleep(1200)
+  }
+  await one.keyboard.insertText("先做限流，再改登录。")
   const first = "# Plan\n\nShip the limiter first.\n\n先做限流，再改登录。"
   check("typing saves by itself, Chinese input included", await until(async () => (await onDisk("plan.md")) === first), await onDisk("plan.md"))
 
