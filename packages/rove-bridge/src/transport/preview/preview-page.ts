@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 import { CATALOGS } from "@sma1lboy/rove-core/i18n/catalog.ts"
 import { lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
-import { OPEN_PATH, PREVIEW_PASS_SCRIPT } from "@sma1lboy/rove-core/lib/pure/preview-pass.ts"
+import { OPEN_PATH, PREVIEW_PASS_SCRIPT } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.ts"
 import { buildLocalProxyShim, injectHtmlShim } from "../local-proxy-shim.ts"
 import { COOKIE_PATH, type PreviewSite, TO_PATH, revisionName } from "./preview-gate.ts"
 

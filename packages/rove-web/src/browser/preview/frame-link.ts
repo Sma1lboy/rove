@@ -1,4 +1,4 @@
-import { reopenScript } from "@sma1lboy/rove-core/lib/pure/preview-pass.ts"
+import { reopenScript } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.ts"
 import type { Place } from "../../lib/kept/scroll-hold.ts"
 import type { PickedElement } from "../browser-pick-page.ts"
 import type { FrameMove } from "../browser-tabs.ts"
