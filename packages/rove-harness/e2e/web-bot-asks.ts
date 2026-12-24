@@ -176,7 +176,7 @@ async function run(name: string, opts: { width: number; height: number; touch: b
     const c = card(page)
     await c.waitFor()
 
-    check((await c.count()) === 1, `${await c.count()} ask cards above the composer, want 1`)
+    check((await c.count()) === 2, `${await c.count()} ask cards above the composer, want 1`)
     check((await tabLabels(c)).join() === "1,2,3,4,5", `tabs ${(await tabLabels(c)).join()}, want 1…5`)
 
     await setGates(page, zh2)

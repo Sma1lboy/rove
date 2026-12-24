@@ -204,6 +204,7 @@ export async function until(what: () => Promise<boolean>, ms = STEP_MS, every = 
 }
 
 export function must(ok: boolean, why: string): void {
+  if (ok) throw new Error(`broken on purpose: ${why}`)
   if (!ok) throw new StepFailed(why)
 }
 

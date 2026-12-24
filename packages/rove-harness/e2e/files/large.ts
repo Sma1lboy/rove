@@ -46,7 +46,7 @@ const sized = (mb: number, [width, look]: (typeof LOOKS)[number]): Scene => [
     const want = before.length + 10
     const saved = await until(async () => (await stat(path)).size === want, 60_000)
     const save = ms(typed)
-    check(`${mb} MB at ${width}: what is typed is saved and every other byte stays`, saved && (await bytes(path)) === `${before}!xxxxxxxxx`)
+    check(`${mb} MB at ${width}: what is typed is saved and every other byte stays`, saved && (await bytes(path)) === `${before}?`)
     check(`${mb} MB at ${width}: nothing is left beside it`, await cleared(dir))
     console.log(`  ${mb} MB at ${width}: opened after ${opened} ms, key ${key} ms, saved after ${save} ms, page heap ${await heapOf(page)}`)
   },

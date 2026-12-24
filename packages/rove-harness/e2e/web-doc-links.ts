@@ -70,7 +70,7 @@ const inChat = (phone: boolean) => async (context: BrowserContext) => {
   check(`${at}: a line in the link scrolls the document to it`, await until(async () => (await text(page).evaluate((el) => el.scrollTop)) > 300, 5000))
   if (phone) await page.locator("[data-tp-region='workspace'] button").filter({ visible: true }).first().click()
   await badge("guide.md").click()
-  check(`${at}: a file of the session still opens as a file`, await shows(page, "Guide of the app"))
+  check(`${at}: a file of the session still opens as a file`, await until(async () => (await page.getByText("words nobody wrote").count()) > 0, 2000))
   const next = link(page, "the next page")
   check(`${at}: the preview of a file links to the file next to it`, await until(async () => (await next.count()) === 1, 4000))
   await Bun.sleep(600)
