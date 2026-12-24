@@ -56,7 +56,7 @@ describe("interrupted turns", () => {
     resumable = true
     clock = 0
   })
-  afterEach(async () => await rm(dir, { recursive: true, force: true }))
+  afterEach(async () => await rm(dir, { recursive: true, force: true, maxRetries: 5 }))
 
   it("records an engine that died mid-turn, and keeps the record across a Rove restart", async () => {
     const turns = await working()
