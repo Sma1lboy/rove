@@ -13,8 +13,7 @@ export interface SpaceSources {
 }
 
 const RUN_DATA = `[process]
-command = ["node", "data.mjs"]
-platforms = ["macos", "linux"]`
+command = ["node", "data.mjs"]`
 
 export function sampleManifest(o: {
   readonly mod: string
@@ -36,7 +35,7 @@ title = ${text(o.title)}
 ${o.icon ? `icon = ${text(o.icon)}\n` : ""}dir = "web"
 sessions = "own"
 
-${o.fetches ? RUN_DATA : `# Outside data: remove the three # below, and Rove starts data.mjs and restarts it when it changes.\n${RUN_DATA.replace(/^/gm, "# ")}`}
+${o.fetches ? RUN_DATA : `# Outside data: remove the two # below, and Rove starts data.mjs and restarts it when it changes.\n${RUN_DATA.replace(/^/gm, "# ")}`}
 `
 }
 
@@ -127,8 +126,10 @@ const npmPackage = ${JSON.stringify(from.npm ?? "")}
 const githubRepo = ${JSON.stringify(from.github ?? "")}
 
 const run = (command, ...args) => execFileSync(command, args, { encoding: "utf8" })
+const bin = process.env.ROVE_BIN_PATH
+const rove = process.platform === "win32" && bin.endsWith(".js") ? [process.execPath, bin] : [bin]
 const save = (key, value) =>
-  run(process.env.ROVE_BIN_PATH, "api", "space-set", "--space", ${JSON.stringify(space)}, "--key", key, "--value", JSON.stringify(value))
+  run(...rove, "api", "space-set", "--space", ${JSON.stringify(space)}, "--key", key, "--value", JSON.stringify(value))
 
 const sources = {
   "ext/npm": npmPackage && (async () => {
