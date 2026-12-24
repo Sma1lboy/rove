@@ -143,7 +143,7 @@ function VersionRow(props: {
             <div className={SV_TITLE}>
               {t("spaces.versions.one", { n: one.version })}
               {props.current && <Chip tone="accent">{t("spaces.versions.current")}</Chip>}
-              {!one.good && <Chip tone="warning">{t("spaces.versions.neverGood")}</Chip>}
+              {!one.good && <Chip tone="muted">{t("spaces.versions.notGoodYet")}</Chip>}
             </div>
             <p className={SV_SUB} title={new Date(one.at).toLocaleString()}>
               {t("spaces.versions.ago", { age: relativeAge(one.at) })}
