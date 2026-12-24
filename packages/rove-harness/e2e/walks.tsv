@@ -230,3 +230,13 @@ later-plain-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e
 crashmore-straight-1	webkit	web webkit	900	bun e2e/web-stall-lab.ts straight
 crashmore-straight-2	webkit	web webkit	900	bun e2e/web-stall-lab.ts straight
 crashmore-unloaded	webkit	web webkit	900	bun e2e/web-stall-lab.ts unloaded
+soft-cross-1	webkit	web webkit	155	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 ROVE_WALK_BROWSER=webkit bun e2e/web-cross.ts
+soft-combined-files-1	webkit	web webkit	379	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts
+soft-previews-1	webkit	web webkit	209	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 bun e2e/web-previews.ts --engine webkit --out /tmp/shots/previews
+soft-far-1	webkit	web far webkit	497	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far.ts
+soft-system-back-1	webkit	web webkit	409	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 ROVE_WALK_BROWSER=webkit bun e2e/web-system-back.ts
+soft-cross-2	webkit	web webkit	155	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 ROVE_WALK_BROWSER=webkit bun e2e/web-cross.ts
+soft-combined-files-2	webkit	web webkit	379	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts
+soft-previews-2	webkit	web webkit	209	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 bun e2e/web-previews.ts --engine webkit --out /tmp/shots/previews
+soft-far-2	webkit	web far webkit	497	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=webkit bun e2e/web-far.ts
+soft-system-back-2	webkit	web webkit	409	WEBKIT_SKIA_ENABLE_CPU_RENDERING=1 ROVE_WALK_BROWSER=webkit bun e2e/web-system-back.ts
