@@ -40,7 +40,7 @@ describe("what a guest of a space may do", () => {
       for (const guest of [viewing, operating])
         expect((await guest.request(op, { space: SPACE })).error?.code, op).toBe("FORBIDDEN")
     for (const op of ["space.write", "space.run"])
-      expect((await viewing.request(op, { ...put("a"), job: "cut" })).error?.code, op).toBe("FORBIDDEN")
+      expect((await viewing.request(op, { ...put("a"), job: "cut" })).error?.code, op).toBe("SPACE_FORBIDDEN")
     expect(calls).toEqual([])
     expect((await operating.request("space.write", put("a"))).ok).toBe(true)
     expect((await operating.request("space.run", { job: "cut", params: { v: "1" } })).ok).toBe(true)
@@ -164,14 +164,14 @@ describe("what a guest of a space sees", () => {
       by: OWNER.by,
       state: "failed",
       at: 1,
-      error: "no folder /Users/me/app",
+      error: "the session did not start",
     } as const
     links.hear({ channel: "space.runs", said: { space: SPACE, run: failed } })
     await until(() => bo.pushed.length === 4)
     expect(JSON.stringify(bo.pushed)).not.toMatch(/Secret|\/Users/)
     await bo.request("space.close")
     await ann.request("space.write", put("a", "later"))
-    await bo.request("hello")
+    expect((await bo.request("hello")).result).toMatchObject({ name: "", space: { space: SPACE, role: "operate" } })
     expect(bo.pushed).toHaveLength(4)
     expect(idle.pushed).toEqual([])
   })

@@ -9,6 +9,7 @@ import {
   savedComputers,
 } from "../machines/computers.ts"
 import { appShell } from "../shell/app-shell.ts"
+import { relayFailure } from "./open/relay-failure.ts"
 import { claimPairCode } from "./pair-claim.ts"
 import { relayTransport } from "./relay-adapters.ts"
 import { CSS_ASSET, JS_ASSET, inlineAssets } from "./relay-assets.ts"
@@ -220,12 +221,6 @@ function showPairForm(say: (text: string, tone: "info" | "loading" | "error") =>
   list.hidden = list.childElementCount === 0
 }
 
-function failure(err: unknown): string {
-  const message = err instanceof Error ? err.message : String(err)
-  if (/\b(4404|1011)\b|timed out|auth/i.test(message)) return t("relay.offline")
-  return t("relay.failed", { error: message })
-}
-
 async function loadClient(transport: RelayTransport, cache: ClientCache | null): Promise<void> {
   const shell = await transport.fetch("/relay-client/index.html")
   const doc = new DOMParser().parseFromString(await shell.text(), "text/html")
@@ -277,7 +272,7 @@ async function boot(): Promise<void> {
     stopThemeColor()
     splash.done()
   } catch (err) {
-    splash.error(failure(err), t("workspace.retry"))
+    splash.error(relayFailure(err, savedComputers().find(isCurrent)?.token), t("workspace.retry"))
     showFailureActions(failureDetails(found, err, diag))
   }
 }

@@ -355,7 +355,10 @@ export interface SpaceRoomHello {
   readonly space: { readonly space: string; readonly role: SpaceLinkRole }
 }
 
-/** Requests only a link's room answers; the bridge never passes them to the daemon. */
+/**
+ * Requests only a link's room answers; the bridge never passes them to the daemon. In a room a change above 64 KB
+ * comes as the event `space.again` without data: open the space again with the last `rev`.
+ */
 export interface SpaceRoomOps {
   /**
    * Says who is there. Needed once on every connection before `space.write` and `space.run`. With the `ticket` from

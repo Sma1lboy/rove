@@ -23,7 +23,8 @@ export function handOff(): void {
   const started = performance.now()
   const settle = () => {
     const target = document.fonts.status === "loaded" ? shownWordmark() : null
-    if (!target && performance.now() - started < WORDMARK_WAIT_MS) {
+    const none = document.querySelector("[data-no-wordmark]") !== null
+    if (!target && !none && performance.now() - started < WORDMARK_WAIT_MS) {
       requestAnimationFrame(settle)
       return
     }

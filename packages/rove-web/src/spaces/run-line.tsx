@@ -40,7 +40,7 @@ export function RunLine({ live, asking }: { live: LiveSpace; asking: Asking }) {
     })
   }
   const shown = (name: string, value: string | number): string => {
-    const session = job.params[name]?.type === "session" && live.sessions.find(({ id }) => id === value)
+    const session = job.params[name]?.type === "session" && live.sessions.get().find(({ id }) => id === value)
     return inTheOpen(session ? session.title : String(value))
   }
   const held = !settled || sending
