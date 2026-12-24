@@ -17,6 +17,7 @@ import { rewindChat } from "./web-rewind.ts"
 import { openWebSite } from "./web-site.ts"
 
 const STEP_MS = 10_000
+const MOST_REDRAWN = 10
 
 const site = await openWebSite(process.env.ROVE_CHAT_OPEN_URL)
 const origin = site.origin
@@ -172,7 +173,7 @@ function countDraws(): void {
   const walk = (fiber: Fiber): number => {
     let n = 0
     for (let c = fiber.child; c; c = c.sibling) {
-      if (c.flags & 1 && (c.tag === 0 || c.tag === 15)) n++
+      if (c.alternate && c.flags & 1 && (c.tag === 0 || c.tag === 15)) n++
       if (!c.alternate || c.child !== c.alternate.child) n += walk(c)
     }
     return n
@@ -272,8 +273,8 @@ async function readingPlace(width: number): Promise<void> {
   await say("A reply that arrives while earlier messages are read.")
   await held("a reply arrived", row)
   const drew = await page.evaluate(() => Math.max(0, ...(Reflect.get(window, "__drawn") as number[])))
-  console.log(`reading earlier at ${width}: one new reply among ${shown} messages drew ${drew} components`)
-  if (drew > shown * 2) fail(`a reply arrived: ${drew} components were drawn again for one new message among ${shown}`)
+  console.log(`reading earlier at ${width}: one new reply among ${shown} messages drew ${drew} components again`)
+  if (drew > MOST_REDRAWN) fail(`a reply arrived: ${drew} components were drawn again for one new message among ${shown}`)
   if (!(await jump("New messages").count())) fail("a reply arrived: nothing said there were new messages below")
 
   await away(() =>
