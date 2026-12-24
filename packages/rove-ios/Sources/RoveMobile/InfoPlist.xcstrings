@@ -109,6 +109,23 @@
           }
         }
       }
+    },
+    "NSPhotoLibraryAddUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rove saves a picture to your library when you choose Save on it."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "你选择存储图片时，Rove 把它存进相册。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

@@ -25,33 +25,6 @@
     }),
   })
 
-  const frames = new Map()
-  const byId = (id) => [...frames].find(([, known]) => known.id === id)?.[0]
-  let ids = 0
-  let ticking = 0
-  let scanning = 0
-  const SPOTS = [[0.5, 0.5], [0.25, 0.25], [0.75, 0.25], [0.25, 0.75], [0.75, 0.75]]
-  const tick = () => {
-    ticking = 0
-    for (const [el, known] of frames) {
-      if (!el.isConnected) {
-        frames.delete(el)
-        say({ frame: known.id, gone: true })
-        continue
-      }
-      const r = el.getBoundingClientRect()
-      const shown =
-        r.width > 0 && r.height > 0 &&
-        SPOTS.every(([x, y]) => document.elementFromPoint(r.left + r.width * x, r.top + r.height * y) === el)
-      const src = el.getAttribute("src") ?? ""
-      const now = [src, r.left, r.top, r.width, r.height, shown].join(" ")
-      if (now === known.last) continue
-      known.last = now
-      const grant = src.split("/")[2]
-      say({ frame: known.id, src, port: ports.get(grant) ?? 0, x: r.left, y: r.top, width: r.width, height: r.height, shown })
-    }
-    if (frames.size > 0) ticking = requestAnimationFrame(tick)
-  }
   const watchPick = (el, id) => {
     let pick
     Object.defineProperty(el.contentWindow, "__rovePick", {
@@ -74,18 +47,15 @@
     }
     return Object.assign(node, { getAttribute: (name) => attrs[name] ?? null, innerText: text, getBoundingClientRect: () => rect })
   }
-  const scan = () => {
-    scanning = 0
-    for (const el of document.querySelectorAll('iframe[src^="/__port/"]')) {
-      if (frames.has(el)) continue
-      frames.set(el, { id: ++ids, last: "" })
-      watchPick(el, ids)
-    }
-    if (frames.size > 0 && !ticking) tick()
-  }
-  new MutationObserver(() => {
-    scanning ||= requestAnimationFrame(scan)
-  }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["src"] })
+  const { byId, still } = window.__roveFrames(
+    'iframe[src^="/__port/"]',
+    (el, id, box) => {
+      if (!box) return say({ frame: id, gone: true })
+      const src = el.getAttribute("src") ?? ""
+      say({ frame: id, src, port: ports.get(src.split("/")[2]) ?? 0, ...box })
+    },
+    watchPick,
+  )
 
   const jobs = new Map()
   const socks = new Map()
@@ -93,10 +63,7 @@
     loaded(id) {
       byId(id)?.dispatchEvent(new Event("load"))
     },
-    still(id, jpeg) {
-      const el = byId(id)
-      if (el) el.style.background = `url(data:image/jpeg;base64,${jpeg}) 0 0 / 100% 100% no-repeat`
-    },
+    still,
     picked(id, found) {
       const el = byId(id)
       if (!el) return

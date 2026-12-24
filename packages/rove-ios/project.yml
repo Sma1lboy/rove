@@ -77,6 +77,8 @@ targets:
           NSAllowsArbitraryLoads: true
         NSCameraUsageDescription: Rove uses the camera to scan the pairing QR code and take photos to attach to a session.
         NSPhotoLibraryUsageDescription: Rove shows your recent photos in the attachment sheet so you can send screenshots and images to a session.
+        # Save on a held picture, and Save Image in a share sheet: iOS closes the app without it.
+        NSPhotoLibraryAddUsageDescription: Rove saves a picture to your library when you choose Save on it.
         NSLocalNetworkUsageDescription: Rove opens the Rove page served by your computer over the local network.
         # Hold-to-talk dictation in the page (getUserMedia inside WKWebView).
         NSMicrophoneUsageDescription: Rove records your voice while you hold the talk button, to type it into a session.
