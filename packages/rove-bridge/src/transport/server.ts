@@ -76,6 +76,7 @@ function createConnectionData(
     who: `device=${who.name} from=${from}`,
     device: who.name,
     credential: who.credential,
+    pageOrigin: deps.tokenInQuery === true ? null : req.headers.get("origin"),
     openedAt: Date.now(),
     closed: new AbortController(),
     lastOp: "",
@@ -144,6 +145,10 @@ async function handleFetch(
       log(`[rove-bridge] 401 from ${from}: Cloudflare Access — ${err instanceof Error ? err.message : String(err)}`)
       return new Response("unauthorized\n", { status: 401 })
     }
+  }
+  const previewed = localProxy.previews.portOfHost(req.headers.get("host"))
+  if (previewed !== null) {
+    return localProxy.previews.answer(req, server, previewed, `https://${req.headers.get("host")?.toLowerCase()}`)
   }
   const upgrade = req.headers.get("upgrade")?.toLowerCase() === "websocket"
   const peer = server.requestIP(req)?.address
@@ -275,5 +280,6 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
     },
   })
   localProxy.blockPort(srv.port)
+  if (deps.tokenInQuery !== true) localProxy.previews.serveOn(listen.hostname)
   return srv
 }

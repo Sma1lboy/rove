@@ -29,6 +29,7 @@
     "e2e:late-terminal": "bun e2e/web-late-terminal.ts",
     "e2e:held-enter": "bun e2e/web-held-enter.ts",
     "e2e:browser-place": "bun e2e/web-browser-place.ts",
+    "e2e:preview-origin": "bun e2e/web-preview-origin.ts",
     "e2e:preview-links": "bun e2e/web-preview-links.ts",
     "e2e:docs": "bun e2e/web-docs.ts",
     "e2e:chat-open": "bun e2e/web-chat-open.ts",
