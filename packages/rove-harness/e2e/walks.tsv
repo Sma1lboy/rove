@@ -1,3 +1,2 @@
 name	browser	needs	seconds	steps	command
-reds-a.both	both	web webkit	500		bash e2e/lab-reds.sh a
-reds-b.both	both	web webkit	500		bash e2e/lab-reds.sh b
+reds-c.both	both	web webkit	500		bash e2e/lab-reds.sh
