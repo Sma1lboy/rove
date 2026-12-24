@@ -24,7 +24,7 @@ on:
         description: Times each (1-10)
         default: "1"
   push:
-    branches: [ci/browser-walks-reds, ci/browser-walks-before-4012]
+    branches: [ci/browser-walks-0.9.345]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
