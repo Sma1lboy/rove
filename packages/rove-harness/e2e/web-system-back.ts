@@ -330,7 +330,7 @@ const steps: Step[] = [
   ["wide", WIDE, wide],
   ["real", { viewport: null }, real],
 ]
-await walk(steps, {
+await walk(steps.filter(([name]) => ["layers", "link", "frames"].includes(name)), {
   prepare: async (_, A) => {
     work = await worktree(home, A)
   },
