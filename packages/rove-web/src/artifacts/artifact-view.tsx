@@ -9,7 +9,8 @@ import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { fileMedia } from "../transcript/chat-images.tsx"
-import { ImagesContext, MarkdownView } from "../transcript/markdown-view.tsx"
+import { ImagesContext } from "../transcript/markdown-view.tsx"
+import { LongMarkdown } from "../transcript/markdown/long-markdown.tsx"
 import { PathLinksContext } from "../transcript/markdown/markdown-body.tsx"
 import { MermaidFile } from "../transcript/mermaid/mermaid-block.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
@@ -189,11 +190,17 @@ function ArtifactBody({
         ref={scroller}
         className={`min-h-0 flex-1 overflow-auto px-3 py-2 ${staleClass(readyStale)}`}
         onScroll={onScroll}
+        data-file-text=""
       >
         {kind === "md" ? (
           <PathLinksContext.Provider value={links}>
             <ImagesContext.Provider value={media}>
-              <MarkdownView source={decodedText ?? ""} />
+              <LongMarkdown
+                key={load.key}
+                box={scroller}
+                source={decodedText ?? ""}
+                now={readArtifactScroll(scrollKey) > 0}
+              />
             </ImagesContext.Provider>
           </PathLinksContext.Provider>
         ) : (

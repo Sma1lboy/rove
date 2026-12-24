@@ -6,6 +6,7 @@ import { PathLinksContext } from "../../transcript/markdown/markdown-body.tsx"
 import { passageHosts } from "../../transcript/quote-selection.tsx"
 import { RICH, RICH_SCROLL, RICH_TEXT } from "../../ui/controls/rich-text.ts"
 import { PANEL_BANNER } from "../../ui/shell/panel.ts"
+import { afterFirstPaint } from "../beginning.ts"
 import { SourceEditor } from "../lazy-editor.ts"
 import { mixedLineEndings } from "../mixed-endings.ts"
 import type { Passage } from "../passage.ts"
@@ -125,18 +126,12 @@ function Rich(props: RichEditorProps) {
       show()
     }
     const early = new AbortController()
-    let later: ReturnType<typeof setTimeout> | undefined
-    let frame = requestAnimationFrame(() => {
-      frame = requestAnimationFrame(() => {
-        later = setTimeout(finish, 0, false)
-      })
-    })
+    const notPainted = afterFirstPaint(() => finish(false))
     for (const act of ["pointerdown", "keydown", "beforeinput"])
       element.parentElement?.addEventListener(act, () => finish(true), { capture: true, signal: early.signal })
     show()
     return () => {
-      cancelAnimationFrame(frame)
-      clearTimeout(later)
+      notPainted()
       early.abort()
       window.removeEventListener("pagehide", flush)
       document.removeEventListener("visibilitychange", hide)
