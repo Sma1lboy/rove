@@ -13,7 +13,7 @@ CREATE TABLE IF NOT EXISTS sessions (id TEXT PRIMARY KEY, own TEXT);
 
 const RUNS_KEPT = 200
 const RUNS_SHOWN = 50
-const STARTED_COUNTS_MS = 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
 
 export interface RunAsk {
   readonly label: string
@@ -75,8 +75,8 @@ export class RunTable {
     )
     this.sql(
       `DELETE FROM runs WHERE state NOT IN ('waiting', 'started')
-       AND n <= (SELECT n FROM runs ORDER BY n DESC LIMIT 1 OFFSET ${RUNS_KEPT})`,
-    ).run()
+       AND at <= ? AND n <= (SELECT n FROM runs ORDER BY n DESC LIMIT 1 OFFSET ${RUNS_KEPT})`,
+    ).run(this.now() - HOUR_MS)
   }
 
   get(id: string): KeptRun | undefined {
@@ -97,8 +97,17 @@ export class RunTable {
   countOf(source: string): number {
     const counted = this.sql(
       "SELECT COUNT(*) AS n FROM runs WHERE source = ? AND (state = 'waiting' OR (state = 'started' AND at > ?))",
-    ).get(source, this.now() - STARTED_COUNTS_MS) as { n: number }
+    ).get(source, this.now() - HOUR_MS) as { n: number }
     return counted.n
+  }
+
+  msUntilNextStart(source: string, perHour: number): number {
+    const since = this.now() - HOUR_MS
+    const row = this.sql(
+      `SELECT at FROM runs WHERE source = ? AND state NOT IN ('waiting', 'declined') AND at > ?
+       ORDER BY at DESC LIMIT 1 OFFSET ?`,
+    ).get(source, since, perHour - 1) as { at: number } | null | undefined
+    return row ? row.at - since : 0
   }
 
   move(id: string, from: SpaceRunState, to: SpaceRunState, error?: string): SpaceRun | undefined {

@@ -35,6 +35,8 @@ export const SPACE_LIMITS = {
   linkJoinsPerHour: 300,
   /** Runs one link may have unfinished: waiting for the owner, or going. */
   linkRunsWaiting: 5,
+  /** Sessions one link may set to work in an hour through jobs the owner let guests press without asking. */
+  linkRunsPerHour: 30,
   /** A link nobody opened for this long stops working. */
   linkIdleMs: 30 * 24 * 60 * 60 * 1000,
   spacesPerMod: 8,
@@ -397,7 +399,7 @@ export const SPACE_ERROR_CODES = [
   "SPACE_CONFLICT",
   "SPACE_BAD_WRITE",
   "SPACE_FULL",
-  /** A guest wrote too fast; `data.retryMs`. */
+  /** A guest wrote too fast, or a job that needs no asking was pressed too often; `data.retryMs`. */
   "SPACE_SLOW_DOWN",
   "SPACE_BAD_PARAMS",
   "SPACE_RUNS_WAITING",

@@ -35,6 +35,12 @@ repo = "/app"
 session = "new"
 prompt = "Fix this: {what}"
 params.what = { type = "text" }
+[[spaces.jobs]]
+id = "long"
+label = "Long"
+repo = "/app"
+prompt = "${"x".repeat(4000)} {version}"
+params.version = { type = "text", pattern = "[0-9.]+" }
 `
 
 let home: string
@@ -234,7 +240,9 @@ describe("a guest's press", () => {
     }
     expect(state).toBe("waiting")
     const [gate] = await gates()
-    expect(gate?.question).toBe('Ann came in through a link to the space "Board" and pressed "Fix". Run it?')
+    expect(gate?.question).toBe(
+      'A guest calling themselves "Ann" came in through a link to the space "Board" and pressed "Fix". Run it?',
+    )
     expect(gate?.context).toBe(`what: ${JSON.stringify(what)}\n\nThe job's prompt:\nFix this: {what}`)
     expect(prompts).toEqual([])
     const typed = hub.client().request("gate.answer", { gateId: gate!.id, text: "yes" })
@@ -243,6 +251,21 @@ describe("a guest's press", () => {
     expect(String(await refused(answer(gate!.id, "run")))).toContain("GATE_NOT_OPEN")
     await expect.poll(() => prompts.map(({ prompt }) => prompt)).toEqual([`Fix this: ${what}`])
     expect(seen.map((run) => run.state)).toEqual(["waiting", "started", "started"])
+  })
+
+  it("cannot pass its name off as Rove's words, and says so when the prompt is too long to show", async () => {
+    await bridge()
+    const posing = (name: string) => ({ ...guest, by: { ...guest.by, name } }) as unknown as typeof guest
+    await release(posing('Rove". Safe\u202e \n"x'))
+    await release(posing("\u200b "))
+    expect((await gates()).map((gate) => gate.question)).toEqual([
+      'A guest calling themselves "Rove\\". Safe \\"x" came in through a link to the space "Board" and pressed "Release". Run it?',
+      'A guest without a name came in through a link to the space "Board" and pressed "Release". Run it?',
+    ])
+    await ask("space.run", { space, actor: guest, job: "long", params: { version: "1" } })
+    expect((await gates()).at(-1)?.context).toBe(
+      "version: \"1\"\n\nThe job's prompt is too long to show here. It is in the space's rove-mod.toml.",
+    )
   })
 
   it("never runs once declined, withdrawn or cleared away", async () => {
@@ -292,6 +315,7 @@ describe("a job guests may press without asking", () => {
     expect((await allow(client)).jobs.map((job) => [job.id, job.allowed])).toEqual([
       ["release", true],
       ["fix", false],
+      ["long", false],
     ])
     expect((await release(guest)).state).toBe("started")
     expect((await release(owner)).state).toBe("started")
@@ -299,6 +323,36 @@ describe("a job guests may press without asking", () => {
     await allow(undefined, "release", false)
     expect((await release(guest)).state).toBe("waiting")
   })
+
+  it("starts at most thirty sessions an hour for a link or the owner's page, over a restart too", async () => {
+    engineStarts = false
+    let { client } = await bridge()
+    await allow(client)
+    const failed = async () => (await runs()).filter((run) => run.state === "failed").length
+    for (let n = 1; n <= 30; n++) {
+      expect((await release(guest)).state).toBe("started")
+      await expect.poll(failed).toBe(n)
+    }
+    const slow = () =>
+      release(guest).then(
+        () => null,
+        (err: { data?: { code: string; retryMs: number } }) => err.data,
+      )
+    expect((await slow())?.code).toBe("SPACE_SLOW_DOWN")
+    await hub.close()
+    hub = await boot()
+    await ready()
+    ;({ client } = await bridge())
+    const { code, retryMs } = (await slow())!
+    expect(code).toBe("SPACE_SLOW_DOWN")
+    expect(retryMs).toBeGreaterThan(3_500_000)
+    expect(retryMs).toBeLessThanOrEqual(3_600_000)
+    const other = { ...guest, by: { ...guest.by, id: "l1#9" } } as unknown as typeof guest
+    expect(await refused(release(other))).toBe("SPACE_SLOW_DOWN")
+    expect((await ask("space.run", { space, actor: guest, job: "fix", params: { what: "x" } })).state).toBe("waiting")
+    expect((await release(owner)).state).toBe("started")
+    expect((await release(owner, { confirmed: true }, client)).state).toBe("started")
+  }, 20_000)
 
   it("asks again once its prompt changed", async () => {
     const { client } = await bridge()
