@@ -9,6 +9,7 @@ import { serveThemeBundle } from "../theme/theme-bundle.ts"
 import { inboxHook } from "./inbox-hook.ts"
 import { LocalPortProxy, type ProxyWsConn } from "./local-proxy.ts"
 import { peerOf, sendFrame } from "./peer.ts"
+import { askedFor } from "./probe-zero.ts"
 import {
   BridgeError,
   type Request,
@@ -45,6 +46,7 @@ async function onMessage(
     return
   }
   ws.data.lastOp = req.op
+  askedFor(req)
   try {
     send(ws, responseOk(req.id, await handleRequest(deps, localProxy, ws, req)))
   } catch (err) {

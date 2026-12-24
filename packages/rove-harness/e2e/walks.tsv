@@ -133,3 +133,20 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+slow-open-at-once.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=at-once bun e2e/web-slow-open.ts
+slow-open-medium.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=medium bun e2e/web-slow-open.ts
+slow-open-at-once-zip.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=at-once-zip bun e2e/web-slow-open.ts
+slow-open-medium-zip.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=medium-zip bun e2e/web-slow-open.ts
+slow-open-wait.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=wait bun e2e/web-slow-open.ts
+dropped-answers.chromium	chromium	web	540	bun e2e/web-file-edges.ts dropped
+any-now-a.chromium	chromium	web	60	OPEN_WEB=main-now bun e2e/web-open-any.ts
+any-now-b.chromium	chromium	web	60	OPEN_WEB=main-now bun e2e/web-open-any.ts
+any-1000.chromium	chromium	web	300	WALK_SLOW=1 OPEN_KBS=1024 OPEN_WEB=main-slow bun e2e/web-open-any.ts
+any-500.chromium	chromium	web	500	WALK_SLOW=1 OPEN_KBS=500 OPEN_WEB=main-slow bun e2e/web-open-any.ts
+any-view200.chromium	chromium	web	200	WALK_SLOW=1 OPEN_HOW=view OPEN_MB=10 OPEN_KBS=200 OPEN_GIVE_UP=180 OPEN_WEB=main-slow bun e2e/web-open-any.ts
+any-view100.chromium	chromium	web	200	WALK_SLOW=1 OPEN_HOW=view OPEN_MB=10 OPEN_KBS=100 OPEN_GIVE_UP=240 OPEN_WEB=main-slow bun e2e/web-open-any.ts
+any-relay.chromium	chromium	web	200	WALK_RELAY=1 OPEN_WEB=main-relay bun e2e/web-open-any.ts
+any-relay1000.chromium	chromium	web	300	WALK_RELAY=1 WALK_SLOW=1 OPEN_KBS=1024 OPEN_WEB=main-relay bun e2e/web-open-any.ts
+cut-short.chromium	chromium	web	200	ROVE_DOCS_SHOTS=/tmp/shots/cut-short CUT_BEFORE=1 bun e2e/web-cut-short.ts
+zero-direct.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-(send|chat|terminal)$' --out /tmp/shots/zero
+zero-relay.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-.*-relay$' --out /tmp/shots/zero-relay

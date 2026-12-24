@@ -13,6 +13,7 @@ export const bytes = async (path: string): Promise<string | null> => readFile(pa
 export const utf8 = async (path: string): Promise<string | null> => readFile(path, "utf8").catch(() => null)
 export const holds = (path: string, text: string, ms?: number) => until(async () => (await utf8(path)) === text, ms)
 
+export const drop = { op: "", left: 0, lost: 0, more: false }
 export const EDITOR = "[data-text-editor] .cm-content"
 const PANEL = "section[data-kind='browser']"
 
@@ -89,10 +90,15 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
     ws.onMessage((message) => {
       const { id, op, args } = JSON.parse(String(message)) as { id?: unknown; op?: string; args?: { more?: true } }
       if (losing && op === "files.save" && !args?.more) lost.add(id)
+      if (drop.left > 0 && op === drop.op && (args?.more === true) === drop.more) {
+        drop.left--
+        drop.lost++
+        lost.add(id)
+      }
       server.send(message)
     })
     server.onMessage((message) => {
-      if (lost.size > 0 && lost.delete((JSON.parse(String(message)) as { id?: unknown }).id)) dropped++
+      if (lost.size > 0 && String(message).startsWith("{") && lost.delete((JSON.parse(String(message)) as { id?: unknown }).id)) dropped++
       else ws.send(message)
     })
     live.add(ws)

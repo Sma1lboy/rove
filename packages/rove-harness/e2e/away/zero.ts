@@ -1,0 +1,109 @@
+import { chmod, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import type { Page } from "@playwright/test"
+import { zeroNext, zeroed } from "../zero-next.ts"
+import { say } from "./fixture.ts"
+import { type Run, bridgeCall, chat, chatCount, chatShows, must, pageUrl, row, taskApi, until } from "./harness.ts"
+import { A, type Scenario, openChat, sendOnce } from "./steps.ts"
+
+const cut = (run: Run, what: string) =>
+  run.step(`the bridge's send gave 0 for ${what}`, async () => must(await until(async () => zeroed() === 1), `${zeroed()} times`))
+
+const scenario = (name: string, relay: boolean, body: Scenario["body"]): Scenario => ({
+  id: `zero-${name}${relay ? "-relay" : ""}`,
+  viewport: "desktop",
+  engine: "chromium",
+  ci: false,
+  relay,
+  body,
+})
+
+const sending = async (run: Run): Promise<void> => {
+  await openChat(run, A)
+  for (let i = 1; i <= 3; i++) {
+    zeroNext("op tab.send")
+    await sendOnce(run, A, `zero send ${i} ${Date.now()}`)
+    await cut(run, "tab.send")
+    await run.step("nothing in the chat says it was not sent", async () => {
+      const said = await run.page.locator("body").innerText()
+      must(!/not sent|may not have|not delivered|couldn't send|could not send/i.test(said), said.slice(-400).replace(/\s+/g, " "))
+    })
+  }
+}
+
+const reading = async (run: Run): Promise<void> => {
+  const { page, w } = run
+  await openChat(run, A)
+  for (let round = 1; round <= 3; round++) {
+    zeroNext("event transcript.update")
+    const words = Array.from({ length: 8 }, (_, i) => `zero round ${round} line ${i} end`)
+    for (const line of words) {
+      await say(chat(w, A), "assistant", line)
+      await Bun.sleep(250)
+    }
+    await cut(run, "a chat update")
+    for (const line of words)
+      await run.step(`"${line}" is there once`, async () => {
+        await chatShows(page, line)
+        const n = await chatCount(page, line)
+        must(n === 1, `${n} times`)
+      })
+  }
+}
+
+const SCRIPT = `#!/bin/bash
+printf '\\033[?25l'
+until [ -e "$1" ]; do sleep 0.1; done
+for i in $(seq 1 500); do printf 'row %04d of the numbered output\\r\\n' "$i"; sleep 0.02; done
+sleep 600
+`
+
+const terminal = async (run: Run): Promise<void> => {
+  const { page, w } = run
+  await bridgeCall(w, "prefs.set", { key: "sessionWave", value: false })
+  const script = join(w.a.home.root, "numbers.sh")
+  await writeFile(script, SCRIPT)
+  await chmod(script, 0o755)
+  const mark = Date.now()
+  const go = `/tmp/walk-go-${mark}`
+  const title = `Numbers ${mark}`
+  taskApi(w, ["add", "--repo", w.a.repo, "--no-parent", "--title", title, "--command", `bash ${script} ${go}`, "--start"])
+  const screen = (on: Page) => on.locator(".gespenst, .xterm").filter({ visible: true }).first()
+  await run.step("open the numbers", async () => {
+    await row(page, title).click()
+    await screen(page).waitFor()
+    await page.waitForTimeout(3000)
+  })
+  await writeFile(go, "")
+  await page.waitForTimeout(2500)
+  zeroNext("event term.data")
+  await cut(run, "terminal output")
+  await page.waitForTimeout(16_000)
+  const other = await page.context().newPage()
+  await run.step("a fresh page on the same terminal", async () => {
+    await other.goto(pageUrl(w))
+    await row(other, title).click()
+    await screen(other).waitFor()
+    await other.waitForTimeout(3000)
+  })
+  for (const back of [0, 600, 1200])
+    await run.step(`${back} px back, both pages show the same rows`, async () => {
+      const shots: Buffer[] = []
+      for (const [i, on] of [page, other].entries()) {
+        await on.bringToFront()
+        await screen(on).hover()
+        if (back) await on.mouse.wheel(0, -600)
+        await on.mouse.move(5, 5)
+        await on.waitForTimeout(800)
+        shots.push(await screen(on).screenshot({ path: join(w.out, `zero-terminal-${back}-${i ? "fresh" : "kept"}.png`) }))
+      }
+      must((shots[0] as Buffer).equals(shots[1] as Buffer), "the pictures differ")
+    }, 30_000)
+  await other.close()
+}
+
+export const ZERO: readonly Scenario[] = [false, true].flatMap((relay) => [
+  scenario("send", relay, sending),
+  scenario("chat", relay, reading),
+  scenario("terminal", relay, terminal),
+])
