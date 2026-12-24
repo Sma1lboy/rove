@@ -221,6 +221,20 @@ test("a long text left while its save is on the way is whole, though both copies
   expect(await kept("k")).toBe(typed("late"))
 })
 
+test("a long text typed on while its save is on the way is stored on leaving without asking", async () => {
+  const { drafts, tell, kept } = window(MILLION.length * 1.5)
+  const doc = new TextDoc(
+    { key: "k", name: "k", read: async () => ({ text: MILLION, rev: "1" }), write: () => new Promise(() => {}) },
+    drafts,
+  )
+  await doc.refresh()
+  doc.edit(typed("on its way"))
+  void doc.save()
+  doc.edit(typed("late"))
+  expect(tell("beforeunload")).toBe(false)
+  expect(await kept("k")).toBe(typed("late"))
+})
+
 test("text typed over a draft that could not be read leaves that draft where it is, and it is opened later", async () => {
   for (const [sameTab, ends] of [
     [true, "saved"],

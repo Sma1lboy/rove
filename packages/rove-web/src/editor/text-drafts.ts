@@ -17,7 +17,7 @@ import {
 } from "./drafts/draft-slots.ts"
 import { keepOnLeaving } from "./drafts/leaving.ts"
 import { DONE_KEPT_MS, type LongDrafts, PATIENCE_MS, browserLongDrafts } from "./drafts/long-drafts.ts"
-import { sentMark } from "./sent-text.ts"
+import { knownMark, sentMark } from "./sent-text.ts"
 
 export type { Draft, DraftStorage, Held } from "./drafts/draft-slots.ts"
 
@@ -218,7 +218,7 @@ export function textDrafts(
       return false
     try {
       try {
-        const json = JSON.stringify(stored)
+        const json = JSON.stringify(quick && length > LONG_CHARS ? { ...stored, sent: knownMark(stored.sent) } : stored)
         write(key, json)
         lastWritten = { slot: at(key), json, stored }
       } catch (err) {

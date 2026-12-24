@@ -8,6 +8,9 @@ export interface SentMark {
 
 export type Sent = string | SentMark
 
+const MARK_FROM = 1024 * 1024
+const MARK_TO = 2.7 * 1024 * 1024
+
 let last: { readonly text: string; readonly mark: SentMark } | null = null
 
 function markOf(text: string): SentMark | undefined {
@@ -21,6 +24,13 @@ function markOf(text: string): SentMark | undefined {
 }
 
 export const sentMark = (sent: Sent): SentMark | undefined => (typeof sent === "string" ? markOf(sent) : sent)
+
+export function markAhead(text: string): void {
+  if (text.length > MARK_FROM && text.length <= MARK_TO) markOf(text)
+}
+
+export const knownMark = (sent: Sent | undefined): Sent | undefined =>
+  typeof sent === "string" && last?.text === sent ? last.mark : sent
 
 export function isSent(text: string | undefined, sent: Sent | null | undefined): boolean {
   if (text === undefined || sent === null || sent === undefined) return false

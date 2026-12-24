@@ -6,7 +6,7 @@ import { requestErrorText } from "../lib/request-error.ts"
 import { currentComputer } from "../machines/computers.ts"
 import { createStore, useStore } from "../store.ts"
 import { dismissToastsAbout, toast } from "../ui.ts"
-import { type Sent, isSent } from "./sent-text.ts"
+import { type Sent, isSent, markAhead } from "./sent-text.ts"
 import { DRAFTS, type Drafts, type Held, type LoadNote } from "./text-drafts.ts"
 
 export interface TextSource {
@@ -400,6 +400,7 @@ export class TextDoc {
     this.put({ saving: true })
     const before = this.sent
     this.sent = text
+    markAhead(text)
     let failed = false
     let refused = false
     try {
