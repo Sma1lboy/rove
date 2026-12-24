@@ -119,5 +119,7 @@ file-back.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-file-b
 swipe-breaks.chromium	chromium	site		bun e2e/web-swipe-breaks.ts
 swipe-breaks.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-swipe-breaks.ts
 source-view.chromium	chromium	site		bun e2e/web-source-view.ts
-space.chromium	chromium	web		ROVE_WALK_BROWSER=chromium bun e2e/web-space.ts --out /tmp/shots
-space.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-space.ts --out /tmp/shots
+space-people.chromium	chromium	web		ROVE_WALK_BROWSER=chromium bun e2e/web-space-people.ts --out /tmp/shots
+space-people.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-space-people.ts --out /tmp/shots
+space-jobs.chromium	chromium	web		ROVE_WALK_BROWSER=chromium bun e2e/web-space-jobs.ts --out /tmp/shots
+space-jobs.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
