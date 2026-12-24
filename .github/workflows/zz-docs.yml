@@ -1,0 +1,39 @@
+name: probe docs silence
+on:
+  push:
+    branches: [probe/docs-silent]
+permissions:
+  contents: read
+jobs:
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    strategy:
+      fail-fast: false
+      matrix:
+        machine: [1, 2]
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false, ref: f0f5b4421fc092f2bb2a9998e9ca78d1695e4795, path: main }
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false, ref: cab242ea22fd0d90f167aaa9c763424714c90e9e, path: old }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: |
+          echo "127.0.0.1 relay.sma1lboy.me" | sudo tee -a /etc/hosts
+          for v in main old; do
+            (cd $v && git submodule update --init --depth 1 vendor/opentui && (bun install --frozen-lockfile || bun install --frozen-lockfile) && bun --filter @sma1lboy/rove-mod-sdk build && cd packages/rove-web && bun run build)
+            (cd $v/packages/rove-harness && bunx playwright --version && bunx playwright install --with-deps webkit)
+            python3 probe/patch.py $v
+          done
+          sudo apt-get install -y -qq elfutils > /dev/null
+          mkdir -p /tmp/out /tmp/iphone-try
+      - run: probe/rounds.sh
+        env:
+          ROUNDS: "5"
+          MACHINE: ${{ matrix.machine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "docs-${{ matrix.machine }}", path: /tmp/out, retention-days: 7 }
