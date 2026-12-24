@@ -330,11 +330,12 @@ type SpaceRelayed<Op extends SpaceAskOp> = {
 export type SpaceRunReply =
   | { readonly state: "started" | "waiting"; readonly run: SpaceRun }
   /**
-   * Nothing ran. Rove shows outside the page what would: the job's label, the checked `params` and the filled
+   * Nothing ran. Rove shows outside the page what would: the `job` as declared now, the checked `params` and the filled
    * `prompt`, and asks again with `confirmed`. `mayAllow`: may offer `space.allow` too.
    */
   | {
       readonly state: "confirm"
+      readonly job: SpaceJobView
       readonly prompt: string
       readonly params: Readonly<Record<string, string | number>>
       readonly mayAllow: boolean

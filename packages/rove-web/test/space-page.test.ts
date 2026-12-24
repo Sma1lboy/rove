@@ -18,7 +18,7 @@ function setup(down = false) {
   const space = new MemorySpace()
   const listeners = new Map<string, (data: unknown) => void>()
   const asked: [string, Record<string, unknown>][] = []
-  const line = { muted: false, down }
+  const line = { muted: false, down, jobs: [] as unknown[] }
   let reopen = () => {}
   const push = (event: string, data: unknown) => listeners.get(event)?.(data)
   stops.push(space.on((rev, changes) => line.muted || push("space.data", { space: SPACE, rev, changes })))
@@ -43,7 +43,7 @@ function setup(down = false) {
             data: space.open(args.since as number | undefined),
             sessions: [{ id: "S1", title: "Fix it", status: "in_progress", working: true }],
             runs: [],
-            jobs: [],
+            jobs: line.jobs,
           }
       } catch (err) {
         if (err instanceof SpaceError) throw new BridgeRequestError(err.code, err.message, err.data)
@@ -100,6 +100,16 @@ test("a page starts with who is looking, the rows, the sessions and the theme", 
   expect(rove.data.get("card/a")?.value).toEqual({ text: "Ship" })
   expect(rove.sessions.list().map((s) => s.title)).toEqual(["Fix it"])
   expect(rove.theme.colors.ink).toBe("#fff")
+})
+
+test("a new version of the page knows the buttons added since the space was opened", async () => {
+  const { live, line } = setup()
+  await live.open()
+  await page(live).rove.ready
+  line.jobs = [{ id: "cut", label: "Cut release", params: {}, allowed: false }]
+  const { rove } = page(live)
+  await rove.ready
+  expect(rove.jobs.map(({ label }) => label)).toEqual(["Cut release"])
 })
 
 test("a page counts as loaded only once it has its data, and hears the theme from the start", async () => {
