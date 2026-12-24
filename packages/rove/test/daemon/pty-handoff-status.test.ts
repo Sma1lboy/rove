@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 const HOST = join(import.meta.dirname, "fixtures", "pty-handoff-host.ts")
 const KEY = "task::tab-1"
 const SHELL = String.raw`stty raw -echo; printf '\033]7501;?\033\\'; IFS= read -r -d '\' _; stty sane; echo listening
-while :; do if read -r -t 1 l; then eval "$l"; fi; done`
+while IFS= read -r l; do eval "$l"; done`
 const SILENCE_MS = 2500
 
 let dir: string
