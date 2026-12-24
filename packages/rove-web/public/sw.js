@@ -1,3 +1,5 @@
+self.importScripts?.("preview-frame.js")
+
 const GLYPH = { done: "✓", needs_input: "?", error: "✕" }
 const PROXY_PREFIX = "/__port/"
 const STATE_CACHE = "rove-port-proxy-v1"
