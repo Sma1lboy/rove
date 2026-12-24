@@ -204,7 +204,7 @@ describe("bridge local port proxy", () => {
     const page = await fetch(`${bridgeHttp}${basePath}`)
     expect(page.status).toBe(200)
     expect(page.headers.get("x-frame-options")).toBeNull()
-    expect(page.headers.get("content-security-policy")).toBeNull()
+    expect(page.headers.get("content-security-policy")).toStartWith("sandbox allow-scripts ")
     expect(await page.text()).toContain("__rovePortProxy")
 
     const login = await fetch(`${bridgeHttp}${basePath}api/login`, {
@@ -213,9 +213,7 @@ describe("bridge local port proxy", () => {
       body: JSON.stringify({ user: "owner" }),
     })
     expect(login.status).toBe(200)
-    const setCookies = login.headers.getSetCookie()
-    expect(setCookies.some((c) => c.includes("magpie_web_3430"))).toBe(false)
-    expect(setCookies.some((c) => c.includes("ui_theme=dark"))).toBe(true)
+    expect(login.headers.getSetCookie()).toEqual([])
 
     const me = await fetch(`${bridgeHttp}${basePath}api/me`)
     expect(me.status).toBe(200)

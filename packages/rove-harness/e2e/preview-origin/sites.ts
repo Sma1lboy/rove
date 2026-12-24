@@ -25,7 +25,7 @@ export function plainSite(secret: string) {
       hits.push(`${req.headers.get("upgrade") ? "WS" : req.method} ${pathname}${search}`)
       if (srv.upgrade(req)) return undefined
       if (pathname === "/data.json") return Response.json({ secret })
-      return page(`<p id="secret">${secret}</p><button id="pop" onclick="window.pop=window.open('/popup')">open</button>`)
+      return page(`<p id="secret">${secret}</p><button id="pop" onclick="window.pop=window.open('/popup')">open</button><a id="next" href="/next?x=1">next</a>`)
     },
     websocket: { message: (ws, said) => void ws.send(`${secret}:${said}`) },
   })
@@ -80,6 +80,10 @@ window.whoami()
     if (req.url === "/api/login" && req.method === "POST") {
       res.setHeader("Set-Cookie", ["session=ok; HttpOnly; Path=/", "theme=dark; Path=/"])
       return res.end("in")
+    }
+    if (req.url === "/api/logout") {
+      res.setHeader("Set-Cookie", "session=; Max-Age=0; Path=/")
+      return res.end("out")
     }
     if (req.url === "/api/me") return res.end(/session=ok/.test(req.headers.cookie ?? "") ? "owner" : "nobody")
     next()
