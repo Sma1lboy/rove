@@ -31,7 +31,7 @@ In the web **Diff** panel, pick **This turn** for the work of the current or las
 
 A file that was left out is never changed, moved or deleted by going back. `checkpoint` names it in `uncaptured`.
 
-Rove keeps the newest 400 checkpoints and every undo point. Child sessions in the same folder share them. Deleting the session removes them, unless another session still uses the folder.
+Rove keeps the newest 400 checkpoints and every undo point. Child sessions in the same folder share them. Deleting the session removes them, unless another session still uses the folder. Then they move to that session. If the connection to another computer is lost meanwhile, Rove tries once more, then says how many did not move; those stay in the repository under the deleted session's id.
 
 ## When Rove refuses
 
