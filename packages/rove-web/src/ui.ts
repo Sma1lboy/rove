@@ -149,18 +149,20 @@ function keptAcrossReload<T>(key: string, valid: (raw: unknown) => T | null) {
 }
 
 export const SELECTION_KEY = "rove.web.selection"
-export const page = keptAcrossReload<PageId>("rove.web.page", (raw) => PAGE_IDS.find((id) => id === raw) ?? null)
+export const pageId = (raw: unknown): PageId | null => PAGE_IDS.find((id) => id === raw) ?? null
+export const page = keptAcrossReload<PageId>("rove.web.page", pageId)
 export const inboxBot = keptAcrossReload<string>("rove.web.inboxBot", (raw) => (typeof raw === "string" ? raw : null))
 export interface SettingsAt {
   readonly section: SettingsSection
   readonly focus?: string
 }
 const SETTINGS_SECTIONS: readonly string[] = SECTION_GROUPS.flatMap((group) => [...group.sections])
+export function settingsSection(raw: unknown): SettingsSection | null {
+  return typeof raw === "string" && SETTINGS_SECTIONS.includes(raw) ? (raw as SettingsSection) : null
+}
 export const settingsAt = keptAcrossReload<SettingsAt>("rove.web.settings", (raw) => {
-  const section = raw && typeof raw === "object" ? (raw as { section?: unknown }).section : null
-  return typeof section === "string" && SETTINGS_SECTIONS.includes(section)
-    ? { section: section as SettingsSection }
-    : null
+  const section = settingsSection(raw && typeof raw === "object" ? (raw as { section?: unknown }).section : null)
+  return section && { section }
 })
 export const launchFocus = keptAcrossReload<string>("rove.web.launch", (raw) => (typeof raw === "string" ? raw : null))
 export const routineFocus = createStore<string | null>(null)
