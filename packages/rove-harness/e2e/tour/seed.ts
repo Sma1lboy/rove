@@ -136,7 +136,7 @@ printf '\\n## Rate limits\\n\\n20 requests per minute per IP.\\n' >> README.md`,
     root,
     await worktree(h, login.taskId),
     `printf 'export function redirectTo(p: string) {\\n  return p.startsWith("/") ? p : "/"\\n}\\n' > src/redirect.ts
-sed -i '' 's/Demo project./Demo project, now with safe redirects./' README.md`,
+perl -pi -e 's/Demo project./Demo project, now with safe redirects./' README.md`,
     env,
   )
   sh(root, await worktree(h, dark.taskId), `printf ':root { color-scheme: dark; }\\n' > src/theme.css`, env)
