@@ -338,7 +338,7 @@ export function BrowserView({
         />
       )}
       {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
-      <OpenTabLink href={path === null ? externalHref : null} own={preview?.own ?? false} />
+      <OpenTabLink href={path === null ? externalHref : null} own={Boolean(preview?.own)} />
     </>
   )
 
