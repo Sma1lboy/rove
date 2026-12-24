@@ -21,6 +21,7 @@ export interface ManagedSurface {
   lastAppearanceKey: string
   generation: number
   held: Array<{ readonly data: string }> | null
+  kept: { readonly pid: number; readonly data: string[] } | null
   destroyed: boolean
 }
 
@@ -34,6 +35,24 @@ export interface AttachContext {
   readonly markDirectAttached: () => void
   readonly log: (message: string) => void
   readonly onDirectLost: (surface: ManagedSurface) => void
+}
+
+function keepInput(s: ManagedSurface, data?: string): void {
+  const pid = s.directHandle?.openResult.pid
+  if (!s.kept && typeof pid === "number") s.kept = { pid, data: [] }
+  if (data !== undefined) s.kept?.data.push(data)
+}
+
+export function typeInto(directPty: Pick<PtyDirectClient, "write">, s: ManagedSurface, data: string): void {
+  if (!s.live) {
+    s.kept?.data.push(data)
+    return
+  }
+  directPty.write(s.stream, data, (written) => {
+    if (s.destroyed) return
+    if (!written) keepInput(s, data)
+    else if (s.live) s.kept = null
+  })
 }
 
 async function tryAttachDirect(
@@ -57,11 +76,13 @@ async function tryAttachDirect(
     onExit: (code) => {
       if (s.destroyed || s.generation !== gen) return
       s.live = false
+      s.kept = null
       ctx.emit({ id: s.id, action: "exit", code })
     },
     onClose: () => {
       if (s.destroyed || s.generation !== gen) return
       s.live = false
+      keepInput(s)
       ctx.onDirectLost(s)
     },
   })
@@ -80,6 +101,10 @@ async function tryAttachDirect(
   ctx.markDirectAttached()
   ctx.feedBytes(s.id, Buffer.from(handle.openResult.replay, "base64"), true)
   if (s.live && (s.cols !== cols || s.rows !== rows)) ctx.directPty.resize(s.stream, s.cols, s.rows)
+  const kept = s.kept
+  s.kept = null
+  if (s.live && kept && kept.pid === handle.openResult.pid)
+    for (const data of kept.data) typeInto(ctx.directPty, s, data)
   ctx.emit({ id: s.id, action: "notice", notice: s.live ? { kind: "none" } : { kind: "notLive" } })
   return true
 }
@@ -103,6 +128,7 @@ export async function attachManagedSurface(
     return
   }
   s.transport = "bridge"
+  s.kept = null
   s.held = []
   let set = ctx.bridgeByStream.get(s.stream)
   if (!set) {

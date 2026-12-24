@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs"
 import { join } from "node:path"
 import type { BrowserWindow } from "electron"
-import { type ManagedSurface, attachManagedSurface } from "./ghostty-attach"
+import { type ManagedSurface, attachManagedSurface, typeInto } from "./ghostty-attach"
 import { GhosttyBridgeWs } from "./ghostty-bridge-ws"
 import { GhosttyFramePresenter } from "./ghostty-frame-presenter"
 import { dispatchNativeGhosttyEvent } from "./ghostty-native-events"
@@ -179,11 +179,11 @@ export class GhosttyManager {
     dispatchNativeGhosttyEvent(json, {
       isSurfaceLive: (id) => {
         const s = this.surfaces.get(id)
-        return Boolean(s && !s.destroyed && s.live)
+        return Boolean(s && !s.destroyed && (s.live || s.kept))
       },
       onInput: (id, text) => {
         const s = this.surfaces.get(id)
-        if (s && !s.destroyed && s.live) this.sendPtyInput(s, text)
+        if (s && !s.destroyed) this.sendPtyInput(s, text)
       },
       onSize: (id, cols, rows) => {
         const s = this.surfaces.get(id)
@@ -203,7 +203,7 @@ export class GhosttyManager {
   }
 
   private sendPtyInput(s: ManagedSurface, data: string): void {
-    if (s.transport === "direct") this.directPty.write(s.stream, data)
+    if (s.transport === "direct" || s.kept) typeInto(this.directPty, s, data)
     else if (s.transport === "bridge" && this.bridgeWs.isOpen()) {
       void this.bridgeWs.request("term.input", { stream: s.stream, data }).catch(() => {})
     }
@@ -300,6 +300,7 @@ export class GhosttyManager {
       lastAppearanceKey: appearanceKeyOf(opts.appearance, look),
       generation: 0,
       held: null,
+      kept: null,
       destroyed: false,
     }
     this.surfaces.set(opts.id, s)
@@ -413,7 +414,7 @@ export class GhosttyManager {
 
   input(id: string, data: string): void {
     const s = this.surfaces.get(id)
-    if (!s || s.destroyed || !s.live) return
+    if (!s || s.destroyed || !(s.live || s.kept)) return
     this.sendPtyInput(s, data)
   }
 
