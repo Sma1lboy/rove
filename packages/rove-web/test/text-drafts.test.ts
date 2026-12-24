@@ -175,7 +175,7 @@ test("what a tab types after its older text was handled is offered, and no clean
   const now = Date.now
   Date.now = () => now() + 1000
   write(first, "newer")
-  const newer = { ...draft("newer"), held: true }
+  const newer = { ...draft("newer"), held: "restored" as const }
   expect(load(storage()).take("k")).toEqual(newer)
   Date.now = () => now() + 8 * 24 * 60 * 60 * 1000
   expect(load(storage()).take("k")).toEqual(newer)

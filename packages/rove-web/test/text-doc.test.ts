@@ -140,7 +140,7 @@ test("one window's save leaves the other window's unsaved text alone", async () 
   expect(reloaded.state.get()).toMatchObject({ text: "typed in b", conflict: { disk: { text: "typed in a" } } })
 })
 
-test("text left by a closed window comes back in another, and is not saved until it is edited", async () => {
+test("text left by a closed window comes back in another, and is saved there", async () => {
   const { file, open, windows } = setup("one")
   const a = await open("one")
   file.fail = true
@@ -149,9 +149,9 @@ test("text left by a closed window comes back in another, and is not saved until
   windows.one.flush()
   file.fail = false
   const b = await open("two")
-  expect(b.now()).toMatchObject({ text: "left behind", held: true })
+  expect(b.now()).toMatchObject({ text: "left behind", held: "restored" })
   await b.doc.save()
-  expect(file.writes).toEqual([])
+  expect(file.writes).toEqual(["left behind"])
 })
 
 test("undo after a reload works when something was typed since, also during its save", async () => {
