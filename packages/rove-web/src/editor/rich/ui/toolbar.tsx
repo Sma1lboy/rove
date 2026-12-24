@@ -7,7 +7,7 @@ import { type MenuItem, dialog } from "../../../ui.ts"
 import { TextDialog } from "../../../ui/controls/dialogs.tsx"
 import { DocGroup, DocTool, openBelow } from "../../../ui/controls/doc-bar.tsx"
 import { DOC_ROOMY } from "../../../ui/controls/doc-paper.ts"
-import { RICH_BAR, RICH_TOOL_PHONE } from "../../../ui/controls/rich-text.ts"
+import { RICH_BAR, RICH_BAR_WORDS, RICH_TOOL_PHONE } from "../../../ui/controls/rich-text.ts"
 import { type Block, setBlock } from "../blocks.ts"
 import { editLink, linkMenu } from "../link-actions.tsx"
 import { type OpenPath, safeHref, safeImage } from "../links.ts"
@@ -177,10 +177,16 @@ function Tool(props: {
   )
 }
 
-export function PhoneBar(props: { editor: Editor; onFind: () => void; openPath: OpenPath | null }) {
-  const { editor } = props
+export function PhoneBar(props: {
+  editor: Editor
+  onFind: () => void
+  openPath: OpenPath | null
+  onNote?: () => void
+  onQuote?: () => void
+}) {
+  const { editor, onNote, onQuote } = props
   const held = useHeld(editor)
-  const { on, off } = held
+  const { on, off, words } = held
   const style = PHONE_STYLES.find((block) => block !== "text" && on.includes(block)) ?? "text"
   const link = (target: HTMLElement) =>
     on.includes("mark:link") ? linkMenu(editor, target, props.openPath) : editLink(editor)
@@ -188,13 +194,17 @@ export function PhoneBar(props: { editor: Editor; onFind: () => void; openPath: 
     ...(off.includes("marks")
       ? []
       : [
-          ...MARKS.filter(([mark]) => mark !== "bold").map(([mark, , label]) => ({
+          ...MARKS.filter(([mark]) => mark !== "bold" && !(words && mark === "italic")).map(([mark, , label]) => ({
             label: t(label),
             section: "marks",
             checked: on.includes(`mark:${mark}`),
             run: () => void editor.chain().focus().toggleMark(mark).run(),
           })),
-          { label: t("rich.link"), section: "marks", checked: on.includes("mark:link"), run: () => link(target) },
+          ...(words
+            ? []
+            : [
+                { label: t("rich.link"), section: "marks", checked: on.includes("mark:link"), run: () => link(target) },
+              ]),
         ]),
     ...(["numbers", "tasks"] as const)
       .filter((block) => !off.includes(block))
@@ -204,7 +214,7 @@ export function PhoneBar(props: { editor: Editor; onFind: () => void; openPath: 
         checked: on.includes(block),
         run: () => setBlock(editor, block),
       })),
-    ...findItems(editor, props.onFind),
+    ...(words ? pageItems(editor, props.onFind) : findItems(editor, props.onFind)),
   ]
   if (!editor.isEditable) return null
   return (
@@ -213,6 +223,7 @@ export function PhoneBar(props: { editor: Editor; onFind: () => void; openPath: 
       role="toolbar"
       aria-label={t("rich.tools")}
       data-align-controls=""
+      data-selection-bar={words ? "" : undefined}
       onMouseDown={(e) => e.preventDefault()}
     >
       <Button
@@ -233,30 +244,63 @@ export function PhoneBar(props: { editor: Editor; onFind: () => void; openPath: 
         off={off.includes("marks")}
         onClick={() => void editor.chain().focus().toggleBold().run()}
       />
-      <Tool
-        icon="list"
-        label={t("rich.blocks.bullets")}
-        on={on.includes("bullets")}
-        off={off.includes("bullets")}
-        onClick={() => setBlock(editor, "bullets")}
-      />
-      {on.includes("table") ? (
-        <Tool icon="table" label={t("rich.table")} on onClick={(e) => openBelow(e, tableItems(editor))} />
+      {words ? (
+        <span key="words" className={RICH_BAR_WORDS}>
+          <Tool
+            icon="italic"
+            label={t("rich.italic")}
+            on={on.includes("mark:italic")}
+            off={off.includes("marks")}
+            onClick={() => void editor.chain().focus().toggleItalic().run()}
+          />
+          <Tool
+            icon="link"
+            label={t("rich.link")}
+            on={on.includes("mark:link")}
+            off={off.includes("marks")}
+            onClick={(e) => link(e.currentTarget)}
+          />
+          {onNote && (
+            <Button
+              variant="pill"
+              className="h-11 min-w-9 px-1.5"
+              aria-label={t("docNotes.actionTitle")}
+              onClick={onNote}
+            >
+              <Icon name="message-plus" size="lg" />
+              <span className="max-[359px]:hidden">{t("rich.comment")}</span>
+            </Button>
+          )}
+          {onQuote && <Tool icon="send" label={t("quote.action")} onClick={onQuote} />}
+        </span>
       ) : (
-        <Tool icon="add" label={t("rich.insert")} onClick={(e) => openBelow(e, insertItems(editor, held))} />
+        <span key="typing" className={RICH_BAR_WORDS}>
+          <Tool
+            icon="list"
+            label={t("rich.blocks.bullets")}
+            on={on.includes("bullets")}
+            off={off.includes("bullets")}
+            onClick={() => setBlock(editor, "bullets")}
+          />
+          {on.includes("table") ? (
+            <Tool icon="table" label={t("rich.table")} on onClick={(e) => openBelow(e, tableItems(editor))} />
+          ) : (
+            <Tool icon="add" label={t("rich.insert")} onClick={(e) => openBelow(e, insertItems(editor, held))} />
+          )}
+          <Tool
+            icon="undo"
+            label={t("rich.undo")}
+            off={off.includes("undo")}
+            onClick={() => void editor.chain().focus().undo().run()}
+          />
+          <Tool
+            icon="forward"
+            label={t("rich.redo")}
+            off={off.includes("redo")}
+            onClick={() => void editor.chain().focus().redo().run()}
+          />
+        </span>
       )}
-      <Tool
-        icon="undo"
-        label={t("rich.undo")}
-        off={off.includes("undo")}
-        onClick={() => void editor.chain().focus().undo().run()}
-      />
-      <Tool
-        icon="forward"
-        label={t("rich.redo")}
-        off={off.includes("redo")}
-        onClick={() => void editor.chain().focus().redo().run()}
-      />
       <Tool icon="more" label={t("menu.more")} onClick={(e) => openBelow(e, folded(e.currentTarget))} />
     </div>
   )

@@ -81,6 +81,7 @@ function taking(editor: Editor, sync: RichSync, to: () => ((passage: Passage) =>
 function Rich(props: RichEditorProps) {
   const { doc, label, readOnly = false, quoteKey, onQuote, onNote, marks, goTo, lead, trail } = props
   const narrow = useNarrow()
+  const low = narrow || isTouch()
   const locale = useLocale()
   const openPath = useContext(PathLinksContext)
   const { outside } = useStore(doc.state)
@@ -208,23 +209,33 @@ function Rich(props: RichEditorProps) {
     const use = (what: "onQuote" | "onNote") => taking(editor, sync, () => latest.current[what])
     passageHosts.set(el, {
       ownsSelection: true,
-      floats: isTouch,
+      floats: () => readOnly && isTouch(),
       pick: () => use("onQuote"),
       note: () => use("onNote"),
     })
     return () => void passageHosts.delete(el)
-  }, [whole, quoteKey])
+  }, [whole, quoteKey, readOnly])
 
+  const take = (what: "onQuote" | "onNote") => () =>
+    held && taking(held.editor, held.sync, () => latest.current[what])?.()
   return (
     <div className={RICH} data-rich-editor="">
-      {held && !narrow && (
+      {held && !low && (
         <DocTop trail={trail}>
           {lead?.(() => pageItems(held.editor, () => setFinding(true)))}
           {!readOnly && <TopTools editor={held.editor} openPath={openPath} />}
         </DocTop>
       )}
-      {held && narrow && <DocTop trail={trail}>{lead?.(() => [])}</DocTop>}
-      {held && narrow && <PhoneBar editor={held.editor} openPath={openPath} onFind={() => setFinding(true)} />}
+      {held && low && <DocTop trail={trail}>{lead?.(() => [])}</DocTop>}
+      {held && low && (
+        <PhoneBar
+          editor={held.editor}
+          openPath={openPath}
+          onFind={() => setFinding(true)}
+          onNote={onNote && take("onNote")}
+          onQuote={onQuote && take("onQuote")}
+        />
+      )}
       {whole && finding && <FindBar editor={whole.editor} onClose={() => setFinding(false)} />}
       <div ref={scroller} className={RICH_SCROLL} data-quote-to={quoteKey} data-text-editor="" />
       {held && !readOnly && <BlockHandle editor={held.editor} scroller={scroller} />}
@@ -233,8 +244,8 @@ function Rich(props: RichEditorProps) {
           editor={whole.editor}
           host={bar}
           openPath={openPath}
-          onNote={onNote && (() => taking(whole.editor, whole.sync, () => latest.current.onNote)?.())}
-          onQuote={onQuote && (() => taking(whole.editor, whole.sync, () => latest.current.onQuote)?.())}
+          onNote={onNote && take("onNote")}
+          onQuote={onQuote && take("onQuote")}
         />
       )}
       {held && <SlashMenu editor={held.editor} keys={slashKeys} />}

@@ -1,5 +1,6 @@
 import { type Page, chromium, webkit } from "@playwright/test"
 import { type Held, TEXT, saved, settleTo } from "./rich/page.ts"
+import { pick as select } from "./rich/tools.ts"
 import { openWebSite } from "./web-site.ts"
 
 const DOC = [
@@ -157,6 +158,55 @@ async function walk(width: number) {
   await page.close()
 }
 
+async function touch(width: number, height: number) {
+  const context = await browser.newContext({ viewport: { width, height }, colorScheme: "dark", hasTouch: true, isMobile: true })
+  const page = await context.newPage()
+  page.setDefaultTimeout(8000)
+  await page.goto(`${site.origin}/gallery.html?bots&paper`)
+  await page.locator(TEXT).waitFor({ timeout: 60_000 })
+  await page.evaluate((text) => (window as unknown as Held).richDoc.change(() => text), DOC)
+  await page.locator(TEXT).getByText("kept", { exact: true }).waitFor()
+  const small = await page.locator("[data-doc-top] button").evaluateAll((all) =>
+    all.flatMap((one) => {
+      const { left, right, top, bottom, width, height } = one.getBoundingClientRect()
+      if (!width || right > innerWidth) return []
+      const [x, y] = [(left + right) / 2, (top + bottom) / 2]
+      const reach = ([dx, dy]: readonly number[]) => one.contains(document.elementFromPoint(x + (dx as number), y + (dy as number)))
+      const all = [[0, -21.9], [0, 21.9], ...(width < 44 ? [[-21.9, 0], [21.9, 0]] : [])].every(reach)
+      return all ? [] : [`${one.getAttribute("aria-label")} ${width}x${height}`]
+    }),
+  )
+  check(`touch ${width}: every top button takes a tap anywhere in 44 px`, small.length === 0, small)
+  const bar = page.locator("[data-rich-editor] [role=toolbar][data-align-controls]")
+  const box = () => bar.evaluate((el) => (({ top, bottom }) => ({ top, bottom }))(el.getBoundingClientRect()))
+  const before = await box()
+  await select(page, "Second")
+  await page.locator("[data-selection-bar][data-align-controls]").waitFor()
+  await page.waitForTimeout(500)
+  if (shots) await page.screenshot({ path: `${shots}/touch-${width}-selected.png` })
+  const at = `touch ${width}`
+  check(`${at}: the bar does not move when words are selected`, JSON.stringify(await box()) === JSON.stringify(before), [before, await box()])
+  const buttons = await bar.getByRole("button").evaluateAll((all) =>
+    all.map((one) => {
+      const { left, right, height, width } = one.getBoundingClientRect()
+      return { name: one.getAttribute("aria-label"), left, right, height, width }
+    }),
+  )
+  const names = ["Bold", "Italic", "Link", "Write a note on this passage", "Quote", "More"]
+  check(`${at}: it holds what a selection needs`, names.every((name) => buttons.some((one) => one.name === name)), buttons)
+  const wrong = buttons.filter((one, i) => one.left < 0 || one.right > width || one.height < 44 || one.width < 36 || one.left < (buttons[i - 1]?.right ?? 0) - 0.5)
+  check(`${at}: every button is on screen, big enough and clear of the next`, wrong.length === 0, wrong)
+  check(`${at}: nothing floats over the words`, (await page.locator("[data-quote-selection][data-open='true']").count()) === 0)
+  await bar.getByRole("button", { name: "Bold", exact: true }).tap()
+  const bold = await settleTo(page, DOC.replace("Second", "**Second**"))
+  const kept = await page.evaluate((text) => [getSelection()?.toString(), document.activeElement?.matches(text)], TEXT)
+  check(`${at}: Bold keeps the words selected and the keyboard up`, bold && kept[0] === "Second" && kept[1] === true, [bold, kept])
+  await bar.getByRole("button", { name: "More", exact: true }).tap()
+  await page.getByRole("menuitem", { name: "Undo", exact: true }).tap()
+  check(`${at}: Undo is under More`, await settleTo(page, DOC), await saved(page))
+  await context.close()
+}
+
 const open = (): Page | undefined => browser.contexts().at(-1)?.pages().at(-1)
 try {
   for (const width of [1280, 640])
@@ -164,6 +214,8 @@ try {
       check(`${width}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
       if (shots) await open()?.screenshot({ path: `${shots}/blocks-${width}-failed.png` })
     })
+  for (const [width, height] of [[390, 844], [320, 568], [820, 1180]] as const)
+    await touch(width, height).catch((err) => check(`touch ${width}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false))
 } finally {
   await browser.close()
   site.close()
