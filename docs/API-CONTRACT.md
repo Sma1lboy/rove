@@ -91,6 +91,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `REPO_UNRESOLVABLE` | Repository path gone or unreadable |
 | `NO_WORKTREE` | Task has no materialized worktree |
 | `NOT_FOUND` | `worktree-files` / `worktree-search`: `--dir` is not a folder. `worktree-write`: the folder of `--path` does not exist |
+| `NOT_READABLE` | A `worktree-*` verb: `--path` or `--dir` cannot be opened, or the computer it is on did not answer |
 | `NOT_ALLOWED` | Rove may not read `--dir` (`worktree-files`, `worktree-search`), or read or write `--path` (`worktree-text`, `worktree-write`) |
 | `EDIT_UNSUPPORTED` | `worktree-text` / `worktree-write` on a session of an `ssh://` project |
 | `TOO_LARGE` | `worktree-write`: the text is over 50 MB |
