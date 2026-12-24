@@ -60,6 +60,7 @@ interface Live {
   readonly files: Map<string, Promise<SpaceRequests["space.file"]["out"]>>
   filesOf: number
   reads: Promise<unknown>
+  reporting: boolean
   room?: Room
 }
 
@@ -259,6 +260,7 @@ export class SpaceLinks {
       files: new Map(),
       filesOf: 0,
       reads: Promise.resolve(),
+      reporting: false,
     }
     this.links.set(`${saved.role} ${saved.space}`, live)
     return live
@@ -374,7 +376,11 @@ export class SpaceLinks {
       }
       case "space.report": {
         const version = optInt(a, "version", 0, Number.MAX_SAFE_INTEGER) ?? 0
-        return this.ask("space.report", { space, actor, version, ok: a.ok === true, errors: [] })
+        if (a.ok === true || live.reporting) return {}
+        live.reporting = true
+        return this.ask("space.report", { space, actor, version, ok: false, errors: [] }).finally(() => {
+          live.reporting = false
+        })
       }
       case "space.write": {
         const person = this.personOf(seen)

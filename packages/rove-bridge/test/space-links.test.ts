@@ -111,6 +111,27 @@ describe("what a guest of a space may do", () => {
   })
 })
 
+describe("reports of a page that did not load", () => {
+  test("one at a time goes to the daemon, and those that say it loaded stay here", async () => {
+    const { make, share, enter, answers, calls } = spaceSetup()
+    make()
+    const guest = await enter(await share("view"))
+    const go = Promise.withResolvers<void>()
+    answers["space.report"] = () => go.promise.then(() => ({}))
+    const reports = () => calls.filter(([name]) => name === "space.report").length
+    await guest.request("space.report", { version: 4, ok: true })
+    expect(reports()).toBe(0)
+    const first = guest.request("space.report", { version: 4, ok: false })
+    await until(() => reports() === 1)
+    await Promise.all(Array.from({ length: 50 }, () => guest.request("space.report", { version: 4, ok: false })))
+    expect(reports()).toBe(1)
+    go.resolve()
+    await first
+    await guest.request("space.report", { version: 5, ok: false })
+    expect(reports()).toBe(2)
+  })
+})
+
 describe("what a guest of a space sees", () => {
   test("the good version, no errors from this computer, and changes from the moment it was opened", async () => {
     const { make, share, enter, info } = spaceSetup()
