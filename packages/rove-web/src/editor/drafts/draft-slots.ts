@@ -60,7 +60,7 @@ export function readSlot(storage: DraftStorage | null, slot: string): Stored | u
 }
 
 export const isDone = (storage: DraftStorage | null, slot: string, at: number): boolean =>
-  storage?.getItem(DONE + slot)?.startsWith(`${at} `) === true
+  at <= Number(storage?.getItem(DONE + slot)?.split(" ")[0] ?? -1)
 
 const OURS = " ours"
 
@@ -80,7 +80,7 @@ export function dropDone(storage: DraftStorage | null, keptMs: number, except: r
     if (mine.has(slot)) continue
     const at = readSlot(storage, slot)?.at
     const [doneAt, when] = (storage?.getItem(key) ?? "").split(" ").map(Number)
-    const done = at === undefined || at === doneAt
+    const done = at === undefined || at <= Number(doneAt)
     if (done && Date.now() - Number(when) < keptMs) continue
     if (done) storage?.removeItem(slot)
     storage?.removeItem(key)

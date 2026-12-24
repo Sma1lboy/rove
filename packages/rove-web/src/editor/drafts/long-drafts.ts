@@ -63,7 +63,7 @@ export function longDrafts(shelf: DraftShelf): LongDrafts {
       const mark = marks.get(slot)
       if (written.has(slot) || isOurs(slot)) continue
       if (!mark) quiet(shelf.mark(slot, { seen: Date.now() }))
-      else if (Date.now() - mark.seen > (mark.done === long.at(slot) ? DONE_KEPT_MS : LEFT_KEPT_MS)) long.drop(slot)
+      else if (Date.now() - mark.seen > (long.isDone(slot, long.at(slot) ?? 0) ? DONE_KEPT_MS : LEFT_KEPT_MS)) long.drop(slot)
     }
   }
   const long: LongDrafts = {
@@ -79,7 +79,7 @@ export function longDrafts(shelf: DraftShelf): LongDrafts {
     slots: () => [...ats.keys()],
     at: (slot) => ats.get(slot)?.at(-1),
     count: (slot) => ats.get(slot)?.length ?? 0,
-    isDone: (slot, at) => marks.get(slot)?.done === at,
+    isDone: (slot, at) => at <= (marks.get(slot)?.done ?? -1),
     peek: (slot) => (texts.get(slot)?.at === long.at(slot) ? texts.get(slot) : undefined),
     async fetch(slot) {
       if (long.peek(slot)) return "whole"
