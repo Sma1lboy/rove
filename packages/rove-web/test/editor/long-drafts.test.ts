@@ -305,6 +305,36 @@ test("a small draft of the version before is read, also once it has grown long",
   expect((await textIn(page())).text).toBe(long("from before and on"))
 })
 
+test.each([
+  ["cut short", "8 days", [long("old"), "newer"]],
+  ["cut short", "no room", [long("old"), "newer"]],
+  ["grown long", "8 days", ["old", long("newer")]],
+  ["grown long", "no room", ["old", long("newer")]],
+  ["grown long", "no room for the mark", ["old", long("newer")]],
+])("the older copy of a text that was %s and then handled does not come back (%s)", async (_, after, texts) => {
+  const { is, page, used } = browser(400)
+  const one = page()
+  for (const text of texts) await keep(one, text)
+  const other = page()
+  expect((await textIn(other)).text).toBe(texts[1])
+  if (after === "no room for the mark") used.room = 0
+  other.delete("k")
+  await turn()
+  if (after === "no room") {
+    used.room = 0
+    is.full = true
+    await keep(page(), "z", "z")
+    is.full = false
+  }
+  for (const days of after === "8 days" ? [8, 9] : [0, 0]) {
+    setSystemTime(new Date(Date.now() + days * 24 * 60 * 60 * 1000))
+    const next = page()
+    expect((await textIn(next)).text).toBeUndefined()
+    expect(next.has("k")).toBe(false)
+    await turn()
+  }
+})
+
 test("a long text left alone goes after 30 days, one that was handled after 7, and none before", async () => {
   const { page, texts } = browser()
   await keep(page(), long("left"), "left")
