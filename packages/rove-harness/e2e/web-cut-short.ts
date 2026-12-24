@@ -66,6 +66,7 @@ const tooLarge = (phone: boolean) => async (context: BrowserContext, A: string) 
 
 await walk(
   [
+    ["cut-desktop", WIDE, cut(false)],
     ["cut-phone", PHONE, cut(true)],
   ],
   {
