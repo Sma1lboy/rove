@@ -3,6 +3,7 @@ import { readFileSync, statSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { RelayTunnelClient } from "@hsinsekai-nanami/client"
 import type { GuestDeps } from "../src/auth/guest.ts"
+import { newRoomKey, openRoom } from "../src/auth/room.ts"
 import { AREA_OPS } from "../src/ops/index.ts"
 import { OPS } from "../src/transport/protocol.ts"
 import { cleanUp, connect, parts, setup } from "./guest-harness.ts"
@@ -109,6 +110,31 @@ describe("what a guest connection may ask for", () => {
 })
 
 describe("who gets into a room", () => {
+  test("a room hands on only the requests it was opened for, whatever its owner would answer", async () => {
+    const { key, token } = newRoomKey("guest-")
+    const answered: string[] = []
+    let port = 0
+    const room = openRoom(
+      {
+        server: () => "https://relay.example",
+        web: { root: "/nonexistent" },
+        tunnel: (_code, at) => {
+          port = at
+          return { stop: () => {} }
+        },
+      },
+      key,
+      { ops: new Set(["hello"]), answer: async (_visitor, op) => answered.push(op) },
+    )
+    closers.push(room.stop)
+    const guest = connect(port, token)
+    await guest.opened
+    expect((await guest.request("hello")).ok).toBe(true)
+    for (const op of ["tasks.list", "guest.ask", "constructor"])
+      expect((await guest.request(op)).error?.code, op).toBe("FORBIDDEN")
+    expect(answered).toEqual(["hello"])
+  })
+
   test("one link's token opens its own room only, offered the way the page offers it", async () => {
     const { make, ports } = setup({ t1: "Fix login", t2: "Other" })
     const guests = make()
