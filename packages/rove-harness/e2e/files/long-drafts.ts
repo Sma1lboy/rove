@@ -1,4 +1,4 @@
-import type { Page } from "@playwright/test"
+import type { BrowserContext, Page } from "@playwright/test"
 import { type EditorPage, PHONE, WIDE, bytes, openEditor, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
 
@@ -235,14 +235,54 @@ const leaving = (mb: number): Scene => [
   },
 ]
 
-const close = async (page: Page, answer: "accept" | "dismiss") => {
+const watchSteps = () => {
+  if (window !== window.top) return
+  const say = (step: string) => console.log(`@step ${Math.round(performance.timeOrigin + performance.now())} ${step}`)
+  const transaction = IDBDatabase.prototype.transaction
+  IDBDatabase.prototype.transaction = function (this: IDBDatabase, ...args: Parameters<IDBDatabase["transaction"]>) {
+    const tx = transaction.apply(this, args)
+    if (this.name !== "rove.web.longDrafts" || args[1] !== "readwrite") return tx
+    say("write begins")
+    for (const kind of ["complete", "abort"]) tx.addEventListener(kind, () => say(`write ${kind}`))
+    return tx
+  } as IDBDatabase["transaction"]
+  window.addEventListener("keydown", (event) => {
+    const at = performance.now()
+    setTimeout(() => say(`key ${JSON.stringify(event.key)} held the page ${Math.round(performance.now() - at)} ms`))
+  }, true)
+  for (const kind of ["beforeunload", "pagehide"]) window.addEventListener(kind, () => say(kind), true)
+}
+
+const timed = async (context: BrowserContext) => {
+  await context.addInitScript(watchSteps)
+  const steps: { at: number; step: string }[] = []
+  const note = (step: string, at = Date.now()) => void steps.push({ at, step })
+  context.on("console", (message) => {
+    const [, at, step] = /^@step (\d+) (.*)/.exec(message.text()) ?? []
+    if (step) note(`in the page: ${step}`, Number(at))
+  })
+  const print = (name: string, since: string) => {
+    const from = steps.find(({ step }) => step === since)?.at ?? steps[0]?.at ?? 0
+    console.log(`  ${name}, in ms from "${since}":`)
+    for (const { at, step } of steps.sort((a, b) => a.at - b.at)) console.log(`    ${String(at - from).padStart(7)} ${step}`)
+    steps.length = 0
+  }
+  return { note, print }
+}
+type Note = Awaited<ReturnType<typeof timed>>["note"]
+
+const close = async (page: Page, answer: "accept" | "dismiss", note: Note) => {
   let asked = false
   page.once("dialog", (dialog) => {
     asked = true
-    void dialog[answer]().catch(() => {})
+    note("asked")
+    void dialog[answer]().then(() => note(`answered: ${answer}`), () => {})
   })
+  page.once("close", () => note("page closed"))
+  note("close sent")
   await page.close({ runBeforeUnload: true })
   await until(() => page.isClosed() || (asked && answer === "dismiss"), 10_000)
+  if (!asked) note("not asked")
   return asked
 }
 
@@ -251,12 +291,16 @@ const closing = (mb: number): Scene => [
   async ({ browser, at, check }, file) => {
     for (const round of [1, 2]) {
       const context = await browser.newContext(WIDE)
+      const { note, print } = await timed(context)
       const path = await file(`long-closing-${mb}-${round}.txt`, upToBytes(mb * MB - 4096, CHINESE))
       const editor = await openEditor(context, at, path)
       await offline(editor, "early ")
       await Bun.sleep(8000)
+      note("typing starts")
       await editor.page.keyboard.type("late ")
-      const asked = await close(editor.page, "accept")
+      note("typing done")
+      const asked = await close(editor.page, "accept", note)
+      print(`${mb} MB of Chinese, round ${round}`, "typing starts")
       const again = await openEditor(context, at, path)
       const early = await again.shows("early ", 60_000)
       const back = (await again.text()).split("第")[0] ?? ""
@@ -272,22 +316,32 @@ const closing = (mb: number): Scene => [
 
 const staying: Scene = ["long text, staying on the page", async ({ browser, at, check }, file) => {
   const context = await browser.newContext(WIDE)
+  const { note, print } = await timed(context)
   const before = upToBytes(10 * MB - 4096, CHINESE)
   const path = await file("long-staying.txt", before)
   const editor = await openEditor(context, at, path)
+  note("typing starts")
   await offline(editor, "typed ")
-  check("closing with text just typed asks", await close(editor.page, "dismiss"))
+  note("typing done")
+  check("closing with text just typed asks", await close(editor.page, "dismiss", note))
+  print("staying, closed right after typing", "typing starts")
   check("and staying keeps the text", await editor.shows("typed "))
   await Bun.sleep(5000)
-  check("a few seconds later closing does not ask", !(await close(editor.page, "accept")))
+  check("a few seconds later closing does not ask", !(await close(editor.page, "accept", note)))
+  print("staying, closed 5 s later", "close sent")
   const again = await openEditor(context, at, path)
   check("and the text is there", await again.shows("typed ", 30_000))
   await again.page.close()
   const path2 = await file("long-undone.txt", before)
-  const undone = await openEditor(await browser.newContext(WIDE), at, path2)
+  const other = await browser.newContext(WIDE)
+  const second = await timed(other)
+  const undone = await openEditor(other, at, path2)
+  second.note("typing starts")
   await offline(undone, "x")
   await undone.page.keyboard.press("ControlOrMeta+z")
-  check("text changed back to the file's is not asked about", !(await close(undone.page, "accept")))
+  second.note("typing done")
+  check("text changed back to the file's is not asked about", !(await close(undone.page, "accept", second.note)))
+  second.print("text changed back", "typing starts")
 }]
 
 export const LONG_TEXT: readonly Scene[] = [
