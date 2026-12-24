@@ -396,8 +396,16 @@ async function runRowInk(scheme: (typeof schemes)[number]): Promise<void> {
     await row.waitFor()
     await settle(page)
     const shot = join(OUT, `row-ink-${scheme}.png`)
-    const png = (await row.screenshot({ path: shot })).toString("base64")
-    report.push({ scene: "row-ink", size: 1440, scheme, shot, findings: await row.evaluate(measureRowInk, png) })
+    const where = async () => JSON.stringify(await row.boundingBox())
+    for (let left = 5; ; left--) {
+      const before = await where()
+      const png = (await row.screenshot({ path: shot })).toString("base64")
+      if ((await where()) === before) {
+        report.push({ scene: "row-ink", size: 1440, scheme, shot, findings: await row.evaluate(measureRowInk, png) })
+        return
+      }
+      if (left === 0) throw new Error("the sidebar row kept moving while it was photographed")
+    }
   } finally {
     await context.close()
   }

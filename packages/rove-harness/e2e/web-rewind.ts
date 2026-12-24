@@ -133,7 +133,7 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       await push(page, "tabs", { taskId: o.taskId })
       const rewound = chat.locator('[data-tp-part="rewound"]')
       await rewound.waitFor()
-      if ((await mine.count()) > 0) fail("the message is still in the chat")
+      await mine.first().waitFor({ state: "detached", timeout: 2_000 }).catch(() => fail("the message is still in the chat"))
       const draft = await page.locator("textarea").filter({ visible: true }).first().inputValue()
       if (draft !== `${MINE}\n\nThen check the checkout page.`)
         fail(`the message box holds ${JSON.stringify(draft)}`)
