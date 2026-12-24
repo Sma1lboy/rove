@@ -11,6 +11,7 @@ import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./file
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
+import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
 import { demoWidgets } from "./widgets.ts"
@@ -197,6 +198,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   if (query.has("archive") && ["builtinMods.list", "repos.list", "issue.repos", "issue.list"].includes(op))
     return demoKanban(op, args) as unknown as Json
   if (op.startsWith("doc.")) return demoDocs(op, args, now) as unknown as Json
+  if (op.startsWith("space.") && !placed.has(op)) return demoSpaces(op, args) as Json
   if (op.startsWith("widgets.")) return demoWidgets(op, args) as unknown as Json
   const image = demoImageReply(op, args)
   if (image) return image
@@ -413,7 +415,8 @@ class DemoSocket {
         try {
           result = answer(op, args)
         } catch (err) {
-          const refused = { code: "DEMO_FAILED", message: err instanceof Error ? err.message : String(err) }
+          const code = (err as { code?: string }).code ?? "DEMO_FAILED"
+          const refused = { code, message: err instanceof Error ? err.message : String(err) }
           this.onmessage?.({ data: JSON.stringify({ id, ok: false, error: refused }) })
           return
         }
@@ -428,6 +431,7 @@ class DemoSocket {
         if (op === "tab.send" && /^\/clear\b/i.test(String(args?.prompt ?? "").trim())) this.cleared(args)
         if (longDemo && op === "tab.send" && args?.taskId === LONG_CHAT.taskId)
           this.said("user", String(args.prompt ?? ""))
+        for (const told of spaceNews()) this.onmessage?.({ data: JSON.stringify(told) })
         if (op === "gate.answer")
           this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) })
       },
