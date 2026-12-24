@@ -237,15 +237,26 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
         const seen = await last.evaluate(async (el) => {
           const list = Reflect.get(window, "__list") as HTMLElement
           list.scrollTop = list.scrollHeight
-          const ys = [el.getBoundingClientRect().y]
+          const ys: number[] = []
+          const steps: string[] = []
           const began = performance.now()
+          const look = () => {
+            const { y, height } = el.getBoundingClientRect()
+            const rows = list.firstElementChild?.getBoundingClientRect().height
+            if (ys.at(-1) !== y)
+              steps.push(
+                `${Math.round(performance.now() - began)} ms y ${y.toFixed(2)} height ${height.toFixed(2)} scrolled ${list.scrollTop} of ${list.scrollHeight - list.clientHeight} rows ${rows?.toFixed(2)} under ${getComputedStyle(list).paddingBottom}`,
+              )
+            ys.push(y)
+          }
+          look()
           while (performance.now() - began < 500) {
             await new Promise(requestAnimationFrame)
-            ys.push(el.getBoundingClientRect().y)
+            look()
           }
-          return { moved: Math.max(...ys) - Math.min(...ys), left: list.scrollHeight - list.clientHeight - list.scrollTop }
+          return { moved: Math.max(...ys) - Math.min(...ys), left: list.scrollHeight - list.clientHeight - list.scrollTop, steps }
         })
-        if (seen.moved >= 0.5) fail(`the last message moved ${seen.moved.toFixed(1)}px after the chat reached its end`)
+        if (seen.moved >= 0.5) fail(`the last message moved ${seen.moved.toFixed(1)}px after the chat reached its end: ${seen.steps.join("; ")}`)
         if (seen.left > 1) fail(`the chat rests ${seen.left}px above its end`)
         if (await latest.count()) fail("the button to the latest message is still there")
         if (phone) await last.tap({ position: { x: 20, y: 8 } })
