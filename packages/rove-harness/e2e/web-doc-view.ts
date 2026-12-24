@@ -1,26 +1,33 @@
-import { writeFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { FIRST_ROWS_MS, frames, holdable, press, texts, words } from "./docs/long.ts"
+import { FIRST_ROWS_MS, frames, holdable, press, pressAgain, texts, words } from "./docs/long.ts"
 import { PHONE, WIDE, check, dir, home, list, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const DOC = "[data-doc-text]"
 const FILE = "[data-file-text]"
 const text = texts.bullets
+const parsed = (message: string | Buffer): { id?: unknown; op?: string; params?: unknown } => {
+  try {
+    return JSON.parse(String(message))
+  } catch {
+    return {}
+  }
+}
 const lineOf = (row: number) => row + 3
 
 const shown = (page: Page, root: string) =>
   page.evaluate((root) => {
     const box = [...document.querySelectorAll<HTMLElement>(root)].find((one) => one.getClientRects().length)
-    if (!box) return { rows: [], whole: false }
+    if (!box) return { rows: [], box: 0, whole: false }
     const { top, bottom } = box.getBoundingClientRect()
     const rows = [...box.querySelectorAll("li")].flatMap((li) => {
       const at = li.getBoundingClientRect()
       const row = Number(/^row (\d+) /.exec(li.textContent ?? "")?.[1] ?? Number.NaN)
       return Number.isNaN(row) || at.bottom < top || at.top > bottom ? [] : [{ row, top: at.top, lines: li.dataset.lines }]
     })
-    return { rows, whole: box.textContent?.includes("last words") === true }
+    return { rows, box: top, whole: box.textContent?.includes("last words") === true && !box.querySelector("[data-gap]") }
   }, root)
 const scrollTo = (page: Page, root: string, top: number) =>
   page.evaluate(
@@ -48,6 +55,19 @@ async function staysPut(page: Page, root: string, file: string, at: string): Pro
   await Bun.sleep(600)
   const [, top, before] = (await shown(page, root)).rows
   await shoot(page, `before-${at.replace(" ", "-")}`)
+  const far = (row: number) =>
+    page.evaluate(
+      ([root, row]) => {
+        const kept = window as unknown as { far?: Element }
+        const box = [...document.querySelectorAll(root)].find((one) => one.getClientRects().length)
+        const li = [...(box?.querySelectorAll("li") ?? [])].find((one) => one.textContent?.startsWith(`row ${row} `))
+        const same = li !== undefined && li === kept.far
+        kept.far = li
+        return same
+      },
+      [root, row] as const,
+    )
+  await far(6000)
   const more = "- an agent wrote this\n".repeat(30)
   await writeFile(file, text.replace("# Long\n\n", `# Long\n\n${more}`).replace("row 9 with", "row 9 changed with").replace(`- ${words(top?.row ?? 0)}\n`, ""))
   const came = await until(
@@ -60,6 +80,86 @@ async function staysPut(page: Page, root: string, file: string, at: string): Pro
   await shoot(page, `after-${at.replace(" ", "-")}`)
   const moved = before && after ? Math.round(after.top - before.top) : "off the screen"
   check(`${at}: an agent's rows above, and the top row gone, leave row ${before?.row} where it was`, came && moved === 0, { came, moved })
+  check(`${at}: rows the agent did not touch are not drawn again`, await far(6000))
+}
+
+async function openIndex(page: Page, phone: boolean, index: string): Promise<void> {
+  if (phone) await toFiles(page)
+  await list(page).getByRole("button", { name: index }).click()
+  await page.locator(`[data-doc='${index}'] ${DOC}`).getByText("far down").waitFor()
+  await Bun.sleep(1200)
+}
+
+async function unseen(context: BrowserContext, task: string): Promise<void> {
+  const [name, index] = ["view.md", "index.md"]
+  let held: (() => void)[] | null = []
+  await context.routeWebSocket(/.*/, (ws) => {
+    const server = ws.connectToServer()
+    const asked = new Set<unknown>()
+    ws.onMessage((message) => {
+      const { id, op, params } = parsed(message)
+      if (op === "doc.read" && JSON.stringify(params ?? message).includes(name)) asked.add(id)
+      server.send(message)
+    })
+    server.onMessage((message) => {
+      if (held && asked.has(parsed(message).id)) held.push(() => ws.send(message))
+      else ws.send(message)
+    })
+  })
+  const page = await visit(context, task, false, false)
+  await list(page).getByRole("button", { name }).click()
+  const waits = await until(async () => (held?.length ?? 0) > 0)
+  await openIndex(page, false, index)
+  const late = held ?? []
+  held = null
+  for (const send of late) send()
+  await page.keyboard.press("Shift")
+  await Bun.sleep(1500)
+  const drawn = () => page.evaluate((root) => document.querySelectorAll(`${root} li[data-lines]`).length, `[data-doc='${name}'] ${DOC}`)
+  check("a document whose text comes after another one was opened is not drawn while out of sight", waits && (await drawn()) === 0, { waits, drawn: await drawn() })
+  await list(page).getByRole("button", { name }).click()
+  check("and is drawn once it is looked at", await until(async () => (await drawn()) >= 7000), await drawn())
+}
+
+const many = (make: (i: number) => string, by = "") => Array.from({ length: 260 }, (_, i) => make(i)).join(by)
+const mixed = [
+  "# Mixed",
+  many((i) => `Paragraph ${i} with some **words**.`, "\n\n"),
+  `## Bullets\n${many((i) => `- ${words(i)}\n`)}`,
+  many((i) => `${i + 3}. ${words(i)}\n`),
+  many((i) => `* apart ${i}\n\n`),
+  `| a | b |\n|---|---|\n${many((i) => `| ${words(i)} | ${"x".repeat(i % 9)} |\n`)}`,
+  many((i) => `### Part ${i}\n\n> quoted\n\n\`\`\`\ncode ${i}\n\n\`\`\`\n\n---\n\n`),
+].join("\n\n")
+
+const alike = (phone: boolean) => async (context: BrowserContext, task: string) => {
+  const spots: string[][] = []
+  for (const [name, body] of [["pieces.md", mixed], ["whole.md", `${mixed}\n[^`]] as const) {
+    await writeFile(join(dir, name), body)
+    const page = await visit(context, task, phone, false)
+    if (phone) await toFiles(page)
+    await list(page).getByRole("button", { name }).click()
+    const root = `[data-doc='${name}'] ${DOC}`
+    await page.locator(root).getByText("Paragraph 5 with").waitFor()
+    await page.keyboard.press("Shift")
+    await Bun.sleep(500)
+    if (name === "pieces.md") check("it is drawn in pieces", (await page.locator(`${root} [data-piece]`).count()) > 3)
+    await page.evaluate((root) => document.querySelector(root)?.scrollTo({ top: 0, behavior: "instant" }), root)
+    spots.push(
+      await page.evaluate(
+        (root) =>
+          [...document.querySelectorAll<HTMLElement>(`${root} [data-lines]`)].map((el) => {
+            const { left, top, width, height } = el.getBoundingClientRect()
+            return `${el.tagName} ${el.dataset.lines} ${[left, top, width, height].map((n) => Math.round(n * 4) / 4)}`
+          }),
+        root,
+      ),
+    )
+    await page.close()
+  }
+  const [pieces = [], whole = []] = spots
+  const off = pieces.findIndex((spot, i) => spot !== whole[i])
+  check(`${phone ? "phone" : "desktop"}: every row lies where it does when the document is drawn whole`, pieces.length > 2000 && off < 0, [pieces.length, pieces[off], whole[off]])
 }
 
 const doc = (phone: boolean) => async (context: BrowserContext, task: string) => {
@@ -81,7 +181,22 @@ const doc = (phone: boolean) => async (context: BrowserContext, task: string) =>
   console.log(`  ${at} document: ${viewed.join(" / ")} ms`)
   await shoot(quick, `view-long-${at}`)
   await staysPut(quick, DOC, join(dir, name), `${at} document`)
+  const left = await shown(quick, DOC)
+  const row = left.rows[2] ?? { row: -1, top: 0 }
+  await openIndex(quick, phone, index)
   await quick.close()
+  const now = (await readFile(join(dir, name), "utf8")).replace("# Long\n\n", `# Long\n\n${"- written while it was closed\n".repeat(40)}`)
+  await writeFile(join(dir, name), now)
+
+  const back = await visit(context, task, phone, false)
+  await back.waitForLoadState("networkidle")
+  const again = await pressAgain(list(back).getByRole("button", { name }), DOC, row.row, row.top - left.box)
+  check(`${at}: opened again it shows the row it was left on within a second, though the file grew above it`, again.first > 0 && again.first < FIRST_ROWS_MS, again)
+  check(`${at}: and that row stays put while the rest is drawn`, again.whole > 0 && again.off <= 2, again)
+  console.log(`  ${at} opened again: ${again.first} / ${again.whole} ms`)
+  await shoot(back, `again-${at}`)
+  await openIndex(back, phone, index)
+  await back.close()
 
   await holdable(context)
   const page = await visit(context, task, phone, false)
@@ -132,6 +247,9 @@ const file = (phone: boolean) => async (context: BrowserContext, task: string) =
 await walk([
   ["doc", WIDE, doc(false)],
   ["doc-phone", PHONE, doc(true)],
+  ["unseen", WIDE, unseen],
+  ["alike", WIDE, alike(false)],
+  ["alike-phone", PHONE, alike(true)],
   ["file", WIDE, file(false)],
   ["file-phone", PHONE, file(true)],
 ])

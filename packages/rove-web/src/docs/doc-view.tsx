@@ -13,11 +13,10 @@ import { type Passage, passageQuote, renderedPassage } from "../editor/passage.t
 import { ConflictBar, SaveNote } from "../editor/save-bar.tsx"
 import { useTextDoc } from "../editor/text-doc.ts"
 import { t, useLocale } from "../i18n/index.ts"
-import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { LongMarkdown } from "../transcript/markdown/long-markdown.tsx"
+import { LongMarkdown, useLongScroll } from "../transcript/markdown/long-markdown.tsx"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { openMenu } from "../ui.ts"
 import { DOC_BAR, DOC_NOTE, DOC_TEXT, DOC_TOOLS } from "../ui/controls/editor.ts"
@@ -56,9 +55,10 @@ function Rendered(props: {
     const range = goTo && box.current && rangeOf(box.current, goTo)
     range?.startContainer.parentElement?.scrollIntoView({ block: "center" })
   }, [goTo])
-  const onScroll = useKeptScroll(
+  const { onScroll, onReady } = useLongScroll(
     box,
     docKey,
+    true,
     true,
     (key) => docScroll.get(key) ?? 0,
     (key, top) => docScroll.set(key, top),
@@ -82,9 +82,11 @@ function Rendered(props: {
     <div ref={box} className={DOC_TEXT} onScroll={onScroll} data-quote-to={docKey} data-doc-text="">
       {text.trim() ? (
         <LongMarkdown
-          box={box}
           source={text.replace(/^\uFEFF/, "")}
-          now={goTo !== null || (docScroll.get(docKey) ?? 0) > 0}
+          placeKey={docKey}
+          scrolled={(docScroll.get(docKey) ?? 0) > 0}
+          aim={goTo?.from}
+          onReady={onReady}
         />
       ) : (
         <p className={PLACEHOLDER_LINE}>{t("docs.blank")}</p>
