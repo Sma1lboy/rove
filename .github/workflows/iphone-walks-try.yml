@@ -1,7 +1,7 @@
 name: iPhone walks, tried in a desktop browser
 on:
   push:
-    branches: [ci/iphone-walks-try-11]
+    branches: [ci/iphone-walks-try-12]
 permissions:
   contents: read
 concurrency:
@@ -16,10 +16,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { browser: chromium, walk: docs, again: 1, rounds: 2 }
-          - { browser: webkit, walk: docs, again: 1, rounds: 2 }
-          - { browser: chromium, walk: browser-place, again: 1, rounds: 1 }
-          - { browser: webkit, walk: browser-place, again: 1, rounds: 1 }
           - { browser: chromium, walk: browser-place, again: no-navigation, rounds: 2, without: "1", steps: "^(single-page app|inner container)$" }
           - { browser: chromium, walk: browser-place, again: with-navigation, rounds: 2, steps: "^(single-page app|inner container)$" }
     steps:

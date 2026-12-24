@@ -69,6 +69,13 @@ export function crashReports(since: number, onPurpose = false): string[] {
 }
 
 const RELOAD = /(?<![\w$.])(?:window\.|globalThis\.)?location\.reload\(\)/g
+const FOLLOWS = /\.navigation(?=;[\w$]+\?[\w$]+\.addEventListener\(.currententrychange)/
+const withoutNavigation = (code: string) => {
+  if (process.env.PHONE_NO_NAVIGATION !== "1" || !code.includes("currententrychange")) return code
+  const got = code.replace(FOLLOWS, ".noNavigation")
+  console.log(`  NO NAVIGATION API for the preview's follower: ${got === code ? "NOT taken away" : "taken away"}`)
+  return got
+}
 export function phoneOn(address: string, traceAt: string) {
   const trace = (what: string, more: unknown) => appendFileSync(traceAt, `${new Date().toISOString().slice(11, 23)} ${what} ${JSON.stringify(more)?.slice(0, 1500)}\n`)
   const up = new URL(address)
@@ -197,11 +204,11 @@ export function phoneOn(address: string, traceAt: string) {
       const out = new Headers(got.headers)
       out.delete("content-encoding")
       out.delete("content-length")
-      if (/^\/assets\/.+\.js$/.test(url.pathname) && got.ok) return new Response((await got.text()).replace(RELOAD, (call) => `(window.__reloads?.(),${call})`), { status: got.status, headers: out })
+      if (/^\/assets\/.+\.js$/.test(url.pathname) && got.ok) return new Response(withoutNavigation(await got.text()).replace(RELOAD, (call) => `(window.__reloads?.(),${call})`), { status: got.status, headers: out })
       if ((url.pathname !== "/" && dest !== "document") || !(got.headers.get("content-type") ?? "").includes("text/html")) return new Response(got.body, { status: got.status, headers: out })
       out.set("content-security-policy", `connect-src 'self' ws://localhost:${server.port} blob: data:`)
       out.set("cache-control", "no-store")
-      const mine = `<script>${INJECT.replace("__NO_NAVIGATION__", String(process.env.PHONE_NO_NAVIGATION === "1")).replace("__AT__", () => JSON.stringify({ walk, seed }).replaceAll("<", "\\u003c"))}</script>`
+      const mine = `<script>${INJECT.replace("__AT__", () => JSON.stringify({ walk, seed }).replaceAll("<", "\\u003c"))}</script>`
       if (url.searchParams.get("walk") === String(walk)) seed = null
       return new Response((await got.text()).replace("<head>", () => `<head>${mine}`), { status: got.status, headers: out })
     },

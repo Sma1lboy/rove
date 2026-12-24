@@ -1,6 +1,5 @@
 (() => {
   if (window !== window.top) return
-  const noNavigation = __NO_NAVIGATION__
   const { walk, seed } = __AT__
   if ((new URL(location.href).searchParams.get("walk") ?? String(walk)) !== String(walk)) return document.write("<p>an older tab"), window.stop()
   const send = window.fetch.bind(window)
@@ -116,15 +115,6 @@
   addEventListener("error", (e) => errors.push(String(e.message)))
   addEventListener("unhandledrejection", (e) => errors.push(`rejected: ${String(e.reason?.message ?? e.reason)}`))
   h.errors = () => errors.splice(0)
-  h.navigation = () => "navigation" in window
-  if (noNavigation)
-    setInterval(() => {
-      for (const frame of document.querySelectorAll("iframe"))
-        try {
-          const win = frame.contentWindow
-          if (win.navigation) Object.defineProperty(win, "navigation", { value: undefined, configurable: true })
-        } catch {}
-    }, 1)
   const loop = async () => {
     await post("/__boot", { navigation: "navigation" in window, path: location.pathname, before, number, marks, wrapped, state: history.state, length: history.length, from: performance.getEntriesByType("navigation")[0]?.type, sw: !!navigator.serviceWorker?.controller, agent: navigator.userAgent, size: [innerWidth, innerHeight] })
     for (;;) {
