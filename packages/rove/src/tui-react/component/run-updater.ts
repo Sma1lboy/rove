@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
+import { updatePlan, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { type RestorableRenderer, restoreTerminal } from "@sma1lboy/rove-core/lib/pure/display/restore-terminal.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 
@@ -25,16 +25,16 @@ export async function runShellUpdater(opts: {
   renderer: RestorableRenderer | null
   t: UpdaterT
   targetLabel: string
-  command: string
+  target: string
 }): Promise<never> {
   await restoreTerminal(opts.renderer)
   process.stdout.write(`\nrove ${CURRENT_VERSION} -> ${opts.targetLabel}\n`)
-  process.stdout.write(`running: ${opts.command}\n\n`)
-  const shell = updaterShell()
-  const result = spawnSync(shell, ["-c", opts.command], { stdio: "inherit" })
+  const plan = updatePlan(opts.target)
+  process.stdout.write(`running: ${plan.display}\n\n`)
+  const result = spawnSync(plan.command, plan.args, { stdio: "inherit" })
   const code = result.status ?? (result.error ? 1 : 0)
   if (result.error) {
-    process.stderr.write(`\nrove update: failed to start updater (${shell}): ${result.error.message}\n`)
+    process.stderr.write(`\nrove update: failed to start updater (${plan.command}): ${result.error.message}\n`)
     const hint = updaterShellFailureHint()
     if (hint) process.stderr.write(hint)
   }

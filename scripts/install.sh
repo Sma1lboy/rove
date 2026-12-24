@@ -96,7 +96,7 @@ if [ -z "$BUN" ]; then
   say "${BOLD}Installing Bun${RESET} ${DIM}(Rove's runtime — https://bun.sh)${RESET}"
   command -v curl >/dev/null 2>&1 || die "curl is required to install Bun"
   command -v unzip >/dev/null 2>&1 || say "${DIM}note: Bun's installer wants unzip; install it if the next step fails${RESET}"
-  curl -fsSL https://bun.sh/install | bash || die "Bun install failed — install it manually from https://bun.sh, then re-run this script"
+  BUN_SCRIPT="$(curl -fsSL https://bun.sh/install)" && printf '%s\n' "$BUN_SCRIPT" | bash || die "Bun install failed — install it manually from https://bun.sh, then re-run this script"
   BUN="${BUN_INSTALL:-$HOME/.bun}/bin/bun"
   [ -x "$BUN" ] || die "Bun installed but no binary at $BUN"
   say ""
