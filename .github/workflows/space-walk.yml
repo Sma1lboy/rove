@@ -1,0 +1,50 @@
+name: Space walk
+on:
+  push:
+    branches: [ci/space-versions-run]
+permissions:
+  contents: read
+concurrency:
+  group: space-versions-walk
+  cancel-in-progress: true
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, webkit]
+        way: [direct, relay]
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: Browsers
+        working-directory: packages/rove-harness
+        run: bunx playwright install --with-deps ${{ matrix.browser }}
+      - name: Build
+        run: |
+          bun --filter @sma1lboy/rove-mod-sdk build
+          cd packages/rove-web && bun run build
+      - name: Space walk
+        working-directory: packages/rove-harness
+        run: |
+          mkdir -p "$RUNNER_TEMP/shots"
+          status=0
+          for size in desktop phone; do
+            timeout -k 10 600 bun e2e/web-space-versions.ts --browser ${{ matrix.browser }} --size $size ${{ matrix.way == 'relay' && '--relay' || '' }} --out "$RUNNER_TEMP/shots" < /dev/null || status=$?
+          done
+          exit $status
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.browser }}-${{ matrix.way }}
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 7
