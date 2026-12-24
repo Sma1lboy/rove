@@ -3,7 +3,7 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import { type SpaceChannels, spaceErrorOf } from "@sma1lboy/rove-mod-sdk/contract"
 import type { GuestNews } from "../../auth/spaces/guest-view.ts"
-import type { LiveLinks, SpaceLinks } from "../../auth/spaces/space-links.ts"
+import type { SpaceLinks } from "../../auth/spaces/space-links.ts"
 import type { BridgeArgs } from "../../cli-args.ts"
 
 const LOOPBACK = /^(127\.|localhost$|::1$)/
@@ -53,10 +53,10 @@ export class SpacePresence {
     }
   }
 
-  tell(links: LiveLinks): Promise<void> {
+  tell(): Promise<void> {
     const said = this.telling.then(async () => {
       if (this.web === null) throw new Error("the web page is not up yet")
-      await this.client.request("space.links", { bridge: this.bridge, web: this.web, links })
+      await this.client.request("space.links", { bridge: this.bridge, web: this.web, links: this.links?.live() ?? [] })
     })
     this.telling = said.catch(() => {})
     return said
@@ -65,9 +65,10 @@ export class SpacePresence {
   async announce(): Promise<void> {
     if (this.web === null) return
     try {
-      await this.tell(this.links?.live() ?? [])
+      await this.tell()
       this.links?.connected()
     } catch (err) {
+      this.links?.hangUp()
       this.log(`[rove-bridge] spaces: the daemon was not told where this page is: ${errorMessage(err)}`)
     }
   }

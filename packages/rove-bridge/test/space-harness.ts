@@ -64,7 +64,7 @@ export function spaceSetup(over: Partial<SpaceLinksDeps> = {}) {
       web: { root: dir },
       roveVersion: "0.0.0",
       daemon: { request },
-      tell: async (live) => void told.push(live),
+      tell: async () => void told.push(made.at(-1)?.live() ?? []),
       now: () => clock.now,
       log: () => {},
       tunnel: (code, port) => {
