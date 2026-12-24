@@ -205,7 +205,8 @@ export type SpaceCatchUp =
  * refuses what `spaceMay` does not allow before it asks the daemon, which checks again.
  */
 export interface SpaceRequests {
-  "space.list": { in: Record<string, never>; out: { spaces: readonly SpaceInfo[] } }
+  /** `web`: where the web page answers on this computer, while a bridge is connected. */
+  "space.list": { in: Record<string, never>; out: { spaces: readonly SpaceInfo[]; web?: string } }
   "space.open": {
     in: { space: string; actor: SpaceActor; since?: number }
     out: {
@@ -257,11 +258,24 @@ export interface SpaceRequests {
     out: { jobs: readonly SpaceJobView[] }
   }
   /**
-   * The bridge's whole set of live links, sent before a new link works and after one ends. The first `operate`
-   * link marks the space as shared and keeps a copy of its data from before.
+   * How a bridge says it is there: its local address and its whole set of live links. Sent every time it connects,
+   * with no links too, before a new link works, and after one ends. It holds as long as the connection it came on,
+   * so it goes over the one the bridge stays subscribed on. The first `operate` link marks the space as shared and
+   * keeps a copy of its data from before.
    */
   "space.links": {
-    in: { bridge: string; links: readonly { id: string; space: string; role: SpaceLinkRole }[] }
+    in: { bridge: string; web: string; links: readonly { id: string; space: string; role: SpaceLinkRole }[] }
+    out: Record<string, never>
+  }
+  /**
+   * The bridge's own link ops for the CLI, which only talks to the daemon. The daemon passes them to one bridge as
+   * `space.ask` and gives back its `space.answer`; with no bridge connected they fail with `SPACE_NO_WEB`.
+   */
+  "space.share": SpaceRelayed<"space.share">
+  "space.unshare": SpaceRelayed<"space.unshare">
+  "space.links.list": SpaceRelayed<"space.links.list">
+  "space.answer": {
+    in: { bridge: string; id: string; out?: unknown; error?: { message: string; data?: unknown } }
     out: Record<string, never>
   }
   /**
@@ -274,6 +288,12 @@ export interface SpaceRequests {
   }
 }
 export type SpaceRequestName = keyof SpaceRequests
+
+export type SpaceAskOp = "space.share" | "space.unshare" | "space.links.list"
+type SpaceRelayed<Op extends SpaceAskOp> = {
+  in: SpaceLinkOps[Op]["in"] & { actor: SpaceActor }
+  out: SpaceLinkOps[Op]["out"]
+}
 
 export type SpaceRunReply =
   | { readonly state: "started" | "waiting"; readonly run: SpaceRun }
@@ -289,13 +309,23 @@ export interface SpaceLinkOps {
   "space.unshare": { in: { space: string; role: SpaceLinkRole }; out: { stopped: boolean } }
 }
 
-/** Broadcasts from the daemon. The bridge passes on only what a connection has open. */
+/**
+ * Broadcasts from the daemon. The bridge passes on only what a connection has open. A new subscriber is sent the
+ * last `spaces`; the others are never replayed.
+ */
 export interface SpaceChannels {
   spaces: { readonly spaces: readonly SpaceInfo[] }
   "space.data": { readonly space: string; readonly rev: number; readonly changes: readonly SpaceChange[] }
   "space.sessions": { readonly space: string; readonly sessions: readonly SpaceSession[] }
   "space.runs": { readonly space: string; readonly run: SpaceRun }
   "space.check": { readonly space: string; readonly version: number }
+  /** For the one bridge named; every other one ignores it. */
+  "space.ask": {
+    readonly bridge: string
+    readonly id: string
+    readonly op: SpaceAskOp
+    readonly in: { readonly space: string; readonly role?: SpaceLinkRole }
+  }
 }
 
 export const SPACE_ERROR_CODES = [
@@ -312,6 +342,8 @@ export const SPACE_ERROR_CODES = [
   "SPACE_LINK_OPEN",
   "SPACE_NO_COPY",
   "SPACE_NO_VERSION",
+  /** No bridge is connected: the web page is not running. */
+  "SPACE_NO_WEB",
 ] as const
 export type SpaceErrorCode = (typeof SPACE_ERROR_CODES)[number]
 

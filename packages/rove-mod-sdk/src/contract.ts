@@ -147,6 +147,7 @@ export const DAEMON_CHANNELS = [
   "space.sessions",
   "space.runs",
   "space.check",
+  "space.ask",
 ] as const
 
 export type DaemonChannelName = (typeof DAEMON_CHANNELS)[number]
