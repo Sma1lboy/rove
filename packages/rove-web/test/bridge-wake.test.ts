@@ -103,6 +103,70 @@ describe("a socket that dies without closing while the page stays open", () => {
     expect(client.conn.get().state).toBe("retrying")
   })
 
+  test("a big answer that was announced gets the time it needs on a slow line, and no more", async () => {
+    const client = await connected()
+    const ask = client.request("diff.file").catch(() => {})
+    const { id } = FakeSocket.all[0].sent.find((s) => s.op === "diff.file") as unknown as { id: number }
+    const say = (frame: unknown) => FakeSocket.all[0].onmessage?.({ data: JSON.stringify(frame) })
+    say({ event: "answer.coming", data: { id, bytes: 52 * 1024 * 1024 } })
+    advance(100_000)
+    expect(client.conn.get().state).toBe("open")
+    say({ id, ok: true, result: {} })
+    await ask
+    FakeSocket.all[0].answerHello()
+    await Promise.resolve()
+    client.request("diff.file").catch(() => {})
+    const again = FakeSocket.all[0].sent.filter((s) => s.op === "diff.file").at(-1) as unknown as { id: number }
+    say({ event: "answer.coming", data: { id: again.id, bytes: 52 * 1024 * 1024 } })
+    advance(30_000)
+    advance(100_000)
+    expect(client.conn.get().state).toBe("open")
+    advance(15_000)
+    expect(client.conn.get().state).toBe("retrying")
+  })
+
+  test("however large the answer is said to be, a dead line is noticed within about two minutes", async () => {
+    const client = await connected()
+    client.request("diff.file").catch(() => {})
+    const { id } = FakeSocket.all[0].sent.find((s) => s.op === "diff.file") as unknown as { id: number }
+    FakeSocket.all[0].onmessage?.({ data: JSON.stringify({ event: "answer.coming", data: { id, bytes: 1e12 } }) })
+    advance(129_000)
+    expect(client.conn.get().state).toBe("retrying")
+  })
+
+  test("a push the page does not know changes nothing: the answer behind it still arrives", async () => {
+    const client = await connected()
+    const asked = client.request("diff.file")
+    const { id } = FakeSocket.all[0].sent.find((s) => s.op === "diff.file") as unknown as { id: number }
+    const say = (frame: unknown) => FakeSocket.all[0].onmessage?.({ data: JSON.stringify(frame) })
+    say({ event: "answer.unknown", data: { id, bytes: 1 } })
+    say({ id, ok: true, result: "whole" })
+    expect(await asked).toBe("whole")
+  })
+
+  test("a big answer cut off three times is not asked for a fourth time, and other requests go on", async () => {
+    const client = await connected()
+    const errors: string[] = []
+    const ask = () => client.request("diff.file", { path: "long.txt" }).catch((e) => void errors.push(e.code))
+    for (let i = 0; i < 3; i++) {
+      const ws = FakeSocket.all.at(-1) as FakeSocket
+      const asked = ask()
+      const { id } = ws.sent.find((s) => s.op === "diff.file") as unknown as { id: number }
+      ws.onmessage?.({ data: JSON.stringify({ event: "answer.coming", data: { id, bytes: 52 * 1024 * 1024 } }) })
+      dropAndWaitForRetry()
+      await asked
+      FakeSocket.all.at(-1)?.open()
+      FakeSocket.all.at(-1)?.answerHello()
+      await Promise.resolve()
+      await Promise.resolve()
+    }
+    await ask()
+    expect(errors).toEqual(["NOT_CONNECTED", "NOT_CONNECTED", "NOT_CONNECTED", "CUT_SHORT"])
+    client.request("diff.file", { path: "other.txt" }).catch(() => {})
+    expect(FakeSocket.all.at(-1)?.sent.filter((s) => s.op === "diff.file")).toHaveLength(1)
+    expect(client.conn.get().state).toBe("open")
+  })
+
   test("a user acting on a lively socket sends no probe", async () => {
     const client = await connected()
     for (let i = 0; i < 5; i++) {

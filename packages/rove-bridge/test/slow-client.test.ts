@@ -3,7 +3,7 @@ import { connect as dial } from "node:net"
 import { CredentialSockets } from "../src/auth/credential-sockets.ts"
 import type { OpTable } from "../src/ops/types.ts"
 import { pushEvent } from "../src/transport/protocol.ts"
-import { cleanUp, connect as connectGuest, parts, setup } from "./guest-harness.ts"
+import { cleanUp, parts, setup } from "./guest-harness.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
 
 afterEach(stopServers)
@@ -31,7 +31,6 @@ const until = async (what: () => boolean) => {
 interface Got {
   readonly id?: number
   readonly ok?: boolean
-  readonly event?: string
   readonly size: number
   readonly code?: string
 }
@@ -39,6 +38,7 @@ interface Got {
 async function stalled(url: string, path = "/") {
   const { port } = new URL(url)
   const got: Got[] = []
+  const coming: { id: number; bytes: number }[] = []
   let closed = false
   let rest: Buffer[] = []
   let held = 0
@@ -68,7 +68,8 @@ async function stalled(url: string, path = "/") {
       }
       if (size > 0 && ((all[0] ?? 0) & 15) === 1) {
         const frame = JSON.parse(all.subarray(head, head + size).toString())
-        got.push({ id: frame.id, ok: frame.ok, event: frame.event, code: frame.error?.code, size })
+        if (frame.event === "answer.coming") coming.push(frame.data)
+        else got.push({ id: frame.id, ok: frame.ok, code: frame.error?.code, size })
       }
       all = all.subarray(head + size)
     }
@@ -92,7 +93,7 @@ async function stalled(url: string, path = "/") {
     sock.write(Buffer.concat([Buffer.from([0x81, 0x80 | body.length, 0, 0, 0, 0]), body]))
     return next
   }
-  return { ask, got, read: () => sock.resume(), closed: () => closed, drop: () => sock.destroy() }
+  return { ask, got, coming, read: () => sock.resume(), closed: () => closed, drop: () => sock.destroy() }
 }
 
 test("short messages behind big ones all arrive, in the order they were sent", async () => {
@@ -107,6 +108,7 @@ test("short messages behind big ones all arrive, in the order they were sent", a
   await until(() => c.got.length === 5)
   expect(c.got.map(({ id, ok }) => [id, ok])).toEqual([1, 2, 3, 4, 5].map((id) => [id, true]))
   expect(c.got.map(({ size }) => size > MB)).toEqual([true, false, true, false, false])
+  expect(c.coming).toEqual([c.got[0], c.got[2]].map((one) => ({ id: one?.id ?? 0, bytes: one?.size ?? 0 })))
   c.drop()
 })
 
@@ -160,14 +162,29 @@ test("news that a client does not read past the limit ends the connection, and a
   await until(() => again.pushes.length === 1)
 })
 
-test("a guest gets an error over the smaller limit of a shared session, and stays", async () => {
+test("a guest that does not read past the limit of a shared session is cut off", async () => {
   const { make, ports, api } = setup()
   const link = parts((await make().share("t1")).link)
-  api.verb = (async () => ({ text: "a".repeat(33 * MB) })) as typeof api.verb
-  const guest = connectGuest(ports.get(link.get("code") ?? "") ?? 0, link.get("token") ?? "")
-  expect(await guest.opened).toBe(true)
-  expect(await guest.request("output.read")).toMatchObject({ ok: false, error: { code: "ANSWER_TOO_LARGE" } })
-  expect(await guest.request("hello")).toMatchObject({ ok: true })
+  api.verb = (async () => ({ text: "a".repeat(10 * MB) })) as typeof api.verb
+  const room = `http://127.0.0.1:${ports.get(link.get("code") ?? "")}`
+  const c = await stalled(room, `/?token=${encodeURIComponent(link.get("token") ?? "")}`)
+  c.ask("hello")
+  for (let i = 0; i < 5; i++) c.ask("output.read")
+  await Bun.sleep(500)
+  c.read()
+  await until(() => c.closed())
+})
+
+test("only the connection that asked is told how large its answer is", async () => {
+  const h = start({ areaOps })
+  const other = await connect(h.url, AUTH)
+  const c = await stalled(h.url)
+  c.read()
+  c.ask("test.text", { mb: 2 })
+  await until(() => c.got.length === 1)
+  expect(c.coming).toHaveLength(1)
+  expect((await other.call("test.short")).ok).toBe(true)
+  expect(other.pushes.filter(({ event }) => event === "answer.coming")).toEqual([])
 })
 
 test("a page of another port that does not read is cut off, and an empty message is not a lost one", async () => {

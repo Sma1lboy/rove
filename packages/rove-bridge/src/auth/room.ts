@@ -2,7 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
 import type { ServerWebSocket } from "bun"
 import { computerName } from "../computer-name.ts"
-import { ROOM_ANSWERS_MAX, sendAnswer, sendOrEnd, waitingMax } from "../transport/outgoing.ts"
+import { sendOrEnd } from "../transport/outgoing.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
   BridgeError,
@@ -68,6 +68,7 @@ function seat(push: Visitor["push"], sendAway: Visitor["sendAway"]): Seat {
 export interface RoomRules {
   readonly ops: ReadonlySet<string>
   readonly frameMax?: number
+  readonly unsentMax?: number
   answer(visitor: Visitor, op: string, args: Readonly<Record<string, unknown>>, id: number): Promise<unknown>
   admits?(): boolean
   refused?(code: string): void
@@ -126,7 +127,7 @@ export function openRoom(host: RoomHost, key: RoomKey, rules: RoomRules): Room {
     },
     websocket: {
       maxPayloadLength: rules.frameMax ?? FRAME_MAX,
-      backpressureLimit: waitingMax(ROOM_ANSWERS_MAX),
+      ...(rules.unsentMax ? { backpressureLimit: rules.unsentMax, closeOnBackpressureLimit: true } : {}),
       open: (ws) => {
         ws.data.seat = seat(
           (event, data) => sendOrEnd(ws, pushEvent(event, data)),
@@ -176,8 +177,7 @@ async function reply(rules: RoomRules, ws: ServerWebSocket<Connection>, raw: str
   try {
     const req = parseRequest(raw, (op) => rules.ops.has(op))
     id = req.id
-    const frame = responseOk(req.id, await rules.answer(ws.data.seat, req.op, req.args, req.id))
-    sendAnswer(ws, req.id, frame, ROOM_ANSWERS_MAX)
+    sendOrEnd(ws, responseOk(req.id, await rules.answer(ws.data.seat, req.op, req.args, req.id)))
   } catch (err) {
     const e = err instanceof BridgeError ? err : new BridgeError("INTERNAL", String(err))
     const code = e.code === "UNKNOWN_OP" ? "FORBIDDEN" : e.code
