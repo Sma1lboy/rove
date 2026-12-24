@@ -25,10 +25,11 @@ export interface RoveRunResult {
 export function rove(args: readonly string[], opts: RoveRunOptions = {}): Promise<RoveRunResult> {
   const bin = opts.binPath ?? process.env.ROVE_BIN_PATH
   if (!bin) return Promise.reject(new Error("ROVE_BIN_PATH is not set and no binPath was given"))
+  const [file, before] = process.platform === "win32" && bin.endsWith(".js") ? [process.execPath, [bin]] : [bin, []]
   return new Promise((resolve, reject) => {
     execFile(
-      bin,
-      args as string[],
+      file,
+      [...before, ...args],
       {
         cwd: opts.cwd,
         env: opts.env ? { ...process.env, ...opts.env } : process.env,

@@ -103,7 +103,7 @@ Every mod command receives these variables (config `.env`, state dir, and `log.j
 
 | Variable | Meaning |
 |---|---|
-| `ROVE_BIN_PATH` | Rove binary to exec for callbacks |
+| `ROVE_BIN_PATH` | Rove to exec for callbacks. On Windows it can be a `.js` file: run it with your own runtime (`process.execPath`), or use the SDK, which does |
 | `ROVE_SOCKET_PATH` | Daemon unix socket for raw JSON requests |
 | `ROVE_HOME_DIR` | Non-default Rove home (pass through to child calls) |
 | `ROVE_MOD_ID`, `ROVE_MOD_ROOT` | Mod id and install directory (read-only) |
