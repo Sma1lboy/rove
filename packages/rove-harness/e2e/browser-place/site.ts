@@ -35,6 +35,15 @@ addEventListener("scroll",()=>location.search&&history.replaceState(null,"","/sp
 })
 export const at = (path: string) => `http://localhost:${site.port}${path}`
 
+const tab = (id: string, url: string) => ({ id, urls: [url], at: 0 })
+export const browserColumn = (...urls: string[]) => ({
+  kind: "browser",
+  active: "t1",
+  recent: ["t1"],
+  next: urls.length + 1,
+  tabs: urls.map((url, i) => tab(`t${i + 1}`, url)),
+})
+
 export function hopFrom(port: number) {
   const server = createServer((c) => {
     const u = connect(port, "127.0.0.1")
