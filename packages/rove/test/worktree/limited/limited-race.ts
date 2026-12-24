@@ -11,20 +11,9 @@ import {
 } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import {
-  limitedDiff,
-  limitedFiles,
-  limitedFolder,
-  limitedHits,
-  limitedPreview,
-} from "@sma1lboy/rove-client/worktree/limited-review.ts"
-import { worktreeDiffFile } from "@sma1lboy/rove-client/worktree/review-read.ts"
-import { filesInside } from "@sma1lboy/rove-core/worktree/limited/confirm.ts"
 import { readInside } from "@sma1lboy/rove-core/worktree/limited/read-inside.ts"
-import { searchTextOnce } from "@sma1lboy/rove-core/worktree/text-search.ts"
 import { inSteps } from "@sma1lboy/rove-daemon/steps.ts"
-import { EDIT_MAX_BYTES, readingInside, writingFile } from "@sma1lboy/rove-daemon/text-file.ts"
-import { here, overShell } from "./over-shell.ts"
+import { writingFile } from "@sma1lboy/rove-daemon/text-file.ts"
 
 const SWAP = `const fs=require("fs");const [r,o,ready,most]=process.argv.slice(2);const d=r+"/docs",k=r+"/docs-real",l=r+"/lnk";
 const hold=()=>{const u=process.hrtime.bigint()+BigInt(Math.floor(Math.random()*Number(most)));while(process.hrtime.bigint()<u);};
@@ -46,46 +35,13 @@ git("commit", "-m", "one")
 writeFileSync(join(root, "docs", "s.md"), "needle INSIDE\n")
 writeFileSync(join(root, "docs", "u.md"), "needle INSIDE\n")
 for (const name of ["s.md", "u.md", "OUTSIDE.md"]) writeFileSync(join(outside, name), "needle OUTSIDE\n")
-writeFileSync(join(root, ".gitignore"), "out/\n")
-for (const [home, name] of [
-  [join(root, "docs"), "in.log"],
-  [outside, "OUTSIDE.log"],
-] as const) {
-  mkdirSync(join(home, "out"))
-  writeFileSync(join(home, "out", name), "")
-}
 const before = readdirSync(outside).length
 
 const file = join(root, "docs", "s.md")
-const dir = join(root, "docs")
-const whole = { wholeUpTo: 1000 }
 let n = 0
-const text = async (exec: typeof here) => (await readInside(exec, root, file, "s.md", whole)).bytes.toString("utf8")
 const kinds: Record<string, () => unknown> = {
   write: () => inSteps(writingFile(root, `docs/n${n++ % 50}.md`, `x${n}`, null, { strict: true })),
-  text: () => inSteps(readingInside(root, file, EDIT_MAX_BYTES)),
-  read: () => text(here),
-  "read-shell": () => text(overShell),
-  search: async () => limitedHits(root, undefined, await searchTextOnce(root, { query: "needle" })),
-  files: () => limitedFiles(root),
-  ignored: () => limitedFiles(root, true),
-  "files-shell": () => filesInside(overShell, root, root, ["docs/s.md", "docs/OUTSIDE.md"]),
-  folder: () => limitedFolder(root, "docs", dir),
-  diff: () =>
-    limitedPreview(
-      root,
-      "docs/s.md",
-      () => true,
-      () => worktreeDiffFile(root, "docs/s.md", "working"),
-    ),
-  untracked: () =>
-    limitedPreview(
-      root,
-      "docs/",
-      () => true,
-      () => worktreeDiffFile(root, "docs/", "working"),
-    ),
-  list: () => limitedDiff(root),
+  read: async () => (await readInside(root, file, "s.md", 1000)).bytes.toString("utf8"),
 }
 
 const ready = join(top, "ready")

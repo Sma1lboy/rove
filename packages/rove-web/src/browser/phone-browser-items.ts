@@ -1,6 +1,7 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { artifactKind, isMedia } from "../artifacts/artifact.ts"
 import { editorShown, fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
+import { fileByHand } from "../files/cut-short.ts"
 import { canEdit } from "../files/file-source.ts"
 import { startEditing } from "../files/start-editing.ts"
 import { t } from "../i18n/index.ts"
@@ -33,7 +34,11 @@ export function phoneBrowserItems(
   const edit = (change: (col: BrowserColumn) => BrowserColumn) => editBrowserColumn(taskId, change)
   const items: MenuItem[] = []
   if (path !== null) {
-    items.push({ label: t("browser.reload"), run: () => edit((col) => rereadFileTab(col, url, Date.now())) })
+    const reload = () => {
+      fileByHand(path)
+      edit((col) => rereadFileTab(col, url, Date.now()))
+    }
+    items.push({ label: t("browser.reload"), run: reload })
     if (tab.at > 0) items.push({ label: t("browser.back"), run: () => edit((col) => stepTab(col, tab.id, tab.at - 1)) })
     const reader = fileReader(taskId, path, tasks)
     const key = fileViewKey(reader.taskId, reader.path)

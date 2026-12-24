@@ -4,7 +4,7 @@ import { type Tunnel, relayTransport } from "../src/relay/relay-adapters.ts"
 const TOKEN = "k".repeat(43)
 
 function fakeTunnel() {
-  const seen = { paths: [] as string[], connects: 0, sent: [] as string[], fetches: [] as unknown[] }
+  const seen = { paths: [] as string[], connects: 0, heardAgo: 0, sent: [] as string[], fetches: [] as unknown[] }
   const sock = {
     onmessage: null as ((data: string | Uint8Array) => void) | null,
     onclose: null as (() => void) | null,
@@ -15,6 +15,12 @@ function fakeTunnel() {
   const tunnel = {
     get state() {
       return state
+    },
+    get lastFrameAt() {
+      return Date.now() - seen.heardAgo
+    },
+    close: () => {
+      state = "closed"
     },
     connect: async () => {
       seen.connects++
@@ -59,6 +65,25 @@ describe("relay transport", () => {
     expect(seen.sent).toEqual(['{"id":1}'])
     expect(events).toEqual(['message {"id":1,"ok":true}', "close"])
   })
+
+  for (const [heardAgo, connects] of [
+    [8000, 2],
+    [1000, 1],
+  ])
+    test(`a socket given up on ${heardAgo}ms after the tunnel's last frame leaves ${connects} tunnel(s) dialled`, async () => {
+      const { tunnel, seen } = fakeTunnel()
+      const { WebSocket } = relayTransport(tunnel)
+      const open = () =>
+        new Promise<InstanceType<typeof WebSocket>>((resolve) => {
+          const ws = new WebSocket("wss://relay.example/ws", ["rove.v1"])
+          ws.onopen = () => resolve(ws)
+        })
+      const first = await open()
+      seen.heardAgo = heardAgo
+      first.close()
+      await open()
+      expect(seen.connects).toBe(connects)
+    })
 
   test("fetch answers with a real Response the login code can read", async () => {
     const { tunnel, seen } = fakeTunnel()

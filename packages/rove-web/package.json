@@ -35,6 +35,7 @@
     "@streamdown/math": "^1.1.0",
     "@tabler/icons-react": "^3.55.0",
     "@tiptap/core": "3.31.3",
+    "@tiptap/extension-bubble-menu": "3.31.3",
     "@tiptap/extension-list": "3.31.3",
     "@tiptap/extension-placeholder": "3.31.3",
     "@tiptap/extension-table": "3.31.3",
