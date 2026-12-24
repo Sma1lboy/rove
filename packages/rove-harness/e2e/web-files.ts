@@ -82,7 +82,7 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
   const says = (text: string) => page.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor()
   const files = async () => {
     if (!phone || (await field.count())) return
-    await button("Dark mode for settings page").click()
+    await phoneBack(page)
     await field.waitFor()
   }
   const lineShows = async (line: number, text: string) => {
