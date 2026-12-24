@@ -332,6 +332,10 @@ const again = (round: number) => async (context: BrowserContext, A: string) => {
     const age = died && typedAt ? died - typedAt : 0
     console.log(`RESULT round ${round}: stopped, crashed=${died > 0}, text was ${age} ms old, ${String(err).split("\n")[0]}`)
     if (!typedAt) return console.log(`RESULT round ${round}: nothing was typed yet`)
+    const old = context.pages()
+    const killed = Bun.spawnSync(["pkill", "-KILL", "-x", "-e", "WPEWebProcess"]).stdout.toString().trim().replaceAll("\n", ", ")
+    console.log(`RESULT round ${round}: killed the other pages too: ${killed || "none left"}`)
+    await until(async () => (await Promise.all(old.map((one) => one.evaluate(() => 1).then(() => true, () => false)))).every((alive) => !alive), 8000)
     const page = await visit(context, A, true)
     if (!(await panel(page).count())) await quick(page, "a.ts")
     if (!(await has(page, MINE, 3000))) await mode(page, "Edit")
