@@ -5,7 +5,7 @@ import { pickNarrowView } from "../../panels/panel-layout.ts"
 import { toast } from "../../ui.ts"
 import { chatSidebar, setChatMode } from "../chat-mode.ts"
 import type { Entry } from "../transcript-data.ts"
-import { codeOf, rewindError } from "./rewind-data.ts"
+import { type LargeFiles, codeOf, largeNames, rewindError } from "./rewind-data.ts"
 import { backInComposer } from "./set-aside.ts"
 
 export interface ForkReply {
@@ -13,6 +13,7 @@ export interface ForkReply {
   readonly tabId: string
   readonly text?: string
   readonly files: "then" | "now" | "shared"
+  readonly large?: LargeFiles
   readonly conversation: { readonly available: boolean }
   readonly started: boolean
   readonly reason?: string
@@ -42,6 +43,7 @@ export function forkNote(reply: ForkReply): string {
   const notes = [t("rewind.forked")]
   if (!reply.conversation.available) notes.push(t("rewind.forkEmpty"))
   if (reply.files !== "then") notes.push(t(reply.files === "now" ? "rewind.forkNow" : "rewind.forkShared"))
+  if (reply.large) notes.push(t("rewind.forkLarge", { names: largeNames(reply.large) }))
   return notes.join(" ")
 }
 

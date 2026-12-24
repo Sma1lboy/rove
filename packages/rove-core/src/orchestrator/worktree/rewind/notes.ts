@@ -13,7 +13,7 @@ import {
   shell,
   treeEntries,
 } from "./git-read.ts"
-import { type IndexLine, type TempIndexGit, treeOf } from "./temp-index.ts"
+import { type IndexLine, type TempIndexGit, listBeside, treeOf, withTempIndex } from "./temp-index.ts"
 
 export type Shape = "raw" | "crlf" | "lfs"
 
@@ -38,6 +38,7 @@ export interface Snapshot {
   readonly tree: string
   readonly staged: string
   readonly skipped: readonly string[]
+  readonly large: readonly string[]
 }
 
 interface OnDisk {
@@ -48,7 +49,7 @@ interface OnDisk {
 
 const ON_DISK = `if stat -c %f . >/dev/null 2>&1; then set -- "$1" -c 'x%f %s %n//'; else set -- "$1" -f 'o%p %z %N//'; fi
 git ls-tree -r -t -z --name-only "$1" | xargs -0 stat "$2" "$3" -- 2>/dev/null || :`
-const THERE = `{ git ls-files -o -i --exclude-standard --directory -z; for f; do printf '%s/\\0' "$f"; done; } |
+const THERE = `{ git ls-files -o -i --exclude-standard --directory -z; if [ "$1" ]; then cat "$1"; fi; } |
 git hash-object -w --stdin`
 const [FOLDER, FILE] = [0o040000, 0o100000]
 const SHAPED = ["text", "eol", "ident", "filter", "working-tree-encoding"]
@@ -97,7 +98,7 @@ async function crlfOnly(gitIdx: TempIndexGit, paths: readonly string[]): Promise
 async function shapesOf(
   g: RewindGit,
   gitIdx: TempIndexGit,
-  tree: string,
+  now: Snapshot,
   onDisk: () => Promise<ReadonlyMap<string, OnDisk>>,
   whole: ReadonlySet<string>,
 ): Promise<{ raw: Map<string, string>; crlf: string[]; lfs: string[] }> {
@@ -110,11 +111,16 @@ async function shapesOf(
     onDisk(),
     shapedPaths(g, gitIdx, HARD),
     gitIdx(["ls-files", "-z", "--", ":(attr:filter=lfs)"]).then((out) => new Set(out.stdout.split("\0"))),
-    treeEntries(g, tree, "-l"),
+    treeEntries(g, now.tree, "-l"),
   ])
+  const unsaved = new Set(now.large)
   const files = entries.filter(
     ({ mode, path }) =>
-      mode !== GITLINK && mode !== LINK && disk.get(path)?.kind === FILE && (auto || shaped.has(path)),
+      mode !== GITLINK &&
+      mode !== LINK &&
+      !unsaved.has(path) &&
+      disk.get(path)?.kind === FILE &&
+      (auto || shaped.has(path)),
   )
   const resized = ({ path, size }: TreeEntry) => disk.get(path)?.size !== size
   const lfs = files.filter((file) => large.has(file.path) && resized(file)).map((file) => file.path)
@@ -148,6 +154,20 @@ async function shapesOf(
   return { raw, crlf: rest(simple), lfs: rest(lfs) }
 }
 
+async function alreadyThere(g: RewindGit, { skipped, large }: Snapshot): Promise<string> {
+  const what = "listing ignored files"
+  const unsaved = [...skipped, ...large]
+  if (unsaved.length === 0) return (await shell(g, what, THERE)).trim()
+  return withTempIndex(g, async (_git, indexPath) => {
+    const list = await listBeside(
+      g,
+      indexPath,
+      unsaved.map((name) => `${name}/`),
+    )
+    return (await shell(g, what, THERE, [list])).trim()
+  })
+}
+
 export const permsOnDisk = async (g: RewindGit, tree: string): Promise<ReadonlyMap<string, string>> =>
   new Map(
     [...parseDisk(await shell(g, "reading permissions", ON_DISK, [tree]))].map(([name, { perm }]) => [name, perm]),
@@ -165,8 +185,8 @@ export async function takeNotes(
   ])
   const [[entries, disk], shapes, there] = await Promise.all([
     known,
-    shapesOf(g, gitIdx, now.tree, () => known.then(([, found]) => found), whole),
-    shell(g, "listing ignored files", THERE, now.skipped).then((out) => out.trim()),
+    shapesOf(g, gitIdx, now, () => known.then(([, found]) => found), whole),
+    alreadyThere(g, now),
   ])
   const perms = (mode: string) =>
     entries.flatMap((entry) => {

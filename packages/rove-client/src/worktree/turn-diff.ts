@@ -1,12 +1,9 @@
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
-import {
-  type CheckpointDeps,
-  listCheckpoints,
-  snapshotTree,
-} from "@sma1lboy/rove-core/orchestrator/worktree/checkpoint.ts"
-import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
+import { type CheckpointDeps, listCheckpoints } from "@sma1lboy/rove-core/orchestrator/worktree/checkpoint.ts"
+import { workSince } from "@sma1lboy/rove-core/orchestrator/worktree/rewind/work-since.ts"
+import { type WorktreeGitResult, runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
 import { type DiffArgs, type PreviewData, runDiff } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import { isWorktreeRelative } from "./review-read.ts"
 
@@ -47,35 +44,35 @@ export async function worktreeTurnDiff(
   const all = await listCheckpoints(deps, exec, worktreePath, ownerId)
   const i = opts.turn === undefined ? all.findLastIndex((c) => !c.kind) : all.findIndex((c) => c.n === opts.turn)
   const newest = all.at(-1)
-  let at = all[i] ?? (opts.turn === undefined ? newest : undefined)
+  const at = all[i] ?? (opts.turn === undefined ? newest : undefined)
   if (!at) {
     if (opts.turn === undefined) throw new ApiError("this session has no turn checkpoints yet", "NO_CHECKPOINT")
     throw new ApiError(`no checkpoint ${opts.turn} in this session`, "CHECKPOINT_NOT_FOUND")
   }
-  let from = all[i - 1]?.commit ?? (await parentOf(worktreePath, at.commit))
-  let to = at.commit
-  let live = false
-  if (opts.turn === undefined) {
-    const { tree } = await snapshotTree(deps, exec, worktreePath, "HEAD")
-    if (newest && tree !== newest.tree) {
-      at = newest
-      from = newest.commit
-      to = tree
-      live = true
-    }
+  const show = (range: readonly string[], turn: TurnDiff["turn"], env?: Readonly<Record<string, string>>) => {
+    const diffArgs: DiffArgs = (...extra) => [
+      "--literal-pathspecs",
+      "diff",
+      ...extra,
+      ...(opts.ignoreWhitespace ? ["-w"] : []),
+      ...range,
+      "--",
+      relPath,
+    ]
+    return runDiff(worktreePath, relPath, diffArgs, env).then((res) => shown(res, turn))
   }
-  const diffArgs: DiffArgs = (...extra) => [
-    "--literal-pathspecs",
-    "diff",
-    ...extra,
-    ...(opts.ignoreWhitespace ? ["-w"] : []),
-    from,
-    to,
-    "--",
-    relPath,
-  ]
-  const res = await runDiff(worktreePath, relPath, diffArgs)
-  const turn = { n: at.n, live }
+  if (opts.turn === undefined && newest) {
+    const g = { deps, exec, cwd: worktreePath }
+    const live = await workSince(g, newest, (tree, env) =>
+      show([newest.commit, tree], { n: newest.n, live: true }, env),
+    )
+    if (live) return live
+  }
+  const from = all[i - 1]?.commit ?? (await parentOf(worktreePath, at.commit))
+  return show([from, at.commit], { n: at.n, live: false })
+}
+
+function shown(res: WorktreeGitResult, turn: TurnDiff["turn"]): TurnDiff {
   if (res.status !== 0) return { kind: "error", message: res.stderr.trim() || `git diff exited ${res.status}`, turn }
   return res.stdout.trim() ? { kind: "diff", text: res.stdout, turn } : { kind: "empty", turn }
 }
