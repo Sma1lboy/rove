@@ -322,7 +322,13 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 }
                 action={
                   task && browserTab ? (
-                    <PhoneBrowserMore model={model} taskId={task.id} tabId={selection.tabId} bot={bot} />
+                    <PhoneBrowserMore
+                      key={`${task.id} ${selection.tabId}`}
+                      model={model}
+                      taskId={task.id}
+                      tabId={selection.tabId}
+                      bot={bot}
+                    />
                   ) : task && phoneBot ? (
                     <PhoneBotButton model={model} task={task} />
                   ) : undefined

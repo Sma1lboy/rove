@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, onDisk, open, pick, rich, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
+import { hold } from "./files/late-code.ts"
 import { api } from "./tour/seed.ts"
 
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -145,6 +146,33 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   check("Delete takes it out of the folder", await until(async () => (await onDisk("roadmap.md")) === null))
   await one.getByRole("button", { name: "Undo", exact: true }).click()
   check("Undo brings it back", await until(async () => (await onDisk("roadmap.md")) === first))
+}
+
+async function late(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "late.md"), "# Plan\n\nShip the limiter first.")
+  const page = await visit(context, A, true)
+  await open(page, "late.md")
+  await text(page).getByText("Ship the limiter first.").waitFor()
+  const again = async (code: RegExp) => {
+    const release = await hold(page, code)
+    await page.reload()
+    const more = page.locator("[data-nav='browser-menu']").filter({ visible: true }).first()
+    const row = page.locator(`[data-row='${A}']`).filter({ visible: true }).first()
+    await row.or(more).first().waitFor()
+    if (!(await more.isVisible())) await row.click()
+    await more.waitFor()
+    return { release, more }
+  }
+  const menu = await again(/\/assets\/lazy-panels-[\w-]+\.js/)
+  await menu.more.click()
+  menu.release()
+  check("late: a menu asked for before the document is in has the document's actions", await until(async () => (await page.getByText("Rename…").count()) > 0))
+  const quote = await again(/\/assets\/lazy-overlays-[\w-]+\.js/)
+  await text(page).getByText("Ship the limiter first.").waitFor()
+  await select(page, "Ship the limiter")
+  await Bun.sleep(500)
+  quote.release()
+  check("late: text selected before the quote button is in gets it", await until(() => page.locator("[data-quote-selection][data-open='true']").isVisible()))
 }
 
 async function phone(context: BrowserContext, A: string): Promise<void> {
@@ -300,6 +328,7 @@ await walk(
   [
     ["desktop", WIDE, desktop],
     ["phone", PHONE, phone],
+    ["late", PHONE, late],
     ["narrow", { viewport: { width: 420, height: 844 } }, narrow],
     ["formatted", WIDE, (context, A) => formatted(context, A, false)],
     ["formatted-phone", PHONE, (context, A) => formatted(context, A, true)],
