@@ -142,13 +142,14 @@ export async function worktreeFileSizes(
 export async function readWorktreeFile(
   worktreePath: string,
   relPath: string,
+  maxBytes: number,
   deps: WorktreeContentDeps = {},
 ): Promise<string | null> {
   const path = worktreeFilePath(worktreePath, relPath)
   if (!path) return null
   const exec = (deps.execForPath ?? execHostForWorktreePath)(worktreePath)
   try {
-    return await exec.readFile(path)
+    return await exec.readFile(path, maxBytes)
   } catch {
     return null
   }

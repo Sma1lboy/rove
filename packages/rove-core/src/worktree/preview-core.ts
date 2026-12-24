@@ -383,14 +383,19 @@ export async function loadFileContent(
   if (isImagePath(relPath)) {
     return { kind: "binary", image: true, sizeBytes: await worktreeFileSize(worktree, relPath, deps) }
   }
-  const sizeBytes = await worktreeFileSize(worktree, relPath, deps)
-  if ((sizeBytes ?? 0) > SHOWN_FILE_MAX_MB * 1024 * 1024) {
+  const max = SHOWN_FILE_MAX_MB * 1024 * 1024
+  let sizeBytes = await worktreeFileSize(worktree, relPath, deps)
+  let text: string | null = null
+  if ((sizeBytes ?? 0) <= max) {
+    text = await readWorktreeFile(worktree, relPath, max, deps)
+    if (text === null) sizeBytes = await worktreeFileSize(worktree, relPath, deps)
+  }
+  if (text === null && (sizeBytes ?? 0) > max) {
     const exec = (deps.execForPath ?? execHostForWorktreePath)(worktree)
     const head = await exec.run(["head", "-c", "8192", worktreeFilePath(worktree, relPath) ?? ""])
     if (looksBinaryText(head.stdout)) return { kind: "binary", image: false, sizeBytes }
     return { kind: "error", message: t("ops.preview.tooLarge", { path: relPath, max: SHOWN_FILE_MAX_MB }) }
   }
-  const text = await readWorktreeFile(worktree, relPath, deps)
   if (text === null && (relPath.endsWith("/") || (await isSeparateRepo(worktree, relPath, deps))))
     return { kind: "patch-note", note: { kind: "repo" }, sizeBytes: null }
   if (text === null) return { kind: "error", message: t("ops.preview.readFailed", { path: relPath }) }

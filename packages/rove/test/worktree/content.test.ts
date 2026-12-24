@@ -143,7 +143,7 @@ describe("readWorktreeFile", () => {
   it("reads a relative path through the Worktree's ExecHost", async () => {
     const { exec, reads } = fakeExecHost()
 
-    const text = await readWorktreeFile("/srv/wt/", "src/app.ts", {
+    const text = await readWorktreeFile("/srv/wt/", "src/app.ts", 100, {
       execForPath: () => exec,
     })
 
@@ -154,8 +154,8 @@ describe("readWorktreeFile", () => {
   it("rejects absolute and parent-traversal paths before touching the host", async () => {
     const { exec, reads } = fakeExecHost()
 
-    await expect(readWorktreeFile("/srv/wt", "/etc/passwd", { execForPath: () => exec })).resolves.toBeNull()
-    await expect(readWorktreeFile("/srv/wt", "../secret", { execForPath: () => exec })).resolves.toBeNull()
+    await expect(readWorktreeFile("/srv/wt", "/etc/passwd", 100, { execForPath: () => exec })).resolves.toBeNull()
+    await expect(readWorktreeFile("/srv/wt", "../secret", 100, { execForPath: () => exec })).resolves.toBeNull()
 
     expect(reads).toEqual([])
   })
