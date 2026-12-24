@@ -99,7 +99,12 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
       return () => dropped
     },
     async reload() {
+      await Bun.sleep(3000)
+      const look = () => page.evaluate(() => ({ drafts: Object.keys(localStorage).filter((k) => k.startsWith("rove.web.textDraft")).map((k) => { const v = localStorage.getItem(k) ?? ""; return [k.split("/").pop(), v.length, v.includes(" two")] }), says: [...document.querySelectorAll("output")].map((o) => o.textContent) }))
+      console.log("BEFORE", JSON.stringify(await look()))
+      page.once("dialog", (d) => { console.log("DIALOG", d.type()); void d.accept() })
       await page.reload()
+      console.log("AFTER", JSON.stringify(await look()))
       await ready()
     },
   }
