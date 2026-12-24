@@ -303,7 +303,8 @@ async function large(context: BrowserContext, A: string): Promise<void> {
       await page.locator(`[data-doc='${name}'] :is([data-lines], .cm-line)`).first().waitFor({ timeout: 120_000 })
       const shown = Date.now() - from
       const edit = Date.now()
-      if (await page.locator("[data-doc-text]").filter({ visible: true }).count()) await mode(page, "Edit")
+      if (await page.locator("[data-doc-text]").filter({ visible: true }).count())
+        await page.locator(`[data-doc='${name}']`).getByRole("button", { name: "Edit", exact: true }).click()
       await field.waitFor({ timeout: 120_000 })
       const opened = Date.now() - edit
       if (markdown) await field.click({ position: { x: 40, y: 10 } })
