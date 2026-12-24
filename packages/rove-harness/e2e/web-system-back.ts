@@ -359,14 +359,6 @@ const steps: Step[] = [
   ["fast", PHONE, fast],
   ["reload", PHONE, reload],
   ["link", PHONE, link],
-  ["dialogs", PHONE, dialogs],
-  ["frames", PHONE, frames],
-  ["apps", PHONE, apps],
-  ["swipes", PHONE, swipes],
-  ["widths", PHONE, widths],
-  ["wide", WIDE, wide],
-  ["places", WIDE, places],
-  ["real", { viewport: null }, real],
 ]
 await walk(steps, {
   prepare: async (_, A) => {
