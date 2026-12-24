@@ -1,5 +1,0 @@
-<!-- What the widget picker shows: made-up content, never a person's own. -->
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:theme="@style/WidgetPreviewTheme" android:background="@drawable/widget_ground" android:backgroundTint="?android:attr/colorBackground" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:padding="12dp">
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_title" android:textSize="14sp" android:textColor="?android:attr/colorAccent" android:textStyle="bold" android:maxLines="1" />
-    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/widget_sample_left" android:textSize="14sp" android:textColor="?android:attr/textColorPrimary" android:maxLines="1" />
-</LinearLayout>
