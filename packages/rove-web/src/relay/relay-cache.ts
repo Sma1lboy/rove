@@ -5,14 +5,26 @@ export type ClientCache = Pick<Cache, "match" | "put" | "keys" | "delete">
 const HASHED = /^(?:\/relay-client)?\/assets\//
 const BUILD_KEY = "/relay-client/.build"
 
-export async function pairingCache(code: string): Promise<ClientCache | null> {
+const CLIENT = "rove.relay-client"
+export const FILES = "rove.relay-files"
+
+async function cacheName(kind: string, code: string): Promise<string> {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code))
+  return `${kind}.${Array.from(new Uint8Array(digest).subarray(0, 8), (b) => b.toString(16).padStart(2, "0")).join("")}`
+}
+
+export async function pairingCache(code: string, kind = CLIENT): Promise<ClientCache | null> {
   try {
-    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(code))
-    const id = Array.from(new Uint8Array(digest).subarray(0, 8), (b) => b.toString(16).padStart(2, "0")).join("")
-    return await caches.open(`rove.relay-client.${id}`)
+    return await caches.open(await cacheName(kind, code))
   } catch {
     return null
   }
+}
+
+export async function forgetPairingCaches(code: string): Promise<void> {
+  try {
+    for (const kind of [CLIENT, FILES]) await caches.delete(await cacheName(kind, code))
+  } catch {}
 }
 
 export async function keepOnlyBuild(cache: ClientCache | null, build: string): Promise<void> {

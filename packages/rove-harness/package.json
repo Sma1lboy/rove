@@ -35,6 +35,7 @@
     "e2e:code-blocks": "bun e2e/web-code-blocks.ts",
     "e2e:mermaid": "bun e2e/web-mermaid.ts",
     "e2e:bot-asks": "bun e2e/web-bot-asks.ts",
+    "e2e:relay-open": "bun e2e/relay-open.ts",
     "e2e:relay-ports": "bun e2e/web-relay-ports.ts",
     "e2e:data-files": "bun e2e/web-data-files.ts",
     "e2e:previews": "bun e2e/web-previews.ts",

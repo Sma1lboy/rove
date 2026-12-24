@@ -17,6 +17,7 @@ import { t } from "../i18n/index.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
+import { lateFile } from "../relay/relay-transport.ts"
 import { pushState, showTaskNotice } from "../relay/web-push.ts"
 import { prefsStore } from "../settings/prefs.ts"
 import { type ToastTone, dismissGoneTaskToasts, dismissTaskToasts, toast } from "../ui.ts"
@@ -26,9 +27,13 @@ import { inboxBadge } from "./inbox.ts"
 const TONE: Record<NotificationKind, ToastTone> = { done: "success", needs_input: "question", error: "error" }
 
 export function chime(volume: number): void {
-  const audio = new Audio(pulseUrl)
-  audio.volume = Math.min(1, Math.max(0, volume))
-  void audio.play().catch(() => undefined)
+  void lateFile(pulseUrl)
+    .then((url) => {
+      const audio = new Audio(url)
+      audio.volume = Math.min(1, Math.max(0, volume))
+      return audio.play()
+    })
+    .catch(() => undefined)
 }
 
 async function desktopNotice(model: AppModel, task: TaskRow, kind: NotificationKind, body: string): Promise<void> {

@@ -379,7 +379,7 @@ export class BridgeClient {
     this.pending.clear()
     this.inflight.clear()
     if (code === 4401) {
-      forgetToken()
+      void forgetToken()
       for (const q of this.queued) q.reject(new BridgeRequestError("NOT_CONNECTED", "signed out"))
       this.queued = []
       this.conn.set({ state: "retrying", hello: null, failures: 2 })
