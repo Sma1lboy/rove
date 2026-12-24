@@ -22,7 +22,7 @@ function at({ real }: Opened, words: string, unit: "block" | "item"): number {
   if (found < 0) throw new Error(`no ${words}`)
   return found
 }
-const after = (it: Opened, pos: number): Spot => ({ pos: pos + (it.real.state.doc.nodeAt(pos)?.nodeSize ?? 0) })
+const behind = (it: Opened, pos: number): Spot => ({ pos: pos + (it.real.state.doc.nodeAt(pos)?.nodeSize ?? 0) })
 
 function move(it: Opened, from: number, spot: Spot): boolean {
   const tr = moveBlock(it.real.state, from, spot)
@@ -112,12 +112,12 @@ describe("moving one list item", () => {
   })
   test("out of the list becomes a list of its own", async () => {
     const it = await open(LIST)
-    expect(move(it, at(it, "one", "item"), after(it, at(it, "Outro", "block")))).toBe(true)
+    expect(move(it, at(it, "one", "item"), behind(it, at(it, "Outro", "block")))).toBe(true)
     expect(await it.saved()).toMatch(/^Intro\n\n\* {3}two\n {4}\* {2}nested\n\* {3}three\n\nOutro\n\n[*-] +one\n$/)
   })
   test("the only item of a nested list takes the empty list with it", async () => {
     const it = await open(LIST)
-    expect(move(it, at(it, "nested", "item"), after(it, at(it, "three", "item")))).toBe(true)
+    expect(move(it, at(it, "nested", "item"), behind(it, at(it, "three", "item")))).toBe(true)
     expect(await it.saved()).toMatch(/^Intro\n\n\* {3}one\n\* {3}two\n\* {3}three\n\* +nested\n\nOutro\n$/)
   })
   test("a numbered list stays in order", async () => {
@@ -127,7 +127,7 @@ describe("moving one list item", () => {
   })
   test("a ticked task stays ticked", async () => {
     const it = await open("- [x] done\n- [ ] open\n")
-    expect(move(it, at(it, "done", "item"), after(it, at(it, "open", "item")))).toBe(true)
+    expect(move(it, at(it, "done", "item"), behind(it, at(it, "open", "item")))).toBe(true)
     expect(await it.saved()).toBe("- [ ] open\n- [x] done\n")
   })
   test("not into itself, and not to where it is", async () => {
@@ -136,7 +136,7 @@ describe("moving one list item", () => {
     expect(move(it, two, { pos: at(it, "nested", "item") })).toBe(false)
     expect(move(it, two, { pos: two })).toBe(false)
     expect(move(it, two, { pos: two, nest: true })).toBe(false)
-    expect(move(it, two, after(it, two))).toBe(false)
+    expect(move(it, two, behind(it, two))).toBe(false)
   })
   test("a paragraph does not land between two items", async () => {
     const it = await open(LIST)
@@ -148,14 +148,14 @@ describe("someone else changes the file before the move is saved", () => {
   const DOC = "one\n\ntwo\n\nthree\n\nfour\n"
   test("a change elsewhere and the move are both kept", async () => {
     const it = await open(DOC)
-    move(it, at(it, "one", "block"), after(it, at(it, "three", "block")))
+    move(it, at(it, "one", "block"), behind(it, at(it, "three", "block")))
     await it.outside(DOC.replace("four", "four, by the agent"))
     it.sync.arrive()
     expect(await it.saved()).toBe("two\n\nthree\n\none\n\nfour, by the agent\n")
   })
   test("a change to the block that moved is not lost", async () => {
     const it = await open(DOC)
-    move(it, at(it, "one", "block"), after(it, at(it, "three", "block")))
+    move(it, at(it, "one", "block"), behind(it, at(it, "three", "block")))
     await it.outside(DOC.replace("one", "one, by the agent"))
     it.sync.arrive()
     const text = await it.saved()
@@ -164,7 +164,7 @@ describe("someone else changes the file before the move is saved", () => {
   })
   test("undo after that takes back the move and keeps the other change", async () => {
     const it = await open(DOC)
-    move(it, at(it, "one", "block"), after(it, at(it, "three", "block")))
+    move(it, at(it, "one", "block"), behind(it, at(it, "three", "block")))
     await it.outside(DOC.replace("four", "four, by the agent"))
     it.sync.arrive()
     it.real.commands.undo()

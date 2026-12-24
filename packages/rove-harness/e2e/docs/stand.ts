@@ -146,7 +146,14 @@ const lead = (page: Page) => page.locator("[data-doc]").getByRole("button", { na
 const inMenu = (page: Page, name: string) =>
   page.getByRole("menuitemradio", { name, exact: true }).or(page.getByRole("menuitem", { name, exact: true })).filter({ visible: true }).first()
 export async function docMenu(page: Page, name: string): Promise<void> {
-  await lead(page).click()
+  for (const end = Date.now() + 15_000; Date.now() < end; ) {
+    await lead(page).click()
+    await inMenu(page, "History").waitFor()
+    if (await inMenu(page, name).isVisible()) break
+    await page.keyboard.press("Escape")
+    await inMenu(page, "History").waitFor({ state: "detached" })
+    await page.waitForTimeout(500)
+  }
   await inMenu(page, name).click()
   await inMenu(page, name).waitFor({ state: "detached" }).catch(() => {})
 }
