@@ -48,6 +48,22 @@ describe("commands asked for at the same moment", () => {
     expect(found.map((one) => [one.exitCode, one.stderr])).toEqual(Array(2).fill([255, "connection lost"]))
   })
 
+  test("go over one by one when that computer cannot make a temporary folder", async () => {
+    const full = Object.create(far) as ExecHost
+    full.run = (argv, opts) =>
+      far.run(
+        argv.map((arg) => arg.replace("mktemp -d", "false")),
+        opts,
+      )
+    const exec = joined(full)
+    const found = await Promise.all([exec.run(["echo", "a"]), exec.run(["sh", "-c", "exit 3"])])
+    expect(found.map((one) => [one.stdout, one.exitCode])).toEqual([
+      ["a\n", 0],
+      ["", 3],
+    ])
+    expect(trips).toBe(3)
+  })
+
   test("too much for one command line goes in several trips", async () => {
     const exec = joined(far)
     const long = "x".repeat(40_000)
