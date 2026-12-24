@@ -49,6 +49,8 @@ jobs:
           mkdir -p /tmp/iphone-walk
           cd packages/rove-harness/e2e
           PATH="$PWD/iphone/try/bin:$PATH" bun web-iphone.ts 2>&1 | tee /tmp/iphone-walk/log.txt
+      - if: always() && matrix.browser == 'webkit'
+        run: node -e 'import("./scripts/walk-crashes.mjs").then(async (m) => console.log("CRASHES", m.countText(await m.collect("/tmp/iphone-walk", Math.floor(Date.now() / 1000) - 1500))))' | tee /tmp/iphone-walk/crashes.txt
       - if: always()
         run: cp /tmp/iphone-try/out.txt /tmp/iphone-walk/browser.txt || true
       - uses: actions/upload-artifact@v4
