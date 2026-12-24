@@ -203,6 +203,31 @@ describe("opening and closing", () => {
     expect(revs(guest.pushed)).toEqual([1, 2])
   })
 
+  test("with two opens on their way, a change waits for the second answer", async () => {
+    const { make, share, enter, answers } = spaceSetup()
+    const links = make()
+    const guest = await enter(await share("view"))
+    const [second, go] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    const open = answers["space.open"]
+    let asked = 0
+    answers["space.open"] = async (args) => {
+      if (++asked === 2) {
+        second.resolve()
+        await go.promise
+      }
+      return open?.(args)
+    }
+    const both = [guest.request("space.open"), guest.request("space.open")]
+    await Promise.all([both[0], second.promise])
+    await Bun.sleep(5)
+    links.hear(change(1))
+    await guest.request("hello")
+    expect(guest.pushed).toEqual([])
+    go.resolve()
+    await both[1]
+    await until(() => guest.pushed.length === 1)
+  })
+
   test("closing while it opens leaves it closed", async () => {
     const { make, share, enter, answers } = spaceSetup()
     const links = make()
