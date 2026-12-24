@@ -339,6 +339,11 @@ export interface SpaceRoomOps {
     in: { name: string; ticket?: string }
     out: { me: { id: string; name: string; role: SpaceLinkRole }; ticket: string }
   }
+  /**
+   * An answer to `space.open` or `space.file` has arrived; `id` is that request's. Send it for every such answer.
+   * Further reads wait while 1 MB is unanswered, and a visitor silent for a minute is sent away with 1012.
+   */
+  "space.got": { in: { id: number }; out: Record<string, never> }
 }
 
 /**

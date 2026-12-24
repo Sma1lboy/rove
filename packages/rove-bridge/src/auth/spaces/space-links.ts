@@ -25,6 +25,7 @@ import { readLinks, writeLinks } from "../link-file.ts"
 import { type Room, type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom, roomHello } from "../room.ts"
 import { GuestLimits, READ_BYTES_PER_MINUTE } from "./guest-limits.ts"
 import { type GuestNews, newsFor, openedFor } from "./guest-view.ts"
+import { Receipts } from "./receipts.ts"
 
 export const SPACE_TOKEN_PREFIX = "space-"
 const FRAME_MAX = 4 * 1024 * 1024
@@ -51,6 +52,8 @@ interface Seen {
   opening: number
   held: [string, unknown][]
   reading: number
+  turn: Promise<unknown>
+  readonly receipts: Receipts
 }
 
 interface Live {
@@ -72,6 +75,7 @@ export interface SpaceLinksDeps extends RoomHost {
   readonly daemon: Pick<DaemonRpcClient, "request">
   readonly tell: () => Promise<void>
   readonly now?: () => number
+  readonly receiptMs?: number
   readonly log?: (line: string) => void
 }
 
@@ -311,11 +315,11 @@ export class SpaceLinks {
   private open(live: Live): void {
     const { role } = live.saved
     live.room = openRoom(this.deps, live.saved, {
-      ops: new Set(["hello", "space.join", ...GUEST_OPS.filter((op) => spaceMay(role, op))]),
+      ops: new Set(["hello", "space.join", "space.got", ...GUEST_OPS.filter((op) => spaceMay(role, op))]),
       frameMax: FRAME_MAX,
       unsentMax: READ_BYTES_PER_MINUTE + UNSENT_SPARE,
       admits: () => !this.idle(live.saved),
-      answer: (visitor, op, args) => this.serve(live, visitor, op, args).catch((err) => this.fail(op, err)),
+      answer: (visitor, op, args, id) => this.serve(live, visitor, op, args, id).catch((err) => this.fail(op, err)),
     })
   }
 
@@ -342,9 +346,13 @@ export class SpaceLinks {
   private seen(live: Live, visitor: Visitor): Seen {
     const known = live.seen.get(visitor)
     if (known) return known
-    const seen: Seen = { open: false, closes: 0, opening: 0, held: [], reading: 0 }
+    const receipts = new Receipts(() => visitor.sendAway(), this.deps.receiptMs)
+    const seen: Seen = { open: false, closes: 0, opening: 0, held: [], reading: 0, turn: Promise.resolve(), receipts }
     live.seen.set(visitor, seen)
-    visitor.hold("seen", () => void live.seen.delete(visitor))
+    visitor.hold("seen", () => {
+      live.seen.delete(visitor)
+      receipts.close()
+    })
     return seen
   }
 
@@ -353,6 +361,7 @@ export class SpaceLinks {
     visitor: Visitor,
     op: string,
     a: Readonly<Record<string, unknown>>,
+    request: number,
   ): Promise<unknown> {
     const { space, role, id } = live.saved
     const seen = this.seen(live, visitor)
@@ -360,19 +369,23 @@ export class SpaceLinks {
       const here: SpaceRoomHello = { space: { space, role } }
       return { ...roomHello(this.deps.roveVersion), ...here }
     }
+    if (op === "space.got") {
+      seen.receipts.got(optInt(a, "id", 0, Number.MAX_SAFE_INTEGER) ?? -1)
+      return {}
+    }
     if (op === "space.join") return this.join(live, seen, a)
     if (a.space !== undefined && a.space !== space)
       throw new SpaceError("SPACE_FORBIDDEN", "this link is for another space")
     const actor: SpaceActor = { role, by: { kind: "guest", ...(seen.person ?? { id, name: "" }) } }
     switch (op as (typeof GUEST_OPS)[number]) {
       case "space.open":
-        return this.look(live, visitor, seen, actor, optInt(a, "since", 0, Number.MAX_SAFE_INTEGER))
+        return this.look(live, visitor, request, actor, optInt(a, "since", 0, Number.MAX_SAFE_INTEGER))
       case "space.close":
         Object.assign(seen, { open: false, closes: seen.closes + 1, held: [] })
         return {}
       case "space.file": {
         const version = optInt(a, "version", 0, Number.MAX_SAFE_INTEGER) ?? 0
-        return this.file(live, visitor, actor, version, str(a, "path"))
+        return this.file(live, visitor, request, actor, version, str(a, "path"))
       }
       case "space.report": {
         const version = optInt(a, "version", 0, Number.MAX_SAFE_INTEGER) ?? 0
@@ -407,25 +420,38 @@ export class SpaceLinks {
     return person.id
   }
 
-  private read<T>(live: Live, visitor: Visitor, sizeOf: (said: T) => number, work: () => Promise<T>): Promise<T> {
+  private read<T>(
+    live: Live,
+    visitor: Visitor,
+    request: number,
+    sizeOf: (said: T) => number,
+    work: () => Promise<T>,
+  ): Promise<T> {
     const seen = this.seen(live, visitor)
     if (seen.reading >= MOST_READS) throw new SpaceError("SPACE_SLOW_DOWN", "too many reads at once", { retryMs: 1000 })
     seen.reading++
-    const done = live.reads.then(async () => {
-      if (live.seen.get(visitor) !== seen) throw new SpaceError("SPACE_FORBIDDEN", "nobody is waiting for this")
-      live.limits.mayRead()
-      const said = await work()
-      live.limits.wasRead(sizeOf(said))
-      return said
-    })
-    live.reads = done.catch(() => {}).then(() => void seen.reading--)
+    const inLinkTurn = (): Promise<T> => {
+      const done = live.reads.then(async () => {
+        if (live.seen.get(visitor) !== seen) throw new SpaceError("SPACE_FORBIDDEN", "nobody is waiting for this")
+        live.limits.mayRead()
+        const said = await work()
+        live.limits.wasRead(sizeOf(said))
+        seen.receipts.sent(request, sizeOf(said))
+        return said
+      })
+      live.reads = done.catch(() => {})
+      return done
+    }
+    const done = seen.turn.then(() => seen.receipts.room()).then(inLinkTurn)
+    seen.turn = done.catch(() => {}).then(() => void seen.reading--)
     return done
   }
 
-  private file(live: Live, visitor: Visitor, actor: SpaceActor, version: number, path: string) {
+  private file(live: Live, visitor: Visitor, request: number, actor: SpaceActor, version: number, path: string) {
     return this.read(
       live,
       visitor,
+      request,
       (said: SpaceRequests["space.file"]["out"]) => said.base64.length,
       () => {
         if (live.filesOf !== version) live.files.clear()
@@ -440,12 +466,13 @@ export class SpaceLinks {
     )
   }
 
-  private async look(live: Live, visitor: Visitor, seen: Seen, actor: SpaceActor, since: number | undefined) {
+  private async look(live: Live, visitor: Visitor, request: number, actor: SpaceActor, since: number | undefined) {
+    const seen = this.seen(live, visitor)
     const { closes } = seen
     seen.opening++
     try {
       const { space } = live.saved
-      const opened = await this.read(live, visitor, spaceBytes, () =>
+      const opened = await this.read(live, visitor, request, spaceBytes, () =>
         this.ask("space.open", { space, actor, ...(since === undefined ? {} : { since }) }),
       )
       if (seen.closes === closes) seen.open = true

@@ -34,13 +34,14 @@ export interface Visitor {
   hold(key: string, stop: () => void): void
   release(key: string): void
   push(event: string, data: unknown): void
+  sendAway(): void
 }
 
 interface Seat extends Visitor {
   leave(): void
 }
 
-function seat(push: Visitor["push"]): Seat {
+function seat(push: Visitor["push"], sendAway: Visitor["sendAway"]): Seat {
   const held = new Map<string, () => void>()
   let left = false
   const release = (key: string): void => {
@@ -49,6 +50,7 @@ function seat(push: Visitor["push"]): Seat {
   }
   return {
     push,
+    sendAway,
     release,
     hold: (key, stop) => {
       if (left) return stop()
@@ -66,7 +68,7 @@ export interface RoomRules {
   readonly ops: ReadonlySet<string>
   readonly frameMax?: number
   readonly unsentMax?: number
-  answer(visitor: Visitor, op: string, args: Readonly<Record<string, unknown>>): Promise<unknown>
+  answer(visitor: Visitor, op: string, args: Readonly<Record<string, unknown>>, id: number): Promise<unknown>
   admits?(): boolean
   refused?(code: string): void
 }
@@ -81,6 +83,7 @@ interface Connection {
   seat: Seat
 }
 
+const nothing = (): void => {}
 const sha = (token: string): string => createHash("sha256").update(token).digest("hex")
 
 function sameHash(a: string, b: string): boolean {
@@ -118,14 +121,17 @@ export function openRoom(host: RoomHost, key: RoomKey, rules: RoomRules): Room {
       }
       const offered = (req.headers.get("sec-websocket-protocol") ?? "").split(",").map((p) => p.trim())
       const headers = offered.includes(WEB_SUBPROTOCOL) ? { "Sec-WebSocket-Protocol": WEB_SUBPROTOCOL } : undefined
-      if (srv.upgrade(req, { data: { seat: seat(() => {}) }, headers })) return undefined
+      if (srv.upgrade(req, { data: { seat: seat(nothing, nothing) }, headers })) return undefined
       return new Response(null, { status: 426 })
     },
     websocket: {
       maxPayloadLength: rules.frameMax ?? FRAME_MAX,
       ...(rules.unsentMax ? { backpressureLimit: rules.unsentMax, closeOnBackpressureLimit: true } : {}),
       open: (ws) => {
-        ws.data.seat = seat((event, data) => void ws.send(pushEvent(event, data)))
+        ws.data.seat = seat(
+          (event, data) => void ws.send(pushEvent(event, data)),
+          () => ws.close(COME_BACK, "come back"),
+        )
         sockets.add(ws)
       },
       close: (ws) => {
@@ -143,7 +149,7 @@ export function openRoom(host: RoomHost, key: RoomKey, rules: RoomRules): Room {
       return sockets.size
     },
     hangUp: () => {
-      for (const ws of sockets) ws.close(COME_BACK, "come back")
+      for (const ws of sockets) ws.data.seat.sendAway()
     },
     stop: () => {
       for (const ws of sockets) {
@@ -170,7 +176,7 @@ async function reply(rules: RoomRules, ws: ServerWebSocket<Connection>, raw: str
   try {
     const req = parseRequest(raw, (op) => rules.ops.has(op))
     id = req.id
-    ws.send(responseOk(req.id, await rules.answer(ws.data.seat, req.op, req.args)))
+    ws.send(responseOk(req.id, await rules.answer(ws.data.seat, req.op, req.args, req.id)))
   } catch (err) {
     const e = err instanceof BridgeError ? err : new BridgeError("INTERNAL", String(err))
     const code = e.code === "UNKNOWN_OP" ? "FORBIDDEN" : e.code

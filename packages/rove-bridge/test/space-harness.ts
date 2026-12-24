@@ -78,13 +78,15 @@ export function spaceSetup(over: Partial<SpaceLinksDeps> = {}) {
   }
   const links = () => made.at(-1) as SpaceLinks
   const share = async (role: SpaceLinkRole) => parts((await links().share(SPACE, role)).url)
-  const enter = async (link: URLSearchParams, name?: string) => {
+  const enter = async (link: URLSearchParams, name?: string, receipts = true) => {
     const guest = connect(ports.get(link.get("code") ?? "") ?? 0, link.get("token") ?? "")
     await guest.opened
     const pushed: { event: string; data: unknown }[] = []
     guest.ws.addEventListener("message", (ev) => {
       const frame = JSON.parse(String(ev.data))
       if (frame.event) pushed.push(frame)
+      else if (receipts && frame.ok && (frame.result.data || "base64" in frame.result))
+        guest.ws.send(JSON.stringify({ id: 0, op: "space.got", args: { id: frame.id } }))
     })
     if (name !== undefined) await guest.request("space.join", { name })
     return { ...guest, pushed }
