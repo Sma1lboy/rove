@@ -1,3 +1,4 @@
+import { appendFileSync as labAppend } from "node:fs"
 import { type DaemonFrame, HANDOFF_UNSUPPORTED, PTY_WRITE_FAILED, type PtyPeekResult } from "../contracts/protocol.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import {
@@ -208,6 +209,7 @@ export class PtyHost {
     if (data.length >= LOGGED_WRITE_BYTES) {
       this.opts.log?.("pty", `wrote ${data.length} bytes to ${key}`)
     }
+    if (key.includes("tab-1")) labAppend("/tmp/lab-keys.log", `${JSON.stringify({ t: Date.now(), at: "pty", data, key })}\n`)
     if (INTERRUPT_KEYS.has(data)) session.interruptedAt = Date.now()
     try {
       session.proc?.write(data)

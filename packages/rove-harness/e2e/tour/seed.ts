@@ -123,7 +123,7 @@ async function seed(h: Home, version: string, loginCommand: string, theme?: stri
     api(h, ["add", "--repo", repo, ...more, "--title", title, "--worktree-name", name, "--command", command, "--start"]) as { taskId: string }
   const login = add(api$, "Fix login redirect loop", "heron", undefined, loginCommand)
   const limit = add(api$, "Add rate limiting to /auth", "otter")
-  const dark = add(web$, "Dark mode for settings page", "lynx")
+  const dark = add(web$, "Dark mode for settings page", "lynx", undefined, `${process.execPath} ${join(h.roveDir, "../rove-harness/e2e/lab-recorder.mjs")}`)
   const react = add(web$, "Upgrade React to 19", "ibis", undefined, "helper")
   add(api$, "Write tests for limiter", "wren", ["--parent", limit.taskId])
 
