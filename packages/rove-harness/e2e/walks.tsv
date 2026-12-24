@@ -127,3 +127,4 @@ space-run-desktop.chromium	chromium	web		bun e2e/web-space-run.ts --browser chro
 space-run-desktop.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser webkit --size desktop --out /tmp/shots
 space-run-phone.chromium	chromium	web		bun e2e/web-space-run.ts --browser chromium --size phone --out /tmp/shots
 space-run-phone.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser webkit --size phone --out /tmp/shots
+large-pair.webkit	webkit	web webkit	54	bash e2e/pair.sh; true e2e/web-file-edges.ts
