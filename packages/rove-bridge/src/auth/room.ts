@@ -2,6 +2,7 @@ import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { RelayAgent } from "@hsinsekai-nanami/agent"
 import type { ServerWebSocket } from "bun"
 import { computerName } from "../computer-name.ts"
+import { sendOrEnd } from "../transport/outgoing.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
   BridgeError,
@@ -129,7 +130,7 @@ export function openRoom(host: RoomHost, key: RoomKey, rules: RoomRules): Room {
       ...(rules.unsentMax ? { backpressureLimit: rules.unsentMax, closeOnBackpressureLimit: true } : {}),
       open: (ws) => {
         ws.data.seat = seat(
-          (event, data) => void ws.send(pushEvent(event, data)),
+          (event, data) => sendOrEnd(ws, pushEvent(event, data)),
           () => ws.close(COME_BACK, "come back"),
         )
         sockets.add(ws)
@@ -176,12 +177,12 @@ async function reply(rules: RoomRules, ws: ServerWebSocket<Connection>, raw: str
   try {
     const req = parseRequest(raw, (op) => rules.ops.has(op))
     id = req.id
-    ws.send(responseOk(req.id, await rules.answer(ws.data.seat, req.op, req.args, req.id)))
+    sendOrEnd(ws, responseOk(req.id, await rules.answer(ws.data.seat, req.op, req.args, req.id)))
   } catch (err) {
     const e = err instanceof BridgeError ? err : new BridgeError("INTERNAL", String(err))
     const code = e.code === "UNKNOWN_OP" ? "FORBIDDEN" : e.code
     const said = code.startsWith("MACHINE_") ? "this session cannot be reached right now" : e.message
-    ws.send(responseError(id ?? requestIdOf(err), code, said, code.startsWith("SPACE_") ? e.detail : undefined))
+    sendOrEnd(ws, responseError(id ?? requestIdOf(err), code, said, code.startsWith("SPACE_") ? e.detail : undefined))
     rules.refused?.(code)
   }
 }

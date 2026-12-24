@@ -88,6 +88,7 @@ export interface Conn {
   space: SpaceSeat | null
   enginesProbed: boolean
   nativeBrowser: boolean
+  takesPieces: boolean
   terminal: TerminalForwarder | null
   machineTerminals: Map<string, Promise<TerminalForwarder>>
   streamOwner: Map<string, TerminalForwarder>

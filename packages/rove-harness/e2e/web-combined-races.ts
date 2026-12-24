@@ -35,7 +35,7 @@ async function wire(context: BrowserContext, far?: string) {
       else server.send(raw)
     })
     server.onMessage((raw) => {
-      if (!far) return socket.send(raw)
+      if (!far || String(raw).startsWith("~")) return socket.send(raw)
       const text = String(raw)
       const frame = JSON.parse(text, (_, value) => (value?.id === far && value.repo ? { ...value, workspaceOn: "deck" } : value))
       socket.send(JSON.stringify(frame))
