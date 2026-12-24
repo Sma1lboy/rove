@@ -37,8 +37,7 @@ import run.rove.mobile.domain.*
     if (vendors == null) EmptyState(stringResource(R.string.settings_usage_none_yet), stringResource(R.string.settings_usage_none_yet_detail))
     else if (vendors.isEmpty()) EmptyState(stringResource(R.string.settings_usage_no_quota), stringResource(R.string.settings_usage_no_quota_detail))
     else vendors.forEach { vendor ->
-        val age = SettingsFormat.age(vendor.capturedAt, now)
-        FormSection(vendor.displayName.lowercase(), trailing = age.takeIf { it.isNotEmpty() }?.let { stringResource(R.string.settings_ago, it) }) {
+        FormSection(vendor.displayName.lowercase(), trailing = sinceText(vendor.capturedAt, now)) {
             Column(Modifier.fillMaxWidth().tile()) {
                 vendor.windows.forEachIndexed { index, window ->
                     if (index > 0) SettingsDivider()

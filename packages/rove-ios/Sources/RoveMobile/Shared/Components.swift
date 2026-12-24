@@ -170,7 +170,8 @@ struct SheetScaffold<Content: View>: View {
                     }
                     Spacer()
                     Button { dismiss() } label: {
-                        Text("close").font(Theme.mono(14)).foregroundStyle(Theme.muted).frame(minWidth: 44, minHeight: 36)
+                        Text(primary?.destructive == true ? String(localized: "cancel") : String(localized: "close"))
+                            .font(Theme.mono(14)).foregroundStyle(Theme.muted).frame(minWidth: 44, minHeight: 36)
                     }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("sheetClose")

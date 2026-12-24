@@ -119,7 +119,7 @@ import run.rove.mobile.domain.UsageTone
     val scope = rememberCoroutineScope()
     var error by remember { mutableStateOf<String?>(null) }
     var busy by remember { mutableStateOf(false) }
-    SheetScaffold(title, onDismiss, kicker, error, primary = {
+    SheetScaffold(title, onDismiss, kicker, error, cancels = true, primary = {
         PrimaryBar(label, destructive = true, busy = busy) {
             scope.launch {
                 busy = true

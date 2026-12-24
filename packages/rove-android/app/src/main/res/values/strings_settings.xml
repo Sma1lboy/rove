@@ -20,7 +20,6 @@
     <string name="settings_daemon_stale_body">the daemon on your mac runs v%1$s, this app\'s bridge runs v%2$s. restart it on the mac:</string>
     <string name="settings_copy">copy</string>
     <string name="settings_copied">copied</string>
-    <string name="settings_ago">%1$s ago</string>
 
     <string name="settings_bridge_kicker">settings · bridge</string>
     <string name="settings_bridge_title">this phone\'s bridge</string>

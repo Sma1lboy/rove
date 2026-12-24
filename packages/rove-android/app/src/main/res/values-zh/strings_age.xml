@@ -1,0 +1,10 @@
+<resources>
+    <string name="age_ago_s">%1$d 秒前</string>
+    <string name="age_ago_m">%1$d 分钟前</string>
+    <string name="age_ago_h">%1$d 小时前</string>
+    <string name="age_ago_d">%1$d 天前</string>
+    <string name="age_in_s">%1$d 秒后</string>
+    <string name="age_in_m">%1$d 分钟后</string>
+    <string name="age_in_h">%1$d 小时后</string>
+    <string name="age_in_d">%1$d 天后</string>
+</resources>
