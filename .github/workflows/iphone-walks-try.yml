@@ -1,7 +1,7 @@
 name: iPhone walks, tried in a desktop browser
 on:
   push:
-    branches: [ci/iphone-walks-try-6, ci/iphone-walks-try-6-0347]
+    branches: [ci/iphone-walks-try-7, ci/iphone-walks-try-7-0347]
 permissions:
   contents: read
 concurrency:
