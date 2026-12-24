@@ -128,7 +128,7 @@ export async function inOrder(exec: ExecHost, steps: readonly TripStep[]): Promi
   const script = texts
     .map((text, i) => {
       const command = `(${text.replace(OUTPUT, (_, n: string) => `'"$v${n}"'`)}\n) < /dev/null`
-      const kept = used.has(i) ? `v${i}=$(${command}); c=$?; printf '%s\\n' "$v${i}"` : `${command}; c=$?`
+      const kept = used.has(i) ? `v${i}=$( ${command}); c=$?; printf '%s\\n' "$v${i}"` : `${command}; c=$?`
       const stop = steps[i]?.soft ? "" : "; [ $c = 0 ] || exit 0"
       return `${kept}; printf '\\n%s %s\\n' ${mark} $c; printf '\\n%s\\n' ${mark} >&2${stop}`
     })
