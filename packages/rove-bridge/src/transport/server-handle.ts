@@ -360,7 +360,7 @@ export async function handleRequest(
     }
     case "media.open": {
       const [taskId, path] = [str(a, "taskId"), str(a, "path")]
-      return localProxy.media.open(
+      const file = await localProxy.media.open(
         conn.credential,
         taskId,
         path,
@@ -376,6 +376,7 @@ export async function handleRequest(
           return here && !isRemoteWorkspace(here) ? openFileHere(here, path) : null
         },
       )
+      return { ...file, ...deps.mediaBudget?.of(file.size) }
     }
     case "api.invoke":
       return handleApiInvoke(deps, conn, a)
@@ -427,6 +428,8 @@ export async function handleRequest(
     case "widgets.refresh":
       return widgetOp(deps, ws, req.op, a)
     default:
+      if (req.op === "file.part" && deps.mediaBudget)
+        return deps.mediaBudget.spend(() => handleAreaOp(deps, ws, req) as Promise<{ mime: string; base64: string }>)
       return handleAreaOp(deps, ws, req)
   }
 }
