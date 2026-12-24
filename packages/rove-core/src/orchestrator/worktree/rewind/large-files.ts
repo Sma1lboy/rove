@@ -1,5 +1,6 @@
+import type { ExecResult } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import type { LargeFiles } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
-import { type RewindGit, entriesAt, hashFiles, shell } from "./git-read.ts"
+import { type NamedStep, type RewindGit, entriesAt, hashFiles, must } from "./git-read.ts"
 
 const LARGE_FILE = 8 * 1024 * 1024
 const SNAPSHOT_TOTAL = 200 * 1024 * 1024
@@ -14,9 +15,15 @@ const SIZES = `if stat -c %s . >/dev/null 2>&1; then set -- "$@" -c '%s %n//'; e
 kind=$1; shift
 git ls-files $kind --exclude-standard -z | xargs -0 stat "$@" -- 2>/dev/null || :`
 
-async function sizes(g: RewindGit, indexPath: string, kind: "-o" | "-m"): Promise<SizedFile[]> {
-  const rows = await shell(g, "looking at file sizes", SIZES, [kind], { GIT_INDEX_FILE: indexPath })
-  return rows.split("//\n").flatMap((row) => {
+export const sizeSteps = (g: RewindGit, indexPath: string): NamedStep[] =>
+  ["-o", "-m"].map((kind) => ({
+    what: "looking at file sizes",
+    run: (exec) => exec.run(["sh", "-c", SIZES, "sh", kind], { cwd: g.cwd, env: { GIT_INDEX_FILE: indexPath } }),
+  }))
+
+function sizesIn(out: ExecResult | undefined): SizedFile[] {
+  if (out) must(out, "looking at file sizes")
+  return (out?.stdout ?? "").split("//\n").flatMap((row) => {
     const [, size, path = ""] = /^(\d+) ([\s\S]*)$/.exec(row) ?? []
     return size && path ? [{ path, size: Number(size) }] : []
   })
@@ -55,8 +62,14 @@ export interface FoundLarge {
   readonly large: readonly string[]
 }
 
-export async function findLarge(g: RewindGit, indexPath: string, savedIn?: string): Promise<FoundLarge> {
-  const [fresh, changed] = await Promise.all([sizes(g, indexPath, "-o"), sizes(g, indexPath, "-m")])
+export async function findLarge(
+  g: RewindGit,
+  indexPath: string,
+  savedIn?: string,
+  seen: readonly ExecResult[] = [],
+): Promise<FoundLarge> {
+  const found = seen.length > 0 ? seen : await Promise.all(sizeSteps(g, indexPath).map((step) => step.run(g.exec)))
+  const [fresh = [], changed = []] = found.map(sizesIn)
   const untracked = fresh.map((file) => file.path)
   const large = pickLarge(fresh, changed)
   if (!savedIn || large.length === 0) return { untracked, large }
