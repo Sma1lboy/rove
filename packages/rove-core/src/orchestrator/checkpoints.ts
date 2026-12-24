@@ -38,9 +38,19 @@ export function folderOf(task: Task): Folder | null {
 
 const FOLDERS_KEPT_MS = 1_000
 
+const keyOf = (on: string, at: string) => `${on}\n${at}`
+
+type KeyedFolder = Folder & { readonly key: string }
+
+const seenFolders = () => ({
+  at: Date.now(),
+  byPath: new Map<string, KeyedFolder>(),
+  byTask: new WeakMap<Task, KeyedFolder>(),
+})
+
 export class WorkspaceCheckpoints implements CheckpointOrchestrator {
   private readonly folders = new CheckpointQueue()
-  private lookedUp = { at: 0, folders: new Map<string, Folder>() }
+  private lookedUp = seenFolders()
 
   constructor(
     private readonly store: Pick<TaskIndexStore, "get" | "list">,
@@ -52,24 +62,28 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
     private readonly requireTask: (id: TaskId | string) => Task,
   ) {}
 
-  private recentFolders(): Map<string, Folder> {
+  private recentFolders(): ReturnType<typeof seenFolders> {
     const age = Date.now() - this.lookedUp.at
-    if (age < 0 || age >= FOLDERS_KEPT_MS) this.lookedUp = { at: Date.now(), folders: new Map() }
-    return this.lookedUp.folders
+    if (age < 0 || age >= FOLDERS_KEPT_MS) this.lookedUp = seenFolders()
+    return this.lookedUp
   }
 
   private ownerFinder({ recent }: FolderLookup = {}): (task: Task) => Task {
-    const keyOf = (on: string, at: string) => `${on}\n${at}`
-    const shared = recent ? this.recentFolders() : undefined
-    const folders = new Map<string, Folder | null>()
-    const folder = (task: Task) => {
-      const key = keyOf(gitRepoOf(task), task.worktreePath)
-      const known = shared?.get(key) ?? folders.get(key)
-      if (known !== undefined) return known
-      const found = folderOf(task)
-      const at = found && { ...found, path: pathIdentity(found.path) }
-      folders.set(key, at)
-      if (at && !at.missing) shared?.set(key, at)
+    const seen = recent ? this.recentFolders() : seenFolders()
+    const missing = new Map<string, KeyedFolder>()
+    const folder = (task: Task): KeyedFolder | null => {
+      const known = seen.byTask.get(task)
+      if (known || !task.worktreePath) return known ?? null
+      const path = keyOf(gitRepoOf(task), task.worktreePath)
+      let at = seen.byPath.get(path) ?? missing.get(path)
+      if (!at) {
+        const found = folderOf(task) as Folder
+        const real = pathIdentity(found.path)
+        at = { ...found, path: real, key: keyOf(found.on, real) }
+        if (at.missing) missing.set(path, at)
+        else seen.byPath.set(path, at)
+      }
+      if (!at.missing) seen.byTask.set(task, at)
       return at
     }
     let holders: Map<string, Task> | undefined
@@ -78,24 +92,28 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
       for (const other of this.store.list()) {
         if (other.sharesWorkspaceOf || other.deletion || !savesCheckpoints(other)) continue
         const root = folder(other)
-        const key = root && keyOf(root.on, root.path)
-        if (key && !byFolder.has(key)) byFolder.set(key, other)
+        if (root && !byFolder.has(root.key)) byFolder.set(root.key, other)
       }
       return byFolder
     }
+    const above = (own: KeyedFolder, held: ReadonlyMap<string, Task>): Task | undefined => {
+      for (let cut = own.path.lastIndexOf("/"); cut >= 0; cut = cut > 0 ? own.path.lastIndexOf("/", cut - 1) : -1) {
+        const found =
+          held.get(keyOf(own.on, own.path.slice(0, cut))) ?? held.get(keyOf(own.on, own.path.slice(0, cut + 1)))
+        if (found) return found
+      }
+      return undefined
+    }
+    const nearest = new Map<string, Task | undefined>()
     return (task) => {
       if (task.sharesWorkspaceOf) return this.store.get(task.sharesWorkspaceOf) ?? task
       const own = task.deletion ? null : folder(task)
       if (!own) return task
       holders ??= holding()
-      const exact = holders.get(keyOf(own.on, own.path))
+      const exact = holders.get(own.key)
       if (exact || savesCheckpoints(task)) return exact ?? task
-      for (let cut = own.path.lastIndexOf("/"); cut >= 0; cut = cut > 0 ? own.path.lastIndexOf("/", cut - 1) : -1) {
-        const above =
-          holders.get(keyOf(own.on, own.path.slice(0, cut))) ?? holders.get(keyOf(own.on, own.path.slice(0, cut + 1)))
-        if (above) return above
-      }
-      return task
+      if (!nearest.has(own.key)) nearest.set(own.key, above(own, holders))
+      return nearest.get(own.key) ?? task
     }
   }
 
