@@ -1,0 +1,71 @@
+name: Space walk
+on:
+  push:
+    branches: [ci/space-run]
+permissions:
+  contents: read
+concurrency:
+  group: space-walk
+  cancel-in-progress: true
+jobs:
+  pictures:
+    runs-on: macos-26
+    strategy:
+      fail-fast: false
+      matrix:
+        when: [before, after]
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - if: matrix.when == 'before'
+        run: |
+          git fetch -q --depth 1 origin ee31a6d398e9f35a2d4003cd17637f77440ea1de
+          git checkout FETCH_HEAD -- packages/rove-ios/Sources packages/rove-ios/Tests/RoveMobileTests
+      - run: bun install --frozen-lockfile
+      - run: brew install xcodegen
+      - working-directory: packages/rove-ios
+        run: scripts/build-demo-web.sh && xcodegen generate
+      - name: Pick a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl bootstatus "$udid" -b
+      - name: Start the fixture bridge
+        run: |
+          bun packages/rove-ios/scripts/fixture-bridge.ts > /tmp/fixture-bridge.log 2>&1 &
+          for _ in $(seq 1 50); do
+            curl -sf -H 'Authorization: Bearer fixture' http://127.0.0.1:7896/log > /dev/null && exit 0
+            sleep 0.2
+          done
+          exit 1
+      - name: Pictures
+        working-directory: packages/rove-ios
+        env:
+          TEST_RUNNER_ROVE_FIXTURE_URL: ws://127.0.0.1:7896/?token=fixture
+          TEST_RUNNER_ROVE_SHOT_DIR: /tmp/age-shots
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/age-shots
+          xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd -resultBundlePath /tmp/ios.xcresult \
+            build test -only-testing:RoveMobileUITests/ModShotsTests \
+            | grep --line-buffered -E 'error:|Test Case .*(passed|failed|skipped)|Executed|\*\* (BUILD|TEST)'
+      - if: always()
+        run: |
+          mkdir -p /tmp/age-shots/kept
+          xcrun xcresulttool export attachments --path /tmp/ios.xcresult --output-path /tmp/age-shots/kept || true
+          sips -g pixelWidth -g pixelHeight /tmp/age-shots/*.png || true
+          xcrun simctl list devices booted
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-${{ matrix.when }}
+          path: /tmp/age-shots
+          if-no-files-found: ignore
+          retention-days: 7
