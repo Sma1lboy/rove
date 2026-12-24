@@ -2,7 +2,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { type Fixture, ME, TASK, checksAside, hosts, makeFixture, savesResult, savesUndo, stages } from "./fixture.ts"
+import { type Fixture, ME, TASK, asks, hosts, makeFixture, savesResult, savesUndo, stages } from "./fixture.ts"
 
 vi.setConfig({ testTimeout: 60_000 })
 let f: Fixture
@@ -227,7 +227,7 @@ describe.each(hosts)("what is not the session's stays on %s", (_where, exec) => 
     let dead = false
     const dying = Object.create(exec) as typeof exec
     dying.run = async (argv, opts) => {
-      dead ||= checksAside(argv.slice(1), {})
+      dead ||= asks(argv, "hash-object", "/out/")
       return dead ? { stdout: "", stderr: "killed", exitCode: 1 } : exec.run(argv, opts)
     }
     const { rewind } = await import("@sma1lboy/rove-core/orchestrator/worktree/rewind/rewind.ts")
