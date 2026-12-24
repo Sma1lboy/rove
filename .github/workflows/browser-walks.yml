@@ -55,7 +55,7 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^back-' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^freeze-base-' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat || '1' }}
           SHARD_SECONDS: 1
@@ -118,7 +118,7 @@ jobs:
           X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg $X > /dev/null
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg gdb $X > /dev/null
           bunx playwright install --with-deps chromium $WEBKIT
 
       - name: Build what these walks open
@@ -139,7 +139,7 @@ jobs:
       - name: Walk
         timeout-minutes: 38
         env:
-          LIMIT_SECONDS: ${{ contains(matrix.shard.id, 'previews') && 900 || 750 }}
+          LIMIT_SECONDS: ${{ contains(matrix.shard.id, 'freeze') && 1500 || contains(matrix.shard.id, 'previews') && 900 || 750 }}
           WALKS: ${{ toJSON(matrix.shard.walks) }}
           WALK_OUT: ${{ runner.temp }}/walks
         run: |

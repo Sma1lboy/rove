@@ -152,3 +152,19 @@ pair-stall-3	webkit	web webkit	600	bun e2e/web-stall-lab.ts
 back-chromium	chromium	web	476	bun e2e/web-system-back.ts
 back-webkit	webkit	web webkit	409	ROVE_WALK_BROWSER=webkit bun e2e/web-system-back.ts
 back-keys	chromium	web x	510	ROVE_WALK_HEADED=1 xvfb-run -a -s "-screen 0 500x900x24" bun e2e/web-system-back.ts
+freeze-base-1	webkit	web webkit	900	LAB_CASE=base ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-base-2	webkit	web webkit	900	LAB_CASE=base ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-nogl-1	webkit	web webkit	900	LAB_CASE=nogl ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-nogl-2	webkit	web webkit	900	LAB_CASE=nogl ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-noedit-1	webkit	web webkit	900	LAB_CASE=noedit ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-noedit-2	webkit	web webkit	900	LAB_CASE=noedit ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-noconflict-1	webkit	web webkit	900	LAB_CASE=noconflict ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-noconflict-2	webkit	web webkit	900	LAB_CASE=noconflict ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-silent-1	webkit	web webkit	900	LAB_CASE=silent ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-silent-2	webkit	web webkit	900	LAB_CASE=silent ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-nopictures-1	webkit	web webkit	900	LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-nopictures-2	webkit	web webkit	900	LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-straight-1	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-straight-2	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-trace-1	webkit	web webkit	900	LAB_CASE=trace ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-trace-2	webkit	web webkit	900	LAB_CASE=trace ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
