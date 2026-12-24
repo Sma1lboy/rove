@@ -8,6 +8,7 @@ import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.
 import { LARGE, OPENS } from "./files/large.ts"
 import { LATE } from "./files/late-code.ts"
 import { LONG_TEXT } from "./files/long-drafts.ts"
+import { NEVER_ANSWERS } from "./files/never-answers.ts"
 import { LOST } from "./files/lost-answer.ts"
 import { type Home, api, rove, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -96,7 +97,7 @@ try {
       for (let scene = queue.shift(); scene; scene = queue.shift()) await play(scene, edge)
     }),
   )
-  for (const scene of only === "large-open" ? OPENS : wanted([...LARGE, ...(only ? LONG_TEXT : []), ...LATE, ...RESTARTS])) await play(scene, edge)
+  for (const scene of only === "large-open" ? OPENS : wanted([...LARGE, ...(only ? [...LONG_TEXT, ...NEVER_ANSWERS] : []), ...LATE, ...RESTARTS])) await play(scene, edge)
 } catch (err) {
   check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
 } finally {
