@@ -9,7 +9,11 @@ import type {
   TaskWorkerReport,
   VendorId,
 } from "@sma1lboy/rove-core/types/task.ts"
-import type { RewindRequest, TakeCheckpointOpts } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import type {
+  FolderLookup,
+  RewindRequest,
+  TakeCheckpointOpts,
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import type {
   LandPreflightResult,
@@ -225,8 +229,8 @@ export class Orchestrator {
     return this.worktreeCoordinator.ensure(task, opts?.onProgress)
   }
 
-  canCheckpoint = (id: TaskId | string): boolean => this.checkpoints.canCheckpoint(id)
-  checkpointScope = (id: TaskId | string) => this.checkpoints.checkpointScope(id)
+  canCheckpoint = (id: TaskId | string, lookup?: FolderLookup): boolean => this.checkpoints.canCheckpoint(id, lookup)
+  checkpointScope = (id: TaskId | string, lookup?: FolderLookup) => this.checkpoints.checkpointScope(id, lookup)
   takeCheckpoint = (id: TaskId | string, opts?: TakeCheckpointOpts) => this.checkpoints.takeCheckpoint(id, opts)
   listCheckpoints = (id: TaskId | string) => this.checkpoints.listCheckpoints(id)
   planRewind = (id: TaskId | string, req: RewindRequest) => this.checkpoints.planRewind(id, req)

@@ -19,8 +19,8 @@ export function snapshotTurn(
   edge: TurnEdge,
 ): void {
   const { taskId, tabId } = edge
-  if (!orch.canCheckpoint(taskId)) return
-  const { ownerId, sharerIds } = orch.checkpointScope(taskId)
+  if (!orch.canCheckpoint(taskId, { recent: true })) return
+  const { ownerId, sharerIds } = orch.checkpointScope(taskId, { recent: true })
   const job = queue.crediting(ownerId, runningIn(edge.running, sharerIds), (by) =>
     orch.takeCheckpoint(taskId, {
       tabId,

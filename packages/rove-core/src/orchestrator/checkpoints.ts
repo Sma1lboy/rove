@@ -3,6 +3,7 @@ import type { Task, TaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { CheckpointQueue } from "@sma1lboy/rove-daemon/daemon/checkpoints/checkpoint-queue.ts"
 import type {
   CheckpointOrchestrator,
+  FolderLookup,
   RewindRequest,
   TakeCheckpointOpts,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
@@ -18,19 +19,38 @@ import type { GitWorktreeManager } from "./worktree/manager.ts"
 export const savesCheckpoints = (task: Task): boolean =>
   workspaceCapabilities(task).checkpoint || task.keepsCheckpoints === true
 
-export function folderOf(task: Task): { readonly on: string; readonly path: string } | null {
+interface Folder {
+  readonly on: string
+  readonly path: string
+  readonly missing?: true
+}
+
+export function folderOf(task: Task): Folder | null {
   if (!task.worktreePath) return null
   const repo = gitRepoOf(task)
   if (isRemoteRepoKey(repo)) return { on: repo, path: task.worktreePath }
   try {
     return { on: "", path: realpathSync(task.worktreePath) }
   } catch {
-    return { on: "", path: task.worktreePath }
+    return { on: "", path: task.worktreePath, missing: true }
   }
 }
 
+const FOLDERS_KEPT_MS = 1_000
+
+const keyOf = (on: string, at: string) => `${on}\n${at}`
+
+type KeyedFolder = Folder & { readonly key: string }
+
+const seenFolders = () => ({
+  at: Date.now(),
+  byPath: new Map<string, KeyedFolder>(),
+  byTask: new WeakMap<Task, KeyedFolder>(),
+})
+
 export class WorkspaceCheckpoints implements CheckpointOrchestrator {
   private readonly folders = new CheckpointQueue()
+  private lookedUp = seenFolders()
 
   constructor(
     private readonly store: Pick<TaskIndexStore, "get" | "list">,
@@ -42,16 +62,28 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
     private readonly requireTask: (id: TaskId | string) => Task,
   ) {}
 
-  private ownerFinder(): (task: Task) => Task {
-    const keyOf = (on: string, at: string) => `${on}\n${at}`
-    const folders = new Map<string, ReturnType<typeof folderOf>>()
-    const folder = (task: Task) => {
-      const key = keyOf(gitRepoOf(task), task.worktreePath)
-      const known = folders.get(key)
-      if (known !== undefined) return known
-      const found = folderOf(task)
-      const at = found && { on: found.on, path: pathIdentity(found.path) }
-      folders.set(key, at)
+  private recentFolders(): ReturnType<typeof seenFolders> {
+    const age = Date.now() - this.lookedUp.at
+    if (age < 0 || age >= FOLDERS_KEPT_MS) this.lookedUp = seenFolders()
+    return this.lookedUp
+  }
+
+  private ownerFinder({ recent }: FolderLookup = {}): (task: Task) => Task {
+    const seen = recent ? this.recentFolders() : seenFolders()
+    const missing = new Map<string, KeyedFolder>()
+    const folder = (task: Task): KeyedFolder | null => {
+      const known = seen.byTask.get(task)
+      if (known || !task.worktreePath) return known ?? null
+      const path = keyOf(gitRepoOf(task), task.worktreePath)
+      let at = seen.byPath.get(path) ?? missing.get(path)
+      if (!at) {
+        const found = folderOf(task) as Folder
+        const real = pathIdentity(found.path)
+        at = { ...found, path: real, key: keyOf(found.on, real) }
+        if (at.missing) missing.set(path, at)
+        else seen.byPath.set(path, at)
+      }
+      if (!at.missing) seen.byTask.set(task, at)
       return at
     }
     let holders: Map<string, Task> | undefined
@@ -60,29 +92,33 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
       for (const other of this.store.list()) {
         if (other.sharesWorkspaceOf || other.deletion || !savesCheckpoints(other)) continue
         const root = folder(other)
-        const key = root && keyOf(root.on, root.path)
-        if (key && !byFolder.has(key)) byFolder.set(key, other)
+        if (root && !byFolder.has(root.key)) byFolder.set(root.key, other)
       }
       return byFolder
     }
+    const above = (own: KeyedFolder, held: ReadonlyMap<string, Task>): Task | undefined => {
+      for (let cut = own.path.lastIndexOf("/"); cut >= 0; cut = cut > 0 ? own.path.lastIndexOf("/", cut - 1) : -1) {
+        const found =
+          held.get(keyOf(own.on, own.path.slice(0, cut))) ?? held.get(keyOf(own.on, own.path.slice(0, cut + 1)))
+        if (found) return found
+      }
+      return undefined
+    }
+    const nearest = new Map<string, Task | undefined>()
     return (task) => {
       if (task.sharesWorkspaceOf) return this.store.get(task.sharesWorkspaceOf) ?? task
       const own = task.deletion ? null : folder(task)
       if (!own) return task
       holders ??= holding()
-      const exact = holders.get(keyOf(own.on, own.path))
+      const exact = holders.get(own.key)
       if (exact || savesCheckpoints(task)) return exact ?? task
-      for (let cut = own.path.lastIndexOf("/"); cut >= 0; cut = cut > 0 ? own.path.lastIndexOf("/", cut - 1) : -1) {
-        const above =
-          holders.get(keyOf(own.on, own.path.slice(0, cut))) ?? holders.get(keyOf(own.on, own.path.slice(0, cut + 1)))
-        if (above) return above
-      }
-      return task
+      if (!nearest.has(own.key)) nearest.set(own.key, above(own, holders))
+      return nearest.get(own.key) ?? task
     }
   }
 
-  private workspaceOwner(id: TaskId | string): Task {
-    return this.ownerFinder()(this.requireTask(id))
+  private workspaceOwner(id: TaskId | string, lookup?: FolderLookup): Task {
+    return this.ownerFinder(lookup)(this.requireTask(id))
   }
 
   async alone<T>(tasks: readonly Task[], job: () => Promise<T>): Promise<T> {
@@ -97,31 +133,36 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
   private async using<T>(
     id: TaskId | string,
     job: (at: { readonly dir: string; readonly via: WorkspaceCheckpointer }) => Promise<T>,
+    lookup?: FolderLookup,
   ): Promise<T> {
-    return this.alone([this.workspaceOwner(id)], async () => job(await this.target(id)))
+    return this.alone([this.workspaceOwner(id, lookup)], async () => job(await this.target(id, lookup)))
   }
 
-  checkpointScope(id: TaskId | string): { ownerId: string; sharerIds: string[] } {
-    const ownerOf = this.ownerFinder()
+  checkpointScope(id: TaskId | string, lookup?: FolderLookup): { ownerId: string; sharerIds: string[] } {
+    const ownerOf = this.ownerFinder(lookup)
     const owner = ownerOf(this.requireTask(id))
     const sharers = this.store.list().filter((t) => !t.deletion && t.id !== owner.id && ownerOf(t).id === owner.id)
     return { ownerId: String(owner.id), sharerIds: [String(owner.id), ...sharers.map((t) => String(t.id))] }
   }
 
-  canCheckpoint(id: TaskId | string): boolean {
+  canCheckpoint(id: TaskId | string, lookup?: FolderLookup): boolean {
     const task = this.store.get(id)
     if (!task) return false
     if (savesCheckpoints(task) && !task.sharesWorkspaceOf && !task.deletion && task.worktreePath) return true
-    const owner = this.workspaceOwner(id)
+    const owner = this.workspaceOwner(id, lookup)
     return savesCheckpoints(owner) && !owner.deletion && owner.worktreePath !== ""
   }
 
-  private async target(id: TaskId | string): Promise<{ dir: string; via: WorkspaceCheckpointer }> {
-    const owner = this.workspaceOwner(id)
-    const own = this.canCheckpoint(id) ? this.workspaces.get(workspaceBackendId(owner)).checkpoints : undefined
+  private async target(
+    id: TaskId | string,
+    lookup?: FolderLookup,
+  ): Promise<{ dir: string; via: WorkspaceCheckpointer }> {
+    const owner = this.workspaceOwner(id, lookup)
+    const can = savesCheckpoints(owner) && !owner.deletion && owner.worktreePath !== ""
+    const own = can ? this.workspaces.get(workspaceBackendId(owner)).checkpoints : undefined
     const dir = owner.worktreePath
-    const on = this.canCheckpoint(id) ? folderOf(owner)?.on : undefined
-    if (!this.canCheckpoint(id) || !(await this.worktrees.pathExists(own ? dir : `${dir}/.git`))) {
+    const on = can ? folderOf(owner)?.on : undefined
+    if (!can || !(await this.worktrees.pathExists(own ? dir : `${dir}/.git`))) {
       if (on)
         throw new Error(`CHECKPOINT_REFUSED: nothing was changed: ${on} did not answer, or ${dir} is gone from it`)
       throw new Error(
@@ -147,7 +188,7 @@ export class WorkspaceCheckpoints implements CheckpointOrchestrator {
   }
 
   async takeCheckpoint(id: TaskId | string, opts?: TakeCheckpointOpts) {
-    return this.using(id, ({ dir, via }) => via.take(dir, opts))
+    return this.using(id, ({ dir, via }) => via.take(dir, opts), { recent: opts?.kind !== undefined })
   }
 
   async listCheckpoints(id: TaskId | string) {
