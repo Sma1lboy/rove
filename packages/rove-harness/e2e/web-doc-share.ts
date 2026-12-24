@@ -60,12 +60,19 @@ async function importing(context: BrowserContext, A: string): Promise<void> {
 async function hurried(context: BrowserContext, A: string): Promise<void> {
   await late(context, ["files.list", "doc.exportPreview"], 900)
   const page = await visit(context, A)
+  page.on("crash", () => console.log("LAB THE PAGE CRASHED"))
+  const t0 = Date.now()
+  const at = () => Date.now() - t0
+  page.on("websocket", (ws) => console.log(`LAB ${at()} socket`))
   const steady = async (what: string, name: string, arrived: Locator) => {
     const pressed = button(page, name)
     await pressed.waitFor()
+    const shownAt = at()
+    void arrived.waitFor().then(() => console.log(`LAB ${what}: loaded ${at() - shownAt} ms after the dialog showed`), () => {})
     await dialogOf(page).evaluate((el) => Promise.all(el.getAnimations().map((one) => one.finished)))
     const { y } = await grab(page, pressed)
     const waiting = await dialogOf(page).locator("[data-pending]").count()
+    console.log(`LAB ${what}: looked ${at() - shownAt} ms after the dialog showed, pending ${waiting}`)
     await arrived.waitFor()
     const moved = ((await pressed.boundingBox())?.y ?? -1) - y
     check(`${what}: ${name} stays under the pointer while the rest loads`, waiting === 1 && Math.abs(moved) < 0.5, { waiting, moved })
