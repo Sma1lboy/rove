@@ -7,7 +7,7 @@ import { type MenuItem, dialog } from "../../../ui.ts"
 import { TextDialog } from "../../../ui/controls/dialogs.tsx"
 import { DocGroup, DocTool, openBelow } from "../../../ui/controls/doc-bar.tsx"
 import { DOC_ROOMY } from "../../../ui/controls/doc-paper.ts"
-import { RICH_BAR, RICH_BAR_WORDS, RICH_TOOL_PHONE } from "../../../ui/controls/rich-text.ts"
+import { RICH_BAR, RICH_BAR_WORD, RICH_BAR_WORDS, RICH_TOOL_PHONE } from "../../../ui/controls/rich-text.ts"
 import { type Block, setBlock } from "../blocks.ts"
 import { editLink, linkMenu } from "../link-actions.tsx"
 import { type OpenPath, safeHref, safeImage } from "../links.ts"
@@ -268,7 +268,7 @@ export function PhoneBar(props: {
               onClick={onNote}
             >
               <Icon name="message-plus" size="lg" />
-              <span className="max-[359px]:hidden">{t("rich.comment")}</span>
+              <span className={RICH_BAR_WORD}>{t("rich.comment")}</span>
             </Button>
           )}
           {onQuote && <Tool icon="send" label={t("quote.action")} onClick={onQuote} />}
