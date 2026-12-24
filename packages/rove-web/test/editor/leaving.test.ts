@@ -92,7 +92,8 @@ test("a long text with no room in the small storage is asked about before anythi
 })
 
 test("a long text still being stored is asked about, and several short ones that are long together", async () => {
-  const { drafts, tell } = window(MILLION.length)
+  const { local, drafts, tell } = window(2_600_000)
+  local.setItem("something else", "x".repeat(1_600_000))
   drafts.set("k", draft(`${MILLION} typed`))
   drafts.flush()
   expect(tell("beforeunload")).toBe(true)
@@ -165,6 +166,46 @@ test.each(["small storage first", "long storage first", "long storage after the 
     expect(await kept("k")).toBe(typed("new"))
   },
 )
+
+test("the page answers from the size alone, and writes only when it goes", async () => {
+  const { local, drafts, hold, tell, kept } = window(2_600_000)
+  hold()
+  drafts.set("k", { ...draft(typed("one")), sent: typed("on its way") })
+  drafts.flush()
+  drafts.set("k", { ...draft(typed("two")), sent: typed("on its way") })
+  const stringify = JSON.stringify
+  let made = 0
+  JSON.stringify = ((value: unknown) => {
+    made++
+    return stringify(value)
+  }) as typeof stringify
+  const items = local.length
+  try {
+    expect(tell("beforeunload")).toBe(false)
+  } finally {
+    JSON.stringify = stringify
+  }
+  expect([made, local.length]).toEqual([0, items])
+  tell("pagehide")
+  expect(await kept("k")).toBe(typed("two"))
+})
+
+test.each([
+  ["too long for it", "x".repeat(2_600_000), false],
+  ["too long once written down", "\n".repeat(1_300_000), false],
+  ["with a storage that takes nothing", MILLION, true],
+])("a text %s is asked about", async (_, text, refuses) => {
+  const { local, drafts, tell } = window(ROOMY)
+  drafts.set("k", draft(text))
+  drafts.flush()
+  await task()
+  if (refuses)
+    local.setItem = () => {
+      throw new Error("QuotaExceededError")
+    }
+  drafts.set("k", draft(`${text}!`))
+  expect(tell("beforeunload")).toBe(true)
+})
 
 test("when the small storage refuses the newest text, the one it holds stays and the page asks", async () => {
   const { used, local, drafts, hold, letGo, tell, kept } = window(ROOMY)

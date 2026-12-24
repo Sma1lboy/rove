@@ -210,8 +210,8 @@ const leaving = (mb: number): Scene => [
     await Bun.sleep(5000)
     await page.keyboard.type("b")
     const roomy = await leave(page)
-    const here = await page.evaluate(() => Object.entries(localStorage).some(([key, text]) => key.startsWith("rove.web.textDraft ") && text.includes('"text":"ab')))
-    check(`${mb} MB: text just typed is ${mb <= WHOLE_UP_TO_MB ? "stored and not asked about" : "stored or asked about"}, within ${MOST_ANSWER_MS} ms`, roomy.asks !== here && (here || mb > WHOLE_UP_TO_MB) && roomy.ms < MOST_ANSWER_MS, { ...roomy, here })
+    const whole = mb <= WHOLE_UP_TO_MB
+    check(`${mb} MB: text just typed is ${whole ? "not " : ""}asked about, within ${MOST_ANSWER_MS} ms`, roomy.asks !== whole && roomy.ms < MOST_ANSWER_MS, roomy)
     await Bun.sleep(5000)
     const still = await leave(page)
     check(`${mb} MB: text already stored is not, within ${MOST_ANSWER_MS} ms`, !still.asks && still.ms < MOST_ANSWER_MS, still)
@@ -230,7 +230,7 @@ const leaving = (mb: number): Scene => [
       got.push(await leave(page))
     }
     const most = Math.max(...got.map(({ ms }) => ms))
-    console.log(`  ${mb} MB of Chinese, leaving the page: ${roomy.ms} ms with text just typed (${here ? "stored" : "asked"}), ${still.ms} ms once it is stored, ${most} ms at most with no room`)
+    console.log(`  ${mb} MB of Chinese, leaving the page: ${roomy.ms} ms with text just typed (${roomy.asks ? "asked" : "not asked"}), ${still.ms} ms once it is stored, ${most} ms at most with no room`)
     check(`${mb} MB: with no room the page asks, within ${MOST_ANSWER_MS} ms`, got.every(({ asks }) => asks) && most < MOST_ANSWER_MS, got)
   },
 ]

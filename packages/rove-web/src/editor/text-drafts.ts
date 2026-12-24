@@ -17,6 +17,7 @@ import {
 } from "./drafts/draft-slots.ts"
 import { keepOnLeaving } from "./drafts/leaving.ts"
 import { DONE_KEPT_MS, type LongDrafts, PATIENCE_MS, browserLongDrafts } from "./drafts/long-drafts.ts"
+import { smallRoom } from "./drafts/small-room.ts"
 import { sentMark } from "./sent-text.ts"
 
 export type { Draft, DraftStorage, Held } from "./drafts/draft-slots.ts"
@@ -43,7 +44,7 @@ export interface Drafts {
   move(from: string, to: string): void
   leave(key: string): void
   flush(atOnce?: boolean, tryHere?: boolean): void
-  keepHere(): void
+  fitsHere(): boolean
   atRisk(): boolean
   readonly unstored: Store<ReadonlySet<string>>
 }
@@ -66,6 +67,7 @@ export function textDrafts(
   const onceStored = new Map<string, () => void>()
   let tooLong = Number.POSITIVE_INFINITY
   let looked = false
+  const small = smallRoom(storage)
   const unstored = createStore<ReadonlySet<string>>(new Set())
   const fails = (key: string) => unstored.get().has(key)
   const failed = (key: string, now: boolean) => {
@@ -212,7 +214,7 @@ export function textDrafts(
     onceStored.get(key)?.()
     onceStored.delete(key)
   }
-  const keepHere = (key: string, stored: Stored, atOnce: boolean, quick = false): boolean => {
+  const keepHere = (key: string, stored: Stored, atOnce: boolean): boolean => {
     const { length } = stored.text
     if (!storage || length > MOST_CHARS || (long && (length >= tooLong || (!atOnce && length > LONG_CHARS))))
       return false
@@ -222,12 +224,12 @@ export function textDrafts(
         write(key, json)
         lastWritten = { slot: at(key), json, stored }
       } catch (err) {
-        if (stored.sent === undefined || (quick && length > LONG_CHARS)) throw err
+        if (stored.sent === undefined) throw err
         write(key, JSON.stringify({ ...stored, sent: sentMark(stored.sent) }))
       }
       return true
     } catch {
-      if (!quick || stored.sent === undefined) tooLong = length
+      tooLong = length
       return false
     }
   }
@@ -271,21 +273,18 @@ export function textDrafts(
   const newest = (key: string, draft: Draft): Stored => {
     return { ...draft, held: draft.held === true, at: nextAt(key), over: overOf(key) }
   }
-  const takeHere = (key: string, stored: Stored, atOnce: boolean, quick = false): boolean => {
-    if (!keepHere(key, stored, atOnce, quick)) return false
+  const takeHere = (key: string, stored: Stored, atOnce: boolean): boolean => {
+    if (!keepHere(key, stored, atOnce)) return false
     long?.cancel(at(key))
     nowStored(key)
     waiting.delete(key)
     return true
   }
-  const keepAllHere = (quick = true) => {
-    for (const [key, draft] of mine)
-      if (waiting.has(key) || long?.busy(at(key))) takeHere(key, newest(key, draft), true, quick)
-  }
+  const onTheWay = () => [...mine].filter(([key]) => waiting.has(key) || long?.busy(at(key)))
   const flush = (atOnce = false, tryHere = atOnce) => {
     clearTimeout(timer)
     due = Number.POSITIVE_INFINITY
-    if (tryHere) keepAllHere(false)
+    if (tryHere) for (const [key, draft] of onTheWay()) takeHere(key, newest(key, draft), true)
     for (const [key, draft] of mine) {
       const job = long?.busy(at(key))
       const hurry = job !== undefined && atOnce && !job.atOnce
@@ -298,6 +297,7 @@ export function textDrafts(
       if (!long) failed(key, true)
       else if (job && !hurry) continue
       else void keepLong(key, stored, long, atOnce)
+      if (!atOnce) small.learn(key, stored.text)
       waiting.delete(key)
     }
     if (unstored.get().size > 0) flushWithin(RETRY_MS)
@@ -441,7 +441,7 @@ export function textDrafts(
       [...mine.keys()].some((key) => long?.busy(at(key)) !== undefined) ||
       [...waiting].reduce((chars, key) => chars + (mine.get(key)?.text.length ?? 0), 0) > LONG_CHARS,
     flush,
-    keepHere: () => keepAllHere(),
+    fitsHere: () => unstored.get().size === 0 && small.takes(onTheWay(), at, LONG_CHARS, tooLong),
     unstored,
   }
   return drafts

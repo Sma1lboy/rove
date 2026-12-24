@@ -13,7 +13,7 @@ export function keepOnLeaving(
   })
   page.addEventListener("visibilitychange", () => drafts.flush(isHidden()))
   page.addEventListener("beforeunload", (e) => {
-    drafts.keepHere()
+    if (drafts.fitsHere()) return
     if (!drafts.atRisk()) drafts.flush(true)
     if (!drafts.atRisk()) return
     e.preventDefault()
