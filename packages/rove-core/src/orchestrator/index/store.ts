@@ -116,13 +116,14 @@ export class TaskIndexStore {
   private async doSave(): Promise<void> {
     await mkdir(dirname(this.path), { recursive: true })
 
-    const dirty = new Set(this.dirtyIds)
-    const removed = new Map(this.removedIds)
-
     const lockToken = await acquireWithRetry(this.lockPath)
     let cacheChanged = false
     try {
       const disk = await readDiskIndex(this.path, this.legacyPath)
+      const dirty = new Set(this.dirtyIds)
+      const removed = new Map(this.removedIds)
+      this.dirtyIds.clear()
+      this.removedIds.clear()
       const merged = mergeTasksWithDisk(this.cache.tasks, disk.tasks, dirty, removed, disk.removed)
       const payload: TaskIndex = {
         version: CURRENT_VERSION,
@@ -143,11 +144,10 @@ export class TaskIndexStore {
         await rename(tmpPath, this.path)
       } catch (err) {
         await unlink(tmpPath).catch(() => {})
+        for (const id of dirty) this.dirtyIds.add(id)
+        for (const [id, at] of removed) this.removedIds.set(id, at)
         throw err
       }
-
-      for (const id of dirty) this.dirtyIds.delete(id)
-      for (const id of removed.keys()) this.removedIds.delete(id)
 
       const added = merged.tasks.filter((task) => this.indexOf(task.id) < 0)
       const tombstoned = new Set(merged.removed.map((t) => t.id))
