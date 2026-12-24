@@ -76,6 +76,7 @@ export const ConnectScreen = view(auth, "ConnectScreen")
 export const LoginScreen = view(auth, "LoginScreen")
 export const ToastHost = view(overlays, "ToastHost")
 export const QuoteSelection = view(overlays, "QuoteSelection")
+export const SpaceChecks = view(overlays, "SpaceChecks")
 
 export const SettingsPaneBody = view(settings, "SettingsPaneBody")
 export const SettingsSearchPane = view(settings, "SettingsSearchPane")
