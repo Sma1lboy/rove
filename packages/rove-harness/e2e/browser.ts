@@ -7,6 +7,12 @@ export function skipped(what: string, why: string): void {
   console.log(`SKIPPED in WebKit: ${what} (${why})`)
 }
 
+export function whereStopped(err: unknown): string {
+  const lines = String(err).split("\n")
+  const waiting = lines.find((line) => line.includes("waiting for"))
+  return [lines[0], waiting?.trim()].filter(Boolean).join(" ")
+}
+
 export interface Finger {
   readonly x: number
   readonly y: number

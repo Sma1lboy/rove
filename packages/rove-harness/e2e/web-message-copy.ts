@@ -1,5 +1,5 @@
-import type { Browser, BrowserContextOptions, Page } from "@playwright/test"
-import { touching } from "./browser.ts"
+import type { Browser, BrowserContextOptions, Locator, Page } from "@playwright/test"
+import { touching, whereStopped } from "./browser.ts"
 
 const STEP_MS = 10_000
 
@@ -13,6 +13,19 @@ function stubClipboard(): void {
         sessionStorage.getItem("copy.fail") ? Promise.reject(new Error("denied")) : (log.push(text), Promise.resolve()),
     },
   })
+}
+
+async function tickOf(button: Locator, press: () => Promise<void>): Promise<string> {
+  const seen = await button.evaluateHandle((el) => {
+    const ticks: string[] = []
+    const began = performance.now()
+    const note = () => ticks.push(`${el.hasAttribute("data-copied") ? "on" : "off"} at ${Math.round(performance.now() - began)} ms`)
+    new MutationObserver(note).observe(el, { attributes: true, attributeFilter: ["data-copied"] })
+    return { ticks, el }
+  })
+  await press()
+  await button.page().waitForFunction(({ ticks }) => ticks.length > 0, seen).catch(() => {})
+  return seen.evaluate(({ ticks, el }) => (ticks[0]?.startsWith("on") ? "" : `no tick (${ticks.join(", ") || "never changed"}, button ${el.isConnected ? "still there" : "replaced"})`))
 }
 
 const copied = (page: Page) => page.evaluate(() => (Reflect.get(window, "__copied") as string[]).slice())
@@ -126,7 +139,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
         fail("right-clicking a link in a message took its menu over")
       await page.keyboard.press("Escape")
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
@@ -168,7 +181,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       const got = await copied(page)
       if (got[0]?.trim() !== (await body.innerText()).trim()) fail(`Copy copied ${JSON.stringify(got)}`)
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
@@ -188,7 +201,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       if ((await copied(page)).length !== 5) fail(`five clicks copied ${(await copied(page)).length} times`)
       await row.locator("[data-copied]").waitFor({ state: "detached", timeout: 3000 })
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
@@ -200,12 +213,13 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       await page.getByRole("button", { name: "Alfred" }).filter({ visible: true }).first().click()
       const entry = page.locator('[data-tp-part="transcript"] [data-tp-part="entry"]:has([data-tp-part="entry-copy"])').last()
       await entry.hover()
-      await entry.locator('[data-tp-part="entry-copy"]').click()
-      await entry.locator('[data-tp-part="entry-copy"][data-copied]').waitFor()
+      const copy = entry.locator('[data-tp-part="entry-copy"]')
+      const missing = await tickOf(copy, () => copy.click())
+      if (missing) fail(missing)
       await shot(page, "single-copied")
       if ((await copied(page)).length !== 1) fail("nothing reached the clipboard")
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
