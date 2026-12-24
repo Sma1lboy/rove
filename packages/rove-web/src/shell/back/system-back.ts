@@ -1,5 +1,5 @@
 import { appShell } from "../app-shell.ts"
-import { enterWorkspace, isNarrow, onNarrowChange } from "../layout.ts"
+import { enterWorkspace, isNarrow, narrowPane, onNarrowChange } from "../layout.ts"
 
 const KEY = "roveBack"
 const TOP = 2
@@ -8,6 +8,7 @@ const LOST_MS = 1000
 const OVERLAYS = '[role="menu"],[role="listbox"],dialog[open]'
 const BUTTONS = '[data-nav="back"],[data-nav="close"]'
 const TAB_AWAY = '[data-phone-tabs] [aria-current="page"]:not([data-tab="sessions"])'
+const WATCHED = `${OVERLAYS},${BUTTONS},[data-phone-tabs]`
 const FIRST_TAB = '[data-phone-tabs] [data-tab="sessions"]'
 
 const shown = (el: Element): boolean => el.getClientRects().length > 0 && getComputedStyle(el).pointerEvents !== "none"
@@ -46,6 +47,12 @@ const level = (): number => {
   const at: unknown = history.state?.[KEY]
   return typeof at === "number" ? at : 0
 }
+
+const concernsBack = ({ type, addedNodes, removedNodes }: MutationRecord): boolean =>
+  type === "attributes" ||
+  [...addedNodes, ...removedNodes].some(
+    (node) => node instanceof Element && (node.matches(WATCHED) || node.querySelector(WATCHED) !== null),
+  )
 
 export function followSystemBack(): () => void {
   if (appShell()) return () => {}
@@ -97,13 +104,16 @@ export function followSystemBack(): () => void {
     back()
     later()
   }
-  const watch = new MutationObserver(later)
+  const watch = new MutationObserver((records) => {
+    if (looking === undefined && records.some(concernsBack)) later()
+  })
   watch.observe(document.body, {
     subtree: true,
     childList: true,
     attributes: true,
-    attributeFilter: ["open", "role", "data-nav", "aria-current", "class", "style", "hidden"],
+    attributeFilter: ["open", "role", "data-nav", "aria-current"],
   })
+  const offPane = narrowPane.subscribe(later)
   window.addEventListener("popstate", onPop)
   document.addEventListener("click", onTap, true)
   const offNarrow = onNarrowChange(later)
@@ -114,6 +124,7 @@ export function followSystemBack(): () => void {
     watch.disconnect()
     window.removeEventListener("popstate", onPop)
     document.removeEventListener("click", onTap, true)
+    offPane()
     offNarrow()
   }
 }
