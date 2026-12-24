@@ -61,7 +61,22 @@ async function walk(page: Page, phone: boolean, kind: "bot" | "group") {
         { one, how, shrink, grow },
       )
       await rest()
-      say({ phone, kind, want: "end", what: `${how}: -${shrink} +${grow}`, ready, below: await below(), client })
+      const lost = await below()
+      say({ phone, kind, want: "end", what: `${how}: -${shrink} +${grow}`, ready, below: lost, client })
+      if (lost > 1) {
+        const button = page.locator("[data-group-chat]").getByRole("button", { name: /latest/i }).filter({ visible: true }).first()
+        const pressed = await button.click({ timeout: 4000 }).then(() => true, () => false)
+        await page.waitForTimeout(500)
+        const back = await below()
+        await chat.evaluate((el, one) => {
+          const added = document.createElement("div")
+          added.dataset.added = ""
+          added.style.height = "250px"
+          ;[...el.querySelectorAll(one)].at(-1)!.append(added)
+        }, one)
+        await rest()
+        say({ phone, kind, want: "end", what: "to latest, then +250", ready: back, below: pressed ? Math.max(back, await below()) : 9999, client })
+      }
     }
   const growing = (on: boolean) =>
     chat.evaluate((el, { one, on }) => {
@@ -113,8 +128,8 @@ async function walk(page: Page, phone: boolean, kind: "bot" | "group") {
 
 const good = new Map<boolean, number>()
 await Promise.all([true, false].map(async (phone) => {
-  for (const kind of ["group", "group", "group"] as const) {
-    if ((good.get(phone) ?? 0) > 1) break
+  for (const kind of ["group", "group", "group", "group", "group"] as const) {
+    if ((good.get(phone) ?? 0) > 2) break
     const browser = await (engine === "webkit" ? webkit : chromium).launch()
     const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1200, height: 800 } })
     const page = await context.newPage()
