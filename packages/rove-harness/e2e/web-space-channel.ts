@@ -1,3 +1,4 @@
+import { readdirSync, readlinkSync } from "node:fs"
 import { mkdirSync } from "node:fs"
 import { mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
@@ -232,6 +233,12 @@ async function walk(browser: Browser, place: string, url: string, task: string, 
   }
 }
 
+const fds = () => {
+  const all = new Map<string, string>()
+  for (const fd of readdirSync("/proc/self/fd")) try { all.set(fd, readlinkSync(`/proc/self/fd/${fd}`)) } catch {}
+  return all
+}
+
 const root = await mkdtemp(join(tmpdir(), PREFIX))
 await sweepStale(tmpdir(), console.log)
 claim(root)
@@ -245,10 +252,24 @@ try {
     for (const kind of [chromium, webkit])
       for (const phone of [false, true])
         for (let tries = 1; ; tries++) {
+          const before = fds()
           const browser = await kind.launch()
+          const made = [...fds()].filter(([fd, to]) => before.get(fd) !== to)
+          const from = Date.now()
+          console.log(`FDS made ${JSON.stringify(made)}`)
+          let ended = false
+          const watch = setInterval(() => {
+            const now = fds()
+            const gone = made.filter(([fd, to]) => now.get(fd) !== to)
+            if (!gone.length || ended) return
+            console.log(`FDS gone after ${Date.now() - from} ms ${JSON.stringify(gone.map(([fd, to]) => [fd, to, now.get(fd) ?? "closed"]))}`)
+            clearInterval(watch)
+          }, 50)
           console.log(`${kind.name()} ${browser.version()}`)
           const done = walk(browser, place, bridge.url, task, phone).then(() => true)
           const answered = await Promise.race([done, Bun.sleep(WALK_MS).then(() => false)])
+          ended = true
+          clearInterval(watch)
           await Promise.race([browser.close(), Bun.sleep(35_000)])
           if (answered) break
           console.log(`info ${place}, ${kind.name()}, ${phone ? "phone" : "desktop"}: the browser stopped answering, try ${tries}`)
