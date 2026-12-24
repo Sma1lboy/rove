@@ -128,3 +128,4 @@ space-run-phone.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser web
 file-edges-4mb.webkit	webkit	web webkit	60	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "close to 4 MB"
 file-edges-room.webkit	webkit	web webkit	60	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "the browser has no room for the text"
 file-edges-devices.webkit	webkit	web webkit	60	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "desktop and phone"
+file-edges-staggered.webkit	webkit	web webkit	400	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "staggered"
