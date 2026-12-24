@@ -68,7 +68,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     if (viewport === "phone") {
       const list = page.locator(`[data-row='${id}']`).filter({ visible: true }).first()
       for (let i = 0; i < 40 && !(await list.isVisible()); i++) {
-        await page.locator("button[aria-label*='Back'], button[aria-label='Sessions']").filter({ visible: true }).first().click({ timeout: 500 }).catch(() => {})
+        await page.locator("[data-nav='back']").filter({ visible: true }).last().click({ timeout: 500 }).catch(() => {})
         await page.waitForTimeout(250)
       }
       await list.click()
