@@ -116,6 +116,7 @@ export class ModEventReducer {
     const out: ModEvent[] = []
     for (const [id, task] of next) {
       const before = prev.get(id)
+      if (before === task) continue
       if (!before) {
         out.push({ event: "task.created", taskId: id, task: taskContext(task), at })
         if (bornWithWorktree(task)) out.push({ event: "worktree.created", taskId: id, task: taskContext(task), at })

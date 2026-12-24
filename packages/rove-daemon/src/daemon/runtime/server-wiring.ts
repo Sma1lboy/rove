@@ -36,7 +36,7 @@ import { RowStatusStore } from "../stores/row-status-store.ts"
 import type { DaemonStores } from "../stores/stores.ts"
 import type { TabCloseBroker } from "../stores/tab-close-broker.ts"
 import { taskRetirer } from "../tasks/retire-task.ts"
-import { serializeTask } from "../tasks/serialize-task.ts"
+import { rowKeeper } from "../tasks/serialize-task.ts"
 import { TaskDeltaTracker } from "../tasks/task-delta.ts"
 import { sandboxWatchFromEnv, startSandboxWatch } from "../worktree/sandbox-watch.ts"
 import type { ClientState } from "./client-connection.ts"
@@ -345,10 +345,11 @@ function wireTaskSnapshotAndCollectors(deps: {
   const sweeper = createPtySessionSweeper({ orch, lifetime, homeDir: deps.options.homeDir })
   deps.resources.defer("session sweep", () => sweeper.drain())
   const taskDeltas = new TaskDeltaTracker()
+  const rowsOf = rowKeeper()
   deps.resources.defer(
     "task feed",
     orch.subscribeTasks((snapshot) => {
-      const { state: snap, delta } = taskDeltas.next(snapshot.map(serializeTask))
+      const { state: snap, delta } = taskDeltas.next(rowsOf(snapshot))
       bus.publish("task.snapshot", snap)
       broadcastTaskDelta(clients, delta, snap)
       sweeper.scheduleSweep()

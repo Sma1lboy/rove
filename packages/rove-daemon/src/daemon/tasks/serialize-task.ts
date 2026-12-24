@@ -1,5 +1,5 @@
 import { linkedWorkspace, repoIdOf } from "../../repo-id.ts"
-import type { TaskWorkspace, WireWorkspace } from "../../workspace.ts"
+import type { WireWorkspace } from "../../workspace.ts"
 import type { DaemonTask } from "../contracts/contracts.ts"
 import type { SerializedTask } from "../contracts/protocol.ts"
 
@@ -8,7 +8,28 @@ export function displayTaskTitle(task: Pick<DaemonTask, "title" | "branch" | "wo
 }
 
 export function serializeTask(task: DaemonTask): SerializedTask {
-  const repoId = repoIdOf(task.repo)
+  return rowOf(task, repoIdOf(task.repo), wireWorkspaceOf(task))
+}
+
+export function rowKeeper(): (tasks: readonly DaemonTask[]) => SerializedTask[] {
+  const made = new WeakMap<DaemonTask, { readonly from: string; readonly row: SerializedTask }>()
+  return (tasks) => {
+    const ids = new Map<string, string | undefined>()
+    return tasks.map((task) => {
+      if (!ids.has(task.repo)) ids.set(task.repo, repoIdOf(task.repo))
+      const repoId = ids.get(task.repo)
+      const workspace = wireWorkspaceOf(task)
+      const from = workspace?.backend === "remote" ? JSON.stringify([repoId, workspace]) : (repoId ?? "")
+      const known = made.get(task)
+      if (known?.from === from) return known.row
+      const row = rowOf(task, repoId, workspace)
+      made.set(task, { from, row })
+      return row
+    })
+  }
+}
+
+function rowOf(task: DaemonTask, repoId: string | undefined, workspace: WireWorkspace | undefined): SerializedTask {
   return {
     id: task.id,
     title: displayTaskTitle(task),
@@ -45,7 +66,7 @@ export function serializeTask(task: DaemonTask): SerializedTask {
     ...(task.cwdSubpath ? { cwdSubpath: task.cwdSubpath } : {}),
     ...(task.ptyAlias ? { ptyAlias: task.ptyAlias } : {}),
     ...(task.extraRepos?.length ? { extraRepos: task.extraRepos } : {}),
-    ...(task.workspace ? { workspace: wireWorkspace(task.workspace, task.worktreePath) } : {}),
+    ...(workspace ? { workspace } : {}),
     ...(task.sessionPrs?.length ? { sessionPrs: task.sessionPrs } : {}),
     requireReport: task.requireReport,
     ...(task.worktreeOnly ? { worktreeOnly: true } : {}),
@@ -68,6 +89,6 @@ export function withoutPrompt(row: SerializedTask): SerializedTask {
   return { ...rest, hasPrompt: true }
 }
 
-function wireWorkspace(ws: TaskWorkspace, dir: string): WireWorkspace {
-  return ws.backend === "remote" ? { ...ws, ...linkedWorkspace(dir) } : ws
+function wireWorkspaceOf({ workspace, worktreePath }: DaemonTask): WireWorkspace | undefined {
+  return workspace?.backend === "remote" ? { ...workspace, ...linkedWorkspace(worktreePath) } : workspace
 }

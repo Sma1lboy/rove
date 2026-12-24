@@ -32,7 +32,7 @@ export class TaskDeltaTracker {
     const upsert: SerializedTask[] = []
     const tasks = rows.map((row) => {
       const old = byId.get(row.id)
-      if (old && sameRow(old, row)) return old
+      if (old && (old === row || sameRow(old, row))) return old
       upsert.push(row)
       return row
     })
