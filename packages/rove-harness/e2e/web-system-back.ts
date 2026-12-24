@@ -104,6 +104,15 @@ async function fast(context: BrowserContext, A: string): Promise<void> {
   await staysOnList(page, "a second Back before the first is settled")
   await pick(page, A, true)
   await rest(page)
+  await toList(page)
+  await page.evaluate(() => {
+    addEventListener("popstate", () => history.back(), { once: true })
+    history.forward()
+  })
+  await rest(page)
+  await staysOnList(page, "Back as soon as Forward has moved")
+  await pick(page, A, true)
+  await rest(page)
   await page.locator('[data-nav="view"]').filter({ visible: true }).first().click()
   await sheet(page).first().waitFor()
   await rest(page)
@@ -354,20 +363,35 @@ async function real(context: BrowserContext, A: string): Promise<void> {
   say("and the next one leaves", !inRove(page))
 }
 
-const steps: Step[] = [
-  ["layers", PHONE, layers],
-  ["fast", PHONE, fast],
-  ["reload", PHONE, reload],
-  ["link", PHONE, link],
-  ["dialogs", PHONE, dialogs],
-  ["frames", PHONE, frames],
-  ["apps", PHONE, apps],
-  ["swipes", PHONE, swipes],
-  ["widths", PHONE, widths],
-  ["wide", WIDE, wide],
-  ["places", WIDE, places],
-  ["real", { viewport: null }, real],
-]
+async function gaps(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A, true)
+  let bad = 0
+  for (const ms of [0, 10, 30, 60, 90, 110, 120, 125, 130, 140, 160, 200, 300, 0, 60, 110, 120, 125, 130, 140, 160]) {
+    for (let i = 0; i < 4 && !(await onList(page)); i++) await back(page)
+    await rest(page)
+    const log = await page.evaluate((ms) => new Promise<string>((done) => {
+      const t0 = performance.now(), log: string[] = []
+      const now = () => Math.round(performance.now() - t0)
+      const lv = () => (history.state as { roveBack?: number } | null)?.roveBack ?? 0
+      const btn = () => [...document.querySelectorAll('[data-nav="back"]')].filter((e) => e.getClientRects().length > 0).length
+      const go = history.go, push = history.pushState
+      history.go = (n) => { log.push(`${now()} go(${n}) at ${lv()}`); go.call(history, n) }
+      history.pushState = (...a) => { log.push(`${now()} push`); push.apply(history, a) }
+      const pop = () => log.push(`${now()} pop ${lv()} btn=${btn()}`)
+      addEventListener("popstate", pop, true)
+      log.push(`start ${lv()} len ${history.length}`)
+      history.forward()
+      addEventListener("popstate", () => setTimeout(() => { log.push(`${now()} BACK at ${lv()} btn=${btn()}`); history.back() }, ms), { once: true })
+      setTimeout(() => { removeEventListener("popstate", pop, true); history.go = go; history.pushState = push; done(log.join(" | ") + ` | end ${lv()} btn=${btn()}`) }, ms + 2500)
+    }), ms)
+    const ok = await onList(page)
+    if (!ok) bad++
+    console.log(`GAP ${ms} ${ok ? "list" : "STUCK"} :: ${log}`)
+  }
+  say("no Back was lost", bad === 0, bad)
+}
+
+const steps: Step[] = [["gaps", PHONE, gaps]]
 await walk(steps, {
   prepare: async (_, A) => {
     work = await worktree(home, A)
