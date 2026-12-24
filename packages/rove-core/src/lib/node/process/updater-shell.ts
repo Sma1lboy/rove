@@ -1,5 +1,30 @@
 import { resolveLoginShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
-import { recommendedGlobalInstallCommand } from "../../../version.ts"
+import { t } from "../../../i18n/index.ts"
+import { ROVE_PRODUCT_NAME } from "../../../product.ts"
+import { DEFAULT_RELEASE_CHANNEL } from "../../../release-channels.ts"
+import {
+  CURRENT_VERSION,
+  UPDATE_SCRIPT_URL,
+  recommendedGlobalInstallCommand,
+  updateCommandFor,
+} from "../../../version.ts"
+import { downloadThenRun } from "../../pure/shell-command.ts"
+
+export interface UpdatePlan {
+  readonly command: string
+  readonly args: string[]
+  readonly display: string
+}
+
+export function updatePlan(target?: string): UpdatePlan {
+  const failed = t("update.downloadFailed", { version: CURRENT_VERSION, cli: ROVE_PRODUCT_NAME })
+  const args = target === undefined || target === DEFAULT_RELEASE_CHANNEL ? [] : [target]
+  return {
+    command: updaterShell(),
+    args: ["-c", downloadThenRun(UPDATE_SCRIPT_URL, args, failed)],
+    display: updateCommandFor(target),
+  }
+}
 
 type ShellDeps = {
   platform?: NodeJS.Platform
