@@ -29,7 +29,7 @@ const cut = (phone: boolean) => async (context: BrowserContext, A: string, B: st
   const [was, tries] = [sockets, zeroed()]
   await shoot(page, `cut-short-${at}`)
   await page.waitForTimeout(10_000)
-  check(`${at}: and does not go on`, sockets === was && zeroed() === tries && tries === 3, { sockets, was, tries, now: zeroed() })
+  check(`${at}: and does not go on`, sockets === was && zeroed() === tries && was === 3, { sockets, was, tries, now: zeroed() })
   zeroNext("op nothing", 1)
   await quick(page, "short.txt")
   await mode(page, "Edit")
