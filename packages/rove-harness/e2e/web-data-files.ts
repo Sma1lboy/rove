@@ -127,6 +127,15 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
     localStorage.setItem("rove.web.panelWidth", "860")
   }, TASK)
   const page = await context.newPage()
+  const lab = (what: string) => console.log(`LAB ${new Date().toISOString().slice(11, 23)} ${what}`)
+  lab("page made")
+  page.on("crash", () => lab("THE PAGE CRASHED"))
+  page.on("load", () => lab("loaded"))
+  page.on("pageerror", (err) => lab(`page error ${err.message.slice(0, 200)}`))
+  page.on("websocket", (ws) => {
+    lab("socket opened")
+    ws.on("close", () => lab("socket closed"))
+  })
   const outside: string[] = []
   const errors: string[] = []
   page.on("request", (req) => {
