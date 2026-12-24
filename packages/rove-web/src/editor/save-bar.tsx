@@ -17,13 +17,17 @@ export function SaveNote({ doc }: { doc: TextDoc }) {
     ? t("editor.unstored")
     : s.error
       ? t(s.conflict || s.refused ? "editor.notSaved" : "editor.failed", { error: s.error })
-      : s.held
+      : s.held === true
         ? t("editor.held")
         : unsaved(s)
           ? t("editor.saving")
           : t("editor.saved")
   return (
-    <output className={SAVE_NOTE} data-tone={s.error || unstored ? "error" : s.held ? "held" : undefined} title={text}>
+    <output
+      className={SAVE_NOTE}
+      data-tone={s.error || unstored ? "error" : s.held === true ? "held" : undefined}
+      title={text}
+    >
       {text}
     </output>
   )

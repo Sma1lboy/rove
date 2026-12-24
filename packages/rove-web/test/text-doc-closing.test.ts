@@ -219,6 +219,6 @@ test("another window that takes over text put back during a save asks nothing ab
   windows.one.flush()
   const { now } = await open("two")
   expect(now().text).toBe("mine")
-  expect(now().held).toBe(true)
+  expect(now().held).toBe("restored")
   expect(now().conflict).toBeUndefined()
 })
