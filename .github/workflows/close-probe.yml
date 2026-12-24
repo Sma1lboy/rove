@@ -1,0 +1,21 @@
+name: Close probe
+on:
+  push:
+    branches: [ci/close-probe]
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: |
+          v=1.61.1
+          mkdir /tmp/p && cp packages/rove-harness/e2e/tmp-close.ts /tmp/p/ && cd /tmp/p
+          echo '{}' > package.json && bun add "@playwright/test@$v"
+          bunx playwright install --with-deps webkit chromium
+          bun tmp-close.ts webkit
