@@ -3,8 +3,9 @@ import { appendFileSync, readFileSync, readdirSync, writeFileSync } from "node:f
 import { mkdtemp } from "node:fs/promises"
 import { loadavg, tmpdir } from "node:os"
 import { join } from "node:path"
-import { type Page, webkit } from "@playwright/test"
+import { type BrowserContext, type Page, webkit } from "@playwright/test"
 import { PREFIX, claim, release } from "./away/cleanup.ts"
+import { PHONE, seedPanels } from "./freeze-reopen.ts"
 import { api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -50,6 +51,7 @@ const usage = async () => {
 }
 
 let shots = 0
+let ended: { how: string; at: number; pause: number } | null = null
 const capture = (why: string) => {
   const n = ++shots
   for (const p of procs()) {
@@ -86,9 +88,12 @@ const work = await worktree(home, task)
 const lines = Array.from({ length: 400 }, (_, i) => `export const v${i + 1} = ${i + 1}`).join("\n")
 writeFileSync(join(work, "long.ts"), lines)
 const bridge = await startBridge(home)
-const browser = await webkit.launch()
+const data = join(root, "browser")
+const kept: BrowserContext | null = PAGE === "edit" ? await webkit.launchPersistentContext(data, PHONE) : null
+const browser = kept ? null : await webkit.launch()
 const main = procs().find((p) => p.name === "MiniBrowser")?.pid
-browser.on("disconnected", () => say("disconnected"))
+browser?.on("disconnected", () => say("disconnected"))
+kept?.on("close", () => say("disconnected"))
 const over = () => {
   if (main && !gone && !procs().some((p) => p.pid === main)) {
     gone = Date.now()
@@ -97,11 +102,23 @@ const over = () => {
   return Boolean(gone || crash)
 }
 
+const typed: { text: string; from: number; to: number }[] = []
+const put = async (page: Page, text: string) => {
+  const one = { text, from: Date.now(), to: 0 }
+  typed.push(one)
+  await page.keyboard.type(text)
+  one.to = Date.now()
+}
+const type = async (page: Page) => {
+  if (ready && looks % 4 === 0) await put(page, `\nw${typed.length}-abcdefgh`)
+}
+let ready = false
+
 const look = async (page: Page, ms: number): Promise<boolean> => {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(1000)) {
     const from = Date.now()
     let answered = false
-    const both = Promise.all([page.locator("body").innerText({ timeout: 0 }), page.screenshot({ timeout: 0 })]).then(
+    const both = Promise.all([page.locator("body").innerText({ timeout: 0 }), page.screenshot({ timeout: 0 })]).then(() => type(page)).then(
       () => { answered = true },
       (e) => say("refused", { why: String(e).split("\n")[0] }),
     )
@@ -134,18 +151,13 @@ const look = async (page: Page, ms: number): Promise<boolean> => {
 }
 
 try {
-  const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })).newPage()
+  const page = kept ? (kept.pages()[0] ?? (await kept.newPage())) : await (browser as NonNullable<typeof browser>).newContext(PHONE).then((c) => c.newPage())
   page.setDefaultTimeout(20_000)
   page.on("crash", () => {
     crash ||= Date.now()
     say("CRASH")
   })
-  await page.addInitScript(([id, view]) => {
-    if (window !== window.top) return
-    localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "files" }], weights: {} } }))
-    localStorage.setItem("rove.web.panelOpen", "1")
-    localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: view }))
-  }, [task, PAGE === "file" || PAGE === "edit" ? "files" : "terminal"] as [string, string])
+  await seedPanels(page, task, PAGE === "file" || PAGE === "edit" ? "files" : "terminal")
   if (PAGE === "beat")
     await page.addInitScript(() => {
       if (window !== window.top) return
@@ -175,14 +187,17 @@ try {
       await page.getByText("v1 = 1").filter({ visible: true }).first().waitFor()
     } else if (PAGE === "edit") {
       const { conflict, hand, has } = await import(join(checkout, "packages/rove-harness/e2e/cross/page.ts"))
-      const { mode, quick, typeEnd } = hand(true)
+      const { mode, quick } = hand(true)
+      const { end } = await import(join(checkout, "packages/rove-harness/e2e/cross/page.ts"))
       writeFileSync(join(work, "edit1.ts"), lines)
       await quick(page, "edit1.ts")
       await mode(page, "Edit")
       if (!(await has(page, "v1 = 1"))) throw new Error("the editor did not open")
-      await typeEnd(page, "\nMINE")
+      await end(page)
+      await put(page, "\nMINE")
       writeFileSync(join(work, "edit1.ts"), `// agent\n${lines}`)
       await conflict(page).first().waitFor()
+      ready = true
     } else await page.waitForTimeout(3000)
   } catch (e) {
     why = String(e).split("\n").slice(0, 2).join(" ")
@@ -195,17 +210,31 @@ try {
     }, 2000)
   const fine = await look(page, why ? 1000 : STAY)
   if (fine) await Promise.race([page.screenshot({ path: join(out, "end.png") }), Bun.sleep(10_000)])
+  if (fine && ready) {
+    const n = Number(round.split(".")[0]) * 10 + Number(round.split(".")[1])
+    const whole = n % 2 === 0
+    const pause = [0, 500, 1000, 1500, 2000, 3000, 5000][n % 7] as number
+    await put(page, "\nLAST-abcdefgh")
+    await Bun.sleep(pause)
+    ended = { how: whole ? "browser killed" : "page killed", at: Date.now(), pause }
+    root$(["kill", "-9", ...procs().filter((p) => whole || /^WPEWeb/.test(p.name)).map((p) => String(p.pid))])
+    say("ended on purpose", ended)
+  }
 } catch (e) {
   why = String(e).split("\n").slice(0, 2).join(" ")
   say("error", { why })
 }
 await Bun.sleep(1500)
-over()
+if (!ended) over()
 const alive = procs()
 const log = kernel()
 const ill = log.filter((l) => l.includes("invalid opcode"))
 const web = alive.some((p) => /^WPEWeb/.test(p.name))
-const kind = ill.length
+const kind = ended
+  ? recovered
+    ? "alive-recovered"
+    : "ok"
+  : ill.length
   ? "sigill"
   : gone
     ? "browser-exit"
@@ -218,10 +247,44 @@ const kind = ill.length
           : recovered
             ? "alive-recovered"
             : "ok"
-const row = { page: PAGE, cpu, label, version, round, kind, seconds: Math.round((Date.now() - began) / 1000), stalledAfter: stalled ? Math.round((stalled - began) / 1000) : null, recovered, crash: Boolean(crash), gone: Boolean(gone), ill: ill.length, kernel: log, looks, peak, atStall, atEnd, why }
+const row = { page: PAGE, cpu, label, version, round, kind, seconds: Math.round((Date.now() - began) / 1000), stalledAfter: stalled ? Math.round((stalled - began) / 1000) : null, recovered, crash: Boolean(crash), gone: Boolean(gone), ill: ill.length, kernel: log, looks, peak, atStall, atEnd, why, text: null as unknown }
+if (kept && typed.length) {
+  const died = ended?.at ?? (Math.min(...[crash, gone, stalled].filter(Boolean)) || Date.now())
+  if (gone || stalled) for (const p of procs()) root$(["kill", "-9", String(p.pid)])
+  await Promise.race([kept.close().catch(() => {}), Bun.sleep(8000)])
+  for (const p of procs()) root$(["kill", "-9", String(p.pid)])
+  await Bun.sleep(1000)
+  spawnSync("cp", ["-r", data, join(out, "browser-data")])
+  const want = typed.map((one) => one.text).join("")
+  let got: { text?: string; error?: string } = {}
+  let tries = 0
+  while (got.text === undefined && tries < 4) {
+    tries++
+    const child = spawnSync("bun", ["e2e/freeze-reopen.ts", checkout, bridge.url, task, data, join(out, `reopened-${tries}.png`)], { encoding: "utf8", timeout: 60_000, killSignal: "SIGKILL", env: { ...process.env, DEBUG: "" } })
+    got = JSON.parse(/^GOT (.*)$/m.exec(child.stdout ?? "")?.[1] ?? '{"error":"no answer"}')
+    if (got.text === undefined) say("reopen failed", { tries, why: got.error, err: (child.stderr ?? "").slice(-300) })
+    for (const p of procs()) root$(["kill", "-9", String(p.pid)])
+  }
+  let same = 0
+  if (got.text !== undefined) for (let n = want.length; n > 0 && !same; n--) if (got.text.endsWith(want.slice(0, n))) same = n
+  let at = 0
+  const lost = typed.filter((one) => (at += one.text.length) > same)
+  row.text = {
+    how: ended?.how ?? row.kind,
+    pause: ended?.pause ?? null,
+    lastKeyMsBefore: died - (typed.at(-1)?.to || died),
+    typed: want.length,
+    missing: got.text === undefined ? null : want.length - same,
+    oldestLostMs: lost[0] ? died - (lost[0].to || lost[0].from) : null,
+    unfinished: typed.at(-1)?.to === 0,
+    tries,
+    error: got.error ?? null,
+  }
+  writeFileSync(join(out, "typed.json"), JSON.stringify({ died, typed, got: got.text?.slice(-want.length - 200) }, null, 1))
+}
 say("ROUND", row)
 appendFileSync(join(out, "../results.jsonl"), `${JSON.stringify(row)}\n`)
-await Promise.race([browser.close().catch(() => {}), Bun.sleep(8000)])
+if (browser) await Promise.race([browser.close().catch(() => {}), Bun.sleep(8000)])
 await Promise.race([stopBridge(bridge), Bun.sleep(8000)])
 stopHome(home)
 await release(root, false)
