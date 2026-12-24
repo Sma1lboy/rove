@@ -107,7 +107,13 @@ export function DocTrail(props: {
       </span>
       <span className={DOC_ROOMY}>
         <DocGroup>
-          <DocTool look="words" icon="share-arrow" label={t("docs.share")} text={t("docs.shareShort")} onClick={onShare} />
+          <DocTool
+            look="words"
+            icon="share-arrow"
+            label={t("docs.share")}
+            text={t("docs.shareShort")}
+            onClick={onShare}
+          />
         </DocGroup>
       </span>
       <DocWindow taskId={taskId} />
