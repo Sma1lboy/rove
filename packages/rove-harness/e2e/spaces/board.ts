@@ -15,8 +15,9 @@ const columns = ${JSON.stringify(columns)}
 const main = document.querySelector("main"), note = document.getElementById("note")
 let held = null, late = null
 const trail = (word) => { document.getElementById("trail").textContent += word + "+" + (Date.now() % 1e6) + " " }
-for (const kind of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture"])
-  addEventListener(kind, (event) => trail(kind + ":" + (event.target.dataset?.card ?? event.target.tagName) + "@" + Math.round(event.clientX)), true)
+const picked = () => { const text = String(getSelection()).replace(/\\s+/g, "_"); return text ? "[" + text + "]" : "" }
+for (const kind of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture", "selectstart", "dragstart", "dragend"])
+  addEventListener(kind, (event) => trail(kind + ":" + (event.target.dataset?.card ?? event.target.nodeName) + "@" + Math.round(event.clientX) + picked()), true)
 const draw = (rows) => {
   if (held) return void (late = rows)
   main.replaceChildren(...columns.map((name) => {
