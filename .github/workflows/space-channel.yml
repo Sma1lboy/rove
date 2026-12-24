@@ -1,0 +1,52 @@
+name: Space channel
+on:
+  push:
+    branches: [ci/space-channel-run]
+permissions:
+  contents: read
+concurrency:
+  group: space-channel
+  cancel-in-progress: true
+jobs:
+  walk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: Browsers
+        working-directory: packages/rove-harness
+        run: bunx playwright install --with-deps chromium webkit
+      - name: Build
+        run: |
+          bun --filter @sma1lboy/rove-mod-sdk build
+          cd packages/rove-web && bun run build
+      - name: Channel walk
+        id: channel
+        working-directory: packages/rove-harness
+        run: timeout 900 bun e2e/web-space-channel.ts --out "$RUNNER_TEMP/shots"
+      - name: The sandbox walk that is already there
+        if: always()
+        working-directory: packages/rove-harness
+        run: |
+          bun e2e/artifact-sandbox.ts | tail -4
+          bun e2e/artifact-sandbox.ts webkit | tail -4
+      - name: Types and lint
+        if: always()
+        run: |
+          bun run lint 2>&1 | tail -30
+          bun --filter rove-web typecheck 2>&1 | tail -20
+          bun --filter rove-harness typecheck 2>&1 | tail -20
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots
+          path: ${{ runner.temp }}/shots
+          if-no-files-found: ignore
+          retention-days: 7
