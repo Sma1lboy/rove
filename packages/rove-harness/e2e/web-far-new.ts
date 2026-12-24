@@ -3,7 +3,7 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { standInClaude } from "./far/claude.ts"
 import { PHONE, WIDE, address, check, home, pick, shoot, until, walk } from "./docs/stand.ts"
-import { api } from "./tour/seed.ts"
+import { api, rove } from "./tour/seed.ts"
 
 const PICTURE = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAKAAAABaCAIAAACwpMoFAAAAoklEQVR42u3RAQ0AAAjDsLtEClpxgw9oMgVrpkuHiwWABViABViABViAAQuwAAuwAAuwAAMWYAEWYAEWYAEWYMACLMACLMACLMCABViABViABViAAQuwAAuwAAuwAAswYAEWYAEWYAEWYMACLMACLMACLMCAXQAswAIswAIswAIMWIAFWIAFWIAFGLAAC7AAC7AAC7AAAxZgARZgARZgAf7VAvK99yXPjyelAAAAAElFTkSuQmCC",
@@ -103,8 +103,56 @@ async function started(context: BrowserContext, A: string, phone: boolean): Prom
   await shoot(chat, `new-far-chat-${name}`)
 }
 
+async function closed(context: BrowserContext, A: string, phone: boolean): Promise<void> {
+  const name = phone ? "phone" : "desktop"
+  const elsewhere = "/srv/not-a-project"
+  const page = await context.newPage()
+  page.setDefaultTimeout(15_000)
+  await page.goto(address())
+  await page.locator(`[data-row='${A}']`).filter({ visible: true }).first().waitFor()
+  await page.getByText("New session", { exact: true }).or(page.getByRole("button", { name: "New session" })).filter({ visible: true }).first().click()
+  await page.locator("textarea").filter({ visible: true }).first().fill(`Read this folder (${name})`)
+  if (!(await page.locator('[data-field="machine"]').filter({ visible: true }).count())) await page.getByRole("button", { name: "Advanced" }).click()
+  await choose(page, "machine", /deck/)
+  const hint = page.locator('[data-field="folder-denied"]').filter({ visible: true })
+  const repos = async (words: string) => {
+    await until(async () => (await page.getByRole("option").count()) === 0)
+    await page.locator('[data-field="repo"]').filter({ visible: true }).click()
+    await page.getByPlaceholder(/owner\/repo/).filter({ visible: true }).fill(words)
+  }
+  const folder = async (path: string) => {
+    await repos(path)
+    await page.getByRole("option", { name: path }).filter({ visible: true }).click()
+    await page.getByRole("option").filter({ visible: true }).first().waitFor({ state: "hidden" })
+  }
+  rove(home, ["machine", "inbound", "deny", "terminals"])
+  try {
+    await folder(elsewhere)
+    const told = await until(async () => (await hint.count()) === 1, 15_000)
+    await page.mouse.move(2, 2)
+    await page.waitForTimeout(400)
+    await shoot(page, `folder-denied-${name}`)
+    check(`${name}: a folder the other computer keeps to itself is named as that, with the command that allows it`, told && /deck.*rove machine inbound allow terminals/.test(await hint.innerText()), told)
+    const fits = await hint.evaluate((el) => {
+      const { left, right, bottom } = el.getBoundingClientRect()
+      return right <= innerWidth && el.contains(document.elementFromPoint(left + 4, bottom - 6))
+    })
+    check(`${name}: and all of it can be read`, fits)
+    await repos("")
+    await page.getByRole("option", { name: /acme-api/ }).filter({ visible: true }).click()
+    check(`${name}: a project of that computer has no such words`, await until(async () => (await hint.count()) === 0, 5_000))
+  } finally {
+    rove(home, ["machine", "inbound", "allow", "terminals"])
+  }
+  await folder(`${elsewhere}-two`)
+  await page.waitForTimeout(3000)
+  check(`${name}: nor has any folder once that computer allows it`, (await hint.count()) === 0)
+}
+
 await walk(
   [
+    ["desktop, a folder kept closed", WIDE, (context, A) => closed(context, A, false)],
+    ["phone, a folder kept closed", PHONE, (context, A) => closed(context, A, true)],
     ["desktop", WIDE, (context, A) => started(context, A, false)],
     ["phone", PHONE, (context, A) => started(context, A, true)],
   ],

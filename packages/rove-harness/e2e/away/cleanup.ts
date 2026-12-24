@@ -56,6 +56,8 @@ async function stopAll(list: () => number[]): Promise<number[]> {
   return list()
 }
 
+export const stopChildren = (): Promise<number[]> => stopAll(() => descendants(process.pid))
+
 export function claim(root: string): void {
   writeFileSync(join(root, PID_FILE), String(process.pid))
 }
@@ -64,7 +66,7 @@ export async function release(root: string, keep: boolean, children = true): Pro
   const problems: string[] = []
   const left = await stopAll(() => holders(root))
   if (left.length) problems.push(`processes still using ${root}: ${left.join(", ")}`)
-  const kids = children ? await stopAll(() => descendants(process.pid)) : []
+  const kids = children ? await stopChildren() : []
   if (kids.length) problems.push(`child processes still running: ${kids.join(", ")}`)
   if (!keep) {
     rmSync(root, { recursive: true, force: true, maxRetries: 3 })

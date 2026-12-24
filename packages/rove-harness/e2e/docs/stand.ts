@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
+import { type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page, chromium, webkit } from "@playwright/test"
 import { keepBlobs } from "../combined/blobs.ts"
 import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
 import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
@@ -11,6 +11,7 @@ const REPO = resolve(import.meta.dirname, "../../../..")
 const SHOTS = process.env.ROVE_DOCS_SHOTS
 export const READER = "Fix login redirect loop"
 export const WRITER = "Add rate limiting to /auth"
+export const mark = (what: string) => console.log(`time ${new Date().toISOString()} ${what}`)
 const failures: string[] = []
 export const check = (what: string, ok: boolean, detail: unknown = "") => {
   console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
@@ -32,6 +33,30 @@ export async function offline(meanwhile: () => Promise<void>): Promise<void> {
   }
 }
 
+export async function late(context: BrowserContext, ops: readonly string[], ms: number): Promise<void> {
+  const idOf = (message: string | Buffer) => /"id":(\d+)/.exec(String(message).slice(0, 120))?.[1]
+  await context.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    const server = ws.connectToServer()
+    const held = new Set<string | undefined>()
+    ws.onMessage((message) => {
+      if (ops.some((op) => String(message).includes(`"op":"${op}"`))) held.add(idOf(message))
+      server.send(message)
+    })
+    server.onMessage((message) => {
+      const id = idOf(message)
+      if (id && held.delete(id)) setTimeout(() => ws.send(message), ms)
+      else ws.send(message)
+    })
+  })
+}
+export async function grab(page: Page, button: Locator): Promise<{ readonly y: number }> {
+  const box = await button.boundingBox()
+  if (!box) throw new Error("the button is not on screen")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  return { y: box.y }
+}
+
 export const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
 export const until = async (ask: () => Promise<boolean>, ms = 12_000): Promise<boolean> => {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(50)) if (await ask()) return true
@@ -40,7 +65,9 @@ export const until = async (ask: () => Promise<boolean>, ms = 12_000): Promise<b
 export const shoot = async (page: Page, name: string) => {
   if (!SHOTS) return
   await mkdir(SHOTS, { recursive: true })
+  mark(`picture of ${name} begins`)
   await page.screenshot({ path: join(SHOTS, `${name}.png`) })
+  mark(`picture of ${name} done`)
 }
 
 const browserSays = () => [
@@ -97,8 +124,14 @@ export async function toFiles(page: Page): Promise<void> {
   const files = page.getByLabel("Search text in files").filter({ visible: true }).first()
   const shown = (name: string) => page.getByRole("menuitemradio", { name, exact: true }).filter({ visible: true }).first()
   const more = page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first()
-  await files.or(more).first().waitFor()
+  const view = page.locator("[data-nav='view']").filter({ visible: true }).first()
+  await files.or(more).or(view).first().waitFor()
   if (await until(() => files.isVisible(), 1500)) return
+  if (await view.isVisible()) {
+    await view.click()
+    await page.locator("dialog[open]").getByText("Files", { exact: true }).filter({ visible: true }).click()
+    return files.waitFor()
+  }
   await more.click()
   if (!(await until(() => shown("Files").isVisible(), 1500))) await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
   await shown("Files").click()
@@ -168,11 +201,15 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
         check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
         for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`).catch(() => {})
       }
+      mark(`${name}: closing its pages`)
       for (const context of browser.contexts()) await context.close()
+      mark(`${name}: pages closed`)
     }
     after?.(A, B)
   } finally {
+    mark("closing the browser")
     await browser?.close()
+    mark("browser closed")
     if (bridge) await stopBridge(bridge)
     if (home) stopHome(home)
     await release(root, false)

@@ -1,0 +1,152 @@
+import { spawnSync } from "node:child_process"
+import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import type { BrowserContext, Page } from "@playwright/test"
+import { ENGINE, conflict, end, hand, has, words } from "./cross/page.ts"
+import { PHONE, WIDE, check, dir, home, mark, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
+import { worktree } from "./tour/seed.ts"
+
+const TYPE_MS = 12_000
+const KEY_MS = 80
+const KEPT_WITHIN_MS = 2000
+const LETTERS = "abcdefghijklmnopqrstuvwxyz"
+let work = ""
+
+function pageProcesses(): number[] {
+  const all = spawnSync("ps", ["-axo", "pid=,ppid=,args="], { encoding: "utf8" })
+    .stdout.split("\n")
+    .flatMap((line) => {
+      const [, pid, ppid, args] = /^\s*(\d+)\s+(\d+)\s+(.*)$/.exec(line) ?? []
+      return pid && ppid && args ? [{ pid: Number(pid), ppid: Number(ppid), args }] : []
+    })
+  const ours = new Set([process.pid])
+  for (let before = 0; before !== ours.size; ) {
+    before = ours.size
+    for (const { pid, ppid } of all) if (ours.has(ppid)) ours.add(pid)
+  }
+  return all.filter(({ pid, args }) => ours.has(pid) && /--type=renderer|WebKitWebProcess|WPEWebProcess/.test(args)).map(({ pid }) => pid)
+}
+
+interface Typed {
+  readonly must: string
+  readonly all: string
+}
+
+async function crashWhile(page: Page, press: (n: number) => Promise<string>): Promise<Typed> {
+  const typed: { text: string; at: number }[] = []
+  let dead = 0
+  const crashed = new Promise<void>((done) => page.once("crash", () => done()))
+  const typing = (async () => {
+    for (let n = 0; !dead; n++) {
+      const at = Date.now()
+      const text = await press(n)
+      typed.push({ text, at: Math.max(at, Date.now()) })
+      await Bun.sleep(KEY_MS)
+    }
+  })().catch(() => {})
+  await Bun.sleep(TYPE_MS)
+  const pages = pageProcesses()
+  dead = Date.now()
+  mark(`killing ${pages.join()}`)
+  for (const pid of pages) process.kill(pid, "SIGKILL")
+  await Promise.race([crashed, Bun.sleep(10_000).then(() => Promise.reject(new Error(`the page did not die, killed ${pages.length}`)))])
+  await Promise.race([typing, Bun.sleep(1000)])
+  const wordsOf = (some: typeof typed) => some.map(({ text }) => text).join("")
+  return { must: wordsOf(typed.filter(({ at }) => dead - at > KEPT_WITHIN_MS)), all: wordsOf(typed.filter(({ at }) => at <= dead)) }
+}
+
+const letters = (page: Page) => async (n: number) => {
+  const letter = LETTERS[n % LETTERS.length] as string
+  await page.keyboard.type(letter)
+  return letter
+}
+
+function verdict(what: string, { must, all }: Typed, now: string): void {
+  let kept = all.length
+  while (kept > 0 && !now.includes(all.slice(0, kept))) kept--
+  console.log(`· ${ENGINE}, ${what}: typed ${all.length}, older than 2 s ${must.length}, there again ${kept}, lost ${all.length - kept}`)
+  check(`${what}: enough was typed`, must.length > 40, must.length)
+  check(`${what}: every letter older than 2 seconds is there again`, kept >= must.length, now.slice(-200))
+}
+
+const LINES = Array.from({ length: 60 }, (_, i) => `export const v${i + 1} = ${i + 1}`).join("\n")
+
+const file = (phone: boolean, agent: boolean) => async (context: BrowserContext, task: string) => {
+  const what = `${phone ? "phone" : "desktop"}, file${agent ? " an agent changed" : ""}`
+  const name = `typed-${phone ? "phone" : "wide"}-${agent ? "agent" : "alone"}.ts`
+  const { quick, mode: view } = hand(phone)
+  await writeFile(join(work, name), LINES)
+  const edit = async () => {
+    const page = await visit(context, task, phone)
+    await quick(page, name)
+    await view(page, "Edit")
+    await has(page, "v60 = 60")
+    return page
+  }
+  const page = await edit()
+  await end(page)
+  await page.keyboard.type("\n")
+  if (agent) {
+    await writeFile(join(work, name), `// agent\n${LINES}`)
+    await conflict(page).first().waitFor()
+  }
+  const typed = await crashWhile(page, letters(page))
+  const back = await edit()
+  await has(back, typed.must, 5000)
+  await shoot(back, `crash-${ENGINE}-${name}`)
+  verdict(what, typed, await words(back))
+}
+
+const TEXT = "# Plan\n\nFirst words.\n"
+
+const formatted = (name: string, press: (page: Page) => Promise<(n: number) => Promise<string>>) => async (context: BrowserContext, task: string) => {
+  await writeFile(join(dir, name), TEXT)
+  const edit = async () => {
+    const page = await visit(context, task, false, false)
+    await open(page, name)
+    await mode(page, "Edit")
+    await rich(page).getByText("First words.").waitFor()
+    return page
+  }
+  const page = await edit()
+  await rich(page).getByText("First words.").click()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" ")
+  await page.keyboard.type("x")
+  await writeFile(join(dir, name), TEXT.replace("Plan", "Plan of the agent"))
+  await conflict(page).first().waitFor()
+  const typed = await crashWhile(page, await press(page))
+  const back = await edit()
+  const now = () => rich(back).innerText()
+  await until(async () => (await now()).includes(typed.must), 5000)
+  await shoot(back, `crash-${ENGINE}-${name}`)
+  verdict(name, typed, await now())
+}
+
+const inputMethod = async (page: Page) => {
+  const line = await page.context().newCDPSession(page)
+  return async (n: number) => {
+    const word = ["你好", "世界", "今天", "写字"][n % 4] as string
+    for (const text of ["n", "ni", "nih"]) {
+      await line.send("Input.imeSetComposition", { text, selectionStart: text.length, selectionEnd: text.length })
+      await Bun.sleep(40)
+    }
+    await line.send("Input.insertText", { text: word })
+    return word
+  }
+}
+
+await walk(
+  [
+    ["file", WIDE, file(false, false)],
+    ["file-agent", WIDE, file(false, true)],
+    ["file-phone", PHONE, file(true, true)],
+    ["formatted", WIDE, formatted("typed.md", async (page) => letters(page))],
+    ...(ENGINE === "chromium" ? [["input-method", WIDE, formatted("typed-chinese.md", inputMethod)] as const] : []),
+  ],
+  {
+    prepare: async (_, A) => {
+      work = await worktree(home, A)
+    },
+  },
+)

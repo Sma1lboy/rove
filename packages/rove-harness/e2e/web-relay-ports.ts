@@ -12,7 +12,7 @@ import { freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
-  options: { out: { type: "string", default: join(REPO, ".scratch", "web-relay-ports") } },
+  options: { out: { type: "string", default: join(REPO, ".scratch", "web-relay-ports") }, engine: { type: "string", default: "chromium" } },
 })
 const out = resolve(flags.out as string)
 mkdirSync(out, { recursive: true })
@@ -70,7 +70,7 @@ async function walk(browser: Browser, phone: boolean, url: string, task: string,
         const tab = { id: "t1", urls: seen as string[], at: (seen as string[]).length - 1 }
         const column = { kind: "browser", active: "t1", recent: ["t1"], next: 2, tabs: [tab] }
         localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [column], weights: {} } }))
-        localStorage.setItem("rove.web.panelOpen", "1")
+        sessionStorage.setItem("rove.web.panelOpen", "1")
         localStorage.setItem("rove.web.panelWidth", "700")
         localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "browser" }))
         localStorage.setItem("rove.proxyPorts.v1", JSON.stringify({ default: [port] }))
@@ -160,11 +160,9 @@ try {
   const port = await freePort()
   const bridge = await startBridge(home, port, `http://127.0.0.1:${await localRelay(root)}`)
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
-  for (const kind of [chromium, webkit]) {
-    const browser = await kind.launch()
-    for (const phone of [false, true]) await walk(browser, phone, bridge.url, task, await grantFor(port, token))
-    await browser.close()
-  }
+  const browser = await (flags.engine === "webkit" ? webkit : chromium).launch()
+  for (const phone of [false, true]) await walk(browser, phone, bridge.url, task, await grantFor(port, token))
+  await browser.close()
   await stopBridge(bridge)
   stopHome(home)
 } catch (err) {

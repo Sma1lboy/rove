@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { type At, type Check, type ExpectText, TEXT } from "./page.ts"
+import { type At, type Check, type ExpectText, LINE_END, TEXT } from "./page.ts"
 
 export async function outline(page: Page, mod: string, at: At, press: At, check: Check) {
   const panel = page.getByRole("navigation", { name: "Outline" })
@@ -92,7 +92,7 @@ export async function escapes(page: Page, phone: boolean, at: At, press: At, che
   await escape("find under the outline", "outline")
   await escape("then the outline", "")
   await at("Release plan")
-  await page.keyboard.press("End")
+  await page.keyboard.press(LINE_END)
   await page.keyboard.press("Enter")
   await press("Outline")
   await panel.waitFor()
