@@ -1,3 +1,7 @@
+import { CATALOGS, LOCALES, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
+
+export const langOf = (locale: LocaleId): string => LOCALES.find((one) => one.id === locale)?.intl ?? locale
+
 export const escapeHtml = (text: string): string =>
   text.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c] as string)
 
@@ -52,8 +56,10 @@ export const SAMPLE_STYLE = `
   [role=alert]:empty { display: none; }
   @media (pointer: coarse) { input, select { font-size: 16px; } .quiet { height: 44px; font-size: 14px; } }`
 
-export const samplePage = (title: string): string => `<!doctype html>
-<html lang="en">
+export const samplePage = (title: string, locale: LocaleId): string => {
+  const say = CATALOGS[locale].spaceSample
+  return `<!doctype html>
+<html lang="${langOf(locale)}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
@@ -63,7 +69,7 @@ export const samplePage = (title: string): string => `<!doctype html>
   li { display: flex; align-items: center; gap: .5rem; min-height: 44px; border-bottom: 1px solid var(--line, #8884); }
   li span { flex: 1; padding: .5rem 0; overflow-wrap: anywhere; }
 </style>
-<form><input name="text" aria-label="New item" placeholder="New item" autocomplete="off" required><button>Add</button></form>
+<form><input name="text" aria-label="${say.newItem}" placeholder="${say.newItem}" autocomplete="off" required><button>${say.add}</button></form>
 <ul></ul>
 <p role="alert"></p>
 <script type="module">
@@ -100,7 +106,7 @@ export const samplePage = (title: string): string => `<!doctype html>
       if (rove.me.role !== "view") {
         const remove = document.createElement("button")
         remove.className = "quiet"
-        remove.textContent = "Remove"
+        remove.textContent = ${JSON.stringify(say.remove)}
         remove.onclick = () => attempt(() => rove.data.remove(row.key))
         item.append(remove)
       }
@@ -110,6 +116,7 @@ export const samplePage = (title: string): string => `<!doctype html>
 </script>
 </html>
 `
+}
 
 export const sampleData = (
   space: string,

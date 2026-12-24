@@ -1,7 +1,11 @@
-import { SAMPLE_STYLE, escapeHtml } from "./space-sample.ts"
+import { CATALOGS, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
+import { SAMPLE_STYLE, escapeHtml, langOf } from "./space-sample.ts"
 
-export const releaseBoardPage = (title: string): string => `<!doctype html>
-<html lang="en">
+export const releaseBoardPage = (title: string, locale: LocaleId): string => {
+  const say = CATALOGS[locale].spaceSample
+  const text = JSON.stringify
+  return `<!doctype html>
+<html lang="${langOf(locale)}">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${escapeHtml(title)}</title>
@@ -21,20 +25,21 @@ export const releaseBoardPage = (title: string): string => `<!doctype html>
   .by { flex: 1; min-width: 0; padding-left: .5rem; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 <header></header>
-<form><input name="title" aria-label="New card" placeholder="New card" autocomplete="off" required><button>Add</button></form>
+<form><input name="title" aria-label="${say.newCard}" placeholder="${say.newCard}" autocomplete="off" required><button>${say.add}</button></form>
 <p role="alert"></p>
 <main></main>
 <script type="module">
   const columns = [
-    ["todo", "To do"],
-    ["doing", "In progress"],
-    ["done", "Released"],
+    ["todo", ${text(say.todo)}],
+    ["doing", ${text(say.doing)}],
+    ["done", ${text(say.done)}],
   ]
+  const runs = ${text(say.run)}
   const facts = {
     "ext/npm": (value) => ({ label: "npm", text: value.version }),
     "ext/ci": (value) => ({
-      label: "CI on main",
-      text: value.conclusion || value.status,
+      label: ${text(say.ci)},
+      text: runs[value.conclusion || value.status] ?? (value.conclusion || value.status),
       bad: value.conclusion === "failure",
       url: value.url,
     }),
@@ -80,10 +85,10 @@ export const releaseBoardPage = (title: string): string => `<!doctype html>
     const card = make("article", { draggable: canWrite }, value?.title ?? "", foot)
     card.ondragstart = (event) => event.dataTransfer.setData("text/plain", key)
     if (!canWrite) return card
-    const place = make("select", { className: "quiet", ariaLabel: "Column" }, ...columns.map(([id, name]) => make("option", { value: id }, name)))
+    const place = make("select", { className: "quiet", ariaLabel: ${text(say.column)} }, ...columns.map(([id, name]) => make("option", { value: id }, name)))
     place.value = columnOf(value)
     place.onchange = () => move(key, place.value)
-    foot.append(place, make("button", { className: "quiet", onclick: () => attempt(() => rove.data.remove(key)) }, "Remove"))
+    foot.append(place, make("button", { className: "quiet", onclick: () => attempt(() => rove.data.remove(key)) }, ${text(say.remove)}))
     return card
   }
 
@@ -113,10 +118,11 @@ export const releaseBoardPage = (title: string): string => `<!doctype html>
       const fact = value && facts[key]?.(value)
       if (!fact) continue
       const view = make("span", { className: fact.bad ? "fact bad" : "fact" }, fact.label + " ", make("b", {}, fact.text ?? "?"))
-      if (fact.url) view.append(" ", make("button", { className: "quiet", onclick: () => attempt(() => rove.open(fact.url)) }, "Open"))
+      if (fact.url) view.append(" ", make("button", { className: "quiet", onclick: () => attempt(() => rove.open(fact.url)) }, ${text(say.open)}))
       $("header").append(view)
     }
   })
 </script>
 </html>
 `
+}
