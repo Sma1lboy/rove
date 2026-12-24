@@ -95,7 +95,11 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
       await h.sleep(60)
       bar.form?.requestSubmit()
     }, at(path))
-  const inside = (sel: string) => phone.run(({ css, sel }, h) => ((h.all(css).at(-1) as HTMLIFrameElement).contentWindow?.document.querySelector(sel) as HTMLElement).click(), { css: FRAME, sel })
+  const inside = (sel: string) => {
+    phone.clicks(sel)
+    return phone.run(({ css, sel }, h) => ((h.all(css).at(-1) as HTMLIFrameElement).contentWindow?.document.querySelector(sel) as HTMLElement).click(), { css: FRAME, sel })
+  }
+  let linked = false
   const columns = (id: string, col: object, view: string) =>
     phone.run(
       ({ id, col, view }) => {
@@ -198,8 +202,14 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
       await phone.run((_, h) => h.press({ css: "button[aria-label='Back']:not([data-nav])", last: true }))
       await shows("/long")
       near("Browser's Back returns to the first page's place", 3210, await rests(3210))
+      linked = true
     }],
     ["anchor", 3, async () => {
+      if (!linked) {
+        await reload(A)
+        await go("/long")
+        await shows("/long")
+      }
       await inside("#anchor")
       await Bun.sleep(400)
       const anchor = await top()

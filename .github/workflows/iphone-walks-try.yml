@@ -1,15 +1,15 @@
 name: iPhone walks, tried in a desktop browser
 on:
   push:
-    branches: [ci/iphone-walks-try]
+    branches: [ci/iphone-walks-try, ci/iphone-walks-try-0347]
 permissions:
   contents: read
 concurrency:
-  group: iphone-walks-try
+  group: ${{ github.ref }}
   cancel-in-progress: true
 jobs:
   try:
-    name: ${{ matrix.browser }} ${{ matrix.walk }}
+    name: ${{ matrix.browser }} ${{ matrix.walk }} ${{ matrix.again }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
@@ -17,6 +17,10 @@ jobs:
       matrix:
         browser: [chromium, webkit]
         walk: [docs, browser-place]
+        again: [1, 2, 3]
+        exclude:
+          - { browser: chromium, again: 2 }
+          - { browser: chromium, again: 3 }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false, fetch-depth: 1 }
@@ -29,6 +33,14 @@ jobs:
           bun --filter @sma1lboy/rove-mod-sdk build
           (cd packages/rove-web && bun run build)
           cd packages/rove-harness && bunx playwright install --with-deps ${{ matrix.browser }}
+      - if: matrix.browser == 'webkit'
+        env:
+          WALK_OUT: /tmp/iphone-walk
+        run: |
+          sudo apt-get install -y -qq elfutils > /dev/null
+          mkdir -p /tmp/iphone-walk
+          nohup node scripts/walk-crashes.mjs watch > /dev/null 2>&1 &
+          node scripts/walk-crashes.mjs try
       - env:
           PHONE_ID: try
           PHONE_PROOF: "0"
@@ -43,4 +55,4 @@ jobs:
         run: cp /tmp/iphone-try/out.txt /tmp/iphone-walk/browser.txt || true
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: "try-${{ matrix.browser }}-${{ matrix.walk }}", path: /tmp/iphone-walk, retention-days: 7 }
+        with: { name: "try-${{ matrix.browser }}-${{ matrix.walk }}-${{ matrix.again }}", path: /tmp/iphone-walk, retention-days: 7 }
