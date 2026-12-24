@@ -76,6 +76,32 @@ describe("what a guest connection may ask for", () => {
     await until(() => open.size === 0)
   })
 
+  test("a guest who leaves while the conversation is being opened leaves nothing behind", async () => {
+    const { transcripts, open } = heldFeed()
+    const title = Promise.withResolvers<string>()
+    const asked = Promise.withResolvers<void>()
+    let slow = false
+    const titleOf = async () => {
+      if (!slow) return "Fix login"
+      asked.resolve()
+      return title.promise
+    }
+    const { make, ports } = setup(undefined, { transcripts, titleOf })
+    const link = parts((await make().share("t1")).link)
+    const dial = () => connect(ports.get(link.get("code") ?? "") ?? 0, link.get("token") ?? "")
+    const [guest, other] = [dial(), dial()]
+    await Promise.all([guest.opened, other.opened])
+    slow = true
+    void guest.request("transcript.subscribe")
+    await asked.promise
+    guest.ws.close()
+    await guest.closed
+    await Bun.sleep(20)
+    title.resolve("Fix login")
+    expect((await other.request("transcript.subscribe")).ok).toBe(true)
+    expect(open.size).toBe(1)
+  })
+
   test("at most five questions of one link wait for the owner", async () => {
     let next = 0
     const gates: { id: string }[] = []

@@ -29,6 +29,8 @@ import { LOCAL_CREDENTIAL, plainLocalRun } from "./auth/local-access.ts"
 import { type PairCodeSession, openPairCode, whereIs } from "./auth/pair-code.ts"
 import { createPairingGate } from "./auth/pairing-gate.ts"
 import { createSignIn } from "./auth/sign-in.ts"
+import { GUEST_CHANNELS, type GuestNews } from "./auth/spaces/guest-view.ts"
+import { SpaceLinks } from "./auth/spaces/space-links.ts"
 import { createWebLogin, loginDeviceName } from "./auth/web-login.ts"
 import { type BridgeArgs, DEFAULT_RELAY_SERVER } from "./cli-args.ts"
 import { computerName } from "./computer-name.ts"
@@ -110,7 +112,9 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
   const engineEvents = new EngineEventFeed()
   statusClient.onChannel("engine.event", (event) => engineEvents.push(event))
   const spaces = new SpacePresence(statusClient)
-  statusClient.onChannel("space.ask", (ask) => void spaces.refuse(ask))
+  statusClient.onChannel("space.ask", (ask) => void spaces.asked(ask))
+  for (const channel of GUEST_CHANNELS)
+    statusClient.onChannel(channel, (said) => spaces.hear({ channel, said } as GuestNews))
   let statusRetryMs = STATUS_RECONNECT_MS
   const syncStatus = async (): Promise<void> => {
     try {
@@ -123,6 +127,7 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
           "engine-state",
           "engine.lifecycle",
           "engine.event",
+          ...GUEST_CHANNELS,
         ],
         role: "pane",
       })
@@ -482,5 +487,16 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
       binPath: input.modBinPath,
     }),
   }
+  if (web && claimRelay(bridgeDir))
+    runtime.spaces.serve(
+      new SpaceLinks({
+        path: join(bridgeDir, "space-links.json"),
+        server: () => relayRef.current?.server ?? DEFAULT_RELAY_SERVER,
+        web,
+        roveVersion: CURRENT_VERSION,
+        daemon: runtime.spaces.client,
+        tell: (links) => runtime.spaces.tell(links),
+      }),
+    )
   return { deps, signIn }
 }

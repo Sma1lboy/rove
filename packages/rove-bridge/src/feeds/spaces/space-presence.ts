@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
-import type { SpaceChannels } from "@sma1lboy/rove-daemon/daemon/spaces/contract.ts"
+import { type SpaceChannels, spaceErrorOf } from "@sma1lboy/rove-mod-sdk/contract"
+import type { GuestNews } from "../../auth/spaces/guest-view.ts"
+import type { LiveLinks, SpaceLinks } from "../../auth/spaces/space-links.ts"
 import type { BridgeArgs } from "../../cli-args.ts"
 
 const LOOPBACK = /^(127\.|localhost$|::1$)/
@@ -17,9 +19,11 @@ export function webAddress(args: Pick<BridgeArgs, "hosts" | "publicHost" | "clou
 export class SpacePresence {
   private readonly bridge = randomUUID()
   private web: string | null = null
+  private links: SpaceLinks | undefined
+  private telling: Promise<void> = Promise.resolve()
 
   constructor(
-    private readonly client: Pick<DaemonRpcClient, "request">,
+    readonly client: Pick<DaemonRpcClient, "request">,
     private readonly log: (line: string) => void = console.error,
   ) {}
 
@@ -28,16 +32,41 @@ export class SpacePresence {
     return this.announce()
   }
 
-  async refuse(ask: SpaceChannels["space.ask"]): Promise<void> {
+  serve(links: SpaceLinks): void {
+    this.links = links
+  }
+
+  hear(news: GuestNews): void {
+    this.links?.hear(news)
+  }
+
+  async asked(ask: SpaceChannels["space.ask"]): Promise<void> {
     if (ask.bridge !== this.bridge) return
-    const error = { message: "this version of Rove cannot share a space yet" }
-    await this.client.request("space.answer", { bridge: this.bridge, id: ask.id, error }).catch(() => {})
+    const answer = { bridge: this.bridge, id: ask.id }
+    try {
+      if (!this.links) throw new Error("another `rove --web` on this computer keeps the links; share from that one")
+      const out = await this.links.answer(ask)
+      await this.client.request("space.answer", { ...answer, out })
+    } catch (err) {
+      const error = { message: errorMessage(err), data: spaceErrorOf(err)?.data }
+      await this.client.request("space.answer", { ...answer, error }).catch(() => {})
+    }
+  }
+
+  tell(links: LiveLinks): Promise<void> {
+    const said = this.telling.then(async () => {
+      if (this.web === null) throw new Error("the web page is not up yet")
+      await this.client.request("space.links", { bridge: this.bridge, web: this.web, links })
+    })
+    this.telling = said.catch(() => {})
+    return said
   }
 
   async announce(): Promise<void> {
     if (this.web === null) return
     try {
-      await this.client.request("space.links", { bridge: this.bridge, web: this.web, links: [] })
+      await this.tell(this.links?.live() ?? [])
+      this.links?.connected()
     } catch (err) {
       this.log(`[rove-bridge] spaces: the daemon was not told where this page is: ${errorMessage(err)}`)
     }

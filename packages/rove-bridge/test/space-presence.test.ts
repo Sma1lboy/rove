@@ -31,8 +31,8 @@ test("it says where it is only once the page is served, again on every connectio
   const bridge = sent[0]?.[1].bridge as string
   expect(sent[1]?.[1].bridge).toBe(bridge)
   const ask = { id: "a1", op: "space.share", in: { space: "a/b", role: "view" } } as const
-  await presence.refuse({ ...ask, bridge: "another" })
+  await presence.asked({ ...ask, bridge: "another" })
   expect(sent).toHaveLength(2)
-  await presence.refuse({ ...ask, bridge })
+  await presence.asked({ ...ask, bridge })
   expect(sent[2]).toEqual(["space.answer", { bridge, id: "a1", error: { message: expect.any(String) } }])
 })
