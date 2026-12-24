@@ -79,7 +79,7 @@ test("a chunk the server no longer has reloads the page once, not in a loop", ()
   const target = new EventTarget()
   const storage = memoryStorage()
   let reloads = 0
-  let at = 100_000
+  let at = 1_000_000
   reloadOnStaleChunk(target, { storage, reload: () => reloads++ }, () => at)
   const first = new Event("vite:preloadError", { cancelable: true })
   target.dispatchEvent(first)
@@ -90,16 +90,34 @@ test("a chunk the server no longer has reloads the page once, not in a loop", ()
   expect(reloads).toBe(1)
   expect(concurrent.defaultPrevented).toBe(true)
   const reloaded = new EventTarget()
-  reloadOnStaleChunk(reloaded, { storage, reload: () => reloads++ }, () => at + 2_000)
-  const afterReload = new Event("vite:preloadError", { cancelable: true })
-  reloaded.dispatchEvent(afterReload)
-  expect(reloads).toBe(1)
-  expect(afterReload.defaultPrevented).toBe(false)
-  at += 60_000
+  let after = 2_000
+  reloadOnStaleChunk(reloaded, { storage, reload: () => reloads++ }, () => at + after)
+  for (after of [2_000, 12_000, 60_000]) {
+    const afterReload = new Event("vite:preloadError", { cancelable: true })
+    reloaded.dispatchEvent(afterReload)
+    expect(reloads).toBe(1)
+    expect(afterReload.defaultPrevented).toBe(false)
+  }
+  at += 600_000
   const later = new Event("vite:preloadError", { cancelable: true })
   target.dispatchEvent(later)
   expect(reloads).toBe(2)
   expect(later.defaultPrevented).toBe(true)
+})
+
+test("a page of a newer build may reload again right after the last one", () => {
+  const storage = memoryStorage()
+  let reloads = 0
+  const fails = (build: string, at: number) => {
+    const target = new EventTarget()
+    reloadOnStaleChunk(target, { storage, reload: () => reloads++ }, () => at, 1, build)
+    target.dispatchEvent(new Event("vite:preloadError", { cancelable: true }))
+  }
+  fails("one", 1_000_000)
+  fails("one", 1_012_000)
+  expect(reloads).toBe(1)
+  fails("two", 1_013_000)
+  expect(reloads).toBe(2)
 })
 
 test("a chunk asked for while the bridge is away reloads the page once the bridge is back, not before", async () => {
@@ -108,7 +126,7 @@ test("a chunk asked for while the bridge is away reloads the page once the bridg
   let asked = 0
   const reloaded = new Promise<number>((done) => {
     const reachable = async () => answers[asked++] ?? true
-    reloadOnStaleChunk(target, { storage: memoryStorage(), reachable, reload: () => done(asked) }, () => 100_000, 1)
+    reloadOnStaleChunk(target, { storage: memoryStorage(), reachable, reload: () => done(asked) }, () => 1_000_000, 1)
   })
   const missing = () => {
     const event = new Event("vite:preloadError", { cancelable: true })
@@ -122,7 +140,7 @@ test("a chunk asked for while the bridge is away reloads the page once the bridg
 test("a theme bundle that fails to import is not taken for a stale chunk", async () => {
   const target = new EventTarget()
   let reloads = 0
-  reloadOnStaleChunk(target, { storage: memoryStorage(), reload: () => reloads++ }, () => 100_000)
+  reloadOnStaleChunk(target, { storage: memoryStorage(), reload: () => reloads++ }, () => 1_000_000)
   const loading = importOutsideBuild("data:text/javascript,throw new Error('broken bundle')")
   const themeErr = new Event("vite:preloadError", { cancelable: true })
   target.dispatchEvent(themeErr)

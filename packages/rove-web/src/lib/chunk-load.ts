@@ -1,5 +1,7 @@
-export const CHUNK_RELOAD_AT = "rove-web.chunkReloadAt"
-const RELOADED_LATELY_MS = 300_000
+declare const __ROVE_WEB_BUILD__: string | undefined
+export const ownBuild = typeof __ROVE_WEB_BUILD__ === "string" ? __ROVE_WEB_BUILD__ : null
+export const chunkReloadAt = (build: string | null): string => `rove-web.chunkReloadAt.${build ?? "dev"}`
+export const RELOADED_LATELY_MS = 300_000
 const pending = new Promise<never>(() => {})
 
 let outsideBuild = 0
@@ -21,7 +23,7 @@ export async function importOutsideBuild(url: string): Promise<unknown> {
 
 function reloadedLately(): boolean {
   try {
-    return Date.now() - Number(sessionStorage.getItem(CHUNK_RELOAD_AT) ?? 0) < RELOADED_LATELY_MS
+    return Date.now() - Number(sessionStorage.getItem(chunkReloadAt(ownBuild)) ?? 0) < RELOADED_LATELY_MS
   } catch {
     return true
   }
