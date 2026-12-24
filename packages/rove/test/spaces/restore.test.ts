@@ -66,6 +66,28 @@ it("gives up without touching the page or the data when the writing does not sto
   expect((await spaces.open(space, owner)).data).toMatchObject({ snapshot: { rows: [{ key: "n", value: 1 }] } })
 })
 
+it("keeps the page and data it goes back from as a version, so going back can itself be undone", async () => {
+  const n = async () => (await spaces.open(space, owner)).data
+  const holds = (value: number) => ({ snapshot: { rows: [{ key: "n", value }] } })
+  await spaces.write(space, owner, [{ key: "n", value: 1 }])
+  await spaces.check(space)
+  await spaces.write(space, owner, [{ key: "n", value: 2 }])
+
+  const back = await spaces.restore(space, owner, 2, true)
+  expect(await n()).toMatchObject(holds(1))
+  expect((await spaces.versions(space)).map(({ version }) => version)).toEqual([3, 2, 1])
+
+  await spaces.restore(space, owner, 3, true)
+  expect(await n()).toMatchObject(holds(2))
+
+  const first = await spaces.restore(space, owner, 1, true)
+  expect(await n()).toMatchObject({ snapshot: { rows: [] } })
+  await spaces.write(space, owner, [{ key: "n", value: 9 }])
+  await spaces.restore(space, owner, first.version, true)
+  expect([readFileSync(index, "utf8"), await n()]).toMatchObject(["one", { snapshot: { rows: [] } }])
+  expect(back.version).toBe(3)
+})
+
 it("brings the page back when its whole folder is gone", async () => {
   rmSync(join(home, "mod", "web"), { recursive: true })
   await spaces.restore(space, owner, 1, false)
