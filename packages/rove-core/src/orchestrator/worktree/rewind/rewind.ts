@@ -1,4 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
 import type {
   CheckpointRecord,
   RewindPlan,
@@ -42,11 +43,12 @@ import {
 
 export async function planRewind(
   deps: CheckpointDeps,
-  exec: ExecHost,
+  host: ExecHost,
   cwd: string,
   taskId: string,
   req: RewindRequest,
 ): Promise<RewindPlan> {
+  const exec = fewAtOnce(host)
   const g: RewindGit = { deps, exec, cwd }
   const aside = await settleFolders(g, await assertSafeWorkTree(deps, exec, cwd), req.to)
   const all = await listCheckpoints(deps, exec, cwd, taskId)
@@ -143,11 +145,12 @@ async function assertUntouched(g: RewindGit, steps: readonly Step[]): Promise<vo
 
 export async function rewind(
   deps: CheckpointDeps,
-  exec: ExecHost,
+  host: ExecHost,
   cwd: string,
   taskId: string,
   req: RewindRequest,
 ): Promise<RewindResult> {
+  const exec = fewAtOnce(host)
   const g: RewindGit = { deps, exec, cwd }
   const gitDir = await assertSafeWorkTree(deps, exec, cwd)
   const before = await settleFolders(g, gitDir, req.to)

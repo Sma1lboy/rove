@@ -1,4 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
 import type { CheckpointRecord } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
 import { type CheckpointDeps, assertSafeWorkTree } from "../checkpoint.ts"
@@ -23,10 +24,11 @@ const LFS_POINTER_MAX = 1024
 
 export async function layOut(
   deps: CheckpointDeps,
-  exec: ExecHost,
+  host: ExecHost,
   cwd: string,
   checkpoint: CheckpointRecord,
 ): Promise<void> {
+  const exec = fewAtOnce(host)
   const g: RewindGit = { deps, exec, cwd }
   const git = (...args: string[]) => deps.runGit(exec, args, { cwd })
   const { tree, head = "HEAD" } = checkpoint
