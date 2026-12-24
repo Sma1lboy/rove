@@ -6,7 +6,6 @@ import {
   type SpaceDeclaration,
   SpaceError,
   type SpaceInfo,
-  type SpaceJobView,
   type SpaceRequests,
   type SpaceSession,
   type SpaceVersion,
@@ -15,9 +14,11 @@ import { appendModLogRecord } from "../../mods/hook-run.ts"
 import { modDataDir } from "../../mods/mod-paths.ts"
 import { pathWithin } from "../../path-identity.ts"
 import type { DaemonTask } from "../contracts/contracts.ts"
+import type { GatePress } from "../contracts/gate-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized } from "../infra/json-file.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
+import type { GatesStore } from "../stores/gates-store.ts"
 import { type Bridge, SpaceBridges } from "./bridges.ts"
 import {
   type PageScan,
@@ -29,6 +30,7 @@ import {
   versionsToDrop,
 } from "./page-folder.ts"
 import { sessionsInScope } from "./session-view.ts"
+import { type JobSpace, type Press, SpaceJobs, type SpaceWork, allowJob, jobViews } from "./space-jobs.ts"
 import { SpaceStore, type VersionRecord, type Written } from "./space-store.ts"
 
 const QUIET_MS = 500
@@ -63,6 +65,7 @@ export interface SpacesOptions {
   readonly homeDir?: string
   readonly bus: Pick<DaemonEventBus, "publish" | "onPublish" | "latest">
   readonly tasks: () => readonly DaemonTask[]
+  readonly gates?: Pick<GatesStore, "get" | "withdraw">
   readonly now?: () => number
   readonly checkMs?: number
 }
@@ -81,15 +84,9 @@ function iconOf(root: string, icon: string | undefined): Pick<SpaceInfo, "icon">
   }
 }
 
-const jobView = ({ id, label, params }: SpaceDeclaration["jobs"][number]): SpaceJobView => ({
-  id,
-  label,
-  params,
-  allowed: false,
-})
-
 export class Spaces {
   readonly bridges: SpaceBridges
+  private readonly jobs: SpaceJobs
   private live = new Map<string, LiveSpace>()
   private readonly stores = new Map<string, Promise<SpaceStore>>()
   private readonly checks = new Map<string, Set<(loaded: Loaded) => void>>()
@@ -105,15 +102,24 @@ export class Spaces {
   constructor(private readonly opts: SpacesOptions) {
     this.now = opts.now ?? Date.now
     this.bridges = new SpaceBridges()
-    this.off = opts.bus.onPublish(({ channel }) => {
-      if (channel !== "task.snapshot" && channel !== "row.status") return
-      if (this.live.size === 0 || this.sessionsTimer || this.closed) return
-      this.sessionsTimer = setTimeout(() => {
-        this.sessionsTimer = undefined
-        this.tellSessions()
-      }, SESSIONS_MS)
-      this.sessionsTimer.unref?.()
+    this.jobs = new SpaceJobs({
+      said: (space, run) => opts.bus.publish("space.runs", { space, run }),
+      began: () => this.tellSessionsSoon(),
+      now: this.now,
     })
+    this.off = opts.bus.onPublish(({ channel }) => {
+      if (channel !== "task.snapshot" && channel !== "row.status" && channel !== "gates") return
+      this.tellSessionsSoon()
+    })
+  }
+
+  private tellSessionsSoon(): void {
+    if (this.live.size === 0 || this.sessionsTimer || this.closed) return
+    this.sessionsTimer = setTimeout(() => {
+      this.sessionsTimer = undefined
+      void this.tellSessions().catch((err) => logDaemonError("space-sessions", err))
+    }, SESSIONS_MS)
+    this.sessionsTimer.unref?.()
   }
 
   sync(mods: readonly SpaceMod[]): void {
@@ -173,7 +179,10 @@ export class Spaces {
   private store(live: LiveSpace): Promise<SpaceStore> {
     let store = this.stores.get(live.dir)
     if (!store) {
-      store = SpaceStore.open(live.dir, this.now)
+      store = SpaceStore.open(live.dir, this.now).then((opened) => {
+        this.jobs.recover({ ...live, store: opened }, this.gateStatus)
+        return opened
+      })
       this.stores.set(live.dir, store)
       store.catch(() => this.stores.delete(live.dir))
     }
@@ -224,14 +233,23 @@ export class Spaces {
       .catch((err) => logDaemonError("spaces", err))
   }
 
-  private sessionsOf({ said }: LiveSpace): SpaceSession[] {
-    return sessionsInScope(said.sessions, this.opts.tasks(), this.opts.bus.latest("row.status")?.tasks ?? {})
+  private readonly gateStatus = (id: string) => this.opts.gates?.get(id)?.status
+
+  private get statuses() {
+    return this.opts.bus.latest("row.status")?.tasks ?? {}
   }
 
-  private tellSessions(): void {
+  private sessionsOf({ said, store }: JobSpace): SpaceSession[] {
+    return sessionsInScope(said.sessions, this.opts.tasks(), this.statuses, store.runs.sessions())
+  }
+
+  private async tellSessions(): Promise<void> {
     for (const live of this.live.values()) {
-      if (live.said.sessions === "own") continue
-      const sessions = this.sessionsOf(live)
+      const store = await this.store(live).catch(() => null)
+      if (!store || this.closed) continue
+      const at = { ...live, store }
+      this.jobs.settle(at, this.opts.tasks(), this.statuses, this.gateStatus)
+      const sessions = this.sessionsOf(at)
       const text = JSON.stringify(sessions)
       if (this.sessionsSaid.get(live.space) === text) continue
       this.sessionsSaid.set(live.space, text)
@@ -296,9 +314,9 @@ export class Spaces {
     return {
       info: seen,
       data: store.open(since),
-      sessions: this.sessionsOf(live),
-      runs: [],
-      jobs: live.said.jobs.map(jobView),
+      sessions: this.sessionsOf({ ...live, store }),
+      runs: store.runs.recent(),
+      jobs: jobViews({ ...live, store }),
     }
   }
 
@@ -318,6 +336,25 @@ export class Spaces {
     const written = this.changed(space, store.write(writes, actor))
     if (!wasShared && store.shared) this.tell()
     return written
+  }
+
+  async run(space: string, press: Press, work: SpaceWork): Promise<SpaceRequests["space.run"]["out"]> {
+    const { live, store } = await this.at(space)
+    const at = { ...live, store }
+    const wasShared = store.shared
+    const reply = await this.jobs.press(at, press, this.sessionsOf(at), work)
+    if (!wasShared && store.shared) this.tell()
+    return reply
+  }
+
+  async allow(space: string, job: string, allowed: boolean): Promise<SpaceRequests["space.allow"]["out"]> {
+    const { live, store } = await this.at(space)
+    return { jobs: allowJob({ ...live, store }, job, allowed) }
+  }
+
+  async decide({ space, run }: GatePress, approved: boolean, work: SpaceWork): Promise<boolean> {
+    const { live, store } = await this.at(space)
+    return this.jobs.decide({ ...live, store }, run, approved, work)
   }
 
   async report(space: string, actor: SpaceActor, version: number, loaded: Loaded): Promise<void> {
@@ -411,7 +448,7 @@ export class Spaces {
   }
 
   async links(
-    { bridge, web, links }: SpaceRequests["space.links"]["in"],
+    { bridge, web, sharing, links }: SpaceRequests["space.links"]["in"],
     connection: Pick<Bridge, "client" | "ask">,
     gone?: AbortSignal,
   ): Promise<void> {
@@ -424,7 +461,7 @@ export class Spaces {
         logDaemonError("space-store", err)
       }
     }
-    this.bridges.announce(bridge, { ...connection, web, links }, gone)
+    this.bridges.announce(bridge, { ...connection, web, sharing, links }, gone)
     this.tell()
   }
 
@@ -432,7 +469,10 @@ export class Spaces {
     const { store } = await this.at(space)
     if (this.bridges.operated(space))
       throw new SpaceError("SPACE_LINK_OPEN", "stop the link that lets people change things first")
+    const waiting = store.runs.unfinished().flatMap(({ run, gate }) => (run.state === "waiting" && gate ? [gate] : []))
     const { rev } = this.changed(space, store.clearShared(to, actor.by))
+    for (const gate of waiting)
+      await this.opts.gates?.withdraw(gate).catch((err) => logDaemonError("space-gate-withdraw", err))
     this.tell()
     return { rev }
   }

@@ -33,7 +33,7 @@ export const SPACE_LIMITS = {
   writeOverheadBytes: 200,
   /** New visitor numbers one link gives out. Coming back with a ticket is not counted. */
   linkJoinsPerHour: 300,
-  /** Runs one link may have waiting for the owner. */
+  /** Runs one link may have unfinished: waiting for the owner, or going. */
   linkRunsWaiting: 5,
   /** A link nobody opened for this long stops working. */
   linkIdleMs: 30 * 24 * 60 * 60 * 1000,
@@ -66,7 +66,7 @@ export type SpaceJson = null | boolean | number | string | readonly SpaceJson[] 
  */
 export interface SpaceBy {
   readonly kind: "owner" | "guest" | "agent" | "mod"
-  /** Device, link and visitor number, session id or mod id. */
+  /** Device, `<link id>#<visitor number>`, session id or mod id. */
   readonly id: string
   readonly name: string
 }
@@ -177,6 +177,10 @@ export interface SpaceSession {
   }
 }
 
+/**
+ * `waiting` for the owner; `started` once Rove took it, where `session` follows as soon as there is one; `done` when
+ * the session's turn ended. `error` is a fixed sentence without paths, fit for a guest.
+ */
 export type SpaceRunState = "waiting" | "started" | "done" | "failed" | "declined"
 export interface SpaceRun {
   readonly id: string
@@ -269,7 +273,10 @@ export interface SpaceRequests {
     in: { space: string; actor: SpaceActor; version: number; data?: boolean }
     out: { version: number; rev: number }
   }
-  /** Let guests press a job without asking, or stop that. Refused for a job with free text. */
+  /**
+   * Let guests press a job without asking, or stop that. Refused for a job with free text. Like `confirmed`, `allowed:
+   * true` is only taken from a bridge's own connection, and a page's message can never ask for it.
+   */
   "space.allow": {
     in: { space: string; actor: SpaceActor; job: string; allowed: boolean }
     out: { jobs: readonly SpaceJobView[] }
@@ -278,10 +285,16 @@ export interface SpaceRequests {
    * How a bridge says it is there: its local address and its whole set of live links. Sent every time it connects,
    * with no links too, before a new link works, and after one ends. It holds as long as the connection it came on,
    * so it goes over the one the bridge stays subscribed on. The first `operate` link marks the space as shared and
-   * keeps a copy of its data from before.
+   * keeps a copy of its data from before. `sharing`: this bridge is the one that makes and ends links, which only one
+   * of several on a computer can be; sent again when that changes.
    */
   "space.links": {
-    in: { bridge: string; web: string; links: readonly { id: string; space: string; role: SpaceLinkRole }[] }
+    in: {
+      bridge: string
+      web: string
+      sharing: boolean
+      links: readonly { id: string; space: string; role: SpaceLinkRole }[]
+    }
     out: Record<string, never>
   }
   /**
@@ -314,8 +327,16 @@ type SpaceRelayed<Op extends SpaceAskOp> = {
 
 export type SpaceRunReply =
   | { readonly state: "started" | "waiting"; readonly run: SpaceRun }
-  /** Nothing ran. Rove shows `text` outside the page and asks again with `confirmed`. */
-  | { readonly state: "confirm"; readonly text: string; readonly mayAllow: boolean }
+  /**
+   * Nothing ran. Rove shows outside the page what would: the job's label, the checked `params` and the filled
+   * `prompt`, and asks again with `confirmed`. `mayAllow`: may offer `space.allow` too.
+   */
+  | {
+      readonly state: "confirm"
+      readonly prompt: string
+      readonly params: Readonly<Record<string, string | number>>
+      readonly mayAllow: boolean
+    }
 
 /** Ops only the bridge has: the links themselves. Owner only. */
 export interface SpaceLinkOps {
