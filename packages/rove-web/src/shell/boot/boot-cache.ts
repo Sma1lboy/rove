@@ -1,5 +1,6 @@
 import { clippedMarkdownAsPlain } from "@sma1lboy/rove-core/lib/pure/display/markdown-plain.ts"
 import type { TabRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
+import { keepOwnTab, lastUsed, ownTab } from "../../lib/kept/own-tab.ts"
 
 export const BOOT_CACHE_KEY = "rove.web.boot.v1"
 const LEGACY_BOOT_KEY = "rove.web.boot"
@@ -204,14 +205,30 @@ export interface StoredVisit {
   readonly at: number
 }
 
-export function loadStoredSelection(key: string): StoredSelection {
+export function loadStoredSelection(key: string, from: (key: string) => string | null = ownTab): StoredSelection {
   try {
-    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null")
+    const raw: unknown = JSON.parse(from(key) || "null")
     if (raw && typeof raw === "object" && "taskId" in raw && typeof raw.taskId === "string") {
       return { taskId: raw.taskId, tabId: "tabId" in raw && typeof raw.tabId === "string" ? raw.tabId : null }
     }
   } catch {}
   return { taskId: null, tabId: null }
+}
+
+export function saveSelection(key: string, next: StoredSelection, left: string | null = null): void {
+  const newTabsToo = left === null || loadStoredSelection(key, lastUsed).taskId === left
+  keepOwnTab(key, JSON.stringify(next), newTabsToo)
+}
+
+const VISITS_MAX = 20
+
+export function addStoredVisit(key: string, to: Omit<StoredVisit, "at">): readonly StoredVisit[] {
+  const others = loadStoredVisits(key).filter((v) => v.taskId !== to.taskId || v.tabId !== to.tabId)
+  const visits = [{ ...to, at: Date.now() }, ...others].slice(0, VISITS_MAX)
+  try {
+    localStorage.setItem(key, JSON.stringify(visits))
+  } catch {}
+  return visits
 }
 
 export function loadStoredVisits(key: string): readonly StoredVisit[] {

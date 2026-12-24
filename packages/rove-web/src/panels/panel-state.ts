@@ -38,28 +38,10 @@ import {
   showFile,
   showKind,
 } from "./panel-model.ts"
-import { loadPanels, remember } from "./panel-storage.ts"
-
-const KEY = "rove.web.panels"
-const LEGACY_VIEW_KEY = "rove.web.panelTab"
-const LEGACY_URL_KEY = "rove.web.panelUrl"
-
-const storage = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage)
-
-function readPanels(): Record<string, TaskPanel> {
-  const store = storage()
-  if (!store) return {}
-  const legacy = { tab: store.getItem(LEGACY_VIEW_KEY), url: store.getItem(LEGACY_URL_KEY) }
-  const panels = loadPanels(store.getItem(KEY), legacy)
-  if (legacy.tab !== null || legacy.url !== null) {
-    store.setItem(KEY, JSON.stringify(panels))
-    store.removeItem(LEGACY_VIEW_KEY)
-    store.removeItem(LEGACY_URL_KEY)
-  }
-  return panels
-}
+import { readPanels, remember, savePanels } from "./panel-storage.ts"
 
 const panels = createStore(readPanels())
+const unsaved = new Set<string>()
 const FRESH: TaskPanel = { columns: [], weights: {} }
 const parkedBrowsers = createStore<Readonly<Record<string, BrowserColumn>>>({})
 const parkedDiffs = createStore<Readonly<Record<string, DiffColumn>>>({})
@@ -144,7 +126,8 @@ export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe
 
 export function flushPanelsStorage(): void {
   try {
-    storage()?.setItem(KEY, JSON.stringify(panels.get()))
+    savePanels(panels.get(), unsaved)
+    unsaved.clear()
   } catch (err) {
     console.warn("[panels] layout not saved", err)
   }
@@ -159,6 +142,7 @@ export function editPanel(
   const next = edit(now)
   if (next === now) return
   panels.set(remember(panels.get(), taskId, next))
+  unsaved.add(taskId)
   if (opts?.persist !== false) flushPanelsStorage()
 }
 

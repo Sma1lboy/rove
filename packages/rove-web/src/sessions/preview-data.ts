@@ -270,7 +270,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     [stats],
   )
   const toggleViewed = (path: string) => {
-    const next = withMark(marks, view.taskId, path, viewed.has(path) ? undefined : hashes.get(path), seenIn)
+    const next = withMark(loadMarks(), view.taskId, path, viewed.has(path) ? undefined : hashes.get(path), seenIn)
     setMarks(next)
     saveMarks(next)
     setFoldChoice((cur) => {
