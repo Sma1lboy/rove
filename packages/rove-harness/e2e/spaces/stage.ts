@@ -48,7 +48,7 @@ export interface Stage {
   readonly via: (url: string) => string
 }
 
-export async function walk(run: (at: Stage, url: string) => Promise<void>): Promise<never> {
+export async function walk(run: (at: Stage, url: string) => Promise<void>, prepare = (_home: Home) => {}): Promise<never> {
   await sweepStale(tmpdir(), console.log)
   const root = await mkdtemp(join(tmpdir(), PREFIX))
   claim(root)
@@ -59,6 +59,7 @@ export async function walk(run: (at: Stage, url: string) => Promise<void>): Prom
   try {
     const { version } = JSON.parse(await readFile(join(REPO, "packages/rove/package.json"), "utf8"))
     home = await seedHome("full", root, join(REPO, "packages/rove"), version)
+    prepare(home)
     const port = await localRelay(root)
     line = await hop(port)
     const { port: near } = line
