@@ -192,7 +192,7 @@ private sealed interface EventsState {
     }
 
     SheetScaffold(title = stringResource(R.string.board_delete_title), onDismiss = { if (!busy) dismiss() }, kicker = "#${story.id}",
-        error = error, primary = {
+        error = error, cancels = true, primary = {
             PrimaryBar(stringResource(R.string.board_delete_story), destructive = true, busy = busy, onClick = ::run)
         }) {
         Text(stringResource(R.string.board_delete_body), color = Rove.c.ink, style = Rove.face(16))

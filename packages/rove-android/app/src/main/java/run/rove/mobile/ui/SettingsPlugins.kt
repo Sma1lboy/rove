@@ -131,8 +131,8 @@ private data class PluginSwitch(val id: String, val enabled: Boolean)
         run.ok -> R.string.plugins_ok
         else -> R.string.plugins_run_failed
     })
-    val age = SettingsFormat.age(run.at, System.currentTimeMillis())
-    return if (age.isEmpty()) stringResource(R.string.plugins_last_run, run.label, result)
+    val age = sinceText(run.at, System.currentTimeMillis())
+    return if (age == null) stringResource(R.string.plugins_last_run, run.label, result)
     else stringResource(R.string.plugins_last_run_ago, run.label, result, age)
 }
 

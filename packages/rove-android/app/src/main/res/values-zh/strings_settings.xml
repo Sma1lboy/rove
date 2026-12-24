@@ -20,7 +20,6 @@
     <string name="settings_daemon_stale_body">Mac 上的 daemon 为 v%1$s，本应用的 bridge 为 v%2$s。请在 Mac 上重启：</string>
     <string name="settings_copy">复制</string>
     <string name="settings_copied">已复制</string>
-    <string name="settings_ago">%1$s前</string>
 
     <string name="settings_bridge_kicker">设置 · bridge</string>
     <string name="settings_bridge_title">这台手机的 bridge</string>

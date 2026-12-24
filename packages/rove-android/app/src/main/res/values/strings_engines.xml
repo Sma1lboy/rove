@@ -77,7 +77,7 @@
     <string name="plugins_ok">ok</string>
     <string name="plugins_run_failed">failed</string>
     <string name="plugins_last_run">last run %1$s %2$s</string>
-    <string name="plugins_last_run_ago">last run %1$s %2$s %3$s ago</string>
+    <string name="plugins_last_run_ago">last run %1$s %2$s %3$s</string>
     <string name="plugins_declares">declares: %1$s</string>
     <string name="plugins_declares_nothing">declares nothing</string>
     <plurals name="plugins_actions">

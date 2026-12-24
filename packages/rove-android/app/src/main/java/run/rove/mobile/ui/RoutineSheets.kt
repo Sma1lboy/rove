@@ -141,7 +141,7 @@ private val presets = listOf(
 
     SheetScaffold(title = stringResource(R.string.routines_delete_title), onDismiss = { if (!busy) dismiss() },
         kicker = stringResource(R.string.routines_delete), error = error,
-        primary = {
+        cancels = true, primary = {
             PrimaryBar(stringResource(R.string.routines_delete_confirm), destructive = true, busy = busy) {
                 busy = true; error = null
                 scope.launch {
