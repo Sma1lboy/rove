@@ -8,7 +8,7 @@ import type { Task, TaskId, TaskStatus, VendorId } from "@sma1lboy/rove-core/typ
 import type { AdoptableWorktree, WorktreeProject } from "@sma1lboy/rove-core/types/worktree.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type { ArchivePreflightRow } from "@sma1lboy/rove-daemon/daemon/contracts/archive-contracts.ts"
-import type { TaskDeleteOptions } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type { CheckpointsLeft, TaskDeleteOptions } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import type {
   Automation,
   AutomationRun,
@@ -174,6 +174,7 @@ export const setStatusOp = (client: RoveDaemonClient, id: TaskId | string, statu
 export interface TaskDeleteReply {
   readonly deleted?: readonly string[]
   readonly teardown?: Readonly<Record<string, TeardownScope>>
+  readonly checkpointsLeft?: readonly CheckpointsLeft[]
 }
 
 export const deleteTaskOp = (
