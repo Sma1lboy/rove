@@ -1,4 +1,5 @@
 import { posix } from "node:path"
+import { outputOf } from "@sma1lboy/rove-core/exec/one-trip.ts"
 import {
   GITLINK,
   LINK,
@@ -10,10 +11,12 @@ import {
   must,
   read,
   readOr,
+  script,
   shell,
   treeEntries,
+  trip,
 } from "./git-read.ts"
-import { type IndexLine, type TempIndexGit, listBeside, treeOf, withTempIndex } from "./temp-index.ts"
+import { type IndexLine, type TempIndexGit, feedSteps, listBeside, onIndex, withTempIndex } from "./temp-index.ts"
 
 export type Shape = "raw" | "crlf" | "lfs"
 
@@ -210,25 +213,36 @@ export async function takeNotes(
     ...runs.filter(([, perm]) => perm !== usual[1]).map(([file, perm]) => line(`mode/${perm}/${file}`)),
     ...folders.filter(([, perm]) => perm !== usual[2]).map(([dir, perm]) => line(`dirs/${perm}/${dir}/=`)),
   ]
-  const rows = [
+  const rows = (tree?: string) => [
     `100644 blob ${there}\tthere`,
     `100644 blob ${there}\tusual-${usual.join("-")}`,
     `040000 tree ${now.staged}\tstaged`,
-    ...(own.length > 0 ? [`040000 tree ${await treeOf(g, own)}\town`] : []),
+    ...(tree ? [`040000 tree ${tree}\town`] : []),
   ]
-  const notes = (await shell(g, "git mktree", `printf '%s\\n' "$@" | git mktree`, rows)).trim()
+  const make = (tree?: string) => script(g, "git mktree", `printf '%s\\n' "$@" | git mktree`, rows(tree))
+  const made =
+    own.length === 0
+      ? await trip(g, [make()])
+      : await withTempIndex(g, async (_git, indexPath) => {
+          const steps = [...feedSteps(g, indexPath, own), onIndex(g, indexPath, ["write-tree"])]
+          return trip(g, [...steps, make(outputOf(steps.length - 1))])
+        })
+  const notes = made.at(-1)?.stdout.trim() ?? ""
   return { notes, repos: entries.filter((entry) => entry.mode === GITLINK).map((entry) => entry.path) }
 }
 
 export async function readNotes(g: RewindGit, notes: string | undefined): Promise<Notes | undefined> {
   if (!notes) return undefined
-  const top = (await read(g, ["ls-tree", "-z", notes])).split("\0").filter(Boolean)
-  const parts = new Map(top.map((row) => [row.slice(row.indexOf("\t") + 1), row.split(/[ \t]/)[2] ?? ""]))
-  const own = parts.get("own")
-  const [there, entries] = await Promise.all([
-    read(g, ["cat-file", "blob", parts.get("there") ?? ""]),
-    own ? treeEntries(g, own) : [],
+  const inside = treeEntries(g, `${notes}:own`).catch((err: unknown) => ({ err }))
+  const [listing, there, found] = await Promise.all([
+    read(g, ["ls-tree", "-z", notes]),
+    read(g, ["cat-file", "blob", `${notes}:there`]),
+    inside,
   ])
+  const top = listing.split("\0").filter(Boolean)
+  const parts = new Map(top.map((row) => [row.slice(row.indexOf("\t") + 1), row.split(/[ \t]/)[2] ?? ""]))
+  if ("err" in found && parts.has("own")) throw found.err
+  const entries = "err" in found ? [] : found
   const raw = new Map<string, string>()
   const shapes = new Map<string, Shape>()
   const perms = new Map<string, string>()
@@ -261,11 +275,12 @@ export async function readNotes(g: RewindGit, notes: string | undefined): Promis
 export async function statesAt(
   g: RewindGit,
   tree: string,
-  notes: Notes | undefined,
+  noted: Notes | undefined | Promise<Notes | undefined>,
   paths: readonly string[],
 ): Promise<Map<string, FileState>> {
   const states = new Map<string, FileState>()
-  for (const [path, { mode, sha }] of await entriesAt(g, tree, paths)) {
+  const [entries, notes] = await Promise.all([entriesAt(g, tree, paths), noted])
+  for (const [path, { mode, sha }] of entries) {
     const perm = mode === LINK ? undefined : (notes?.perms.get(path) ?? notes?.usual[mode === "100755" ? 1 : 0])
     states.set(path, {
       mode,

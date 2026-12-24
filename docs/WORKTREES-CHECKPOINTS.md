@@ -37,7 +37,7 @@ Rove keeps the newest 400 checkpoints and every undo point. Child sessions in th
 
 You get `CHECKPOINT_REFUSED` during a merge, rebase, cherry-pick, revert or bisect, or with unresolved conflicts. Finish that first.
 
-`CHECKPOINT_UNREACHABLE` means the connection to the computer with the files was lost. Try again once it is back: Rove finishes the rewind, or puts every file back first.
+`CHECKPOINT_UNREACHABLE` means the connection to the computer with the files was lost. Try again once it is back: Rove finishes the rewind, or puts every file back first. If it is lost while a checkpoint is being saved, that checkpoint is saved whole or not at all.
 
 A session in your main checkout or a plain folder has no checkpoints.
 

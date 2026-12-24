@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { hashFiles } from "@sma1lboy/rove-core/orchestrator/worktree/rewind/git-read.ts"
 import { layOut } from "@sma1lboy/rove-core/orchestrator/worktree/rewind/lay-out.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
 import { type Fixture, git, hosts, makeFixture } from "./fixture.ts"
@@ -135,6 +136,17 @@ printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:%s\\nsize %s\\n'
     await f.undo(undo.n)
     expect(["key.txt", "run.sh", "mine/y", "mine"].map(f.mode)).toEqual(["444", "755", "600", "711"])
     expect(fs.existsSync(f.at("private"))).toBe(false)
+  })
+
+  test("a link that cannot be stored leaves every other name its own hash", async () => {
+    const blob = (text: string) => createHash("sha1").update(`blob ${text.length}\0${text}`).digest("hex")
+    fs.symlinkSync("nowhere", f.at("first"))
+    fs.symlinkSync("a.txt", f.at("second"))
+    f.put("x", "x\n")
+    f.put("y", "yy\n")
+    fs.writeFileSync(path.join(f.repo, ".git/objects", blob("nowhere").slice(0, 2)), "")
+    const found = await hashFiles({ deps: f.deps(), exec, cwd: f.wt }, ["first", "x", "second", "y"])
+    expect(found).toEqual(["?", blob("x\n"), blob("a.txt"), blob("yy\n")])
   })
 
   test("odd names, links and folders that became links", async () => {
