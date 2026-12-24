@@ -93,7 +93,7 @@ describe("what a guest of a space may do", () => {
     const { make, share, enter, answers, calls } = spaceSetup()
     make()
     const guest = await enter(await share("operate"), "Ann")
-    const rows = [{ key: "a", value: 2, rev: 7 }]
+    const rows = [{ key: "a", value: 2, rev: 7, by: { kind: "guest", id: "x#2", name: "Bo" } }]
     answers["space.write"] = () => {
       throw conflict(rows)
     }

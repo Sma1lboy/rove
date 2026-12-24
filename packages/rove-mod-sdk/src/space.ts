@@ -61,6 +61,8 @@ export type SpaceJson = null | boolean | number | string | readonly SpaceJson[] 
  * Who wrote or pressed. The bridge fills it from the connection and the CLI from its environment; one sent by a
  * page is dropped. Once a space was shared for operating, `owner` only means "from the owner's page": a guest's
  * text may have run there as a script. Show it, never decide by it.
+ * Guests get only `kind`, with an empty `id` and `name`, for the owner and for an agent whose session is not among
+ * the `sessions` the space shows.
  */
 export interface SpaceBy {
   readonly kind: "owner" | "guest" | "agent" | "mod"
@@ -341,8 +343,9 @@ export interface SpaceRoomOps {
   }
   /**
    * An answer to `space.open` or `space.file` has arrived; `id` is that request's. Send it for every such answer.
-   * Further reads wait while 1 MB of one visitor, or 3 MB of the link, has no receipt; a visitor who sends none
-   * for a minute is sent away with 1012. Receipts are the guest's own word: they only pace, never allow anything.
+   * Further reads wait while 1 MB of one visitor has no receipt, or 3 MB of the link that is younger than ten
+   * seconds. An answer without one for a minute, and a minute more for every 8 MB in it, sends the visitor away with
+   * 1012. An id can be used again after its receipt. Receipts are the guest's own word: they only pace, never allow.
    */
   "space.got": { in: { id: number }; out: Record<string, never> }
 }
