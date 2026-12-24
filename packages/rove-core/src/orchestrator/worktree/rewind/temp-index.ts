@@ -39,6 +39,13 @@ export async function withTempIndex<T>(
   }
 }
 
+export async function listBeside(g: RewindGit, indexPath: string, records: readonly string[]): Promise<string> {
+  const list = `${indexPath}-lines`
+  for (const [i, batch] of chunks(records, g.exec.isRemote ? undefined : records.length || 1).entries())
+    await putText(g, list, batch, i > 0)
+  return list
+}
+
 export interface IndexLine {
   readonly mode: string
   readonly sha: string
@@ -56,14 +63,11 @@ export async function treeOf(g: RewindGit, lines: readonly IndexLine[]): Promise
 
 export async function feedIndex(g: RewindGit, indexPath: string, lines: readonly IndexLine[]): Promise<void> {
   if (lines.length === 0) return
-  const list = `${indexPath}-lines`
-  for (const [i, batch] of chunks(lines, g.exec.isRemote ? undefined : lines.length).entries())
-    await putText(
-      g,
-      list,
-      batch.map(({ mode, sha, path }) => `${mode} ${sha}\t${path}`),
-      i > 0,
-    )
+  const list = await listBeside(
+    g,
+    indexPath,
+    lines.map(({ mode, sha, path }) => `${mode} ${sha}\t${path}`),
+  )
   must(
     await g.exec.run(["sh", "-c", 'git update-index -z --index-info < "$1"', "sh", list], {
       cwd: g.cwd,

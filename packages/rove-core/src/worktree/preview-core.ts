@@ -220,9 +220,9 @@ const BINARY_LINE = /^Binary files .*$/m
 
 export type DiffArgs = (...extra: string[]) => string[]
 
-async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string): Promise<string> {
+async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string, env?: GitEnv): Promise<string> {
   if (!BINARY_LINE.test(text)) return text
-  const res = await runWorktreeGit(worktree, [...SHOWN_BIG_FILE, ...diffArgs("--numstat", "-z")])
+  const res = await runWorktreeGit(worktree, [...SHOWN_BIG_FILE, ...diffArgs("--numstat", "-z")], { env })
   const counts = new Map(parseNumstatRows(res.stdout).map((row) => [row.path, row]))
   let path: string | null = null
   let inHunk = false
@@ -240,11 +240,20 @@ async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string)
     .join("\n")
 }
 
-export async function runDiff(worktree: string, relPath: string, diffArgs: DiffArgs): Promise<WorktreeGitResult> {
+type GitEnv = Readonly<Record<string, string>>
+
+export async function runDiff(
+  worktree: string,
+  relPath: string,
+  diffArgs: DiffArgs,
+  env?: GitEnv,
+): Promise<WorktreeGitResult> {
   const combined = isCombinedPathspec(relPath)
-  const res = await runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : SHOWN_BIG_FILE), ...diffArgs()])
+  const res = await runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : SHOWN_BIG_FILE), ...diffArgs()], {
+    env,
+  })
   if (!combined || res.status !== 0) return res
-  return { ...res, stdout: await nameLargeText(worktree, diffArgs, res.stdout) }
+  return { ...res, stdout: await nameLargeText(worktree, diffArgs, res.stdout, env) }
 }
 
 const repoStub = (path: string): string | null =>

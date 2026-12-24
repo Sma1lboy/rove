@@ -2,7 +2,7 @@ import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import type { CheckpointRecord } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
 import { type CheckpointDeps, assertSafeWorkTree } from "../checkpoint.ts"
-import { GITLINK, LINK, type RewindGit, hashFiles, treeEntries } from "./git-read.ts"
+import { GITLINK, LINK, type RewindGit, chunks, hashFiles, treeEntries } from "./git-read.ts"
 import { type FileState, foldersOf, permsOnDisk, readNotes, statesAt } from "./notes.ts"
 import { sameName, treeChanges } from "./rewind-plan.ts"
 import {
@@ -18,6 +18,8 @@ import {
   relock,
   wantPerms,
 } from "./work-folder.ts"
+
+const LFS_POINTER_MAX = 1024
 
 export async function layOut(
   deps: CheckpointDeps,
@@ -35,8 +37,21 @@ export async function layOut(
     return
   }
   const gitDir = await assertSafeWorkTree(deps, exec, cwd)
-  const paths = (await treeEntries(g, tree)).filter((entry) => entry.mode !== GITLINK).map((entry) => entry.path)
-  const [saved, changes] = await Promise.all([statesAt(g, tree, notes, paths), treeChanges(g, head, tree)])
+  const there = new Set(notes.there.map((name) => name.replace(/\/$/, "")))
+  const tracked = (await treeEntries(g, tree)).filter((entry) => entry.mode !== GITLINK).map((entry) => entry.path)
+  const changes = await treeChanges(g, head, tree)
+  const left = changes.filter((change) => change.to !== null && there.has(change.path)).map((change) => change.path)
+  const sizes = new Map(
+    left.length > 0 ? (await treeEntries(g, tree, "-l")).map(({ path, size = 0 }) => [path, size]) : [],
+  )
+  const pointers = left.filter((name) => (sizes.get(name) ?? 0) < LFS_POINTER_MAX)
+  const large = new Map(
+    [...(await statesAt(g, tree, notes, pointers))].map(([name, state]) => [name, { ...state, shape: "lfs" as const }]),
+  )
+  const local = await lfsCopies(g, large)
+  const staged = left.filter((name) => !local.has(name))
+  const paths = tracked.filter((name) => !there.has(name) || local.has(name))
+  const saved = new Map([...(await statesAt(g, tree, notes, paths)), ...[...large].filter(([name]) => local.has(name))])
   const gone = changes.filter((change) => change.to === null).map((change) => change.path)
   const isLink = (side: string | null) => side?.startsWith(LINK) === true
   const retyped = new Set(changes.filter(({ from, to }) => isLink(from) !== isLink(to)).map((change) => change.path))
@@ -82,6 +97,8 @@ export async function layOut(
     )
     await relock(g, dir)
     if (notes.staged) await git("read-tree", notes.staged)
+    for (const batch of chunks(staged))
+      await deps.runGit(exec, ["checkout-index", "-f", "--", ...batch], { cwd, env: { GIT_LFS_SKIP_SMUDGE: "1" } })
     await deps.runGit(exec, ["update-index", "-q", "--refresh"], { cwd, allowFail: true })
     await closeUp(g, dir, steps)
   } finally {
