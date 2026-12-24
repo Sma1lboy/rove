@@ -1,6 +1,7 @@
 import { appendFile, writeFile } from "node:fs/promises"
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { unlessLost } from "@sma1lboy/rove-core/exec/few-at-once.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
 import type { GitRunOpts, GitRunResult } from "../git.ts"
 
@@ -35,7 +36,7 @@ export async function read(g: RewindGit, args: readonly string[]): Promise<strin
   return out.stdout
 }
 
-export const readOr = (g: RewindGit, args: readonly string[]): Promise<string> => read(g, args).catch(() => "")
+export const readOr = (g: RewindGit, args: readonly string[]): Promise<string> => read(g, args).catch(unlessLost(""))
 
 export async function shell(
   g: RewindGit,

@@ -254,7 +254,7 @@ async function relocate(
     }
     if (reopens) await attempt("the session", revive)
     const after = failed.length === 0 ? "everything was put back as it was" : `could not put back ${failed.join("; ")}`
-    const code = /^(PLAN_CHANGED|CHECKPOINT_REFUSED)/.exec(why(err))?.[1] ?? "REWIND_FAILED"
+    const code = /^(PLAN_CHANGED|CHECKPOINT_REFUSED|CHECKPOINT_UNREACHABLE)/.exec(why(err))?.[1] ?? "REWIND_FAILED"
     throw new ApiError(`${why(err)} — ${after}`, code, { taskId: task.id, tabId })
   }
 }

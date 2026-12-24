@@ -259,6 +259,7 @@ it("going back to the first message starts an empty conversation, and undo retur
 
 it.each([
   ["the files refuse", { rewind: "CHECKPOINT_REFUSED: a merge is in progress" }, "CHECKPOINT_REFUSED"],
+  ["the computer is gone", { rewind: "CHECKPOINT_UNREACHABLE: lost" }, "CHECKPOINT_UNREACHABLE"],
   ["the files change under it", { rewind: "PLAN_CHANGED: a.ts was edited" }, "PLAN_CHANGED"],
   ["the shortened conversation does not open", { revive: 1 }, "REWIND_FAILED"],
 ])("puts files, conversation and waiting prompts back when %s", async (_, broken, code) => {
@@ -266,8 +267,7 @@ it.each([
   queue = [{ id: "q1", tabId: "tab-1", text: "third, waiting" }]
   fail = broken
   const err = await failure(run("rewind", "--message", "u2"))
-  expect(err.code).toBe(code)
-  expect(err.message).toContain("everything was put back as it was")
+  expect(err).toMatchObject({ code, message: expect.stringContaining("everything was put back as it was") })
   expect(state()).toEqual(before)
   expect(queue).toEqual([{ id: "q1", tabId: "tab-1", text: "third, waiting" }])
 })
