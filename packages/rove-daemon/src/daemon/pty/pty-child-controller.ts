@@ -143,7 +143,11 @@ export class PtyChildController {
     this.deps.onExit?.(session, sessionExit)
   }
 
-  private reportStatus(session: PtySessionState, status: import("./osc-signals").ProgramStatus | null): void {
+  private reportStatus(
+    session: PtySessionState,
+    status: import("./osc-signals").ProgramStatus | null,
+    reset?: true,
+  ): void {
     const at = Date.now()
     const event = {
       key: session.key,
@@ -151,6 +155,7 @@ export class PtyChildController {
       revision: Math.max((session.programStatusEvent?.revision ?? 0) + 1, at),
       at,
       status,
+      ...(reset ? { reset } : {}),
     }
     session.programStatusEvent = event
     this.deps.onProgramStatus?.(event)
@@ -186,7 +191,9 @@ export class PtyChildController {
   private process(session: PtySessionState, buf: Buffer): void {
     const text = buf.toString("latin1")
     session.oscSignals ??= createOscSignals()
-    const queries = scanOscSignals(session.oscSignals, buf, Date.now(), (status) => this.reportStatus(session, status))
+    const queries = scanOscSignals(session.oscSignals, buf, Date.now(), (status, reset) =>
+      this.reportStatus(session, status, reset),
+    )
     const colorQueries = foldDefaultColorQueries(session.colorQueryCarry, text)
     session.colorQueryCarry = colorQueries.carry
     const replies = colorQueries.slots.map((slot) => formatDefaultColorReply(slot, session.defaultColors))

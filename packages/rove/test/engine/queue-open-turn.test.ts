@@ -49,7 +49,14 @@ function world(opts: { vendor: string; title: string; status?: Partial<ProgramSt
     generation: "g",
   }
   const host = { sessions: [session] as ObservedPtySession[] | null }
-  const receive = programStatusActivity(activity, () => true)
+  const receive = programStatusActivity(activity, () => true, undefined, undefined, undefined, {
+    turns: {
+      report: async (_task, _tab, kind) => {
+        if (kind === "turn-start") turn.open = true
+        else if (kind !== "awaiting-input") turn.open = false
+      },
+    },
+  })
   undo.push(
     startActivityObserver(
       activity,
@@ -105,6 +112,48 @@ describe("a message waiting behind a turn that is on record", () => {
     expect(w.sent).toEqual(["one"])
     await pass(30)
     expect(w.sent).toEqual(["one"])
+  })
+
+  it("is not replaced by the next one when it is taken back right after being sent by hand", async () => {
+    const w = world({ vendor: "kimi", title: "kimi" })
+    w.activity.report(TAB.taskId, "turn-start", undefined, TAB.tabId)
+    w.queue.add({ ...TAB, text: "one" })
+    w.queue.add({ ...TAB, text: "two" })
+    await pass(70)
+    const [one] = w.queue.list()
+    expect(w.queue.sendNow(one?.id ?? "")).toEqual({ sending: true })
+    expect(w.queue.cancel(one?.id ?? "")).toEqual({ cancelled: true })
+    await pass(130)
+    expect(w.sent).toEqual([])
+    expect(w.waits()).toEqual(["quiet"])
+    w.turn.open = false
+    await pass(12)
+    expect(w.sent).toEqual(["two"])
+  })
+
+  it("goes in when the engine clears its status, but not when only the terminal is reset", async () => {
+    const w = world({ vendor: "kimi", title: "kimi" })
+    const tell = (revision: number, state: "working" | null, reset?: true) =>
+      w.receive({
+        key: "T1::tab-1",
+        generation: "g",
+        revision,
+        at: Date.now(),
+        status: state && { id: "", state, at: Date.now() },
+        ...(reset ? { reset } : {}),
+      })
+    await tell(1, "working")
+    w.queue.add({ ...TAB, text: "next" })
+    await pass(5)
+    await tell(2, null, true)
+    await pass(130)
+    expect(w.sent).toEqual([])
+    expect(w.waits()).toEqual(["quiet"])
+    await tell(3, "working")
+    await pass(5)
+    await tell(4, null)
+    await pass(12)
+    expect(w.sent).toEqual(["next"])
   })
 
   it("goes in soon after the engine's own title says it is at rest", async () => {

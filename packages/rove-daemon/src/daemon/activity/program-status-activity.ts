@@ -99,6 +99,7 @@ export function programStatusActivity(
     if (event.status === null) {
       if (ownClaim) {
         activity.reportProgramStatus(taskId, tabId, "turn-interrupted", undefined, undefined, event.at)
+        if (!event.reset) await options?.turns?.report(taskId, tabId, "turn-interrupted", event.at)
         await inbox?.deleteEpisode(taskId, tabId)
       } else if (
         !taken &&

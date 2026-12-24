@@ -79,7 +79,7 @@ export class PromptQueue {
   private readonly handing = new Set<string>()
   private readonly pasting = new Set<string>()
   private readonly endedMeanwhile = new Set<string>()
-  private readonly byHand = new Set<string>()
+  private readonly byHand = new Map<string, string>()
   private seq = 1
   private changed: () => void = () => {}
   private readonly off: () => void
@@ -163,7 +163,7 @@ export class PromptQueue {
     if (this.pasting.has(id)) return { sending: false, reason: "pasting" }
     if (row.waits !== "quiet" && row.waits !== "rest") return { sending: false, reason: row.waits }
     const key = keyOf(row.taskId, row.tabId)
-    this.byHand.add(key)
+    this.byHand.set(key, id)
     this.owed.delete(key)
     this.changed()
     this.start(row.taskId, row.tabId)
@@ -330,7 +330,7 @@ export class PromptQueue {
     if ((state ?? this.last.get(key)?.state) === "permission_needed") return "answer"
     if (state === "rate_limited") return "limit"
     if (state === "running") return "turn"
-    if (this.byHand.has(key)) return "sending"
+    if (this.byHand.get(key) === item.id) return "sending"
     if (this.gone.has(key)) return "engine"
     if (this.restUnconfirmed(item.taskId, item.tabId, this.answeredAt(item.taskId, item.tabId))) return "answer"
     if (item.lastError === "awaiting-permission") return "answer"
@@ -382,7 +382,8 @@ export class PromptQueue {
       await this.settle()
       const head = this.forTab(taskId, tabId)[0]
       if (!head || this.closed) return
-      const asked = this.byHand.delete(key)
+      const asked = this.byHand.get(key) === head.id
+      this.byHand.delete(key)
       if (!asked && (unseen ? this.turnOpen(taskId, tabId) : this.unfinished(taskId, tabId))) {
         this.owed.add(key)
         this.changed()
