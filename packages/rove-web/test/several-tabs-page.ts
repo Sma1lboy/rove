@@ -73,3 +73,5 @@ console.log(
   }),
 )
 process.exit(0)
+
+export {}
