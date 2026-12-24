@@ -125,7 +125,7 @@ export const OPENS: readonly Scene[] = LOOKS.flatMap(([width, look]) =>
         const context = await browser.newContext(look)
         try {
           const { opened } = await openEditor(context, at, path)
-          check(`${name}: opened after ${opened} ms`, true)
+          check(`${name}: opened after ${opened} ms`, opened < 0)
         } catch (err) {
           const since = performance.now()
           const page = context.pages()[0]
