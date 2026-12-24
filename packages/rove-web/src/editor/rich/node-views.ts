@@ -47,6 +47,7 @@ export const itemView: NodeViewRenderer = ({ node, getPos, editor }) => {
   const draw = (one: PmNode) => {
     const task = typeof one.attrs.checked === "boolean"
     if (task || dom.className) dom.className = task ? look.RICH_TASK : ""
+    dom.toggleAttribute("data-task", task)
     if (!task) return box?.remove()
     box ??= checkbox()
     box.disabled = !editor.isEditable
