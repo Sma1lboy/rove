@@ -4,10 +4,8 @@ import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { localVersion, readPartOver, realOn } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
-import { readInside } from "@sma1lboy/rove-core/worktree/limited/read-inside.ts"
 
 export const FILE_READ_MAX_BYTES = 5 * 1024 * 1024
-const WHOLE = { wholeUpTo: FILE_READ_MAX_BYTES }
 
 export const PREVIEW_MIME: Readonly<Record<string, string>> = {
   md: "text/markdown",
@@ -45,20 +43,13 @@ function tooLarge(rel: string, size: number): ApiError {
   return new ApiError(`${rel} is ${size} bytes; a preview reads at most ${FILE_READ_MAX_BYTES}`, "TOO_LARGE", { size })
 }
 
-export async function readPreviewFile(
-  worktreePath: string,
-  rel: string,
-  resolved?: string | null,
-): Promise<PreviewFile> {
+export async function readPreviewFile(worktreePath: string, rel: string): Promise<PreviewFile> {
   if (rel === "" || rel.includes("\0")) throw new ApiError("path is empty or not a path", "BAD_ARGS")
   const exec = execHostForWorktreePath(worktreePath)
   const path = filePath(worktreePath, rel)
-  const real =
-    resolved !== undefined
-      ? resolved
-      : await realOn(exec, path).catch(() => {
-          throw new ApiError(`${rel} cannot be read`, "NOT_READABLE")
-        })
+  const real = await realOn(exec, path).catch(() => {
+    throw new ApiError(`${rel} cannot be read`, "NOT_READABLE")
+  })
   if (real === null) throw new ApiError(`${rel} does not exist`, "NOT_FOUND")
   const root = (await realOn(exec, worktreePath).catch(() => null)) ?? worktreePath
   const outside = real.startsWith(root.endsWith(sep) ? root : root + sep) ? {} : ({ outside: true } as const)
@@ -72,10 +63,8 @@ export async function readPreviewFile(
       },
     )
   }
-  if (exec.isRemote || resolved !== undefined) {
-    const read =
-      resolved === undefined ? readPartOver(exec, real, rel, WHOLE) : readInside(exec, root, real, rel, WHOLE)
-    const { size, version, bytes } = await read
+  if (exec.isRemote) {
+    const { size, version, bytes } = await readPartOver(exec, real, rel, { wholeUpTo: FILE_READ_MAX_BYTES })
     if (size > FILE_READ_MAX_BYTES) throw tooLarge(rel, size)
     return { path: rel, mime, size, version, base64: bytes.toString("base64"), ...outside }
   }
