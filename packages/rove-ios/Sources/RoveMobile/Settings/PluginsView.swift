@@ -13,7 +13,7 @@ struct PluginsView: View {
     @State private var pending: PluginSwitch?
 
     var body: some View {
-        SettingsPage(title: String(localized: "plugins"), refresh: { await load() }) {
+        SettingsPage(title: String(localized: "mods"), refresh: { await load() }) {
             switch state {
             case .loading:
                 BrailleSpinner(size: 14)
@@ -23,7 +23,7 @@ struct PluginsView: View {
                 if let reloadError { ErrorLine(text: reloadError) }
                 BuiltinModsTile()
                 if payload.plugins.isEmpty {
-                    EmptyState(title: String(localized: "no plugins"), detail: String(localized: "none are installed on the mac"))
+                    EmptyState(title: String(localized: "no other mods"), detail: String(localized: "none are installed on the mac"))
                 } else {
                     VStack(spacing: 0) {
                         ForEach(Array(payload.plugins.enumerated()), id: \.element.id) { index, plugin in
@@ -33,13 +33,13 @@ struct PluginsView: View {
                     }
                     .tile()
                 }
-                Hint(text: String(localized: "installing and configuring other plugins runs their own commands, so it stays on the mac (rove plugin …)"))
+                Hint(text: String(localized: "installing and configuring other mods runs their own commands, so it stays on the mac (rove mod …)"))
             }
         }
         .task { await load() }
         .sheet(item: $pending) { change in
             SettingsConfirmSheet(title: change.enabled ? String(localized: "switch on \(change.id)?") : String(localized: "switch off \(change.id)?"),
-                         kicker: String(localized: "plugin"), prose: prose(change),
+                         kicker: String(localized: "mod"), prose: prose(change),
                          label: change.enabled ? String(localized: "switch on") : String(localized: "switch off"), run: {
                 _ = try await model.client.request("plugin.setEnabled", ["id": change.id, "enabled": change.enabled],
                                                    as: EmptyResult.self)
