@@ -171,10 +171,10 @@ private struct PluginRow: View {
 
     private func lastRun(_ run: PluginLastRun) -> String {
         let result = run.running ? String(localized: "running") : run.ok ? String(localized: "ok") : String(localized: "failed")
-        let age = SettingsFormat.age(since: run.at)
-        return age.isEmpty
+        let ago = SettingsFormat.ago(since: run.at)
+        return ago.isEmpty
             ? String(localized: "last run \(run.label) \(result)")
-            : String(localized: "last run \(run.label) \(result) \(age) ago")
+            : String(localized: "last run \(run.label) \(result) \(ago)")
     }
 
     private func declares() -> String? {
