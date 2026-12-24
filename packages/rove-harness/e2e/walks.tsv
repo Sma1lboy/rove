@@ -131,3 +131,4 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+open-probe.webkit	webkit	web webkit	300	PROBE_SIDE=main ROVE_WALK_BROWSER=webkit bun e2e/web-open-probe.ts
