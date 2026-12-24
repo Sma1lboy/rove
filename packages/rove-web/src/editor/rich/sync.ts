@@ -115,6 +115,7 @@ function rehome(tr: Transaction, base: PmNode, { block, slice }: Homeless, gap: 
 
 const REMOTE = "rich-remote"
 const SEND_AFTER_MS = 150
+const SEND_WITHIN_MS = 300
 
 export class RichSync {
   markdown!: MarkdownDocument
@@ -123,6 +124,7 @@ export class RichSync {
   private local: Local[] = []
   private waiting = false
   private timer: ReturnType<typeof setTimeout> | undefined
+  private firstUnsent: number | null = null
   private readonly plugins: Plugin[]
 
   constructor(
@@ -143,6 +145,7 @@ export class RichSync {
     editor.on("transaction", ({ transaction, appendedTransactions }) => {
       for (const one of [transaction, ...appendedTransactions]) this.record(one)
     })
+    editor.view.dom.addEventListener("compositionstart", () => this.sendCommitted())
     editor.view.dom.addEventListener("compositionend", () => setTimeout(() => this.settled(), 60))
   }
 
@@ -185,7 +188,14 @@ export class RichSync {
 
   private schedule(): void {
     clearTimeout(this.timer)
-    this.timer = setTimeout(() => this.send(), SEND_AFTER_MS)
+    const now = performance.now()
+    this.firstUnsent ??= now
+    const left = Math.max(0, this.firstUnsent + SEND_WITHIN_MS - now)
+    this.timer = setTimeout(() => this.send(), Math.min(SEND_AFTER_MS, left))
+  }
+
+  private sendCommitted(): void {
+    if (this.doc.state.get().text === this.sent) this.send(true)
   }
 
   private settled(): void {
@@ -196,6 +206,7 @@ export class RichSync {
 
   send(force = false): void {
     clearTimeout(this.timer)
+    this.firstUnsent = null
     if (!this.whole || this.editor.isDestroyed || this.local.length === 0) return
     if (this.editor.view.composing && !force) return
     if (this.doc.state.get().phase === "gone") this.hold()
