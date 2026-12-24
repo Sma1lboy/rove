@@ -1,9 +1,9 @@
 import type { GroupAround, GroupTurn } from "@sma1lboy/rove-core/bots/group.ts"
-import { useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type UIEvent, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { scrollToEnd, staysPinned, threadScrollHandlers } from "../transcript/transcript-follow.ts"
+import { scrollToEnd, staysPinned } from "../transcript/transcript-follow.ts"
 import { toast } from "../ui.ts"
 
 const NEAR_END = 50
@@ -79,7 +79,6 @@ export function useGroupScroll(args: {
   const list = useRef<HTMLDivElement>(null)
   const follow = useRef(true)
   const top = useRef(0)
-  const touchY = useRef(0)
   const [away, setAway] = useState(false)
   const keepAtEnd = () => {
     const box = scroll.current
@@ -174,20 +173,12 @@ export function useGroupScroll(args: {
     onOpenThread(got.thread, ref)
   }
 
-  const scrolls = threadScrollHandlers({
-    pinned: follow,
-    lastTop: top,
-    touchY,
-    edge: NEAR_END,
-    away: NEAR_END,
-    setAway,
-    note: () => {
-      if (peek.view) follow.current = false
-      setAway(!follow.current)
-    },
-    canOlder: false,
-    older: () => {},
-  })
+  const onScroll = (e: UIEvent<HTMLDivElement>) => {
+    const el = e.currentTarget
+    follow.current = staysPinned(el, follow.current, top.current, NEAR_END) && !peek.view
+    top.current = el.scrollTop
+    setAway(!follow.current)
+  }
 
   const resetForReload = () => {
     was.current = null
@@ -195,5 +186,5 @@ export function useGroupScroll(args: {
     followAgain()
   }
 
-  return { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, scrolls, resetForReload }
+  return { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, onScroll, resetForReload }
 }

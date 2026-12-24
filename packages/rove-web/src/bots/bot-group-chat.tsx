@@ -140,7 +140,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     localStorage.setItem(SIDE_KEY, open ? "1" : "0")
   }
 
-  const { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, scrolls, resetForReload } = useGroupScroll({
+  const { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, onScroll, resetForReload } = useGroupScroll({
     model,
     id,
     turn,
@@ -250,7 +250,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         ) : (
           <GroupBack back={back} />
         )}
-        <div className={CHAT_THREAD} ref={scroll} {...scrolls} data-quote-to={groupDraftKey(id)}>
+        <div className={CHAT_THREAD} ref={scroll} onScroll={onScroll} data-quote-to={groupDraftKey(id)}>
           <div ref={list} className="mx-auto w-full max-w-3xl pt-3 pb-2">
             {!group &&
               (gone ? (
