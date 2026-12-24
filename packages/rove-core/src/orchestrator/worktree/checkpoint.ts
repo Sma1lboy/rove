@@ -1,5 +1,6 @@
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
 import {
   type CheckpointKind,
   type CheckpointRecord,
@@ -199,17 +200,19 @@ const unlessMoving = (err: unknown): string[] => {
   return []
 }
 
-export async function settleRewinds(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string[]> {
+export async function settleRewinds(deps: CheckpointDeps, host: ExecHost, cwd: string): Promise<string[]> {
+  const exec = fewAtOnce(host)
   return settleFolders({ deps, exec, cwd }, await assertSafeWorkTree(deps, exec, cwd))
 }
 
 export async function takeCheckpoint(
   deps: CheckpointDeps,
-  exec: ExecHost,
+  host: ExecHost,
   worktreePath: string,
   taskId: string,
   opts: TakeCheckpointOpts = {},
 ): Promise<TakeCheckpointResult> {
+  const exec = fewAtOnce(host)
   const g = { deps, exec, cwd: worktreePath }
   const gitDir = await assertSafeWorkTree(deps, exec, worktreePath)
   await Promise.all([removeStaleTempIndexes(exec, gitDir), settleFolders(g, gitDir).catch(unlessMoving)])
