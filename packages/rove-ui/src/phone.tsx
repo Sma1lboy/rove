@@ -62,7 +62,7 @@ export function PhoneBar(props: {
 }
 
 export const PHONE_LIST =
-  "flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-3 pt-(--head-h,0px) pb-[calc(2rem+var(--tabs-h,0px))] scroll-pt-(--head-h,0px) scroll-pb-(--tabs-h,0px)"
+  "flex min-h-0 w-full flex-1 flex-col gap-5 overflow-y-auto scrollbar-none px-3 pt-(--head-h,0px) after:-mt-5 after:h-[calc(var(--list-end,2rem)+var(--tabs-h,0px))] after:flex-none after:content-[''] scroll-pt-(--head-h,0px) scroll-pb-(--tabs-h,0px)"
 
 export function PhoneTitle({ children, trailing }: { children: ReactNode; trailing?: ReactNode }) {
   return (

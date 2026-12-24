@@ -296,7 +296,7 @@ export function PhonePage(props: {
         <div
           ref={ref}
           onScroll={onScroll}
-          className={`${PHONE_LIST} ${props.primary || props.action ? "pb-[calc(5rem+var(--tabs-h,0px))]!" : ""}`}
+          className={`${PHONE_LIST} ${props.primary || props.action ? "[--list-end:5rem]" : ""}`}
         >
           <div className="flex flex-col gap-1">
             <PhoneTitle trailing={props.trailing}>{title}</PhoneTitle>

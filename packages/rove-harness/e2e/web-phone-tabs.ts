@@ -2,6 +2,7 @@ import { type Page, chromium } from "@playwright/test"
 import { step } from "./steps.ts"
 import { backSwipe } from "./web-back-swipe.ts"
 import { fileBack } from "./web-file-back.ts"
+import { phoneEnds } from "./web-phone-ends.ts"
 import { chatTaps } from "./web-phone-taps.ts"
 import { openWebSite } from "./web-site.ts"
 import { ONE_LOOK, swipeBreaks } from "./web-swipe-breaks.ts"
@@ -411,14 +412,15 @@ try {
     await address.fill("https://example.com/")
     await address.press("Enter")
     const tools = web.locator("[data-browser-tools]")
-    await tools.waitFor()
+    await web.locator("[data-browser-tools] button[aria-label='Reload']:enabled").waitFor()
     const row = await tools.boundingBox()
     check((row?.y ?? 0) > 844 * 0.6, `the browser buttons sit at y=${row?.y}, out of thumb reach`)
-    check(await tools.getByRole("button", { name: "Reload" }).isEnabled(), "Reload is off on a loaded page")
   } catch (err) {
     failures.push(`phone browser: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
   }
   await surf.close()
+
+  failures.push(...(await phoneEnds(browser, origin)))
 
   const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   wide.setDefaultTimeout(STEP_MS)
@@ -435,5 +437,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; the desktop has no tab bar; a tapped icon plays once and comes back whole; a bot chat's bar, question numbers, step numbers and reply versions take taps on 44 px with 8 px between, and Send works on the first tap with the keyboard up",
+  "phone tabs: Sessions, Bots, +, Inbox and More sit under the list, the new session page and chats; + keeps its prompt, folder and engine across tabs without moving the composer; Inbox and More are pages with no back button, and back from what they open returns to them; the routines that need you count on More and its Routines row; a chat shows the key row only while its engine waits at a menu, and the composer stays put when it goes; a swipe back whose pressed node is removed, or that a second finger joins, puts the panel back and the next swipe works, in a chat and in Settings; the desktop has no tab bar; a tapped icon plays once and comes back whole; More and Inbox scroll their last row clear of the tab bar at any window height; a bot chat's bar, question numbers, step numbers and reply versions take taps on 44 px with 8 px between, and Send works on the first tap with the keyboard up",
 )
