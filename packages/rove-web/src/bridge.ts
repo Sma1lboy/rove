@@ -17,6 +17,7 @@ export interface Hello {
   readonly name?: string
   readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
   readonly localProxy?: boolean
+  readonly relayPreviews?: boolean
   readonly relay?: string
   readonly guest?: { readonly taskId: string; readonly title: string; readonly expiresAt: string }
 }
