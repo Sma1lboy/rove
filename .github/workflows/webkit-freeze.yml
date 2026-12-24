@@ -1,4 +1,4 @@
-# Two released versions, the same walk and the same fake data, in turn on each runner.
+# Three released versions, the same walk and the same fake data, in turn on each runner.
 name: WebKit freeze rounds
 on:
   push:
@@ -7,45 +7,34 @@ permissions:
   contents: read
 jobs:
   rounds:
-    name: ${{ matrix.id }}
+    name: ten rounds
     runs-on: ubuntu-latest
-    timeout-minutes: 100
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - { machine: 23, page: file, cpu: 0, id: file-23 }
-          - { machine: 24, page: file, cpu: 0, id: file-24 }
-          - { machine: 25, page: file, cpu: 0, id: file-25 }
-          - { machine: 26, page: file, cpu: 0, id: file-26 }
-          - { machine: 5, page: beat, cpu: 0, id: beat-5 }
-          - { machine: 6, page: beat, cpu: 0, id: beat-6 }
-          - { machine: 7, page: beat, cpu: 0, id: beat-7 }
-          - { machine: 8, page: beat, cpu: 0, id: beat-8 }
+    timeout-minutes: 45
     env:
-      ROUNDS: 20
-      FREEZE_PAGE: ${{ matrix.page }}
-      FREEZE_CPU: ${{ matrix.cpu }}
+      ROUNDS: 10
+      FREEZE_PAGE: file
+      FREEZE_CPU: "0"
     steps:
       - uses: actions/checkout@v5
         with: { path: v345, persist-credentials: false }
       - uses: actions/checkout@v5
-        with: { path: v346, ref: "${{ matrix.page == 'edit' && '3589d823dcc43ef7f616ae7e6b190e33ac4f87d2' || 'v0.9.346' }}", persist-credentials: false }
+        with: { path: v346, ref: v0.9.346, persist-credentials: false }
+      - uses: actions/checkout@v5
+        with: { path: v347, ref: v0.9.347, persist-credentials: false }
       - name: Product code is each tag's
         working-directory: v345
         run: |
           git fetch -q --depth 1 origin tag v0.9.345
           git diff --quiet v0.9.345 HEAD -- . ':!.github' ':!packages/rove-harness/e2e' ':!scripts/freeze-rounds.sh'
-          git -C ../v346 rev-parse HEAD
+          for v in v346 v347; do git -C ../$v rev-parse HEAD; done
       - uses: oven-sh/setup-bun@v2
         with: { bun-version: 1.3.14 }
-      - name: Install and build both
+      - name: Install and build all three
         run: |
-          for v in v345 v346; do
+          for v in v345 v346 v347; do
             (cd $v && git submodule update --init --depth 1 vendor/opentui && { bun install --frozen-lockfile || bun install --frozen-lockfile || bun install --frozen-lockfile; } && bun --filter @sma1lboy/rove-mod-sdk build && cd packages/rove-web && bun run build) > $v.log 2>&1 &
           done
-          wait -n || { tail -n 40 v345.log; tail -n 40 v346.log; exit 1; }; wait -n || { tail -n 40 v345.log; tail -n 40 v346.log; exit 1; }
+          for i in 1 2 3; do wait -n || { tail -n 40 v345.log v346.log v347.log; exit 1; }; done
       - name: Install WebKit
         working-directory: v345/packages/rove-harness
         run: |
@@ -55,11 +44,11 @@ jobs:
           again bunx playwright install webkit
           again bunx playwright install-deps webkit
       - name: Rounds
-        timeout-minutes: 88
-        run: bash v345/scripts/freeze-rounds.sh ${{ matrix.machine }} $ROUNDS "$RUNNER_TEMP/rounds" "$PWD/v345" "$PWD/v346"
+        timeout-minutes: 30
+        run: bash v345/scripts/freeze-rounds.sh "$(cat v345/.github/freeze-batch)" $ROUNDS "$RUNNER_TEMP/rounds" "$PWD/v345" "$PWD/v346" "$PWD/v347"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: rounds-${{ matrix.id }}
+          name: rounds-file3
           path: ${{ runner.temp }}/rounds
           retention-days: 14
