@@ -123,6 +123,12 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
     await page.waitForTimeout(600)
     await shot("narrow")
     check((await inside.getByRole("listitem").count()) === 4, "a reload comes back to the space with its data")
+    await page.getByRole("button", { name: "Kanban" }).first().click()
+    await page.locator("[data-space]").waitFor({ state: "detached" })
+    const { url: link } = api(home, ["space-list"]).spaces[0] as { url: string }
+    await page.goto(link)
+    await inside.getByRole("heading").waitFor()
+    check(!page.url().includes("space="), "the address space-list gives opens the space", page.url())
   }
 }
 
