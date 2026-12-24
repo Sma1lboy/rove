@@ -20,6 +20,7 @@ export interface Draft {
   readonly held: Held
   readonly sent?: Sent
   readonly encoding?: DiskText["encoding"]
+  readonly kept?: string
 }
 
 interface Slot {
@@ -199,6 +200,7 @@ export function textDrafts(
         held: left.held || "restored",
         sent: left.sent,
         encoding: left.encoding,
+        kept: left.kept,
       }
     },
     has: (key) => mine.has(key) || readOwn(key) !== undefined || newestElsewhere(key) !== undefined,
@@ -251,8 +253,8 @@ function readSlot(storage: DraftStorage | null, slot: string): Stored | undefine
   try {
     const draft = JSON.parse(storage?.getItem(slot) ?? "null") as Partial<Stored> | null
     if (typeof draft?.text !== "string") return undefined
-    const { text, base = null, held, sent, encoding, over = [] } = draft
-    return { text, base, held: held === true, sent, encoding, at: draft.at ?? text.length, over }
+    const { text, base = null, held, sent, encoding, kept, over = [] } = draft
+    return { text, base, held: held === true, sent, encoding, kept, at: draft.at ?? text.length, over }
   } catch {
     return undefined
   }
