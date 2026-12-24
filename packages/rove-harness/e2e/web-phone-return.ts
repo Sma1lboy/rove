@@ -187,13 +187,14 @@ async function gone(context: BrowserContext, A: string): Promise<void> {
   }
 }
 
-async function away(context: BrowserContext, A: string): Promise<void> {
+async function away(context: BrowserContext, A: string, B: string): Promise<void> {
+  let off = false
   await context.routeWebSocket(/\/ws(\?|$)/, (ws) => {
     const server = ws.connectToServer()
     ws.onMessage((message) => server.send(message))
     server.onMessage((message) => {
       const said = String(message)
-      if (!said.includes(`"id":"${A}"`)) return ws.send(message)
+      if (!off || !said.includes(`"id":"${A}"`)) return ws.send(message)
       ws.send(
         JSON.stringify(
           JSON.parse(said, (_, value) =>
@@ -208,11 +209,12 @@ async function away(context: BrowserContext, A: string): Promise<void> {
   await page.goto(address())
   await row(page, A).click()
   await rest(page)
+  off = true
   await reload(page)
   say("a session on a computer that is off says so, or the list shows", await until(async () => (await page.getByText("Demo box").filter({ visible: true }).count()) > 0), await seen(page))
   await shoot(page, `${ENGINE}-return-off`)
-  if (!(await onList(page, A))) await back(page).click()
-  await listed(page, A, "and Back leads to the list")
+  if (!(await onList(page, B))) await back(page).click()
+  await listed(page, B, "and Back leads to the list")
 }
 
 const steps: Step[] = [

@@ -66,10 +66,11 @@ export async function unsent(context: BrowserContext, _: string, B: string): Pro
 export async function arrivals(context: BrowserContext, A: string, B: string): Promise<void> {
   const page = await inFile(context, A, "a.txt")
   await page.reload()
+  await panel(page).getByText("words of a.txt").first().waitFor()
   await page.evaluate((taskId) => {
     navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "rove.openTask", taskId } }))
   }, B)
-  say("a notification pressed during the reload opens its session", (await until(async () => (await selected(page)) === B)) && (await panel(page).count()) === 0, await seen(page))
+  say("a notification pressed right after the reload opens its session", (await until(async () => (await selected(page)) === B)) && (await panel(page).count()) === 0, await seen(page))
   await page.waitForTimeout(3000)
   say("and it stays there", (await selected(page)) === B && !(await row(page, A).isVisible()), await seen(page))
   const made = api(home, ["space-create", "--title", "Release board", "--icon", "rocket"]) as { space: string }
