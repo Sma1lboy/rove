@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { type Fixture, checksAside, hosts, makeFixture, savesResult, stages } from "./fixture.ts"
+import { type Fixture, asks, hosts, makeFixture, savesResult, stages } from "./fixture.ts"
 
 vi.setConfig({ testTimeout: 60_000 })
 let f: Fixture
@@ -29,7 +29,7 @@ describe.each(hosts)("a rewind that breaks half way on %s", (_where, exec) => {
     return host
   }
   const folders = () => f.leftovers().filter((name) => name.includes("rewind-"))
-  const killed = async (to: number, when = (argv: Argv) => checksAside(argv.slice(1), {})) => {
+  const killed = async (to: number, when = (argv: Argv) => asks(argv, "hash-object", "/out/")) => {
     await expect(f.back(to, {}, f.deps(), failing(when, { dies: true }))).rejects.toThrow()
     const [name = ""] = folders()
     return path.join(f.git("rev-parse", "--absolute-git-dir").trim(), name)
@@ -254,7 +254,7 @@ describe.each(hosts)("a rewind that breaks half way on %s", (_where, exec) => {
     })
     const host = Object.create(exec) as typeof exec
     host.run = async (argv, more) => {
-      dead ||= failed && argv.includes("--no-filters")
+      dead ||= failed && asks(argv, "--no-filters")
       return dead ? LOST : exec.run(argv, more)
     }
     await expect(f.back(n, {}, using, host)).rejects.toThrow()
