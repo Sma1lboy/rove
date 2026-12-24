@@ -151,3 +151,4 @@ cut-short.chromium	chromium	web	200	ROVE_DOCS_SHOTS=/tmp/shots/cut-short bun e2e
 zero-direct.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-(send|chat|terminal|image)$' --out /tmp/shots/zero
 zero-relay.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-.*-relay$' --out /tmp/shots/zero-relay
 two-big.chromium	chromium	web	500	WALK_SLOW=1 OPEN_WEB=fixed ROVE_DOCS_SHOTS=/tmp/shots/two-big bun e2e/web-two-big.ts
+cut-settled.chromium	chromium	web	200	CUT_SETTLE=1 ROVE_DOCS_SHOTS=/tmp/shots/cut-settled bun e2e/web-cut-short.ts

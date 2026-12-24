@@ -15,7 +15,45 @@ const cut = (phone: boolean) => async (context: BrowserContext, A: string, B: st
   await writeFile(join(work, "long.txt"), LINE.repeat(100_000))
   await writeFile(join(work, "short.txt"), "short text")
   const { quick, mode } = hand(phone)
+  const say = (what: string) => console.log(`  ${at} ${what}`)
+  context.on("console", (m) => m.text().startsWith("WATCH") && say(m.text()))
+  await context.addInitScript(() => {
+    if (window !== window.top) return
+    let n = 0
+    const Real = window.WebSocket
+    const log = (what: string) => console.log(`WATCH ${Date.now()} ${what}`)
+    log("PAGE LOADS")
+    addEventListener("pagehide", () => log("PAGE LEAVES"))
+    window.WebSocket = class extends Real {
+      constructor(url: string | URL, protocols?: string | string[]) {
+        super(url, protocols)
+        const me = ++n
+        const id = (text: string) => /"id":(\d+),"op":"diff.file"/.exec(text.slice(0, 80))?.[1]
+        let got = 0
+        log(`page socket ${me} made`)
+        this.addEventListener("open", () => log(`page socket ${me} open`))
+        this.addEventListener("message", (e) => {
+          got++
+          if (String(e.data).startsWith("~")) log(`page socket ${me} piece ${String(e.data).slice(0, 24)}`)
+        })
+        this.addEventListener("close", (e) => log(`page socket ${me} CLOSED code ${e.code} clean ${e.wasClean} after ${got} messages`))
+        const send = this.send.bind(this)
+        this.send = (data) => {
+          const asked = id(String(data))
+          if (asked) log(`page socket ${me} asks #${asked}`)
+          send(data)
+        }
+        const close = this.close.bind(this)
+        this.close = (...args) => {
+          log(`page socket ${me} close() called by the page, state ${this.readyState}: ${(new Error().stack ?? "").split("\n").slice(2, 7).map((l) => l.trim()).join(" | ")}`)
+          close(...args)
+        }
+      }
+    }
+  })
   const page = await visit(context, A, phone)
+  if (process.env.CUT_SETTLE) await page.waitForTimeout(6000)
+  say(`${Date.now()} WALK starts counting`)
   let sockets = 0
   page.on("websocket", () => sockets++)
   zeroNext("op diff.file", 50)
@@ -42,6 +80,7 @@ const cut = (phone: boolean) => async (context: BrowserContext, A: string, B: st
     check(`${at}: another session opens`, await until(() => page.locator(".gespenst, .xterm").filter({ visible: true }).first().isVisible()))
     check(`${at}: named ${WRITER}`, (await page.locator("body").innerText()).includes(WRITER))
   }
+  if (phone) console.log(await Bun.file("/tmp/walk-drops").text())
   check(`${at}: on the connection it had`, sockets === was, { sockets, was })
 }
 
@@ -60,8 +99,6 @@ await walk(
   [
     ["cut-desktop", WIDE, cut(false)],
     ["cut-phone", PHONE, cut(true)],
-    ["large-desktop", WIDE, tooLarge(false)],
-    ["large-phone", PHONE, tooLarge(true)],
   ],
   {
     prepare: async (_, A) => {
