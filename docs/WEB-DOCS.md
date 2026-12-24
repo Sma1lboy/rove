@@ -46,6 +46,8 @@ If you have unsaved text at that moment, a bar asks what to do:
 | **Overwrite** | Saves your text over the version you were shown. If the file changed again since, the bar asks again |
 | **Keep my edits** | Closes the bar. Your next edit saves over the version on disk |
 
+Until it is saved, your text is also kept in this browser, and is there again [after a crash](WEB-FILES.md#edit-a-file).
+
 ## See who changed what, and go back
 
 **History**, next to **View** and **Edit**, lists every version with who made it and when. Open one to see the lines it changed. **Restore this version** writes that text back as a new version, and **Undo** returns to what you had. Text you typed just before is saved as a version first. If the file being replaced is over 4 MB or not UTF-8 text, History has no copy of it. Rove then puts the file itself in `.trash`, offers its path, and there is no **Undo**.
