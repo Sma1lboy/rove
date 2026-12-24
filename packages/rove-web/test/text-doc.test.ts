@@ -271,6 +271,36 @@ test("a second change saved beside the file stays named until the conflict is se
   expect(now().conflict).toMatchObject({ disk: { text: "theirs 2" }, kept: file.keptAt })
 })
 
+test("the change saved beside the file is still named after the page loads again, in this tab or another", async () => {
+  const kept = "/w/k.rove-1a2b3c4d.md"
+  for (const tab of ["one", "two"]) {
+    for (const theirs of ["theirs 2", "mine"]) {
+      const { file, open, disks, windows } = setup("one", `named in ${tab}, ${theirs}`)
+      const { doc } = await open()
+      doc.edit("mine")
+      windows.one.flush()
+      file.keptAt = kept
+      file.text = "theirs"
+      await doc.save()
+      windows.one.flush()
+      file.keptAt = ""
+      file.text = theirs
+      const again = await open(textDrafts(disks, tab))
+      expect(again.now(), `${tab}, ${theirs}`).toMatchObject({
+        text: "mine",
+        conflict: { disk: { text: theirs }, kept },
+      })
+      again.doc.reload()
+      expect(again.now().conflict).toBeUndefined()
+      again.doc.edit("next")
+      file.text = "later"
+      await again.doc.save()
+      expect(again.now().conflict?.disk?.text).toBe("later")
+      expect(again.now().conflict?.kept).toBeUndefined()
+    }
+  }
+})
+
 test("saving first asks an open editor for what it has not handed over yet", async () => {
   const { file, open } = setup("one", "editor")
   const { doc, close } = await open()
