@@ -1,4 +1,5 @@
-import { type Page, chromium } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
@@ -303,7 +304,7 @@ async function readingPlace(width: number): Promise<void> {
   if ((await below()) > 1) fail(`another bot opened ${await below()}px above its newest message`)
   await context.close()
 }
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
   for (const chat of CHATS) {
     const other = CHATS.find((c) => c !== chat) as (typeof CHATS)[number]

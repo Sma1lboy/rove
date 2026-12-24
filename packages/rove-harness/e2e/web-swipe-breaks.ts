@@ -105,7 +105,7 @@ const swipe = async (page: Page, from = 60) => {
 const left = (page: Page, panel: string) =>
   page.evaluate((css) => document.querySelector(css)?.getBoundingClientRect().left ?? null, panel)
 
-async function until(ask: () => Promise<boolean>, ms: number): Promise<boolean> {
+export async function until(ask: () => Promise<boolean>, ms: number): Promise<boolean> {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(50)) if (await ask().catch(() => false)) return true
   return false
 }
