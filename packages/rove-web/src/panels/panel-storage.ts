@@ -139,3 +139,28 @@ export function loadPanels(
   const migrated = Object.fromEntries(old.map((id) => [id, fromLegacy(views.get(id), urls.get(id))]))
   return evict({ ...migrated, ...panels })
 }
+
+const KEY = "rove.web.panels"
+const LEGACY_VIEW_KEY = "rove.web.panelTab"
+const LEGACY_URL_KEY = "rove.web.panelUrl"
+
+const storage = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage)
+
+export function readPanels(): Record<string, TaskPanel> {
+  const store = storage()
+  if (!store) return {}
+  const legacy = { tab: store.getItem(LEGACY_VIEW_KEY), url: store.getItem(LEGACY_URL_KEY) }
+  const panels = loadPanels(store.getItem(KEY), legacy)
+  if (legacy.tab !== null || legacy.url !== null) {
+    store.setItem(KEY, JSON.stringify(panels))
+    store.removeItem(LEGACY_VIEW_KEY)
+    store.removeItem(LEGACY_URL_KEY)
+  }
+  return panels
+}
+
+export function savePanels(panels: Readonly<Record<string, TaskPanel>>, changed: Iterable<string>): void {
+  let saved = readPanels()
+  for (const id of changed) saved = remember(saved, id, panels[id] ?? { columns: [], weights: {} })
+  storage()?.setItem(KEY, JSON.stringify(saved))
+}

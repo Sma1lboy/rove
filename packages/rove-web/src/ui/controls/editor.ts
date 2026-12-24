@@ -20,9 +20,9 @@ export const DOC_CHANGE = "flex flex-col"
 export const DOC_CHANGES =
   "@container/preview mx-2 my-1 max-h-[50vh] min-h-0 overflow-y-auto rounded-sm border-hairline border-border py-1 font-mono text-meta leading-[1.5]"
 
-export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1.5 px-2 pt-1 pb-2"
+export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1.5 px-2 py-1"
 
-export const DOC_FILES = "flex max-h-44 flex-none flex-col overflow-y-auto rounded-sm border-hairline border-border p-1"
+export const DOC_FILES = "flex h-44 flex-none flex-col overflow-y-auto rounded-sm border-hairline border-border p-1"
 
 export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-sm border-hairline border-border bg-white"
 

@@ -65,6 +65,7 @@ export function TerminalSplit(props: {
   initialInput?: string
   firstMessage?: FirstPrompt
   engineBin?: string
+  engineVendor?: VendorId
   splitTree: PersistedSplit | null
   focusPane?: PaneFocus | null
   onSplitChange: (next: PersistedSplit | null) => void
@@ -182,6 +183,7 @@ export function TerminalSplit(props: {
           initialInput={leaf.content === null ? props.initialInput : undefined}
           firstMessage={leaf.content === null ? props.firstMessage : undefined}
           engineBin={leaf.content === null ? props.engineBin : undefined}
+          engineVendor={leaf.content === null ? props.engineVendor : undefined}
           terminalPresentation={leaf.content === null ? props.terminalPresentation : undefined}
           engineExit={leaf.content === null ? props.engineExit : undefined}
           usageLimit={leaf.content === null ? props.usageLimit : undefined}
@@ -275,6 +277,7 @@ export function TerminalSplit(props: {
       initialInput={props.initialInput}
       firstMessage={props.firstMessage}
       engineBin={props.engineBin}
+      engineVendor={props.engineVendor}
       terminalPresentation={props.terminalPresentation}
       engineExit={props.engineExit}
       usageLimit={props.usageLimit}

@@ -19,6 +19,7 @@ export interface WorktreeContentDeps {
 export interface RunWorktreeGitOptions extends WorktreeContentDeps {
   readonly timeoutMs?: number
   readonly signal?: AbortSignal
+  readonly env?: Readonly<Record<string, string>>
 }
 
 const PLAIN_PREFIXES = ["-c", "diff.mnemonicPrefix=false", "-c", "diff.noprefix=false"]
@@ -50,7 +51,7 @@ export async function runWorktreeGit(
     recordSpawn("worktree.content", argv, worktreePath)
     result = await exec.run(argv, {
       cwd: worktreePath,
-      env: READ_ONLY_GIT_ENV,
+      env: { ...options.env, ...READ_ONLY_GIT_ENV },
       signal,
     })
   } catch (err) {
@@ -141,13 +142,14 @@ export async function worktreeFileSizes(
 export async function readWorktreeFile(
   worktreePath: string,
   relPath: string,
+  maxBytes: number,
   deps: WorktreeContentDeps = {},
 ): Promise<string | null> {
   const path = worktreeFilePath(worktreePath, relPath)
   if (!path) return null
   const exec = (deps.execForPath ?? execHostForWorktreePath)(worktreePath)
   try {
-    return await exec.readFile(path)
+    return await exec.readFile(path, maxBytes)
   } catch {
     return null
   }

@@ -83,6 +83,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   "interrupted-dismiss": () => import("../tabs/interrupted-turns.ts").then((m) => m.INTERRUPTED_DISMISS_VERB),
   "queue-edit": () => import("../handlers/session/handlers-queue.ts").then((m) => m.QUEUE_EDIT_VERB),
   "queue-cancel": () => import("../handlers/session/handlers-queue.ts").then((m) => m.QUEUE_CANCEL_VERB),
+  "queue-send": () => import("../handlers/session/handlers-queue.ts").then((m) => m.QUEUE_SEND_VERB),
   "pane-open": () => import("../handlers/session/handlers-pane.ts").then((m) => m.PANE_VERB),
   "pane-close": () => import("../handlers/session/handlers-pane.ts").then((m) => m.PANE_CLOSE_VERB),
   "pane-graphics": () => import("../handlers/session/handlers-graphics.ts").then((m) => m.PANE_GRAPHICS_VERB),
@@ -96,6 +97,20 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   batch: () => import("../handlers/handlers-batch.ts").then((m) => m.BATCH_VERB),
   ...groupLoaders(loadGates, ["gate-raise", "gate-answer", "gate-withdraw", "gates"]),
   ...groupLoaders(loadPages, ["page-publish", "page-list"]),
+  ...groupLoaders(
+    () => import("../spaces/verbs-spaces.ts").then((m) => m.SPACE_VERBS),
+    [
+      "space-create",
+      "space-list",
+      "space-check",
+      "space-get",
+      "space-set",
+      "space-versions",
+      "space-restore",
+      "space-share",
+      "space-unshare",
+    ],
+  ),
   ...groupLoaders(loadFeedback, ["feedback"]),
   ...groupLoaders(loadIssues, ["issue-list", "issue-create", "issue-update", "issue-delete"]),
   ...groupLoaders(loadRoutines, [

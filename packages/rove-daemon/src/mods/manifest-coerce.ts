@@ -60,3 +60,12 @@ export function asStringArray(value: unknown, field: string): string[] | undefin
   }
   return value as string[]
 }
+
+export function onlyKeys(table: Record<string, unknown>, allowed: readonly string[], at: string): void {
+  for (const key of Object.keys(table)) if (!allowed.includes(key)) fail(`${at} has no key \`${key}\``)
+}
+
+export function oneOf<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
+  if (!(allowed as readonly unknown[]).includes(value)) fail(`\`${field}\` must be ${allowed.join(" | ")}`)
+  return value as T
+}

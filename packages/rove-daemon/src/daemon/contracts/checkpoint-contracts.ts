@@ -1,3 +1,8 @@
+export interface LargeFiles {
+  readonly count: number
+  readonly names: readonly string[]
+}
+
 export interface CheckpointRecord {
   readonly n: number
   readonly ref: string
@@ -14,6 +19,7 @@ export interface CheckpointRecord {
   readonly to?: number
   readonly wrote?: string
   readonly ask?: string
+  readonly large?: LargeFiles
 }
 
 export const follows = (before: CheckpointRecord | undefined, next: CheckpointRecord): boolean =>
@@ -59,6 +65,7 @@ export interface RewindPlan {
   readonly pushed: number
   readonly old?: boolean
   readonly repos?: readonly string[]
+  readonly large?: LargeFiles
   readonly cut?: number
   readonly aside?: readonly string[]
 }

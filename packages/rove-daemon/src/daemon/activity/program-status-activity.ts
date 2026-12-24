@@ -54,7 +54,8 @@ export function programStatusActivity(
     if (isStale(previous?.event, event)) return
     const ownClaim = previous?.owns?.() === true
     if (previous && changedHost(previous.event, event) && previous.event.at === event.at) {
-      seen.set(event.key, { event, owns: previous.owns })
+      const owns = ownClaim ? previous.owns : resume(event, taskId, tabId)
+      seen.set(event.key, { event, owns })
       return
     }
     if (previous?.event.status?.state === "blocked" && event.status?.state !== "blocked")
@@ -77,6 +78,15 @@ export function programStatusActivity(
     await inbox?.claimStatus(taskId, tabId, event.at).catch((err) => logDaemonError("program-status-mark", err))
   }
 
+  const resume = (event: ProgramStatusEvent, taskId: string, tabId: string): (() => boolean) | undefined => {
+    if (event.status?.state !== "working" || tabId.includes("::")) return
+    const { kind, detail } = statusActivity(event.status, options?.turnOver?.(event.status.app, event.status.msg))
+    const state = activity.stateOf(taskId, tabId)
+    if (kind !== "turn-start" || (state !== undefined && state !== "idle")) return
+    if (activity.hasHookSince(taskId, tabId, event.at)) return
+    return activity.reportProgramStatus(taskId, tabId, kind, detail, undefined, event.at)
+  }
+
   const take = async (
     event: ProgramStatusEvent,
     taskId: string,
@@ -89,6 +99,7 @@ export function programStatusActivity(
     if (event.status === null) {
       if (ownClaim) {
         activity.reportProgramStatus(taskId, tabId, "turn-interrupted", undefined, undefined, event.at)
+        if (!event.reset) await options?.turns?.report(taskId, tabId, "turn-interrupted", event.at)
         await inbox?.deleteEpisode(taskId, tabId)
       } else if (
         !taken &&

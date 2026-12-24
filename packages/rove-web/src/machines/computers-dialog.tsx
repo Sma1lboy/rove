@@ -7,6 +7,7 @@ import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { claimPairCode } from "../relay/pair-claim.ts"
+import { forgetPairingCaches } from "../relay/relay-cache.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { ShowPairCode } from "../relay/show-pair-code.tsx"
 import { useStore } from "../store.ts"
@@ -178,8 +179,8 @@ function ComputersDialog({ model }: { model: AppModel }) {
                     const current = isCurrent(c)
                     forgetPages(c)
                     forgetComputer(c)
-                    if (current) reloadTo(PAIR_HASH)
-                    else setList(savedComputers())
+                    if (!current) setList(savedComputers())
+                    void forgetPairingCaches(c.code).then(() => current && reloadTo(PAIR_HASH))
                   }}
                 >
                   {t("pairing.forget")}

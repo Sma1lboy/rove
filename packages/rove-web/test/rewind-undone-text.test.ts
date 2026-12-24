@@ -1,5 +1,6 @@
 import { expect, test } from "bun:test"
 import { type RewindFile, flippedText, withAside } from "../src/transcript/rewind/rewind-data.ts"
+import { forkNote } from "../src/transcript/rewind/use-forks.ts"
 
 const file = (path: string, owner: RewindFile["owner"], reverts: boolean): RewindFile => ({
   path,
@@ -45,4 +46,19 @@ test("copies in two folders name both, even when the second one holds none of th
   const said = kept([0, 1, 2].map((i) => `${folder}/out/f${i}.txt`).concat(`${other}/out/last.txt`))
   expect(said).toContain(`(in ${folder}, ${other})`)
   expect(said).toEndWith("and 1 more")
+})
+
+test("a fork names the files that were too large to come along", () => {
+  const note = (large?: { count: number; names: string[] }) =>
+    forkNote({
+      taskId: "t",
+      tabId: "tab-1",
+      files: "then",
+      started: true,
+      conversation: { available: true },
+      ...(large ? { large } : {}),
+    })
+  expect(note()).not.toContain("too large")
+  expect(note({ count: 1, names: ["a.bin"] })).toEndWith("too large to save, so they are not here: a.bin")
+  expect(note({ count: 3, names: ["a.bin"] })).toEndWith("not here: a.bin and 2 more")
 })

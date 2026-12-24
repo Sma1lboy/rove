@@ -33,6 +33,10 @@ The pieces in `packages/rove-web/src/ui` carry their motion. Build with them and
 | Press, hover, selected | `Button`, `Tabs`, `Select`, icon buttons: colour and press are eased already (`EASE_COLORS` in `packages/rove-ui/src/motion.tsx` for a new control) |
 | Two or three choices, one picked | `Segmented`: the thumb slides |
 | On / off | `Switch` |
+| A thumb that will slide, while it is held | `PRESS` in `packages/rove-ui/src/motion.tsx` marks the control with `data-press`; `Switch` and `Segmented` stretch the thumb 4 to 6 px toward its destination. Not `:active`: on touch Chromium sets it only when the tap ends |
+| A small group of rows the person just opened | `rowsIn` in `packages/rove-ui/src/motion.tsx`: 30 ms apart, the fifth row and later together. It moves what is inside each row, so the row can be pressed from the first frame. `Menu`, `MenuSheet`, `PickSheet` and `OptionList` carry it. Never for the session list, chat, search results, or rows that are drawn again |
+| Closed while still opening | `turnRound` in `packages/rove-ui/src/motion.tsx`: the exit starts from the pose on screen |
+| Dragged by a pointer or finger | The thing follows with no transition while held (`data-lifted:transition-none`), and settles only after it is let go |
 | Rows open and close | `Fold` in `packages/rove-ui/src/motion.tsx`, with `Chevron` for the arrow. Not `{open && <X />}`, which has no way out |
 | A box opens in place under the control that was pressed, and is unmounted when closed | `Arrive plain` in `packages/rove-ui/src/motion.tsx`: it grows on mount and leaves a copy that shrinks back, taking the parent's row gap with it. `ConfirmInline` carries it. `Fold` would keep a gap in a flex column while closed |
 | Text or an icon is replaced by another | `Swap` in `packages/rove-ui/src/motion.tsx` |

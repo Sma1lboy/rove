@@ -118,9 +118,9 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NO_CONVERSATION` | Source tab holds no conversation yet |
 | `TAB_ALIVE` | `send --replace` on a still-running engine |
 | `NO_TRANSCRIPT` | Source engine keeps no readable transcript |
-| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine); carries `failure` like `SESSION_FAILED` |
-| `AWAITING_PERMISSION` | Target tab is showing a permission/question menu |
-| `ENGINE_PROBE_FAILED` | Process probe failed or timed out |
+| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine), also when the engine exits while the message waits or is being typed; Enter is not pressed then. Carries `failure` like `SESSION_FAILED` |
+| `AWAITING_PERMISSION` | Target tab is showing a permission, question, login, trust or update menu, is in Claude's `!` shell mode, or its engine has just started and is not ready for a message yet. Nothing was typed |
+| `ENGINE_PROBE_FAILED` | Process probe failed or timed out, or it cannot tell and the engine's input box is not on screen |
 | `DISPATCHER_UNREACHABLE` | Dispatcher tab and task have no live engine |
 | `QUESTION_CHANGED` | `send --ask` named a question that is not the open one; nothing was sent |
 | `UNCONFIRMED` | The message may or may not have arrived: the session never confirmed it, or Rove restarted meanwhile |
@@ -183,6 +183,14 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_IN_GROUP` | `group-*`: not run from a bot's group session, or the bot is no longer a member of that group |
 | `GROUP_GONE` | `group-*` / `memory*` from a group session: the group was dissolved or deleted |
 | `NOT_A_BOT` | `memory*`: not run from a bot's own session |
+| `SPACE_EXISTS` | `space-create`: a folder or mod of that name is already there; nothing was written |
+| `SPACE_FORBIDDEN` | `space-*`: the call came from another machine, or may not do this |
+| `SPACE_NOT_FOUND` | `space-*`: there is no space of that name; `space-list` has the names |
+| `SPACE_CONFLICT` | `space-set --if-rev`: the row changed since; `rows` holds it as it is now, and nothing was written |
+| `SPACE_BAD_WRITE` | `space-set`: a key with characters it may not have, or a value over 32 KB |
+| `SPACE_FULL` | `space-set`: the space's data would go over 5 MB; nothing was written |
+| `SPACE_NO_VERSION` | `space-restore`: no such version, or `--data` for one whose data history is gone (put back the page alone) |
+| `SPACE_NO_WEB` | `space-share`, `space-unshare`: the web page is not running; run `rove --web` first |
 | `BOARD_FULL` | `group-board-add`: the group board already holds its maximum number of items |
 | `BAD_MEMORY` | `memory*`: bad topic name, text over the size limit, or a memory path that is a symlink |
 | `MEMORY_CHANGED` | `memory-save`: the file changed since `--expect`; nothing was overwritten, your text is kept under `memory/conflicts/`, read again and merge |

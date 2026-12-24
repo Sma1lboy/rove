@@ -1,5 +1,6 @@
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
 import type { BridgeClient } from "../../bridge.ts"
+import { requestRows } from "../../relay/rows.ts"
 import { scheduleIdle } from "./boot-cache.ts"
 
 const CACHE = "rove.archived.v1"
@@ -97,6 +98,6 @@ export class ArchivedSync {
 
   private async read(archivedKey: string): Promise<ArchivedReply> {
     const archived = this.persist ? await kept(archivedKey) : null
-    return archived ? { archivedKey, archived } : this.client.request<ArchivedReply>("tasks.archived")
+    return archived ? { archivedKey, archived } : requestRows<ArchivedReply>(this.client, "tasks.archived")
   }
 }

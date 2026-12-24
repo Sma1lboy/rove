@@ -129,7 +129,7 @@ export function scanOscSignals(
   signals: OscSignals,
   bytes: Buffer,
   now = Date.now(),
-  onRootChange?: (status: ProgramStatus | null) => void,
+  onRootChange?: (status: ProgramStatus | null, reset?: true) => void,
 ): number {
   const text = signals.carry + signals.decoder.write(bytes)
   signals.carry = ""
@@ -142,7 +142,7 @@ export function scanOscSignals(
     if (text[i + 1] === "c") {
       const hadRoot = signals.records.has("")
       signals.records.clear()
-      if (hadRoot) onRootChange?.(null)
+      if (hadRoot) onRootChange?.(null, true)
       signals.contexts = []
       i++
       continue

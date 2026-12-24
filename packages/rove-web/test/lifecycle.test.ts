@@ -69,7 +69,7 @@ Object.defineProperty(globalThis, "localStorage", {
 })
 const { mountTerminal } = await import("../src/terminal/xterm/term-mount.ts")
 
-const globals = ["window", "localStorage", "ResizeObserver", "document"] as const
+const globals = ["window", "localStorage", "sessionStorage", "ResizeObserver", "document"] as const
 const originals = globals.map((key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const)
 afterEach(() => {
   mock.restore()
@@ -111,6 +111,7 @@ function modelHarness() {
       return timers.length
     },
   })
+  install("sessionStorage", undefined)
   install("localStorage", {
     getItem() {
       return null

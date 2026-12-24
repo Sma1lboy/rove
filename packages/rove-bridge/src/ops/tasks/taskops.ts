@@ -123,6 +123,7 @@ async function probeThere(api: OpContext["api"], machine: string, a: Args) {
   const out = await attempt(
     api.verb<{ repo: string | null; folder?: boolean }>("repo-match", [flag("path", repo)], machine),
   )
+  if (!out.ok && out.reason === "denied") return { ok: true, repo, denied: true, branches: [], current: null }
   if (!out.ok || out.result.repo) return { ok: true, repo, branches: [], current: null }
   if (out.result.folder) return { ok: true, repo, git: false, branches: [], current: null }
   return { ok: false, repo, reason: `path does not exist: ${repo}` }

@@ -152,7 +152,7 @@ export const QUEUE_LIST_VERB: VerbSpec = {
   brief: "List the prompts `send --queue` is holding for busy tabs.",
   group: "read",
   summary:
-    "Prompts `send --queue` is holding for a busy tab, oldest first: {items:[{id, taskId, tabId, text, expectReport, at, waits, lastError?, unsure?}]}. Each is pasted when its tab's turn ends, one per turn; `lastError` says why the last hand-over did not land (it stays at the head). `waits` says where it stands: `turn` (a running turn), `answer` (a question or menu), `limit` (a usage limit), `line` (prompts ahead of it), `engine` (the session is not running), `rest` (no turn is known to be running; it goes in once Rove sees the session at rest), `sending`, or `unsure`: Rove was cut off while it was going in, so it may have arrived and is never sent again by itself; check the session, then `queue-cancel` it; or `aside`: a rewind took it out of the line, so it is never sent and waits for its text to be taken. Held prompts survive a daemon restart.",
+    "Prompts `send --queue` is holding for a busy tab, oldest first: {items:[{id, taskId, tabId, text, expectReport, at, waits, lastError?, unsure?}]}. Each is pasted when its tab's turn ends, one per turn; `lastError` says why the last hand-over did not land (it stays at the head). `waits` says where it stands: `turn` (a running turn), `answer` (a question or menu), `limit` (a usage limit), `line` (prompts ahead of it), `engine` (the session is not running), `rest` (no turn is known to be running; it goes in once Rove sees the session at rest), `quiet` (the session has printed nothing for a while but its turn was never reported over, so nothing is sent by itself; `queue-send` sends it), `sending`, or `unsure`: Rove was cut off while it was going in, so it may have arrived and is never sent again by itself; check the session, then `queue-cancel` it; or `aside`: a rewind took it out of the line, so it is never sent and waits for its text to be taken. Held prompts survive a daemon restart.",
   flags: [F.taskId(false)],
   handler: async (ctx) =>
     simpleRpc(ctx, "queue.list", ctx.args.str("task-id") ? { taskId: ctx.args.str("task-id") } : {}),
@@ -184,4 +184,14 @@ export const QUEUE_CANCEL_VERB: VerbSpec = {
     'Take back a prompt `send --queue` is holding (`queue-list` gives the id): {cancelled:true} or {cancelled:false, reason:"not-found"|"pasting"}. `pasting` means its turn already came and it is going in.',
   flags: [{ name: "id", type: "string", required: true, placeholder: "q-N", description: "The held prompt's id." }],
   handler: async (ctx) => simpleRpc(ctx, "queue.cancel", { id: ctx.args.require("id") }),
+}
+
+export const QUEUE_SEND_VERB: VerbSpec = {
+  name: "queue-send",
+  brief: "Send a prompt `send --queue` is holding for a quiet session now.",
+  group: "drive",
+  summary:
+    "Send a held prompt now instead of waiting for the turn to be reported over (`queue-list` gives the id). For a prompt whose `waits` is `quiet` or `rest`: {sending:true}, or {sending:false, reason}, where `reason` is `not-found`, `pasting`, or what it still waits for. A running turn is never cut into; `interrupt` stops one.",
+  flags: [{ name: "id", type: "string", required: true, placeholder: "q-N", description: "The held prompt's id." }],
+  handler: async (ctx) => simpleRpc(ctx, "queue.send", { id: ctx.args.require("id") }),
 }

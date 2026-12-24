@@ -1,6 +1,6 @@
 # Checkpoints
 
-When an engine turn starts and when it ends, Rove saves a checkpoint ref for the managed worktree (`refs/rove/checkpoints/<task>/<n>`, keeping the newest 400 and every undo point). Checkpoints capture tracked edits and untracked files (not gitignored files, submodules, or directory sessions) without moving your branch or `HEAD`.
+When an engine turn starts and when it ends, Rove saves a checkpoint ref for the managed worktree (`refs/rove/checkpoints/<task>/<n>`, keeping the newest 400 and every undo point). Checkpoints capture tracked edits and untracked files (not gitignored files, submodules, [large files](#large-files), or directory sessions) without moving your branch or `HEAD`.
 
 ![Each file-changing engine turn saves a checkpoint ref without moving HEAD, and rewind snapshots current files as undo before restoring an earlier checkpoint](assets/sessions/worktree-checkpoints.svg)
 
@@ -11,6 +11,16 @@ rove api rewind --task-id ID --to 3     # restore worktree files to checkpoint 3
 ```
 
 `rewind --to` snapshots the current state first (`undo.n`) so you can undo the rewind, leaves your branch and conversation alone, and refuses with `TASK_BUSY` while any engine in that directory is running (`--force` overrides). Child sessions share their owner's checkpoint history (`workspaceTaskId`). When the owner is deleted and another session still uses the folder, the history moves to that session.
+
+## Large files
+
+A snapshot leaves out new files over 8 MB that Git does not track. It also holds at most 200 MB of new and changed files: past that, new files are left out first, then changed tracked files, largest first. A tracked file you have not changed costs nothing and does not count. The rest of the snapshot is saved as usual.
+
+A file that was left out, at the snapshot or now, is never changed, moved or deleted by going back or by undo. The preview names it (`large`), and `checkpoint` lists it in `uncaptured`. A fork starts without a new one, and with the staged or committed version of a tracked one. **This turn** does not show it; the uncommitted changes do. A file that grew past the limit during an earlier turn shows there as deleted, though it is still in the folder.
+
+Deleting a session with uncommitted work still saves everything first, without this limit.
+
+Rove 0.9.345 and older do not know about files left out. If you go back to an older version and run its `rove api rewind --to N` on a snapshot taken by a newer one, it removes them; `rewind --to <undo.n>` brings them back.
 
 ## Go back to a message
 
@@ -76,4 +86,4 @@ git restore --source=refs/rove/checkpoints/<task>/3 -- path/to/file
 
 A checkpoint's last parent commit holds Rove's notes on it: the staged files (`staged`), the ignored paths (`there`), and the exact bytes of files a filter changes. With an encrypting filter such as git-crypt those bytes are the readable ones, and like the refs they stay on this computer unless you push `refs/rove/*` yourself.
 
-Deleting the session removes its checkpoint refs unless a surviving child inherits them.
+Deleting the session removes its checkpoint refs unless a surviving child inherits them. The contents stay in the repository's Git directory until Git's own cleanup removes them: `git gc --auto`, which some Git commands run, starts at about 6,700 loose objects and drops only unreachable ones older than two weeks. Rove does not run it for you, because it would also drop commits you lost by accident and may still want back.

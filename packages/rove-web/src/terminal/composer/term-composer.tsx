@@ -374,6 +374,7 @@ export function TermComposer({
             unread={queue.unread}
             onEdit={(item) => void editHeld(item)}
             onRemove={(item) => void queue.cancel(item.id)}
+            onNow={(item) => void queue.send(item.id)}
           />
         </>
       }

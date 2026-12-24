@@ -55,7 +55,7 @@ export const ATTENTION_HANDLERS: readonly DaemonRequestHandler[] = [
       const gateId = optionalString(payload, "gateId")
       if (gateId) return { updated: action === "read" && (await ctx.gates.markInboxRead(gateId, at)) }
       if (!isInboxAction(action)) throw new Error("invalid inbox action")
-      const item = await ctx.inbox.update(requireString(payload, "key"), at, action)
+      const item = await ctx.inbox.update(requireString(payload, "key"), at, action, optionalString(payload, "needs"))
       if (item && action === "handle") {
         if (item.detail?.delivery) await ctx.deliveries.dismiss(item.detail.delivery.id)
         if (item.taskId)

@@ -220,6 +220,50 @@ describe("daemon session adapter", () => {
     })
   })
 
+  it("keeps the reopened conversation when its engine is at a menu, instead of closing it and starting another", async () => {
+    mocks.buildLaunch.mockReturnValueOnce({ key: "task-1::tab-1", command: ["codex"], firstMessage: "go on" })
+    mocks.paste.mockRejectedValueOnce(Object.assign(new Error("a menu is open"), { code: "AWAITING_PERMISSION" }))
+    await expect(startTaskSessionWithPromptAdapter(link("held-1"), "task-1", "go on")).resolves.toEqual({
+      started: false,
+      error: "a menu is open",
+      atMenu: true,
+    })
+    expect(mocks.killSessions).not.toHaveBeenCalled()
+    expect(mocks.ensureEngine).toHaveBeenCalledOnce()
+  })
+
+  it("tells the queue, a routine and quota resume that the engine is at a menu, so none retries it as a lost session", async () => {
+    mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
+    mocks.deliver.mockRejectedValue(Object.assign(new Error("a menu is open"), { code: "AWAITING_PERMISSION" }))
+    const target = { id: "task-3", vendor: "claude" as const, worktreePath: "/worktrees/story" }
+    try {
+      const atMenu = { outcome: "awaiting-permission", error: "a menu is open" }
+      expect(await deliverPromptToLiveEngineTabDetailedAdapter({ ...target, tabId: "tab-1" }, "go")).toEqual(atMenu)
+      expect(await deliverPromptToLiveEngineDetailedAdapter(target, "go")).toEqual(atMenu)
+      await expect(deliverPromptToLiveEngineAdapter(target, "go")).rejects.toThrow("a menu is open")
+    } finally {
+      mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true }])
+      mocks.deliver.mockResolvedValue({ bytes: 1 })
+    }
+  })
+
+  it("tells the queue and a routine that the engine exited before the message went in", async () => {
+    mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true, pid: 4242 } as never])
+    mocks.deliver.mockRejectedValue(Object.assign(new Error("exited"), { code: "ENGINE_NOT_RUNNING" }))
+    const target = { id: "task-3", vendor: "claude" as const, worktreePath: "/worktrees/story" }
+    try {
+      const gone = { outcome: "no-engine", tabId: "tab-1" }
+      expect(await deliverPromptToLiveEngineTabDetailedAdapter({ ...target, tabId: "tab-1" }, "go")).toEqual(gone)
+      expect(await deliverPromptToLiveEngineDetailedAdapter(target, "go")).toEqual(gone)
+      expect(await deliverPromptToLiveEngineAdapter(target, "go")).toBe(false)
+      for (const [, , , opts] of mocks.deliver.mock.calls.slice(-3) as unknown as unknown[][])
+        expect(opts).toMatchObject({ engineBin: expect.arrayContaining(["claude"]) })
+    } finally {
+      mocks.listSessions.mockResolvedValue([{ key: "task-3::tab-1", alive: true }])
+      mocks.deliver.mockResolvedValue({ bytes: 1 })
+    }
+  })
+
   it("tears down a task session best-effort", async () => {
     await tearDownTaskSessionAdapter("task-3")
     expect(mocks.killSessions).toHaveBeenCalledWith(expect.anything(), ["task-3::tab-1"], { wait: true })

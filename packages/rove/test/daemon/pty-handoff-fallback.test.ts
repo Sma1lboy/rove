@@ -8,7 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
 const HOST = join(import.meta.dirname, "fixtures", "pty-handoff-host.ts")
 const COUNTER = 'i=0; while :; do i=$((i+1)); echo "n$i."; sleep 0.02; done'
-const LOOP = 'while :; do if read -t 1 l; then eval "$l"; fi; done'
+const LOOP = 'while IFS= read -r l; do eval "$l"; done'
 
 let dir: string
 let socketPath: string

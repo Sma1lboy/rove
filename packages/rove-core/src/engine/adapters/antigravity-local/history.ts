@@ -7,7 +7,7 @@ import { userHome } from "../../core/vendor-home.ts"
 import { EMPTY_HISTORY } from "../../history/empty-history.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../../history/file-bounds"
 import { type HistoryRange, type JsonlFold, fullHistory, readJsonlWindow } from "../../history/history-window.ts"
-import { sameHistoryWorktree } from "../../history/history-worktree"
+import { historyWorktree } from "../../history/history-worktree"
 import { START_WINDOW_MS, matchFirstInput, transcriptPrefix } from "../../history/task-transcript.ts"
 
 export interface AntigravityConversation {
@@ -86,7 +86,7 @@ async function worktreeConversations(
   read: (file: string) => Promise<string>,
 ): Promise<AntigravityConversation[]> {
   if (!worktree) return []
-  return (await knownConversations(read)).filter((c) => c.dirs.some((dir) => sameHistoryWorktree(dir, worktree)))
+  return (await knownConversations(read)).filter((c) => c.dirs.some(historyWorktree(worktree)))
 }
 
 function antigravitySessionMatcher(read: (file: string) => Promise<string>): MatchSession {
@@ -102,10 +102,9 @@ function antigravitySessionMatcher(read: (file: string) => Promise<string>): Mat
     if (!worktree || !origin.prompt?.trim() || !origin.createdAt) return null
     const oldest = Date.parse(origin.createdAt) - START_WINDOW_MS
     known ??= knownConversations(read, true)
+    const here = historyWorktree(worktree)
     const candidates = (await known).filter(
-      (c) =>
-        (!c.updatedMs || c.updatedMs >= oldest) &&
-        (!c.dirs.length || c.dirs.some((dir) => sameHistoryWorktree(dir, worktree))),
+      (c) => (!c.updatedMs || c.updatedMs >= oldest) && (!c.dirs.length || c.dirs.some(here)),
     )
     return matchFirstInput(
       origin,

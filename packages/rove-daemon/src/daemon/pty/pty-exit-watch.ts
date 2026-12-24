@@ -2,6 +2,7 @@ import type { ModRuntime } from "../../mods/runtime.ts"
 import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import { type OpenTurns, exitedByUser } from "../activity/open-turns.ts"
 import { startFileWatchTrigger } from "../automations/file-watch-trigger.ts"
+import { logDaemonError } from "../infra/crash-log.ts"
 import { defaultPtyExitsPath } from "../infra/paths.ts"
 import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
 import { type DeliveryDeps, markDeliveryMissing } from "../stores/delivery-ops.ts"
@@ -107,6 +108,23 @@ export function startPtyExitWatch(opts: PtyExitWatchOptions): () => void {
     baselined = true
   }
   return stop
+}
+
+export function sessionClosed(
+  activity: Pick<DaemonActivityRegistry, "report" | "clearTab" | "stateOf">,
+  ownerOf: PtyOwnerResolver,
+  turns?: Pick<OpenTurns, "report">,
+): (key: string, at: number) => void {
+  return (key, at) => {
+    const [, keyTask, tabId] = KEY_RE.exec(key) ?? []
+    if (!keyTask || !tabId) return
+    const taskId = ownerOf(keyTask, tabId.split("::")[0] ?? tabId, at)
+    if (tabId.includes("::")) return activity.clearTab(taskId, tabId)
+    const state = activity.stateOf(taskId, tabId)
+    if (state === "running" || state === "permission_needed")
+      activity.report(taskId, "turn-interrupted", undefined, tabId, undefined, undefined, undefined, at)
+    void turns?.report(taskId, tabId, "turn-interrupted", at).catch((err) => logDaemonError("session-closed", err))
+  }
 }
 
 export function engineDeathOf(record: PtyExitRecord): {

@@ -16,7 +16,7 @@ export type ForegroundEngine = {
   readonly pid: number
 }
 
-const WRAPPERS = new Set(["node", "bun", "npx", "deno", "sh", "zsh", "bash", "env", "script"])
+const WRAPPERS = /^(?:node|bun|npx|deno|sh|zsh|bash|env|script|ruby|perl|python[\d.]*)$/i
 
 function binaryName(token: string): string {
   return basename(token).replace(/\.(exe|js|mjs|cjs)$/, "")
@@ -26,7 +26,7 @@ function executableNameFromArgv(argv: readonly string[]): string | null {
   for (const token of argv.slice(0, 8)) {
     if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(token)) continue
     const name = binaryName(token)
-    if (WRAPPERS.has(name)) continue
+    if (WRAPPERS.test(name)) continue
     return name || null
   }
   return null

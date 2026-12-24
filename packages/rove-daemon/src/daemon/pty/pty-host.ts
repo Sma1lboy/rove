@@ -260,6 +260,7 @@ export class PtyHost {
     if (!session) return Promise.resolve()
     this.sessions.delete(key)
     session.closedByRequest = true
+    this.opts.onSessionClosed?.(key)
     this.opts.freeze?.drop(key)
     return this.childController.endChild(session)
   }
@@ -332,7 +333,12 @@ export class PtyHost {
   peek(key: string, sinceOffset?: number, preamble = false): PtyPeekResult {
     this.flushOutput()
     const session = this.sessions.get(key)
-    const peek = { ...peekRing(session, sinceOffset), cols: session?.cols, rows: session?.rows }
+    const peek = {
+      ...peekRing(session, sinceOffset),
+      cols: session?.cols,
+      rows: session?.rows,
+      launchedAt: session?.launchedAt,
+    }
     if (!preamble || !session || sinceOffset !== undefined) return peek
     return { ...peek, data: fullReplay(session, Buffer.from(peek.data, "base64")).toString("base64") }
   }
@@ -378,6 +384,8 @@ export class PtyHost {
     return restoredCount
   }
 
+  handedOver = false
+
   handoffCandidates(): HandoffCandidate[] {
     this.flushOutput()
     const candidates: HandoffCandidate[] = []
@@ -400,6 +408,7 @@ export class PtyHost {
       resume: (session, terminal) =>
         this.childController.adopt(session, (onData) => adoptPtyChild({ ...terminal, onData })),
       forget: (session) => {
+        this.handedOver = true
         if (this.sessions.get(session.key) === session) this.sessions.delete(session.key)
       },
       isOpen: (session) => this.sessions.get(session.key) === session,
@@ -435,6 +444,7 @@ export class PtyHost {
     session.restored = false
     session.evicted = false
     session.exit = null
+    session.launchedAt = session.totalBytes
     if (spec.command && spec.command.length > 0) session.command = [...spec.command]
     if (spec.envPolicy !== undefined) session.envPolicy = spec.envPolicy
     session.cols = spec.cols ?? session.cols

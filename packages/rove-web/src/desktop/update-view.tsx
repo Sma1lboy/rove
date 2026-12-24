@@ -34,6 +34,7 @@ import { Page } from "../ui/shell/page-frame.tsx"
 import { PG_ACTIONS } from "../ui/shell/page.ts"
 import { HEAD_CHIP } from "../ui/shell/shell.ts"
 import { ReleaseNotes } from "./release-notes.tsx"
+import { SEEN_VERSION_KEY, newer } from "./seen-version.ts"
 
 interface CheckReply {
   readonly current: string
@@ -345,21 +346,13 @@ export function UpdateView({ client }: { client: BridgeClient }) {
   )
 }
 
-const SEEN_KEY = "rove.whatsNewSeenVersion"
-const semver = (v: string) => v.split(/[.-]/).slice(0, 3).map(Number)
-const newer = (a: string, b: string) => {
-  const [x, y] = [semver(a), semver(b)]
-  for (let i = 0; i < 3; i++) if ((x[i] ?? 0) !== (y[i] ?? 0)) return (x[i] ?? 0) > (y[i] ?? 0)
-  return false
-}
-
 let loadedOn: string | null = null
 
 export function maybeShowWhatsNew(client: BridgeClient, version: string): void {
   loadedOn ??= version
   if (version !== loadedOn) return
-  const seen = localStorage.getItem(SEEN_KEY)
-  localStorage.setItem(SEEN_KEY, version)
+  const seen = localStorage.getItem(SEEN_VERSION_KEY)
+  localStorage.setItem(SEEN_VERSION_KEY, version)
   if (!seen || !newer(version, seen)) return
   void client
     .request<{ notes: ReleaseNotesRangeItem | null }>("release.notes", {

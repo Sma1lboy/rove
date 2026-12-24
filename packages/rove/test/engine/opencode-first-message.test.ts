@@ -43,7 +43,7 @@ describe("OpenCode first message behind the update dialog", () => {
       }
       throw new Error(`unexpected ${name}`)
     })
-    const outcome = await pastePromptWhenEngineUp(
+    const sending = pastePromptWhenEngineUp(
       { request: request as HostedSessionRpc["request"] },
       "task::tab-1",
       "opencode",
@@ -58,6 +58,12 @@ describe("OpenCode first message behind the update dialog", () => {
         },
       },
     )
+    if (ending === "timeout") {
+      await expect(sending).rejects.toMatchObject({ code: "AWAITING_PERMISSION" })
+      expect(writes).toEqual([])
+      return
+    }
+    const outcome = await sending
     if (ending === "dismiss") {
       expect(outcome?.confirmed).toBe(true)
       expect(writes).toEqual(["\x1b[200~fix it\x1b[201~", "\r"])

@@ -2,6 +2,8 @@
 
 `rove --web` opens Rove in a browser, with the same sessions and terminal tabs as the TUI. The [iOS](IOS.md) and [Android](ANDROID.md) apps connect through it too.
 
+Each browser tab keeps its own session through a reload. A new one opens on the session you used last.
+
 ![Rove web client showing the session rail on the left and a live session terminal running git status and bun test](assets/clients/web-workspace.png)
 
 ```bash

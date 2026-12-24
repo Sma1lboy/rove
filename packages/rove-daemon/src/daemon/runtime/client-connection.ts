@@ -1,6 +1,7 @@
 import type { Socket } from "node:net"
 import type { CellPixelSize } from "../contracts/channels-events.ts"
-import { type ChannelName, type DaemonFrame, frameToLine } from "../contracts/protocol.ts"
+import { hears } from "../contracts/channels.ts"
+import { type ChannelName, type DaemonEventName, type DaemonFrame, frameToLine } from "../contracts/protocol.ts"
 import { withoutPrompt } from "../tasks/serialize-task.ts"
 import { type TaskDelta, type TaskListState, withoutPrompts } from "../tasks/task-delta.ts"
 import type { ClientWriter } from "./client-writer.ts"
@@ -19,6 +20,7 @@ export type ClientState = DaemonClientConnection & {
   taskPrompts?: boolean
   holdsLifetime: boolean
   channels: ReadonlySet<ChannelName> | null
+  far?: boolean
   cellPixelSize: CellPixelSize | null
   lastRequest?: string
 }
@@ -64,7 +66,8 @@ function pushTo(client: Pick<ClientState, "writer" | "gone">): (batch: unknown) 
 
 export function callerOf(client: Pick<ClientState, "writer" | "gone">, req: { readonly from?: unknown }) {
   const from = req.from === undefined ? {} : { from: String(req.from) }
-  return { gone: client.gone.signal, progress: pushTo(client), ...from }
+  const tell = (name: DaemonEventName, payload: unknown) => writeFrame(client, { type: "event", name, payload })
+  return { gone: client.gone.signal, progress: pushTo(client), tell, ...from }
 }
 
 function deltaLines(delta: TaskDelta, state: () => TaskListState): { delta(): string; snapshot(): string } {
@@ -100,7 +103,7 @@ export function broadcast(clients: ReadonlySet<ClientState>, frame: DaemonFrame)
   for (const client of clients) {
     if (!client.subscribed && frame.type === "event") continue
     if (channel === "task.snapshot" && client.taskDelta) continue
-    if (channel && client.channels && !client.channels.has(channel)) continue
+    if (channel && !hears(client, channel)) continue
     line ??= frameToLine(frame)
     client.writer.write(line, replaceKey)
   }
@@ -115,6 +118,7 @@ export function handleClientLine(
   try {
     const frame = JSON.parse(line) as DaemonFrame
     if (frame.type !== "request") throw new Error("daemon only accepts request frames from clients")
+    if (frame.from !== undefined) client.far = true
     onRequest(frame, client)
   } catch (err) {
     writeFrame(client, {

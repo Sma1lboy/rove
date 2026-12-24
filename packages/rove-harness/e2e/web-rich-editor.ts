@@ -204,7 +204,7 @@ async function walk(browser: Browser, phone: boolean) {
   await page.keyboard.press("Enter")
   await page.keyboard.type("two lines")
   await expectText("two lines", "a line to select")
-  await page.keyboard.press("Home")
+  await page.keyboard.press(process.platform === "darwin" ? "Meta+ArrowLeft" : "Home")
   await page.keyboard.press("Shift+ArrowDown")
   await page.keyboard.press("Enter")
   await page.keyboard.type("after ")

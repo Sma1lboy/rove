@@ -21,6 +21,7 @@ import {
   asideMs,
   choicesOf,
   codeOf,
+  largeNames,
   rewindError,
   sortFiles,
   whyNot,
@@ -55,7 +56,7 @@ function FilePlan(props: {
   onHand: () => void
 }) {
   const { mine, mixed, hand, missing, kept } = sortFiles(props.files.list)
-  const { old, repos = [], cut, aside = [] } = props.files
+  const { old, large, repos = [], cut, aside = [] } = props.files
   return (
     <div className="flex flex-col gap-3" data-tp-part="rewind-files">
       {mine.length > 0 && (
@@ -103,6 +104,11 @@ function FilePlan(props: {
         <ChatFoldRow summary={t("rewind.kept", { count: kept.length })} data-tp-part="rewind-kept">
           <Files files={kept} />
         </ChatFoldRow>
+      )}
+      {large && (
+        <p className="text-muted-foreground wrap-anywhere" data-tp-part="rewind-large">
+          {t("rewind.large", { names: largeNames(large) })}
+        </p>
       )}
       {repos.length > 0 && (
         <p className="text-muted-foreground wrap-anywhere" data-tp-part="rewind-repos">

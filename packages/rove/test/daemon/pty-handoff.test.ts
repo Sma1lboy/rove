@@ -19,7 +19,7 @@ import { handOffSessions } from "../../src/cli/pty-host-cmd.ts"
 import { HostedTaskPty } from "../../src/tui/panes/terminal/pty-hosted.ts"
 
 const HOST = join(import.meta.dirname, "fixtures", "pty-handoff-host.ts")
-const LOOP = 'while :; do if read -t 1 l; then eval "$l"; fi; echo tick; done'
+const LOOP = '(while echo tick; do sleep 1; done) & while IFS= read -r l; do eval "$l"; done'
 
 let dir: string
 let socketPath: string

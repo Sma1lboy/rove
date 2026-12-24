@@ -15,6 +15,15 @@ import { type Preview, newSession, page } from "../ui.ts"
 import { type PanelPush, applyPlan, planPanelPush } from "./panel-contract.ts"
 import { forgetTrail, narrowTo, narrowView, panelExpanded, panelOpen } from "./panel-layout.ts"
 import {
+  clearBrowserDismissed,
+  clearPanelDismissed,
+  dismissBrowser,
+  dismissPanel,
+  isBrowserDismissed,
+  isPanelDismissed,
+  markPanelUnread,
+} from "./panel-marks.ts"
+import {
   type DiffColumn,
   type PanelKind,
   type TaskPanel,
@@ -29,35 +38,13 @@ import {
   showFile,
   showKind,
 } from "./panel-model.ts"
-import { loadPanels, remember } from "./panel-storage.ts"
-
-const KEY = "rove.web.panels"
-const LEGACY_VIEW_KEY = "rove.web.panelTab"
-const LEGACY_URL_KEY = "rove.web.panelUrl"
-
-const storage = (): Storage | null => (typeof localStorage === "undefined" ? null : localStorage)
-
-function readPanels(): Record<string, TaskPanel> {
-  const store = storage()
-  if (!store) return {}
-  const legacy = { tab: store.getItem(LEGACY_VIEW_KEY), url: store.getItem(LEGACY_URL_KEY) }
-  const panels = loadPanels(store.getItem(KEY), legacy)
-  if (legacy.tab !== null || legacy.url !== null) {
-    store.setItem(KEY, JSON.stringify(panels))
-    store.removeItem(LEGACY_VIEW_KEY)
-    store.removeItem(LEGACY_URL_KEY)
-  }
-  return panels
-}
+import { readPanels, remember, savePanels } from "./panel-storage.ts"
 
 const panels = createStore(readPanels())
+const unsaved = new Set<string>()
 const FRESH: TaskPanel = { columns: [], weights: {} }
 const parkedBrowsers = createStore<Readonly<Record<string, BrowserColumn>>>({})
 const parkedDiffs = createStore<Readonly<Record<string, DiffColumn>>>({})
-const panelDismissed = createStore<ReadonlySet<string>>(new Set())
-const panelUnread = createStore<ReadonlySet<string>>(new Set())
-
-const kindKey = (taskId: string, kind: PanelKind): string => `${taskId}\0${kind}`
 
 let activeTaskId: string | null = null
 let activeHostKey: string | undefined
@@ -81,76 +68,6 @@ export function parkedBrowserOf(taskId: string): BrowserColumn | null {
 
 export function parkedDiffOf(taskId: string): DiffColumn | null {
   return parkedDiffs.get()[taskId] ?? null
-}
-
-export function isPanelDismissed(taskId: string, kind: PanelKind): boolean {
-  return panelDismissed.get().has(kindKey(taskId, kind))
-}
-
-export function isPanelUnread(taskId: string, kind: PanelKind): boolean {
-  return panelUnread.get().has(kindKey(taskId, kind))
-}
-
-export function usePanelUnreadSet(): ReadonlySet<string> {
-  return useStore(panelUnread)
-}
-
-export function panelUnreadKey(taskId: string, kind: PanelKind): string {
-  return kindKey(taskId, kind)
-}
-
-export function dismissPanel(taskId: string, kind: PanelKind): void {
-  const key = kindKey(taskId, kind)
-  const prev = panelDismissed.get()
-  if (prev.has(key)) return
-  const next = new Set(prev)
-  next.add(key)
-  panelDismissed.set(next)
-}
-
-export function clearPanelDismissed(taskId: string, kind: PanelKind): void {
-  const key = kindKey(taskId, kind)
-  const dismissed = panelDismissed.get()
-  if (dismissed.has(key)) {
-    const next = new Set(dismissed)
-    next.delete(key)
-    panelDismissed.set(next)
-  }
-  const unread = panelUnread.get()
-  if (unread.has(key)) {
-    const next = new Set(unread)
-    next.delete(key)
-    panelUnread.set(next)
-  }
-}
-
-export function markPanelUnread(taskId: string, kind: PanelKind): void {
-  const key = kindKey(taskId, kind)
-  const prev = panelUnread.get()
-  if (prev.has(key)) return
-  const next = new Set(prev)
-  next.add(key)
-  panelUnread.set(next)
-}
-
-export function useBrowserUnread(taskId: string): boolean {
-  return useStore(panelUnread).has(kindKey(taskId, "browser"))
-}
-
-export function isBrowserDismissed(taskId: string): boolean {
-  return isPanelDismissed(taskId, "browser")
-}
-
-export function dismissBrowser(taskId: string): void {
-  dismissPanel(taskId, "browser")
-}
-
-export function clearBrowserDismissed(taskId: string): void {
-  clearPanelDismissed(taskId, "browser")
-}
-
-export function markBrowserUnread(taskId: string): void {
-  markPanelUnread(taskId, "browser")
 }
 
 function parkBrowser(taskId: string, col: BrowserColumn): void {
@@ -209,7 +126,8 @@ export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe
 
 export function flushPanelsStorage(): void {
   try {
-    storage()?.setItem(KEY, JSON.stringify(panels.get()))
+    savePanels(panels.get(), unsaved)
+    unsaved.clear()
   } catch (err) {
     console.warn("[panels] layout not saved", err)
   }
@@ -224,6 +142,7 @@ export function editPanel(
   const next = edit(now)
   if (next === now) return
   panels.set(remember(panels.get(), taskId, next))
+  unsaved.add(taskId)
   if (opts?.persist !== false) flushPanelsStorage()
 }
 
