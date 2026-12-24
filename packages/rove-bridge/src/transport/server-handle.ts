@@ -1,3 +1,4 @@
+import { appendFileSync as labAppend } from "node:fs"
 import { hostname as osHostname } from "node:os"
 import { openFileHere } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { TASK_ARCHIVED } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
@@ -176,7 +177,12 @@ async function handleTermOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
     case "term.input": {
       const data = a.data
       if (typeof data !== "string") throw new BridgeError("BAD_ARGS", "data must be a string")
-      await owner(str(a, "stream")).input(str(a, "stream"), data)
+      const lab = (at: string, error = "") => labAppend("/tmp/lab-keys.log", `${JSON.stringify({ t: Date.now(), at, data, key: str(a, "stream"), error })}\n`)
+      lab("bridge")
+      await owner(str(a, "stream")).input(str(a, "stream"), data).catch((err: unknown) => {
+        lab("bridge-refused", String(err))
+        throw err
+      })
       deps.rowStatus?.noteInput(str(a, "stream"), data)
       return {}
     }

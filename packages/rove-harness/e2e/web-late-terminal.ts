@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs"
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
@@ -6,6 +7,7 @@ import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
+const lab = (at: string, data: string, key?: string) => appendFileSync("/tmp/lab-keys.log", `${JSON.stringify({ t: Date.now(), at, data, key })}\n`)
 const REPO = resolve(import.meta.dirname, "../../..")
 const SHOTS = process.env.ROVE_LATE_TERMINAL_SHOTS
 const WIDE: BrowserContextOptions = { viewport: { width: 1440, height: 900 } }
@@ -61,6 +63,15 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
   })
   const page = await context.newPage()
   page.setDefaultTimeout(20_000)
+  page.on("websocket", (ws) => {
+    ws.on("framesent", ({ payload }) => {
+      const text = String(payload)
+      if (!text.includes('"term.input"')) return
+      const { args } = JSON.parse(text) as { args?: { data?: string; stream?: string } }
+      lab("page", args?.data ?? text.slice(0, 200), args?.stream)
+    })
+    ws.on("close", () => lab("socket-closed", ""))
+  })
   await page.goto((bridge as Bridge).url)
   const rail = look === WIDE ? "[data-rail-body] " : ""
   await page.locator(`${rail}[data-row='${task}']`).filter({ visible: true }).first().click()
@@ -79,7 +90,18 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
       check("the terminal starts while the text is typed", ready)
       await page.waitForTimeout(500)
     },
-    agentGot: (word, ms = 1_500) => until(() => screen().includes(word), ms),
+    async agentGot(word, ms = 1_500) {
+      const got = await until(() => screen().includes(word), ms)
+      if (got) {
+        lab("ctrl-u", word)
+        await page.keyboard.press("Control+u")
+      }
+      if (!got && ms > 1_500) {
+        console.log(`LAB screen ${word}: ${screen().slice(0, 500)}`)
+        await page.screenshot({ path: join(process.env.ROVE_DOCS_SHOTS ?? "/tmp", `${process.env.LAB_NAME ?? "lab"}-${word}.png`) }).catch(() => {})
+      }
+      return got
+    },
   }
 }
 
@@ -145,6 +167,7 @@ try {
     return join(dir, name)
   }
   const play = async (name: string, look: BrowserContextOptions, path: string, run: (scene: Scene) => Promise<void>, site?: string) => {
+    if (!name.startsWith("dialog while")) return
     const before = failures.length
     let scene: Scene | null = null
     try {
@@ -278,22 +301,36 @@ try {
     if (await until(() => discard.isVisible(), 500)) await discard.click()
     check(`${what}: Escape closes it`, await until(async () => (await page.locator("dialog[open]").count()) === 0, 3_000))
   }
-  await play("dialog while the window changes width", WIDE, await file("width.txt"), async (scene) => {
+  for (let n = 0; n < Number(process.env.LAB_TIMES ?? 5); n++) {
+  await play("dialog while the window changes width", WIDE, await file(`width${n}.txt`), async (scene) => {
     const { page, agentGot } = scene
     const name = await askName(scene)
     await thereAndBack(page)
-    await page.keyboard.type("zbehind")
-    check("dialog while the window changes width: what is typed is in it", (await name.inputValue()).includes("zbehind"), await name.inputValue())
+    await page.keyboard.type(`zbeh${n}ind`)
+    check("dialog while the window changes width: what is typed is in it", (await name.inputValue()).includes(`zbeh${n}ind`), await name.inputValue())
     await page.locator("dialog button").filter({ visible: true }).last().focus()
     await thereAndBack(page)
     check("dialog while the window changes width: a button in it keeps the keyboard", await inDialog(page))
-    await page.keyboard.type("zbehind")
+    await page.keyboard.type(`zbeh${n}ind`)
     await closes(page, "dialog while the window changes width")
-    check("dialog while the window changes width: none is in the agent's prompt", !(await agentGot("zbehind")))
+    check("dialog while the window changes width: none is in the agent's prompt", !(await agentGot(`zbeh${n}ind`)))
     check("dialog while the window changes width: then the terminal has the keyboard", await inTerminal(page))
-    await page.keyboard.type("zafter")
-    check("dialog while the window changes width: and goes on typing", await agentGot("zafter", 8_000))
+    const from = Date.now()
+    const focus = await page.evaluate(() => {
+      const at = document.activeElement
+      return JSON.stringify({ tag: at?.tagName, leaf: [...document.querySelectorAll(".split-leaf")].indexOf(at?.closest(".split-leaf") as Element), active: [...document.querySelectorAll(".split-leaf")].findIndex((one) => one.classList.contains("is-active")) })
+    })
+    await page.keyboard.type(`zaft${n}er`)
+    check("dialog while the window changes width: and goes on typing", await agentGot(`zaft${n}er`, 8_000))
+    const rows = (await readFile("/tmp/lab-keys.log", "utf8")).trim().split("\n").map((row) => JSON.parse(row) as { t: number; at: string; data: string; key?: string; error?: string })
+    const during = rows.filter((row) => row.t >= from)
+    const said = (at: string) => during.filter((row) => row.at === at).map((row) => row.data).join("")
+    const word = `zaft${n}er`
+    const lost = ["page", "bridge", "pty", "engine"].filter((at) => !said(at).includes(word))
+    console.log(`LAB ${n}: ${lost.length ? `NOT IN ${lost.join(",")}` : "all four got it"} focus ${focus} ${JSON.stringify(Object.fromEntries(["page", "bridge", "bridge-refused", "pty", "engine"].map((at) => [at, said(at)])))}`)
+    if (lost.length || failures.at(-1)?.includes("goes on typing")) console.log(`LAB rows ${n}: ${JSON.stringify(rows.filter((row) => row.t >= from - 15_000))}`)
   })
+  }
   await play("something behind a dialog asks for the keyboard", WIDE, await file("behind.txt"), async (scene) => {
     const { page } = scene
     const name = await askName(scene)
