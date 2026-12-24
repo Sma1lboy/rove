@@ -16,6 +16,8 @@ const fake = vi.hoisted(() => ({
   files: new Map<string, string>(),
   bytes: 0,
   wholeReads: 0,
+  looking: 0,
+  mostAtOnce: 0,
 }))
 
 vi.mock("@sma1lboy/rove-core/tabs/tab-snapshot.ts", () => ({
@@ -48,7 +50,12 @@ vi.mock("@sma1lboy/rove-core/engine/core/registry.ts", async () => {
           fake.bytes += window.bytesRead ?? 0
           return window
         },
-        transcriptPath: async (id: string) => fake.files.get(id) ?? null,
+        transcriptPath: async (id: string) => {
+          fake.mostAtOnce = Math.max(fake.mostAtOnce, ++fake.looking)
+          await new Promise((done) => setImmediate(done))
+          fake.looking--
+          return fake.files.get(id) ?? null
+        },
         latestTranscriptMtimeForWorktree: async () => 0,
       },
     }),
@@ -133,6 +140,16 @@ describe("searchTasks", () => {
     const result = await searchTasks([task("t2")], "the   signing", 5)
     expect(result.matches.map((m) => m.snippet)).toEqual(["rotate the signing key today"])
     expect(result.truncated).toBe(false)
+  })
+
+  it("looks for the files of hundreds of conversations a few at a time, newest and earlier ones alike", async () => {
+    fake.tabs.set("t4", ["now"])
+    fake.sessions.set("now", said("the relay is up"))
+    fake.mostAtOnce = 0
+    const links = Array.from({ length: 300 }, (_, i) => ({ taskId: "t4", sessionId: `old-${i}` }))
+    const result = await searchTasks([task("t4")], "relay", 5, { links })
+    expect(result.matches.map((m) => m.taskId)).toEqual(["t4"])
+    expect(fake.mostAtOnce).toBeLessThanOrEqual(64)
   })
 
   it("loads the prompt a task list leaves out before matching a session by it", async () => {
