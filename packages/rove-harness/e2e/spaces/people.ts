@@ -68,9 +68,9 @@ export const linkRow = ({ page }: Person, role: "view" | "operate") => page.loca
 export const openShare = ({ page }: Person) =>
   page.getByRole("button", { name: say("spaces.share.button"), exact: true }).filter({ visible: true }).first().click()
 
-export async function share(owner: Person, role: "view" | "operate"): Promise<string> {
+export async function share(owner: Person, role: "view" | "operate", button = "guest.make"): Promise<string> {
   const row = linkRow(owner, role)
-  await row.getByRole("button", { name: say("guest.make"), exact: true }).click()
+  await row.getByRole("button", { name: say(button), exact: true }).click()
   const link = row.locator("input")
   await until(async () => (await link.inputValue()).startsWith("http"))
   return link.inputValue()

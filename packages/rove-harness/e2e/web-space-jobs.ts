@@ -3,7 +3,7 @@ import { join } from "node:path"
 import type { BrowserContext } from "@playwright/test"
 import { JOB, jobManifest, jobPage, promptOf } from "./spaces/jobs.ts"
 import { type Look, type Person, context, noteOf, openAsGuest, openAsOwner, openShare, share, shot, until } from "./spaces/people.ts"
-import { check, engine, out, step, walk } from "./spaces/stage.ts"
+import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { type Home, api } from "./tour/seed.ts"
 
 function started(home: Home): string[] {
@@ -43,7 +43,7 @@ async function decide(owner: Person, phone: boolean, question: string, choice: s
   return card
 }
 
-async function round(name: string, home: Home, url: string, title: string, looks: { owner: Look; guest: Look }, opened: BrowserContext[]) {
+async function round(name: string, { home, via }: Stage, url: string, title: string, looks: { owner: Look; guest: Look }, opened: BrowserContext[]) {
   const made = api(home, ["space-create", "--title", title]) as { space: string; page: string; dir: string }
   appendFileSync(join(made.dir, "rove-mod.toml"), jobManifest(join(home.root, "acme-api")))
   writeFileSync(made.page, jobPage)
@@ -57,7 +57,7 @@ async function round(name: string, home: Home, url: string, title: string, looks
   const owner = await openAsOwner(looks.owner, url, title, made.space, await into(looks.owner))
   await owner.board.locator("#cut").waitFor()
   await openShare(owner)
-  const link = await share(owner, "operate")
+  const link = via(await share(owner, "operate"))
   await owner.page.keyboard.press("Escape")
   const guest = await openAsGuest(looks.guest, link, "Mina", await into(looks.guest))
   await guest.board.locator("#cut").waitFor()
@@ -82,12 +82,13 @@ async function round(name: string, home: Home, url: string, title: string, looks
   await shot(guest, out, `${name} guest started`)
 }
 
-await walk(async ({ home, browser }, url) => {
+await walk(async (at, url) => {
+  const { browser } = at
   const [desktop, phone] = [{ browser, phone: false }, { browser, phone: true }]
   await step(`${engine}, owner on a desktop`, (opened) =>
-    round(`${engine}, owner on a desktop`, home, url, "Release board", { owner: desktop, guest: phone }, opened),
+    round(`${engine}, owner on a desktop`, at, url, "Release board", { owner: desktop, guest: phone }, opened),
   )
   await step(`${engine}, owner on a phone`, (opened) =>
-    round(`${engine}, owner on a phone`, home, url, "Second board", { owner: phone, guest: desktop }, opened),
+    round(`${engine}, owner on a phone`, at, url, "Second board", { owner: phone, guest: desktop }, opened),
   )
 })
