@@ -30,6 +30,8 @@ jobs:
           done
           sudo apt-get install -y -qq elfutils > /dev/null
           mkdir -p /tmp/out /tmp/iphone-try
+          nohup node scripts/walk-crashes.mjs watch > /dev/null 2>&1 &
+          WALK_OUT=/tmp/out node scripts/walk-crashes.mjs try
       - run: probe/rounds.sh
         env:
           ROUNDS: "5"
