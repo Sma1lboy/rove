@@ -87,7 +87,7 @@ export function PaperPage() {
                   <DocTool icon="send" label="Add to message" onClick={none} />
                 </DocGroup>
                 <DocGroup>
-                  <DocTool look="words" icon="share" text="Share" label="Share" onClick={none} />
+                  <DocTool look="words" icon="share-arrow" text="Share" label="Share" onClick={none} />
                 </DocGroup>
                 <DocGroup>
                   <DocTool look="round" icon="expand-corners" label="Expand" onClick={none} />
