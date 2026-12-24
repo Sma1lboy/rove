@@ -78,6 +78,7 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
   const errors: string[] = []
   page.on("pageerror", (err) => errors.push(err.message))
   page.on("crash", () => errors.push("the page crashed"))
+  page.on("dialog", (dialog) => void dialog.accept().catch(() => {}))
   let off = false
   let losing = false
   const lost = new Set<unknown>()
