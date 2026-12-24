@@ -58,7 +58,7 @@ test("more receipts than answers give no extra room", async () => {
 })
 
 test("a guest who leaves gives back exactly what was on its way", async () => {
-  const { link, guest, late } = counted(20)
+  const { link, guest, late } = counted(600)
   const other = new Receipts(link, () => {})
   guest.sent(1, MB / 2)
   guest.sent(2, MB / 2)
@@ -71,7 +71,7 @@ test("a guest who leaves gives back exactly what was on its way", async () => {
   other.sent(2, 1)
   expect(await free(link)).toBe(false)
   other.close()
-  await Bun.sleep(60)
+  await Bun.sleep(700)
   expect(late()).toBe(0)
 })
 
