@@ -1,6 +1,6 @@
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdir, readFile as readFileAsync, readdir as readdirAsync } from "node:fs/promises"
+import { mkdir, open, readFile as readFileAsync, readdir as readdirAsync } from "node:fs/promises"
 import { setImmediate } from "node:timers"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command"
 import { SSH_LIVENESS } from "../machines/ssh-args.ts"
@@ -37,7 +37,7 @@ export interface ExecHost {
   run(argv: readonly string[], opts?: ExecOpts): Promise<ExecResult>
   exists(path: string): Promise<boolean>
   mkdirp(path: string): Promise<void>
-  readFile(path: string): Promise<string | null>
+  readFile(path: string, maxBytes?: number): Promise<string | null>
   readdir(path: string): Promise<string[]>
   wrapCommand(command: string, opts?: { readonly tty?: boolean; readonly cwd?: string }): string
   ensureReady(): void
@@ -152,6 +152,27 @@ function spawnCollect(
   )
 }
 
+const FIRST_READ = 64 * 1024
+
+async function readUpTo(path: string, maxBytes: number): Promise<string | null> {
+  const file = await open(path)
+  try {
+    const { size } = await file.stat()
+    let bytes = Buffer.allocUnsafe(Math.min(Math.max(size, FIRST_READ), maxBytes) + 1)
+    for (let got = 0; ; ) {
+      const { bytesRead } = await file.read(bytes, got, bytes.length - got, null)
+      if (bytesRead === 0) return bytes.toString("utf8", 0, got)
+      got += bytesRead
+      if (got > maxBytes) return null
+      if (got === bytes.length) bytes = Buffer.concat([bytes], Math.min(got * 2, maxBytes + 1))
+    }
+  } finally {
+    await file.close()
+  }
+}
+
+const READ_UP_TO = 'head -c "$2" < "$1" && [ "$(tail -c "+$(($2 + 1))" < "$1" | head -c 1 | wc -c)" -eq 0 ]'
+
 export class LocalExecHost implements ExecHost {
   readonly isRemote = false
 
@@ -171,9 +192,9 @@ export class LocalExecHost implements ExecHost {
   async mkdirp(path: string): Promise<void> {
     await mkdir(path, { recursive: true })
   }
-  async readFile(path: string): Promise<string | null> {
+  async readFile(path: string, maxBytes?: number): Promise<string | null> {
     try {
-      return await readFileAsync(path, "utf8")
+      return maxBytes === undefined ? await readFileAsync(path, "utf8") : await readUpTo(path, maxBytes)
     } catch {
       return null
     }
@@ -271,8 +292,10 @@ export class RemoteExecHost implements ExecHost {
   async mkdirp(path: string): Promise<void> {
     await this.run(["mkdir", "-p", path])
   }
-  async readFile(path: string): Promise<string | null> {
-    const r = await this.run(["cat", path])
+  async readFile(path: string, maxBytes?: number): Promise<string | null> {
+    const r = await this.run(
+      maxBytes === undefined ? ["cat", path] : ["sh", "-c", READ_UP_TO, "sh", path, String(maxBytes)],
+    )
     return r.exitCode === 0 ? r.stdout : null
   }
   async readdir(path: string): Promise<string[]> {
