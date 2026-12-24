@@ -240,6 +240,32 @@ async function swipes(context: BrowserContext, A: string): Promise<void> {
   await staysOnList(app, "in the phone app, a swipe from the left edge")
 }
 
+async function widths(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A, true)
+  const level = () => page.evaluate(() => (history.state as { roveBack?: number } | null)?.roveBack ?? 0)
+  await page.getByRole("button", { name: "Fix login redirect loop" }).filter({ visible: true }).last().click()
+  await page.getByText("More", { exact: true }).filter({ visible: true }).last().click()
+  await page.getByText(/^Rename/).filter({ visible: true }).first().click()
+  await sheet(page).first().waitFor()
+  const resize = async (to: typeof PHONE) => {
+    await page.setViewportSize(to.viewport as { width: number; height: number })
+    await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
+  }
+  const levels: string[] = []
+  const lengths: number[] = []
+  for (let i = 0; i < 6; i++) {
+    await resize(PHONE)
+    await until(async () => (await level()) === 2, 5000)
+    const narrow = await level()
+    await resize(WIDE)
+    await until(async () => (await level()) === 0, 5000)
+    levels.push(`${narrow} to ${await level()}`)
+    lengths.push(await page.evaluate(() => history.length))
+  }
+  say("a window made wide with a dialog open drops both its Back entries, six times", levels.every((at) => at === "2 to 0"), levels)
+  say("and they do not pile up", new Set(lengths).size === 1, lengths)
+}
+
 async function wide(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A)
   await rest(page)
@@ -296,6 +322,7 @@ const steps: Step[] = [
   ["frames", PHONE, frames],
   ["apps", PHONE, apps],
   ["swipes", PHONE, swipes],
+  ["widths", PHONE, widths],
   ["wide", WIDE, wide],
   ["real", { viewport: null }, real],
 ]
