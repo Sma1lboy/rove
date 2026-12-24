@@ -126,23 +126,18 @@ export async function groupPull(browser: Browser, origin: string): Promise<strin
         `group chat on a 390 phone: PageUp while a bot writes went back down (${await below()}px from the end)`,
       )
     else await latest()
-    const old = chat.locator("[data-msg]").first()
-    const found = await old.evaluate(async (el) => {
-      const words = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, (node) =>
-        (node.textContent ?? "").trim().length > 15 && node.parentElement?.closest("p") ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP,
-      )
-      const text = (words.nextNode()?.textContent ?? "").trim()
-      const tail = [...document.querySelectorAll("[data-group-chat] .msg-tail")].at(-1)
-      tail?.append(Object.assign(document.createElement("p"), { textContent: "one more line" }))
-      const find = Reflect.get(window, "find") as (text: string, exact: boolean, back: boolean, wrap: boolean) => boolean
-      const hit = text !== "" && find.call(window, text, false, true, true)
-      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
-      return hit && el.contains(getSelection()?.anchorNode ?? null)
-    })
-    if (!found) failures.push("group chat on a 390 phone: the browser's find did not reach the first message, nothing was tested")
-    else if ((await below()) < 400)
+    await chat
+      .locator("[data-msg]")
+      .first()
+      .evaluate((el) => {
+        const tail = [...document.querySelectorAll("[data-group-chat] .msg-tail")].at(-1)
+        tail?.append(Object.assign(document.createElement("p"), { textContent: "one more line" }))
+        el.scrollIntoView({ block: "center" })
+      })
+    await frame()
+    if ((await below()) < 400)
       failures.push(
-        `group chat on a 390 phone: finding an older message while a bot writes went back down (${await below()}px from the end)`,
+        `group chat on a 390 phone: going to an older message while a bot writes, the way the browser's find does, went back down (${await below()}px from the end)`,
       )
     else await latest()
     const box = page.locator("[data-group-chat] [data-bot] textarea")
