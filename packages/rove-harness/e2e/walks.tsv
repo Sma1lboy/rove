@@ -150,3 +150,4 @@ any-relay1000.chromium	chromium	web	300	WALK_RELAY=1 WALK_SLOW=1 OPEN_KBS=1024 O
 cut-short.chromium	chromium	web	200	ROVE_DOCS_SHOTS=/tmp/shots/cut-short CUT_BEFORE=1 bun e2e/web-cut-short.ts
 zero-direct.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-(send|chat|terminal)$' --out /tmp/shots/zero
 zero-relay.chromium	chromium	web	200	bun e2e/web-away.ts --only '^zero-.*-relay$' --out /tmp/shots/zero-relay
+list-behind.chromium	chromium	web	300	WALK_SLOW=1 OPEN_WEB=main ROVE_DOCS_SHOTS=/tmp/shots/list-behind bun e2e/web-list-behind.ts
