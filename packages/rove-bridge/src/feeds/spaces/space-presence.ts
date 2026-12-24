@@ -56,7 +56,12 @@ export class SpacePresence {
   tell(): Promise<void> {
     const said = this.telling.then(async () => {
       if (this.web === null) throw new Error("the web page is not up yet")
-      await this.client.request("space.links", { bridge: this.bridge, web: this.web, links: this.links?.live() ?? [] })
+      await this.client.request("space.links", {
+        bridge: this.bridge,
+        web: this.web,
+        sharing: this.links !== undefined,
+        links: this.links?.live() ?? [],
+      })
     })
     this.telling = said.catch(() => {})
     return said
