@@ -107,8 +107,10 @@ async function round(n: string) {
     engines.map(async (engine) => {
       for (const [phone, what] of [[true, "session"], [true, "bot"]] as const) {
         const browser = await engine.launch()
-        await open(browser, engine.name(), phone, what, n)
-        await browser.close().catch(() => {})
+        const late = (ms: number, word: string) => new Promise<string>((done) => setTimeout(() => done(word), ms))
+        const how = await Promise.race([open(browser, engine.name(), phone, what, n).then(() => "ok"), late(60_000, "late")])
+        if (how === "late") console.log(`BAD ${JSON.stringify({ version: NAME, round: n, engine: engine.name(), width: "phone", what, err: "no answer in 60 s" })}`)
+        await Promise.race([browser.close().catch(() => {}), late(10_000, "late")])
       }
     }),
   )
