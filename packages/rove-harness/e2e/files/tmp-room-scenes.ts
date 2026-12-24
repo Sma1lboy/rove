@@ -118,7 +118,7 @@ const beside = (name: string, how: typeof WIDE, order: readonly ("big" | "small"
       continue
     }
     await last?.evaluate(() => { localStorage.removeItem("rove.web.panels"); localStorage.removeItem("rove.web.fileEditing") })
-    const path = await file(`${name.replace(/\W+/g, "-")}-${kind}.txt`, kind === "big" ? text(2_550_000, MIXED) : text(5_000, MIXED))
+    const path = await file(`${name.replace(/\W+/g, "-")}-${kind}-${open.length}.txt`, kind === "big" ? text(2_550_000, MIXED) : text(5_000, MIXED))
     const before = await sha(path)
     const editor = await openEditor(context, at, path)
     await editor.cut(true)
@@ -138,6 +138,7 @@ const beside = (name: string, how: typeof WIDE, order: readonly ("big" | "small"
       localStorage.setItem("rove.web.panels", JSON.stringify(panels))
     }, path.split("/").pop() as string)
     const same = (await sha(path)) === before
+    await editor.cut(false)
     await editor.page.reload()
     const back = await until(() => editor.page.locator("[data-text-editor] .cm-content").filter({ visible: true }).first().innerText({ timeout: 500 }).then((t) => t.includes(" two"), () => false), 10_000)
     log(`${name} reload ${kind}`, { note, asked, back, diskSameBefore: same })
@@ -149,6 +150,7 @@ export const ROOM2: readonly Scene[] = [
   beside("big then small phone", PHONE, ["big", "small"]),
   beside("full then small", WIDE, ["big", "stuff", "small"]),
   beside("full then small phone", PHONE, ["big", "stuff", "small"]),
+  beside("small then two big phone", PHONE, ["small", "big", "big"]),
   beside("small then two big", WIDE, ["small", "big", "big"]),
 ]
 
