@@ -68,10 +68,16 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     if (viewport === "phone") {
       const list = page.locator(`[data-row='${id}']`).filter({ visible: true }).first()
       for (let i = 0; i < 40 && !(await list.isVisible()); i++) {
-        await page.locator("button[aria-label*='Back'], button[aria-label='Sessions']").filter({ visible: true }).first().click({ timeout: 500 }).catch(() => {})
+        await page.locator("[data-nav='back']").filter({ visible: true }).last().click({ timeout: 500 }).catch(() => {})
         await page.waitForTimeout(250)
       }
       await list.click()
+      const views = page.locator("[data-nav='view']").filter({ visible: true })
+      await views.or(page.locator("[data-nav='browser-menu']").filter({ visible: true })).first().waitFor()
+      if (await views.isVisible()) {
+        await views.click()
+        await page.locator("dialog[open]").getByText("Browser", { exact: true }).filter({ visible: true }).click()
+      }
     } else await page.locator(`[data-rail-body] [data-row='${id}']`).click()
     await page.locator("section[data-kind='browser']").filter({ visible: true }).first().waitFor()
   }
