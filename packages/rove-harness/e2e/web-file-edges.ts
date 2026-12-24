@@ -4,7 +4,7 @@ import { join, resolve } from "node:path"
 import { type Browser, type BrowserContext, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type Edge, WIDE, holds, openEditor, until, utf8 } from "./files/edge-page.ts"
-import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.ts"
+import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER, APART } from "./files/edges.ts"
 import { LARGE } from "./files/large.ts"
 import { LATE } from "./files/late-code.ts"
 import { LOST } from "./files/lost-answer.ts"
@@ -89,7 +89,7 @@ try {
   browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
   const edge: Edge = { browser, at: { url: bridge.url, task, other: idOf("Fix login redirect loop") }, dir, check }
   const wanted = (scenes: readonly Scene[]) => scenes.filter(([name]) => !only || name.includes(only))
-  const queue = wanted([...LEAVING, ...TOGETHER, ...MEANWHILE, ...SHAPES, ...LOST])
+  const queue = wanted([...(only ? APART() : []), ...LEAVING, ...TOGETHER, ...MEANWHILE, ...SHAPES, ...LOST])
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
       for (let scene = queue.shift(); scene; scene = queue.shift()) await play(scene, edge)
