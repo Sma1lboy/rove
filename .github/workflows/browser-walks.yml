@@ -24,7 +24,7 @@ on:
         description: Times each (1-10)
         default: "1"
   push:
-    branches: [ci/browser-walks-0.9.345]
+    branches: [ci/browser-walks-reds, ci/browser-walks-before-4012]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -55,7 +55,7 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^crash-(terminal|unloaded)' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^crashmore-' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat || '1' }}
           SHARD_SECONDS: 1
@@ -92,7 +92,7 @@ jobs:
 
       - name: Product code is the fixed commit's
         run: |
-          git fetch -q --depth 1 origin fbec275904fbc90af8caa16a923d7f74136b7b6c
+          git fetch -q --depth 1 origin 3acd0a8ec88461279132308130a1b83b38763ed6
           git diff --quiet FETCH_HEAD HEAD -- . ':!.github' ':!packages/rove-harness/e2e' ':!scripts'
           echo "product code: $(git rev-parse FETCH_HEAD)"
 
@@ -139,7 +139,7 @@ jobs:
       - name: Walk
         timeout-minutes: 38
         env:
-          LIMIT_SECONDS: ${{ (contains(matrix.shard.id, 'freeze') || contains(matrix.shard.id, 'quote') || contains(matrix.shard.id, 'crash')) && 1500 || contains(matrix.shard.id, 'previews') && 900 || 750 }}
+          LIMIT_SECONDS: ${{ (contains(matrix.shard.id, 'draw') || contains(matrix.shard.id, 'later') || contains(matrix.shard.id, 'crashmore')) && 2100 || (contains(matrix.shard.id, 'again') || contains(matrix.shard.id, 'quote') || contains(matrix.shard.id, 'crash')) && 1500 || contains(matrix.shard.id, 'previews') && 900 || 750 }}
           WALKS: ${{ toJSON(matrix.shard.walks) }}
           WALK_OUT: ${{ runner.temp }}/walks
         run: |

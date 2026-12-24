@@ -168,15 +168,65 @@ freeze-straight-1	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webk
 freeze-straight-2	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
 freeze-trace-1	webkit	web webkit	900	LAB_CASE=trace ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
 freeze-trace-2	webkit	web webkit	900	LAB_CASE=trace ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
-crash-terminal-1	webkit	web webkit	400	bun e2e/web-stall-lab.ts terminal
-crash-terminal-2	webkit	web webkit	400	bun e2e/web-stall-lab.ts terminal
-crash-terminal-3	webkit	web webkit	400	bun e2e/web-stall-lab.ts terminal
-crash-blank	webkit	web webkit	400	bun e2e/web-stall-lab.ts blank
-fixed-unloaded-1	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
-fixed-unloaded-2	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
-fixed-unloaded-3	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
-fixed-unloaded-4	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
-fixed-unloaded-5	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
-fixed-quote-new	webkit	site webkit	1400	ROVE_WALK_BROWSER=webkit bun e2e/web-quote-lab.ts new
-fixed-quote-old	webkit	site webkit	1400	ROVE_WALK_BROWSER=webkit bun e2e/web-quote-lab.ts old
-crash-unloaded	webkit	web webkit	400	bun e2e/web-stall-lab.ts unloaded
+crash-terminal-1	webkit	web webkit	400	DEBUG=pw:browser bun e2e/web-stall-lab.ts terminal
+crash-terminal-2	webkit	web webkit	400	DEBUG=pw:browser bun e2e/web-stall-lab.ts terminal
+crash-terminal-3	webkit	web webkit	400	DEBUG=pw:browser bun e2e/web-stall-lab.ts terminal
+crash-blank	webkit	web webkit	400	DEBUG=pw:browser bun e2e/web-stall-lab.ts blank
+fixed-unloaded-1	webkit	web webkit	120	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-unloaded-2	webkit	web webkit	120	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-unloaded-3	webkit	web webkit	120	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-unloaded-4	webkit	web webkit	120	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-unloaded-5	webkit	web webkit	120	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-quote-new	webkit	site webkit	1400	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bun e2e/web-quote-lab.ts new
+fixed-quote-old	webkit	site webkit	1400	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bun e2e/web-quote-lab.ts old
+crash-unloaded	webkit	web webkit	400	DEBUG=pw:browser bun e2e/web-stall-lab.ts unloaded
+again-base-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=base ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-base-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=base ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-xterm-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=xterm ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-xterm-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=xterm ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-noedit-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=noedit ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-noedit-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=noedit ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-noconflict-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=noconflict ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-noconflict-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=noconflict ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-silent-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=silent ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-silent-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=silent ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-nopictures-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-nopictures-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-straight-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+again-straight-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-unsaved-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-unsaved-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-unsaved-3	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-unsaved-4	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-file-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=file ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+first-file-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=file ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+duel-cpu-1	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 1
+duel-cpu-2	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 2
+duel-cpu-3	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 3
+duel-cpu-4	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 4
+duel-cpu-5	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 5
+duel-cpu-6	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 6
+duel-cpu-7	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 7
+duel-cpu-8	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 8
+duel-cpu-9	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 9
+duel-cpu-10	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 10
+duel-cpu-11	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 11
+duel-cpu-12	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 12
+extra-composition-1	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 1
+extra-composition-2	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 2
+extra-composition-3	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 3
+extra-composition-4	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 4
+extra-composition-5	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 5
+extra-composition-6	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 6
+draw-off-1	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=off,cpu,off,cpu bun e2e/web-cpu-lab.ts
+draw-cpu-1	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=cpu,off,cpu,off bun e2e/web-cpu-lab.ts
+later-plain-1	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e2e/web-cpu-lab.ts
+draw-off-2	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=off,cpu,off,cpu bun e2e/web-cpu-lab.ts
+draw-cpu-2	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=cpu,off,cpu,off bun e2e/web-cpu-lab.ts
+later-plain-2	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e2e/web-cpu-lab.ts
+draw-off-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=off,cpu,off,cpu bun e2e/web-cpu-lab.ts
+draw-cpu-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=cpu,off,cpu,off bun e2e/web-cpu-lab.ts
+later-plain-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e2e/web-cpu-lab.ts
+crashmore-straight-1	webkit	web webkit	900	bun e2e/web-stall-lab.ts straight
+crashmore-straight-2	webkit	web webkit	900	bun e2e/web-stall-lab.ts straight
+crashmore-unloaded	webkit	web webkit	900	bun e2e/web-stall-lab.ts unloaded
