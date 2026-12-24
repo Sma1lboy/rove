@@ -178,7 +178,7 @@ describe("what a guest of a space sees", () => {
   test("a change made while the space is being opened comes after the answer", async () => {
     const { make, share, enter, answers } = spaceSetup()
     const links = make()
-    const guest = await enter(await share("view"))
+    const guest = await enter(await share("view"), undefined, false)
     const open = answers["space.open"]
     answers["space.open"] = (asked) => {
       const opened = open?.(asked)

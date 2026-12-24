@@ -104,3 +104,57 @@ describe("opening and closing", () => {
     expect((await guest.request("space.open")).ok).toBe(true)
   })
 })
+
+describe("answers a guest has not received yet", () => {
+  const half = () => ({ size: 1, base64: "x".repeat(600 * 1024) })
+  const file = (n: number) => ({ version: 4, path: `${n}.js` })
+
+  test("more reads wait for the receipt, only that guest's, and go on after it", async () => {
+    const { make, share, enter, answers, calls } = spaceSetup()
+    make()
+    answers["space.file"] = half
+    const link = await share("view")
+    const [slow, other] = [await enter(link, undefined, false), await enter(link)]
+    const asked = () => calls.filter(([name]) => name === "space.file").length
+    const files = [1, 2, 3, 4].map((n) => slow.request("space.file", file(n)))
+    await Promise.all(files.slice(0, 2))
+    expect((await other.request("space.file", file(9))).ok).toBe(true)
+    await slow.request("hello")
+    expect(asked()).toBe(3)
+    await slow.request("space.got", { id: 77 })
+    await slow.request("hello")
+    expect(asked()).toBe(3)
+    await slow.request("space.got", { id: 1 })
+    expect((await files[2])?.ok).toBe(true)
+    await slow.request("space.got", { id: 2 })
+    await slow.request("space.got", { id: 3 })
+    expect((await files[3])?.ok).toBe(true)
+  })
+
+  test("a guest who never sends one is told to come back, the others stay", async () => {
+    const { make, share, enter, answers } = spaceSetup({ receiptMs: 50 })
+    make()
+    answers["space.file"] = half
+    const link = await share("view")
+    const [silent, other] = [await enter(link, undefined, false), await enter(link)]
+    await other.request("space.file", file(1))
+    await silent.request("space.file", file(1))
+    expect(await silent.closed).toBe(1012)
+    expect((await other.request("hello")).ok).toBe(true)
+  })
+
+  test("reads still waiting when a guest leaves never reach the daemon", async () => {
+    const { make, share, enter, answers, calls } = spaceSetup()
+    make()
+    answers["space.file"] = half
+    const link = await share("view")
+    const [leaving, other] = [await enter(link, undefined, false), await enter(link)]
+    const files = [1, 2, 3].map((n) => leaving.request("space.file", file(n)))
+    await Promise.all(files.slice(0, 2))
+    leaving.ws.close()
+    await leaving.closed
+    await Bun.sleep(5)
+    expect((await other.request("space.file", file(9))).ok).toBe(true)
+    expect(calls.filter(([name]) => name === "space.file")).toHaveLength(3)
+  })
+})
