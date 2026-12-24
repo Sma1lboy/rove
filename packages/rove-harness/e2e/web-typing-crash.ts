@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { writeFile } from "node:fs/promises"
+import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { ENGINE, conflict, end, hand, has, words } from "./cross/page.ts"
@@ -68,6 +68,18 @@ function verdict(what: string, { must, all }: Typed, now: string): void {
   check(`${what}: every letter older than 2 seconds is there again`, kept >= must.length, now.slice(-200))
 }
 
+async function saved(what: string, path: string, theirs: string | null, now: () => Promise<string>): Promise<void> {
+  const onDisk = () => readFile(path, "utf8")
+  if (theirs !== null) {
+    await Bun.sleep(3000)
+    check(`${what}: the agent's version on disk is not replaced`, (await onDisk()) === theirs, (await onDisk()).slice(-200))
+    return
+  }
+  const shown = async () => (await now()).match(/v60 = 60\s*([a-z]*)/)?.[1] ?? ""
+  const there = await until(async () => (await shown()) !== "" && (await onDisk()).endsWith(`\n${await shown()}`), 8000)
+  check(`${what}: the text is on disk without another edit`, there, (await onDisk()).slice(-200))
+}
+
 const LINES = Array.from({ length: 60 }, (_, i) => `export const v${i + 1} = ${i + 1}`).join("\n")
 
 const file = (phone: boolean, agent: boolean) => async (context: BrowserContext, task: string) => {
@@ -94,6 +106,7 @@ const file = (phone: boolean, agent: boolean) => async (context: BrowserContext,
   await has(back, typed.must, 5000)
   await shoot(back, `crash-${ENGINE}-${name}`)
   verdict(what, typed, await words(back))
+  await saved(what, join(work, name), agent ? `// agent\n${LINES}` : null, () => words(back))
 }
 
 const TEXT = "# Plan\n\nFirst words.\n"
@@ -112,7 +125,8 @@ const formatted = (name: string, press: (page: Page) => Promise<(n: number) => P
   await page.keyboard.press("End")
   await page.keyboard.type(" ")
   await page.keyboard.type("x")
-  await writeFile(join(dir, name), TEXT.replace("Plan", "Plan of the agent"))
+  const theirs = TEXT.replace("Plan", "Plan of the agent")
+  await writeFile(join(dir, name), theirs)
   await conflict(page).first().waitFor()
   const typed = await crashWhile(page, await press(page))
   const back = await edit()
@@ -120,6 +134,7 @@ const formatted = (name: string, press: (page: Page) => Promise<(n: number) => P
   await until(async () => (await now()).includes(typed.must), 5000)
   await shoot(back, `crash-${ENGINE}-${name}`)
   verdict(name, typed, await now())
+  await saved(name, join(dir, name), theirs, now)
 }
 
 const inputMethod = async (page: Page) => {
