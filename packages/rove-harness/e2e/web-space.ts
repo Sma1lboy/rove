@@ -4,7 +4,8 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { type Page, chromium, webkit } from "@playwright/test"
-import { within } from "./away/cleanup.ts"
+import { stopChildren, within } from "./away/cleanup.ts"
+import { localRelay } from "./away/relay.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -15,11 +16,12 @@ const { values: flags } = parseArgs({
     out: { type: "string", default: join(REPO, ".scratch", "web-space") },
     browser: { type: "string", default: "chromium" },
     size: { type: "string", default: "desktop" },
+    relay: { type: "boolean", default: false },
   },
 })
 const phone = flags.size === "phone"
 const kind = flags.browser === "webkit" ? webkit : chromium
-const name = `${kind.name()}-${flags.size}`
+const name = `${flags.relay ? "relay-" : ""}${kind.name()}-${flags.size}`
 const out = resolve(flags.out as string)
 mkdirSync(out, { recursive: true })
 const failures: string[] = []
@@ -45,6 +47,7 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
   await page.getByText("Dark mode for settings page").filter({ visible: true }).first().waitFor()
   if (phone) await press('[data-tab="more"]')
   await page.locator(row).filter({ visible: true }).first().waitFor()
+  check(new URL(page.url()).origin === new URL(url).origin, `Rove is open at ${new URL(url).origin}`, page.url().split("#")[0])
   for (const text of ["Kanban", "Issues"]) {
     await page.getByText(text, { exact: true }).filter({ visible: true }).first().waitFor()
   }
@@ -126,9 +129,9 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
     await page.getByRole("button", { name: "Kanban" }).first().click()
     await page.locator("[data-space]").waitFor({ state: "detached" })
     const { url: link } = api(home, ["space-list"]).spaces[0] as { url: string }
-    await page.goto(link)
+    await page.goto(flags.relay ? `${new URL(url).origin}/${new URL(link).search}` : link)
     await inside.getByRole("heading").waitFor()
-    check(!page.url().includes("space="), "the address space-list gives opens the space", page.url())
+    check(!page.url().includes("space="), `the address ${flags.relay ? "of the relay with the space in it" : "space-list gives"} opens the space`, page.url())
   }
 }
 
@@ -155,7 +158,8 @@ try {
   const sample = readFileSync(made.page, "utf8")
   if (!sample.includes("<form>")) throw new Error("the sample page has no form any more")
   writeFileSync(made.page, sample.replace("<form>", "<h2>First version</h2><form>"))
-  const bridge = await startBridge(home)
+  const relay = flags.relay ? `http://127.0.0.1:${await localRelay(root)}` : undefined
+  const bridge = await startBridge(home, undefined, relay)
   const browser = await kind.launch()
   const context = await browser.newContext(
     phone
@@ -176,6 +180,8 @@ try {
   if (errors.length) console.log(`info console: ${errors.slice(0, 8).join("\n")}`)
   await Promise.race([browser.close(), Bun.sleep(20_000)])
   await within(stopBridge(bridge), 15_000, "stopping the bridge").catch((err) => console.log(`info ${err}`))
+  const left = await stopChildren()
+  if (left.length) console.log(`info still running: ${left.join(", ")}`)
   const pids = pidsOf(home)
   stopHome(home)
   for (let i = 0; i < 50 && pids.some(alive); i++) await Bun.sleep(100)
