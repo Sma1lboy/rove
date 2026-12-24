@@ -170,9 +170,11 @@ describe("how much a guest may write", () => {
     expect(refused).toMatchObject({ code: "SPACE_SLOW_DOWN", retryMs: 1000 })
     expect((await again.request("space.open", { space: SPACE })).ok).toBe(true)
 
-    let joined = 0
-    for (; joined < 30; joined++) if (!(await first.request("space.join", { name: "x" })).ok) break
-    expect(joined).toBe(15)
+    const others = await Promise.all(["Bo", "Cy", "Di", "Ed"].map((name) => enter(link, name)))
+    const written = await Promise.all(
+      others.flatMap((guest) => [1, 2, 3, 4, 5].map(() => guest.request("space.write", put("a")))),
+    )
+    expect(written.filter(({ ok }) => ok)).toHaveLength(15)
     clock.now += 1000
     expect((await again.request("space.write", put("a", 9))).ok).toBe(true)
   })
@@ -191,7 +193,7 @@ describe("how much a guest may write", () => {
       if (five.some(({ ok }) => !ok)) break
       clock.now += 1000
     }
-    expect(written).toBe(SPACE_LIMITS.linkWritesPerHour - 1)
+    expect(written).toBe(SPACE_LIMITS.linkWritesPerHour)
     expect((await (await enter(other)).request("space.join", { name: "Bo" })).ok).toBe(true)
 
     clock.now += DAY
@@ -205,6 +207,47 @@ describe("how much a guest may write", () => {
       if (!(await guest.request("space.write", big)).ok) break
     }
     expect(batches).toBe(13)
+  })
+
+  test("every write of a batch counts toward the day, however small it is", async () => {
+    const { make, share, enter, clock, answers } = spaceSetup()
+    make()
+    answers["space.write"] = () => ({ rev: 1, changes: [] })
+    const guest = await enter(await share("operate"), "Ann")
+    const small = { space: SPACE, writes: Array.from({ length: 100 }, (_, i) => ({ key: `k${i + 100}`, value: 1 })) }
+    let batches = 0
+    for (; batches < 2000; batches++) {
+      if (batches % 5 === 0) clock.now += 1000
+      if (!(await guest.request("space.write", small)).ok) break
+    }
+    expect(batches).toBe(Math.floor(SPACE_LIMITS.linkBytesPerDay / (100 * (4 + 1 + 200))))
+  })
+
+  test("a link gives out 300 new numbers an hour; those who were there still come back and write", async () => {
+    const { make, share, enter, clock } = spaceSetup()
+    make()
+    const link = await share("operate")
+    const guest = await enter(link)
+    const { ticket } = (await guest.request("space.join", { name: "Ann" })).result as { ticket: string }
+    let joined = 1
+    for (; joined < 1000; joined++) if (!(await guest.request("space.join", { name: "x" })).ok) break
+    expect(joined).toBe(SPACE_LIMITS.linkJoinsPerHour)
+    const back = await enter(link)
+    expect((await back.request("space.join", { name: "Ann", ticket })).ok).toBe(true)
+    expect((await back.request("space.write", put("a"))).ok).toBe(true)
+    clock.now += 60 * 60 * 1000
+    expect((await guest.request("space.join", { name: "Bo" })).ok).toBe(true)
+  })
+
+  test("a ticket is worth nothing on another link", async () => {
+    const { make, share, enter } = spaceSetup()
+    make()
+    const [view, operate] = [await share("view"), await share("operate")]
+    const joined = async (link: URLSearchParams, args: Record<string, unknown>) =>
+      (await (await enter(link)).request("space.join", args)).result as { me: { id: string }; ticket: string }
+    const { ticket } = await joined(view, { name: "Ann" })
+    await joined(operate, { name: "Bo" })
+    expect((await joined(operate, { name: "Ann", ticket })).me.id).toEndWith("#2")
   })
 })
 

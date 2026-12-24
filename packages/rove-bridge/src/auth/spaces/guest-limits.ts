@@ -33,24 +33,33 @@ export class GuestLimits {
   private readonly perSecond = new Allowance(SPACE_LIMITS.linkWritesPerSecond, SECOND)
   private readonly perHour = new Allowance(SPACE_LIMITS.linkWritesPerHour, HOUR)
   private readonly bytes = new Allowance(SPACE_LIMITS.linkBytesPerDay, 24 * HOUR)
+  private readonly joins = new Allowance(SPACE_LIMITS.linkJoinsPerHour, HOUR)
   private readonly people = new Map<string, Allowance>()
 
   constructor(private readonly now: () => number) {}
 
-  take(bytes: number, person?: string): void {
-    const now = this.now()
-    const asked: [Allowance, number][] = [
+  join(): void {
+    this.take([[this.joins, 1]])
+  }
+
+  change(person: string, bytes: number): void {
+    this.take([
       [this.perSecond, 1],
       [this.perHour, 1],
       [this.bytes, bytes],
-    ]
-    if (person !== undefined) asked.push([this.personal(person, now), 1])
+      [this.personal(person), 1],
+    ])
+  }
+
+  private take(asked: readonly (readonly [Allowance, number])[]): void {
+    const now = this.now()
     const retryMs = Math.max(...asked.map(([allowance, cost]) => allowance.waitMs(cost, now)))
-    if (retryMs > 0) throw new SpaceError("SPACE_SLOW_DOWN", "too many changes through this link", { retryMs })
+    if (retryMs > 0) throw new SpaceError("SPACE_SLOW_DOWN", "too much at once through this link", { retryMs })
     for (const [allowance, cost] of asked) allowance.take(cost, now)
   }
 
-  private personal(person: string, now: number): Allowance {
+  private personal(person: string): Allowance {
+    const now = this.now()
     for (const [id, allowance] of this.people) if (allowance.over(now)) this.people.delete(id)
     const known = this.people.get(person) ?? new Allowance(SPACE_LIMITS.guestWritesPerSecond, SECOND)
     this.people.set(person, known)
