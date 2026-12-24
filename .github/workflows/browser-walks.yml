@@ -136,6 +136,7 @@ jobs:
           while pgrep -x systemd-coredum > /dev/null; do sleep 3; done
           git rev-parse HEAD > "$WALK_OUT/commit.txt"
           sudo coredumpctl list --no-pager > "$WALK_OUT/crashes.txt" 2>&1 || true
+          sudo coredumpctl info --no-pager 2>/dev/null | grep -E "^ *(PID|Signal|Timestamp|Stack trace|#[0-9]+)" > "$WALK_OUT/stacks.txt" || true
           sudo journalctl -k --no-pager | grep -iE "segfault|trap|oom|killed process|general protection" > "$WALK_OUT/kernel.txt" || true
 
       - name: Upload pictures and logs
