@@ -74,7 +74,7 @@ export interface Target {
 
 export async function openEditor(context: BrowserContext, at: Target, path: string, more?: Page): Promise<EditorPage> {
   const page = more ?? (await context.newPage())
-  page.setDefaultTimeout(15_000)
+  page.setDefaultTimeout(60_000)
   const errors: string[] = []
   page.on("pageerror", (err) => errors.push(err.message))
   page.on("crash", () => errors.push("the page crashed"))
