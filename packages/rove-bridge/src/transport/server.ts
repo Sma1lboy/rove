@@ -47,7 +47,7 @@ async function onMessage(
     return
   }
   ws.data.lastOp = req.op
-  askedFor(req)
+  askedFor(ws, req)
   try {
     const frame = responseOk(req.id, await handleRequest(deps, localProxy, ws, req))
     sendAnswer(ws, req.id, frame, ws.data.takesPieces, !ws.data.peer.local)
