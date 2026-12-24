@@ -1,7 +1,7 @@
-import { type FSWatcher, watch } from "node:fs"
 import { readFile, readdir, rename, rm, stat, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "../../compat-env.ts"
+import { watchSettled } from "../automations/watch-target.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { OWNER_ONLY_FILE_MODE, ensureOwnerOnlyDir } from "../infra/owner-only.ts"
 import { resolveDaemonHomeDir } from "../infra/paths.ts"
@@ -66,7 +66,7 @@ export class HookSpool {
     this.open = resolve
   })
   private queued?: Promise<void>
-  private watcher?: FSWatcher
+  private unwatch?: () => void
   private poll?: ReturnType<typeof setInterval>
 
   constructor(
@@ -88,10 +88,7 @@ export class HookSpool {
     await this.drain()
     if (wake.watch !== false) {
       try {
-        this.watcher = watch(this.dir, { persistent: false }, (_event, name) => {
-          if (!name || recordTime(name) !== null) void this.drain()
-        })
-        this.watcher.on("error", () => this.watcher?.close())
+        this.unwatch = watchSettled(this.dir, () => void this.drain())
       } catch {}
     }
     this.poll = setInterval(() => void this.drain(), POLL_MS)
@@ -103,7 +100,7 @@ export class HookSpool {
 
   async stop(): Promise<void> {
     if (this.deliver) await rm(join(this.dir, HOOK_SPOOL_MARKER), { force: true })
-    this.watcher?.close()
+    this.unwatch?.()
     clearInterval(this.poll)
     this.open()
     await this.drain()
