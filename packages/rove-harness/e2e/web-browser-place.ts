@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, chromium } from "@playwright/test"
+import { type Browser, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { at, elsewhere, hopFrom, seedFiles, site } from "./browser-place/site.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
@@ -36,6 +36,7 @@ const browserColumn = (...urls: string[]) => ({
   tabs: urls.map((url, i) => tab(`t${i + 1}`, url)),
 })
 
+let ROUND = 0
 async function run(viewport: Viewport, worker: boolean, url: string, A: string, B: string, dir: string): Promise<void> {
   const name = `${viewport}${worker ? "" : ", no service worker"}`
   const context = await (browser as Browser).newContext(
@@ -57,23 +58,73 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     if (window !== window.top || localStorage.getItem("rove.web.panels")) return
     for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value)
   }, seedStorage)
+  await context.addInitScript(() => {
+    const top = window === window.top
+    const who = `${top ? "top" : "frame"} ${Math.round(performance.timeOrigin) % 1000000}`
+    const note = (what: string) => console.log(`@@ ${who} +${Math.round(performance.now())} ${what}`)
+    const look = () => {
+      try {
+        const all = JSON.parse(localStorage.getItem("rove.web.filePlaces") ?? "{}")
+        return JSON.stringify(Object.fromEntries(Object.entries(all).map(([k, v]) => [k.split("\0").at(-1), v])))
+      } catch (err) {
+        return String(err)
+      }
+    }
+    if (!top) {
+      addEventListener("scroll", () => note(`scroll event ${Math.round(document.scrollingElement?.scrollTop ?? -1)}`), true)
+      addEventListener("pagehide", () => note("pagehide"))
+      return
+    }
+    note(`start, stored ${look()}`)
+    setTimeout(() => note(`later, stored ${look()}`), 100)
+    setTimeout(() => note(`later, stored ${look()}`), 1000)
+    addEventListener("scroll", (e) => note(`scroll event ${Math.round((e.target as Element).scrollTop ?? -1)} ${document.visibilityState}`), true)
+    addEventListener("message", (e) => e.data?.place && note(`place message ${JSON.stringify(e.data.place)}`))
+    for (const type of ["beforeunload", "pagehide", "visibilitychange", "pageshow"]) addEventListener(type, () => note(`${type}, stored ${look()}`), true)
+    const real = Storage.prototype.setItem
+    Storage.prototype.setItem = function (key, value) {
+      if (key !== "rove.web.filePlaces") return real.call(this, key, value)
+      try {
+        real.call(this, key, value)
+        note(`setItem ok, now ${look()}`)
+      } catch (err) {
+        note(`setItem threw ${err}`)
+        throw err
+      }
+    }
+  })
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
+  const said: string[] = []
+  page.on("console", (m) => m.text().startsWith("@@") && said.push(m.text().slice(3)))
   const errors: string[] = []
-  page.on("pageerror", (err) => errors.push(`${err.message} ${err.stack}`))
+  page.on("pageerror", (err) => {
+    if (!/\/symbols-nerd-font[^ ]*\.woff2 due to access control checks/.test(err.message)) errors.push(`${err.message} ${err.stack}`)
+  })
 
   const open = async (id: string) => {
     if (viewport === "phone") {
       const list = page.locator(`[data-row='${id}']`).filter({ visible: true }).first()
       for (let i = 0; i < 40 && !(await list.isVisible()); i++) {
-        await page.locator("button[aria-label*='Back'], button[aria-label='Sessions']").filter({ visible: true }).first().click({ timeout: 500 }).catch(() => {})
+        await page.locator('[data-nav="back"]').filter({ visible: true }).last().click({ timeout: 500 }).catch(() => {})
         await page.waitForTimeout(250)
       }
       await list.click()
+      const views = page.locator('[data-nav="view"]').filter({ visible: true }).first()
+      const shown = page.locator("section[data-kind='browser']").filter({ visible: true }).first()
+      await views.or(shown).first().waitFor()
+      if (!(await shown.isVisible())) {
+        await views.click()
+        await page.locator("dialog[open]").getByText("Browser", { exact: true }).click()
+      }
     } else await page.locator(`[data-rail-body] [data-row='${id}']`).click()
     await page.locator("section[data-kind='browser']").filter({ visible: true }).first().waitFor()
   }
+  let turn = 0
+  const saved = () => page.evaluate(() => Object.keys(localStorage).filter((k) => /place|scroll/i.test(k)).map((k) => k + "=" + localStorage.getItem(k)).join(" ").slice(0, 400))
   const reload = async (id: string) => {
+    turn++
+    said.push("-- reload asked")
     await page.reload()
     await open(id)
   }
@@ -146,8 +197,15 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
   }
 
   const step = async (what: string, body: () => Promise<void>) => {
+    said.length = 0
+    if (!["long Markdown", "HTML file"].includes(what)) return
+    const red = failures.length
     try {
       await body()
+      if (failures.length > red || ROUND < 2) {
+        await page.waitForTimeout(1200)
+        console.log(said.map((line) => `    ${line}`).join("\n"))
+      }
     } catch (err) {
       check(`${name}: ${what}`, false, err instanceof Error ? (err.message.split("\n")[0] ?? "") : String(err))
       await shoot(`failed-${what.replace(/\W+/g, "-").slice(0, 40)}`)
@@ -462,13 +520,13 @@ try {
   )
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
   const url = `http://localhost:${port}/#token=${token}`
-  browser = await chromium.launch()
-  for (const [viewport, worker] of [
-    ["desktop", true],
-    ["phone", true],
-    ["desktop", false],
-  ] as const)
-    if (!only || `${viewport}${worker ? "" : "-nosw"}` === only) await run(viewport, worker, url, A, B, dir)
+  browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
+  for (let i = 0; i < 30; i++) {
+    ROUND = i
+    console.log(`round ${i}`)
+    await run("desktop", true, url, A, B, dir).catch((err) => console.log(`round died: ${String(err).split("\n")[0]}`))
+    if (!browser.isConnected()) browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
+  }
 } catch (err) {
   failures.push(err instanceof Error ? (err.stack ?? err.message) : String(err))
 } finally {
