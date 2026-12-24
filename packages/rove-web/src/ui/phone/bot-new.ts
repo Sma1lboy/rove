@@ -1,9 +1,10 @@
 import { OVERLAY_BASE } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { GROW } from "@sma1lboy/rove-ui/grow.ts"
 
-export const NB_OVERLAY = `${OVERLAY_BASE} top-(--vvt,0px) bottom-auto h-(--vvh,100dvh) pt-0! bg-transparent`
+export const nbOverlay = (covered: boolean): string =>
+  `${OVERLAY_BASE} top-(--vvt,0px) bottom-auto h-(--vvh,100dvh) pt-0! ${covered ? "bg-background" : "bg-transparent"}`
 export const NB_SCREEN =
-  "dialog m-0 flex h-full max-h-none w-screen max-w-none flex-col overflow-x-hidden border-0 bg-background p-0 text-inherit focus:outline-none motion-safe:animate-sheet-in [.is-leaving_&]:animate-sheet-out"
+  "dialog m-0 flex h-full max-h-none w-screen translate-x-[var(--back-x,0px)] max-w-none flex-col overflow-x-hidden border-0 bg-background p-0 text-inherit focus:outline-none motion-safe:animate-sheet-in [.is-leaving_&]:animate-sheet-out"
 export const NB_TOP = "flex-none px-3 pt-[calc(env(safe-area-inset-top)+--spacing(1))]"
 export const NB_TITLE = "m-0 truncate leading-14 font-sans text-title font-semibold text-foreground"
 export const nbBody = (forward: boolean): string =>

@@ -212,7 +212,8 @@ function Shell({ model }: { model: AppModel }) {
   const peek = useStore(railPeek)
   const pinned = useStore(railWidth)
   const pane = useStore(narrowPane)
-  const backing = useStore(backSwiping) === "app"
+  const swiping = useStore(backSwiping)
+  const backing = swiping === "app" || swiping === "covered"
   const panelDragged = useStore(panelDrag)
   const panelWide = useStore(panelExpanded)
   const pageOn = useStore(page)
@@ -281,6 +282,7 @@ function Shell({ model }: { model: AppModel }) {
         panel: (panelShown || framed) && (!!task || !!remoteTask) && !narrow && !settingsOn,
         expanded: panelWide && (panelShown || framed) && !narrow,
         surface: surface && backing ? "back" : surface,
+        covered: swiping === "covered",
         folded: folded && !narrow,
         peek: folded && peek && !narrow,
         dragging,
@@ -305,7 +307,7 @@ function Shell({ model }: { model: AppModel }) {
       )}
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
-      {surface && !ownTabs && <PhoneBarHost show={surface === "content"} />}
+      {surface && !ownTabs && <PhoneBarHost show={surface === "content" && !backing} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
       <PrefixHud model={model} />
       <StatusBar model={model} narrow={narrow} />

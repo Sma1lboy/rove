@@ -7,7 +7,8 @@ import { bindLayer } from "@ui-sdk/core"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import { BotAvatar } from "../../bot-avatar.tsx"
 import { t } from "../../i18n/index.ts"
-import { backPanel } from "../../shell/back/back-swipe.ts"
+import { backPanel, backSwiping } from "../../shell/back/back-swipe.ts"
+import { useStore } from "../../store.ts"
 import { BOT_AVATAR_NEW } from "../../ui/chat/bot.ts"
 import {
   NB_FACE,
@@ -16,7 +17,6 @@ import {
   NB_HERO,
   NB_NAME,
   NB_NOTE,
-  NB_OVERLAY,
   NB_PROMPT,
   NB_PURPOSE,
   NB_ROLE,
@@ -25,6 +25,7 @@ import {
   NB_TITLE,
   NB_TOP,
   nbBody,
+  nbOverlay,
 } from "../../ui/phone/bot-new.ts"
 import { LookSheet } from "../bot-look.tsx"
 import type { BotLook } from "../bots.ts"
@@ -45,6 +46,7 @@ export function NewBotScreen(props: {
   const [first] = useState(props.step)
   const goBack = useRef(props.back.onClick)
   goBack.current = props.back.onClick
+  const covered = useStore(backSwiping) === "panel" && props.back.kind === "back"
   const [swipe] = useState(() => backPanel(() => goBack.current()))
   useEffect(() => {
     const el = ref.current
@@ -58,7 +60,7 @@ export function NewBotScreen(props: {
   }, [])
   const Body = props.onSubmit ? "form" : "div"
   return (
-    <div ref={overlay} className={NB_OVERLAY}>
+    <div ref={overlay} className={nbOverlay(covered)}>
       <dialog
         ref={(el) => {
           ref.current = el
