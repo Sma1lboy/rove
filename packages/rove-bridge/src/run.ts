@@ -9,6 +9,7 @@ import { runPasswordAction } from "./auth/password-cmd.ts"
 import { printBanner } from "./banner.ts"
 import { type BridgeArgs, type BridgeConfig, type TailscaleInfo, parseBridgeArgs, relayOriginOf } from "./cli-args.ts"
 import { warmComputerName } from "./computer-name.ts"
+import { webAddress } from "./feeds/spaces/space-presence.ts"
 import { startInboxAgent } from "./inbox-agent.ts"
 import { type RelayRef, buildBridgeDeps, connectBridgeRuntime } from "./run-wiring.ts"
 import { printSetup } from "./setup.ts"
@@ -170,6 +171,7 @@ export async function runBridge(argv: readonly string[], opts: RunBridgeOptions)
   })
   const servers = bindBridgeServers(deps, args, opts)
   void runtime.feed.refresh().catch(() => {})
+  if (opts.web) void runtime.spaces.answerAt(webAddress(args, servers[0]?.port ?? args.port))
   const relayServer = args.relayServer ?? (opts.web && config.relayServer ? relayOriginOf(config.relayServer) : null)
   if (relayServer && !claimRelay(bridgeDir))
     console.error(`${opts.name}: another bridge in ${home} holds the relay; this one is not the relay agent`)

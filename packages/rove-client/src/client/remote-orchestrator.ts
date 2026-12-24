@@ -115,6 +115,7 @@ export class RemoteOrchestrator {
     state: createStateCell<unknown>(null),
     machines: createStateCell<unknown>(null),
     connectors: createStateCell<unknown>(null),
+    spaces: createStateCell<unknown>(null),
   }
   private readonly keybindingsRevAcc = createStateCell<number | null>(null)
   private readonly connectionStateAcc = createStateCell<DaemonConnectionState>("online", "orchestrator.connection")

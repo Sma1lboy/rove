@@ -36,6 +36,8 @@ const TYPED_TEXT: Readonly<Record<string, string>> = {
   "* --group": COMPARED,
   "* --status": COMPARED,
   "* --tab": COMPARED,
+  "* --space": COMPARED,
+  "space-get --key": COMPARED,
   "list --activity": COMPARED,
   "list --fields": COMPARED,
   "schema --verb": COMPARED,

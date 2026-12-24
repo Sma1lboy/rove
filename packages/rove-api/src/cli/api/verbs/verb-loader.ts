@@ -97,6 +97,20 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   batch: () => import("../handlers/handlers-batch.ts").then((m) => m.BATCH_VERB),
   ...groupLoaders(loadGates, ["gate-raise", "gate-answer", "gate-withdraw", "gates"]),
   ...groupLoaders(loadPages, ["page-publish", "page-list"]),
+  ...groupLoaders(
+    () => import("../spaces/verbs-spaces.ts").then((m) => m.SPACE_VERBS),
+    [
+      "space-create",
+      "space-list",
+      "space-check",
+      "space-get",
+      "space-set",
+      "space-versions",
+      "space-restore",
+      "space-share",
+      "space-unshare",
+    ],
+  ),
   ...groupLoaders(loadFeedback, ["feedback"]),
   ...groupLoaders(loadIssues, ["issue-list", "issue-create", "issue-update", "issue-delete"]),
   ...groupLoaders(loadRoutines, [
