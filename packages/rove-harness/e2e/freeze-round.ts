@@ -9,8 +9,9 @@ import { api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
 const [label, checkout, round, out] = process.argv.slice(2) as [string, string, string, string]
-const STAY = 60_000
 const PAGE = process.env.FREEZE_PAGE ?? "terminal"
+const STAY = PAGE === "beat" ? 100_000 : 60_000
+const cpu = process.env.WEBKIT_SKIA_ENABLE_CPU_RENDERING === "1"
 const STALL = 5_000
 const WAIT = 120_000
 const began = Date.now()
@@ -81,7 +82,9 @@ let atEnd: unknown = null
 let peak = 0
 const home = await seedHome("full", root, roveDir, version)
 const task = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks.find((one) => one.title === "Fix login redirect loop")?.id as string
-writeFileSync(join(await worktree(home, task), "long.ts"), Array.from({ length: 400 }, (_, i) => `export const v${i + 1} = ${i + 1}`).join("\n"))
+const work = await worktree(home, task)
+const lines = Array.from({ length: 400 }, (_, i) => `export const v${i + 1} = ${i + 1}`).join("\n")
+writeFileSync(join(work, "long.ts"), lines)
 const bridge = await startBridge(home)
 const browser = await webkit.launch()
 const main = procs().find((p) => p.name === "MiniBrowser")?.pid
@@ -142,7 +145,25 @@ try {
     localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "files" }], weights: {} } }))
     localStorage.setItem("rove.web.panelOpen", "1")
     localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: view }))
-  }, [task, PAGE === "file" ? "files" : "terminal"] as [string, string])
+  }, [task, PAGE === "file" || PAGE === "edit" ? "files" : "terminal"] as [string, string])
+  if (PAGE === "beat")
+    await page.addInitScript(() => {
+      if (window !== window.top) return
+      let frames = 0
+      const tick = () => {
+        frames++
+        requestAnimationFrame(tick)
+      }
+      requestAnimationFrame(tick)
+      setInterval(() => {
+        console.log(`BEAT frames=${frames} canvases=${document.querySelectorAll("canvas").length}`)
+        frames = 0
+      }, 1000)
+    })
+  let beats = 0
+  page.on("console", (m) => {
+    if (m.text().startsWith("BEAT") && ++beats % 10 === 0) say("beat", m.text())
+  })
   try {
     await page.goto(bridge.url)
     await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
@@ -152,6 +173,16 @@ try {
       await page.waitForTimeout(3000)
       await row.click()
       await page.getByText("v1 = 1").filter({ visible: true }).first().waitFor()
+    } else if (PAGE === "edit") {
+      const { conflict, hand, has } = await import(join(checkout, "packages/rove-harness/e2e/cross/page.ts"))
+      const { mode, quick, typeEnd } = hand(true)
+      writeFileSync(join(work, "edit1.ts"), lines)
+      await quick(page, "edit1.ts")
+      await mode(page, "Edit")
+      if (!(await has(page, "v1 = 1"))) throw new Error("the editor did not open")
+      await typeEnd(page, "\nMINE")
+      writeFileSync(join(work, "edit1.ts"), `// agent\n${lines}`)
+      await conflict(page).first().waitFor()
     } else await page.waitForTimeout(3000)
   } catch (e) {
     why = String(e).split("\n").slice(0, 2).join(" ")
@@ -187,7 +218,7 @@ const kind = ill.length
           : recovered
             ? "alive-recovered"
             : "ok"
-const row = { page: PAGE, label, version, round, kind, seconds: Math.round((Date.now() - began) / 1000), stalledAfter: stalled ? Math.round((stalled - began) / 1000) : null, recovered, crash: Boolean(crash), gone: Boolean(gone), ill: ill.length, kernel: log, looks, peak, atStall, atEnd, why }
+const row = { page: PAGE, cpu, label, version, round, kind, seconds: Math.round((Date.now() - began) / 1000), stalledAfter: stalled ? Math.round((stalled - began) / 1000) : null, recovered, crash: Boolean(crash), gone: Boolean(gone), ill: ill.length, kernel: log, looks, peak, atStall, atEnd, why }
 say("ROUND", row)
 appendFileSync(join(out, "../results.jsonl"), `${JSON.stringify(row)}\n`)
 await Promise.race([browser.close().catch(() => {}), Bun.sleep(8000)])
