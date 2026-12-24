@@ -218,3 +218,12 @@ extra-composition-3	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=web
 extra-composition-4	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 4
 extra-composition-5	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 5
 extra-composition-6	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 6
+draw-off-1	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=off,cpu,off,cpu bun e2e/web-cpu-lab.ts
+draw-cpu-1	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=cpu,off,cpu,off bun e2e/web-cpu-lab.ts
+later-plain-1	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e2e/web-cpu-lab.ts
+draw-off-2	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=off,cpu,off,cpu bun e2e/web-cpu-lab.ts
+draw-cpu-2	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=cpu,off,cpu,off bun e2e/web-cpu-lab.ts
+later-plain-2	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e2e/web-cpu-lab.ts
+draw-off-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=off,cpu,off,cpu bun e2e/web-cpu-lab.ts
+draw-cpu-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=cpu,off,cpu,off bun e2e/web-cpu-lab.ts
+later-plain-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e2e/web-cpu-lab.ts
