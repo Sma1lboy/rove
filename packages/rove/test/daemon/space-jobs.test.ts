@@ -176,7 +176,8 @@ describe("a job nobody else could have pressed", () => {
 describe("a job once others can operate the space", () => {
   it("does not run from the owner's page until a bridge confirms it", async () => {
     const { client } = await bridge()
-    const asked = { state: "confirm", prompt: "Release 1.2.3", params: { version: "1.2.3" }, mayAllow: true }
+    const [job] = (await ask("space.open", { space, actor: owner })).jobs
+    const asked = { state: "confirm", job, prompt: "Release 1.2.3", params: { version: "1.2.3" }, mayAllow: true }
     expect(await release(owner)).toEqual(asked)
     expect(await release(owner, { confirmed: true })).toEqual(asked)
     expect(tasks).toEqual([])

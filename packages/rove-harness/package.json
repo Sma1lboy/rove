@@ -16,6 +16,7 @@
     "test:e2e": "playwright test",
     "e2e:controls": "bun e2e/web-controls.ts",
     "e2e:overlays": "bun e2e/web-overlays.ts",
+    "e2e:space-run": "bun e2e/web-space-run.ts",
     "e2e:rail-pick": "bun e2e/web-rail-pick.ts",
     "e2e:rail-drag": "bun e2e/web-rail-drag.ts",
     "e2e:panel-width": "bun e2e/web-panel-width.ts",
