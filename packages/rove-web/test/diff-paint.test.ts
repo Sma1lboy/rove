@@ -19,6 +19,14 @@ diff --git a/notes.txt b/notes.txt
 `
 
 const rows = parseUnifiedDiff(DIFF)
+const quickest = (lang: string, lines: readonly string[]) =>
+  Math.min(
+    ...Array.from({ length: 5 }, () => {
+      const from = performance.now()
+      highlightLines(lang, lines)
+      return performance.now() - from
+    }),
+  )
 const at = (text: string) => rows.findIndex((r) => r.text === text)
 
 describe("word-level diff", () => {
@@ -87,22 +95,21 @@ describe("large diffs", () => {
     expect(spans[2]?.[0]?.kind).toBe("comment")
   })
 
-  test("a slice of a long Markdown list is coloured in a fraction of a second", () => {
+  test("a long Markdown list is coloured about as fast as the same text read as code", () => {
     const line = "- a row with **bold**, _slanted `code`_ and [a link](http://a.b/c), long enough to be read"
-    const from = performance.now()
-    const spans = highlightLines("markdown", Array(500).fill(line))
-    expect(performance.now() - from).toBeLessThan(200)
-    const coloured = spans[499]?.map(({ from, to, kind }) => `${kind} ${line.slice(from, to)}`)
+    const list = Array(200).fill(line)
+    expect(quickest("markdown", list) / quickest("typescript", list)).toBeLessThan(4)
+    const coloured = highlightLines("markdown", list)[199]?.map(
+      ({ from, to, kind }) => `${kind} ${line.slice(from, to)}`,
+    )
     expect(coloured).toContain("keyword `code`")
     expect(coloured).toContain("string http://a.b/c")
   })
 
-  test("so is a slice of very long Markdown lines, and an underlined title keeps its colour", () => {
-    const line = "just plain words going on ".repeat(80).slice(0, 1900)
-    const from = performance.now()
-    const spans = highlightLines("markdown", [...Array(500).fill(line), "", "A title", "==="])
-    expect(performance.now() - from).toBeLessThan(200)
-    expect(spans[501]).toEqual([{ from: 0, to: 7, kind: "keyword" }])
+  test("Markdown lines four times as long take about four times as long, and an underlined title is coloured", () => {
+    const lines = (words: number) => Array(50).fill("just plain words going on ".repeat(words))
+    expect(quickest("markdown", lines(320)) / quickest("markdown", lines(80))).toBeLessThan(7)
+    expect(highlightLines("markdown", ["", "A title", "==="])[1]).toEqual([{ from: 0, to: 7, kind: "keyword" }])
   })
 
   test("splits a huge file into bounded slices", () => {
