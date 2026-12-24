@@ -184,17 +184,18 @@ async function talking(name: string, look: Look, page: Page, chat: Chat): Promis
 }
 
 async function recording(name: string, page: Page, chat: Chat): Promise<void> {
-  const box = page.locator("[data-media]").filter({ visible: true }).last()
+  const chatBox = page.locator('[data-tp-part="transcript"]').filter({ visible: true })
+  const load = chatBox.locator('[data-media="tap"] button', { hasText: "Load and play" })
   await step(page, `${name}: 8 recording: it is offered in the chat`, async () => {
     mkdirSync(join(chat.cwd, "out"), { recursive: true })
     const clip = join(chat.cwd, "out", "clip.webm")
     copyFileSync(join(import.meta.dirname, "fixtures/clip.webm"), clip)
     await say(chat, "assistant", `Here is the recording: [clip.webm](${clip})`)
-    await box.locator("button").first().waitFor()
+    await load.waitFor()
   })
   await step(page, `${name}: 9 recording: it is downloaded over the relay and plays`, async () => {
-    await box.locator("button").first().click()
-    const video = box.locator("video")
+    await load.click()
+    const video = chatBox.locator('[data-media="ready"] video')
     await video.waitFor()
     const saw = await video.evaluate(async (el: HTMLVideoElement) => {
       el.muted = true
