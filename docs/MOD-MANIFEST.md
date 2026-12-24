@@ -48,6 +48,13 @@ action = "kanban.open"                    # optional chord claim
 [process]                                     # long-lived TUI + web UI process
 command = ["bun", "mod.ts"]
 
+[[spaces]]                                # a web page with its own data, see Spaces
+id = "board"
+title = "Release board"
+icon = "rocket"                           # a Rove icon name
+dir = "web"                               # holds index.html
+sessions = "own"                          # own (default) | repo:<absolute path> | all
+
 [[settings]]                              # rendered in Settings → Mods, saved to .env
 key = "YOU_EXAMPLE_MODE"
 label = "Mode"

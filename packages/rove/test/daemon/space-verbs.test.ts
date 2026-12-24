@@ -47,6 +47,7 @@ describe("rove api space-*", () => {
     expect(await run("space-list")).toMatchObject({
       spaces: [{ space: made.space, title: "Release <board>", icon: { name: "rocket" }, version: 1, shared: false }],
     })
+    expect((await run("space-list")).spaces).toMatchObject([{ page: made.page, manifest: made.manifest }])
     writeFileSync(made.page, "mine")
     expect(await refused(run("space-create", "--title", "Release board"))).toBe("SPACE_EXISTS")
     expect(readFileSync(made.page, "utf8")).toBe("mine")
@@ -55,6 +56,29 @@ describe("rove api space-*", () => {
     expect(await refused(run("space-create", "--title", "x", "--id", "../out"))).toBe("BAD_FLAG")
     expect(await refused(run("space-create", "--title", "x", "--icon", "../a.svg"))).toBe("BAD_FLAG")
     expect(existsSync(join(made.dir, "..", "x"))).toBe(false)
+  }, 30_000)
+
+  it("makes a release board whose own process brings npm's version and CI in", async () => {
+    const bin = join(home, "bin")
+    mkdirSync(bin)
+    const script = (name: string, body: string) =>
+      writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+    script("gh", `echo '[{"status":"completed","conclusion":"success","url":"https://example.test/1"}]'`)
+    script("rove", `printf '%s\\n' "$@" >> "${home}/said"`)
+    const npm = `globalThis.fetch = async (url) => Response.json({ version: "1.3.0 of " + url })`
+    vi.stubEnv("PATH", `${bin}:${process.env.PATH}`)
+    vi.stubEnv("NODE_OPTIONS", `--import=data:text/javascript,${encodeURIComponent(npm)}`)
+    const board = ["--title", "Releases", "--sample", "release-board"]
+    const made = await run("space-create", ...board, "--npm", "@me/app", "--github", "me/app")
+    expect(made).toMatchObject({ space: "local.releases/board", listed: true })
+    const said = () => (existsSync(join(home, "said")) ? readFileSync(join(home, "said"), "utf8") : "")
+    await expect.poll(said, { timeout: 8000 }).toContain('ext/ci\n--value\n{"status":"completed"')
+    const version = JSON.stringify({ version: "1.3.0 of https://registry.npmjs.org/@me/app/latest" })
+    expect(said()).toContain(`space-set\n--space\nlocal.releases/board\n--key\next/npm\n--value\n${version}\n`)
+    expect(await refused(run("space-create", "--title", "x", "--npm", "left-pad"))).toBe("BAD_FLAG")
+    const other = ["--title", "x", "--sample", "release-board"]
+    expect(await refused(run("space-create", ...other, "--github", "--web"))).toBe("BAD_FLAG")
+    expect(await refused(run("space-create", ...other, "--npm", "../x"))).toBe("BAD_FLAG")
   }, 30_000)
 
   it("writes as whoever runs it, guards with a rev, and takes a key out", async () => {
