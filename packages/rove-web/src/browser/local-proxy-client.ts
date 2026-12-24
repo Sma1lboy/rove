@@ -7,7 +7,7 @@ import {
   relayed,
 } from "../relay/relay-transport.ts"
 import { createStore } from "../store.ts"
-import { clearStoredPorts, forgetApprovedPorts } from "./approved-ports.ts"
+import { clearStoredPorts, forgetApprovedPorts } from "./preview/approved-ports.ts"
 
 export interface PathGrant {
   readonly grant: string

@@ -17,7 +17,6 @@ import {
   BROWSER_URL,
   SIDE_EMPTY,
 } from "../ui/shell/panel.ts"
-import { approveProxyPort } from "./approved-ports.ts"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
 import { canCapture } from "./browser-capture.ts"
 import {
@@ -48,7 +47,8 @@ import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { useFileReader, useReloads } from "./file-home.ts"
 import { useFramePlace } from "./frame-place.ts"
 import { canUseLocalProxy } from "./local-proxy-client.ts"
-import { OpenTabLink } from "./open-tab-link.tsx"
+import { approveProxyPort } from "./preview/approved-ports.ts"
+import { OpenTabLink } from "./preview/open-tab-link.tsx"
 import { usePreview } from "./preview/use-preview.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
 
