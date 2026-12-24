@@ -85,10 +85,11 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
     } catch (err) {
       if (err instanceof Stopped) throw err
       check(`${what}: ${err instanceof Error ? err.message : err}`, false)
+      if (process.env.PHONE_ON_SILENCE && String(err).includes("no answer within")) spawnSync(process.env.PHONE_ON_SILENCE, [join(OUT, `silent-${name}-${round}-${what.replace(/\W+/g, "-")}.txt`)], { stdio: "inherit", timeout: 60_000 })
     }
     phone.guard()
     const opened = phone.strays.slice(strayed)
-    if (failed.length > bad && name === "browser-place" && ((what === "link and Back" && opened[0]?.click === "#next" && opened[0].path === "/next" && opened[0].after < 5000) || (what === "anchor" && opened[0]?.click === "#anchor" && opened[0].after < 5000))) {
+    if (failed.length > bad && name === "browser-place" && what === "link and Back" && opened[0]?.click === "#next" && opened[0].path === "/next" && opened[0].after < 5000) {
       known.push(`${what}: Rove opened itself in the preview`, ...failed.splice(bad))
       if (checks - from === want) done--
     }

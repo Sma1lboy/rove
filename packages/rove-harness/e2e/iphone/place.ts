@@ -97,7 +97,12 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
     }, at(path))
   const inside = (sel: string) => {
     phone.clicks(sel)
-    return phone.run(({ css, sel }, h) => ((h.all(css).at(-1) as HTMLIFrameElement).contentWindow?.document.querySelector(sel) as HTMLElement).click(), { css: FRAME, sel })
+    return phone.run(({ css, sel }, h) => {
+      const win = (h.all(css).at(-1) as HTMLIFrameElement).contentWindow as Window & typeof globalThis
+      const link = win.document.querySelector(sel) as HTMLElement
+      for (const what of ["pointerdown", "pointerup"]) link.dispatchEvent(new win.PointerEvent(what, { bubbles: true, cancelable: true, pointerId: 7, pointerType: "touch", isPrimary: true }))
+      link.click()
+    }, { css: FRAME, sel })
   }
   let linked = false
   const columns = (id: string, col: object, view: string) =>
@@ -204,15 +209,22 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
       near("Browser's Back returns to the first page's place", 3210, await rests(3210))
       linked = true
     }],
-    ["anchor", 3, async () => {
+    ["anchor", 4, async () => {
       if (!linked) {
+        await go("/next")
+        const typed = await shows("/next").then(() => "opened", (err) => `did not open: ${err.message}`)
+        console.log(`  WORKAROUND the link's address typed in the address field: ${typed}`)
         await reload(A)
         await go("/long")
         await shows("/long")
       }
+      const start = await top()
       await inside("#anchor")
-      await Bun.sleep(400)
+      const places: number[] = []
+      for (let i = 0; i < 20; i++, await Bun.sleep(150)) places.push(await top())
+      console.log(`  ANCHOR from ${start}, then every 150 ms ${places.join(" ")}`)
       const anchor = await top()
+      check("a link to a place in the page goes there", anchor !== start, { start, anchor })
       await reload(A)
       await shows("/long")
       near("an anchor followed in the page, after a reload", anchor, await rests(anchor))
