@@ -1,0 +1,300 @@
+import { afterEach, describe, expect, test } from "bun:test"
+import { readFileSync, statSync } from "node:fs"
+import { SPACE_LIMITS, type SpaceActor } from "@sma1lboy/rove-mod-sdk/contract"
+import { AREA_OPS } from "../src/ops/index.ts"
+import { OPS } from "../src/transport/protocol.ts"
+import { SPACE, cleanUpSpaces, conflict, spaceSetup } from "./space-harness.ts"
+
+afterEach(cleanUpSpaces)
+
+const OWNER = { role: "owner", by: { kind: "owner", id: "mac", name: "Mac" } }
+const DAY = 24 * 60 * 60 * 1000
+const put = (key: string, value: unknown = 1) => ({ space: SPACE, writes: [{ key, value }] })
+async function until(done: () => boolean): Promise<void> {
+  while (!done()) await Bun.sleep(5)
+}
+
+describe("what a guest of a space may do", () => {
+  test("each role gets its own requests and nothing else the owner's page can ask", async () => {
+    const { make, share, enter, calls } = spaceSetup()
+    make()
+    const owners = [
+      ...OPS,
+      ...Object.keys(AREA_OPS),
+      "space.list",
+      "space.versions",
+      "space.restore",
+      "space.allow",
+      "space.check",
+      "space.links",
+      "space.links.list",
+      "space.share",
+      "space.unshare",
+      "space.answer",
+      "space.clearShared",
+      "constructor",
+      "__proto__",
+    ].filter((op) => op !== "hello")
+    const [viewing, operating] = [await enter(await share("view"), "Bo"), await enter(await share("operate"), "Ann")]
+    calls.length = 0
+    for (const op of owners)
+      for (const guest of [viewing, operating])
+        expect((await guest.request(op, { space: SPACE })).error?.code, op).toBe("FORBIDDEN")
+    for (const op of ["space.write", "space.run"])
+      expect((await viewing.request(op, { ...put("a"), job: "cut" })).error?.code, op).toBe("FORBIDDEN")
+    expect(calls).toEqual([])
+    expect((await operating.request("space.write", put("a"))).ok).toBe(true)
+    expect((await operating.request("space.run", { job: "cut", params: { v: "1" } })).ok).toBe(true)
+  })
+
+  test("the link decides the space, the role and who it was, whatever the page sends", async () => {
+    const { make, share, enter, calls } = spaceSetup()
+    const links = make()
+    const guest = await enter(await share("operate"), "  Ann\u202e \n Lee  ")
+    const id = links.list(SPACE).links[0]?.id
+    calls.length = 0
+    const lie = { actor: OWNER, confirmed: true }
+    await guest.request("space.write", { ...put("a"), ...lie })
+    await guest.request("space.run", { job: "cut", params: {}, ...lie })
+    await guest.request("space.file", { version: 4, path: "index.html", ...lie })
+    const actor: SpaceActor = { role: "operate", by: { kind: "guest", id: `${id}#1`, name: "Ann Lee" } }
+    expect(calls).toEqual([
+      ["space.write", { space: SPACE, actor, writes: [{ key: "a", value: 1 }] }],
+      ["space.run", { space: SPACE, actor, job: "cut", params: {} }],
+      ["space.file", { space: SPACE, actor, version: 4, path: "index.html" }],
+    ])
+    expect((await guest.request("space.open", { space: "other/one" })).error?.code).toBe("SPACE_FORBIDDEN")
+    expect((await guest.request("space.write", put("ext/npm"))).error?.code).toBe("SPACE_FORBIDDEN")
+    expect(calls).toHaveLength(3)
+  })
+
+  test("somebody who comes back keeps their number, and nobody can take another's", async () => {
+    const { make, share, enter } = spaceSetup()
+    make()
+    const link = await share("operate")
+    type Joined = { me: { id: string; name: string; role: string }; ticket: string }
+    const join = async (args: Record<string, unknown>) =>
+      (await (await enter(link)).request("space.join", args)).result as Joined
+    const ann = await join({ name: "Ann" })
+    const bo = await join({ name: "Bo" })
+    expect([ann.me.id.split("#")[1], bo.me.id.split("#")[1]]).toEqual(["1", "2"])
+    expect(await join({ name: "Anna", ticket: ann.ticket })).toMatchObject({ me: { id: ann.me.id, name: "Anna" } })
+    const forged = await join({ name: "Mallory", ticket: `1.${bo.ticket.split(".")[1]}` })
+    expect(forged.me.id.split("#")[1]).toBe("3")
+    const nobody = await enter(link)
+    expect((await nobody.request("space.write", put("a"))).error?.code).toBe("SPACE_FORBIDDEN")
+  })
+
+  test("errors carry what the page needs, and never what went wrong inside this computer", async () => {
+    const { make, share, enter, answers } = spaceSetup()
+    make()
+    const guest = await enter(await share("operate"), "Ann")
+    const rows = [{ key: "a", value: 2, rev: 7 }]
+    answers["space.write"] = () => {
+      throw conflict(rows)
+    }
+    expect((await guest.request("space.write", put("a"))).error).toMatchObject({ code: "SPACE_CONFLICT", rows })
+    answers["space.write"] = () => {
+      throw new Error("ENOENT /Users/me/.rove/data.db")
+    }
+    const { error } = await guest.request("space.write", put("a"))
+    expect(error?.code).toBe("INTERNAL")
+    expect(JSON.stringify(error)).not.toContain("/Users")
+  })
+})
+
+describe("what a guest of a space sees", () => {
+  test("the good version, no errors from this computer, and changes from the moment it was opened", async () => {
+    const { make, share, enter, info } = spaceSetup()
+    const links = make()
+    const link = await share("operate")
+    const [ann, bo, idle] = [await enter(link, "Ann"), await enter(link, "Bo"), await enter(link)]
+    for (const guest of [ann, bo]) {
+      const opened = await guest.request("space.open", { space: SPACE })
+      expect(opened.result).toMatchObject({
+        info: { version: 4, good: 4 },
+        sessions: [{ id: "t1" }],
+        runs: [{ id: "r1" }],
+      })
+      expect(JSON.stringify(opened)).not.toContain("/Users")
+    }
+    await ann.request("space.write", put("a", "hi"))
+    await until(() => bo.pushed.length === 1)
+    expect(bo.pushed[0]).toMatchObject({
+      event: "space.data",
+      data: { space: SPACE, rev: 1, changes: [{ key: "a", value: "hi", by: { kind: "guest", name: "Ann" } }] },
+    })
+    const other = { ...info, space: "local.other/secret", title: "Secret" }
+    links.hear({ channel: "spaces", said: { spaces: [other, info] } })
+    links.hear({ channel: "space.data", said: { space: other.space, rev: 9, changes: [] } })
+    links.hear({ channel: "space.sessions", said: { space: SPACE, sessions: [] } })
+    await until(() => bo.pushed.length === 3)
+    expect(JSON.stringify(bo.pushed)).not.toMatch(/Secret|\/Users/)
+    await bo.request("space.close")
+    await ann.request("space.write", put("a", "later"))
+    await bo.request("hello")
+    expect(bo.pushed).toHaveLength(3)
+    expect(idle.pushed).toEqual([])
+  })
+
+  test("a change made while the space is being opened comes after the answer", async () => {
+    const { make, share, enter, answers } = spaceSetup()
+    const links = make()
+    const guest = await enter(await share("view"))
+    const open = answers["space.open"]
+    answers["space.open"] = (asked) => {
+      const opened = open?.(asked)
+      links.hear({ channel: "space.data", said: { space: SPACE, rev: 1, changes: [] } })
+      return opened
+    }
+    const order: string[] = []
+    guest.ws.addEventListener("message", (ev) => order.push(JSON.parse(String(ev.data)).event ?? "answer"))
+    await guest.request("space.open", { space: SPACE })
+    await until(() => order.length === 2)
+    expect(order).toEqual(["answer", "space.data"])
+  })
+})
+
+describe("how much a guest may write", () => {
+  test("five a second each and twenty a link, over every connection and name; reading goes on", async () => {
+    const { make, share, enter, clock } = spaceSetup()
+    make()
+    const link = await share("operate")
+    const first = await enter(link)
+    const { ticket } = (await first.request("space.join", { name: "Ann" })).result as { ticket: string }
+    clock.now += 1000
+    for (let i = 0; i < 5; i++) expect((await first.request("space.write", put("a", i))).ok).toBe(true)
+    const again = await enter(link)
+    await again.request("space.join", { name: "Somebody else", ticket })
+    const refused = (await again.request("space.write", put("a", 9))).error
+    expect(refused).toMatchObject({ code: "SPACE_SLOW_DOWN", retryMs: 1000 })
+    expect((await again.request("space.open", { space: SPACE })).ok).toBe(true)
+
+    let joined = 0
+    for (; joined < 30; joined++) if (!(await first.request("space.join", { name: "x" })).ok) break
+    expect(joined).toBe(15)
+    clock.now += 1000
+    expect((await again.request("space.write", put("a", 9))).ok).toBe(true)
+  })
+
+  test("3000 an hour and 20 MB a day for one link; the other link is counted apart", async () => {
+    const { make, share, enter, clock, answers } = spaceSetup()
+    make()
+    answers["space.write"] = () => ({ rev: 1, changes: [] })
+    const [link, other] = [await share("operate"), await share("view")]
+    const guest = await enter(link, "Ann")
+    clock.now += 1000
+    let written = 0
+    for (let i = 0; i < 700; i++) {
+      const five = await Promise.all([0, 1, 2, 3, 4].map(() => guest.request("space.write", put("a"))))
+      written += five.filter(({ ok }) => ok).length
+      if (five.some(({ ok }) => !ok)) break
+      clock.now += 1000
+    }
+    expect(written).toBe(SPACE_LIMITS.linkWritesPerHour - 1)
+    expect((await (await enter(other)).request("space.join", { name: "Bo" })).ok).toBe(true)
+
+    clock.now += DAY
+    const big = {
+      space: SPACE,
+      writes: Array.from({ length: 50 }, (_, i) => ({ key: `k${i}`, value: "x".repeat(30_000) })),
+    }
+    let batches = 0
+    for (; batches < 20; batches++) {
+      clock.now += 1000
+      if (!(await guest.request("space.write", big)).ok) break
+    }
+    expect(batches).toBe(13)
+  })
+})
+
+describe("the links themselves", () => {
+  test("a new link of a role replaces the old one, the daemon knows first, and the file holds no token", async () => {
+    const { make, share, enter, told, path } = spaceSetup()
+    const links = make()
+    const old = await share("operate")
+    const guest = await enter(old, "Ann")
+    const view = await share("view")
+    const link = await share("operate")
+    expect(await guest.closed).toBe(4401)
+    expect(told.map((live) => live.map(({ role }) => role))).toEqual([
+      ["operate"],
+      ["operate", "view"],
+      ["view", "operate"],
+    ])
+    expect(links.live()).toEqual(told.at(-1) ?? [])
+    expect(statSync(path).mode & 0o777).toBe(0o600)
+    const text = readFileSync(path, "utf8")
+    for (const url of [old, view, link]) expect(text).not.toContain(url.get("token") ?? "")
+    expect(link.get("token")).toMatch(/^space-[\w-]{43}$/)
+  })
+
+  test("nothing is shared when the daemon does not take the link or the space is not there", async () => {
+    const { make, ports, path } = spaceSetup({ tell: () => Promise.reject(new Error("no daemon")) })
+    const links = make()
+    await expect(links.share(SPACE, "operate")).rejects.toThrow("no daemon")
+    await expect(links.share("local.board/none", "view")).rejects.toMatchObject({ code: "SPACE_NOT_FOUND" })
+    expect(links.live()).toEqual([])
+    expect(ports.size).toBe(0)
+    expect(await Bun.file(path).exists()).toBe(false)
+  })
+
+  test("stopping cuts everyone at once, even while the daemon does not answer, and wins over a share on its way", async () => {
+    const held = Promise.withResolvers<void>()
+    let slow = false
+    const { make, share, enter, path } = spaceSetup({ tell: () => (slow ? held.promise : Promise.resolve()) })
+    const links = make()
+    const [link, view] = [await share("operate"), await share("view")]
+    const [guest, other] = [await enter(link, "Ann"), await enter(view)]
+    slow = true
+    const again = links.share(SPACE, "operate")
+    const stopped = links.unshare(SPACE, "operate")
+    expect(await guest.closed).toBe(4401)
+    held.resolve()
+    await again
+    expect(await stopped).toEqual({ stopped: true })
+    expect(links.live().map(({ role }) => role)).toEqual(["view"])
+    expect(readFileSync(path, "utf8")).not.toContain('"operate"')
+    expect((await other.request("hello")).ok).toBe(true)
+    expect(await links.unshare(SPACE, "operate")).toEqual({ stopped: false })
+  })
+
+  test("after a restart links open once the daemon knows them; after a daemon restart guests come back in", async () => {
+    const { make, share, enter, ports } = spaceSetup()
+    const before = make()
+    const link = await share("view")
+    before.close()
+    ports.clear()
+    const links = make()
+    expect(links.live()).toHaveLength(1)
+    expect(ports.size).toBe(0)
+    links.connected()
+    const guest = await enter(link)
+    expect((await guest.request("space.open", { space: SPACE })).ok).toBe(true)
+    links.connected()
+    expect(await guest.closed).toBe(1012)
+    expect((await (await enter(link)).request("space.open", { space: SPACE })).ok).toBe(true)
+  })
+
+  test("a link nobody opens for 30 days ends; one that is opened, or still open, goes on", async () => {
+    const { make, share, enter, clock, told } = spaceSetup()
+    const links = make()
+    const [view, operate] = [await share("view"), await share("operate")]
+    clock.now += 29 * DAY
+    const guest = await enter(view)
+    await guest.request("space.open", { space: SPACE })
+    expect(links.list(SPACE).links.map(({ openedAt }) => openedAt)).toEqual([clock.now, null])
+    clock.now += DAY
+    await links.sweep()
+    expect(told.at(-1)?.map(({ role }) => role)).toEqual(["view"])
+    expect(await enter(operate).then((late) => late.opened)).toBe(false)
+    clock.now += 31 * DAY
+    await links.sweep()
+    expect((await guest.request("hello")).ok).toBe(true)
+    guest.ws.close()
+    await guest.closed
+    clock.now += 31 * DAY
+    links.close()
+    expect(make().live()).toEqual([])
+  })
+})
