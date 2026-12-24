@@ -1,3 +1,4 @@
+import { appendFileSync } from "node:fs"
 import { isLoopbackHost } from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 import { offersWebSubprotocol } from "../auth/auth.ts"
 import type { ViewingFields } from "./protocol.ts"
@@ -63,5 +64,10 @@ export function sendFrame(
   ws: { readonly data: { readonly peer: Peer }; send(frame: string, compress?: boolean): unknown },
   frame: string,
 ): void {
-  ws.send(frame, !ws.data.peer.local)
+  const log = process.env.ROVE_SEND_LOG
+  if (!log) return void ws.send(frame, !ws.data.peer.local)
+  const line = ws as unknown as { getBufferedAmount(): number }
+  const before = line.getBufferedAmount()
+  const result = ws.send(frame, process.env.ROVE_SEND_ZIP === "1" || !ws.data.peer.local)
+  appendFileSync(log, `${JSON.stringify({ t: Date.now(), head: frame.slice(0, 60), chars: frame.length, result, before, after: line.getBufferedAmount() })}\n`)
 }

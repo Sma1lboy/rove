@@ -6,6 +6,7 @@ import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type Edge, WIDE, holds, openEditor, until, utf8 } from "./files/edge-page.ts"
 import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.ts"
 import { LARGE, OPENS } from "./files/large.ts"
+import { DROPPED } from "./files/dropped.ts"
 import { LATE } from "./files/late-code.ts"
 import { LONG_TEXT } from "./files/long-drafts.ts"
 import { LOST } from "./files/lost-answer.ts"
@@ -90,16 +91,17 @@ try {
   browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
   const edge: Edge = { browser, at: { url: bridge.url, task, other: idOf("Fix login redirect loop") }, dir, check }
   const wanted = (scenes: readonly Scene[]) => scenes.filter(([name]) => !only || name.includes(only))
-  const queue = wanted([...LEAVING, ...TOGETHER, ...MEANWHILE, ...SHAPES, ...LOST])
+  const queue = only?.startsWith("dropped") ? [] : wanted([...LEAVING, ...TOGETHER, ...MEANWHILE, ...SHAPES, ...LOST])
   await Promise.all(
     Array.from({ length: AT_ONCE }, async () => {
       for (let scene = queue.shift(); scene; scene = queue.shift()) await play(scene, edge)
     }),
   )
-  for (const scene of only === "large-open" ? OPENS : wanted([...LARGE, ...(only ? LONG_TEXT : []), ...LATE, ...RESTARTS])) await play(scene, edge)
+  for (const scene of only === "large-open" ? OPENS : only?.startsWith("dropped") ? DROPPED : wanted([...LARGE, ...(only ? LONG_TEXT : []), ...LATE, ...RESTARTS])) await play(scene, edge)
 } catch (err) {
   check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
 } finally {
+  console.log(`ran ${only?.startsWith("dropped") ? DROPPED.length : "?"} dropped scenes`)
   await browser?.close()
   if (bridge) await stopBridge(bridge)
   if (home) stopHome(home)
