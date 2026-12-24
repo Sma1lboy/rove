@@ -69,6 +69,7 @@ export interface PtySessionState {
   readonly sinks: Map<object, PtySink>
   parked: boolean
   parkedScreenBytes: number
+  launchedAt?: number
   exit: PtySessionExit | null
   closedByRequest?: boolean
   interruptedAt?: number

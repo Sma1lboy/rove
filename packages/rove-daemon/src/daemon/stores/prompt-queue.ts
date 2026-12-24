@@ -138,7 +138,8 @@ export class PromptQueue {
       at: this.now(),
     }
     this.keep([...this.items, item])
-    if (open) this.owed.add(keyOf(input.taskId, input.tabId))
+    const unreported = input.atMenu && !this.menuReported(input.taskId, input.tabId)
+    if (open || unreported) this.owed.add(keyOf(input.taskId, input.tabId))
     if (state !== undefined) {
       const key = keyOf(input.taskId, input.tabId)
       if (this.last.get(key)?.state !== state) this.last.set(key, { state, at: this.now(), unconfirmed: false })
@@ -320,6 +321,10 @@ export class PromptQueue {
     if (saved.pasting.length > 0) this.settled(this.items)
   }
 
+  private menuReported(taskId: string, tabId: string): boolean {
+    return this.stateOf(taskId, tabId) === "permission_needed"
+  }
+
   private waitOf(item: QueuedPrompt): QueueWait {
     if (item.unsure) return UNSURE
     if (item.aside) return ASIDE
@@ -402,7 +407,7 @@ export class PromptQueue {
         .finally(() => this.pasting.delete(head.id))
       if (error === null) return this.settled(this.items.filter((i) => i.id !== head.id))
       if (error === UNSURE) this.endedMeanwhile.add(key)
-      else if (error !== "awaiting-permission") this.owed.add(key)
+      else if (error !== "awaiting-permission" || !this.menuReported(taskId, tabId)) this.owed.add(key)
       const mark = error === UNSURE ? { unsure: true as const } : { lastError: error }
       this.settled(this.items.map((i) => (i.id === head.id ? { ...i, ...mark } : i)))
     } finally {

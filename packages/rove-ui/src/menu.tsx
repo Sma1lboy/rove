@@ -3,6 +3,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from 
 import { Chevron } from "./chevron"
 import { Mark } from "./glyph"
 import { type MenuItem, type MenuState, menuKeyHit } from "./menu-items"
+import { rowsIn } from "./motion"
 
 export * from "./menu-items"
 
@@ -137,6 +138,7 @@ function Level({
       const above = box && state.y >= box.bottom ? box.top - (state.y - box.bottom) - height : undefined
       setPos({ x: flip(x, width, window.innerWidth), y: flip(state.y, height, window.innerHeight, above) })
     }
+    rowsIn(ref.current)
     const target = state.target
     target?.setAttribute("data-menu-open", "")
     byKey.current = Boolean(state.fromKeyboard)

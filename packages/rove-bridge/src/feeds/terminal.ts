@@ -200,9 +200,9 @@ export class TerminalForwarder {
     })
   }
 
-  async submit(stream: string, prompt: string, vendor: string): Promise<boolean> {
+  async submit(stream: string, prompt: string, vendor: string, engineBin: readonly string[]): Promise<boolean> {
     this.requireAttached(stream)
-    return (await writeHostedPrompt(this.pty, stream, prompt, { ready: true, vendor })) !== null
+    return (await writeHostedPrompt(this.pty, stream, prompt, { ready: true, vendor, engineBin })) !== null
   }
 
   async resize(stream: string, cols: number, rows: number): Promise<void> {

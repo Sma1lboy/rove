@@ -150,6 +150,8 @@ describe("PtyHost freeze/restore", () => {
 
     h2.children[0].write("after")
     expect(h2.host.peek("t1::tab-1").offset).toBeGreaterThan(res.offset)
+    const { launchedAt } = h2.host.peek("t1::tab-1")
+    expect(replayText(h2.host.peek("t1::tab-1", launchedAt).data)).toBe("after")
   })
 
   it("respawn falls back to the FROZEN command when the open spec carries none", () => {

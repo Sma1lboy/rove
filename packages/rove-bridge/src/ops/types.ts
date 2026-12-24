@@ -1,5 +1,6 @@
 import type { DaemonRequestName, SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { TerminalForwarder } from "../feeds/terminal.ts"
+import type { SpaceSeat } from "./spaces/space-feed.ts"
 
 export type Args = Readonly<Record<string, unknown>>
 
@@ -31,6 +32,7 @@ export interface OpContext {
   readonly signal?: AbortSignal
   readonly progress?: (line: string) => void
   readonly notify?: (event: string, data: unknown) => void
+  readonly space?: SpaceSeat | null
 }
 
 export interface OpSpec {

@@ -96,6 +96,10 @@ function resolveProtocolUpgradeAndLearnPreset(
   return protocolUpgradeFromLiveSession(task, evidence)
 }
 
+function asInboundDenied(err: { readonly message: string; readonly data?: { readonly hint?: unknown } }): never {
+  throw new TextFileError("INBOUND_DENIED", `${err.message} (${err.data?.hint})`)
+}
+
 export const daemonRuntime: DaemonRuntimeAdapter = {
   currentVersion: CURRENT_VERSION,
   tabsPersistence: stateFileTabsPersistence,
@@ -220,9 +224,13 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const { deniedClasses } = await import("../cli/api/inbound.ts")
     if (!deniedClasses().includes("terminals")) return
     const { refusePathOutside } = await import("@sma1lboy/rove-api/cli/api/runtime/file-limit.ts")
-    await refusePathOutside(worktree, path, `inbound:${hostname()}`).catch((err) => {
-      throw new TextFileError("INBOUND_DENIED", `${err.message} (${err.data?.hint})`)
-    })
+    await refusePathOutside(worktree, path, `inbound:${hostname()}`).catch(asInboundDenied)
+  },
+  async refuseUnknownProject(tasks, path, use) {
+    const { deniedClasses } = await import("../cli/api/inbound.ts")
+    if (!deniedClasses().includes("terminals")) return
+    const { refuseUnknownProject } = await import("@sma1lboy/rove-api/cli/api/runtime/project-limit.ts")
+    await refuseUnknownProject(`inbound:${hostname()}`, tasks, path, use).catch(asInboundDenied)
   },
   async openSandbox(onProgress) {
     const { createSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
@@ -248,6 +256,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
         ? t("automations.switchStartup", { name, engine })
         : t("automations.switchRecovered", { name, engine }),
   routinePausedTitle: (name, count) => t("automations.pausedAfterFailures", { name, count }),
+  spacePressText: ({ name, space, job }) => ({
+    question:
+      name === null
+        ? t("gates.spacePressUnnamed", { space, job })
+        : t("gates.spacePress", { name: JSON.stringify(name), space, job }),
+    run: t("gates.spaceRun"),
+    decline: t("gates.spaceDecline"),
+    prompt: t("gates.spacePrompt"),
+    promptHidden: t("gates.spacePromptHidden"),
+  }),
   preferredDirectoryVendor: resolvePreferredVendor,
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,

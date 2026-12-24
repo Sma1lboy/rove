@@ -8,7 +8,10 @@ import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.t
 import { PromptQueue, type QueuedPrompt } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { describe, expect, it, vi } from "vitest"
 
-function harness(initial: TaskActivityState | undefined, opts: { landed?: () => boolean; gated?: boolean } = {}) {
+function harness(
+  initial: TaskActivityState | undefined,
+  opts: { landed?: () => boolean; atMenu?: () => boolean; gated?: boolean } = {},
+) {
   const bus = new DaemonEventBus()
   let state = initial
   const pasted: string[] = []
@@ -21,6 +24,7 @@ function harness(initial: TaskActivityState | undefined, opts: { landed?: () => 
       const blocked = heldBack({ activity: { stateOf: () => state } as never, rowStatus: undefined }, item)
       if (blocked) return blocked
       if (opts.landed && !opts.landed()) return "no-engine"
+      if (opts.atMenu?.()) return "awaiting-permission"
       pasted.push(item.text)
       return null
     },
@@ -171,6 +175,19 @@ describe("PromptQueue", () => {
     to("turn_complete")
     release()
     await vi.waitFor(() => expect(pasted).toEqual(["after"]))
+  })
+
+  it("a prompt refused by a menu the engine never reported goes in at the next rest, without a new turn", async () => {
+    let atMenu = true
+    const { queue, pasted, to } = harness("running", { atMenu: () => atMenu })
+    queue.add({ taskId: "t", tabId: "tab-1", text: "after" })
+    to("turn_complete")
+    await vi.waitFor(() => expect(queue.list()).toMatchObject([{ lastError: "awaiting-permission" }]))
+    atMenu = false
+    await vi.waitFor(() => {
+      to("turn_complete")
+      expect(pasted).toEqual(["after"])
+    })
   })
 
   it("hands over one prompt per turn, in order", async () => {

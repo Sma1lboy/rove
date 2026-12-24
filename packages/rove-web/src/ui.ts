@@ -128,6 +128,7 @@ export const PAGE_IDS = [
   "sessions",
   "inbox",
   "more",
+  "space",
 ] as const
 export type PageId = (typeof PAGE_IDS)[number]
 
@@ -169,6 +170,7 @@ export const groupAt = createStore<{ readonly group: string; readonly from?: str
   null,
 )
 export const modFocus = keptAcrossReload<string>("rove.web.modFocus", (raw) => (typeof raw === "string" ? raw : null))
+export const spaceFocus = keptAcrossReload<string>("rove.web.space", (raw) => (typeof raw === "string" ? raw : null))
 export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (raw) =>
   typeof raw === "string" ? raw : null,
 )

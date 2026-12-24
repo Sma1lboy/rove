@@ -1,4 +1,4 @@
-import { open, stat } from "node:fs/promises"
+import { type FileHandle, open, stat } from "node:fs/promises"
 import { extname } from "node:path"
 import { PREVIEW_MIME, type PreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
@@ -39,6 +39,22 @@ export interface FilePart extends PreviewFile {
   readonly offset: number
 }
 
+async function openRegular(real: string, path: string): Promise<FileHandle> {
+  const found = await stat(real).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "EACCES" || err.code === "EPERM") throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
+    throw new ApiError(`${path} does not exist`, "NOT_FOUND")
+  })
+  if (!found.isFile()) throw new ApiError(`${path} is not a regular file`, "NOT_PREVIEWABLE")
+  return open(real, "r").catch(() => {
+    throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
+  })
+}
+
+export async function openFileHere(worktreePath: string, path: string): Promise<FileHandle | null> {
+  if (process.platform === "win32" || execHostForWorktreePath(worktreePath).isRemote) return null
+  return openRegular(filePath(worktreePath, path), path)
+}
+
 export async function readFilePart(
   worktreePath: string,
   path: string,
@@ -58,14 +74,7 @@ export async function readFilePart(
     const { size, version, bytes } = await read
     return { path, mime, size, offset, version, base64: bytes.toString("base64") }
   }
-  const found = await stat(real).catch((err: NodeJS.ErrnoException) => {
-    if (err.code === "EACCES" || err.code === "EPERM") throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
-    throw new ApiError(`${path} does not exist`, "NOT_FOUND")
-  })
-  if (!found.isFile()) throw new ApiError(`${path} is not a regular file`, "NOT_PREVIEWABLE")
-  const file = await open(real, "r").catch(() => {
-    throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
-  })
+  const file = await openRegular(real, path)
   try {
     const stat = await file.stat()
     const { size } = stat

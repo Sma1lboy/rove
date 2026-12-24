@@ -196,6 +196,9 @@ function AddPhone(props: { model: AppModel; first: boolean; onStart: (alias: str
             <p className={MC_NOTE}>{codeText(t("machines.addressHint"))}</p>
           </div>
           <Fold open={idle}>
+            <ActionRow tone="accent" disabled={!typed} onClick={go}>
+              {t("machines.connect")}
+            </ActionRow>
             {offered.length > 0 && (
               <div className="px-2 pb-2">
                 <p className={`${FIELD_LABEL} px-2 pb-1`}>{codeText(t("machines.fromSshConfig"))}</p>
@@ -207,9 +210,6 @@ function AddPhone(props: { model: AppModel; first: boolean; onStart: (alias: str
                 ))}
               </div>
             )}
-            <ActionRow tone="accent" disabled={!typed} onClick={go}>
-              {t("machines.connect")}
-            </ActionRow>
           </Fold>
         </form>
         <ConnectPhone connect={connect} onStart={props.onStart} />

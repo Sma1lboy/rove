@@ -422,7 +422,8 @@ export function wireDaemonWatchers(deps: {
     retireTask: taskRetirer(orch, deletions),
   }
   const ownerOf: PtyOwnerResolver = (taskId, tabId, at) => stores.aliases.ownerOf(taskId, tabId, at)
-  const modRuntime = maybeStartModRuntime(bus, deps.options, socketPath, (line) => logDaemonInfo("mod-runtime", line))
+  const log = (line: string) => logDaemonInfo("mod-runtime", line)
+  const modRuntime = maybeStartModRuntime(bus, deps.options, socketPath, log, stores.spaces)
   deps.resources.defer("mods", () => modRuntime?.stop(), SHUTDOWN_GRACE_MS + 500)
   wireTaskSnapshotAndCollectors({
     core: deps.core,
@@ -447,12 +448,11 @@ export function wireDaemonWatchers(deps: {
       deliveries: deliveryDeps,
       ownerOf,
       onStartupFailure: (taskId, tabId) => {
-        const prior = activity.stateOf(taskId, tabId)
-        if (prior === undefined || prior === "idle") {
+        if ((activity.stateOf(taskId, tabId) ?? "idle") === "idle") {
           void sessionFallback.continue(deps.handlerContext(0), taskId, tabId, "startup")
         }
       },
-      log: (line) => logDaemonInfo("mod-runtime", line),
+      log,
     }),
   )
   return { modRuntime, sessionFallback }

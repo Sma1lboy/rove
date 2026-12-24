@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, test } from "bun:test"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { TERMINAL_OPS } from "../src/ops/session/terminal.ts"
+import type { BridgeApi } from "../src/ops/types.ts"
 import { ownHome } from "./own-home.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
+
+const CODEX_INPUT = "\x1b[?2004h› \r\n"
 
 ownHome()
 afterEach(stopServers)
@@ -71,6 +75,7 @@ describe("a message posted by a page going to the background", () => {
 
 test("the attached composer writes a multiline prompt and attachment once, even across HTTP recovery", async () => {
   const h = start({ areaOps: TERMINAL_OPS })
+  h.pty.peeked = CODEX_INPUT
   const client = await connect(h.url, AUTH)
   const target = { taskId: "T1", tabId: "tab-1" }
   const prompt = "第一行\n第二行\n\nimages[0]: /tmp/shot.png"
@@ -84,7 +89,7 @@ test("the attached composer writes a multiline prompt and attachment once, even 
     body: JSON.stringify(message),
   })
   expect(await res.json()).toMatchObject({ ok: true, result: { delivered: true } })
-  expect(h.pty.calls).toEqual([
+  expect(h.pty.calls.filter(([op]) => op === "pty.write")).toEqual([
     ["pty.write", { key: "T1::tab-1", data: `\x1b[200~${prompt} \x1b[201~` }],
     ["pty.write", { key: "T1::tab-1", data: "\x1b[F\r" }],
   ])
@@ -119,6 +124,7 @@ test("only the socket attached to the exact tab can take the direct path, and qu
 
 test("a lost write acknowledgement never triggers a second paste on replay", async () => {
   const h = start({ areaOps: TERMINAL_OPS })
+  h.pty.peeked = CODEX_INPUT
   const client = await connect(h.url, AUTH)
   const target = { taskId: "T1", tabId: "tab-1" }
   expect((await client.call("term.attach", target)).ok).toBe(true)
@@ -133,6 +139,7 @@ test("a lost write acknowledgement never triggers a second paste on replay", asy
 
 test("when only Enter failed the page learns the text is already typed, and a replay types nothing more", async () => {
   const h = start({ areaOps: TERMINAL_OPS })
+  h.pty.peeked = CODEX_INPUT
   const client = await connect(h.url, AUTH)
   const target = { taskId: "T1", tabId: "tab-1" }
   expect((await client.call("term.attach", target)).ok).toBe(true)
@@ -142,4 +149,54 @@ test("when only Enter failed the page learns the text is already typed, and a re
   h.pty.enterFails = false
   expect((await client.call("tab.send", message)).error).toMatchObject({ code: "UNCONFIRMED" })
   expect(h.pty.calls.filter(([op]) => op === "pty.write")).toHaveLength(2)
+})
+
+describe("the box under an attached terminal", () => {
+  const target = { taskId: "T1", tabId: "tab-1" }
+  const message = { ...target, terminalEngine: "codex", prompt: "rm notes" }
+
+  async function attached(api: Partial<BridgeApi>) {
+    const verbs: string[] = []
+    const h = start({
+      areaOps: TERMINAL_OPS,
+      api: {
+        async verb<T>(name: string): Promise<T> {
+          verbs.push(name)
+          return { delivered: true } as T
+        },
+        rpc: async <T>() => ({}) as T,
+        ...api,
+      },
+    })
+    h.pty.peeked = "\x1b[?2004h› fix the login page\r\n\r\nuser@mac repo % "
+    h.pty.sessions = [{ key: "T1::tab-1", alive: true, pid: process.pid }]
+    const client = await connect(h.url, AUTH)
+    expect((await client.call("term.attach", target)).ok).toBe(true)
+    const writes = () => h.pty.calls.filter(([op]) => op === "pty.write").length
+    return { client, verbs, writes }
+  }
+
+  test("types nothing when Codex already exited, though its old message is still on screen", async () => {
+    const { client, writes } = await attached({ localTask: (id) => ({ id, vendor: "codex" }) as SerializedTask })
+    expect((await client.call("tab.send", message)).result).toMatchObject({ delivered: false })
+    expect(writes()).toBe(0)
+  })
+
+  test("knows an engine by the session's own launch command", async () => {
+    const own = Bun.spawn(["sleep", "30"])
+    try {
+      const task = { id: "T1", vendor: "codex", command: "sleep 30" } as SerializedTask
+      const { client, writes } = await attached({ localTask: () => task })
+      expect((await client.call("tab.send", message)).result).toEqual({ delivered: true })
+      expect(writes()).toBe(2)
+    } finally {
+      own.kill()
+    }
+  })
+
+  test("leaves a session on another computer to that computer, which can see its engine", async () => {
+    const { client, verbs, writes } = await attached({ localTask: () => undefined })
+    expect((await client.call("tab.send", message)).result).toEqual({ delivered: true })
+    expect([verbs, writes()]).toEqual([["send"], 0])
+  })
 })

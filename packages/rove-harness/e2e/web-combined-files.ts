@@ -289,10 +289,9 @@ const leftOut = (phone: boolean) => async (context: BrowserContext, A: string) =
   const on = phone ? "phone" : "desktop"
   const page = await visit(context, A, phone)
   await search(page)
-  await page.getByText(/^\d+ matching lines/).filter({ visible: true }).waitFor({ timeout: 40_000 })
-  const line = page.locator("[data-search-too-large]").filter({ visible: true })
-  const words = (await line.count()) ? await line.innerText() : ""
-  check(`${on}: a search says which files it left out`, words === "1 file over 128 MB was not searched", words)
+  const status = page.getByText(/^\d+ matching lines/).filter({ visible: true })
+  const words = await status.innerText({ timeout: 40_000 })
+  check(`${on}: a search says which files it left out`, words.includes("1 file over 128 MB was not searched"), words)
   await shoot(page, `left-out-${on}`)
 }
 

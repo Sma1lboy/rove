@@ -6,6 +6,7 @@ import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { asAttachmentPaths } from "@sma1lboy/rove-core/lib/node/attachments.ts"
 import { requireMachine } from "@sma1lboy/rove-core/machines/forward.ts"
 import type { EngineTerminalPresentation } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { ImeCursorRetention } from "../../../tui/panes/terminal/ime-cursor"
 import type { CursorPos, TerminalRow } from "../../../tui/panes/terminal/pty"
@@ -50,6 +51,7 @@ export type TerminalProps = {
   initialInput?: string
   firstMessage?: FirstPrompt
   engineBin?: string
+  engineVendor?: VendorId
   onExit?: (info?: { deadOnAttach?: boolean }) => void
   resetToken?: number
   registry?: PtyRegistry
@@ -106,6 +108,7 @@ function TerminalSession(props: TerminalProps) {
       initialInput: props.initialInput,
       firstMessage: props.firstMessage,
       engineBin: props.engineBin,
+      engineVendor: props.engineVendor,
       defaultColors,
       alternateScreenStyleRewrites,
       resetToken: props.resetToken,

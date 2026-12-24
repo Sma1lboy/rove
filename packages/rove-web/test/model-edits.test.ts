@@ -183,6 +183,29 @@ test("a patch changes the rows it names; one that starts from another revision a
   expect(model.tasks.get()?.tasks.map((task) => task.id)).toEqual(["B"])
 })
 
+test("a rename confirmed while the list is on its way does not show the old title when that list lands", async () => {
+  const { model, calls, push } = modelHarness()
+  const list = (rev: number, title: string) => ({ rev, tasks: [{ id: "A", title }], attention: [] })
+  calls[0].resolve(list(1, "old"))
+  await flush()
+  const titles: (string | undefined)[] = []
+  model.tasks.subscribe(() => titles.push(model.tasks.get()?.tasks[0]?.title))
+
+  push("tasks.patch", { from: 3, rev: 4 })
+  const renamed = model.act("task.rename", { taskId: "A", title: "new" })
+  calls.find((call) => call.op === "task.rename")?.resolve({})
+  await renamed
+  calls
+    .filter((call) => call.op === "tasks.subscribe")
+    .at(-1)
+    ?.resolve(list(4, "old"))
+  await flush()
+  push("tasks", list(5, "new"))
+  expect(new Set(titles)).toEqual(new Set(["new"]))
+  push("tasks", list(6, "renamed elsewhere"))
+  expect(titles.at(-1)).toBe("renamed elsewhere")
+})
+
 test("archived rows arrive after the live ones, survive a patch that lands in between, and are not read again on reconnect", async () => {
   const { model, calls, push } = modelHarness()
   const reads = () => calls.filter((call) => call.op === "tasks.archived")

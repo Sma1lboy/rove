@@ -423,6 +423,7 @@ export function TerminalTabs(props: TerminalTabsProps): ReactNode {
           initialInput={spawn.initialInput}
           firstMessage={spawn.firstMessage}
           engineBin={spawn.engineBin}
+          engineVendor={spawn.engineVendor}
           terminalPresentation={
             active.kind === "engine" ? getCapabilities(active.vendor ?? props.vendor)?.terminalPresentation : undefined
           }

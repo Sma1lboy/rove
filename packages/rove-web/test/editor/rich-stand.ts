@@ -18,7 +18,7 @@ export function mount(doc: TextDoc, beginningFirst = false) {
     extensions: schemaExtensions(),
   })
   real.view.updateState(real.state.reconfigure({ plugins: real.extensionManager.plugins }))
-  const ended: (() => void)[] = []
+  const heard: [string, () => void][] = []
   const typing = { composing: false }
   let gone = false
   real.on("destroy", () => {
@@ -27,7 +27,7 @@ export function mount(doc: TextDoc, beginningFirst = false) {
   const view = {
     updateState: (state: typeof real.state) => real.view.updateState(state),
     dispatch: (tr: typeof real.state.tr) => real.view.dispatch(tr),
-    dom: { children: [], addEventListener: (_: string, run: () => void) => void ended.push(run) },
+    dom: { children: [], addEventListener: (name: string, run: () => void) => void heard.push([name, run]) },
     get composing() {
       return typing.composing
     },
@@ -43,6 +43,9 @@ export function mount(doc: TextDoc, beginningFirst = false) {
       return real.state
     },
   }
+  const say = (event: string) => {
+    for (const [name, run] of heard) if (name === event) run()
+  }
   const sync = new RichSync(editor as unknown as Editor, doc, () => null, beginningFirst)
-  return { real, typing, sync, composed: () => ended.map((run) => run()) }
+  return { real, typing, sync, composed: () => say("compositionend"), composes: () => say("compositionstart") }
 }

@@ -19,13 +19,14 @@ import {
   newSession,
   page,
   settingsAt,
+  spaceFocus,
   temporarySession,
 } from "../ui.ts"
-import { backToTasks, isNarrow, openPage } from "./layout.ts"
+import { backToTasks, isNarrow, openPage, openSpace } from "./layout.ts"
 
 export type NavPlace =
   | { readonly kind: "task"; readonly taskId: string; readonly tabId: string | null }
-  | { readonly kind: "page"; readonly id: PageId }
+  | { readonly kind: "page"; readonly id: PageId; readonly space?: string }
   | { readonly kind: "new"; readonly start: NewSessionStart }
   | { readonly kind: "settings"; readonly section: SettingsSection }
 
@@ -33,7 +34,7 @@ const MAX = 50
 
 export function samePlace(a: NavPlace, b: NavPlace): boolean {
   if (a.kind === "task" && b.kind === "task") return a.taskId === b.taskId
-  if (a.kind === "page" && b.kind === "page") return a.id === b.id
+  if (a.kind === "page" && b.kind === "page") return a.id === b.id && a.space === b.space
   if (a.kind === "settings" && b.kind === "settings") return true
   return a.kind === "new" && b.kind === "new" && !temporarySession(a.start) && !temporarySession(b.start)
 }
@@ -81,7 +82,8 @@ function currentPlace(model: AppModel): NavPlace | null {
   const at = currentSettings()
   if (at) return { kind: "settings", section: at.section }
   const id = page.get()
-  if (id) return { kind: "page", id }
+  const space = id === "space" ? spaceFocus.get() : null
+  if (id) return { kind: "page", id, ...(space ? { space } : {}) }
   const start = newSession.get()
   if (start) return { kind: "new", start }
   const { taskId, tabId } = model.selection.get()
@@ -162,6 +164,7 @@ export function trackNav(model: AppModel): () => void {
   const offs = [
     model.selection.subscribe(record),
     page.subscribe(record),
+    spaceFocus.subscribe(record),
     newSession.subscribe(record),
     settingsAt.subscribe(record),
   ]
@@ -188,7 +191,8 @@ export function go(model: AppModel, dir: -1 | 1): void {
   } else if (place.kind === "page") {
     settingsAt.set(null)
     newSession.set(null)
-    openPage(place.id)
+    if (place.space) openSpace(place.space)
+    else openPage(place.id)
   } else {
     settingsAt.set(null)
     page.set(null)

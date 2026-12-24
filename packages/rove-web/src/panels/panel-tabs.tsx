@@ -2,7 +2,7 @@ import { DndContext, useDraggable } from "@dnd-kit/core"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import { iconButton } from "@sma1lboy/rove-ui/recipes.ts"
-import { type CSSProperties, type MouseEvent, useEffect, useRef, useState } from "react"
+import { type MouseEvent, useEffect, useRef, useState } from "react"
 import {
   type BrowserColumn,
   type BrowserTab,
@@ -21,7 +21,7 @@ import { type MenuItem, openMenu } from "../ui.ts"
 import { PTABS, PTABS_BOX, PTAB_LABEL, ptabClass, ptabCloseClass, ptabMainClass } from "../ui/shell/panel.ts"
 import type { PanelKind } from "./panel-model.ts"
 import { closeBrowserTab, editBrowserColumn } from "./panel-state.ts"
-import { useTabDrag } from "./panel-tabs-drag.ts"
+import { type TabPlace, useTabDrag } from "./panel-tabs-drag.ts"
 
 export const ICONS: Record<PanelKind, IconName> = {
   chat: "message-circle",
@@ -158,18 +158,19 @@ function StripTab(props: {
   active: boolean
   compact: boolean
   dragging: boolean
-  place: { lifted: boolean; style?: CSSProperties }
+  place: TabPlace
   onMenu: (e: MouseEvent) => void
 }) {
   const { taskId, tab, text, active, place } = props
   const grip = useDraggable({ id: tab.id })
+  const dx = place.at(grip.transform?.x ?? 0)
   return (
     <div
       role="presentation"
       ref={grip.setNodeRef}
       data-tab={tab.id}
       data-lifted={place.lifted ? "" : undefined}
-      style={place.style}
+      style={dx ? { transform: `translateX(${dx}px)` } : undefined}
       className={ptabClass({ active, compact: props.compact, dragging: props.dragging })}
       {...grip.listeners}
       onMouseDown={(e) => {

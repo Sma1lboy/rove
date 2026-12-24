@@ -350,7 +350,7 @@ export class BridgeClient {
     this.armDeadline(ws, CONNECT_DEADLINE_MS)
     ws.onmessage = (ev) => this.receive(String(ev.data))
     ws.onopen = () => {
-      this.request<Hello>("hello", { userAgent: navigator.userAgent }).then(
+      this.request<Hello>("hello", { userAgent: navigator.userAgent, spaces: true }).then(
         (hello) => {
           this.clearDeadline()
           this.replaced.set(false)
@@ -371,6 +371,8 @@ export class BridgeClient {
     }
     ws.onclose = (ev) => this.lost(ws, ev?.code)
   }
+
+  protected answered(_op: string, _id: number): void {}
 
   private lost(ws: WebSocket, code?: number): void {
     if (this.ws !== ws) return
@@ -432,6 +434,7 @@ export class BridgeClient {
       recordPerf(`rpc:${pending.op}`, perfNow() - pending.startedAt, { source: ok ? "ok" : "error" })
     }
     if (ok) {
+      this.answered(pending.op, frame.id)
       pending.resolve("result" in frame ? frame.result : undefined)
       return
     }

@@ -15,6 +15,7 @@ import {
   sessionsSearch,
   sessionsTab,
   settingsAt,
+  spaceFocus,
 } from "../ui.ts"
 import { loadStoredSelection } from "./boot/boot-cache.ts"
 
@@ -57,6 +58,19 @@ export function openConnectors(focus?: string): void {
   connectorFocus.set(focus ?? null)
   closeDialog()
   openPage("connectors")
+}
+export function openSpace(space: string): void {
+  spaceFocus.set(space)
+  openPage("space")
+}
+
+export function openSpaceFromLink(): void {
+  const url = new URL(window.location.href)
+  const space = url.searchParams.get("space")
+  if (!space) return
+  url.searchParams.delete("space")
+  history.replaceState(history.state, "", url)
+  openSpace(space)
 }
 export function openCompare(groupId: string): void {
   compareGroup.set(groupId)

@@ -1,17 +1,16 @@
-import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { GATE_REVIEW_MAX } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { DEFAULT_RELAY_SERVER } from "../cli-args.ts"
-import { computerName } from "../computer-name.ts"
 import type { TranscriptFeed } from "../feeds/transcript-feed.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import type { BridgeApi } from "../ops/types.ts"
-import { BRIDGE_PROTOCOL_VERSION, BridgeError, optStr, str } from "../transport/protocol.ts"
+import { BridgeError, optStr, str } from "../transport/protocol.ts"
 import type { WebRoot } from "../transport/web-static.ts"
 import { relayLink } from "./auth.ts"
-import { type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom } from "./room.ts"
+import { readLinks, writeLinks } from "./link-file.ts"
+import { type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom, roomHello } from "./room.ts"
 
 export const GUEST_TOKEN_PREFIX = "guest-"
 export const GUEST_LINK_MS = 24 * 60 * 60 * 1000
@@ -24,6 +23,9 @@ interface SavedLink extends RoomKey {
   readonly taskId: string
   readonly expiresAt: string
 }
+
+const isSaved = (raw: Record<string, unknown>): boolean =>
+  [raw.taskId, raw.code, raw.sha256, raw.expiresAt].every((field) => typeof field === "string")
 
 export interface GuestShare {
   readonly taskId: string
@@ -77,7 +79,8 @@ export class GuestLinks {
 
   constructor(private readonly deps: GuestDeps) {
     this.now = deps.now ?? Date.now
-    for (const saved of this.read()) if (Date.parse(saved.expiresAt) > this.now()) this.open(saved)
+    for (const saved of readLinks<SavedLink>(deps.path, isSaved))
+      if (Date.parse(saved.expiresAt) > this.now()) this.open(saved)
     this.write()
   }
 
@@ -117,39 +120,11 @@ export class GuestLinks {
     this.live.clear()
   }
 
-  private read(): SavedLink[] {
-    if (!existsSync(this.deps.path)) return []
-    try {
-      const raw: unknown = JSON.parse(readFileSync(this.deps.path, "utf8"))
-      return Array.isArray(raw)
-        ? raw.filter(
-            (l): l is SavedLink =>
-              !!l &&
-              typeof l.taskId === "string" &&
-              typeof l.code === "string" &&
-              typeof l.sha256 === "string" &&
-              typeof l.expiresAt === "string",
-          )
-        : []
-    } catch {
-      // silent-catch-ok: an unreadable file means no link survives the restart, which is the safe side
-      return []
-    }
-  }
-
   private write(): void {
-    const tmp = `${this.deps.path}.${process.pid}.tmp`
-    writeFileSync(
-      tmp,
-      `${JSON.stringify(
-        [...this.live.values()].map((l) => l.saved),
-        null,
-        2,
-      )}\n`,
-      { mode: 0o600 },
+    writeLinks(
+      this.deps.path,
+      [...this.live.values()].map((l) => l.saved),
     )
-    chmodSync(tmp, 0o600)
-    renameSync(tmp, this.deps.path)
   }
 
   private open(saved: SavedLink): void {
@@ -186,11 +161,7 @@ export class GuestLinks {
     switch (op) {
       case "hello":
         return {
-          protocol: BRIDGE_PROTOCOL_VERSION,
-          roveVersion: this.deps.roveVersion,
-          host: "",
-          name: computerName(),
-          peer: { surface: "web", local: false },
+          ...roomHello(this.deps.roveVersion),
           guest: { taskId, title, expiresAt: saved.expiresAt },
         }
       case "output.read": {
@@ -200,16 +171,15 @@ export class GuestLinks {
         return spec.run({ ...rest, taskId }, { api: this.deps.api })
       }
       case "transcript.subscribe": {
-        visitor.subs.get(taskId)?.()
+        visitor.release(taskId)
         const unsub = this.deps.transcripts.subscribe({ taskId, cursor: optStr(a, "cursor") ?? null }, (update) =>
           visitor.push("transcript.update", update),
         )
-        visitor.subs.set(taskId, unsub)
+        visitor.hold(taskId, unsub)
         return { streaming: true }
       }
       case "transcript.unsubscribe":
-        visitor.subs.get(taskId)?.()
-        visitor.subs.delete(taskId)
+        visitor.release(taskId)
         return {}
       case "guest.ask": {
         const text = typeof a.text === "string" ? a.text.trim() : ""

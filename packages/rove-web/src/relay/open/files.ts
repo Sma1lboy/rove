@@ -22,7 +22,7 @@ const isPage = (res: Response): boolean => res.ok && (res.headers.get("content-t
 const hex = (bytes: ArrayBuffer): string =>
   Array.from(new Uint8Array(bytes), (b) => b.toString(16).padStart(2, "0")).join("")
 
-async function unpack(packed: Uint8Array, size: number): Promise<Uint8Array> {
+export async function unpack(packed: Uint8Array, size: number): Promise<Uint8Array> {
   const out = new Uint8Array(size)
   const reader = new Blob([packed as BlobPart]).stream().pipeThrough(new DecompressionStream("gzip")).getReader()
   let at = 0

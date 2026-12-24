@@ -4,6 +4,7 @@ import {
   SPACE_KEY,
   SPACE_LIMITS,
   type SpaceActor,
+  type SpaceBy,
   type SpaceDeclaration,
   SpaceError,
   type SpaceJob,
@@ -107,6 +108,9 @@ export function spacePress(o: {
   if (o.role === "operate") return "ask-owner"
   return o.shared ? "confirm" : "run"
 }
+
+/** The link a guest came in through, from its `by`. */
+export const spaceLinkOf = (by: Pick<SpaceBy, "id">): string => by.id.split("#", 1)[0] as string
 
 /** What a standing permission was given for. When this text differs from the one kept with it, it is void. */
 export function spaceJobTerms(space: Pick<SpaceDeclaration, "sessions">, job: SpaceJob): string {

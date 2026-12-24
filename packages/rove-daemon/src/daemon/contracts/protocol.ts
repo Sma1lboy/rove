@@ -296,6 +296,10 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
   "task.rewindPlan",
   "task.rewind",
   "task.exportBranch",
+  "space.check",
+  "space.share",
+  "space.unshare",
+  "space.links.list",
 ])
 
 export type SubscribeRole = "gui" | "pane"
@@ -330,6 +334,17 @@ export const TYPED_NOT_SENT = "TYPED_NOT_SENT"
 export function mayHaveLanded(err: unknown): boolean {
   return err instanceof Error && "code" in err && (err.code === "UNCONFIRMED" || err.code === TYPED_NOT_SENT)
 }
+
+export const AT_MENU = "AWAITING_PERMISSION"
+
+export const refusedAtMenu = (err: unknown): boolean => err instanceof Error && "code" in err && err.code === AT_MENU
+
+export const ENGINE_NOT_RUNNING = "ENGINE_NOT_RUNNING"
+
+export const ENGINE_PROBE_FAILED = "ENGINE_PROBE_FAILED"
+
+export const engineGone = (err: unknown): boolean =>
+  err instanceof Error && "code" in err && (err.code === ENGINE_NOT_RUNNING || err.code === ENGINE_PROBE_FAILED)
 
 export const HANDOFF_UNSUPPORTED = "HANDOFF_UNSUPPORTED"
 

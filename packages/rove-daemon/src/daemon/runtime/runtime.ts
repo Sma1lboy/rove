@@ -15,6 +15,10 @@ import type {
 } from "../contracts/contracts.ts"
 import type { PtyScope, TeardownScope } from "../pty/pty-alias.ts"
 
+export type ProjectUse = "asks" | "adopts" | "removes"
+
+export type ProjectRow = Pick<DaemonTask, "kind" | "repo" | "gitRepo" | "worktreePath" | "extraRepos">
+
 export interface EngineTabRef {
   readonly id: string
   readonly vendor?: string
@@ -35,6 +39,14 @@ export interface EngineTurnDetectorAdapter {
 }
 
 export type { PollCadenceConfig, PollScheduleState } from "./poll-scheduling.ts"
+
+export interface SpacePressText {
+  readonly question: string
+  readonly run: string
+  readonly decline: string
+  readonly prompt: string
+  readonly promptHidden: string
+}
 
 export interface DaemonRuntimeAdapter {
   readonly currentVersion: string
@@ -57,6 +69,7 @@ export interface DaemonRuntimeAdapter {
     },
   ): Promise<ApiEnvelope>
   refuseFileOutside?(worktree: string, path: string): Promise<void>
+  refuseUnknownProject?(tasks: readonly ProjectRow[], path: string, use: ProjectUse): Promise<void>
   botInfo?(
     id: string,
   ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null
@@ -85,6 +98,7 @@ export interface DaemonRuntimeAdapter {
   ): Promise<{ readonly error?: string; readonly output?: string }>
   engineSwitchTitle?(name: string, engine: string, reason: "startup" | "quota" | "recovered"): string
   routinePausedTitle?(name: string, count: number): string
+  spacePressText(press: { readonly name: string | null; readonly space: string; readonly job: string }): SpacePressText
   preferredDirectoryVendor?(): VendorId
   readonly defaultTaskVendor: VendorId
   readonly placeholderTaskTitle: string
@@ -158,7 +172,7 @@ export interface DaemonRuntimeAdapter {
       readonly resumedPrompt?: string
       readonly envPolicy?: AutomationEnvPolicy
     },
-  ): Promise<{ started: boolean; error?: string; resumed?: boolean }>
+  ): Promise<{ started: boolean; error?: string; resumed?: boolean; atMenu?: true }>
   tearDownTaskSession(taskId: string, scope?: TeardownScope): Promise<void>
   stopTaskEngineTab(taskId: string, tabId: string, scope?: PtyScope): Promise<void>
   quotaEnabled?(vendor: VendorId): boolean
@@ -189,6 +203,7 @@ export interface DaemonRuntimeAdapter {
     | { readonly outcome: "wrong-engine" }
     | { readonly outcome: "delivered"; readonly tabId: string }
     | { readonly outcome: "no-session" }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   deliverPromptToLiveEngineTabDetailed(
@@ -204,7 +219,8 @@ export interface DaemonRuntimeAdapter {
     prompt: string,
   ): Promise<
     | { readonly outcome: "delivered"; readonly tabId: string }
-    | { readonly outcome: "no-session" | "busy" | "awaiting-permission" }
+    | { readonly outcome: "no-session" | "busy" }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   wantsDocNote?(target: { readonly taskId: string; readonly tabId: string; readonly engine?: string }): boolean

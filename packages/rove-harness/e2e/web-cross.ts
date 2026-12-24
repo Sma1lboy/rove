@@ -2,6 +2,7 @@ import { mkdir, readFile, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { type Chat, seedChat } from "./cross/chat.ts"
+import { phoneBack } from "./phone-back.ts"
 import { ENGINE, button, conflict, end, field, hand, has, long, panel, shown, words } from "./cross/page.ts"
 import { PHONE, WIDE, address, check, editor, home, list, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { api } from "./tour/seed.ts"
@@ -24,7 +25,10 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     } catch (err) {
       say(`${what} [stuck]`, false, `${String(err).split("\n").slice(0, 4).join(" ")} | ${await shown(page)}`)
     }
-    await shoot(page, `${tag}-${String(++turn).padStart(2, "0")}-${what.replace(/\W+/g, "-")}`)
+    await shoot(page, `${tag}-${String(++turn).padStart(2, "0")}-${what.replace(/\W+/g, "-")}`).catch(async (err) => {
+      const answers = await Promise.race([page.evaluate(() => document.visibilityState), Bun.sleep(5000).then(() => "no answer in 5 s")])
+      say(`${what}: a picture can be taken`, false, { err: String(err).split("\n")[0], answers })
+    })
   }
   const { files, menu, mode, quick, typeEnd } = hand(phone)
   const hit = async (page: Page, word: string, name: string) => {
@@ -78,12 +82,18 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
   }
   const goTo = async (id: string) => {
     for (let i = 0; phone && i < 3 && !(await page.locator(`[data-row='${id}']`).filter({ visible: true }).count()); i++) {
-      await page.locator("[data-tp-region='workspace'] button").filter({ visible: true }).first().click()
+      await phoneBack(page)
       await Bun.sleep(700)
     }
     await pick(page, id, phone)
     await Bun.sleep(900)
   }
+  const notice = async (id: string) => {
+    await page.evaluate((taskId) => navigator.serviceWorker.dispatchEvent(new MessageEvent("message", { data: { type: "rove.openTask", taskId } })), id)
+    await Bun.sleep(900)
+  }
+  const ready = async (what: string) =>
+    say(`before ${what} the file is open with unsaved text`, (await has(page, "MINE one two three")) && (await until(async () => (await conflict(page).count()) === 1, 5000)), await shown(page))
   const mineStays = async (how: string) => {
     await reopen(how)
     say(`unsaved text is there after ${how}`, await has(page, "MINE one two three"), { words: (await words(page)).slice(-80), shown: await shown(page) })
@@ -93,15 +103,21 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     if (phone) {
       await goTo(other)
       await goTo(chat.task)
-      say("a session left from its file list opens on the list", (await field(page).count()) === 1 && (await panel(page).count()) === 0, await shown(page))
+      const main = page.locator("[data-nav='view']").filter({ visible: true })
+      say("a session left with Back opens on its terminal", (await main.count()) === 1 && (await field(page).count()) === 0 && (await panel(page).count()) === 0, await shown(page))
       await quick(page, `${p}a.ts`)
+      await ready("a notification")
+      await notice(other)
+      say("a notification opens the other session", (await words(page)) === "" && (await panel(page).count()) === 0, await shown(page))
+      await notice(chat.task)
+      await mineStays("a notification to another session and back")
+      await ready("a reload and another session")
       await page.reload()
-      await enter()
-      await has(page, "MINE one")
-    }
+      say("a reload shows the session list", await until(async () => (await page.locator(`[data-row='${other}']`).filter({ visible: true }).count()) > 0))
+    } else await ready("switching session")
     await goTo(other)
     await goTo(chat.task)
-    await mineStays("switching session")
+    await mineStays(phone ? "a reload and another session" : "switching session")
   })
   await step(page, "switch tab with unsaved text", async () => {
     if (phone) {
@@ -126,11 +142,13 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     await mineStays("Back")
   })
   await step(page, "reload with unsaved text", async () => {
+    await ready("a reload")
     await page.reload()
     await enter()
     await mineStays("a reload")
   })
   await step(page, "the browser's own Back", async () => {
+    await ready("leaving the page")
     await page.goto(new URL("/build.json", address()).href)
     await page.goBack()
     await enter()
@@ -154,12 +172,12 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
       await enter()
       const there = () => until(async () => (await page.getByText(`${p}gone.ts`, { exact: true }).filter({ visible: true }).count()) > 0 && (await shown(page)).includes("v1 = 1"), 5000)
       await there()
-      await goTo(other)
-      await goTo(chat.task)
+      await notice(other)
+      await notice(chat.task)
       say("a session left on a file opens on that file", await there(), await shown(page))
-      await goTo(other)
+      await notice(other)
       await unlink(join(chat.dir, `${p}gone.ts`))
-      await goTo(chat.task)
+      await notice(chat.task)
       say("a file deleted meanwhile gives the file list", await until(async () => (await field(page).count()) === 1, 5000), await shown(page))
       say("and the list drops the deleted file", await until(async () => (await page.getByText(`${p}gone.ts`, { exact: true }).filter({ visible: true }).count()) === 0, 10_000))
       await shoot(page, `${tag}-back-after-deleted`)

@@ -22,6 +22,12 @@ export interface ModRuntimeOptions {
   readonly binPath: string
   readonly log?: (line: string) => void
   readonly publishMods?: (panes: readonly import("@sma1lboy/rove-mod-sdk/contract").ModPaneView[]) => void
+  readonly spaces?: ModSpaces
+}
+
+export interface ModSpaces {
+  sync(mods: readonly { readonly root: string; readonly manifest: ModManifest }[]): void
+  poll(): void
 }
 
 interface LoadedMod {
@@ -84,6 +90,7 @@ export function maybeStartModRuntime(
   options: { readonly homeDir?: string; readonly mods?: { readonly binPath: string } },
   socketPath: string,
   log: (line: string) => void,
+  spaces?: ModSpaces,
 ): ModRuntime | null {
   if (!options.mods) return null
   return startModRuntime(bus, {
@@ -91,6 +98,7 @@ export function maybeStartModRuntime(
     socketPath,
     binPath: options.mods.binPath,
     log,
+    ...(spaces ? { spaces } : {}),
     ...(bus.publish ? { publishMods: (panes) => bus.publish?.("mod.ui", { panes }) } : {}),
   })
 }
@@ -131,6 +139,7 @@ export class ModRuntime {
   }
 
   private syncMods(): void {
+    this.opts.spaces?.sync(this.mods)
     if (!this.host) return
     const platform = currentModPlatform()
     const specs: ModSpec[] = []
@@ -322,6 +331,7 @@ export class ModRuntime {
   private watchRegistry(): void {
     this.registryStamp = fileStamp(modRegistryPath(this.opts.homeDir))
     this.pollTimer = setInterval(() => {
+      this.opts.spaces?.poll()
       if (!this.sourcesChanged()) return
       if (this.reloadTimer) clearTimeout(this.reloadTimer)
       this.reloadTimer = setTimeout(() => {

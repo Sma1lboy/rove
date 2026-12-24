@@ -78,7 +78,8 @@ export const en = {
       noAnswer:
         "The link to {machine} dropped before it answered. This may or may not have happened: check the session before trying again.",
       tooOld: "The Rove on {machine} is too old for this. Update Rove there, then try again.",
-      denied: "{machine} does not let this computer do that. Allow it in Rove's settings there, or do it there.",
+      denied:
+        "{machine} does not let this computer do that. Allow it there with `rove machine inbound`, or do it there.",
       unsupported: "This only works for sessions on this computer. Do it on {machine} instead.",
     },
     next: {
@@ -197,7 +198,7 @@ export const zh: typeof en = {
       unreachable: "{machine} 没有响应，什么都没做。确认它醒着并且联网，再试一次。",
       noAnswer: "和 {machine} 的连接在它答复之前断了，不确定有没有做成。先看看那个会话，再决定要不要重试。",
       tooOld: "{machine} 上的 Rove 版本太旧，做不了这个。先更新那边的 Rove，再试一次。",
-      denied: "{machine} 不允许这台电脑做这个。到那边的 Rove 设置里允许，或者直接在那边做。",
+      denied: "{machine} 不允许这台电脑做这个。在那边用 `rove machine inbound` 放开，或者直接在那边做。",
       unsupported: "这个只能用在本机的会话上。请到 {machine} 上做。",
     },
     next: {

@@ -1,6 +1,6 @@
 {
   "name": "rove-harness",
-  "version": "0.0.49",
+  "version": "0.0.50",
   "private": true,
   "type": "module",
   "imports": {
@@ -16,6 +16,8 @@
     "test:e2e": "playwright test",
     "e2e:controls": "bun e2e/web-controls.ts",
     "e2e:overlays": "bun e2e/web-overlays.ts",
+    "e2e:space-run": "bun e2e/web-space-run.ts",
+    "e2e:space-versions": "bun e2e/web-space-versions.ts",
     "e2e:rail-pick": "bun e2e/web-rail-pick.ts",
     "e2e:rail-drag": "bun e2e/web-rail-drag.ts",
     "e2e:panel-width": "bun e2e/web-panel-width.ts",
@@ -51,6 +53,7 @@
     "e2e:combined-docs": "bun e2e/web-combined-docs.ts",
     "e2e:combined-races": "bun e2e/web-combined-races.ts",
     "e2e:cross": "bun e2e/web-cross.ts",
+    "e2e:typing-crash": "bun e2e/web-typing-crash.ts",
     "e2e:file-list": "bun e2e/web-file-list.ts",
     "e2e:system-back": "bun e2e/web-system-back.ts",
     "e2e:combined-guard": "bun e2e/web-combined-guard.ts",

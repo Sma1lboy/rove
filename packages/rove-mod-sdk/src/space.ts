@@ -29,8 +29,14 @@ export const SPACE_LIMITS = {
   linkWritesPerSecond: 20,
   linkWritesPerHour: 3000,
   linkBytesPerDay: 20 * 1024 * 1024,
-  /** Runs one link may have waiting for the owner. */
+  /** Counted for each write of a batch on top of its key and value, so many small ones are not free. */
+  writeOverheadBytes: 200,
+  /** New visitor numbers one link gives out. Coming back with a ticket is not counted. */
+  linkJoinsPerHour: 300,
+  /** Runs one link may have unfinished: waiting for the owner, or going. */
   linkRunsWaiting: 5,
+  /** Sessions one link may set to work in an hour through jobs the owner let guests press without asking. */
+  linkRunsPerHour: 30,
   /** A link nobody opened for this long stops working. */
   linkIdleMs: 30 * 24 * 60 * 60 * 1000,
   spacesPerMod: 8,
@@ -57,10 +63,12 @@ export type SpaceJson = null | boolean | number | string | readonly SpaceJson[] 
  * Who wrote or pressed. The bridge fills it from the connection and the CLI from its environment; one sent by a
  * page is dropped. Once a space was shared for operating, `owner` only means "from the owner's page": a guest's
  * text may have run there as a script. Show it, never decide by it.
+ * Guests get only `kind`, with an empty `id` and `name`, for the owner and for an agent whose session is not among
+ * the `sessions` the space shows. A run's `session` is left out for them the same way.
  */
 export interface SpaceBy {
   readonly kind: "owner" | "guest" | "agent" | "mod"
-  /** Device, link and visitor number, session id or mod id. */
+  /** Device, `<link id>#<visitor number>`, session id or mod id. */
   readonly id: string
   readonly name: string
 }
@@ -171,6 +179,10 @@ export interface SpaceSession {
   }
 }
 
+/**
+ * `waiting` for the owner; `started` once Rove took it, where `session` follows as soon as there is one; `done` when
+ * the session's turn ended. `error` is a fixed sentence without paths, fit for a guest.
+ */
 export type SpaceRunState = "waiting" | "started" | "done" | "failed" | "declined"
 export interface SpaceRun {
   readonly id: string
@@ -263,7 +275,10 @@ export interface SpaceRequests {
     in: { space: string; actor: SpaceActor; version: number; data?: boolean }
     out: { version: number; rev: number }
   }
-  /** Let guests press a job without asking, or stop that. Refused for a job with free text. */
+  /**
+   * Let guests press a job without asking, or stop that. Refused for a job with free text. Like `confirmed`, `allowed:
+   * true` is only taken from a bridge's own connection, and a page's message can never ask for it.
+   */
   "space.allow": {
     in: { space: string; actor: SpaceActor; job: string; allowed: boolean }
     out: { jobs: readonly SpaceJobView[] }
@@ -272,10 +287,16 @@ export interface SpaceRequests {
    * How a bridge says it is there: its local address and its whole set of live links. Sent every time it connects,
    * with no links too, before a new link works, and after one ends. It holds as long as the connection it came on,
    * so it goes over the one the bridge stays subscribed on. The first `operate` link marks the space as shared and
-   * keeps a copy of its data from before.
+   * keeps a copy of its data from before. `sharing`: this bridge is the one that makes and ends links, which only one
+   * of several on a computer can be; sent again when that changes.
    */
   "space.links": {
-    in: { bridge: string; web: string; links: readonly { id: string; space: string; role: SpaceLinkRole }[] }
+    in: {
+      bridge: string
+      web: string
+      sharing: boolean
+      links: readonly { id: string; space: string; role: SpaceLinkRole }[]
+    }
     out: Record<string, never>
   }
   /**
@@ -308,8 +329,17 @@ type SpaceRelayed<Op extends SpaceAskOp> = {
 
 export type SpaceRunReply =
   | { readonly state: "started" | "waiting"; readonly run: SpaceRun }
-  /** Nothing ran. Rove shows `text` outside the page and asks again with `confirmed`. */
-  | { readonly state: "confirm"; readonly text: string; readonly mayAllow: boolean }
+  /**
+   * Nothing ran. Rove shows outside the page what would: the `job` as declared now, the checked `params` and the filled
+   * `prompt`, and asks again with `confirmed`. `mayAllow`: may offer `space.allow` too.
+   */
+  | {
+      readonly state: "confirm"
+      readonly job: SpaceJobView
+      readonly prompt: string
+      readonly params: Readonly<Record<string, string | number>>
+      readonly mayAllow: boolean
+    }
 
 /** Ops only the bridge has: the links themselves. Owner only. */
 export interface SpaceLinkOps {
@@ -318,6 +348,33 @@ export interface SpaceLinkOps {
   /** `url` is shown once. A second link of the same role replaces the first. */
   "space.share": { in: { space: string; role: SpaceLinkRole }; out: { link: SpaceLink; url: string } }
   "space.unshare": { in: { space: string; role: SpaceLinkRole }; out: { stopped: boolean } }
+}
+
+/** What `hello` says in a link's room, so the page knows it was opened through one. */
+export interface SpaceRoomHello {
+  readonly space: { readonly space: string; readonly role: SpaceLinkRole }
+}
+
+/**
+ * Requests only a link's room answers; the bridge never passes them to the daemon. In a room a change above 64 KB
+ * comes as the event `space.again` without data: open the space again with the last `rev`.
+ */
+export interface SpaceRoomOps {
+  /**
+   * Says who is there. Needed once on every connection before `space.write` and `space.run`. With the `ticket` from
+   * an earlier answer of the same link the visitor keeps their number; without one they are somebody new.
+   */
+  "space.join": {
+    in: { name: string; ticket?: string }
+    out: { me: { id: string; name: string; role: SpaceLinkRole }; ticket: string }
+  }
+  /**
+   * An answer to `space.open` or `space.file` has arrived; `id` is that request's. Send it for every such answer.
+   * Further reads wait while 1 MB of one visitor has no receipt, or 3 MB of the link that is younger than ten
+   * seconds. An answer without one for a minute, and a minute more for every 8 MB in it, sends the visitor away with
+   * 1012. An id can be used again after its receipt. Receipts are the guest's own word: they only pace, never allow.
+   */
+  "space.got": { in: { id: number }; out: Record<string, never> }
 }
 
 /**
@@ -330,7 +387,7 @@ export interface SpaceChannels {
   "space.sessions": { readonly space: string; readonly sessions: readonly SpaceSession[] }
   "space.runs": { readonly space: string; readonly run: SpaceRun }
   "space.check": { readonly space: string; readonly version: number }
-  /** For the one bridge named; every other one ignores it. */
+  /** Sent only to the bridge it names, on the connection its `space.links` came on. */
   "space.ask": {
     readonly bridge: string
     readonly id: string
@@ -346,7 +403,7 @@ export const SPACE_ERROR_CODES = [
   "SPACE_CONFLICT",
   "SPACE_BAD_WRITE",
   "SPACE_FULL",
-  /** A guest wrote too fast; `data.retryMs`. */
+  /** A guest wrote too fast, or a job that needs no asking was pressed too often; `data.retryMs`. */
   "SPACE_SLOW_DOWN",
   "SPACE_BAD_PARAMS",
   "SPACE_RUNS_WAITING",
