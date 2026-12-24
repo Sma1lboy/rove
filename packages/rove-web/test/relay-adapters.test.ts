@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test"
+import { describe, expect, spyOn, test } from "bun:test"
 import { type Tunnel, relayTransport } from "../src/relay/relay-adapters.ts"
 
 const TOKEN = "k".repeat(43)
@@ -41,9 +41,13 @@ describe("relay transport", () => {
     const ws = new (relayTransport(tunnel).WebSocket)("wss://relay.example/ws", ["rove.v1", `rove.bearer.${TOKEN}`])
     const events: string[] = []
     const opened = Promise.withResolvers<void>()
+    const closed = Promise.withResolvers<void>()
     ws.onopen = () => opened.resolve()
     ws.onmessage = (ev) => events.push(`message ${ev.data}`)
-    ws.onclose = () => events.push("close")
+    ws.onclose = () => {
+      events.push("close")
+      closed.resolve()
+    }
     await opened.promise
     expect(seen.connects).toBe(1)
     expect(seen.paths).toEqual([`/ws?token=${TOKEN}`])
@@ -51,6 +55,7 @@ describe("relay transport", () => {
     ws.send('{"id":1}')
     sock.onmessage?.('{"id":1,"ok":true}')
     sock.onclose?.()
+    await closed.promise
     expect(seen.sent).toEqual(['{"id":1}'])
     expect(events).toEqual(['message {"id":1,"ok":true}', "close"])
   })
@@ -71,5 +76,87 @@ describe("relay transport", () => {
       init: { method: "POST", headers: { "content-type": "application/json" }, body: "{}" },
     })
     expect((await relay.fetch("/logout", { method: "POST" })).status).toBe(204)
+  })
+
+  async function openSocket() {
+    const { tunnel, sock } = fakeTunnel()
+    const relay = relayTransport(tunnel)
+    const ws = new relay.WebSocket("wss://relay.example/ws", [])
+    const got: string[] = []
+    await new Promise<void>((resolve) => {
+      ws.onopen = () => resolve()
+    })
+    ws.onmessage = (ev) => got.push(String(ev.data))
+    ws.onclose = () => got.push("close")
+    return { relay, sock, ws, got }
+  }
+
+  const nextTask = () =>
+    new Promise<void>((resolve) => {
+      const { port1, port2 } = new MessageChannel()
+      port1.onmessage = () => {
+        port1.close()
+        resolve()
+      }
+      port2.postMessage(0)
+    })
+
+  test("a reply decrypted while an event is being handled reaches the page after that event", async () => {
+    const { relay, sock, got } = await openSocket()
+    const field = new EventTarget()
+    const during: string[][] = []
+    field.addEventListener("input", () => sock.onmessage?.("list"))
+    field.addEventListener("input", () => during.push([...got]))
+    field.dispatchEvent(new Event("input"))
+    let answered = false
+    void relay.fetch("/session").then(() => {
+      answered = true
+    })
+    for (let i = 0; i < 50; i++) await Promise.resolve()
+    expect(during).toEqual([[]])
+    expect(got).toEqual([])
+    expect(answered).toBe(false)
+    await nextTask()
+    await nextTask()
+    expect(got).toEqual(["list"])
+    expect(answered).toBe(true)
+  })
+
+  test("messages that arrive together are handed over in order in one task, then the close", async () => {
+    const { sock, got } = await openSocket()
+    for (let i = 0; i < 100; i++) sock.onmessage?.(String(i))
+    sock.onclose?.()
+    await nextTask()
+    expect(got).toEqual([...Array.from({ length: 100 }, (_, i) => String(i)), "close"])
+  })
+
+  test("a message whose handler throws does not take the following ones with it", async () => {
+    const { sock, ws, got } = await openSocket()
+    const report = spyOn(globalThis, "reportError").mockImplementation(() => {})
+    ws.onmessage = (ev) => {
+      if (ev.data === "bad") throw new Error("handler broke")
+      got.push(String(ev.data))
+    }
+    for (const data of ["first", "bad", "third"]) sock.onmessage?.(data)
+    await nextTask()
+    expect(report).toHaveBeenCalledTimes(1)
+    report.mockRestore()
+    expect(got).toEqual(["first", "third"])
+  })
+
+  test("a socket the page let go of hands nothing over, and nothing reaches the next one", async () => {
+    const { relay, sock, ws, got } = await openSocket()
+    sock.onmessage?.("late")
+    ws.onmessage = null
+    ws.onclose = null
+    ws.close()
+    const next = new relay.WebSocket("wss://relay.example/ws", [])
+    const nextGot: string[] = []
+    next.onmessage = (ev) => nextGot.push(String(ev.data))
+    await new Promise<void>((resolve) => {
+      next.onopen = () => resolve()
+    })
+    expect(got).toEqual([])
+    expect(nextGot).toEqual([])
   })
 })
