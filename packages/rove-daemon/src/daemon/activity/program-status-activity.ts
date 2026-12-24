@@ -19,9 +19,14 @@ export interface ProgramStatusActivityOptions {
 }
 
 function isStale(previous: ProgramStatusEvent | undefined, event: ProgramStatusEvent): boolean {
+  if (event.guessed && (previous?.generation === event.generation || event.status?.state !== "blocked")) return true
   if (!previous) return false
-  if (previous.generation === event.generation && previous.revision >= event.revision) return true
-  return previous.generation !== event.generation && previous.at > event.at
+  if (previous.generation !== event.generation || changedHost(previous, event)) return previous.at > event.at
+  return previous.revision >= event.revision
+}
+
+function changedHost(previous: ProgramStatusEvent, event: ProgramStatusEvent): boolean {
+  return previous.host !== undefined && event.host !== undefined && previous.host !== event.host
 }
 
 export function programStatusActivity(
@@ -48,6 +53,10 @@ export function programStatusActivity(
     const previous = seen.get(event.key)
     if (isStale(previous?.event, event)) return
     const ownClaim = previous?.owns?.() === true
+    if (previous && changedHost(previous.event, event) && previous.event.at === event.at) {
+      seen.set(event.key, { event, owns: previous.owns })
+      return
+    }
     if (previous?.event.status?.state === "blocked" && event.status?.state !== "blocked")
       options?.promptClosed?.(taskId, tabId, event.at - 1)
     const next: { event: ProgramStatusEvent; owns?: () => boolean } = { event }

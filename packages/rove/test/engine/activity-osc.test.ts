@@ -312,3 +312,71 @@ it("a Claude turn that ends with a background shell still running reads as done,
     activity.close()
   }
 })
+
+it("takes a new PTY host's statuses however it numbers them, and nothing twice", async () => {
+  let now = 1000
+  const activity = new DaemonActivityRegistry(new DaemonEventBus(), 60_000, () => now)
+  const accept = programStatusActivity(activity, () => true)
+  const event = (host: number, revision: number, state: "working" | "blocked" | "done"): ProgramStatusEvent => ({
+    key: "task::tab-1",
+    generation: "one",
+    revision,
+    at: now,
+    host,
+    status: { id: "", state, at: now, kind: "permission" },
+  })
+  const state = () => activity.stateOf("task", "tab-1")
+  try {
+    await accept(event(1, 8, "working"))
+    const late = event(1, 9, "working")
+    now++
+    await accept(event(2, 1, "blocked"))
+    expect(state()).toBe("permission_needed")
+    await accept(late)
+    expect(state()).toBe("permission_needed")
+    now++
+    await accept(event(2, 2, "working"))
+    await accept(event(2, 1, "blocked"))
+    expect(state()).toBe("running")
+    now++
+    await accept(event(3, 1, "done"))
+    expect(state()).toBe("turn_complete")
+  } finally {
+    activity.close()
+  }
+})
+
+it("a status a new host only guessed never replaces what the daemon knows, and alone counts only as a prompt", async () => {
+  const guess = (generation: string, state: "working" | "blocked" | "done"): ProgramStatusEvent => ({
+    key: "task::tab-1",
+    generation,
+    revision: 1,
+    at: 5000,
+    host: 2,
+    guessed: true,
+    status: { id: "", state, at: 5000, kind: "permission" },
+  })
+  const activity = new DaemonActivityRegistry(new DaemonEventBus())
+  const state = () => activity.stateOf("task", "tab-1")
+  try {
+    const knows = programStatusActivity(activity, () => true)
+    await knows({ key: "task::tab-1", generation: "one", revision: 7, at: 1000, host: 1, status: null })
+    for (const old of ["working", "blocked"] as const) await knows(guess("one", old))
+    expect(state()).toBeUndefined()
+
+    const restarted = programStatusActivity(activity, () => true)
+    for (const old of ["working", "done"] as const) await restarted(guess("one", old))
+    expect(state()).toBeUndefined()
+    await restarted(guess("one", "blocked"))
+    expect(state()).toBe("permission_needed")
+    await restarted({
+      ...guess("one", "working"),
+      revision: 6000,
+      at: 6000,
+      guessed: undefined,
+    })
+    expect(state()).toBe("running")
+  } finally {
+    activity.close()
+  }
+})

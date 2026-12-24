@@ -13,6 +13,13 @@ if (process.env.ROVE_TEST_REPEAT_TERMINAL === "1") {
     return real.map((c) => ({ ...c, fd }))
   }
 }
+if (process.env.ROVE_TEST_OLD_RECORDS === "1") {
+  const adopt = PtyHost.prototype.adoptHandedOff
+  PtyHost.prototype.adoptHandedOff = function (entries, ...rest) {
+    const old = entries.map(({ record: { programStatusEvent: _, ...record }, fd }) => ({ record, fd }))
+    return adopt.call(this, old, ...rest)
+  }
+}
 const failFile = `${freezeDir}.fail`
 const fail = existsSync(failFile) ? readFileSync(failFile, "utf8") : ""
 if (fail && process.env[HANDOFF_FDS_ENV] !== undefined) {
