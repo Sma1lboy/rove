@@ -56,16 +56,16 @@
     <string name="engines_prose_reset">清除 %1$s 的名称和启动命令覆盖项，恢复为内置设置；开关状态保持不变。</string>
     <string name="engines_failed">请求失败，重试前请先确认结果。</string>
 
-    <!-- Settings → Plugins -->
-    <string name="plugins_title">插件</string>
-    <string name="plugins_empty_title">无插件</string>
-    <string name="plugins_empty_detail">Mac 上未安装任何插件</string>
-    <string name="plugins_hint_install">安装和配置其他插件会运行其自带命令，因此只能在 Mac 上进行（rove plugin …）</string>
-    <string name="plugins_mod_installed">官方 mod，已安装</string>
-    <string name="plugins_mod_available">官方 mod，未安装</string>
+    <!-- Settings → Mods -->
+    <string name="plugins_title">模组</string>
+    <string name="plugins_empty_title">没有其他模组</string>
+    <string name="plugins_empty_detail">Mac 上没有安装其他模组</string>
+    <string name="plugins_hint_install">安装和配置其他模组会运行其自带命令，因此只能在 Mac 上进行（rove mod …）</string>
+    <string name="plugins_mod_installed">官方模组，已安装</string>
+    <string name="plugins_mod_available">官方模组，未安装</string>
     <string name="plugins_mod_install">安装</string>
     <string name="plugins_mod_uninstall">卸载</string>
-    <string name="plugins_kicker">插件</string>
+    <string name="plugins_kicker">模组</string>
     <string name="plugins_confirm_on">开启 %1$s？</string>
     <string name="plugins_confirm_off">关闭 %1$s？</string>
     <string name="plugins_prose_on">开启 %1$s：其 actions 和 events 在 Mac 上恢复运行。</string>
