@@ -6,7 +6,9 @@ const MOST_BYTES = 60_000
 const MOST_AT_ONCE = 32
 const NOT_RUN: ExecResult = { stdout: "", stderr: "not run", exitCode: -1 }
 
-const SIDE_BY_SIDE = `d=$(mktemp -d) || exit 1
+const NO_TEMP_DIR = 97
+
+const SIDE_BY_SIDE = `d=$(mktemp -d) || exit ${NO_TEMP_DIR}
 trap 'rm -rf "$d"' EXIT; trap 'exit 1' HUP INT TERM
 t=$1; shift; i=0
 for c; do i=$((i + 1)); { (eval "$c") > "$d/$i" 2> "$d/$i.err"; echo $? > "$d/$i.code"; } < /dev/null & done
@@ -39,7 +41,11 @@ export function joined(exec: ExecHost): ExecHost {
     if (first && group.length === 1) return first.settle(exec.run(first.argv, first.opts))
     const mark = randomUUID()
     const all = exec.run(["sh", "-c", SIDE_BY_SIDE, "sh", mark, ...group.map(({ text }) => text)])
-    const each = all.then((out) => answers(out, mark, group.length))
+    const each = all.then((out) =>
+      out.exitCode === NO_TEMP_DIR && out.stdout === ""
+        ? Promise.all(group.map(({ argv, opts }) => exec.run(argv, opts)))
+        : answers(out, mark, group.length),
+    )
     group.forEach(({ settle }, i) => settle(each.then((results) => results[i] ?? NOT_RUN)))
   }
   const flush = () => {
