@@ -189,7 +189,7 @@ function countDraws(): void {
     onCommitFiberRoot: (_: unknown, root: { current: Fiber }) => drawn.push(walk(root.current)),
   })
 }
-async function readingPlace(width: number, noFix = false): Promise<void> {
+async function readingPlace(width: number, noFix = false, frames = 0): Promise<void> {
   const phone = width < 560
   const context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone })
   await context.addInitScript(countDraws)
@@ -259,14 +259,21 @@ async function readingPlace(width: number, noFix = false): Promise<void> {
   await thread.evaluate((el) => el.scrollTo(0, el.scrollHeight - el.clientHeight - 500))
   await painted()
   const folds = thread.locator('details[data-tp-part="tools-fold"][open]')
-  await thread.evaluate(async (el) => {
+  await thread.evaluate(async (el, frames) => {
     const top = el.getBoundingClientRect().top
-    const all = [...el.querySelectorAll<HTMLElement>('[data-tp-part="tools-summary"]')]
-    const fold = all.find((summary) => summary.getBoundingClientRect().top > top)
-    el.scrollBy(0, (fold?.closest("[data-index]")?.getBoundingClientRect().bottom ?? 0) - top + 10)
-    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
-    fold?.click()
-  })
+    const fold = [...el.querySelectorAll<HTMLElement>('[data-tp-part="tools-summary"]')]
+    const summary = fold.find((one) => one.getBoundingClientRect().top > top)
+    const log: string[] = []
+    Reflect.set(window, "__order", log)
+    summary?.closest("details")?.addEventListener("toggle", () => log.push("toggle"), { once: true })
+    el.addEventListener("scroll", () => log.push("scroll"))
+    await new Promise(requestAnimationFrame)
+    if (frames !== 1) await new Promise((next) => setTimeout(next, frames === 2 ? 4 : 0))
+    if (frames === 3) await new Promise((next) => setTimeout(next, 0))
+    summary?.click()
+    el.scrollBy(0, 120)
+    requestAnimationFrame(() => log.push("frame"))
+  }, frames)
   await folds.first().waitFor()
   await painted()
   await page.waitForTimeout(200)
@@ -285,7 +292,7 @@ async function readingPlace(width: number, noFix = false): Promise<void> {
   await away()
   const left = (await page.evaluate(() => Reflect.get(window, "__left"))) as { index: string; at: number; top: number; by: string[] }
   const [early, late] = [((await at(row.index)) ?? 9999) - row.at, ((await at(left.index)) ?? 9999) - left.at]
-  console.log(`RESULT ${width} ${noFix ? "without" : "with"} fix: read early moved ${early}, read on leaving moved ${late}, view ${topThen} to ${left.top} by ${left.by.join("|") || "the browser"}`)
+  console.log(`RESULT ${width} ${noFix ? "without" : "with"} fix, ${frames} way: order ${await page.evaluate(() => (Reflect.get(window, "__order") as string[]).slice(0, 4).join(">"))} read early moved ${early}, read on leaving moved ${late}, view ${topThen} to ${left.top} by ${left.by.join("|") || "the browser"}`)
   await context.close()
   if (width > 0) return
   if ((await folds.count()) !== 1) fail("opened again: the tool calls that were unfolded are folded again")
@@ -337,8 +344,8 @@ async function readingPlace(width: number, noFix = false): Promise<void> {
 const browser = await engine.launch()
 try {
   const busy: ReturnType<typeof Bun.spawn>[] = []
-  for (let i = 1; i <= 60; i++)
-    await readingPlace(1440, i % 2 === 0).catch((err) => console.log(`RESULT stopped at ${String(err).split("\n")[0]}`))
+  for (let i = 0; i < 80; i++)
+    await readingPlace(1440, i % 20 < 16, [0, 1, 2, 3][i % 4]).catch((err) => console.log(`RESULT stopped at ${String(err).split("\n")[0]}`))
   for (const one of busy) one.kill()
   if (failures.length >= 0) {
     console.log(failures.join("\n") || "all rounds green")
