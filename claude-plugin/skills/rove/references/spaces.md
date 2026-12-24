@@ -37,6 +37,7 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
 | `rove.data.set(key, value)`, `.remove(key)` | write or take out one row |
 | `rove.data.update(key, fn)` | read, change, write back; safe when two people do it at once |
 | `rove.sessions.on(fn)` | sessions it may see: id, title, state, pull request |
+| `rove.run(job, params)`, `rove.runs.on(fn)` | press a declared button, and hear how it goes ([below](#a-button-that-starts-work)) |
 | `rove.open(target)` | a session id or an https address |
 | `rove.theme` | `{ mode, colors }` and `.on(fn)` |
 
@@ -50,6 +51,58 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
 - Text from data goes in with `textContent`, never `innerHTML`: others may have written it.
 - It runs in a sandbox: no network, cookies, `localStorage`, `alert`, `confirm` or `prompt`. Rove already
   shows the space's name above the page.
+
+## A button that starts work
+
+"Add a release button", "加一个发版按钮". Declare the job in `rove-mod.toml`, below `[[spaces]]` and above
+`[process]`. The page can only press what is declared there:
+
+```toml
+[[spaces.jobs]]
+id = "release"
+label = "Release"
+repo = "/Users/me/app"      # absolute path of the workspace it works in
+session = "own"             # one session for this space, reused; "new" starts another for each press
+prompt = """
+Release version {version} of this repository. You are in a worktree of your own, not on main.
+Start from the latest main: git fetch origin, then git switch -c release-{version} origin/main.
+Follow RELEASING.md and stop if a check fails."""
+params.version = { type = "text", pattern = "[0-9.]+", label = "Version" }
+```
+
+- The agent gets this prompt and nothing else: Rove fills in `{version}` and never adds a word from the page.
+  So write the whole task here, and say in it what each param is.
+- The session works in a new worktree of `repo`, on a new branch, never on `main`. It starts from the commit the
+  user's folder is on, which may be old, and does not see changes they have not committed. So a prompt that says
+  "stop unless on `main`" stops every time, and `git switch main` fails while their folder has it checked out.
+  Name the start as above; without a remote it is `main` in place of `origin/main`.
+- With `session = "own"`, the next press comes to the same session, worktree and branch, as the last one left
+  them, so a prompt that needs a fresh start has to say so.
+- `pattern` has to fit the whole value, takes no `( )`, and is for a version, a branch, a name: up to 32
+  characters. Text without one is free text, up to 2000. The others are `number` (`min`, `max`), `choice`
+  (`options = ["patch", "minor"]`) and `session`. Every param is required.
+
+The page asks for the values itself, with an `<input>` or a `<select>`:
+
+```js
+button.onclick = async () => {
+  try {
+    const { state } = await rove.run("release", { version: input.value.trim() })
+    note.textContent = { started: "Started", waiting: "Waiting for the owner", declined: "Not started" }[state]
+  } catch (err) { note.textContent = err.message }
+}
+rove.runs.on((runs) => draw(runs[0]))
+```
+
+- `started`: a session is at work, not finished. `waiting`: someone who came in through a link pressed it, and
+  it is in the owner's Inbox. `declined`: the owner said no. It throws when a value does not fit.
+- `rove.runs.on` gives the newest runs, newest first: `{ job, state, by, session, error, at }`. `state` goes on
+  to `done`, `failed` or `declined`; `rove.open(run.session)` opens the session.
+- The owner's press starts at once. Once a link that may change the space was made, even one stopped since,
+  Rove first shows the values and the prompt above the page. Do not build a question of your own.
+- `allowed: false` beside a job in what `space-get` prints is normal: a press by someone who came in through a
+  link waits for the owner. The owner can press either way.
+- Do not press it to test: it starts a real session. Run `space-check` and tell the user the button is ready.
 
 ## Data from outside
 
