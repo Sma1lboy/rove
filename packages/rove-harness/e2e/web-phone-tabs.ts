@@ -2,6 +2,7 @@ import { type Page, chromium } from "@playwright/test"
 import { backSwipe } from "./web-back-swipe.ts"
 import { chatTaps } from "./web-phone-taps.ts"
 import { openWebSite } from "./web-site.ts"
+import { ONE_LOOK, swipeBreaks } from "./web-swipe-breaks.ts"
 
 const STEP_MS = 10_000
 const DRAFT = "Retry failed charges with exponential backoff"
@@ -316,6 +317,7 @@ try {
   await context.close()
 
   failures.push(...(await backSwipe(browser, origin, process.env.ROVE_BACK_SWIPE_SHOTS)))
+  failures.push(...(await swipeBreaks(browser, origin, undefined, ONE_LOOK)))
   failures.push(...(await chatTaps(browser, origin)))
 
   const visit = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })

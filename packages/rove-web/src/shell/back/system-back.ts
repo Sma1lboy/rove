@@ -101,6 +101,7 @@ export function followSystemBack(): () => void {
     const back = wayBack()
     if (!back) return later()
     goTo(TOP)
+    window.dispatchEvent(new Event("systemback"))
     back()
     later()
   }

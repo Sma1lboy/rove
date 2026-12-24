@@ -121,6 +121,8 @@ export function narrowBack(): void {
   else backToTasks()
 }
 
+export const backsToList = (): boolean => !((tracked && linkOrigin(tracked)) || botBehindFiles() || fromTab())
+
 export function backLabel(): string {
   const origin = tracked && linkOrigin(tracked)
   if (origin) {

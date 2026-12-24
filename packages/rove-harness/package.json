@@ -30,6 +30,7 @@
     "e2e:rich-editor": "bun e2e/web-rich-editor.ts",
     "e2e:rich-long": "bun e2e/web-rich-long.ts",
     "e2e:bot-return": "bun e2e/web-bot-return.ts",
+    "e2e:swipe-breaks": "bun e2e/web-swipe-breaks.ts",
     "e2e:phone-tabs": "bun e2e/web-phone-tabs.ts",
     "e2e:media": "bun e2e/web-media.ts",
     "e2e:code-blocks": "bun e2e/web-code-blocks.ts",
