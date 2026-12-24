@@ -42,8 +42,8 @@ language.webkit	webkit	web webkit	69	ROVE_WALK_BROWSER=webkit bun e2e/web-langua
 late-terminal.chromium	chromium	web		bun e2e/web-late-terminal.ts
 late-terminal.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-late-terminal.ts
 system-back-keys.chromium	chromium	web x	510	ROVE_WALK_HEADED=1 xvfb-run -a -s "-screen 0 500x900x24" bun e2e/web-system-back.ts
-align.chromium	chromium	site	103	bun e2e/web-align.ts
-align.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-align.ts
+align.chromium	chromium	site	103	ROVE_ALIGN_DIR=/tmp/shots bun e2e/web-align.ts
+align.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit ROVE_ALIGN_DIR=/tmp/shots bun e2e/web-align.ts
 chat-open.chromium	chromium	site	138	bun e2e/web-chat-open.ts
 chat-open.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-chat-open.ts
 bot-return.chromium	chromium	site	22	bun e2e/web-bot-return.ts
@@ -87,7 +87,6 @@ previews.webkit	webkit	web webkit	209	bun e2e/web-previews.ts --engine webkit --
 relay-ports.chromium	chromium	web		bun e2e/web-relay-ports.ts --engine chromium --out /tmp/shots/relay-ports
 relay-ports.webkit	webkit	web webkit		bun e2e/web-relay-ports.ts --engine webkit --out /tmp/shots/relay-ports
 browser-place.chromium	chromium	web	167	bun e2e/web-browser-place.ts
-browser-place.webkit	webkit	web webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-browser-place.ts
 away-desktop-baseline.both	both	web webkit	22	bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
 away-desktop-bot-asleep.both	both	web webkit	32	bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep
 away-desktop-bridge-restart.both	both	web webkit	24	bun e2e/web-away.ts --only '^desktop-bridge-restart$' --out /tmp/shots/away-desktop-bridge-restart

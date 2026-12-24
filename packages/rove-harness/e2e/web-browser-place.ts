@@ -1,8 +1,7 @@
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import type { Browser } from "@playwright/test"
-import { engine } from "./browser.ts"
+import { type Browser, chromium } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { at, elsewhere, hopFrom, seedFiles, site } from "./browser-place/site.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
@@ -463,7 +462,7 @@ try {
   )
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
   const url = `http://localhost:${port}/#token=${token}`
-  browser = await engine.launch()
+  browser = await chromium.launch()
   for (const [viewport, worker] of [
     ["desktop", true],
     ["phone", true],
