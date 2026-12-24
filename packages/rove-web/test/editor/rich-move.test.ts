@@ -162,6 +162,20 @@ describe("someone else changes the file before the move is saved", () => {
     expect(text).toContain("one, by the agent")
     for (const word of ["two", "three", "four"]) expect(text.split(word)).toHaveLength(2)
   })
+  test("a list item stays an item of its list, wherever the other change is", async () => {
+    const list = "Intro\n\n* one\n* two\n* three\n\nOutro\n"
+    for (const [was, now] of [
+      ["Intro", "Intro, by the agent"],
+      ["Outro", "Outro, by the agent"],
+      ["* three", "* three, by the agent"],
+    ] as const) {
+      const it = await open(list)
+      move(it, at(it, "two", "item"), { pos: at(it, "one", "item") })
+      await it.outside(list.replace(was, now))
+      it.sync.arrive()
+      expect(await it.saved()).toBe("Intro\n\n* two\n* one\n* three\n\nOutro\n".replace(was, now))
+    }
+  })
   test("undo after that takes back the move and keeps the other change", async () => {
     const it = await open(DOC)
     move(it, at(it, "one", "block"), behind(it, at(it, "three", "block")))

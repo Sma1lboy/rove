@@ -35,7 +35,7 @@ async function walk(width: number) {
   const change = (text: string) => page.evaluate((text) => (window as unknown as Held).richDoc.change(() => text), text)
   const reset = async () => {
     await change(DOC)
-    await page.waitForFunction((root) => document.querySelector(root)?.textContent?.startsWith("PlanFirst"), TEXT)
+    await page.locator(TEXT).getByText("kept", { exact: true }).waitFor()
   }
   const is = async (what: string, want: string) => {
     const ok = await settleTo(page, want)
@@ -95,6 +95,7 @@ async function walk(width: number) {
   await page.keyboard.press("Escape")
   await page.mouse.up()
   await is("Escape during a drag moves nothing", DOC)
+  check(`${width}: and opens no menu`, (await page.locator("[role=menu]").count()) === 0)
 
   await lift("Last paragraph", "Second", "top")
   await change(DOC.replace("*kept*", "*kept, says an agent,*"))
