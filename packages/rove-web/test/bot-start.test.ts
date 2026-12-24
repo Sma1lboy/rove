@@ -50,11 +50,11 @@ test("only a bot whose check-ins were switched off in the dialog asks for that, 
 test("a bot started from a personal role takes its purpose, a name no bot has and the look its row showed, which no bot and no other role wears", () => {
   locale.set("en")
   const role = { id: "r1", name: "Release notes", purpose: "Write release notes." }
-  const worn = [{ hair: "short", color: "#17474f" }] as const
+  const worn = [{ shape: "circle", color: "#8b5e3c" }] as const
   const [look, other] = roleLooks(2, worn)
-  expect(look?.hair).not.toBe("short")
-  expect(look?.color).not.toBe("#17474f")
-  expect(other?.hair).not.toBe(look?.hair)
+  expect(look?.shape).not.toBe("circle")
+  expect(look?.color).not.toBe("#8b5e3c")
+  expect(other?.shape).not.toBe(look?.shape)
   expect(other?.color).not.toBe(look?.color)
   expect(roleLooks(2, worn)).toEqual([look, other])
   const first = roleStart(role, [], look as BotLook)
