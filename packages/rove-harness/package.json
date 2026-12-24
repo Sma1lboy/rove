@@ -17,6 +17,7 @@
     "e2e:controls": "bun e2e/web-controls.ts",
     "e2e:overlays": "bun e2e/web-overlays.ts",
     "e2e:space-run": "bun e2e/web-space-run.ts",
+    "e2e:space-board": "bun e2e/web-space-board.ts",
     "e2e:space-versions": "bun e2e/web-space-versions.ts",
     "e2e:space-computers": "bun e2e/web-space-computers.ts",
     "e2e:rail-pick": "bun e2e/web-rail-pick.ts",
