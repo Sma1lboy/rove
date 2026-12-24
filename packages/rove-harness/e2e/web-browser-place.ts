@@ -8,7 +8,7 @@ import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
 const REPO = resolve(import.meta.dirname, "../../..")
-const SHOTS = process.env.ROVE_BROWSER_PLACE_SHOTS
+const SHOTS = process.env.ROVE_DOCS_SHOTS ?? process.env.ROVE_BROWSER_PLACE_SHOTS
 const only = process.env.ROVE_BROWSER_PLACE_ONLY
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
@@ -149,7 +149,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     try {
       await body()
     } catch (err) {
-      check(`${name}: ${what}`, false, err instanceof Error ? (err.message.split("\n")[0] ?? "") : String(err))
+      check(`${name}: ${what}`, false, String(err).replace(/\n/g, " / ").slice(0, 1800))
       await shoot(`failed-${what.replace(/\W+/g, "-").slice(0, 40)}`)
     }
   }
