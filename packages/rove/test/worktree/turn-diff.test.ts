@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process"
-import { mkdtempSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, truncateSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
@@ -87,5 +87,28 @@ describe("turn diff", () => {
     await checkpoint(dir, { kind: "rewind" })
     expect(await last()).toEqual(turn)
     expect((await worktreeTurns(dir, "T1")).map((t) => t.n)).toEqual([1, 3])
+  })
+
+  test("reading the latest turn stores nothing, and large files stay out of it", async () => {
+    const dir = repo()
+    writeFileSync(join(dir, "notes.txt"), "kept\n")
+    writeFileSync(join(dir, "log.txt"), "small\n")
+    mkdirSync(join(dir, "nested"))
+    git(join(dir, "nested"), "init", "-q")
+    git(join(dir, "nested"), "commit", "-q", "--allow-empty", "-m", "own")
+    await checkpoint(dir)
+    const stored = () => git(dir, "count-objects", "-v")
+    writeFileSync(join(dir, "log.txt"), "")
+    truncateSync(join(dir, "log.txt"), 9 * 1024 * 1024)
+    expect((await worktreeTurnDiff(dir, "T1", ".")).turn).toEqual({ n: 1, live: false })
+    const before = stored()
+    writeFileSync(join(dir, "a.ts"), "a = 2\n")
+    writeFileSync(join(dir, "new.ts"), "fresh\n")
+    const live = await worktreeTurnDiff(dir, "T1", ".")
+    expect(live.kind === "diff" && changed(live.text)).toEqual(["-a = 1", "+a = 2", "+fresh"])
+    const one = await worktreeTurnDiff(dir, "T1", "new.ts")
+    expect(one.kind === "diff" && changed(one.text)).toEqual(["+fresh"])
+    expect(stored()).toBe(before)
+    expect(git(dir, "status", "--short")).toBe(" M a.ts\n?? log.txt\n?? nested/\n?? new.ts\n?? notes.txt\n")
   })
 })

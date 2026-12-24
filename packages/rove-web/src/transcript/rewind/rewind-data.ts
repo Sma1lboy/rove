@@ -5,6 +5,11 @@ import type { SetAside } from "./set-aside.ts"
 
 type Owner = "mine" | "mixed" | "hand" | "other" | "upstream" | "ignored" | "missing"
 
+export interface LargeFiles {
+  readonly count: number
+  readonly names: readonly string[]
+}
+
 export interface RewindFile {
   readonly path: string
   readonly change: "added" | "modified" | "deleted"
@@ -29,6 +34,7 @@ export interface RewindPreview {
         readonly pushed: number
         readonly list: readonly RewindFile[]
         readonly old?: true
+        readonly large?: LargeFiles
         readonly repos?: readonly string[]
         readonly cut?: number
         readonly aside?: readonly string[]
@@ -92,6 +98,12 @@ function withinFolder(path: string): string {
 function named(paths: readonly string[], show = nameOf): string {
   const names = paths.slice(0, NAMED).map(show).join(", ")
   return paths.length > NAMED ? t("rewind.andMore", { names, count: paths.length - NAMED }) : names
+}
+
+export function largeNames({ count, names }: LargeFiles): string {
+  return count > names.length
+    ? t("rewind.andMore", { names: names.join(", "), count: count - names.length })
+    : names.join(", ")
 }
 
 export const asideMs = ({ aside = [] }: RewindReply): number | undefined => (aside.length > 0 ? 30_000 : undefined)

@@ -65,9 +65,6 @@ const { clearPreviewScroll, readPreviewScroll, writePreviewScroll } = await impo
 const {
   applyPanelPush,
   closePanelColumn,
-  dismissBrowser,
-  isPanelDismissed,
-  isPanelUnread,
   launchPanel,
   openDiff,
   panelShown,
@@ -75,6 +72,7 @@ const {
   parkedDiffOf,
   useTaskPanel,
 } = await import("../src/panels/panel-state.ts")
+const { dismissBrowser, isPanelDismissed, isPanelUnread } = await import("../src/panels/panel-marks.ts")
 const { panelOpen } = await import("../src/panels/panel-layout.ts")
 const { columnOf } = await import("../src/panels/panel-model.ts")
 

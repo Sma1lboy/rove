@@ -6,7 +6,7 @@ import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { patchSeededTab } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { tabKey } from "@sma1lboy/rove-daemon/daemon/activity/open-turns.ts"
 import { checkpointAfter, checkpointBefore } from "@sma1lboy/rove-daemon/daemon/checkpoints/turn-snapshots.ts"
-import type { CheckpointRecord } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
+import type { CheckpointRecord, LargeFiles } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf, promptTargetOf } from "../handlers/handler-helpers.ts"
 import { F } from "../verbs/flags.ts"
@@ -24,11 +24,13 @@ import { isBusy, tabState } from "./rewind-session.ts"
 
 type Files = "then" | "now" | "shared"
 
-async function checkpointFor(
-  daemon: DaemonRpc,
-  tab: RewindTab,
-  { at, turn }: EndPoint,
-): Promise<{ files: Files; n?: number }> {
+interface FilesFrom {
+  readonly files: Files
+  readonly n?: number
+  readonly large?: LargeFiles
+}
+
+async function checkpointFor(daemon: DaemonRpc, tab: RewindTab, { at, turn }: EndPoint): Promise<FilesFrom> {
   const { task, tabId } = tab
   const sent = await sentAround(tab, at, turn?.from)
   try {
@@ -39,12 +41,12 @@ async function checkpointFor(
     const then = turn
       ? checkpointAfter(checkpoints, who, turn, at, sent)
       : at !== undefined && checkpointBefore(checkpoints, who, at, sent)
-    if (then) return { files: "then", n: then.n }
+    if (then) return { files: "then", n: then.n, large: then.large }
     const { checkpoint } = await daemon.request<{ checkpoint: CheckpointRecord }>("task.checkpoint", {
       taskId: task.id,
       tabId,
     })
-    return { files: "now", n: checkpoint.n }
+    return { files: "now", n: checkpoint.n, large: checkpoint.large }
   } catch (err) {
     if (codeOf(err) !== "NOT_CHECKPOINTABLE") throw err
     return { files: "shared" }
@@ -54,7 +56,7 @@ async function checkpointFor(
 async function newTask(
   daemon: DaemonRpc,
   { task }: RewindTab,
-  from: { files: Files; n?: number },
+  from: FilesFrom,
 ): Promise<{ task: SerializedTask; files: Files }> {
   const engine = {
     vendor: task.vendor,
@@ -153,6 +155,7 @@ async function forkFrom(ctx: VerbContext): Promise<unknown> {
     worktreePath: made.worktreePath,
     ...(point.prompt ? { text: point.prompt } : {}),
     files,
+    ...(files !== "shared" && from.large ? { large: from.large } : {}),
     conversation: conversation.available ? { available: true } : { available: false, reason: conversation.reason },
     started: failed === undefined,
     ...(failed ? { reason: failed } : {}),
@@ -164,7 +167,7 @@ export const FORK_FROM_VERB: VerbSpec = {
   brief: "Start a new session from one of a session's messages.",
   group: "create",
   summary:
-    "Start a new session that holds the conversation up to a message and the files as they were then, in a worktree and branch of its own. The original session is not touched, and may keep running. Without --through the copy ends just before the message, whose text comes back as `text` to edit and send; with it the copy also holds that message and its whole answer. Returns { taskId, tabId, worktreePath, text?, files, conversation: { available, reason? }, started, reason? }. `files` is `then` (as they were), `now` (no snapshot is left from then, so as they are) or `shared` (this session has no worktree of its own or spans several repos, so the new one works in the same folder). Conversations: Claude and Codex; another engine starts empty. Gitignored files and nested repositories are not part of a snapshot. `started: false` means the session exists but its engine did not come up; `tab-revive` opens it.",
+    "Start a new session that holds the conversation up to a message and the files as they were then, in a worktree and branch of its own. The original session is not touched, and may keep running. Without --through the copy ends just before the message, whose text comes back as `text` to edit and send; with it the copy also holds that message and its whole answer. Returns { taskId, tabId, worktreePath, text?, files, large?, conversation: { available, reason? }, started, reason? }. `files` is `then` (as they were), `now` (no snapshot is left from then, so as they are) or `shared` (this session has no worktree of its own or spans several repos, so the new one works in the same folder). Conversations: Claude and Codex; another engine starts empty. Gitignored files and nested repositories are not part of a snapshot. `large` ({ count, names }) lists files too large for the snapshot: a new one is not in the new session, a tracked one is there without its uncommitted changes. `started: false` means the session exists but its engine did not come up; `tab-revive` opens it.",
   flags: [
     F.taskId(),
     {

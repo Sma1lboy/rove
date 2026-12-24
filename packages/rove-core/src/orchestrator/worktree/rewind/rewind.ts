@@ -16,7 +16,8 @@ import {
 } from "../checkpoint.ts"
 import { foldersBack } from "./folder-perms.ts"
 import { GITLINK, type RewindGit, hashFiles, must, oneCase, read } from "./git-read.ts"
-import { type Notes, foldersOf, readNotes, statesAt, takeNotes } from "./notes.ts"
+import { summary } from "./large-files.ts"
+import { type Notes, type Snapshot, foldersOf, readNotes, statesAt, takeNotes } from "./notes.ts"
 import { putBack, settleFolders } from "./put-back.ts"
 import { baseOf, drawPlan, findTarget, treeChanges } from "./rewind-plan.ts"
 import { type StagedThen, everyPath, restage } from "./staging.ts"
@@ -49,11 +50,11 @@ export async function planRewind(
   const g: RewindGit = { deps, exec, cwd }
   const aside = await settleFolders(g, await assertSafeWorkTree(deps, exec, cwd), req.to)
   const all = await listCheckpoints(deps, exec, cwd, taskId)
-  const { target } = findTarget(all, taskId, req)
+  const { target, after } = findTarget(all, taskId, req)
   const head = await headCommit(deps, exec, cwd)
   return withTempIndex(g, async (gitIdx, indexPath) => {
     const [now, notes] = await Promise.all([
-      fillIndex(deps, exec, cwd, head, gitIdx, indexPath),
+      fillIndex(deps, exec, cwd, head, gitIdx, indexPath, { savedIn: after?.tree }),
       readNotes(g, target.notes),
     ])
     const plan = await drawPlan(g, all, taskId, req, { ...now, head }, notes)
@@ -109,12 +110,12 @@ async function stagedAt(
   return { tree: notes.staged, paths: new Set(paths) }
 }
 
-async function notesAfter(g: RewindGit, index: string, tree: string, skipped: readonly string[]): Promise<string> {
+async function notesAfter(g: RewindGit, index: string, tree: string, now: Snapshot): Promise<string> {
   return withTempIndex(g, async (gitIdx) => {
     must(await gitIdx(["read-tree", tree]), "read-tree")
     const staged = await gitIdx(["write-tree"], { GIT_INDEX_FILE: index })
     must(staged, "write-tree")
-    return (await takeNotes(g, gitIdx, { tree, staged: staged.stdout.trim(), skipped })).notes
+    return (await takeNotes(g, gitIdx, { ...now, tree, staged: staged.stdout.trim() })).notes
   })
 }
 
@@ -151,7 +152,7 @@ export async function rewind(
   const gitDir = await assertSafeWorkTree(deps, exec, cwd)
   const before = await settleFolders(g, gitDir, req.to)
   const all = await listCheckpoints(deps, exec, cwd, taskId)
-  const { target } = findTarget(all, taskId, req)
+  const { target, after } = findTarget(all, taskId, req)
   const answered = req.ask ? all.find((c) => c.kind === "rewind" && c.ask === req.ask) : undefined
   const first = answered && all.find((c) => c.n === answered.of && c.kind === "undo")
   if (first)
@@ -166,7 +167,10 @@ export async function rewind(
   const head = await headCommit(deps, exec, cwd)
 
   return await withTempIndex(g, async (gitIdx, indexPath) => {
-    const now = await fillIndex(deps, exec, cwd, head, gitIdx, indexPath, `${indexPath}-was`)
+    const now = await fillIndex(deps, exec, cwd, head, gitIdx, indexPath, {
+      keepAs: `${indexPath}-was`,
+      savedIn: after?.tree,
+    })
     const targetNotes = await readNotes(g, target.notes)
     const plan = await drawPlan(g, all, taskId, req, { ...now, head }, targetNotes)
     const made = plan.files.some((file) => file.reverts) ? undefined : alreadyBack(all, now.tree, req)
@@ -175,7 +179,7 @@ export async function rewind(
       return {
         target,
         undo: made,
-        uncaptured: [...(plan.repos ?? []), ...now.skipped],
+        uncaptured: [...(plan.repos ?? []), ...now.skipped, ...now.large],
         files: [],
         already: true,
         ...aside,
@@ -195,7 +199,7 @@ export async function rewind(
     const steps: Step[] = paths.map((path) => ({ path, from: from.get(path)?.sha ?? "", to: "" }))
     await assertUntouched(g, steps)
 
-    const since = findTarget(all, taskId, req).after ?? target
+    const since = after ?? target
     const trail = [since, ...all.filter((c) => c.n > since.n)]
     const chmods =
       nowNotes && targetNotes ? await foldersBack(g, { trail, now: nowNotes, target: targetNotes, req }, paths) : []
@@ -206,11 +210,11 @@ export async function rewind(
       made: { task: taskId, after: all.at(-1)?.n ?? 0, tree: mixed },
     }
     const dir = await openFolder(g, gitDir)
-    const mark = { head, ...(req.who ? { who: req.who } : {}) }
+    const mark = { head, large: summary(now.large), ...(req.who ? { who: req.who } : {}) }
     let undo: CheckpointRecord | undefined
     const went = async (made: CheckpointRecord): Promise<RewindResult> => {
       const aside = [...before, ...(await closeUp(g, dir, steps).catch(() => []))]
-      const uncaptured = [...repos, ...now.skipped]
+      const uncaptured = [...repos, ...now.skipped, ...now.large]
       return { target, undo: made, uncaptured, files: plan.files, ...(aside.length > 0 ? { aside } : {}) }
     }
     try {
@@ -249,7 +253,7 @@ export async function rewind(
         ...mark,
         kind: "rewind",
         tree: mixed,
-        notes: await notesAfter(g, index, mixed, now.skipped),
+        notes: await notesAfter(g, index, mixed, now),
         last: undo.n,
         of: undo.n,
         to: target.n,

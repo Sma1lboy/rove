@@ -1,4 +1,4 @@
-import { DAEMON_CHANNELS, type ModPaneView } from "@sma1lboy/rove-mod-sdk/contract"
+import { DAEMON_CHANNELS, type ModPaneView, type SpaceChannels } from "@sma1lboy/rove-mod-sdk/contract"
 import type {
   EngineEventPayload,
   EngineLifecyclePayload,
@@ -47,7 +47,7 @@ import type { TaskStatus } from "../tasks/row-status.ts"
 import type { RowTokenMap } from "../tasks/row-tokens.ts"
 import type { SerializedTask } from "./protocol.ts"
 
-export interface ChannelPayloads {
+export interface ChannelPayloads extends SpaceChannels {
   "task.snapshot": { tasks: SerializedTask[]; seq?: number }
   "issue.snapshot": RepoIssues
   "tabs.changed": TabsChangedPayload

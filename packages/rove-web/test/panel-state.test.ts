@@ -29,7 +29,6 @@ const {
   closeDesktopBrowserTab,
   closePanelColumn,
   focusDesktopBrowserTab,
-  isBrowserDismissed,
   launchPanel,
   openActiveBrowser,
   openBrowser,
@@ -38,6 +37,7 @@ const {
   parkedBrowserOf,
   setActiveBrowserContext,
 } = await import("../src/panels/panel-state.ts")
+const { isBrowserDismissed } = await import("../src/panels/panel-marks.ts")
 const { panelOpen } = await import("../src/panels/panel-layout.ts")
 const { browserUrl } = await import("../src/browser/browser-tabs.ts")
 

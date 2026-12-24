@@ -32,18 +32,19 @@ describe("term-engine", () => {
   })
 
   test("shouldOpenTermEngineModal opens once for existing sessions on ghostty when no dialog is open", () => {
-    expect(shouldOpenTermEngineModal(true, 2, "ghostty", false)).toBe(true)
-    expect(shouldOpenTermEngineModal(true, 2, "ghostty", true)).toBe(false)
-    expect(shouldOpenTermEngineModal(false, 2, "ghostty", false)).toBe(false)
-    expect(shouldOpenTermEngineModal(true, 0, "ghostty", false)).toBe(false)
-    expect(shouldOpenTermEngineModal(true, undefined, "ghostty", false)).toBe(false)
-    expect(shouldOpenTermEngineModal(true, 2, "xterm", false)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, 2, "ghostty", false, true)).toBe(true)
+    expect(shouldOpenTermEngineModal(true, 2, "ghostty", true, true)).toBe(false)
+    expect(shouldOpenTermEngineModal(false, 2, "ghostty", false, true)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, 0, "ghostty", false, true)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, undefined, "ghostty", false, true)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, 2, "xterm", false, true)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, 2, "ghostty", false, false)).toBe(false)
   })
 
   test("someone who only has bots is not asked about the terminal renderer", () => {
     const bots = [{ connector: "bot" }, { connector: "bot" }]
-    expect(shouldOpenTermEngineModal(true, terminalSessionCount(bots), "ghostty", false)).toBe(false)
-    expect(shouldOpenTermEngineModal(true, terminalSessionCount([...bots, {}]), "ghostty", false)).toBe(true)
+    expect(shouldOpenTermEngineModal(true, terminalSessionCount(bots), "ghostty", false, true)).toBe(false)
+    expect(shouldOpenTermEngineModal(true, terminalSessionCount([...bots, {}]), "ghostty", false, true)).toBe(true)
     expect(terminalSessionCount(undefined)).toBeUndefined()
   })
 })

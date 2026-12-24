@@ -53,8 +53,7 @@ export function ConnectScreen({ failing = false }: { failing?: boolean }) {
             <Button
               variant="link"
               onClick={() => {
-                forgetToken()
-                window.location.reload()
+                void forgetToken().then(() => window.location.reload())
               }}
             >
               {t("connect.forget")}

@@ -95,6 +95,7 @@ test("all changes and a turn's changes name large new text without holding it", 
       return exec.run(["git", ...args], opts)
     },
   }
+  put("dump.sql", "insert;\n".repeat(900_000))
   await takeCheckpoint(deps as never, new LocalExecHost(), repo, "T1")
   expect(notes(await worktreeTurnDiff(repo, "T1", "."))).toEqual([
     ["dump.sql", "large"],

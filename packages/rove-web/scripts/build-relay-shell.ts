@@ -4,6 +4,7 @@ import { relayHeadersFile } from "rove-bridge/web-static"
 import { build } from "vite"
 import { relayClientUrl } from "./relay-client-urls.ts"
 import { relayLanguages } from "./relay-languages.ts"
+import { buildRelayStart } from "./relay-start.ts"
 
 const staged = process.argv[2]
 const out = staged ?? "dist"
@@ -31,6 +32,8 @@ for (const f of ["index.html", ...readdirSync(`${client}/assets`).map((a) => `as
   const next = shared.reduce((t, a) => t.replaceAll(`/relay-client/assets/${a}`, `/assets/${a}`), text)
   if (next !== text) writeFileSync(`${client}/${f}`, next)
 }
+
+await buildRelayStart(out)
 
 const withoutTerminalAppStrings: Bun.BunPlugin = {
   name: "without-terminal-app-strings",
