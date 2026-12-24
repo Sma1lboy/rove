@@ -186,9 +186,9 @@ try {
       await row.click()
       await page.getByText("v1 = 1").filter({ visible: true }).first().waitFor()
     } else if (PAGE === "edit") {
-      const { conflict, hand, has } = await import(join(checkout, "packages/rove-harness/e2e/cross/page.ts"))
+      const { conflict, hand, has } = await import("./cross/page.ts")
       const { mode, quick } = hand(true)
-      const { end } = await import(join(checkout, "packages/rove-harness/e2e/cross/page.ts"))
+      const { end } = await import("./cross/page.ts")
       writeFileSync(join(work, "edit1.ts"), lines)
       await quick(page, "edit1.ts")
       await mode(page, "Edit")

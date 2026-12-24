@@ -1,4 +1,3 @@
-import { join } from "node:path"
 import { type Page, webkit } from "@playwright/test"
 
 export const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }
@@ -11,8 +10,8 @@ export const seedPanels = (page: Page, task: string, view: string) =>
   }, [task, view] as [string, string])
 
 if (import.meta.main) {
-  const [checkout, url, task, data, shot] = process.argv.slice(2) as [string, string, string, string, string]
-  const { hand, has, words } = await import(join(checkout, "packages/rove-harness/e2e/cross/page.ts"))
+  const [, url, task, data, shot] = process.argv.slice(2) as [string, string, string, string, string]
+  const { hand, has, words } = await import("./cross/page.ts")
   const { mode, quick } = hand(true)
   let got: { text?: string; error?: string }
   try {

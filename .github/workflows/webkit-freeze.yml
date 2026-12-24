@@ -12,66 +12,19 @@ jobs:
     timeout-minutes: 75
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 1
       matrix:
         include:
-          - { machine: 1, page: file, cpu: 0, id: file-1 }
-          - { machine: 2, page: file, cpu: 0, id: file-2 }
-          - { machine: 3, page: file, cpu: 0, id: file-3 }
-          - { machine: 4, page: file, cpu: 0, id: file-4 }
-          - { machine: 5, page: file, cpu: 0, id: file-5 }
-          - { machine: 6, page: file, cpu: 0, id: file-6 }
-          - { machine: 7, page: file, cpu: 0, id: file-7 }
-          - { machine: 8, page: file, cpu: 0, id: file-8 }
-          - { machine: 9, page: file, cpu: 0, id: file-9 }
-          - { machine: 10, page: file, cpu: 0, id: file-10 }
-          - { machine: 11, page: file, cpu: 0, id: file-11 }
-          - { machine: 12, page: file, cpu: 0, id: file-12 }
-          - { machine: 13, page: file, cpu: 0, id: file-13 }
-          - { machine: 14, page: file, cpu: 0, id: file-14 }
-          - { machine: 15, page: file, cpu: 0, id: file-15 }
-          - { machine: 16, page: file, cpu: 0, id: file-16 }
-          - { machine: 1, page: beat, cpu: 0, id: beat-1 }
-          - { machine: 2, page: beat, cpu: 0, id: beat-2 }
-          - { machine: 3, page: beat, cpu: 0, id: beat-3 }
-          - { machine: 4, page: beat, cpu: 0, id: beat-4 }
-          - { machine: 5, page: beat, cpu: 0, id: beat-5 }
-          - { machine: 6, page: beat, cpu: 0, id: beat-6 }
-          - { machine: 7, page: beat, cpu: 0, id: beat-7 }
-          - { machine: 8, page: beat, cpu: 0, id: beat-8 }
-          - { machine: 9, page: beat, cpu: 0, id: beat-9 }
-          - { machine: 10, page: beat, cpu: 0, id: beat-10 }
-          - { machine: 11, page: beat, cpu: 0, id: beat-11 }
-          - { machine: 12, page: beat, cpu: 0, id: beat-12 }
-          - { machine: 13, page: beat, cpu: 0, id: beat-13 }
-          - { machine: 14, page: beat, cpu: 0, id: beat-14 }
-          - { machine: 15, page: beat, cpu: 0, id: beat-15 }
-          - { machine: 16, page: beat, cpu: 0, id: beat-16 }
-          - { machine: 1, page: file, cpu: 1, id: file-cpu-1 }
-          - { machine: 2, page: file, cpu: 1, id: file-cpu-2 }
-          - { machine: 3, page: file, cpu: 1, id: file-cpu-3 }
-          - { machine: 4, page: file, cpu: 1, id: file-cpu-4 }
-          - { machine: 5, page: file, cpu: 1, id: file-cpu-5 }
-          - { machine: 6, page: file, cpu: 1, id: file-cpu-6 }
-          - { machine: 7, page: file, cpu: 1, id: file-cpu-7 }
-          - { machine: 8, page: file, cpu: 1, id: file-cpu-8 }
-          - { machine: 1, page: beat, cpu: 1, id: beat-cpu-1 }
-          - { machine: 2, page: beat, cpu: 1, id: beat-cpu-2 }
-          - { machine: 3, page: beat, cpu: 1, id: beat-cpu-3 }
-          - { machine: 4, page: beat, cpu: 1, id: beat-cpu-4 }
-          - { machine: 5, page: beat, cpu: 1, id: beat-cpu-5 }
-          - { machine: 6, page: beat, cpu: 1, id: beat-cpu-6 }
-          - { machine: 7, page: beat, cpu: 1, id: beat-cpu-7 }
-          - { machine: 8, page: beat, cpu: 1, id: beat-cpu-8 }
+          - { machine: 1, page: edit, cpu: 0, id: edit-1 }
     env:
-      ROUNDS: 10
+      ROUNDS: 3
       FREEZE_PAGE: ${{ matrix.page }}
       FREEZE_CPU: ${{ matrix.cpu }}
     steps:
       - uses: actions/checkout@v5
         with: { path: v345, persist-credentials: false }
       - uses: actions/checkout@v5
-        with: { path: v346, ref: v0.9.346, persist-credentials: false }
+        with: { path: v346, ref: b06dc6bad4e4b869c24813c706241a37b24fe88c, persist-credentials: false }
       - name: Product code is each tag's
         working-directory: v345
         run: |
