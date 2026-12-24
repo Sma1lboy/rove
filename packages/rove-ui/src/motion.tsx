@@ -1,7 +1,47 @@
-import { type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
+import { type PointerEvent, type ReactNode, type Ref, useLayoutEffect, useRef } from "react"
 import { cn } from "./cn"
 
 export const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
+
+const letGo = (e: PointerEvent<HTMLElement>) => {
+  delete e.currentTarget.dataset.press
+}
+
+export const PRESS = {
+  onPointerDown: (e: PointerEvent<HTMLElement>) => {
+    if (e.button === 0) e.currentTarget.dataset.press = ""
+  },
+  onPointerUp: letGo,
+  onPointerCancel: letGo,
+  onPointerLeave: letGo,
+}
+
+const ROW_STEP_MS = 30
+const ROW_STEPS = 4
+
+export function rowsIn(list: Element | null): void {
+  if (!list || reducedMotion()) return
+  list.querySelectorAll("button, [role=option]").forEach((row, i) => {
+    for (const part of row.children)
+      part.animate?.([{ opacity: 0, translate: "0 6px" }, {}], {
+        delay: Math.min(i, ROW_STEPS) * ROW_STEP_MS,
+        duration: 160,
+        easing: "cubic-bezier(0.2, 0, 0, 1)",
+        fill: "backwards",
+      })
+  })
+}
+
+export function turnRound(el: Element | null, from = el): void {
+  if (!el || !from || reducedMotion() || !from.getAnimations?.().some((a) => a.playState === "running")) return
+  const { opacity, translate, scale, transform } = getComputedStyle(from)
+  requestAnimationFrame(() => {
+    for (const { effect } of el.getAnimations()) {
+      if (!(effect instanceof KeyframeEffect)) continue
+      effect.setKeyframes([{ opacity, translate, scale, transform }, { ...effect.getKeyframes().at(-1) }])
+    }
+  })
+}
 
 export function Fold({ open, className, children }: { open: boolean; className?: string; children: ReactNode }) {
   return (
