@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { ENGINE, conflict, end, hand, has, words } from "./cross/page.ts"
-import { PHONE, WIDE, check, dir, home, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, dir, home, lab, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const TYPE_MS = 12_000
@@ -27,6 +27,14 @@ function pageProcesses(): number[] {
   return all.filter(({ pid, args }) => ours.has(pid) && /--type=renderer|WebKitWebProcess|WPEWebProcess/.test(args)).map(({ pid }) => pid)
 }
 
+const planned = async () => {
+  if (!process.env.LAB_ILL) return
+  await Bun.sleep(300)
+  const pids = pageProcesses()
+  lab(`SIGILL on purpose to ${pids.length}`)
+  for (const pid of pids) process.kill(pid, "SIGILL")
+}
+
 interface Typed {
   readonly must: string
   readonly all: string
@@ -47,6 +55,7 @@ async function crashWhile(page: Page, press: (n: number) => Promise<string>): Pr
   await Bun.sleep(TYPE_MS)
   const pages = pageProcesses()
   dead = Date.now()
+  lab("SIGKILL, part of the walk")
   for (const pid of pages) process.kill(pid, "SIGKILL")
   await Promise.race([crashed, Bun.sleep(10_000).then(() => Promise.reject(new Error(`the page did not die, killed ${pages.length}`)))])
   await Promise.race([typing, Bun.sleep(1000)])
@@ -77,6 +86,7 @@ const file = (phone: boolean, agent: boolean) => async (context: BrowserContext,
   await writeFile(join(work, name), LINES)
   const edit = async () => {
     const page = await visit(context, task, phone)
+    await planned()
     await quick(page, name)
     await view(page, "Edit")
     await has(page, "v60 = 60")
@@ -102,6 +112,7 @@ const formatted = (name: string, press: (page: Page) => Promise<(n: number) => P
   await writeFile(join(dir, name), TEXT)
   const edit = async () => {
     const page = await visit(context, task, false, false)
+    await planned()
     await open(page, name)
     await mode(page, "Edit")
     await rich(page).getByText("First words.").waitFor()

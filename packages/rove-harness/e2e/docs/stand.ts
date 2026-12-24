@@ -72,9 +72,33 @@ const browserSays = () => [
   `/${new URL(address()).host}/' from frame with URL 'about:srcdoc'. The frame attempting navigation of the top-level window is sandboxed, but the 'allow-top-navigation' flag is not set.`,
 ]
 
+const labs: { page: Page; task: string; dead: string }[] = []
+export const lab = (what: string) => console.log(`LAB ${new Date().toISOString().slice(11, 23)} ${what}`)
+const within = <T>(ms: number, asked: Promise<T>) => Promise.race([asked.then((v) => ({ v }), (e) => ({ e: String(e).split("\n")[0] })), Bun.sleep(ms).then(() => ({ e: `no answer in ${ms} ms` }))])
+async function autopsy(name: string): Promise<void> {
+  for (const [i, { page, task, dead }] of labs.entries()) {
+    if (page.isClosed()) continue
+    const asked = await within(4000, page.evaluate(() => document.body.innerText.slice(0, 160).replace(/\s+/g, " ")))
+    lab(`${name}: page ${i + 1} ${dead ? `crashed at ${dead}` : "never crashed"}; asked now: ${JSON.stringify(asked)}`)
+    const row = page.locator(`[data-row='${task}']`).first()
+    await within(6000, row.waitFor({ state: "attached", timeout: 5000 }))
+    lab(`${name}: page ${i + 1} left alone 6 s: ${JSON.stringify(await within(3000, page.evaluate(() => document.body.innerText.length)))}`)
+    const again = await within(20_000, page.reload({ timeout: 15_000 }).then(() => row.waitFor({ state: "attached" })).then(() => page.evaluate(() => document.body.innerText.slice(0, 160).replace(/\s+/g, " "))))
+    lab(`${name}: page ${i + 1} after a reload: ${JSON.stringify(again)}`)
+    await within(5000, shoot(page, `reloaded-${name}-${i}`))
+  }
+}
+
 export async function visit(context: BrowserContext, taskId: string, phone = false, markdown = true): Promise<Page> {
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
+  lab(`page ${labs.length + 1} opens`)
+  const mine = { page, task: taskId, dead: "" }
+  labs.push(mine)
+  page.on("crash", () => {
+    mine.dead = new Date().toISOString().slice(11, 23)
+    lab(`page ${labs.indexOf(mine) + 1} CRASHED`)
+  })
   const waiting = new Map<unknown, string>()
   let cut: string[] = []
   page.on("websocket", (socket) => {
@@ -192,13 +216,17 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     const only = process.argv[2]
     for (const [name, look, run] of steps) {
       if (only && name !== only) continue
+      lab(`${name} starts`)
       try {
         await run(await browser.newContext(look), A, B)
       } catch (err) {
+        lab(`${name} failed`)
         check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
         for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`).catch(() => {})
+        await autopsy(name)
       }
       for (const context of browser.contexts()) await context.close()
+      lab(`${name} closed`)
     }
     after?.(A, B)
   } finally {
