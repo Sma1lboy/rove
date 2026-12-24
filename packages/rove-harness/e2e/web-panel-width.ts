@@ -1,4 +1,5 @@
-import { type Page, chromium } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -72,7 +73,7 @@ async function withBrowser(page: Page, id: string): Promise<number> {
   return settled(page)
 }
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
   const page = await browser.newPage({ viewport: WIDE })
   await start(page)

@@ -134,7 +134,7 @@ export function launcherNameOf(moduleUrl: string): string {
 export function bunInstallerCommand(platform: NodeJS.Platform = process.platform): string[] {
   return platform === "win32"
     ? ["powershell", "-NoProfile", "-Command", "irm bun.sh/install.ps1 | iex"]
-    : ["bash", "-c", "curl -fsSL https://bun.sh/install | bash"]
+    : ["bash", "-c", "set -o pipefail; curl -fsSL https://bun.sh/install | bash"]
 }
 
 export function missingBunMessage(

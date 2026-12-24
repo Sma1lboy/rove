@@ -1,4 +1,5 @@
-import { type Page, chromium } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { engine, touching } from "./browser.ts"
 import { step } from "./steps.ts"
 import { backSwipe } from "./web-back-swipe.ts"
 import { fileBack } from "./web-file-back.ts"
@@ -106,7 +107,7 @@ const dotOn = (page: Page, id: string) =>
     return ""
   }, id)
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   const page = await context.newPage()
@@ -147,13 +148,19 @@ try {
       ;(document.querySelector('[data-phone-tabs] [data-tab="inbox"]') as HTMLElement).click()
       await new Promise((r) => requestAnimationFrame(r))
       const first = { to: pill.style.transform, lit: lit() }
-      const seen = new Set<number>()
       const t0 = performance.now()
-      while (performance.now() - t0 < 400) {
-        await new Promise((r) => requestAnimationFrame(r))
+      while (!pill.getAnimations().length && performance.now() - t0 < 400) await new Promise((r) => requestAnimationFrame(r))
+      const [move] = pill.getAnimations()
+      const lasts = Number(move?.effect?.getComputedTiming().duration ?? 0)
+      const seen = new Set<number>()
+      for (const part of [0, 0.1, 0.2, 0.4, 0.6]) {
+        if (!move) break
+        move.pause()
+        move.currentTime = lasts * part
         seen.add(Math.round(pill.getBoundingClientRect().left))
       }
-      return { from, first, steps: seen.size }
+      move?.finish()
+      return { from, first, steps: lasts >= 100 ? seen.size : 0 }
     })
     check(
       slide.first.to !== slide.from && slide.first.lit === "sessions",
@@ -261,16 +268,15 @@ try {
       }
     })
     const unread = await page.locator("main [data-unread]").count()
-    const touch = await context.newCDPSession(page)
+    const touch = await touching(page)
     const drag = async (from: number, to: number, y: number, held?: () => Promise<void>) => {
-      const at = (x: number) => [{ x, y }]
-      await touch.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: at(from) })
+      await touch("touchStart", { x: from, y })
       for (let i = 1; i <= 8; i++) {
-        await touch.send("Input.dispatchTouchEvent", { type: "touchMove", touchPoints: at(from + ((to - from) * i) / 8) })
+        await touch("touchMove", { x: from + ((to - from) * i) / 8, y })
         await page.waitForTimeout(16)
       }
       await held?.()
-      await touch.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await touch("touchEnd")
       await page.waitForTimeout(350)
     }
     const rowBox = await review.boundingBox()
