@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { basename } from "node:path"
-import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } from "@playwright/test"
+import type { Browser, BrowserContext, BrowserContextOptions, Dialog, Locator, Page } from "@playwright/test"
 
 export const WIDE: BrowserContextOptions = { viewport: { width: 1440, height: 900 } }
 export const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
@@ -78,7 +78,6 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
   const errors: string[] = []
   page.on("pageerror", (err) => errors.push(err.message))
   page.on("crash", () => errors.push("the page crashed"))
-  page.on("dialog", (dialog) => void dialog.accept().catch(() => {}))
   let off = false
   let losing = false
   const lost = new Set<unknown>()
@@ -147,7 +146,10 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
       return () => dropped
     },
     async reload() {
+      const leave = (dialog: Dialog) => void dialog.accept().catch(() => {})
+      page.on("dialog", leave)
       await page.reload()
+      page.off("dialog", leave)
       await ready()
     },
   }
