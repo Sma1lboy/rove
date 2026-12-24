@@ -53,7 +53,6 @@ function phone(link = "rove://file/r/rove/.scratch/report.md") {
     tasks: createStore(rows),
     remote: createStore([]),
     preparing: createStore(null),
-    hasLiveTasks: () => true,
     select: (taskId: string, tabId: string | null = null) => selection.set({ taskId, tabId }),
   }
   trackNav(model as never)

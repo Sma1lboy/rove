@@ -93,7 +93,7 @@ export function followSystemBack(): () => void {
     clearTimeout(lost)
     if (at === to) return onTap()
     if (to !== null && Math.sign(at - from) === Math.sign(to - from)) return goTo(to)
-    if (!isNarrow()) return at < from ? goTo(-1) : later()
+    if (!isNarrow()) return later()
     if (at > from) {
       if (!wayBack()) enterWorkspace()
       return later()

@@ -22,8 +22,7 @@ import {
   spaceFocus,
   temporarySession,
 } from "../ui.ts"
-import { keepPlaces, keptPlaces } from "./back/kept-places.ts"
-import { backToTasks, isNarrow, narrowPane, openPage, openSpace } from "./layout.ts"
+import { backToTasks, isNarrow, openPage, openSpace } from "./layout.ts"
 
 export type NavPlace =
   | { readonly kind: "task"; readonly taskId: string; readonly tabId: string | null }
@@ -62,27 +61,21 @@ export function visit(state: NavState, place: NavPlace): NavState {
   return { entries, at: entries.length - 1 }
 }
 
-export function step(state: NavState, dir: -1 | 1, live: (place: NavPlace) => boolean | null): number {
-  const here = state.entries[state.at]
+export function step(state: NavState, dir: -1 | 1, live: (place: NavPlace) => boolean): number {
   for (let i = state.at + dir; i >= 0 && i < state.entries.length; i += dir) {
     const place = state.entries[i]
-    const open = place && live(place)
-    if (open === null) return -1
-    if (open && !(here && samePlace(here, place))) return i
+    if (place && live(place)) return i
   }
   return -1
 }
 
-const onPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && isNarrow()
-const startsOnList = onPhone() && narrowPane.get() === "sidebar"
-
-export const navState = createStore<NavState>((startsOnList ? null : keptPlaces()) ?? emptyNav)
-navState.subscribe(() => keepPlaces(navState.get()))
+export const navState = createStore<NavState>(emptyNav)
 
 function currentSettings() {
   const at = settingsAt.get()
   if (!at) return null
-  return onPhone() ? null : at
+  if (typeof window !== "undefined" && typeof window.matchMedia === "function" && isNarrow()) return null
+  return at
 }
 
 function currentPlace(model: AppModel): NavPlace | null {
@@ -97,10 +90,9 @@ function currentPlace(model: AppModel): NavPlace | null {
   return taskId ? { kind: "task", taskId, tabId } : null
 }
 
-export function isLive(model: AppModel, place: NavPlace): boolean | null {
+export function isLive(model: AppModel, place: NavPlace): boolean {
   if (place.kind === "new") return !temporarySession(place.start)
   if (place.kind !== "task") return true
-  if (!model.hasLiveTasks()) return null
   const task = everyRow(model).find((row) => row.id === place.taskId)
   return task !== undefined && !task.deleting
 }
