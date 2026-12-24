@@ -184,11 +184,10 @@ const first = process.env.PHONE_PROOF === "first"
 const debug = process.env.PHONE_GO_ON === "1"
 try {
   if (debug) {
-    await plainReloads(20, false)
-    await plainReloads(20, true)
+    for (const withHistory of [false, true]) await plainReloads(20, withHistory).catch((err) => console.log(`PLAIN PAGE did not finish: ${err}`))
   }
   if (first) {
-    proven = await onPurpose()
+    proven = await onPurpose().catch((err) => (console.log(`ON PURPOSE did not finish: ${err}`), false))
     phone.forget()
   }
   for (let round = 1; round <= ROUNDS; round++)

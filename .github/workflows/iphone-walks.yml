@@ -23,7 +23,7 @@ jobs:
           bun install --frozen-lockfile || bun install --frozen-lockfile
           bun --filter @sma1lboy/rove-mod-sdk build
           cd packages/rove-web && bun run build
-      - timeout-minutes: 21
+      - timeout-minutes: 19
         run: |
           set -o pipefail
           . packages/rove-harness/e2e/iphone/run.env
