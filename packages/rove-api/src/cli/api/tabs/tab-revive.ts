@@ -10,6 +10,7 @@ import type { HostedSessionRpc } from "@sma1lboy/rove-core/engine/session/hosted
 import { pickUnclaimedSessionId } from "@sma1lboy/rove-core/engine/session/session-identity.ts"
 import { RemoteEngineLaunchError, buildEngineSessionLaunch } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
 import { startFailureText } from "@sma1lboy/rove-core/engine/session/start-failure.ts"
+import { realPathOrSelf } from "@sma1lboy/rove-core/lib/node/real-path.ts"
 import {
   type GatewayEndpointEnv,
   fetchHeadlessGatewayEnv,
@@ -92,7 +93,8 @@ export async function withDiscoveredSession(
       return sessionId && !leftSessions(row).includes(sessionId) ? { ...row, sessionId, spawned: true } : row
     }
     const tasks = await taskRows(client, ["id", "worktreePath"])
-    if (tasks.some((task) => task.id !== target.id && task.worktreePath === worktree)) return row
+    const folder = realPathOrSelf(worktree)
+    if (tasks.some((task) => task.id !== target.id && realPathOrSelf(task.worktreePath) === folder)) return row
     const tabs = (await readDaemonTabs(client, target.id))?.tabs ?? []
     const claimed = new Set(
       tabs.flatMap((tab) =>
