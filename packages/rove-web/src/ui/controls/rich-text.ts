@@ -42,7 +42,8 @@ export const RICH_FOUND = "bg-primary-soft"
 export const RICH_FOUND_HERE = "bg-primary-soft outline-1 outline-ring"
 
 export const RICH_BAR =
-  "order-last flex flex-none items-center justify-between border-t-hairline border-border bg-background px-2 py-1 [&_svg]:flex-none"
+  "order-last flex flex-none items-center justify-between border-t-hairline border-border bg-background px-[max(8px,calc((100%-480px)/2))] py-1 [&_svg]:flex-none"
+export const RICH_BAR_WORDS = "flex min-w-0 flex-auto items-center justify-around motion-safe:animate-fade-in"
 export const RICH_TOOL_PHONE = "h-11! w-11! min-w-9 flex-initial!"
 export const RICH_FIND =
   "absolute top-[46px] right-1.5 z-4 flex max-w-[calc(100%-12px)] items-center gap-0.5 rounded-lg border-hairline border-(--doc-edge) bg-(--doc-control) p-1 touch:top-16"

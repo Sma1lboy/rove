@@ -50,7 +50,7 @@ export async function escapes(page: Page, phone: boolean, at: At, press: At, che
   for (let i = 0; i < 5; i++) await page.keyboard.press("Backspace")
 }
 
-const pick = (page: Page, word: string) =>
+export const pick = (page: Page, word: string) =>
   page.evaluate(
     ([root, word]) => {
       const dom = document.querySelector(root as string) as HTMLElement
@@ -114,23 +114,27 @@ export async function foldedTools(
     ["Inline code", "`"],
   ] as const) {
     await pick(page, "merges")
+    if (name === "Italic") await press(name)
+    else {
+      await press("More")
+      await item(name)
+    }
+    await expectText(`Nothing ${mark}merges${mark} without`, `${name} on the picked word`)
+    check((await picked()) === "merges", `${name} dropped the selection`)
     await press("More")
-    await item(name)
-    await expectText(`Nothing ${mark}merges${mark} without`, `${name} from More on the picked word`)
-    check((await picked()) === "merges", `${name} from More dropped the selection`)
-    await press("Undo")
+    await item("Undo")
     await expectText("Nothing merges without", `taking ${name} back`)
   }
-  check((await left()) === 0, "a tool from More took the focus away, so the keyboard would close")
+  check((await left()) === 0, "a tool took the focus away, so the keyboard would close")
   await pick(page, "merges")
-  await press("More")
-  await item("Link")
+  await press("Link")
   const address = page.locator(".dialog input")
   await address.fill("https://a.b/merges")
   check(await address.evaluate((el) => el === document.activeElement), "the link address is not focused")
   await page.keyboard.press("Enter")
-  await expectText("Nothing [merges](https://a.b/merges) without", "a link from More on the picked word")
+  await expectText("Nothing [merges](https://a.b/merges) without", "a link on the picked word")
   await page.waitForFunction((text) => document.activeElement?.matches(text), TEXT)
   check((await picked()) === "merges", "the link dialog dropped the selection")
-  await press("Undo")
+  await press("More")
+  await item("Undo")
 }

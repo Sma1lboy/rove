@@ -1,6 +1,7 @@
 import type { Editor } from "@tiptap/core"
 import { useEffect, useState } from "react"
 import { BLOCKS, canHold, isBlock } from "../blocks.ts"
+import { hasWords } from "../shows-bar.ts"
 
 export const MARKS = [
   ["bold", "bold", "rich.bold"],
@@ -12,6 +13,7 @@ export const MARKS = [
 export interface Held {
   readonly on: readonly string[]
   readonly off: readonly string[]
+  readonly words: boolean
 }
 
 export function heldIn(editor: Editor): Held {
@@ -23,7 +25,7 @@ export function heldIn(editor: Editor): Held {
   if (!editor.can().undo()) off.push("undo")
   if (!editor.can().redo()) off.push("redo")
   if (editor.isActive("codeBlock") || editor.isActive("sourceBlock")) off.push("marks")
-  return { on, off }
+  return { on, off, words: hasWords(editor) }
 }
 
 export function useHeld(editor: Editor): Held {
