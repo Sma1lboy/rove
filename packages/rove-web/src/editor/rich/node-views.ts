@@ -34,6 +34,7 @@ export const itemView: NodeViewRenderer = ({ node, getPos, editor }) => {
     made.type = "button"
     made.contentEditable = "false"
     made.setAttribute("role", "checkbox")
+    made.dataset.alignSkip = "the tick sits inside its box"
     made.addEventListener("mousedown", holdsFocus)
     made.addEventListener("click", () => {
       const pos = getPos()

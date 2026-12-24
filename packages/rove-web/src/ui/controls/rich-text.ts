@@ -35,7 +35,7 @@ export const RICH_SOURCE_TEXT =
 
 export const RICH_TASK = "relative list-none"
 export const RICH_BOX =
-  "absolute top-[0.2em] -left-5.5 grid size-4 cursor-pointer place-items-center rounded-sm border-hairline border-border-strong bg-card p-0 text-transparent aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+  "absolute top-[0.2em] -left-[1.58em] grid size-4 cursor-pointer place-items-center rounded-sm border-hairline border-border-strong bg-card p-0 text-transparent aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
 
 export const RICH_NOTED = "bg-primary-soft"
 export const RICH_FOUND = "bg-primary-soft"
