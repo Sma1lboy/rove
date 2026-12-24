@@ -1,0 +1,49 @@
+name: iPhone port frame timing
+on:
+  push:
+    branches: [ci/port-marks]
+permissions:
+  contents: read
+concurrency:
+  group: port-marks
+  cancel-in-progress: true
+jobs:
+  unit:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - run: brew install xcodegen
+      - working-directory: packages/rove-ios
+        run: scripts/build-demo-web.sh && xcodegen generate
+      - name: Pick a simulator
+        run: |
+          udid=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print(next(x['udid'] for k in sorted(d, reverse=True) if 'iOS' in k for x in d[k] if x['name'].startswith('iPhone')))")
+          echo "SIM_UDID=$udid" >> "$GITHUB_ENV"
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          xcrun simctl bootstatus "$udid" -b
+      - name: Where the time goes
+        working-directory: packages/rove-ios
+        run: |
+          xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd build-for-testing > build.log 2>&1 || { grep error: build.log; exit 1; }
+          go() {
+            TEST_RUNNER_ROVE_MARK_LABEL="$1" xcodebuild -scheme RoveMobile -destination "id=$SIM_UDID" -derivedDataPath build/dd test-without-building \
+              -only-testing:RoveMobileTests/PortMarks 2>&1 | grep -E "error:|Test Case .*(passed|failed)|Executed" | tail -4
+          }
+          sysctl -n hw.ncpu
+          uptime
+          for n in 1 2 3 4; do go "idle$n"; done
+          PIDS=
+          for n in $(seq 1 $(( $(sysctl -n hw.ncpu) * 4 ))); do yes > /dev/null & PIDS="$PIDS $!"; done
+          for n in 1 2 3; do go "busy$n"; done
+          kill $PIDS
+          uptime
+      - if: always()
+        run: cat /tmp/port-marks.txt
