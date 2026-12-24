@@ -11,6 +11,15 @@ export interface FileWatchTriggerOptions {
   readonly onError: (err: unknown) => void
 }
 
+export function fileStamp(path: string): string {
+  try {
+    const s = statSync(path, { bigint: true })
+    return `${s.mtimeNs}:${s.size}:${s.ino}`
+  } catch {
+    return "absent"
+  }
+}
+
 export function startFileWatchTrigger(opts: FileWatchTriggerOptions): () => void {
   if (opts.debounceMs <= 0) return () => {}
 
@@ -36,14 +45,7 @@ export function startFileWatchTrigger(opts: FileWatchTriggerOptions): () => void
     timer.unref?.()
   }
 
-  const stampOf = (name: string): string => {
-    try {
-      const s = statSync(join(dir, name), { bigint: true })
-      return `${s.mtimeNs}:${s.size}:${s.ino}`
-    } catch {
-      return "absent"
-    }
-  }
+  const stampOf = (name: string): string => fileStamp(join(dir, name))
 
   const stamps = new Map<string, string>()
   for (const name of names) stamps.set(name, stampOf(name))
