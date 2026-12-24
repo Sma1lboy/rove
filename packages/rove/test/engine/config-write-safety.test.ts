@@ -41,6 +41,18 @@ describe("Claude trust preserves invalid JSON", () => {
       expect(JSON.parse(fs.readFileSync(file, "utf8")).keep).toBe(42)
     },
   )
+
+  it("refuses a linked or read-only config instead of replacing it", () => {
+    const target = config("dotfiles/claude.json", '{"keep":1}')
+    const link = path.join(home, ".claude.json")
+    fs.symlinkSync(target, link)
+    expect(() => trustClaudeWorktree("/fixture/test", home)).toThrow("symlinked")
+    expect(fs.readlinkSync(link)).toBe(target)
+    fs.renameSync(target, link)
+    fs.chmodSync(link, 0o400)
+    if (process.getuid?.() !== 0) expect(() => trustClaudeWorktree("/fixture/test", home)).toThrow()
+    if (process.getuid?.() !== 0) expect(fs.readFileSync(link, "utf8")).toBe('{"keep":1}')
+  })
 })
 
 describe("Codex trust preserves TOML", () => {

@@ -44,13 +44,31 @@ Before launching into a Rove-created worktree, Rove pre-trusts that directory in
 | `claude` | `~/.claude.json` | `CLAUDE_CONFIG_DIR` |
 | `codex` | `~/.codex/config.toml` | `CODEX_HOME` |
 | `bob` | `~/.bob/trustedFolders.json` | — |
-| `copilot` | `~/.copilot/config.json` | — |
+| `copilot` | `~/.copilot/config.json` | `COPILOT_HOME` |
 | `kimi` | `~/.kimi-code/workspace-trust/` | `KIMI_CODE_HOME` |
 | `pi` | `~/.pi/agent/trust.json` | `PI_CODING_AGENT_DIR` |
 | `antigravity` | `~/.gemini/antigravity-cli/settings.json` | — |
 | `omp`, `opencode` | None required | — |
 
 Other contrib, mod, and custom engines (including Cursor Agent) may show their own interactive trust prompt once in the terminal.
+
+Rove leaves a Claude config alone when it is a symbolic link, read-only, unreadable or not valid JSON. Claude then asks.
+
+### Claude commands that switch accounts
+
+A shell function or script such as `claudecpa` can set `CLAUDE_CONFIG_DIR` itself, just before it runs `claude`. For these commands Rove waits until the wrapper starts `claude`, then writes the trust into the account that `claude` is about to use. Your default account's file is not touched.
+
+Rove does this only for worktrees it created, never for a parent folder, the main checkout, a worktree you adopted, or a folder the wrapper moves to.
+
+Claude asks its own trust question when Rove cannot tell which account is in use:
+
+- the wrapper runs Claude by a full path, through `npx`, or in a way that resets `PATH`
+- the wrapper does not pass Rove's arguments (`"$@"`) on to `claude`
+- you are on Windows
+
+The session then shows as waiting for you: `rove api get-task` reports `permission_needed`, and the Inbox lists it.
+
+For the other engines in the table, Rove writes to the account in its own environment, so a wrapper or an [engine profile](ENGINES-PROFILES.md) with its own config folder may still ask once per worktree.
 
 ## Engine update prompts
 
