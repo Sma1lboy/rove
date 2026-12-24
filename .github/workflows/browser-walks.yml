@@ -24,7 +24,7 @@ on:
         description: Times each (1-10)
         default: "1"
   push:
-    branches: [ci/browser-walks-reds, ci/browser-walks-before-4012]
+    branches: [ci/browser-walks-0.9.345]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -92,7 +92,7 @@ jobs:
 
       - name: Product code is the fixed commit's
         run: |
-          git fetch -q --depth 1 origin 3acd0a8ec88461279132308130a1b83b38763ed6
+          git fetch -q --depth 1 origin fbec275904fbc90af8caa16a923d7f74136b7b6c
           git diff --quiet FETCH_HEAD HEAD -- . ':!.github' ':!packages/rove-harness/e2e' ':!scripts'
           echo "product code: $(git rev-parse FETCH_HEAD)"
 
