@@ -1,0 +1,142 @@
+import { readFile, readdir, writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import { at } from "../browser-place/site.ts"
+import type { Step, Walk } from "./walk.ts"
+
+const FRAME = "section[data-kind='browser'] iframe"
+const BOX = "form[data-composer] textarea"
+const tab = { id: "t1", urls: [at("/long")], at: 0 }
+
+export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home: string }): readonly Step[] {
+  const FIRST = "First line."
+  const path = join(dir, "words.md")
+  const until = async (ask: () => Promise<boolean>, ms = 15_000) => {
+    for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(100)) if (await ask()) return true
+    return ask()
+  }
+  const enter = () =>
+    phone.run(async (id, h) => {
+      for (const end = performance.now() + 25_000; !h.all("[data-nav='view']").length || h.all(`[data-row='${id}']`).length; await h.sleep(300)) {
+        if (h.all(`[data-row='${id}']`).length) await h.press(`[data-row='${id}']`, 1500).catch(() => {})
+        if (performance.now() > end) throw new Error("the session never opened")
+      }
+      await h.sleep(500)
+    }, A, 40_000)
+  const view = async (name: string) => {
+    await phone.run((_, h) => h.press("[data-nav='view']"))
+    await phone.run((name, h) => h.press({ css: "dialog[open] button, dialog[open] [role]", name }), name)
+  }
+  const link = async () => {
+    await enter()
+    await view("Browser")
+    await phone.run(async (css, h) => {
+      for (let i = 0; i < 300; i++, await h.sleep(50)) {
+        try {
+          if ((h.all(css).at(-1) as HTMLIFrameElement | undefined)?.contentWindow?.document.querySelector("#anchor")) return
+        } catch {}
+      }
+      throw new Error("the preview never showed the page")
+    }, FRAME)
+    phone.clicks("#anchor")
+    await phone.run(async (css, h) => {
+      const win = (h.all(css).at(-1) as HTMLIFrameElement).contentWindow as Window & typeof globalThis
+      const el = win.document.querySelector("#anchor") as HTMLElement
+      for (const what of ["pointerdown", "pointerup"]) el.dispatchEvent(new win.PointerEvent(what, { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true }))
+      el.click()
+      await h.sleep(700)
+      if ((win.document.scrollingElement?.scrollTop ?? 0) < 100) throw new Error("the link did nothing")
+    }, FRAME)
+  }
+  const start = async () => {
+    await phone.open({
+      "rove.web.docMarkdown": JSON.stringify({ on: true }),
+      "rove.web.panels": JSON.stringify({ [A]: { columns: [{ kind: "browser", active: "t1", recent: ["t1"], next: 2, tabs: [tab] }, { kind: "files" }], weights: {} } }),
+      "rove.web.panelOpen": "1",
+      "rove.web.phoneView": JSON.stringify({ [`${A}::tab-1`]: "browser" }),
+      "rove.proxyPorts.v1": JSON.stringify({ default: [Number(new URL(tab.urls[0] as string).port)] }),
+    })
+    await link()
+  }
+  const box = async () => {
+    await view("Terminal")
+    return phone.run(async (css, h) => ((await h.find(css)) as HTMLTextAreaElement).value, BOX)
+  }
+  const type = (words: string) => phone.run((q, h) => h.fill(q.css, q.words).then(() => {}), { css: BOX, words })
+  const doc = async () => {
+    await view("Files")
+    await phone.run(async (_, h) => {
+      for (const end = performance.now() + 20_000; !h.all("[data-doc='words.md']").length; await h.sleep(200)) {
+        await h.press({ css: "[data-docs] button", text: "words.md" }, 1500).catch(() => {})
+        if (performance.now() > end) throw new Error("the document never opened")
+      }
+      await h.press({ css: "[role='radio']", name: "Edit" })
+      await h.source()
+    }, undefined, 40_000)
+  }
+  const add = (words: string) =>
+    phone.run(async (words, h) => {
+      const view = await h.source()
+      view.focus()
+      view.dispatch({ selection: { anchor: view.state.doc.length } })
+      await h.typeHere(words)
+    }, words)
+  const left = async (body: () => Promise<void>) => {
+    const before = phone.leaves().length
+    await body()
+    const times = phone.leaves().length - before
+    console.log(`  WORDS the page left by itself ${times} times after this reload`)
+  }
+  const said = async (words: string): Promise<number> => {
+    const root = join(home, ".claude", "projects")
+    let count = 0
+    for (const name of await readdir(root, { recursive: true }).catch(() => [])) if (name.endsWith(".jsonl")) count += (await readFile(join(root, name), "utf8")).split("\n").filter((line) => line.includes('"role":"user"') && line.includes(words)).length
+    return count
+  }
+
+  return [
+    ["words not sent or saved yet", 4, async () => {
+      const mark = Math.random().toString(36).slice(2, 7)
+      await writeFile(path, FIRST)
+      await start()
+      await box()
+      await type(`not sent ${mark}`)
+      await doc()
+      await add(` older ${mark}`)
+      await Bun.sleep(3000)
+      await add(` newest ${mark}`)
+      await left(() => phone.reload(enter))
+      await doc()
+      const text = await phone.run(async (_, h) => {
+        const view = await h.source()
+        await h.sleep(1500)
+        return view.state.doc.toString() as string
+      })
+      check("words older than 2 s are in the editor", text.startsWith(`${FIRST} older ${mark}`), text)
+      check("UNDER 2 S words pressed right before the reload are in the editor", text === `${FIRST} older ${mark} newest ${mark}`, text)
+      check("the file on disk gets the same words", await until(async () => (await readFile(path, "utf8")) === text), { disk: await readFile(path, "utf8"), text })
+      const kept = await box()
+      check("words not sent yet are still in the message box", kept === `not sent ${mark}`, kept)
+    }],
+    ["sent right before a reload", 2, async () => {
+      const words = `sent once ${Math.random().toString(36).slice(2, 7)}`
+      await start()
+      await box()
+      await type(words)
+      await left(() =>
+        phone.reload(enter, async () => {
+          await phone.run(async (css, h) => {
+            const field = await h.find(css)
+            ;(field.closest("form") as HTMLFormElement).requestSubmit()
+          }, BOX)
+        }),
+      )
+      await until(async () => (await said(words)) > 0, 10_000)
+      await Bun.sleep(5000)
+      const [times, still] = [await said(words), (await box()).includes(words)]
+      const waits = await phone.run((words, h) => h.all({ css: "body", text: words }).length > 0, words)
+      console.log(`  WORDS ${JSON.stringify({ times, still, waits })}`)
+      check("the message is not lost", times > 0 || still || waits, { times, still, waits })
+      check("the message is not sent twice", times <= 1 && !(times === 1 && still), { times, still })
+    }],
+  ]
+}

@@ -5,7 +5,7 @@ here=$(cd "$(dirname "$0")/.." && pwd)
 d=/tmp/iphone-try; mkdir -p "$d"
 case "$1" in
   list) echo "{\"devices\":{\"x.TRY-${TRY_BROWSER}\":[{\"udid\":\"$PHONE_ID\",\"state\":\"Booted\",\"deviceTypeIdentifier\":\"x.none\"}]}}" ;;
-  openurl) node "$here/open.cjs" "$3" >> "$d/out.txt" 2>&1 < /dev/null & echo $! > "$d/pid" ;;
+  openurl) [ -s "$d/pid" ] && { echo "$3" > "$d/goto"; exit 0; }; node "$here/open.cjs" "$3" >> "$d/out.txt" 2>&1 < /dev/null & echo $! > "$d/pid" ;;
   terminate) [ -s "$d/pid" ] && kill "$(cat "$d/pid")" 2>/dev/null; : > "$d/pid" ;;
   io) echo "$4" > "$d/shot"; for _ in $(seq 30); do [ -s "$d/shot" ] || break; sleep 0.1; done ;;
 esac

@@ -7,6 +7,7 @@ import { docsWalk } from "./iphone/docs.ts"
 import { Stopped, bootPhone, closeSafari, crashReports, phoneOn, picture, processes, stopPhone } from "./iphone/phone.ts"
 import { placeWalk } from "./iphone/place.ts"
 import type { Step } from "./iphone/walk.ts"
+import { wordsWalk } from "./iphone/words.ts"
 import { api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -41,7 +42,8 @@ const rows: Record<string, unknown>[] = []
 let red = 0
 let stopped = ""
 let shots = 0
-const walks = { docs: docsWalk, "browser-place": placeWalk }
+const walks = { docs: docsWalk, "browser-place": placeWalk, words: wordsWalk }
+const MOST_LEAVES = { docs: 0, "browser-place": Number(process.env.PHONE_MOST_LEAVES ?? 1), words: 2 }
 
 async function walk(round: number, name: keyof typeof walks): Promise<void> {
   const since = Date.now()
@@ -52,7 +54,7 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
     console.log(`${ok ? "✓" : "✗"} ${round} ${name}: ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
     if (!ok) failed.push(what)
   }
-  const steps: readonly Step[] = walks[name]({ phone, A, B, dir: name === "docs" ? docs : files, check })
+  const steps: readonly Step[] = walks[name]({ phone, A, B, home: home.home, dir: name === "browser-place" ? files : docs, check })
   const mine = steps.filter(([what], i) => !STEPS || i === 0 || STEPS.test(what))
   let done = 0
   const known: string[] = []
@@ -69,8 +71,8 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
     asked += was.wanted
     await open(storage)
   } }
-  const run = walks[name]({ phone: counted, A, B, dir: name === "docs" ? docs : files, check }).filter(([what]) => mine.some(([one]) => one === what))
-  phone.forget()
+  const run = walks[name]({ phone: counted, A, B, home: home.home, dir: name === "browser-place" ? files : docs, check }).filter(([what]) => mine.some(([one]) => one === what))
+  phone.forget(MOST_LEAVES[name])
   const seen = { GPU: new Set<number>(), WebContent: new Set<number>() }
   for (const [what, want, body] of run) {
     if (loadavg()[0]! > MOST_LOAD) throw new Stopped(`this computer is too busy: ${loadavg()[0]}`)
@@ -113,10 +115,10 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
   await Bun.sleep(4000)
   const reports = crashReports(since)
   const whole = done + known.filter((one) => one.endsWith("Rove opened itself in the preview")).length === run.length && run.length === steps.length
-  const row = { round, walk: name, steps: `${done}/${steps.length}`, checks: `${checks - failed.length - known.filter((one) => !one.endsWith("Rove opened itself in the preview")).length}/${steps.reduce((sum, [, n]) => sum + n, 0)}`, starts: `${starts}/${asked}`, known, crashReports: reports.length, webContent: seen.WebContent.size, gpu: seen.GPU.size, seconds: Math.round((Date.now() - since) / 1000) }
+  const row = { round, walk: name, steps: `${done}/${steps.length}`, checks: `${checks - failed.length - known.filter((one) => !one.endsWith("Rove opened itself in the preview")).length}/${steps.reduce((sum, [, n]) => sum + n, 0)}`, starts: `${starts}/${asked}`, known, leaves: phone.leaves().map(({ reloadToBack, backToGone, goneToStart, goneToUsable, stuck }) => ({ reloadToBack, backToGone, goneToStart, goneToUsable, stuck })), crashReports: reports.length, webContent: seen.WebContent.size, gpu: seen.GPU.size, seconds: Math.round((Date.now() - since) / 1000) }
   rows.push(row)
   console.log(`ROUND ${JSON.stringify(row)}`)
-  if (!whole || failed.length || starts !== asked) red++
+  if (!whole || failed.length || starts !== asked || phone.leaves().some((one) => one.stuck)) red++
   if (reports.length) throw new Stopped(`crash reports: ${reports.join(", ")}`)
 }
 

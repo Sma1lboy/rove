@@ -44,8 +44,7 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
       45_000,
     )
   const reload = async (id: string) => {
-    await phone.reload()
-    await open(id)
+    await phone.reload(() => open(id))
   }
   const shows = (path: string) =>
     phone.run(
@@ -330,13 +329,12 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
       await columns(B, { kind: "files" }, "files")
       const ROW = "section[data-kind='files'] [data-row][title^='many/']"
       const openList = async () => {
-        await phone.reload()
-        await phone.run(async ({ id, row }, h) => {
+        await phone.reload(() => phone.run(async ({ id, row }, h) => {
           for (const end = performance.now() + 25_000; !h.all(row).length; await h.sleep(150)) {
             if (h.all(`[data-row='${id}']`).length) await h.press(`[data-row='${id}']`, 1500).catch(() => {})
             if (performance.now() > end) throw new Error("the file list never came")
           }
-        }, { id: B, row: ROW }, 40_000)
+        }, { id: B, row: ROW }, 40_000))
       }
       await openList()
       const before = await phone.run(async (row, h) => {

@@ -22,6 +22,9 @@ type Helpers = {
 export type Query = string | { css: string; name?: string; text?: string; nth?: number; last?: boolean }
 
 export class Stopped extends Error {}
+export class Left extends Error {}
+type Load = { number: string; marks: Record<string, string | null>; go: number | null; leaving: boolean }
+export type Leave = { number: string; reloadToBack: number; backToGone: number; at: number; back: number; goneToStart?: number; goneToUsable?: number; stuck?: true }
 
 export function sim(...args: string[]): string {
   const got = spawnSync("xcrun", ["simctl", ...(SET ? ["--set", SET] : []), ...args], { encoding: "utf8", timeout: SIM_WAIT_MS })
@@ -76,6 +79,23 @@ export function phoneOn(address: string, traceAt: string) {
   const extra: string[] = []
   const strays: { path: string; dest: string | null; click: string; after: number }[] = []
   let click = { on: "", at: 0 }
+  let clicked = false
+  let mostLeaves = 0
+  let leaves: Leave[] = []
+  const loads = new Map<string, Load>()
+  const blank = (marks: Load["marks"]) => Object.values(marks).every((one) => one === null)
+  const hidden = (load: Load, at: number) => {
+    const wrong = [
+      ...(clicked ? [] : ["no link in a preview was pressed before"]),
+      ...(load.number ? [] : ["this load was not a reload the walk asked for"]),
+      ...(load.go !== null && load.go <= 1500 && at - load.go <= 300 ? [] : [`history.go(-1) at ${load.go} ms, gone at ${at} ms`]),
+      ...(blank(load.marks) ? [] : [`Rove's marks ${JSON.stringify(load.marks)}`]),
+      ...(leaves.length < mostLeaves ? [] : [`it has left ${leaves.length} times already`]),
+    ]
+    trace("the page left by itself", { number: load.number, go: load.go, at, wrong })
+    if (wrong.length) return void extra.push(`the page left by itself: ${wrong.join("; ")}`)
+    leaves.push({ number: load.number, reloadToBack: load.go as number, backToGone: at - (load.go as number), at: Date.now(), back: 0 })
+  }
   let give: ((job: object) => void) | null = null
   let queued: object | null = null
   const answers = new Map<number, (said: Said) => void>()
@@ -84,6 +104,11 @@ export function phoneOn(address: string, traceAt: string) {
   const own = async (path: string, said: Said): Promise<Response> => {
     if (path === "/__note") {
       trace("page", said)
+      const load = loads.get(said.boot)
+      if (!load || said.walk !== walk) return Response.json({})
+      if (said.what === "the walk reloads") load.leaving = true
+      if (said.what === "history.go" && (said.more as number[])?.[0] === -1) load.go = said.at as number
+      if (said.what === "pagehide" && !load.leaving) hidden(load, said.at as number)
       return Response.json({})
     }
     if (said.walk !== walk) return Response.json({ old: true })
@@ -92,11 +117,23 @@ export function phoneOn(address: string, traceAt: string) {
       if (said.boot === boot) return Response.json({})
       boots++
       boot = said.boot
+      loads.set(boot, { number: String(said.number), marks: said.marks as Load["marks"], go: null, leaving: false })
       agent = String(said.agent)
       give = null
       queued = null
       console.log(`  · started ${boots} of ${wanted}: ${said.from}, preview worker ${said.sw}, ${said.size}`)
-      if (boots > wanted) extra.push(`start ${boots}, only ${wanted} asked for (${said.from}), carries walk reload "${said.number}", Rove's marks ${JSON.stringify(said.marks)}`)
+      const start = boots
+      const from = Date.now()
+      const known = () => {
+        const one = leaves.at(-1)
+        if (!one || one.back || said.number || !blank(said.marks as Load["marks"])) return false
+        one.back = from
+        one.goneToStart = Math.max(0, from - one.at)
+        wanted++
+        return true
+      }
+      if (boots > wanted && !known()) await Bun.sleep(600)
+      if (start > wanted && !known()) extra.push(`start ${boots}, only ${wanted} asked for (${said.from}), carries walk reload "${said.number}", Rove's marks ${JSON.stringify(said.marks)}`)
     } else if (said.boot !== boot) return Response.json({ old: true })
     else if (path === "/__say") answers.get(said.id as number)?.(said)
     else {
@@ -179,6 +216,19 @@ export function phoneOn(address: string, traceAt: string) {
     },
   })
 
+  const recover = async () => {
+    const one = leaves.at(-1) as Leave
+    for (const end = one.at + 15_000; !one.back && Date.now() < end; await Bun.sleep(50)) guard()
+    if (!one.back) {
+      one.stuck = true
+      console.log("  STUCK the page did not come back by itself in 15 s, opening it again")
+      sim("openurl", ID, `http://localhost:${server.port}/?walk=${walk}`)
+      for (const end = Date.now() + 60_000; !one.back; await Bun.sleep(50)) if (Date.now() > end) throw new Error("the page did not come back, not even when opened again")
+    }
+    await run((_, h) => h.find("[data-row], [data-nav='back']").then(() => {}))
+    one.goneToUsable = Date.now() - one.at
+    console.log(`  LEFT ${JSON.stringify({ ...one, at: undefined, back: undefined })}`)
+  }
   const guard = () => {
     if (extra.length) throw new Stopped(`the page started again by itself: ${extra.join("; ")}`)
   }
@@ -188,6 +238,8 @@ export function phoneOn(address: string, traceAt: string) {
   }
   const run = async <A, T>(fn: (arg: A, h: Helpers) => T | Promise<T>, arg?: A, ms = 30_000): Promise<T> => {
     guard()
+    const before = leaves.length
+    if (leaves.at(-1)?.back === 0) throw new Left("the page left by itself")
     const id = ++asked
     const job = { id, src: fn.toString(), arg }
     trace("job", { id, arg })
@@ -198,6 +250,7 @@ export function phoneOn(address: string, traceAt: string) {
     for (;;) {
       const got = await Promise.race([said, late, Bun.sleep(250).then(() => undefined)])
       guard()
+      if (leaves.length > before) throw new Left("the page left by itself")
       if (got === undefined) continue
       answers.delete(id)
       if (got === null) throw new Error(`the page gave no answer within ${ms} ms`)
@@ -209,21 +262,29 @@ export function phoneOn(address: string, traceAt: string) {
     run,
     guard,
     counts: () => ({ boots, wanted }),
-    forget: () => {
+    forget: (most = 0) => {
+      leaves = []
+      mostLeaves = most
+      clicked = false
       extra.length = 0
       boots = 0
       wanted = 0
     },
     agent: () => agent,
+    leaves: () => leaves,
     strays,
     clicks: (on: string) => {
       click = { on, at: Date.now() }
+      clicked = true
       trace("press in the preview", on)
     },
     async open(storage: Record<string, string>): Promise<void> {
+      boot = ""
+      loads.clear()
       closeSafari()
       await Bun.sleep(800)
       walk++
+      clicked = false
       seed = storage
       boot = ""
       boots = 0
@@ -231,7 +292,9 @@ export function phoneOn(address: string, traceAt: string) {
       sim("openurl", ID, `http://localhost:${server.port}/?walk=${walk}${up.hash}`)
       await started(90_000)
     },
-    async reload(): Promise<void> {
+    async reload(then: () => Promise<void> = async () => {}, last: () => Promise<void> = async () => {}): Promise<void> {
+      await last()
+      const before = leaves.length
       wanted++
       const number = `walk-reload-${++reloads}`
       trace("the walk asks for a reload", { number, wanted })
@@ -241,6 +304,17 @@ export function phoneOn(address: string, traceAt: string) {
         location.reload()
       }, 60), number)
       await started(60_000)
+      const at = Date.now()
+      try {
+        await then()
+        if (clicked) await Bun.sleep(Math.max(0, 2000 - (Date.now() - at)))
+        guard()
+        if (leaves.length > before) throw new Left("the page left by itself")
+      } catch (err) {
+        if (!(err instanceof Left)) throw err
+        await recover()
+        await then()
+      }
     },
     async startsAgain(ms: number): Promise<boolean> {
       for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(100)) if (boots > wanted) return true

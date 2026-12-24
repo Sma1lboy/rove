@@ -1,7 +1,7 @@
 name: iPhone walks, tried in a desktop browser
 on:
   push:
-    branches: [ci/iphone-walks-try-3, ci/iphone-walks-try-3-0347]
+    branches: [ci/iphone-walks-try-4, ci/iphone-walks-try-4-0347]
 permissions:
   contents: read
 concurrency:
@@ -16,8 +16,12 @@ jobs:
       fail-fast: false
       matrix:
         browser: [webkit]
-        walk: [docs, browser-place]
+        walk: [words]
         again: [1, 2, 3, 4, 5]
+        include:
+          - { browser: chromium, walk: words, again: 1 }
+          - { browser: webkit, walk: browser-place, again: 1 }
+          - { browser: webkit, walk: browser-place, again: 2 }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false, fetch-depth: 1 }
@@ -44,7 +48,7 @@ jobs:
           PHONE_ONLY: ${{ matrix.walk }}
           TRY_BROWSER: ${{ matrix.browser }}
           PHONE_ON_SILENCE: ${{ github.workspace }}/packages/rove-harness/e2e/iphone/try/silent.sh
-          PHONE_STEPS: ${{ matrix.walk == 'browser-place' && '^(link and Back|anchor)$' || '' }}
+          PHONE_MOST_LEAVES: "9"
         run: |
           set -o pipefail
           mkdir -p /tmp/iphone-walk
