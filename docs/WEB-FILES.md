@@ -51,6 +51,7 @@ Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is c
 - Undo still works after you switch to **View** and back or open another file, until the page is reloaded. It takes back your own edits only, not what an agent changed in the meantime.
 - Select lines and press **Quote** to put them in the message box with the file's path and line numbers.
 - If you close the file before its text could be saved (no connection, or the file changed on disk), a notice says so. Open the file for editing again in the same browser to get the text back.
+- Text that is not saved yet is also kept in the browser while you type, not only when you pause. If the page crashes, open the file for editing again: at most about the last second of typing is missing, or two seconds in a text over a million characters. Letters an input method has not committed are not kept.
 - When an agent changes the file while you have unsaved text, nothing is overwritten: a bar offers **Compare**, **Reload from disk**, **Overwrite** and **Keep my edits**, as for [project docs](WEB-DOCS.md#let-an-agent-edit-it).
 - If another program saves twice in the same instant as you, the second text stays in the file and the first goes to a copy next to it, such as `notes.rove-1a2b3c4d.md`. The bar names it.
 - A read-only file of yours is saved like any other and stays read-only; a notice says so once. If your account may not write a file, the reason is shown and your text stays.

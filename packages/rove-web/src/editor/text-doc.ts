@@ -140,7 +140,9 @@ export class TextDoc {
     return () => {
       this.closed = true
       this.cancel()
-      void this.settle().then(() => this.leave())
+      const settled = this.settle()
+      this.keepNow()
+      void settled.then(() => this.leave())
     }
   }
 

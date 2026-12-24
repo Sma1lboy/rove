@@ -6,7 +6,9 @@ const PREFIX = "rove.web.textDraft "
 const WINDOW = "rove.web.textWindow"
 const DONE = "rove.web.textDone "
 const DONE_KEPT_MS = 7 * 24 * 60 * 60 * 1000
-const WRITE_AFTER_MS = 1000
+const WRITE_WITHIN_MS = 500
+const WRITE_LONG_WITHIN_MS = 1500
+const LONG_CHARS = 1024 * 1024
 const RETRY_MS = 5000
 const MOST_CHARS = 5 * 1024 * 1024
 
@@ -63,6 +65,14 @@ export function textDrafts(
     unstored.set(next)
   }
   let timer: ReturnType<typeof setTimeout> | undefined
+  let due = Number.POSITIVE_INFINITY
+  const flushWithin = (ms: number) => {
+    const by = performance.now() + ms
+    if (by >= due) return
+    clearTimeout(timer)
+    due = by
+    timer = setTimeout(flush, ms)
+  }
   const at = (key: string) => `${PREFIX}${owner} ${key}`
 
   const read = (slot: string) => readSlot(storage, slot)
@@ -139,6 +149,7 @@ export function textDrafts(
   }
   const flush = () => {
     clearTimeout(timer)
+    due = Number.POSITIVE_INFINITY
     for (const [key, draft] of mine) {
       try {
         if (!storage || draft.text.length > MOST_CHARS) throw new Error("this browser has no room for it")
@@ -157,7 +168,7 @@ export function textDrafts(
       }
     }
     waiting.clear()
-    if (unstored.get().size > 0) timer = setTimeout(flush, RETRY_MS)
+    if (unstored.get().size > 0) flushWithin(RETRY_MS)
   }
   const drafts: Drafts = {
     take(key) {
@@ -182,8 +193,7 @@ export function textDrafts(
     set(key, draft) {
       mine.set(key, draft)
       waiting.add(key)
-      clearTimeout(timer)
-      timer = setTimeout(flush, WRITE_AFTER_MS)
+      flushWithin(fails(key) ? RETRY_MS : draft.text.length > LONG_CHARS ? WRITE_LONG_WITHIN_MS : WRITE_WITHIN_MS)
     },
     delete(key) {
       const over = overOf(key)
