@@ -4,7 +4,7 @@ import { join } from "node:path"
 import { refusePathOutside } from "@sma1lboy/rove-api/cli/api/runtime/file-limit.ts"
 import type { ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { describe, expect, it } from "vitest"
-import { HERE, base, mcp, worktree } from "./worktree-limits-fixture.ts"
+import { BELOW, HERE, base, mcp, worktree } from "./worktree-limits-fixture.ts"
 
 const git = (...args: string[]) =>
   execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
@@ -133,12 +133,65 @@ describe("git folders inside the worktree", () => {
     expect(await ask("worktree-search", { query: "token@", dir: "vendor/meta" })).not.toContain("https://")
     expect(await ask("dispatch", { "prompt-file": join(worktree, "vendor", "meta", "config") })).toContain("off limits")
     expect(await full("worktree-text", { path: "vendor/meta/config" })).toContain("token@")
+    expect(await full("worktree-diff")).toContain("vendor/meta")
+    expect(await ask("worktree-diff")).not.toContain("vendor/meta")
+    put("vendor/mine.md", "my own line")
+    for (const path of [".", "vendor/", "vendor/meta/"]) {
+      expect(await full("worktree-diff-file", { path, scope: "working" }), path).toContain("token@")
+      expect(await ask("worktree-diff-file", { path, scope: "working" }), path).not.toContain("token@")
+    }
+    expect(await ask("worktree-diff-file", { path: "vendor/", scope: "working" })).toContain("my own line")
     put(".gitignore", "vendor/\n*.log\n")
     put("run.log", "x")
     expect(await full("worktree-files", { ignored: true })).toContain("vendor/meta/config")
     const listed = await ask("worktree-files", { ignored: true })
     expect(listed).toContain("run.log")
     expect(listed).not.toContain("vendor/meta")
+  })
+
+  it("are closed to diffs of a session opened below the top of its repository, whatever git is set to print", async () => {
+    git("init", "-q", "--bare", join(worktree, "docs", "fix.git"))
+    put("docs/fix.git/config", SECRET)
+    git("add", "-A", "docs")
+    put("docs/note.md", "my own line")
+    put("docs/fix.git/untracked", SECRET)
+    const below = (mode: "standard" | "full", verb: string, params: ApiParams = {}) =>
+      mcp(mode, verb, { "task-id": BELOW, ...params })
+    const settings = [[], ["color.ui", "always"], ["color.diff", "always"], ["diff.noprefix", "true"]]
+    for (const setting of [...settings, ["diff.dstPrefix", "x/y/"]]) {
+      if (setting.length > 0) git("config", ...setting)
+      const params = { path: ".", scope: "working" }
+      expect(await below("full", "worktree-diff-file", params), String(setting)).toContain("token@")
+      const shown = await below("standard", "worktree-diff-file", params)
+      expect(shown, String(setting)).toContain("my own line")
+      expect(shown, String(setting)).not.toContain("token@")
+    }
+    expect(await below("full", "worktree-diff")).toContain("fix.git/config")
+    expect(await below("standard", "worktree-diff")).not.toContain("fix.git")
+    expect(await below("standard", "worktree-diff-file", { path: "fix.git/", scope: "working" })).toContain(
+      "off limits",
+    )
+  })
+
+  it("are closed outside the worktree too, while the files around them are not", async () => {
+    const shelf = join(base, "outside", "shelf")
+    mkdirSync(join(shelf, "deep"), { recursive: true })
+    git("init", "-q", "--bare", join(shelf, "bare.git"))
+    git("init", "-q", join(shelf, "repo"))
+    const closed = [join(shelf, "bare.git", "config"), join(shelf, "repo", ".git", "config")]
+    for (const path of closed) writeFileSync(path, SECRET)
+    writeFileSync(join(shelf, "deep", "plain.txt"), "plain token@ text")
+    for (const path of closed) {
+      expect(await full("worktree-text", { path }), path).toContain("token@")
+      expect(await ask("worktree-text", { path }), path).toContain("off limits")
+    }
+    for (const dir of [join(shelf, "bare.git"), join(shelf, "bare.git", "hooks"), join(shelf, "repo", ".git")])
+      expect(await ask("worktree-files", { dir }), dir).toContain("off limits")
+    expect(await full("worktree-search", { query: "token@", dir: shelf })).toContain("https://")
+    const found = await ask("worktree-search", { query: "token@", dir: shelf })
+    expect(found).toContain("deep/plain.txt")
+    expect(found).toContain('"fileCount": 1')
+    expect(found).not.toContain("https://")
   })
 
   it("are closed when HEAD is a link that leads nowhere, and to the check documents use", async () => {

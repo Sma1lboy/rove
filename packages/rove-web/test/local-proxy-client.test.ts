@@ -103,6 +103,8 @@ describe("local-proxy-client helpers", () => {
           bytes: () => new TextEncoder().encode("data: hi\n\n"),
         } as unknown as Awaited<ReturnType<Tunnel["fetch"]>>
       },
+      lastFrameAt: 0,
+      close: () => {},
       openSocket: async () => ({}) as unknown as Awaited<ReturnType<Tunnel["openSocket"]>>,
     }
     const transport = relayTransport(fakeTunnel)

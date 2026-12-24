@@ -1,4 +1,5 @@
-import { type Locator, type Page, chromium } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
+import { engine, touching } from "./browser.ts"
 import { expect } from "./steps.ts"
 import { noticeClearsUntouchedComposer, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
@@ -170,9 +171,7 @@ async function sheetPull(page: Page) {
   await page.goto(`${origin}/gallery.html`)
   const sheet = page.locator("dialog[aria-modal=true]")
   const pick = page.getByRole("button", { name: /Pick sheet/ })
-  const cdp = await page.context().newCDPSession(page)
-  const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...points: { x: number; y: number; id: number }[]) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points })
+  const touch = await touching(page)
   for (const broken of ["the pressed node is removed", "a second finger lands"]) {
     await pick.tap()
     await settled(sheet)
@@ -436,7 +435,7 @@ async function confirmLast(page: Page) {
   step("phone: with reduced motion, a confirm sheet closes before its action runs, so closing cannot undo the action")
 }
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 const errors: string[] = []
 try {
   for (const [run, options] of [
@@ -460,9 +459,11 @@ try {
     [gateLook, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [newBotFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {
-    const page = await (await browser.newContext(options)).newPage()
+    const context = await browser.newContext(options)
+    const page = await context.newPage()
     page.on("pageerror", (e) => errors.push(String(e)))
     await run(page)
+    await context.close()
   }
   expect(errors).toEqual([])
 } finally {

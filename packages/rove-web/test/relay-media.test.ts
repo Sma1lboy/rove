@@ -6,7 +6,7 @@ const FILE = Uint8Array.from({ length: 2.5 * MB }, (_, i) => (i * 7) % 251)
 const KB = 1024
 const GRANT = "g".repeat(32)
 const script = (name: string) => Bun.file(join(import.meta.dirname, "../public", name)).text()
-const source = `const importScripts = () => {}\n${await script("sw-media.js")}\n${await script("sw.js")}`
+const source = `${await script("sw-media.js")}\n${await script("sw.js")}`
 
 const POLICY =
   "default-src 'none'; media-src https://relay.test/relay-media/; style-src 'unsafe-inline'; frame-ancestors 'self'"

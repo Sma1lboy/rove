@@ -78,7 +78,7 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun --filter rove-harness e2e:mermaid` builds the gallery and the demo and draws diagrams in both ways, in a worker and on the page as through a relay: while a reply is written, after a theme change, broken, too large and hostile ones, in a chat and from a `.mmd` file. Add `webkit` to run WebKit too.
 
-`bun --filter rove-harness e2e:media` builds the demo and plays a recording, a sound and a broken file, on the desktop, on a phone and through a relay; add `webkit` to run WebKit too. The bridge's own range code serves the files, in 16 KB parts.
+`bun --filter rove-harness e2e:media` builds the demo and plays a recording, a sound, a broken file and one from another site, on the desktop, on a phone and through a relay; add `webkit` to run WebKit too. The bridge's own range code serves the files, in 16 KB parts.
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:media-relay` starts this checkout's relay with `wrangler dev --local` and a real `rove --web` on a throwaway home, and plays a 30-minute sound and a video through it. `--old <checkout>`, built the same way, also pairs the old relay with the new bridge and the new relay with the old one, where **Load and play** must still work. `--engine webkit` runs WebKit.
 
@@ -95,6 +95,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:relay-ports` opens Rove through a local relay in Chromium and WebKit, at 1440 and 390 px, and checks that the panel shows its note in place of a `localhost` page. HTML files, notebooks, recordings and other sites still open. Not a `pre-pr` gate.
 
 `bun --filter rove-harness e2e:relay-open` (after the same build; `ROVE_WALK_BROWSER=webkit` for WebKit) opens Rove over a local relay and checks how much the first and second open take, that a changed or wrong file is refused, and that the terminal lines up before and after its font arrives. Not a `pre-pr` gate.
+
+`bun --filter rove-harness e2e:preview-links` follows links and sends forms in two previews at once, through the real port proxy and service worker. It needs no build. In Chromium it runs a second time with the empty `clientId` Safari gives; `ROVE_WALK_BROWSER=webkit` runs it in WebKit. Not a `pre-pr` gate.
 
 ## Finding files and searching text
 

@@ -1,4 +1,4 @@
-importScripts("/sw-media.js")
+self.importScripts?.("preview-frame.js", "sw-media.js")
 
 const GLYPH = { done: "✓", needs_input: "?", error: "✕" }
 const PROXY_PREFIX = "/__port/"

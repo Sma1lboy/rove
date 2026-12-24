@@ -5,6 +5,8 @@ import { type ReactNode, type SyntheticEvent, useCallback, useEffect, useLayoutE
 import { createPortal } from "react-dom"
 import { BridgeRequestError } from "../bridge.ts"
 import { relayMediaPage } from "../browser/local-proxy-client.ts"
+import { fileByHand } from "../files/cut-short.ts"
+import { useOpenedAgain } from "../files/open-again.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
 import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
@@ -241,6 +243,7 @@ export function LocalMedia({
   }, [reloadAt, ask])
   useEffect(() => (lost ? client.onOpen(() => ask(playable)) : undefined), [client, lost, playable, ask])
   useMachineRetry(held?.away === true && held, () => ask(true))
+  useOpenedAgain(taskId, path, !chat && load.kind === "failed" && ask)
   const url = load.kind === "ready" || load.kind === "failed" ? load.url : undefined
   const blob = url?.startsWith("blob:") ? url : null
   useEffect(() => () => void (blob && URL.revokeObjectURL(blob)), [blob])
@@ -300,8 +303,11 @@ export function LocalMedia({
 
   const press =
     ({ url, size }: { url?: string; size: number }) =>
-    () =>
-      url ? setLoad({ kind: "ready", url, size, play: true }) : void download(size)
+    () => {
+      fileByHand(path)
+      if (url) setLoad({ kind: "ready", url, size, play: true })
+      else void download(size)
+    }
 
   if (chat && load.kind === "failed" && !load.url && !load.stays) return fallback
   const box = kind === "video" ? (chat ? s.MEDIA_BOX_CHAT : s.MEDIA_BOX) : s.MEDIA_BOX_AUDIO
@@ -352,7 +358,13 @@ export function LocalMedia({
           <span className={box}>
             <ErrorLine as="span">{load.text}</ErrorLine>
             <span className="flex gap-3">
-              <Button variant="link" onClick={() => ask()}>
+              <Button
+                variant="link"
+                onClick={() => {
+                  fileByHand(path)
+                  ask()
+                }}
+              >
                 {t("transcript.retry")}
               </Button>
               {load.url && (
@@ -368,6 +380,17 @@ export function LocalMedia({
   return (
     <span className={chat ? s.MEDIA_CHAT : s.MEDIA_PAGE} data-media={load.kind}>
       {body()}
+      {fallback}
+    </span>
+  )
+}
+
+export function ExternalMedia({ src, kind, fallback }: { src: string; kind: MediaKind; fallback: ReactNode }) {
+  const [failed, setFailed] = useState(false)
+  if (failed || relayed) return fallback
+  return (
+    <span className={s.MEDIA_CHAT} data-media="external">
+      <Player place={src} kind={kind} src={src} name={src} chat preload="none" onError={() => setFailed(true)} />
       {fallback}
     </span>
   )

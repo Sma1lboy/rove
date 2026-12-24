@@ -16,6 +16,7 @@ import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator } from "./harne
 
 export const HERE = "01HERETASK00000000000000000"
 export const LINKED = "01LINKEDTASK000000000000000"
+export const BELOW = "01BELOWTASK0000000000000000"
 export const THERE = "01THERETASK0000000000000000"
 export const OUTSIDE = "fake text outside the worktree"
 export const INSIDE = "fake text inside the worktree"
@@ -91,7 +92,10 @@ beforeEach(async () => {
     join(link, REMOTE_WORKSPACE_FILE),
     JSON.stringify({ machine: "narwhal", taskId: THERE, path: worktree }),
   )
-  hub = await bootDaemonHarness({ home, orchestrator: tasksOf(task(HERE, worktree), task(LINKED, link)) })
+  hub = await bootDaemonHarness({
+    home,
+    orchestrator: tasksOf(task(HERE, worktree), task(BELOW, join(worktree, "docs")), task(LINKED, link)),
+  })
 })
 
 afterEach(async () => {

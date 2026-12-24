@@ -44,7 +44,7 @@ import {
   normalizeUrl,
 } from "./browser-url.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
-import { useFileReader } from "./file-home.ts"
+import { useFileReader, useReloads } from "./file-home.ts"
 import { useFramePlace } from "./frame-place.ts"
 import { approveProxyPort, canUseLocalProxy } from "./local-proxy-client.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
@@ -81,7 +81,7 @@ export function BrowserView({
   const reader = useFileReader(model, taskId, path)
   const [draft, setDraft] = useState(address)
   const [problem, setProblem] = useState<"invalid" | null>(null)
-  const [reloads, setReloads] = useState(0)
+  const [reloads, readAgain] = useReloads(path)
   const [, setApprovalTick] = useState(0)
   const [spins, setSpins] = useState(0)
   const [annotating, setAnnotating] = useState(false)
@@ -181,6 +181,7 @@ export function BrowserView({
     ? Boolean(native?.state?.loading)
     : iframeLoading || pending || loopbackStatus === "checking" || (verdict === "proxy" && proxy.status === "loading")
 
+  const reload = () => (native && path === null ? native.reload() : readAgain())
   const load = (input: string) => {
     const fromHome = /^~(\/.*)/.exec(input.trim())?.[1]
     if (fromHome) {
@@ -201,8 +202,7 @@ export function BrowserView({
     setIframeFailed(false)
     if (next === url) {
       setDraft(address)
-      if (native && path === null) native.reload()
-      else setReloads((n) => n + 1)
+      reload()
     } else {
       onNavigate(next)
     }
@@ -211,8 +211,7 @@ export function BrowserView({
   const retry = () => {
     setIframeFailed(false)
     setSpins((n) => n + 1)
-    if (native && path === null) native.reload()
-    else setReloads((n) => n + 1)
+    reload()
   }
 
   const toggleAnnotate = () => {
@@ -472,7 +471,7 @@ export function BrowserView({
                 : t("browser.proxyFailed", { host: proxy.host, error: proxy.error })}
           </p>
           {proxy.code !== "PORT_BLOCKED" && proxy.code !== "SW_UNAVAILABLE" && (
-            <Button tone="primary" onClick={() => setReloads((n) => n + 1)}>
+            <Button tone="primary" onClick={readAgain}>
               {t("browser.proxyRetry")}
             </Button>
           )}
