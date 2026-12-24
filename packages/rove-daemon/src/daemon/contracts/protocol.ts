@@ -1,3 +1,4 @@
+import type { SpaceRequestName } from "@sma1lboy/rove-mod-sdk/contract"
 import type { ChannelName } from "./channels.ts"
 export type {
   PtyCheckedOpenResult,
@@ -233,6 +234,7 @@ export type DaemonRequestName =
   | "ui.promptReply"
   | "mod.press"
   | "mod.submit"
+  | SpaceRequestName
   | "tab.open"
   | "tab.close"
   | "terminalTab.close"

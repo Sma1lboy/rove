@@ -142,6 +142,11 @@ export const DAEMON_CHANNELS = [
   "ui.prompt",
   "graphics.write",
   "mod.ui",
+  "spaces",
+  "space.data",
+  "space.sessions",
+  "space.runs",
+  "space.check",
 ] as const
 
 export type DaemonChannelName = (typeof DAEMON_CHANNELS)[number]
@@ -203,3 +208,7 @@ export type ApiEnvelope<T = unknown> =
  * verb's `rove api schema --verb` describes. A `csv` flag takes an array.
  */
 export type ApiParams = Readonly<Record<string, string | number | boolean | readonly string[]>>
+export * from "./space.ts"
+export * from "./space-rules.ts"
+export * from "./space-page.ts"
+export { MemorySpace } from "./space-memory.ts"
