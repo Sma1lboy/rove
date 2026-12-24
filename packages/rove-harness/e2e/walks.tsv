@@ -149,3 +149,34 @@ soon-combined-files-webkit-3	webkit	web webkit	379	ROVE_WALK_BROWSER=webkit bun 
 pair-stall-1	webkit	web webkit	600	bun e2e/web-stall-lab.ts
 pair-stall-2	webkit	web webkit	600	bun e2e/web-stall-lab.ts
 pair-stall-3	webkit	web webkit	600	bun e2e/web-stall-lab.ts
+back-chromium	chromium	web	476	bun e2e/web-system-back.ts
+back-webkit	webkit	web webkit	409	ROVE_WALK_BROWSER=webkit bun e2e/web-system-back.ts
+back-keys	chromium	web x	510	ROVE_WALK_HEADED=1 xvfb-run -a -s "-screen 0 500x900x24" bun e2e/web-system-back.ts
+freeze-base-1	webkit	web webkit	900	LAB_CASE=base ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-base-2	webkit	web webkit	900	LAB_CASE=base ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-nogl-1	webkit	web webkit	900	LAB_CASE=nogl ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-nogl-2	webkit	web webkit	900	LAB_CASE=nogl ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-noedit-1	webkit	web webkit	900	LAB_CASE=noedit ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-noedit-2	webkit	web webkit	900	LAB_CASE=noedit ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-noconflict-1	webkit	web webkit	900	LAB_CASE=noconflict ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-noconflict-2	webkit	web webkit	900	LAB_CASE=noconflict ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-silent-1	webkit	web webkit	900	LAB_CASE=silent ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-silent-2	webkit	web webkit	900	LAB_CASE=silent ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-nopictures-1	webkit	web webkit	900	LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-nopictures-2	webkit	web webkit	900	LAB_CASE=nopictures ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-straight-1	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-straight-2	webkit	web webkit	900	LAB_CASE=straight ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-trace-1	webkit	web webkit	900	LAB_CASE=trace ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+freeze-trace-2	webkit	web webkit	900	LAB_CASE=trace ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+crash-terminal-1	webkit	web webkit	400	bun e2e/web-stall-lab.ts terminal
+crash-terminal-2	webkit	web webkit	400	bun e2e/web-stall-lab.ts terminal
+crash-terminal-3	webkit	web webkit	400	bun e2e/web-stall-lab.ts terminal
+crash-blank	webkit	web webkit	400	bun e2e/web-stall-lab.ts blank
+fixed-unloaded-1	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-unloaded-2	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-unloaded-3	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-unloaded-4	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-unloaded-5	webkit	web webkit	120	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts unloaded-desktop
+fixed-quote-new	webkit	site webkit	1400	ROVE_WALK_BROWSER=webkit bun e2e/web-quote-lab.ts new
+fixed-quote-old	webkit	site webkit	1400	ROVE_WALK_BROWSER=webkit bun e2e/web-quote-lab.ts old
+crash-unloaded	webkit	web webkit	400	bun e2e/web-stall-lab.ts unloaded

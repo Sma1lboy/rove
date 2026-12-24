@@ -55,7 +55,7 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^pair-' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^crash-(terminal|unloaded)' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat || '1' }}
           SHARD_SECONDS: 1
@@ -118,7 +118,7 @@ jobs:
           X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }}
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg $X > /dev/null
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg gdb $X > /dev/null
           bunx playwright install --with-deps chromium $WEBKIT
 
       - name: Build what these walks open
@@ -139,13 +139,25 @@ jobs:
       - name: Walk
         timeout-minutes: 38
         env:
-          LIMIT_SECONDS: ${{ contains(matrix.shard.id, 'previews') && 900 || 750 }}
+          LIMIT_SECONDS: ${{ (contains(matrix.shard.id, 'freeze') || contains(matrix.shard.id, 'quote') || contains(matrix.shard.id, 'crash')) && 1500 || contains(matrix.shard.id, 'previews') && 900 || 750 }}
           WALKS: ${{ toJSON(matrix.shard.walks) }}
           WALK_OUT: ${{ runner.temp }}/walks
         run: |
           mkdir -p "$WALK_OUT"
           bash scripts/watch-bridge.sh > "$WALK_OUT/bridge.txt" 2>&1 &
           node .walk-tools/scripts/browser-walks.mjs run
+
+      - name: What crashed, and where
+        if: always()
+        timeout-minutes: 6
+        env:
+          WALK_OUT: ${{ runner.temp }}/walks
+        run: |
+          while pgrep -x systemd-coredum > /dev/null; do sleep 3; done
+          sudo coredumpctl list --no-pager > "$WALK_OUT/crashes.txt" 2>&1 || true
+          sudo coredumpctl info --no-pager >> "$WALK_OUT/crashes.txt" 2>&1 || true
+          sudo journalctl -k --no-pager | grep -iE "segfault|trap|oom|killed process|general protection" > "$WALK_OUT/kernel.txt" || true
+          head -c 6000 "$WALK_OUT/crashes.txt"; cat "$WALK_OUT/kernel.txt"
 
       - name: Upload pictures and logs of a failed walk
         if: always()
