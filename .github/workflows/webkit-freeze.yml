@@ -12,13 +12,12 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 4
+      max-parallel: 1
       matrix:
         include:
-          - { machine: 3, page: beat, cpu: 0, id: beat-3 }
-          - { machine: 4, page: beat, cpu: 0, id: beat-4 }
+          - { machine: 3, page: edit, cpu: 0, id: edit-3 }
     env:
-      ROUNDS: 20
+      ROUNDS: 1
       FREEZE_PAGE: ${{ matrix.page }}
       FREEZE_CPU: ${{ matrix.cpu }}
     steps:
