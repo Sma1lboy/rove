@@ -35,6 +35,14 @@ interface Made {
   readonly page: string
 }
 
+const unfolded = (page: Page) =>
+  page.waitForFunction(() =>
+    document.getAnimations().every((run) => {
+      const { target } = run.effect as KeyframeEffect
+      return run.playState !== "running" || !target?.closest("dialog") || !target.querySelector("button")
+    }),
+  )
+
 async function walk(page: Page, home: Home, url: string, made: Made): Promise<void> {
   const press = async (at: Locator) => {
     const shown = at.filter({ visible: true }).first()
@@ -89,6 +97,8 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
   const back = async (version: number | null, both: boolean) => {
     const row = version === null ? page.locator("[data-version]").first() : page.locator(`[data-version="${version}"]`)
     await press(row.locator("button"))
+    await page.locator("[data-go-back]").first().waitFor()
+    await unfolded(page)
     if (both) await press(page.getByRole("radio").nth(1))
     await press(page.locator("[data-go-back] button").last())
     await page.locator("[data-go-back]").first().waitFor({ state: "detached" })
@@ -117,6 +127,20 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
   check(readFileSync(made.page, "utf8") === sample, "with its page")
   check((await page.locator("[data-shared-data]").count()) === 0, "nothing to clear when it was never shared")
   await press(page.getByRole("button", { name: "Close", exact: true }))
+
+  writeFileSync(made.page, sample.replace("await rove.ready", "await rove.nothing.here"))
+  const said = page.getByText("The newest version did not load")
+  await said.waitFor()
+  check(/here/.test(await said.innerText()), "the space's page says why its newest version failed", await said.innerText())
+  await press(page.getByRole("button", { name: "Versions", exact: true }))
+  await page.locator(`[data-version="${listed().version}"]`).waitFor()
+  await page.waitForTimeout(600)
+  check(/Hasn't opened yet/.test((await rows())[0] ?? ""), "the list says it has not opened yet", await rows())
+  await page.screenshot({ path: join(out, `${name}-not-opened.png`) })
+  await press(page.getByRole("button", { name: "Close", exact: true }))
+  writeFileSync(made.page, sample)
+  await said.waitFor({ state: "detached" })
+  await settled()
   if (flags.relay) await clearShared(page, home, made)
 }
 
@@ -136,6 +160,8 @@ async function clearShared(page: Page, home: Home, made: Made): Promise<void> {
     await press(page.getByRole("button", { name: "Versions", exact: true }))
     await press(page.locator("[data-shared-data] button"))
     const sure = page.getByRole("button", { name: "Clear shared data", exact: true })
+    await page.getByText("What you wrote after sharing goes too").waitFor()
+    await unfolded(page)
     await (phone ? sure.last().tap() : sure.last().click())
   }
   await press(page.getByRole("button", { name: "Share", exact: true }))

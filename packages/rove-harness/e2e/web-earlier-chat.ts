@@ -209,10 +209,10 @@ async function leave(page: Page, phone: boolean, { open, current, shot, fail }: 
 }
 
 if (import.meta.main) {
-  const { chromium } = await import("@playwright/test")
+  const { engine } = await import("./browser.ts")
   const { openWebSite } = await import("./web-site.ts")
   const site = await openWebSite(process.env.ROVE_URL)
-  const browser = await chromium.launch()
+  const browser = await engine.launch()
   const failures = await earlierChat(browser, site.origin, process.env.ROVE_SHOTS)
   await browser.close()
   site.close()
