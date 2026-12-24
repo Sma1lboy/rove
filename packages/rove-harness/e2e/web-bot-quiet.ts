@@ -101,6 +101,21 @@ export async function botQuiet(browser: Browser, origin: string, width: number):
     if (seen.join() !== Array.from({ length: 30 }, (_, i) => i + 1).join())
       fail(`scrolled up past pages of quiet turns: turns shown were ${seen.join(",") || "none"}`)
     if (await leaked()) fail("scrolled up: a quiet turn showed")
+
+    const hidden = await thread.evaluate((el) => {
+      const chat = el.firstElementChild as HTMLElement
+      const { paddingTop, paddingBottom } = getComputedStyle(el)
+      const room = el.clientHeight - Number.parseFloat(paddingTop)
+      chat.style.overflow = "clip"
+      return [0.1, 0.5, 0.9].map((share) => {
+        chat.style.height = `${room - Number.parseFloat(paddingBottom) * share}px`
+        el.scrollTop = el.scrollHeight
+        const end = el.getBoundingClientRect().bottom - Number.parseFloat(paddingBottom)
+        return Math.round(chat.getBoundingClientRect().bottom - end)
+      })
+    })
+    if (Math.max(...hidden) > 1)
+      fail(`a chat about as tall as the window kept its end behind the composer: ${hidden.join(", ")}px`)
   } finally {
     await context.close()
   }
