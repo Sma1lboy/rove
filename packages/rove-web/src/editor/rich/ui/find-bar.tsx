@@ -6,6 +6,7 @@ import { t } from "../../../i18n/index.ts"
 import { RICH_COUNT, RICH_FIND } from "../../../ui/controls/rich-text.ts"
 import { ToolbarSearch } from "../../../ui/controls/toolbar-search.tsx"
 import { endFind, find, findStep, foundIn } from "../plugins/find.ts"
+import { useTextEscape } from "./text-escape.ts"
 
 export function FindBar({ editor, onClose }: { editor: Editor; onClose: () => void }) {
   const [query, setQuery] = useState("")
@@ -19,9 +20,26 @@ export function FindBar({ editor, onClose }: { editor: Editor; onClose: () => vo
     endFind(editor)
     onClose()
   }
+  useTextEscape(editor, "find", () => {
+    endFind(editor, false)
+    onClose()
+  })
   const { hits, at } = found
   return (
-    <div className={RICH_FIND} data-align-controls="" data-rich-find="">
+    <search
+      className={RICH_FIND}
+      data-align-controls=""
+      data-rich-find=""
+      onMouseDown={(e) => {
+        if (e.target instanceof Element && e.target.closest("button")) e.preventDefault()
+      }}
+      onKeyDownCapture={(e) => {
+        if (e.key !== "Escape" || e.nativeEvent.isComposing || e.keyCode === 229) return
+        close()
+        e.preventDefault()
+        e.stopPropagation()
+      }}
+    >
       <ToolbarSearch
         className="min-w-0 flex-1"
         label={t("rich.find")}
@@ -33,9 +51,8 @@ export function FindBar({ editor, onClose }: { editor: Editor; onClose: () => vo
         }}
         onKeyDown={(e) => {
           if (e.nativeEvent.isComposing || e.keyCode === 229) return
-          if (e.key === "Enter") findStep(editor, e.shiftKey ? -1 : 1)
-          else if (e.key === "Escape") close()
-          else return
+          if (e.key !== "Enter") return
+          findStep(editor, e.shiftKey ? -1 : 1)
           e.preventDefault()
           e.stopPropagation()
         }}
@@ -64,6 +81,6 @@ export function FindBar({ editor, onClose }: { editor: Editor; onClose: () => vo
       <Button variant="icon" aria-label={t("dialog.close")} title={t("dialog.close")} onClick={close}>
         <Icon name="close" />
       </Button>
-    </div>
+    </search>
   )
 }

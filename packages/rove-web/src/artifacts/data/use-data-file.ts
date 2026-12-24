@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
 import type { AppModel } from "../../model.ts"
 import { type FilePartReply, type FileParts, readFileParts } from "../file-parts.ts"
-import { useReadAgain } from "../live-reload.ts"
+import { fileShown, isGone, useReadAgain } from "../live-reload.ts"
 import { readFailure } from "../read-failure.ts"
 
 const FIRST_BYTES = 32 * 1024 * 1024
@@ -49,12 +49,14 @@ export function useDataFile(model: AppModel, taskId: string, path: string, reloa
     read().then(
       (next) =>
         settle(() => {
+          fileShown(taskId, path, next.version)
           setParts(next)
           setError(null)
         }),
       (err) =>
         settle(() => {
           failed(err)
+          if (isGone(err)) fileShown(taskId, path, null)
           setError(readFailure(err))
         }),
     )

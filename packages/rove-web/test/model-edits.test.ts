@@ -8,11 +8,14 @@ Object.defineProperty(globalThis, "localStorage", {
 const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
 
+const hadSession = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage")
 const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 afterEach(() => {
   mock.restore()
   if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
   else Reflect.deleteProperty(globalThis, "window")
+  if (hadSession) Object.defineProperty(globalThis, "sessionStorage", hadSession)
+  else Reflect.deleteProperty(globalThis, "sessionStorage")
 })
 const flush = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -20,6 +23,7 @@ const flush = async () => {
 
 function modelHarness() {
   const timers: Array<() => void> = []
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, writable: true, value: undefined })
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     writable: true,
@@ -153,7 +157,7 @@ test("a closed tab leaves the strip on the click, and comes back if the close wa
 
 test("a patch changes the rows it names; one that starts from another revision asks for the list again", async () => {
   const { model, calls, push } = modelHarness()
-  expect(calls[0].args).toEqual({ patches: true, archived: "later" })
+  expect(calls[0].args).toEqual({ patches: true, archived: "later", builtinMods: true })
   calls[0].resolve({
     rev: 4,
     tasks: [
@@ -177,6 +181,29 @@ test("a patch changes the rows it names; one that starts from another revision a
   again[1].resolve({ rev: 7, tasks: [{ id: "B", title: "renamed" }], attention: [] })
   await flush()
   expect(model.tasks.get()?.tasks.map((task) => task.id)).toEqual(["B"])
+})
+
+test("a rename confirmed while the list is on its way does not show the old title when that list lands", async () => {
+  const { model, calls, push } = modelHarness()
+  const list = (rev: number, title: string) => ({ rev, tasks: [{ id: "A", title }], attention: [] })
+  calls[0].resolve(list(1, "old"))
+  await flush()
+  const titles: (string | undefined)[] = []
+  model.tasks.subscribe(() => titles.push(model.tasks.get()?.tasks[0]?.title))
+
+  push("tasks.patch", { from: 3, rev: 4 })
+  const renamed = model.act("task.rename", { taskId: "A", title: "new" })
+  calls.find((call) => call.op === "task.rename")?.resolve({})
+  await renamed
+  calls
+    .filter((call) => call.op === "tasks.subscribe")
+    .at(-1)
+    ?.resolve(list(4, "old"))
+  await flush()
+  push("tasks", list(5, "new"))
+  expect(new Set(titles)).toEqual(new Set(["new"]))
+  push("tasks", list(6, "renamed elsewhere"))
+  expect(titles.at(-1)).toBe("renamed elsewhere")
 })
 
 test("archived rows arrive after the live ones, survive a patch that lands in between, and are not read again on reconnect", async () => {

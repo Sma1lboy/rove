@@ -6,8 +6,10 @@ import type { Element, ElementContent, Root as HastRoot } from "hast"
 import type { Link, Nodes, Root } from "mdast"
 import {
   Children,
+  type ComponentType,
   type ReactElement,
   type ReactNode,
+  type SyntheticEvent,
   cloneElement,
   createContext,
   isValidElement,
@@ -22,10 +24,12 @@ import {
   defaultRemarkPlugins,
 } from "streamdown/core"
 import { mediaKind } from "../../artifacts/artifact.ts"
+import { linkedPath } from "../../editor/rich/links.ts"
 import { t } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { CopyButton } from "../../ui/controls/copy-button.tsx"
 import { MermaidBlock, isMermaid } from "../mermaid/mermaid-block.tsx"
+import { InsideLink } from "../transcript-image.tsx"
 import { ExternalImage } from "./external-image.tsx"
 import {
   Cards,
@@ -33,12 +37,15 @@ import {
   LocalLinkContext,
   MentionsContext,
   Needle,
+  PathLinksContext,
+  Pieces,
   Rise,
   handleLocalBrowserClick,
   isLocalBrowserHref,
   markText,
   riseText,
 } from "./markdown-body.tsx"
+import type { Part, Piece } from "./pieces.ts"
 
 const Source = createContext("")
 
@@ -50,6 +57,14 @@ export function linkTarget(url: string): string {
   } catch {
     return ""
   }
+}
+
+const PATH = "rove://path/"
+
+export function pathTarget(url: string): string {
+  if (url.startsWith(PATH)) return ""
+  const path = linkedPath(url)
+  return path === null ? linkTarget(url) : path && PATH + encodeURIComponent(path)
 }
 
 const CJK = /[\u2e80-\u9fff\uf900-\ufaff\uff00-\uffef]/
@@ -96,10 +111,36 @@ function useWords(children: ReactNode): ReactNode {
   )
 }
 
+function PathLink({ open, children }: { open: () => void; children: ReactNode }) {
+  const go = (e: SyntheticEvent) => {
+    e.preventDefault()
+    e.stopPropagation()
+    open()
+  }
+  return (
+    <a
+      className={cn(s.MD_LINK, "cursor-pointer")}
+      // biome-ignore lint/a11y/useSemanticElements: an <a> without an address is no link to a screen reader
+      role="link"
+      tabIndex={0}
+      data-path-link=""
+      // biome-ignore lint/a11y/useValidAnchor: a button cannot wrap over lines, and a file has no address to give
+      onClick={go}
+      onKeyDown={(e) => e.key === "Enter" && go(e)}
+    >
+      <InsideLink.Provider value>{children}</InsideLink.Provider>
+    </a>
+  )
+}
+
 function LinkView({ href, children }: { href: string; children?: ReactNode }) {
   const mention = useContext(MentionsContext)
   const openLocal = useContext(LocalLinkContext)
+  const openPath = useContext(PathLinksContext)
   const words = useWords(children)
+  const inside = useContext(InsideLink)
+  const open = href.startsWith(PATH) && !inside ? openPath?.(decodeURIComponent(href.slice(PATH.length))) : null
+  if (open) return <PathLink open={open}>{words}</PathLink>
   const badge = href ? mention?.(href) : null
   if (badge) return badge
   if (!href || href.startsWith("rove://")) return words
@@ -113,28 +154,36 @@ function LinkView({ href, children }: { href: string; children?: ReactNode }) {
       data-local-browser={localHref ? "true" : undefined}
       onClick={localHref ? (e) => void handleLocalBrowserClick(e, href, openLocal ?? undefined) : undefined}
     >
-      {words}
+      <InsideLink.Provider value>{words}</InsideLink.Provider>
     </a>
   )
 }
 
-const IMAGE_FILE_HREF = /^rove:\/\/file\/.+\.(?:png|jpe?g|gif|webp|svg)$/i
-const shownInline = (href: string) =>
-  IMAGE_FILE_HREF.test(href) || (href.startsWith("rove://file/") && mediaKind(href) !== null)
+const IMAGE_FILE_HREF = /^rove:\/\/(?:file|path)\/.+\.(?:png|jpe?g|gif|webp|svg)$/i
+const isFile = (href: string) => href.startsWith("rove://file/") || href.startsWith(PATH)
+const shownInline = (href: string) => IMAGE_FILE_HREF.test(href) || (isFile(href) && mediaKind(href) !== null)
 
 function LinkOrImage({ href, children }: { href: string; children?: ReactNode }) {
   const image = useContext(ImagesContext)
   const link = <LinkView href={href}>{children}</LinkView>
-  return (shownInline(href) && image?.(href, link)) || link
+  if (!shownInline(href)) return link
+  if (href.startsWith(PATH) && mediaKind(href) === null)
+    return (
+      <>
+        {link} {image?.(href, null)}
+      </>
+    )
+  return image?.(href, link) || link
 }
 
 function MdImage({ src, alt }: { src: string; alt: string }) {
   const image = useContext(ImagesContext)
   const streaming = useContext(Rise)
   if (!src && streaming) return null
-  const link = <LinkView href={src}>{alt || src}</LinkView>
+  const name = src.startsWith(PATH) ? decodeURIComponent(src.slice(PATH.length)).split("/").pop() : src
+  const link = <LinkView href={src}>{alt || name}</LinkView>
   if (/^https?:\/\//i.test(src)) return <ExternalImage src={src} alt={alt} fallback={link} />
-  return (src.startsWith("rove://file/") && image?.(src, link)) || link
+  return (isFile(src) && image?.(src, link)) || link
 }
 
 const textOf = (nodes: readonly ElementContent[]): string =>
@@ -224,13 +273,16 @@ const LINED = ["p", "h1", "h2", "h3", "h4", "h5", "h6", "li", "pre", "blockquote
 
 type Drawn = (props: { node?: Element }) => ReactNode
 
+const Skipped = createContext(0)
+
 function withLines(draw: Drawn): Drawn {
   return function Lined(props) {
     const drawn = draw(props)
+    const skip = useContext(Skipped)
     const at = props.node?.position
     if (!at || !isValidElement(drawn) || typeof drawn.type !== "string") return drawn
     const marked = drawn as ReactElement<Record<string, unknown>>
-    return cloneElement(marked, { "data-lines": `${at.start.line}-${at.end.line}` })
+    return cloneElement(marked, { "data-lines": `${at.start.line + skip}-${at.end.line + skip}` })
   }
 }
 
@@ -238,6 +290,87 @@ const LINED_COMPONENTS: Components = {
   ...COMPONENTS,
   ...Object.fromEntries(LINED.map((tag) => [tag, withLines(COMPONENTS[tag] as Drawn)])),
 }
+
+const inside =
+  (tag: "ul" | "ol" | "table" | "thead" | "tbody") => (props: { node?: Element; children?: ReactNode }) => {
+    const Tag = COMPONENTS[tag] as ComponentType<typeof props> | "thead" | "tbody"
+    const outer = tag !== "ul" && tag !== "ol" ? true : props.node?.position?.start.offset === 0
+    return outer ? props.children : <Tag {...props} />
+  }
+
+const LIST_COMPONENTS: Components = { ...LINED_COMPONENTS, ul: inside("ul"), ol: inside("ol") }
+const HEAD_COMPONENTS: Components = { ...LINED_COMPONENTS, table: inside("table"), tbody: () => null }
+const ROW_COMPONENTS: Components = {
+  ...LINED_COMPONENTS,
+  table: inside("table"),
+  thead: () => null,
+  tbody: inside("tbody"),
+}
+
+function PieceView({ piece, props, components }: { piece: Piece; props: BlockProps; components: Components }) {
+  return (
+    <Skipped.Provider value={piece.skip}>
+      <BlockWithSource {...props} components={components} content={piece.text} />
+    </Skipped.Provider>
+  )
+}
+
+function Gap({ kind, piece }: { kind: Part["kind"]; piece: Piece }) {
+  const gap = {
+    "data-gap": piece.from,
+    "aria-hidden": true,
+    style: { height: `calc(var(--char-px, 0.3) * ${piece.text.length} * 1px)` },
+  }
+  if (kind === "list") return <li className="list-none" {...gap} />
+  return kind === "table" ? <tr {...gap} /> : <div {...gap} />
+}
+
+function PartView({ part, drawn, props }: { part: Part; drawn: ReadonlySet<string> | null; props: BlockProps }) {
+  const { kind, head, pieces } = part
+  const components = { plain: LINED_COMPONENTS, list: LIST_COMPONENTS, table: ROW_COMPONENTS }[kind]
+  const body = pieces.map((piece) => {
+    const shown = !drawn || drawn.has(piece.key)
+    const own = shown ? (
+      <PieceView key={piece.key} piece={piece} props={props} components={components} />
+    ) : (
+      <Gap key={piece.key} kind={kind} piece={piece} />
+    )
+    if (kind === "plain") return own
+    const at = `${shown} ${piece.key}`
+    return kind === "table" ? (
+      <tbody key={at}>{own}</tbody>
+    ) : (
+      <div key={at} role="presentation" className="contents" data-piece="">
+        {own}
+      </div>
+    )
+  })
+  if (kind === "plain") return body
+  if (kind === "table")
+    return (
+      <table className={s.MD_TABLE}>
+        <Skipped.Provider value={(pieces[0] as Piece).skip}>
+          <BlockWithSource {...props} components={HEAD_COMPONENTS} content={head} />
+        </Skipped.Provider>
+        {body}
+      </table>
+    )
+  const start = Number.parseInt(head, 10)
+  return Number.isNaN(start) ? (
+    <ul className={`${s.MD_LIST} list-disc`}>{body}</ul>
+  ) : (
+    <ol start={start === 1 ? undefined : start} className={`${s.MD_LIST} list-decimal`}>
+      {body}
+    </ol>
+  )
+}
+
+function PartsBlock(props: BlockProps) {
+  const pieces = useContext(Pieces)
+  return pieces?.parts.map((part) => <PartView key={part.key} part={part} drawn={pieces.drawn} props={props} />)
+}
+
+const asOne = (source: string) => [source]
 
 function InlineCode({ text }: { text: string }) {
   return <code className={s.MD_CODE}>{markText(text, useContext(Needle))}</code>
@@ -265,14 +398,18 @@ const REMEND: StreamdownProps["remend"] = { katex: false, inlineKatex: false }
 
 export function MarkdownRender({ source, lines = false }: { source: string; lines?: boolean }) {
   const streaming = useContext(Rise)
+  const paths = useContext(PathLinksContext) !== null
+  const pieces = useContext(Pieces) !== null
   return (
     <Source.Provider value={source}>
       <Streamdown
         {...SHARED}
         components={lines ? LINED_COMPONENTS : COMPONENTS}
-        mode={streaming ? "streaming" : "static"}
+        urlTransform={paths ? pathTarget : linkTarget}
+        mode={streaming || pieces ? "streaming" : "static"}
         remend={REMEND}
-        BlockComponent={BlockWithSource}
+        BlockComponent={pieces ? PartsBlock : BlockWithSource}
+        {...(pieces ? { parseIncompleteMarkdown: false, parseMarkdownIntoBlocksFn: asOne } : {})}
       >
         {source}
       </Streamdown>

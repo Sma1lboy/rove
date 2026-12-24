@@ -155,4 +155,5 @@ export const codexHistoryReader: EngineHistoryReader = {
   readSessionModel: (sessionId) => readSessionModel(sessionId),
   transcriptPath: async (sessionId) => (await findRolloutFile(sessionId)) ?? null,
   latestTranscriptMtimeForWorktree: (worktree) => latestTranscriptMtimeForWorktree(worktree),
+  cutter: async () => (await import("./cut.ts")).codexCutter((id) => findRolloutFile(id)),
 }

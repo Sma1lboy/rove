@@ -64,6 +64,7 @@ export interface Toast {
   readonly text: string
   readonly tone: ToastTone
   readonly action?: ToastAction
+  readonly about?: string
   readonly leaving?: boolean
 }
 
@@ -127,6 +128,7 @@ export const PAGE_IDS = [
   "sessions",
   "inbox",
   "more",
+  "space",
 ] as const
 export type PageId = (typeof PAGE_IDS)[number]
 
@@ -147,18 +149,20 @@ function keptAcrossReload<T>(key: string, valid: (raw: unknown) => T | null) {
 }
 
 export const SELECTION_KEY = "rove.web.selection"
-export const page = keptAcrossReload<PageId>("rove.web.page", (raw) => PAGE_IDS.find((id) => id === raw) ?? null)
+export const pageId = (raw: unknown): PageId | null => PAGE_IDS.find((id) => id === raw) ?? null
+export const page = keptAcrossReload<PageId>("rove.web.page", pageId)
 export const inboxBot = keptAcrossReload<string>("rove.web.inboxBot", (raw) => (typeof raw === "string" ? raw : null))
 export interface SettingsAt {
   readonly section: SettingsSection
   readonly focus?: string
 }
 const SETTINGS_SECTIONS: readonly string[] = SECTION_GROUPS.flatMap((group) => [...group.sections])
+export function settingsSection(raw: unknown): SettingsSection | null {
+  return typeof raw === "string" && SETTINGS_SECTIONS.includes(raw) ? (raw as SettingsSection) : null
+}
 export const settingsAt = keptAcrossReload<SettingsAt>("rove.web.settings", (raw) => {
-  const section = raw && typeof raw === "object" ? (raw as { section?: unknown }).section : null
-  return typeof section === "string" && SETTINGS_SECTIONS.includes(section)
-    ? { section: section as SettingsSection }
-    : null
+  const section = settingsSection(raw && typeof raw === "object" ? (raw as { section?: unknown }).section : null)
+  return section && { section }
 })
 export const launchFocus = keptAcrossReload<string>("rove.web.launch", (raw) => (typeof raw === "string" ? raw : null))
 export const routineFocus = createStore<string | null>(null)
@@ -168,6 +172,7 @@ export const groupAt = createStore<{ readonly group: string; readonly from?: str
   null,
 )
 export const modFocus = keptAcrossReload<string>("rove.web.modFocus", (raw) => (typeof raw === "string" ? raw : null))
+export const spaceFocus = keptAcrossReload<string>("rove.web.space", (raw) => (typeof raw === "string" ? raw : null))
 export const compareGroup = keptAcrossReload<string>("rove.web.compareGroup", (raw) =>
   typeof raw === "string" ? raw : null,
 )
@@ -197,6 +202,7 @@ export interface NewSessionStart {
   readonly repo?: string
   readonly baseBranch?: string
   readonly machine?: string
+  readonly engineThere?: true
   readonly prompt?: string
   readonly ungrouped?: true
   readonly engine?: string
@@ -373,7 +379,7 @@ function removeToastRecord(id: number): void {
   toasts.set(toasts.get().filter((t) => t.id !== id))
 }
 
-export function toast(text: string, tone: ToastTone = "info", action?: ToastAction, ms?: number): void {
+export function toast(text: string, tone: ToastTone = "info", action?: ToastAction, ms?: number, about?: string): void {
   const duplicate = toasts
     .get()
     .some(
@@ -381,13 +387,14 @@ export function toast(text: string, tone: ToastTone = "info", action?: ToastActi
         !item.leaving &&
         item.text === text &&
         item.tone === tone &&
+        item.about === about &&
         item.action?.taskId === action?.taskId &&
         item.action?.tabId === action?.tabId &&
         item.action?.of === action?.of,
     )
   if (duplicate) return
   const id = nextToast++
-  const item: Toast = { id, text, tone, ...(action ? { action } : {}) }
+  const item: Toast = { id, text, tone, ...(action ? { action } : {}), ...(about ? { about } : {}) }
   toasts.set([...toasts.get(), item])
   toastDriver?.push(item, ms ?? (action ? ACTION_TOAST_MS : TOAST_MS), removeToastRecord)
 }
@@ -402,6 +409,10 @@ export function dismissToast(id: number): void {
   if (!toasts.get().some((t) => t.id === id)) return
   removeToastRecord(id)
   toastDriver?.dismiss(id)
+}
+
+export function dismissToastsAbout(about: string): void {
+  for (const item of toasts.get()) if (item.about === about) dismissToast(item.id)
 }
 
 export function dismissTaskToasts(taskId: string, tabId?: string | null, noticesOnly = false): void {

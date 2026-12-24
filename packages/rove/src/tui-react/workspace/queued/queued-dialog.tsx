@@ -87,20 +87,24 @@ export async function changeQueued(
       ? items[0]
       : await showDialog<HeldItem>(dialog, (resolve) => <QueuedPicker items={items} onPick={resolve} />)
   if (!item) return
-  const unsure = item.waits === "unsure"
-  const mine = unsure || (!item.notice && item.waits !== "sending")
-  const act = await DialogChoice.show<"edit" | "back">(dialog, {
+  const hint = item.waits === "unsure" ? "unsureHint" : item.waits === "aside" ? "asideHint" : undefined
+  const mine = hint !== undefined || (!item.notice && item.waits !== "sending")
+  const quiet = item.waits === "quiet"
+  const note = quiet ? "quietHint" : hint
+  const act = await DialogChoice.show<"edit" | "back" | "send">(dialog, {
     title: stateOf(t, item),
-    message: [...(unsure ? [t("terminal.queue.unsureHint")] : []), clip(item.text, MESSAGE_MAX)].join("\n\n"),
+    message: [...(note ? [t(`terminal.queue.${note}`)] : []), clip(item.text, MESSAGE_MAX)].join("\n\n"),
     options: [
       { value: undefined, label: t("terminal.queue.leave") },
-      ...(mine && !unsure ? [{ value: "edit" as const, label: t("terminal.queue.edit") }] : []),
+      ...(quiet ? [{ value: "send" as const, label: t("terminal.queue.sendNow") }] : []),
+      ...(mine && !hint ? [{ value: "edit" as const, label: t("terminal.queue.edit") }] : []),
       ...(mine
-        ? [{ value: "back" as const, label: t(unsure ? "terminal.queue.clear" : "terminal.queue.takeBack") }]
+        ? [{ value: "back" as const, label: t(hint ? "terminal.queue.clear" : "terminal.queue.takeBack") }]
         : []),
     ],
   })
   if (act === "back") return queue.cancel(item.id)
+  if (act === "send") return queue.send(item.id)
   if (act !== "edit") return
   const key = `queued/${item.id}`
   const text = await showDialog<string>(dialog, (resolve) => (

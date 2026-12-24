@@ -63,21 +63,27 @@ function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow;
             onChange={(e) => setPath(e.target.value)}
           />
         </label>
-        {found.length > 0 && (
-          <div className={`${DOC_FILES} ${staleClass(files.stale)}`} data-doc-files="">
-            {found.map((file) => (
-              <Button
-                key={file}
-                variant="row"
-                className={rowClass({ size: "file" })}
-                title={file}
-                onClick={() => setPath(file)}
-              >
-                <span className={ROW_TITLE}>{file}</span>
-              </Button>
-            ))}
-          </div>
-        )}
+        <div className={DOC_FILES} data-doc-files="">
+          {!files.value ? (
+            <SectionPending {...files} rows={5} className="px-2" onRetry={files.reload} />
+          ) : found.length === 0 ? (
+            <p className={PLACEHOLDER_LINE}>{t("find.noFiles")}</p>
+          ) : (
+            <div className={staleClass(files.stale)}>
+              {found.map((file) => (
+                <Button
+                  key={file}
+                  variant="row"
+                  className={rowClass({ size: "file" })}
+                  title={file}
+                  onClick={() => setPath(file)}
+                >
+                  <span className={ROW_TITLE}>{file}</span>
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{t("docs.importName")}</span>
           <input className={INPUT} spellCheck={false} value={name} onChange={(e) => setTypedName(e.target.value)} />

@@ -62,6 +62,27 @@ describe("a workspace on another machine", () => {
     expect(run("exit 7").status).toBe(7)
   })
 
+  test.each([
+    ["ssh", (ssh: string[], dir: string) => rxScript(ssh, dir)],
+    ["Windows", (ssh: string[], dir: string) => windowsRxScript(ssh, dir, false)],
+  ])(
+    "rx --help over %s prints its usage without connecting, and a command's own --help still goes there",
+    (_, script) => {
+      const dir = scratch()
+      const rx = join(dir, "rx")
+      writeFileSync(rx, script(["sh", "-c", `echo called >> '${dir}/ssh.log'`], dir))
+      chmodSync(rx, 0o755)
+      for (const flag of ["--help", "-h"]) {
+        const res = spawnSync(rx, [flag], { encoding: "utf8" })
+        expect(res.stdout).toContain("Usage: rx '<command>'")
+        expect(res.status).toBe(0)
+      }
+      expect(existsSync(join(dir, "ssh.log"))).toBe(false)
+      expect(spawnSync(rx, ["ls --help"], { encoding: "utf8" }).stdout).not.toContain("Usage: rx")
+      expect(existsSync(join(dir, "ssh.log"))).toBe(true)
+    },
+  )
+
   test("rx to a Windows machine drops the ssh shell's banner and passes output byte for byte and the exit code through", () => {
     const ssh = ["sh", "-c", `printf 'fastfetch banner\\n${RX_MARKER}\\r\\n'; cat; exit 7`]
     const rx = join(scratch(), "rx")

@@ -129,14 +129,14 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web alignment", "e2e/web-align.ts"))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view|lib\/long-press)|e2e\/web-(chat-open|chat-hold|chat-quote|message-copy|bot-clear|earlier-chat|group-)/.test(
+      /rove-web\/src\/(bot-group|transcript|remembered|kept|demo\/|ui\/copy-button|markdown-view|lib\/long-press)|e2e\/web-(chat-open|chat-hold|chat-lines|chat-quote|message-copy|bot-clear|earlier-chat|rewind|group-)/.test(
         f,
       ),
     )
   )
     walks.push(walk("web chat open", "e2e/web-chat-open.ts"))
   if (
-    touched.some((f) => /rove-web\/src\/(editor\/|gallery\/documents|ui\/controls\/rich-text)|e2e\/web-rich/.test(f))
+    touched.some((f) => /rove-web\/src\/(editor\/|gallery\/documents|ui\/controls\/rich-text)|e2e\/(web-)?rich/.test(f))
   )
     walks.push(
       walk("web rich editor", "e2e/web-rich-editor.ts"),
@@ -152,7 +152,7 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web bot return", "e2e/web-bot-return.ts"))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(app\.tsx|shell\/(phone-tabs|workspace-view|layout|nav-history|back-swipe)|ui\/(phone|composer)|rail\/rail-phone|inbox\/inbox-page|panels\/panel-layout|new-session\/|terminal\/composer\/term-key-row|bots\/bots-view|demo\/)|rove-ui\/src\/(chat-composer|segmented|tabs|follow-viewport)\.|e2e\/web-(phone-tabs|phone-taps|back-swipe)/.test(
+      /rove-web\/src\/(app\.tsx|shell\/(phone-tabs|workspace-view|layout|nav-history|back\/)|ui\/(phone|composer)|rail\/rail-phone|inbox\/inbox-page|panels\/panel-layout|new-session\/|terminal\/composer\/term-key-row|bots\/bots-view|demo\/|browser\/browser-view|ui\/shell\/panel)|rove-ui\/src\/(chat-composer|segmented|tabs|follow-viewport)\.|e2e\/web-(phone-tabs|phone-taps|back-swipe)/.test(
         f,
       ),
     )
@@ -172,6 +172,14 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     )
   )
     walks.push(walk("web overlays", "e2e/web-overlays.ts"))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/(keys\/held-enter|files\/(quick-open|search-results|find-files)|shell\/palette-view|transcript\/(chat-tools|suggest-field)|diff\/diff-base-picker|editor\/rich\/ui\/slash-menu|new-session\/new-session-folder-browser)|e2e\/web-held-enter/.test(
+        f,
+      ),
+    )
+  )
+    walks.push(walk("web held enter", "e2e/web-held-enter.ts"))
   if (touched.some((f) => /rove-web\/src\/(rail\/rail-(view|archive|pick)|ui\/rail\.ts)|e2e\/web-rail-pick/.test(f)))
     walks.push(walk("web rail pick", "e2e/web-rail-pick.ts"))
   if (

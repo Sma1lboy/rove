@@ -101,6 +101,16 @@ describe("choosing a checkout", () => {
 })
 
 describe("cloneRepo", () => {
+  test("an address that climbs out of the clones folder is refused, even when a repository is there", async () => {
+    const root = mkdtempSync(join(tmpdir(), "rove-clone-"))
+    const git = (...args: string[]) => execFileSync("git", args, { cwd: root, stdio: "ignore" })
+    git("init", "-q", "mine")
+    git("-C", "mine", "remote", "add", "origin", "https://github.com/acme/mine.git")
+    const ref = parseRepoRef("https://a.b/../../../mine")
+    if (ref.kind !== "id") throw new Error("not an id")
+    await expect(cloneRepo(ref, root)).rejects.toThrow("does not name a repository")
+  })
+
   test("the event loop keeps turning while git clones", async () => {
     const root = mkdtempSync(join(tmpdir(), "rove-clone-"))
     const origin = join(root, "origin")

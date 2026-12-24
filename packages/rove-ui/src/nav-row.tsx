@@ -12,6 +12,7 @@ export function NavRow({
   onSelect,
   plus = false,
   icon,
+  mark,
   className,
   children,
 }: {
@@ -19,6 +20,7 @@ export function NavRow({
   onSelect: () => void
   plus?: boolean
   icon?: IconName
+  mark?: ReactNode
   className?: string
   children: ReactNode
 }) {
@@ -29,7 +31,11 @@ export function NavRow({
       aria-current={active ? "page" : undefined}
       onClick={onSelect}
     >
-      {icon ? <Icon name={icon} size="md" className="mr-2" /> : null}
+      {mark ? (
+        <span className={cn(NAV_ROW_ICON, "grid place-items-center")}>{mark}</span>
+      ) : icon ? (
+        <Icon name={icon} size="md" className="mr-2" />
+      ) : null}
       {children}
       {plus ? (
         <span className="ml-auto -mr-[4.5px] grid size-5 flex-none place-items-center text-primary" aria-hidden="true">

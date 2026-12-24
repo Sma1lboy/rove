@@ -160,6 +160,7 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
       pid: process.pid,
       rssBytes: process.memoryUsage().rss,
       sessions,
+      emptyIsFinal: true,
       admissionToken: admissionTokenFrom(sessions),
       stats: deps.ptys.statsWithoutFlush(),
       ...(deps.version ? { version: deps.version } : {}),
@@ -200,7 +201,7 @@ const PTY_VERB_HANDLERS: Record<string, PtyVerbHandler> = {
 }
 
 export function dispatchPtyRequest(req: PtyRequest, client: PtyClientState, deps: PtyVerbDeps): unknown {
-  if (ADMISSION_VERBS.has(req.name) && deps.handingOff?.()) {
+  if ((ADMISSION_VERBS.has(req.name) && deps.handingOff?.()) || (req.name === "pty.list" && deps.ptys.handedOver)) {
     throw Object.assign(new Error(`${HANDOFF_IN_PROGRESS}: pty host is handing off; retry on the new host`), {
       name: HANDOFF_IN_PROGRESS,
     })

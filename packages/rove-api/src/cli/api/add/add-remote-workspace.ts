@@ -23,10 +23,12 @@ import { openDirSession, startDirSession } from "./add-dir-session.ts"
 const LOCAL_ONLY = ["count", "agents", "fork", "workspace", "isolate-in", "worktree-only"]
 const NEW_WORKTREE_FLAGS = ["branch", "base-branch", "clone", "allow-fork"]
 
-export function checkAddOnMachine(ctx: VerbContext): void {
+export function checkAddOnMachine(ctx: VerbContext, forks = false): void {
   const { args } = ctx
   const inPlace = args.bool("no-worktree")
-  const clash = [...LOCAL_ONLY, ...(inPlace ? NEW_WORKTREE_FLAGS : [])].find((flag) => args.str(flag) !== undefined)
+  const clash = [...LOCAL_ONLY, ...(inPlace ? NEW_WORKTREE_FLAGS : [])].find(
+    (flag) => !(forks && flag === "fork") && args.str(flag) !== undefined,
+  )
   const repos = args.list("repo")
   if (clash || repos.length > 1) {
     throw new ApiError(
@@ -46,7 +48,7 @@ export function checkAddOnMachine(ctx: VerbContext): void {
 }
 
 export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiParams = {}): Promise<unknown> {
-  checkAddOnMachine(ctx)
+  checkAddOnMachine(ctx, forced.fork !== undefined)
   const { args } = ctx
   const daemon = daemonOf(ctx)
   const inPlace = args.bool("no-worktree")
@@ -60,7 +62,7 @@ export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiP
   }
   const repo = repos[0] ?? ""
   const placed = await placeThere(entry, repo, title, inPlace === true, {
-    repo,
+    ...(forced.fork === undefined ? { repo } : {}),
     "worktree-only": true,
     ...(title ? { title } : {}),
     ...NEW_WORKTREE_FLAGS.reduce<ApiParams>((acc, flag) => Object.assign(acc, pass(flag)), {}),

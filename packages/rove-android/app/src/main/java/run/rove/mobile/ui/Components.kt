@@ -237,12 +237,12 @@ private fun fieldDecoration(empty: Boolean, placeholder: String, style: TextStyl
 }
 
 /**
- * Sheet chrome: kicker + 20pt title with a `close` text button, scrolling body, optional error and primary bar on paper
+ * Sheet chrome: kicker + 20pt title with a `close` (`cancel` above a destructive bar) text button, scrolling body, optional error and primary bar on paper
  * under the shared scrim (iOS `SheetScaffold` + `QuillSheetChrome`). A Material bottom sheet carries it on Android.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun SheetScaffold(title: String, onDismiss: () -> Unit, kicker: String? = null, error: String? = null,
-                              primary: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
+                              cancels: Boolean = false, primary: (@Composable () -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         containerColor = Rove.c.paper, scrimColor = Rove.scrim, dragHandle = null,
         shape = RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp)) {
@@ -253,7 +253,7 @@ private fun fieldDecoration(empty: Boolean, placeholder: String, style: TextStyl
                     Text(title, color = Rove.c.ink, style = Rove.face(20, FontWeight.SemiBold))
                 }
                 Box(Modifier.heightIn(min = 36.dp).widthIn(min = 44.dp).pressable(onClick = onDismiss), contentAlignment = Alignment.Center) {
-                    Text(stringResource(R.string.app_close), color = Rove.c.muted, style = Rove.mono(14))
+                    Text(stringResource(if (cancels) R.string.app_cancel else R.string.app_close), color = Rove.c.muted, style = Rove.mono(14))
                 }
             }
             Column(Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 8.dp),

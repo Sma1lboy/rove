@@ -1,12 +1,13 @@
 import { Extension, type Extensions, InputRule } from "@tiptap/core"
 import { Placeholder } from "@tiptap/extension-placeholder"
 import { t } from "../../i18n/index.ts"
-import { toggleTasks } from "./blocks.ts"
+import { deleteAcross, toggleTasks } from "./blocks.ts"
 import { codeView, itemView, sourceView } from "./node-views.ts"
 import { clipboardPlugin } from "./plugins/clipboard.ts"
 import { colourPlugin } from "./plugins/colour.ts"
 import { findPlugin } from "./plugins/find.ts"
 import { beforeUpdate, offscreenPlugin } from "./plugins/offscreen.ts"
+import { passagesPlugin } from "./plugins/passages.ts"
 import { type SlashKeys, slashPlugin } from "./plugins/slash.ts"
 import { cellBelow, tidyTables } from "./plugins/tables.ts"
 import { schemaExtensions } from "./schema.ts"
@@ -35,6 +36,7 @@ const behaviour = (hooks: Hooks) =>
           return true
         },
         Enter: () => {
+          deleteAcross(editor)
           if (cellBelow(editor)) return true
           if (!editor.isActive("listItem") || !editor.isActive("paragraph")) return false
           const { checked } = editor.getAttributes("listItem")
@@ -69,6 +71,7 @@ const behaviour = (hooks: Hooks) =>
         clipboardPlugin(this.editor.schema),
         colourPlugin(),
         findPlugin(),
+        passagesPlugin(),
         tidyTables(),
         offscreenPlugin(),
       ]

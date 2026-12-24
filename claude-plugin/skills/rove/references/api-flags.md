@@ -87,11 +87,12 @@ watch               --task-ids <a,b,c> --group --until(REQ) <STATE[,STATE]> --ti
 ports               --task-id --all
 viewers             --task-id
 review-comments     --task-id(REQ)
-worktree-files      --task-id(REQ) --dir
+worktree-files      --task-id(REQ) --dir --ignored
 worktree-file       --task-id(REQ) --path(REQ)
 worktree-file-part  --task-id(REQ) --path(REQ) --offset --length
 worktree-search     --task-id(REQ) --query(REQ) --match-case --whole-word --regex --dir
-worktree-text       --task-id(REQ) --path(REQ) --known
+worktree-text       --task-id(REQ) --path(REQ) --known --from
+                    --encoding{utf-8|gb18030|big5|shift_jis|euc-kr|windows-1252|utf-16le|utf-16be}
 worktree-diff       --task-id(REQ)
 worktree-diff-file  --task-id(REQ) --path(REQ) --scope{branch|working|task|turn}(REQ)
                     --turn --base --ignore-whitespace
@@ -105,6 +106,10 @@ integrate           --repo --task-ids <a,b,c> --group --base --check --timeout(1
                     --limit(12)
 gates               --repo --task-id --status{open|answered|withdrawn|all}(open)
 page-list           --task-id
+space-list          (none)
+space-check         --space(REQ)
+space-get           --space(REQ) --key
+space-versions      --space(REQ)
 bots                (none)
 group-info          (none)
 group-history       --before --limit --thread
@@ -167,6 +172,7 @@ interrupted-resume   --task-id --tab --all
 interrupted-dismiss  --task-id --tab --all
 queue-edit           --id(REQ) --prompt|--prompt-file(REQ)
 queue-cancel         --id(REQ)
+queue-send           --id(REQ)
 note                 --task-id(REQ) --text(REQ)
 note-list            --repo(REQ)
 note-delete          --repo(REQ) --id(REQ)
@@ -208,6 +214,10 @@ gate-raise           --task-id(REQ) --tab --question(REQ) --option --recommend -
 gate-answer          --gate(REQ) --option --text
 gate-withdraw        --gate(REQ)
 page-publish         --file(REQ) --title --task-id --tab
+space-set            --space(REQ) --key(REQ) --value --remove --if-rev
+space-restore        --space(REQ) --version(REQ) --data
+space-share          --space(REQ) --role{view|operate}(REQ)
+space-unshare        --space(REQ) --role{view|operate}(REQ)
 group-call           --member(REQ) --about
 ```
 <!-- generated:end -->
@@ -295,7 +305,9 @@ clear the shared active task.
 
 <!-- generated:begin create,edit,lifecycle -->
 ```text
-worktree-write    --task-id(REQ) --path(REQ) --text(REQ) --base --force
+worktree-write    --task-id(REQ) --path(REQ) --text(REQ) --more --staged --offset
+                  --encoding{utf-8|gb18030|big5|shift_jis|euc-kr|windows-1252|utf-16le|utf-16be}
+                  --base --force
 publish           --task-id(REQ) --remote
 pr-attach         --url(REQ) --task-id
 add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
@@ -306,6 +318,7 @@ add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
                   --start --prompt|--prompt-file
+space-create      --title(REQ) --id --icon --sample{list|release-board} --npm --github
 update            --task-id --task-ids <a,b,c> --title --tab --branch --parent --project
                   --no-project --group --command --model --effort --pinned --kept
                   --connector --require-report{on|off} --auto-fix-ci{on|off}
@@ -331,6 +344,7 @@ delete            --task-id --task-ids <a,b,c> --group --cascade --force --delet
 archive           --task-id --task-ids <a,b,c> --group --force --dry-run
                   --promote-children
 unarchive         --task-id --task-ids <a,b,c> --group --only <ID,ID> --adopt <ID,ID>
+fork-from         --task-id(REQ) --tab(REQ) --message(REQ) --through
 github-login      --cancel
 github-logout     (none)
 github-sync       --to(REQ)
@@ -368,12 +382,14 @@ ensure-worktree     --task-id(REQ)
 remove-worktree     --task-id(REQ) --force
 checkpoint-list     --task-id(REQ)
 checkpoint          --task-id(REQ)
-rewind              --task-id(REQ) --to(REQ) --force
 export-branch       --task-id(REQ)
 worktree-usage      --task-id --idle-days --merged
 worktree-reclaim    --idle-days --merged --dry-run
 discover-adoptable  --repo(REQ)
 adopt               --repo(REQ) --worktree(REQ) --branch --command --title
+rewind-preview      --task-id(REQ) --tab(REQ) --message --undo --include-hand
+rewind              --task-id(REQ) --tab --message --undo --to --only --include-hand
+                    --expect --force
 ```
 <!-- generated:end -->
 

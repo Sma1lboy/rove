@@ -167,23 +167,20 @@ async function file(browser: Browser) {
   await page.context().close()
 }
 
-const chrome = await chromium.launch()
+const safari = process.argv.includes("webkit")
+const browser = await (safari ? webkit : chromium).launch()
 try {
-  await Promise.all([gallery(chrome, "chromium", true), gallery(chrome, "chromium", false)])
-  await chat(chrome, true, "light")
-  await chat(chrome, false, "dark")
-  await file(chrome)
-} finally {
-  await chrome.close()
-}
-if (process.argv.includes("webkit")) {
-  const safari = await webkit.launch()
-  try {
-    await gallery(safari, "webkit", true)
-    await gallery(safari, "webkit", false)
-  } finally {
-    await safari.close()
+  if (safari) {
+    await gallery(browser, "webkit", true)
+    await gallery(browser, "webkit", false)
+  } else {
+    await Promise.all([gallery(browser, "chromium", true), gallery(browser, "chromium", false)])
+    await chat(browser, true, "light")
+    await chat(browser, false, "dark")
+    await file(browser)
   }
+} finally {
+  await browser.close()
 }
 await server.stop(true)
 site.close()

@@ -172,7 +172,7 @@ function wakeParked(pool: Pool, parked: Entry, o: LeaseOpts, binding: TermBindin
   binding.setNotice(slot.notice)
   binding.onScrolled(slot.scrolled)
   handle.term.refresh(0, handle.term.rows - 1)
-  if (o.focusOnMount) handle.term.focus()
+  if (o.focusOnMount()) handle.term.focus()
   finishSessionTerminal(o.taskId, "pool-warm")
   return { handle, release: () => park(pool, parked) }
 }
@@ -249,6 +249,7 @@ export async function leaseTerminal(o: LeaseOpts, binding: TermBinding): Promise
         : (await requireChunk(import("./xterm/term-mount.ts"))).mountTerminal(mountOpts)
   } catch (err) {
     box.remove()
+    if (!o.cancelled?.()) settleLeaving(pool)
     throw err
   }
   if (o.cancelled?.()) {

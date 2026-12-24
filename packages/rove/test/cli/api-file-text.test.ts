@@ -39,12 +39,12 @@ test("a file can be emptied, one outside the worktree is reached by its path, an
   expect((await read("nope.txt")).file).toBeNull()
 })
 
-test("a limited read opens the file that was checked, not where its link points by then", () => {
+test("a limited read opens the file that was checked, not where its link points by then", async () => {
   const checked = join(worktree, "checked.txt")
   const secret = join(mkdtempSync(join(tmpdir(), "rove-text-secret-")), "secret.txt")
   writeFileSync(checked, "mine")
   writeFileSync(secret, "secret")
   symlinkSync(secret, join(worktree, "swapped.txt"))
-  expect(readFileText(worktree, "swapped.txt", undefined, checked).file).toMatchObject({ text: "mine" })
-  expect(readFileText(worktree, "swapped.txt", undefined, null).file).toBeNull()
+  expect((await readFileText(worktree, "swapped.txt", {}, checked)).file).toMatchObject({ text: "mine" })
+  expect((await readFileText(worktree, "swapped.txt", {}, null)).file).toBeNull()
 })

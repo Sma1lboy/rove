@@ -26,7 +26,7 @@ function readBody(ctx: VerbContext): ReportBody {
   if (FIELD_FLAGS.some((f) => ctx.args.str(f) !== undefined) || evidence.length > 0) {
     throw new ApiError("pass --json OR the individual flags, not both", "BAD_FLAG")
   }
-  return readReportBody(json)
+  return readReportBody(json, (path) => ctx.args.readSent(path))
 }
 
 async function report(ctx: VerbContext): Promise<unknown> {

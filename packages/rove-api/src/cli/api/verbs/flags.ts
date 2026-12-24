@@ -239,6 +239,15 @@ export class VerbArgs {
     private readonly caller: ApiCaller = cliCaller(),
   ) {}
 
+  readonly sent = new Map<string, string>()
+
+  readSent(path: string): string {
+    const text = this.sent.get(path)
+    if (text !== undefined) return text
+    if (this.caller.insideWorktree !== undefined) throw new Error("this caller may not read it")
+    return readFileSync(path, "utf8")
+  }
+
   private resolvePath(name: string, raw: string): string {
     const expanded = expandTilde(raw)
     if (isAbsolute(expanded)) return expanded
@@ -311,7 +320,7 @@ export class VerbArgs {
     }
     let text: string
     try {
-      text = readFileSync(file === "-" ? 0 : this.resolvePath("prompt-file", file), "utf8")
+      text = file === "-" ? readFileSync(0, "utf8") : this.readSent(this.resolvePath("prompt-file", file))
     } catch (err) {
       throw new ApiError(`cannot read --prompt-file ${file}: ${errorMessage(err)}`, "BAD_FLAG")
     }

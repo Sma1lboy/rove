@@ -13,6 +13,7 @@ import { type SearchableTask, taskConversations } from "@sma1lboy/rove-core/engi
 import { taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { isGroupTab } from "@sma1lboy/rove-core/engine/session/group-tab.ts"
 import { readTabsSnapshot, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { type TerminalTab, leftSessions } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type PtyScope, ptyScopeFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
@@ -263,7 +264,7 @@ async function firstTerminalPage(
       ],
     }
   }
-  const { tail, truncated } = boundedTail(t.text, lines)
+  const { tail, truncated } = boundedTail(t.text, lines, t.cols)
   return {
     taskId: input.taskId,
     source: "terminal",
@@ -294,7 +295,7 @@ async function continueTerminal(
   if (!t) throw sourceChanged("the terminal session is gone")
   if (t.pid !== cursor.pid) throw sourceChanged("the terminal session restarted (new process)")
   const warnings = t.sinceValid ? [] : ["scrollback trimmed — there is a gap before this page"]
-  const { tail, truncated } = boundedTail(t.text, lines)
+  const { tail, truncated } = boundedTail(t.text, lines, t.cols)
   const fr = cursor.fr ?? null
   return {
     taskId: input.taskId,
@@ -307,17 +308,17 @@ async function continueTerminal(
   }
 }
 
-async function snapshotTabHistory(
+export async function snapshotTabHistory(
   daemon: Pick<DaemonRpc, "request">,
   task: SerializedTask,
   tabId: string | undefined,
+  tabs: readonly TerminalTab[] = readTabsSnapshot(task.id)?.tabs ?? [],
 ): Promise<TabHistory> {
   if (tabId && isGroupTab(tabId)) {
     const group = groupTabSession(task.id, tabId)
     const reader = await structuredHistoryReader(sessionProtocol("claude"))
     return group && reader ? { reader, sessionId: group.sessionId } : "history_missing"
   }
-  const tabs = readTabsSnapshot(task.id)?.tabs ?? []
   const tab = tabId ? tabs.find((t) => t.id === tabId) : canonicalEngineTab(tabs)
   if ((tabId && !tab) || (tab && tab.kind !== "engine")) return null
   const vendor = tab?.vendor ?? (task.vendor as VendorId | undefined)
@@ -328,7 +329,7 @@ async function snapshotTabHistory(
     (reader.matchSession && task.worktreePath
       ? await taskSessionId(reader, task.worktreePath, transcriptOrigin(daemon, task), tab?.id).catch(() => null)
       : null)
-  return sessionId ? { reader, sessionId } : "history_missing"
+  return sessionId && !leftSessions(tab).includes(sessionId) ? { reader, sessionId } : "history_missing"
 }
 
 async function earlierHistory(
@@ -379,8 +380,11 @@ export async function readOutputFromDaemon(
     return scopePromise
   }
   const alias = task.ptyAlias
+  const canonical = canonicalEngineTab(readTabsSnapshot(task.id)?.tabs ?? [])
+  const rewound = canonical?.kind === "engine" && leftSessions(canonical).length > 0
   const sharesWorkspace =
     alias !== undefined ||
+    rewound ||
     session !== undefined ||
     (!tab &&
       (Boolean(task.sharesWorkspaceOf) ||

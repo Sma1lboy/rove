@@ -121,7 +121,7 @@ export function PickButton({
         text: formatPick(picked),
         files: file ? [file] : undefined,
       })
-      if (!delivered) toast(t("browser.noEngine"), "error")
+      if (delivered === "none") toast(t("browser.noEngine"), "error")
     } catch (err) {
       toast(t("browser.captureFailed", { error: err instanceof Error ? err.message : String(err) }), "error")
     } finally {
@@ -139,7 +139,7 @@ export function PickButton({
       aria-pressed={picking}
       onClick={() => void start()}
     >
-      <Icon name="pointer" />
+      <Icon name="pointer" narrow="md" />
     </Button>
   )
 }

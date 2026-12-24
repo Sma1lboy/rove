@@ -1,15 +1,31 @@
+import { SEARCH_FILE_MAX_MB } from "@sma1lboy/rove-core/lib/pure/files/text-search-result.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { ToolbarSearch } from "@sma1lboy/rove-ui/toolbar-search.tsx"
 import { useEffect, useRef } from "react"
 import { t } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
+import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
+import { codeHost } from "../review/code-home.ts"
 import { useStore } from "../store.ts"
 import { HINT } from "../ui/controls/text.ts"
+import { savedFiles } from "./file-source.ts"
 import { openFolderPick, openQuickOpen } from "./quick-open.tsx"
-import { askSearch, countHits, resumeSearch, searchAsked, stopSearch, useTextSearch } from "./text-search.ts"
+import { searchAsked } from "./search-asked.ts"
+import {
+  askSearch,
+  countHits,
+  refreshSearch,
+  resumeSearch,
+  retrySearch,
+  stopSearch,
+  useTextSearch,
+} from "./text-search.ts"
 
+const EVERY_MS = 3_000
+const FAR_EVERY_MS = 30_000
 const OPTIONS = ["matchCase", "wholeWord", "regex"] as const
 
 function SearchStatus({ model, taskId }: { model: AppModel; taskId: string }) {
@@ -25,13 +41,35 @@ function SearchStatus({ model, taskId }: { model: AppModel; taskId: string }) {
       </>
     )
   if (state !== "done" || !end) return null
-  if (end.matches === 0 && !end.stopped && !end.timedOut) return t("find.noMatches")
+  if (search.error)
+    return (
+      <>
+        {t("find.unfinished", { count: end.matches.toLocaleString() })}
+        <Button variant="link" onClick={() => retrySearch(model.client, taskId)}>
+          {t("find.again")}
+        </Button>
+      </>
+    )
+  const { tooLarge = 0 } = end
+  const large = tooLarge > 0 && (
+    <span data-search-too-large="">
+      {t(tooLarge === 1 ? "find.tooLargeOne" : "find.tooLarge", { count: tooLarge, max: SEARCH_FILE_MAX_MB })}
+    </span>
+  )
+  if (end.matches === 0 && !end.stopped && !end.timedOut)
+    return (
+      <>
+        {t("find.noMatches")}
+        {large}
+      </>
+    )
   const cut = end.stopped ? "stopped" : end.timedOut ? "timedOut" : end.truncated ? "truncated" : null
   return (
     <>
       {t(end.matches === 1 ? "find.match" : "find.matches", { count: end.matches.toLocaleString() })}{" "}
       {t(end.files === 1 ? "find.inFile" : "find.inFiles", { files: end.files.toLocaleString() })}
       {cut && <span className="text-warning">{t(`find.${cut}`)}</span>}
+      {large}
     </>
   )
 }
@@ -43,7 +81,21 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
   const { client } = model
   const active = search.query !== ""
 
+  const row = useRow(model, taskId)
+  const far = row !== undefined && (codeHost(row) !== undefined || row.repo.startsWith("ssh://"))
+  const changes = JSON.stringify(row?.changes ?? null)
+  const saved = useStore(savedFiles)
+
   useEffect(() => resumeSearch(client, taskId), [client, taskId])
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a change or a save in the session is what asks again
+  useEffect(() => refreshSearch(client, taskId, true), [client, taskId, changes, saved])
+  useEffect(
+    () =>
+      everyVisible(far ? FAR_EVERY_MS : EVERY_MS, () => {
+        if (input.current?.offsetParent) refreshSearch(client, taskId, false)
+      }),
+    [client, taskId, far],
+  )
   useEffect(() => {
     if (asked !== taskId) return
     searchAsked.set(null)

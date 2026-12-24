@@ -1,4 +1,5 @@
 import { chromium } from "@playwright/test"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const shots = process.env.ROVE_QUEUE_ROWS_SHOTS
@@ -6,7 +7,7 @@ const site = await openWebSite(process.env.ROVE_QUEUE_ROWS_URL)
 const browser = await chromium.launch()
 const failures: string[] = []
 
-const WAITS = { unsure: "Check if it arrived", answer: "Needs your answer", limit: "Usage limit", engine: "Session stopped", line: "Queued" }
+const WAITS = { unsure: "Check if it arrived", answer: "Needs your answer", limit: "Usage limit", engine: "Session stopped", line: "Queued", quiet: "Session is quiet" }
 
 async function run(name: string, session: string, width: number, height: number, touch: boolean) {
   const context = await browser.newContext({ viewport: { width, height }, hasTouch: touch })
@@ -30,13 +31,14 @@ async function run(name: string, session: string, width: number, height: number,
     }, Object.keys(WAITS))
     await page.getByText(session, { exact: true }).filter({ visible: true }).first().click()
     const rows = page.locator('[data-tp-part="composer-queue"]').filter({ visible: true }).locator("li")
-    await rows.nth(4).waitFor()
+    await rows.nth(5).waitFor()
     await page.waitForFunction(() =>
       document
         .getAnimations()
         .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
     )
-    for (const [i, label] of Object.values(WAITS).entries()) {
+    for (const [i, [waits, label]] of Object.entries(WAITS).entries()) {
+      step()
       const row = rows.nth(i)
       const said = await row.locator("span").first().textContent()
       if (!said?.includes(label)) failures.push(`${name}: row ${i + 1} reads "${said}", want "${label}"`)
@@ -45,7 +47,8 @@ async function run(name: string, session: string, width: number, height: number,
       const words = await row.locator("span").nth(1).boundingBox()
       if (!words || words.width < 48) failures.push(`${name}: row ${i + 1} leaves ${words?.width ?? 0}px for its words`)
       const buttons = await row.getByRole("button").count()
-      if (buttons !== 2) failures.push(`${name}: row ${i + 1} has ${buttons} buttons, want edit and remove`)
+      const want = waits === "quiet" ? 3 : 2
+      if (buttons !== want) failures.push(`${name}: row ${i + 1} has ${buttons} buttons, want ${want}`)
     }
     if (shots) await page.screenshot({ path: `${shots}/queue-${name}.png` })
   } catch (err) {

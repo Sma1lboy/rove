@@ -5,6 +5,8 @@ import {
   type FocusProbe,
   escapeGoesToTerminal,
   focusOwner,
+  selectingText,
+  terminalMayFocus,
 } from "../src/keys/esc-interrupt.ts"
 
 function element(tagName: string, inside: readonly string[] = [], isContentEditable = false): FocusProbe {
@@ -53,6 +55,57 @@ describe("who holds focus", () => {
     expect(focusOwner(element("DIV", [".side-panel"]))).toBe("pane")
     expect(focusOwner(element("BUTTON", ["dialog"]))).toBe("pane")
     expect(focusOwner(element("DIV", ["[role=menu]"]))).toBe("pane")
+  })
+})
+
+describe("a terminal that is ready late", () => {
+  const shown = (tagName: string, inside: readonly string[] = [], editable = false, boxes = 1) =>
+    ({ ...element(tagName, inside, editable), getClientRects: () => ({ length: boxes }) }) as unknown as Element
+
+  test("leaves a field that is typed in alone: the letters would go to the agent", () => {
+    expect(terminalMayFocus(shown("DIV", [".side-panel"], true))).toBe(false)
+    expect(terminalMayFocus(shown("INPUT", [".rail"]))).toBe(false)
+    expect(terminalMayFocus(shown("TEXTAREA"))).toBe(false)
+    expect(terminalMayFocus(shown("IFRAME", [".side-panel"]))).toBe(false)
+  })
+
+  test("leaves a link reached by keyboard in the side panel alone: Enter would go to the agent", () => {
+    const link = [".side-panel", ".side-panel :focus-visible"]
+    expect(terminalMayFocus(shown("A", link), idle)).toBe(false)
+    expect(terminalMayFocus(shown("A", link, false, 0), idle)).toBe(true)
+    expect(terminalMayFocus(shown("A", [".side-panel"]), idle)).toBe(true)
+  })
+
+  const idle = () => false
+  test("takes the keyboard from nothing, a button, a terminal and a field that went out of sight", () => {
+    expect(terminalMayFocus(null, idle)).toBe(true)
+    expect(terminalMayFocus(shown("BUTTON", [".rail"]), idle)).toBe(true)
+    expect(terminalMayFocus(shown("TEXTAREA", [".xterm"]), idle)).toBe(true)
+    expect(terminalMayFocus(shown("TEXTAREA", [], false, 0), idle)).toBe(true)
+  })
+
+  const page = (scene: { pressed?: boolean; collapsed?: boolean; leaving?: boolean; boxes?: number }) =>
+    ({
+      querySelector: () => (scene.pressed ? {} : null),
+      getSelection: () => ({
+        isCollapsed: scene.collapsed ?? false,
+        rangeCount: 1,
+        anchorNode: { parentElement: { closest: () => (scene.leaving ? {} : null) } },
+        getRangeAt: () => ({ getClientRects: () => ({ length: scene.boxes ?? 1 }) }),
+      }),
+    }) as unknown as Document
+
+  test("text counts as being selected while it is pressed or marked, not once it is out of sight", () => {
+    expect(selectingText(page({}))).toBe(true)
+    expect(selectingText(page({ pressed: true, collapsed: true }))).toBe(true)
+    expect(selectingText(page({ collapsed: true }))).toBe(false)
+    expect(selectingText(page({ leaving: true }))).toBe(false)
+    expect(selectingText(page({ boxes: 0 }))).toBe(false)
+  })
+
+  test("leaves text that is being selected alone", () => {
+    expect(terminalMayFocus(null, () => true)).toBe(false)
+    expect(terminalMayFocus(shown("BUTTON", [".side-panel"]), () => true)).toBe(false)
   })
 })
 

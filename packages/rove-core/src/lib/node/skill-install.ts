@@ -7,7 +7,7 @@ import { bundledSkillDir, copyBundledSkill, copySkillTree } from "./skill-copy.t
 
 export { bundledSkillDir, copyBundledSkill }
 
-export const ROVE_SKILL_VERSION = 214
+export const ROVE_SKILL_VERSION = 227
 
 const SKILL_NAME = "rove"
 

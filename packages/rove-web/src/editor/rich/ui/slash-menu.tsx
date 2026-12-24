@@ -46,11 +46,13 @@ export function SlashMenu({ editor, keys }: { editor: Editor; keys: RefObject<Sl
     setBlock(editor, block)
   }
   useImperativeHandle(keys, () => ({
+    shown: () => matching(slashIn(editor)?.query ?? "").length > 0,
     move: (step) => setAt((now) => (blocks.length ? (now + step + blocks.length) % blocks.length : 0)),
     pick: () => {
-      const block = blocks[at]
+      const now = slashIn(editor)
+      const block = now?.query === slash?.query ? blocks[at] : now && matching(now.query)[0]
       if (block) pick(block)
-      return block !== undefined
+      return !!block
     },
   }))
 

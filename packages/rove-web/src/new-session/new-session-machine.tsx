@@ -9,12 +9,15 @@ import { t, tuiCopy, useLocale } from "../i18n/index.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
+import type { EngineChoice } from "../sessions/task-dialogs.tsx"
 import { openConnectors } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
+import type { NewSessionStart } from "../ui.ts"
 import { CHIP_WORD, NOTE } from "../ui/chat/composer.ts"
 import { ROW_TITLE_RUNNING } from "../ui/rail/row.ts"
 import { BusyDots } from "../ui/status/status-dots.tsx"
 import { showLaunch } from "./launches.tsx"
+import { TightLabel } from "./new-session-engines.tsx"
 import { ChipPopover, ChoiceMenu, SearchList } from "./new-session-menus.tsx"
 import type { ProbeResult } from "./new-session-probes.ts"
 import {
@@ -101,11 +104,13 @@ export function useRemoteEngines(model: AppModel, machine: string): readonly Rem
 export function useEnginesOn<E extends { readonly id: string; readonly name: string }>(
   model: AppModel,
   machine: string,
-  choice: { readonly engines: readonly E[]; readonly engine: string; readonly setEngine: (id: string) => void },
+  choice: Pick<EngineChoice, "engine" | "wanted" | "setEngine"> & { readonly engines: readonly E[] },
 ) {
-  const there = enginesThere(choice.engines, useRemoteEngines(model, machine))
+  const listed = useRemoteEngines(model, machine)
+  const there = enginesThere(choice.engines, listed)
   const usable = there.rows.filter((e) => !there.missing.has(e.id))
-  const engine = usable.some((e) => e.id === choice.engine) ? choice.engine : (usable[0]?.id ?? choice.engine)
+  const known = [choice.wanted, choice.engine].find((id) => usable.some((e) => e.id === id)) ?? usable[0]?.id
+  const engine = (machine && listed.length === 0 ? choice.wanted : known) ?? choice.engine
   return { engines: there.rows, engine, setEngine: choice.setEngine, missing: machine ? there.missing : undefined }
 }
 
@@ -126,8 +131,8 @@ export function useCarriedPick(
 
 export function useRemoteTarget<E extends { readonly id: string; readonly name: string }>(
   model: AppModel,
-  seed: { readonly machine?: string | undefined; readonly repo?: string | undefined },
-  choice: { readonly engines: readonly E[]; readonly engine: string; readonly setEngine: (id: string) => void },
+  seed: Pick<NewSessionStart, "machine" | "repo" | "baseBranch" | "engineThere">,
+  choice: Pick<EngineChoice, "engine" | "wanted" | "setEngine"> & { readonly engines: readonly E[] },
 ) {
   const machines = useMachines(model)
   const [machine, setMachine] = useState(seed.machine ?? "")
@@ -135,11 +140,11 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
   const [sandbox, setSandbox] = useState(false)
   const e2b = e2bReady(model)
   const remoteList = useRemoteRepos(model, machine)
-  const [engineThere, setEngineThere] = useState(false)
+  const [engineThere, setEngineThere] = useState(seed.engineThere === true)
   const shown = useEnginesOn(model, engineThere ? machine : "", choice)
   usePrefetchRemoteRepos(model, machines)
   const [pick, setPick] = useState<RemotePick | null>(null)
-  const [base, setBase] = useState("")
+  const [base, setBase] = useState((seed.machine && seed.baseBranch) || "")
   const carry = useCarriedPick(model, remoteList, (carried) => setPick((now) => now ?? carried))
   // biome-ignore lint/correctness/useExhaustiveDependencies: seeded once per list load; a later pick or machine switch stands
   useEffect(() => {
@@ -167,8 +172,11 @@ export function useRemoteTarget<E extends { readonly id: string; readonly name: 
     engineThere,
     setEngineThere,
     shown,
-    pick,
-    setPick,
+    pick: pick ?? (machine && machine === seed.machine && !remoteList.loaded ? seedRemotePick(seed.repo, []) : null),
+    setPick(next: RemotePick): void {
+      if (next.ref !== pick?.ref) setBase("")
+      setPick(next)
+    },
     base,
     setBase,
     switchTo(picked: string, localPick: string): void {
@@ -219,22 +227,22 @@ export function useRemoteRepos(model: AppModel, machine: string): RemoteRepos {
   return { repos: reply.repos, loaded: true, problem }
 }
 
-export function useRemotePlain(model: AppModel, machine: string, path: string | null): boolean {
-  const [hit, setHit] = useState<{ readonly key: string; readonly plain: boolean } | null>(null)
+export function useRemoteProbe(model: AppModel, machine: string, path: string | null): ProbeResult | undefined {
+  const [hit, setHit] = useState<{ readonly key: string; readonly probe: ProbeResult } | null>(null)
   const key = machine && path ? `${machine}\n${path}` : ""
   useEffect(() => {
     if (!key) return
     let stale = false
     requestRemembered<ProbeResult>(model, "repo.probe", { machine, path })
-      .then((res) => !stale && setHit({ key, plain: res.git === false }))
+      .then((probe) => !stale && setHit({ key, probe }))
       .catch(() => {})
     return () => {
       stale = true
     }
   }, [model, key, machine, path])
-  if (!key) return false
-  if (hit?.key === key) return hit.plain
-  return lastReply<ProbeResult>(model, "repo.probe", { machine, path })?.git === false
+  if (!key) return undefined
+  if (hit?.key === key) return hit.probe
+  return lastReply<ProbeResult>(model, "repo.probe", { machine, path })
 }
 
 export function remoteEmpty(machine: string, list: RemoteRepos): string {
@@ -326,7 +334,12 @@ export function AgentPlaceChip(props: { machine: string; there: boolean; onPick:
       field="agent-place"
       yields
       title={t("machines.agentPlace")}
-      label={<span className={CHIP_WORD}>{props.there ? there : here}</span>}
+      label={
+        <TightLabel
+          mark={<Icon name={props.there ? "cloud-computing" : "device-laptop"} narrow="lg" />}
+          word={props.there ? there : here}
+        />
+      }
     >
       {(close) => (
         <ChoiceMenu
@@ -424,13 +437,23 @@ export async function spawnInSandbox(
 export function ComposerNote(props: {
   progress: string | null
   error: string | null
+  hint?: string
   failure?: ReactNode
   busy: boolean
   onRetry: (() => void) | undefined
 }) {
   const { progress, error } = props
   if (props.failure && !progress) return <div className={NOTE}>{props.failure}</div>
-  if (!progress && !error) return null
+  if (!progress && !error) {
+    if (!props.hint) return null
+    return (
+      <div className={NOTE}>
+        <output className="text-muted-foreground motion-safe:animate-fade-in" data-field="folder-denied">
+          {props.hint}
+        </output>
+      </div>
+    )
+  }
   return (
     <div className={NOTE}>
       {progress && (

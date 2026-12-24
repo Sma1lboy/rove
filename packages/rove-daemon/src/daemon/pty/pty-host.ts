@@ -6,18 +6,20 @@ import {
   parseTerminalDefaultColors,
 } from "../tasks/terminal-colors.ts"
 import { replayStart, terminalModePreamble } from "../tasks/terminal-modes.ts"
-import { PtyChildController } from "./pty-child-controller.ts"
-import { shouldFreeze } from "./pty-freeze-policy.ts"
-import { type FrozenPtySession, freezeSession, thawSession } from "./pty-freeze-store.ts"
 import {
   type HandoffCandidate,
+  type HandoffRest,
   type HandoffSession,
+  type HeldSessions,
   adoptPtyChild,
   fromHandoffSession,
   handoffCandidate,
   handoffError,
-  toHandoffSession,
-} from "./pty-handoff.ts"
+} from "./handoff/handoff.ts"
+import { holdSessions } from "./handoff/hold.ts"
+import { PtyChildController } from "./pty-child-controller.ts"
+import { shouldFreeze } from "./pty-freeze-policy.ts"
+import { type FrozenPtySession, freezeSession, thawSession } from "./pty-freeze-store.ts"
 import type { PtyAttachResult, PtyHostOptions, PtySessionState, PtySink, PtySpawnSpec } from "./pty-host-types.ts"
 import {
   type PtyHostStats,
@@ -107,6 +109,7 @@ export class PtyHost {
               pid: session.proc?.pid ?? null,
               exit,
               tail: ringTail(session.chunks, session.bytes, EXIT_TAIL_BYTES),
+              cols: session.cols,
             })
           } catch {}
         }
@@ -258,6 +261,7 @@ export class PtyHost {
     if (!session) return Promise.resolve()
     this.sessions.delete(key)
     session.closedByRequest = true
+    this.opts.onSessionClosed?.(key)
     this.opts.freeze?.drop(key)
     return this.childController.endChild(session)
   }
@@ -268,6 +272,7 @@ export class PtyHost {
     if (!session?.alive) return { evicted: false, reason: "not-live" }
     if (session.generation !== expectedGeneration) return { evicted: false, reason: "generation-mismatch" }
     if (session.sinks.size > 0) return { evicted: false, reason: "attached" }
+    if (session.handedOff) return { evicted: false, reason: "handing-off" }
     if (!this.opts.freeze || key.startsWith("::")) return { evicted: false, reason: "no-freeze" }
     this.maybeFreeze(session, true)
     session.evicted = true
@@ -278,7 +283,7 @@ export class PtyHost {
   rename(from: string, to: string): boolean {
     this.flushOutput()
     const session = this.sessions.get(from)
-    if (!session || from === to || this.sessions.has(to)) return false
+    if (!session || session.handedOff || from === to || this.sessions.has(to)) return false
     this.sessions.delete(from)
     session.key = to
     if (session.programStatusEvent) {
@@ -329,7 +334,12 @@ export class PtyHost {
   peek(key: string, sinceOffset?: number, preamble = false): PtyPeekResult {
     this.flushOutput()
     const session = this.sessions.get(key)
-    const peek = { ...peekRing(session, sinceOffset), cols: session?.cols, rows: session?.rows }
+    const peek = {
+      ...peekRing(session, sinceOffset),
+      cols: session?.cols,
+      rows: session?.rows,
+      launchedAt: session?.launchedAt,
+    }
     if (!preamble || !session || sinceOffset !== undefined) return peek
     return { ...peek, data: fullReplay(session, Buffer.from(peek.data, "base64")).toString("base64") }
   }
@@ -375,6 +385,8 @@ export class PtyHost {
     return restoredCount
   }
 
+  handedOver = false
+
   handoffCandidates(): HandoffCandidate[] {
     this.flushOutput()
     const candidates: HandoffCandidate[] = []
@@ -384,34 +396,48 @@ export class PtyHost {
       if (typeof candidate === "string") throw handoffError(HANDOFF_UNSUPPORTED, candidate)
       candidates.push(candidate)
     }
-    return candidates
+    return candidates.sort((a, b) => a.fd - b.fd)
   }
 
   endWarmSpare(): Promise<void> {
     return this.warmSpare.end()
   }
 
-  releaseForHandoff(candidates: readonly HandoffCandidate[]): HandoffSession[] {
+  holdForHandoff(candidates: readonly HandoffCandidate[], copy?: (fd: number) => number): HeldSessions {
     this.flushOutput()
-    return candidates.map((candidate) => {
-      const { session } = candidate
-      candidate.source.release()
-      session.handedOff = true
-      session.closedByRequest = true
-      this.sessions.delete(session.key)
-      return toHandoffSession(candidate)
+    return holdSessions(candidates, {
+      resume: (session, terminal) =>
+        this.childController.adopt(session, (onData) => adoptPtyChild({ ...terminal, onData })),
+      forget: (session) => {
+        this.handedOver = true
+        if (this.sessions.get(session.key) === session) this.sessions.delete(session.key)
+      },
+      isOpen: (session) => this.sessions.get(session.key) === session,
+      ...(copy ? { copy } : {}),
     })
   }
 
-  adoptHandedOff(entries: readonly { readonly record: HandoffSession; readonly fd: number }[]): void {
+  adoptHandedOff(
+    entries: readonly { readonly record: HandoffSession; readonly fd: number }[],
+    rest?: Promise<HandoffRest>,
+  ): void {
     for (const { record, fd } of entries) {
       const session = fromHandoffSession(record)
       this.childController.adopt(session, (onData) =>
-        adoptPtyChild({ fd, pid: record.pid, slavePath: record.slavePath, onData }),
+        adoptPtyChild({
+          fd,
+          pid: record.pid,
+          slavePath: record.slavePath,
+          onData,
+          ...(rest ? { start: rest.then(({ typed }) => typed[record.key] ?? []) } : {}),
+        }),
       )
       this.sessions.set(record.key, session)
       this.opts.onSessionStart?.()
     }
+    void rest?.then(({ closed }) => {
+      for (const key of closed) void this.kill(key).catch((err) => logDaemonError("pty-kill", err))
+    })
     if (entries.length > 0) this.opts.log?.("pty", `adopted ${entries.length} live session(s) from the previous host`)
   }
 
@@ -419,6 +445,7 @@ export class PtyHost {
     session.restored = false
     session.evicted = false
     session.exit = null
+    session.launchedAt = session.totalBytes
     if (spec.command && spec.command.length > 0) session.command = [...spec.command]
     if (spec.envPolicy !== undefined) session.envPolicy = spec.envPolicy
     session.cols = spec.cols ?? session.cols
@@ -433,7 +460,7 @@ export class PtyHost {
   private maybeFreeze(session: PtySessionState, force = false): void {
     const freeze = this.opts.freeze
     if (!freeze || session.key.startsWith("::")) return
-    if (session.closedByRequest || this.shuttingDown) return
+    if (session.closedByRequest || session.handedOff || this.shuttingDown) return
     const now = Date.now()
     if (!force && !shouldFreeze(session, now)) return
     session.lastFreezeAtMs = now

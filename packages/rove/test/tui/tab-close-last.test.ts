@@ -17,16 +17,18 @@ import {
 } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { useTabClose } from "../../src/tui-react/workspace/tabs/hooks/use-tab-close.ts"
 
-function harness(state: TabsState) {
-  const calls = { cannotCloseLast: 0, lastTabClosed: 0, updates: [] as TabsState[] }
+function harness(state: TabsState, stateRef = { current: state }) {
+  const calls = { cannotCloseLast: 0, lastTabClosed: 0, reset: 0, updates: [] as TabsState[] }
   const active = state.tabs.find((tab) => tab.id === state.activeId) as TerminalTab
   const close = useTabClose({
-    stateRef: { current: state },
+    stateRef,
     propsRef: { current: { taskId: "t1" } },
     updateRef: { current: (next) => calls.updates.push(next) },
     active,
     pinSession: (s) => s,
-    bumpResetToken: () => {},
+    bumpResetToken: () => {
+      calls.reset += 1
+    },
     resumeTriedRef: { current: new Set() },
     notifyCannotCloseLast: () => {
       calls.cannotCloseLast += 1
@@ -37,6 +39,22 @@ function harness(state: TabsState) {
   })
   return { close, calls }
 }
+
+describe("the engine exits while its tab is being reopened", () => {
+  it("keeps the tab, and attaches again once the engine is back", () => {
+    vi.useFakeTimers()
+    const tab: TerminalTab = { kind: "engine", id: "tab-1", title: null, ordinal: 1, reopening: Date.now() }
+    const state: { current: TabsState } = { current: { tabs: [tab], activeId: "tab-1", nextOrdinal: 2 } }
+    const { close, calls } = harness(state.current, state)
+    close.handleActiveExit()
+    vi.advanceTimersByTime(1_000)
+    expect([calls.updates, calls.reset]).toEqual([[], 0])
+    state.current = { ...state.current, tabs: [{ ...tab, reopening: undefined }] }
+    vi.advanceTimersByTime(1_000)
+    expect([calls.updates, calls.reset]).toEqual([[], 1])
+    vi.useRealTimers()
+  })
+})
 
 describe("closeActive on the only tab", () => {
   it("closes it, leaving the task with no tabs and signaling last-tab-closed", () => {

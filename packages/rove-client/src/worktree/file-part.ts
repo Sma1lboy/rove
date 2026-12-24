@@ -1,10 +1,11 @@
-import { open, stat } from "node:fs/promises"
+import { type FileHandle, open, stat } from "node:fs/promises"
 import { extname } from "node:path"
 import { PREVIEW_MIME, type PreviewFile } from "@sma1lboy/rove-client/worktree/file-read.ts"
 import { execHostForWorktreePath } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
-import { readPartOver } from "@sma1lboy/rove-core/worktree/file-on.ts"
+import { localVersion, readPartOver } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { filePath } from "@sma1lboy/rove-core/worktree/folder.ts"
+import { readInside } from "@sma1lboy/rove-core/worktree/limited/read-inside.ts"
 
 export const FILE_PART_MAX_BYTES = 2 * 1024 * 1024
 
@@ -36,7 +37,22 @@ const PART_MIME: Readonly<Record<string, string>> = {
 
 export interface FilePart extends PreviewFile {
   readonly offset: number
-  readonly version: string
+}
+
+async function openRegular(real: string, path: string): Promise<FileHandle> {
+  const found = await stat(real).catch((err: NodeJS.ErrnoException) => {
+    if (err.code === "EACCES" || err.code === "EPERM") throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
+    throw new ApiError(`${path} does not exist`, "NOT_FOUND")
+  })
+  if (!found.isFile()) throw new ApiError(`${path} is not a regular file`, "NOT_PREVIEWABLE")
+  return open(real, "r").catch(() => {
+    throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
+  })
+}
+
+export async function openFileHere(worktreePath: string, path: string): Promise<FileHandle | null> {
+  if (process.platform === "win32" || execHostForWorktreePath(worktreePath).isRemote) return null
+  return openRegular(filePath(worktreePath, path), path)
 }
 
 export async function readFilePart(
@@ -51,21 +67,17 @@ export async function readFilePart(
   const real = resolved ?? filePath(worktreePath, path)
   const mime = PART_MIME[extname(path).slice(1).toLowerCase()] ?? "application/octet-stream"
   const exec = execHostForWorktreePath(worktreePath)
-  if (exec.isRemote) {
+  if (exec.isRemote || resolved !== undefined) {
     const range = { offset, length: Math.max(0, Math.min(length, FILE_PART_MAX_BYTES)) }
-    const { size, version, bytes } = await readPartOver(exec, real, path, range)
+    const read =
+      resolved === undefined ? readPartOver(exec, real, path, range) : readInside(exec, worktreePath, real, path, range)
+    const { size, version, bytes } = await read
     return { path, mime, size, offset, version, base64: bytes.toString("base64") }
   }
-  const found = await stat(real).catch((err: NodeJS.ErrnoException) => {
-    if (err.code === "EACCES" || err.code === "EPERM") throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
-    throw new ApiError(`${path} does not exist`, "NOT_FOUND")
-  })
-  if (!found.isFile()) throw new ApiError(`${path} is not a regular file`, "NOT_PREVIEWABLE")
-  const file = await open(real, "r").catch(() => {
-    throw new ApiError(`${path} cannot be read`, "NOT_READABLE")
-  })
+  const file = await openRegular(real, path)
   try {
-    const { size, mtimeMs } = await file.stat()
+    const stat = await file.stat()
+    const { size } = stat
     const want = Math.max(0, Math.min(length, FILE_PART_MAX_BYTES, size - offset))
     const buffer = Buffer.allocUnsafe(want)
     let got = 0
@@ -79,7 +91,7 @@ export async function readFilePart(
       mime,
       size,
       offset,
-      version: `${Math.round(mtimeMs)}-${size}`,
+      version: localVersion(stat),
       base64: buffer.subarray(0, got).toString("base64"),
     }
   } finally {

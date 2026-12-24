@@ -41,7 +41,7 @@ The first sends a file, the second fetches one. Binary files arrive unchanged.
 
 On 255, read the message. **"The relay link dropped before the command finished" means the command had started.** Check what it did before you run it again. The other messages mean it never ran.
 
-Over the relay, `ctrl+c` also stops the command on the other computer.
+`--timeout` and `ctrl+c` also stop the command on the other computer, with everything it started. It gets two seconds to clean up. If Rove cannot reach that computer to stop it, or it runs Windows over SSH, the message says **the command may still be running there**.
 
 ## See also
 

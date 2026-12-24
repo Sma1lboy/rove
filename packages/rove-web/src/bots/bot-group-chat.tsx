@@ -17,7 +17,7 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { groupAt } from "../ui.ts"
-import { CHAT, CHAT_THREAD } from "../ui/chat/transcript.ts"
+import { CHAT, CHAT_JUMP, CHAT_THREAD } from "../ui/chat/transcript.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { PANE } from "../ui/shell/shell.ts"
 import { useGroupActions } from "./bot-group-actions.tsx"
@@ -140,7 +140,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
     localStorage.setItem(SIDE_KEY, open ? "1" : "0")
   }
 
-  const { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, onScroll, resetForReload } = useGroupScroll({
+  const { scroll, list, away, peek, seen, toLatest, older, unpeek, reveal, scrolls, resetForReload } = useGroupScroll({
     model,
     id,
     turn,
@@ -250,7 +250,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
         ) : (
           <GroupBack back={back} />
         )}
-        <div className={CHAT_THREAD} ref={scroll} onScroll={onScroll} data-quote-to={groupDraftKey(id)}>
+        <div className={CHAT_THREAD} ref={scroll} {...scrolls} data-quote-to={groupDraftKey(id)}>
           <div ref={list} className="mx-auto w-full max-w-3xl pt-3 pb-2">
             {!group &&
               (gone ? (
@@ -302,7 +302,11 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
             {peek.view ? (
               <JumpToLatest label={t("bots.peekBack")} onClick={unpeek} />
             ) : (
-              away && <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
+              away && (
+                <div className={CHAT_JUMP}>
+                  <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
+                </div>
+              )
             )}
             <ActivityStrip model={model} id={id} turn={turnIn(shown)} runs={runs} task={task} reload={read.reload} />
             <GroupComposer

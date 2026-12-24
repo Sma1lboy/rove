@@ -1,5 +1,6 @@
 import { NARROW_BREAKPOINT, narrowSurface } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { useSyncExternalStore } from "react"
+import { t } from "../i18n/index.ts"
 import { chatLeftOpen, resumesChat } from "../rail/phone-return.ts"
 import { createStore } from "../store.ts"
 import {
@@ -15,21 +16,14 @@ import {
   sessionsSearch,
   sessionsTab,
   settingsAt,
+  spaceFocus,
+  toast,
 } from "../ui.ts"
+import { loadStoredSelection } from "./boot/boot-cache.ts"
 
 export const CELL_PX = 8
 export const MIN_WORKSPACE_WIDTH = 40
 const NARROW_QUERY = `(max-width: ${NARROW_BREAKPOINT * CELL_PX - 1}px)`
-
-function selectedTaskId(): string | null {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(SELECTION_KEY) ?? "null")
-    const id = raw && typeof raw === "object" ? (raw as { taskId?: unknown }).taskId : null
-    return typeof id === "string" ? id : null
-  } catch {
-    return null
-  }
-}
 
 const reopensChat =
   typeof window !== "undefined" &&
@@ -37,7 +31,11 @@ const reopensChat =
   window.matchMedia(NARROW_QUERY).matches &&
   (page.get() === "inbox" ||
     page.get() === "more" ||
-    resumesChat(chatLeftOpen(), { page: page.get(), group: botGroupFocus.get(), taskId: selectedTaskId() }))
+    resumesChat(chatLeftOpen(), {
+      page: page.get(),
+      group: botGroupFocus.get(),
+      taskId: loadStoredSelection(SELECTION_KEY).taskId,
+    }))
 
 export const narrowPane = createStore<"sidebar" | "workspace">(reopensChat ? "workspace" : "sidebar")
 
@@ -62,6 +60,36 @@ export function openConnectors(focus?: string): void {
   connectorFocus.set(focus ?? null)
   closeDialog()
   openPage("connectors")
+}
+export function openSpace(space: string): void {
+  spaceFocus.set(space)
+  openPage("space")
+}
+
+function takeSpaceFromLink(): string | null {
+  const url = new URL(window.location.href)
+  const space = url.searchParams.get("space")
+  if (!space) return null
+  url.searchParams.delete("space")
+  url.searchParams.delete("on")
+  history.replaceState(history.state, "", url)
+  return space
+}
+
+export const spaceElsewhere = createStore(false)
+
+export function refuseSpaceFromLink(): void {
+  if (takeSpaceFromLink() === spaceFocus.get() && page.get() === "space") page.set(null)
+  spaceElsewhere.set(true)
+}
+
+export function openSpaceFromLink(): void {
+  if (spaceElsewhere.get()) {
+    spaceElsewhere.set(false)
+    toast(t("spaces.elsewhere"))
+  }
+  const space = takeSpaceFromLink()
+  if (space) openSpace(space)
 }
 export function openCompare(groupId: string): void {
   compareGroup.set(groupId)

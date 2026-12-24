@@ -2,24 +2,26 @@ import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
-import { BridgeRequestError } from "../bridge.ts"
+import { fileLinks } from "../docs/doc-links.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
-import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
-import { MarkdownView } from "../transcript/markdown-view.tsx"
+import { fileMedia } from "../transcript/chat-images.tsx"
+import { ImagesContext } from "../transcript/markdown-view.tsx"
+import { LongMarkdown, useLongScroll } from "../transcript/markdown/long-markdown.tsx"
+import { PathLinksContext } from "../transcript/markdown/markdown-body.tsx"
 import { MermaidFile } from "../transcript/mermaid/mermaid-block.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import { ARTIFACT_NOTE } from "../ui/shell/panel.ts"
 import { ArtifactNotesBar } from "./artifact-notes-bar.tsx"
 import { readArtifactScroll, writeArtifactScroll } from "./artifact-scroll.ts"
 import { type ArtifactKind, type DrawnKind, blobType, bytesOf, isDataKind, isMedia, textOf } from "./artifact.ts"
-import { rereadEvery, useLiveReload, useReadAgain } from "./live-reload.ts"
+import { UNSETTLED, fileShown, isGone, rereadEvery, useLiveReload, useReadAgain } from "./live-reload.ts"
 import { LocalMedia } from "./media.tsx"
 import { type FileReply, type PageBundle, svgIsLive, svgPage } from "./page-bundle.ts"
 import { PageView } from "./page-view.tsx"
-import { readFailure } from "./read-failure.ts"
+import { isFileError, readFailure } from "./read-failure.ts"
 
 const DataFileView = lazy(() => requireChunk(import("./data/data-view.tsx")).then((m) => ({ default: m.DataFileView })))
 
@@ -29,8 +31,6 @@ type Load =
   | { readonly kind: "failed"; readonly key: string; readonly text: string }
 
 const FILE_FRESH_MS = 5_000
-const FILE_ERRORS: readonly string[] = ["TOO_LARGE", "NOT_PREVIEWABLE", "NOT_FOUND"]
-const isFileError = (err: unknown): boolean => err instanceof BridgeRequestError && FILE_ERRORS.includes(err.code)
 
 function useFile(model: AppModel, taskId: string, path: string, asked: string): Load {
   const { again, failed } = useReadAgain(model.client)
@@ -63,6 +63,7 @@ function useFile(model: AppModel, taskId: string, path: string, asked: string): 
     ).then(
       (file) => {
         if (!live) return
+        fileShown(taskId, path, file.version)
         setLoad((prev) =>
           prev.kind === "ready" && prev.key === key && prev.file.base64 === file.base64 && !prev.stale
             ? prev
@@ -72,6 +73,8 @@ function useFile(model: AppModel, taskId: string, path: string, asked: string): 
       (err) => {
         if (!live) return
         failed(err)
+        if (isGone(err)) fileShown(taskId, path, null)
+        else if (!isFileError(err)) fileShown(taskId, path, UNSETTLED)
         setLoad((prev) =>
           prev.kind === "ready" && prev.key === key && !prev.stale && !isFileError(err)
             ? prev
@@ -118,13 +121,14 @@ export function ArtifactView({
         </Suspense>
       ) : isMedia(kind) ? (
         <LocalMedia
-          key={`${taskId}\0${path}\0${props.reloadAt}`}
+          key={`${taskId}\0${path}`}
+          reloadAt={`${props.reloadAt}`}
           client={props.model.client}
           source={{ taskId: props.taskId, path: props.path }}
           kind={kind}
         />
       ) : (
-        <ArtifactBody {...props} kind={kind} box={box} />
+        <ArtifactBody {...props} kind={kind} box={box} linksTo={notesTo ?? props} />
       )}
       <ArtifactNotesBar model={props.model} taskId={props.taskId} path={props.path} to={notesTo} tucked={notesTucked} />
     </div>
@@ -138,13 +142,23 @@ function ArtifactBody({
   kind,
   reloadAt,
   box,
-}: Omit<ViewProps, "kind"> & { kind: DrawnKind; box: RefObject<HTMLElement | null> }) {
+  linksTo,
+}: Omit<ViewProps, "kind"> & {
+  kind: DrawnKind
+  box: RefObject<HTMLElement | null>
+  linksTo: { readonly taskId: string; readonly path: string }
+}) {
   useLocale()
+  const links = useMemo(() => fileLinks(model, linksTo.taskId, linksTo.path), [model, linksTo.taskId, linksTo.path])
   const [every, setEvery] = useState(rereadEvery(0, 1))
   const cue = useLiveReload(model, taskId, kind === "html" || kind === "svg" ? every : null, box)
   const onRead = useCallback((page: PageBundle) => setEvery(rereadEvery(page.bytes, page.reads)), [])
   const reload = `${reloadAt}|${cue}`
   const load = useFile(model, taskId, path, reload)
+  const media = useMemo(
+    () => fileMedia(model, linksTo.taskId, linksTo.path, reload),
+    [model, linksTo.taskId, linksTo.path, reload],
+  )
   const scrollKey = `${taskId}\0${path}`
   const scroller = useRef<HTMLDivElement>(null)
   const readyBase64 = load.kind === "ready" ? load.file.base64 : null
@@ -165,7 +179,14 @@ function ArtifactBody({
   )
 
   const scrollable = load.kind === "ready" && (kind === "md" || kind === "mermaid" || url !== null)
-  const onScroll = useKeptScroll(scroller, scrollKey, scrollable, readArtifactScroll, writeArtifactScroll)
+  const { onScroll, onReady } = useLongScroll(
+    scroller,
+    load.kind === "ready" ? load.key : scrollKey,
+    scrollable,
+    kind === "md",
+    readArtifactScroll,
+    writeArtifactScroll,
+  )
 
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
   if (load.kind === "failed") return <ErrorLine className="mx-2.5 my-3">{load.text}</ErrorLine>
@@ -175,9 +196,20 @@ function ArtifactBody({
         ref={scroller}
         className={`min-h-0 flex-1 overflow-auto px-3 py-2 ${staleClass(readyStale)}`}
         onScroll={onScroll}
+        data-file-text=""
       >
         {kind === "md" ? (
-          <MarkdownView source={decodedText ?? ""} />
+          <PathLinksContext.Provider value={links}>
+            <ImagesContext.Provider value={media}>
+              <LongMarkdown
+                key={load.key}
+                source={decodedText ?? ""}
+                placeKey={load.key}
+                scrolled={readArtifactScroll(load.key) > 0}
+                onReady={onReady}
+              />
+            </ImagesContext.Provider>
+          </PathLinksContext.Provider>
         ) : (
           <MermaidFile key={load.key} source={decodedText ?? ""} />
         )}

@@ -27,6 +27,7 @@ import { launchOps } from "./session/launch.ts"
 import { modsOps } from "./session/mods.ts"
 import { panelOps } from "./session/panel.ts"
 import { promptOps } from "./session/prompts.ts"
+import { rewindOps } from "./session/rewind.ts"
 import { TERMINAL_OPS } from "./session/terminal.ts"
 import { usageReceiptOps } from "./session/usage-receipt.ts"
 import { usageStatsOps } from "./session/usage-stats.ts"
@@ -35,6 +36,7 @@ import { keybindingsOps } from "./settings/keybindings.ts"
 import { prefsOps } from "./settings/prefs.ts"
 import { engineOps } from "./settings/settings-engines.ts"
 import { settingsOps } from "./settings/settings.ts"
+import { spaceOps } from "./spaces/space-ops.ts"
 import { GATE_OPS } from "./tasks/gates.ts"
 import { pagesOps } from "./tasks/pages.ts"
 import { TASKOPS_OPS } from "./tasks/taskops.ts"
@@ -68,6 +70,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   settingsOps,
   engineOps,
   insightOps,
+  rewindOps,
   usageStatsOps,
   usageReceiptOps,
   updateOps,
@@ -103,6 +106,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   contextOps,
   voiceOps,
   voiceSetupOps,
+  spaceOps,
 )
 
 export function servedOp(table: OpTable, op: string, local: boolean): OpSpec {

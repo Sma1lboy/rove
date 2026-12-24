@@ -7,12 +7,13 @@ import {
   formatDiffComments,
   unsentComments,
 } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
-import { listFiles } from "@sma1lboy/rove-core/worktree/git-status.ts"
+import { listFiles, listIgnoredFiles } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import { BridgeError, optInt } from "../../transport/protocol.ts"
 import { absPath, bool, flag, optText, sendReason, tabId, taskId, taskWorktree, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpSpec, OpTable } from "../types.ts"
 import { type ListFiles, createListing } from "./listing.ts"
+import { outsideOnOlderRove } from "./older-rove.ts"
 import { createSearchOps } from "./search.ts"
 
 const MAX_FILES = 50_000
@@ -46,6 +47,7 @@ const stateNoteStore: NoteStore = {
 
 interface FilesDeps {
   readonly listFiles: (worktree: string) => Promise<string[]>
+  readonly listIgnored?: (worktree: string) => Promise<string[]>
   readonly notes: NoteStore
   readonly now: () => number
   readonly newId: () => string
@@ -53,6 +55,7 @@ interface FilesDeps {
 
 const defaultDeps: FilesDeps = {
   listFiles: (worktree) => listFiles(worktree),
+  listIgnored: (worktree) => listIgnoredFiles(worktree),
   notes: stateNoteStore,
   now: Date.now,
   newId: () => crypto.randomUUID(),
@@ -91,9 +94,10 @@ interface TaskListRes {
 }
 
 async function runFilesList(list: ListFiles, args: Args, api: BridgeApi) {
-  const { files, root } = await list(taskId(args), api, args.refresh === true)
+  const { files, key, root } = await list(taskId(args), api, args.refresh === true ? "fresh" : "current")
+  if (args.known === key) return { unchanged: true }
   const truncated = files.length > MAX_FILES
-  return { files: truncated ? files.slice(0, MAX_FILES) : files, truncated, ...(root ? { root } : {}) }
+  return { files: truncated ? files.slice(0, MAX_FILES) : files, truncated, replyKey: key, ...(root ? { root } : {}) }
 }
 
 function runReviewAdd(deps: FilesDeps, args: Args) {
@@ -244,6 +248,12 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
   const spec = (s: OpSpec): OpSpec => s
   const sending = new Set<string>()
   const list = createListing(deps)
+  const ignored = createListing({
+    listFiles: deps.listIgnored ?? (async () => []),
+    now: deps.now,
+    flags: ["--ignored"],
+    besideFiles: deps.listFiles,
+  })
   const worktreesCache = new SwrCache<string, { readonly projects: readonly WorktreeProjectRow[] }>({
     maxEntries: 4,
     freshMs: WORKTREES_FRESH_MS,
@@ -251,7 +261,7 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
     now: deps.now,
   })
   return {
-    ...createSearchOps(list, deps.now),
+    ...createSearchOps(list, ignored, deps.now),
     "files.list": spec({
       kind: "read",
       destructive: false,
@@ -264,10 +274,9 @@ export function createFilesOps(deps: FilesDeps = defaultDeps): OpTable {
       wraps:
         "rove api worktree-file — one markdown/HTML/SVG/image/PDF/CSS/JS/font file on the task's computer (5 MB cap), base64",
       async run(args, { api }) {
-        return api.verb("worktree-file", [
-          flag("task-id", taskId(args)),
-          flag("path", text(args, "path", ANY_PATH_MAX)),
-        ])
+        return api
+          .verb("worktree-file", [flag("task-id", taskId(args)), flag("path", text(args, "path", ANY_PATH_MAX))])
+          .catch(outsideOnOlderRove)
       },
     }),
     "file.part": spec({

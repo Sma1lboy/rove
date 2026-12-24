@@ -2,7 +2,7 @@ import { BridgeRequestError } from "../bridge.ts"
 import { deliverToSession, sessionShown } from "../browser/browser-deliver.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { narrowView } from "../panels/panel-layout.ts"
+import { narrowTo } from "../panels/panel-layout.ts"
 import { isNarrow } from "../shell/layout.ts"
 import { isChatMode } from "../transcript/chat-mode.ts"
 import { toast } from "../ui.ts"
@@ -32,16 +32,14 @@ export async function prefillEngine(model: AppModel, taskId: string, text: strin
   try {
     const shown = model.selection.get()
     if (shown.taskId !== taskId || (!isChatMode(taskId) && shown.tabId !== tab)) model.select(taskId, tab)
-    if (isNarrow()) narrowView.set("terminal")
+    if (isNarrow()) narrowTo(taskId, "terminal")
     if (!(await shownSoon(taskId, tab))) {
       toast(t("files.stripNoEngine"), "error")
       return false
     }
     const delivered = await deliverToSession(model, taskId, { text, tabId: tab })
-    if (!delivered) {
-      toast(t("files.stripNoEngine"), "error")
-      return false
-    }
+    if (delivered === "none") toast(t("files.stripNoEngine"), "error")
+    if (delivered !== "sent") return false
     toast(t("files.stripFilled"))
     return true
   } catch (err) {

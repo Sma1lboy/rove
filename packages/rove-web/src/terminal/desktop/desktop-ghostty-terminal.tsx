@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../../i18n/index.ts"
+import { giveTerminalFocus } from "../../keys/esc-interrupt.ts"
 import { terminalText } from "../../keys/keymap-text.ts"
 import { useEveryRow } from "../../lib/every-row.ts"
 import { tabAtMenu } from "../../split/tab-at-menu.ts"
@@ -80,6 +81,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
     setNotice,
   })
 
+  const arrived = useRef(false)
   useEffect(() => {
     return () => {
       if (mouseRafRef.current) {
@@ -88,21 +90,24 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
       }
       pendingMouseRef.current = null
       lastMouseRef.current = null
+      arrived.current = false
     }
   }, [])
 
   const shouldFocus = props.focused === true && props.shown !== false && !quiet
   useEffect(() => {
-    if (shouldFocus) {
-      if (imeRef.current && document.activeElement !== imeRef.current) {
-        imeRef.current.focus({ preventScroll: true })
-      }
-    } else if (props.shown === false) {
+    const fresh = !arrived.current
+    arrived.current = true
+    if (shouldFocus)
+      return giveTerminalFocus(expected, fresh, () => {
+        if (document.activeElement !== imeRef.current) imeRef.current?.focus({ preventScroll: true })
+      })
+    if (props.shown === false) {
       if (imeRef.current && document.activeElement === imeRef.current) imeRef.current.blur()
       const id = surfaceIdRef.current
       if (id) desktopTerminal()?.setFocus(id, false)
     }
-  }, [shouldFocus, props.shown])
+  }, [shouldFocus, props.shown, expected])
 
   const ownSession = !leafId || leafId === "leaf-1"
   const { revive, answeredExit, usageLimit, dismissLimit, reopen } = useGhosttyRevive({
@@ -275,7 +280,10 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
             variant="floating"
             className={TERM_QUOTE}
             title={t("quote.title")}
-            onClick={() => void quoteGhosttySelection({ surfaceId: activeSurfaceId(), taskId, tabId, atMenu, refocus })}
+            onClick={() => {
+              const pane = { taskId, tabId, leafId }
+              void quoteGhosttySelection({ client, surfaceId: activeSurfaceId(), pane, atMenu, refocus })
+            }}
           >
             {t("quote.action")}
           </Button>

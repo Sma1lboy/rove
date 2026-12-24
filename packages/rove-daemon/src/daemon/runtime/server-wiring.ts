@@ -39,7 +39,8 @@ import { taskRetirer } from "../tasks/retire-task.ts"
 import { serializeTask } from "../tasks/serialize-task.ts"
 import { TaskDeltaTracker } from "../tasks/task-delta.ts"
 import { sandboxWatchFromEnv, startSandboxWatch } from "../worktree/sandbox-watch.ts"
-import { type ClientState, broadcast, broadcastTaskDelta, handleClientLine, writeFrame } from "./client-connection.ts"
+import type { ClientState } from "./client-connection.ts"
+import { broadcast, broadcastTaskDelta, callerOf, handleClientLine, writeFrame } from "./client-connection.ts"
 import { ClientWriter } from "./client-writer.ts"
 import { startDaemonCollectors } from "./collectors.ts"
 import type { DaemonEventBus } from "./event-bus.ts"
@@ -116,6 +117,7 @@ export function createDaemonSocketServer(deps: {
           socket.destroy()
         },
       }),
+      gone: new AbortController(),
       subscribed: false,
       holdsLifetime: false,
       channels: null,
@@ -145,6 +147,7 @@ export function createDaemonSocketServer(deps: {
     socket.on("error", () => {})
     socket.on("close", () => {
       clients.delete(client)
+      client.gone.abort()
       rowStatus.dropClient(client.id)
       if (client.subscribed) {
         logDaemonInfo(
@@ -301,9 +304,8 @@ export async function handleDaemonClientRequest(
         for (const vendor of deps.runtime.vendorsWithQuotaProbe()) void deps.stores.quotaUsage.refreshIfDue(vendor)
       }
     } else {
-      const ctx = deps.handlerContext(client.id)
-      const from = req.from === undefined ? {} : { from: String(req.from) }
-      payload = await dispatchDaemonRequest(deps.handlers, req.name, req.payload, { ...ctx, ...from })
+      const ctx = { ...deps.handlerContext(client.id), ...callerOf(client, req) }
+      payload = await dispatchDaemonRequest(deps.handlers, req.name, req.payload, ctx)
     }
     writeFrame(client, { type: "response", id: req.id, name: req.name, payload })
   } catch (err) {
@@ -420,7 +422,8 @@ export function wireDaemonWatchers(deps: {
     retireTask: taskRetirer(orch, deletions),
   }
   const ownerOf: PtyOwnerResolver = (taskId, tabId, at) => stores.aliases.ownerOf(taskId, tabId, at)
-  const modRuntime = maybeStartModRuntime(bus, deps.options, socketPath, (line) => logDaemonInfo("mod-runtime", line))
+  const log = (line: string) => logDaemonInfo("mod-runtime", line)
+  const modRuntime = maybeStartModRuntime(bus, deps.options, socketPath, log, stores.spaces)
   deps.resources.defer("mods", () => modRuntime?.stop(), SHUTDOWN_GRACE_MS + 500)
   wireTaskSnapshotAndCollectors({
     core: deps.core,
@@ -445,12 +448,11 @@ export function wireDaemonWatchers(deps: {
       deliveries: deliveryDeps,
       ownerOf,
       onStartupFailure: (taskId, tabId) => {
-        const prior = activity.stateOf(taskId, tabId)
-        if (prior === undefined || prior === "idle") {
+        if ((activity.stateOf(taskId, tabId) ?? "idle") === "idle") {
           void sessionFallback.continue(deps.handlerContext(0), taskId, tabId, "startup")
         }
       },
-      log: (line) => logDaemonInfo("mod-runtime", line),
+      log,
     }),
   )
   return { modRuntime, sessionFallback }

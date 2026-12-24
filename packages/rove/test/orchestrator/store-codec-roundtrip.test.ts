@@ -83,6 +83,7 @@ const FULL_TASK: DeepRequired<Omit<Task, "origin" | "repoId" | "workspace" | "ha
   cwdSubpath: "packages/app",
   ptyAlias: { taskId: "01ARZ3NDEKTSV4RRFFQ69G5FB4", tabId: "tab-2" },
   deleteBranchPending: true,
+  keepsCheckpoints: true,
   requireReport: true,
   engineTitle: "fix the login redirect",
   worktreeOnly: true,

@@ -51,10 +51,12 @@ describe("a task on another machine keeps its menu", () => {
 describe("an agent here with its code on another computer", () => {
   const linked = task({ kind: "dir", workspaceOn: "far" })
 
-  test("fork and open in editor stay, say why not, and do nothing", () => {
+  test("fork works there; open in editor stays, says why not, and does nothing", () => {
     for (const row of [linked, task({ machine: { id: "far", label: "far" } })]) {
-      const off = taskMenu(model, row, null).filter((item) => item.unavailable)
-      expect(off.map((item) => item.label)).toEqual(["Fork into a new worktree", "Open in editor"])
+      const items = taskMenu(model, row, null)
+      const off = items.filter((item) => item.unavailable)
+      expect(items.find((item) => item.label === "Fork into a new worktree")?.run).toBeDefined()
+      expect(off.map((item) => item.label)).toEqual(["Open in editor"])
       expect(off.every((item) => !item.run && item.unavailable?.includes("far"))).toBe(true)
     }
   })
@@ -62,6 +64,7 @@ describe("an agent here with its code on another computer", () => {
   test("can sync and publish that code while the computer answers", () => {
     expect(labels(linked)).toContain("Push & open PR")
     expect(labels({ ...linked, ownsBranch: false })).not.toContain("Push & open PR")
+    expect(labels({ ...linked, ownsBranch: false })).not.toContain("Fork into a new worktree")
   })
 })
 

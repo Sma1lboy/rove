@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
+import { matching, step } from "./steps.ts"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
 import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
 import { SCENES } from "./web-align-scenes.ts"
@@ -56,7 +57,7 @@ async function click(page: Page, label: string): Promise<void> {
   }
   if (label.startsWith("open:")) {
     const selection = JSON.stringify({ taskId: label.slice(5), tabId: "tab-1" })
-    await page.evaluate((to) => localStorage.setItem("rove.web.selection", to), selection)
+    await page.evaluate((to) => sessionStorage.setItem("rove.web.selection", to), selection)
     await page.reload()
     const recent = page.getByRole("button", { name: /^Recent/ })
     if ((page.viewportSize()?.width ?? 0) < 560) await recent.first().click({ timeout: STEP_MS })
@@ -149,7 +150,7 @@ const report: { scene: string; size: Size; scheme: string; shot: string; finding
 const unreached: string[] = []
 await mkdir(OUT, { recursive: true })
 const browser = await chromium.launch()
-const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => SCENES.filter((scene) => !ONLY || scene.name === ONLY).map((scene) => ({ size, scheme, scene }))))
+const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => matching(SCENES, ONLY, (scene, only) => scene.name === only).map((scene) => ({ size, scheme, scene }))))
 
 async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void> {
   const steps = size <= 390 && scene.phone !== undefined ? scene.phone : scene.steps
@@ -417,6 +418,7 @@ try {
 await writeFile(join(OUT, "report.json"), JSON.stringify({ report, unreached }, null, 1))
 const order = (r: (typeof report)[number]) => `${String(r.size).padStart(5, "0")}${r.scheme}${r.scene}`
 report.sort((a, b) => order(a).localeCompare(order(b)))
+for (const _ of report) step()
 const seen = new Set<string>()
 let total = 0
 let known = 0

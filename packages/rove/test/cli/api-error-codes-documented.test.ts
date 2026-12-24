@@ -1,5 +1,6 @@
 import { readFileSync, readdirSync } from "node:fs"
 import { join, resolve } from "node:path"
+import { ConnectionLostError } from "@sma1lboy/rove-core/exec/few-at-once.ts"
 import { describe, expect, it } from "vitest"
 import { documentedCodes, sourceCodes } from "../../scripts/error-contract.ts"
 import { API_SRC } from "../core-package.ts"
@@ -36,6 +37,7 @@ describe("docs/API-CONTRACT.md — codes the CLI itself raises", () => {
   })
 
   it("lists every code the CLI raises", () => {
-    expect([...raisedCodes()].filter((c) => !documented.has(c)).sort()).toEqual([])
+    const codes = [...raisedCodes(), new ConnectionLostError("").code]
+    expect(codes.filter((c) => !documented.has(c)).sort()).toEqual([])
   })
 })

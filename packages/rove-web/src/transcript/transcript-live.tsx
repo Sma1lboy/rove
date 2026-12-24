@@ -12,7 +12,7 @@ import { ChatRow } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { TypedMarkdown } from "./decode-text.tsx"
 import { FailedTurn } from "./failed-turn.tsx"
-import { doing, liveKey, liveQuiet, unsettled, useHeadlessLive } from "./headless-live.ts"
+import { doing, liveKey, turnProgress, unsettled, unwritten, useHeadlessLive } from "./headless-live.ts"
 import { labelTool, stepBrief } from "./live/step-brief.ts"
 import { TurnStatus } from "./live/turn-status.tsx"
 import { listedPlan, planText, runningTool, runningTurn, screenSign } from "./live/turn.ts"
@@ -82,7 +82,7 @@ function buildHeadlessResult(o: {
       ? labelTool(headless.tool, toolId)
       : null
   const settledText = unsettled(headless, entries)
-  const liveText = liveQuiet(headless.text, headless.working) ? "" : headless.text
+  const liveText = unwritten(headless, entries, turnProgress.get()[liveKey(task.id, engineTab)]?.progress?.startedAt)
   const texts = [
     ...(settledText !== "" ? [{ key: "unsettled", text: settledText }] : []),
     ...(liveText !== "" ? [{ key: "live", text: liveText }] : []),
@@ -220,12 +220,12 @@ export function useLiveChat(o: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: session names and the language are the cues
   const lineOf = useCallback(
     (tool: ToolLine | undefined, running: boolean) =>
-      tool && stepBrief(tool, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label, running).line,
+      tool && stepBrief(tool, (id) => model.tasks.get()?.tasks.find((row) => row.id === id)?.label, running),
     [model, labelsKey, locale],
   )
   const onScreen = tail?.blocks.at(-1)
   const drawn = onScreen?.kind === "tool" && onScreen.state === "running" ? onScreen : undefined
-  const runningLine = useMemo(
+  const runningStep = useMemo(
     () =>
       lineOf(open, true) ??
       (headless?.tool
@@ -233,7 +233,8 @@ export function useLiveChat(o: {
         : drawn && lineOf(labelTool(`${drawn.name} ${drawn.arg}`), true)),
     [lineOf, open, headless?.tool, drawn],
   )
-  const lastLine = useMemo(() => lineOf(last, false), [lineOf, last])
+  const runningLine = runningStep?.line
+  const lastStep = useMemo(() => lineOf(last, false), [lineOf, last])
   const plan = useMemo(() => turn && listedPlan(transcript, turn), [transcript, turn])
   const writing = headless ? headless.text !== "" : onScreen?.kind === "text" && onScreen.partial === true
   const step = compacting ? t("transcript.compacting") : (runningLine ?? (writing ? t("bots.writing") : null))
@@ -244,7 +245,8 @@ export function useLiveChat(o: {
       since={compacting ? undefined : turn?.since}
       compacting={compacting}
       running={runningLine}
-      last={lastLine}
+      last={lastStep?.line}
+      file={(runningStep ?? lastStep)?.file}
       writing={writing}
       plan={plan ? planText(plan) : undefined}
       sign={screen ? screenSign(screen, turn?.tools.length ?? 0) : undefined}

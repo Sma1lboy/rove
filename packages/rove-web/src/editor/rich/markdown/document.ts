@@ -1,8 +1,10 @@
-import type { Node as PmNode, ResolvedPos, Schema } from "@tiptap/pm/model"
+import type { Node as PmNode, Schema } from "@tiptap/pm/model"
 import { Selection } from "@tiptap/pm/state"
-import type { BlockContent, Nodes, RootContent } from "mdast"
+import type { BlockContent, RootContent } from "mdast"
+import { mixedLineEndings } from "../../mixed-endings.ts"
 import { isDefinition, islandKind, meanings, parseAst } from "./ast.ts"
 import { type Origins, sourceIsland, topBlock } from "./from-ast.ts"
+import { type Part, type Range, linesAt } from "./lines.ts"
 import { type Style, delimiterRow, printBlock, withoutNeedlessEscapes } from "./print.ts"
 import { columnsOf, styleOf } from "./style.ts"
 import { blockAst, isBlank } from "./to-ast.ts"
@@ -21,26 +23,12 @@ const FRONTMATTER = /^---[ \t]*\n(?=[ \t]*\S)(?:[\s\S]*?\n)?---[ \t]*(?=\n|$)/
 const isIsland = (node: PmNode): boolean => node.type.name === "sourceBlock"
 export const childrenOf = (doc: PmNode): PmNode[] => Array.from({ length: doc.childCount }, (_, i) => doc.child(i))
 
-export const mixedLineEndings = (text: string): boolean =>
-  /\r(?!\n)/.test(text) || (text.includes("\r\n") && /(?:^|[^\r])\n/.test(text))
-
 function shown(reader: Parameters<typeof topBlock>[0], node: RootContent, raw: string): PmNode {
   const made = topBlock(reader, node)
   return isBlank(made) && raw.trim() ? sourceIsland(reader, "reference", raw) : made
 }
 
 const same = (a: unknown, b: unknown): boolean => JSON.stringify(a) === JSON.stringify(b)
-
-function within(raw: string, $at: ResolvedPos): { from: number; to: number } {
-  let node: Nodes | undefined = $at.depth > 1 ? parseAst(raw).children[0] : undefined
-  for (let depth = 1; depth < $at.depth && node; depth++) {
-    const child: Nodes | undefined = "children" in node ? node.children[$at.index(depth)] : undefined
-    if (!child?.position) break
-    node = child
-  }
-  const { start, end } = node?.position ?? {}
-  return { from: start?.line ?? 1, to: end?.line ?? raw.split("\n").length }
-}
 
 export class MarkdownDocument {
   private lead = ""
@@ -145,7 +133,7 @@ export class MarkdownDocument {
   }
 
   private print(node: PmNode, near: Piece | undefined, avoid: string | undefined, definitions: string): string {
-    const key = JSON.stringify([near?.raw ?? null, avoid, definitions])
+    const key = JSON.stringify([avoid, definitions])
     const before = this.printed.get(node)
     if (before?.key === key) return before.raw
     const raw = isIsland(node)
@@ -270,7 +258,7 @@ export class MarkdownDocument {
       const count = (text: string) => parseAst(text + definitions).children.length
       const joined = count(a.raw + a.gap + b.raw)
       const apart = count(a.raw) + count(b.raw) - (definitions ? count("") : 0)
-      if (joined !== apart) pieces[i] = { ...a, gap: "\n\n" }
+      if (joined !== apart || !a.gap.includes("\n")) pieces[i] = { ...a, gap: "\n\n" }
     }
   }
 
@@ -310,28 +298,31 @@ export class MarkdownDocument {
     }
   }
 
-  lines(doc: PmNode, { $from, $to }: Pick<Selection, "$from" | "$to">): { from: number; to: number } {
-    const { lead, pieces } = this.compose(doc)
-    const kept = childrenOf(doc).flatMap((node, i) => (isBlank(node) ? [] : [i]))
+  passage(doc: PmNode, { $from, $to }: Pick<Selection, "$from" | "$to">): Range & { readonly source?: string } {
+    const blocks = this.blocks(doc)
     const back = $to.depth && $to.parentOffset === 0 && $to.pos > $from.pos
     const $end = (back && Selection.findFrom(doc.resolve($to.before()), -1, true)?.$to) || $to
-    const last = Math.max(0, kept.filter((i) => i <= $end.index(0)).length - 1)
-    const start = kept.findIndex((i) => i >= $from.index(0))
-    const first = start < 0 ? last : start
-    const breaks = (text: string) => text.split("\n").length - 1
-    const before = (n: number) =>
-      lead +
-      pieces
-        .slice(0, n)
-        .map((piece) => piece.raw + piece.gap)
-        .join("")
-    const from =
-      breaks(before(first)) + (kept[first] === $from.index(0) ? within(pieces[first]?.raw ?? "", $from).from : 1)
-    const to = breaks(before(last)) + (kept[last] === $end.index(0) ? within(pieces[last]?.raw ?? "", $end).to : 1)
-    return { from, to: Math.max(from, to) }
+    const last = blocks.filter(({ pos }) => pos <= $end.pos).at(-1) ?? blocks[0]
+    if (!last) return { from: 1, to: 1 }
+    const first = blocks.find(({ node, pos }) => pos + node.nodeSize > $from.pos) ?? last
+    const holds = ({ node, pos }: Part, at: number) => at > pos && at < pos + node.nodeSize
+    const from = holds(first, $from.pos) ? linesAt(first, $from).from : first.line
+    const to = Math.max(from, holds(last, $end.pos) ? linesAt(last, $end).to : last.line)
+    const edges = $from.parentOffset === 0 && $end.parentOffset === $end.parent.content.size
+    if (!edges || $from.sameParent($end)) return { from, to }
+    const rows = this.save(doc).split(/\r?\n/)
+    return { from, to, source: rows.slice(from - 1, to).join("\n") }
   }
 
-  rawAt(index: number): string | undefined {
-    return this.pieces[index]?.raw
+  blocks(doc: PmNode): Part[] {
+    const { lead, pieces } = this.compose(doc)
+    const starts: number[] = []
+    doc.forEach((node, pos) => void (isBlank(node) || starts.push(pos)))
+    let next = lead.split("\n").length
+    return pieces.map(({ raw, gap, node }, i) => {
+      const line = next
+      next += (raw + gap).split("\n").length - 1
+      return { node, pos: starts[i] as number, raw, line }
+    })
   }
 }

@@ -3,8 +3,11 @@ import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { macHost } from "../desktop/mac-host.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { giveTerminalFocus, terminalMayFocus } from "../keys/esc-interrupt.ts"
 import { terminalText } from "../keys/keymap-text.ts"
 import { useEveryRow } from "../lib/every-row.ts"
+import { covered } from "../lib/focus-trap.ts"
+import { useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { exitIsReset } from "../sessions/reset-guard.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -76,15 +79,21 @@ function WebTerminal(props: TerminalViewProps) {
   const [notice, setNotice] = useState<Notice>({ kind: "none" })
   const [handle, setHandle] = useState<TermHandle | null>(null)
   const [scrolled, setScrolled] = useState(0)
+  const [mounts, setMounts] = useState(0)
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const latest = useRef(props)
   latest.current = props
+  useMachineRetry(
+    notice.kind === "failed" && notice.away === true && handle !== null && notice,
+    () => void handle?.reattach(),
+  )
   const inComposer = useStore(focusedComposer) !== null
   useVoiceHosted(client)
   const quiet = props.composer === true && talksFirst(client)
   const quietNow = useRef(quiet)
   quietNow.current = quiet
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry changes mounts to start the terminal again
   useEffect(() => {
     const el = host.current
     if (!el) return
@@ -114,7 +123,12 @@ function WebTerminal(props: TerminalViewProps) {
           engineProtocol: props.engineProtocol,
           cancelled: () => cancelled,
           shown: () => latest.current.shown !== false,
-          focusOnMount: latest.current.focused !== false && latest.current.shown !== false && !quietNow.current,
+          focusOnMount: () =>
+            latest.current.focused !== false &&
+            latest.current.shown !== false &&
+            !quietNow.current &&
+            terminalMayFocus() &&
+            !covered(),
         },
         {
           setNotice,
@@ -135,13 +149,18 @@ function WebTerminal(props: TerminalViewProps) {
             if (leased) await pasteClipboardImage(client, leased.handle)
           },
         },
-      ).then((taken) => {
-        if (cancelled) taken.release()
-        else {
-          leased = taken
-          setHandle(taken.handle)
-        }
-      })
+      ).then(
+        (taken) => {
+          if (cancelled) taken.release()
+          else {
+            leased = taken
+            setHandle(taken.handle)
+          }
+        },
+        (err) => {
+          if (!cancelled) setNotice({ kind: "failed", message: err instanceof Error ? err.message : String(err) })
+        },
+      )
     }
     if (!fonts || termEngine === "ghostty" || hasParked(client, taskId, tabId, leafId, termEngine)) {
       mount()
@@ -168,7 +187,7 @@ function WebTerminal(props: TerminalViewProps) {
       setHandle(null)
       leased?.release()
     }
-  }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol])
+  }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol, mounts])
 
   const coverPref = useStore(coverEngineInput)
   const covering = useNarrow() && coverPref && props.composer === true
@@ -218,14 +237,17 @@ function WebTerminal(props: TerminalViewProps) {
   }, [handle, client, taskId, tabId, leafId])
 
   const shouldFocus = props.focused === true && props.shown !== false && !quiet
+  const arrived = useRef<TermHandle | null>(null)
   useEffect(() => {
     if (!handle) return
-    if (shouldFocus) {
-      if (document.activeElement !== handle.term.textarea) handle.term.focus()
-    } else if (props.shown === false && document.activeElement === handle.term.textarea) {
-      handle.term.blur()
-    }
-  }, [shouldFocus, props.shown, handle])
+    const fresh = arrived.current !== handle
+    arrived.current = handle
+    if (shouldFocus)
+      return giveTerminalFocus(streamKey(taskId, tabId, leafId), fresh, () => {
+        if (document.activeElement !== handle.term.textarea) handle.term.focus()
+      })
+    if (props.shown === false && document.activeElement === handle.term.textarea) handle.term.blur()
+  }, [shouldFocus, props.shown, handle, taskId, tabId, leafId])
 
   const ownSession = !leafId || leafId === "leaf-1"
   const [answered, setAnswered] = useState<number | null>(null)
@@ -240,7 +262,7 @@ function WebTerminal(props: TerminalViewProps) {
     try {
       await client.request("term.revive", { taskId, tabId, ...(restartExited ? { restartExited } : {}) })
       await Promise.all([mounted.reattach(), props.model.refreshTabsNow(taskId)])
-      mounted.term.focus()
+      giveTerminalFocus(streamKey(taskId, tabId, leafId), true, () => mounted.term.focus())
       setAnswered(props.engineExit?.since ?? null)
       setRevive({ busy: false, error: null })
     } catch (err) {
@@ -294,7 +316,11 @@ function WebTerminal(props: TerminalViewProps) {
           tabId={tabId}
           revive={revive}
           onReopen={ownSession && handle ? (restartExited) => void reopen(handle, restartExited) : undefined}
-          onRetryAttach={handle ? () => void handle.reattach() : undefined}
+          onRetryAttach={() => {
+            if (handle) return void handle.reattach()
+            setNotice({ kind: "none" })
+            setMounts((n) => n + 1)
+          }}
           usageLimit={usageLimit !== null}
           onDismissLimit={usageLimit ? () => setDismissedLimit(usageLimit.since) : undefined}
         />
@@ -303,7 +329,7 @@ function WebTerminal(props: TerminalViewProps) {
             variant="floating"
             className={TERM_QUOTE}
             title={t("quote.title")}
-            onClick={() => quoteSelection(handle, taskId, tabId, atMenu)}
+            onClick={() => void quoteSelection(client, handle, { taskId, tabId, leafId }, atMenu)}
           >
             {t("quote.action")}
           </Button>

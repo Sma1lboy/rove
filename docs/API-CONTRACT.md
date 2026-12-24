@@ -20,12 +20,12 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `MISSING_FLAG` | Required flag omitted |
 | `BAD_FLAG` | Unknown, invalid, or unparseable flag |
 | `BAD_TAB` | Invalid `--tab` (or `send --tab new`) |
-| `BAD_DAEMON` | Daemon unreachable or failed to start |
+| `BAD_DAEMON` | Daemon unreachable or failed to start. A daemon that accepts connections but does not answer gets about 20 seconds first; the verb itself has not been sent, so it is safe to run again |
 | `DAEMON_VERSION_SKEW` | Daemon build lacks this verb |
 | `DAEMON_UNREACHABLE` | Daemon socket refused connection (safe to retry) |
 | `CLI_ONLY_VERB` | Streaming verb called over socket or bridge |
 | `UNKNOWN_MACHINE` | `--machine` names no registered machine |
-| `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay |
+| `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay. Also returned for a `--task-id` that no computer that answered holds, while another did not answer: the session may be there, so connect it and retry |
 | `MACHINE_NO_ANSWER` | The link dropped, or that Rove stopped responding, after the request was sent, so it may or may not have happened; check before retrying |
 | `MACHINE_UNSUPPORTED` | The web client asked for something that only works on a session on this computer, not on another machine or an `ssh://` project |
 | `MACHINE_RELAY_NO_SSH` | Needs SSH, and the machine is paired through the relay |
@@ -55,7 +55,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
 | `NOT_INTERRUPTED` | `interrupted-resume` or `interrupted-dismiss` on a task with no interrupted turn |
 | `MISSING_TEXT` | `row-token` without `--text` or `--clear` |
-| `TASK_NOT_FOUND` | Named task id not found |
+| `TASK_NOT_FOUND` | Named task id not found on this computer or any registered machine, all of which answered |
 | `TAB_NOT_FOUND` | Named `--tab` missing or dead |
 | `TAB_COLLISION` | Newly allocated tab id already running |
 | `FILE_NOT_FOUND` | `tab-new --kind editor --file` missing |
@@ -93,11 +93,21 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_FOUND` | `worktree-files` / `worktree-search`: `--dir` is not a folder. `worktree-write`: the folder of `--path` does not exist |
 | `NOT_ALLOWED` | Rove may not read `--dir` (`worktree-files`, `worktree-search`), or read or write `--path` (`worktree-text`, `worktree-write`) |
 | `EDIT_UNSUPPORTED` | `worktree-text` / `worktree-write` on a session of an `ssh://` project |
-| `TOO_LARGE` | `worktree-write`: the text is over 4 MB |
-| `FILE_READ_ONLY` | `worktree-write`: this account may not write the file. `--force` saves it anyway |
-| `FILE_NOT_TEXT` | `worktree-write`: the file on disk is binary, not UTF-8 or over 4 MB, so text does not replace it |
+| `TOO_LARGE` | `worktree-write`: the text is over 50 MB |
+| `FILE_NOT_TEXT` | `worktree-write`: the file on disk is binary, over 50 MB, or not text in `--encoding` (UTF-8 without it), so text does not replace it |
+| `NOT_IN_ENCODING` | `worktree-write`: `--encoding` has no such character; the message lists them and nothing was written |
+| `STAGED_GONE` | `worktree-write --staged`: the parts are gone, or one is missing or came twice; send the whole text again |
 | `BAD_PATTERN` | `worktree-search`: `--query` is not a valid regex |
 | `SEARCH_FAILED` | `worktree-search`: `git grep` failed; the message is its own |
+| `TASK_BUSY` | `fork-from --through`: the turn that message started is still running; fork once it ends |
+| `MESSAGE_NOT_FOUND` | `rewind --message`, `fork-from --message`: no such message in the tab's current conversation, or it was sent into a running turn |
+| `REWIND_NOT_FOUND` | `rewind --undo`: not the tab's latest rewind, or its latest one still in effect |
+| `NOTHING_CHANGED` | `rewind --message`: no file to take back and no conversation to shorten |
+| `PLAN_CHANGED` | `rewind --expect`: a person edited files since the preview; nothing was changed, preview again |
+| `CHECKPOINT_UNREACHABLE` | The connection to the computer that holds the files was lost while saving, listing or going back to a checkpoint. Nothing is guessed; ask again once it is back, and a half-done `rewind` is finished or put back first |
+| `ENGINE_STILL_RUNNING` | `rewind`: the session did not stop, so nothing was taken back |
+| `REWIND_FAILED` | `rewind`: a step failed; the message says whether everything was put back. `queued` lists waiting prompts still set aside (`aside` in `queue-list`) |
+| `ENGINE_UNSUPPORTED` / `EARLIER_ENGINE` | `rewind --only conversation`: the engine's conversations cannot be shortened, or the message was sent to a bot's earlier engine. `fork-from`: the same, in a session that also has no snapshots of its files |
 | `BASE_CHECKOUT` | Target is the repo's primary checkout |
 | `CALLER_WORKTREE` | `delete` / `remove-worktree` run inside target |
 | `HISTORY_REQUIRED` | `--source history` on engine without history reader |
@@ -109,9 +119,9 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NO_CONVERSATION` | Source tab holds no conversation yet |
 | `TAB_ALIVE` | `send --replace` on a still-running engine |
 | `NO_TRANSCRIPT` | Source engine keeps no readable transcript |
-| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine); carries `failure` like `SESSION_FAILED` |
-| `AWAITING_PERMISSION` | Target tab is showing a permission/question menu |
-| `ENGINE_PROBE_FAILED` | Process probe failed or timed out |
+| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine), also when the engine exits while the message waits or is being typed; Enter is not pressed then. Carries `failure` like `SESSION_FAILED` |
+| `AWAITING_PERMISSION` | Target tab is showing a permission, question, login, trust or update menu, is in Claude's `!` shell mode, or its engine has just started and is not ready for a message yet. Nothing was typed |
+| `ENGINE_PROBE_FAILED` | Process probe failed or timed out, or it cannot tell and the engine's input box is not on screen |
 | `DISPATCHER_UNREACHABLE` | Dispatcher tab and task have no live engine |
 | `QUESTION_CHANGED` | `send --ask` named a question that is not the open one; nothing was sent |
 | `UNCONFIRMED` | The message may or may not have arrived: the session never confirmed it, or Rove restarted meanwhile |
@@ -174,6 +184,14 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_IN_GROUP` | `group-*`: not run from a bot's group session, or the bot is no longer a member of that group |
 | `GROUP_GONE` | `group-*` / `memory*` from a group session: the group was dissolved or deleted |
 | `NOT_A_BOT` | `memory*`: not run from a bot's own session |
+| `SPACE_EXISTS` | `space-create`: a folder or mod of that name is already there; nothing was written |
+| `SPACE_FORBIDDEN` | `space-*`: the call came from another machine, or may not do this |
+| `SPACE_NOT_FOUND` | `space-*`: there is no space of that name; `space-list` has the names |
+| `SPACE_CONFLICT` | `space-set --if-rev`: the row changed since; `rows` holds it as it is now, and nothing was written |
+| `SPACE_BAD_WRITE` | `space-set`: a key with characters it may not have, or a value over 32 KB |
+| `SPACE_FULL` | `space-set`: the space's data would go over 5 MB; nothing was written |
+| `SPACE_NO_VERSION` | `space-restore`: no such version, or `--data` for one whose data history is gone (put back the page alone) |
+| `SPACE_NO_WEB` | `space-share`, `space-unshare`: the web page is not running; run `rove --web` first |
 | `BOARD_FULL` | `group-board-add`: the group board already holds its maximum number of items |
 | `BAD_MEMORY` | `memory*`: bad topic name, text over the size limit, or a memory path that is a symlink |
 | `MEMORY_CHANGED` | `memory-save`: the file changed since `--expect`; nothing was overwritten, your text is kept under `memory/conflicts/`, read again and merge |

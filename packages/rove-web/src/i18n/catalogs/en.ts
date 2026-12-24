@@ -12,6 +12,7 @@ import { en as artifact } from "../artifact.ts"
 import { en as bots } from "../bots.ts"
 import { en as browserImport } from "../browser-import.ts"
 import { en as chat } from "../chat.ts"
+import { en as rewind } from "../chat/rewind.ts"
 import { en as compare } from "../compare.ts"
 import { en as context } from "../context.ts"
 import { en as dialogs } from "../dialogs.ts"
@@ -30,6 +31,7 @@ import { en as review } from "../review.ts"
 import { en as runLog } from "../run-log.ts"
 import { en as settings } from "../settings.ts"
 import { en as snapshot } from "../snapshot.ts"
+import { en as spaces } from "../spaces/space-page.ts"
 import { en as transcript } from "../transcript.ts"
 import { en as unsaved } from "../unsaved.ts"
 import { en as usage } from "../usage.ts"
@@ -49,6 +51,7 @@ export const en = Object.assign(
   docs,
   rich,
   land,
+  rewind,
   unsaved,
   prompts,
   runLog,
@@ -66,6 +69,7 @@ export const en = Object.assign(
   bots,
   chat,
   snapshot,
+  spaces,
 ) as typeof rail &
   typeof mods &
   typeof workspace &
@@ -77,6 +81,7 @@ export const en = Object.assign(
   typeof docs &
   typeof rich &
   typeof land &
+  typeof rewind &
   typeof unsaved &
   typeof prompts &
   typeof runLog &
@@ -92,7 +97,8 @@ export const en = Object.assign(
   typeof browserImport &
   typeof bots &
   typeof chat &
-  typeof snapshot
+  typeof snapshot &
+  typeof spaces
 
 export type WebCatalog = typeof en
 

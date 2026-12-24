@@ -8,7 +8,10 @@ import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.t
 import { PromptQueue, type QueuedPrompt } from "@sma1lboy/rove-daemon/daemon/stores/prompt-queue.ts"
 import { describe, expect, it, vi } from "vitest"
 
-function harness(initial: TaskActivityState | undefined, opts: { landed?: () => boolean; gated?: boolean } = {}) {
+function harness(
+  initial: TaskActivityState | undefined,
+  opts: { landed?: () => boolean; atMenu?: () => boolean; gated?: boolean } = {},
+) {
   const bus = new DaemonEventBus()
   let state = initial
   const pasted: string[] = []
@@ -21,6 +24,7 @@ function harness(initial: TaskActivityState | undefined, opts: { landed?: () => 
       const blocked = heldBack({ activity: { stateOf: () => state } as never, rowStatus: undefined }, item)
       if (blocked) return blocked
       if (opts.landed && !opts.landed()) return "no-engine"
+      if (opts.atMenu?.()) return "awaiting-permission"
       pasted.push(item.text)
       return null
     },
@@ -49,6 +53,53 @@ describe("PromptQueue", () => {
     const { queue } = harness("turn_complete")
     expect(queue.add({ taskId: "t", tabId: "tab-1", text: "now" })).toEqual({ queued: false })
     expect(queue.list()).toEqual([])
+  })
+
+  it("a prompt set aside is never sent, survives a restart, and goes in again once brought back", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "rove-queue-aside-"))
+    const path = join(dir, "queue.json")
+    const pasted: string[] = []
+    let state: TaskActivityState = "running"
+    const open = () => {
+      const bus = new DaemonEventBus()
+      const deliver = async (item: QueuedPrompt) => {
+        pasted.push(item.text)
+        return null
+      }
+      const queue = new PromptQueue(
+        bus,
+        () => state,
+        deliver,
+        Date.now,
+        async () => {},
+        undefined,
+        path,
+      )
+      const to = (next: TaskActivityState) => {
+        state = next
+        bus.publish("engine-state", { taskId: "t", tabId: "tab-1", state, at: 0 })
+      }
+      return { queue, to }
+    }
+    const first = open()
+    first.queue.add({ taskId: "t", tabId: "tab-1", text: "mine" })
+    first.queue.add({ taskId: "t", tabId: "tab-1", text: "a notice", notice: true })
+    const [mine] = first.queue.setAside("t", "tab-1")
+
+    state = "running"
+    const second = open()
+    expect(second.queue.rows().map((row) => [row.text, row.waits])).toEqual([
+      ["mine", "aside"],
+      ["a notice", "turn"],
+    ])
+    second.to("running")
+    second.to("turn_complete")
+    await vi.waitFor(() => expect(pasted).toEqual(["a notice"]))
+    second.queue.bringBack([mine?.id ?? ""])
+    second.to("running")
+    second.to("turn_complete")
+    await vi.waitFor(() => expect(pasted).toEqual(["a notice", "mine"]))
+    rmSync(dir, { recursive: true, force: true })
   })
 
   it("holds a prompt for a running tab until its turn ends, then pastes it once", async () => {
@@ -124,6 +175,19 @@ describe("PromptQueue", () => {
     to("turn_complete")
     release()
     await vi.waitFor(() => expect(pasted).toEqual(["after"]))
+  })
+
+  it("a prompt refused by a menu the engine never reported goes in at the next rest, without a new turn", async () => {
+    let atMenu = true
+    const { queue, pasted, to } = harness("running", { atMenu: () => atMenu })
+    queue.add({ taskId: "t", tabId: "tab-1", text: "after" })
+    to("turn_complete")
+    await vi.waitFor(() => expect(queue.list()).toMatchObject([{ lastError: "awaiting-permission" }]))
+    atMenu = false
+    await vi.waitFor(() => {
+      to("turn_complete")
+      expect(pasted).toEqual(["after"])
+    })
   })
 
   it("hands over one prompt per turn, in order", async () => {

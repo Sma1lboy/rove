@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { ROVE_STATE_DIR_BASENAME } from "../../compat-env.ts"
+import { openSqlite } from "../../sqlite.ts"
 
 export interface HomeOwnerClaim {
   readonly pid: number
@@ -29,15 +30,6 @@ export async function readHomeOwnerClaim(homeDir: string): Promise<HomeOwnerClai
   }
 }
 
-async function openLeaseDatabase(path: string) {
-  if (typeof Bun !== "undefined") {
-    const { Database } = await import("bun:sqlite")
-    return new Database(path, { create: true })
-  }
-  const { DatabaseSync } = process.getBuiltinModule("node:sqlite")
-  return new DatabaseSync(path)
-}
-
 function isLeaseBusy(err: unknown): boolean {
   return (
     err instanceof Error && (("code" in err && err.code === "SQLITE_BUSY") || ("errcode" in err && err.errcode === 5))
@@ -46,7 +38,7 @@ function isLeaseBusy(err: unknown): boolean {
 
 export async function acquireLeaseDatabase(path: string) {
   for (let attempt = 0; ; attempt++) {
-    const database = await openLeaseDatabase(path)
+    const database = await openSqlite(path)
     try {
       database.exec("PRAGMA busy_timeout = 0; BEGIN EXCLUSIVE")
       return database

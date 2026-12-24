@@ -8,7 +8,7 @@ export type Notice =
   | { readonly kind: "restored" }
   | { readonly kind: "notLive" }
   | { readonly kind: "exited"; readonly code: number | null }
-  | { readonly kind: "failed"; readonly message: string }
+  | { readonly kind: "failed"; readonly message: string; readonly away?: boolean }
 
 export interface TermHandle {
   readonly term: Terminal

@@ -10,6 +10,8 @@ import type { HookSpool } from "../activity/hook-spool.ts"
 import { OpenTurns } from "../activity/open-turns.ts"
 import { initAutomationsStore } from "../automations/automation-wiring.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
+import { CheckpointQueue } from "../checkpoints/checkpoint-queue.ts"
+import { snapshotTurn } from "../checkpoints/turn-snapshots.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import {
@@ -25,11 +27,11 @@ import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import { readPidFile } from "../runtime/socket-guard.ts"
 import { startTicker } from "../runtime/ticker.ts"
+import { Spaces } from "../spaces/spaces.ts"
 import { AliasKeeper } from "../tasks/alias-keeper.ts"
 import { RowTokenStore } from "../tasks/row-tokens.ts"
 import { TaskDeletionRunner } from "../tasks/task-deletion-runner.ts"
 import { AttentionInboxStore, defaultAttentionInboxPath } from "./attention-inbox.ts"
-import { CheckpointQueue } from "./checkpoint-queue.ts"
 import { DeliveriesStore } from "./deliveries-store.ts"
 import { DispatchLedger } from "./dispatch-ledger.ts"
 import { migrateEngineTabs } from "./engine-tab-migration.ts"
@@ -68,6 +70,7 @@ export interface DaemonStores {
   readonly pendingStarts: PendingStartsStore
   readonly gateway: ProviderGatewayController
   readonly mcp: McpServerController
+  readonly spaces: Spaces
 }
 
 const PAGE_NOTES_TICK_MS = 60_000
@@ -202,7 +205,9 @@ export async function initDaemonStores(
 ): Promise<DaemonStores> {
   const core = await initAttentionAndStateStores(orch, runtime, bus, homeDir)
   const { tabs, aliases } = await initTabsAndAliases(orch, runtime, bus, homeDir)
+  const checkpoints = new CheckpointQueue()
   const openTurns = new OpenTurns({
+    onTurn: (edge) => snapshotTurn(orch, checkpoints, edge),
     path: defaultOpenTurnsPath(homeDir),
     hostPid: () => readPidFile(defaultPtyHostPidPath(homeDir)),
     hostGone: async () => (await listPtyHostSessions(homeDir))?.length === 0,
@@ -249,7 +254,7 @@ export async function initDaemonStores(
     openTurns,
     heldReports: new HeldReports(),
     deletions,
-    checkpoints: new CheckpointQueue(),
+    checkpoints,
     issues: new IssuesStore(defaultIssuesStorePath(homeDir)),
     notes: new NotesStore(defaultNotesStorePath(homeDir)),
     automations,
@@ -262,6 +267,7 @@ export async function initDaemonStores(
     pendingStarts,
     gateway,
     mcp,
+    spaces: new Spaces({ ...(homeDir ? { homeDir } : {}), bus, tasks: () => orch.listTasks(), gates: core.gates }),
   }
 }
 
@@ -270,5 +276,6 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.activity.close()
   stores.rowTokens.close()
   stores.tabs.flush()
+  await stores.spaces.close()
   await stores.dispatches.close()
 }

@@ -15,8 +15,9 @@ import { DOC_LIST } from "../ui/controls/editor.ts"
 import { HINT } from "../ui/controls/text.ts"
 import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { CK_AGE } from "../ui/review/checks.ts"
-import { docMenu, newDoc, openDoc } from "./doc-actions.tsx"
+import { docMenu, newDoc } from "./doc-actions.tsx"
 import { DeletedDocs } from "./doc-history.tsx"
+import { openDoc } from "./doc-links.tsx"
 import type { DocList } from "./doc-source.ts"
 import { importDoc } from "./doc-transfer.tsx"
 
@@ -31,10 +32,11 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
   if (params === null || NOT_HERE.has(list.code) || (!list.value && !list.failed)) return null
   const docs = list.value?.docs ?? []
   const now = Date.now()
+  const title = task.machine ? t("docs.titleOn", { machine: task.machine.label }) : t("docs.title")
   return (
     <section
       className="flex flex-none flex-col gap-0.5 pb-2"
-      aria-label={t("docs.title")}
+      aria-label={title}
       data-docs=""
       onKeyDown={(e) => e.stopPropagation()}
     >
@@ -46,7 +48,9 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
           onClick={() => setOpen(!open)}
         >
           <Chevron right={!open} />
-          <span className="truncate text-muted-foreground">{t("docs.title")}</span>
+          <span className="truncate text-muted-foreground" title={title}>
+            {title}
+          </span>
         </Button>
         <Button
           variant="icon"
@@ -55,7 +59,7 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
           onClick={() =>
             importDoc(model, task, (name) => {
               list.reload()
-              openDoc(task, name)
+              openDoc(task.id, name)
             })
           }
         >
@@ -80,7 +84,7 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
               variant="row"
               title={doc.path}
               className={rowClass({ size: narrow ? "file-narrow" : "file" })}
-              onClick={() => openDoc(task, doc.name)}
+              onClick={() => openDoc(task.id, doc.name)}
               onContextMenu={(e) => openMenu(e, docMenu(model, task, doc, list.reload))}
             >
               <span className={ROW_TITLE}>{doc.name}</span>
@@ -94,7 +98,7 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
             task={task}
             onRestored={(name) => {
               list.reload()
-              openDoc(task, name)
+              openDoc(task.id, name)
             }}
           />
         )}

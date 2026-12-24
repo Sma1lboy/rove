@@ -403,7 +403,7 @@
       "type": "registry:ui",
       "title": "Menu",
       "description": "A context or dropdown menu at a point on screen: sections, submenus inside submenus, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. You hold the open state and pass it in.",
-      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/motion"],
       "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -423,7 +423,7 @@
       "type": "registry:ui",
       "title": "Segmented",
       "description": "A short row of choices where one is picked; the highlight slides to the new pick. It is one Tab stop and the arrow keys move the pick. Keyboard and ARIA from @ui-sdk/react.",
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -458,7 +458,7 @@
       "type": "registry:ui",
       "title": "Switch",
       "description": "An on/off switch.",
-      "registryDependencies": ["@rove/theme"],
+      "registryDependencies": ["@rove/theme", "@rove/motion"],
       "files": [
         {
           "path": "src/switch.tsx",
@@ -616,7 +616,7 @@
       "type": "registry:ui",
       "title": "MenuSheet",
       "description": "The same menu state Menu takes, drawn as a bottom sheet for a phone: sections become separators, a submenu replaces the list with a way back, and Cancel sits last.",
-      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/menu", "@rove/sheet"],
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/menu", "@rove/sheet", "@rove/motion"],
       "files": [
         {
           "path": "src/menu-sheet.tsx",
@@ -801,7 +801,7 @@
       "type": "registry:ui",
       "title": "Popover",
       "description": "A button with a floating panel that holds anything: it opens above the button, flips and shifts to stay on screen, closes on Escape or a press outside, and becomes a bottom sheet on a phone.",
-      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/sheet"],
+      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/sheet", "@rove/motion"],
       "dependencies": ["@floating-ui/dom", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -826,7 +826,7 @@
       "type": "registry:ui",
       "title": "OptionList",
       "description": "What goes inside a Popover. OptionList picks one or several with arrow keys, typing a name, Enter and digit keys, and can show a way back. SearchList keeps typing in its field while the arrow keys move through the rows, wrapping at the ends. OptionRow and MenuBackRow are their rows. Keyboard and ARIA from @ui-sdk/react.",
-      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/motion"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
@@ -851,7 +851,7 @@
       "type": "registry:ui",
       "title": "Sheet",
       "description": "A bottom sheet for a phone: it rises from the bottom edge, drags down to dismiss, and closes on the scrim or Escape. SheetRow and SheetCheck are its rows; PickSheet is a ready-made pick-one list.",
-      "registryDependencies": ["@rove/theme", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/motion"],
       "dependencies": ["@tabler/icons-react", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {

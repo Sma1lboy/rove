@@ -1,3 +1,4 @@
+import { AsyncLocalStorage } from "node:async_hooks"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { parseBoolLiteral } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
@@ -29,14 +30,16 @@ import type {
 import { type MachineLoad, readMachineLoad } from "@sma1lboy/rove-daemon/machine-load.ts"
 import { taskRepos } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { recordSend } from "../client/dispatch-provenance.ts"
-import { farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
+import { type AskOptions, farClient, invokeThere, requestWhileAlive } from "./ask-machine.ts"
 import { withinDeadline } from "./deadline.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
-import { failure, machineFailure, offline, thrown } from "./failure.ts"
+import { failure, machineFailure, offline, thrown, unseen } from "./failure.ts"
 import { clearUnreachable, knownUnreachable, markUnreachable } from "./reachability.ts"
 import { ensureForwards } from "./tunnel.ts"
 
 export const LOCAL_MACHINE = "local"
+export const AUTO_MACHINE = "auto"
+const LOCAL_HEAD_START = 0.25
 
 export const HUB_VERBS: ReadonlySet<string> = new Set(["session-move"])
 
@@ -121,19 +124,30 @@ async function answers(socketPath: string): Promise<boolean> {
   }
 }
 
+type Tasks = { readonly tasks?: SerializedTask[] }
+
 export async function machineTasks(
   entry: MachineEntry,
   signal?: AbortSignal,
   fields?: readonly string[],
 ): Promise<SerializedTask[] | null> {
   if (knownUnreachable(entry)) return null
+  const res = await askOnce<Tasks>(entry, signal, "task.list", fields && { fields })
+  return res && (res.tasks ?? [])
+}
+
+async function askOnce<T>(
+  entry: MachineEntry,
+  signal: AbortSignal | undefined,
+  name: DaemonRequestName,
+  payload?: unknown,
+): Promise<T | null> {
   const socketPath = await machineDaemonSocket(entry, signal)
   if (!socketPath || signal?.aborted) return null
   const client = farClient(socketPath)
   signal?.addEventListener("abort", () => client.close(), { once: true })
   try {
-    const res = await client.request<{ tasks?: SerializedTask[] }>("task.list", fields && { fields })
-    return res.tasks ?? []
+    return await client.request<T>(name, payload)
   } catch {
     return null
   } finally {
@@ -154,24 +168,10 @@ export function requireMachine(alias: string): MachineEntry {
   })
 }
 
-export const AUTO_MACHINE = "auto"
-
-const LOCAL_HEAD_START = 0.25
-
 export async function machineLoad(entry: MachineEntry, signal?: AbortSignal): Promise<number | null> {
   if (knownUnreachable(entry)) return null
-  const socketPath = await machineDaemonSocket(entry, signal)
-  if (!socketPath || signal?.aborted) return null
-  const client = farClient(socketPath)
-  signal?.addEventListener("abort", () => client.close(), { once: true })
-  try {
-    const res = await client.request<{ load?: MachineLoad }>("daemon.status")
-    return res.load?.load ?? null
-  } catch {
-    return null
-  } finally {
-    client.close()
-  }
+  const res = await askOnce<{ load?: MachineLoad }>(entry, signal, "daemon.status")
+  return res?.load?.load ?? null
 }
 
 export async function pickMachine(
@@ -260,10 +260,19 @@ export async function routeTarget(args: {
   if (args.machine === LOCAL_MACHINE || !args.taskId) return null
   const machines = dedupeMachines(listMachines())
   if (machines.length === 0 || (await args.isLocalTask(args.taskId))) return null
-  const answers = await Promise.all(
-    machines.map((entry) => withinDeadline((signal) => machineTasks(entry, signal, ["id"]))),
-  )
-  return machines.find((_, i) => answers[i]?.some((task) => task.id === args.taskId)) ?? null
+  const asleep = machines.filter((entry) => knownUnreachable(entry))
+  const silent: MachineEntry[] = []
+  for (const group of [machines.filter((entry) => !asleep.includes(entry)), asleep]) {
+    const ask = (entry: MachineEntry) =>
+      withinDeadline((signal) => askOnce<Tasks>(entry, signal, "task.list", { fields: ["id"] }))
+    const answers = await Promise.all(group.map(ask))
+    const holder = group.find((_, i) => answers[i]?.tasks?.some((task) => task.id === args.taskId))
+    if (holder) return holder
+    silent.push(...group.filter((_, i) => !answers[i]))
+  }
+  const away = await unseen(silent, args.taskId)
+  if (away) throw away
+  return null
 }
 
 export async function forwardVerb(
@@ -271,7 +280,7 @@ export async function forwardVerb(
   verb: string,
   params: ApiParams,
   socketPath?: string,
-  once?: string,
+  opts: AskOptions = {},
 ): Promise<ApiEnvelope> {
   if (
     verb === "land" &&
@@ -287,7 +296,10 @@ export async function forwardVerb(
   }
   const target = socketPath ?? (await machineDaemonSocket(entry))
   if (!target) return offline(entry)
+  if (opts.signal?.aborted) return failure("STOPPED", "stopped before it was asked", { machine: entry.alias })
   const client = farClient(target)
+  const hangUp = () => client.close()
+  opts.signal?.addEventListener("abort", hangUp, { once: true })
   try {
     if (
       await client.connect().then(
@@ -304,7 +316,7 @@ export async function forwardVerb(
       } as ApiParams)
       return published.ok ? await nameUnpushed(client, entry.alias, params["task-id"], published) : published
     }
-    const envelope = await invokeThere(client, entry.alias, verb, repo.params, once)
+    const envelope = await invokeThere(client, entry.alias, verb, repo.params, opts)
     await recordHere(verb, params, envelope)
     if (verb === "publish" && envelope.ok) return await nameUnpushed(client, entry.alias, params["task-id"], envelope)
     return envelope
@@ -314,6 +326,7 @@ export async function forwardVerb(
       failure("RPC_ERROR", `machine "${entry.alias}": ${errorMessage(err)}`, { machine: entry.alias })
     )
   } finally {
+    opts.signal?.removeEventListener("abort", hangUp)
     client.close()
   }
 }
@@ -375,6 +388,12 @@ async function recordHere(verb: string, params: ApiParams, envelope: ApiEnvelope
   }
 }
 
+const repoThere = new AsyncLocalStorage<boolean>()
+
+export function withRepoThere<T>(run: () => T): T {
+  return repoThere.run(true, run)
+}
+
 async function translateRepo(
   client: RoveDaemonClient,
   alias: string,
@@ -383,7 +402,7 @@ async function translateRepo(
   const repo = params.repo
   if (typeof repo !== "string") return { params }
   const ref = parseRepoRef(repo)
-  const local = ref.kind === "path" && isLocalCheckout(ref.path)
+  const local = ref.kind === "path" && !repoThere.getStore() && isLocalCheckout(ref.path)
   if (ref.kind === "path" && !local) return { params }
   const identity: RepoIdentity | null = ref.kind === "id" ? { origin: ref.id } : repoIdentity(repo)
   if (!identity?.origin && !identity?.root) return { params }
@@ -400,11 +419,16 @@ async function translateRepo(
     const base = params["base-branch"]
     const unpushed = local && typeof base === "string" ? unpushedCommits(repo, base) : null
     if (typeof base === "string" && unpushed) {
+      const named = parseRepoRef(identity.origin ?? "")
+      const id = named.kind === "id" && named.id === identity.origin ? identity.origin : undefined
+      const theirs = isLocalCheckout(found) ? id : found
       return {
         failure: failure(
           "UNPUSHED_BASE",
-          `${base} has ${unpushed} commit${unpushed === 1 ? "" : "s"} no remote has; ${alias} cannot base a task on it`,
-          { hint: `push it first (\`git -C ${repo} push -u origin ${base}\`), then dispatch again` },
+          `${base} in ${repo} on this computer has ${unpushed} commit${unpushed === 1 ? "" : "s"} no remote has, so ${alias} cannot base a task on it`,
+          {
+            hint: `push it first (\`git -C ${repo} push -u origin ${base}\`), then dispatch again${theirs ? `. If you mean the ${base} ${alias} already has, pass --repo ${theirs}` : ""}`,
+          },
         ),
       }
     }
@@ -441,11 +465,6 @@ export function addStaysHere(verb: string, params: ApiParams): boolean {
   return !Array.isArray(params.repo) || params.repo.length <= 1
 }
 
-function withoutEngineThere(params: ApiParams): ApiParams {
-  const { "engine-there": _, ...rest } = params
-  return rest
-}
-
 export async function invokeRouted(args: {
   readonly verb: string
   readonly params: ApiParams
@@ -470,13 +489,12 @@ export async function invokeRouted(args: {
   }
   if (!target) return args.runHere(args.params)
   if (addStaysHere(args.verb, args.params)) return args.runHere({ ...args.params, "workspace-on": target.alias })
-  return forwardVerb(target, args.verb, withoutEngineThere(args.params))
+  const { "engine-there": _, ...params } = args.params
+  return forwardVerb(target, args.verb, params)
 }
 
 export async function machinePtySocket(alias: string): Promise<string> {
   const entry = requireMachine(alias)
-  if (!(await machineDaemonSocket(entry))) {
-    throw new ApiError(`machine "${alias}" did not answer`, "MACHINE_UNREACHABLE", { machine: alias })
-  }
+  if (!(await machineDaemonSocket(entry))) throw thrown(offline(entry))
   return localPtySocketPath(alias, undefined, requireMachine(alias))
 }

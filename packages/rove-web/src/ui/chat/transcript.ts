@@ -9,16 +9,15 @@ export const CHAT_EARLIER =
 export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-3 pb-3"
 export const CHAT_THREAD_WIDE =
   "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-[var(--chat-top,--spacing(11))] pb-36"
-export const CHAT_THREAD_END = "flex flex-col"
+export const CHAT_THREAD_END = "grid grid-cols-1"
 export const CHAT_FOLD_STILL = "[&::details-content]:transition-none!"
-export const CHAT_THREAD_ROWS = "mt-auto min-w-0 flex-none"
+export const CHAT_THREAD_ROWS = "mt-auto min-w-0"
 export const CHAT_FLOAT =
   "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 [&>*]:pointer-events-auto"
 export const CHAT_FLOAT_STATUS =
   "group/status relative -mx-1 -mb-1.5 bg-paper pb-1.5 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
 export const CHAT_BAR_STATUS = "px-3"
-export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
-export const CHAT_JUMP_OVER = "relative h-0 flex-none"
+export const CHAT_JUMP = "pointer-events-none relative z-5 flex h-0 flex-none items-end [&>*]:pointer-events-auto"
 export const QUOTE_FLOAT =
   "invisible fixed top-0 left-0 z-51 flex gap-1 scale-[0.96] opacity-0 transition-[opacity,scale,visibility] duration-120 ease-in data-[side=bottom]:origin-top data-[side=top]:origin-bottom data-[open=true]:visible data-[open=true]:scale-100 data-[open=true]:opacity-100 data-[open=true]:ease-snap motion-reduce:transition-none"
 export const QUOTE_BUTTON = "active:scale-97 touch:min-h-11 touch:px-4 touch:text-body"
@@ -57,6 +56,8 @@ export const chatSaidClass = (role: string, fresh: boolean): string =>
 export const CHAT_FOOT =
   "absolute left-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-ml-3 touch:opacity-100"
 export const CHAT_FOOT_MINE_TOUCH = "hidden touch:mt-0.5 touch:-mr-3 touch:flex"
+export const CHAT_FOOT_MINE =
+  "absolute right-0 -bottom-5.5 z-1 flex opacity-0 group-hover/entry:opacity-100 focus-within:opacity-100 touch:static touch:mt-0.5 touch:-mr-3 touch:opacity-100"
 export const CHAT_FOOT_ACTION_TOUCH = "hidden touch:grid"
 
 export const CHAT_ROW_DOTS = "inline-flex items-center gap-0.5 text-primary"
@@ -65,8 +66,10 @@ export const CHAT_ROW_STEP = "mt-0.5 first:mt-0"
 export const CHAT_ROW_AFTER_SAID = "mt-1.5"
 export const CHAT_ROW_WHEN = "flex-none text-subtle-foreground tabular-nums"
 export const CHAT_TOOL_NAME = "min-w-0 truncate text-muted-foreground"
-export const CHAT_TOOL_TEXT =
-  "min-w-0 flex-1 truncate [[open]>summary>&]:whitespace-normal [[open]>summary>&]:wrap-anywhere [p>&]:whitespace-normal [p>&]:wrap-anywhere"
+export const CHAT_TOOL_TEXT = "min-w-0 flex-1 truncate"
+export const CHAT_ROW_CUT = "min-w-0 truncate"
+export const CHAT_FILE_START = "inline-block truncate align-bottom whitespace-pre"
+export const CHAT_FILE_FOLDER = `${CHAT_FILE_START} [direction:rtl]`
 export const CHAT_TOOL_TEXT_RUNNING = `${CHAT_TOOL_TEXT} bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground`
 export const CHAT_TOOL_FAILED = "flex-none text-destructive"
 export const CHAT_TOOL_FULL =
@@ -207,11 +210,10 @@ export const liveDiffLine = (kind: "add" | "del" | "ctx"): string =>
   `block px-2 ${kind === "add" ? "bg-diff-added-bg text-diff-added" : kind === "del" ? "bg-diff-removed-bg text-diff-removed" : "text-muted-foreground"}`
 export const LIVE_STATUS_TEXT =
   "min-w-0 flex-1 truncate bg-[linear-gradient(90deg,var(--muted)_0%,var(--muted)_35%,var(--ink)_50%,var(--muted)_65%,var(--muted)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground"
-export const LIVE_STATUS_WRAP = "whitespace-normal wrap-anywhere narrow:max-h-[2lh]"
 export const LIVE_STATUS_UNSEEN = "group-data-tool-seen/status:hidden"
 export const LIVE_STATUS_SEEN = "hidden group-data-tool-seen/status:block"
 export const LIVE_STATUS_COUNTS = "flex flex-none gap-2.5"
-export const LIVE_STATUS_META = `${LIVE_STATUS_COUNTS} narrow:flex-col narrow:items-end narrow:gap-0`
+export const LIVE_STATUS_PLAN_QUIET = "narrow:hidden"
 export const LIVE_STATUS_QUIET = "flex-none text-warning tabular-nums"
 
 export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-md border-hairline border-border bg-secondary p-1.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:rounded-3xl group-data-bot/chat:border-none group-data-bot/chat:bg-card group-data-bot/chat:p-3`

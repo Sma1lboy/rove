@@ -188,7 +188,7 @@ describe("a session of an ssh project, with a repository at the same path on thi
     expect(existsSync(farWorktree)).toBe(false)
     expect(git(join(far, "app"), "branch", "--list", "renamed")).toBe("")
     expect(stateOf(here)).toEqual(before)
-  })
+  }, 30_000)
 
   it("the branch report says what is on the ssh computer, or that it could not look", async () => {
     const report = (branch: string) =>

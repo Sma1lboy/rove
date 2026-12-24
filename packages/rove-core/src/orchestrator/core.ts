@@ -9,6 +9,11 @@ import type {
   TaskWorkerReport,
   VendorId,
 } from "@sma1lboy/rove-core/types/task.ts"
+import type {
+  FolderLookup,
+  RewindRequest,
+  TakeCheckpointOpts,
+} from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import type {
   LandPreflightResult,
@@ -101,6 +106,7 @@ export class Orchestrator {
       this.worktrees,
       this.workspaces,
       (id) => this.worktreeCoordinator.forget(id),
+      (tasks, job) => this.checkpoints.alone(tasks, job),
       deps.onSalvage,
       deps.onWorktreeResidue,
       deps.onBranchKept,
@@ -158,6 +164,9 @@ export class Orchestrator {
         ensureWorktree: (id) => this.ensureWorktree(id),
         cloneInto: (child, parentPath) => this.worktreeCoordinator.ensure(child, undefined, parentPath),
         workspaces: this.workspaces,
+        listCheckpoints: (id) => this.listCheckpoints(id),
+        ownerOf: (id) => this.checkpoints.checkpointScope(id).ownerId,
+        layOut: (dir, checkpoint) => this.worktrees.layOut(dir, checkpoint),
       },
       input,
     )
@@ -220,11 +229,14 @@ export class Orchestrator {
     return this.worktreeCoordinator.ensure(task, opts?.onProgress)
   }
 
-  canCheckpoint = (id: TaskId | string): boolean => this.checkpoints.canCheckpoint(id)
-  checkpointScope = (id: TaskId | string) => this.checkpoints.checkpointScope(id)
-  takeCheckpoint = (id: TaskId | string, opts?: { tabId?: string }) => this.checkpoints.takeCheckpoint(id, opts)
+  canCheckpoint = (id: TaskId | string, lookup?: FolderLookup): boolean => this.checkpoints.canCheckpoint(id, lookup)
+  checkpointScope = (id: TaskId | string, lookup?: FolderLookup) => this.checkpoints.checkpointScope(id, lookup)
+  takeCheckpoint = (id: TaskId | string, opts?: TakeCheckpointOpts) => this.checkpoints.takeCheckpoint(id, opts)
   listCheckpoints = (id: TaskId | string) => this.checkpoints.listCheckpoints(id)
-  rewindToCheckpoint = (id: TaskId | string, n: number) => this.checkpoints.rewindToCheckpoint(id, n)
+  planRewind = (id: TaskId | string, req: RewindRequest) => this.checkpoints.planRewind(id, req)
+  rewindToCheckpoint = (id: TaskId | string, req: number | RewindRequest) =>
+    this.checkpoints.rewindToCheckpoint(id, req)
+  settleRewinds = () => this.checkpoints.settleRewinds()
   exportBranch = (id: TaskId | string) => this.checkpoints.exportBranch(id)
 
   async clearWorktreePath(id: TaskId | string): Promise<void> {

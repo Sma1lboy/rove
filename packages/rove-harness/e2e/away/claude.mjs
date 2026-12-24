@@ -66,15 +66,18 @@ function tty() {
   if (process.stdin.isTTY) process.stdin.setRawMode(true)
   let line = ""
   let pending = ""
+  let pasting = false
   process.stdin.on("data", (chunk) => {
     pending += chunk.toString("utf8")
     const pasted = pending.includes("\x1b[201~")
-    pending = pending.replace(/\x1b\[20[01]~/g, "")
     for (;;) {
       const esc = pending.indexOf("\x1b")
       const cut = esc >= 0 ? esc : pending.length
       for (const ch of pending.slice(0, cut)) {
-        if (ch === "\r" || ch === "\n") {
+        if (pasting && (ch === "\r" || ch === "\n")) {
+          line += "\n"
+          process.stdout.write("\r\n")
+        } else if (ch === "\r" || ch === "\n") {
           process.stdout.write("\r\n")
           submit(line.trim())
           line = ""
@@ -89,6 +92,8 @@ function tty() {
       pending = pending.slice(cut)
       const seq = /^\x1b(\[[0-9;?]*[ -/]*[@-~]|[^[])/.exec(pending)
       if (!seq) break
+      if (seq[0] === "\x1b[200~") pasting = true
+      if (seq[0] === "\x1b[201~") pasting = false
       pending = pending.slice(seq[0].length)
     }
     if (pasted && line && session) {

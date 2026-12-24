@@ -1,4 +1,5 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { readFile } from "node:fs/promises"
 import { join } from "node:path"
 import { homeDir } from "../env.ts"
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
@@ -47,6 +48,17 @@ export function knownUnreachable(
       recheck(entry.alias)
     }
     return true
+  } catch {
+    return false
+  }
+}
+
+export async function deletedHere(taskId: string, home = homeDir()): Promise<boolean> {
+  try {
+    const index = JSON.parse(await readFile(join(home, ".rove", "tasks.json"), "utf8")) as {
+      removed?: { id?: string }[]
+    }
+    return index.removed?.some((gone) => gone.id === taskId) === true
   } catch {
     return false
   }

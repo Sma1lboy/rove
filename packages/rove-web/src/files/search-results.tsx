@@ -1,9 +1,10 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Fragment, type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
+import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { pathFrom } from "../browser/browser-url.ts"
 import { t } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import type { AppModel } from "../model.ts"
 import { openFile } from "../panels/panel-state.ts"
 import { followLinkTo } from "../shell/nav-history.ts"
@@ -16,9 +17,11 @@ import { Marked } from "./marked.tsx"
 import { type ResultRow, editSearch, hitText, resultRows, retrySearch, useTextSearch } from "./text-search.ts"
 
 const DRAW_STEP = 300
+const CHAR_PX = 7.5
+const ROW_EXTRA_PX = 64
 
 export function useSearchResults(model: AppModel, taskId: string, root: string | null) {
-  const { files, closed, cursor, dir } = useTextSearch(taskId)
+  const { files, closed, cursor, dir, stale, state, query, matchCase, wholeWord, regex } = useTextSearch(taskId)
   const rows = useMemo(() => resultRows(files, closed), [files, closed])
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
   const fold = (path: string) => {
@@ -31,13 +34,19 @@ export function useSearchResults(model: AppModel, taskId: string, root: string |
     if (row.kind === "file") return fold(row.file.path)
     const path = dir ? pathFrom(`${dir}/${row.file.path}`, root ?? undefined) : row.file.path
     followLinkTo(model, taskId)
-    openFile(taskId, path, row.hit.line)
+    openFile(taskId, path, { line: row.hit.line, hit: row.hit })
   }
+  const waiting = state === "running" && (stale || rows.length === 0)
+  const typed = JSON.stringify([query, dir, matchCase, wholeWord, regex])
+  const enter = useHeldEnter(typed, waiting, (_, held) => {
+    const row = rows[at]
+    take(held && row?.kind === "file" && row.open ? rows[at + 1] : row)
+  })
   const onKeyDown = (e: KeyboardEvent) => {
-    if (composing(e) || rows.length === 0) return
+    if (composing(e) || (rows.length === 0 && !waiting)) return
     if (e.key === "ArrowDown") editSearch(taskId, { cursor: Math.min(rows.length - 1, at + 1) })
     else if (e.key === "ArrowUp") editSearch(taskId, { cursor: Math.max(0, at - 1) })
-    else if (e.key === "Enter" && (e.target as HTMLElement).closest("input, [data-hit]")) take(rows[at])
+    else if (e.key === "Enter" && (e.target as HTMLElement).closest("input, [data-hit]")) enter()
     else return
     e.preventDefault()
   }
@@ -56,12 +65,26 @@ export function SearchResults(props: {
   const box = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
   const [drawn, setDrawn] = useState(DRAW_STEP)
+  const [room, setRoom] = useState<number>()
   const upTo = Math.max(drawn, at + 1)
   const size = narrow ? "file-narrow" : "file"
 
+  const failed = search.state === "failed"
+  useLayoutEffect(() => {
+    const el = box.current
+    if (failed || !el) return
+    const measure = () => setRoom(Math.floor((el.clientWidth - ROW_EXTRA_PX) / CHAR_PX))
+    measure()
+    const watch = new ResizeObserver(measure)
+    watch.observe(el)
+    return () => watch.disconnect()
+  }, [failed])
+  const drawnFor = useRef(search.files)
   useEffect(() => {
-    if (at > 0) box.current?.querySelector(`[data-hit="${at}"]`)?.scrollIntoView({ block: "nearest" })
-  }, [at])
+    const swapped = drawnFor.current !== search.files
+    drawnFor.current = search.files
+    if (at > 0 && !swapped) box.current?.querySelector(`[data-hit="${at}"]`)?.scrollIntoView({ block: "nearest" })
+  }, [at, search.files])
   useEffect(() => {
     if (!end.current || upTo >= rows.length) return
     const seen = new IntersectionObserver(
@@ -72,7 +95,7 @@ export function SearchResults(props: {
     return () => seen.disconnect()
   }, [upTo, rows.length])
 
-  if (search.state === "failed")
+  if (failed)
     return <SectionPending failed error={search.error ?? ""} onRetry={() => retrySearch(model.client, taskId)} />
   return (
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto">
@@ -109,7 +132,7 @@ export function SearchResults(props: {
               </Button>
             )
           }
-          const { text, ranges } = hitText(row.hit)
+          const { text, ranges } = hitText(row.hit, room)
           return (
             <Fragment key={`${path}:${row.hit.line}`}>
               <Button

@@ -6,6 +6,7 @@ import { execHostForWorktreePath } from "../exec/resolve.ts"
 import { ApiError } from "../lib/pure/api-error.ts"
 
 const MAX_ENTRIES = 5_000
+const own = (name: string) => name.startsWith(".rove-rewind-")
 
 export function filePath(worktreePath: string, typed: string): string {
   if (isAbsolute(typed) && typed.split(/[\\/]/).includes(".."))
@@ -47,27 +48,38 @@ export async function existingFolder(worktreePath: string, typed: string): Promi
 export async function listFolder(
   worktreePath: string,
   typed: string,
+  followLinks = true,
 ): Promise<{ readonly dir: string; readonly files: readonly string[] }> {
   const exec = execHostForWorktreePath(worktreePath)
   const dir = await folderPath(exec, worktreePath, typed)
   if (exec.isRemote) {
-    const listed = await exec.run(["ls", "-1ApL", dir])
+    const listed = await exec.run(["ls", followLinks ? "-1ApL" : "-1Ap", dir])
     if (listed.exitCode !== 0 && !listed.stdout) throw unreadable(dir, null)
-    return { dir, files: listed.stdout.split("\n").filter(Boolean).slice(0, MAX_ENTRIES) }
+    return {
+      dir,
+      files: listed.stdout
+        .split("\n")
+        .filter((name) => name && !own(name))
+        .slice(0, MAX_ENTRIES),
+    }
   }
   const entries = await readdir(dir, { withFileTypes: true }).catch((err: unknown) => {
     throw unreadable(dir, err)
   })
   const files = await Promise.all(
-    entries.slice(0, MAX_ENTRIES).map(async (entry) => {
-      const folder = entry.isSymbolicLink()
-        ? await stat(join(dir, entry.name)).then(
-            (s) => s.isDirectory(),
-            () => false,
-          )
-        : entry.isDirectory()
-      return folder ? `${entry.name}/` : entry.name
-    }),
+    entries
+      .filter((entry) => !own(entry.name))
+      .slice(0, MAX_ENTRIES)
+      .map(async (entry) => {
+        const folder =
+          followLinks && entry.isSymbolicLink()
+            ? await stat(join(dir, entry.name)).then(
+                (s) => s.isDirectory(),
+                () => false,
+              )
+            : entry.isDirectory()
+        return folder ? `${entry.name}/` : entry.name
+      }),
   )
   return { dir, files: files.sort((a, b) => a.localeCompare(b)) }
 }

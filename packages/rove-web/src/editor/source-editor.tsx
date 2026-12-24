@@ -1,18 +1,36 @@
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands"
+import {
+  defaultKeymap,
+  history,
+  historyKeymap,
+  indentWithTab,
+  redo,
+  redoDepth,
+  undo,
+  undoDepth,
+} from "@codemirror/commands"
 import { HighlightStyle, syntaxHighlighting } from "@codemirror/language"
-import { highlightSelectionMatches, search, searchKeymap } from "@codemirror/search"
-import { Compartment, EditorState, type Extension, Text, Transaction } from "@codemirror/state"
+import { highlightSelectionMatches, openSearchPanel, searchKeymap } from "@codemirror/search"
+import { Compartment, EditorState, type Extension } from "@codemirror/state"
 import { EditorView, keymap, lineNumbers as numbers } from "@codemirror/view"
 import { tags } from "@lezer/highlight"
-import { useEffect, useMemo, useRef } from "react"
-import { type FileJump, jumpWaits, takeJump } from "../browser/file-jump.ts"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { createPortal, flushSync } from "react-dom"
+import { type FileJump, type FilePlace, jumpRanges, jumpWaits, takeJump } from "../browser/file-jump.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { isNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { EDITOR_HOST } from "../ui/controls/editor.ts"
+import type { SourceTools } from "./editor-tools.tsx"
+import { type FindPanel, findPanel } from "./find-panel.ts"
+import { hitMarks, markHit } from "./hit-marks.ts"
+import { endingFor, keepUndo, startState } from "./kept-undo.ts"
 import { languageFor } from "./language.ts"
+import { rawText } from "./line-endings.ts"
+import { outsideEdit } from "./outside-change.ts"
 import { markPassages, passageMarks } from "./passage-marks.ts"
 import type { Passage } from "./passage.ts"
+import { SourceFind } from "./source-find.tsx"
 import type { TextDoc } from "./text-doc.ts"
 
 const INK = HighlightStyle.define([
@@ -40,21 +58,11 @@ const LOOK = EditorView.theme({
   ".cm-searchMatch": { backgroundColor: "var(--accent-soft)" },
   ".cm-searchMatch-selected": { outline: "1px solid var(--focus)" },
   ".cm-passage": { backgroundColor: "var(--primary-soft)" },
+  ".cm-hit": { backgroundColor: "color-mix(in oklab, var(--primary) 25%, transparent)", borderRadius: "2px" },
   ".cm-selectionMatch": { backgroundColor: "var(--hover)" },
   ".cm-panels": { backgroundColor: "var(--surface)", color: "var(--ink)" },
   ".cm-panels.cm-panels-top": { borderBottom: "1px solid var(--line)" },
-  ".cm-panel.cm-search": {
-    display: "flex",
-    flexWrap: "wrap",
-    alignItems: "center",
-    gap: "6px",
-    padding: "6px 28px 6px 12px",
-    fontFamily: "inherit",
-  },
-  ".cm-panel.cm-search br": { display: "none" },
-  ".cm-panel.cm-search > :not([name=close])": { margin: "0" },
-  ".cm-panel.cm-search label": { display: "inline-flex", alignItems: "center", gap: "4px", fontSize: "var(--fs-meta)" },
-  ".cm-panel.cm-search input[type=checkbox]": { margin: "0", accentColor: "var(--primary)" },
+  ".cm-panels.cm-panels-bottom": { borderTop: "1px solid var(--line)" },
   ".cm-textfield": {
     backgroundColor: "var(--inset)",
     color: "var(--ink)",
@@ -74,16 +82,6 @@ const LOOK = EditorView.theme({
 
 const phrases = () =>
   EditorState.phrases.of({
-    Find: t("editor.find"),
-    Replace: t("editor.replaceWith"),
-    next: t("editor.next"),
-    previous: t("editor.previous"),
-    all: t("editor.all"),
-    "match case": t("editor.matchCase"),
-    regexp: t("editor.regexp"),
-    "by word": t("editor.byWord"),
-    replace: t("editor.replace"),
-    "replace all": t("editor.replaceAll"),
     close: t("dialog.close"),
     "Go to line": t("editor.goToLine"),
     go: t("editor.go"),
@@ -92,17 +90,6 @@ const phrases = () =>
     "replaced match on line $": t("editor.replacedOne"),
     "replaced $ matches": t("editor.replacedMany"),
   })
-
-const lineBreak = (text: string): string => (/\r\n/.test(text) && !/(?:^|[^\r])\n/.test(text) ? "\r\n" : "\n")
-
-export function changedSpan(before: string, after: string): { from: number; to: number; insert: string } {
-  const most = Math.min(before.length, after.length)
-  let from = 0
-  while (from < most && before[from] === after[from]) from++
-  let tail = 0
-  while (tail < most - from && before[before.length - 1 - tail] === after[after.length - 1 - tail]) tail++
-  return { from, to: before.length - tail, insert: after.slice(from, after.length - tail) }
-}
 
 function selectedPassage(view: EditorView): Passage | null {
   const { from, to } = view.state.selection.main
@@ -113,8 +100,25 @@ function selectedPassage(view: EditorView): Passage | null {
   return { from: first.number, to: end, text: view.state.sliceDoc(from, to) }
 }
 
-function showLine(view: EditorView, line: number): void {
-  const at = view.state.doc.line(Math.max(1, Math.min(line, view.state.doc.lines))).from
+function keepCaretShown(view: EditorView, host: HTMLElement): () => void {
+  let height = host.clientHeight
+  const watch = new ResizeObserver(() => {
+    const before = height
+    height = host.clientHeight
+    if (height >= before || height === 0 || !view.hasFocus) return
+    const { head } = view.state.selection.main
+    const caret = view.coordsAtPos(head)
+    const { top } = host.getBoundingClientRect()
+    if (caret && caret.bottom > top && caret.top < top + before)
+      view.dispatch({ effects: EditorView.scrollIntoView(head) })
+  })
+  watch.observe(host)
+  return () => watch.disconnect()
+}
+
+function showPlace(view: EditorView, place: FilePlace): void {
+  const line = view.state.doc.line(Math.max(1, Math.min(place.line, view.state.doc.lines)))
+  const at = line.from + (jumpRanges(place, line.text)[0]?.from ?? 0)
   view.dispatch({ selection: { anchor: at }, effects: EditorView.scrollIntoView(at, { y: "center" }) })
   view.focus()
 }
@@ -125,13 +129,15 @@ export function SourceEditor(props: {
   lineNumbers?: boolean
   readOnly?: boolean
   jump?: FileJump
+  mark?: FileJump
   quoteKey?: string
   onQuote?: (passage: Passage) => void
   onNote?: (passage: Passage) => void
   marks?: readonly Passage[]
   goTo?: Passage | null
+  onTools?: (tools: SourceTools | null) => void
 }) {
-  const { doc, label, lineNumbers = false, readOnly = false, jump, quoteKey, marks, goTo } = props
+  const { doc, label, lineNumbers = false, readOnly = false, jump, mark, quoteKey, marks, goTo } = props
   const locale = useLocale()
   const { outside } = useStore(doc.state)
   const host = useRef<HTMLDivElement>(null)
@@ -140,8 +146,11 @@ export function SourceEditor(props: {
   quote.current = props.onQuote
   const note = useRef(props.onNote)
   note.current = props.onNote
+  const tell = useRef(props.onTools)
+  tell.current = props.onTools
+  const [find, setFind] = useState<FindPanel | null>(null)
   // biome-ignore lint/correctness/useExhaustiveDependencies: typing keeps the line ending, only a replacement can change it
-  const ending = useMemo(() => lineBreak(doc.state.get().text), [doc, outside])
+  const ending = useMemo(() => endingFor(doc.slot, doc.state.get().text), [doc, outside])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new locale rebuilds the editor for its search labels
   useEffect(() => {
@@ -150,52 +159,70 @@ export function SourceEditor(props: {
     const language = new Compartment()
     const spoken = languageFor(doc.source.name)
     const later = spoken instanceof Promise ? spoken : null
+    const say = ({ state }: EditorView) =>
+      tell.current?.({
+        canUndo: undoDepth(state) > 0,
+        canRedo: redoDepth(state) > 0,
+        undo: () => undo(view),
+        redo: () => redo(view),
+        find: () => openSearchPanel(view),
+      })
     const view = new EditorView({
       parent,
-      state: EditorState.create({
-        doc: doc.state.get().text,
-        extensions: [
-          EditorState.lineSeparator.of(ending),
-          EditorState.readOnly.of(readOnly),
-          EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?|\n/g, ending)),
-          phrases(),
-          history(),
-          search({ top: true }),
-          highlightSelectionMatches(),
-          lineNumbers ? numbers() : [],
-          EditorView.lineWrapping,
-          EditorView.contentAttributes.of({ "aria-label": label }),
-          language.of(later ? [] : (spoken as Extension)),
-          syntaxHighlighting(INK),
-          LOOK,
-          passageMarks,
-          keymap.of([
-            {
-              key: "Mod-s",
-              preventDefault: true,
-              run: () => {
-                void doc.save()
-                return true
-              },
+      state: startState(readOnly ? null : doc.slot, doc.state.get().text, ending, [
+        EditorState.readOnly.of(readOnly),
+        EditorView.clipboardInputFilter.of((text) => text.replace(/\r\n?|\n/g, ending)),
+        phrases(),
+        history(),
+        findPanel(
+          () => !isNarrow(),
+          (panel) => flushSync(() => setFind(panel)),
+        ),
+        highlightSelectionMatches(),
+        lineNumbers ? numbers() : [],
+        EditorView.lineWrapping,
+        EditorView.contentAttributes.of({ "aria-label": label }),
+        language.of(later ? [] : (spoken as Extension)),
+        syntaxHighlighting(INK),
+        LOOK,
+        passageMarks,
+        hitMarks,
+        keymap.of([
+          {
+            key: "Mod-s",
+            preventDefault: true,
+            run: () => {
+              void doc.save()
+              return true
             },
-            ...searchKeymap,
-            ...historyKeymap,
-            ...defaultKeymap,
-            indentWithTab,
-          ]),
-          EditorView.updateListener.of((update) => {
-            if (update.docChanged) doc.edit(update.state.sliceDoc())
-          }),
-        ],
-      }),
+          },
+          ...searchKeymap,
+          ...historyKeymap,
+          ...defaultKeymap,
+          indentWithTab,
+        ]),
+        EditorView.updateListener.of((update) => {
+          if (!update.docChanged) return
+          doc.edit(rawText(update.state))
+          const was = update.startState
+          if (!undoDepth(was) !== !undoDepth(update.state) || !redoDepth(was) !== !redoDepth(update.state))
+            say(update.view)
+        }),
+      ]),
     })
     editor.current = view
+    say(view)
+    const release = keepCaretShown(view, parent)
     later?.then(
       (loaded) => editor.current === view && view.dispatch({ effects: language.reconfigure(loaded) }),
       () => {},
     )
     return () => {
+      release()
       editor.current = null
+      tell.current?.(null)
+      if (!readOnly) keepUndo(doc.slot, view.state)
+      setFind(null)
       view.destroy()
     }
   }, [doc, ending, label, lineNumbers, readOnly, locale])
@@ -203,15 +230,8 @@ export function SourceEditor(props: {
   // biome-ignore lint/correctness/useExhaustiveDependencies: `outside` counts the replacements that did not come from this editor
   useEffect(() => {
     const view = editor.current
-    const next = doc.state.get().text
-    if (!view || view.state.sliceDoc() === next) return
-    const before = view.state.doc.toString()
-    const after = view.state.toText(next).toString()
-    const { from, to, insert } = changedSpan(before, after)
-    view.dispatch({
-      changes: { from, to, insert: Text.of(insert.split("\n")) },
-      annotations: Transaction.addToHistory.of(false),
-    })
+    const change = view && outsideEdit(view.state, doc.state.get().text)
+    if (change) view.dispatch(change)
   }, [doc, outside])
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a rebuilt editor has to be marked again
@@ -219,13 +239,18 @@ export function SourceEditor(props: {
     if (marks) editor.current?.dispatch({ effects: markPassages.of(marks) })
   }, [marks, doc, ending, label, lineNumbers, readOnly, locale])
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a rebuilt editor has to be marked again
+  useEffect(() => {
+    editor.current?.dispatch({ effects: markHit.of(mark) })
+  }, [mark, doc, ending, label, lineNumbers, readOnly, locale])
+
   useEffect(() => {
     if (!editor.current || !jumpWaits(jump)) return
     takeJump(jump)
-    showLine(editor.current, jump.line)
+    showPlace(editor.current, jump)
   }, [jump])
   useEffect(() => {
-    if (editor.current && goTo) showLine(editor.current, goTo.from)
+    if (editor.current && goTo) showPlace(editor.current, { line: goTo.from })
   }, [goTo])
 
   useEffect(() => {
@@ -245,5 +270,10 @@ export function SourceEditor(props: {
     return () => void passageHosts.delete(el)
   }, [quoteKey])
 
-  return <div ref={host} className={EDITOR_HOST} data-quote-to={quoteKey} data-text-editor="" />
+  return (
+    <>
+      <div ref={host} className={EDITOR_HOST} data-quote-to={quoteKey} data-text-editor="" />
+      {find && createPortal(<SourceFind panel={find} />, find.dom)}
+    </>
+  )
 }

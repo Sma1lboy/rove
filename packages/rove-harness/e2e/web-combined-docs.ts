@@ -9,7 +9,7 @@ let turn = 0
 
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
 const act = (page: Page, name: string) => conflict(page).getByRole("button", { name, exact: true }).click()
-const versions = (page: Page) => page.locator("[data-doc-history] > li").filter({ visible: true })
+const versions = (page: Page) => page.locator("[data-doc-history]:not([aria-busy]) > li").filter({ visible: true })
 const end = async (page: Page) => {
   await editor(page).click()
   await page.keyboard.press("ControlOrMeta+End")
@@ -28,6 +28,7 @@ async function restore(page: Page, words: string): Promise<void> {
     const toggle = await row.$("button[aria-expanded]")
     await toggle?.click()
     const button = await row.waitForSelector("button:has-text('Restore this version')")
+    await row.waitForSelector("[data-align-skip^='diff text'], p")
     if ((await row.innerText()).includes(words)) return button.click()
     await toggle?.click()
   }
@@ -118,7 +119,8 @@ const two = (phone: boolean) => async (context: BrowserContext, A: string, B: st
       await versions(other).first().waitFor()
       check(`${on}: History still shows the open question`, (await conflict(other).count()) === 1)
       await shoot(other, `docs-history-conflict-${on}`)
-      const latest = versions(other).nth(1)
+      const id = await versions(other).nth(1).getAttribute("data-version")
+      const latest = other.locator(`[data-doc-history] > li[data-version="${id}"]`).filter({ visible: true })
       await latest.locator("button[aria-expanded]").click()
       await latest.getByRole("button", { name: "Restore this version" }).click()
       await other.waitForTimeout(2500)
@@ -139,6 +141,8 @@ const two = (phone: boolean) => async (context: BrowserContext, A: string, B: st
     const form = other.locator("[data-doc-note-form]").filter({ visible: true })
     await form.locator("textarea").fill("Keep this.")
     await form.getByRole("button", { name: "Add note" }).click()
+    await mode(one, "View")
+    await text(one).getByText("A line for a note.").waitFor()
     await restore(one, "From one.")
     await until(async () => !((await onDisk(name)) ?? "").includes("A line for a note."))
     await other.waitForTimeout(2500)

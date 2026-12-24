@@ -202,7 +202,7 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
                 <span className={CK_NAME} title={check.name}>
                   {check.name}
                 </span>
-                {timing && <span className={CK_AGE}>{t(timing.key, timing.vars)}</span>}
+                {timing && <span className={CK_AGE}>{timing}</span>}
                 {check.state === "fail" && check.runId && (
                   <Button hit="tight" className="flex-none whitespace-nowrap" onClick={() => showLog(check)}>
                     {log ? t("files.checks.hideLog") : t("files.checks.log")}

@@ -27,14 +27,17 @@ export function QueuedLine(props: {
       </text>
     )
   if (items.length === 0) return null
-  const waiting = items.filter((item) => item.waits !== "unsure")
-  const check = items.length - waiting.length
+  const waiting = items.filter((item) => item.waits !== "unsure" && item.waits !== "aside")
+  const aside = items.filter((item) => item.waits === "aside").length
+  const check = items.length - waiting.length - aside
   const next = waiting[0]?.waits
   const refused = (title: string) => notif.notify({ kind: "error", taskId: props.taskId, tabId: props.tabId, title })
   const open = async () => {
     try {
       const reply: QueueReply | undefined = await changeQueued(dialog, t, props.queue, items)
-      if (reply?.reason) refused(t(reply.reason === "pasting" ? "terminal.queue.pasting" : "terminal.queue.gone"))
+      const { reason, sending } = reply ?? {}
+      const why = reason === "pasting" ? reason : sending === false && reason !== "not-found" ? "stillWaits" : "gone"
+      if (reason) refused(t(`terminal.queue.${why}`))
     } catch (err) {
       refused(err instanceof Error ? err.message : String(err))
     }
@@ -57,6 +60,11 @@ export function QueuedLine(props: {
       {check > 0 ? (
         <text fg={theme.warning} wrapMode="none" truncate>
           {t("terminal.queue.check", { count: check })}
+        </text>
+      ) : null}
+      {aside > 0 ? (
+        <text fg={theme.warning} wrapMode="none" truncate>
+          {t("terminal.queue.aside", { count: aside })}
         </text>
       ) : null}
       {waiting.length > 0 ? (

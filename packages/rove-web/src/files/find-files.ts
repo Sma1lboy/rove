@@ -1,7 +1,9 @@
-import { type FileHit, parseFileQuery, rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import { type FileHit, rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
 import { useEffect, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { pathFrom } from "../browser/browser-url.ts"
+import { type FilePlace, placeOf } from "../browser/file-jump.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import { recentFiles } from "./recent-files.ts"
 
@@ -24,7 +26,7 @@ interface Listing {
 export interface FoundFiles {
   readonly rows: readonly FoundFile[]
   readonly text: string
-  readonly line?: number
+  readonly place?: FilePlace
   readonly dir?: string
   readonly waiting: boolean
   readonly error: string | null
@@ -45,7 +47,9 @@ export function folderRows(listing: Listing, rest: string, folders: boolean): Fo
   const below = names.filter((name) => name.endsWith("/")).map((name) => name.slice(0, -1))
   const isFolder = new Set(below)
   const all = folders ? below : [...below, ...names.filter((name) => !name.endsWith("/"))]
-  const kept = rest ? rankFiles(all, rest, { limit: MAX_ROWS }).map((hit) => hit.path) : all.slice(0, MAX_ROWS)
+  const rank = (loose: boolean) => rankFiles(all, rest, { limit: MAX_ROWS, loose }).map((hit) => hit.path)
+  const exact = rest ? rank(false) : all.slice(0, MAX_ROWS)
+  const kept = exact.length > 0 ? exact : rank(true)
   return kept.map((name) =>
     isFolder.has(name)
       ? { path: name, open: inside(listing.typed, name), folder: true }
@@ -54,7 +58,7 @@ export function folderRows(listing: Listing, rest: string, folders: boolean): Fo
 }
 
 export function useFoundFiles(client: BridgeClient, taskId: string, raw: string, folders: boolean): FoundFiles {
-  const { text, line } = parseFileQuery(raw)
+  const { text, line, column } = parseFileQuery(raw)
   const split = splitFolder(text, folders)
   const typed = split?.dir ?? null
   const [hits, setHits] = useState<{ readonly text: string; readonly rows: readonly FoundFile[] } | null>(null)
@@ -66,13 +70,24 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
   useEffect(() => {
     if (typed !== null) return
     let live = true
-    const find = () => {
+    const find = (ignored = false) => {
       const refresh = !asked.current
       asked.current = true
       client
-        .request<{ hits: FileHit[] }>("files.find", { taskId, query: text, recent: recentFiles(taskId), refresh })
+        .request<{ hits: FileHit[]; more?: true }>("files.find", {
+          taskId,
+          query: text,
+          recent: recentFiles(taskId),
+          refresh,
+          ...(ignored ? { ignored } : {}),
+        })
         .then(
-          (reply) => live && setHits({ text, rows: reply.hits.map((hit) => ({ ...hit, open: hit.path })) }),
+          (reply) => {
+            if (!live) return
+            setHits({ text, rows: reply.hits.map((hit) => ({ ...hit, open: hit.path })) })
+            setFailed(null)
+            if (reply.more && !ignored) find(true)
+          },
           (err) => live && setFailed({ text, error: requestErrorText(err) }),
         )
     }
@@ -92,7 +107,9 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
       (reply) => {
         const next = { ...reply, typed }
         listed.current.set(typed, next)
-        if (live) setListing(next)
+        if (!live) return
+        setListing(next)
+        setFailed(null)
       },
       (err) => live && setFailed({ text: typed, error: requestErrorText(err) }),
     )
@@ -102,16 +119,17 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
   }, [client, taskId, typed])
 
   const error = failed && failed.text === (typed ?? text) ? failed.error : null
-  const place = { text, ...(line ? { line } : {}), error }
+  const place = placeOf(line, column)
+  const asking = { text, ...(place ? { place } : {}), error }
   if (split) {
     const here = listing?.typed === split.dir ? listing : null
     return {
-      ...place,
+      ...asking,
       text: split.rest,
       rows: here && !error ? folderRows(here, split.rest, folders) : [],
       waiting: !here && !error,
       ...(here ? { dir: here.dir } : {}),
     }
   }
-  return { ...place, rows: error ? [] : (hits?.rows ?? []), waiting: hits?.text !== text && !error }
+  return { ...asking, rows: error ? [] : (hits?.rows ?? []), waiting: hits?.text !== text && !error }
 }

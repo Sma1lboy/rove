@@ -147,6 +147,7 @@ export const TASK_HANDLERS: readonly DaemonRequestHandler[] = [
         profile: optionalString(payload, "profile"),
         groupId: optionalString(payload, "groupId"),
         forkFrom: optionalString(payload, "forkFrom"),
+        forkAt: optionalNumber(payload, "forkAt"),
         parentTaskId: optionalString(payload, "parentTaskId"),
         ...(payload.worktreeOnly === true ? { worktreeOnly: true } : {}),
         ...(optionalString(payload, "workspace") === "layerfs" ? { workspace: { backend: "layerfs" } } : {}),

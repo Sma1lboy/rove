@@ -1,0 +1,63 @@
+# Spaces
+
+A space is a web page an agent makes for you inside Rove: a release board, a reading list, a form for the team. It gets its own row in the sidebar, and Rove keeps what you put in it.
+
+![A release board opened from the sidebar: CI status and npm version on top, cards in To do, In progress and Released, and a Release button](assets/clients/space-board.png)
+
+Ask any session or bot:
+
+> Make me a release board.
+
+It appears in the sidebar, already working. Then keep asking:
+
+> Add a column.
+
+> Show the newest version on npm.
+
+The open page changes by itself, and waits while you are typing. What you put in it stays. If a new version does not load, you keep seeing the one before it.
+
+## Make one from a shell
+
+```bash
+rove api space-create --title "Release board" --icon rocket \
+  --sample release-board --npm my-package --github me/app
+```
+
+`--npm` and `--github` show the package's version and the newest CI run on `main` above the cards. `--github` uses your own `gh` login. Without `--sample` you get a short list to build on.
+
+## Open it
+
+| Where | How |
+|---|---|
+| Web and Rove Desktop | Click its row in the sidebar |
+| Phone | Under **More**, full screen |
+| Terminal | The row says how to open it in a browser |
+
+## Go back
+
+Press **Versions** above the page, then **Go back** on the one you want. Choose only the page, or the page and its data. Going back is itself a new version, so you can undo it.
+
+From a shell:
+
+```bash
+rove api space-versions --space local.release-board/board
+rove api space-restore --space local.release-board/board --version 4         # the page
+rove api space-restore --space local.release-board/board --version 4 --data  # and its data
+```
+
+Rove keeps the last 20 versions, one a day for 30 days, and 30 days of data changes.
+
+## Where it is kept
+
+| What | Folder |
+|---|---|
+| The page | `~/.config/rove/mods/<name>/` |
+| Your data | `~/.rove/mods/<mod>/spaces/<space>/` |
+
+You can edit the page by hand: saving is enough. A space holds up to 5 MB, and one value up to 32 KB.
+
+## See also
+
+- [Buttons that start work](SPACES-BUTTONS.md)
+- [Share a space](SPACES-SHARE.md)
+- [Write a space by hand](SPACES-WRITE.md)

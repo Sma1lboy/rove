@@ -13,6 +13,7 @@ import {
 } from "@sma1lboy/rove-core/connectors/health.ts"
 import { recordInbound } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
+import { WATCH_SETTLE_MS } from "@sma1lboy/rove-daemon/daemon/automations/watch-target.ts"
 import { exponentialBackoff } from "@sma1lboy/rove-daemon/daemon/runtime/poll-scheduling.ts"
 import { exitFault, linkState } from "./fault.ts"
 import { LarkStore } from "./store.ts"
@@ -255,6 +256,7 @@ function syncWatchers(s: ConnectorState): boolean {
           if (!filename || String(filename).startsWith("config.json")) {
             s.quickExits = 0
             s.restartAt = 0
+            setTimeout(() => tick(s), WATCH_SETTLE_MS)
           }
           tick(s)
         })

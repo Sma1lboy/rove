@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { AttentionInboxStore, type InboxAction } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
@@ -30,8 +30,8 @@ describe("interrupted turns over the API", () => {
       "task.get": (payload) => ({ task: tasks.find((t) => t.id === (payload as { taskId: string }).taskId) }),
       "attention.list": () => ({ items: inbox.snapshot() }),
       "attention.update": async (payload) => {
-        const { key, at, action } = payload as { key: string; at: number; action: InboxAction }
-        return { updated: !!(await inbox.update(key, at, action)) }
+        const { key, at, action, needs } = payload as { key: string; at: number; action: InboxAction; needs?: string }
+        return { updated: !!(await inbox.update(key, at, action, needs)) }
       },
       "debug.inspect": () => ({ activity: { tasks: {}, tabs: {} } }),
     })
@@ -72,6 +72,34 @@ describe("interrupted turns over the API", () => {
     const { calls, deliver } = recordingDelivery()
     await invokeVerb("interrupted-resume", ["--task-id", "t1"], { client, runtime: runtimeWith(deliver) })
     expect(calls).toHaveLength(1)
+  })
+
+  it("leaves a session at a menu in the list with what to answer, continues the others, and clears the note on success", async () => {
+    const { calls, deliver } = recordingDelivery()
+    let atMenu = true
+    const heldBefore: unknown[] = []
+    const runtime = stubRuntime({
+      reviveTab: async (_client, target, _tab, _cwd, opts) => {
+        if (target.id === "t1") heldBefore.push(opts?.heldBefore)
+        if (atMenu && target.id === "t1")
+          throw new ApiError("not sent: a menu is open", "AWAITING_PERMISSION", { needs: "Sign in with ChatGPT" })
+        return { revived: true, resumed: true }
+      },
+      deliverPrompt: deliver,
+    })
+    const all = () => invokeVerb("interrupted-resume", ["--all"], { client, runtime })
+
+    expect(await all()).toMatchObject({ resumed: 1, failures: 1 })
+    expect(calls.map((call) => call.target.id)).toEqual(["t2"])
+    expect(await invokeVerb("interrupted-list", [], { client, runtime })).toMatchObject({
+      count: 1,
+      interrupted: [{ taskId: "t1", needs: "Sign in with ChatGPT" }],
+    })
+
+    atMenu = false
+    expect(await all()).toMatchObject({ resumed: 1, failures: 0 })
+    expect(calls.map((call) => call.target.id)).toEqual(["t2", "t1"])
+    expect(heldBefore).toEqual([false, true])
   })
 
   it("dismisses without sending, and says so when nothing is left", async () => {

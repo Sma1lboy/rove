@@ -7,7 +7,9 @@ import { claim, PREFIX, release, sweepStale, within } from "./away/cleanup.ts"
 import { type AwayHome, seedAway, stopHome } from "./away/fixture.ts"
 import { type Engine, type Result, type World, bridgeCall, runScenario, sh } from "./away/harness.ts"
 import { hop } from "./away/proxy.ts"
+import { overRelay } from "./away/relay.ts"
 import { SCENARIOS } from "./away/scenarios.ts"
+import { done, plan, step } from "./steps.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
 const SCENARIO_MS = 150_000
@@ -36,6 +38,7 @@ const root = await mkdtemp(join(tmpdir(), PREFIX))
 claim(root)
 const version = (await Bun.file(join(REPO, "packages/rove/package.json")).json()).version as string
 const results: Result[] = []
+plan(picked.length)
 let a: AwayHome | null = null
 let w: World | null = null
 
@@ -90,15 +93,17 @@ try {
   const bridge = await startBridge(a.home)
   const h = await hop(Number(new URL(bridge.url).port))
   w = { a, hop: h, bridge, group: { id: "", name: "Release planning" }, out, browsers: {} }
-  const world = w
+  const direct = w
+  let relayed: World | null = null
   const bots = [...a.chats.values()].filter((c) => c.title === "Yuzu" || c.title === "Alfred")
-  const made = await bridgeCall<{ id: string }>(world, "bots.groupSave", {
-    name: world.group.name,
+  const made = await bridgeCall<{ id: string }>(direct, "bots.groupSave", {
+    name: direct.group.name,
     members: bots.map((b) => ({ id: b.title.toLowerCase(), taskId: b.taskId })),
   })
-  world.group = { ...world.group, id: made.id }
+  direct.group = { ...direct.group, id: made.id }
   for (const s of picked) {
     if (stopping) break
+    const world: World = s.relay ? (relayed ??= await overRelay(direct, root)) : direct
     const t0 = Date.now()
     const skip = await ready(world, s.engine)
     const r: Result = skip
@@ -112,6 +117,8 @@ try {
         )
     if (stopping) break
     results.push(r)
+    for (let i = 0; i < r.steps; i++) step()
+    if (!r.failed) done()
     const secs = ((Date.now() - t0) / 1000).toFixed(0)
     log(r.failed ? `✗ ${s.id} (${s.engine}, ${secs}s) at ${r.failed.step}: ${r.failed.why}${r.failed.shot ? `\n    ${r.failed.shot}` : ""}` : `✓ ${s.id} (${s.engine}, ${r.steps} steps, ${secs}s)`)
   }

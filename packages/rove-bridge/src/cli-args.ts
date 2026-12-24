@@ -47,7 +47,7 @@ const DEFAULT_BRIDGE_PORT = 7878
 
 export const DEFAULT_RELAY_SERVER = "https://relay.sma1lboy.me"
 
-const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <addr>]... [--port <n>]
+export const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <addr>]... [--port <n>]
                   [--public-host <name>] [--cf-team <team>] [--cf-aud <aud>]
                   [--relay-server <url>] [--rotate-relay] [--relay-shell <dir>]
                   [--frame-ancestors <origin>]...

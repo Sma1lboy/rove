@@ -105,6 +105,7 @@ export interface Task {
   readonly cwdSubpath?: string
   readonly ptyAlias?: TaskPtyAlias
   readonly deleteBranchPending?: boolean
+  readonly keepsCheckpoints?: boolean
   readonly requireReport?: boolean
   readonly engineTitle?: string
   readonly worktreeOnly?: boolean

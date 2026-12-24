@@ -1,4 +1,5 @@
 import { useEffect } from "react"
+import { covered, focusIsLoose, onceUncovered } from "../lib/focus-trap.ts"
 import { shownTerminalInput } from "../shell/pane-focus.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
@@ -70,6 +71,42 @@ export const overlayOpen = (): boolean =>
 
 export function composerTakesFocus(owner: FocusOwner, scene: { overlay: boolean; touch: boolean }): boolean {
   return !scene.overlay && !scene.touch && owner !== "field" && owner !== "terminal"
+}
+
+const typedIn = (el: Element | null): boolean =>
+  el?.tagName === "IFRAME" || focusOwner(el as HTMLElement | null) === "field"
+
+const READ_TEXT = ":is([data-quote-to], .side-panel):active"
+
+export function selectingText(doc: Document = document): boolean {
+  if (doc.querySelector(READ_TEXT)) return true
+  const sel = doc.getSelection()
+  if (!sel || sel.isCollapsed || sel.rangeCount === 0) return false
+  if (sel.anchorNode?.parentElement?.closest("[inert], .is-leaving")) return false
+  return sel.getRangeAt(0).getClientRects().length > 0
+}
+
+export function terminalMayFocus(
+  el: Element | null = document.activeElement,
+  selecting: () => boolean = selectingText,
+): boolean {
+  if (typedIn(el) || el?.closest(".side-panel :focus-visible")) return el?.getClientRects().length === 0
+  return !selecting()
+}
+
+let holder: string | null = null
+
+export function giveTerminalFocus(stream: string, fresh: boolean, focus: () => void): (() => void) | undefined {
+  const again = holder === stream
+  holder = stream
+  if (covered()) return onceUncovered(() => (again ? focusIsLoose() : terminalMayFocus()) && focus())
+  if (!fresh || terminalMayFocus()) focus()
+}
+
+export function leaveField(): void {
+  const el = typeof document === "undefined" ? null : document.activeElement
+  if (typedIn(el)) (el as HTMLElement).blur()
+  if (el) document.getSelection()?.removeAllRanges()
 }
 
 type CaretField = Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "focus" | "setSelectionRange">

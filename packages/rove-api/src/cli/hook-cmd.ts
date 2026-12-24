@@ -79,19 +79,19 @@ function isCompleteJson(text: string): boolean {
   }
 }
 
+export const HOOK_USAGE = [
+  "Usage: rove hook <cleanup|setup>",
+  "",
+  "User-facing hook maintenance (activity verbs are invoked internally by engines):",
+  "  cleanup   Remove settings-managed activity hooks after an engine mod takes over",
+  "  setup     Deprecated no-op that cleans up legacy WorktreeCreate sync hooks",
+  "",
+].join("\n")
+
 export async function runHookSubcommand(argv: readonly string[]): Promise<void> {
   const [verb, ...rest] = argv
   if (verb === "--help" || verb === "-h" || verb === "help") {
-    process.stdout.write(
-      [
-        "Usage: rove hook <cleanup|setup>",
-        "",
-        "User-facing hook maintenance (activity verbs are invoked internally by engines):",
-        "  cleanup   Remove settings-managed activity hooks after an engine mod takes over",
-        "  setup     Deprecated no-op that cleans up legacy WorktreeCreate sync hooks",
-        "",
-      ].join("\n"),
-    )
+    process.stdout.write(HOOK_USAGE)
     return
   }
   if (verb === "setup") {

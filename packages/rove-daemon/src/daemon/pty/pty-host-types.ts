@@ -69,6 +69,7 @@ export interface PtySessionState {
   readonly sinks: Map<object, PtySink>
   parked: boolean
   parkedScreenBytes: number
+  launchedAt?: number
   exit: PtySessionExit | null
   closedByRequest?: boolean
   interruptedAt?: number
@@ -83,6 +84,7 @@ export type { PtyFreezeSink }
 
 export interface PtyHostOptions {
   readonly onProgramStatus?: (event: import("../activity/program-status-event").ProgramStatusEvent) => void
+  readonly onSessionClosed?: (key: string) => void
   readonly onSessionStart?: () => void
   readonly onSessionSpawned?: (key: string) => void
   readonly onSessionEnd?: () => void

@@ -13,6 +13,7 @@ import { PrefixHud } from "./keys/prefix-guide.tsx"
 import { usePrefixLayer } from "./keys/prefix.tsx"
 import { loadUserKeys } from "./keys/user-keys.ts"
 import { useWorkspaceKeys } from "./keys/workspace-keys.tsx"
+import { requireChunk } from "./lib/chunk-load.ts"
 import { everyVisible } from "./lib/every-visible.ts"
 import { type AppModel, selectedRow } from "./model.ts"
 import { usePageNav } from "./mods/pages-host.tsx"
@@ -41,17 +42,27 @@ import { askFromTerminal, followTaskLinks, startPush } from "./relay/web-push.ts
 import { usePrefsApply } from "./settings/prefs-apply.ts"
 import { resolveMode } from "./settings/prefs-theme.ts"
 import { setPref, usePrefs } from "./settings/prefs.ts"
-import { backSwiping } from "./shell/back-swipe.ts"
+import { backSwiping } from "./shell/back/back-swipe.ts"
+import { followSystemBack } from "./shell/back/system-back.ts"
 import { scheduleIdle } from "./shell/boot/boot-cache.ts"
 import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
 import { LocaleNotice } from "./shell/boot/locale-notice.tsx"
 import { useDaemonHealth } from "./shell/daemon-health.tsx"
 import { DocumentTitle } from "./shell/document-title.tsx"
-import { backToTasks, enterWorkspace, narrowPane, surfaceFor, taskOnScreen, useNarrow } from "./shell/layout.ts"
+import {
+  backToTasks,
+  enterWorkspace,
+  narrowPane,
+  openSpaceFromLink,
+  surfaceFor,
+  taskOnScreen,
+  useNarrow,
+} from "./shell/layout.ts"
 import {
   ConnectScreen,
   LoginScreen,
   SettingsDialog,
+  SpaceChecks,
   openInbox,
   openSettings,
   preloadViews,
@@ -112,7 +123,7 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => {
     if (!hello) return
     const check = () =>
-      void import("./desktop/update-prompt.tsx").then(({ maybeAskToUpdate }) =>
+      void requireChunk(import("./desktop/update-prompt.tsx")).then(({ maybeAskToUpdate }) =>
         checkForUpdate(model.client).then(maybeAskToUpdate),
       )
     const cancelIdle = scheduleIdle(() => {
@@ -130,9 +141,11 @@ function Shell({ model }: { model: AppModel }) {
     preloadTerminal()
     preloadViews()
     return scheduleIdle(() => {
-      void Promise.all([import("./sessions/legacy-adopt-prompt.tsx"), import("./relay/connect-nudge.tsx")]).then(
-        ([{ maybeAskLegacyAdopt }, { maybeNudgeConnectors }]) =>
-          maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model)),
+      void Promise.all([
+        requireChunk(import("./sessions/legacy-adopt-prompt.tsx")),
+        requireChunk(import("./relay/connect-nudge.tsx")),
+      ]).then(([{ maybeAskLegacyAdopt }, { maybeNudgeConnectors }]) =>
+        maybeAskLegacyAdopt(model).then(() => maybeNudgeConnectors(model)),
       )
     }, 2000)
   }, [hello, model])
@@ -182,6 +195,7 @@ function Shell({ model }: { model: AppModel }) {
       if (model.client.conn.get().state === "retrying") dismissSessionAction()
     })
     openNewSessionFromLink()
+    openSpaceFromLink()
     return () => {
       off()
       disconnect()
@@ -191,6 +205,7 @@ function Shell({ model }: { model: AppModel }) {
   useEffect(() => askFromTerminal(model), [model])
   useEffect(() => model.client.onOpen(() => void startPush(model.client).catch(() => undefined)), [model])
   useEffect(() => followIosShell(model), [model])
+  useEffect(followSystemBack, [])
   useEffect(() => followIosWidgets(model.client, (id) => openSettings(model, "widgets", id)), [model])
   const selection = useStore(model.selection)
   const payload = useStore(model.tasks)
@@ -207,7 +222,8 @@ function Shell({ model }: { model: AppModel }) {
   const peek = useStore(railPeek)
   const pinned = useStore(railWidth)
   const pane = useStore(narrowPane)
-  const backing = useStore(backSwiping) === "app"
+  const swiping = useStore(backSwiping)
+  const backing = swiping === "app" || swiping === "covered"
   const panelDragged = useStore(panelDrag)
   const panelWide = useStore(panelExpanded)
   const pageOn = useStore(page)
@@ -276,6 +292,7 @@ function Shell({ model }: { model: AppModel }) {
         panel: (panelShown || framed) && (!!task || !!remoteTask) && !narrow && !settingsOn,
         expanded: panelWide && (panelShown || framed) && !narrow,
         surface: surface && backing ? "back" : surface,
+        covered: swiping === "covered",
         folded: folded && !narrow,
         peek: folded && peek && !narrow,
         dragging,
@@ -300,7 +317,7 @@ function Shell({ model }: { model: AppModel }) {
       )}
       <RailView model={model} narrow={narrow} />
       <Workspace model={model} narrow={narrow} />
-      {surface && !ownTabs && <PhoneBarHost show={surface === "content"} />}
+      {surface && !ownTabs && <PhoneBarHost show={surface === "content" && !backing} />}
       {!narrow && !settingsOn && <SidePanel model={model} task={task} remoteHost={remoteTask?.machine?.label} />}
       <PrefixHud model={model} />
       <StatusBar model={model} narrow={narrow} />
@@ -355,6 +372,7 @@ function Shell({ model }: { model: AppModel }) {
         <PhoneBarData value={phone}>
           <div className={APP_SHELL}>
             <LocaleNotice />
+            <SpaceChecks client={model.client} />
             <ThemePackageErrorBanner client={model.client} onOpenSettings={() => openSettings(model, "appearance")} />
             {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
             <PhoneSlot slot="phone.topBar" fallback={null} />

@@ -97,7 +97,12 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
           clients: ctx.daemon.clientCount(),
         }
       }
-      return { ok: true, delivered: false, reason: "broadcast", clients: ctx.daemon.clientCount() }
+      return {
+        ok: true,
+        delivered: false,
+        reason: broadcast ? "broadcast" : outcome.outcome,
+        clients: ctx.daemon.clientCount(),
+      }
     },
   },
   {
@@ -117,6 +122,7 @@ export const UI_HANDLERS: readonly DaemonRequestHandler[] = [
           for (const { taskId: owner, tabId } of ctx.activity.replaySnapshot?.() ?? [])
             if (owner === taskId && tabId?.startsWith(`${closedTabId}::`)) ctx.activity.clearTab(taskId, tabId)
           ctx.activity.clearTab(taskId, closedTabId)
+          void ctx.openTurns?.close(taskId, closedTabId)
           ctx.graphics?.clearTab(taskId, closedTabId)
         }
       }

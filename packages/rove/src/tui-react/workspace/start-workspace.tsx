@@ -12,6 +12,7 @@ import { followBundledMods, registerBundledMods } from "../pages/bundled-pages"
 import { registerCorePages } from "../pages/core-pages"
 import { loadModPages } from "../pages/load-mod-pages"
 import { registerModsPage } from "../pages/mods-pages"
+import { registerSpacesPage } from "../pages/spaces-pages"
 import { WorkspaceRoot } from "./host"
 import type { BootDialogs } from "./host-pages"
 import { followRemoteActivity } from "./sidebar/row-status-sync"
@@ -47,6 +48,7 @@ export async function startWorkspaceHost(
       const stopRemoteStatus = followRemoteActivity(machines.liveSignal())
       registerCorePages()
       const stopModsPage = registerModsPage(orchestrator)
+      const stopSpacesPage = registerSpacesPage(orchestrator)
       registerBundledMods()
       const stopBundledMods = followBundledMods()
       void loadModPages()
@@ -61,6 +63,7 @@ export async function startWorkspaceHost(
         onDestroy: () => {
           stopBundledMods()
           stopModsPage()
+          stopSpacesPage()
           stopRemoteStatus()
           setMachineHub(null)
           machines.dispose()

@@ -1,10 +1,10 @@
 import { modRailRows } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
-import { Suspense, memo } from "react"
+import { type ReactNode, Suspense, memo } from "react"
 import { useChatsDown } from "../connectors/chat-health.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { openConnectors, openPage } from "../shell/layout.ts"
+import { openConnectors, openPage, openSpace } from "../shell/layout.ts"
 import {
   BotsView,
   CompareView,
@@ -16,11 +16,14 @@ import {
   MorePage,
   RoutinesView,
   SessionsView,
+  SpaceView,
   UpdateView,
   UsageView,
 } from "../shell/lazy-views.tsx"
+import { SpaceIcon } from "../spaces/space-icon.tsx"
+import { spacesOf } from "../spaces/space-list.ts"
 import { useStore } from "../store.ts"
-import { type PageId, modFocus, page, startNewTask } from "../ui.ts"
+import { type PageId, modFocus, page, spaceFocus, startNewTask } from "../ui.ts"
 import { RailNavRow } from "../ui/rail/rail-nav.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { RAIL_NAV, RAIL_NAV_BADGE, RAIL_NAV_CUE } from "../ui/shell/page.ts"
@@ -42,14 +45,21 @@ const NAV: readonly NavItem[] = [
   { id: "issues", label: "issues", icon: "circle-dot", mod: "issues" },
 ]
 
-export function usePageNav(
-  model: AppModel,
-): { id: string; label: string; icon: IconName; active: boolean; onOpen: () => void }[] {
+export function usePageNav(model: AppModel): {
+  id: string
+  label: string
+  icon: IconName
+  mark?: (size: "md" | "lg") => ReactNode
+  active: boolean
+  onOpen: () => void
+}[] {
   const { nav } = useCopy()
   const open = useStore(page)
   const focus = useStore(modFocus)
   const installed = useStore(model.installedMods)
   const mods = modRailRows(useStore(model.mods))
+  const spaces = useStore(spacesOf(model.client)) ?? []
+  const space = useStore(spaceFocus)
   const focused = mods.some((mod) => mod.mod === focus)
   const openMods = (mod: string | null) => () => {
     modFocus.set(mod)
@@ -83,6 +93,14 @@ export function usePageNav(
           ]
         : []),
     ]),
+    ...spaces.map((info) => ({
+      id: `space:${info.space}`,
+      label: info.title,
+      icon: "planet" as const,
+      mark: (size: "md" | "lg") => <SpaceIcon icon={info.icon} size={size} />,
+      active: open === "space" && space === info.space,
+      onOpen: () => openSpace(info.space),
+    })),
     ...mods.map((mod) => ({
       id: `mod:${mod.mod}`,
       label: mod.name,
@@ -111,7 +129,8 @@ export function PhoneBotsLink() {
 }
 
 export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
-  const items = usePageNav(model)
+  const settled = useStore(model.tasks) !== null || modsKnown(model.client)
+  const items = usePageNav(model).filter((item) => settled || item.id === "bots")
   const chatsDown = useChatsDown(model.client)
   return (
     <div className={RAIL_NAV}>
@@ -119,7 +138,7 @@ export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
         {t("rail.newTask")}
       </RailNavRow>
       {items.map((item) => (
-        <RailNavRow key={item.id} icon={item.icon} active={item.active} onSelect={item.onOpen}>
+        <RailNavRow key={item.id} icon={item.icon} mark={item.mark?.("md")} active={item.active} onSelect={item.onOpen}>
           {item.label}
           {item.id === "bots" && <span className={RAIL_NAV_BADGE}>{t("bots.beta")}</span>}
           {item.id === "connectors" && chatsDown && (
@@ -162,6 +181,8 @@ export function PagesHost({ model, page: current }: { model: AppModel; page: Pag
       <UsageView model={model} />
     ) : current === "sessions" ? (
       <SessionsView model={model} />
+    ) : current === "space" ? (
+      <SpaceView model={model} />
     ) : current === "inbox" ? (
       <InboxPage model={model} />
     ) : current === "more" ? (

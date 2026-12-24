@@ -65,9 +65,6 @@ const { clearPreviewScroll, readPreviewScroll, writePreviewScroll } = await impo
 const {
   applyPanelPush,
   closePanelColumn,
-  dismissBrowser,
-  isPanelDismissed,
-  isPanelUnread,
   launchPanel,
   openDiff,
   panelShown,
@@ -75,6 +72,7 @@ const {
   parkedDiffOf,
   useTaskPanel,
 } = await import("../src/panels/panel-state.ts")
+const { dismissBrowser, isPanelDismissed, isPanelUnread } = await import("../src/panels/panel-marks.ts")
 const { panelOpen } = await import("../src/panels/panel-layout.ts")
 const { columnOf } = await import("../src/panels/panel-model.ts")
 
@@ -109,7 +107,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
     } as unknown as AppModel
 
     const ok = await deliverToSession(model, "T-chat", { text: "@src/a.ts (line 12) ", inline: true })
-    expect(ok).toBe(true)
+    expect(ok).toBe("sent")
     expect(getDraft(draftKey("T-chat", "eng-1"))).toBe("Check @src/a.ts (line 12) ")
   })
 
@@ -127,7 +125,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
       tabs: { get: () => ({ "T-chat": [{ id: "eng-1", kind: "engine" }] }) },
       tasks: { get: () => ({ tasks: [] }) },
     } as unknown as AppModel
-    expect(await deliverToSession(chatModel, "T-chat", { text: "ship it", submit: true })).toBe(true)
+    expect(await deliverToSession(chatModel, "T-chat", { text: "ship it", submit: true })).toBe("sent")
     expect(sent).toEqual([
       {
         op: "tab.send",
@@ -141,7 +139,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
       stream: "T-term::eng-1",
       focus: () => {},
       input: (data) => inputs.push(data),
-      paste: (text) => pasted.push(text),
+      paste: () => {},
       scrollPages: () => {},
       hasSelection: () => false,
       copySelection: () => false,
@@ -152,11 +150,18 @@ describe("deliverToSession & prefillEngine handoffs", () => {
     const off = registerTerm(control)
     try {
       const termModel = {
+        client: {
+          request: async (_op: string, args: { text: string }) => {
+            pasted.push(args.text)
+            return { pasted: true }
+          },
+        },
+        remote: { get: () => [] },
         selection: { get: () => ({ taskId: "T-term", tabId: "eng-1" }) },
         tabs: { get: () => ({ "T-term": [{ id: "eng-1", kind: "engine" }] }) },
         tasks: { get: () => ({ tasks: [] }) },
       } as unknown as AppModel
-      expect(await deliverToSession(termModel, "T-term", { text: "fix ci", submit: true })).toBe(true)
+      expect(await deliverToSession(termModel, "T-term", { text: "fix ci", submit: true })).toBe("sent")
       expect(pasted).toEqual(["fix ci"])
       expect(inputs).toEqual(["\r"])
     } finally {
@@ -171,7 +176,7 @@ describe("deliverToSession & prefillEngine handoffs", () => {
       stream: "T-ghost-pr::eng-1",
       focus: () => {},
       input: () => {},
-      paste: (text) => pasted.push(text),
+      paste: () => {},
       scrollPages: () => {},
       hasSelection: () => false,
       copySelection: () => false,
@@ -183,11 +188,16 @@ describe("deliverToSession & prefillEngine handoffs", () => {
     try {
       const ghostModel = {
         client: {
-          request: async (op: string) => {
+          request: async (op: string, args: { text: string }) => {
             if (op === "term.input") rawTermInputCalls++
+            if (op === "term.paste") {
+              pasted.push(args.text)
+              return { pasted: true }
+            }
             throw new Error("NOT_ATTACHED")
           },
         },
+        remote: { get: () => [] },
         engineTarget: () => ({ taskId: "T-ghost-pr", tabId: "eng-1" }),
         selection: { get: () => ({ taskId: "T-ghost-pr", tabId: "eng-1" }) },
         select: () => {},

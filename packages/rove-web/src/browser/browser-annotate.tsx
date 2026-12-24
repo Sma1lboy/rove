@@ -113,8 +113,8 @@ export function BrowserAnnotate({
         ? await captureBackdropWithMarks(backdrop, svgRef.current, fileName)
         : await captureElement(el, fileName)
       const delivered = await deliverToSession(model, taskId, { files: [file] })
-      if (!delivered) {
-        toast(t("browser.noEngine"), "error")
+      if (delivered !== "sent") {
+        if (delivered === "none") toast(t("browser.noEngine"), "error")
         setBusy(false)
         return
       }

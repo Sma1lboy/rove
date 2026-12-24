@@ -57,6 +57,12 @@ export function tabEngineBase(task: RespawnTaskContext, tab: EngineTab): readonl
   })
 }
 
+const savedEngineTab = (taskId: string, tabId: string): EngineTab | undefined =>
+  readTabsSnapshot(taskId)?.tabs.find((t): t is EngineTab => t.id === tabId && t.kind === "engine")
+
+export const savedTabEngine = (task: RespawnTaskContext, tabId: string): readonly string[] =>
+  tabEngineBase(task, savedEngineTab(task.id, tabId) ?? ({ id: tabId, kind: "engine" } as EngineTab))
+
 export function restoredTabLaunch(
   task: RespawnTaskContext,
   tabId: string,
@@ -64,9 +70,7 @@ export function restoredTabLaunch(
   shell: string,
   gateway?: GatewayEndpointEnv,
 ): EngineSessionLaunch | null {
-  const tab = readTabsSnapshot(task.id)?.tabs.find((t) => t.id === tabId && t.kind === "engine") as
-    | EngineTab
-    | undefined
+  const tab = savedEngineTab(task.id, tabId)
   if (!tab) return null
   return buildEngineSessionLaunch({
     task: {

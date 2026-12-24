@@ -1,22 +1,51 @@
 # Checkpoints
 
-After every engine turn that changes files in a managed worktree, Rove saves a checkpoint ref (`refs/rove/checkpoints/<task>/<n>`, keeping the newest 100). Checkpoints capture tracked edits and untracked files (not gitignored files, submodules, or directory sessions) without moving your branch or `HEAD`.
+Rove saves the files of a session's worktree when a turn starts and when it ends, so you can put back any earlier state. Your branch and commits never move.
 
-![Each file-changing engine turn saves a checkpoint ref without moving HEAD, and rewind snapshots current files as undo before restoring an earlier checkpoint](assets/sessions/worktree-checkpoints.svg)
+![Each turn saves a checkpoint without moving HEAD, and rewind saves the current files as an undo point before it restores an earlier checkpoint](assets/sessions/worktree-checkpoints.svg)
+
+To take back what an agent did after one of your messages, use [Go back to a message](WORKTREES-REWIND.md) in the web chat. To put back every file from a shell:
 
 ```bash
 rove api checkpoint-list --task-id ID   # oldest first
-rove api checkpoint --task-id ID        # snapshot now
-rove api rewind --task-id ID --to 3     # restore worktree files to checkpoint 3
+rove api checkpoint --task-id ID        # save one now
+rove api rewind --task-id ID --to 3     # restore every file to checkpoint 3
 ```
 
-`rewind` snapshots the current state first (`undo.n`) so you can undo the rewind, leaves your branch and conversation alone, and refuses with `TASK_BUSY` while any engine in that directory is running (`--force` overrides). Child sessions share their owner's checkpoint history (`workspaceTaskId`).
+`rewind --to` saves the current state first and returns its number as `undo.n`. Run `rewind --to` with that number to undo. The conversation stays as it is.
 
-Rove refuses to checkpoint or rewind (`CHECKPOINT_REFUSED`) when the directory isn't the root of its git work tree, when a rebase, `git am`, merge, cherry-pick, revert or bisect is in progress, or when the index has unresolved conflicts. A nested repository without a commit is left out of the checkpoint and named in `uncaptured`. An automatic turn checkpoint is skipped and logged to `daemon.log`.
+It refuses with `TASK_BUSY` while an engine in that folder is working. `--force` overrides that.
 
-In the web Diff panel, the **This turn** scope shows one turn from these checkpoints: the work since the newest checkpoint while the engine is still editing, otherwise the last turn on its own. A `git pull` or rebase from an earlier turn stays out of it. **Pick a turn…** in the same menu shows any earlier turn. Before the first checkpoint it says there is none yet.
+## See one turn
 
-Inspect or restore directly with git:
+In the web **Diff** panel, pick **This turn** for the work of the current or last turn. **Pick a turn…** shows an earlier one.
+
+## What is saved
+
+| Saved | Left out |
+|---|---|
+| Changed tracked files | Files Git ignores |
+| New files up to 8 MB | New files over 8 MB |
+| Up to 200 MB of changes | The largest files past that |
+| | Submodules and nested repositories |
+
+A file that was left out is never changed, moved or deleted by going back. `checkpoint` names it in `uncaptured`.
+
+Rove keeps the newest 400 checkpoints and every undo point. Child sessions in the same folder share them. Deleting the session removes them, unless another session still uses the folder.
+
+## When Rove refuses
+
+You get `CHECKPOINT_REFUSED` during a merge, rebase, cherry-pick, revert or bisect, or with unresolved conflicts. Finish that first.
+
+`CHECKPOINT_UNREACHABLE` means the connection to the computer with the files was lost. Try again once it is back: Rove finishes the rewind, or puts every file back first.
+
+A session in your main checkout or a plain folder has no checkpoints.
+
+**Rove 0.9.345 and older do not know about files left out.** If you go back to such a version, its `rewind --to` removes them from the folder. `rewind --to` with the `undo.n` it returns brings them back.
+
+## Use Git directly
+
+Each checkpoint is a Git ref:
 
 ```bash
 git for-each-ref refs/rove/checkpoints/<task>
@@ -24,4 +53,9 @@ git diff refs/rove/checkpoints/<task>/3
 git restore --source=refs/rove/checkpoints/<task>/3 -- path/to/file
 ```
 
-Deleting the session removes its checkpoint refs unless a surviving child inherits them.
+They stay on this computer unless you push `refs/rove/*` yourself. With an encrypting filter such as git-crypt, they hold the readable contents.
+
+## See also
+
+- [Go back to a message](WORKTREES-REWIND.md)
+- [Fork from a message](WORKTREES-FORK-MESSAGE.md)

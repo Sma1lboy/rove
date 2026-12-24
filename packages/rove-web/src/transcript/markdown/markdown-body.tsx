@@ -1,9 +1,11 @@
 import type { CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Children, type MouseEvent, type ReactNode, createContext, useSyncExternalStore } from "react"
 import { isLoopbackHost } from "../../browser/browser-url.ts"
+import type { OpenPath } from "../../editor/rich/links.ts"
 import { openActiveBrowser } from "../../panels/panel-state.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { SEARCH_MARK } from "../../ui/shell/search.ts"
+import type { Part } from "./pieces.ts"
 
 export type CardRenderer = (kind: CardKind, body: string, open: boolean) => ReactNode
 
@@ -29,6 +31,7 @@ export function markText(text: string, needle: string): ReactNode {
 export const Rise = createContext(false)
 
 export const MentionsContext = createContext<((href: string) => ReactNode | null) | null>(null)
+export const PathLinksContext = createContext<OpenPath | null>(null)
 export const LocalLinkContext = createContext<((href: string) => boolean) | null>(null)
 export const ImagesContext = createContext<((href: string, fallback: ReactNode) => ReactNode | null) | null>(null)
 
@@ -83,6 +86,10 @@ export function riseText(text: string): ReactNode {
 }
 
 export const Needle = createContext("")
+export const Pieces = createContext<{
+  readonly parts: readonly Part[]
+  readonly drawn: ReadonlySet<string> | null
+} | null>(null)
 export const Cards = createContext<CardRenderer | undefined>(undefined)
 
 type Render = typeof import("./markdown-render.tsx").MarkdownRender

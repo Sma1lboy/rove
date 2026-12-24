@@ -12,7 +12,7 @@ import { encryptEnvelope } from "@sma1lboy/rove-daemon/daemon/stores/inbox/relay
 
 const CLI = `${ROVE_PRODUCT_NAME} inbox`
 
-const USAGE = `Usage:
+export const USAGE = `Usage:
   ${CLI} token add --name NAME [--webhook json|github] [--icon ICON | --logo FILE.png] [--id ID] [--agent | --to routine:ID | --bot BOT|self] [--rate 2/s] [--burst 5] [--daily N] [--expires 30d] [--server URL] [--json]
   ${CLI} token list [--json]
   ${CLI} token bind ID|NAME... --bot BOT|self   later messages go to that bot's chat as a turn it handles

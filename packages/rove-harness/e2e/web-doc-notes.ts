@@ -1,7 +1,7 @@
 import { rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, check, dir, editor, home, mode, onDisk, open, pick, select, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, dir, editor, home, mode, onDisk, open, pick, rich, select, shoot, until, visit, walk } from "./docs/stand.ts"
 import { api, rove } from "./tour/seed.ts"
 
 const PLAN = "# Release plan\n\n## Order\n\nShip the login fix first.\n\n## Owners\n\nNobody yet.\n"
@@ -149,6 +149,65 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   check("with its notes", await until(async () => (await bar(page).getByRole("button", { name: "1 note" }).count()) === 1))
 }
 
+const RULES = Array.from({ length: 400 }, (_, i) => `Rule ${i + 1} stays.`).join("\n\n")
+
+async function formatted(context: BrowserContext, A: string, small: boolean): Promise<void> {
+  const where = small ? "phone, formatted" : "formatted"
+  const file = small ? "formatted-phone.md" : "formatted.md"
+  const first = `${PLAN}\n- Ship the **limiter**\n- Ship the login\n\n${RULES}\n`
+  await writeFile(join(dir, file), first)
+  const page = await visit(context, A, small, false)
+  await open(page, file)
+  await mode(page, "Edit")
+  const field = rich(page)
+  const noted = async () => (await field.locator("[data-passage]").allInnerTexts()).join("|")
+  await field.getByText("Ship the login fix first.").waitFor()
+  const add = async (words: string, body: string) => {
+    await field.getByText(words, { exact: true }).click({ clickCount: 3 })
+    await page.locator("[data-note-selection]").click()
+    await form(page).locator("textarea").fill(body)
+    await form(page).getByRole("button", { name: "Add note" }).click()
+  }
+  await add("Ship the login fix first.", "Limiter first, please.")
+  check(`${where}: a note on a passage marks it`, await until(async () => (await noted()) === "Ship the login fix first."), await noted())
+  await add("limiter", "Which one?")
+  check(`${where}: a list item is marked on its own`, await until(async () => (await noted()) === "Ship the login fix first.|Ship the |limiter"), await noted())
+  await press(page, "2 notes")
+  check(`${where}: each note names its line in the file`, (await bar(page).getByText("Line 5", { exact: true }).count()) === 1 && (await bar(page).getByText("Line 11", { exact: true }).count()) === 1, await bar(page).innerText())
+  await Bun.sleep(400)
+  await shoot(page, `notes-rich-${small ? "phone" : "desktop"}`)
+
+  const second = first.replace("## Order", "An agent wrote this.\n\n## Order").replace("Rule 390 stays.", "Rule 390 goes.")
+  await writeFile(join(dir, file), second)
+  await bar(page).getByText("Line 7", { exact: true }).waitFor()
+  check(`${where}: marks stay on their words when an agent writes above and below`, await until(async () => (await noted()) === "Ship the login fix first.|Ship the |limiter"), await noted())
+
+  await field.click({ position: { x: 5, y: 5 } })
+  await page.keyboard.press("ControlOrMeta+End")
+  await field.getByText("Rule 400 stays.").waitFor()
+  const seen = () => field.getByText("Ship the login fix first.").evaluate((el) => {
+    const { top, bottom } = el.getBoundingClientRect()
+    const box = (el.closest("[data-text-editor]") as Element).getBoundingClientRect()
+    return bottom > top && top >= box.top && bottom <= box.bottom
+  })
+  check(`${where}: the end of the document is far from the passage`, await until(async () => !(await seen())))
+  await bar(page).getByText("Line 7", { exact: true }).click()
+  check(`${where}: opening a note scrolls back to its passage`, await until(seen))
+  check(`${where}: noting changes nothing in the file`, (await onDisk(file)) === second)
+
+  const toggle = page.getByRole("button", { name: "Edit Markdown" }).filter({ visible: true })
+  await toggle.click()
+  check(`${where}: the Markdown view marks the same passages`, await until(async () => (await page.locator(".cm-passage").count()) >= 2), await page.locator(".cm-passage").allInnerTexts())
+  await writeFile(join(dir, file), second.replace("An agent wrote this.", "An agent wrote that.").replace("Rule 1 stays.", "Rule 1 goes."))
+  await page.locator(".cm-line", { hasText: "An agent wrote that." }).waitFor()
+  await Bun.sleep(1000)
+  check(`${where}: marks survive a change on both sides of them that moves no line`, (await page.locator(".cm-passage").count()) >= 2, await page.locator(".cm-passage").allInnerTexts())
+  await toggle.click()
+  check(`${where}: and back again`, await until(async () => (await noted()) === "Ship the login fix first.|Ship the |limiter"), await noted())
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  check(`${where}: nothing is wider than the screen`, wide <= 0, wide)
+}
+
 async function phone(context: BrowserContext, A: string): Promise<void> {
   const B = reader(A)
   await writeFile(join(dir, "phone.md"), PLAN)
@@ -181,4 +240,6 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
 await walk([
   ["desktop", WIDE, desktop],
   ["phone", PHONE, phone],
+  ["formatted", WIDE, (context, A) => formatted(context, A, false)],
+  ["formatted-phone", PHONE, (context, A) => formatted(context, A, true)],
 ])

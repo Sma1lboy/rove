@@ -20,6 +20,7 @@ export const appClass = (o: {
   folded: boolean
   peek: boolean
   dragging: boolean
+  covered?: boolean
   tabs?: boolean
 }): string =>
   [
@@ -36,13 +37,14 @@ export const appClass = (o: {
     o.folded ? "is-rail-folded" : "",
     o.peek ? "is-rail-peek" : "",
     o.dragging ? "is-dragging transition-none" : "",
+    o.covered ? "is-covered" : "",
   ].join(" ")
 
 export const RAIL_PEEK_EDGE = "absolute inset-y-0 left-0 z-5 col-1 row-1 w-2.5"
 
 export const railFrame = (flushTop = false): string =>
   [
-    "relative narrow-content:hidden narrow-back:col-1 narrow-back:row-1 touch:select-none touch:touch-callout-none",
+    "relative narrow-content:hidden narrow-back:isolate narrow-back:col-1 narrow-back:row-1 in-[.is-covered]:invisible touch:select-none touch:touch-callout-none",
     `wide:overflow-x-clip ${flushTop ? "in-[html[data-shell=mac-inset]]:wide:pt-8.5" : "wide:pt-9 touch:wide:pt-12"} wide:[&>:not([data-grip])]:min-w-(--rail-open-w)`,
     `rail-open:bg-sidebar ${PANE_HAIRLINE.railRight}`,
     "rail-folded:absolute rail-folded:inset-y-1.5 rail-folded:left-1.5 rail-folded:z-6 rail-folded:col-1 rail-folded:row-1 rail-folded:box-border rail-folded:w-(--rail-open-w) rail-folded:-translate-x-[calc(100%+12px)] rail-folded:rounded-md rail-folded:border-hairline rail-folded:border-border rail-folded:bg-popover rail-folded:shadow-none rail-folded:transition-[translate] rail-folded:duration-180 rail-folded:ease-snap rail-folded:motion-reduce:transition-none rail-folded:[&>:not([data-grip])]:min-w-0",

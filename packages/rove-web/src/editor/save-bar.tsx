@@ -11,16 +11,23 @@ import { type TextDoc, unsaved, withKept } from "./text-doc.ts"
 export function SaveNote({ doc }: { doc: TextDoc }) {
   useLocale()
   const s = useStore(doc.state)
-  if (s.phase !== "ready" || ((s.conflict || s.locked) && !s.error)) return null
-  const text = s.error
-    ? t(s.conflict ? "editor.notSaved" : "editor.failed", { error: s.error })
-    : s.held
-      ? t("editor.held")
-      : unsaved(s)
-        ? t("editor.saving")
-        : t("editor.saved")
+  const unstored = useStore(doc.unstored).has(doc.slot) && unsaved(s)
+  if (s.phase !== "ready" || (s.disk?.readOnly && !s.conflict) || (s.conflict && !s.error && !unstored)) return null
+  const text = unstored
+    ? t("editor.unstored")
+    : s.error
+      ? t(s.conflict || s.refused ? "editor.notSaved" : "editor.failed", { error: s.error })
+      : s.held === true
+        ? t("editor.held")
+        : unsaved(s)
+          ? t("editor.saving")
+          : t("editor.saved")
   return (
-    <output className={SAVE_NOTE} data-tone={s.error ? "error" : undefined} title={text}>
+    <output
+      className={SAVE_NOTE}
+      data-tone={s.error || unstored ? "error" : s.held === true ? "held" : undefined}
+      title={text}
+    >
       {text}
     </output>
   )
@@ -28,19 +35,7 @@ export function SaveNote({ doc }: { doc: TextDoc }) {
 
 export function ConflictBar({ doc }: { doc: TextDoc }) {
   useLocale()
-  const state = useStore(doc.state)
-  const { conflict, text, saving, locked } = state
-  if (!conflict && locked && unsaved(state))
-    return (
-      <Arrive fresh plain leave={() => true}>
-        <div className={PANEL_BANNER} role="alert" data-text-locked="">
-          <span>{t("editor.locked")}</span>
-          <Button size="sm" disabled={saving} onClick={() => void doc.saveAnyway()}>
-            {t("editor.saveAnyway")}
-          </Button>
-        </div>
-      </Arrive>
-    )
+  const { conflict, text, saving } = useStore(doc.state)
   if (!conflict) return null
   const { disk } = conflict
   const reload = () => {

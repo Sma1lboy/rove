@@ -6,6 +6,13 @@ export interface Range {
   readonly to: number
 }
 
+export const shifted = <T extends Range>(by: number, ranges: readonly T[] = []): readonly T[] =>
+  by === 0
+    ? ranges
+    : ranges.flatMap((range) =>
+        range.to > by ? [{ ...range, from: Math.max(0, range.from - by), to: range.to - by }] : [],
+      )
+
 export function pairRows(rows: readonly DiffRow[]): Map<number, number> {
   const pairs = new Map<number, number>()
   let i = 0

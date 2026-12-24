@@ -211,6 +211,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   onRemove?: (item: T) => void
   nowLabel?: string
   onNow?: (item: T) => void
+  canNow?: (item: T) => boolean
   before?: (item: T) => ReactNode
 }) {
   const { onEdit, onRemove, onNow } = props
@@ -230,7 +231,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
           </span>
           {props.before?.(item)}
           <span className="min-w-0 flex-auto truncate">{item.text}</span>
-          {onNow && !props.fixed?.(item) && (
+          {onNow && (props.canNow ? props.canNow(item) : !props.fixed?.(item)) && (
             <button
               type="button"
               className={chatTool()}

@@ -48,6 +48,7 @@ export async function peekTaskTerminal(
       pid: res.pid,
       offset: res.offset,
       text: Buffer.from(res.data, "base64").toString("utf8"),
+      cols: res.cols,
       sinceValid: res.sinceValid,
       live: res.alive,
       exit: res.exit ?? null,
@@ -70,7 +71,7 @@ export async function engineScreenError(
     const alias = task.ptyAlias
     const page = await peekTaskTerminal(alias?.taskId ?? task.id, taskEngineArgv(task)[0], alias?.tabId)
     if (!page || page === "host-unreachable") return undefined
-    return screenErrorLine(pattern, boundedTail(page.text).tail, opts)
+    return screenErrorLine(pattern, boundedTail(page.text, undefined, page.cols).tail, opts)
   } catch {
     return undefined
   }

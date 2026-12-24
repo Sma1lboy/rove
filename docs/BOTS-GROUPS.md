@@ -39,6 +39,8 @@ Hover a message (tap it on a phone, or Tab to it) for five actions:
 
 To answer only part of a message, select the words (hold them on a phone) and click **Quote** beside them. They go into the message box as a quote.
 
+A bot can link its files by full path. A link opens the file in that bot's own chat, with a way back to the group; pictures and recordings show in the message. Two bots can have a file of the same name: each message opens the one of the bot that sent it.
+
 The board and hand-off are in [Board and hand-off](BOTS-GROUPS-BOARD.md).
 
 Reading back up doesn't move when new messages arrive; **Latest** takes you down again.

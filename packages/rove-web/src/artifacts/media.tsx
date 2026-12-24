@@ -7,10 +7,12 @@ import { BridgeRequestError } from "../bridge.ts"
 import { relayMediaPage } from "../browser/local-proxy-client.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import * as s from "../ui/media.ts"
 import type { MediaKind } from "./artifact.ts"
 import { type FileSource, readFileParts } from "./file-parts.ts"
+import { fileShown, isGone } from "./live-reload.ts"
 import { readFailure, sizeText } from "./read-failure.ts"
 
 const MAX_DOWNLOAD = 200 * 1024 * 1024
@@ -23,6 +25,7 @@ interface MediaClient {
 interface MediaReply {
   readonly url: string
   readonly size: number
+  readonly version?: string
   readonly relayShare?: number
   readonly relaySpent?: boolean
 }
@@ -31,8 +34,11 @@ interface Ready {
   readonly kind: "ready"
   readonly url: string
   readonly size: number
+  readonly read?: number
   readonly again?: number
   readonly play?: boolean
+  readonly lost?: boolean
+  readonly away?: boolean
 }
 
 type Load =
@@ -45,13 +51,15 @@ type Load =
       readonly text: string
       readonly url?: string
       readonly lost?: boolean
+      readonly away?: boolean
       readonly stays?: boolean
     }
 
-const failure = (err: unknown): Load => ({
+const failure = (err: unknown): Extract<Load, { kind: "failed" }> => ({
   kind: "failed",
   text: readFailure(err),
   lost: err instanceof BridgeRequestError && err.code === "NOT_CONNECTED",
+  away: isMachineAway(err),
   stays: err instanceof BridgeRequestError && err.code === "RELAY_MEDIA_SPENT",
 })
 
@@ -170,7 +178,8 @@ export function LocalMedia({
   source: { taskId, path },
   kind,
   fallback,
-}: { client: MediaClient; source: FileSource; kind: MediaKind; fallback?: ReactNode }) {
+  reloadAt,
+}: { client: MediaClient; source: FileSource; kind: MediaKind; fallback?: ReactNode; reloadAt?: string }) {
   useLocale()
   const chat = fallback !== undefined
   const name = path.slice(path.lastIndexOf("/") + 1)
@@ -181,26 +190,40 @@ export function LocalMedia({
   const stopped = useRef<AbortController | null>(null)
   const renewed = useRef(Number.NEGATIVE_INFINITY)
   const cutAt = useRef(0)
-  const lost = load.kind === "failed" && load.lost === true
+  const seen = useRef(reloadAt)
+  const held = load.kind === "failed" || load.kind === "ready" ? load : null
+  const playable = load.kind === "ready"
+  const lost = held?.lost === true
 
-  const ask = useCallback(() => {
-    const mine = ++turn.current
-    const show = (next: Load) => mine === turn.current && setLoad(next)
-    setLoad({ kind: "asking" })
-    const tap = ({ size, relayShare = 0 }: MediaReply, url?: string) => {
-      setShare(relayShare)
-      show({ kind: "tap", size, url })
-    }
-    open(client, taskId, path, (file) => file.size <= MAX_DOWNLOAD && tap(file)).then(
-      (file) => {
-        const streams = file.url.startsWith(RELAY_MEDIA)
-        if (relayed && !streams) return tap(file)
-        if (streams && (file.relayShare ?? 0) >= COSTLY && !left.has(place)) return tap(file, file.url)
-        show({ kind: "ready", url: file.url, size: file.size })
-      },
-      (err) => show(failure(err)),
-    )
-  }, [client, taskId, path, place])
+  const ask = useCallback(
+    (quiet?: boolean) => {
+      const mine = ++turn.current
+      const show = (next: Load) => mine === turn.current && setLoad(next)
+      if (quiet !== true) setLoad({ kind: "asking" })
+      const tap = ({ size, relayShare = 0 }: MediaReply, url?: string) => {
+        setShare(relayShare)
+        show({ kind: "tap", size, url })
+      }
+      open(client, taskId, path, (file) => file.size <= MAX_DOWNLOAD && tap(file)).then(
+        (file) => {
+          if (mine !== turn.current) return
+          if (!chat) fileShown(taskId, path, file.version)
+          const streams = file.url.startsWith(RELAY_MEDIA)
+          if (relayed && !streams) return tap(file)
+          if (streams && (file.relayShare ?? 0) >= COSTLY && !left.has(place)) return tap(file, file.url)
+          show({ kind: "ready", url: file.url, size: file.size, read: mine })
+        },
+        (err) => {
+          if (mine !== turn.current) return
+          if (!chat && isGone(err)) fileShown(taskId, path, null)
+          const failed = failure(err)
+          const { lost, away } = failed
+          setLoad((now) => (now.kind === "ready" && (lost || away) ? { ...now, lost, away } : failed))
+        },
+      )
+    },
+    [client, taskId, path, place, chat],
+  )
   useEffect(() => {
     ask()
     return () => {
@@ -208,7 +231,16 @@ export function LocalMedia({
       stopped.current?.abort()
     }
   }, [ask])
-  useEffect(() => (lost ? client.onOpen(ask) : undefined), [client, lost, ask])
+  useEffect(() => {
+    if (seen.current === reloadAt) return
+    seen.current = reloadAt
+    stopped.current?.abort()
+    cutAt.current = 0
+    renewed.current = Number.NEGATIVE_INFINITY
+    ask(true)
+  }, [reloadAt, ask])
+  useEffect(() => (lost ? client.onOpen(() => ask(playable)) : undefined), [client, lost, playable, ask])
+  useMachineRetry(held?.away === true && held, () => ask(true))
   const url = load.kind === "ready" || load.kind === "failed" ? load.url : undefined
   const blob = url?.startsWith("blob:") ? url : null
   useEffect(() => () => void (blob && URL.revokeObjectURL(blob)), [blob])
@@ -304,7 +336,7 @@ export function LocalMedia({
       case "ready":
         return (
           <Player
-            key={`${load.url} ${load.again}`}
+            key={`${load.url} ${load.again} ${load.read}`}
             place={place}
             kind={kind}
             src={load.url}
@@ -320,7 +352,7 @@ export function LocalMedia({
           <span className={box}>
             <ErrorLine as="span">{load.text}</ErrorLine>
             <span className="flex gap-3">
-              <Button variant="link" onClick={ask}>
+              <Button variant="link" onClick={() => ask()}>
                 {t("transcript.retry")}
               </Button>
               {load.url && (

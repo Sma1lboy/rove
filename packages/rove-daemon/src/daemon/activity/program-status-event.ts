@@ -6,6 +6,9 @@ export interface ProgramStatusEvent {
   readonly revision: number
   readonly at: number
   readonly status: ProgramStatus | null
+  readonly host?: number
+  readonly guessed?: true
+  readonly reset?: true
 }
 
 export function parseProgramStatusEvent(value: unknown): ProgramStatusEvent | null {
@@ -54,5 +57,13 @@ export function parseProgramStatusEvent(value: unknown): ProgramStatusEvent | nu
       ...("app" in raw && typeof raw.app === "string" ? { app: raw.app.slice(0, 32) } : {}),
     }
   }
-  return { key: value.key, generation: value.generation, revision: value.revision, at: value.at, status }
+  return {
+    key: value.key,
+    generation: value.generation,
+    revision: value.revision,
+    at: value.at,
+    status,
+    ...("guessed" in value && value.guessed === true ? { guessed: true as const } : {}),
+    ...("reset" in value && value.reset === true ? { reset: true as const } : {}),
+  }
 }

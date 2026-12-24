@@ -15,6 +15,7 @@ import { flies } from "./outbox.tsx"
 import { isAsk } from "./tool-results.ts"
 import { type Entry, type ToolLine, splitImageRefs } from "./transcript-data.ts"
 import { type EntryActs, entryUnchanged } from "./transcript-entry.ts"
+import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 import { CompactionRow, NoticeRow, Thinking, ToolRow, ToolsFold, type TranscriptShow } from "./transcript-parts.tsx"
 import { FileThumbs, SentReplies, ViaLabel } from "./transcript-via.tsx"
@@ -23,8 +24,29 @@ const timeOf = (at: string): string => (Number.isNaN(Date.parse(at)) ? "" : cloc
 
 const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 
+function ForkButton({ fork }: { fork: () => Promise<void> | undefined }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <Button
+      variant="icon"
+      aria-label={t("rewind.fork")}
+      title={t("rewind.fork")}
+      data-tp-part="entry-fork"
+      disabled={busy}
+      aria-busy={busy || undefined}
+      onClick={() => {
+        setBusy(true)
+        void fork()?.finally(() => setBusy(false))
+      }}
+    >
+      <Icon name="git-fork" />
+    </Button>
+  )
+}
+
 export const EntryView = memo(function EntryView(props: {
   model: AppModel
+  taskId: string
   entry: Entry
   failed: ReadonlySet<string>
   declined: ReadonlySet<string>
@@ -38,8 +60,9 @@ export const EntryView = memo(function EntryView(props: {
   flash: boolean
   locale: string
   acts: EntryActs
+  forkAt?: string
 }) {
-  const { entry, acts } = props
+  const { entry, acts, forkAt } = props
   const said = useMemo(() => splitImageRefs(entry.text), [entry.text])
   const fresh = useRef(flies(entry)).current
   const typing = useRef(
@@ -90,6 +113,7 @@ export const EntryView = memo(function EntryView(props: {
   const side = entry.via?.connector === "inbox" ? "assistant" : entry.via && !entry.via.owner ? "other" : entry.role
   if (entry.compaction) return <CompactionRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
   if (entry.notice) return <NoticeRow entry={entry} flash={props.flash} when={timeOf(entry.at)} />
+  const rewinds = acts.rewind !== undefined && entry.ref !== undefined
   const lost = failedLine(entry)
   if (lost) return lost
   if (entry.interrupted || (entry.role === "user" && INTERRUPTED.test(entry.text)))
@@ -105,7 +129,7 @@ export const EntryView = memo(function EntryView(props: {
       data-tp-part="entry"
       data-role={entry.role}
       data-lead={!hasSaid && (steps.length > 0 || sent.length === 0) ? "tool" : undefined}
-      onContextMenu={acts.menu && ((e) => acts.menu?.(e, entry))}
+      onContextMenu={acts.menu && ((e) => acts.menu?.(e, entry, forkAt))}
     >
       {props.thinking && <Thinking text={props.thinking} />}
       {entry.role === "system" && (
@@ -124,7 +148,7 @@ export const EntryView = memo(function EntryView(props: {
           {images.length > 0 && (
             <div className={s.CHAT_IMAGES}>
               {images.map((path) => (
-                <ImageRef key={path} model={props.model} path={path} />
+                <ImageRef key={path} model={props.model} path={path} read={attachmentRead(path, props.taskId)} />
               ))}
             </div>
           )}
@@ -156,12 +180,15 @@ export const EntryView = memo(function EntryView(props: {
       {shots.length > 0 && (
         <div className={s.CHAT_IMAGES} data-tp-part="tool-images">
           {shots.map((path) => (
-            <ImageRef key={path} model={props.model} path={path} />
+            <ImageRef key={path} model={props.model} path={path} read={attachmentRead(path, props.taskId)} />
           ))}
         </div>
       )}
-      {(said.text !== "" || sent.length > 0) && (entry.role !== "user" || acts.remember) && (
-        <footer className={entry.role === "user" ? s.CHAT_FOOT_MINE_TOUCH : s.CHAT_FOOT} data-tp-part="entry-head">
+      {(said.text !== "" || sent.length > 0) && (entry.role !== "user" || acts.remember || rewinds) && (
+        <footer
+          className={entry.role !== "user" ? s.CHAT_FOOT : rewinds ? s.CHAT_FOOT_MINE : s.CHAT_FOOT_MINE_TOUCH}
+          data-tp-part="entry-head"
+        >
           <CopyButton
             label={t("transcript.copy")}
             title={`${t("transcript.copy")} · ${timeOf(entry.at)}`}
@@ -191,6 +218,18 @@ export const EntryView = memo(function EntryView(props: {
               <Icon name="bookmark" />
             </Button>
           )}
+          {rewinds && (
+            <Button
+              variant="icon"
+              aria-label={t("rewind.act")}
+              title={t("rewind.act")}
+              data-tp-part="entry-rewind"
+              onClick={() => acts.rewind?.(entry)}
+            >
+              <Icon name="history" />
+            </Button>
+          )}
+          {forkAt && acts.fork && <ForkButton fork={() => acts.fork?.(entry, forkAt)} />}
         </footer>
       )}
     </article>

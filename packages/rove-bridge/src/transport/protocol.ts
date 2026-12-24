@@ -1,3 +1,4 @@
+import type { RewindRow } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
@@ -18,6 +19,7 @@ export type {
   ListedHistory,
   RestoredText,
 } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
+export type Pasted = { readonly pasted: true } | { readonly pasted: false; readonly reason: "no-agent" | "not-ready" }
 export type { WidgetRow, WidgetsPayload } from "../widgets/row.ts"
 
 export const BRIDGE_PROTOCOL_VERSION = 1
@@ -39,6 +41,7 @@ export const OPS = [
   "tab.close",
   "term.attach",
   "term.input",
+  "term.paste",
   "term.resize",
   "term.colors",
   "term.detach",
@@ -243,6 +246,7 @@ export interface AttentionRow {
     readonly startedAt: number
     readonly stoppedAt: number
     readonly resumingAt?: number
+    readonly needs?: string
   }
 }
 
@@ -295,8 +299,11 @@ export interface TabRow {
   }
   readonly split?: SplitView
   readonly viewOf?: string
+  readonly rewinds?: readonly RewindRow[]
   readonly status?: TabStatus
 }
+
+export type { RewindRow }
 
 export type SplitNodeView =
   | {

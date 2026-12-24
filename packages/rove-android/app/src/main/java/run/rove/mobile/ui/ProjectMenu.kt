@@ -74,7 +74,7 @@ internal sealed interface ProjectRequest {
     var busy by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     SheetScaffold(stringResource(R.string.listheader_forget_title), onDismiss, stringResource(R.string.listheader_forget_kicker), error,
-        primary = {
+        cancels = true, primary = {
             PrimaryBar(stringResource(R.string.listheader_forget_confirm), destructive = true, busy = busy) {
                 scope.launch {
                     busy = true

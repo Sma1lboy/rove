@@ -1,4 +1,4 @@
-import { mkdtempSync } from "node:fs"
+import { existsSync, mkdtempSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 
@@ -19,6 +19,7 @@ export const ENGINE_HOME_OVERRIDES = [
 ]
 
 for (const key of ENGINE_HOME_OVERRIDES) delete process.env[key]
+if (process.platform === "linux" && !process.env.TMPDIR && existsSync("/dev/shm")) process.env.TMPDIR = "/dev/shm"
 const home = mkdtempSync(join(tmpdir(), "rove-test-user-home-"))
 process.env.HOME = home
 process.env.USERPROFILE = home

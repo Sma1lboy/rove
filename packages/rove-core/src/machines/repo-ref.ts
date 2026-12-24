@@ -120,6 +120,7 @@ export async function cloneRepo(
   ref: { readonly id: string; readonly cloneUrl: string },
   home?: string,
 ): Promise<string> {
+  if (ref.id.split("/").includes("..")) throw new Error(`${ref.cloneUrl} does not name a repository`)
   const dir = cloneDirFor(ref.id, home)
   if (repoIdentity(dir)) return dir
   mkdirSync(dirname(dir), { recursive: true })

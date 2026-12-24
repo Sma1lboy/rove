@@ -1,7 +1,9 @@
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, onDisk, open, pick, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, onDisk, open, pick, rich, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
+import { hold } from "./files/late-code.ts"
+import { cutNotes } from "./files/note-fit.ts"
 import { api } from "./tour/seed.ts"
 
 const conflict = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -119,7 +121,7 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") >= 2), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
   await editor(one).click()
   await one.keyboard.press("ControlOrMeta+f")
-  await one.locator(".cm-search input[name='search']").click()
+  await one.locator("[data-source-find] input[name='search']").click()
   await one.keyboard.press("ControlOrMeta+a")
   await one.keyboard.type("redirect")
   check("find that matches nothing marks nothing", (await one.locator(".cm-searchMatch").count()) === 0)
@@ -145,6 +147,33 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   check("Delete takes it out of the folder", await until(async () => (await onDisk("roadmap.md")) === null))
   await one.getByRole("button", { name: "Undo", exact: true }).click()
   check("Undo brings it back", await until(async () => (await onDisk("roadmap.md")) === first))
+}
+
+async function late(context: BrowserContext, A: string): Promise<void> {
+  await writeFile(join(dir, "late.md"), "# Plan\n\nShip the limiter first.")
+  const page = await visit(context, A, true)
+  await open(page, "late.md")
+  await text(page).getByText("Ship the limiter first.").waitFor()
+  const again = async (code: RegExp) => {
+    const release = await hold(page, code)
+    await page.reload()
+    const more = page.locator("[data-nav='browser-menu']").filter({ visible: true }).first()
+    const row = page.locator(`[data-row='${A}']`).filter({ visible: true }).first()
+    await row.or(more).first().waitFor()
+    if (!(await more.isVisible())) await row.click()
+    await more.waitFor()
+    return { release, more }
+  }
+  const menu = await again(/\/assets\/lazy-panels-[\w-]+\.js/)
+  await menu.more.click()
+  menu.release()
+  check("late: a menu asked for before the document is in has the document's actions", await until(async () => (await page.getByText("Rename…").count()) > 0))
+  const quote = await again(/\/assets\/lazy-overlays-[\w-]+\.js/)
+  await text(page).getByText("Ship the limiter first.").waitFor()
+  await select(page, "Ship the limiter")
+  await Bun.sleep(500)
+  quote.release()
+  check("late: text selected before the quote button is in gets it", await until(() => page.locator("[data-quote-selection][data-open='true']").isVisible()))
 }
 
 async function phone(context: BrowserContext, A: string): Promise<void> {
@@ -189,33 +218,126 @@ async function narrow(context: BrowserContext, A: string): Promise<void> {
   check("narrow window with a mouse: the quote reaches the session", await until(async () => quoted(A, "narrow.md") === 1), typedIn(A).slice(-300))
 }
 
+async function notes(context: BrowserContext, A: string, widths: readonly number[]): Promise<void> {
+  const name = `kept-${widths[0]}.md`
+  await writeFile(join(dir, name), "one")
+  const page = await visit(context, A, true)
+  await open(page, name)
+  await mode(page, "Edit")
+  await end(page)
+  await page.keyboard.type(" mine")
+  await writeFile(join(dir, name), "theirs")
+  await conflict(page).waitFor()
+  await act(page, "Keep my edits")
+  const cut = await cutNotes(page, "held", widths)
+  check(`${widths.join(" and ")} wide: the note about edits that were kept is shown in full`, cut.length === 0, cut)
+  await shoot(page, `docs-kept-${widths[0]}`)
+}
+
+async function formatted(context: BrowserContext, A: string, small: boolean): Promise<void> {
+  const where = small ? "phone" : "desktop"
+  const first = "---\nowner: web\n---\n\nPlan\n====\n\n*   Ship the limiter first.\n*   Then the login.\n\n\n<b>raw</b> stays\n\nSee [next](next.md)."
+  await writeFile(join(dir, "formatted.md"), first)
+  await writeFile(join(dir, "next.md"), "# Next\n")
+  const page = await visit(context, A, small, false)
+  await open(page, "formatted.md")
+  await mode(page, "Edit")
+  await rich(page).getByText("Then the login.").click()
+  await page.keyboard.press("End")
+  await page.keyboard.type(" OK")
+  const typed = first.replace("the login.", "the login. OK")
+  check(`${where}: formatted editing is the default and changes only what was typed`, await until(async () => (await onDisk("formatted.md")) === typed), await onDisk("formatted.md"))
+  await Bun.sleep(400)
+  await shoot(page, `docs-rich-${where}`)
+  await writeFile(join(dir, "formatted.md"), typed.replace("Plan\n====", "Plan two\n========"))
+  await rich(page).getByText("Plan two").waitFor()
+  await page.keyboard.type("!")
+  check(`${where}: typing goes on after an agent's change`, await until(async () => (await onDisk("formatted.md")) === typed.replace("Plan\n====", "Plan two\n========").replace("OK", "OK!")), await onDisk("formatted.md"))
+  const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
+  check(`${where}: nothing is wider than the screen`, wide <= 0, wide)
+  if (!small) {
+    await rich(page).getByText("Ship the limiter").click({ clickCount: 3 })
+    await page.locator("[data-quote-selection][data-open='true']").click()
+    check("a quote from formatted text names its line in the file", await until(async () => typedIn(A).includes("formatted.md:8>")), typedIn(A).slice(-300))
+    await rich(page).getByText("next", { exact: true }).click({ modifiers: ["ControlOrMeta"] })
+    await page.locator("[data-doc='next.md']").waitFor()
+    check("a link to another document opens it", true)
+    await open(page, "formatted.md").catch(() => page.goBack())
+  }
+  await page.getByRole("button", { name: "Edit Markdown" }).filter({ visible: true }).first().click()
+  await editor(page).waitFor()
+  check(`${where}: the Markdown button shows the source`, true)
+}
+
+const longestFrame = (page: Page, ms: number): Promise<number> =>
+  page.evaluate(
+    (ms) =>
+      new Promise<number>((done) => {
+        const start = performance.now()
+        let [last, worst] = [start, 0]
+        const tick = () => {
+          const now = performance.now()
+          worst = Math.max(worst, now - last)
+          last = now
+          if (now - start < ms) requestAnimationFrame(tick)
+          else done(worst)
+        }
+        requestAnimationFrame(tick)
+      }),
+    ms,
+  )
+
 async function large(context: BrowserContext, A: string): Promise<void> {
-  const page = await visit(context, A)
-  for (const kb of [100, 300, 500, 1000, 2000, 4000]) {
-    const name = `big-${kb}.md`
-    const line = "- A task with **bold**, `code` and 一些中文 in one line.\n"
-    await writeFile(join(dir, name), line.repeat(Math.floor((kb * 1000) / Buffer.byteLength(line))))
-    await page.reload()
-    await pick(page, A)
-    await list(page).getByRole("button", { name }).waitFor()
-    const from = Date.now()
-    await open(page, name)
-    await page.locator(`[data-doc='${name}'] :is([data-lines], .cm-line)`).first().waitFor({ timeout: 120_000 })
-    const shown = Date.now() - from
-    if (await page.locator("[data-doc-text]").filter({ visible: true }).count()) await mode(page, "Edit")
-    await editor(page).waitFor({ timeout: 120_000 })
-    await editor(page).click({ position: { x: 40, y: 10 } })
-    const keys: number[] = []
-    for (let i = 0; i < 20; i++) {
-      const t0 = performance.now()
-      await page.keyboard.press("x")
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(0))))
-      keys.push(performance.now() - t0)
+  for (const markdown of [true, false]) {
+    const page = await visit(context, A, false, markdown)
+    await page.evaluate((on) => localStorage.setItem("rove.web.docMarkdown", JSON.stringify({ on })), markdown)
+    const field = markdown ? editor(page) : rich(page)
+    for (const kb of markdown ? [100, 300, 500, 1000, 2000, 4000] : [100, 300, 500]) {
+      const name = `${markdown ? "big" : "rich"}-${kb}.md`
+      const line = "- A task with **bold**, `code` and 一些中文 in one line.\n"
+      const text = line.repeat(Math.floor((kb * 1000) / Buffer.byteLength(line)))
+      await writeFile(join(dir, name), text)
+      await page.reload()
+      await pick(page, A)
+      await list(page).getByRole("button", { name }).waitFor()
+      const from = Date.now()
+      await open(page, name)
+      await page.locator(`[data-doc='${name}'] :is([data-lines], .cm-line)`).first().waitFor({ timeout: 120_000 })
+      const shown = Date.now() - from
+      const edit = Date.now()
+      if (await page.locator("[data-doc-text]").filter({ visible: true }).count()) await mode(page, "Edit")
+      await field.waitFor({ timeout: 120_000 })
+      const opened = Date.now() - edit
+      if (markdown) await field.click({ position: { x: 40, y: 10 } })
+      else await field.locator("li").nth(3).click()
+      const keys: number[] = []
+      let stuck = 0
+      for (let i = 0; i < 20; i++) {
+        const t0 = performance.now()
+        await page.keyboard.press("x")
+        await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => r(0))))
+        keys.push(performance.now() - t0)
+        if (i % 5 === 4) stuck = Math.max(stuck, await longestFrame(page, 400))
+      }
+      if (!markdown && kb === 300) await shoot(page, "docs-rich-long")
+      if (!markdown) {
+        await page.keyboard.press("Shift+ArrowLeft")
+        const picking = longestFrame(page, 1500)
+        await page.locator("[data-note-selection]").click()
+        await page.locator("[data-doc-note-form] textarea").filter({ visible: true }).waitFor()
+        const noting = await picking
+        check(`${name}: noting a selection does not freeze the page`, noting < 500, noting)
+        await page.locator("[data-doc-note-form]").filter({ visible: true }).getByRole("button", { name: "Cancel" }).click()
+      }
+      keys.sort((a, b) => a - b)
+      const saved = await until(async () => {
+        const now = (await onDisk(name)) ?? ""
+        return now.includes("x".repeat(20)) && now.replace("x".repeat(20), "") === text
+      }, 20_000)
+      console.log(`  ${name}: shown in ${shown} ms, editor in ${opened} ms, a key takes ${Math.round(keys[10] as number)} ms (slowest ${Math.round(keys[19] as number)}), longest pause after typing ${Math.round(stuck)} ms`)
+      check(`${name} stays usable and saves only the new letters`, saved && (keys[10] as number) < 200 && (keys[19] as number) < 500 && stuck < 500 && shown < 5000 && opened < 5000, { saved, shown, opened, middle: keys[10], slow: keys[19], stuck })
     }
-    keys.sort((a, b) => a - b)
-    const saved = await until(async () => (await onDisk(name))?.includes("xxxxxxxxxxxxxxxxxxxx") === true, 20_000)
-    console.log(`  ${kb} KB: shown in ${shown} ms, a key takes ${Math.round(keys[10] as number)} ms (slowest ${Math.round(keys[19] as number)})`)
-    check(`a ${kb} KB document stays usable and saves`, saved && (keys[18] as number) < 200 && shown < 5000, { shown, slow: keys[18] })
+    await page.close()
   }
 }
 
@@ -223,7 +345,12 @@ await walk(
   [
     ["desktop", WIDE, desktop],
     ["phone", PHONE, phone],
+    ["late", PHONE, late],
     ["narrow", { viewport: { width: 420, height: 844 } }, narrow],
+    ["notes-phone", PHONE, (context, A) => notes(context, A, [390, 375])],
+    ["notes-panel", { viewport: { width: 700, height: 844 } }, (context, A) => notes(context, A, [700])],
+    ["formatted", WIDE, (context, A) => formatted(context, A, false)],
+    ["formatted-phone", PHONE, (context, A) => formatted(context, A, true)],
     ["large", WIDE, large],
   ],
   {

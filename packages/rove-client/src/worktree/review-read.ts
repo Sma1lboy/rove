@@ -4,6 +4,7 @@ import { runWorktreeGit } from "@sma1lboy/rove-core/worktree/content.ts"
 import {
   type StatusEntry,
   listFiles,
+  listIgnoredFiles,
   resolveBase,
   statusFiles,
   statusFilesBranch,
@@ -38,8 +39,8 @@ function flatten(entries: readonly StatusEntry[], scope: DiffScope): DiffFileRow
   )
 }
 
-export function worktreeFiles(worktreePath: string): Promise<string[]> {
-  return listFiles(worktreePath)
+export function worktreeFiles(worktreePath: string, ignored = false): Promise<string[]> {
+  return ignored ? listIgnoredFiles(worktreePath) : listFiles(worktreePath)
 }
 
 export async function worktreeDiff(worktreePath: string, prBaseRef?: string): Promise<WorktreeDiff> {

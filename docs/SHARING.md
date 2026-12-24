@@ -16,6 +16,8 @@ rove api page-publish --file report.html --title "Q3 report"
 
 - **Rounds on one link.** Publishing the same file from the same session again creates round 2, 3, and so on behind the same URL. Readers switch rounds in the top bar.
 - **Reader notes go to Inbox.** Readers annotate the page with pen, box, and pin tools with no account. Rove checks each page once a minute for 3 days after its last publish or note and raises an Inbox decision on that session (**Send to the session** or **Dismiss**). Each decision shows up to 400 characters.
+- **Pages lapse.** With the default settings of artifact-share, a page that nobody opens for a day is gone. Every visit starts the day again, and publishing the page again brings it back under the same link. If you changed the lifetime on your server, that one counts.
+- Rove cannot take a published page down yet.
 - List published pages with `rove api page-list [--task-id ID]`.
 
 ### Setting up the page server

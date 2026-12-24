@@ -5,6 +5,7 @@ import { join } from "node:path"
 import type { DiffComment } from "@sma1lboy/rove-core/worktree/diff-comments.ts"
 import { type NoteStore, createFilesOps } from "../src/ops/files/files.ts"
 import type { BridgeApi, OpTable } from "../src/ops/types.ts"
+import { BridgeError } from "../src/transport/protocol.ts"
 
 type Call = { kind: "verb" | "rpc"; name: string; payload: unknown }
 
@@ -83,6 +84,31 @@ describe("file.read", () => {
   })
 })
 
+test("a computer whose Rove cannot open or list outside the worktree is said to be too old", async () => {
+  const { run } = setup()
+  const says = (code: string, message: string) => () => {
+    throw new BridgeError(code, message, { machine: "deck" })
+  }
+  const { api } = fakeApi({
+    "worktree-file": says("BAD_ARGS", "path must be relative to the worktree"),
+    "worktree-files": says("BAD_FLAG", 'unknown flag --dir for "worktree-files"'),
+  })
+  const far = { ...api, machineOf: () => "deck" }
+  for (const [op, args] of [
+    ["file.read", { path: "/tmp/a.md" }],
+    ["files.browse", { dir: "/tmp" }],
+  ] as const) {
+    await expect(run(op, { taskId: "t1", ...args }, far)).rejects.toMatchObject({
+      code: "MACHINE_VERSION_SKEW",
+      detail: { machine: "deck" },
+    })
+  }
+  const denied = fakeApi({ "worktree-file": says("INBOUND_DENIED", "no") }).api
+  await expect(run("file.read", { taskId: "t1", path: "/tmp/a.md" }, denied)).rejects.toMatchObject({
+    code: "INBOUND_DENIED",
+  })
+})
+
 describe("files.list", () => {
   test("lists the task's worktree and flags truncation", async () => {
     const { run } = setup(["a", "b"])
@@ -90,6 +116,7 @@ describe("files.list", () => {
     expect(await run("files.list", { taskId: "t1" }, api)).toEqual({
       files: ["a", "b"],
       truncated: false,
+      replyKey: expect.any(String),
       root: "/wt/t1",
     })
     expect(calls[0]).toEqual({ kind: "verb", name: "get-task", payload: ["--task-id=t1"] })
@@ -103,7 +130,7 @@ describe("files.list", () => {
       "get-task": () => ({ task: { worktreePath: link } }),
       "worktree-files": () => ({ files: ["there.ts"] }),
     })
-    expect(await run("files.list", { taskId: "t1" }, api)).toEqual({ files: ["there.ts"], truncated: false })
+    expect(await run("files.list", { taskId: "t1" }, api)).toMatchObject({ files: ["there.ts"], truncated: false })
   })
 
   test("a task without a worktree is refused and a flag-like id never reaches the verb", async () => {

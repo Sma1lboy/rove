@@ -13,7 +13,7 @@ import {
   programStatusTurnOver,
   vendorsWithQuotaProbe,
 } from "@sma1lboy/rove-core/engine/core/registry.ts"
-import { toolCallsNaming } from "@sma1lboy/rove-core/engine/history/tool-calls.ts"
+import { toolCallEnd, toolCallsNaming } from "@sma1lboy/rove-core/engine/history/tool-calls.ts"
 import { affectsActivityState, isEngineActivityKind } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { hookReport } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { createEngineTurnDetector } from "@sma1lboy/rove-core/engine/hooks/turn-detector.ts"
@@ -94,6 +94,10 @@ function resolveProtocolUpgradeAndLearnPreset(
   const preset = protocolWriteBackFromLiveSession(task, evidence, getCustomEngineIds())
   if (preset) setPersistedString(engineProtocolKey(preset.id), preset.protocol)
   return protocolUpgradeFromLiveSession(task, evidence)
+}
+
+function asInboundDenied(err: { readonly message: string; readonly data?: { readonly hint?: unknown } }): never {
+  throw new TextFileError("INBOUND_DENIED", `${err.message} (${err.data?.hint})`)
 }
 
 export const daemonRuntime: DaemonRuntimeAdapter = {
@@ -179,17 +183,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const client = new RoveDaemonClient(socketPath)
     try {
       await client.connect()
-      const { invokeRouted } = await import("@sma1lboy/rove-core/machines/forward.ts")
+      const [{ invokeRouted }, { holdsTask }] = await Promise.all([
+        import("@sma1lboy/rove-core/machines/forward.ts"),
+        import("@sma1lboy/rove-core/machines/ask-machine.ts"),
+      ])
       return await invokeRouted({
         verb,
         params,
         machine: route?.machine,
         forwarded: route?.forwarded,
-        isLocalTask: (id) =>
-          client.request("task.get", { taskId: id }).then(
-            () => true,
-            () => false,
-          ),
+        isLocalTask: holdsTask(client),
         runHere: async (p) => {
           const run = () =>
             executeVerb(
@@ -202,6 +205,8 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
                   ...(insideWorktree ? { insideWorktree } : {}),
                 },
                 once: route?.once,
+                signal: route?.signal,
+                progress: route?.progress,
               },
             )
           if (!route?.cursorImages) return run()
@@ -219,9 +224,13 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     const { deniedClasses } = await import("../cli/api/inbound.ts")
     if (!deniedClasses().includes("terminals")) return
     const { refusePathOutside } = await import("@sma1lboy/rove-api/cli/api/runtime/file-limit.ts")
-    await refusePathOutside(worktree, path, `inbound:${hostname()}`).catch((err) => {
-      throw new TextFileError("INBOUND_DENIED", `${err.message} (${err.data?.hint})`)
-    })
+    await refusePathOutside(worktree, path, `inbound:${hostname()}`).catch(asInboundDenied)
+  },
+  async refuseUnknownProject(tasks, path, use) {
+    const { deniedClasses } = await import("../cli/api/inbound.ts")
+    if (!deniedClasses().includes("terminals")) return
+    const { refuseUnknownProject } = await import("@sma1lboy/rove-api/cli/api/runtime/project-limit.ts")
+    await refuseUnknownProject(`inbound:${hostname()}`, tasks, path, use).catch(asInboundDenied)
   },
   async openSandbox(onProgress) {
     const { createSandboxMachine } = await import("@sma1lboy/rove-core/machines/sandbox.ts")
@@ -247,6 +256,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
         ? t("automations.switchStartup", { name, engine })
         : t("automations.switchRecovered", { name, engine }),
   routinePausedTitle: (name, count) => t("automations.pausedAfterFailures", { name, count }),
+  spacePressText: ({ name, space, job }) => ({
+    question:
+      name === null
+        ? t("gates.spacePressUnnamed", { space, job })
+        : t("gates.spacePress", { name: JSON.stringify(name), space, job }),
+    run: t("gates.spaceRun"),
+    decline: t("gates.spaceDecline"),
+    prompt: t("gates.spacePrompt"),
+    promptHidden: t("gates.spacePromptHidden"),
+  }),
   preferredDirectoryVendor: resolvePreferredVendor,
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,
@@ -263,7 +282,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     }
     return out
   },
-  titleTurnHint: (vendor, title) => engineTitleTurnHint(sessionProtocol(vendor), title),
+  titleTurnHint: (vendor, title, statusLost) => engineTitleTurnHint(sessionProtocol(vendor), title, statusLost),
   programStatusTurnOver,
   requiresTaskSession: (vendor) => !!protocolEntry(vendor).history.matchSession,
   matchLaunchedSession(task, vendor) {
@@ -295,6 +314,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   sessionProtocol,
   resolveProtocolUpgrade: resolveProtocolUpgradeAndLearnPreset,
   readEngineTurns: async (vendor, transcriptPath) => (await protocolEntry(vendor).readTurns?.(transcriptPath)) ?? [],
+  toolCallEnd,
   toolCallsNaming,
   turnsUsd,
   checkLatestVersion: () => {

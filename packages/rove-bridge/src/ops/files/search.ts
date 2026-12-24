@@ -13,6 +13,7 @@ import { flag, optText, taskId, text } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
 import { type ListFiles, localWorktree } from "./listing.ts"
+import { outsideOnOlderRove } from "./older-rove.ts"
 
 const FIND_LIMIT = 50
 const FIND_QUERY_MAX = 500
@@ -23,6 +24,7 @@ const CHANGED_FRESH_MS = 10_000
 const CHANGED_STALE_MS = 5 * 60_000
 const CHANGED_WAIT_MS = 250
 const AT_ONCE = 2
+const STOPPED: SearchReply = { matches: 0, files: 0, stopped: true }
 
 function recentPaths(args: Args): string[] {
   const { recent } = args
@@ -89,7 +91,12 @@ async function withCode<T>(work: () => Promise<T>): Promise<T> {
 
 export type SearchLocal = typeof searchText
 
-export function createSearchOps(list: ListFiles, now: () => number, search: SearchLocal = searchText): OpTable {
+export function createSearchOps(
+  list: ListFiles,
+  listIgnored: ListFiles,
+  now: () => number,
+  search: SearchLocal = searchText,
+): OpTable {
   const changedCache = new SwrCache<string, readonly string[]>({
     maxEntries: 32,
     freshMs: CHANGED_FRESH_MS,
@@ -109,6 +116,34 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
     })
 
   async function find(args: Args, api: BridgeApi) {
+    const listed = findListed(args, api)
+    const opening = args.refresh === true
+    if (opening) await listed
+    const load = listIgnored(taskId(args), api, opening ? "fresh" : "current").then(
+      ({ files }) => files,
+      (): readonly string[] => [],
+    )
+    const { hits, total, files } = await listed
+    const room = FIND_LIMIT - hits.length
+    if (room <= 0) return { hits, total }
+    const query = optText(args, "query", FIND_QUERY_MAX) ?? ""
+    const wait = args.ignored === true || (hits.length === 0 && query !== "")
+    const ignored = await (wait ? load : Promise.race([load, Bun.sleep(0).then(() => null)]))
+    if (!ignored) return { hits, total, more: true }
+    const shown = new Set(hits.map((hit) => hit.path))
+    const extra = rankFiles(ignored, query, { recent: recentPaths(args), limit: FIND_LIMIT })
+    if (hits.length === 0 && extra.length === 0 && query)
+      return {
+        hits: rankFiles([...files, ...ignored], query, { recent: recentPaths(args), limit: FIND_LIMIT, loose: true }),
+        total: total + ignored.length,
+      }
+    return {
+      hits: [...hits, ...extra.filter((hit) => !shown.has(hit.path)).slice(0, room)],
+      total: total + ignored.length,
+    }
+  }
+
+  async function findListed(args: Args, api: BridgeApi) {
     const id = taskId(args)
     const query = optText(args, "query", FIND_QUERY_MAX) ?? ""
     const recent = recentPaths(args)
@@ -121,13 +156,13 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
     const hits = rank(files)
     let check = checks.get(id)
     if (args.refresh === true || (hits.length === 0 && (!check || now() - check.at >= RECHECK_MS))) {
-      check = { at: now(), list: list(id, api, true) }
+      check = { at: now(), list: list(id, api, "fresh") }
       check.list.catch(() => {})
       checks.set(id, check)
     }
-    if (hits.length > 0 || !check) return { hits, total: files.length }
+    if (hits.length > 0 || !check) return { hits, total: files.length, files }
     const fresh = (await check.list).files
-    return { hits: rank(fresh), total: fresh.length }
+    return { hits: rank(fresh), total: fresh.length, files: fresh }
   }
 
   async function browse(args: Args, api: BridgeApi) {
@@ -135,7 +170,7 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
     const dir = text(args, "dir", PATH_MAX)
     const root = await localWorktree(id, api)
     if (root) return { ...(await listFolder(root, dir)), root }
-    return api.verb("worktree-files", [flag("task-id", id), flag("dir", dir)])
+    return api.verb("worktree-files", [flag("task-id", id), flag("dir", dir)]).catch(outsideOnOlderRove)
   }
 
   async function searchHere(args: Args, ctx: OpContext) {
@@ -167,13 +202,20 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
       const { files, ...end } = await ctx.api.verb<{ files: readonly SearchFile[] } & SearchTotals>(
         "worktree-search",
         flags,
+        undefined,
+        undefined,
+        signal,
+        (batch) => send(batch as readonly SearchFile[]),
       )
       send(files)
       const { matches, fileCount, ...cut } = end
       return { matches, files: fileCount, ...cut }
     }
     try {
-      return await inTurn<SearchReply>(signal, work, { matches: 0, files: 0, stopped: true })
+      return await inTurn(signal, work, STOPPED)
+    } catch (err) {
+      if (signal.aborted) return STOPPED
+      throw err
     } finally {
       if (running.get(token) === stop) running.delete(token)
     }
@@ -183,7 +225,8 @@ export function createSearchOps(list: ListFiles, now: () => number, search: Sear
     "files.find": {
       kind: "read",
       destructive: false,
-      wraps: "listFiles(worktree) ranked by name match, recently opened and changed files first",
+      wraps:
+        "listFiles(worktree) ranked by name match, recently opened and changed files first, then Git-ignored files; `more` says the ignored ones are still being listed, and `ignored` waits for them",
       run: (args, { api }) => find(args, api),
     },
     "files.browse": {

@@ -1,4 +1,4 @@
-import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
+import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -6,9 +6,10 @@ import type { ReactNode } from "react"
 import type { GateRow, TaskRow, TasksPayload } from "rove-bridge/protocol"
 import { botById } from "../bots/bots.ts"
 import { fileHome } from "../browser/file-home.ts"
+import { placeOf } from "../browser/file-jump.ts"
+import { openLinkedFile } from "../docs/doc-links.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { openFile } from "../panels/panel-state.ts"
 import { prEntries, prRepo } from "../review/pr-chip.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { openClaimDialog } from "../shell/open-actions.ts"
@@ -97,7 +98,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
   },
   file: {
     render: (id, { rows, model, taskId }) => {
-      const { text, line } = parseFileQuery(id)
+      const { text, line, column } = parseFileQuery(id)
       const path = text.startsWith("/") ? text : `/${text}`
       const home = fileHome(path, rows?.tasks ?? [], taskId)
       const label = path.split("/").pop() || path
@@ -119,7 +120,7 @@ const MENTIONS: Readonly<Record<string, MentionKind>> = {
           title={path}
           onClick={() => {
             followLinkTo(model, at)
-            openFile(at, home?.task.id === at ? home.rel : path, line)
+            openLinkedFile(model, at, path, placeOf(line, column))
           }}
           lead={<Mark is="file" />}
           label={label}

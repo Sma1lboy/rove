@@ -17,13 +17,13 @@ From the other side, `rove machine remove gpu` asks the host to forget the pairi
 
 ## Limit what it can do
 
-By default a paired computer can start, message, stop and delete sessions, read files and diffs, open terminals and run commands. To stop terminals and commands, run this on the host:
+By default a paired computer can start, message, stop and delete sessions, read files and diffs, open terminals and run commands. To close terminals and refuse direct commands (`rove machine exec`), run this on the host:
 
 ```bash
 rove machine inbound deny terminals
 ```
 
-Sessions whose engine runs on the host still work. Sessions with the agent on the other computer do not, because they run commands. `rove machine inbound` shows what is denied now ([Inbound policy](MACHINES-RUN.md#inbound-policy)).
+Sessions whose engine runs on the host still work, so the paired computer can still have an agent run commands. To stop that too, also deny `create`, `drive`, `edit`, `workitems`, `routine` and `land`. Sessions with the agent on the other computer do not work with `terminals` denied, because they run commands. `rove machine inbound` shows what is denied now ([Inbound policy](MACHINES-INBOUND.md)).
 
 Some things are always refused: stopping the daemon, changing settings, and managing connectors, mods or the inbox.
 

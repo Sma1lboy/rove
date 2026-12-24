@@ -5,6 +5,7 @@ import type { TabStatus, TaskRow } from "rove-bridge/protocol"
 import { isBot } from "../bots/bots.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import { caretPoint } from "../lib/caret.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
@@ -14,6 +15,7 @@ import { composing } from "../terminal/composer/ime.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { toast } from "../ui.ts"
+import { quoteOf } from "./attachments.tsx"
 import { ChatEngineChip } from "./chat-engine-chip.tsx"
 import {
   type PickerCommand,
@@ -25,10 +27,11 @@ import {
 } from "./chat-picker.ts"
 import { ContextRingChip } from "./context/context-popover.tsx"
 import { type ModeWant, headlessLive, liveKey, modeName, modeVerdict, wantMode } from "./headless-live.ts"
+import { useNoticeLabel } from "./notice-label.ts"
 import { type Unsent, outbox, queueRead } from "./outbox.tsx"
+import { clearAside, isPlaced } from "./rewind/set-aside.ts"
 import { hasLiveScreen, screenFacts } from "./screen-chat.ts"
 import { parseNotice } from "./transcript-data.ts"
-import { useNoticeLabel } from "./transcript-parts.tsx"
 
 const QUEUE_POLL_MS = 4_000
 const SHIFT_TAB = "\x1b[Z"
@@ -41,16 +44,10 @@ export interface QueueItem {
   readonly waits?: string
 }
 
-const waitText = (item: QueueItem): string =>
-  item.waits === "answer"
-    ? t("chatbar.queuedAnswer")
-    : item.waits === "limit"
-      ? t("chatbar.queuedLimit")
-      : item.waits === "engine"
-        ? t("chatbar.queuedEngine")
-        : item.waits === "unsure"
-          ? t("chatbar.queuedUnsure")
-          : t("chatbar.queued")
+const NAMED_WAITS = ["answer", "limit", "engine", "unsure", "aside", "quiet", "sending"]
+
+const waitText = ({ waits = "" }: QueueItem): string =>
+  t(NAMED_WAITS.includes(waits) ? `chatbar.queued${waits.charAt(0).toUpperCase()}${waits.slice(1)}` : "chatbar.queued")
 
 export function useQueue(model: AppModel, taskId: string, tabId: string, status: TabStatus | undefined, asks: boolean) {
   const key = liveKey(taskId, tabId)
@@ -74,8 +71,10 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
       (reply) => {
         if (request !== revision.current) return
         setMissed(null)
+        const own = (reply.items ?? []).filter((item) => item.tabId === tabId)
+        for (const item of own) if (isPlaced(taskId, item)) clearAside(model, taskId, item.id)
         setQueue({
-          items: (reply.items ?? []).filter((item) => item.tabId === tabId),
+          items: own,
           accepted: seen.filter((item) => item.queueId),
         })
       },
@@ -109,10 +108,21 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
     await refresh()
     return reply?.cancelled === true
   }
+  const send = async (id: string) => {
+    const reply = await model.client
+      .request<{ sending?: boolean; reason?: string }>("queue.send", { id, taskId })
+      .catch((e) => {
+        toast(String(e), "error")
+        return null
+      })
+    if (reply?.sending === false)
+      toast(t(reply.reason === "not-found" ? "chatbar.queueGone" : "chatbar.queueStillWaits"), "error")
+    await refresh()
+  }
   const optimistic = held
     .filter((item) => !items.some((row) => row.id === item.queueId))
     .map((item) => ({ id: item.queueId ?? `pending-${item.id}`, tabId, text: item.text, pending: !item.queueId }))
-  return { items: [...items, ...optimistic], unread, cancel, refresh }
+  return { items: [...items.filter((item) => !isPlaced(taskId, item)), ...optimistic], unread, cancel, send, refresh }
 }
 
 const RELAYED = /^\s*\[rove /i
@@ -120,7 +130,9 @@ const RELAYED = /^\s*\[rove /i
 export async function reclaimQueued(model: AppModel, taskId: string, tabId: string): Promise<void> {
   const { items = [] } = await model.client.request<{ items?: readonly QueueItem[] }>("queue.list", { taskId })
   const box = draftKey(taskId, tabId)
-  const own = items.filter((item) => item.tabId === tabId && item.waits !== "unsure" && !RELAYED.test(item.text))
+  const own = items.filter(
+    (item) => item.tabId === tabId && item.waits !== "unsure" && item.waits !== "aside" && !RELAYED.test(item.text),
+  )
   for (const { id, text } of own.reverse()) {
     const reply = await model.client.request<{ cancelled?: boolean }>("queue.cancel", { id, taskId }).catch(() => null)
     if (reply?.cancelled) setDraft(box, [text, getDraft(box)].filter(Boolean).join("\n"))
@@ -132,6 +144,7 @@ export function QueueList(props: {
   unread: boolean
   onEdit: (item: QueueItem) => void
   onRemove: (item: QueueItem) => void
+  onNow: (item: QueueItem) => void
 }) {
   const label = useNoticeLabel()
   const sent = new Map(props.items.map((item) => [item.id, parseNotice(item.text)]))
@@ -144,12 +157,12 @@ export function QueueList(props: {
         </output>
       )}
       <QueueRows
-        items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? item.text }))}
+        items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? quoteOf(item) }))}
         tag={(item) => {
           const notice = from(item)
-          if (item.waits !== "unsure") return notice ? label(notice) : waitText(item)
+          if (item.waits !== "unsure" && item.waits !== "quiet") return notice ? label(notice) : waitText(item)
           return (
-            <span className="text-warning">
+            <span className={item.waits === "unsure" ? "text-warning" : ""}>
               {[notice && label(notice), waitText(item)].filter(Boolean).join(" · ")}
             </span>
           )
@@ -157,6 +170,9 @@ export function QueueList(props: {
         fixed={(item) => item.pending || (item.waits !== "unsure" && from(item) !== null)}
         onEdit={(item) => props.onEdit(props.items.find((one) => one.id === item.id) ?? item)}
         onRemove={props.onRemove}
+        onNow={props.onNow}
+        canNow={(item) => item.waits === "quiet"}
+        nowLabel={t("chatbar.queueSendQuiet")}
         editLabel={t("chatbar.queueEdit")}
         removeLabel={t("chatbar.queueRemove")}
       />
@@ -313,33 +329,44 @@ interface PickerData {
   readonly files: readonly string[]
 }
 const NO_DATA: PickerData = { commands: [], files: [] }
+type PickerLists = { readonly of: string } & { readonly [list in keyof PickerData]?: PickerData[list] }
 
 function usePickerData(
   model: AppModel,
   taskId: string | undefined,
   protocol: string | undefined,
   kind: PickerTrigger["kind"] | null,
-): PickerData {
-  const [data, setData] = useState<PickerData>(NO_DATA)
+): PickerData & { readonly loading: boolean } {
+  const of = `${taskId}\0${protocol}`
+  const [lists, setLists] = useState<PickerLists>({ of })
   useEffect(() => {
     if (kind === null || !taskId) return
     let live = true
+    const put = (next: Partial<PickerData>, failed = false) => {
+      if (!live) return
+      setLists((prev) => {
+        const had = prev.of === of ? prev : { of }
+        return failed ? { ...next, ...had } : { ...had, ...next }
+      })
+    }
     if (kind === "slash") {
       model.client.request<{ commands: PickerCommand[] }>("commands.list", { taskId, protocol }).then(
-        (reply) => live && setData((prev) => ({ ...prev, commands: reply.commands })),
-        () => {},
+        ({ commands }) => put({ commands }),
+        () => put({ commands: [] }, true),
       )
     } else {
       model.client.request<{ files: string[] }>("files.list", { taskId }).then(
-        (reply) => live && setData((prev) => ({ ...prev, files: reply.files })),
-        () => {},
+        ({ files }) => put({ files }),
+        () => put({ files: [] }, true),
       )
     }
     return () => {
       live = false
     }
-  }, [model, taskId, protocol, kind])
-  return data
+  }, [model, taskId, protocol, kind, of])
+  const mine = lists.of === of ? lists : null
+  const loading = kind !== null && !!taskId && !(mine && (kind === "slash" ? "commands" : "files") in mine)
+  return { commands: mine?.commands ?? NO_DATA.commands, files: mine?.files ?? NO_DATA.files, loading }
 }
 
 function toPickerRows(items: readonly PickerItem[], hasMembers: boolean) {
@@ -388,7 +415,7 @@ export function useChatPicker(o: {
       .filter((row) => row.id !== taskId && !row.deleting)
       .map((row) => ({ id: row.id, label: row.label }))
     return pickerItems(trigger, { ...data, sessions })
-  }, [open, trigger?.kind, trigger?.from, trigger?.query, data, tasks, taskId, o.members])
+  }, [open, trigger?.kind, trigger?.from, trigger?.query, data.commands, data.files, tasks, taskId, o.members])
 
   const of = `${token}:${trigger?.query ?? ""}`
   const at = cursor.of === of ? Math.min(cursor.at, Math.max(0, items.length - 1)) : 0
@@ -417,12 +444,22 @@ export function useChatPicker(o: {
       o.field.current?.setSelectionRange(next.caret, next.caret)
     })
   }
+  const enter = useHeldEnter(`${token}\0${caret}\0${text}`, data.loading && at === 0, (_, held) => {
+    const item = items[held ? 0 : at]
+    if (item) accept(item)
+  })
   const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>): boolean => {
     if (!open || composing(e)) return false
     if (e.key === "Escape") {
       e.preventDefault()
       e.stopPropagation()
       setDismissed(token)
+      return true
+    }
+    const picks = (e.key === "Enter" && !e.shiftKey) || e.key === "Tab"
+    if (picks && data.loading && at === 0) {
+      e.preventDefault()
+      enter()
       return true
     }
     if (items.length === 0) return false
@@ -432,14 +469,10 @@ export function useChatPicker(o: {
       setCursor({ of, at: (at + step + items.length) % items.length })
       return true
     }
-    if ((e.key === "Enter" && !e.shiftKey) || e.key === "Tab") {
-      const item = items[at]
-      if (!item) return false
-      e.preventDefault()
-      accept(item)
-      return true
-    }
-    return false
+    if (!picks) return false
+    e.preventDefault()
+    enter()
+    return true
   }
   const menu = open && (
     <PickerMenu

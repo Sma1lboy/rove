@@ -54,6 +54,7 @@ export interface RawMessage {
   readonly via?: MessageVia
   readonly index?: number
   readonly scheduled?: true
+  readonly ref?: string
 }
 
 export type RawBlock = {
@@ -93,6 +94,8 @@ export interface Entry {
   readonly interrupted?: true
   readonly compaction?: { readonly tokensBefore?: number }
   readonly scheduled?: true
+  readonly ref?: string
+  readonly turn?: string
 }
 
 export interface Notice {
@@ -249,9 +252,12 @@ export function toolBrief(input: unknown): { summary: string; full?: string } {
   if (asked) return { summary: clip(asked), full: asked }
   const { text, kind } = toolArgument(input)
   const whole = text.trim()
-  const summary = kind === "command" ? briefCommand(whole) : kind === "path" ? clip(briefPath(whole)) : clip(whole)
+  const summary =
+    kind === "command" ? briefCommand(whole) : kind === "path" ? briefPath(whole.replace(/\s+/g, " ")) : clip(whole)
   return summary === whole ? { summary } : { summary, full: whole.slice(0, FULL_CHARS) }
 }
+
+export const namesFile = (input: unknown): boolean => toolArgument(input).kind === "path"
 
 export function toolSummary(input: unknown): string {
   return toolBrief(input).summary
@@ -335,6 +341,9 @@ function parsePage(
       }
     }
     const via = role === "user" ? message.via : undefined
+    const sent = role === "user" ? message.ref : undefined
+    const turn = sent ? { turn: sent } : {}
+    const ref = sent && (!via || via.owner) ? { ref: sent } : turn
     if (via) {
       entries.push({
         index,
@@ -345,6 +354,7 @@ function parsePage(
         via,
         ...(via.images?.length ? { images: via.images } : {}),
         ...(via.files?.length ? { files: via.files } : {}),
+        ...ref,
       })
       return
     }
@@ -355,8 +365,17 @@ function parsePage(
     const scheduled = opens ? { scheduled: true as const } : {}
     opens = false
     const entry: Entry = notice
-      ? { index, role: "system", at: message.timestamp ?? "", text: notice.summary, tools, notice, ...scheduled }
-      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled }
+      ? {
+          index,
+          role: "system",
+          at: message.timestamp ?? "",
+          text: notice.summary,
+          tools,
+          notice,
+          ...scheduled,
+          ...turn,
+        }
+      : { index, role, at: message.timestamp ?? "", text: said, tools, ...scheduled, ...ref }
     entries.push(images.length > 0 ? { ...entry, images } : entry)
   })
   return { entries, failed, declined, outputs, toolImages, ended, thoughts }

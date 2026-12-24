@@ -105,6 +105,8 @@ describe("PTY observation before destructive cleanup", () => {
     await listen(() => reply)
     expect(await ptyHostHasLiveSessions(home)).toBe(true)
     reply = { sessions: [] }
+    expect(await ptyHostHasLiveSessions(home), "a host that may be moving its sessions").toBeNull()
+    reply = { sessions: [], emptyIsFinal: true }
     expect(await ptyHostHasLiveSessions(home)).toBe(false)
     reply = {}
     expect(await ptyHostHasLiveSessions(home)).toBeNull()

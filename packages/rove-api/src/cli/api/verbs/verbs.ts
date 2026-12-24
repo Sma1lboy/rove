@@ -7,6 +7,9 @@ import { DELIVERIES_VERB, REPORT_VERB } from "../handlers/session/handlers-deliv
 import { ENGINE_LIST_VERB } from "../handlers/session/handlers-engines.ts"
 import { ATTENTION_DISMISS_VERB, SHOULD_RUN_VERB } from "../handlers/session/handlers-runnability.ts"
 import { TODO_VERB } from "../handlers/task/handlers-todo.ts"
+import { FORK_FROM_VERB } from "../rewind/fork-from.ts"
+import { REWIND_VERBS } from "../rewind/verbs-rewind.ts"
+import { SPACE_VERBS } from "../spaces/verbs-spaces.ts"
 import { DOC_LIST_VERB } from "./docs/verbs-docs.ts"
 import { formatFullSchema, formatGroupSchema, formatSchemaIndex, verbSchema } from "./schema-format.ts"
 import { ApiError, VERB_ALIASES, VERB_GROUP_IDS, type VerbContext, type VerbGroup, type VerbSpec } from "./types.ts"
@@ -188,6 +191,7 @@ export const VERBS: readonly VerbSpec[] = [
   ATTENTION_DISMISS_VERB,
   ...GATE_VERBS,
   ...PAGE_VERBS,
+  ...SPACE_VERBS,
   ...FEEDBACK_VERBS,
   ...ISSUE_VERBS,
   ...ROUTINE_VERBS,
@@ -200,6 +204,8 @@ export const VERBS: readonly VerbSpec[] = [
   TODO_VERB,
   ...LIFECYCLE_VERBS,
   ...WORKTREE_VERBS,
+  ...REWIND_VERBS,
+  FORK_FROM_VERB,
   ...GITHUB_VERBS,
   MACHINE_UPDATE_VERB,
   SESSION_MOVE_VERB,

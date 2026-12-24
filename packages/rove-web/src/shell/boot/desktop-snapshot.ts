@@ -1,7 +1,7 @@
 import { useEffect } from "react"
+import { deliverToSession } from "../../browser/browser-deliver.ts"
 import type { DesktopSnapshotBridge, SnapshotCapture } from "../../browser/desktop-browser.ts"
 import { t } from "../../i18n/index.ts"
-import { putAttachment } from "../../kanban/kanban-attach.ts"
 import type { AppModel } from "../../model.ts"
 import { termFor } from "../../terminal/term-control.ts"
 import { activeStream, toast } from "../../ui.ts"
@@ -13,8 +13,7 @@ async function attach(model: AppModel, capture: SnapshotCapture): Promise<void> 
   const files = [new File([new Uint8Array(capture.png)], capture.imageName, { type: "image/png" })]
   if (capture.notes) files.push(new File([capture.notes.markdown], capture.notes.name, { type: "text/markdown" }))
   const stream = activeStream.get()
-  const control = stream ? termFor(stream) : undefined
-  if (!stream || !control) {
+  if (!stream || !termFor(stream)) {
     await navigator.clipboard.write([
       new ClipboardItem({
         "image/png": new Blob([new Uint8Array(capture.png)], { type: "image/png" }),
@@ -24,9 +23,8 @@ async function attach(model: AppModel, capture: SnapshotCapture): Promise<void> 
     toast(t("snapshot.copied", { app: capture.app }))
     return
   }
-  const task = stream.split("::")[0]
-  for (const file of files) control.paste(`${await putAttachment(model.client, file, task)} `)
-  control.focus()
+  const [taskId = "", ...pane] = stream.split("::")
+  await deliverToSession(model, taskId, { files, inline: true, tabId: pane.join("::") })
 }
 
 export function useDesktopSnapshot(model: AppModel): void {

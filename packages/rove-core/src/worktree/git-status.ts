@@ -2,7 +2,7 @@ import { readdir } from "node:fs/promises"
 import { join } from "node:path"
 import { execHostForWorktreePath } from "../exec/resolve.ts"
 import { parseNumstatRows, parsePorcelainRows, unquoteGitPath } from "../lib/pure/git-parsers"
-import { readLocalWorktreeHead, readWorktreeFile, runWorktreeGit } from "./content.ts"
+import { readLocalWorktreeHead, readWorktreeFile, runWorktreeGit, worktreeFileSizes } from "./content.ts"
 
 export type GitScope = "working" | "branch"
 
@@ -55,19 +55,43 @@ export async function listFiles(worktreePath: string, signal?: AbortSignal): Pro
 
 const FOLDER_WALK_CAP = 50_000
 const FOLDER_WALK_SKIP = new Set([".git", "node_modules"])
+const IGNORED_SKIP = new Set([
+  ...FOLDER_WALK_SKIP,
+  ...[".jj", ".next", ".nuxt", ".cache", ".vscode", ".idea", ".yarn", ".pnpm-store", ".terraform", ".docker"],
+  ...[".husky", ".npm", ".npm-global", ".gvfs"],
+])
 
-async function listFolderFiles(root: string, signal?: AbortSignal): Promise<string[]> {
+export async function listIgnoredFiles(worktreePath: string, signal?: AbortSignal): Promise<string[]> {
+  if (execHostForWorktreePath(worktreePath).isRemote) return []
+  const args = ["ls-files", "-z", "--others", "--ignored", "--exclude-standard", "--directory"]
+  const out = await runGit(args, worktreePath, signal).catch((err) => {
+    if (err instanceof Error && err.message.includes("not a git repository")) return ""
+    throw err
+  })
+  const kept = out.split("\0").filter((path) => path && !path.split("/").some((name) => IGNORED_SKIP.has(name)))
+  const dirs = kept.filter((path) => path.endsWith("/")).map((path) => path.slice(0, -1))
+  const files = kept.filter((path) => !path.endsWith("/"))
+  const inside = await listFolderFiles(worktreePath, signal, dirs, IGNORED_SKIP)
+  return [...new Set([...files, ...inside])].slice(0, FOLDER_WALK_CAP)
+}
+
+async function listFolderFiles(
+  root: string,
+  signal?: AbortSignal,
+  dirs: string[] = [""],
+  skip: ReadonlySet<string> = FOLDER_WALK_SKIP,
+): Promise<string[]> {
   const files: string[] = []
-  const dirs = [""]
   let seen = 0
   for (let i = 0; i < dirs.length && seen < FOLDER_WALK_CAP && !signal?.aborted; i++) {
     const rel = dirs[i] as string
     const entries = await readdir(rel ? join(root, rel) : root, { withFileTypes: true }).catch(() => [])
+    if (skip === IGNORED_SKIP && entries.some((entry) => entry.name === ".git" && entry.isFile())) continue
     for (const entry of entries) {
       seen++
       const path = rel ? `${rel}/${entry.name}` : entry.name
       if (entry.isDirectory()) {
-        if (!FOLDER_WALK_SKIP.has(entry.name)) dirs.push(path)
+        if (!skip.has(entry.name)) dirs.push(path)
       } else files.push(path)
     }
   }
@@ -109,17 +133,7 @@ export async function statusFiles(worktreePath: string, signal?: AbortSignal): P
     if (e.children) untracked.push(...e.children)
     else if (e.added == null && !e.path.endsWith("/")) untracked.push(e)
   }
-  if (untracked.length > 0) {
-    await Promise.all(
-      untracked.map(async (e) => {
-        const added = await countAddedLines(worktreePath, e.path, signal)
-        if (added != null) {
-          e.added = added
-          e.deleted = 0
-        }
-      }),
-    )
-  }
+  await countUntracked(worktreePath, untracked, signal)
   for (const e of merged) {
     if (!e.children) continue
     let sum = 0
@@ -256,9 +270,47 @@ export function parseNameStatus(raw: string): { status: FileStatus; path: string
   return out
 }
 
+export const COUNTED_FILE_MAX = 8 * 1024 * 1024
+const COUNTED_AT_ONCE_MAX = 32 * 1024 * 1024
+const COUNTED_FILES_AT_ONCE = 32
+
+async function countUntracked(
+  worktreePath: string,
+  entries: readonly StatusEntry[],
+  signal?: AbortSignal,
+): Promise<void> {
+  if (entries.length === 0) return
+  const sizes = await worktreeFileSizes(
+    worktreePath,
+    entries.map((e) => e.path),
+  )
+  let batch: StatusEntry[] = []
+  let bytes = 0
+  const flush = async () => {
+    await Promise.all(
+      batch.map(async (e) => {
+        const added = await countAddedLines(worktreePath, e.path, signal)
+        if (added == null) return
+        e.added = added
+        e.deleted = 0
+      }),
+    )
+    batch = []
+    bytes = 0
+  }
+  for (const [i, entry] of entries.entries()) {
+    const size = sizes[i]
+    if (size == null || size > COUNTED_FILE_MAX) continue
+    if (batch.length === COUNTED_FILES_AT_ONCE || bytes + size > COUNTED_AT_ONCE_MAX) await flush()
+    batch.push(entry)
+    bytes += size
+  }
+  await flush()
+}
+
 async function countAddedLines(worktreePath: string, relPath: string, signal?: AbortSignal): Promise<number | null> {
   if (signal?.aborted) return null
-  const text = await readWorktreeFile(worktreePath, relPath)
+  const text = await readWorktreeFile(worktreePath, relPath, COUNTED_FILE_MAX)
   if (text == null) return null
   if (text.includes("\u0000")) return null
   if (text.length === 0) return 0

@@ -15,10 +15,11 @@ import type { PtyChild, PtyDriver, PtyExit } from "@sma1lboy/rove-daemon/daemon/
 import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { TerminalForwarder } from "rove-bridge/terminal"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { handOffSessions } from "../../src/cli/pty-host-cmd.ts"
 import { HostedTaskPty } from "../../src/tui/panes/terminal/pty-hosted.ts"
 
 const HOST = join(import.meta.dirname, "fixtures", "pty-handoff-host.ts")
-const LOOP = 'while :; do if read -t 1 l; then eval "$l"; fi; echo tick; done'
+const LOOP = '(while echo tick; do sleep 1; done) & while IFS= read -r l; do eval "$l"; done'
 
 let dir: string
 let socketPath: string
@@ -38,14 +39,14 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const client of clients.splice(0)) client.close()
-  for (const pid of pids.splice(0)) kill(pid, "SIGKILL")
   try {
     kill(Number(readFileSync(pidPath, "utf8")), "SIGKILL")
   } catch {}
   for (const host of hosts.splice(0)) host.kill("SIGKILL")
+  for (const pid of pids.splice(0)) kill(pid, "SIGKILL")
   if (savedHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = savedHome
-  rmSync(dir, { recursive: true, force: true })
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
 })
 
 function kill(pid: number, signal: NodeJS.Signals): void {
@@ -233,6 +234,57 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
     expect(await next.client.request("pty.kill", { key: "t3::tab-0", wait: true })).toMatchObject({ ended: true })
     await until(() => !alive(victim), "killed child to end")
   }, 60_000)
+
+  it("keeps every session its own across repeated handoffs, with sessions closed and opened in between", async () => {
+    await bootHost()
+    const own = new Map<string, number>()
+    const add = async (client: RoveDaemonClient, key: string) => {
+      own.set(key, (await openLoop(client, key)).pid as number)
+    }
+    const first = await connect()
+    for (let i = 0; i < 6; i++) await add(first.client, `t6::first-${i}`)
+    for (let round = 1; round <= 5; round++) {
+      const handed = await handOffSessions(socketPath)
+      expect(handed).toMatchObject({ kept: own.size, lost: [] })
+      const { client } = await connect()
+      for (const [key, pid] of own) {
+        const reply = join(dir, `${round}-${key.replaceAll(":", "_")}`)
+        await client.request("pty.write", { key, data: `echo $$ > ${reply}\n` })
+        await until(() => existsSync(reply) && readFileSync(reply, "utf8").trim(), `round ${round}: ${key} to answer`)
+        expect(Number(readFileSync(reply, "utf8"))).toBe(pid)
+      }
+      for (const key of [...own.keys()].slice(0, 2)) {
+        await client.request("pty.kill", { key, wait: true })
+        own.delete(key)
+      }
+      for (let i = 0; i < 3; i++) await add(client, `t6::${round}-${i}`)
+    }
+  }, 90_000)
+
+  it("moves nothing when the running host would hand one terminal to two sessions", async () => {
+    const oldHost = await bootHost({ ROVE_TEST_REPEAT_TERMINAL: "1" })
+    const { client } = await connect()
+    const opened = [await openLoop(client, "t7::tab-1"), await openLoop(client, "t7::tab-2")]
+    await expect(handOffSessions(socketPath)).rejects.toThrow("no session was moved")
+    expect((await client.request<{ pid: number }>("hello")).pid).toBe(oldHost.pid)
+    for (const [i, { pid }] of opened.entries()) {
+      const reply = join(dir, `kept-${i}`)
+      await client.request("pty.write", { key: `t7::tab-${i + 1}`, data: `echo $$ > ${reply}\n` })
+      await until(() => existsSync(reply) && readFileSync(reply, "utf8").trim(), "a session to answer")
+      expect(Number(readFileSync(reply, "utf8"))).toBe(pid)
+    }
+  }, 30_000)
+
+  it("names the sessions that did not survive the handoff", async () => {
+    const oldHost = await bootHost()
+    const { client } = await connect()
+    await openLoop(client, "t8::tab-1")
+    const victim = (await openLoop(client, "t8::tab-2")).pid as number
+    const handed = handOffSessions(socketPath)
+    await exitOf(oldHost)
+    kill(victim, "SIGKILL")
+    expect(await handed).toMatchObject({ kept: 1, lost: ["t8::tab-2"] })
+  }, 30_000)
 
   it("a multi-line message to a long-running session still arrives as one paste after the host is replaced", async () => {
     await bootHost()

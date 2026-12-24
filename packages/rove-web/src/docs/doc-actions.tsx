@@ -5,11 +5,12 @@ import { docAddress } from "../browser/browser-url.ts"
 import { moveDraft, savedFirst } from "../editor/text-doc.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { editBrowserColumn, openBrowser } from "../panels/panel-state.ts"
+import { editBrowserColumn } from "../panels/panel-state.ts"
 import { copy } from "../rail/row-actions.tsx"
 import { isNarrow } from "../shell/layout.ts"
 import { type MenuItem, dialog, toast } from "../ui.ts"
 import { TextDialog } from "../ui/controls/dialogs.tsx"
+import { openDoc } from "./doc-links.tsx"
 import { shareDoc } from "./doc-share.tsx"
 import { type DocRow, docErrorText, docKey, explained } from "./doc-source.ts"
 import { downloadDoc, exportDoc } from "./doc-transfer.tsx"
@@ -17,8 +18,6 @@ import { docEditing } from "./doc-views.ts"
 import { moveNotes } from "./notes/doc-notes.ts"
 
 const withExtension = (name: string): string => (/\.md$/i.test(name) ? name : `${name}.md`)
-
-export const openDoc = (task: TaskRow, name: string): void => openBrowser(task.id, docAddress(name))
 
 export function newDoc(model: AppModel, task: TaskRow, changed: () => void): void {
   dialog.set(
@@ -30,7 +29,7 @@ export function newDoc(model: AppModel, task: TaskRow, changed: () => void): voi
         const { name } = await explained(model.client.request<{ name: string }>("doc.create", asked))
         docEditing.set(docKey(task, name), true)
         changed()
-        openDoc(task, name)
+        openDoc(task.id, name)
       }}
     />,
   )
@@ -86,9 +85,9 @@ export async function addToMessage(
   inline: boolean,
 ): Promise<boolean> {
   const added = await deliverToSession(model, task.id, { text, inline })
-  if (!added) toast(t("docs.noInput"), "error")
-  else if (isNarrow()) toast(t("docs.quoted"))
-  return added
+  if (added === "none") toast(t("docs.noInput"), "error")
+  else if (added === "sent" && isNarrow()) toast(t("docs.quoted"))
+  return added === "sent"
 }
 
 export async function whySaveFirst(key: string): Promise<string | null> {
@@ -96,7 +95,6 @@ export async function whySaveFirst(key: string): Promise<string | null> {
   if (left === null) return null
   if (left === "draft") return t("docs.openFirst")
   if (left.conflict) return t("docs.settleFirst")
-  if (left.locked) return t("editor.locked")
   if (left.error) return t("editor.notSaved", { error: left.error })
   return t(left.held ? "editor.held" : "docs.openFirst")
 }

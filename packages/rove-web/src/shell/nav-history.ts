@@ -1,9 +1,13 @@
+import type { TaskRow } from "rove-bridge/protocol"
 import { openGroup } from "../bots/bot-groups.ts"
+import { isBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
+import { leaveField } from "../keys/esc-interrupt.ts"
 import { workspaceText } from "../keys/keymap-text.ts"
 import { everyRow, rowOf } from "../lib/every-row.ts"
+import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
-import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
+import { isMain, isOpenedByPage, leaveView, narrowBackTo, viewBehind } from "../panels/panel-layout.ts"
 import { railFolded } from "../rail/rail-layout.ts"
 import type { SettingsSection } from "../settings/settings-sections.ts"
 import { createStore } from "../store.ts"
@@ -11,16 +15,19 @@ import {
   type NewSessionStart,
   type PageId,
   botGroupFocus,
+  launchFocus,
   newSession,
   page,
   settingsAt,
+  spaceFocus,
   temporarySession,
 } from "../ui.ts"
-import { backToTasks, isNarrow, openPage } from "./layout.ts"
+import { keepPlaces, keptPlaces } from "./back/kept-places.ts"
+import { backToTasks, isNarrow, narrowPane, openPage, openSpace } from "./layout.ts"
 
 export type NavPlace =
   | { readonly kind: "task"; readonly taskId: string; readonly tabId: string | null }
-  | { readonly kind: "page"; readonly id: PageId }
+  | { readonly kind: "page"; readonly id: PageId; readonly space?: string }
   | { readonly kind: "new"; readonly start: NewSessionStart }
   | { readonly kind: "settings"; readonly section: SettingsSection }
 
@@ -28,7 +35,7 @@ const MAX = 50
 
 export function samePlace(a: NavPlace, b: NavPlace): boolean {
   if (a.kind === "task" && b.kind === "task") return a.taskId === b.taskId
-  if (a.kind === "page" && b.kind === "page") return a.id === b.id
+  if (a.kind === "page" && b.kind === "page") return a.id === b.id && a.space === b.space
   if (a.kind === "settings" && b.kind === "settings") return true
   return a.kind === "new" && b.kind === "new" && !temporarySession(a.start) && !temporarySession(b.start)
 }
@@ -55,37 +62,45 @@ export function visit(state: NavState, place: NavPlace): NavState {
   return { entries, at: entries.length - 1 }
 }
 
-export function step(state: NavState, dir: -1 | 1, live: (place: NavPlace) => boolean): number {
+export function step(state: NavState, dir: -1 | 1, live: (place: NavPlace) => boolean | null): number {
+  const here = state.entries[state.at]
   for (let i = state.at + dir; i >= 0 && i < state.entries.length; i += dir) {
     const place = state.entries[i]
-    if (place && live(place)) return i
+    const open = place && live(place)
+    if (open === null) return -1
+    if (open && !(here && samePlace(here, place))) return i
   }
   return -1
 }
 
-export const navState = createStore<NavState>(emptyNav)
+const onPhone = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && isNarrow()
+const startsOnList = onPhone() && narrowPane.get() === "sidebar"
+
+export const navState = createStore<NavState>((startsOnList ? null : keptPlaces()) ?? emptyNav)
+navState.subscribe(() => keepPlaces(navState.get()))
 
 function currentSettings() {
   const at = settingsAt.get()
   if (!at) return null
-  if (typeof window !== "undefined" && typeof window.matchMedia === "function" && isNarrow()) return null
-  return at
+  return onPhone() ? null : at
 }
 
 function currentPlace(model: AppModel): NavPlace | null {
   const at = currentSettings()
   if (at) return { kind: "settings", section: at.section }
   const id = page.get()
-  if (id) return { kind: "page", id }
+  const space = id === "space" ? spaceFocus.get() : null
+  if (id) return { kind: "page", id, ...(space ? { space } : {}) }
   const start = newSession.get()
   if (start) return { kind: "new", start }
   const { taskId, tabId } = model.selection.get()
   return taskId ? { kind: "task", taskId, tabId } : null
 }
 
-export function isLive(model: AppModel, place: NavPlace): boolean {
+export function isLive(model: AppModel, place: NavPlace): boolean | null {
   if (place.kind === "new") return !temporarySession(place.start)
   if (place.kind !== "task") return true
+  if (!model.hasLiveTasks()) return null
   const task = everyRow(model).find((row) => row.id === place.taskId)
   return task !== undefined && !task.deleting
 }
@@ -103,22 +118,42 @@ export function fromTab(): "inbox" | "more" | null {
   return here?.kind === "page" && TAB_PAGES.includes(here.id) ? null : prev.id
 }
 
-export function narrowBack(): void {
-  if (tracked && returnFromLink(tracked)) return
-  if (tracked && fromTab()) go(tracked, -1)
-  else backToTasks()
+function rowOnScreen(model: AppModel): TaskRow | undefined {
+  const place = currentPlace(model)
+  if (place?.kind !== "task" || botGroupFocus.get() || launchFocus.get() || model.preparing.get()) return undefined
+  const row = rowOf(model, place.taskId)
+  return row && !row.archived && !row.machine?.stale && !worktreeGone(row) ? row : undefined
 }
 
-export function backLabel(): string {
-  const origin = tracked && linkOrigin(tracked)
+function behind(): { readonly label: string; readonly open: () => void } | null {
+  const model = tracked
+  if (!model) return null
+  const row = rowOnScreen(model)
+  const leave = () => row && leaveView(row.id, isBot(row))
+  const origin = linkOrigin(model)
   if (origin) {
-    if ("group" in origin) return t("rail.tabs.bots")
-    const title = tracked && rowOf(tracked, origin.taskId)?.title
-    if (title) return title
+    const title = "group" in origin ? t("rail.tabs.bots") : rowOf(model, origin.taskId)?.title
+    const open = () => {
+      leave()
+      returnToLink(model, origin)
+    }
+    return { label: title || workspaceText("narrowBack"), open }
   }
   const tab = fromTab()
-  return tab ? t(`rail.tabs.${tab}`) : workspaceText("narrowBack")
+  const view = row && !(tab && isOpenedByPage()) && viewBehind(row.id, isBot(row))
+  if (row && view)
+    return { label: isMain(view) ? row.label : t(`panel.${view}`), open: () => narrowBackTo(row.id, view) }
+  if (!tab) return null
+  const open = () => {
+    leave()
+    go(model, -1)
+  }
+  return { label: t(`rail.tabs.${tab}`), open }
 }
+
+export const narrowBack = (): void => (behind()?.open ?? backToTasks)()
+export const backsToList = (): boolean => behind() === null
+export const backLabel = (): string => behind()?.label ?? workspaceText("narrowBack")
 
 export function trackNav(model: AppModel): () => void {
   tracked = model
@@ -137,6 +172,7 @@ export function trackNav(model: AppModel): () => void {
   const offs = [
     model.selection.subscribe(record),
     page.subscribe(record),
+    spaceFocus.subscribe(record),
     newSession.subscribe(record),
     settingsAt.subscribe(record),
   ]
@@ -158,11 +194,13 @@ export function go(model: AppModel, dir: -1 | 1): void {
     settingsAt.set(null)
     page.set(null)
     newSession.set(null)
+    leaveField()
     model.select(place.taskId, place.tabId)
   } else if (place.kind === "page") {
     settingsAt.set(null)
     newSession.set(null)
-    openPage(place.id)
+    if (place.space) openSpace(place.space)
+    else openPage(place.id)
   } else {
     settingsAt.set(null)
     page.set(null)
@@ -174,19 +212,14 @@ export function go(model: AppModel, dir: -1 | 1): void {
   })
 }
 
-type Origin =
-  | { readonly taskId: string; readonly tabId: string | null; readonly view?: NarrowView }
-  | { readonly group: string }
+type Origin = { readonly taskId: string; readonly tabId: string | null } | { readonly group: string }
 
 export const linkBack = createStore<{ readonly to: string; readonly origin: Origin } | null>(null)
 
 export function followLinkTo(model: AppModel, to: string): void {
   const here = model.selection.get()
   const group = page.get() === "bots" ? botGroupFocus.get() : null
-  if (!group && here.taskId === to) {
-    if (isNarrow()) sameTaskLink(to, here.tabId)
-    return
-  }
+  if (!group && here.taskId === to) return
   const origin: Origin | null = group ? { group } : here.taskId ? { taskId: here.taskId, tabId: here.tabId } : null
   if (group) page.set(null)
   model.select(to)
@@ -199,28 +232,13 @@ export function followLinkTo(model: AppModel, to: string): void {
   })
 }
 
-function sameTaskLink(taskId: string, tabId: string | null): void {
-  if (narrowView.get() === "browser") return
-  const link = { to: taskId, origin: { taskId, tabId, view: narrowView.get() } }
-  linkBack.set(link)
-  const off = narrowView.subscribe(() => {
-    if (narrowView.get() === "browser") return
-    if (linkBack.get() === link) linkBack.set(null)
-    off()
-  })
-}
-
 function linkOrigin(model: AppModel): Origin | null {
   const link = linkBack.get()
   return link && page.get() === null && model.selection.get().taskId === link.to ? link.origin : null
 }
 
-export function returnFromLink(model: AppModel): boolean {
-  const origin = linkOrigin(model)
-  if (!origin) return false
+function returnToLink(model: AppModel, origin: Origin): void {
   linkBack.set(null)
   if ("group" in origin) openGroup(origin.group)
-  else if (origin.view) narrowView.set(origin.view)
   else model.select(origin.taskId, origin.tabId)
-  return true
 }

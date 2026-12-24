@@ -90,14 +90,20 @@ export async function ensureDaemonReachable(
     lockWaitMs = SPAWN_LOCK_WAIT_MS,
   } = waits
   const socketPath = defaultDaemonSocketPath()
-  const state = await probeDaemonSocket(socketPath, helloMs)
-  if (state === "alive") return socketPath
-
+  let state = await probeDaemonSocket(socketPath, helloMs)
   if (state === "wedged" && insideEngineSession()) {
-    throw new Error(
-      `rove: daemon at ${socketPath} is not answering hello (busy or wedged); not restarting it from inside an engine session — retry, or run \`rove daemon restart\` from a regular shell`,
-    )
+    const deadline = Date.now() + busyGraceMs
+    while (state === "wedged" && Date.now() < deadline) {
+      await new Promise((resolveTimer) => setTimeout(resolveTimer, 250))
+      state = await probeDaemonSocket(socketPath, helloMs)
+    }
+    if (state === "wedged") {
+      throw new Error(
+        `rove: daemon at ${socketPath} is not answering hello (busy or wedged); not restarting it from inside an engine session — retry, or run \`rove daemon restart\` from a regular shell`,
+      )
+    }
   }
+  if (state === "alive") return socketPath
 
   const lockPath = `${defaultDaemonPidPath()}.spawn-lock`
   if (!tryAcquireSpawnLock(lockPath)) {

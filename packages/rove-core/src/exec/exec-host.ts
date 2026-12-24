@@ -1,8 +1,10 @@
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
-import { mkdir, readFile as readFileAsync, readdir as readdirAsync } from "node:fs/promises"
+import { mkdir, open, readFile as readFileAsync, readdir as readdirAsync } from "node:fs/promises"
+import { setImmediate } from "node:timers"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command"
 import { SSH_LIVENESS } from "../machines/ssh-args.ts"
+import { HEARTBEAT_MS, stoppableCommand } from "./remote-stop.ts"
 
 export type RemoteAuth =
   | { readonly kind: "key"; readonly keyPath?: string }
@@ -27,7 +29,8 @@ export interface ExecOpts {
   readonly env?: Readonly<Record<string, string>>
   readonly signal?: AbortSignal
   readonly onStderr?: (chunk: string) => void
-  readonly onStdout?: (chunk: string) => void
+  readonly onStdout?: (chunk: string) => void | Promise<void>
+  readonly tellLost?: boolean
 }
 
 export interface ExecHost {
@@ -35,7 +38,7 @@ export interface ExecHost {
   run(argv: readonly string[], opts?: ExecOpts): Promise<ExecResult>
   exists(path: string): Promise<boolean>
   mkdirp(path: string): Promise<void>
-  readFile(path: string): Promise<string | null>
+  readFile(path: string, maxBytes?: number): Promise<string | null>
   readdir(path: string): Promise<string[]>
   wrapCommand(command: string, opts?: { readonly tty?: boolean; readonly cwd?: string }): string
   ensureReady(): void
@@ -72,46 +75,104 @@ export function sshConnectArgs(spec: RemoteSpec, opts: { tty?: boolean; batch?: 
   return argv
 }
 
+const waitingToStart: (() => void)[] = []
+let startedOne = false
+
+function startInTurn(start: () => void): void {
+  if (startedOne) {
+    waitingToStart.push(start)
+    return
+  }
+  startedOne = true
+  setImmediate(() => {
+    startedOne = false
+    const next = waitingToStart.shift()
+    if (next) startInTurn(next)
+  })
+  start()
+}
+
 function spawnCollect(
   argv: readonly string[],
-  opts: Pick<ExecOpts, "cwd" | "signal" | "onStderr" | "onStdout"> & { env?: NodeJS.ProcessEnv } = {},
+  opts: Pick<ExecOpts, "cwd" | "signal" | "onStderr" | "onStdout"> & {
+    env?: NodeJS.ProcessEnv
+    heartbeat?: boolean
+  } = {},
 ): Promise<ExecResult> {
-  return new Promise((resolve) => {
-    const [cmd, ...rest] = argv
-    let stdout = ""
-    let stderr = ""
-    let settled = false
-    const finish = (exitCode: number) => {
-      if (settled) return
-      settled = true
-      resolve({ stdout, stderr, exitCode })
-    }
-    let child: ReturnType<typeof spawn>
-    try {
-      child = spawn(cmd ?? "", rest, {
-        cwd: opts.cwd,
-        env: opts.env,
-        shell: false,
-        signal: opts.signal,
+  return new Promise((resolve) =>
+    startInTurn(() => {
+      const [cmd, ...rest] = argv
+      let stdout = ""
+      let stderr = ""
+      let settled = false
+      let beat: ReturnType<typeof setInterval> | undefined
+      const finish = (exitCode: number) => {
+        if (settled) return
+        settled = true
+        clearInterval(beat)
+        resolve({ stdout, stderr, exitCode })
+      }
+      let child: ReturnType<typeof spawn>
+      try {
+        child = spawn(cmd ?? "", rest, {
+          cwd: opts.cwd,
+          env: opts.env,
+          shell: false,
+          signal: opts.signal,
+        })
+      } catch {
+        finish(-1)
+        return
+      }
+      child.stdout?.setEncoding("utf8")
+      child.stdout?.on("data", (d: string) => {
+        if (!opts.onStdout) {
+          stdout += d
+          return
+        }
+        const taken = opts.onStdout(d)
+        if (!(taken instanceof Promise)) return
+        const resume = () => child.stdout?.resume()
+        child.stdout?.pause()
+        opts.signal?.addEventListener("abort", resume, { once: true })
+        void taken.then(resume, resume).finally(() => opts.signal?.removeEventListener("abort", resume))
+        if (opts.signal?.aborted) resume()
       })
-    } catch {
-      finish(-1)
-      return
-    }
-    child.stdout?.setEncoding("utf8")
-    child.stdout?.on("data", (d: string) => {
-      if (opts.onStdout) opts.onStdout(d)
-      else stdout += d
-    })
-    child.stderr?.setEncoding("utf8")
-    child.stderr?.on("data", (d: string) => {
-      stderr += d
-      opts.onStderr?.(d)
-    })
-    child.on("error", () => finish(-1))
-    child.on("close", (code) => finish(code ?? -1))
-  })
+      child.stderr?.setEncoding("utf8")
+      child.stderr?.on("data", (d: string) => {
+        stderr += d
+        opts.onStderr?.(d)
+      })
+      if (opts.heartbeat) {
+        child.stdin?.on("error", () => {})
+        beat = setInterval(() => child.stdin?.write("\n"), HEARTBEAT_MS)
+      }
+      child.on("error", () => finish(-1))
+      child.on("close", (code) => finish(code ?? -1))
+    }),
+  )
 }
+
+const FIRST_READ = 64 * 1024
+
+async function readUpTo(path: string, maxBytes: number): Promise<string | null> {
+  const file = await open(path)
+  try {
+    const { size } = await file.stat()
+    let bytes = Buffer.allocUnsafe(Math.min(Math.max(size, FIRST_READ), maxBytes) + 1)
+    for (let got = 0; ; ) {
+      const { bytesRead } = await file.read(bytes, got, bytes.length - got, null)
+      if (bytesRead === 0) return bytes.toString("utf8", 0, got)
+      got += bytesRead
+      if (got > maxBytes) return null
+      if (got === bytes.length) bytes = Buffer.concat([bytes], Math.min(got * 2, maxBytes + 1))
+    }
+  } finally {
+    await file.close()
+  }
+}
+
+const READ_UP_TO = 'head -c "$2" < "$1" && [ "$(tail -c "+$(($2 + 1))" < "$1" | head -c 1 | wc -c)" -eq 0 ]'
 
 export class LocalExecHost implements ExecHost {
   readonly isRemote = false
@@ -132,9 +193,9 @@ export class LocalExecHost implements ExecHost {
   async mkdirp(path: string): Promise<void> {
     await mkdir(path, { recursive: true })
   }
-  async readFile(path: string): Promise<string | null> {
+  async readFile(path: string, maxBytes?: number): Promise<string | null> {
     try {
-      return await readFileAsync(path, "utf8")
+      return maxBytes === undefined ? await readFileAsync(path, "utf8") : await readUpTo(path, maxBytes)
     } catch {
       return null
     }
@@ -176,7 +237,10 @@ const defaultAsyncSpawner: AsyncSpawner = (argv, env, opts) =>
     signal: opts?.signal,
     onStderr: opts?.onStderr,
     onStdout: opts?.onStdout,
+    heartbeat: opts?.signal !== undefined,
   })
+
+const OWN_255 = '"$@"; c=$?; [ "$c" -ne 255 ] || exit 254; exit "$c"'
 
 export class RemoteExecHost implements ExecHost {
   readonly isRemote = true
@@ -214,7 +278,10 @@ export class RemoteExecHost implements ExecHost {
 
   async run(argv: readonly string[], opts: ExecOpts = {}): Promise<ExecResult> {
     this.ensureReady()
-    const remote = remoteShellCommand(`${remoteEnvPrefix(opts.env)}${shJoin(argv)}`, opts.cwd)
+    const command = opts.signal
+      ? stoppableCommand(argv)
+      : shJoin(opts.tellLost ? ["sh", "-c", OWN_255, "sh", ...argv] : argv)
+    const remote = remoteShellCommand(`${remoteEnvPrefix(opts.env)}${command}`, opts.cwd)
     const result = await this.spawnAsync([...sshConnectArgs(this.spec, { batch: true }), remote], undefined, {
       signal: opts.signal,
       onStderr: opts.onStderr,
@@ -230,8 +297,10 @@ export class RemoteExecHost implements ExecHost {
   async mkdirp(path: string): Promise<void> {
     await this.run(["mkdir", "-p", path])
   }
-  async readFile(path: string): Promise<string | null> {
-    const r = await this.run(["cat", path])
+  async readFile(path: string, maxBytes?: number): Promise<string | null> {
+    const r = await this.run(
+      maxBytes === undefined ? ["cat", path] : ["sh", "-c", READ_UP_TO, "sh", path, String(maxBytes)],
+    )
     return r.exitCode === 0 ? r.stdout : null
   }
   async readdir(path: string): Promise<string[]> {

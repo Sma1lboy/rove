@@ -8,9 +8,10 @@ import { t } from "../i18n/index.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { ownFileBrief, roveApiBrief } from "../mods/rove-api-brief.ts"
+import { useNarrow } from "../shell/layout.ts"
 import { useSelector } from "../store.ts"
 import { BOT_AVATAR_ROW, BOT_LINE, BOT_LINE_TEXT, BOT_MADE } from "../ui/chat/bot.ts"
-import { ChatFoldRow, ChatRow } from "../ui/chat/transcript-row.tsx"
+import { ChatFoldRow, ChatRow, RowText, columns } from "../ui/chat/transcript-row.tsx"
 import * as s from "../ui/chat/transcript.ts"
 import { compactTokens } from "../usage/usage-data.ts"
 import { renderLocalFile } from "./chat-images.tsx"
@@ -18,9 +19,10 @@ import { headlessLive, liveKey } from "./headless-live.ts"
 import { stepBrief } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
+import { TaskTitles, useNoticeLabel } from "./notice-label.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
-import { type Entry, type Notice, type ToolLine, askedQuestions } from "./transcript-data.ts"
+import { type Entry, type ToolLine, askedQuestions, namesFile } from "./transcript-data.ts"
 
 export interface TranscriptShow {
   readonly thinking?: boolean
@@ -31,6 +33,7 @@ export interface TranscriptShow {
 }
 
 const OUTPUT_LINES = 8
+const PHONE_ROW_COLUMNS = 34
 const EDIT_LINES = 14
 
 export function duration(ms: number): string {
@@ -72,8 +75,6 @@ function EditBlock({ before, after }: { before: string; after: string }) {
     </pre>
   )
 }
-
-const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
 
 interface MadeBots {
   readonly find: (bot: { name: string; id?: string }) => TaskRow | undefined
@@ -168,23 +169,6 @@ function MadeBot({ bot }: { bot: { name: string; id?: string } }) {
       <span className={BOT_LINE_TEXT}>{task.label}</span>
     </Button>
   )
-}
-
-const ROVE_LABEL = {
-  report: "transcript.roveReport",
-  worker: "transcript.roveWorker",
-  gate: "transcript.roveGate",
-  routine: "transcript.roveRoutine",
-} as const
-
-export function useNoticeLabel(): (notice: Notice) => string {
-  const titleOf = useContext(TaskTitles)
-  return (notice) =>
-    !notice.rove
-      ? notice.kind
-      : notice.rove === "peer"
-        ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
-        : t(ROVE_LABEL[notice.rove])
 }
 
 export function CompactionRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {
@@ -333,6 +317,8 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
           : props.plain
             ? { ...props.tool, full: props.tool.full ?? props.tool.summary, ...stepBrief(props.tool, titleOf, false) }
             : props.tool
+  const cut = useNarrow() && columns(tool.name + tool.summary) > PHONE_ROW_COLUMNS
+  const full = tool.full ?? (cut ? tool.summary : undefined)
   const { show } = props
   const edit = show.edits ? editSides(tool.input) : null
   const liveId = sharedByRunningCalls?.toolId
@@ -348,13 +334,13 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
       <span key="name" className={s.CHAT_TOOL_NAME} data-tp-part="tool-name">
         {tool.name}
       </span>
-      <span
+      <RowText
         key="text"
+        text={tool.summary}
+        file={tool === props.tool ? namesFile(tool.input) : "file" in tool && tool.file === true}
         className={props.running && !waiting ? s.CHAT_TOOL_TEXT_RUNNING : s.CHAT_TOOL_TEXT}
         data-tp-part="tool-arg"
-      >
-        {tool.summary}
-      </span>
+      />
       {props.running && props.began && !waiting ? <Elapsed key="elapsed" since={props.began} /> : null}
       {show.duration && props.ran !== undefined && (
         <span key="ran" className={s.CHAT_ROW_WHEN} data-tp-part="tool-time">
@@ -380,7 +366,7 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
   }
   const spacing = cn(s.CHAT_ROW_STEP, props.className)
   const made = rove?.bot && !props.running && !props.failed ? <MadeBot bot={rove.bot} /> : null
-  if (!tool.full && !edit && !tail)
+  if (!full && !edit && !tail)
     return (
       <>
         <ChatRow lead={broke ? "failed" : props.running && !waiting ? "running" : "ok"} className={spacing} {...marks}>
@@ -399,9 +385,9 @@ function ToolRowBody(props: ToolRowProps & { shared: SharedRunning }) {
         summaryPart="tool-line"
         {...marks}
       >
-        {tool.full && (
+        {full && (
           <pre className={s.CHAT_TOOL_FULL} data-tp-part="tool-full">
-            {tool.full}
+            {full}
           </pre>
         )}
         {edit && <EditBlock {...edit} />}

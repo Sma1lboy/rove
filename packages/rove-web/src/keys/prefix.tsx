@@ -2,14 +2,14 @@ import { CTRL_HOLD_THRESHOLD_MS } from "@sma1lboy/rove-client/keys/ctrl-hold.ts"
 import { useEffect } from "react"
 import { isBot } from "../bots/bots.ts"
 import { MAC_DESKTOP } from "../browser/desktop-browser.ts"
-import { searchAsked } from "../files/text-search.ts"
+import { searchAsked } from "../files/search-asked.ts"
 import { t } from "../i18n/index.ts"
 import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { launchPanel, showPanel } from "../panels/panel-state.ts"
 import { toggleMoveMode } from "../rail/move-mode.ts"
 import { aimedTask } from "../rail/rail-aim.ts"
-import { codeHost, ownsCode } from "../review/code-home.ts"
+import { canFork, ownsCode } from "../review/code-home.ts"
 import { fixChecksFlow, openEditorFlow, syncBaseFlow } from "../sessions/task-flows.tsx"
 import {
   type WebCommand,
@@ -79,12 +79,13 @@ export const ACTIONS: readonly PrefixAction[] = [
   },
   {
     id: "chat.fork.new",
-    live: (m) => !!selectedTask(m) && !isBot(selectedTask(m)),
+    live: (m) => {
+      const task = selectedTask(m)
+      return !!task && !isBot(task) && canFork(task)
+    },
     run: (model) => {
       const task = selectedTask(model)
-      const host = task && codeHost(task)
-      if (host) toast(t("elsewhere.fork", { host }))
-      else if (task) openNewSessionFrom({ forkOf: task.id })
+      if (task && canFork(task)) openNewSessionFrom({ forkOf: task.id })
     },
   },
   {

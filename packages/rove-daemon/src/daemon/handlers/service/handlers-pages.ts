@@ -37,6 +37,7 @@ export const PAGE_HANDLERS: readonly DaemonRequestHandler[] = [
         taskId,
         tabId: optionalString(payload, "tabId") ?? null,
         file,
+        ...(typeof payload.html === "string" ? { html: payload.html } : {}),
         ...(title ? { title } : {}),
       })
       const { seen: _seen, ...shown } = page

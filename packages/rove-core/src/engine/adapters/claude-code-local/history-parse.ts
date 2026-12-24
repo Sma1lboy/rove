@@ -87,6 +87,7 @@ function parseLines(
   return { messages: out, side, scheduled }
 }
 
+const INTERRUPTED = /^\[Request interrupted by user[^\]]*\]$/
 const PASTE = /<pasted_content id="([^"]*)">\n?([\s\S]*?)\n?<\/pasted_content id="\1">/g
 export const unwrapPastes = (text: string): string => text.replace(PASTE, "$2")
 
@@ -124,9 +125,12 @@ function extractMessage(record: Record<string, unknown>, fallbackSessionId: stri
   const sid = typeof record.sessionId === "string" ? (record.sessionId as string) : fallbackSessionId
 
   const usage = extractUsage(inner.usage)
+  const typed =
+    record.type === "user" && role === "user" && blocks.some((b) => b.type === "text" && !INTERRUPTED.test(b.text))
+  const ref = typed && typeof record.uuid === "string" ? { ref: record.uuid } : {}
   return usage
     ? { role, blocks, timestamp: ts, sessionId: sid, usage }
-    : { role, blocks, timestamp: ts, sessionId: sid }
+    : { role, blocks, timestamp: ts, sessionId: sid, ...ref }
 }
 
 function refusedByPerson(record: Record<string, unknown>): boolean {

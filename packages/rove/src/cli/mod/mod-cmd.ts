@@ -30,33 +30,35 @@ const isBuiltin = (id: string): id is BuiltinModId =>
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
+export function modUsage(): string {
+  return [
+    `usage: ${CLI_NAME} mod <command>`,
+    "",
+    "  install <owner/repo[/subdir]> [--yes] [--ref <rev>]   clone from GitHub, preview, build, register",
+    "  install kanban | issues | magpie                      install a first-party mod (uninstall keeps its data)",
+    "  link <dir>                                            register a local mod directory (dev)",
+    "  list                                                  first-party mods, installed + linked mods",
+    "  search [query]                                        browse the marketplace (GitHub topic rove-mod)",
+    "  outdated                                              check GitHub-installed mods against upstream",
+    "  update <id…> | --all [--yes]                          reinstall stale mods from GitHub",
+    "  enable <id> | disable <id>                            toggle a mod without unregistering it",
+    "  unlink <id>                                           unregister a linked mod (files untouched)",
+    "  uninstall <id-or-spec>                                unregister + remove the managed checkout",
+    "  config-dir <id>                                       print the mod's config directory",
+    "  log <id> [-n <count>]                                 tail the mod's command-run log",
+    "  action list [--mod <id>]                           declared actions",
+    "  action invoke <mod-id.action-id>                   run an action now",
+    "  pane open <mod-id.pane-id> [--task <task-id>]      open a mod pane as a terminal tab (JSON:",
+    "                                                        clients — 0 = no attached UI performed the split)",
+    "  widget <mod-id.widget-id>                          run an iPhone widget's command once and check what it prints",
+    "",
+    "Marketplace: https://github.com/topics/rove-mod",
+    "",
+  ].join("\n")
+}
+
 function printUsage(out: NodeJS.WriteStream): void {
-  out.write(
-    [
-      `usage: ${CLI_NAME} mod <command>`,
-      "",
-      "  install <owner/repo[/subdir]> [--yes] [--ref <rev>]   clone from GitHub, preview, build, register",
-      "  install kanban | issues | magpie                      install a first-party mod (uninstall keeps its data)",
-      "  link <dir>                                            register a local mod directory (dev)",
-      "  list                                                  first-party mods, installed + linked mods",
-      "  search [query]                                        browse the marketplace (GitHub topic rove-mod)",
-      "  outdated                                              check GitHub-installed mods against upstream",
-      "  update <id…> | --all [--yes]                          reinstall stale mods from GitHub",
-      "  enable <id> | disable <id>                            toggle a mod without unregistering it",
-      "  unlink <id>                                           unregister a linked mod (files untouched)",
-      "  uninstall <id-or-spec>                                unregister + remove the managed checkout",
-      "  config-dir <id>                                       print the mod's config directory",
-      "  log <id> [-n <count>]                                 tail the mod's command-run log",
-      "  action list [--mod <id>]                           declared actions",
-      "  action invoke <mod-id.action-id>                   run an action now",
-      "  pane open <mod-id.pane-id> [--task <task-id>]      open a mod pane as a terminal tab (JSON:",
-      "                                                        clients — 0 = no attached UI performed the split)",
-      "  widget <mod-id.widget-id>                          run an iPhone widget's command once and check what it prints",
-      "",
-      "Marketplace: https://github.com/topics/rove-mod",
-      "",
-    ].join("\n"),
-  )
+  out.write(modUsage())
 }
 
 interface LoadedEntry {

@@ -26,30 +26,33 @@ function tick(): SVGSVGElement {
 const holdsFocus = (e: Event) => e.preventDefault()
 
 export const itemView: NodeViewRenderer = ({ node, getPos, editor }) => {
-  const dom = make("li", "")
+  const dom = document.createElement("li")
   const contentDOM = document.createElement("div")
-  const box = make("button", look.RICH_BOX)
-  box.type = "button"
-  box.contentEditable = "false"
-  box.setAttribute("role", "checkbox")
-  box.addEventListener("mousedown", holdsFocus)
-  box.addEventListener("click", () => {
-    const pos = getPos()
-    const now = pos === undefined ? null : editor.state.doc.nodeAt(pos)
-    if (pos === undefined || !now || !editor.isEditable) return
-    editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...now.attrs, checked: !now.attrs.checked }))
-  })
+  let box: HTMLButtonElement | undefined
+  const checkbox = () => {
+    const made = make("button", look.RICH_BOX)
+    made.type = "button"
+    made.contentEditable = "false"
+    made.setAttribute("role", "checkbox")
+    made.addEventListener("mousedown", holdsFocus)
+    made.addEventListener("click", () => {
+      const pos = getPos()
+      const now = pos === undefined ? null : editor.state.doc.nodeAt(pos)
+      if (pos === undefined || !now || !editor.isEditable) return
+      editor.view.dispatch(editor.state.tr.setNodeMarkup(pos, undefined, { ...now.attrs, checked: !now.attrs.checked }))
+    })
+    made.append(tick())
+    return made
+  }
   const draw = (one: PmNode) => {
     const task = typeof one.attrs.checked === "boolean"
-    dom.className = task ? look.RICH_TASK : ""
+    if (task || dom.className) dom.className = task ? look.RICH_TASK : ""
+    if (!task) return box?.remove()
+    box ??= checkbox()
     box.disabled = !editor.isEditable
     box.setAttribute("aria-checked", String(one.attrs.checked === true))
-    box.setAttribute("aria-label", (task && one.firstChild?.textContent) || t("rich.tasks"))
-    if (task && !box.parentNode) {
-      if (!box.firstChild) box.append(tick())
-      dom.prepend(box)
-    }
-    if (!task) box.remove()
+    box.setAttribute("aria-label", one.firstChild?.textContent || t("rich.tasks"))
+    if (!box.parentNode) dom.prepend(box)
   }
   dom.append(contentDOM)
   draw(node)
@@ -62,7 +65,7 @@ export const itemView: NodeViewRenderer = ({ node, getPos, editor }) => {
       return true
     },
     ignoreMutation: (change) => change.type !== "selection" && !contentDOM.contains(change.target),
-    stopEvent: (event) => box.contains(event.target as Node),
+    stopEvent: (event) => box?.contains(event.target as Node) === true,
   }
 }
 

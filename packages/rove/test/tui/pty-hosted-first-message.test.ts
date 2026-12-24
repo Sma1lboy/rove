@@ -51,11 +51,15 @@ describe("HostedTaskPty first-message paste", () => {
       command: ["kimi"],
       firstMessage: "fix it",
       engineBin: "kimi",
+      engineVendor: "kimi",
       cols: 60,
       rows: 12,
     })
     await vi.waitFor(() => expect(mocks.paste).toHaveBeenCalledOnce())
-    expect(mocks.paste).toHaveBeenCalledWith(expect.anything(), "task-1::tab-1", "kimi", "fix it")
+    expect(mocks.paste).toHaveBeenCalledWith(expect.anything(), "task-1::tab-1", "kimi", "fix it", {
+      vendor: "kimi",
+      menuTimeoutMs: Number.POSITIVE_INFINITY,
+    })
     pty.detach()
   })
 

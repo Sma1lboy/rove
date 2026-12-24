@@ -1,50 +1,14 @@
-import { mkdir, rename, rm, writeFile } from "node:fs/promises"
+import { mkdir, rename, rm, truncate, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
+import { attempt, besideDiff, files, hit, look, panel, quick, ready, said, search } from "./combined/open.ts"
 import { BIG_LINE, SAMPLES, type Sample, WORD, lineOf, put, putAll } from "./combined/samples.ts"
-import { PHONE, READER, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
-import { worktree } from "./tour/seed.ts"
+import { PHONE, WIDE, check, home, offline, pick, shoot, until, visit, walk } from "./docs/stand.ts"
+import { api, worktree } from "./tour/seed.ts"
 
 let work = ""
 let outside = ""
-
-const panel = (page: Page) => page.locator("section[data-kind='browser']").filter({ visible: true })
-const field = (page: Page) => page.locator('input[aria-label="Search text in files"]').filter({ visible: true })
-const button = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first()
-const ready = (page: Page, selector: string) => panel(page).locator(selector).filter({ visible: true }).first().waitFor()
-
-async function files(page: Page, phone: boolean): Promise<void> {
-  if (!phone || (await field(page).count())) return
-  await button(page, READER).click()
-  await field(page).waitFor()
-}
-
-const hit = (page: Page, path: string) => page.locator(`[data-hit][title^="${path}:"], [data-hit][data-tip^="${path}:"]`)
-const search = async (page: Page) => {
-  await field(page).fill(WORD)
-  await hit(page, "mix/notes.md").first().waitFor()
-}
-
-async function quick(page: Page, phone: boolean, typed: string): Promise<void> {
-  await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
-  if (phone) {
-    await files(page, phone)
-    await button(page, "Open a file").click()
-  } else {
-    await page.keyboard.press("Control+a")
-    await page.keyboard.press("g")
-  }
-  const input = page.locator('input[aria-label="Open a file"]')
-  await input.fill(typed)
-  await input.press("Enter")
-  await page.getByRole("dialog").waitFor({ state: "detached" })
-}
-
-async function look(page: Page, phone: boolean, name: "Preview" | "Source"): Promise<void> {
-  if (!phone) return button(page, name).click()
-  await button(page, "More").click()
-  await page.getByText(name, { exact: true }).filter({ visible: true }).last().click()
-}
+const safari = process.env.ROVE_WALK_BROWSER === "webkit"
 
 const lineShows = (page: Page, line: number, words: string, timeout = 15_000) =>
   page
@@ -62,16 +26,37 @@ const lineShows = (page: Page, line: number, words: string, timeout = 15_000) =>
     .then(() => true)
     .catch(() => false)
 
-const said = async (page: Page) => (await panel(page).first().innerText().catch(() => "")).replace(/\s+/g, " ").slice(0, 300)
-
-async function attempt(page: Page, what: string, body: () => Promise<void>): Promise<void> {
-  try {
-    await body()
-  } catch (err) {
-    check(what, false, `${String(err).split("\n").slice(0, 3).join(" ")} | ${await said(page)}`)
-    await shoot(page, `stuck-${what.replace(/\W+/g, "-")}`)
-    await page.keyboard.press("Escape")
-  }
+async function quoteInView(page: Page, task: string): Promise<void> {
+  await quick(page, false, `mix/big.ts:${BIG_LINE}`)
+  check("desktop: a file opens on the line to quote", await lineShows(page, BIG_LINE, WORD, 25_000), await said(page))
+  const line = panel(page).locator(`[data-row="${BIG_LINE - 1}"]`)
+  const looks = () => line.evaluate((el) => `${el.getBoundingClientRect().top} ${el.innerHTML}`)
+  let was = ""
+  await until(async () => {
+    const before = was
+    was = await looks()
+    await page.waitForTimeout(300)
+    return before === was
+  })
+  const from = await line.boundingBox()
+  const to = await panel(page).locator(`[data-row="${BIG_LINE}"]`).boundingBox()
+  if (!from || !to) throw new Error("the lines are not drawn")
+  await page.mouse.move(from.x + 80, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + 200, to.y + to.height / 2, { steps: 8 })
+  await page.mouse.up()
+  const quote = page.locator("[data-quote-selection][data-open='true']")
+  await quote.waitFor()
+  await page.waitForTimeout(300)
+  await shoot(page, "desktop-quote")
+  const box = await quote.boundingBox()
+  const comment = await panel(page).getByRole("button", { name: "Comment", exact: true }).boundingBox()
+  const inLine = !!box && !!comment && Math.abs(box.y - comment.y) <= 1 && Math.abs(box.height - comment.height) <= 1
+  check("desktop: Quote stands in one line with Comment", inLine && box.x + box.width < comment.x, { box, comment })
+  await quote.click()
+  const typed = () => JSON.stringify(api(home, ["read-output", "--task-id", task, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
+  const wanted = `${work}/mix/big.ts:${BIG_LINE}-${BIG_LINE + 1}`
+  check("desktop: the quote names the file in full and its lines", await until(async () => typed().includes(wanted)), typed().slice(-500))
 }
 
 const opening = (phone: boolean) => async (context: BrowserContext, A: string) => {
@@ -117,9 +102,10 @@ const opening = (phone: boolean) => async (context: BrowserContext, A: string) =
   await attempt(page, `${on}: a one-line file`, async () => {
     await files(page, phone)
     await hit(page, "mix/one-line.json").first().click()
-    check(`${on}: a result deep in one long line opens the file`, await lineShows(page, 1, "items"), await said(page))
+    check(`${on}: a result deep in one long line opens on its words`, await lineShows(page, 1, WORD), await said(page))
     await shoot(page, `${on}-one-line`)
   })
+  if (!phone) await attempt(page, "desktop: a quote from the view", () => quoteInView(page, A))
 
   for (const [root, where] of [
     ["", "in the session"],
@@ -160,7 +146,6 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
   const page = await visit(context, A, phone)
   let n = phone ? 20 : 1
   for (const sample of SAMPLES) {
-    if (sample.name === "paper.pdf") continue
     await attempt(page, `${on}: ${sample.name} while it changes`, async () => {
       await put(work, sample, n)
       await quick(page, phone, `mix/${sample.name}`)
@@ -199,14 +184,16 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
       check(`${on}: ${sample.name} is up to date after another session`, await until(() => sample.shows(page, n)), await said(page))
     })
 
-  for (const sample of SAMPLES.filter((one) => one.name !== "paper.pdf"))
+  for (const sample of SAMPLES)
     await attempt(page, `${on}: ${sample.name} across a lost connection`, async () => {
       await put(work, sample, ++n)
       await quick(page, phone, `mix/${sample.name}`)
       await ready(page, sample.ready)
+      if (sample.ready === "audio" && !safari && !phone)
+        check(`${on}: ${sample.name} can be played before the connection is cut`, await until(() => panel(page).locator("audio").first().evaluate((el: HTMLAudioElement) => el.readyState > 0)))
       await offline(async () => {
         await page.waitForTimeout(1500)
-        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0, await said(page))
+        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0 || (safari && sample.ready === "audio" && /not connected|connection lost/.test(await said(page))), await said(page))
         await put(work, sample, ++n)
       })
       const now = await until(() => sample.shows(page, n), 25_000)
@@ -240,18 +227,7 @@ async function beside(context: BrowserContext, A: string): Promise<void> {
 
 async function twice(context: BrowserContext, A: string): Promise<void> {
   const [notes, rows, tree] = ["notes.md", "rows.csv", "tree.json"].map((name) => SAMPLES.find((one) => one.name === name) as Sample)
-  await context.addInitScript(
-    ([id]) => {
-      if (window !== window.top || localStorage.getItem("rove.web.panels")) return
-      const columns = [{ kind: "files" }, { kind: "diff", path: "mix/rows.csv", scope: "working" }]
-      localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns, weights: {} } }))
-      localStorage.setItem("rove.web.panelOpen", "1")
-    },
-    [A],
-  )
-  const page = await visit(context, A)
-  const diff = page.locator("section[data-kind='diff']").filter({ visible: true })
-  const inDiff = async (n: number) => (await diff.first().innerText()).includes(`Edition ${n}`)
+  const { page, inDiff } = await besideDiff(context, A)
   await quick(page, false, "mix/rows.csv")
   await put(work, rows as Sample, 60)
   check("one file open twice: both follow the first change", (await until(() => inDiff(60))) && (await until(() => (rows as Sample).shows(page, 60))))
@@ -309,10 +285,49 @@ const pictured = (phone: boolean) => async (context: BrowserContext, A: string) 
   await shoot(page, `picture-${on}`)
 }
 
+const leftOut = (phone: boolean) => async (context: BrowserContext, A: string) => {
+  const on = phone ? "phone" : "desktop"
+  const page = await visit(context, A, phone)
+  await search(page)
+  const status = page.getByText(/^\d+ matching lines/).filter({ visible: true })
+  const words = await status.innerText({ timeout: 40_000 })
+  check(`${on}: a search says which files it left out`, words.includes("1 file over 128 MB was not searched"), words)
+  await shoot(page, `left-out-${on}`)
+}
+
+const unloaded = (phone: boolean) => async (context: BrowserContext, A: string) => {
+  const on = phone ? "phone" : "desktop"
+  let cut = () => {}
+  let back = false
+  const down = new Promise<void>((done) => {
+    cut = done
+  })
+  await context.route(/\/legacy-adopt-prompt-[\w-]+\.js$/, async (route) => {
+    if (back) return route.continue()
+    await down
+    await route.abort()
+  })
+  const page = await visit(context, A, phone)
+  const there = () => page.getByLabel("Search text in files").filter({ visible: true }).count().then((n) => n > 0, () => false)
+  await page.waitForTimeout(3000)
+  await offline(async () => {
+    cut()
+    await page.waitForTimeout(3000)
+    check(`${on}: the page stays when some of its code cannot be loaded offline`, await there(), page.url())
+    await shoot(page, `code-missing-${on}`)
+    back = true
+  })
+  check(`${on}: and works after reconnecting`, await until(there, 25_000), page.url())
+}
+
 await walk(
   [
+    ["unloaded-desktop", WIDE, unloaded(false)],
+    ["unloaded-phone", PHONE, unloaded(true)],
     ["open-desktop", WIDE, opening(false)],
     ["open-phone", PHONE, opening(true)],
+    ["left-out-desktop", WIDE, leftOut(false)],
+    ["left-out-phone", PHONE, leftOut(true)],
     ["beside", WIDE, beside],
     ["twice", WIDE, twice],
     ["change-desktop", WIDE, changing(false)],
@@ -326,6 +341,8 @@ await walk(
       outside = join(root, "elsewhere")
       await mkdir(outside)
       await putAll(work)
+      await writeFile(join(work, "mix/session.log"), "\0")
+      await truncate(join(work, "mix/session.log"), 200 * 1024 * 1024)
       await putAll(outside)
       for (const name of ["big.ts", "big.csv", "big.md", "one-line.json"]) await rm(join(outside, "mix", name))
     },

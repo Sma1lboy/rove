@@ -7,10 +7,10 @@ import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t, useLocale } from "../i18n/index.ts"
-import { compactAge } from "../inbox/inbox.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
+import { ago } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
 import { duration } from "../review/checks-data.ts"
 import { toast } from "../ui.ts"
@@ -98,7 +98,7 @@ function timing(row: BackgroundRow, now: number): string {
         ? t("files.background.ended")
         : t("files.background.exit", { code: row.exitCode })
       : t(`files.background.${row.status}`)
-  return row.endedAt ? `${state} · ${t("files.checks.finishedAgo", { age: compactAge(now - row.endedAt) })}` : state
+  return row.endedAt ? `${state} · ${ago(row.endedAt, now)}` : state
 }
 
 export function BackgroundSection({ model, task }: { model: AppModel; task: TaskRow }) {

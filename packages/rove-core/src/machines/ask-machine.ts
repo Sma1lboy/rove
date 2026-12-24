@@ -1,4 +1,5 @@
 import { hostname } from "node:os"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { RoveDaemonClient, RpcTimeoutError } from "@sma1lboy/rove-daemon/client/index.ts"
 import {
   type ApiEnvelope,
@@ -7,6 +8,14 @@ import {
   INSIDE_WORKTREE,
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { tooOld } from "./failure.ts"
+
+export const holdsTask =
+  (client: { request(name: "task.get", payload: { taskId: string }): Promise<unknown> }) =>
+  (taskId: string): Promise<boolean> =>
+    client.request("task.get", { taskId }).then(
+      () => true,
+      (err) => !/task not found/i.test(errorMessage(err)),
+    )
 
 const STILL_THERE_MS = 15_000
 
@@ -31,19 +40,27 @@ export async function requestWhileAlive<T>(
   }
 }
 
+export interface AskOptions {
+  readonly once?: string
+  readonly signal?: AbortSignal
+  readonly progress?: (batch: unknown) => void | Promise<void>
+}
+
 export async function invokeThere(
-  client: Pick<RoveDaemonClient, "request">,
+  client: Pick<RoveDaemonClient, "request" | "on">,
   alias: string,
   verb: string,
   params: ApiParams,
-  once?: string,
+  { once, signal, progress }: AskOptions = {},
 ): Promise<ApiEnvelope> {
+  if (progress) client.on("api.progress", ({ payload }) => void (signal?.aborted || progress(payload)))
   const envelope = await requestWhileAlive<ApiEnvelope>(client, "api.invoke", {
     verb,
     params,
     forwarded: true,
     from: hostname(),
     ...(once ? { once } : {}),
+    ...(progress ? { progress: true } : {}),
   })
   if (envelope.ok) return envelope
   const { code, message } = envelope.error

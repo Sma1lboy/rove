@@ -7,6 +7,7 @@ import { tone } from "./fixtures/tone.ts"
 import { cutOff, rationed } from "./media-relay/budget.ts"
 import { FRAME, disguised, notified, previewKept, rewritten, takenOver } from "./media-relay/guards.ts"
 import { openFile, openRelay } from "./media-relay/relay.ts"
+import { step } from "./steps.ts"
 
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
@@ -23,6 +24,7 @@ const LONG = tone(1800)
 
 const failures: string[] = []
 const check = (ok: boolean, what: string) => {
+  step()
   console.log(`${ok ? "ok  " : "FAIL"} ${what}`)
   if (!ok) failures.push(what)
 }

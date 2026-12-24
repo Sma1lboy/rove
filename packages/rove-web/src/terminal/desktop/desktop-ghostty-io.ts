@@ -4,7 +4,7 @@ import { t } from "../../i18n/index.ts"
 import { PART_BYTES, putAttachment } from "../../kanban/kanban-attach.ts"
 import { toast } from "../../ui.ts"
 import { appendQuote, draftKey } from "../composer/term-drafts.ts"
-import { fenceQuote } from "../composer/term-quote.ts"
+import { type Pane, fenceQuote, pasteToAgent } from "../composer/term-quote.ts"
 import { isBrowserReservedKey, isCopyChord, macDeleteKey } from "../term-keys.ts"
 import type { createCopyHold } from "../xterm/term-copy.ts"
 import { type attachGhosttyInput, isModifierKey, translateKeyEvent } from "./desktop-ghostty-keys.ts"
@@ -97,9 +97,9 @@ export function pasteGhosttyClipboardImage(
 }
 
 export async function quoteGhosttySelection(args: {
+  client: BridgeClient
   surfaceId: string
-  taskId: string
-  tabId: string
+  pane: Pane
   atMenu: boolean
   refocus: () => void
 }): Promise<void> {
@@ -108,7 +108,7 @@ export async function quoteGhosttySelection(args: {
   const sel = await bridge.getSelection(args.surfaceId)
   const quote = fenceQuote(sel)
   if (quote === null) return
-  const key = draftKey(args.taskId, args.tabId)
+  const key = draftKey(args.pane.taskId, args.pane.tabId)
   const composer = document.querySelector<HTMLFormElement>(`[data-composer="${CSS.escape(key)}"]`)
   if (composer && composer.offsetParent !== null) {
     appendQuote(key, quote)
@@ -118,11 +118,8 @@ export async function quoteGhosttySelection(args: {
     field?.setSelectionRange(field.value.length, field.value.length)
     return
   }
-  if (args.atMenu) {
-    toast(t("quote.atMenu"), "error")
-    return
-  }
-  bridge.sendPaste(args.surfaceId, quote)
+  if (!(await pasteToAgent(args.client, args.pane, quote, args.atMenu))) return
+  await bridge.performAction(args.surfaceId, "scroll_to_bottom")
   await bridge.performAction(args.surfaceId, "clear_selection")
   args.refocus()
 }

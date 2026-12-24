@@ -56,10 +56,10 @@ function fileScope(list: readonly Attachment[]): string {
   let room = GROUP_FILE_TEXT
   for (const a of list) {
     if (a.kind === "image" || a.kind === "pdf" || a.mime.startsWith("image/")) shut.push(a.name)
-    else if (a.size > GROUP_TEXT_FILE_BYTES) big.push(a.name)
+    else if ((a.size ?? 0) > GROUP_TEXT_FILE_BYTES) big.push(a.name)
     else {
-      if (a.size > room) cut.push(a.name)
-      room -= a.size
+      if ((a.size ?? 0) > room) cut.push(a.name)
+      room -= a.size ?? 0
     }
   }
   const names = (list: string[]) => list.join(", ")

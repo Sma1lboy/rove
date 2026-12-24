@@ -197,6 +197,7 @@ describe("sharing", () => {
         "<script>alert(1)</script>",
         "<img src=x onerror=alert(1)>",
         "[a](javascript:alert(1)) [b](JaVa&#x0A;script:alert(1)) [c](data:text/html,x) [ok](https://a.b)",
+        "[d](/Users/me/a.ts) [e](other.md) [f](../src/a.ts) [g](file:///etc/hosts) [h](rove://file/etc/hosts)",
         '![one "<b>"](./one.png) ![far](https://a.b/c.png)',
       ].join("\n\n"),
     )

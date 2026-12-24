@@ -13,6 +13,6 @@ export const CMP_DIFF =
   "group/preview @container/preview -mx-3 max-h-[min(60vh,40rem)] min-h-0 overflow-x-hidden overflow-y-auto bg-background py-1.5 font-mono text-meta/normal [&>:first-child]:mt-0 [&>:first-child]:border-t-0"
 export const CMP_DIFF_FILE = "group w-full text-left"
 export const CMP_DIFF_NAME = "min-w-0 truncate group-hover:underline"
-export const CMP_ACTIONS = "mt-auto flex min-h-7.5 flex-wrap items-center gap-x-3.5 gap-y-1 pt-1 font-sans text-meta"
+export const CMP_ACTIONS = "flex min-h-7.5 flex-wrap items-center gap-x-3.5 gap-y-1 pt-1 font-sans text-meta"
 
 export const ATTEMPTS_STRIP = "flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-0.5 px-2.5 py-1 font-sans text-meta"

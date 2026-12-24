@@ -31,6 +31,7 @@ import { relayed } from "../relay/relay-transport.ts"
 import { PrChip } from "../review/pr-chip.tsx"
 import { type RoutinesReply, routineNeedsYou } from "../routines/routines-data.ts"
 import { useMode } from "../sessions/task-colors.ts"
+import { appShell } from "../shell/app-shell.ts"
 import { backToTasks, enterWorkspace, listReturns, narrowPane, openPage, openSessions } from "../shell/layout.ts"
 import { openInbox, openSettings } from "../shell/lazy-views.tsx"
 import { fromTab, navState } from "../shell/nav-history.ts"
@@ -215,16 +216,12 @@ export function PhoneRailNote({ model }: { model: AppModel }) {
   )
 }
 
-function iosShell(): { postMessage(body: string): void } | undefined {
-  return Reflect.get(globalThis, "webkit")?.messageHandlers?.shell
-}
-
 export function PhoneComputer({ model }: { model: AppModel }) {
   useLocale()
   const live = useStore(model.client.conn).hello
   const hello = live ?? lastReply<Hello>(model, "hello")
   const host = hello ? (hello.name ?? hello.host.replace(/\.(local|lan|home|localdomain)$/i, "")) : undefined
-  const shell = iosShell()
+  const shell = appShell()
   useEffect(() => {
     if (live) remember(model, "hello", undefined, live)
   }, [model, live])
@@ -339,11 +336,11 @@ export function MorePage({ model }: { model: AppModel }) {
     modPane.set(key)
     openPage("mods")
   })
-  const row = (key: string, icon: IconName, label: string, run: () => void, note?: ReactNode) => (
+  const row = (key: string, icon: IconName | ReactNode, label: string, run: () => void, note?: ReactNode) => (
     <PhoneNavRow
       key={key}
       data-more-row={key}
-      icon={<Icon name={icon} size="lg" />}
+      icon={typeof icon === "string" ? <Icon name={icon as IconName} size="lg" /> : icon}
       label={label}
       note={note}
       onClick={run}
@@ -355,7 +352,7 @@ export function MorePage({ model }: { model: AppModel }) {
         {pages.map((link) =>
           row(
             link.id,
-            link.icon,
+            link.mark?.("lg") ?? link.icon,
             link.label,
             link.id === "mods"
               ? () => {

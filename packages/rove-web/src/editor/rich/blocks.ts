@@ -165,3 +165,9 @@ export const canHold = (editor: Editor, block: Block): boolean => {
   if (editor.isActive("table")) return false
   return !editor.isActive("sourceBlock") && (block === "code" || block === "text" || !editor.isActive("codeBlock"))
 }
+
+export function deleteAcross(editor: Editor): void {
+  const { selection } = editor.state
+  if (selection instanceof TextSelection && !selection.$from.sameParent(selection.$to))
+    editor.commands.deleteSelection()
+}

@@ -1,5 +1,5 @@
 import { argvToParams } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
-import { AUTO_MACHINE } from "@sma1lboy/rove-core/machines/forward.ts"
+import { AUTO_MACHINE, withRepoThere } from "@sma1lboy/rove-core/machines/forward.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { MULTI_REPO_CAP } from "@sma1lboy/rove-daemon/task-tree.ts"
 import { BridgeError, optBool, optInt } from "../../transport/protocol.ts"
@@ -149,6 +149,7 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
     plan,
     engine,
     carried,
+    sentBefore: optBool(args, "sentBefore") ? (path: string) => !taskOpDeps.isHere(path) : undefined,
   }
 }
 
@@ -172,7 +173,7 @@ async function buildSpawnArgv(p: SpawnPlan): Promise<string[]> {
   if (p.plan) argv.push(flag("agents", p.plan.map((entry) => `${entry.id}:${entry.n}`).join(",")))
   if (p.status) argv.push(flag("status", p.status))
   if (p.pin) argv.push(flag("pin", "true"))
-  if (p.prompt) argv.push(flag("prompt", p.there ? await promptOn(p.there, p.prompt) : p.prompt))
+  if (p.prompt) argv.push(flag("prompt", p.there ? await promptOn(p.there, p.prompt, p.sentBefore) : p.prompt))
   if (p.start) argv.push(flag("start", "true"))
   return argv
 }
@@ -219,11 +220,13 @@ export async function spawnTask(raw: Args, ctx: OpContext): Promise<unknown> {
     if (p.engine && !p.there) taskOpDeps.rememberEngine(p.engine)
     return { taskIds: [], pendingStartId: pending.id }
   }
-  const res = await ctx.api.verb<{
-    taskId?: string
-    groupId?: string
-    tasks?: ReadonlyArray<{ taskId?: string }>
-  }>("add", argv, p.there)
+  const add = () =>
+    ctx.api.verb<{ taskId?: string; groupId?: string; tasks?: ReadonlyArray<{ taskId?: string }> }>(
+      "add",
+      argv,
+      p.there,
+    )
+  const res = await (p.machine && !p.auto ? withRepoThere(add) : add())
   if (p.engine && !p.there) taskOpDeps.rememberEngine(p.engine)
   if (Array.isArray(res.tasks)) {
     const taskIds = res.tasks.flatMap((t) => (typeof t.taskId === "string" ? [t.taskId] : []))

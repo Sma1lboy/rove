@@ -23,7 +23,7 @@ export interface ParsedFlags {
   password?: true
 }
 
-const USAGE = `Usage: ${CLI_NAME} add --remote --host <host> --user <user> --path <basePath>
+export const USAGE = `Usage: ${CLI_NAME} add --remote --host <host> --user <user> --path <basePath>
                 [--port N] [--key [path] | --password]
 
 Register an experimental SSH-backed project. Worktrees are created on <host>

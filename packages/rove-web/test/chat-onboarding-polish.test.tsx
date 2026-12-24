@@ -55,6 +55,17 @@ describe("transcript scroll pinning during streaming", () => {
     expect(staysPinned(scroller(1500, 800, 700), true, 1200, 80)).toBe(true)
   })
 
+  test("content that got shorter and then longer keeps the newest message, unless someone was scrolling up", () => {
+    const el = scroller(2280, 800, 1100)
+    expect(staysPinned(el, true, 1200, 80)).toBe(true)
+    expect(staysPinned(el, true, 1200, 80, true)).toBe(false)
+    expect(staysPinned(el, false, 1200, 80)).toBe(false)
+  })
+
+  test("the browser's find going to an older message leaves the end, also while the chat is growing", () => {
+    expect(staysPinned(scroller(2280, 800, 700), true, 1200, 80)).toBe(false)
+  })
+
   test("scrolling back down into bottom edge re-pins, and growth while pinned stays pinned", () => {
     expect(staysPinned(scroller(2000, 800, 1160), false, 900, 80)).toBe(true)
     expect(staysPinned(scroller(2000, 800, 800), false, 600, 80)).toBe(false)
@@ -85,6 +96,24 @@ describe("transcript scroll pinning during streaming", () => {
     handlers.onTouchStart({ touches: [{ clientY: 100 }] } as never)
     handlers.onTouchMove({ touches: [{ clientY: 112 }], currentTarget: scroller(2000, 800, 1200) } as never)
     expect(pinned.current).toBe(false)
+  })
+
+  test("a chat the browser moved up while its height changed goes back to the end", () => {
+    const pinned = { current: true }
+    const lastTop = { current: 1200 }
+    const el = scroller(2280, 800, 1100)
+    threadScrollHandlers({
+      pinned,
+      lastTop,
+      touchY: { current: 0 },
+      edge: 80,
+      away: 400,
+      setAway: () => {},
+      note: () => {},
+      canOlder: false,
+      older: () => {},
+    }).onScroll({ currentTarget: el } as never)
+    expect([pinned.current, el.scrollTop]).toEqual([true, 2280])
   })
 
   test("scrollToEnd jumps to bottom and syncs lastTop", () => {

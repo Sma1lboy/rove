@@ -31,7 +31,7 @@ function saveModes(ids: readonly string[]): void {
 }
 
 export function setChatMode(taskId: string, on: boolean): void {
-  const rest = chatModes.get().filter((id) => id !== taskId)
+  const rest = readModes().filter((id) => id !== taskId)
   saveModes(on ? [...rest, taskId].slice(-MODE_KEPT) : rest)
 }
 

@@ -1,12 +1,13 @@
 {
   "name": "rove-weixin",
-  "version": "0.0.106",
+  "version": "0.0.109",
   "description": "WeChat (微信) chat connector for Rove over Tencent's iLink Bot API. Bundled into the rove CLI; not published on its own.",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.3.13",
   "exports": {
     ".": "./src/index.ts",
+    "./cli": "./src/cli.ts",
     "./ops": "./src/ops.ts"
   },
   "scripts": {

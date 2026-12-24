@@ -15,8 +15,10 @@ import {
 import { dirname, extname, join } from "node:path"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { BridgeError, optInt, optStr, str } from "../../transport/protocol.ts"
-import { absPath } from "../args.ts"
-import type { Args, OpTable } from "../types.ts"
+import { sessionHome } from "../api.ts"
+import { absPath, flag, taskId, text } from "../args.ts"
+import type { Args, BridgeApi, OpTable } from "../types.ts"
+import { outsideOnOlderRove } from "./older-rove.ts"
 
 export interface AttachmentDeps {
   attachmentsDir(): string
@@ -78,6 +80,18 @@ function attachmentTarget(a: Args, deps: AttachmentDeps) {
   return { claimed, type, path }
 }
 
+export async function copyThere(
+  deps: Pick<AttachmentDeps, "sendToMachine">,
+  alias: string,
+  path: string,
+): Promise<string> {
+  try {
+    return await deps.sendToMachine(alias, path)
+  } catch (err) {
+    throw new BridgeError("MACHINE_UNREACHABLE", `could not copy the file to ${alias}: ${errorMessage(err)}`)
+  }
+}
+
 async function pathForAgent(
   a: Args,
   api: { machineOf?(taskId: string): string | undefined },
@@ -86,12 +100,7 @@ async function pathForAgent(
 ): Promise<string> {
   const task = optStr(a, "task")
   const alias = task !== undefined ? api.machineOf?.(task) : optStr(a, "machine")
-  if (alias === undefined) return path
-  try {
-    return await deps.sendToMachine(alias, path)
-  } catch (err) {
-    throw new BridgeError("MACHINE_UNREACHABLE", `could not copy the file to ${alias}: ${errorMessage(err)}`)
-  }
+  return alias === undefined ? path : copyThere(deps, alias, path)
 }
 
 function attachmentBytes(a: Args): Buffer {
@@ -126,6 +135,26 @@ function removeStaleParts(dir: string, now: number): void {
   }
 }
 
+function imageType(path: string): AttachmentMime {
+  const mime = claimedType(undefined, extname(path).slice(1).toLowerCase())
+  if (!mime || ATTACHMENT_TYPES[mime].kind !== "image") throw new BridgeError("BAD_ARGS", "path is not an image")
+  return mime
+}
+
+function imageReply(mime: AttachmentMime, bytes: Buffer) {
+  if (!matchesMagic(mime, bytes)) throw new BridgeError("BAD_ARGS", `file is not a ${ATTACHMENT_TYPES[mime].ext} image`)
+  return { base64: bytes.toString("base64") }
+}
+
+async function imageThere(a: Args, api: BridgeApi) {
+  const path = text(a, "path", 4096)
+  const mime = imageType(path)
+  const file = await api
+    .verb<{ base64: string }>("worktree-file", [flag("task-id", taskId(a)), flag("path", path)])
+    .catch(outsideOnOlderRove)
+  return imageReply(mime, Buffer.from(file.base64, "base64"))
+}
+
 export function attachmentOps(deps: AttachmentDeps): OpTable {
   return {
     "attachment.put": {
@@ -148,11 +177,13 @@ export function attachmentOps(deps: AttachmentDeps): OpTable {
     "attachment.get": {
       kind: "read",
       destructive: false,
-      wraps: "reads one image in ~/.rove/attachments (real path confined to it, magic bytes checked, 5 MB cap), base64",
-      async run(a) {
+      wraps:
+        "reads one image in ~/.rove/attachments (real path confined to it, magic bytes checked, 5 MB cap), base64; with `taskId` of a session on another machine, that machine reads it (rove api worktree-file)",
+      async run(a, { api }) {
+        const task = optStr(a, "taskId")
+        if (task !== undefined && (await sessionHome(api, task)) !== undefined) return imageThere(a, api)
         const path = absPath(a, "path")
-        const mime = claimedType(undefined, extname(path).slice(1).toLowerCase())
-        if (!mime || ATTACHMENT_TYPES[mime].kind !== "image") throw new BridgeError("BAD_ARGS", "path is not an image")
+        const mime = imageType(path)
         let real: string
         let dir: string
         try {
@@ -165,10 +196,7 @@ export function attachmentOps(deps: AttachmentDeps): OpTable {
         if (statSync(real).size > MAX_ATTACHMENT_BYTES) {
           throw new BridgeError("TOO_LARGE", `attachment is larger than ${MAX_ATTACHMENT_BYTES} bytes`)
         }
-        const bytes = readFileSync(real)
-        if (!matchesMagic(mime, bytes))
-          throw new BridgeError("BAD_ARGS", `file is not a ${ATTACHMENT_TYPES[mime].ext} image`)
-        return { base64: bytes.toString("base64") }
+        return imageReply(mime, readFileSync(real))
       },
     },
 

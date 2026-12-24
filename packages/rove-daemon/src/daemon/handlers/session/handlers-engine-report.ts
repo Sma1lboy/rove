@@ -1,4 +1,5 @@
 import { ingestAgentTurnsBestEffort } from "../../activity/agent-turns-ingest.ts"
+import { tabKey } from "../../activity/open-turns.ts"
 import type { EngineActivityKind } from "../../contracts/contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { chooseEngine, routineQueue } from "../../quota/engine-fallback.ts"
@@ -224,6 +225,7 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
     const alreadyWalled =
       (failure === "rate_limit" || failure === "billing") &&
       ctx.activity.stateOf(taskId, tabId ?? null) === "rate_limited"
+    const snapshotsItself = tabId !== undefined && ctx.openTurns?.isOpen(taskId, tabId) === true
     let routineTurn = false
     if (ctx.runtime.affectsActivityState(kind)) {
       const report: TurnReport = {
@@ -284,9 +286,12 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
             latest ? { ...modReport, detail: { ...(modReport.detail ?? {}), turn: latest } } : modReport,
           ),
       )
-      if (ctx.orch.canCheckpoint(taskId)) {
-        ctx.checkpoints.schedule(ctx.orch.checkpointScope(taskId).ownerId, () =>
-          ctx.orch.takeCheckpoint(taskId, tabId ? { tabId } : undefined),
+      if (!snapshotsItself && ctx.orch.canCheckpoint(taskId, { recent: true })) {
+        ctx.checkpoints.schedule(ctx.orch.checkpointScope(taskId, { recent: true }).ownerId, () =>
+          ctx.orch.takeCheckpoint(
+            taskId,
+            tabId ? { tabId, who: tabKey(taskId, tabId), kind: "end", now: new Date(at) } : undefined,
+          ),
         )
       }
     }

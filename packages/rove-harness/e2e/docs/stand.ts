@@ -1,8 +1,11 @@
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium } from "@playwright/test"
+import { type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page, chromium, webkit } from "@playwright/test"
+import { keepBlobs } from "../combined/blobs.ts"
+import { dumpingNow, whyStuck } from "../crash/why-stuck.ts"
 import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
+import { done, matching, plan, step } from "../steps.ts"
 import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "../tour/shoot.ts"
 
@@ -12,6 +15,7 @@ export const READER = "Fix login redirect loop"
 export const WRITER = "Add rate limiting to /auth"
 const failures: string[] = []
 export const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }
@@ -31,6 +35,30 @@ export async function offline(meanwhile: () => Promise<void>): Promise<void> {
   }
 }
 
+export async function late(context: BrowserContext, ops: readonly string[], ms: number): Promise<void> {
+  const idOf = (message: string | Buffer) => /"id":(\d+)/.exec(String(message).slice(0, 120))?.[1]
+  await context.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    const server = ws.connectToServer()
+    const held = new Set<string | undefined>()
+    ws.onMessage((message) => {
+      if (ops.some((op) => String(message).includes(`"op":"${op}"`))) held.add(idOf(message))
+      server.send(message)
+    })
+    server.onMessage((message) => {
+      const id = idOf(message)
+      if (id && held.delete(id)) setTimeout(() => ws.send(message), ms)
+      else ws.send(message)
+    })
+  })
+}
+export async function grab(page: Page, button: Locator): Promise<{ readonly y: number }> {
+  const box = await button.boundingBox()
+  if (!box) throw new Error("the button is not on screen")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  return { y: box.y }
+}
+
 export const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
 export const until = async (ask: () => Promise<boolean>, ms = 12_000): Promise<boolean> => {
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(50)) if (await ask()) return true
@@ -42,7 +70,12 @@ export const shoot = async (page: Page, name: string) => {
   await page.screenshot({ path: join(SHOTS, `${name}.png`) })
 }
 
-export async function visit(context: BrowserContext, taskId: string, phone = false): Promise<Page> {
+const browserSays = () => [
+  "ResizeObserver loop completed with undelivered notifications.",
+  `/${new URL(address()).host}/' from frame with URL 'about:srcdoc'. The frame attempting navigation of the top-level window is sandboxed, but the 'allow-top-navigation' flag is not set.`,
+]
+
+export async function visit(context: BrowserContext, taskId: string, phone = false, markdown = true): Promise<Page> {
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
   const waiting = new Map<unknown, string>()
@@ -65,21 +98,44 @@ export async function visit(context: BrowserContext, taskId: string, phone = fal
       waiting.clear()
     })
   })
-  page.on("pageerror", (err) =>
-    setTimeout(() => check(`no page error (${err.message.split("\n")[0]})`, false, { stack: err.stack, cut }), 300),
-  )
+  page.on("pageerror", (err) => {
+    if (err.message.includes("due to access control checks")) return
+    const said = err.message.split("\n")[0] as string
+    if (browserSays().includes(said)) return console.log(`· the browser itself says: ${said}`)
+    setTimeout(() => check(`no page error (${said})`, false, { stack: err.stack, cut }), 300)
+  })
   await page.addInitScript(
-    ([id]) => {
-      if (window !== window.top || localStorage.getItem("rove.web.panels")) return
+    ([id, markdown]) => {
+      if (window !== window.top || self.origin === "null" || localStorage.getItem("rove.web.panels")) return
+      if (markdown) localStorage.setItem("rove.web.docMarkdown", JSON.stringify({ on: true }))
       localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [{ kind: "files" }], weights: {} } }))
       localStorage.setItem("rove.web.panelOpen", "1")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "files" }))
     },
-    [taskId],
+    [taskId, markdown] as const,
   )
+  await keepBlobs(page)
   await page.goto((bridge as Bridge).url)
   await pick(page, taskId, phone)
+  if (phone) await toFiles(page)
   return page
+}
+export async function toFiles(page: Page): Promise<void> {
+  const files = page.getByLabel("Search text in files").filter({ visible: true }).first()
+  const shown = (name: string) => page.getByRole("menuitemradio", { name, exact: true }).filter({ visible: true }).first()
+  const more = page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first()
+  const view = page.locator("[data-nav='view']").filter({ visible: true }).first()
+  await files.or(more).or(view).first().waitFor()
+  if (await until(() => files.isVisible(), 1500)) return
+  if (await view.isVisible()) {
+    await view.click()
+    await page.locator("dialog[open]").getByText("Files", { exact: true }).filter({ visible: true }).click()
+    return files.waitFor()
+  }
+  await more.click()
+  if (!(await until(() => shown("Files").isVisible(), 1500))) await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
+  await shown("Files").click()
+  await files.waitFor()
 }
 export async function pick(page: Page, taskId: string, phone = false): Promise<void> {
   const row = phone ? `[data-row='${taskId}']` : `[data-rail-body] [data-row='${taskId}']`
@@ -91,6 +147,7 @@ export const open = (page: Page, name: string) => list(page).getByRole("button",
 export const mode = (page: Page, name: "View" | "Edit" | "History") => page.getByRole("radio", { name, exact: true }).filter({ visible: true }).click()
 export const text = (page: Page) => page.locator("[data-doc-text]").filter({ visible: true })
 export const editor = (page: Page) => page.locator("[data-text-editor] .cm-content").filter({ visible: true })
+export const rich = (page: Page) => page.locator("[data-rich-editor] .ProseMirror").filter({ visible: true })
 export const select = (page: Page, words: string) =>
   text(page)
     .locator("p", { hasText: words })
@@ -126,7 +183,7 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
   try {
     const roveDir = join(REPO, "packages/rove")
     const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
-    home = await seedHome("full", root, roveDir, version)
+    home = await seedHome("full", root, roveDir, version, undefined, `node ${join(REPO, "packages/rove-harness/e2e/away/claude.mjs")}`)
     const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
     const idOf = (title: string) => tasks.find((t) => t.title === title)?.id as string
     const [A, B] = [idOf(READER), idOf(WRITER)]
@@ -134,15 +191,19 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     await prepare?.(root, A, B)
     await mkdir(dir, { recursive: true })
     bridge = await startBridge(home)
-    browser = await chromium.launch()
-    const only = process.argv[2]
-    for (const [name, look, run] of steps) {
-      if (only && name !== only) continue
+    browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED })
+    const chosen = matching(steps, process.argv[2], ([name], only) => name === only)
+    plan(chosen.length)
+    for (const [name, look, run] of chosen) {
+      const dumping = dumpingNow()
       try {
         await run(await browser.newContext(look), A, B)
+        done()
       } catch (err) {
-        check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
-        for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`)
+        const pages = browser.contexts().flatMap((c) => c.pages())
+        const why = await whyStuck(pages, dumping)
+        check(`${name}: ${why ? `${why}; the step said: ` : ""}${String(err).split("\n").slice(0, 3).join(" ")}`, false)
+        for (const [i, page] of why ? [] : pages.entries()) await shoot(page, `failed-${name}-${i}`).catch(() => {})
       }
       for (const context of browser.contexts()) await context.close()
     }

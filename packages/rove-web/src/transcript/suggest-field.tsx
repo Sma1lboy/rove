@@ -1,5 +1,6 @@
 import { INPUT } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { useEffect, useRef, useState } from "react"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import { composing } from "../terminal/composer/ime.ts"
 import { SUGGEST_LIST, suggestRowClass } from "../ui/controls/text.ts"
 
@@ -20,6 +21,7 @@ export function SuggestField(props: {
   onChange: (value: string) => void
   items: readonly Suggestion[]
   open: boolean
+  waiting?: boolean
   onPick: (index: number) => void
   onComplete?: (index: number) => boolean
   onCursor?: (index: number) => void
@@ -39,6 +41,11 @@ export function SuggestField(props: {
     active.current?.scrollIntoView({ block: "nearest" })
   }, [at, props.items])
 
+  const enter = useHeldEnter(props.value, props.waiting === true, (_, held) => {
+    if (!shown) return props.onEnter?.()
+    ;(props.onEnterRow ?? props.onPick)(held ? 0 : at)
+    setCursor(0)
+  })
   const key = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (composing(e)) return
     if (e.key === "ArrowDown" || e.key === "ArrowUp") {
@@ -50,10 +57,7 @@ export function SuggestField(props: {
       setCursor(0)
     } else if (e.key === "Enter" && !e.ctrlKey && !e.metaKey) {
       e.preventDefault()
-      if (shown) {
-        ;(props.onEnterRow ?? props.onPick)(at)
-        setCursor(0)
-      } else props.onEnter?.()
+      enter()
     }
   }
 

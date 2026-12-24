@@ -20,6 +20,7 @@ import { zh as artifact } from "../artifact.ts"
 import { zh as bots } from "../bots.ts"
 import { zh as browserImport } from "../browser-import.ts"
 import { zh as chat } from "../chat.ts"
+import { zh as rewind } from "../chat/rewind.ts"
 import { zh as compare } from "../compare.ts"
 import { zh as context } from "../context.ts"
 import { zh as dialogs } from "../dialogs.ts"
@@ -38,6 +39,7 @@ import { zh as review } from "../review.ts"
 import { zh as runLog } from "../run-log.ts"
 import { zh as settings } from "../settings.ts"
 import { zh as snapshot } from "../snapshot.ts"
+import { zh as spaces } from "../spaces/space-page.ts"
 import { zh as transcript } from "../transcript.ts"
 import { zh as unsaved } from "../unsaved.ts"
 import { zh as usage } from "../usage.ts"
@@ -57,6 +59,7 @@ export const zh: WebCatalog = Object.assign(
   docs,
   rich,
   land,
+  rewind,
   unsaved,
   prompts,
   runLog,
@@ -74,6 +77,7 @@ export const zh: WebCatalog = Object.assign(
   bots,
   chat,
   snapshot,
+  spaces,
 )
 
 export const tuiZh: TuiCatalog = {

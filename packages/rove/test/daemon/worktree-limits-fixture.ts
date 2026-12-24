@@ -6,6 +6,7 @@ import { handleMcpPayload } from "@sma1lboy/rove-api/cli/mcp/server.ts"
 import { addMachine } from "@sma1lboy/rove-core/machines/registry.ts"
 import { REMOTE_WORKSPACE_FILE, remoteWorkspaceDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { localDaemonSocketPath } from "@sma1lboy/rove-core/machines/ssh-args.ts"
+import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import type { ApiEnvelope, ApiParams } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { type DaemonServer, startDaemonServer } from "@sma1lboy/rove-daemon/daemon/runtime/server.ts"
 import type { McpMode } from "@sma1lboy/rove-daemon/mcp/types.ts"
@@ -32,8 +33,30 @@ const task = (id: string, worktreePath: string) => ({
   updatedAt: 0,
 })
 
+export const changed: string[] = []
+const change = (what: string, place: unknown) => {
+  changed.push(`${what} ${place}`)
+  return task("01CHANGEDTASK00000000000000", String(place))
+}
+
+const PART = "01PARTTASK0000000000000000"
+const added: ReturnType<typeof task>[] = []
+export const sessionIn = (dir: string) => added.push({ ...task(PART, dir), kind: "dir" })
+
 const tasksOf = (...rows: ReturnType<typeof task>[]) =>
-  fakeOrchestrator({ listTasks: () => rows, getTask: (id: string) => rows.find((row) => row.id === id) })
+  fakeOrchestrator({
+    adoptWorktree: async (input: { repo: string }) => change("adopt", input.repo),
+    createTask: async (input: { repo: string }) => change("create", input.repo),
+    openDirectoryTask: async (input: { dir: string }) => change("open", input.dir),
+    ensureProject: async (repo: string) => change("ensure", repo).repo,
+    moveTaskToProject: async (_id: string, repo: string | null) => {
+      change("move", repo)
+      return { repo, moved: [] }
+    },
+    listTasks: () => [...rows, ...added],
+    getTask: (id: string) => [...rows, ...added].find((row) => row.id === id),
+    discoverAdoptableWorktrees: (repo: string) => new GitWorktreeManager().listAll(repo),
+  })
 
 export let base: string
 export let worktree: string
@@ -42,6 +65,8 @@ export let hub: DaemonHarness
 let machine: DaemonServer | undefined
 
 beforeEach(async () => {
+  changed.length = 0
+  added.length = 0
   base = mkdtempSync(join(tmpdir(), "rove-read-limits-"))
   worktree = join(base, "worktree")
   secret = join(base, "outside", "secret.md")

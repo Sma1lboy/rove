@@ -106,7 +106,7 @@ describe("verbs for a task on another machine", () => {
     const keys: (string | undefined)[] = []
     const api = createBridgeApi(client, {
       machineOf: () => "mac",
-      forward: async (_alias, _verb, _params, once) => {
+      forward: async (_alias, _verb, _params, { once }) => {
         keys.push(once)
         return { apiVersion: 1, ok: true, result: { delivered: true } } as never
       },

@@ -29,6 +29,13 @@ Held messages wait above the box, in Chat and in the terminal view, where you ca
 
 If the page closes before a message gets an answer, the message waits above the box the next time you open Rove, with **Send again**, **Edit** and **Remove**. Rove never sends it again by itself. It checks the transcript first, so a message that did arrive is not shown. After 10 minutes a second send can arrive twice, and the row says so.
 
+## Take work back
+
+Point at a message you sent:
+
+- **Go back to here** undoes the files and the conversation since then ([Go back to a message](WORKTREES-REWIND.md)).
+- **Fork from here** tries another way in a new session ([Fork from a message](WORKTREES-FORK-MESSAGE.md)).
+
 ## What fills the context
 
 Click the ring to see how much is fixed, meaning loaded before you type anything, and how much is messages. Below that are the biggest fixed items: rule files, MCP servers and skills.

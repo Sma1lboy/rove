@@ -9,6 +9,7 @@ import { FileEditor } from "../files/file-editor.tsx"
 import { canEdit, savedFiles } from "../files/file-source.ts"
 import { editPlace, startEditing } from "../files/start-editing.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { useNarrow } from "../shell/layout.ts"
@@ -31,7 +32,7 @@ export function PreviewHost(props: {
   const key = fileViewKey(view.taskId, view.path)
   const media = isMedia(kind)
   const source = useStore(sourceShown).has(key) && !media
-  const task = useStore(model.tasks)?.tasks.find((row) => row.id === view.taskId)
+  const task = useRow(model, view.taskId)
   const editable = view.file === true && canEdit(view.path, task)
   const editing = useStore(editorShown).has(key) && editable
   const place = useStore(editPlace)
@@ -40,6 +41,8 @@ export function PreviewHost(props: {
   const reloadAt = `${props.reloadAt ?? ""}|${useStore(savedFiles).get(key) ?? ""}|${changes}`
   const readable = kind !== null && kind !== "image" && kind !== "pdf" && !media
   const { jump } = view
+  const left = place?.key === key ? place.jump : undefined
+  const resumed = left && (left.line === jump?.line ? { ...left, ...jump, at: left.at } : left)
   const opened = view.file === true && !jump
   useEffect(() => {
     if (opened) leaveLine(key)
@@ -86,7 +89,8 @@ export function PreviewHost(props: {
           path={view.path}
           shown={props.active}
           quoteTo={props.notesTo?.taskId ?? view.taskId}
-          jump={jumpWaits(jump) || place?.key !== key ? jump : place.jump}
+          jump={jumpWaits(jump) ? jump : resumed}
+          mark={jump}
           modes={modes}
         />
       ) : (

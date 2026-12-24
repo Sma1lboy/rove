@@ -299,6 +299,60 @@ describe("ensureDaemonReachable when the daemon is busy, not dead", () => {
   }, 30_000)
 })
 
+describe("ensureDaemonReachable inside an engine session", () => {
+  async function reach(name: string, handler: (sock: import("node:net").Socket) => void, busyGraceMs: number) {
+    const dir = mkdtempSync(join(tmpdir(), `rove-session-${name}-`))
+    const socketPath = join(SOCK_DIR, `rove-dpr-${name}-${process.pid}.sock`)
+    const spawned = join(dir, "spawned")
+    const restoreEnv = overrideRoveEnv({
+      DAEMON_SOCKET_PATH: socketPath,
+      DAEMON_PID_PATH: join(dir, "daemon.pid"),
+      HOME_DIR: dir,
+      TASK_ID: "01SESSION",
+      TAB_ID: "tab-1",
+    })
+    await listenAt(socketPath, handler)
+    try {
+      const outcome = await ensureDaemonReachable(() => ["/bin/sh", "-c", `echo x > ${spawned}`], "autospawn", {
+        helloMs: 200,
+        busyGraceMs,
+      }).then(
+        (value) => (value === socketPath ? "reached" : value),
+        (err: unknown) => String(err),
+      )
+      return { outcome, spawned: existsSync(spawned) }
+    } finally {
+      restoreEnv()
+      rmSync(dir, { recursive: true, force: true })
+    }
+  }
+
+  it("waits for a daemon that is slow for a moment, asking nothing but hello", async () => {
+    const seen: string[] = []
+    expect(await reach("slow", busyThenHealthy(3, seen), 10_000)).toEqual({ outcome: "reached", spawned: false })
+    expect(new Set(seen)).toEqual(new Set(["hello"]))
+  })
+
+  it("waits through a daemon that stops answering, goes away and comes back", async () => {
+    let connections = 0
+    const restarting = (sock: import("node:net").Socket): void => {
+      connections += 1
+      if (connections === 2) sock.once("data", () => sock.destroy())
+      else if (connections > 2) helloResponder(sock)
+    }
+    expect(await reach("restart", restarting, 10_000)).toEqual({ outcome: "reached", spawned: false })
+  })
+
+  it("gives up on one that never answers and leaves it alone", async () => {
+    const seen: string[] = []
+    const { outcome, spawned } = await reach("mute", busyThenHealthy(Number.POSITIVE_INFINITY, seen), 500)
+    expect(outcome).toContain("not restarting it from inside an engine session")
+    expect(spawned).toBe(false)
+    expect(seen.length).toBeGreaterThan(1)
+    expect(new Set(seen)).toEqual(new Set(["hello"]))
+  })
+})
+
 describe("ensureDaemonReachable when a live daemon never answers", () => {
   it("leaves it running when two installs' clients take turns, instead of each replacing it with its own", async () => {
     const dir = mkdtempSync(join(tmpdir(), "rove-mute-daemon-"))

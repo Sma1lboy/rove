@@ -13,7 +13,7 @@ import { everyRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
 import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
-import { codeHost, ownsCode } from "../review/code-home.ts"
+import { canFork, codeHost, ownsCode } from "../review/code-home.ts"
 import { prSettled } from "../review/pr-strip.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { openRetry } from "../sessions/retry.tsx"
@@ -31,7 +31,16 @@ import { backToTasks, openCompare, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { splitMenu } from "../split/split-actions.tsx"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
-import { type MenuItem, dialog, openNewSessionFrom, startNewTask, startNewUngrouped, toast } from "../ui.ts"
+import {
+  type MenuItem,
+  dialog,
+  openNewSessionFrom,
+  phoneRowMenu,
+  startNewTask,
+  startNewUngrouped,
+  toast,
+  tuckRare,
+} from "../ui.ts"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import { toggleMoveMode } from "./move-mode.ts"
 import { isNoProject } from "./rail.ts"
@@ -228,6 +237,7 @@ function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
     {
       label: t("menu.closeTab"),
       section: "tab",
+      phoneTop: true,
       run: () =>
         dialog.set(
           <ConfirmDialog
@@ -293,15 +303,7 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): Menu
     })
   }
   const host = codeHost(task)
-  if (host && !task.noProject && !task.noWorktree) {
-    items.push({
-      label: t("taskops.forkTitle"),
-      section: "open",
-      rare: true,
-      ...bound("chat.fork.new"),
-      unavailable: t("elsewhere.fork", { host }),
-    })
-  } else if (task.kind === "task" && !task.noProject && !task.noWorktree) {
+  if (canFork(task)) {
     items.push({
       label: t("taskops.forkTitle"),
       section: "open",
@@ -309,7 +311,7 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): Menu
       run: () => openNewSessionFrom({ forkOf: task.id }),
     })
   }
-  if (task.hasPrompt) {
+  if (task.hasPrompt && !(task.machine && task.workspaceOn)) {
     items.push({
       label: tc("tasks", "menu.runAgain"),
       section: "open",
@@ -456,6 +458,10 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
     run: () => dialog.set(deleteTaskDialog(model, task)),
   })
   return items
+}
+
+export function sessionTabMenu(model: AppModel, task: TaskRow, tab: TabRow, phone: boolean): MenuItem[] {
+  return (phone ? phoneRowMenu : tuckRare)(taskMenu(model, task, tab), t("menu.more"))
 }
 
 export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {

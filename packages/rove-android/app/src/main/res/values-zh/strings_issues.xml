@@ -12,7 +12,6 @@
     <string name="issues_retry">重试</string>
     <string name="issues_task">任务</string>
     <string name="issues_opens_task">打开任务</string>
-    <string name="issues_ago">%1$s前</string>
     <string name="issues_hint_no_remote">该仓库没有 github remote</string>
     <string name="issues_hint_gh_missing">在 Mac 上安装 gh CLI</string>
     <string name="issues_hint_auth">在 Mac 上执行 gh auth login</string>

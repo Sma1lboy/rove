@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { chmod, cp, mkdir, rm } from "node:fs/promises"
 import { API_VERBS } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
 import { SHELLS, generateCompletions, mergeSubVerbs } from "../src/cli/completion-scripts.ts"
+import { relayPatchProblem } from "./check-relay-patch.ts"
 
 const CLI_NAMES = ["rove"] as const
 const OUT_FILES = CLI_NAMES.flatMap((name) => [`./dist/cli/${name}.js`, `./dist/cli/${name}-run.js`])
@@ -43,6 +44,8 @@ const VOICE_FILES = [
 ]
 const BROWSER_CLIENT_DIR = "../rove-web"
 const BROWSER_CLIENT_OUT_DIR = "./dist/web"
+const TYPED_CHUNK_IMPORT =
+  /import\("(\.{1,2}\/[^"]*chunk-[^"]+\.js)",\s*\{\s*with:\s*\{\s*type:\s*"[a-z]+"\s*\}\s*\}\)/g
 
 async function buildWebUi(): Promise<void> {
   if (!existsSync(`${WEB_PACKAGE_DIR}/package.json`)) return
@@ -131,6 +134,13 @@ if (!result.success) {
   process.exit(1)
 }
 
+for (const output of result.outputs) {
+  if (!output.path.endsWith(".js")) continue
+  const code = await output.text()
+  const untyped = code.replace(TYPED_CHUNK_IMPORT, 'import("$1")')
+  if (untyped !== code) await Bun.write(output.path, untyped)
+}
+
 const ptyHostNode = await Bun.build({
   entrypoints: ["../rove-daemon/src/daemon/pty/pty-host-node-entry.ts"],
   outdir: "./dist/cli",
@@ -192,6 +202,12 @@ await writeCompletionScripts()
 await copyWebUi()
 await copySkill()
 await copyVoice()
+
+const relayProblem = relayPatchProblem("./dist")
+if (relayProblem) {
+  console.error(`build failed: ${relayProblem}`)
+  process.exit(1)
+}
 
 console.log(
   `built ${OUT_FILES.join(", ")}, ./dist/cli/pty-host-node.mjs, ${COMPLETIONS_OUT_DIR}/*.${SHELLS.join("|")}, ${SKILL_OUT_DIR}, ${VOICE_OUT_DIR}`,

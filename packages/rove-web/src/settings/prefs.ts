@@ -189,7 +189,7 @@ function cached(): PrefsState {
   } catch {}
   return {
     loaded: false,
-    prefs: DEFAULTS,
+    prefs: { ...DEFAULTS, locale: locale.get() },
     options: {},
     info: { editorCustomSet: false, worktreeCustomPath: "" },
     themes: [],

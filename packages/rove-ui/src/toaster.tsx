@@ -139,12 +139,20 @@ export function clearOf(
   }
 }
 
-function formInUse(field: HTMLElement | null): Element | null {
-  const dialog = [...document.querySelectorAll("dialog:not(.is-leaving *)")].at(-1)
-  if (dialog) return dialog
-  let el = field?.isConnected ? field.parentElement : null
+function formOf(field: HTMLElement): Element | null {
+  let el: Element | null = field.closest("form") ?? field.parentElement
   while (el && !el.querySelector("button")) el = el.parentElement
   return el
+}
+
+function formsToClear(field: HTMLElement | null): readonly Element[] {
+  const dialog = [...document.getElementsByTagName("dialog")]
+    .filter((el) => !el.parentElement?.closest(".is-leaving"))
+    .at(-1)
+  if (dialog) return [dialog]
+  const fields = new Set<HTMLElement>([...document.querySelectorAll("textarea")].filter((el) => el.offsetWidth > ROOM))
+  if (field?.isConnected) fields.add(field)
+  return [...fields].flatMap((el) => formOf(el) ?? [])
 }
 
 function useClearOfForm(box: { readonly current: HTMLDivElement | null }, narrow: boolean): number {
@@ -168,7 +176,8 @@ function useClearOfForm(box: { readonly current: HTMLDivElement | null }, narrow
       const height = Math.max(...pills.map((pill) => pill.offsetHeight)) + (pills.length - 1) * 10
       const left = narrow ? (innerWidth - width) / 2 : innerWidth - EDGE - width
       const room = visualViewport?.height ?? innerHeight
-      const taken = [...(formInUse(field)?.querySelectorAll(CONTROLS) ?? [])]
+      const taken = formsToClear(field)
+        .flatMap((form) => [...form.querySelectorAll(CONTROLS)])
         .map((control) => control.getBoundingClientRect())
         .filter((r) => r.width > 0 && r.left < left + width && r.right > left && r.bottom > 0 && r.top < innerHeight)
         .map((r) => (narrow ? ([r.top, r.bottom] as const) : ([innerHeight - r.bottom, innerHeight - r.top] as const)))

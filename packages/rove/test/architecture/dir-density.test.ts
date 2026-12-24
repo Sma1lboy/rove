@@ -30,7 +30,6 @@ const KNOWN_DENSE: Record<string, number> = {
   "packages/rove-client/src/keys": 31,
   "packages/rove-core/src/i18n/messages": 30,
   "packages/rove-core/src/orchestrator": 26,
-  "packages/rove-daemon/src/daemon/pty": 26,
   "packages/rove-daemon/src/daemon/stores": 30,
   "packages/rove-ui/src": 62,
   "packages/rove-web/src/bots": 42,

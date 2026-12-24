@@ -2,7 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Activity, type CSSProperties, type ReactNode, Suspense, useContext, useEffect } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
-import { PhoneBrowserMore, tabName, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
+import { PhoneBrowserMore, tabName, useLeaveGoneFile, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
@@ -12,7 +12,14 @@ import { PagesHost } from "../mods/pages-host.tsx"
 import { LaunchView } from "../new-session/launches.tsx"
 import { awaitsTerminal } from "../new-session/opening-session.ts"
 import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/preparing-worktree.tsx"
-import { type NarrowView, chatAtMenu, narrowView, openNarrowView } from "../panels/panel-layout.ts"
+import {
+  type NarrowView,
+  chatAtMenu,
+  followNarrowView,
+  forgetTrail,
+  narrowView,
+  openNarrowView,
+} from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
@@ -69,6 +76,7 @@ import {
   WORKSPACE,
   WORKSPACE_FRAME,
 } from "../ui/shell/shell.ts"
+import { onNarrowChange } from "./layout.ts"
 import {
   ExternalMessage,
   NewSessionView,
@@ -162,23 +170,27 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const floatTop = phoneBot && chatOn
   const selectedTab = tabs.find((tab) => tab.id === selection.tabId)
   const browserTab = usePhoneBrowserTab(narrow && view === "browser" ? task?.id : undefined)
+  useLeaveGoneFile(model, task?.id, browserTab?.tab)
   const composerTab = selectedTab?.kind === "engine" ? selectedTab.id : isBot(task) ? botTab(tabs) : undefined
   useEffect(() => {
     let last = model.selection.get()
     openNarrowView(last.taskId, last.tabId)
     return model.selection.subscribe(() => {
-      settingsAt.set(null)
-      page.set(null)
-      newSession.set(null)
-      launchFocus.set(null)
       const next = model.selection.get()
+      if (next.taskId !== last.taskId || !model.fillingTab) {
+        settingsAt.set(null)
+        page.set(null)
+        newSession.set(null)
+        launchFocus.set(null)
+      }
       if (next.taskId !== last.taskId && themePackageStore.get().activePack?.manifest.slots?.["package.view"])
         packageView.set(null)
-      if (next.taskId !== last.taskId || next.tabId !== last.tabId) openNarrowView(next.taskId, next.tabId)
+      followNarrowView(last, next)
       last = next
     })
   }, [model])
   useEffect(() => trackNav(model), [model])
+  useEffect(() => onNarrowChange(forgetTrail), [])
   if (settingsOn) {
     return (
       <main key="settings" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
@@ -319,7 +331,13 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 }
                 action={
                   task && browserTab ? (
-                    <PhoneBrowserMore model={model} taskId={task.id} tabId={selection.tabId} bot={bot} />
+                    <PhoneBrowserMore
+                      key={`${task.id} ${selection.tabId}`}
+                      model={model}
+                      taskId={task.id}
+                      tabId={selection.tabId}
+                      bot={bot}
+                    />
                   ) : task && phoneBot ? (
                     <PhoneBotButton model={model} task={task} />
                   ) : undefined

@@ -1,7 +1,8 @@
-import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
+import { type RefObject, useCallback, useEffect, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { useRow } from "../lib/every-row.ts"
 import { everyVisible } from "../lib/every-visible.ts"
+import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { codeHost } from "../review/code-home.ts"
 import { createStore, useSelector, useStore } from "../store.ts"
@@ -37,6 +38,7 @@ const REMOTE_EVERY_MS = 10_000
 const MAX_GAP_MS = 60_000
 const MAX_SEEN = 200
 const GONE = "gone"
+export const UNSETTLED = ""
 
 export interface SeenFile {
   readonly version: string
@@ -53,12 +55,8 @@ export function seeFile(was: SeenFile | undefined, version: string, size: number
 }
 
 const seenFiles = createStore<ReadonlyMap<string, SeenFile>>(new Map())
-const UNKNOWN: SeenFile = { version: "", changes: 0, at: Number.NEGATIVE_INFINITY }
 
-function see(key: string, late: boolean, version: string, size: number): void {
-  const was = seenFiles.get().get(key) ?? (late ? UNKNOWN : undefined)
-  const now = seeFile(was, version, size, Date.now())
-  if (now === was) return
+function put(key: string, now: SeenFile): void {
   const next = new Map(seenFiles.get())
   next.delete(key)
   next.set(key, now)
@@ -67,30 +65,49 @@ function see(key: string, late: boolean, version: string, size: number): void {
   seenFiles.set(next)
 }
 
+const fileKey = (taskId: string, path: string): string => `${taskId}\0${path}`
+
+export function fileLooked(taskId: string, path: string, version: string | null, size: number): void {
+  const key = fileKey(taskId, path)
+  const was = seenFiles.get().get(key)
+  const now = seeFile(was, version ?? GONE, size, Date.now())
+  if (now !== was) put(key, now)
+}
+
+export function fileShown(taskId: string, path: string, version: string | null | undefined): void {
+  const key = fileKey(taskId, path)
+  const was = seenFiles.get().get(key)
+  if (version === undefined && was) return
+  const shown = version === undefined ? UNSETTLED : (version ?? GONE)
+  if (!was) put(key, seeFile(undefined, shown, 0, 0))
+  else if (was.version !== shown) put(key, { ...was, version: UNSETTLED })
+}
+
+export const isGone = (err: unknown): boolean => err instanceof BridgeRequestError && err.code === "NOT_FOUND"
+
+export const fileChanges = (taskId: string, path: string): number =>
+  seenFiles.get().get(fileKey(taskId, path))?.changes ?? 0
+
 export function useFileChanges(model: AppModel, taskId: string, path: string, watching: boolean): number {
-  const key = `${taskId}\0${path}`
   const { client } = model
   const online = useStore(client.conn).state === "open"
   const row = useRow(model, taskId)
   const far = row !== undefined && (codeHost(row) !== undefined || row.repo.startsWith("ssh://"))
   const every = far ? REMOTE_EVERY_MS : MIN_EVERY_MS
-  const shown = useRef({ key, late: !watching })
-  if (shown.current.key !== key) shown.current = { key, late: !watching }
   useEffect(() => {
     if (!watching || !online) return
     let live = true
     let asking = false
-    const { late } = shown.current
     const ask = () => {
       if (asking || !live) return
       asking = true
       client
         .request<FilePartReply>("file.part", { taskId, path, offset: 0, length: 1 })
         .then(
-          (part) => see(key, late, part.version, part.size),
+          (part) => fileLooked(taskId, path, part.version, part.size),
           (err) => {
             if (partsUnsupported(err)) stop()
-            else if (err instanceof BridgeRequestError && err.code === "NOT_FOUND") see(key, late, GONE, 0)
+            else if (isGone(err)) fileLooked(taskId, path, null, 0)
           },
         )
         .finally(() => {
@@ -103,8 +120,8 @@ export function useFileChanges(model: AppModel, taskId: string, path: string, wa
       live = false
       stop()
     }
-  }, [client, key, taskId, path, watching, online, every])
-  return useSelector(seenFiles, (seen) => seen.get(key)?.changes ?? 0)
+  }, [client, taskId, path, watching, online, every])
+  return useSelector(seenFiles, () => fileChanges(taskId, path))
 }
 
 export function useReadAgain(client: Pick<BridgeClient, "onOpen">): {
@@ -113,6 +130,8 @@ export function useReadAgain(client: Pick<BridgeClient, "onOpen">): {
 } {
   const [again, setAgain] = useState(0)
   const [lost, setLost] = useState(false)
+  const [away, setAway] = useState<object | null>(null)
+  useMachineRetry(away, () => setAgain((n) => n + 1))
   useEffect(() => {
     if (!lost) return
     return client.onOpen(() => {
@@ -120,9 +139,9 @@ export function useReadAgain(client: Pick<BridgeClient, "onOpen">): {
       setAgain((n) => n + 1)
     })
   }, [client, lost])
-  const failed = useCallback(
-    (err: unknown) => setLost(err instanceof BridgeRequestError && err.code === "NOT_CONNECTED"),
-    [],
-  )
+  const failed = useCallback((err: unknown) => {
+    setLost(err instanceof BridgeRequestError && err.code === "NOT_CONNECTED")
+    setAway(isMachineAway(err) ? { err } : null)
+  }, [])
   return { again, failed }
 }

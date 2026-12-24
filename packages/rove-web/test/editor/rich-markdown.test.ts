@@ -79,7 +79,7 @@ describe("this repository's Markdown files", () => {
       const { md, doc } = open(text)
       const at = kids(doc).findIndex((node, i) => i >= doc.childCount / 2 && node.type.name === "paragraph")
       const target = doc.maybeChild(at)
-      const raw = md.rawAt(at)
+      const raw = md.blocks(doc).find(({ node }) => node === target)?.raw
       if (!target?.lastChild?.isText || raw === undefined) continue
       const typed = target.copy(target.content.addToEnd(schema.text(" and more", target.lastChild.marks)))
       const saved = md.save(doc.copy(doc.content.replaceChild(at, typed)))
@@ -412,16 +412,42 @@ describe("a quote names the lines it came from", () => {
     ["three", "three", [12, 12]],
     ["b", "c", [17, 18]],
     ["last", "line", [20, 21]],
-    ["two", "last", [9, 21]],
+    ["two", "last", [9, 20]],
   ]
   for (const [from, to, [first, last]] of cases)
     test(`${from} to ${to}`, () => {
       const { md, doc } = open(text)
       const selection = TextSelection.create(doc, at(doc, from), at(doc, to) + to.length)
-      expect(md.lines(doc, selection)).toEqual({ from: first, to: last })
+      expect(md.passage(doc, selection)).toMatchObject({ from: first, to: last })
     })
   test("a selection that stops at the start of the next item leaves that item out", () => {
     const { md, doc } = open(text)
-    expect(md.lines(doc, TextSelection.create(doc, at(doc, "one"), at(doc, "two")))).toEqual({ from: 8, to: 8 })
+    expect(md.passage(doc, TextSelection.create(doc, at(doc, "one"), at(doc, "two")))).toEqual({ from: 8, to: 8 })
+  })
+  const rows = "Soft one\nsoft two\nsoft three\n\n```sh\nnpm test\nbuild\nnpm check\n```\n\n<div>\nraw words\n</div>\n"
+  for (const [word, line] of [
+    ["soft two", 2],
+    ["soft three", 3],
+    ["npm test", 6],
+    ["npm check", 8],
+    ["raw words", 12],
+  ] as const)
+    test(`only the line of "${word}" is named inside its block`, () => {
+      const { md, doc } = open(rows)
+      const from = at(doc, word)
+      expect(md.passage(doc, TextSelection.create(doc, from, from + word.length))).toEqual({ from: line, to: line })
+    })
+  test("whole blocks are quoted as the file has them", () => {
+    const { md, doc } = open(text)
+    const selection = TextSelection.create(doc, at(doc, "Plan"), at(doc, "two") + 3)
+    expect(md.passage(doc, selection)).toEqual({ from: 5, to: 9, source: "Plan\n====\n\n* one\n* two" })
+  })
+  test("a pick in a very long list does not read the whole list", () => {
+    const { md, doc } = open("- A task with **bold** and `code` in one line.\n".repeat(9000))
+    const list = doc.child(0)
+    const from = 1 + list.content.size - list.child(8999).nodeSize + 2
+    const start = performance.now()
+    expect(md.passage(doc, TextSelection.create(doc, from, from + 6))).toEqual({ from: 9000, to: 9000 })
+    expect(performance.now() - start).toBeLessThan(400)
   })
 })

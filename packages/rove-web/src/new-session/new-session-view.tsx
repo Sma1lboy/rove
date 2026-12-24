@@ -47,7 +47,7 @@ import {
   ComposerNote,
   MachineChip,
   remoteEmpty,
-  useRemotePlain,
+  useRemoteProbe,
   useRemoteTarget,
 } from "./new-session-machine.tsx"
 import { AdvancedOptions, ComposerMore } from "./new-session-more.tsx"
@@ -108,7 +108,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const [listening, setListening] = useState(false)
 
   const talks = voiceTouch() && voiceHosted === true
-  const at_ = useRemoteTarget(model, { machine: seed.machine, repo: seed.repo }, choice)
+  const at_ = useRemoteTarget(model, seed, choice)
   const { machine, remote, machineName, remoteList, engineThere, shown } = at_
   const { pick: remotePick, setPick: setRemotePick, base: remoteBase, setBase: setRemoteBase } = at_
   const [advanced, expand] = useState(remote || at_.auto)
@@ -116,7 +116,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   // biome-ignore lint/correctness/useExhaustiveDependencies: machine is the trigger, not read
   useEffect(() => setError(null), [machine])
   const fileDrop = useFileDrop((files) => void attach(files))
-  const targets = remote || sh.on ? null : fileDrop
+  const targets = sh.on ? null : fileDrop
   const engineId = shown.engine
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: the starting project is read once
@@ -141,7 +141,8 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const plain = repos.some((path) => probes[path]?.git === false)
   const inPlace = !remote && startsInPlace(worktree, plain, pickedCount)
   const remotePath = remote ? remoteCheckout(remotePick, remoteList.repos) : null
-  const remotePlain = useRemotePlain(model, machine, remotePath)
+  const remoteProbe = useRemoteProbe(model, machine, remotePath)
+  const remotePlain = remoteProbe?.git === false
   const remoteCheckoutPath = engineThere ? null : remotePath
   const remoteInPlace = remoteCheckoutPath !== null && !worktree && !remotePlain
   const primary = repos[0] ?? ""
@@ -260,7 +261,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         </AdvancedOptions>
         <div className={C.CARD} {...targets?.drop}>
           {targets?.over && <DropHint label={t("layout.composerDrop")} />}
-          {!remote && <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />}
+          <AttachmentThumbs attachments={attachments} onRemove={remove} returnFocus={area} />
           <div className={C.PROMPT_BOX}>
             {badges.layer}
             <textarea
@@ -312,7 +313,7 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
             {!(listening && !talks) && (
               <SendButton
                 label={t("newSession.start")}
-                disabled={blocked || busy || !(prompt.trim() || sh.on || (!remote && attachments.length))}
+                disabled={blocked || busy || !(prompt.trim() || sh.on || attachments.length)}
                 card={!talks}
               />
             )}
@@ -398,6 +399,11 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         <ComposerNote
           progress={busy ? progress : ""}
           error={error}
+          hint={
+            remoteProbe?.denied && !remoteList.problem
+              ? t("newSession.remoteFolderDenied", { machine: machineName })
+              : undefined
+          }
           failure={
             failure && (
               <EngineFailure

@@ -14,6 +14,7 @@ the working order and the traps.
 | react to something that happened | `[[events]]` with `on = "task.created"` and so on (async; never blocks) |
 | a terminal pane beside the engine | `[[panes]]` (cwd is the task worktree) |
 | a setting the user edits | `[[settings]]` (read with `. "$ROVE_MOD_CONFIG_DIR/.env"`) |
+| a web page that keeps data (a board, a tracker), alone or with other people | a space: `rove api space-create`, see [`spaces.md`](spaces.md) |
 | a page of its own on the rail, in TUI and web | `[process]` (one long-lived process drawing element trees) |
 | an iPhone Home or Lock Screen widget (小组件): a to-do list, a countdown, anything | `[[widgets]]` + `layout.json`; test with `rove mod widget <mod>.<widget>` (`docs/MOD-WIDGETS.md`) |
 

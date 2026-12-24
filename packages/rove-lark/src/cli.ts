@@ -9,7 +9,7 @@ import { DEFAULT_TONE, LarkStore } from "./store.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
-const LARK_USAGE = [
+export const LARK_USAGE = [
   `Usage: ${CLI_NAME} lark <connect|disconnect|status|allow|deny|tone|bot>`,
   "",
   "Lark (飞书) is one Rove bot's way in: DM the Lark bot or @ it in a group, and the Rove",

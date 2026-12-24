@@ -4,6 +4,7 @@ import type { CheckoutUsage } from "@sma1lboy/rove-core/orchestrator/worktree/di
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { AliasTask, PtyScope, TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import {
   type BuiltinModId,
@@ -55,7 +56,7 @@ export interface FlagSpec {
   readonly default?: string
   readonly placeholder?: string
   readonly repeatable?: true
-  readonly file?: true | "folder" | "sent" | "sent-or-url"
+  readonly file?: true | "folder" | "project" | "sent" | "sent-or-url" | "output"
   readonly runs?: true
   readonly emptyOk?: true
 }
@@ -89,6 +90,8 @@ export interface VerbContext {
   readonly client: DaemonRpc | null
   readonly runtime: ApiRuntime
   readonly once?: string
+  readonly signal?: AbortSignal
+  readonly progress?: (batch: unknown) => void | Promise<void>
 }
 
 type VerbHandler = (ctx: VerbContext) => Promise<unknown>
@@ -117,6 +120,7 @@ export interface VerbSpec {
   readonly flags: readonly FlagSpec[]
   readonly offline?: boolean
   readonly cliOnly?: boolean
+  readonly readsWorktree?: true
   readonly handler: VerbHandler
 }
 
@@ -169,6 +173,9 @@ export interface DeliveredPrompt {
   readonly promptEcho?: "confirmed" | "unconfirmed"
   readonly frozenTabs?: readonly RestoredTabRef[]
   readonly respawned?: true
+  readonly resumed?: true
+  readonly newConversation?: true
+  readonly previousSessionId?: string
   readonly reason?: string
   readonly failure?: EngineStartFailure
 }
@@ -191,6 +198,7 @@ export interface ApiRuntime {
     scope?: PtyScope,
   ): Promise<{ tabs: readonly TaskTabRowWithSession[]; running: boolean | null }>
   liveTaskIds(tasks: readonly AliasTask[]): Promise<ReadonlySet<string> | null>
+  menuOption(task: Pick<SerializedTask, "id" | "vendor">, tabId: string): Promise<string | undefined>
   closeTerminalTab(
     client: DaemonRpc,
     taskId: string,
@@ -210,7 +218,13 @@ export interface ApiRuntime {
     target: PromptTarget,
     tabId: string,
     worktree: string,
-    opts?: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean },
+    opts?: {
+      readonly replaceExited?: boolean
+      readonly awaitEngine?: boolean
+      readonly awaitInput?: boolean
+      readonly heldBefore?: boolean
+      readonly reopening?: true
+    },
   ): Promise<RevivedTab>
   resolveRepoRoot(absPath: string): Promise<string>
   isUsableRepo(absPath: string): Promise<boolean>

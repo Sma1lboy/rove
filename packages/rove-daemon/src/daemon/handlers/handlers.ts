@@ -5,6 +5,7 @@ import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import type { AgentTurnsStore } from "../activity/agent-turns-store.ts"
 import { type DaemonStopReason, parseDaemonStopReason } from "../activity/stop-reason.ts"
 import type { AutomationsStore } from "../automations/automations-store.ts"
+import type { CheckpointQueue } from "../checkpoints/checkpoint-queue.ts"
 import type { ChannelName } from "../contracts/channels.ts"
 import type { DaemonOrchestrator } from "../contracts/contracts.ts"
 import { isForeignDaemonHome } from "../contracts/protocol-compat.ts"
@@ -25,7 +26,6 @@ import type { QuotaUsageCache } from "../quota/quota-usage-cache.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
-import type { CheckpointQueue } from "../stores/checkpoint-queue.ts"
 import type { DeliveriesStore } from "../stores/deliveries-store.ts"
 import type { GatesStore } from "../stores/gates-store.ts"
 import type { IssuesStore } from "../stores/issues-store.ts"
@@ -41,6 +41,7 @@ import { API_HANDLERS, invokingVerbs } from "./service/handlers-api.ts"
 import { GATEWAY_HANDLERS } from "./service/handlers-gateway.ts"
 import { MCP_HANDLERS } from "./service/handlers-mcp.ts"
 import { PAGE_HANDLERS } from "./service/handlers-pages.ts"
+import { SPACE_HANDLERS } from "./service/handlers-spaces.ts"
 import { AGENT_TURN_HANDLERS } from "./session/handlers-agent-turns.ts"
 import { ATTACHMENT_HANDLERS } from "./session/handlers-attachment.ts"
 import { DELIVERY_HANDLERS } from "./session/handlers-deliveries.ts"
@@ -89,6 +90,7 @@ export interface DaemonHandlerContext {
   readonly inbox: AttentionInboxStore
   readonly gates: GatesStore
   readonly pages?: import("../stores/pages.ts").PagesStore
+  readonly spaces?: import("../spaces/spaces.ts").Spaces
   readonly gateway?: import("../../gateway/controller.ts").ProviderGatewayController
   readonly mcp?: import("../../mcp/controller.ts").McpServerController
   readonly rowTokens?: import("../tasks/row-tokens.ts").RowTokenStore
@@ -136,6 +138,9 @@ export interface DaemonHandlerContext {
     reevaluateIdle(): void
   }
   readonly clientId: number
+  readonly gone?: AbortSignal
+  readonly progress?: (batch: unknown) => Promise<void>
+  readonly tell?: (name: import("../contracts/protocol.ts").DaemonEventName, payload: unknown) => void
   readonly from?: string
   readonly hookSpool?: Pick<import("../activity/hook-spool.ts").HookSpool, "drain">
   readonly phases?: RequestPhase[]
@@ -378,6 +383,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...GATE_HANDLERS,
     ...DOC_HANDLERS,
     ...PAGE_HANDLERS,
+    ...SPACE_HANDLERS,
     ...GATEWAY_HANDLERS,
     ...MCP_HANDLERS,
     ...AUTOMATION_HANDLERS,

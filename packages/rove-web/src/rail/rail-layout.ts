@@ -1,3 +1,4 @@
+import { keepOwnTab, ownTab } from "../lib/kept/own-tab.ts"
 import { CELL_PX, MIN_WORKSPACE_WIDTH } from "../shell/layout.ts"
 import { createStore } from "../store.ts"
 import { menu, slideLayout } from "../ui.ts"
@@ -28,8 +29,8 @@ railWidth.subscribe(() => {
 })
 railWidth.subscribe(slideLayout)
 
-export const railFolded = createStore<boolean>(storage()?.getItem(FOLD_KEY) === "1")
-railFolded.subscribe(() => storage()?.setItem(FOLD_KEY, railFolded.get() ? "1" : "0"))
+export const railFolded = createStore<boolean>(ownTab(FOLD_KEY) === "1")
+railFolded.subscribe(() => keepOwnTab(FOLD_KEY, railFolded.get() ? "1" : "0"))
 
 export const railPeek = createStore<boolean>(false)
 let peekTimer: number | null = null

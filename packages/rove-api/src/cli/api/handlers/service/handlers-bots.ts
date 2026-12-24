@@ -75,9 +75,11 @@ interface BotPackage {
   readonly requires: PackageRequires
 }
 
-async function botPackage(src: string): Promise<BotPackage> {
+async function botPackage(ctx: VerbContext, src: string): Promise<BotPackage> {
   const bad = (why: string) => new ApiError(`bot package ${src}: ${why}`, "BAD_BOT_PACKAGE")
-  const raw = await botDeps.read(src).catch((err) => {
+  const sent = ctx.caller.insideWorktree !== undefined && !WEB_URL.test(src)
+  const text = sent ? Promise.resolve(ctx.args.readSent(resolve(expandTilde(src)))) : botDeps.read(src)
+  const raw = await text.catch((err) => {
     throw bad(err instanceof Error ? err.message : String(err))
   })
   if (raw.length > PACKAGE_MAX) throw bad(`larger than ${PACKAGE_MAX} characters`)
@@ -141,7 +143,7 @@ function soulFile(ctx: VerbContext): string | undefined {
     throw new ApiError("pass --prompt or --soul-file, not both", "CONFLICTING_FLAGS", helpStep("bot-create"))
   let text: string
   try {
-    text = readFileSync(path, "utf8")
+    text = ctx.args.readSent(path)
   } catch (err) {
     throw new ApiError(`cannot read --soul-file ${path}: ${err instanceof Error ? err.message : err}`, "BAD_BOT")
   }
@@ -231,7 +233,7 @@ async function botCreate(ctx: VerbContext): Promise<unknown> {
   const from = args.str("from")
   if (rove && from)
     throw new ApiError("pass --template or --from, not both", "CONFLICTING_FLAGS", helpStep("bot-create"))
-  const pkg = from ? await botPackage(from) : null
+  const pkg = from ? await botPackage(ctx, from) : null
   const missing = pkg ? missingRequirements(pkg.requires, botDeps.has) : []
   if (missing.length > 0)
     throw new ApiError(`this bot needs what is not set up here: ${missing.join("; ")}`, "BOT_REQUIREMENTS_MISSING", {

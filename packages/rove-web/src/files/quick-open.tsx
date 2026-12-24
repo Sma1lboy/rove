@@ -4,7 +4,9 @@ import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from "react"
+import type { FilePlace } from "../browser/file-jump.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { useHeldEnter } from "../keys/held-enter.ts"
 import type { AppModel } from "../model.ts"
 import { openFile } from "../panels/panel-state.ts"
 import { enterWorkspace } from "../shell/layout.ts"
@@ -30,14 +32,21 @@ type Row =
   | { readonly kind: "use"; readonly dir: string }
   | { readonly kind: "file"; readonly file: FoundFile }
 
-function FileName({ file, text, line }: { file: FoundFile; text: string; line?: number }) {
+function FileName({ file, text, place }: { file: FoundFile; text: string; place?: FilePlace }) {
   const cut = file.path.lastIndexOf("/") + 1
   const ranges = fileMatchRanges(file.path, text)
   return (
     <>
       <span className="max-w-full flex-none truncate">
         <Marked text={file.path.slice(cut)} ranges={shiftRanges(ranges, cut)} />
-        {file.folder ? "/" : line ? <span className="text-subtle-foreground">:{line}</span> : null}
+        {file.folder ? (
+          "/"
+        ) : place ? (
+          <span className="text-subtle-foreground">
+            :{place.line}
+            {place.column ? `:${place.column}` : ""}
+          </span>
+        ) : null}
       </span>
       {cut > 0 && (
         <span className="min-w-0 truncate text-meta text-muted-foreground">
@@ -54,7 +63,6 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
   const folders = onPick !== undefined
   const [query, setQuery] = useState("")
   const [selected, setSelected] = useState(0)
-  const [entered, setEntered] = useState(false)
   const found = useFoundFiles(model.client, taskId, query, folders)
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
@@ -74,7 +82,6 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
   const type = (next: string) => {
     setQuery(next)
     setSelected(0)
-    setEntered(false)
   }
   const take = (row: Row | undefined) => {
     if (!row) return
@@ -88,23 +95,20 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
       model.select(taskId, model.selection.get().tabId)
       enterWorkspace()
       followLinkTo(model, taskId)
-      openFile(taskId, row.file.open, found.line)
+      openFile(taskId, row.file.open, found.place)
     } else onPick?.(row.kind === "use" ? row.dir : null)
   }
-  // biome-ignore lint/correctness/useExhaustiveDependencies: runs once, when the rows for the typed text are here
-  useEffect(() => {
-    if (!entered || found.waiting) return
-    setEntered(false)
-    take(rows[index])
-  }, [entered, found.waiting])
+  const enter = useHeldEnter(query, found.waiting, (_, held) => {
+    if (folders || query.trim() || !held) take(rows[held ? 0 : index])
+  })
   const onKeyDown = (e: KeyboardEvent) => {
     if (composing(e)) return
     const row = rows[index]
     const n = rows.length
     if (e.key === "ArrowDown") setSelected(n === 0 ? 0 : (index + 1) % n)
     else if (e.key === "ArrowUp") setSelected(n === 0 ? 0 : (index - 1 + n) % n)
-    else if (e.key === "Enter") found.waiting && selected === 0 ? setEntered(true) : take(row)
-    else if (e.key === "Tab" && !e.shiftKey && row?.kind === "file" && row.file.folder) take(row)
+    else if (e.key === "Enter") enter()
+    else if (e.key === "Tab" && !e.shiftKey && !found.waiting && row?.kind === "file" && row.file.folder) take(row)
     else return
     e.preventDefault()
   }
@@ -149,7 +153,7 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
                 ) : row.kind === "use" ? (
                   <span className="truncate">{t("find.useFolder", { dir: row.dir })}</span>
                 ) : (
-                  <FileName file={row.file} text={found.text} line={i === index ? found.line : undefined} />
+                  <FileName file={row.file} text={found.text} place={i === index ? found.place : undefined} />
                 )}
               </span>
               {row.kind === "file" && row.file.folder ? (

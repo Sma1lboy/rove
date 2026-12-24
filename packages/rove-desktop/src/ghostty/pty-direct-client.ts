@@ -185,10 +185,11 @@ class FramedSocket {
     })
   }
 
-  sendFast(name: string, payload: unknown): boolean {
+  sendFast(name: string, payload: unknown, onReply?: (reply: unknown) => void): boolean {
     const sock = this.socket
     if (!sock || sock.destroyed) return false
     const id = String(this.nextId++)
+    if (onReply) this.pending.set(id, { resolve: onReply, reject: () => {} })
     sock.write(`${JSON.stringify({ type: "request", id, name, payload })}\n`)
     return true
   }
@@ -324,11 +325,12 @@ export class PtyDirectClient {
     }
   }
 
-  write(key: string, data: string): boolean {
+  write(key: string, data: string, onReply?: (written: boolean) => void): boolean {
     const ctrl = this.ensureControl()
     if (!ctrl) return false
-    if (ctrl.sendFast("pty.write", { key, data })) return true
-    void ctrl.request("pty.write", { key, data }).catch(() => this.invalidateSocket(ctrl))
+    const answered = (reply: unknown) => onReply?.((reply as { written?: boolean } | undefined)?.written !== false)
+    if (ctrl.sendFast("pty.write", { key, data }, answered)) return true
+    void ctrl.request("pty.write", { key, data }).then(answered, () => this.invalidateSocket(ctrl))
     return true
   }
 

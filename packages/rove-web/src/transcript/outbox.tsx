@@ -26,6 +26,7 @@ import {
   unanswered,
 } from "./outbox-store.ts"
 import { type Entry, splitImageRefs } from "./transcript-data.ts"
+import { attachmentRead } from "./transcript-image-store.ts"
 import { ImageRef } from "./transcript-image.tsx"
 
 export {
@@ -44,7 +45,7 @@ export {
 
 const STUCK_MS = 4000
 
-function Sent({ model, text }: { model: AppModel; text: string }) {
+function Sent({ model, taskId, text }: { model: AppModel; taskId: string; text: string }) {
   const said = splitImageRefs(text)
   return (
     <>
@@ -52,7 +53,7 @@ function Sent({ model, text }: { model: AppModel; text: string }) {
       {said.images.length > 0 && (
         <div className={s.CHAT_IMAGES}>
           {said.images.map((path) => (
-            <ImageRef key={path} model={model} path={path} />
+            <ImageRef key={path} model={model} path={path} read={attachmentRead(path, taskId)} />
           ))}
         </div>
       )}
@@ -135,7 +136,7 @@ export function Outbox({
         }}
         className={s.chatBubble(item.failed !== undefined)}
       >
-        <Sent model={model} text={item.text} />
+        <Sent model={model} taskId={taskId} text={item.text} />
       </div>
       {item.sending && (item.failed === undefined || unanswered(item)) && (
         <output className="text-subtle" aria-label={t("chatbar.sending")}>
@@ -179,7 +180,11 @@ export function OutboxWaiting({ model, taskId, tabId }: { model: AppModel; taskI
       onNow={(item) =>
         void sendNow(model, taskId, tabId, Number(item.id)).catch((err) => toast(sendError(err), "error"))
       }
-      before={(item) => item.images.map((path) => <ImageRef key={path} model={model} path={path} tiny />)}
+      before={(item) =>
+        item.images.map((path) => (
+          <ImageRef key={path} model={model} path={path} read={attachmentRead(path, taskId)} tiny />
+        ))
+      }
     />
   )
 }

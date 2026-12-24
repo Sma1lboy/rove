@@ -254,6 +254,7 @@ export interface DaemonOrchestrator extends CheckpointOrchestrator {
     routine?: TaskRoutineLink
     extraRepos?: readonly { readonly repo: string; readonly baseRef?: string }[]
     forkFrom?: string
+    forkAt?: number
     parentTaskId?: string
     workspace?: TaskWorkspace
   }): Promise<DaemonTask>

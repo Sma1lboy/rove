@@ -7,6 +7,10 @@ import { partsUnsupported } from "./file-parts.ts"
 export const sizeText = (bytes: number): string =>
   bytes < 1_048_576 ? `${Math.ceil(bytes / 1024)} KB` : `${(bytes / 1_048_576).toFixed(1)} MB`
 
+const FILE_ERRORS: readonly string[] = ["TOO_LARGE", "NOT_PREVIEWABLE", "NOT_FOUND"]
+export const isFileError = (err: unknown): boolean =>
+  err instanceof BridgeRequestError && FILE_ERRORS.includes(err.code)
+
 export function readFailure(err: unknown): string {
   if (partsUnsupported(err)) return t("artifact.oldRove")
   if (err instanceof BridgeRequestError) {

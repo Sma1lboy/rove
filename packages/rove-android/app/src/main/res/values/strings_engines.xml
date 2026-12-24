@@ -56,16 +56,16 @@
     <string name="engines_prose_reset">Clears the name and launch-command overrides for %1$s. It goes back to its built-in settings; on or off stays as it is.</string>
     <string name="engines_failed">Request failed. Check the result before retrying.</string>
 
-    <!-- Settings → Plugins -->
-    <string name="plugins_title">plugins</string>
-    <string name="plugins_empty_title">no plugins</string>
+    <!-- Settings → Mods -->
+    <string name="plugins_title">mods</string>
+    <string name="plugins_empty_title">no other mods</string>
     <string name="plugins_empty_detail">none are installed on the mac</string>
-    <string name="plugins_hint_install">installing and configuring other plugins runs their own commands, so it stays on the mac (rove plugin …)</string>
+    <string name="plugins_hint_install">installing and configuring other mods runs their own commands, so it stays on the mac (rove mod …)</string>
     <string name="plugins_mod_installed">first-party mod, installed</string>
     <string name="plugins_mod_available">first-party mod, not installed</string>
     <string name="plugins_mod_install">install</string>
     <string name="plugins_mod_uninstall">uninstall</string>
-    <string name="plugins_kicker">plugin</string>
+    <string name="plugins_kicker">mod</string>
     <string name="plugins_confirm_on">switch on %1$s?</string>
     <string name="plugins_confirm_off">switch off %1$s?</string>
     <string name="plugins_prose_on">Switches %1$s on: its actions and events run again on the mac.</string>
@@ -77,7 +77,7 @@
     <string name="plugins_ok">ok</string>
     <string name="plugins_run_failed">failed</string>
     <string name="plugins_last_run">last run %1$s %2$s</string>
-    <string name="plugins_last_run_ago">last run %1$s %2$s %3$s ago</string>
+    <string name="plugins_last_run_ago">last run %1$s %2$s %3$s</string>
     <string name="plugins_declares">declares: %1$s</string>
     <string name="plugins_declares_nothing">declares nothing</string>
     <plurals name="plugins_actions">

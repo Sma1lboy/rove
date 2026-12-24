@@ -1,6 +1,7 @@
 import { deliverToExactTab } from "@sma1lboy/rove-api/cli/api/tabs/exact-tab-delivery.ts"
 import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { describe, expect, it, vi } from "vitest"
+import { INPUT_SCREEN } from "../engine/input-screen.ts"
 
 describe("Codex prompt submission", () => {
   it.each([
@@ -11,7 +12,7 @@ describe("Codex prompt submission", () => {
   ])("uses Enter for $prompt even with a queue hint on screen", async ({ prompt, paste }) => {
     const key = "task::tab-2"
     const sent: string[] = []
-    let output = "\x1b[?2004htab to queue message"
+    let output = `${INPUT_SCREEN}tab to queue message`
     const request = vi
       .fn()
       .mockImplementation(async (name: string, payload?: { data?: string; sinceOffset?: number }) => {

@@ -35,6 +35,7 @@ export const MCP_DESTRUCTIVE_VERBS: ReadonlySet<string> = new Set([
   "note-delete",
   "github-logout",
   "machine-update",
+  "space-share",
 ])
 
 const EXTRA_READONLY_VERBS: ReadonlySet<string> = new Set([
@@ -45,6 +46,7 @@ const EXTRA_READONLY_VERBS: ReadonlySet<string> = new Set([
   "routine-runs",
   "workitem-list",
   "checkpoint-list",
+  "rewind-preview",
   "worktree-usage",
 ])
 
@@ -87,6 +89,7 @@ export const MCP_OPEN_WORLD_VERBS: ReadonlySet<string> = new Set([
   "workitem-start",
   "machine-update",
   "session-move",
+  "space-share",
   "web",
 ])
 

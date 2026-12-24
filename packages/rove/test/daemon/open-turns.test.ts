@@ -3,9 +3,13 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { OpenTurns, type TurnSession } from "@sma1lboy/rove-daemon/daemon/activity/open-turns.ts"
 import { attentionInboxItemKey } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import type { PtyChild, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-driver.ts"
+import { readPtyExitRecords, recordEngineExit, recordPtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts"
+import { startPtyExitWatch } from "@sma1lboy/rove-daemon/daemon/pty/pty-exit-watch.ts"
+import { PtyHost } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { AttentionInboxStore, RESUME_CLAIM_MS } from "@sma1lboy/rove-daemon/daemon/stores/attention-inbox.ts"
-import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 const KEY = "task-1::tab-1"
 const live: TurnSession = { key: KEY, alive: true, generation: "g1" }
@@ -52,7 +56,7 @@ describe("interrupted turns", () => {
     resumable = true
     clock = 0
   })
-  afterEach(async () => await rm(dir, { recursive: true, force: true }))
+  afterEach(async () => await rm(dir, { recursive: true, force: true, maxRetries: 5 }))
 
   it("records an engine that died mid-turn, and keeps the record across a Rove restart", async () => {
     const turns = await working()
@@ -99,6 +103,56 @@ describe("interrupted turns", () => {
     await (await boot()).reconcile(null, 400)
     expect(inbox.snapshot()).toEqual([])
   })
+
+  it.each([false, true])(
+    "going back, undo and redo stop a running engine without a cut-off notice (its exit seen late: %s)",
+    async (seenLate) => {
+      const path = join(dir, "pty-exits.json")
+      const ends: ((exit: PtyExit) => void)[] = []
+      const engines = new PtyHost({
+        driver: () => {
+          const { promise, resolve } = Promise.withResolvers<PtyExit>()
+          ends.push(resolve)
+          const kill = (signal: NodeJS.Signals) => resolve({ code: null, signal })
+          return { pid: -4000 - ends.length, exited: promise, write() {}, resize() {}, close() {}, kill } as PtyChild
+        },
+        onSessionExit: (info) => recordPtyExit(info, path),
+      })
+      const open = () => void engines.open(KEY, { cwd: dir, command: ["claude"], cols: 80, rows: 24 }, {}, () => {})
+      const turns = await boot()
+      const settled = vi.fn()
+      const stop = startPtyExitWatch({ path, turns, inbox, mods: () => ({ handleUiReport: settled }) })
+      const look = async () => turns.reconcile(host(engines.list()), clock)
+      try {
+        open()
+        for (const step of [1, 2, 3]) {
+          clock = step * 10_000
+          await turns.report("task-1", "tab-1", "turn-start")
+          clock += 1_000
+          await look()
+          await engines.kill(KEY)
+          expect(readPtyExitRecords(path)[KEY]).toBeUndefined()
+          if (seenLate) {
+            recordEngineExit({ key: KEY, vendor: "claude", pid: 7, at: new Date().toISOString(), tail: "" }, path)
+            await vi.waitFor(() => expect(settled).toHaveBeenCalledTimes(step))
+          }
+          clock += 1_000
+          await look()
+          open()
+          clock += 1_000
+          await look()
+          await turns.report("task-1", "tab-1", "turn-interrupted")
+          expect([turns.list(), inbox.snapshot()]).toEqual([[], []])
+        }
+        clock += 1_000
+        await turns.report("task-1", "tab-1", "turn-start")
+        ends.at(-1)?.({ code: null, signal: "SIGKILL" })
+        await vi.waitFor(() => expect(reasons()).toEqual([["dead", "engine_exit"]]))
+      } finally {
+        stop()
+      }
+    },
+  )
 
   it("stays quiet when only the daemon restarted, and still catches the next death", async () => {
     await working()

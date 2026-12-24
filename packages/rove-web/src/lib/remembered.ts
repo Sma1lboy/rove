@@ -22,6 +22,7 @@ const watchers = new Map<string, Set<() => void>>()
 const KEPT_OPS: ReadonlySet<string> = new Set([
   "hello",
   "builtinMods.list",
+  "space.list",
   "usage.get",
   "usage.stats",
   "usage.sessions",
@@ -94,6 +95,7 @@ function keep(op: string, key: string, value: unknown): void {
   const disk = diskMirror()
   if (!disk) return
   const at = keptAt(key)
+  if (disk.get(at) === value) return
   disk.set(at, value)
   keepEntry<Kept>(KEPT_PREFIX + op, KEPT_PER_OP, (entry) => entry.at === at, { at, value }, KEPT_MAX_CHARS)
 }

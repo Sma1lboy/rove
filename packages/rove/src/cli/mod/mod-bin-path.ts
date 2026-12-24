@@ -12,9 +12,13 @@ function isRunnableFile(path: string): boolean {
   }
 }
 
-export function resolveModBinPath(argv = process.argv, moduleUrl = import.meta.url): string {
+export function resolveModBinPath(
+  argv = process.argv,
+  moduleUrl = import.meta.url,
+  platform: NodeJS.Platform = process.platform,
+): string {
   if (moduleUrl.includes("/$bunfs/") || moduleUrl.includes("B:\\~BUN")) return process.execPath
-  const entry = argv[1]
+  const entry = platform === "win32" ? argv[1]?.replace(/-run\.js$/, ".js") : argv[1]
   if (entry && isAbsolute(entry) && isRunnableFile(entry)) return entry
   return ROVE_PRODUCT_NAME
 }

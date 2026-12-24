@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Chevron } from "./chevron"
 import { MENU_WHY } from "./menu"
 import type { MenuItem, MenuState } from "./menu-items"
+import { rowsIn } from "./motion"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetCheck, SheetRow } from "./sheet"
 
 export function MenuSheet({
@@ -24,11 +25,15 @@ export function MenuSheet({
     target?.setAttribute("data-menu-open", "")
     return () => target?.removeAttribute("data-menu-open")
   }, [state])
+  const list = useRef<HTMLDivElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a menu or a submenu opening is the trigger
+  useLayoutEffect(() => rowsIn(list.current), [state, sub])
   const items = sub?.children ?? state.items
   return (
     <Sheet
       key={opened.count}
       label={sub?.label ?? (state.target?.getAttribute("aria-label") || state.target?.textContent?.trim() || moreLabel)}
+      keepFocus={state.keepFocus}
       onClose={onClose}
     >
       {(close) => {
@@ -39,7 +44,7 @@ export function MenuSheet({
           item.run?.()
         }
         return (
-          <div className={SHEET_LIST} role="menu">
+          <div ref={list} className={SHEET_LIST} role="menu">
             {sub && (
               <SheetRow tone="muted" onClick={() => setSub(null)}>
                 <Chevron className="rotate-90" />
@@ -47,7 +52,7 @@ export function MenuSheet({
               </SheetRow>
             )}
             {items.map((item, i) => (
-              <Fragment key={item.label}>
+              <Fragment key={`${i} ${item.label}`}>
                 {(i === 0 ? !!sub : item.section !== items[i - 1]?.section) && <hr className={SHEET_SEP} />}
                 <SheetRow
                   tone={item.unavailable ? "muted" : item.danger ? "danger" : "ink"}
@@ -71,7 +76,7 @@ export function MenuSheet({
             ))}
             <hr className={SHEET_SEP} />
             <SheetRow tone="cancel" onClick={close}>
-              {cancelLabel}
+              <span>{cancelLabel}</span>
             </SheetRow>
           </div>
         )

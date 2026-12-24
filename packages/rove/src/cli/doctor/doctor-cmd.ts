@@ -33,6 +33,7 @@ import {
   daemonRestartFix,
   defaultFixRuntime,
   engineTabsManualFix,
+  handoffManualFix,
   humanOnlyFix,
   killOrphansManualFix,
   noEngineFix,
@@ -200,8 +201,9 @@ async function appendPtyHostDoctor(out: string[], fixes: DoctorFix[], ptySocket:
       out.push(`         → \`${CLI_NAME} reset\` replaces it (ends every live terminal and engine session)`)
     } else if (hostVersion !== CURRENT_VERSION) {
       out.push(`         ⚠ stale build: pty host is v${hostVersion}, you launched v${CURRENT_VERSION}`)
-      out.push(`         → \`${CLI_NAME} reset\` replaces it (ends every live terminal and engine session)`)
-      fixes.push(resetManualFix(CLI_NAME, "resetPtyStale"))
+      out.push(`         → ${t("update.followUp.host", { cli: CLI_NAME })}`)
+      out.push(`         ${t("update.followUp.hostRefused", { cli: CLI_NAME })}`)
+      fixes.push(handoffManualFix(CLI_NAME))
     } else out.push(`         build: v${hostVersion}`)
     const stats = inventory.stats
     if (stats && typeof stats.ringBytes === "number" && typeof stats.ringCapacityBytes === "number") {
@@ -332,24 +334,26 @@ async function sweepOrphans(orphans: readonly Orphan[]): Promise<string[]> {
   return lines
 }
 
+export function doctorUsage(): string {
+  return [
+    `Usage: ${CLI_NAME} doctor [--report] [--fix] [--kill-orphans]`,
+    "",
+    "Read-only diagnosis of the daemon / Hosted PTY / engines / git / legacy tmux / state.",
+    "",
+    "Options:",
+    "  --report        Also write a bug bundle (diagnosis + recent logs + env) to a file",
+    "  --fix           Review the fixes one by one: safe ones run after a per-fix y/N,",
+    "                  risky ones (kill sessions, install software) are printed only",
+    "  --kill-orphans  End the process groups listed under `orphans:` (SIGTERM, then",
+    "                  SIGKILL). Not undoable — run plain `doctor` and read the list first",
+    "  -h, --help      Print this help",
+    "",
+  ].join("\n")
+}
+
 export async function runDoctorSubcommand(argv: readonly string[] = []): Promise<void> {
   if (argv.some((arg) => arg === "--help" || arg === "-h" || arg === "help")) {
-    process.stdout.write(
-      [
-        `Usage: ${CLI_NAME} doctor [--report] [--fix] [--kill-orphans]`,
-        "",
-        "Read-only diagnosis of the daemon / Hosted PTY / engines / git / legacy tmux / state.",
-        "",
-        "Options:",
-        "  --report        Also write a bug bundle (diagnosis + recent logs + env) to a file",
-        "  --fix           Review the fixes one by one: safe ones run after a per-fix y/N,",
-        "                  risky ones (kill sessions, install software) are printed only",
-        "  --kill-orphans  End the process groups listed under `orphans:` (SIGTERM, then",
-        "                  SIGKILL). Not undoable — run plain `doctor` and read the list first",
-        "  -h, --help      Print this help",
-        "",
-      ].join("\n"),
-    )
+    process.stdout.write(doctorUsage())
     return
   }
   const report = argv.some((arg) => arg === "--report")

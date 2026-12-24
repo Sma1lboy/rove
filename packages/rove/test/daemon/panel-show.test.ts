@@ -223,7 +223,7 @@ describe("panel.show", () => {
     })
     await dispatch("panel.show", { taskId: "t1", view: "files", path: "report.html" }, ctx)
     const shows = () => rec.published.filter((e) => e.channel === "panel.show").map((e) => e.payload)
-    writeFileSync(join(dir, "report.html"), "<p>two</p>")
+    writeFileSync(join(dir, "report.html"), "<p>changed</p>")
     await vi.waitFor(() => expect(shows().length).toBeGreaterThan(1), { timeout: 3000 })
     expect(shows()[1]).toMatchObject({ taskId: "t1", view: "files", path: "report.html", reload: true })
     await dispatch("panel.show", { taskId: "t1", view: "diff" }, ctx)
@@ -241,7 +241,7 @@ describe("panel.show", () => {
       await dispatch("panel.show", { taskId, view: "files", path: "report.html" }, ctx)
     const reloads = () =>
       rec.published.map((e) => e.payload as { taskId: string; reload?: true }).filter((shown) => shown.reload)
-    writeFileSync(join(dir, "report.html"), "<p>two</p>")
+    writeFileSync(join(dir, "report.html"), "<p>changed</p>")
     await vi.waitFor(() => expect(reloads().length).toBeGreaterThan(0), { timeout: 3000 })
     expect(new Set(reloads().map((shown) => shown.taskId))).toEqual(new Set(["near"]))
     await dispatch("panel.show", { taskId: "near", view: "diff" }, ctx)

@@ -19,6 +19,39 @@ type DataAttrs = {
 
 const DOT_DELAYS = [0, 160, 320] as const
 
+const WHOLE_NAME = 22
+const NAME_END = 16
+export const columns = (text: string): number => text.length + text.replace(/[\x20-\x7e]/g, "").length
+
+export function RowText({
+  text,
+  file = false,
+  className,
+  ...rest
+}: { text: string; file?: boolean; className?: string } & DataAttrs) {
+  const split = file && text.length > WHOLE_NAME
+  const name = split ? text.slice(text.lastIndexOf("/") + 1) : text
+  const end = split && name.length > WHOLE_NAME ? name.slice(-NAME_END) : name
+  const folder = text.slice(0, text.length - name.length)
+  const start = name.slice(0, name.length - end.length)
+  const room = (after: string) => ({ maxWidth: `calc(100% - ${columns(after)}ch)` })
+  return (
+    <span className={className} {...rest}>
+      {folder && (
+        <span className={s.CHAT_FILE_FOLDER} style={room(name)}>
+          <bdi dir="ltr">{folder}</bdi>
+        </span>
+      )}
+      {start && (
+        <span className={s.CHAT_FILE_START} style={room(end)}>
+          {start}
+        </span>
+      )}
+      {end}
+    </span>
+  )
+}
+
 export function ChatRowLeadMark({ lead }: { lead: ChatRowLead }) {
   return (
     <span className={CHAT_ROW_LEAD} data-row-lead={lead} aria-hidden="true">

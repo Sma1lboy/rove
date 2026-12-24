@@ -1,73 +1,7 @@
 import { expect, test } from "bun:test"
-import type { DiskText } from "rove-bridge/protocol"
-import { BridgeRequestError } from "../src/bridge.ts"
-import { TextDoc, type TextSource, savedFirst, unsaved } from "../src/editor/text-doc.ts"
-import { type DraftStorage, textDrafts } from "../src/editor/text-drafts.ts"
-
-const rev = (text: string) => `rev:${text}`
-
-function storage(room = Number.POSITIVE_INFINITY): DraftStorage {
-  const items = new Map<string, string>()
-  return {
-    getItem: (key) => items.get(key) ?? null,
-    setItem: (key, value) => {
-      if (value.length > room) throw new Error("QuotaExceededError")
-      items.set(key, value)
-    },
-    removeItem: (key) => void items.delete(key),
-    key: (i) => [...items.keys()][i] ?? null,
-    get length() {
-      return items.size
-    },
-  }
-}
-
-function setup(initial: string | null, key = "k") {
-  const file = {
-    text: initial,
-    writes: [] as string[],
-    fail: false,
-    keptAt: "",
-    locked: false,
-    lose: false,
-    binary: false,
-    slow: 0,
-    during: () => {},
-  }
-  const disk = (): DiskText | null =>
-    file.text === null
-      ? null
-      : {
-          text: file.binary ? "" : file.text,
-          rev: rev(file.text),
-          ...(file.binary ? { readOnly: "binary" as const } : {}),
-        }
-  const source: TextSource = {
-    key,
-    name: "k.md",
-    read: async (known) => (file.text !== null && rev(file.text) === known ? "unchanged" : disk()),
-    write: async (text, base, force) => {
-      if (file.slow) await Bun.sleep(file.slow)
-      if (file.fail) throw new Error("offline")
-      if ((disk()?.rev ?? null) !== base) return { conflict: disk(), ...(file.keptAt ? { kept: file.keptAt } : {}) }
-      if (file.locked && !force) throw new BridgeRequestError("FILE_READ_ONLY", "read-only")
-      file.text = text
-      file.writes.push(text)
-      file.during()
-      if (file.lose) throw new Error("reply lost")
-      return { rev: rev(text) }
-    },
-  }
-  const disks = storage()
-  const windows = { one: textDrafts(disks, "one"), two: textDrafts(disks, "two") }
-  const open = async (window: keyof typeof windows = "one") => {
-    const doc = new TextDoc(source, windows[window])
-    const close = doc.open()
-    await Bun.sleep(1)
-    return { doc, close, now: () => doc.state.get() }
-  }
-  return { file, open, disks, windows }
-}
+import { TextDoc, savedFirst, unsaved } from "../src/editor/text-doc.ts"
+import { textDrafts } from "../src/editor/text-drafts.ts"
+import { setup } from "./fixtures/text-doc.ts"
 
 test("a change made elsewhere shows by itself while nothing is unsaved here", async () => {
   const { file, open } = setup("one")
@@ -144,8 +78,7 @@ test("text that could not be saved comes back after a reload, against the versio
   first.doc.edit("mine")
   await first.doc.save()
   expect(first.now().error).toBe("offline")
-  first.close()
-  await Bun.sleep(1)
+  await first.shut()
   file.fail = false
   file.text = "theirs"
   const { now } = await open()
@@ -154,14 +87,13 @@ test("text that could not be saved comes back after a reload, against the versio
 
 test("what is typed during a save is saved too when the page closes", async () => {
   const { file, open } = setup("one")
-  const { doc, close } = await open()
+  const { doc, shut } = await open()
   doc.edit("two")
   file.during = () => {
     file.during = () => {}
     doc.edit("three")
   }
-  close()
-  await Bun.sleep(5)
+  await shut()
   expect(file.writes).toEqual(["two", "three"])
 })
 
@@ -208,7 +140,7 @@ test("one window's save leaves the other window's unsaved text alone", async () 
   expect(reloaded.state.get()).toMatchObject({ text: "typed in b", conflict: { disk: { text: "typed in a" } } })
 })
 
-test("text left by a closed window comes back in another, and is not saved until it is edited", async () => {
+test("text left by a closed window comes back in another, and is saved there", async () => {
   const { file, open, windows } = setup("one")
   const a = await open("one")
   file.fail = true
@@ -217,18 +149,9 @@ test("text left by a closed window comes back in another, and is not saved until
   windows.one.flush()
   file.fail = false
   const b = await open("two")
-  expect(b.now()).toMatchObject({ text: "left behind", held: true })
+  expect(b.now()).toMatchObject({ text: "left behind", held: "restored" })
   await b.doc.save()
-  expect(file.writes).toEqual([])
-})
-
-test("a draft the browser has no room for is known", () => {
-  const drafts = textDrafts(storage(10), "one")
-  drafts.set("k", { text: "far too long", base: null, held: false })
-  drafts.flush()
-  expect(drafts.unstored()).toBe(true)
-  drafts.delete("k")
-  expect(drafts.unstored()).toBe(false)
+  expect(file.writes).toEqual(["left behind"])
 })
 
 test("undo after a reload works when something was typed since, also during its save", async () => {
@@ -323,47 +246,16 @@ test("saving first keeps up with somebody who is still typing", async () => {
   close()
 })
 
-test("a read-only file is written only after the person says so, then without asking again", async () => {
+test("a read-only file is saved without asking, and that it was read-only is said once", async () => {
   const { file, open } = setup("one")
-  const { doc, now } = await open()
+  const { doc, locked } = await open()
   file.locked = true
-  doc.edit("mine")
-  await doc.save()
-  expect(now()).toMatchObject({ text: "mine", locked: true, error: undefined })
-  doc.edit("mine 2")
-  await doc.save()
-  expect(file.writes).toEqual([])
-  await doc.saveAnyway()
-  expect(now().locked).toBe(false)
-  doc.edit("mine 3")
-  await doc.save()
-  expect(file.writes).toEqual(["mine 2", "mine 3"])
-})
-
-test("saving a read-only file anyway still never replaces a version this page has not seen", async () => {
-  const { file, open } = setup("one")
-  const { doc, now } = await open()
-  file.locked = true
-  doc.edit("mine")
-  await doc.save()
-  file.text = "theirs"
-  await doc.saveAnyway()
-  expect(file.text).toBe("theirs")
-  expect(now()).toMatchObject({ text: "mine", conflict: { disk: { text: "theirs" } } })
-})
-
-test("overwriting a changed file that is also read-only asks about that next", async () => {
-  const { file, open } = setup("one")
-  const { doc, now } = await open()
-  doc.edit("mine")
-  file.text = "theirs"
-  await doc.save()
-  file.locked = true
-  await doc.overwrite()
-  expect(now()).toMatchObject({ text: "mine", locked: true, conflict: undefined })
-  expect(file.text).toBe("theirs")
-  await doc.saveAnyway()
-  expect(file.text).toBe("mine")
+  for (const text of ["mine", "mine 2"]) {
+    doc.edit(text)
+    await doc.save()
+  }
+  expect(file.writes).toEqual(["mine", "mine 2"])
+  expect(locked).toEqual(["mine"])
 })
 
 test("a second change saved beside the file stays named until the conflict is settled", async () => {
@@ -379,25 +271,67 @@ test("a second change saved beside the file stays named until the conflict is se
   expect(now().conflict).toMatchObject({ disk: { text: "theirs 2" }, kept: file.keptAt })
 })
 
-test("Save anyway saves after a read-only file changed and the person kept their own text", async () => {
-  const { file, open } = setup("one")
-  const { doc } = await open()
-  file.locked = true
-  doc.edit("mine")
-  await doc.save()
-  file.text = "theirs"
-  await doc.refresh()
-  doc.keepMine()
-  await doc.saveAnyway()
-  expect(file.text).toBe("mine")
+test("the change saved beside the file is still named after the page loads again, in this tab or another", async () => {
+  const kept = "/w/k.rove-1a2b3c4d.md"
+  for (const tab of ["one", "two"]) {
+    for (const theirs of ["theirs 2", "mine"]) {
+      const { file, open, disks, windows } = setup("one", `named in ${tab}, ${theirs}`)
+      const { doc } = await open()
+      doc.edit("mine")
+      windows.one.flush()
+      file.keptAt = kept
+      file.text = "theirs"
+      await doc.save()
+      windows.one.flush()
+      file.keptAt = ""
+      file.text = theirs
+      const again = await open(textDrafts(disks, tab))
+      expect(again.now(), `${tab}, ${theirs}`).toMatchObject({
+        text: "mine",
+        conflict: { disk: { text: theirs }, kept },
+      })
+      again.doc.reload()
+      expect(again.now().conflict).toBeUndefined()
+      again.doc.edit("next")
+      file.text = "later"
+      await again.doc.save()
+      expect(again.now().conflict?.disk?.text).toBe("later")
+      expect(again.now().conflict?.kept).toBeUndefined()
+    }
+  }
 })
 
-test("saving first says a read-only file was not saved", async () => {
-  const { file, open } = setup("one", "first-locked")
+test("saving first asks an open editor for what it has not handed over yet", async () => {
+  const { file, open } = setup("one", "editor")
   const { doc, close } = await open()
-  file.locked = true
-  doc.edit("mine")
-  expect(await savedFirst("first-locked")).toMatchObject({ locked: true, error: undefined })
-  expect(file.text).toBe("one")
+  doc.editors.add(() => doc.edit("still in the editor"))
+  expect(await savedFirst("editor")).toBeNull()
+  expect(file.text).toBe("still in the editor")
   close()
+})
+
+for (const [what, change] of [
+  ["deleted", { text: null }],
+  ["made unreadable as text", { text: "x", binary: true }],
+] as const)
+  test(`words an editor still holds are kept when the file is ${what}`, async () => {
+    const { file, open, windows } = setup("one")
+    const { doc, now, close } = await open()
+    doc.editors.add(() => doc.edit("still typing"))
+    Object.assign(file, change)
+    await doc.refresh()
+    expect(now()).toMatchObject({ phase: "ready", text: "still typing" })
+    expect(now().conflict).toBeDefined()
+    expect(windows.one.take(doc.slot)?.text).toBe("still typing")
+    close()
+  })
+
+test("an editor is left to merge a change to a file it can still show", async () => {
+  const { file, open } = setup("one")
+  const { doc, now } = await open()
+  let asked = 0
+  doc.editors.add(() => void asked++)
+  file.text = "two"
+  await doc.refresh()
+  expect([asked, now().text]).toEqual([0, "two"])
 })

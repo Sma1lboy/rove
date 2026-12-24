@@ -100,12 +100,14 @@ test("a held message of a session on another machine is taken back there, not th
   expect(sent).toEqual([["queue-cancel", ["--id=q-1"], "mac"]])
   await expect(TERMINAL_OPS["queue.cancel"]?.run({ id: "q-1" }, { api })).rejects.toMatchObject({ code: "BAD_ARGS" })
   const gone = { taskId: "gone", id: "q-1", text: "x" }
-  for (const op of ["queue.cancel", "queue.edit"])
+  for (const op of ["queue.cancel", "queue.edit", "queue.send"])
     await expect(TERMINAL_OPS[op]?.run(gone, { api })).rejects.toMatchObject({ code: "TASK_NOT_FOUND" })
   expect(sent).toHaveLength(1)
   machines = false
   await TERMINAL_OPS["queue.cancel"]?.run({ id: "q-1" }, { api })
   expect(sent[1]).toEqual(["queue-cancel", ["--id=q-1"], undefined])
+  await TERMINAL_OPS["queue.send"]?.run({ taskId: T, id: "q-2" }, { api })
+  expect((sent[2] as unknown[]).slice(0, 2)).toEqual(["queue-send", ["--id=q-2"]])
 })
 
 test("reading a question from another machine marks it there, even once its session is off the list", async () => {

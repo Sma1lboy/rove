@@ -76,6 +76,7 @@ export interface TurnFacts {
   readonly compacting?: boolean
   readonly running?: string | undefined
   readonly last?: string | undefined
+  readonly file?: boolean | undefined
   readonly writing?: boolean
 }
 

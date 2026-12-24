@@ -12,6 +12,7 @@ import {
   focusOwner,
   overlayOpen,
   registerChatInterrupt,
+  selectingText,
   typingGoesToComposer,
 } from "../../keys/esc-interrupt.ts"
 import { isTouch } from "../../keys/key-hints.ts"
@@ -33,6 +34,7 @@ import {
 import { headlessLive, liveKey, questionNow, useHeadlessLive } from "../../transcript/headless-live.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "../../transcript/outbox.tsx"
 import { usePromptField } from "../../transcript/prompt-field.ts"
+import { backInComposer } from "../../transcript/rewind/set-aside.ts"
 import { toast } from "../../ui.ts"
 import {
   COMPOSER_LAYER,
@@ -123,7 +125,7 @@ export function TermComposer({
     const take = () => {
       if (composerTakesFocus(owner(), { overlay: overlayOpen(), touch: isTouch() })) focus()
     }
-    take()
+    if (!selectingText()) take()
     const offSelection = model.selection?.subscribe(() => {
       if (model.selection.get().taskId === taskId) take()
     })
@@ -282,13 +284,16 @@ export function TermComposer({
       setStopping(false)
     }
   }
-  const editHeld = async (item: { id: string; text: string }) => {
-    if (await queue.cancel(item.id)) {
+  const editHeld = async (item: { id: string; text: string; waits?: string }) => {
+    const aside = item.waits === "aside"
+    if (aside) backInComposer(model, taskId, tabId, [item])
+    else if (await queue.cancel(item.id)) {
       const typed = getDraft(key)
       setDraft(key, typed.trim() ? `${typed.trimEnd()}\n${item.text}` : item.text)
-      flushSync(() => setRescued(true))
-      field.current?.focus()
-    }
+    } else return
+    flushSync(() => setRescued(true))
+    field.current?.focus()
+    if (aside) void queue.refresh()
   }
   interruptRef.current = () => {
     if (!running || stopping || !empty) return false
@@ -369,6 +374,7 @@ export function TermComposer({
             unread={queue.unread}
             onEdit={(item) => void editHeld(item)}
             onRemove={(item) => void queue.cancel(item.id)}
+            onNow={(item) => void queue.send(item.id)}
           />
         </>
       }

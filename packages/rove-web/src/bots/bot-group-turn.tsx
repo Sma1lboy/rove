@@ -20,6 +20,7 @@ import type { AppModel } from "../model.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
+import { TaskTitlesFrom } from "../transcript/transcript-parts.tsx"
 import { type MenuItem, menu, toast } from "../ui.ts"
 import { memberTone } from "../ui/chat/bot.ts"
 import { CopyButton, writeClipboard } from "../ui/controls/copy-button.tsx"
@@ -102,18 +103,30 @@ function Face({ m, task, me }: { m: GroupMsg; task: (id: string) => TaskRow | un
   return <BotAvatar task={task(m.who.taskId) ?? { repo: m.who.id }} className={FACE} />
 }
 
-function Body({ m }: { m: GroupMsg }) {
+type Speaker = Pick<StreamActions, "model"> & { readonly task: (id: string) => TaskRow | undefined }
+
+function Words({ m, model, task }: { m: GroupMsg } & Speaker) {
+  const text = <MarkdownView source={m.text} />
+  if (!model || (m.who && !task(m.who.taskId))) return text
+  return (
+    <TaskTitlesFrom model={model} taskId={m.who?.taskId}>
+      {text}
+    </TaskTitlesFrom>
+  )
+}
+
+function Body({ m, ...speaker }: { m: GroupMsg } & Speaker) {
   if (m.live || (m.state === "stopped" && m.text))
     return (
       <div className="min-w-0 text-foreground" data-msg-live={m.live ? "" : undefined}>
-        <MarkdownView source={m.text} />
+        <Words m={m} {...speaker} />
         {m.live ? <Dots /> : <p className={NOTE}>{t("bots.cutShort")}</p>}
       </div>
     )
   if (m.state === "said" || m.state === "done")
     return m.text ? (
       <div className="msg-tail min-w-0 text-foreground">
-        <MarkdownView source={m.text} />
+        <Words m={m} {...speaker} />
       </div>
     ) : m.offer ? null : (
       <p className={NOTE}>{t("bots.wroteBoard")}</p>
@@ -269,7 +282,7 @@ export function Row(props: {
             <span className="truncate">{m.quote.excerpt}</span>
           </Button>
         )}
-        <Body m={m} />
+        <Body m={m} model={act.model} task={props.task} />
         {m.ask && act.answer && (
           <div data-group-ask={m.ask.id}>
             <ScreenBlocks

@@ -1,6 +1,6 @@
 import { simpleRpc } from "../handlers/handler-helpers.ts"
 import { adopt, removeTaskWorktree } from "../handlers/task/handlers-lifecycle.ts"
-import { checkpoint, checkpointList, rewind } from "../handlers/worktree/handlers-checkpoint.ts"
+import { checkpoint, checkpointList } from "../handlers/worktree/handlers-checkpoint.ts"
 import { WORKTREE_RECLAIM_VERB } from "../handlers/worktree/handlers-worktree-reclaim.ts"
 import { WORKTREE_USAGE_VERB } from "../handlers/worktree/handlers-worktree-usage.ts"
 import { F } from "./flags.ts"
@@ -36,7 +36,7 @@ export const WORKTREE_VERBS: readonly VerbSpec[] = [
     brief: "List a task's checkpoints, the undo points of its worktree.",
     group: "worktree",
     summary:
-      "List a task's checkpoints — file-only undo points of its worktree, taken automatically when an engine turn completes (and by `checkpoint`). Newest last. Managed tasks only (not a project's main checkout or a dir task). Checkpoints belong to the workspace owner: a child sharing its parent's directory (`add --no-worktree`) lists its owner's, and `workspaceTaskId` names whose. Returns { taskId, workspaceTaskId, checkpoints: [{ n, ref, commit, tree, at, tabId? }] }; each is the git ref refs/rove/checkpoints/<workspaceTaskId>/<n>, so `git diff <ref>` works too.",
+      "List a task's checkpoints — file-only undo points of its worktree, taken automatically when an engine turn starts and ends (and by `checkpoint`). Newest last. Managed tasks only (not a project's main checkout or a dir task). Checkpoints belong to the workspace owner: a child sharing its parent's directory (`add --no-worktree`) lists its owner's, and `workspaceTaskId` names whose. Returns { taskId, workspaceTaskId, checkpoints: [{ n, ref, commit, tree, at, tabId?, kind? }] }; each is the git ref refs/rove/checkpoints/<workspaceTaskId>/<n>, so `git diff <ref>` works too.",
     flags: [F.taskId()],
     handler: checkpointList,
   },
@@ -45,32 +45,9 @@ export const WORKTREE_VERBS: readonly VerbSpec[] = [
     brief: "Snapshot a task's worktree now.",
     group: "worktree",
     summary:
-      "Snapshot a task's worktree now (tracked edits and untracked files, minus gitignored ones) as the next checkpoint, under the workspace owner's id for a shared child. Never touches the branch, HEAD or index. Skipped when the tree equals the latest checkpoint. The newest 100 per workspace are kept. Returns { taskId, workspaceTaskId, created, checkpoint, uncaptured? } — `uncaptured` names nested repos/submodules whose contents are not captured.",
+      "Snapshot a task's worktree now (tracked edits and untracked files, minus gitignored ones) as the next checkpoint, under the workspace owner's id for a shared child. Never touches the branch, HEAD or index. Skipped when nothing changed since the latest checkpoint: files, permissions, staging and commit. The newest 400 per workspace are kept, plus the undo point of every rewind. Returns { taskId, workspaceTaskId, created, checkpoint, uncaptured? } — `uncaptured` names nested repos/submodules whose contents are not captured.",
     flags: [F.taskId()],
     handler: checkpoint,
-  },
-  {
-    name: "rewind",
-    brief: "Restore a task's worktree files to a checkpoint.",
-    group: "worktree",
-    summary:
-      "Restore a task's worktree files to checkpoint N of its workspace owner (`workspaceTaskId`; a shared child acts on its owner's history) — files only: the branch, HEAD and the conversation are not rewound, and the index is reset to HEAD. The current state is checkpointed first, so a rewind is undoable: `rewind --to <undo.n>` goes back. Files created after N are deleted, files deleted since are restored, gitignored files are left alone. Refused with TASK_BUSY while any engine sharing the workspace (owner or child) is mid-turn or waiting on you, unless --force. Returns { taskId, workspaceTaskId, target, undo, uncaptured }.",
-    flags: [
-      F.taskId(),
-      {
-        name: "to",
-        type: "int",
-        required: true,
-        placeholder: "N",
-        description: "Checkpoint number to restore (from `checkpoint-list`).",
-      },
-      {
-        name: "force",
-        type: "bool",
-        description: "Rewind even while the engine is running or waiting on permission.",
-      },
-    ],
-    handler: rewind,
   },
   {
     name: "export-branch",
@@ -90,7 +67,7 @@ export const WORKTREE_VERBS: readonly VerbSpec[] = [
     name: "discover-adoptable",
     group: "worktree",
     summary: "List existing git worktrees in a repo not yet tracked as Rove tasks. Returns { worktrees }.",
-    flags: [F.repo()],
+    flags: [{ ...F.repo(), runs: true }],
     handler: (ctx) => simpleRpc(ctx, "worktree.discoverAdoptable", { repo: ctx.args.requireRepo("repo") }),
   },
   {

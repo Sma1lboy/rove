@@ -17,6 +17,8 @@ export const en = {
     ended: "This link no longer works",
     endedBody: "It expired or the owner stopped sharing. Ask them for a new one.",
     offline: "Waiting for the owner's computer",
+    unreachable:
+      "The owner's computer is not answering. It may be off or asleep, or the owner stopped sharing. Ask them for a new link.",
     askPlaceholder: "Ask something. The owner decides whether the agent sees it.",
     namePlaceholder: "Your name",
     send: "Send",
@@ -45,6 +47,7 @@ export const zh: typeof en = {
     ended: "这条链接已失效",
     endedBody: "链接过期了，或者对方停止了分享。请向对方要一条新的。",
     offline: "正在等对方的电脑上线",
+    unreachable: "对方的电脑没有应答。可能关了或在休眠，也可能对方停止了分享。请向对方要一条新链接。",
     askPlaceholder: "想问什么写在这里。对方决定是否转给 agent。",
     namePlaceholder: "你的名字",
     send: "发送",

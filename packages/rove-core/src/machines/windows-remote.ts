@@ -109,6 +109,14 @@ function rxRun(path: string): string {
   ].join("\n")
 }
 
+export const RX_HELP = [
+  "case $1 in -h|--help)",
+  "  echo \"Usage: rx '<command>'\"",
+  '  echo "Run one command in this task\'s workspace on another machine. Flags inside the quotes reach the command."',
+  "  exit 0 ;;",
+  "esac",
+]
+
 export function windowsRxScript(sshArgv: readonly string[], path: string, cmdShell: boolean): string {
   const exit = cmdShell ? "" : "; exit \\$LASTEXITCODE"
   const ssh = sshArgv.map((a) => quoteShellArg(a)).join(" ")
@@ -117,6 +125,7 @@ export function windowsRxScript(sshArgv: readonly string[], path: string, cmdShe
   return [
     "#!/bin/sh",
     "# Rove: run one command in this task's workspace on another machine (Windows).",
+    ...RX_HELP,
     `head=${quoteShellArg(inline)}`,
     `tail=${quoteShellArg(`'))\n${rxRun(path)}`)}`,
     `utf16() { iconv -f UTF-8 -t UTF-16LE | base64 | tr -d '\\n'; }`,

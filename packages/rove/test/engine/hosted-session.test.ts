@@ -208,7 +208,13 @@ describe("deliverToHostedKey", () => {
   it("chooses the submit key without reading the ring: no peek between the paste and the key", async () => {
     const { rpc, calls } = echoingRpc("\u276f")
     await deliverToHostedKey(rpc, "t1::tab-1", "go")
-    expect(calls).toEqual(["pty.peek", "pty.peek", "pty.write", "pty.write", "pty.peek"])
+    expect(calls.filter((name) => name !== "pty.list")).toEqual([
+      "pty.peek",
+      "pty.peek",
+      "pty.write",
+      "pty.write",
+      "pty.peek",
+    ])
   })
 
   it("delivers even when the composer already holds text", async () => {

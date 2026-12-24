@@ -11,8 +11,11 @@ export interface ReportBody {
   readonly next?: string
 }
 
-export function readReportBody(source: string): ReportBody {
-  const raw = readFileSync(source === "-" ? 0 : resolve(process.cwd(), expandTilde(source)), "utf8")
+export function readReportBody(
+  source: string,
+  read = (path: string): string => readFileSync(path, "utf8"),
+): ReportBody {
+  const raw = source === "-" ? readFileSync(0, "utf8") : read(resolve(process.cwd(), expandTilde(source)))
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)

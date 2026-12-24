@@ -11,6 +11,7 @@ import {
   type SearchableTask,
   type SkipReason,
   type TaskConversation,
+  inBatches,
   taskConversations,
 } from "./search/task-conversations.ts"
 
@@ -101,17 +102,15 @@ const phrasePattern = (query: string): string =>
     .join(String.raw`(?:\s|["\\nrt])+`)
 
 async function candidatesOf(found: readonly TaskConversation[]): Promise<Candidate[]> {
-  const rows = await Promise.all(
-    found.map(async (c): Promise<Candidate | null> => {
-      const path = await c.reader.transcriptPath(c.sessionId, c.task.worktreePath || c.task.repo).catch(() => null)
-      if (!path) return c.earlier ? null : { ...c, path: null, mtimeMs: 0 }
-      const mtimeMs = await stat(path).then(
-        (s) => s.mtimeMs,
-        () => 0,
-      )
-      return { ...c, path, mtimeMs }
-    }),
-  )
+  const rows = await inBatches(found, async (c): Promise<Candidate | null> => {
+    const path = await c.reader.transcriptPath(c.sessionId, c.task.worktreePath || c.task.repo).catch(() => null)
+    if (!path) return c.earlier ? null : { ...c, path: null, mtimeMs: 0 }
+    const mtimeMs = await stat(path).then(
+      (s) => s.mtimeMs,
+      () => 0,
+    )
+    return { ...c, path, mtimeMs }
+  })
   return rows.filter((c) => c !== null).sort((a, b) => b.mtimeMs - a.mtimeMs)
 }
 

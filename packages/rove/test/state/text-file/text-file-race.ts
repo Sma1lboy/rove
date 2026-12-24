@@ -21,7 +21,7 @@ function rival(file: string): void {
       }
       if (placeNew(mine, file)) break
     }
-    rmSync(mine)
+    rmSync(mine, { force: true })
     const until = Date.now() + Math.random() * 3
     while (Date.now() < until);
   }
@@ -40,9 +40,11 @@ async function race(): Promise<void> {
   })
   const replaced: string[] = []
   let conflicts = 0
+  let turns = 0
   while (running) {
     const disk = readTextAt(file)
     if (disk && !disk.text.startsWith("r:")) {
+      if (++turns % 4 === 0) await new Promise((resolve) => setTimeout(resolve, 4))
       const reply = writeTextAt(file, `r:${disk.text}`, disk.rev)
       if ("rev" in reply) replaced.push(disk.text)
       else conflicts++

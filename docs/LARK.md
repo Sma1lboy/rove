@@ -90,8 +90,9 @@ Lark is connected to one bot at a time. While it is connected to no bot, or the
 bot was deleted, a message is not handled: it gets a reply in the thread saying
 so, Rove shows a notice, and the Lark card says no bot answers.
 
-Each message reaches the bot as `[Lark] DM|group … from <open_id>` with its
-`message_id`, followed by a line that tells it how to reply (with
+Each message reaches the bot as `[Lark] DM|group … from <open_id>`, marked
+`not the owner` when someone else you allowed wrote it, with its `message_id`,
+followed by a line that tells it how to reply (with
 `lark-cli im +messages-reply` in the message's thread), to end the turn with
 `[quiet]` once sending succeeds so it does not repeat the reply in Rove (unless
 sending failed or it has extra context for Rove), and the tone to use.

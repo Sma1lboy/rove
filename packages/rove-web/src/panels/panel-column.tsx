@@ -157,9 +157,20 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
 }
 
 function TabView({ task, ...props }: ComponentProps<typeof BrowserView> & { task: TaskRow }) {
-  const name = docOf(browserUrl(props.tab))
+  const url = browserUrl(props.tab)
+  const { jump } = props.tab
+  const name = docOf(url)
   if (name === null) return <BrowserView {...props} />
-  return <DocView key={name} model={props.model} task={task} name={name} shown={props.shown} />
+  return (
+    <DocView
+      key={name}
+      model={props.model}
+      task={task}
+      name={name}
+      shown={props.shown}
+      jump={jump?.url === url ? jump : undefined}
+    />
+  )
 }
 
 const tabKey = (tab: BrowserColumn["tabs"][number]): string => `${tab.id}:${browserUrl(tab)}`

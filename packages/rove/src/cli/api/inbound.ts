@@ -4,6 +4,7 @@ import { loadStateFile, updateStateFile } from "@sma1lboy/rove-core/state/store.
 
 export const INBOUND_KEY = "machineInbound"
 export const INBOUND_CLASSES: readonly string[] = [...VERB_GROUP_IDS, "land", "credentials", "terminals"]
+export const COMMAND_CLASSES: readonly string[] = ["create", "drive", "edit", "workitems", "routine", "land"]
 
 const LAND_VERBS: ReadonlySet<string> = new Set(["land", "publish"])
 const CREDENTIAL_VERBS: Readonly<Record<string, true>> = {

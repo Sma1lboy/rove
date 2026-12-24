@@ -1,5 +1,7 @@
-import { isAbsolute, normalize } from "node:path"
+import { stat } from "node:fs/promises"
+import { isAbsolute, join, normalize } from "node:path"
 import type { WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
+import { type FilePart, readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import {
   type DiffRefs,
   type PreviewScope,
@@ -11,6 +13,7 @@ import {
 import { type TurnRef, worktreeTurnDiff, worktreeTurns } from "@sma1lboy/rove-client/worktree/turn-diff.ts"
 import { ApiError } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { localVersion } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { resolveBase } from "@sma1lboy/rove-core/worktree/git-status.ts"
 import { loadFileAt, loadFileContent, loadPreviewData } from "@sma1lboy/rove-core/worktree/preview-core.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -23,7 +26,7 @@ const DIFF_FRESH_MS = 5_000
 const DIFF_STALE_MS = 30_000
 
 export interface DiffOps {
-  diffFiles(taskId: string): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
+  diffFiles(taskId: string, fresh?: boolean): Promise<{ base: string | null; files: readonly DiffFileRow[] }>
   diffFile(
     taskId: string,
     path: string,
@@ -71,6 +74,15 @@ function changesStamp(changes: WorktreeChangesMap | null | undefined, worktreePa
   return c ? `${c.added}:${c.deleted}:${c.ahead ?? ""}:${c.behind ?? ""}` : "err"
 }
 
+async function versioned<T>(look: () => Promise<FilePart>, read: () => Promise<T>): Promise<T> {
+  const version = await look().then(
+    (part) => part.version,
+    (err) => (err?.code === "NOT_FOUND" ? null : undefined),
+  )
+  const data = await read()
+  return version === undefined || !data || typeof data !== "object" ? data : { ...data, version }
+}
+
 export function createDiffOps(
   api: BridgeApi,
   getTask: (taskId: string) => Promise<SerializedTask>,
@@ -92,7 +104,7 @@ export function createDiffOps(
     staleMs: DIFF_STALE_MS,
   })
   return {
-    async diffFiles(taskId) {
+    async diffFiles(taskId, fresh) {
       if (api.machineOf?.(taskId)) {
         return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)]).catch((err: unknown) => {
           if (err instanceof BridgeError && err.code === "NO_WORKTREE") return { base: null, files: [] }
@@ -105,7 +117,7 @@ export function createDiffOps(
         return api.verb<WorktreeDiff>("worktree-diff", [flag("task-id", taskId)])
       const wt = task.worktreePath
       const key = `${wt}\0${task.prStatus?.baseRef ?? ""}\0${changesStamp(readChanges?.(), wt)}`
-      return filesCache.get(key, () => worktreeDiff(wt, task.prStatus?.baseRef))
+      return filesCache.get(key, () => worktreeDiff(wt, task.prStatus?.baseRef), { fresh })
     },
 
     async diffRefs(taskId) {
@@ -138,14 +150,21 @@ export function createDiffOps(
           ...(turn !== undefined ? [flag("turn", String(turn))] : []),
           ...(ignoreWhitespace ? ["--ignore-whitespace"] : []),
         ])
-      if (api.machineOf?.(taskId)) return viaVerb()
+      const whole = scope === "working" && content === true
+      const farFile = () => {
+        const look = [flag("task-id", taskId), flag("path", path), flag("length", "1")]
+        return whole ? versioned(() => api.verb<FilePart>("worktree-file-part", look), viaVerb) : viaVerb()
+      }
+      if (api.machineOf?.(taskId)) return farFile()
       const task = await getTask(taskId)
       if (!task.worktreePath) throw new BridgeError("NO_WORKTREE", `task ${taskId} has no worktree yet`)
-      if (isRemoteWorkspace(task.worktreePath)) return viaVerb()
-      if (elsewhere) return loadFileAt(task.worktreePath, path)
+      if (isRemoteWorkspace(task.worktreePath)) return farFile()
       const wt = task.worktreePath
-      if (scope === "working" && content) return loadFileContent(wt, path)
-      const key = `${wt}\0${path}\0${scope}\0${ignoreWhitespace === true ? 1 : 0}\0${ref ?? ""}\0${turn ?? ""}\0${changesStamp(readChanges?.(), wt)}`
+      const text = () => (elsewhere ? loadFileAt(wt, path) : loadFileContent(wt, path))
+      if (whole) return versioned(() => readFilePart(wt, path, 0, 1), text)
+      if (elsewhere) return text()
+      const version = await stat(join(wt, path)).then(localVersion, () => "")
+      const key = `${wt}\0${path}\0${version}\0${scope}\0${ignoreWhitespace === true ? 1 : 0}\0${ref ?? ""}\0${turn ?? ""}\0${changesStamp(readChanges?.(), wt)}`
       return fileCache.get(key, () =>
         readLocalDiffFile(task, wt, path, scope, { ignoreWhitespace: ignoreWhitespace === true }, ref, turn),
       )

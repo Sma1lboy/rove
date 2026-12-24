@@ -1,5 +1,7 @@
 import { hostname as osHostname } from "node:os"
+import { openFileHere } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { TASK_ARCHIVED } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { ServerWebSocket } from "bun"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "../auth/audit.ts"
@@ -11,11 +13,13 @@ import { batchTabs } from "../feeds/batch-tabs.ts"
 import { taskPusher } from "../feeds/feed.ts"
 import { dismissHitsOnlyGates } from "../feeds/gates.ts"
 import { newTabRequest } from "../feeds/new-tab.ts"
+import { packRows } from "../feeds/packed/pack.ts"
 import { type AttachResult, TerminalForwarder } from "../feeds/terminal.ts"
 import { subscription } from "../feeds/transcript-subs.ts"
 import { oneOf } from "../ops/args.ts"
 import { AREA_OPS, servedOp } from "../ops/index.ts"
 import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
+import { listBuiltinMods } from "../ops/settings/settings.ts"
 import { taskOpDeps } from "../ops/tasks/tasks-shared.ts"
 import { widgetOp } from "../widgets/widget-ops.ts"
 import type { LocalPortProxy } from "./local-proxy.ts"
@@ -23,6 +27,7 @@ import { isDesktopUserAgent, sendFrame, viewingFields } from "./peer.ts"
 import {
   BRIDGE_PROTOCOL_VERSION,
   BridgeError,
+  type Pasted,
   type Request,
   optBool,
   optInt,
@@ -79,6 +84,33 @@ async function handleApiInvoke(deps: BridgeDeps, conn: Conn, a: Request["args"])
   throw new BridgeError(envelope.error.code, envelope.error.message, envelope.error)
 }
 
+function paneArg(a: Request["args"]): string | undefined {
+  const leafId = optStr(a, "leafId")
+  if (leafId !== undefined && !/^leaf-\d{1,4}$/.test(leafId))
+    throw new BridgeError("BAD_ARGS", "leafId is not a pane id")
+  return leafId
+}
+
+async function handleTermPaste(
+  { ops }: BridgeDeps,
+  terminalFor: (taskId: string) => Promise<TerminalForwarder>,
+  a: Request["args"],
+): Promise<Pasted> {
+  const taskId = str(a, "taskId")
+  const tabId = str(a, "tabId")
+  const text = str(a, "text")
+  const pane = paneArg(a)
+  const leafId = pane === "leaf-1" ? undefined : pane
+  const shown = ops.machineOf?.(taskId) !== undefined ? null : ops.viewedSession(taskId, tabId)
+  const target = shown?.taskId ?? taskId
+  const tab = shown?.tabId ?? tabId
+  const stream = leafId ? `${target}::${tab}::${leafId}` : `${target}::${tab}`
+  const forwarder = await terminalFor(target)
+  return forwarder.paste(stream, text, (pid, command) =>
+    ops.paneReader({ taskId: target, tabId: tab, leafId, pid, command }),
+  )
+}
+
 async function handleTermAttach(
   deps: BridgeDeps,
   conn: Conn,
@@ -88,9 +120,7 @@ async function handleTermAttach(
   const { ops } = deps
   const taskId = str(a, "taskId")
   const tabId = str(a, "tabId")
-  const leafId = optStr(a, "leafId")
-  if (leafId !== undefined && !/^leaf-\d{1,4}$/.test(leafId))
-    throw new BridgeError("BAD_ARGS", "leafId is not a pane id")
+  const leafId = paneArg(a)
   const cols = optInt(a, "cols", 10, 1000)
   const rows = optInt(a, "rows", 4, 500)
   if ((cols === undefined) !== (rows === undefined)) throw new BridgeError("BAD_ARGS", "cols and rows go together")
@@ -105,7 +135,7 @@ async function handleTermAttach(
   const size = cols !== undefined && rows !== undefined ? { cols, rows } : undefined
   const acks = optBool(a, "acks")
   const tabState = !remote && leafId === undefined ? deps.rowStatus?.current?.()?.[target]?.tabs?.[shownTab] : undefined
-  const knownLive = tabState?.alive === true && tabState.restored !== true
+  const knownLive = tabState?.alive === true && tabState.restored !== true && !ops.reopening?.(target, shownTab)
   const attach = (skipList: boolean) =>
     forwarder.attach(target, shownTab, cwd, size, leafId, acks, skipList ? { knownLive: true } : undefined)
   const autoRevive = leafId === undefined
@@ -142,6 +172,8 @@ async function handleTermOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
   switch (req.op) {
     case "term.attach":
       return handleTermAttach(deps, conn, terminalFor, a)
+    case "term.paste":
+      return handleTermPaste(deps, terminalFor, a)
     case "term.input": {
       const data = a.data
       if (typeof data !== "string") throw new BridgeError("BAD_ARGS", "data must be a string")
@@ -188,13 +220,16 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       const snapshot = await deps.feed.current()
       conn.unsubscribeTasks ??= deps.feed.subscribe(taskPusher((frame) => sendFrame(ws, frame), a.patches === true))
       conn.unsubscribeTabs ??= deps.tabs?.subscribe((taskIds) => sendFrame(ws, pushEvent("tabs", { taskIds }))) ?? null
-      if (a.archived !== "later") return snapshot
       const { archived: _later, ...first } = snapshot
-      return first
+      const reply = {
+        ...(a.archived === "later" ? first : snapshot),
+        ...(a.builtinMods === true ? { builtinMods: listBuiltinMods().mods } : {}),
+      }
+      return a.packed === true ? packRows(reply) : reply
     }
     case "tasks.archived": {
       const { archived = [], archivedKey } = await deps.feed.current()
-      return { archivedKey, archived }
+      return a.packed === true ? packRows({ archivedKey, archived }) : { archivedKey, archived }
     }
     case "tasks.list":
       return deps.feed.refresh()
@@ -234,7 +269,7 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       await ops.closeTab(str(a, "taskId"), str(a, "tabId"))
       return {}
     case "diff.files":
-      return ops.diffFiles(str(a, "taskId"))
+      return ops.diffFiles(str(a, "taskId"), optBool(a, "refresh"))
     case "diff.file": {
       const scope = oneOf(a, "scope", ["branch", "working", "task", "turn"])
       const flags = [optBool(a, "ignoreWhitespace"), optStr(a, "base"), optBool(a, "content")] as const
@@ -270,6 +305,7 @@ async function handleAreaOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
     spec.run(req.args, {
       api: deps.api,
       signal: conn.closed.signal,
+      space: conn.space,
       progress: (line) => sendFrame(ws, pushEvent("op.progress", { id: req.id, line })),
       notify: (event, data) => {
         try {
@@ -304,6 +340,8 @@ export async function handleRequest(
       if (conn.peer.surface === "web" && conn.peer.local && (a.nativeBrowser === true || isDesktopUserAgent(ua))) {
         conn.nativeBrowser = true
       }
+      if (a.spaces === true) conn.space?.draws()
+      if (a.pieces === true) conn.takesPieces = true
       return {
         protocol: BRIDGE_PROTOCOL_VERSION,
         apiVersion: ROVE_API_VERSION,
@@ -322,13 +360,21 @@ export async function handleRequest(
     }
     case "media.open": {
       const [taskId, path] = [str(a, "taskId"), str(a, "path")]
-      const file = await localProxy.media.open(conn.credential, taskId, path, (offset, length) =>
-        deps.api.verb("worktree-file-part", [
-          `--task-id=${taskId}`,
-          `--path=${path}`,
-          `--offset=${offset}`,
-          `--length=${length}`,
-        ]),
+      const file = await localProxy.media.open(
+        conn.credential,
+        taskId,
+        path,
+        (offset, length) =>
+          deps.api.verb("worktree-file-part", [
+            `--task-id=${taskId}`,
+            `--path=${path}`,
+            `--offset=${offset}`,
+            `--length=${length}`,
+          ]),
+        async () => {
+          const here = deps.api.machineOf?.(taskId) === undefined && deps.api.localTask?.(taskId)?.worktreePath
+          return here && !isRemoteWorkspace(here) ? openFileHere(here, path) : null
+        },
       )
       return { ...file, ...deps.mediaBudget?.of(file.size) }
     }

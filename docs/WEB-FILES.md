@@ -1,51 +1,42 @@
-# Find, open and edit files
+# Find and open files
 
-Open **Files** in the side panel of a session. The box at the top searches the text of its files, and the button beside it opens a file by name. On a phone, both are in the **Files** view.
+Open **Files** in the side panel to browse a session's files, jump to one by name, or [search their text](WEB-FILES-SEARCH.md).
 
-## Open a file by name
+![The Open a file box with "retry" typed, listing retry.ts and retry.test.ts with the matching letters marked](assets/clients/web-files-open.png)
 
-Press `ctrl+a` `g` (**PROPOSED**; `cmd+p` in Rove Desktop on macOS) or the button beside the search box.
+Press `ctrl+a` `g` (**PROPOSED**; `cmd+p` in Rove Desktop on macOS), or the button beside the search box. Type part of the name and press `enter`.
 
-| Type | What happens |
+| Type | What opens |
 |---|---|
 | nothing | Files you opened last, then files the session changed |
-| `retry` or `chrg retry` | Files whose name or path matches; letters may be skipped, and a match in the name comes first |
-| `src/db.ts:42` | Opens the file at line 42 |
-| `~/`, `/` or `../` | Lists that folder; `enter` or `tab` goes into a folder |
+| `retry` or `chrg retry` | Names and paths that match; you may skip letters |
+| `src/db.ts:42` or `src/db.ts:42:7` | The file at line 42, column 7 |
+| `~/`, `/` or `../` | That folder; `enter` or `tab` goes in |
 
-A file outside the session opens the same way, if your account on that computer can read it.
+One wrong, missing, extra or swapped letter still finds the file, in a word of four letters or more. Paths pasted from a compiler, a diff or a `file://` link work as they are.
+
+Files that Git ignores, such as `.env`, come last. Ignored files in `node_modules` and tool caches are left out.
+
+A file outside the session opens too, if your account on that computer can read it.
 
 ## While a file is open
 
-An open file follows the one on disk: when an agent changes it, the preview shows the new version within a few seconds. A large file that keeps changing is read again less often, once a minute at most for several MB. If the file is deleted or renamed, Rove says it is gone, and shows it again when it returns. A file on another computer is checked every 10 seconds. A recording played over the relay stays as it was loaded; press **Reload** for the new one.
+- **It follows the disk.** When an agent changes the file, you see the new version within a few seconds, or about 10 on another computer.
+- **Quote** puts the code you selected into the message box, with its path and line numbers.
+- **Edit** lets you [change it here](WEB-FILES-EDIT.md).
 
-Opening a file at a line shows its source. Open it again without a line and you are back in the preview.
+Opening a file at a line shows its source. Open it again without a line for the preview. Tables, notebooks, diagrams and recordings [open as a page](BROWSER-PREVIEW.md).
 
-## Search text
+## Limits
 
-Type in the box, or press `ctrl+a` `shift+f` (**PROPOSED**; `cmd+shift+f` in Rove Desktop on macOS). Results are grouped by file and appear while the search runs. Click one to open the file at that line, or use `↑`, `↓` and `enter`. `esc` clears the search.
+- Text over 64 MB is not shown.
+- Over the relay, a recording stays as it was loaded. Press **Reload** for the new one.
+- People you [share a session with](SHARING.md) cannot list, search, open or change files.
 
-- **Match case**, **Whole word** and **Regex** (Perl style, or POSIX extended when your Git was built without it) sit under the box.
-- **This session** picks another folder to search, inside or outside the session.
-- Files that Git ignores are left out.
-- **Stop** keeps what was found so far. Typing on, clearing the box or leaving the view ends the search on the computer too.
+On a phone, use the **Files** view. In a bot's chat, press the folder button at the top.
 
-A search lists at most 2,000 matching lines, 100 per file, and ends after 30 seconds. Two searches run at once; a third waits.
+## See also
 
-For a session on another computer, the search runs there and its results arrive together at the end. **Stop** drops them, but the search over there runs on until it finishes or its 30 seconds are up.
-
-## Edit a file
-
-Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is coloured by file type, and the editor opens where you were reading. What you type is saved after a short pause, or at once with `ctrl+s` (`cmd+s` on macOS); **View** goes back. `ctrl+f` (`cmd+f`) finds and replaces, and `ctrl+z` (`cmd+z`) undoes.
-
-- Line endings, text encoding marks, a missing last newline and the file's permissions stay as they were.
-- Select lines and press **Quote** to put them in the message box with the file's path and line numbers.
-- When an agent changes the file while you have unsaved text, nothing is overwritten: a bar offers **Compare**, **Reload from disk**, **Overwrite** and **Keep my edits**, as for [project docs](WEB-DOCS.md#let-an-agent-edit-it).
-- If another program saves twice in the same instant as you, the second text stays in the file and the first goes to a copy next to it, such as `notes.rove-1a2b3c4d.md`. The bar names it.
-- A read-only file is not saved until you press **Save anyway**, and it stays read-only.
-- A save replaces the file, so another hard link to it keeps the old text, and extended attributes (Finder tags on macOS) are lost. A program that holds the file open and goes on writing, such as a log, writes to the old copy.
-- A file outside the session can be edited too, if your account on that computer may write it.
-- Over the relay, only common languages are coloured, to keep the page small to download. Other files are edited as plain text.
-- Files over 4 MB, files that are not UTF-8 text, and files of an `ssh://` project cannot be edited here.
-
-People you [share a session with](SHARING.md) cannot list, search, open or change files.
+- [Search text in files](WEB-FILES-SEARCH.md)
+- [Edit a file](WEB-FILES-EDIT.md)
+- [Project docs](WEB-DOCS.md)

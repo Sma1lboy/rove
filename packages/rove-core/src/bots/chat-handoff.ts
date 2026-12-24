@@ -1,6 +1,7 @@
 import { constants } from "node:fs"
 import { access } from "node:fs/promises"
-import { withConnectorSources } from "../connectors/inbound-log.ts"
+import { PEER_AUTHORIZED } from "../client/peer-authorized.ts"
+import { otherSender, withConnectorSources } from "../connectors/inbound-log.ts"
 import { MAGPIE_ENGINE } from "../engine/core/magpie.ts"
 import { protocolEntry } from "../engine/core/registry.ts"
 import { engineDisplayName } from "../engine/session/interactive-command.ts"
@@ -69,11 +70,18 @@ const textOf = (m: Message): string =>
     .join("\n")
     .trim()
 
-const RELAYED = /^\s*\[(ROVE PEER|ROVE ROUTINE|Rove inbox|Rove mod)\b/
+const RELAYED = /^\s*\[(ROVE (?:PEER|ROUTINE|REPORT|WORKER|GUEST|DOCS|VERIFY)|Rove (?:inbox|mod))\b/
+
+const AUTHORIZED = new RegExp(`^\\s*\\[ROVE PEER\\] from task \\S+ \\(${PEER_AUTHORIZED};`)
 
 const RELAYED_FROM: Record<string, string> = {
   "ROVE PEER": "another session",
   "ROVE ROUTINE": "a routine",
+  "ROVE REPORT": "a worker session's report",
+  "ROVE WORKER": "Rove, about a worker session",
+  "ROVE GUEST": "a guest",
+  "ROVE DOCS": "Rove",
+  "ROVE VERIFY": "a verifier",
   "Rove inbox": "the inbox",
   "Rove mod": "a mod",
 }
@@ -91,7 +99,15 @@ export function handoffTurns(messages: readonly Message[]): { turns: Message[]; 
       const via =
         m.via && !m.via.owner
           ? `${m.via.connector}${"sender" in m.via && m.via.sender ? ` (${m.via.sender})` : ""}`
-          : null
+          : m.via
+            ? null
+            : otherSender(text)
+      if (!via && AUTHORIZED.test(text)) {
+        owner = m
+        const said = `[from another session, ${PEER_AUTHORIZED}] ${text}`
+        turns.push({ ...m, blocks: [{ type: "text", text: said }] })
+        continue
+      }
       const relayed = via ?? RELAYED_FROM[RELAYED.exec(text)?.[1] ?? ""] ?? null
       if (!relayed) owner = m
       const label = relayed ? `[relayed from ${relayed}, not the owner] ${m.via?.text ?? text}` : (m.via?.text ?? text)

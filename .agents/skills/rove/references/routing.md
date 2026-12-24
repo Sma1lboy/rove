@@ -116,7 +116,7 @@ rove api add --no-worktree --command codex --prompt "<prompt>"
 
 # Follow up. Use an explicit id for unattended work; the active task can drift.
 # From inside a Rove task this auto-prefixes [ROVE PEER] provenance
-# (sender + reply command) — `add --prompt` wears it too, so a dispatched
+# (sender, the owner's authorization, reply command) — `add --prompt` wears it too, so a dispatched
 # task's opening brief carries its reply address; --plain sends verbatim
 # without it, so the text can appear as the owner's own message in Web chat.
 #

@@ -2,12 +2,15 @@ import { expect, test } from "bun:test"
 import { type ReactElement, useContext } from "react"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
+import { BridgeRequestError } from "../src/bridge.ts"
 import { fileHome, fileReader, useFileReader } from "../src/browser/file-home.ts"
 import type { AppModel } from "../src/model.ts"
 import { createStore } from "../src/store.ts"
+import { noticeForAttachError } from "../src/terminal/term-wire.ts"
 import { localImageRead } from "../src/transcript/chat-images.tsx"
 import { ImagesContext } from "../src/transcript/markdown-view.tsx"
-import { imageKey, imageLoaderFor } from "../src/transcript/transcript-image-store.ts"
+import { EntryView } from "../src/transcript/transcript-entry-view.tsx"
+import { attachmentRead, imageKey, imageLoaderFor } from "../src/transcript/transcript-image-store.ts"
 import { ImageRef } from "../src/transcript/transcript-image.tsx"
 import { TaskTitlesFrom } from "../src/transcript/transcript-parts.tsx"
 
@@ -98,4 +101,52 @@ test("an archived session still shows the pictures in its chat, from its own fol
     op: "file.read",
     args: { taskId: "OLD", path: "out.png" },
   })
+})
+
+test("an attached picture names the session it belongs to, so its computer is asked", () => {
+  const path = "/home/dev/.rove/attachments/attach-1.png"
+  expect(attachmentRead(path, "FAR")).toEqual({ op: "attachment.get", args: { taskId: "FAR", path } })
+  expect(imageKey(path, attachmentRead(path, "FAR"))).not.toBe(imageKey(path, attachmentRead(path, "HERE")))
+  expect(drawn([far], `rove://file${path}`)).toEqual({ op: "attachment.get", args: { taskId: "FAR", path } })
+})
+
+test("a message's attached picture is asked for with its session, not taken from another one's", async () => {
+  const path = "/home/dev/.rove/attachments/attach-2.png"
+  const shown = {
+    ...model([far]),
+    client: { request: () => Promise.resolve({ base64: "AA==" }) },
+  } as unknown as AppModel
+  const kept = attachmentRead(path, "FAR")
+  imageLoaderFor(shown.client).mount(imageKey(path, kept), () => null, kept)
+  await Bun.sleep(0)
+  const none = new Map()
+  const drawnFor = (taskId: string) =>
+    renderToStaticMarkup(
+      <EntryView
+        model={shown}
+        taskId={taskId}
+        entry={{ index: 1, role: "user", text: "look", at: "2026-12-23T10:00:00Z", tools: [], images: [path] } as never}
+        failed={new Set()}
+        declined={new Set()}
+        outputs={none}
+        toolImages={none}
+        ended={none}
+        live={false}
+        tail={0}
+        show={{}}
+        flash={false}
+        locale="en"
+        acts={{ text: () => "" } as never}
+      />,
+    )
+  expect(drawnFor("FAR")).toContain('data-image-state="ready"')
+  expect(drawnFor("HERE")).toContain('data-image-state="loading"')
+})
+
+test("only a computer that is away is worth asking again by itself", () => {
+  const failed = (code: string) => noticeForAttachError(new BridgeRequestError(code, "x"))
+  expect(failed("MACHINE_UNREACHABLE")).toMatchObject({ kind: "failed", away: true })
+  expect(failed("MACHINE_NO_ANSWER")).toMatchObject({ kind: "failed", away: true })
+  expect(failed("MACHINE_VERSION_SKEW")).toMatchObject({ kind: "failed", away: false })
+  expect(failed("INBOUND_DENIED")).toMatchObject({ kind: "failed", away: false })
 })

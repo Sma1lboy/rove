@@ -8,10 +8,10 @@ import type { DocChanges, DocVersion, DocVersions, ListedHistory, RestoredText, 
 import { type TextDoc, withKept } from "../editor/text-doc.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { compactAge } from "../inbox/inbox.ts"
+import { useRow } from "../lib/every-row.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { copy } from "../rail/row-actions.tsx"
-import { useStore } from "../store.ts"
 import { toast } from "../ui.ts"
 import { DOC_CHANGE, DOC_VERSIONS, DOC_VERSION_ACTIONS } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
@@ -96,9 +96,8 @@ function Version(props: {
   const [open, setOpen] = useState(false)
   const [seen, setSeen] = useState(false)
   const [busy, setBusy] = useState(false)
-  const tasks = useStore(model.tasks)?.tasks
   const { by } = version
-  const author = by.kind === "session" ? tasks?.find((row) => row.id === by.taskId) : undefined
+  const author = useRow(model, by.kind === "session" ? by.taskId : null)
   const restorable = !latest && version.rev !== null && !version.unsaved
   return (
     <li className={DOC_CHANGE} data-version={version.id}>
@@ -119,12 +118,6 @@ function Version(props: {
         <span className={CK_AGE}>{compactAge(now - Date.parse(version.at))}</span>
       </Button>
       <Fold open={open}>
-        {seen &&
-          (version.unsaved ? (
-            <p className={PLACEHOLDER_LINE}>{t("docs.notKept")}</p>
-          ) : (
-            <Changes model={model} taskId={task.id} name={name} version={version} from={from} />
-          ))}
         {(restorable || (author && author.id !== task.id)) && (
           <div className={DOC_VERSION_ACTIONS}>
             {restorable && (
@@ -146,6 +139,12 @@ function Version(props: {
             )}
           </div>
         )}
+        {seen &&
+          (version.unsaved ? (
+            <p className={PLACEHOLDER_LINE}>{t("docs.notKept")}</p>
+          ) : (
+            <Changes model={model} taskId={task.id} name={name} version={version} from={from} />
+          ))}
       </Fold>
     </li>
   )

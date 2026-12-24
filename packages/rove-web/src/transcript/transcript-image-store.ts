@@ -1,4 +1,5 @@
 import { blobType, bytesOf } from "../artifacts/artifact.ts"
+import { isFileError } from "../artifacts/read-failure.ts"
 import { BridgeRequestError } from "../bridge.ts"
 
 export type ImageState =
@@ -38,13 +39,20 @@ export interface ImageRead {
   readonly args: Record<string, unknown>
 }
 
+export const attachmentRead = (path: string, taskId?: string): ImageRead => ({
+  op: "attachment.get",
+  args: { ...(taskId ? { taskId } : {}), path },
+})
+
 export const imageKey = (path: string, read?: ImageRead): string =>
-  read?.op === "file.read" ? `${read.args.taskId}\0${read.args.path}` : path
+  read?.args.taskId ? `${read.args.taskId}\0${read.args.path}` : path
 
 interface Entry {
   readonly path: string
   read?: ImageRead
   state: ImageState
+  version?: string
+  stale?: boolean
   pins: number
   inFlight: boolean
   inFlightVisible: boolean
@@ -209,6 +217,13 @@ export class ImageLoader {
     entry.priority = IMMEDIATE
     this.emit(entry)
     this.pump()
+  }
+
+  refresh(path: string): void {
+    const entry = this.entries.get(path)
+    if (!entry || (entry.state.kind === "loading" && !entry.inFlight)) return
+    entry.stale = true
+    this.requestPump()
   }
 
   markDecodeFailed(path: string, failedUrl: string): void {
@@ -409,7 +424,7 @@ export class ImageLoader {
         if (entry.inFlightVisible) inFlightVisible++
         continue
       }
-      if (entry.state.kind !== "loading" || entry.mounts.size === 0) continue
+      if ((entry.state.kind !== "loading" && !entry.stale) || entry.mounts.size === 0) continue
       entry.priority = this.measureEntry(entry, boxes)
       pending.push(entry)
     }
@@ -433,18 +448,25 @@ export class ImageLoader {
   private startFetch(entry: Entry, visible: boolean): void {
     entry.inFlight = true
     entry.inFlightVisible = visible
-    const read = entry.read ?? { op: "attachment.get", args: { path: entry.path } }
-    this.client.request<{ base64?: string }>(read.op, read.args).then(
+    entry.stale = false
+    const read = entry.read ?? attachmentRead(entry.path)
+    this.client.request<{ base64?: string; version?: string }>(read.op, read.args).then(
       (file) => {
         if (typeof file?.base64 !== "string" || file.base64.length === 0) {
           throw new Error("empty attachment")
         }
-        const url = this.createUrl(file.base64, blobType(/\.svg$/i.test(entry.path) ? "svg" : "image", entry.path))
+        const old = entry.state.kind === "ready" ? entry.state.url : null
+        const same = old !== null && file.version !== undefined && file.version === entry.version
+        const url = same
+          ? old
+          : this.createUrl(file.base64, blobType(/\.svg$/i.test(entry.path) ? "svg" : "image", entry.path))
         entry.inFlight = false
         entry.inFlightVisible = false
-        entry.state = { kind: "ready", url }
+        entry.version = file.version
+        if (!same) entry.state = { kind: "ready", url }
         this.touch(entry)
-        this.emit(entry)
+        if (!same) this.emit(entry)
+        if (old !== null && !same) setTimeout(() => this.revokeUrl(old), 250)
         this.evictIfNeeded()
         this.pump()
       },
@@ -452,8 +474,11 @@ export class ImageLoader {
         entry.inFlight = false
         entry.inFlightVisible = false
         const code = err instanceof BridgeRequestError ? err.code : undefined
-        entry.state = code ? { kind: "failed", code } : { kind: "failed" }
-        this.emit(entry)
+        if (entry.state.kind !== "ready" || isFileError(err)) {
+          if (entry.state.kind === "ready") this.revokeUrl(entry.state.url)
+          entry.state = code ? { kind: "failed", code } : { kind: "failed" }
+          this.emit(entry)
+        }
         this.cleanupIfUnused(entry)
         this.pump()
       },

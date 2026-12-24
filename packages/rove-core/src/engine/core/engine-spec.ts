@@ -108,7 +108,12 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       modes: HEADLESS_MODES,
       load: () => import("../adapters/claude-code-local/headless.ts").then((m) => m.runClaudeHeadless),
     },
-    trustWorktreeArgv: (paths) => [...roveCliInvocation({ sameInstall: true }), "_trust-claude-worktree", ...paths],
+    trustWorktreeArgv: (paths, opts) => [
+      ...roveCliInvocation({ sameInstall: true }),
+      "_trust-claude-worktree",
+      ...(opts?.exact ? ["--exact"] : []),
+      ...paths,
+    ],
     terminalTitle: {
       ownsStatus: true,
       statusPrefixes: ["✳", "⠂", "⠐", "◐", "◑"],

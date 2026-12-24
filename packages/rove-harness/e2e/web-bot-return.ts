@@ -1,4 +1,5 @@
-import { type Page, chromium } from "@playwright/test"
+import { type BrowserContextOptions, type Page, chromium } from "@playwright/test"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const STEP_MS = 10_000
@@ -12,14 +13,19 @@ const origin = site.origin
 const failures: string[] = []
 const shots = process.env.ROVE_BOT_RETURN_SHOTS
 
-async function phone(run: (page: Page, check: (ok: boolean, what: string) => void) => Promise<void>, name: string) {
-  const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true })
+type Scene = (page: Page, check: (ok: boolean, what: string) => void) => Promise<void>
+const phone = (run: Scene, name: string) => scene(run, name, { viewport: { width: 390, height: 844 }, hasTouch: true })
+const desktop = (run: Scene, name: string) => scene(run, name, { viewport: { width: 1440, height: 900 } })
+
+async function scene(run: Scene, name: string, view: BrowserContextOptions) {
+  const context = await browser.newContext(view)
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByText("payments-api").first().waitFor()
   try {
     await run(page, (ok, what) => {
+      step()
       if (!ok) failures.push(`${name}: ${what}`)
     })
   } catch (err) {
@@ -191,7 +197,8 @@ try {
 
   await phone(async (page, check) => {
     await page.evaluate(() => {
-      localStorage.setItem("rove.web.selection", JSON.stringify({ taskId: "B-GONE", tabId: "tab-1" }))
+      const gone = JSON.stringify({ taskId: "B-GONE", tabId: "tab-1" })
+      for (const box of [sessionStorage, localStorage]) box.setItem("rove.web.selection", gone)
       sessionStorage.setItem("rove.web.phoneChat", "bot:B-GONE")
     })
     await reload(page)
@@ -206,6 +213,21 @@ try {
     check(await shown(list(page)), "reloading in an ordinary session no longer returns to the list")
     check(((await recent(page).textContent()) ?? "").includes("Add retry backoff"), "Recent lost the ordinary session")
   }, "ordinary session")
+
+  await desktop(async (page, check) => {
+    const session = (at: Page, id: string) => at.locator(`[data-rail-body] [data-row="${id}"]`)
+    const isOn = (at: Page, id: string) => shown(session(at, id).and(at.locator(".bg-selected")))
+    await session(page, "T-WORK").click()
+    const other = await page.context().newPage()
+    other.setDefaultTimeout(STEP_MS)
+    await other.goto(`${origin}/demo.html?bots`)
+    check(await isOn(other, "T-WORK"), "a new browser tab did not open on the last session used")
+    await session(other, "T-IDLE").click()
+    await reload(page)
+    check(await isOn(page, "T-WORK"), "a reload moved this browser tab to the session opened in another one")
+    await reload(other)
+    check(await isOn(other, "T-IDLE"), "a reload moved the other browser tab off its session")
+  }, "two browser tabs")
 
   await phone(async (page, check) => {
     const head = page.locator("[data-bot-head]").filter({ visible: true })
@@ -369,5 +391,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "bot return on a phone: a reload inside a group or a bot's chat stays there with the draft; after leaving by hand a reload stays on the list and Recent names and opens the last chat, group or bot; a dissolved group shows the unsent draft, none of its old messages, and leaves Recent; a read that fails keeps the messages and offers a retry; a bot that is gone falls back to the list; an ordinary session still reloads to the list; a bot's chat shows that bot's face in a round disc centred in the top bar with its name in a pill under it, acting out its state and opening its panel; the desktop keeps the group and has no Recent row",
+  "bot return on a phone: a reload inside a group or a bot's chat stays there with the draft; after leaving by hand a reload stays on the list and Recent names and opens the last chat, group or bot; a dissolved group shows the unsent draft, none of its old messages, and leaves Recent; a read that fails keeps the messages and offers a retry; a bot that is gone falls back to the list; an ordinary session still reloads to the list; a bot's chat shows that bot's face in a round disc centred in the top bar with its name in a pill under it, acting out its state and opening its panel; the desktop keeps the group and has no Recent row; two browser tabs each keep their own session through a reload, and a new one opens on the last session used",
 )

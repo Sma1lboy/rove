@@ -1,4 +1,6 @@
+import { withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { writeHostedPrompt } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
+import { bracketedPasteActive, encodePaste } from "@sma1lboy/rove-core/engine/session/paste-readiness.ts"
 import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach.ts"
 import type {
   PtyDataEventPayload,
@@ -9,7 +11,8 @@ import type {
 } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
 import { tracePerf } from "../ops/session/swr-cache.ts"
-import { BridgeError, pushEvent } from "../transport/protocol.ts"
+import { BridgeError, type Pasted, pushEvent } from "../transport/protocol.ts"
+import type { PaneReader } from "./agent-pane.ts"
 import { TermFlow } from "./terminal-flow.ts"
 
 export interface PtyHostClient {
@@ -40,6 +43,8 @@ interface Attached {
   offset: number
   held: Array<{ readonly data: string; readonly offset: number }> | null
   exit?: { readonly code: number | null }
+  unwritten?: string[]
+  flushing?: boolean
 }
 
 export class TerminalForwarder {
@@ -153,12 +158,51 @@ export class TerminalForwarder {
 
   async input(stream: string, data: string): Promise<void> {
     this.requireAttached(stream)
-    await this.pty.request("pty.write", { key: stream, data })
+    const s = this.attached.get(stream)
+    if (s && (s.flushing || (s.held && s.unwritten))) {
+      s.unwritten = [...(s.unwritten ?? []), data]
+      return
+    }
+    const reply = await this.pty.request<{ written?: boolean }>("pty.write", { key: stream, data })
+    if (reply?.written === false && s) s.unwritten = [...(s.unwritten ?? []), data]
   }
 
-  async submit(stream: string, prompt: string, vendor: string): Promise<boolean> {
+  private async flush(stream: string, s: Attached): Promise<void> {
+    if (s.flushing) return
+    s.flushing = true
+    while (s.unwritten?.length && !s.held && this.attached.get(stream) === s) {
+      const reply = await this.pty
+        .request<{ written?: boolean }>("pty.write", { key: stream, data: s.unwritten[0] })
+        .catch(() => null)
+      if (reply?.written === false) break
+      s.unwritten = s.unwritten.slice(1)
+    }
+    if (!s.unwritten?.length) s.unwritten = undefined
+    s.flushing = false
+  }
+
+  async paste(
+    stream: string,
+    text: string,
+    readerOf: (pid: number, command: readonly string[]) => Promise<PaneReader>,
+  ): Promise<Pasted> {
+    const data = encodePaste(text.replaceAll("\x1b", "").replace(/\r?\n/g, "\r"), true)
+    return withDeliveryLock(stream, async () => {
+      const { sessions } = await this.pty.request<{ sessions: readonly PtySessionInfo[] }>("pty.list")
+      const session = sessions.find((row) => row.key === stream)
+      const reader = session?.alive && session.pid ? await readerOf(session.pid, session.command) : "none"
+      if (reader !== "agent") return { pasted: false, reason: reader === "none" ? "no-agent" : "not-ready" }
+      const peek = await this.pty.request<PtyPeekResult>("pty.peek", { key: stream, preamble: true })
+      if (!peek.alive || !bracketedPasteActive(Buffer.from(peek.data, "base64").toString("latin1")))
+        return { pasted: false, reason: "not-ready" }
+      const reply = await this.pty.request<{ written?: boolean }>("pty.write", { key: stream, data })
+      return reply.written === false ? { pasted: false, reason: "no-agent" } : { pasted: true }
+    })
+  }
+
+  async submit(stream: string, prompt: string, vendor: string, engineBin: readonly string[]): Promise<boolean> {
     this.requireAttached(stream)
-    return (await writeHostedPrompt(this.pty, stream, prompt, { ready: true, vendor })) !== null
+    return (await writeHostedPrompt(this.pty, stream, prompt, { ready: true, vendor, engineBin })) !== null
   }
 
   async resize(stream: string, cols: number, rows: number): Promise<void> {
@@ -231,6 +275,7 @@ export class TerminalForwarder {
       this.flow.data(stream, frame.data, frame.offset)
     }
     if (s.exit) this.send(pushEvent("term.exit", { stream, code: s.exit.code }))
+    await this.flush(stream, s)
   }
 
   private poll(stream: string, seen: PtyPeekResult): void {

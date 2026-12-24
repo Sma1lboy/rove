@@ -138,8 +138,8 @@ struct ActivityView: View {
                     Spacer()
                     VStack(alignment: .trailing, spacing: 3) {
                         Text(InsightLogic.duration(ms: turn.durationMs)).font(Theme.mono(13)).foregroundStyle(Theme.ink)
-                        let age = SettingsFormat.age(since: turn.endedAt)
-                        if !age.isEmpty { Text("\(age) ago").font(Theme.mono(11)).foregroundStyle(Theme.muted) }
+                        let ago = SettingsFormat.ago(since: turn.endedAt)
+                        if !ago.isEmpty { Text(ago).font(Theme.mono(11)).foregroundStyle(Theme.muted) }
                     }
                 }
                 .padding(.horizontal, 14)

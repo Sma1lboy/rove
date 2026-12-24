@@ -89,6 +89,7 @@ function ShareDialog({ model, task, name }: { model: AppModel; task: TaskRow; na
               onFocus={(e) => e.currentTarget.select()}
             />
             <p className={HINT}>{t("docs.shareRound", { round: page.round, time: dayClock(page.publishedAt) })}</p>
+            <p className={HINT}>{t("docs.shareLapses")}</p>
           </>
         )}
         <ErrorLine>{error}</ErrorLine>

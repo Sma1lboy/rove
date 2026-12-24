@@ -1,5 +1,6 @@
-import { type Locator, type Page, chromium, expect } from "@playwright/test"
-import { restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
+import { type Locator, type Page, chromium } from "@playwright/test"
+import { expect } from "./steps.ts"
+import { noticeClearsUntouchedComposer, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
 import { archivedPick, kanbanCard, sessionTitle } from "./web-session-open.ts"
 
@@ -106,7 +107,7 @@ async function desktop(page: Page) {
   step("dialog: IME Escape and a menu over it leave it open; Escape closes it and focus goes back")
   await page.getByRole("button", { name: "with an action" }).click()
   await text.click()
-  await page.getByRole("button", { name: "Undo" }).click()
+  await page.locator("[data-pill-toast]").getByRole("button", { name: "Undo" }).click()
   await expect(dialog).toBeVisible()
   await page.mouse.click(10, 10)
   await expect(dialog).toHaveCount(0)
@@ -448,6 +449,7 @@ try {
     [(page: Page) => unsaved(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => typedLineShows(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => restoreStaysClear(page, origin), { viewport: { width: 1440, height: 900 } }],
+    [(page: Page) => noticeClearsUntouchedComposer(page, origin), { viewport: { width: 1440, height: 900 } }],
     [(page: Page) => restoreStaysClearOnPhone(page, origin), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [confirmLast, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [botSetup, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],

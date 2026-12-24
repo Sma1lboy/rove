@@ -93,7 +93,9 @@ export async function openFileHome(opts: {
     )
   }
   const server = Bun.spawn(
-    ["bun", "--conditions=browser", "src/cli/rove.ts", "--web", "--port", opts.port, "--no-qr", ...relay],
+    process.env.ROVE_WALK_BRIDGE && !opts.relay
+      ? ["bash", process.env.ROVE_WALK_BRIDGE, opts.port]
+      : ["bun", "--conditions=browser", "src/cli/rove.ts", "--web", "--port", opts.port, "--no-qr", ...relay],
     { cwd: rove, env, stdout: "pipe", stderr: Bun.file(opts.log) },
   )
   const close = async () => {

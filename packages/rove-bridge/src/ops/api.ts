@@ -6,6 +6,8 @@ import {
 } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
 import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { withCursorImages } from "@sma1lboy/rove-core/engine/session/session-launch.ts"
+import { unseen } from "@sma1lboy/rove-core/machines/failure.ts"
+import type { MachineEntry } from "@sma1lboy/rove-core/machines/registry.ts"
 import { RPC_HOME } from "@sma1lboy/rove-core/machines/rpc-home.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import type {
@@ -53,10 +55,16 @@ const ASKS_MACHINES_ITSELF: ReadonlySet<string> = new Set(["search"])
 
 interface RemoteVerbs {
   machineOf(taskId: string): string | undefined
-  forward(alias: string, verb: string, params: ApiParams, once?: string): Promise<ApiEnvelope>
+  forward(
+    alias: string,
+    verb: string,
+    params: ApiParams,
+    opts: { once?: string; signal?: AbortSignal; progress?: (batch: unknown) => void },
+  ): Promise<ApiEnvelope>
   request?(alias: string, name: DaemonRequestName, payload: Record<string, unknown>): Promise<unknown>
   localTasks?: () => readonly SerializedTask[]
   anyMachine?: () => boolean
+  unheard?: () => readonly MachineEntry[]
   codeOf?(taskId: string): CodeHome | undefined
 }
 
@@ -108,6 +116,12 @@ export function createBridgeApi(
     await acrossDaemonRestart(() => client.request("task.get", { taskId }), daemonWaitMs)
     return undefined
   }
+  const refusal = async (err: unknown, taskId: unknown): Promise<BridgeError> => {
+    const said = asBridgeError(err, "RPC_ERROR")
+    if (typeof taskId !== "string" || !/task not found/i.test(said.message)) return said
+    if (localTask?.(taskId) || remote?.machineOf(taskId) !== undefined) return said
+    return asBridgeError((await unseen(remote?.unheard?.() ?? [], taskId)) ?? said, "RPC_ERROR")
+  }
   const codeOf = (payload: unknown): CodeHome | undefined => {
     const id = payload && typeof payload === "object" && "taskId" in payload ? payload.taskId : undefined
     return typeof id === "string" ? remote?.codeOf?.(id) : undefined
@@ -118,7 +132,14 @@ export function createBridgeApi(
     anyMachine: () => remote !== undefined && remote.anyMachine?.() !== false,
     ...(localTask ? { localTask } : {}),
     ...(localTasks ? { localTasks } : {}),
-    async verb<T>(name: string, argv: readonly string[], machine?: string, once?: string): Promise<T> {
+    async verb<T>(
+      name: string,
+      argv: readonly string[],
+      machine?: string,
+      once?: string,
+      signal?: AbortSignal,
+      progress?: (batch: unknown) => void,
+    ): Promise<T> {
       if (machine !== undefined && machine !== "local" && !remote) {
         throw new BridgeError("UNKNOWN_MACHINE", `this bridge serves no machine named "${machine}"`)
       }
@@ -132,7 +153,7 @@ export function createBridgeApi(
       if (alias !== undefined && remote) {
         let envelope: ApiEnvelope
         try {
-          envelope = await remote.forward(alias, name, argvToParams(name, argv), once)
+          envelope = await remote.forward(alias, name, argvToParams(name, argv), { once, signal, progress })
         } catch (err) {
           throw asBridgeError(err, "RPC_ERROR")
         }
@@ -167,10 +188,15 @@ export function createBridgeApi(
       }
       try {
         return (await withCursorImages(() =>
-          invokeVerb(name, argv, { client, ...(ASKS_MACHINES_ITSELF.has(name) ? { caller: REMOTE_CALLER } : {}) }),
+          invokeVerb(name, argv, {
+            client,
+            signal,
+            progress,
+            ...(ASKS_MACHINES_ITSELF.has(name) ? { caller: REMOTE_CALLER } : {}),
+          }),
         )) as T
       } catch (err) {
-        throw asBridgeError(err, "RPC_ERROR")
+        throw await refusal(err, taskId)
       }
     },
     async rpc<T>(name: DaemonRequestName, payload?: unknown, machine?: string): Promise<T> {
@@ -187,7 +213,7 @@ export function createBridgeApi(
         }
         return await acrossDaemonRestart(() => client.request<T>(name, payload), daemonWaitMs)
       } catch (err) {
-        throw asBridgeError(err, "RPC_ERROR")
+        throw await refusal(err, (payload as { taskId?: unknown } | undefined)?.taskId)
       }
     },
   }

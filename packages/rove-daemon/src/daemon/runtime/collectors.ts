@@ -1,5 +1,6 @@
 import { programStatusActivity } from "../activity/program-status-activity"
 import { watchProgramStatus } from "../activity/program-status-watch"
+import { sessionClosed } from "../pty/pty-exit-watch"
 
 import type { DaemonRpcClient } from "../../client/rpc.ts"
 import { createActivityObserverIo, evictPtySession } from "../activity/activity-observer-io.ts"
@@ -183,7 +184,10 @@ function startActivityCollectors(
       })
     : undefined
   const stopStatusWatch = receiveStatus
-    ? watchProgramStatus(receiveStatus, { homeDir: options.homeDir })
+    ? watchProgramStatus(receiveStatus, {
+        homeDir: options.homeDir,
+        onClosed: activity && sessionClosed(activity, ownerOf, options.turns),
+      })
     : async () => {}
   const upgradeProtocol = createProtocolUpgradeReporter(orch, runtime)
   const { tabsOf } = options
@@ -395,6 +399,7 @@ function startAutomationAndPrCollectors(
       automations?.mods,
       automations?.runnability,
       automations?.deliveryDeps.deliveries.claims,
+      inbox,
     ),
     automations
       ? startScheduledStartRunner(
@@ -454,6 +459,7 @@ export function startDaemonCollectors(
 ): () => Promise<void> {
   const ownerOf: PtyOwnerResolver =
     options.ownerOf ?? ((taskId, tabId) => resolvePtyOwner(orch.listTasks(), taskId, tabId))
+  void orch.settleRewinds?.()
   const stopUpdatePoller = startUpdatePoller(runtime, bus, options)
   const stoppers = [
     ...startActivityCollectors(orch, runtime, hasSubscribersFor, options, ownerOf, automations, activity, inbox),

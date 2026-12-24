@@ -1,12 +1,13 @@
 {
   "name": "rove-lark",
-  "version": "0.0.41",
+  "version": "0.0.44",
   "description": "Lark (飞书) chat connector for Rove over lark-cli. Bundled into the rove CLI; not published on its own.",
   "private": true,
   "type": "module",
   "packageManager": "bun@1.3.13",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./cli": "./src/cli.ts"
   },
   "scripts": {
     "test": "bun test test",

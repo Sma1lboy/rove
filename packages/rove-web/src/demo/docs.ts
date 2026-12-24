@@ -12,7 +12,7 @@ import type { DocList } from "../docs/doc-source.ts"
 const DIR = "/Users/demo/.rove/docs/payments-api"
 const RETRIES = `# Payment retries
 
-A failed charge is tried again three times, then handed to a person.
+A failed charge is tried again three times, then handed to a person. Changed the waits? Run the [release checklist](release-checklist.md).
 
 | Attempt | Wait | Tells the customer |
 | --- | --- | --- |

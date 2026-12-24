@@ -8,6 +8,8 @@ import {
   useState,
 } from "react"
 import type { BridgeClient } from "../../bridge.ts"
+import { terminalMayFocus } from "../../keys/esc-interrupt.ts"
+import { covered } from "../../lib/focus-trap.ts"
 import { exitIsReset } from "../../sessions/reset-guard.ts"
 import { terminalFontFamily, terminalFontSize, terminalTheme } from "../../settings/prefs-theme.ts"
 import { prefsStore } from "../../settings/prefs.ts"
@@ -89,7 +91,8 @@ export function useGhosttySurface(args: {
     const rect = host.getBoundingClientRect()
     hostRectRef.current = { left: rect.left, top: rect.top }
     const scale0 = window.devicePixelRatio || 2
-    const focusedOnMount = latest.current.focused !== false && shownRef.current && !quietNow.current
+    const focusedOnMount =
+      latest.current.focused !== false && shownRef.current && !quietNow.current && terminalMayFocus() && !covered()
     const leased = leaseGhosttySurface({
       bridge,
       expected,

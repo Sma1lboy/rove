@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow as ChangedFile } from "rove-bridge/protocol"
+import { fileShown } from "../artifacts/live-reload.ts"
 import { BridgeRequestError } from "../bridge.ts"
 import { useDiffBase } from "../diff/diff-base.ts"
 import {
@@ -18,6 +19,7 @@ import { t } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
 import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
+import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { type Note, locate } from "../review/review-notes.ts"
 import { foldedByDefault, shapeLine } from "../review/review-shape.ts"
@@ -67,6 +69,8 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   })
   const asked = JSON.stringify(params)
   const [confirmed, setConfirmed] = useState<string | null>(null)
+  const holds = useRef(loaded ? asked : null)
+  const [away, setAway] = useState<object | null>(null)
   const stale = loaded !== null && confirmed !== asked
   const [notes, setNotes] = useState<readonly Note[]>(
     () => lastReply<{ notes: Note[] }>(model, "review.list", { taskId: view.taskId })?.notes ?? [],
@@ -93,7 +97,10 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   if (prevAsked.current !== asked) {
     prevAsked.current = asked
     const hit = lastReply<unknown>(model, "diff.file", cached)
-    if (hit !== undefined) setLoaded(load(hit, view.path, foreign))
+    if (hit !== undefined) {
+      holds.current = asked
+      setLoaded(load(hit, view.path, foreign))
+    }
   }
 
   if (prevFoldKey.current !== foldKey) {
@@ -113,6 +120,8 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     if (changed || finishedTurn || pushedReload) setNonce((n) => n + 1)
   }, [view.taskId, taskChangeKey, turnKind, reloadAt])
 
+  useMachineRetry(away, () => setNonce((n) => n + 1))
+
   const setFoldChoice = (update: (cur: ReadonlyMap<string, boolean>) => ReadonlyMap<string, boolean>) =>
     setFoldChoiceState((cur) => {
       const next = update(cur)
@@ -123,6 +132,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   // biome-ignore lint/correctness/useExhaustiveDependencies: nonce is the reload trigger.
   useEffect(() => {
     let live = true
+    let shownVersion: string | null | undefined
     const req =
       cacheId === view.taskId
         ? requestRemembered<unknown>(
@@ -133,16 +143,25 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
           )
         : c.request<unknown>("diff.file", params).then((data) => remember(c, "diff.file", cached, data))
     req
-      .then((data) => (file ? readableSource(c, view, data) : data))
+      .then((data) => {
+        shownVersion = (data as { version?: string | null } | null)?.version
+        return file ? readableSource(c, view, data) : data
+      })
       .then(
         (data) => {
           if (!live) return
+          setAway(null)
           setConfirmed(asked)
+          if (file) fileShown(view.taskId, view.path, shownVersion)
+          holds.current = asked
           setLoaded(load(data, view.path, foreign))
           setTurnShown(data && typeof data === "object" && "turn" in data ? (data.turn as typeof turnShown) : null)
         },
         (err) => {
           if (!live) return
+          const machineAway = isMachineAway(err)
+          setAway(machineAway ? { err } : null)
+          if (machineAway && holds.current === asked) return
           setConfirmed(asked)
           if (err instanceof BridgeRequestError && err.code === "NO_CHECKPOINT") {
             setLoaded({ kind: "text", text: t("review.turnNone") })
@@ -153,6 +172,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
             toast(err.message, "error")
             return
           }
+          holds.current = null
           setLoaded({ kind: "text", text: requestErrorText(err), error: true })
         },
       )
@@ -250,7 +270,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     [stats],
   )
   const toggleViewed = (path: string) => {
-    const next = withMark(marks, view.taskId, path, viewed.has(path) ? undefined : hashes.get(path), seenIn)
+    const next = withMark(loadMarks(), view.taskId, path, viewed.has(path) ? undefined : hashes.get(path), seenIn)
     setMarks(next)
     saveMarks(next)
     setFoldChoice((cur) => {

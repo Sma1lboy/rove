@@ -44,12 +44,12 @@ Status: **wired**, **PR** (open), **missing** (the shell can do it), **needs bac
 | Copy | `navigator.clipboard.writeText` | wired, including on a LAN `http://` page where WebView leaves `navigator.clipboard` out |
 | Attach › Photos, Files | `rove-ui/src/attach.tsx`, `<input type=file>` | wired since #3661. Run 13 called this wired because the picker opened, but the picked photos never reached the page |
 | Attach › Camera | `attach.tsx`, `<input capture="environment">` | wired since #3488: asks for the camera, takes the photo, hands it to the page. Before, it opened the photo picker, because `FileChooserParams.createIntent()` ignores `capture` |
-| Back | none: rove-web keeps no browser history | wired: #3490 presses the page's back or close control, or sends Escape to the open sheet. Since #3661 the list shows Android's preview of the Home screen during the gesture. On the Bots, Inbox, More and New session tabs it closed the app; **PR** [#3759](https://github.com/Sma1lboy/rove/pull/3759) goes to Sessions instead |
+| Back | the same steps through browser history (`shell/back/system-back.ts`); the page adds no history inside the apps, so Back runs once | wired: #3490 presses the page's back or close control, or sends Escape to the open sheet. Since #3661 the list shows Android's preview of the Home screen during the gesture. On the Bots, Inbox, More and New session tabs it closed the app; **PR** [#3759](https://github.com/Sma1lboy/rove/pull/3759) goes to Sessions instead |
 | The native attach sheet | `native-attach.ts` → `messageHandlers.attach` | not planned: the web's own sheet now does the same here, apart from the location card (see Next run) |
 | Sessions and mods for a home screen widget | `ios-widget.ts`, `widget-feed.ts` | wired since #3661 |
 | Notifications | `web-push.ts`, Web Push with a service worker | **needs backend**: WebView has no Web Push and the bridge has no FCM channel |
 | Paste an image | `navigator.clipboard.read` | wired since #3661, on the relay and on a LAN address |
-| Browser panel through the relay | `local-proxy-client.ts`, a service worker | works without help from the shell: a page on the computer's `localhost` loaded and ran its script |
+| Browser panel through the relay | `local-proxy-client.ts`, a service worker | off for now: the panel says where to open the page instead |
 | Mac host channel | `mac-host.ts` → `messageHandlers.roveMac` | not planned: Rove Desktop only |
 
 ## Pages

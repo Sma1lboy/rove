@@ -50,10 +50,10 @@ export function view<M, K extends keyof M>(c: Chunk<M>, key: K): M[K] {
 
 const settings = chunk(() => import("./lazy-settings.tsx"))
 const pages = chunk(() => import("./lazy-pages.tsx"))
-const panels = chunk(() => import("../panels/lazy-panels.tsx"))
+export const panels = chunk(() => import("../panels/lazy-panels.tsx"))
 const bots = chunk(() => import("./boot/lazy-bots.tsx"))
 const auth = chunk(() => import("./boot/lazy-auth.tsx"))
-const toaster = chunk(() => import("../ui/controls/toaster.tsx"))
+const overlays = chunk(() => import("./boot/lazy-overlays.tsx"))
 const inbox = chunk(() => import("../inbox/inbox-view.tsx"))
 const newSession = chunk(() => import("../new-session/new-session-page.tsx"))
 
@@ -63,7 +63,7 @@ export function preloadSettings(): void {
 
 export function preloadViews(): void {
   const warm = () => {
-    for (const c of [toaster, panels, settings, inbox, newSession, pages]) void c.load().catch(() => {})
+    for (const c of [overlays, panels, settings, inbox, newSession, pages]) void c.load().catch(() => {})
   }
   if (typeof requestIdleCallback === "function") requestIdleCallback(warm, { timeout: 3500 })
   else window.setTimeout(warm, 1500)
@@ -74,7 +74,9 @@ export const PhoneBotButton = view(bots, "PhoneBotButton")
 export const PhoneBotHead = view(bots, "PhoneBotHead")
 export const ConnectScreen = view(auth, "ConnectScreen")
 export const LoginScreen = view(auth, "LoginScreen")
-export const ToastHost = view(toaster, "ToastHost")
+export const ToastHost = view(overlays, "ToastHost")
+export const QuoteSelection = view(overlays, "QuoteSelection")
+export const SpaceChecks = view(overlays, "SpaceChecks")
 
 export const SettingsPaneBody = view(settings, "SettingsPaneBody")
 export const SettingsSearchPane = view(settings, "SettingsSearchPane")
@@ -93,6 +95,7 @@ export const BotsView = view(pages, "BotsView")
 export const SessionsView = view(pages, "SessionsView")
 export const UpdateView = view(pages, "UpdateView")
 export const UsageView = view(pages, "UsageView")
+export const SpaceView = view(pages, "SpaceView")
 export const WorktreesView = view(pages, "WorktreesView")
 export const BrowserView = view(panels, "BrowserView")
 export const DocView = view(panels, "DocView")

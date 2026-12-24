@@ -32,6 +32,8 @@ describe("engineTitleTurnHint", () => {
     expect(engineTitleTurnHint("claude", "◑ 修复构建失败")).toBe("working")
     expect(engineTitleTurnHint("claude", "✳ 修复构建失败")).toBe("rest")
     expect(engineTitleTurnHint("claude", "修复构建失败")).toBe("rest")
+    expect(engineTitleTurnHint("claude", "修复构建失败", true)).toBeNull()
+    expect(engineTitleTurnHint("claude", "✳ 修复构建失败", true)).toBe("rest")
   })
 
   it("reads codex's braille frame as working and a bare title as rest", () => {

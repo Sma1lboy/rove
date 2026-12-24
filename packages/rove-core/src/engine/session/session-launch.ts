@@ -18,6 +18,7 @@ import { exposedRepos, multiRepoNote, repoEnv } from "../core/multi-repo-launch.
 import { roveCliShimExport } from "../core/rove-cli-shim.ts"
 import { tmuxShimEnabled, tmuxShimExports } from "../core/tmux-shim-env.ts"
 import { withWorktreeProtocol } from "../core/worktree-protocol.ts"
+import { launchesEngineItself, wrappedLaunchPrefix } from "../core/wrapped-launch-trust.ts"
 import { NESTED_ENGINE_ENV_RESET } from "../hooks/hook-events.ts"
 import { prepareEngineProfileEnv } from "../routing/profiles.ts"
 import { type FirstPrompt, firstPromptImages } from "./first-prompt.ts"
@@ -264,9 +265,15 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     .map(([key, value]) => `${key}=${quoteShellArg(value)} `)
     .join("")
   const engine = prefix + quoteShellArgv(argv, { bareSafe: !images })
-  const paths = [input.worktreePath, ...(repos ?? []).filter((r) => !r.primary).map((r) => r.worktreePath)]
-  const trust = !remote && input.task.kind === "task" ? protocol.trustWorktreeArgv?.(paths) : undefined
-  const script = engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engine}` : engine, {
+  const worktrees = [
+    { repo: input.task.repo, path: input.worktreePath },
+    ...(repos ?? []).filter((r) => !r.primary).map((r) => ({ repo: r.repo, path: r.worktreePath })),
+  ]
+  const trusts = !remote && input.task.kind === "task"
+  const itself = trusts && launchesEngineItself(input.argv, protocol)
+  const trust = itself ? protocol.trustWorktreeArgv?.(worktrees.map((w) => w.path)) : undefined
+  const wrapped = trusts && !itself ? wrappedLaunchPrefix(input.argv, protocol, worktrees) : ""
+  const script = engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engine}` : wrapped + engine, {
     initScript: launchInit.initScript,
     markerPath,
     timeoutSeconds: input.initTimeoutSeconds,
