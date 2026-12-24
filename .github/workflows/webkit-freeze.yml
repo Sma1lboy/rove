@@ -12,12 +12,19 @@ jobs:
     timeout-minutes: 100
     strategy:
       fail-fast: false
-      max-parallel: 1
+      max-parallel: 5
       matrix:
         include:
-          - { machine: 3, page: edit, cpu: 0, id: edit-3 }
+          - { machine: 23, page: file, cpu: 0, id: file-23 }
+          - { machine: 24, page: file, cpu: 0, id: file-24 }
+          - { machine: 25, page: file, cpu: 0, id: file-25 }
+          - { machine: 26, page: file, cpu: 0, id: file-26 }
+          - { machine: 5, page: beat, cpu: 0, id: beat-5 }
+          - { machine: 6, page: beat, cpu: 0, id: beat-6 }
+          - { machine: 7, page: beat, cpu: 0, id: beat-7 }
+          - { machine: 8, page: beat, cpu: 0, id: beat-8 }
     env:
-      ROUNDS: 1
+      ROUNDS: 20
       FREEZE_PAGE: ${{ matrix.page }}
       FREEZE_CPU: ${{ matrix.cpu }}
     steps:
