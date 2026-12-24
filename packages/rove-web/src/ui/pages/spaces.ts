@@ -4,3 +4,4 @@ export const SPACE_FRAME =
   "absolute inset-0 size-full border-none [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
 export const SPACE_LINE =
   "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 pb-2 font-sans text-meta narrow:px-4 narrow:pt-2"
+export const SPACE_CHECK = "pointer-events-none fixed inset-0 -z-1 opacity-0"

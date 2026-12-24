@@ -50,6 +50,9 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
   }
   await page.waitForTimeout(600)
   await shot("row")
+  const checked = () => api(home, ["space-check", "--space", made.space]) as { version: number; clients: number; ok: boolean; errors: string[] }
+  const unopened = checked()
+  check(unopened.ok && unopened.clients === 1, "a space nobody opened can be checked", unopened)
   await press(row)
 
   await inside.getByRole("heading", { name: "First version" }).waitFor()
@@ -91,6 +94,9 @@ async function walk(page: Page, home: Home, url: string, made: Made): Promise<vo
   await shot("broken")
   const listed = api(home, ["space-list"]).spaces[0] as { version: number; good: number }
   check(listed.good > 0 && listed.good === listed.version - 1, "Rove knows which version works", listed)
+  const broken = checked()
+  check(!broken.ok && broken.clients === 1 && broken.errors.join().includes("here"), "a check says what is wrong with the page", broken)
+  check((await page.locator("[data-space-check]").count()) === 0, "a check leaves nothing behind")
 
   const ground = () => inside.locator("body").evaluate((body) => getComputedStyle(body).backgroundColor)
   const rove = () => page.evaluate(() => {

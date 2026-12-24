@@ -54,6 +54,7 @@ import {
   ConnectScreen,
   LoginScreen,
   SettingsDialog,
+  SpaceChecks,
   openInbox,
   openSettings,
   preloadViews,
@@ -362,6 +363,7 @@ function Shell({ model }: { model: AppModel }) {
         <PhoneBarData value={phone}>
           <div className={APP_SHELL}>
             <LocaleNotice />
+            <SpaceChecks client={model.client} />
             <ThemePackageErrorBanner client={model.client} onOpenSettings={() => openSettings(model, "appearance")} />
             {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
             <PhoneSlot slot="phone.topBar" fallback={null} />
