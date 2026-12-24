@@ -29,6 +29,7 @@ async function bridge() {
     async rpc<T>(): Promise<T> {
       return {} as T
     },
+    localTask: (id: string) => ({ id, vendor: "codex" }),
   }
   const stream = { submit: async (_stream: string, prompt: string) => pasted.push(prompt) > 0 }
   const send = (args: Record<string, unknown>, streams?: { get(id: string): unknown }) =>

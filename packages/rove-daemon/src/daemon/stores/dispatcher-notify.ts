@@ -42,6 +42,10 @@ export async function pasteToDispatcher(
       logDaemonError("dispatcher-notify", err)
       return null
     })
+  if (result?.outcome === "awaiting-permission")
+    return (
+      ctx.promptQueue?.add({ taskId: to.taskId, tabId: to.tabId, text, notice: true, atMenu: true }).queued === true
+    )
   return result?.outcome === "delivered"
 }
 

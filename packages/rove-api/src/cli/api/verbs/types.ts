@@ -4,6 +4,7 @@ import type { CheckoutUsage } from "@sma1lboy/rove-core/orchestrator/worktree/di
 import type { TaskTabRow } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { AliasTask, PtyScope, TeardownScope } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import {
   type BuiltinModId,
@@ -194,6 +195,7 @@ export interface ApiRuntime {
     scope?: PtyScope,
   ): Promise<{ tabs: readonly TaskTabRowWithSession[]; running: boolean | null }>
   liveTaskIds(tasks: readonly AliasTask[]): Promise<ReadonlySet<string> | null>
+  menuOption(task: Pick<SerializedTask, "id" | "vendor">, tabId: string): Promise<string | undefined>
   closeTerminalTab(
     client: DaemonRpc,
     taskId: string,
@@ -213,7 +215,13 @@ export interface ApiRuntime {
     target: PromptTarget,
     tabId: string,
     worktree: string,
-    opts?: { readonly replaceExited?: boolean; readonly awaitEngine?: boolean; readonly reopening?: true },
+    opts?: {
+      readonly replaceExited?: boolean
+      readonly awaitEngine?: boolean
+      readonly awaitInput?: boolean
+      readonly heldBefore?: boolean
+      readonly reopening?: true
+    },
   ): Promise<RevivedTab>
   resolveRepoRoot(absPath: string): Promise<string>
   isUsableRepo(absPath: string): Promise<boolean>

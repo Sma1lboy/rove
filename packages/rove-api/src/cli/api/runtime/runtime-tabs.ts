@@ -1,9 +1,10 @@
+import { highlightedOption } from "@sma1lboy/rove-core/engine/session/hosted-screen-readiness.ts"
 import {
   listHostedSessionsOrNull,
   openHostedSessionHost,
 } from "@sma1lboy/rove-core/engine/session/hosted-session-host.ts"
 import { type TaskSessionRow, joinTaskTabs, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import { tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
+import { tabPtyKey, tabPtyKeyFor } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import type { PtySessionExit } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import {
   type AliasRef,
@@ -90,8 +91,17 @@ const taskTabs: ApiRuntime["taskTabs"] = async (taskId, engineArgv, scope) => {
   }
 }
 
-export const runtimeTabs: Pick<ApiRuntime, "liveTaskIds" | "isTaskRunning" | "taskTabs"> = {
+export const runtimeTabs: Pick<ApiRuntime, "liveTaskIds" | "isTaskRunning" | "menuOption" | "taskTabs"> = {
   liveTaskIds: readLiveTaskIds,
   isTaskRunning: async (taskId, engineArgv, scope) => (await taskTabs(taskId, engineArgv, scope)).running,
   taskTabs,
+  menuOption: async (task, tabId) => {
+    const host = await openHostedSessionHost()
+    if (!host) return undefined
+    try {
+      return await highlightedOption(host.rpc, tabPtyKey(task.id, tabId), task.vendor)
+    } finally {
+      host.close()
+    }
+  },
 }

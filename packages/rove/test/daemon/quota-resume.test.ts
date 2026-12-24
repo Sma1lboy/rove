@@ -205,4 +205,54 @@ describe("startQuotaResumeRunner", () => {
     }
     expect(prompts[0]).toContain("继续这个任务")
   })
+
+  const menu = () =>
+    Object.assign(new Error('not sent: a menu with "Stop and wait for limit to reset" highlighted'), {
+      code: "AWAITING_PERMISSION",
+      data: { tabIds: ["tab-2"] },
+    })
+
+  function limited() {
+    let current = task("t1", { quotaResume: schedule(PAST) })
+    const setQuotaResume = vi.fn(async (_id: string, next: DaemonTask["quotaResume"] | null) => {
+      current = { ...current, quotaResume: next ?? undefined }
+    })
+    const orch = { listTasks: () => [current], getTask: () => current, setQuotaResume } as unknown as DaemonOrchestrator
+    return { orch, now: () => current }
+  }
+
+  it("keeps the schedule while Claude's own limit menu is open, says so once in the Inbox, and resumes after it", async () => {
+    const { orch, now } = limited()
+    let answered = false
+    const deliver = vi.fn(async () => {
+      if (!answered) throw menu()
+      return true
+    })
+    const record = vi.fn(async () => {})
+    const runtime = { deliverPromptToLiveEngine: deliver } as unknown as DaemonRuntimeAdapter
+    const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW, undefined, undefined, undefined, { record })
+    try {
+      await vi.waitFor(() => expect(deliver.mock.calls.length).toBeGreaterThan(2))
+      expect(record.mock.calls).toEqual([["t1", "awaiting-input", { waiting: "input", note: menu().message }, "tab-2"]])
+      answered = true
+      await vi.waitFor(() => expect(now().quotaResume).toBeUndefined())
+    } finally {
+      stop()
+    }
+  })
+
+  it("keeps the schedule when the engine itself reports a menu", async () => {
+    const { orch, now } = limited()
+    const deliver = vi.fn(async () => true)
+    const check = vi.fn(() => ({ run: false, reason: "awaiting-permission" }) as const)
+    const runtime = { deliverPromptToLiveEngine: deliver } as unknown as DaemonRuntimeAdapter
+    const stop = startQuotaResumeRunner(orch, runtime, 5, () => NOW, undefined, { check, freshQuota: () => undefined })
+    try {
+      await vi.waitFor(() => expect(check.mock.calls.length).toBeGreaterThan(1))
+      expect(now().quotaResume).toEqual(schedule(PAST))
+      expect(deliver).not.toHaveBeenCalled()
+    } finally {
+      stop()
+    }
+  })
 })

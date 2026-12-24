@@ -130,14 +130,15 @@ describe("send handler", () => {
         "status.list": () => ({ tasks: { abc: { task: { kind, since: 1 }, tabs: tabs(kind) } }, rev: 1 }),
       })
     const refused = recordingDelivery()
-    await expectApiError(
-      () =>
-        invokeVerb("send", ["--task-id", "abc", "--plain", "--prompt", "4"], {
-          client: at("needs-input"),
-          runtime: stubRuntime({ deliverPrompt: refused.deliver }),
-        }),
-      "AWAITING_PERMISSION",
-    )
+    const error = await invokeVerb("send", ["--task-id", "abc", "--plain", "--prompt", "4"], {
+      client: at("needs-input"),
+      runtime: stubRuntime({ deliverPrompt: refused.deliver, menuOption: async () => "No, exit" }),
+    }).catch((err: Error) => err)
+    expect(error).toMatchObject({
+      code: "AWAITING_PERMISSION",
+      message: expect.stringContaining('"No, exit"'),
+      data: { needs: "No, exit" },
+    })
     expect(refused.calls).toHaveLength(0)
 
     const other = recordingDelivery()

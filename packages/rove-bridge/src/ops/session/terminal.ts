@@ -1,6 +1,7 @@
 import { randomBytes, randomUUID } from "node:crypto"
 import { mkdirSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
+import { savedTabEngine } from "@sma1lboy/rove-api/cli/api/tabs/tab-respawn.ts"
 import { sendFileToMachine } from "@sma1lboy/rove-client/machines/send-file.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-client/tabs/terminal-tabs-persist.ts"
 import { refreshBotFiles } from "@sma1lboy/rove-core/bots/session.ts"
@@ -33,7 +34,12 @@ import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import type { TerminalTab } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { initialTabs } from "@sma1lboy/rove-core/tabs/terminal-tabs-lifecycle.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import { type SerializedTask, mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  AT_MENU,
+  type SerializedTask,
+  mayHaveLanded,
+  refusedAtMenu,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { SEND_UNKNOWN, type SentNote, claimSend, noteSend } from "@sma1lboy/rove-daemon/daemon/infra/sent-once.ts"
 import type { TaskStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 import { BridgeError, optBool, optInt, optStr, str } from "../../transport/protocol.ts"
@@ -241,18 +247,21 @@ async function sendDirect(a: Args, prompt: string, bot: boolean, { api, streams 
   }
   const stream = `${id}::${tab}`
   const terminal = streams?.get(stream)
-  if (!terminal || bot || live || a.queue || a.followUp || typeof a.terminalEngine !== "string") return null
+  const task = api.localTask?.(id)
+  if (!terminal || !task || bot || live || a.queue || a.followUp || typeof a.terminalEngine !== "string") return null
   if (prompt.includes("\x1b")) throw new BridgeError("BAD_ARGS", "unexpected terminal escape in prompt")
   const engine = text(a, "terminalEngine", 128)
   began()
   const askDocs = (name: "doc.notice", payload: Record<string, unknown>) => api.rpc(name, payload)
   const news = await takeDocNote(askDocs, { taskId: id, tabId: tab, engine }, prompt)
+  const said = news?.text ? `${news.text}\n\n${prompt}` : prompt
   let sent: boolean
   try {
-    sent = await terminal.submit(stream, news?.text ? `${news.text}\n\n${prompt}` : prompt, engine)
+    sent = await terminal.submit(stream, said, engine, savedTabEngine(task, tab))
   } catch (err) {
     if (mayHaveLanded(err)) throw err
     await giveBackDocNote(askDocs, news)
+    if (refusedAtMenu(err)) throw new BridgeError(AT_MENU, (err as Error).message)
     return { delivered: false, reason: err instanceof Error ? err.message : String(err) }
   }
   if (!sent) await giveBackDocNote(askDocs, news)

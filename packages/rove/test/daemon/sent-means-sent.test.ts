@@ -10,6 +10,7 @@ import type { PtyChild, PtyExit } from "@sma1lboy/rove-daemon/daemon/pty/pty-dri
 import { type PtyHostServer, startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 import { afterEach, beforeEach, expect, it, vi } from "vitest"
 import { FakeClient, stubRuntime, taskFixture } from "../cli/api-handler-fixtures.ts"
+import { INPUT_SCREEN } from "../engine/input-screen.ts"
 
 vi.mock("@sma1lboy/rove-core/engine/session/session-engine-presence.ts", () => ({
   enginePresence: async () => ({ kind: "engine", vendor: "claude" }),
@@ -40,7 +41,7 @@ beforeEach(async () => {
         settle = resolve
       })
       exit = () => settle({ code: 0, signal: null })
-      request.onData("\x1b[?2004h")
+      request.onData(INPUT_SCREEN)
       return {
         pid: 1,
         exited,

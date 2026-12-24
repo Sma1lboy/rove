@@ -122,9 +122,10 @@ export class HostedTaskPty extends XtermTaskPty {
       const fresh = HostedTaskPty.createdFresh(res)
       if (opts.initialInput && fresh && !opts.machine) this.sendInput(opts.initialInput)
       if (opts.firstMessage && fresh && !opts.machine) {
-        void pastePromptWhenEngineUp(client, this.taskId, opts.engineBin, opts.firstMessage).catch((err) =>
-          logClientError("pty-hosted", err),
-        )
+        void pastePromptWhenEngineUp(client, this.taskId, opts.engineBin, opts.firstMessage, {
+          vendor: opts.engineVendor,
+          menuTimeoutMs: Number.POSITIVE_INFINITY,
+        }).catch((err) => logClientError("pty-hosted", err))
       }
       for (const data of this.pendingInput.splice(0)) this.sendInput(data)
       const exitedEarly = this.takeParkedExit()

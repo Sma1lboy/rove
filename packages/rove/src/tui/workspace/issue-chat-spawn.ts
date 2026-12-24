@@ -22,6 +22,7 @@ export interface IssueChatBackgroundSpawn {
   readonly initialInput?: string
   readonly firstMessage?: FirstPrompt
   readonly engineBin?: string
+  readonly engineVendor?: VendorId
   readonly tabsSnapshot: TabsState
 }
 
@@ -55,6 +56,7 @@ export function buildIssueChatBackgroundSpawn(input: {
     initialInput: spawn.initialInput,
     firstMessage: spawn.firstMessage,
     engineBin: spawn.engineBin,
+    engineVendor: spawn.engineVendor,
     tabsSnapshot: setTabSpawned(state, tab.id, true),
   }
 }
@@ -72,6 +74,7 @@ export function buildIssueTabSpawn(input: {
   readonly command: readonly string[]
   readonly firstMessage?: FirstPrompt
   readonly engineBin?: string
+  readonly engineVendor?: VendorId
 } {
   const base = interactiveEngineCommand(input.vendor)
   const fresh: EngineTab = { ...input.tab, spawned: false }
@@ -89,5 +92,6 @@ export function buildIssueTabSpawn(input: {
     command: spawn.command,
     firstMessage: spawn.firstMessage,
     engineBin: spawn.engineBin,
+    engineVendor: spawn.engineVendor,
   }
 }

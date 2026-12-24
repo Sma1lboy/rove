@@ -3,7 +3,7 @@ import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-p
 import { withDeliveryLock } from "@sma1lboy/rove-core/engine/session/delivery-lock.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { applyTabOps, fieldsBack, readDaemonTabs, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import { type SerializedTask, refusedAtMenu } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import { promptTargetOf } from "../handlers/handler-helpers.ts"
 import { ApiError, type ApiRuntime, helpStep } from "../verbs/types.ts"
@@ -51,6 +51,15 @@ async function assertDeadEngineTab(
   )
 }
 
+export function withUnsentPrompt(err: unknown, taskId: string, tabId: string, prompt: string): unknown {
+  if (!(err instanceof ApiError) || !refusedAtMenu(err)) return err
+  return new ApiError(err.message, err.code, {
+    ...err.data,
+    hint: `${tabId} now runs the new engine; deal with what its terminal shows, then send .prompt there without --replace`,
+    prompt,
+  })
+}
+
 const REWRITTEN = [...OLD_CONVERSATION, "vendor", "engineCommand"] as const
 
 async function undoReplace(
@@ -90,9 +99,9 @@ export function replaceDeadTab(
     await applyTabOps(daemon, task.id, [{ op: "patch", id: tabId, ...(set ? { set } : {}), unset }])
     const target = promptTargetOf(task, { worktreePath: worktree })
     try {
-      await runtime.reviveTab(daemon, target, tabId, worktree, { replaceExited: true, awaitEngine: true })
+      await runtime.reviveTab(daemon, target, tabId, worktree, { replaceExited: true, awaitInput: true })
     } catch (error) {
-      await undo().catch(() => {})
+      if (!refusedAtMenu(error)) await undo().catch(() => {})
       throw error
     }
     return undo
