@@ -47,7 +47,6 @@ export const en = {
     versions: {
       name: "Versions",
       one: "Version {n}",
-      ago: "{age} ago",
       current: "In use",
       notGoodYet: "Hasn't opened yet",
       pageOnly: "only the page can go back",
@@ -125,7 +124,6 @@ export const zh: typeof en = {
     versions: {
       name: "版本",
       one: "版本 {n}",
-      ago: "{age} 前",
       current: "现在用的",
       notGoodYet: "还没成功打开过",
       pageOnly: "只能退页面",

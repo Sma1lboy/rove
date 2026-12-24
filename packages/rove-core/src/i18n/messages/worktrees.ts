@@ -24,7 +24,7 @@ export const en = {
 
   row: {
     detached: "(detached)",
-    created: "created {age} ago",
+    created: "created {ago}",
   },
 
   delete: {
@@ -132,7 +132,7 @@ export const zh: typeof en = {
 
   row: {
     detached: "（游离状态）",
-    created: "{age}前创建",
+    created: "{ago}创建",
   },
 
   delete: {
