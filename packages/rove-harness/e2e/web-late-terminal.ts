@@ -158,6 +158,41 @@ try {
     await scene?.page.context().close()
   }
 
+  const still = (page: Page) =>
+    until(() =>
+      page.evaluate(() =>
+        document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
+      ),
+    )
+  for (const [size, look] of [["desktop", WIDE], ["phone", PHONE]] as const)
+    await play(`files that do not arrive, ${size}`, look, "", async ({ page, agentGot }) => {
+      const what = `terminal files that do not arrive, ${size}`
+      const unhandled: string[] = []
+      page.on("pageerror", (err) => unhandled.push(err.message))
+      await page.context().unroute(/\.wasm(\?|$)/)
+      await page.context().route(/\.wasm(\?|$)/, (route) => route.abort())
+      await page.reload()
+      const row = page.locator(`${look === WIDE ? "[data-rail-body] " : ""}[data-row='${task}']`).filter({ visible: true }).first()
+      const stream = page.locator("[data-stream]").filter({ visible: true }).first()
+      await row.or(stream).first().waitFor()
+      if (look === WIDE || !(await stream.isVisible())) await row.click()
+      const notice = page.getByText("Could not open this session").filter({ visible: true }).first()
+      check(`${what}: the session says so`, await until(() => notice.isVisible()))
+      await still(page)
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `files-missing-${size}.png`) })
+      check(`${what}: no error is left unhandled`, unhandled.length === 0, unhandled)
+      await page.context().unroute(/\.wasm(\?|$)/)
+      await page.getByRole("button", { name: "Retry" }).filter({ visible: true }).first().click()
+      check(`${what}: Retry starts it`, await until(async () => (await page.locator("[data-term-ready='1']").count()) > 0))
+      check(`${what}: and the message is gone`, await until(async () => !(await notice.isVisible()), 2_000))
+      await still(page)
+      if (SHOTS) await page.screenshot({ path: join(SHOTS, `files-back-${size}.png`) })
+      if (look !== WIDE) return
+      await page.locator("[data-stream]").filter({ visible: true }).first().click()
+      await inTerminal(page)
+      await page.keyboard.type("zagain")
+      check(`${what}: then typing goes to the agent`, await agentGot("zagain", 8_000))
+    })
   await play("editor", WIDE, await file("desktop.txt"), (scene) => editor(scene, "editor", "zdesk"))
   await play("editor on a phone", PHONE, await file("phone.txt"), (scene) => editor(scene, "editor on a phone", "zhand", false))
   await play("session search", WIDE, "", async (scene) => {
@@ -320,27 +355,6 @@ try {
     check("menu while the window changes width: then the terminal has the keyboard", await inTerminal(page))
     await page.keyboard.type("zmenu")
     check("menu while the window changes width: and goes on typing", await agentGot("zmenu", 8_000))
-  })
-  await play("terminal files that do not arrive", WIDE, "", async ({ page, start, agentGot }) => {
-    const unhandled: string[] = []
-    page.on("pageerror", (err) => unhandled.push(err.message))
-    await page.context().route(/\.wasm(\?|$)/, (route) => route.abort())
-    await start(false)
-    await page.reload()
-    await page.locator(`[data-rail-body] [data-row='${task}']`).click()
-    const notice = page.getByText("Could not open this session").filter({ visible: true })
-    check("terminal files that do not arrive: the session says so", await until(() => notice.isVisible()))
-    if (SHOTS) await page.screenshot({ path: join(SHOTS, "terminal-files-missing.png") })
-    await page.waitForTimeout(500)
-    check("terminal files that do not arrive: no error is left unhandled", unhandled.length === 0, unhandled)
-    await page.context().unroute(/\.wasm(\?|$)/)
-    await page.getByRole("button", { name: "Retry" }).filter({ visible: true }).first().click()
-    check("terminal files that do not arrive: Retry starts it", await until(async () => (await page.locator("[data-term-ready='1']").count()) > 0))
-    check("terminal files that do not arrive: and the message is gone", !(await notice.isVisible()))
-    await page.locator("[data-stream]").filter({ visible: true }).first().click()
-    await inTerminal(page)
-    await page.keyboard.type("zagain")
-    check("terminal files that do not arrive: then typing goes to the agent", await agentGot("zagain", 8_000))
   })
   await play("next session", WIDE, await file("next.txt"), async ({ page, start }) => {
     await start()
