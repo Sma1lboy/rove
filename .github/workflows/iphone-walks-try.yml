@@ -1,7 +1,7 @@
 name: iPhone walks, tried in a desktop browser
 on:
   push:
-    branches: [ci/iphone-walks-try-5, ci/iphone-walks-try-5-0347]
+    branches: [ci/iphone-walks-try-6, ci/iphone-walks-try-6-0347]
 permissions:
   contents: read
 concurrency:
@@ -20,8 +20,6 @@ jobs:
         again: [1, 2, 3, 4, 5]
         include:
           - { browser: chromium, walk: words, again: 1 }
-          - { browser: webkit, walk: browser-place, again: 1 }
-          - { browser: webkit, walk: browser-place, again: 2 }
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false, fetch-depth: 1 }

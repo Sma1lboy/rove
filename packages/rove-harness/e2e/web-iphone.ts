@@ -44,7 +44,7 @@ let stopped = ""
 let shots = 0
 const walks = { docs: docsWalk, "browser-place": placeWalk, words: wordsWalk }
 const ORDER = (process.env.PHONE_ORDER?.split(",") ?? Object.keys(walks)) as (keyof typeof walks)[]
-const MOST_LEAVES = { docs: 0, "browser-place": Number(process.env.PHONE_MOST_LEAVES ?? 1), words: 2 }
+const MOST_LEAVES = { docs: 0, "browser-place": Number(process.env.PHONE_MOST_LEAVES ?? 1), words: 3 }
 
 async function walk(round: number, name: keyof typeof walks): Promise<void> {
   const since = Date.now()

@@ -34,16 +34,28 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
       await h.sleep(500)
     }, name)
   }
-  const link = async () => {
-    await enter()
-    await phone.run(async (css, h) => {
+  const shows = (path: string) =>
+    phone.run(async ({ css, path }, h) => {
       for (let i = 0; i < 300; i++, await h.sleep(50)) {
         try {
-          if ((h.all(css).at(-1) as HTMLIFrameElement | undefined)?.contentWindow?.document.querySelector("#anchor")) return
+          const win = (h.all(css).at(-1) as HTMLIFrameElement | undefined)?.contentWindow
+          if (win?.document.querySelector("p") && win.location.pathname.endsWith(path)) return
         } catch {}
       }
-      throw new Error("the preview never showed the page")
-    }, FRAME)
+      throw new Error(`the preview never showed ${path}`)
+    }, { css: FRAME, path })
+  const go = async (path: string) => {
+    await phone.run(async (url, h) => {
+      const bar = await h.fill("input.browser-url", url)
+      await h.sleep(60)
+      bar.form?.requestSubmit()
+    }, at(path))
+    await shows(path)
+  }
+  const link = async () => {
+    await shows("/long")
+    await go("/next")
+    await go("/long")
     phone.clicks("#anchor")
     await phone.run(async (css, h) => {
       const win = (h.all(css).at(-1) as HTMLIFrameElement).contentWindow as Window & typeof globalThis
@@ -62,6 +74,7 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
       "rove.web.phoneView": JSON.stringify({ [`${A}::tab-1`]: "browser" }),
       "rove.proxyPorts.v1": JSON.stringify({ default: [Number(new URL(tab.urls[0] as string).port)] }),
     })
+    await enter()
     await link()
   }
   const box = async () => {
@@ -87,11 +100,12 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
       view.dispatch({ selection: { anchor: view.state.doc.length } })
       await h.typeHere(words)
     }, words)
-  const left = async (body: () => Promise<void>) => {
+  const left = async (body: () => Promise<void>): Promise<number> => {
     const before = phone.leaves().length
     await body()
     const times = phone.leaves().length - before
     console.log(`  WORDS the page left by itself ${times} times after this reload`)
+    return times
   }
   const said = async (words: string): Promise<number> => {
     const root = join(home, ".claude", "projects")
@@ -123,6 +137,26 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
       check("the file on disk gets the same words", await until(async () => (await readFile(path, "utf8")) === text), { disk: await readFile(path, "utf8"), text })
       const kept = await box()
       check("words not sent yet are still in the message box", kept === `not sent ${mark}`, kept)
+    }],
+    ["words kept when the page leaves", 5, async () => {
+      const mark = Math.random().toString(36).slice(2, 7)
+      await writeFile(path, FIRST)
+      await start()
+      await box()
+      await type(`not sent ${mark}`)
+      await doc()
+      await add(` typed ${mark}`)
+      await view("Browser")
+      await link()
+      check("the page did leave by itself, so this run says something", (await left(() => phone.reload(enter))) === 1)
+      await doc()
+      await Bun.sleep(1500)
+      const text = await phone.run(async (_, h) => (await h.source()).state.doc.toString() as string)
+      check("the words are in the editor", text === `${FIRST} typed ${mark}`, text)
+      check("and in the file on disk", await until(async () => (await readFile(path, "utf8")) === text), await readFile(path, "utf8"))
+      const kept = await box()
+      check("words not sent yet are still in the message box", kept === `not sent ${mark}`, kept)
+      check("nothing was sent", (await said(mark)) === 0)
     }],
     ["sent right before a reload", 2, async () => {
       const words = `sent once ${Math.random().toString(36).slice(2, 7)}`
