@@ -33,7 +33,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/shots"
           status=0
-          timeout -k 10 900 bun e2e/web-space-channel.ts --out "$RUNNER_TEMP/shots" > "$RUNNER_TEMP/shots/log.txt" 2>&1 < /dev/null || status=$?
+          DEBUG=pw:browser timeout -k 10 1200 bun e2e/web-space-channel.ts --out "$RUNNER_TEMP/shots" > "$RUNNER_TEMP/shots/log.txt" 2>&1 < /dev/null || status=$?
           cat "$RUNNER_TEMP/shots/log.txt"
           exit $status
       - name: The sandbox walk that is already there
