@@ -166,3 +166,11 @@ close-main-50-w0-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 50 
 close-mine-50-w0-2.webkit	webkit	web webkit	510	bash e2e/close-probe.sh mine 50 0 5
 close-mine-50-w500-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 50 500 5
 no-room.webkit	webkit	web webkit	60	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "the browser has no room"
+answer-0-1.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 0 2600000 2900000
+answer-2-1.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 2 2600000 2900000
+answer-0-2.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 0 3300000 3800000
+answer-2-2.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 2 3300000 3800000
+answer-0-3.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 0 4200000 4492140
+answer-2-3.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 2 4200000 4492140
+answer-0-4.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 0 4750000 4990000
+answer-2-4.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 2 4750000 4990000
