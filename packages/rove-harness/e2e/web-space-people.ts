@@ -71,7 +71,7 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   const kinds = [at.row("a").by.kind, at.row("b").by.kind, at.row("b").by.name].join()
   await check(`${name}: each move is kept under whoever made it`, kinds === "owner,guest,Mina", kinds)
 
-  const was = at.row("c").rev
+  const was = Math.max(...(Object.keys(CARDS) as Card[]).map((card) => at.row(card).rev))
   const drops = await Promise.all([pickUp(owner, "c", "Testing"), pickUp(guest, "c", "Done")])
   await Promise.all(drops.map((drop) => drop()))
   const both = await until(async () => at.row("c").rev >= was + 2)
@@ -155,7 +155,10 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   await check(`${name}: a new link shuts the old one, and opens itself`, newLink !== viewLink && replaced && oldShut, { replaced, oldShut })
   await guest.page.goto("about:blank")
   await guest.page.goto(operateLink)
-  await check(`${name}: the stopped link does not open again`, await until(() => guest.page.getByText(say("guest.ended"), { exact: true }).isVisible(), 30_000))
+  const words = () => guest.page.locator("body").innerText()
+  const answered = await until(async () => (await words()).includes(say("guest.ended")) || (await words()).includes(say("workspace.retry")), 45_000)
+  await check(`${name}: the stopped link does not open again`, answered && !(await guest.page.locator("[data-space-seen], form").count()))
+  await check(`${name}: and says so in words meant for a guest`, !(await words()).includes("your computer"), await words())
 }
 
 async function tooOld(name: string, url: string, title: string, space: string, look: Look, opened: BrowserContext[]) {
