@@ -15,6 +15,19 @@ const cut = (phone: boolean) => async (context: BrowserContext, A: string, B: st
   await writeFile(join(work, "long.txt"), LINE.repeat(100_000))
   await writeFile(join(work, "short.txt"), "short text")
   const { quick, mode } = hand(phone)
+  let counted = 0
+  context.on("page", (one) =>
+    one.on("websocket", (ws) => {
+      let large = false
+      ws.on("framereceived", ({ payload }) => {
+        const [, total] = /^~\d+ 0 (\d+) /.exec(String(payload).slice(0, 60)) ?? []
+        if (Number(total) >= 1024 * 1024) large = true
+      })
+      ws.on("close", () => {
+        if (large || counted) counted++
+      })
+    }),
+  )
   const page = await visit(context, A, phone)
   let sockets = 0
   page.on("websocket", () => sockets++)
@@ -29,7 +42,7 @@ const cut = (phone: boolean) => async (context: BrowserContext, A: string, B: st
   const [was, tries] = [sockets, zeroed()]
   await shoot(page, `cut-short-${at}`)
   await page.waitForTimeout(10_000)
-  check(`${at}: and does not go on`, sockets === was && zeroed() === tries && was === 3, { sockets, was, tries, now: zeroed() })
+  check(`${at}: and does not go on`, sockets === was && zeroed() === tries && counted === 3, { counted, sockets, was, tries, now: zeroed() })
   zeroNext("op nothing", 1)
   await quick(page, "short.txt")
   await mode(page, "Edit")
