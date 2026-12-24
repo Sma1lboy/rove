@@ -6,6 +6,7 @@ import { phoneEnds } from "./web-phone-ends.ts"
 import { chatTaps } from "./web-phone-taps.ts"
 import { openWebSite } from "./web-site.ts"
 import { ONE_LOOK, swipeBreaks } from "./web-swipe-breaks.ts"
+import { urlBar } from "./web-url-bar.ts"
 
 const STEP_MS = 10_000
 const DRAFT = "Retry failed charges with exponential backoff"
@@ -324,6 +325,7 @@ try {
   failures.push(...(await swipeBreaks(browser, origin, undefined, ONE_LOOK)))
   failures.push(...(await fileBack(browser, origin, [{ width: 390, full: false }])))
   failures.push(...(await chatTaps(browser, origin)))
+  failures.push(...(await urlBar(browser, origin)))
 
   const visit = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })
   const fresh = await visit.newPage()
