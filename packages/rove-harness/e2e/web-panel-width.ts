@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { engine } from "./browser.ts"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const BOT = "B-MOMO"
@@ -13,11 +14,13 @@ const origin = site.origin
 
 const failures: string[] = []
 const expect = (what: string, got: number, want: number) => {
+  step()
   const ok = Math.abs(got - want) <= 1
   console.log(`${ok ? "✓" : "✗"} ${what}: ${got}px${ok ? "" : ` (want ${want})`}`)
   if (!ok) failures.push(what)
 }
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${ok ? "" : ` ${JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }

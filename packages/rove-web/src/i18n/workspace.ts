@@ -107,6 +107,9 @@ export const en = {
     forget: "Forget this link",
     notConnected: "Not connected to rove — reconnecting (the view refreshes on its own)",
     updated: "Rove was updated. Restart the daemon to continue.",
+    answerTooLarge: "Too large to send to this page",
+    answerWaits: "Too much is still loading. Try again in a moment.",
+    cutShort: "Too large for this connection: it was cut off 3 times. Reload the page to try again.",
   },
   relay: {
     unpaired: "Open the relay link that `rove --web --preset relay` printed on your computer",
@@ -303,6 +306,9 @@ export const zh: typeof en = {
     forget: "忘掉这个链接",
     notConnected: "没有连上 rove，正在重连（连上后这里会自动刷新）",
     updated: "Rove 已更新，请重启后台",
+    answerTooLarge: "内容太大，发不到这个页面",
+    answerWaits: "还有很多内容在加载，请稍后再试",
+    cutShort: "内容太大，当前连接传了 3 次都中断了。刷新页面可以再试",
   },
   relay: {
     unpaired: "打开电脑上 `rove --web --preset relay` 打印的 relay 链接",

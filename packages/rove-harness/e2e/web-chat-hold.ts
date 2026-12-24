@@ -1,5 +1,6 @@
 import type { Browser, Locator, Page } from "@playwright/test"
 import { whereStopped } from "./browser.ts"
+import { step } from "./steps.ts"
 
 const STEP_MS = 10_000
 const HOLD_MS = 700
@@ -63,6 +64,7 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
       fail(`${whereStopped(err)}; ${await page.evaluate(selectionNow).catch(() => "page gone")}`)
     }
     await context.close()
+    step()
   }
   const holdsWords = async (page: Page, fail: (text: string) => void, where: string, words: Locator, area: Locator) => {
     await holdThenSelectLikeIos(words, true)

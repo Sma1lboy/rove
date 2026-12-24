@@ -131,6 +131,20 @@ export async function groupPull(browser: Browser, origin: string): Promise<strin
         `group chat on a 390 phone: PageUp while a bot writes went back down (${await below()}px from the end)`,
       )
     else await latest()
+    await chat
+      .locator("[data-msg]")
+      .first()
+      .evaluate((el) => {
+        const tail = [...document.querySelectorAll("[data-group-chat] .msg-tail")].at(-1)
+        tail?.append(Object.assign(document.createElement("p"), { textContent: "one more line" }))
+        el.scrollIntoView({ block: "center" })
+      })
+    await frame()
+    if ((await below()) < 400)
+      failures.push(
+        `group chat on a 390 phone: going to an older message while a bot writes, the way the browser's find does, went back down (${await below()}px from the end)`,
+      )
+    else await latest()
     const box = page.locator("[data-group-chat] [data-bot] textarea")
     await box.fill("a line\n".repeat(6))
     await frame()

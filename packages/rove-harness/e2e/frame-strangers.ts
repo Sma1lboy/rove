@@ -1,5 +1,6 @@
 import { join, resolve } from "node:path"
 import type { Browser, BrowserContext } from "@playwright/test"
+import { step } from "./steps.ts"
 
 const PUBLIC = resolve(import.meta.dirname, "../../rove-web/public")
 const SETTLE_MS = 1_200
@@ -29,6 +30,7 @@ export function checklist(name: string): { failures: string[]; expect: (ok: bool
   return {
     failures,
     expect: (ok, what) => {
+      step()
       console.log(`${ok ? "ok  " : "FAIL"} ${what}`)
       last = what
       if (!ok) failures.push(what)

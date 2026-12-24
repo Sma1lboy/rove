@@ -1,6 +1,6 @@
 {
   "name": "rove-harness",
-  "version": "0.0.50",
+  "version": "0.0.51",
   "private": true,
   "type": "module",
   "imports": {
@@ -65,7 +65,7 @@
     "e2e:source-view": "bun e2e/web-source-view.ts",
     "e2e:away": "bun e2e/web-away.ts",
     "bench:chat": "bun e2e/web-chat-bench.ts",
-    "visual": "ROVE_VISUAL=1 playwright test e2e/sandbox.spec.ts",
+    "visual": "ROVE_VISUAL=1 playwright test e2e/sandbox.spec.ts --reporter=list,./e2e/steps-reporter.ts",
     "visual:serve": "ROVE_VISUAL=1 bun e2e/visual-serve.ts",
     "visual:dev": "ROVE_VISUAL=1 ROVE_VISUAL_KEEP=1 playwright test e2e/sandbox.spec.ts",
     "visual:shot": "ROVE_VISUAL=1 bun e2e/visual-shot.ts",

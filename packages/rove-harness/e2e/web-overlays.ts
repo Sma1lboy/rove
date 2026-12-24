@@ -1,5 +1,6 @@
-import { type Locator, type Page, expect } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
 import { engine, touching } from "./browser.ts"
+import { expect } from "./steps.ts"
 import { noticeClearsUntouchedComposer, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
 import { archivedPick, kanbanCard, sessionTitle } from "./web-session-open.ts"

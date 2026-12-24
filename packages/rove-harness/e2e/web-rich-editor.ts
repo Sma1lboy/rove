@@ -2,6 +2,7 @@ import { type Browser, type Page, chromium, devices, webkit } from "@playwright/
 import { type Held, LINE_END, LINE_START, TEXT, saved, settleTo, settled, shots } from "./rich/page.ts"
 import { escapes, foldedTools, outline } from "./rich/tools.ts"
 import { aboveKeyboard, ime, paste } from "./rich/typing.ts"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const site = await openWebSite(process.env.ROVE_RICH_EDITOR_URL)
@@ -27,6 +28,7 @@ async function walk(browser: Browser, phone: boolean) {
   page.on("pageerror", (err) => errors.push(String(err)))
   const where = phone ? "phone" : "desktop"
   const check = (ok: boolean, text: string) => {
+    step()
     if (!ok) failures.push(`${where}: ${text}`)
   }
   const expectText = async (part: string, what: string) => {
@@ -61,7 +63,12 @@ async function walk(browser: Browser, phone: boolean) {
       },
       [TEXT, words],
     )
+  const laidOut = () =>
+    page.evaluate(
+      () => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))),
+    )
   const at = async (words: string) => {
+    await laidOut()
     check(await caretAfter(words), `no text ${words}`)
     await page.waitForTimeout(60)
   }

@@ -16,6 +16,7 @@ import { groupPull } from "./web-group-pull.ts"
 import { messageCopy } from "./web-message-copy.ts"
 import { forkChat } from "./web-fork.ts"
 import { rewindChat } from "./web-rewind.ts"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const STEP_MS = 10_000
@@ -389,27 +390,33 @@ try {
         failures.push("group: a bot joined unseen and the draft was sent, or dropped without a notice")
     }
     await page.close()
+    step()
+  }
+  const part = async (failed: Promise<string[]>) => {
+    failures.push(...(await failed))
+    step()
   }
   await longChat()
-  failures.push(...(await groupPhone(browser, origin)))
-  failures.push(...(await chatLines(browser, origin)))
+  step()
+  await part(groupPhone(browser, origin))
+  await part(chatLines(browser, origin))
   for (const width of [1440, 390])
-    await readingPlace(width).catch((err) =>
+    await readingPlace(width).then(step).catch((err) =>
       failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),
     )
-  failures.push(...(await chatFold(browser, origin)))
-  failures.push(...(await groupFind(browser, origin, process.env.ROVE_FIND_SHOTS)))
-  failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
-  failures.push(...(await groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS)))
-  failures.push(...(await groupPull(browser, origin)))
-  failures.push(...(await messageCopy(browser, origin, process.env.ROVE_COPY_SHOTS)))
-  failures.push(...(await chatHold(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
-  failures.push(...(await chatQuote(browser, origin, process.env.ROVE_QUOTE_SHOTS)))
-  failures.push(...(await rewindChat(browser, origin, process.env.ROVE_REWIND_SHOTS)))
-  failures.push(...(await forkChat(browser, origin, process.env.ROVE_REWIND_SHOTS)))
-  failures.push(...(await botClear(browser, origin)))
-  failures.push(...(await earlierChat(browser, origin, process.env.ROVE_EARLIER_SHOTS)))
-  for (const width of [1440, 390]) failures.push(...(await botQuiet(browser, origin, width)))
+  await part(chatFold(browser, origin))
+  await part(groupFind(browser, origin, process.env.ROVE_FIND_SHOTS))
+  await part(groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS))
+  await part(groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS))
+  await part(groupPull(browser, origin))
+  await part(messageCopy(browser, origin, process.env.ROVE_COPY_SHOTS))
+  await part(chatHold(browser, origin, process.env.ROVE_QUOTE_SHOTS))
+  await part(chatQuote(browser, origin, process.env.ROVE_QUOTE_SHOTS))
+  await part(rewindChat(browser, origin, process.env.ROVE_REWIND_SHOTS))
+  await part(forkChat(browser, origin, process.env.ROVE_REWIND_SHOTS))
+  await part(botClear(browser, origin))
+  await part(earlierChat(browser, origin, process.env.ROVE_EARLIER_SHOTS))
+  for (const width of [1440, 390]) await part(botQuiet(browser, origin, width))
 } finally {
   await browser.close()
   site.close()

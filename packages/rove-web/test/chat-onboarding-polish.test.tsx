@@ -62,6 +62,10 @@ describe("transcript scroll pinning during streaming", () => {
     expect(staysPinned(el, false, 1200, 80)).toBe(false)
   })
 
+  test("the browser's find going to an older message leaves the end, also while the chat is growing", () => {
+    expect(staysPinned(scroller(2280, 800, 700), true, 1200, 80)).toBe(false)
+  })
+
   test("scrolling back down into bottom edge re-pins, and growth while pinned stays pinned", () => {
     expect(staysPinned(scroller(2000, 800, 1160), false, 900, 80)).toBe(true)
     expect(staysPinned(scroller(2000, 800, 800), false, 600, 80)).toBe(false)

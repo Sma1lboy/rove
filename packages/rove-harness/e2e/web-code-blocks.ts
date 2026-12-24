@@ -1,5 +1,6 @@
 import type { Browser } from "@playwright/test"
 import { engine } from "./browser.ts"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const site = await openWebSite(process.env.ROVE_CODE_BLOCKS_URL)
@@ -61,6 +62,7 @@ const browser = await engine.launch()
 try {
   for (const scheme of ["light", "dark"] as const) {
     for (const box of await measure(browser, true, scheme)) {
+      step()
       const below = box.clientBottom - box.codeBottom
       if (Math.abs(box.above - below) > 1)
         failures.push(`phone ${scheme}: "${box.text}" has ${box.above}px above its text and ${below}px below`)
@@ -71,6 +73,7 @@ try {
     }
   }
   const desktop = await measure(browser, false, "light")
+  for (const _ of desktop) step()
   if (!desktop.some((box) => box.scrolls)) failures.push("desktop: a long line wraps instead of scrolling")
   if (!desktop.every((box) => box.copyBeside)) failures.push("desktop: the copy button left the side of the box")
 } finally {

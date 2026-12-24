@@ -1,5 +1,6 @@
 import type { BrowserContextOptions, Page } from "@playwright/test"
 import { engine, isChromium, skipped } from "./browser.ts"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const STEP_MS = 10_000
@@ -25,6 +26,7 @@ async function scene(run: Scene, name: string, view: BrowserContextOptions) {
   await page.getByText("payments-api").first().waitFor()
   try {
     await run(page, (ok, what) => {
+      step()
       if (!ok) failures.push(`${name}: ${what}`)
     })
   } catch (err) {

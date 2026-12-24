@@ -1,6 +1,7 @@
 import { writeFileSync } from "node:fs"
 import type { Locator, Page } from "@playwright/test"
 import { engine } from "./browser.ts"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const STEP_MS = 10_000
@@ -151,6 +152,7 @@ async function run(name: string, opts: { width: number; height: number; touch: b
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
   const check = (ok: boolean, what: string) => {
+    step()
     if (!ok) failures.push(`${name}: ${what}`)
   }
   const shot = async (label: string) => {

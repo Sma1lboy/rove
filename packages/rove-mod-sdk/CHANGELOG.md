@@ -1,5 +1,11 @@
 # @sma1lboy/rove-mod-sdk
 
+## 0.1.15
+
+### Patch Changes
+
+- [#4075](https://github.com/Sma1lboy/rove/pull/4075) [`6079cc8`](https://github.com/Sma1lboy/rove/commit/6079cc8f7ddc981644bffd3ac778a169e4df9b00) **cli** On Windows, a mod can call back into Rove when Rove was installed with npm, and a new space's `data.mjs` runs there too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.1.14
 
 ### Patch Changes

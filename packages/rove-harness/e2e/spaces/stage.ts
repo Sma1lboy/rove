@@ -9,6 +9,7 @@ import { type Hop, hop } from "../away/proxy.ts"
 import { localRelay } from "../away/relay.ts"
 import { type Home, seedHome, stopHome } from "../tour/seed.ts"
 import { startBridge, stopBridge } from "../tour/shoot.ts"
+import { step as counted } from "../steps.ts"
 
 const REPO = resolve(import.meta.dirname, "../../../..")
 const { values: flags } = parseArgs({
@@ -23,6 +24,7 @@ const failures: string[] = []
 let shown: readonly BrowserContext[] = []
 
 export async function check(what: string, ok: boolean, detail: unknown = "") {
+  counted()
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : `: ${JSON.stringify(detail)}`}`)
   if (ok) return
   failures.push(what)

@@ -1,5 +1,6 @@
 import type { Page } from "@playwright/test"
 import { engine, touching } from "./browser.ts"
+import { step } from "./steps.ts"
 import { backSwipe } from "./web-back-swipe.ts"
 import { fileBack } from "./web-file-back.ts"
 import { chatTaps } from "./web-phone-taps.ts"
@@ -14,6 +15,7 @@ const origin = site.origin
 
 const failures: string[] = []
 const check = (ok: boolean, what: string) => {
+  step()
   if (!ok) failures.push(what)
 }
 const tabs = (page: Page) => page.locator("[data-phone-tabs]")

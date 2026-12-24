@@ -1,5 +1,6 @@
 import type { Browser, Locator, Page } from "@playwright/test"
 import { whereStopped } from "./browser.ts"
+import { step } from "./steps.ts"
 
 const STEP_MS = 10_000
 const QUOTE = "[data-quote-selection]"
@@ -41,6 +42,7 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
       fail(whereStopped(err))
     }
     await context.close()
+    step()
   }
   const open = (page: Page, row: string) => page.getByRole("button", { name: row }).filter({ visible: true }).first().click()
   const button = async (page: Page, on: boolean) => {

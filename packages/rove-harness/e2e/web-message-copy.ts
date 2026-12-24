@@ -1,5 +1,6 @@
 import type { Browser, BrowserContextOptions, Locator, Page } from "@playwright/test"
 import { touching, whereStopped } from "./browser.ts"
+import { step } from "./steps.ts"
 
 const STEP_MS = 10_000
 
@@ -166,6 +167,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       fail(whereStopped(err))
     }
     await context.close()
+    step()
   }
 
   {
@@ -208,6 +210,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       fail(whereStopped(err))
     }
     await context.close()
+    step()
   }
 
   {
@@ -228,6 +231,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       fail(whereStopped(err))
     }
     await context.close()
+    step()
   }
 
   {
@@ -246,6 +250,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       fail(whereStopped(err))
     }
     await context.close()
+    step()
   }
 
   for (const phone of [false, true])
@@ -305,6 +310,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
         fail(String(err).split("\n")[0] ?? "failed")
       }
       await context.close()
+      step()
     }
   return failures
 }

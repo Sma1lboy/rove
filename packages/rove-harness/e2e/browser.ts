@@ -1,10 +1,11 @@
 import { type Page, chromium, webkit } from "@playwright/test"
+import { skip } from "./steps.ts"
 
 export const engine = process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium
 export const isChromium = (page: Page): boolean => page.context().browser()?.browserType().name() === "chromium"
 
 export function skipped(what: string, why: string): void {
-  console.log(`SKIPPED in WebKit: ${what} (${why})`)
+  skip(`${what} (${why})`)
 }
 
 export function whereStopped(err: unknown): string {

@@ -67,7 +67,7 @@ import run.rove.mobile.domain.FieldNote
     var error by remember { mutableStateOf<String?>(null) }
     SheetScaffold(stringResource(R.string.listheader_note_delete_title), onDismiss,
         stringResource(R.string.listheader_note_delete_kicker, note.id), error,
-        primary = {
+        cancels = true, primary = {
             PrimaryBar(stringResource(R.string.listheader_note_delete_confirm), destructive = true, busy = busy) {
                 scope.launch {
                     busy = true

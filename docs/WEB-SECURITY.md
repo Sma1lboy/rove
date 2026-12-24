@@ -14,7 +14,7 @@
 | `--device phone` | Mint a dedicated token and link for one device |
 | `--list-devices` / `--revoke-device phone` | List device tokens or revoke one |
 | `--rotate-token` | Revoke shared and device tokens (keeps password) |
-| `--frame-ancestors <origin>` | Let one site [embed Rove](#embed-rove-in-another-page) in an iframe (repeatable) |
+| `--frame-ancestors <origin>` | Let one site [embed Rove](WEB-EMBED.md) in an iframe (repeatable) |
 
 ## Sign-in modes
 
@@ -50,31 +50,6 @@ Behind a plain `cloudflared` tunnel without Access, pass `--public-host`:
 cloudflared tunnel --url http://127.0.0.1:7878
 rove --web --public-host rove.example.com
 ```
-
-## Embed Rove in another page
-
-Browsers refuse to show Rove in an `<iframe>` until you name the site that may do it, with a flag you can repeat:
-
-```bash
-rove --web --public-host rove.example.com --frame-ancestors https://app.example.com
-```
-
-or in `<ROVE_HOME>/.rove/bridge/config.json`, which the flag replaces. Restart `rove --web` after changing it.
-
-```json
-{ "frameAncestors": ["https://app.example.com"] }
-```
-
-**A listed site can put a page that runs commands on your computer inside its own, and trick you into clicking it.** List only an origin you trust and where nobody else can publish: on a domain many people share, anyone's page there can embed Rove. Each entry is one exact `https://` origin with no wildcard or path; `http://` works only for `localhost` and `127.0.0.1`.
-
-```html
-<iframe src="https://rove.example.com/" allow="clipboard-read; clipboard-write; microphone"></iframe>
-```
-
-- **Sign-in:** Chrome keeps an embedded page's storage apart, so sign in once inside the frame even if you already did in a tab. It survives a reload and a bridge restart. The site around it cannot read the token. Never put a token link in `src`: that site would then hold the token.
-- **`open` mode has no sign-in to ask for.** On the computer running `rove --web`, a listed site that frames its `localhost` address shows Rove already signed in. Switch to `password` or `token` first.
-- **What does not work in the frame:** browser notifications, widget cards and HTML previews. Open Rove in its own tab for those. Copying and voice input need the `allow` attribute above.
-- The list covers the page this computer serves, not the relay's page, which no site can embed.
 
 ## Through an encrypted relay
 
