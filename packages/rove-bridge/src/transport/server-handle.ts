@@ -11,6 +11,7 @@ import { batchTabs } from "../feeds/batch-tabs.ts"
 import { taskPusher } from "../feeds/feed.ts"
 import { dismissHitsOnlyGates } from "../feeds/gates.ts"
 import { newTabRequest } from "../feeds/new-tab.ts"
+import { packRows } from "../feeds/packed/pack.ts"
 import { type AttachResult, TerminalForwarder } from "../feeds/terminal.ts"
 import { subscription } from "../feeds/transcript-subs.ts"
 import { oneOf } from "../ops/args.ts"
@@ -216,13 +217,13 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       const snapshot = await deps.feed.current()
       conn.unsubscribeTasks ??= deps.feed.subscribe(taskPusher((frame) => sendFrame(ws, frame), a.patches === true))
       conn.unsubscribeTabs ??= deps.tabs?.subscribe((taskIds) => sendFrame(ws, pushEvent("tabs", { taskIds }))) ?? null
-      if (a.archived !== "later") return snapshot
       const { archived: _later, ...first } = snapshot
-      return first
+      const reply = a.archived === "later" ? first : snapshot
+      return a.packed === true ? packRows(reply) : reply
     }
     case "tasks.archived": {
       const { archived = [], archivedKey } = await deps.feed.current()
-      return { archivedKey, archived }
+      return a.packed === true ? packRows({ archivedKey, archived }) : { archivedKey, archived }
     }
     case "tasks.list":
       return deps.feed.refresh()
