@@ -194,3 +194,40 @@ export async function restoreStaysClearOnPhone(page: Page, origin: string) {
   await swipeAway(page, 0, -120)
   step("phone: a Restore notice leaves the sheet's Close free to press, still works over it, and swipes away; the space beside it takes no presses")
 }
+
+export async function noticeClearsUntouchedComposer(page: Page, origin: string) {
+  page.setDefaultTimeout(4_000)
+  await page.addInitScript(() => {
+    const focus = HTMLElement.prototype.focus
+    HTMLElement.prototype.focus = function (options) {
+      if (!this.matches("textarea")) focus.call(this, options)
+    }
+  })
+  await page.goto(`${origin}/demo.html`)
+  await page.getByRole("button", { name: "New session" }).first().click()
+  const covered = () =>
+    page.evaluate(() => {
+      const pill = document.querySelector("[data-pill-toast]")?.getBoundingClientRect()
+      if (!pill) return ["no notice on the page"]
+      const form = [...document.querySelectorAll("textarea")].find((el) => el.offsetWidth > 4)?.closest("form")
+      const buttons = [...(form?.querySelectorAll("button") ?? [])].filter((el) => el.offsetWidth > 0)
+      if (!buttons.some((el) => el.type === "submit")) return ["no Send on the page"]
+      return buttons
+        .filter((el) => {
+          const at = el.getBoundingClientRect()
+          return at.left < pill.right && at.right > pill.left && at.top < pill.bottom && at.bottom > pill.top
+        })
+        .map((el) => el.textContent || el.title || el.ariaLabel)
+    })
+  await page.locator("textarea").filter({ visible: true }).first().waitFor()
+  await page.evaluate(async (path) => {
+    const ui = await import(path)
+    ui.toast("Session rows now start with the engine's icon. Change it in Settings → Appearance.", "info", undefined, 20_000)
+  }, "/src/ui.ts")
+  for (const width of [1440, 700]) {
+    await page.setViewportSize({ width, height: 900 })
+    await noticeAtRest(page)
+    await expect.poll(covered, { message: `buttons under a notice at ${width}`, timeout: 1_500 }).toEqual([])
+  }
+  step("desktop: a notice leaves every button of the new session form free on a page whose text field was never focused")
+}
