@@ -1,5 +1,7 @@
 import { hostname as osHostname } from "node:os"
+import { openFileHere } from "@sma1lboy/rove-client/worktree/file-part.ts"
 import { TASK_ARCHIVED } from "@sma1lboy/rove-core/lib/pure/api-error.ts"
+import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { ServerWebSocket } from "bun"
 import { DESTRUCTIVE_CORE, DESTRUCTIVE_VERBS, logDestructive, logDestructiveVerb } from "../auth/audit.ts"
@@ -350,13 +352,21 @@ export async function handleRequest(
     }
     case "media.open": {
       const [taskId, path] = [str(a, "taskId"), str(a, "path")]
-      return localProxy.media.open(conn.credential, taskId, path, (offset, length) =>
-        deps.api.verb("worktree-file-part", [
-          `--task-id=${taskId}`,
-          `--path=${path}`,
-          `--offset=${offset}`,
-          `--length=${length}`,
-        ]),
+      return localProxy.media.open(
+        conn.credential,
+        taskId,
+        path,
+        (offset, length) =>
+          deps.api.verb("worktree-file-part", [
+            `--task-id=${taskId}`,
+            `--path=${path}`,
+            `--offset=${offset}`,
+            `--length=${length}`,
+          ]),
+        async () => {
+          const here = deps.api.machineOf?.(taskId) === undefined && deps.api.localTask?.(taskId)?.worktreePath
+          return here && !isRemoteWorkspace(here) ? openFileHere(here, path) : null
+        },
       )
     }
     case "api.invoke":
