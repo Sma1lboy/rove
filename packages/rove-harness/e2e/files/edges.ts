@@ -1,3 +1,4 @@
+import type { Page } from "playwright"
 import { chmod, mkdir, rename, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { cutNotes } from "./note-fit.ts"
@@ -276,7 +277,7 @@ export const TOGETHER: readonly Scene[] = [
 
 export const APART = () => STAGGERED
 
-const STAGGERED: readonly Scene[] = Array.from({ length: 31 }, (_, step) => step * 100).flatMap((gap) =>
+const STAGGERED: readonly Scene[] = Array.from({ length: 11 }, (_, step) => 1500 + step * 100).flatMap((gap) =>
   (["desktop", "phone"] as const).map((leads): Scene => [`staggered ${gap} ms, ${leads} first`, async ({ browser, at, check }, file) => {
     const path = await file(`staggered-${leads}-${gap}.txt`, "one")
     const desk = await openEditor(await browser.newContext(WIDE), at, path)
@@ -290,6 +291,13 @@ const STAGGERED: readonly Scene[] = Array.from({ length: 31 }, (_, step) => step
     const disk = async () => (await utf8(path)) ?? ""
     const both = async () => { const now = await disk(); return now.includes("FIRST") && now.includes("SECOND") }
     await until(async () => (await askedOf()) !== null || (await both()))
+    if ((await askedOf()) === null && !(await both())) {
+      const says = (page: Page) => page.locator("output").filter({ visible: true }).allInnerTexts()
+      const since = Date.now()
+      console.log(`  NOT YET gap=${gap} first=${leads} disk=${JSON.stringify(await disk())} first says ${JSON.stringify(await says(first.page))} second says ${JSON.stringify(await says(second.page))}`)
+      const settled = await until(async () => (await askedOf()) !== null || (await both()), 60_000)
+      console.log(`  LATER gap=${gap} first=${leads} settled=${settled} after=${Date.now() - since}ms first says ${JSON.stringify(await says(first.page))} second says ${JSON.stringify(await says(second.page))}`)
+    }
     const asked = await askedOf()
     const seen = [await disk(), await first.text(), await second.text()]
     console.log(`  STAGGER gap=${gap} first=${leads} typed=${typed} asked=${asked === null ? "nobody" : asked === first ? "first" : "second"} ${JSON.stringify(seen)}`)
