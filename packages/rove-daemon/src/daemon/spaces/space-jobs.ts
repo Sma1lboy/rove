@@ -22,6 +22,7 @@ import { GATE_CONTEXT_MAX, GATE_PRESS_RUN, type GateStatus } from "../contracts/
 import type { DaemonHandlerContext } from "../handlers/handlers.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized } from "../infra/json-file.ts"
+import type { DaemonRuntimeAdapter, SpacePressText } from "../runtime/runtime.ts"
 import type { GatesStore } from "../stores/gates-store.ts"
 import type { TaskStatus } from "../tasks/row-status.ts"
 import type { RunAsk } from "./run-table.ts"
@@ -29,6 +30,7 @@ import type { SpaceStore } from "./space-store.ts"
 
 export interface SpaceWork extends DispatchDeps {
   readonly gates: Pick<GatesStore, "undeliveredFor" | "markDelivered" | "raise">
+  readonly runtime: DispatchDeps["runtime"] & Pick<DaemonRuntimeAdapter, "spacePressText">
 }
 
 export const workOf = (ctx: DaemonHandlerContext): SpaceWork => ({
@@ -57,6 +59,9 @@ const NOT_STARTED = "the session did not start"
 const inOneLine = (text: string): string =>
   text.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu, (c) => `\\u{${c.codePointAt(0)?.toString(16)}}`)
 
+const nameToShow = ({ name }: SpaceRun["by"]): string | null =>
+  name.replace(/[\p{Cc}\p{Cf}\p{Cs}\p{Zl}\p{Zp}]/gu, "").trim() || null
+
 function jobOf({ said }: JobSpace, id: string): SpaceJob {
   const job = said.jobs.find((one) => one.id === id)
   if (!job) throw new SpaceError("SPACE_NOT_FOUND", `this space has no job ${id.slice(0, 64)}`)
@@ -81,15 +86,16 @@ function whatToReview(
   job: SpaceJob,
   params: Readonly<Record<string, string | number>>,
   sessions: readonly SpaceSession[],
+  words: SpacePressText,
 ): string {
   const filled = Object.entries(params).map(([name, value]) => {
     const session = job.params[name]?.type === "session" ? sessions.find((one) => one.id === value) : undefined
     return `${name}: ${inOneLine(JSON.stringify(session?.title ?? value))}`
   })
-  const prompt = `The job's prompt:\n${job.prompt}`
-  const text = [...filled, ...(filled.length > 0 ? [""] : []), prompt].join("\n")
+  const withPrompt = (prompt: string) => [...filled, ...(filled.length > 0 ? [""] : []), prompt].join("\n")
+  const text = withPrompt(`${words.prompt}\n${job.prompt}`)
   if (text.length <= GATE_CONTEXT_MAX) return text
-  const short = filled.join("\n")
+  const short = withPrompt(words.promptHidden)
   if (short.length > GATE_CONTEXT_MAX)
     throw new SpaceError("SPACE_BAD_PARAMS", "that is more text than the owner can be shown")
   return short
@@ -120,31 +126,43 @@ export class SpaceJobs {
     const prompt = spacePrompt(job, params)
     if (does === "confirm" && !confirmed) return { state: "confirm", prompt, params, mayAllow: !hasFreeText(job) }
 
-    const review = does === "ask-owner" ? whatToReview(job, params, sessions) : ""
+    const words = work.runtime.spacePressText({ name: nameToShow(actor.by), space: at.said.title, job: job.label })
+    const review = does === "ask-owner" ? whatToReview(job, params, sessions, words) : ""
     const source = guest ? spaceLinkOf(actor.by) : shared && !confirmed ? OWNER_PAGE : null
     if (source !== null && at.store.runs.countOf(source) >= SPACE_LIMITS.linkRunsWaiting)
       throw new SpaceError("SPACE_RUNS_WAITING", `${SPACE_LIMITS.linkRunsWaiting} are not finished yet`)
+    const retryMs =
+      source === null || does !== "run" ? 0 : at.store.runs.msUntilNextStart(source, SPACE_LIMITS.linkRunsPerHour)
+    if (retryMs > 0)
+      throw new SpaceError("SPACE_SLOW_DOWN", `at most ${SPACE_LIMITS.linkRunsPerHour} an hour without asking`, {
+        retryMs,
+      })
     const state = does === "ask-owner" ? "waiting" : "started"
     const run: SpaceRun = { id: randomUUID(), job: job.id, by: actor.by, state, at: this.on.now() }
     const ask: RunAsk = { label: job.label, repo: job.repo, session: job.session, prompt }
     at.store.runs.add(run, ask, source)
     this.on.said(at.space, run)
     if (state === "started") this.start(at, run.id, ask, work)
-    else await this.askOwner(at, run, ask, review, work)
+    else await this.askOwner(at, run, ask, { ...words, review }, work)
     return { state, run }
   }
 
-  private async askOwner(at: JobSpace, run: SpaceRun, ask: RunAsk, context: string, work: SpaceWork): Promise<void> {
+  private async askOwner(
+    at: JobSpace,
+    run: SpaceRun,
+    ask: RunAsk,
+    card: SpacePressText & { readonly review: string },
+    work: SpaceWork,
+  ): Promise<void> {
     try {
       const host = await this.ownSession(at, ask, work)
-      const who = inOneLine(run.by.name) || "A guest"
       const gate = await work.gates.raise({
         taskId: host.id,
-        question: `${who} came in through a link to the space "${at.said.title}" and pressed "${ask.label}". Run it?`,
-        context,
+        question: card.question,
+        context: card.review,
         options: [
-          { key: GATE_PRESS_RUN, label: "Run it" },
-          { key: "decline", label: "Decline" },
+          { key: GATE_PRESS_RUN, label: card.run },
+          { key: "decline", label: card.decline },
         ],
         press: { space: at.space, run: run.id },
       })
