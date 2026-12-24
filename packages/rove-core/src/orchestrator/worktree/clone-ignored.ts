@@ -2,7 +2,12 @@ import fs from "node:fs/promises"
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { READ_ONLY_GIT_ENV } from "@sma1lboy/rove-core/lib/node/process/git-env.ts"
-import { DEFAULT_CLONE_DIRS, isCloneIgnoredEnabled, resolveCloneDirs } from "../../state/repos/worktree-clone.ts"
+import {
+  DEFAULT_CLONE_DIRS,
+  DEPENDENCY_DIRS,
+  isCloneIgnoredEnabled,
+  resolveCloneDirs,
+} from "../../state/repos/worktree-clone.ts"
 
 export interface CloneIgnoredDeps {
   readonly platform: NodeJS.Platform
@@ -115,5 +120,22 @@ export async function cloneIgnoredDirs(
   } catch (err) {
     deps.log(`cloning ignored dirs into ${worktreePath} failed: ${err instanceof Error ? err.message : err}`)
     return []
+  }
+}
+
+export async function copyDependencyDirs(exec: ExecHost, repo: string, checkout: string): Promise<void> {
+  if (!isCloneIgnoredEnabled()) return
+  const names = new Set(resolveCloneDirs(checkout, DEPENDENCY_DIRS))
+  const flags = process.platform === "darwin" ? ["-c", "-R", "-P"] : ["--reflink=auto", "-a"]
+  for (const rel of await discoverIgnoredDirs(exec, repo, names)) {
+    const source = path.join(repo, rel)
+    const target = path.join(checkout, rel)
+    if (!(await isRealDirectory(source)) || (await exists(target)) || !(await isRealDirectory(path.dirname(target)))) {
+      continue
+    }
+    const r = await exec.run(["cp", ...flags, source, target])
+    if (r.exitCode === 0) continue
+    console.error(`[rove] left ${rel} out of the LayerFS import: ${r.stderr.trim().slice(0, 500)}`)
+    await fs.rm(target, { recursive: true, force: true })
   }
 }
