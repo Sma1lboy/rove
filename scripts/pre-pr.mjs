@@ -150,6 +150,7 @@ const SCRIPT_TESTS = [
   "scripts/strip-rove-session-env.test.mjs",
   "scripts/ui-evidence.test.mjs",
   "scripts/pre-pr.test.mjs",
+  "scripts/browser-walks.test.mjs",
   "scripts/pre-pr-rove-tests.test.mjs",
   "scripts/pre-pr-cache.test.mjs",
   "scripts/pre-pr-env.test.mjs",
