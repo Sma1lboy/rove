@@ -123,6 +123,8 @@ test("a small answer does not wait for every file before it, and the files arriv
 test("a slow upload keeps the connection, a dead one ends it", async () => {
   const { line, letSome, seen, beat } = await pageOverLine()
   beat()
+  beat()
+  expect(seen).not.toContain("heartbeat-missed")
   for (let round = 0; round < 6; round++) {
     const before = line.sent
     while (line.sent < before + FILE) {
