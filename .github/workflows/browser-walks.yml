@@ -24,10 +24,7 @@ on:
         description: Times each (1-10)
         default: "1"
   push:
-    branches: [ci/browser-walks-reds, ci/browser-walks-before-4012]
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize, reopened, ready_for_review]
+    branches: [ci/system-back-lab]
 
 concurrency:
   group: browser-walks-${{ github.event.pull_request.number || github.run_id }}
@@ -55,7 +52,7 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^soft-' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^back-lab' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat || '1' }}
           SHARD_SECONDS: 1
@@ -70,7 +67,7 @@ jobs:
     strategy:
       fail-fast: false
       # The account runs 20 jobs at once; the rest stay free for CI and releases.
-      max-parallel: 15
+      max-parallel: 2
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
