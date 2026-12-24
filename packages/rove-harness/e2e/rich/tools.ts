@@ -44,8 +44,7 @@ export async function outline(page: Page, mod: string, at: At, press: At, check:
 }
 
 
-export async function probeEscape(page: Page, phone: boolean, at: At, press: At) {
-  const out: string[] = []
+async function record(page: Page) {
   await page.evaluate((text) => {
     const w = window as any
     w.tl = []
@@ -64,6 +63,10 @@ export async function probeEscape(page: Page, phone: boolean, at: At, press: At)
     const sync = ed.view.domSel.sync.bind(ed.view.domSel)
     ed.view.domSel.sync = (f: boolean) => { say("sync>"); sync(f); say("sync<") }
   }, TEXT)
+}
+
+export async function probeEscape(page: Page, phone: boolean, at: At, press: At) {
+  const out: string[] = []
   const saved = () => page.evaluate(() => (window as any).richDoc.text() as string)
   const real = async (words: string) => {
     const box = await page.evaluate(([root, words]) => {
@@ -87,8 +90,8 @@ export async function probeEscape(page: Page, phone: boolean, at: At, press: At)
   }
   const elsewhere = { "Release plan": "green gate", "green gate": "Release plan" } as Record<string, string>
   const tally: Record<string, number[]> = {}
-  for (const mode of ["script", "frames", "real", "realnow"])
-    for (let i = 0; i < 24; i++) {
+  for (const mode of ["script+update", "real+update", "real"])
+    for (let i = 0; i < 8; i++) {
       const words = i % 2 ? "Release plan" : "green gate"
       await real(elsewhere[words] as string)
       await page.waitForTimeout(700)
@@ -97,8 +100,14 @@ export async function probeEscape(page: Page, phone: boolean, at: At, press: At)
       if (mode !== "realnow") await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
       if (mode === "frames") await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
       await page.evaluate(() => { (window as any).tl = []; (window as any).say("begin") })
-      if (mode === "realnow") await page.waitForTimeout((i >> 1) * 3)
-      if (mode === "script" || mode === "frames") await at(words)
+      await page.evaluate(([text, mode]) => {
+        if (!(mode as string).endsWith("+update")) return
+        const ed = (document.querySelector(text as string) as any).editor
+        const go = () => ed.view.hasFocus() && ed.view.dispatch(ed.state.tr.scrollIntoView())
+        if (mode === "real+update") document.addEventListener("mouseup", go, { once: true })
+        else document.addEventListener("focusin", () => queueMicrotask(go), { once: true })
+      }, [TEXT, mode])
+      if (mode === "script+update") await at(words)
       else await real(words)
       await page.waitForTimeout(60)
       await page.keyboard.press("Escape")
@@ -147,8 +156,10 @@ export async function escapes(page: Page, phone: boolean, at: At, press: At, che
   }
   await press("Find in document")
   await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
+  await record(page)
   await at("Release plan")
   await escape("find", "")
+  console.error((await page.evaluate(() => (window as any).tl as string[])).map((l) => `ORIG ${phone ? "phone" : "desktop"} ${l.replace(/\n/g, " ")}`).join("\n"))
   if (await find.count()) await find.getByRole("button", { name: "Close" }).click()
   await probeEscape(page, phone, at, press)
   throw new Error("probe end")
