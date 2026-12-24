@@ -5,8 +5,9 @@ import { type Browser, type BrowserContext, chromium, webkit } from "@playwright
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type Edge, WIDE, holds, openEditor, until, utf8 } from "./files/edge-page.ts"
 import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.ts"
-import { LARGE } from "./files/large.ts"
+import { LARGE, OPENS } from "./files/large.ts"
 import { LATE } from "./files/late-code.ts"
+import { WHY } from "./files/late-why.ts"
 import { LOST } from "./files/lost-answer.ts"
 import { type Home, api, rove, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -73,7 +74,7 @@ async function play([name, run]: Scene, edge: Edge): Promise<void> {
   }
   if (SHOTS && failures.length > before)
     for (const [i, page] of contexts.flatMap((one) => one.pages()).entries())
-      await page.screenshot({ path: join(SHOTS, `${name.replace(/\W+/g, "-")}-${i}.png`) }).catch(() => {})
+      await page.screenshot({ path: join(SHOTS, `${name.replace(/\W+/g, "-")}-${i}.png`) }).catch((why) => console.log(`  no picture of ${name}: ${String(why).split("\n")[0]}`))
   await Promise.all(contexts.map((one) => one.close()))
 }
 
@@ -95,7 +96,7 @@ try {
       for (let scene = queue.shift(); scene; scene = queue.shift()) await play(scene, edge)
     }),
   )
-  for (const scene of wanted([...LARGE, ...LATE, ...RESTARTS])) await play(scene, edge)
+  for (const scene of only === "why" ? WHY : only === "large-open" ? OPENS : wanted([...LARGE, ...LATE, ...RESTARTS])) await play(scene, edge)
 } catch (err) {
   check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
 } finally {
