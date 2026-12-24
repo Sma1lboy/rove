@@ -11,6 +11,7 @@ const REPO = resolve(import.meta.dirname, "../../../..")
 const SHOTS = process.env.ROVE_DOCS_SHOTS
 export const READER = "Fix login redirect loop"
 export const WRITER = "Add rate limiting to /auth"
+export const mark = (what: string) => console.log(`time ${new Date().toISOString()} ${what}`)
 const failures: string[] = []
 export const check = (what: string, ok: boolean, detail: unknown = "") => {
   console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
@@ -64,7 +65,9 @@ export const until = async (ask: () => Promise<boolean>, ms = 12_000): Promise<b
 export const shoot = async (page: Page, name: string) => {
   if (!SHOTS) return
   await mkdir(SHOTS, { recursive: true })
+  mark(`picture of ${name} begins`)
   await page.screenshot({ path: join(SHOTS, `${name}.png`) })
+  mark(`picture of ${name} done`)
 }
 
 const browserSays = () => [
@@ -198,11 +201,15 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
         check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
         for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`).catch(() => {})
       }
+      mark(`${name}: closing its pages`)
       for (const context of browser.contexts()) await context.close()
+      mark(`${name}: pages closed`)
     }
     after?.(A, B)
   } finally {
+    mark("closing the browser")
     await browser?.close()
+    mark("browser closed")
     if (bridge) await stopBridge(bridge)
     if (home) stopHome(home)
     await release(root, false)

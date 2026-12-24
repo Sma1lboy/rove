@@ -3,7 +3,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { ENGINE, conflict, end, hand, has, words } from "./cross/page.ts"
-import { PHONE, WIDE, check, dir, home, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, dir, home, mark, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const TYPE_MS = 12_000
@@ -47,6 +47,7 @@ async function crashWhile(page: Page, press: (n: number) => Promise<string>): Pr
   await Bun.sleep(TYPE_MS)
   const pages = pageProcesses()
   dead = Date.now()
+  mark(`killing ${pages.join()}`)
   for (const pid of pages) process.kill(pid, "SIGKILL")
   await Promise.race([crashed, Bun.sleep(10_000).then(() => Promise.reject(new Error(`the page did not die, killed ${pages.length}`)))])
   await Promise.race([typing, Bun.sleep(1000)])
