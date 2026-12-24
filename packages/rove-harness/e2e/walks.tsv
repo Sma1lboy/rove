@@ -133,3 +133,15 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+latefix-once.webkit	webkit	web webkit	1100	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts 'real once'
+latefix-once.chromium	chromium	web	1100	bun e2e/web-file-edges.ts 'real once'
+latefix-forever.webkit	webkit	web webkit	900	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts 'real forever'
+latefix-forever.chromium	chromium	web	900	bun e2e/web-file-edges.ts 'real forever'
+latefix-text.webkit	webkit	web webkit	500	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts 'real text'
+latefix-text.chromium	chromium	web	500	bun e2e/web-file-edges.ts 'real text'
+latefix-speed.webkit	webkit	web webkit	200	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts 'real speed'
+latefix-speed.chromium	chromium	web	200	bun e2e/web-file-edges.ts 'real speed'
+latefix-loop.webkit	webkit	web webkit	500	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts 'real loop'
+latefix-loop.chromium	chromium	web	500	bun e2e/web-file-edges.ts 'real loop'
+latefix-first.webkit	webkit	web webkit	400	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts 'real first'
+latefix-first.chromium	chromium	web	400	bun e2e/web-file-edges.ts 'real first'

@@ -20,7 +20,7 @@ export async function hold(page: Page, code = PANELS) {
   return () => letGo()
 }
 
-async function onPhone(page: Page, at: Target, file: string): Promise<void> {
+export async function onPhone(page: Page, at: Target, file: string): Promise<void> {
   page.setDefaultTimeout(15_000)
   await page.addInitScript(
     ([task, file]) => {
@@ -36,7 +36,7 @@ async function onPhone(page: Page, at: Target, file: string): Promise<void> {
   await toFile(page, at)
 }
 
-async function toFile(page: Page, at: Target): Promise<void> {
+export async function toFile(page: Page, at: Target): Promise<void> {
   await openSession(page, at.task, more(page))
   await more(page).waitFor()
 }
@@ -63,10 +63,7 @@ const keepsText = (where: string, size: typeof WIDE): Scene => [`late code: unsa
   await anew
   check("the text was not saved before the page reloaded itself", (await utf8(path)) === "one", await utf8(path))
   await cut(false)
-  const row = page.locator(`[data-row='${at.task}']`).filter({ visible: true }).first()
-  const editor = page.locator("[data-text-editor]").filter({ visible: true }).first()
-  await row.or(editor).first().waitFor()
-  if (!(await editor.isVisible())) await row.click()
+  await openSession(page, at.task, page.locator("[data-text-editor]").filter({ visible: true }).first())
   check("unsaved text is there after the page reloaded itself", await shows("one two"))
   check("and it is saved", await holds(path, "one two"), await utf8(path))
 }]
