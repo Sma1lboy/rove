@@ -119,6 +119,19 @@ jobs:
           printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/packages/rove-harness/e2e/away/claude.mjs" | sudo tee /usr/local/bin/claude > /dev/null
           sudo chmod +x /usr/local/bin/claude
 
+      - name: Note where libraries are loaded
+        run: |
+          mkdir -p "$RUNNER_TEMP/maps"
+          cat > "$RUNNER_TEMP/maps.sh" <<'EOF'
+          while sleep 1; do
+            for pid in $(pgrep -x WPEWebProcess); do
+              f="$1/$pid.txt"; touch "$f"
+              awk '{ print $1, $2, $6 }' "/proc/$pid/maps" 2>/dev/null | sort -u - "$f" -o "$f"
+            done
+          done
+          EOF
+          nohup bash "$RUNNER_TEMP/maps.sh" "$RUNNER_TEMP/maps" > /dev/null 2>&1 &
+
       - name: Walk
         timeout-minutes: 32
         env:
@@ -128,7 +141,7 @@ jobs:
 
       - name: What crashed, and where
         if: always()
-        timeout-minutes: 6
+        timeout-minutes: 12
         env:
           WALK_OUT: ${{ runner.temp }}/walks
         run: |
@@ -137,6 +150,15 @@ jobs:
           git rev-parse HEAD > "$WALK_OUT/commit.txt"
           sudo coredumpctl list --no-pager > "$WALK_OUT/crashes.txt" 2>&1 || true
           sudo coredumpctl info --no-pager 2>/dev/null | grep -E "^ *(PID|Signal|Timestamp|Stack trace|#[0-9]+)" > "$WALK_OUT/stacks.txt" || true
+          pids=$(sudo coredumpctl list --no-pager --no-legend 2>/dev/null | awk '{ for (i = 1; i <= NF; i++) if ($i ~ /^SIG/) print $(i-3) }' | sort -u)
+          [ -n "$pids" ] && sudo apt-get install -y -qq gdb > /dev/null || true
+          for pid in $pids; do
+            sudo coredumpctl info "$pid" --no-pager 2>/dev/null | grep -E "^ *(PID|Signal|Timestamp|Stack trace|#[0-9]+)" > "$WALK_OUT/stack-$pid.txt" || true
+            cp "$RUNNER_TEMP/maps/$pid.txt" "$WALK_OUT/maps-$pid.txt" || true
+            sudo coredumpctl dump "$pid" -o "$RUNNER_TEMP/core-$pid" > /dev/null 2>&1 || true
+            exe=$(ls -d "$HOME"/.cache/ms-playwright/webkit-*/minibrowser-wpe/bin/WPEWebProcess | head -1)
+            sudo timeout 60 gdb -nx -batch -ex 'info registers rip rsp rbp' -ex 'x/96gx $sp' "$exe" "$RUNNER_TEMP/core-$pid" 2>/dev/null | grep -E '^(r[isb]p|0x)' > "$WALK_OUT/top-$pid.txt" || true
+          done
           sudo journalctl -k --no-pager | grep -iE "segfault|trap|oom|killed process|general protection" > "$WALK_OUT/kernel.txt" || true
 
       - name: Upload pictures and logs

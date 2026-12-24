@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url"
 const LIST = fileURLToPath(new URL("../packages/rove-harness/e2e/walks.tsv", import.meta.url))
 const HARNESS = "packages/rove-harness"
 const UNKNOWN_SECONDS = 120
-const SHARD_SECONDS = 540
+const SHARD_SECONDS = 1080
 const LIMIT_SECONDS = 900
 export const MAX_REPEAT = 10
 
