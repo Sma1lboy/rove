@@ -104,6 +104,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `REWIND_NOT_FOUND` | `rewind --undo`: not the tab's latest rewind, or its latest one still in effect |
 | `NOTHING_CHANGED` | `rewind --message`: no file to take back and no conversation to shorten |
 | `PLAN_CHANGED` | `rewind --expect`: a person edited files since the preview; nothing was changed, preview again |
+| `CHECKPOINT_UNREACHABLE` | The connection to the computer that holds the files was lost while saving, listing or going back to a checkpoint. Nothing is guessed; ask again once it is back, and a half-done `rewind` is finished or put back first |
 | `ENGINE_STILL_RUNNING` | `rewind`: the session did not stop, so nothing was taken back |
 | `REWIND_FAILED` | `rewind`: a step failed; the message says whether everything was put back. `queued` lists waiting prompts still set aside (`aside` in `queue-list`) |
 | `ENGINE_UNSUPPORTED` / `EARLIER_ENGINE` | `rewind --only conversation`: the engine's conversations cannot be shortened, or the message was sent to a bot's earlier engine. `fork-from`: the same, in a session that also has no snapshots of its files |

@@ -1,6 +1,6 @@
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
+import { ConnectionLostError, fewAtOnce, unlessLost } from "@sma1lboy/rove-core/exec/few-at-once.ts"
 import {
   type CheckpointKind,
   type CheckpointRecord,
@@ -13,7 +13,7 @@ import { addAll, addExcept } from "./add-all.ts"
 import { CheckpointError } from "./checkpoint-error.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { canonicalize } from "./paths.ts"
-import { GITLINK, type RewindGit, must, readOr, treeEntries } from "./rewind/git-read.ts"
+import { GITLINK, type RewindGit, must, read, readOr, treeEntries } from "./rewind/git-read.ts"
 import { findLarge, largeMark, readLargeMark, summary } from "./rewind/large-files.ts"
 import { type Snapshot, takeNotes } from "./rewind/notes.ts"
 import { settleFolders } from "./rewind/put-back.ts"
@@ -79,13 +79,13 @@ function parseSubject(subject: string): Omit<CheckpointRecord, "n" | "ref" | "co
 
 export async function listCheckpoints(
   deps: CheckpointDeps,
-  exec: ExecHost,
+  host: ExecHost,
   cwd: string,
   taskId: string,
 ): Promise<CheckpointRecord[]> {
   const prefix = `${REF_ROOT}/${taskId}/`
   const out = await deps.runGit(
-    exec,
+    fewAtOnce(host),
     ["for-each-ref", "--format=%(refname)%09%(objectname)%09%(tree)%09%(parent)%09%(subject)", prefix],
     {
       cwd,
@@ -107,7 +107,7 @@ export async function listCheckpoints(
 }
 
 export async function gitlinkPaths(exec: ExecHost, deps: CheckpointDeps, cwd: string, tree: string): Promise<string[]> {
-  const entries = await treeEntries({ deps, exec, cwd }, tree).catch(() => [])
+  const entries = await treeEntries({ deps, exec, cwd }, tree).catch(unlessLost([]))
   return entries.filter((entry) => entry.mode === GITLINK).map((entry) => entry.path)
 }
 
@@ -162,11 +162,10 @@ export async function fillIndex(
   const { keepAs, savedIn, env } = opts
   const g = { deps, exec, cwd }
   const gitIdx: TempIndexGit = (args, more) => tempGit(args, { ...env, ...more })
-  const real = (
-    await deps.runGit(exec, ["rev-parse", "--git-path", "index"], { cwd, allowFail: true, readOnly: true })
-  ).stdout.trim()
-  const copied =
-    real !== "" && (await exec.run(["cp", "-p", real, indexPath], { cwd }).catch(() => undefined))?.exitCode === 0
+  const real = (await read(g, ["rev-parse", "--git-path", "index"])).trim()
+  const copy = await exec.run(["cp", "-p", real, indexPath], { cwd })
+  const copied = copy.exitCode === 0
+  if (copy.exitCode > 0 && (await exec.exists(path.resolve(cwd, real)))) must(copy, "copying the staging area")
   if (!copied && head && (await gitIdx(["read-tree", head])).exitCode !== 0)
     throw new CheckpointError("CHECKPOINT_FAILED", "read-tree failed")
   if (copied && keepAs) must(await exec.run(["cp", "-p", indexPath, keepAs], { cwd }), "copying the staging area")
@@ -184,7 +183,9 @@ export async function fillIndex(
 
 export async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
   const out = await deps.runGit(exec, ["rev-parse", "--verify", "-q", "HEAD"], { cwd, allowFail: true, readOnly: true })
-  return out.exitCode === 0 ? out.stdout.trim() : ""
+  if (out.exitCode === 1) return ""
+  must(out, "looking for the last commit")
+  return out.stdout.trim()
 }
 
 const notesOf = async (g: RewindGit, { notes }: CheckpointRecord): Promise<string> =>
@@ -196,6 +197,7 @@ const sameEnd = ({ kind, who, at }: CheckpointRecord, opts: TakeCheckpointOpts):
   Math.abs((opts.now ?? new Date()).getTime() - Date.parse(at)) <= END_SLACK_MS
 
 const unlessMoving = (err: unknown): string[] => {
+  if (err instanceof ConnectionLostError) throw err
   if (err instanceof CheckpointError && err.code === "CHECKPOINT_REFUSED") throw err
   return []
 }

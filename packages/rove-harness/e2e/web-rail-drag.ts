@@ -1,4 +1,5 @@
 import { type Page, chromium } from "@playwright/test"
+import { step } from "./steps.ts"
 import { checkRowDraws, countRowDraws } from "./web-row-draws.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -64,12 +65,14 @@ try {
     if ((await state(prefix)).lifted.length === 0) throw new Error(`the drag over ${id} never started`)
   }
   const check = async (name: string, want: { order?: string[] }, prefix = "B-") => {
+    step()
     const got = await state(prefix)
     if (got.lifted.length > 0 || got.dim) failures.push(`${name}: still lifted ${JSON.stringify(got)}`)
     if (want.order && got.order.join() !== want.order.join())
       failures.push(`${name}: order ${got.order.join()} (want ${want.order.join()})`)
   }
   const expect = (name: string, ok: boolean, detail: unknown) => {
+    step()
     if (!ok) failures.push(`${name}: ${JSON.stringify(detail)}`)
   }
   const home = ["B-ALFRED", "B-MOMO"]
@@ -371,6 +374,7 @@ try {
   await page.setViewportSize({ width: 1440, height: 900 })
 
   await engines(failures)
+  step()
   if (failures.length > 0) throw new Error(`rail drag:\n${failures.join("\n")}`)
   console.log("rail drag ok")
 } finally {

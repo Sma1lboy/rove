@@ -249,6 +249,7 @@ export async function leaseTerminal(o: LeaseOpts, binding: TermBinding): Promise
         : (await requireChunk(import("./xterm/term-mount.ts"))).mountTerminal(mountOpts)
   } catch (err) {
     box.remove()
+    if (!o.cancelled?.()) settleLeaving(pool)
     throw err
   }
   if (o.cancelled?.()) {

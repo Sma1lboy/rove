@@ -61,7 +61,7 @@ struct SettingsView: View {
                         SettingsRow(title: String(localized: "engines"), detail: enginesDetail,
                                     identifier: "settingsRow-engines") { route = .engines }
                         SettingsDivider()
-                        SettingsRow(title: String(localized: "plugins"), detail: pluginsDetail,
+                        SettingsRow(title: String(localized: "mods"), detail: pluginsDetail,
                                     identifier: "settingsRow-plugins") { route = .plugins }
                         SettingsDivider()
                         SettingsRow(title: String(localized: "notifications"),

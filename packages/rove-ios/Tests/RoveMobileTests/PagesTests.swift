@@ -299,7 +299,20 @@ final class SettingsTests: XCTestCase {
         XCTAssertTrue(EngineLogic.canDisable(on, in: [on, off, other]))
     }
 
-    // MARK: Plugins
+    // MARK: Mods
+
+    func testNoTextStillSaysPlugin() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "zh-Hans"))
+        let words = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+        XCTAssertEqual(words["mods"], "模组")
+        XCTAssertEqual(words.filter { $0.key.lowercased().contains("plugin") || $0.value.contains("插件") }, [:])
+    }
+
+    func testAConfirmNeverOffersTheSameWordTwice() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "Localizable", withExtension: "strings", subdirectory: nil, localization: "zh-Hans"))
+        let words = try XCTUnwrap(NSDictionary(contentsOf: url) as? [String: String])
+        XCTAssertEqual(["cancel", "switch off", "switch on", "close"].map { words[$0] }, ["取消", "停用", "启用", "关闭"])
+    }
 
     func testPluginWithAndWithoutLastRun() throws {
         let p = try decode(#"""

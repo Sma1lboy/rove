@@ -183,17 +183,13 @@ export function buildHistoryPage(
   return { page, start: i + 1, end: at.before, limited }
 }
 
-function terminalLines(text: string): string[] {
-  return terminalRows(text)
-}
-
 export interface TerminalTail {
   readonly tail: readonly string[]
   readonly truncated: boolean
 }
 
-export function boundedTail(text: string, maxLines: number = TERMINAL_TAIL_LINES): TerminalTail {
-  const lines = terminalLines(text)
+export function boundedTail(text: string, maxLines: number = TERMINAL_TAIL_LINES, cols?: number): TerminalTail {
+  const lines = terminalRows(text, { cols })
   while (lines.length > 0 && lines[lines.length - 1]?.trim() === "") lines.pop()
   let start = Math.max(0, lines.length - Math.min(maxLines, TERMINAL_TAIL_LINES))
   let bytes = 0
@@ -211,6 +207,7 @@ export interface TerminalPeekPage {
   readonly pid: number | null
   readonly offset: number
   readonly text: string
+  readonly cols?: number
   readonly sinceValid: boolean
   readonly live: boolean
   readonly exit?: PtySessionExit | null

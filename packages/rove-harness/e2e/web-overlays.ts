@@ -1,4 +1,5 @@
-import { type Locator, type Page, chromium, expect } from "@playwright/test"
+import { type Locator, type Page, chromium } from "@playwright/test"
+import { expect } from "./steps.ts"
 import { noticeClearsUntouchedComposer, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
 import { archivedPick, kanbanCard, sessionTitle } from "./web-session-open.ts"

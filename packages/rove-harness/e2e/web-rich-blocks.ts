@@ -1,6 +1,7 @@
 import { type Page, chromium, webkit } from "@playwright/test"
 import { type Held, TEXT, saved, settleTo } from "./rich/page.ts"
 import { pick as select } from "./rich/tools.ts"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const DOC = [
@@ -22,6 +23,7 @@ const site = await openWebSite(process.env.ROVE_RICH_EDITOR_URL)
 const browser = await (safari ? webkit : chromium).launch()
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${ok ? "" : `: ${JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }

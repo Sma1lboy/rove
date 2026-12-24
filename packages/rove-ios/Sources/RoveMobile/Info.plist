@@ -46,6 +46,8 @@
 	<string>Rove opens the Rove page served by your computer over the local network.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Rove records your voice while you hold the talk button, to type it into a session.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Rove saves a picture to your library when you choose Save on it.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Rove shows your recent photos in the attachment sheet so you can send screenshots and images to a session.</string>
 	<key>NSSpeechRecognitionUsageDescription</key>

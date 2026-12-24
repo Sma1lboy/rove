@@ -17,8 +17,8 @@ Verbs for publishing, landing, syncing, archiving, and deleting sessions, plus m
 - `checkpoint-list --task-id ID`: lists up to 400 file-only worktree checkpoints (`refs/rove/checkpoints/<workspaceTaskId>/<n>`).
 - `checkpoint --task-id ID`: takes a file-only checkpoint now (`{ created, checkpoint, uncaptured? }`).
 - `rewind-preview --task-id ID --tab TAB (--message REF | --undo ID) [--include-hand]`: what `rewind` would take back, changing nothing.
-- `rewind --task-id ID --tab TAB (--message REF | --undo ID) [--only files|conversation] [--include-hand] [--expect TOKEN]`: takes the session's own file changes and its conversation back to before a message (`.ref` in `read-output`), or takes a rewind back. See [Checkpoints](WORKTREES-CHECKPOINTS.md#go-back-to-a-message).
-- `fork-from --task-id ID --tab TAB --message REF [--through]`: starts a new session with the conversation up to a message and the files as they were then; `--through` keeps the message and its answer. See [Checkpoints](WORKTREES-CHECKPOINTS.md#fork-from-a-message).
+- `rewind --task-id ID --tab TAB (--message REF | --undo ID) [--only files|conversation] [--include-hand] [--expect TOKEN]`: takes the session's own file changes and its conversation back to before a message (`.ref` in `read-output`), or takes a rewind back. See [Go back to a message](WORKTREES-REWIND.md).
+- `fork-from --task-id ID --tab TAB --message REF [--through]`: starts a new session with the conversation up to a message and the files as they were then; `--through` keeps the message and its answer. See [Fork from a message](WORKTREES-FORK-MESSAGE.md).
 - `rewind --task-id ID --to N [--force]`: restores every worktree file to checkpoint `N` (checkpoints current state first as `undo.n`; refuses busy sessions unless `--force`).
 - `export-branch --task-id ID`: fetches a LayerFS session's git branch from its mount into the host repo (`{ branch, commit }`).
 - `worktree-usage [--task-id ID] [--idle-days N] [--merged]`: reports disk usage (`bytes`, `ignoredBytes`) for owned worktrees, largest first; pre-warmed spares are reported apart under `pool`.

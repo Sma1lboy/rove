@@ -79,6 +79,7 @@ function WebTerminal(props: TerminalViewProps) {
   const [notice, setNotice] = useState<Notice>({ kind: "none" })
   const [handle, setHandle] = useState<TermHandle | null>(null)
   const [scrolled, setScrolled] = useState(0)
+  const [mounts, setMounts] = useState(0)
   const [revive, setRevive] = useState<{ busy: boolean; error: string | null }>({ busy: false, error: null })
   const latest = useRef(props)
   latest.current = props
@@ -92,6 +93,7 @@ function WebTerminal(props: TerminalViewProps) {
   const quietNow = useRef(quiet)
   quietNow.current = quiet
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: Retry changes mounts to start the terminal again
   useEffect(() => {
     const el = host.current
     if (!el) return
@@ -147,13 +149,18 @@ function WebTerminal(props: TerminalViewProps) {
             if (leased) await pasteClipboardImage(client, leased.handle)
           },
         },
-      ).then((taken) => {
-        if (cancelled) taken.release()
-        else {
-          leased = taken
-          setHandle(taken.handle)
-        }
-      })
+      ).then(
+        (taken) => {
+          if (cancelled) taken.release()
+          else {
+            leased = taken
+            setHandle(taken.handle)
+          }
+        },
+        (err) => {
+          if (!cancelled) setNotice({ kind: "failed", message: err instanceof Error ? err.message : String(err) })
+        },
+      )
     }
     if (!fonts || termEngine === "ghostty" || hasParked(client, taskId, tabId, leafId, termEngine)) {
       mount()
@@ -180,7 +187,7 @@ function WebTerminal(props: TerminalViewProps) {
       setHandle(null)
       leased?.release()
     }
-  }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol])
+  }, [client, taskId, tabId, leafId, termEngine, props.engineProtocol, mounts])
 
   const coverPref = useStore(coverEngineInput)
   const covering = useNarrow() && coverPref && props.composer === true
@@ -309,7 +316,11 @@ function WebTerminal(props: TerminalViewProps) {
           tabId={tabId}
           revive={revive}
           onReopen={ownSession && handle ? (restartExited) => void reopen(handle, restartExited) : undefined}
-          onRetryAttach={handle ? () => void handle.reattach() : undefined}
+          onRetryAttach={() => {
+            if (handle) return void handle.reattach()
+            setNotice({ kind: "none" })
+            setMounts((n) => n + 1)
+          }}
           usageLimit={usageLimit !== null}
           onDismissLimit={usageLimit ? () => setDismissedLimit(usageLimit.since) : undefined}
         />

@@ -154,6 +154,7 @@ final class PortFrame: NSObject, WKURLSchemeHandler, WKNavigationDelegate, WKUID
         web.navigationDelegate = self
         web.uiDelegate = self
         web.allowsLinkPreview = false
+        web.scrollView.scrollsToTop = false
         web.alpha = 0
         #if DEBUG
         web.isInspectable = true

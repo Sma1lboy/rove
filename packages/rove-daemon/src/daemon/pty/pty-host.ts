@@ -109,6 +109,7 @@ export class PtyHost {
               pid: session.proc?.pid ?? null,
               exit,
               tail: ringTail(session.chunks, session.bytes, EXIT_TAIL_BYTES),
+              cols: session.cols,
             })
           } catch {}
         }

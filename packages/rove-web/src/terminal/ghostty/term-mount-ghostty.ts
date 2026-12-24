@@ -371,6 +371,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   } catch (err) {
     early?.stopListening()
     ownership.release()
+    void early?.request.then(ownership.markAttached, () => {})
     throw err
   }
 

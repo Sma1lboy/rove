@@ -26,8 +26,8 @@ const MAX_RECORDS = 50
 const TAIL_LINES = 40
 const TAIL_LINE_CHARS = 500
 
-export function plainTail(raw: string): string[] {
-  const lines = terminalRows(raw, TAIL_LINE_CHARS)
+export function plainTail(raw: string, cols?: number): string[] {
+  const lines = terminalRows(raw, { cols, maxLineChars: TAIL_LINE_CHARS })
   while (lines.length > 0 && (lines[lines.length - 1] ?? "").trim() === "") lines.pop()
   return lines.slice(-TAIL_LINES)
 }
@@ -131,7 +131,7 @@ export function readPtyExitRecords(path = defaultPtyExitsPath()): Record<string,
 export function recordPtyExit(info: PtySessionEndInfo, path = defaultPtyExitsPath()): void {
   if (info.key.startsWith("::")) return
   if (info.exit.code === 0 && info.exit.signal === null) return
-  const tail = plainTail(info.tail)
+  const tail = plainTail(info.tail, info.cols)
   writeRecord(
     info.key,
     {
@@ -153,13 +153,14 @@ export interface EngineExitInfo {
   readonly pid: number | null
   readonly at: string
   readonly tail: string
+  readonly cols?: number
   readonly atApproximate?: true
   readonly atStart?: true
 }
 
 export function recordEngineExit(info: EngineExitInfo, path = defaultPtyExitsPath()): void {
   if (info.key.startsWith("::")) return
-  const tail = plainTail(info.tail)
+  const tail = plainTail(info.tail, info.cols)
   writeRecord(
     `${info.key}#engine`,
     {

@@ -39,12 +39,12 @@ catch (_: Exception) { onError(failed); null }
 @Composable internal fun untilText(iso: String?, now: Instant): String {
     val ms = RoutineLogic.untilMs(iso, now) ?: return "—"
     return if (ms <= 0) stringResource(R.string.routines_due)
-    else stringResource(R.string.routines_in, TaskAge.label(ms.toDouble()))
+    else aheadText(ms.toDouble())
 }
 
 @Composable internal fun agoText(iso: String?, now: Instant): String {
     val ms = RoutineLogic.agoMs(iso, now) ?: return ""
-    return stringResource(R.string.routines_ago, TaskAge.label(ms.toDouble()))
+    return agoText(ms.toDouble())
 }
 
 @Composable private fun toneColor(tone: RoutineLogic.Tone): Color = when (tone) {

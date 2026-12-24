@@ -341,6 +341,7 @@ export async function handleRequest(
         conn.nativeBrowser = true
       }
       if (a.spaces === true) conn.space?.draws()
+      if (a.pieces === true) conn.takesPieces = true
       return {
         protocol: BRIDGE_PROTOCOL_VERSION,
         apiVersion: ROVE_API_VERSION,

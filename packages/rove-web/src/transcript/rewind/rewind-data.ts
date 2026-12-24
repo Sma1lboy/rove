@@ -58,6 +58,7 @@ export function rewindError(err: unknown): string {
   if (code === "MESSAGE_NOT_FOUND") return t("rewind.noPlace")
   if (code === "ENGINE_STILL_RUNNING") return t("rewind.notStopped")
   if (code === "PLAN_CHANGED") return t("rewind.changed")
+  if (code === "CHECKPOINT_UNREACHABLE") return t("rewind.unreachable")
   if (code === "NOTHING_CHANGED") return t("rewind.nothing")
   return errorText(err)
 }
@@ -66,6 +67,7 @@ export function whyNot(reason: string): string {
   if (reason === "ENGINE_UNSUPPORTED") return t("rewind.engineCannot")
   if (reason === "EARLIER_ENGINE") return t("rewind.earlierEngine")
   if (reason === "NO_CHECKPOINT") return t("rewind.noSnapshot")
+  if (reason === "CHECKPOINT_UNREACHABLE") return t("rewind.unreachable")
   return t("rewind.filesCannot")
 }
 

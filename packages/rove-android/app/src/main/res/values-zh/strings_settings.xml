@@ -4,7 +4,7 @@
     <string name="settings_bridge">bridge</string>
     <string name="settings_usage">用量</string>
     <string name="settings_engines">引擎</string>
-    <string name="settings_plugins">插件</string>
+    <string name="settings_plugins">模组</string>
     <string name="settings_notifications">通知</string>
     <string name="settings_on">开</string>
     <string name="settings_off">关</string>
@@ -20,7 +20,6 @@
     <string name="settings_daemon_stale_body">Mac 上的 daemon 为 v%1$s，本应用的 bridge 为 v%2$s。请在 Mac 上重启：</string>
     <string name="settings_copy">复制</string>
     <string name="settings_copied">已复制</string>
-    <string name="settings_ago">%1$s前</string>
 
     <string name="settings_bridge_kicker">设置 · bridge</string>
     <string name="settings_bridge_title">这台手机的 bridge</string>
@@ -83,7 +82,7 @@
     <string name="settings_uptime">运行时长</string>
     <string name="settings_tasks">任务</string>
     <string name="settings_about_language">语言跟随 Android 设置</string>
-    <string name="settings_about_mac_side">单独重启 daemon（上面的「重启 Rove」只在更新后出现）、重置 UI 状态和安装插件都在 Mac 端操作——手机通过 bridge 与 daemon 通信，daemon 一旦停止，手机无法恢复它</string>
+    <string name="settings_about_mac_side">单独重启 daemon（上面的「重启 Rove」只在更新后出现）、重置 UI 状态和安装模组都在 Mac 端操作——手机通过 bridge 与 daemon 通信，daemon 一旦停止，手机无法恢复它</string>
     <string name="settings_privacy">隐私政策</string>
     <string name="settings_licenses">许可证</string>
     <string name="settings_updates">更新</string>

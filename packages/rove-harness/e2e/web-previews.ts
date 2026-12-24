@@ -13,6 +13,7 @@ import { phoneBack } from "./phone-back.ts"
 import { diagrams } from "./previews/diagrams.ts"
 import { type Look, crashed, panel, pick, seen, visit } from "./previews/look.ts"
 import { FLOW, HOUR, LINKED, OUTSIDE, block, hoursOfSound, put } from "./previews/samples.ts"
+import { matching, step } from "./steps.ts"
 import { sh } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -21,11 +22,14 @@ const { values: flags } = parseArgs({
   args: process.argv.slice(2),
   options: { out: { type: "string", default: join(REPO, ".scratch", "web-previews") }, only: { type: "string", default: "" }, engine: { type: "string", default: "chromium" } },
 })
+const PARTS = ["session", "bot", "files", "docs", "group", "diagrams", "ssh", ...(flags.engine === "webkit" ? [] : ["heavy"])]
+matching(PARTS, flags.only as string, (part, only) => part === only)
 const out = flags.out as string
 await mkdir(out, { recursive: true })
 
 const failures: string[] = []
 const check = (what: string, ok: boolean, saw: unknown = "") => {
+  step()
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : ` · ${JSON.stringify(saw)?.slice(-500)}`}`)
   if (!ok) failures.push(what)
 }

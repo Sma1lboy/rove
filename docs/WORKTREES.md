@@ -47,5 +47,7 @@ Adopt an untracked worktree via **New session → Adopt Worktree** or `rove adop
 - [Fork a session with its uncommitted work](WORKTREES-FORK.md)
 - [Land a branch](WORKTREES-LAND.md)
 - [Remove and reclaim worktrees](WORKTREES-REMOVE.md)
+- [Fork from a message](WORKTREES-FORK-MESSAGE.md)
+- [Go back to a message](WORKTREES-REWIND.md)
 - [Checkpoints](WORKTREES-CHECKPOINTS.md)
 - [LayerFS sessions (experimental)](WORKTREES-LAYERFS.md)

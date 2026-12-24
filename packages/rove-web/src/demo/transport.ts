@@ -371,6 +371,7 @@ class DemoSocket {
         placed.add(op)
       },
       push: (event: string, data: Json) => this.onmessage?.({ data: JSON.stringify({ event, data }) }),
+      drop: () => this.onclose?.(new Event("close")),
       say: (role: string, text: string) => this.said(role, text),
       quiet: (part: "start" | "end") => {
         const data = longChatAdd(() => (part === "start" ? quietStart(0) : quietEnd()))

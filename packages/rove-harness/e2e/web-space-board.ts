@@ -1,10 +1,12 @@
 import { chromium, webkit } from "@playwright/test"
 import { releaseBoardPage } from "../../rove-api/src/cli/api/spaces/release-board.ts"
+import { step } from "./steps.ts"
 
 const LONG = "Alexandra Montgomery-Fitzgerald"
 const SHOTS = process.env.ROVE_SPACE_BOARD_SHOTS
 let failed = 0
 const check = (what: string, ok: boolean, saw: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${ok ? "" : `: ${JSON.stringify(saw)}`}`)
   if (!ok) failed++
 }

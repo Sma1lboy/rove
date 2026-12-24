@@ -1,5 +1,12 @@
 # rove-branding
 
+## 0.0.39
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @sma1lboy/rove-core@0.0.39
+
 ## 0.0.38
 
 ### Patch Changes

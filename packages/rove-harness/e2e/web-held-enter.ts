@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
+import { matching, step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const SHOTS = process.env.ROVE_HELD_ENTER_SHOTS
@@ -254,10 +255,10 @@ async function slash({ page, check }: Scene): Promise<void> {
 }
 
 const SCENES = { files, text, palette, chat, github, folder, base, slash }
+const scenes = matching(Object.entries(SCENES), only, ([name], only) => name === only)
 
 async function play(browser: Browser, engine: string, phone: boolean): Promise<void> {
-  for (const [name, run] of Object.entries(SCENES)) {
-    if (only && only !== name) continue
+  for (const [name, run] of scenes) {
     const context = await browser.newContext(
       phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } },
     )
@@ -271,6 +272,7 @@ async function play(browser: Browser, engine: string, phone: boolean): Promise<v
     const where = `${engine} ${phone ? "phone" : "desktop"}`
     const count = failures.length
     const check = (what: string, ok: boolean, detail: unknown = "") => {
+      step()
       console.log(`${ok ? "✓" : "✗"} ${where}, ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail).slice(0, 300)}`}`)
       if (!ok) failures.push(`${where}, ${what}`)
     }

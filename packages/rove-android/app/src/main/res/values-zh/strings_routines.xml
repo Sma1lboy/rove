@@ -12,8 +12,6 @@
     <string name="routines_subtitle">%1$s · %2$s · 下次 %3$s</string>
     <string name="routines_next_line">下次 %1$s · %2$s</string>
     <string name="routines_next_none">下次 —</string>
-    <string name="routines_in">%1$s后</string>
-    <string name="routines_ago">%1$s前</string>
     <string name="routines_due">即将</string>
     <string name="routines_failed">请求失败，重试前请先确认结果。</string>
     <string name="routines_kicker">例行任务</string>

@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.9.348
+
+### Patch Changes
+
+- [#4055](https://github.com/Sma1lboy/rove/pull/4055) [`6b156ec`](https://github.com/Sma1lboy/rove/commit/6b156ece79b4984479acee158354536c1af7f80a) **daemon** When a bot moves to another engine, a worker session's report or notice, a guest's message and Rove's own notices are marked as not yours, so the new engine no longer takes one for your last request. A Lark message from someone else you allowed now tells the bot that it is not from you. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4093](https://github.com/Sma1lboy/rove/pull/4093) [`5052b45`](https://github.com/Sma1lboy/rove/commit/5052b45d32dff2ee1e85d65e3f92113e24390e0a) **web** Opening a very large file and pressing Edit right away no longer stays on the loading rows. When too much was already on its way to the page, Rove dropped the next answer without a word and the page waited for good. Now nothing is dropped silently: an answer that does not fit says so, a page that missed one reconnects and asks again, and a slow line is no longer taken for a dead one while a large answer is still coming in. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4095](https://github.com/Sma1lboy/rove/pull/4095) [`57df84c`](https://github.com/Sma1lboy/rove/commit/57df84c3d2ff1a2562aedcc4741f93908ea4b2d1) **web** Going to an older message in a chat that is still loading or growing, for example with a text search, no longer jumps back to the newest message. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4064](https://github.com/Sma1lboy/rove/pull/4064) [`5bba2c8`](https://github.com/Sma1lboy/rove/commit/5bba2c801ab6ba94c9e82b54a1e0fa055afe72a7) **web** A chat that is following the newest message stays there when a message above gets shorter and then longer while it loads. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4067](https://github.com/Sma1lboy/rove/pull/4067) [`449838f`](https://github.com/Sma1lboy/rove/commit/449838f362ae87faf4bff17401ab885c7c6012fe) **web** In Chinese, "3h ago" now reads 「3 小时前」 instead of 「3h 前」: on a space's versions, a pull request's checks, finished background commands and the worktrees page. The terminal's worktrees page and mod settings say it the same way. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4073](https://github.com/Sma1lboy/rove/pull/4073) [`c1553db`](https://github.com/Sma1lboy/rove/commit/c1553dbf364970f57a026d1cf71e9feca4f3c32f) **web** Rove Desktop reloads its window by itself when the page in it crashes, and unsaved text in an open file usually comes back, except the last two seconds or so of typing. In a very large file it may not. If it crashes again within a minute, it stops and shows a **Reload** button. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4080](https://github.com/Sma1lboy/rove/pull/4080) [`fde18e6`](https://github.com/Sma1lboy/rove/commit/fde18e61a330990cb044fd51b8d78d5658befc0d) **web** Reaching the end of a chat no longer moves the last message 34px down just as you press its Copy button. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4074](https://github.com/Sma1lboy/rove/pull/4074) [`bc14dea`](https://github.com/Sma1lboy/rove/commit/bc14dea0d09668e2df51a05fc806fb1c278f3bba) **daemon** Going back over SSH no longer loses what you had staged when the connection drops for a moment: it stops, says the connection was lost, and can be tried again — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4075](https://github.com/Sma1lboy/rove/pull/4075) [`6079cc8`](https://github.com/Sma1lboy/rove/commit/6079cc8f7ddc981644bffd3ac778a169e4df9b00) **cli** On Windows, a mod can call back into Rove when Rove was installed with npm, and a new space's `data.mjs` runs there too. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4076](https://github.com/Sma1lboy/rove/pull/4076) [`f58eb15`](https://github.com/Sma1lboy/rove/commit/f58eb156d8237efa0f68e086cc5f3521eec27bb0) **web** The first time you open Rove in a browser, the session list no longer moves down when Kanban and Issues appear above it. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4053](https://github.com/Sma1lboy/rove/pull/4053) [`df22c35`](https://github.com/Sma1lboy/rove/commit/df22c35fc49f8a7f11fb6c5804e1c6a7ec3ce86a) **web** In Safari, a chat you left while unfolded tool calls were still opening no longer comes back scrolled past the message you were reading. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4060](https://github.com/Sma1lboy/rove/pull/4060) [`737aa24`](https://github.com/Sma1lboy/rove/commit/737aa24325b7233839dfe4241c5dff11647e1781) **web** After a crash or a closed tab, unsaved text that comes back in the editor is saved by itself when the file on disk has not changed. If an agent changed the file, nothing is written and Rove asks, as before. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4056](https://github.com/Sma1lboy/rove/pull/4056) [`3bea54e`](https://github.com/Sma1lboy/rove/commit/3bea54e8bbb82d06ac0016a8d748b1a243bb492e) **web** Rove opened away from home, and a space you shared, stay connected when your computer's upload is slow: large files take turns instead of filling the line, so small answers still get through. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4059](https://github.com/Sma1lboy/rove/pull/4059) [`d252756`](https://github.com/Sma1lboy/rove/commit/d2527561fc382c2c1bae6a47c736ab653c4efadb) **cli** `rove api space-list` now also gives `relayUrl` while the relay is running: the address that opens a space on a phone or computer already paired with this one. `url` still opens only on this computer. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4069](https://github.com/Sma1lboy/rove/pull/4069) [`223e063`](https://github.com/Sma1lboy/rove/commit/223e0631861c3eed940c18161131922802b9a8ea) **web** A new release board keeps its columns in one row however many you add, and slides sideways when they do not fit. On a phone they stay one under the other. In a narrow column the name of who wrote a card gets its own line instead of being cut off. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4065](https://github.com/Sma1lboy/rove/pull/4065) [`9a2855e`](https://github.com/Sma1lboy/rove/commit/9a2855ec34df9ac73ece1506ada0f484dacbead7) **web** A new space starts in the language Rove is set to: with Rove in Chinese, the sample list and the release board have Chinese buttons and columns. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4066](https://github.com/Sma1lboy/rove/pull/4066) [`3fa5471`](https://github.com/Sma1lboy/rove/commit/3fa5471e4a8332acb5df178f3898c7216c70b6d5) **web** A version of a space that nobody has opened yet no longer looks like it failed. The list now says "Hasn't opened yet", without the warning colour. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4063](https://github.com/Sma1lboy/rove/pull/4063) [`1930486`](https://github.com/Sma1lboy/rove/commit/193048613de4a7a9b76fba2b1935518f5b670bd8) **daemon** In a project on another computer over SSH, going back in a long chat no longer opens more connections at once than the server accepts, which could make it fail. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4077](https://github.com/Sma1lboy/rove/pull/4077) [`5c7235e`](https://github.com/Sma1lboy/rove/commit/5c7235efa4cfc7a9ef960dbf4036c4af543f2054) **web** When a session's terminal cannot load its files, the session says so and has a Retry button, instead of staying blank. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4025](https://github.com/Sma1lboy/rove/pull/4025) [`63976e5`](https://github.com/Sma1lboy/rove/commit/63976e5a2fae4bba0e1ef29849e337ce20151c63) **web** The Back and Forward buttons above the sidebar still work after the page is reloaded. Back no longer lands on the session you are already in when one between was deleted. Pressing the browser's Back right after making a narrow window wide leaves Rove with one press. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.347
 
 ### Patch Changes

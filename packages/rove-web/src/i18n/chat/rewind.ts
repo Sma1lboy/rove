@@ -36,6 +36,7 @@ export const en = {
     noPlace:
       "The conversation cannot go back to this message. It was sent while a turn was running, or belongs to an earlier conversation.",
     notStopped: "The session did not stop, so nothing was taken back.",
+    unreachable: "The connection to the computer this session runs on was lost. Try again once it is back.",
     changed: "Files changed since this list was made. Check the new list.",
     nothing: "Nothing has changed since that message.",
     done: "Went back. Undo is in the chat.",
@@ -99,6 +100,7 @@ export const zh: typeof en = {
     filesCannot: "这个会话不能退回文件。",
     noPlace: "对话没法退到这条消息：它是在一轮进行中发的，或属于更早的对话。",
     notStopped: "会话没能停下来，所以什么都没退。",
+    unreachable: "和这个会话所在电脑的连接断了，等连上后再试一次。",
     changed: "列表生成后文件又变了，请看新的列表。",
     nothing: "这条消息之后没有任何改动。",
     done: "已退回，可在聊天里撤销。",

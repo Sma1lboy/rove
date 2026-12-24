@@ -5,6 +5,7 @@ import { type Browser, type BrowserContext, type BrowserContextOptions, type Loc
 import { keepBlobs } from "../combined/blobs.ts"
 import { dumpingNow, whyStuck } from "../crash/why-stuck.ts"
 import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
+import { done, matching, plan, step } from "../steps.ts"
 import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "../tour/shoot.ts"
 
@@ -14,6 +15,7 @@ export const READER = "Fix login redirect loop"
 export const WRITER = "Add rate limiting to /auth"
 const failures: string[] = []
 export const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }
@@ -218,12 +220,13 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     await mkdir(dir, { recursive: true })
     bridge = await startBridge(home)
     browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED })
-    const only = process.argv[2]
-    for (const [name, look, run] of steps) {
-      if (only && name !== only) continue
+    const chosen = matching(steps, process.argv[2], ([name], only) => name === only)
+    plan(chosen.length)
+    for (const [name, look, run] of chosen) {
       const dumping = dumpingNow()
       try {
         await run(await browser.newContext(look), A, B)
+        done()
       } catch (err) {
         const pages = browser.contexts().flatMap((c) => c.pages())
         const why = await whyStuck(pages, dumping)

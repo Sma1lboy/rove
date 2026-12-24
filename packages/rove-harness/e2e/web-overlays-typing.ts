@@ -1,4 +1,5 @@
-import { type Locator, type Page, expect } from "@playwright/test"
+import { type Locator, type Page } from "@playwright/test"
+import { expect } from "./steps.ts"
 
 const step = (name: string) => console.log(`ok  ${name}`)
 const settled = (el: Locator) =>

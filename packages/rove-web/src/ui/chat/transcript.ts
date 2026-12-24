@@ -9,16 +9,15 @@ export const CHAT_EARLIER =
 export const CHAT_THREAD = "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-3 pb-3"
 export const CHAT_THREAD_WIDE =
   "min-h-0 flex-1 select-text overflow-x-hidden overflow-y-auto px-[max(--spacing(3),calc((100%-var(--container-3xl))/2))] pt-[var(--chat-top,--spacing(11))] pb-36"
-export const CHAT_THREAD_END = "flex flex-col"
+export const CHAT_THREAD_END = "grid grid-cols-1"
 export const CHAT_FOLD_STILL = "[&::details-content]:transition-none!"
-export const CHAT_THREAD_ROWS = "mt-auto min-w-0 flex-none"
+export const CHAT_THREAD_ROWS = "mt-auto min-w-0"
 export const CHAT_FLOAT =
   "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 [&>*]:pointer-events-auto"
 export const CHAT_FLOAT_STATUS =
   "group/status relative -mx-1 -mb-1.5 bg-paper pb-1.5 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
 export const CHAT_BAR_STATUS = "px-3"
-export const CHAT_JUMP = "pointer-events-none absolute inset-x-0 bottom-0 z-5 flex [&>*]:pointer-events-auto"
-export const CHAT_JUMP_OVER = "relative h-0 flex-none"
+export const CHAT_JUMP = "pointer-events-none relative z-5 flex h-0 flex-none items-end [&>*]:pointer-events-auto"
 export const QUOTE_FLOAT =
   "invisible fixed top-0 left-0 z-51 flex gap-1 scale-[0.96] opacity-0 transition-[opacity,scale,visibility] duration-120 ease-in data-[side=bottom]:origin-top data-[side=top]:origin-bottom data-[open=true]:visible data-[open=true]:scale-100 data-[open=true]:opacity-100 data-[open=true]:ease-snap motion-reduce:transition-none"
 export const QUOTE_BUTTON = "active:scale-97 touch:min-h-11 touch:px-4 touch:text-body"
