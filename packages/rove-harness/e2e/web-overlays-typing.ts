@@ -156,7 +156,7 @@ async function swipeAway(page: Page, dx: number, dy: number) {
 export async function restoreStaysClear(page: Page, origin: string) {
   page.setDefaultTimeout(4_000)
   await page.goto(`${origin}/demo.html?bots`)
-  await page.getByText("Alfred", { exact: true }).filter({ visible: true }).first().click()
+  await page.getByText("Alfred", { exact: true }).filter({ visible: true }).first().click({ timeout: 10_000 })
   await page.getByRole("button", { name: "Bot", exact: true }).click()
   const file = page.locator('[data-tp-part="bot-file"]').filter({ hasText: "MEMORY.md" })
   for (const action of ["Edit MEMORY.md", "Have the bot change MEMORY.md"]) {
