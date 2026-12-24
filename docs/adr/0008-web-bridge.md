@@ -65,6 +65,11 @@
 
 35. The bridge broadcasts `pairing` and `phones` as empty hints and clients re-read `pairing.pending` or `phone.list`. Replies carry `pushed: true` only from the bridge that holds the relay: another `rove --web` on the same computer never sees that bridge's pushes, so it answers `pushed: false` and its pages keep polling. Pages told `pushed: true` still read once a minute in case the relay changes hands.
 
+### Outgoing messages (`outgoing.ts`)
+
+36. Bun's `ws.send` returns -1 for a message that waits its turn and arrives, and 0 for one it threw away because `backpressureLimit` was already passed. `sendOrEnd` ends the connection on 0 only, so the page reconnects and asks again instead of waiting for good. The owner's connections may hold 112 MB: 96 MB of answers (a 50 MB file is about 52 MB, and the editor asks for its text right behind it) and 16 MB for the rest. An answer over 96 MB is refused with `ANSWER_TOO_LARGE`, one that does not fit now with `ANSWER_WAITS`, as is any that would bring the large answers of all connections past 256 MB; ending the connection would only make the page ask again. Shared rooms and proxied ports keep their own limits. Over the relay the bridge only sees the relay agent beside it, which reads at once and holds what the relay has not taken yet, so these limits do not cover that part.
+37. A page that says `pieces: true` in `hello` gets answers over 64K characters as `~<id> <from> <total> <text>`, 16K characters each. A browser reports a message only once it is whole, so without pieces the page takes a slow line for a dead one after 8 s. A piece is at most 48 KB, so a line that gives this page under about 6 KB/s still looks dead. A piece that does not follow the one before ends the connection, and half an answer goes with its connection. After three lost connections in the middle of a large answer the page stops asking that exact question until it is reloaded.
+
 ## Consequences
 
 `claimRelay` checks only `process.kill(pid, 0)` on `relay-agent.pid`: if a bridge crashes and the OS reuses that pid for an unrelated process, a new bridge leaves the claim alone until that process exits.

@@ -131,6 +131,8 @@ export function trackWire(page: Page): void {
   if (wires.has(page)) return
   const wire: Wire = { last: Date.now(), pending: new Map() }
   const id = (payload: string | Buffer): number | null => {
+    const piece = /^~(\d+) /.exec(String(payload))
+    if (piece) return Number(piece[1])
     try {
       const frame = JSON.parse(String(payload))
       return typeof frame?.id === "number" && !("event" in frame) ? frame.id : null
