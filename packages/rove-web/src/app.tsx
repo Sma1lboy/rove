@@ -49,11 +49,20 @@ import { useDesktopSnapshot } from "./shell/boot/desktop-snapshot.ts"
 import { LocaleNotice } from "./shell/boot/locale-notice.tsx"
 import { useDaemonHealth } from "./shell/daemon-health.tsx"
 import { DocumentTitle } from "./shell/document-title.tsx"
-import { backToTasks, enterWorkspace, narrowPane, surfaceFor, taskOnScreen, useNarrow } from "./shell/layout.ts"
+import {
+  backToTasks,
+  enterWorkspace,
+  narrowPane,
+  openSpaceFromLink,
+  surfaceFor,
+  taskOnScreen,
+  useNarrow,
+} from "./shell/layout.ts"
 import {
   ConnectScreen,
   LoginScreen,
   SettingsDialog,
+  SpaceChecks,
   openInbox,
   openSettings,
   preloadViews,
@@ -186,6 +195,7 @@ function Shell({ model }: { model: AppModel }) {
       if (model.client.conn.get().state === "retrying") dismissSessionAction()
     })
     openNewSessionFromLink()
+    openSpaceFromLink()
     return () => {
       off()
       disconnect()
@@ -362,6 +372,7 @@ function Shell({ model }: { model: AppModel }) {
         <PhoneBarData value={phone}>
           <div className={APP_SHELL}>
             <LocaleNotice />
+            <SpaceChecks client={model.client} />
             <ThemePackageErrorBanner client={model.client} onOpenSettings={() => openSettings(model, "appearance")} />
             {!narrow && <ThemeSlot slot="shell.topBar" data={shell} fallback={null} />}
             <PhoneSlot slot="phone.topBar" fallback={null} />
