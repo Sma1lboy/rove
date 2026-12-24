@@ -12,6 +12,7 @@ export type LiveLinks = SpaceRequests["space.links"]["in"]["links"]
 export interface Bridge {
   readonly client: number
   readonly web: string
+  readonly relay?: string
   readonly sharing: boolean
   readonly links: LiveLinks
   readonly ask: (payload: SpaceChannels["space.ask"]) => void
@@ -53,6 +54,10 @@ export class SpaceBridges {
 
   get web(): string | undefined {
     return this.first?.[1].web
+  }
+
+  get relay(): string | undefined {
+    return this.first?.[1].relay
   }
 
   isBridge(client: number): boolean {

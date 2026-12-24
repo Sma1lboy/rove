@@ -3,6 +3,7 @@ import { executeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { REMOTE_CALLER } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { RemoteOrchestrator } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import { MachineFeed } from "@sma1lboy/rove-client/machines/feed.ts"
+import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { holdsTask } from "@sma1lboy/rove-core/machines/ask-machine.ts"
 import {
   forwardVerb,
@@ -62,6 +63,7 @@ import { BridgeError, pushEvent } from "./transport/protocol.ts"
 import { PushHub } from "./transport/push.ts"
 import {
   PHONE_PAIR_WINDOW_MS,
+  type RelayRef,
   claimRelay,
   pairedPhones,
   phoneDeviceName,
@@ -79,10 +81,6 @@ const TICK_MS = 15_000
 const TABS_DEBOUNCE_MS = 200
 const STATUS_RECONNECT_MS = 1_000
 const STATUS_RECONNECT_MAX_MS = 30_000
-
-export interface RelayRef {
-  current: { code: string; server: string } | null
-}
 
 export interface BridgeRuntime {
   readonly verbClient: RoveDaemonClient
@@ -366,13 +364,14 @@ function createPairPhoneHandler(
   getDeps: () => BridgeDeps,
 ) {
   let pairCode: PairCodeSession | null = null
-  const { web, bridgeDir, devicesPath, relayRef } = input
+  const { web, bridgeDir, devicesPath, relayRef, runtime } = input
   return () => {
     if (!web) throw new BridgeError("UNSUPPORTED", "phone pairing is for the browser client: run `rove --web`")
     if (!relayRef.current) {
       if (!claimRelay(bridgeDir)) throw relayHeld(bridgeDir)
       relayRef.current = startRelay(getDeps(), DEFAULT_RELAY_SERVER, bridgeDir, false)
       saveRelayServer(join(bridgeDir, "config.json"), DEFAULT_RELAY_SERVER)
+      void runtime.spaces.tell().catch((err) => console.error(`[rove-bridge] spaces: ${errorMessage(err)}`))
     }
     const relay = relayRef.current
     const device = phoneDeviceName(devicesPath, new Date())

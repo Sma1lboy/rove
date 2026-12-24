@@ -19,6 +19,7 @@ export function webAddress(args: Pick<BridgeArgs, "hosts" | "publicHost" | "clou
 export class SpacePresence {
   private readonly bridge = randomUUID()
   private web: string | null = null
+  private relay: () => string | undefined = () => undefined
   private links: SpaceLinks | undefined
   private telling: Promise<void> = Promise.resolve()
 
@@ -27,8 +28,9 @@ export class SpacePresence {
     private readonly log: (line: string) => void = console.error,
   ) {}
 
-  answerAt(web: string): Promise<void> {
+  answerAt(web: string, relay = this.relay): Promise<void> {
     this.web = web
+    this.relay = relay
     return this.announce()
   }
 
@@ -59,6 +61,7 @@ export class SpacePresence {
       await this.client.request("space.links", {
         bridge: this.bridge,
         web: this.web,
+        relay: this.relay(),
         sharing: this.links !== undefined,
         links: this.links?.live() ?? [],
       })

@@ -60,6 +60,12 @@ function count(payload: Payload, key: string): number {
 export const isConfirmed = (payload: Payload, ctx: Pick<DaemonHandlerContext, "clientId" | "spaces">): boolean =>
   payload.confirmed === true && ctx.spaces?.bridges.isBridge(ctx.clientId) === true
 
+function relayOf(said: unknown): string | undefined {
+  const url = typeof said === "string" && URL.canParse(said) ? new URL(said) : null
+  if (!url || !/^https?:$/.test(url.protocol) || url.username || url.password) return undefined
+  return url.origin
+}
+
 function asked<Name extends Exclude<SpaceRequestName, "space.list" | "space.links" | "space.answer">>(
   name: Name,
   run: (
@@ -151,8 +157,9 @@ export const SPACE_HANDLERS: readonly DaemonRequestHandler[] = [
     async handle(payload, ctx) {
       const web = requireString(payload, "web")
       if (!/^https?:\/\/[^\s/?#@]+\/?$/.test(web)) throw new Error("web must be an http address without a path")
+      const relay = relayOf(payload.relay)
       const sharing = payload.sharing === true
-      const said = { bridge: requireString(payload, "bridge"), web, sharing, links: linksOf(payload.links) }
+      const said = { bridge: requireString(payload, "bridge"), web, relay, sharing, links: linksOf(payload.links) }
       const spaces = spacesFor(ctx)
       const ask = (payload: SpaceChannels["space.ask"]) => ctx.tell?.("space.ask", payload)
       await spaces.links(said, { client: ctx.clientId, ask }, ctx.gone)

@@ -41,6 +41,23 @@ test("it says where it is only once the page is served, again on every connectio
   expect(sent[2]).toEqual(["space.answer", { bridge, id: "a1", error: { message: expect.any(String) } }])
 })
 
+test("the relay's address goes along once it runs, also when it starts later, and not after it stops", async () => {
+  const told: unknown[] = []
+  const presence = new SpacePresence({
+    request: async <T>(_name: string, payload?: unknown) => {
+      told.push((payload as { relay?: string }).relay)
+      return {} as T
+    },
+  })
+  let relay: string | undefined
+  await presence.answerAt("http://127.0.0.1:7890", () => relay)
+  relay = "https://relay.example"
+  await presence.tell()
+  relay = undefined
+  await presence.tell()
+  expect(told).toEqual([undefined, "https://relay.example", undefined])
+})
+
 test("a link on its way is in whatever the daemon is told meanwhile, and a refused list sends guests back in", async () => {
   const held = Promise.withResolvers<void>()
   const lists: string[][] = []

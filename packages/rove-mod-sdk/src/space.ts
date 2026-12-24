@@ -225,8 +225,12 @@ export type SpaceCatchUp =
  * them from another machine.
  */
 export interface SpaceRequests {
-  /** `web`: where the web page answers on this computer, while a bridge is connected. */
-  "space.list": { in: Record<string, never>; out: { spaces: readonly SpaceInfo[]; web?: string } }
+  /**
+   * `web`: where the web page answers on this computer, while a bridge is connected. `relay`: the origin of
+   * that bridge's relay while it runs, without the pairing code. Only a device already paired with this computer
+   * can open it: it is not a link to share.
+   */
+  "space.list": { in: Record<string, never>; out: { spaces: readonly SpaceInfo[]; web?: string; relay?: string } }
   "space.open": {
     in: { space: string; actor: SpaceActor; since?: number }
     out: {
@@ -288,12 +292,14 @@ export interface SpaceRequests {
    * with no links too, before a new link works, and after one ends. It holds as long as the connection it came on,
    * so it goes over the one the bridge stays subscribed on. The first `operate` link marks the space as shared and
    * keeps a copy of its data from before. `sharing`: this bridge is the one that makes and ends links, which only one
-   * of several on a computer can be; sent again when that changes.
+   * of several on a computer can be; sent again when that changes. `relay`: the relay's origin while it runs, never
+   * with the pairing code or a token. Sent again when that changes; left out, the daemon forgets the old one.
    */
   "space.links": {
     in: {
       bridge: string
       web: string
+      relay?: string
       sharing: boolean
       links: readonly { id: string; space: string; role: SpaceLinkRole }[]
     }

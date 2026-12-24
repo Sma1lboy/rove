@@ -17,6 +17,10 @@ import { loginDeviceName } from "../auth/web-login.ts"
 import { BridgeError, pushEvent, roveAppOf } from "./protocol.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 
+export interface RelayRef {
+  current: { code: string; server: string } | null
+}
+
 export function startRelay(
   deps: BridgeDeps,
   server: string,

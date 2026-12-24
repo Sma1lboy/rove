@@ -216,8 +216,8 @@ export class Spaces {
 
   async list(): Promise<SpaceRequests["space.list"]["out"]> {
     const spaces = await Promise.all([...this.live.values()].map((live) => this.infoOf(live)))
-    const { web } = this.bridges
-    return { spaces, ...(web === undefined ? {} : { web }) }
+    const { web, relay } = this.bridges
+    return { spaces, ...(web === undefined ? {} : { web }), ...(relay === undefined ? {} : { relay }) }
   }
 
   private tell(): void {
@@ -449,7 +449,7 @@ export class Spaces {
   }
 
   async links(
-    { bridge, web, sharing, links }: SpaceRequests["space.links"]["in"],
+    { bridge, web, relay, sharing, links }: SpaceRequests["space.links"]["in"],
     connection: Pick<Bridge, "client" | "ask">,
     gone?: AbortSignal,
   ): Promise<void> {
@@ -462,7 +462,7 @@ export class Spaces {
         logDaemonError("space-store", err)
       }
     }
-    this.bridges.announce(bridge, { ...connection, web, sharing, links }, gone)
+    this.bridges.announce(bridge, { ...connection, web, relay, sharing, links }, gone)
     this.tell()
   }
 

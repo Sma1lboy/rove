@@ -198,10 +198,11 @@ describe("a space and the web page", () => {
     const web = "http://127.0.0.1:7979"
     const wrong: SpaceChannels["space.ask"][] = []
     other.onChannel("space.ask", (payload) => wrong.push(payload))
-    await ask("space.links", { bridge: "b0", web, sharing: false, links: [] }, other)
+    await ask("space.links", { bridge: "b0", web, relay: "https://relay.example", sharing: false, links: [] }, other)
     expect((await ask("space.list", {})).web).toBe(web)
     const { client, asks } = await bridge()
-    expect((await ask("space.list", {})).web).toBe(WEB)
+    const { spaces: _, ...where } = await ask("space.list", {})
+    expect(where).toEqual({ web: WEB })
     const listing = ask("space.links.list", { space, actor: owner })
     expect(await waitFor(() => asks.length === 1)).toBe(true)
     await ask("space.answer", { bridge: "b1", id: asks[0]!.id, out: { links: [] } }, client)

@@ -105,15 +105,29 @@ describe("rove api space-*", () => {
     const bridge = hub.client()
     const links = [{ id: "l1", space, role: "operate" }]
     const link = { id: "l1", space, role: "operate", createdAt: 1, openedAt: null }
+    let relay: string | undefined
     const announce = (now: unknown[]) =>
-      bridge.request("space.links", { bridge: "b1", web: WEB, sharing: true, links: now })
+      bridge.request("space.links", { bridge: "b1", web: WEB, relay, sharing: true, links: now })
     bridge.onChannel("space.ask", ({ id }: SpaceChannels["space.ask"]) => {
       const out = { link, url: "https://example.test/s/1" }
       void announce(links).then(() => bridge.request("space.answer", { bridge: "b1", id, out }))
     })
     await bridge.subscribe({ channels: ["spaces"], role: "pane" })
     await announce([])
-    expect((await run("space-list")).spaces).toMatchObject([{ url: `${WEB}/?space=local.board%2Fboard` }])
+    const url = `${WEB}/?space=local.board%2Fboard`
+    const [near] = (await run("space-list")).spaces
+    expect(near).toMatchObject({ url })
+    expect(near).not.toHaveProperty("relayUrl")
+    const relayUrl = async (said?: string) => {
+      relay = said
+      await announce([])
+      return (await run("space-list")).spaces[0].relayUrl
+    }
+    const paired = "https://relay.example/?space=local.board%2Fboard"
+    expect(await relayUrl("https://relay.example")).toBe(paired)
+    expect(await relayUrl("https://relay.example/path?a=1#code=secret")).toBe(paired)
+    for (const bad of ["https://me:secret@relay.example", "ftp://relay.example", "relay", undefined])
+      expect(await relayUrl(bad)).toBeUndefined()
     expect(await run("space-get", "--space", space)).not.toHaveProperty("warning")
     expect(await share()).toEqual({ link, url: "https://example.test/s/1" })
     expect(await run("space-get", "--space", space)).toHaveProperty("warning")
