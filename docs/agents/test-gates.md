@@ -36,6 +36,16 @@ The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` 
 
 The browser walks (`web:align` and the `e2e:*` ones) open a production build of rove-web, not a dev server. `pre-pr` builds it once per run into that run's own temp directory and every walk of the run opens that copy; a walk started by hand builds its own. No build outlives its run, so a walk never sees an older one. `e2e/web-site.ts` owns this.
 
+To run walks on GitHub instead of this machine, start `browser-walks.yml` by hand; nothing else starts it:
+
+```bash
+gh workflow run browser-walks.yml -f ref=<full commit> -f only='^docs' -f browser=webkit -f repeat=5
+```
+
+All inputs are optional; with none, every walk runs once, two machines at a time, on the branch you start it from. `machines` raises that up to 8: the account runs 20 jobs at once, and CI and releases need the rest. `ref` picks the commit under test and takes only its full 40-character hash, no branch or tag: only a commit of this repository, never one from an outside pull request, because its code runs on the machine with sudo. The workflow reads CI's browser cache and never writes one. Walks the commit does not have are counted in the summary, and a run where none could start is red. The list of walks comes from the branch the workflow starts on. The list is `packages/rove-harness/e2e/walks.tsv`: a new walk needs a row there, and one row per browser, because a walk that closes one browser and opens another in the same process can lose the second one. Each machine uploads its logs, pictures and the commit it tested. Those are public, so walks use fake data and fake engines only, and the runner's own paths are taken out of the uploaded logs.
+
+A browser crash does not fail a walk by itself. The run's summary counts crashes per walk, those without a stack included, and says so when a full disk turned the dumps off and the count cannot be trusted. `crash-<pid>.txt` next to the walk's log names the library and offset of every frame (`scripts/walk-crashes.mjs`). Only that text is uploaded, never the memory dump.
+
 ## What stays off PRs
 
 | Suite | Cost | Why |
