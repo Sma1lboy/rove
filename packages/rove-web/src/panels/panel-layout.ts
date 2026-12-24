@@ -11,6 +11,28 @@ export const narrowView = createStore<NarrowView>("terminal")
 export const chatAtMenu = (task: TaskRow | null | undefined, tabId: string | null, view: NarrowView): boolean =>
   view === "chat" && tabAtMenu(task, tabId)
 
+export const isMain = (view: NarrowView | undefined): view is "terminal" | "chat" =>
+  view === "terminal" || view === "chat"
+let trail: readonly NarrowView[] = []
+let straight = false
+let lastView = narrowView.get()
+narrowView.subscribe(() => {
+  const view = narrowView.get()
+  if (view === lastView) return
+  trail = isMain(view) ? [] : [...trail.filter((past) => past !== view && past !== lastView), lastView]
+  straight = false
+  lastView = view
+})
+
+export function forgetTrail(): void {
+  trail = []
+  straight = false
+}
+export function openedByPage(): void {
+  straight = true
+}
+export const isOpenedByPage = (): boolean => straight
+
 const PHONE_VIEW_KEY = "rove.web.phoneView"
 const PHONE_VIEW_KEPT = 200
 
@@ -38,19 +60,53 @@ export function openNarrowView(taskId: string | null, tabId: string | null): voi
   const view = (taskId && tabId && phoneViews()[`${taskId}::${tabId}`]) || "terminal"
   reopened.set(view === "browser")
   narrowView.set(view)
+  forgetTrail()
+}
+
+const tabShown = (taskId: string): string | null => (onScreen?.taskId === taskId ? onScreen.tabId : null)
+
+function mainView(taskId: string, bot: boolean): NarrowView {
+  const main = trail.find(isMain) ?? phoneViews()[mainKey(`${taskId}::${tabShown(taskId)}`)]
+  return !bot && isMain(main) ? main : "terminal"
+}
+
+export function viewBehind(taskId: string, bot: boolean): NarrowView | null {
+  if (isMain(narrowView.get())) return null
+  return trail.at(-1) ?? mainView(taskId, bot)
 }
 
 export function narrowTo(taskId: string, view: NarrowView): void {
-  pickNarrowView(taskId, onScreen?.taskId === taskId ? onScreen.tabId : null, view)
+  narrowView.set(view)
+  keepView(taskId, tabShown(taskId), view)
+}
+
+export function narrowBackTo(taskId: string, view: NarrowView): void {
+  const left = trail.slice(0, -1)
+  narrowView.set(view)
+  trail = left
+  keepView(taskId, tabShown(taskId), view)
 }
 
 export function pickNarrowView(taskId: string, tabId: string | null, view: NarrowView): void {
-  reopened.set(false)
   narrowView.set(view)
+  trail = trail.filter(isMain)
+  keepView(taskId, tabId, view)
+}
+
+export function leaveView(taskId: string, bot: boolean): void {
+  if (!isMain(narrowView.get())) keepView(taskId, tabShown(taskId), mainView(taskId, bot))
+}
+
+const mainKey = (key: string): string => `${key}::main`
+
+function keepView(taskId: string, tabId: string | null, view: NarrowView): void {
+  reopened.set(false)
   if (!tabId) return
   const key = `${taskId}::${tabId}`
-  const { [key]: _old, ...rest } = phoneViews()
-  const kept = Object.entries({ ...rest, [key]: view }).slice(-PHONE_VIEW_KEPT)
+  const { [key]: old, [mainKey(key)]: before, ...rest } = phoneViews()
+  const main = isMain(old) ? old : before
+  const now = isMain(view) || !main ? { [key]: view } : { [mainKey(key)]: main, [key]: view }
+  const kept = Object.entries({ ...rest, ...now }).slice(-PHONE_VIEW_KEPT)
   storage()?.setItem(PHONE_VIEW_KEY, JSON.stringify(Object.fromEntries(kept)))
 }
 

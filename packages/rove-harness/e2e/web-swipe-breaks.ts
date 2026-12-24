@@ -81,7 +81,7 @@ const PLACES: readonly Place[] = [
 ]
 
 type Finger = "touchstart" | "touchmove" | "touchend" | "touchcancel"
-const finger = (page: Page, type: Finger, x = 0) =>
+export const finger = (page: Page, type: Finger, x = 0) =>
   page.evaluate(
     ([type, x, y]) => {
       const held = window as unknown as { pressed?: Element }
@@ -93,7 +93,7 @@ const finger = (page: Page, type: Finger, x = 0) =>
     },
     [type, x, Y] as const,
   )
-async function drag(page: Page, to: number, from = 60): Promise<void> {
+export async function drag(page: Page, to: number, from = 60): Promise<void> {
   await finger(page, "touchstart", from)
   for (let x = from + 20; x <= to; x += 20) await finger(page, "touchmove", x)
 }
