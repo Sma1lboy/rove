@@ -1,0 +1,61 @@
+name: iPhone walks, tried in a desktop browser
+on:
+  push:
+    branches: [ci/iphone-walks-try-6, ci/iphone-walks-try-6-0347]
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  try:
+    name: ${{ matrix.browser }} ${{ matrix.walk }} ${{ matrix.again }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit]
+        walk: [words]
+        again: [1, 2, 3, 4, 5]
+        include:
+          - { browser: chromium, walk: words, again: 1 }
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false, fetch-depth: 1 }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: |
+          echo "127.0.0.1 relay.sma1lboy.me" | sudo tee -a /etc/hosts
+          git submodule update --init --depth 1 vendor/opentui
+          bun install --frozen-lockfile || bun install --frozen-lockfile
+          bun --filter @sma1lboy/rove-mod-sdk build
+          (cd packages/rove-web && bun run build)
+          cd packages/rove-harness && bunx playwright install --with-deps ${{ matrix.browser }}
+      - if: matrix.browser == 'webkit'
+        env:
+          WALK_OUT: /tmp/iphone-walk
+        run: |
+          sudo apt-get install -y -qq elfutils > /dev/null
+          mkdir -p /tmp/iphone-walk
+          nohup node scripts/walk-crashes.mjs watch > /dev/null 2>&1 &
+          node scripts/walk-crashes.mjs try
+      - env:
+          PHONE_ID: try
+          PHONE_PROOF: "0"
+          PHONE_ONLY: ${{ matrix.walk }}
+          TRY_BROWSER: ${{ matrix.browser }}
+          PHONE_ON_SILENCE: ${{ github.workspace }}/packages/rove-harness/e2e/iphone/try/silent.sh
+          PHONE_MOST_LEAVES: "9"
+        run: |
+          set -o pipefail
+          mkdir -p /tmp/iphone-walk
+          cd packages/rove-harness/e2e
+          PATH="$PWD/iphone/try/bin:$PATH" bun web-iphone.ts 2>&1 | tee /tmp/iphone-walk/log.txt
+      - if: always() && matrix.browser == 'webkit'
+        run: node -e 'import("./scripts/walk-crashes.mjs").then(async (m) => console.log("CRASHES", m.countText(await m.collect("/tmp/iphone-walk", Math.floor(Date.now() / 1000) - 1500))))' | tee /tmp/iphone-walk/crashes.txt
+      - if: always()
+        run: cp /tmp/iphone-try/out.txt /tmp/iphone-walk/browser.txt || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "try-${{ matrix.browser }}-${{ matrix.walk }}-${{ matrix.again }}", path: /tmp/iphone-walk, retention-days: 7 }
