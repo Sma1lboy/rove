@@ -1,0 +1,2 @@
+open-long-wait.chromium	chromium	web	90	OPEN_WAIT=1 OPEN_WEB=main-wait bun e2e/web-open-long.ts
+open-long-now.chromium	chromium	web	90	OPEN_WEB=released bun e2e/web-open-long.ts
