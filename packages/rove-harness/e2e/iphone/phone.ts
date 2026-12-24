@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process"
-import { existsSync, readFileSync, readdirSync, statSync } from "node:fs"
+import { appendFileSync, existsSync, readFileSync, readdirSync, statSync } from "node:fs"
 import { userInfo } from "node:os"
 import { join } from "node:path"
 
@@ -46,8 +46,8 @@ export function processes(): Record<"WebContent" | "GPU" | "Safari", number[]> {
     return m ? [{ pid: Number(m[1]), ppid: Number(m[2]), line: m[3] as string }] : []
   })
   const root = rows.find((one) => one.line.includes("launchd_sim") && one.line.includes(ID))?.pid
-  const of = (part: string) => rows.filter((one) => one.ppid === root && one.line.split(" ")[0]?.endsWith(part)).map((one) => one.pid)
-  return { WebContent: of("com.apple.WebKit.WebContent"), GPU: of("com.apple.WebKit.GPU"), Safari: of("/MobileSafari") }
+  const of = (part: RegExp) => rows.filter((one) => (root === undefined ? one.line.includes(".simruntime/") : one.ppid === root) && part.test(one.line)).map((one) => one.pid)
+  return { WebContent: of(/\/com\.apple\.WebKit\.WebContent( |$)/), GPU: of(/\/com\.apple\.WebKit\.GPU( |$)/), Safari: of(/\/MobileSafari( |$)/) }
 }
 
 const folders = [join(userInfo().homedir, "Library/Logs/DiagnosticReports"), ...(SET ? [join(SET, ID, "data/Library/Logs/CrashReporter")] : [])]
@@ -61,7 +61,9 @@ export function crashReports(since: number): string[] {
   })
 }
 
-export function phoneOn(address: string) {
+const RELOAD = /(?<![\w$.])(?:window\.|globalThis\.)?location\.reload\(\)/g
+export function phoneOn(address: string, traceAt: string) {
+  const trace = (what: string, more: unknown) => appendFileSync(traceAt, `${new Date().toISOString().slice(11, 23)} ${what} ${JSON.stringify(more)?.slice(0, 1500)}\n`)
   const up = new URL(address)
   let walk = 0
   let seed: Record<string, string> | null = null
@@ -69,6 +71,7 @@ export function phoneOn(address: string) {
   let boots = 0
   let wanted = 0
   let asked = 0
+  let reloads = 0
   let agent = ""
   const extra: string[] = []
   const strays: { path: string; dest: string | null; click: string; after: number }[] = []
@@ -79,15 +82,21 @@ export function phoneOn(address: string) {
   const sockets = new Set<{ close(): void }>()
 
   const own = async (path: string, said: Said): Promise<Response> => {
+    if (path === "/__note") {
+      trace("page", said)
+      return Response.json({})
+    }
     if (said.walk !== walk) return Response.json({ old: true })
     if (path === "/__boot") {
+      trace("START", { ...said, start: boots + 1, wanted, sameAsBefore: said.boot === boot })
+      if (said.boot === boot) return Response.json({})
       boots++
       boot = said.boot
       agent = String(said.agent)
       give = null
       queued = null
       console.log(`  · started ${boots} of ${wanted}: ${said.from}, preview worker ${said.sw}, ${said.size}`)
-      if (boots > wanted) extra.push(`start ${boots}, only ${wanted} asked for (${said.from})`)
+      if (boots > wanted) extra.push(`start ${boots}, only ${wanted} asked for (${said.from}), carries walk reload "${said.number}", Rove's marks ${JSON.stringify(said.marks)}`)
     } else if (said.boot !== boot) return Response.json({ old: true })
     else if (path === "/__say") answers.get(said.id as number)?.(said)
     else {
@@ -122,6 +131,7 @@ export function phoneOn(address: string) {
         strays.push({ path: url.pathname, dest, click: click.on, after: Date.now() - click.at })
         console.log(`  · a frame asked Rove itself for a page: ${JSON.stringify(strays.at(-1))}`)
       }
+      if (url.pathname === "/") trace("asked for the page", { url: url.search, dest, mode: req.headers.get("sec-fetch-mode"), cache: req.headers.get("cache-control"), referer: req.headers.get("referer"), purpose: req.headers.get("purpose") ?? req.headers.get("x-purpose") ?? req.headers.get("sec-purpose") })
       const headers = new Headers(req.headers)
       headers.set("host", up.host)
       if (headers.has("origin")) headers.set("origin", up.origin)
@@ -137,6 +147,7 @@ export function phoneOn(address: string) {
       const out = new Headers(got.headers)
       out.delete("content-encoding")
       out.delete("content-length")
+      if (/^\/assets\/.+\.js$/.test(url.pathname) && got.ok) return new Response((await got.text()).replace(RELOAD, (call) => `(window.__reloads?.(),${call})`), { status: got.status, headers: out })
       if (url.pathname !== "/" || !(got.headers.get("content-type") ?? "").includes("text/html")) return new Response(got.body, { status: got.status, headers: out })
       out.set("content-security-policy", `connect-src 'self' ws://localhost:${server.port} blob: data:`)
       out.set("cache-control", "no-store")
@@ -179,6 +190,7 @@ export function phoneOn(address: string) {
     guard()
     const id = ++asked
     const job = { id, src: fn.toString(), arg }
+    trace("job", { id, arg })
     const said = new Promise<Said>((done) => answers.set(id, done))
     if (give) give(job)
     else queued = job
@@ -198,6 +210,7 @@ export function phoneOn(address: string) {
     guard,
     counts: () => ({ boots, wanted }),
     forget: () => {
+      extra.length = 0
       boots = 0
       wanted = 0
     },
@@ -205,6 +218,7 @@ export function phoneOn(address: string) {
     strays,
     clicks: (on: string) => {
       click = { on, at: Date.now() }
+      trace("press in the preview", on)
     },
     async open(storage: Record<string, string>): Promise<void> {
       closeSafari()
@@ -219,7 +233,13 @@ export function phoneOn(address: string) {
     },
     async reload(): Promise<void> {
       wanted++
-      await run(() => void setTimeout(() => location.reload(), 60))
+      const number = `walk-reload-${++reloads}`
+      trace("the walk asks for a reload", { number, wanted })
+      await run((number) => void setTimeout(() => {
+        window.name = number
+        ;(window as unknown as { __note(what: string, more: string): void }).__note("the walk reloads", number)
+        location.reload()
+      }, 60), number)
       await started(60_000)
     },
     async startsAgain(ms: number): Promise<boolean> {
