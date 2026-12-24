@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { ask } from "./far/ask.ts"
 import { PHONE, WIDE, address, check, dir, editor, home, shoot, until, visit, walk } from "./docs/stand.ts"
+import { phoneBack } from "./phone-back.ts"
 import { api, rove, worktree } from "./tour/seed.ts"
 
 const FAR = "written on the far computer"
@@ -65,8 +66,7 @@ async function panel(page: Page): Promise<string> {
 async function previews(context: BrowserContext, A: string, phone = false): Promise<void> {
   const name = phone ? "phone" : "desktop"
   const back = async () => {
-    if (!phone) return
-    await page.getByRole("button", { name: "Fix login redirect loop", exact: true }).filter({ visible: true }).first().click()
+    if (phone) await phoneBack(page)
   }
   const page = await visit(context, A, phone)
   await page.getByText("deck: project docs").filter({ visible: true }).waitFor()
