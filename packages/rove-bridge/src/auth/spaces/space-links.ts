@@ -11,6 +11,9 @@ import {
   type SpaceLinkRole,
   type SpaceRequestName,
   type SpaceRequests,
+  type SpaceRoomHello,
+  type SpaceRoomOps,
+  type SpaceWrite,
   checkSpaceWrites,
   spaceBytes,
   spaceErrorOf,
@@ -87,6 +90,9 @@ function returning(secret: string, raw: unknown): string | null {
   const [given, real] = [Buffer.from(raw), Buffer.from(ticket(secret, person))]
   return given.length === real.length && timingSafeEqual(given, real) ? person : null
 }
+
+const writeBytes = (write: SpaceWrite): number =>
+  write.key.length + ("value" in write ? spaceBytes(write.value) : 0) + SPACE_LIMITS.writeOverheadBytes
 
 const nameOf = (raw: unknown): string =>
   typeof raw === "string"
@@ -283,10 +289,10 @@ export class SpaceLinks {
     throw new BridgeError("INTERNAL", "this space cannot be reached right now")
   }
 
-  private join(live: Live, seen: Seen, a: Readonly<Record<string, unknown>>) {
+  private join(live: Live, seen: Seen, a: Readonly<Record<string, unknown>>): SpaceRoomOps["space.join"]["out"] {
     let number = returning(live.saved.secret, a.ticket)
     if (number === null) {
-      live.limits.take(0)
+      live.limits.join()
       live.saved = { ...live.saved, people: live.saved.people + 1 }
       this.keep()
       number = String(live.saved.people)
@@ -312,7 +318,10 @@ export class SpaceLinks {
   ): Promise<unknown> {
     const { space, role, id } = live.saved
     const seen = this.seen(live, visitor)
-    if (op === "hello") return { ...roomHello(this.deps.roveVersion), space: { space, role } }
+    if (op === "hello") {
+      const here: SpaceRoomHello = { space: { space, role } }
+      return { ...roomHello(this.deps.roveVersion), ...here }
+    }
     if (op === "space.join") return this.join(live, seen, a)
     if (a.space !== undefined && a.space !== space)
       throw new SpaceError("SPACE_FORBIDDEN", "this link is for another space")
@@ -334,13 +343,16 @@ export class SpaceLinks {
       case "space.write": {
         const person = this.personOf(seen)
         const writes = checkSpaceWrites(a.writes, actor)
-        live.limits.take(spaceBytes(writes) + writes.length * spaceBytes(actor.by), person)
+        live.limits.change(
+          person,
+          writes.reduce((sum, write) => sum + writeBytes(write), 0),
+        )
         return this.ask("space.write", { space, actor, writes })
       }
       case "space.run": {
         const person = this.personOf(seen)
         const params = typeof a.params === "object" && a.params !== null ? { ...a.params } : {}
-        live.limits.take(spaceBytes(params), person)
+        live.limits.change(person, spaceBytes(params))
         const reply = await this.ask("space.run", { space, actor, job: str(a, "job"), params })
         if (reply.state === "confirm") throw new SpaceError("SPACE_FORBIDDEN", "only the owner can confirm this")
         return reply

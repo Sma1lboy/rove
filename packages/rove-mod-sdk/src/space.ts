@@ -29,6 +29,10 @@ export const SPACE_LIMITS = {
   linkWritesPerSecond: 20,
   linkWritesPerHour: 3000,
   linkBytesPerDay: 20 * 1024 * 1024,
+  /** Counted for each write of a batch on top of its key and value, so many small ones are not free. */
+  writeOverheadBytes: 200,
+  /** New visitor numbers one link gives out. Coming back with a ticket is not counted. */
+  linkJoinsPerHour: 300,
   /** Runs one link may have waiting for the owner. */
   linkRunsWaiting: 5,
   /** A link nobody opened for this long stops working. */
@@ -318,6 +322,23 @@ export interface SpaceLinkOps {
   /** `url` is shown once. A second link of the same role replaces the first. */
   "space.share": { in: { space: string; role: SpaceLinkRole }; out: { link: SpaceLink; url: string } }
   "space.unshare": { in: { space: string; role: SpaceLinkRole }; out: { stopped: boolean } }
+}
+
+/** What `hello` says in a link's room, so the page knows it was opened through one. */
+export interface SpaceRoomHello {
+  readonly space: { readonly space: string; readonly role: SpaceLinkRole }
+}
+
+/** Requests only a link's room answers; the bridge never passes them to the daemon. */
+export interface SpaceRoomOps {
+  /**
+   * Says who is there. Needed once on every connection before `space.write` and `space.run`. With the `ticket` from
+   * an earlier answer of the same link the visitor keeps their number; without one they are somebody new.
+   */
+  "space.join": {
+    in: { name: string; ticket?: string }
+    out: { me: { id: string; name: string; role: SpaceLinkRole }; ticket: string }
+  }
 }
 
 /**
