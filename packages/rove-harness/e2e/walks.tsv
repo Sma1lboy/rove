@@ -134,4 +134,4 @@ space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-b
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
 first-chat-0-build	chromium	chromium	200	bash e2e/first-chat/build.sh
-first-chat-1	chromium	chromium	160	bash e2e/first-chat/rounds.sh
+first-chat-2	chromium	chromium	150	bash e2e/first-chat/hold.sh
