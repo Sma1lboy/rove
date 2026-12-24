@@ -420,7 +420,7 @@ describe("who changed a document", () => {
       runtime: {
         toolCallsNaming: async (_vendor: string, session: string) =>
           (calls[session.slice(2)] ?? []).map((input) => ({
-            at: input === before ? Date.now() - 60_000 : Date.now(),
+            at: Date.now() + (input === before ? -60_000 : 1),
             input: JSON.parse(JSON.stringify(input).replaceAll("$DIR", dir)),
           })),
       },
