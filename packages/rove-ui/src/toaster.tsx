@@ -140,7 +140,9 @@ export function clearOf(
 }
 
 function formInUse(field: HTMLElement | null): Element | null {
-  const dialog = [...document.querySelectorAll("dialog:not(.is-leaving *)")].at(-1)
+  const dialog = [...document.getElementsByTagName("dialog")]
+    .filter((el) => !el.parentElement?.closest(".is-leaving"))
+    .at(-1)
   if (dialog) return dialog
   let el = field?.isConnected ? field.parentElement : null
   while (el && !el.querySelector("button")) el = el.parentElement
