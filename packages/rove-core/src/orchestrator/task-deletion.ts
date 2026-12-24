@@ -30,6 +30,7 @@ function isLeaving(task: Task): boolean {
 export class TaskDeletionCoordinator {
   private readonly pathLocks = new Map<string, Promise<void>>()
   private readonly promotedFrom = new Map<string, Task>()
+  private foldersNow: Map<string, ReturnType<typeof folderOf>> | undefined
 
   constructor(
     private readonly store: TaskIndexStore,
@@ -251,10 +252,25 @@ export class TaskDeletionCoordinator {
     }
   }
 
-  private othersIn(task: Task): Task[] {
+  private folderOf(task: Task): ReturnType<typeof folderOf> {
+    if (!this.foldersNow) {
+      this.foldersNow = new Map()
+      setImmediate(() => {
+        this.foldersNow = undefined
+      })
+    }
+    const key = `${gitRepoOf(task)}\n${task.worktreePath}`
+    const known = this.foldersNow.get(key)
+    if (known !== undefined) return known
     const folder = folderOf(task)
+    this.foldersNow.set(key, folder)
+    return folder
+  }
+
+  private othersIn(task: Task): Task[] {
+    const folder = this.folderOf(task)
     return this.store.list().filter((t) => {
-      const at = t.id === task.id ? null : folderOf(t)
+      const at = t.id === task.id ? null : this.folderOf(t)
       return folder !== null && at?.on === folder.on && at.path === folder.path
     })
   }
