@@ -149,6 +149,11 @@ try {
     why = String(e).split("\n").slice(0, 2).join(" ")
     say("not opened", { why })
   }
+  if (label === "selftest")
+    setTimeout(() => {
+      for (const p of procs()) if (/^WPEWeb/.test(p.name)) root$(["kill", "-STOP", String(p.pid)])
+      say("paused on purpose")
+    }, 2000)
   const fine = await look(page, why ? 1000 : STAY)
   if (fine) await Promise.race([page.screenshot({ path: join(out, "end.png") }), Bun.sleep(10_000)])
 } catch (e) {
