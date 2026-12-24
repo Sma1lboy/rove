@@ -10,6 +10,7 @@ import { useStore } from "../store.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { SPACE_LINE, SPACE_STAGE } from "../ui/pages/spaces.ts"
 import { PageEmpty } from "../ui/shell/page-frame.tsx"
+import { RunLine, useRuns } from "./run-line.tsx"
 import { type Loaded, SpaceFrame } from "./space-frame.tsx"
 import { type LiveSpace, holdSpace } from "./space-live.ts"
 import { type Stage, nextVersion, swapIn } from "./space-stage.ts"
@@ -81,9 +82,7 @@ function Versions({ client, info, live, guest, onSession }: OpenSpaceProps & { l
     if (target.startsWith("https://")) setAddress((asked) => asked ?? target)
     else onSession?.(target)
   }
-  const run = async (): Promise<unknown> => {
-    throw new Error("this version of Rove cannot run a space's jobs yet")
-  }
+  const runs = useRuns(client, live)
 
   if (unsupported === "old") return <PageEmpty>{t("spaces.tooOld")}</PageEmpty>
   if (unsupported)
@@ -130,6 +129,7 @@ function Versions({ client, info, live, guest, onSession }: OpenSpaceProps & { l
           </div>
         </Arrive>
       )}
+      {runs.asking && <RunLine key={runs.asking.id} live={live} asking={runs.asking} />}
       <div className={SPACE_STAGE} data-space={info.space}>
         {shown === null && <SectionPending failed={false} className="p-4" onRetry={() => {}} />}
         {frames.map((version) => (
@@ -145,7 +145,7 @@ function Versions({ client, info, live, guest, onSession }: OpenSpaceProps & { l
             onLoaded={(said) => loaded(version, said)}
             onUnsupported={(why) => cannotOpen(version, why)}
             onOpen={open}
-            onRun={run}
+            onRun={runs.run}
             onTyping={() => {
               typedAt.current = Date.now()
             }}

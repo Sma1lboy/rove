@@ -16,6 +16,8 @@ export const spaceOps: OpTable = {
   ...asked("space.open", "read"),
   ...asked("space.file", "read"),
   ...asked("space.write", "write"),
+  ...asked("space.run", "write"),
+  ...asked("space.allow", "write"),
   ...asked("space.report", "write"),
   ...asked("space.versions", "read"),
   ...asked("space.restore", "write"),

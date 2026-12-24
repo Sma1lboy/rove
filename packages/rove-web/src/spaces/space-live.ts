@@ -76,7 +76,7 @@ export class LiveSpace {
   private readonly rows = new Map<string, SpaceRow>()
   private rev: number | null = null
   private me = OWNER
-  private sessions: readonly SpaceSession[] = []
+  sessions: readonly SpaceSession[] = []
   private runs: readonly SpaceRun[] = []
   jobs: readonly SpaceJobView[] = []
   private readonly pages = new Set<Page>()
@@ -233,7 +233,7 @@ export class LiveSpace {
       else act()
     }
     this.pages.add(page)
-    this.start(page)
+    if (this.opened) void this.open()
     return {
       release: () => {
         const acts = waiting ?? []

@@ -71,8 +71,13 @@ function jobOf({ said }: JobSpace, id: string): SpaceJob {
 const isAllowed = ({ said, store }: JobSpace, job: SpaceJob): boolean =>
   !hasFreeText(job) && store.runs.allowedTerms(job.id) === spaceJobTerms(said, job)
 
-export const jobViews = (at: JobSpace): SpaceJobView[] =>
-  at.said.jobs.map((job) => ({ id: job.id, label: job.label, params: job.params, allowed: isAllowed(at, job) }))
+const jobView = (at: JobSpace, job: SpaceJob): SpaceJobView => ({
+  id: job.id,
+  label: job.label,
+  params: job.params,
+  allowed: isAllowed(at, job),
+})
+export const jobViews = (at: JobSpace): SpaceJobView[] => at.said.jobs.map((job) => jobView(at, job))
 
 export function allowJob(at: JobSpace, id: string, allowed: boolean): SpaceJobView[] {
   const job = jobOf(at, id)
@@ -124,7 +129,8 @@ export class SpaceJobs {
     const does = spacePress({ role: actor.role, job, allowed: isAllowed(at, job), shared })
     if (does === "refuse") throw new SpaceError("SPACE_FORBIDDEN", "this link can only look")
     const prompt = spacePrompt(job, params)
-    if (does === "confirm" && !confirmed) return { state: "confirm", prompt, params, mayAllow: !hasFreeText(job) }
+    if (does === "confirm" && !confirmed)
+      return { state: "confirm", job: jobView(at, job), prompt, params, mayAllow: !hasFreeText(job) }
 
     const words = work.runtime.spacePressText({ name: nameToShow(actor.by), space: at.said.title, job: job.label })
     const review = does === "ask-owner" ? whatToReview(job, params, sessions, words) : ""
