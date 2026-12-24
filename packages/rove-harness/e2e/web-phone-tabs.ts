@@ -410,10 +410,9 @@ try {
     await address.fill("https://example.com/")
     await address.press("Enter")
     const tools = web.locator("[data-browser-tools]")
-    await tools.waitFor()
+    await web.locator("[data-browser-tools] button[aria-label='Reload']:enabled").waitFor()
     const row = await tools.boundingBox()
     check((row?.y ?? 0) > 844 * 0.6, `the browser buttons sit at y=${row?.y}, out of thumb reach`)
-    check(await tools.getByRole("button", { name: "Reload" }).isEnabled(), "Reload is off on a loaded page")
   } catch (err) {
     failures.push(`phone browser: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
   }
