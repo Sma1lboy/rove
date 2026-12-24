@@ -201,11 +201,10 @@ try {
   await page.waitForTimeout(600)
   const landed = (await state("T-")).order
   const steps = (await writes(from)).filter((s) => s.op === "task.move")
-  expect(
-    "a session lands below the row let go on",
-    landed.indexOf("T-WAIT") === landed.indexOf("T-REV") + 1,
-    landed,
-  )
+  const below = (order: (string | null)[]) => order.indexOf("T-WAIT") === order.indexOf("T-REV") + 1
+  let late = 600
+  if (!below(landed)) while (late < 4_000 && !below((await state("T-")).order)) await page.waitForTimeout(100).then(() => (late += 100))
+  expect("a session lands below the row let go on", below(landed), { landed, late, steps })
   expect(
     "one task.move per place, all one way",
     steps.length > 0 &&

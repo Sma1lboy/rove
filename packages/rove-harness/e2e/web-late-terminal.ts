@@ -68,7 +68,7 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
   const started = () => page.locator("[data-term-ready='1']").count()
   const output = () => api(home as Home, ["read-output", "--task-id", task, "--source", "terminal"]) as { terminal: { tail: string[] } }
   const screen = () => JSON.stringify(output()).replace(/","|\\n|\s/g, "")
-  const typed = () => !/[$#]\s*$/.test(output().terminal.tail.at(-1) ?? "")
+  const typed = () => !/[$#>]\s*$/.test(output().terminal.tail.at(-1) ?? "")
   return {
     page,
     task,

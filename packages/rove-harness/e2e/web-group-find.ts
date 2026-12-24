@@ -1,4 +1,5 @@
 import type { Browser, Page } from "@playwright/test"
+import { whereStopped } from "./browser.ts"
 
 const STEP_MS = 10_000
 const CHAT = "[data-group-chat] [data-bot]"
@@ -81,7 +82,7 @@ export async function groupFind(browser: Browser, origin: string, shots?: string
       if (!(await page.locator("[data-search-none]").count())) fail("a phrase nobody said was not reported as absent")
       if ((await draft.inputValue()) !== "half a thought") fail("the draft was lost while searching")
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "failed")
+      fail(whereStopped(err))
     }
     await context.close()
   }

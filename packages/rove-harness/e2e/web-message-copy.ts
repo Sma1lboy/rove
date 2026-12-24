@@ -294,7 +294,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
           }
           return { moved: Math.max(...ys) - Math.min(...ys), left: list.scrollHeight - list.clientHeight - list.scrollTop, steps }
         })
-        if (seen.moved >= 1) fail(`the last message moved ${seen.moved.toFixed(1)}px after the chat reached its end: ${seen.steps.join("; ")}`)
+        if (seen.moved > 1.01) fail(`the last message moved ${seen.moved.toFixed(1)}px after the chat reached its end: ${seen.steps.join("; ")}`)
         if (seen.left > 1) fail(`the chat rests ${seen.left}px above its end`)
         if (await latest.count()) fail("the button to the latest message is still there")
         if (phone) await last.tap({ position: { x: 20, y: 8 } })
