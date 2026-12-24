@@ -121,8 +121,12 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
     const send: Send = (said) => to.postMessage(said)
     to.onmessage = (e) => page.said(e.data, send)
     page.connected(send)
-    void import("./page-agent-source.ts")
-      .then((source) => source.pageAgentSource())
+    const load = async () => {
+      const { pageAgentSource } = await import("./page-agent-source.ts")
+      return pageAgentSource
+    }
+    void load()
+      .then((source) => source())
       .then((run) => send({ run }))
       .catch(() => {})
   }

@@ -74,6 +74,8 @@ data-files.webkit	webkit	web webkit			bun e2e/web-data-files.ts --engine webkit 
 previews.webkit	webkit	web webkit	209		bun e2e/web-previews.ts --engine webkit --out /tmp/shots/previews
 relay-ports.chromium	chromium	web			bun e2e/web-relay-ports.ts --engine chromium --out /tmp/shots/relay-ports
 relay-ports.webkit	webkit	web webkit			bun e2e/web-relay-ports.ts --engine webkit --out /tmp/shots/relay-ports
+preview-origin.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-origin.ts
+preview-origin.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-origin.ts
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
 away-desktop-baseline.both	both	web webkit	22		bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
 away-desktop-bot-asleep.both	both	web webkit	32		bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep

@@ -11,7 +11,6 @@ import { useStore } from "../store.ts"
 import {
   BROWSER,
   BROWSER_BAR,
-  BROWSER_ERROR_CARD,
   BROWSER_FRAME,
   BROWSER_STAGE,
   BROWSER_TOOLS,
@@ -26,6 +25,7 @@ import {
   BrowserErrorCard,
   BrowserHandoffBanner,
   BrowserProgressBar,
+  ProxyErrorCard,
 } from "./browser-chrome.tsx"
 import { CookieImportButton } from "./browser-cookies-dialog.tsx"
 import { useLoopbackProbe } from "./browser-loopback-probe.ts"
@@ -47,6 +47,7 @@ import { hasDesktopBrowser } from "./desktop-browser.ts"
 import { useFileReader } from "./file-home.ts"
 import { useFramePlace } from "./frame-place.ts"
 import { approveProxyPort, canUseLocalProxy } from "./local-proxy-client.ts"
+import { OpenTabLink } from "./open-tab-link.tsx"
 import { usePreview } from "./preview/use-preview.ts"
 import { useNativeBrowser } from "./use-native-browser.ts"
 
@@ -337,23 +338,7 @@ export function BrowserView({
         />
       )}
       {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
-      {externalHref && path === null ? (
-        <a
-          className={iconButton({ small: true })}
-          href={externalHref}
-          target="_blank"
-          rel={preview ? "noopener" : "noopener noreferrer"}
-          referrerPolicy={preview ? "origin" : undefined}
-          title={t("browser.openTab")}
-          aria-label={t("browser.openTab")}
-        >
-          <Icon name="external" narrow="md" />
-        </a>
-      ) : (
-        <button type="button" className={iconButton({ small: true })} disabled aria-label={t("browser.openTab")}>
-          <Icon name="external" narrow="md" />
-        </button>
-      )}
+      <OpenTabLink href={path === null ? externalHref : null} own={preview !== null} />
     </>
   )
 
@@ -469,22 +454,7 @@ export function BrowserView({
       ) : trouble ? (
         <BrowserErrorCard message={trouble} retryable externalHref={externalHref} onRetry={retry} />
       ) : verdict === "proxy" && proxy.status === "error" ? (
-        <div className={BROWSER_ERROR_CARD}>
-          <p>
-            {proxy.code === "PORT_BLOCKED"
-              ? t("browser.proxyBlocked", { host: proxy.host })
-              : proxy.code === "SW_UNAVAILABLE"
-                ? t("browser.proxyNeedsSw", { host: proxy.host })
-                : proxy.code === "PREVIEW_ADDRESS"
-                  ? t("browser.previewAddress", { host: proxy.host })
-                  : t("browser.proxyFailed", { host: proxy.host, error: proxy.error })}
-          </p>
-          {proxy.code !== "PORT_BLOCKED" && proxy.code !== "SW_UNAVAILABLE" && (
-            <Button tone="primary" onClick={() => setReloads((n) => n + 1)}>
-              {t("browser.proxyRetry")}
-            </Button>
-          )}
-        </div>
+        <ProxyErrorCard proxy={proxy} onRetry={() => setReloads((n) => n + 1)} />
       ) : verdict === null && problem === null ? (
         <BlankTab model={model} taskId={taskId} active={shown && !hidden} hostKey={hello?.host} onOpen={onNavigate} />
       ) : message ? (
