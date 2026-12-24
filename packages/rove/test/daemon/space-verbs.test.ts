@@ -1,8 +1,9 @@
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { daemonCaller } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
+import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
 import type { SpaceChannels } from "@sma1lboy/rove-daemon/daemon/spaces/contract.ts"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { type DaemonHarness, bootDaemonHarness, fakeOrchestrator } from "./harness.ts"
@@ -56,6 +57,20 @@ describe("rove api space-*", () => {
     expect(await refused(run("space-create", "--title", "x", "--id", "../out"))).toBe("BAD_FLAG")
     expect(await refused(run("space-create", "--title", "x", "--icon", "../a.svg"))).toBe("BAD_FLAG")
     expect(existsSync(join(made.dir, "..", "x"))).toBe(false)
+  }, 30_000)
+
+  it("writes the sample pages in the language Rove is set to", async () => {
+    mkdirSync(dirname(kvStatePath()), { recursive: true })
+    writeFileSync(kvStatePath(), JSON.stringify({ locale: "zh" }))
+    const list = readFileSync((await run("space-create", "--title", "One")).page, "utf8")
+    const made = await run("space-create", "--title", "Two", "--sample", "release-board")
+    const board = readFileSync(made.page, "utf8")
+    for (const page of [list, board]) {
+      expect(page).toContain('<html lang="zh-CN">')
+      expect(page).toContain("<button>添加</button>")
+      expect(page).not.toMatch(/"(Remove|Open|Column|To do|Released)"|New (item|card)|>Add</)
+    }
+    expect(board).toContain("待办")
   }, 30_000)
 
   it("makes a release board whose own process brings npm's version and CI in", async () => {

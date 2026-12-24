@@ -17,6 +17,7 @@ import { en as ops, zh as opsZh } from "./messages/ops"
 import { en as quickTask, zh as quickTaskZh } from "./messages/quickTask"
 import { en as search, zh as searchZh } from "./messages/search"
 import { en as settings, zh as settingsZh } from "./messages/settings"
+import { en as spaceSample, zh as spaceSampleZh } from "./messages/spaces/sample"
 import { en as tasks, zh as tasksZh } from "./messages/tasks"
 import { en as terminal, zh as terminalZh } from "./messages/terminal"
 import { en as update, zh as updateZh } from "./messages/update"
@@ -48,6 +49,7 @@ export const en = {
   doctor,
   mods,
   search,
+  spaceSample,
 }
 
 export type Messages = typeof en
@@ -76,6 +78,7 @@ const zh: Messages = {
   doctor: doctorZh,
   mods: modsZh,
   search: searchZh,
+  spaceSample: spaceSampleZh,
 }
 
 export const CATALOGS: Record<LocaleId, Messages> = { en, zh }

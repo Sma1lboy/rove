@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { kvStatePath } from "@sma1lboy/rove-core/env.ts"
+import { readPersistedUiPrefs } from "@sma1lboy/rove-core/lib/node/persisted-ui-prefs.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { registerMod } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import {
@@ -93,7 +94,7 @@ export function createSpace(
   mkdirSync(modsDir, { recursive: true })
   mkdirSync(dir)
   mkdirSync(dirname(page))
-  writeFileSync(page, PAGES[sample](o.title))
+  writeFileSync(page, PAGES[sample](o.title, readPersistedUiPrefs("claude").locale))
   writeFileSync(join(dir, "data.mjs"), sampleData(space, o))
   writeFileSync(join(dir, MOD_MANIFEST_FILENAME), manifest)
   registerMod({ id: mod, source: { kind: "link" }, root: dir, enabled: true, version, installedAt: Date.now() })
