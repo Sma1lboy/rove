@@ -67,6 +67,7 @@ export interface PtySessionEndInfo {
   readonly pid: number | null
   readonly exit: PtySessionExit
   readonly tail: string
+  readonly cols?: number
 }
 
 export function describeExit(exit: PtyExit | undefined): string {

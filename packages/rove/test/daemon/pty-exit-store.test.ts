@@ -163,6 +163,11 @@ describe("pty exit store", () => {
     expect(statSync(walled).isDirectory()).toBe(true)
   })
 
+  it("records an input line the terminal wrapped whole", () => {
+    recordPtyExit(endInfo({ cols: 21, tail: "$ run-the-long-comman \rd --flag\r\nfailed\r\n" }), path)
+    expect(readPtyExitRecords(path)["t1::tab-1"]?.tail).toEqual(["$ run-the-long-command --flag", "failed"])
+  })
+
   it("plainTail honors CR overwrites, drops trailing blanks, and bounds the tail", () => {
     expect(plainTail("progress 1%\rprogress 99%\r\ndone\r\n\r\n")).toEqual(["progress 99%", "done"])
     const many = Array.from({ length: 100 }, (_, i) => `line-${i}`).join("\n")
