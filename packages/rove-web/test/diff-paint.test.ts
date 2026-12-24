@@ -87,6 +87,24 @@ describe("large diffs", () => {
     expect(spans[2]?.[0]?.kind).toBe("comment")
   })
 
+  test("a slice of a long Markdown list is coloured in a fraction of a second", () => {
+    const line = "- a row with **bold**, _slanted `code`_ and [a link](http://a.b/c), long enough to be read"
+    const from = performance.now()
+    const spans = highlightLines("markdown", Array(500).fill(line))
+    expect(performance.now() - from).toBeLessThan(200)
+    const coloured = spans[499]?.map(({ from, to, kind }) => `${kind} ${line.slice(from, to)}`)
+    expect(coloured).toContain("keyword `code`")
+    expect(coloured).toContain("string http://a.b/c")
+  })
+
+  test("so is a slice of very long Markdown lines, and an underlined title keeps its colour", () => {
+    const line = "just plain words going on ".repeat(80).slice(0, 1900)
+    const from = performance.now()
+    const spans = highlightLines("markdown", [...Array(500).fill(line), "", "A title", "==="])
+    expect(performance.now() - from).toBeLessThan(200)
+    expect(spans[501]).toEqual([{ from: 0, to: 7, kind: "keyword" }])
+  })
+
   test("splits a huge file into bounded slices", () => {
     const big = parseUnifiedDiff(
       `diff --git a/b.ts b/b.ts\n@@ -0,0 +1,1200 @@\n${Array.from({ length: 1200 }, (_, i) => `+let v${i} = ${i}`).join("\n")}\n`,
