@@ -274,6 +274,33 @@ export const TOGETHER: readonly Scene[] = [
   }],
 ]
 
+export const APART = () => STAGGERED
+
+const STAGGERED: readonly Scene[] = Array.from({ length: 31 }, (_, step) => step * 100).flatMap((gap) =>
+  (["desktop", "phone"] as const).map((leads): Scene => [`staggered ${gap} ms, ${leads} first`, async ({ browser, at, check }, file) => {
+    const path = await file(`staggered-${leads}-${gap}.txt`, "one")
+    const desk = await openEditor(await browser.newContext(WIDE), at, path)
+    const hand = await openEditor(await browser.newContext(PHONE), at, path)
+    const [first, second] = leads === "desktop" ? [desk, hand] : [hand, desk]
+    const from = Date.now()
+    await Promise.all([first.type(" FIRST"), Bun.sleep(gap).then(() => second.type(" SECOND"))])
+    const typed = Date.now() - from
+    await Bun.sleep(5_000)
+    const askedOf = async () => ((await first.conflict(0)) ? first : (await second.conflict(0)) ? second : null)
+    const disk = async () => (await utf8(path)) ?? ""
+    const both = async () => { const now = await disk(); return now.includes("FIRST") && now.includes("SECOND") }
+    await until(async () => (await askedOf()) !== null || (await both()))
+    const asked = await askedOf()
+    const seen = [await disk(), await first.text(), await second.text()]
+    console.log(`  STAGGER gap=${gap} first=${leads} typed=${typed} asked=${asked === null ? "nobody" : asked === first ? "first" : "second"} ${JSON.stringify(seen)}`)
+    if (asked === null) check(`staggered ${gap} ms, ${leads} first: nobody was asked and both texts are on disk`, await both(), seen)
+    else {
+      const [own, other] = asked === first ? ["FIRST", "SECOND"] : ["SECOND", "FIRST"]
+      check(`staggered ${gap} ms, ${leads} first: one was asked, keeps its text, the other is on disk`, (await asked.text()).includes(own) && (await disk()).includes(other), seen)
+    }
+  }]),
+)
+
 export const MEANWHILE: readonly Scene[] = [
   ["changed while typing", async ({ browser, at, check }, file) => {
     const path = await file("changed.txt", "one")
