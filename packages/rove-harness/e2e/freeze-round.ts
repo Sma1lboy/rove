@@ -5,11 +5,12 @@ import { loadavg, tmpdir } from "node:os"
 import { join } from "node:path"
 import { type Page, webkit } from "@playwright/test"
 import { PREFIX, claim, release } from "./away/cleanup.ts"
-import { api, seedHome, stopHome } from "./tour/seed.ts"
+import { api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
 const [label, checkout, round, out] = process.argv.slice(2) as [string, string, string, string]
 const STAY = 60_000
+const PAGE = process.env.FREEZE_PAGE ?? "terminal"
 const STALL = 5_000
 const WAIT = 120_000
 const began = Date.now()
@@ -80,6 +81,7 @@ let atEnd: unknown = null
 let peak = 0
 const home = await seedHome("full", root, roveDir, version)
 const task = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks.find((one) => one.title === "Fix login redirect loop")?.id as string
+writeFileSync(join(await worktree(home, task), "long.ts"), Array.from({ length: 400 }, (_, i) => `export const v${i + 1} = ${i + 1}`).join("\n"))
 const bridge = await startBridge(home)
 const browser = await webkit.launch()
 const main = procs().find((p) => p.name === "MiniBrowser")?.pid
@@ -135,16 +137,22 @@ try {
     crash ||= Date.now()
     say("CRASH")
   })
-  await page.addInitScript((id) => {
+  await page.addInitScript(([id, view]) => {
     if (window !== window.top) return
     localStorage.setItem("rove.web.panels", JSON.stringify({ [id]: { columns: [{ kind: "files" }], weights: {} } }))
     localStorage.setItem("rove.web.panelOpen", "1")
-    localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "terminal" }))
-  }, task)
+    localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: view }))
+  }, [task, PAGE === "file" ? "files" : "terminal"] as [string, string])
   try {
     await page.goto(bridge.url)
     await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
-    await page.waitForTimeout(3000)
+    if (PAGE === "file") {
+      const row = page.locator("section[data-kind='files']").filter({ visible: true }).getByText("long.ts", { exact: true }).first()
+      await row.waitFor()
+      await page.waitForTimeout(3000)
+      await row.click()
+      await page.getByText("v1 = 1").filter({ visible: true }).first().waitFor()
+    } else await page.waitForTimeout(3000)
   } catch (e) {
     why = String(e).split("\n").slice(0, 2).join(" ")
     say("not opened", { why })
@@ -179,7 +187,7 @@ const kind = ill.length
           : recovered
             ? "alive-recovered"
             : "ok"
-const row = { label, version, round, kind, seconds: Math.round((Date.now() - began) / 1000), stalledAfter: stalled ? Math.round((stalled - began) / 1000) : null, recovered, crash: Boolean(crash), gone: Boolean(gone), ill: ill.length, kernel: log, looks, peak, atStall, atEnd, why }
+const row = { page: PAGE, label, version, round, kind, seconds: Math.round((Date.now() - began) / 1000), stalledAfter: stalled ? Math.round((stalled - began) / 1000) : null, recovered, crash: Boolean(crash), gone: Boolean(gone), ill: ill.length, kernel: log, looks, peak, atStall, atEnd, why }
 say("ROUND", row)
 appendFileSync(join(out, "../results.jsonl"), `${JSON.stringify(row)}\n`)
 await Promise.race([browser.close().catch(() => {}), Bun.sleep(8000)])
