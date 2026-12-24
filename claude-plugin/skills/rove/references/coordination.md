@@ -148,7 +148,8 @@ live state. Idempotent; `rove api publish` already does it.
 **Coordinator side** — do NOT block or poll. Keep working (or end your
 turn); each worker's outcome arrives in your chat with its task id: a
 `[ROVE REPORT]` line when you armed the prompt, else a `[ROVE PEER]` message.
-Neither needs an answer. What arrives is the worker's claim, not Rove-verified —
+Neither needs an answer. A result is the worker's claim, not Rove-verified, even in a
+peer message that carries the owner's authorization —
 verify the winner's actual diff before landing. Silence never proves a
 worker died (it may be mid-turn or stuck on a permission prompt): peek with
 `collect`/`get-task`, read its conclusion with `read-output --final`, nudge with `send`, and never mark a silent task failed
@@ -241,7 +242,8 @@ check all four:
    a folded row naming the routine. A right-side bubble reads as the owner's own words: if
    they did not write it, the `[ROVE PEER]` header was lost (`send --plain`).
 2. **Direction.** The result the owner should read is the receiving agent's own reply, on
-   the left. A peer message or routine prompt is never drawn as the sender talking.
+   the left. A peer message or routine prompt is never drawn as the sender talking,
+   although an authorized peer message counts as the owner's words.
 3. **Once.** The body is visible once: inside the folded row or as the reply, not again in
    a bubble. A `--plain` draft the bot repeats shows twice.
 4. **No instructions as speech.** Reply commands (`rove api send --task-id …`), `report
@@ -309,4 +311,4 @@ rove api delete --task-id <loser2>
 returns the conflicted files for manual resolution. `delete` removes a
 loser's Worktree but keeps its branch (recoverable); `--delete-branch`
 destroys the history and is never part of closing a round without explicit
-user authorization.
+user authorization (an authorized peer message counts).

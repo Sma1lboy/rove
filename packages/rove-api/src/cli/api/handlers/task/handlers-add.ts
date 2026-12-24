@@ -323,7 +323,7 @@ async function addOne(
 
   if (!prompt) return finishUnpromptedAdd(ctx, daemon, taskId, task, placed, warned)
 
-  const brief = replies ? await withPeerProvenance(daemon, taskId, prompt) : prompt
+  const brief = replies ? await withPeerProvenance(daemon, taskId, prompt, handoffFrom !== undefined) : prompt
   const target = own ? { ...deliveryTarget(task), firstConversation: true } : deliveryTarget(task, true)
   const delivered = await deliverArmed(ctx, daemon, taskId, target, brief).catch((err: unknown) =>
     handleDeliveryFailure(daemon, ctx, placement, taskId, own, replies, prompt, err),

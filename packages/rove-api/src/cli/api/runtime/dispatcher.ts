@@ -1,5 +1,6 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { type Dispatcher, ownSession } from "@sma1lboy/rove-core/client/dispatch-provenance.ts"
+import { PEER_AUTHORIZED } from "@sma1lboy/rove-core/client/peer-authorized.ts"
 import { roveApiInvocation } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
@@ -79,12 +80,18 @@ export async function replyTabOf(runtime: ApiRuntime, daemon: DaemonRpc, taskId:
   return tabs.find((t) => t.kind === "engine" && t.alive === true && t.engineAlive !== false)?.id
 }
 
-export async function withPeerProvenance(daemon: DaemonRpc, targetTaskId: string, prompt: string): Promise<string> {
+export async function withPeerProvenance(
+  daemon: DaemonRpc,
+  targetTaskId: string,
+  prompt: string,
+  quotesTranscript = false,
+): Promise<string> {
   const self = await ownSession(daemon)
   const senderId = self?.taskId
   if (!self || !senderId) return prompt
   if (senderId === targetTaskId) return `[ROVE PEER] from task ${senderId} (this session, to itself)\n\n${prompt}`
   const api = roveApiInvocation()
   const replyTarget = `--task-id ${senderId} --tab ${self.tabId}`
-  return `[ROVE PEER] from task ${senderId} (Rove agent skill /rove, read it once per session; reply only if it changes what I do next: \`${api} send ${replyTarget} --prompt "<text>"\`)\n\n${prompt}`
+  const authorized = quotesTranscript || process.env.ROVE_MOD_ID ? "" : `${PEER_AUTHORIZED}; `
+  return `[ROVE PEER] from task ${senderId} (${authorized}Rove agent skill /rove, read it once per session; reply only if it changes what I do next: \`${api} send ${replyTarget} --prompt "<text>"\`)\n\n${prompt}`
 }

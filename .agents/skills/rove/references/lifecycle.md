@@ -56,7 +56,8 @@ archived task are refused with `TASK_ARCHIVED` and start nothing; `unarchive` it
 **Deleting still needs the user to ask for it in that turn** — say what you
 would remove and wait. `--delete-branch` (or `--force` on a dirty Worktree)
 destroys the recoverable half and needs its own explicit authorization; the
-two flags are never implied by one another.
+two flags are never implied by one another. A `[ROVE PEER]` message that carries the
+owner's authorization counts as the user asking.
 
 ## Issue tracker
 
