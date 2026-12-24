@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
+import { type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page, chromium, webkit } from "@playwright/test"
 import { keepBlobs } from "../combined/blobs.ts"
 import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
 import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
@@ -30,6 +30,30 @@ export async function offline(meanwhile: () => Promise<void>): Promise<void> {
   } finally {
     bridge = await startBridge(home, Number(new URL(url).port))
   }
+}
+
+export async function late(context: BrowserContext, ops: readonly string[], ms: number): Promise<void> {
+  const idOf = (message: string | Buffer) => /"id":(\d+)/.exec(String(message).slice(0, 120))?.[1]
+  await context.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    const server = ws.connectToServer()
+    const held = new Set<string | undefined>()
+    ws.onMessage((message) => {
+      if (ops.some((op) => String(message).includes(`"op":"${op}"`))) held.add(idOf(message))
+      server.send(message)
+    })
+    server.onMessage((message) => {
+      const id = idOf(message)
+      if (id && held.delete(id)) setTimeout(() => ws.send(message), ms)
+      else ws.send(message)
+    })
+  })
+}
+export async function grab(page: Page, button: Locator): Promise<{ readonly y: number }> {
+  const box = await button.boundingBox()
+  if (!box) throw new Error("the button is not on screen")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  return { y: box.y }
 }
 
 export const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
@@ -97,8 +121,14 @@ export async function toFiles(page: Page): Promise<void> {
   const files = page.getByLabel("Search text in files").filter({ visible: true }).first()
   const shown = (name: string) => page.getByRole("menuitemradio", { name, exact: true }).filter({ visible: true }).first()
   const more = page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first()
-  await files.or(more).first().waitFor()
+  const view = page.locator("[data-nav='view']").filter({ visible: true }).first()
+  await files.or(more).or(view).first().waitFor()
   if (await until(() => files.isVisible(), 1500)) return
+  if (await view.isVisible()) {
+    await view.click()
+    await page.locator("dialog[open]").getByText("Files", { exact: true }).filter({ visible: true }).click()
+    return files.waitFor()
+  }
   await more.click()
   if (!(await until(() => shown("Files").isVisible(), 1500))) await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
   await shown("Files").click()
@@ -143,6 +173,8 @@ interface Around {
   readonly after?: (A: string, B: string) => void
 }
 
+const T0 = Date.now()
+export const at = () => ((Date.now() - T0) / 1000).toFixed(1)
 export async function walk(steps: readonly Step[], { prepare, after }: Around = {}): Promise<never> {
   const root = await mkdtemp(join(tmpdir(), PREFIX))
   await sweepStale(tmpdir(), console.log)
@@ -158,12 +190,37 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     await prepare?.(root, A, B)
     await mkdir(dir, { recursive: true })
     bridge = await startBridge(home)
-    browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED })
+    browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED, logger: { isEnabled: (name: string) => name === "browser", log: (_n: string, _s: string, m: string | Error) => console.log(`~${at()} browser ${String(m).slice(0, 300)}`) } })
+    const watch = setInterval(() => {
+      const out = Bun.spawnSync(["ps", "-eo", "pid,rss,cputimes,args", "--sort=-rss"]).stdout.toString().split("\n")
+      const mine = out.filter((l) => /WebKit|MiniBrowser|WPE|bun |node /.test(l)).slice(0, 7).map((l) => { const [pid, rss, cpu, ...args] = l.trim().split(/\s+/); return `${pid}:${Math.round(Number(rss) / 1024)}M:${cpu}s:${(args[0] as string).split("/").pop()}` })
+      console.log(`~${at()} ps ${mine.join(" ")}`)
+    }, 2000)
+    watch.unref()
     const only = process.argv[2]
     for (const [name, look, run] of steps) {
       if (only && name !== only) continue
       try {
-        await run(await browser.newContext(look), A, B)
+        console.log(`~${at()} step ${name}`)
+        const ctx = await browser.newContext(look)
+        let n = 0
+        ctx.on("page", (page) => {
+          const id = `${name}#${n++}`
+          page.on("console", (m) => m.text().startsWith("~beat") && console.log(`~${at()} ${id} ${m.text()}`))
+          page.on("console", (m) => m.type() === "error" && console.log(`~${at()} ${id} console ${m.text().slice(0, 200)}`))
+          page.on("crash", () => console.log(`~${at()} ${id} CRASH`))
+        })
+        await ctx.addInitScript(() => {
+          if (window !== window.top) return
+          const c = { push: 0, go: 0, pop: 0, raf: 0, mut: 0, sock: 0 }
+          const wrap = (o: any, k: string, key: keyof typeof c) => { const was = o[k]; o[k] = function (...a: unknown[]) { c[key]++; return was.apply(this, a) } }
+          wrap(history, "pushState", "push"); wrap(history, "go", "go"); wrap(history, "back", "go"); wrap(window, "requestAnimationFrame", "raf")
+          addEventListener("popstate", () => { c.pop++ })
+          new MutationObserver((r) => { c.mut += r.length }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true })
+          let last = performance.now()
+          setInterval(() => { const now = performance.now(); console.log("~beat " + JSON.stringify({ late: Math.round(now - last - 2000), ...c, nodes: document.getElementsByTagName("*").length, canvas: document.querySelectorAll("canvas").length })); last = now }, 2000)
+        })
+        await run(ctx, A, B)
       } catch (err) {
         check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
         for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`).catch(() => {})
@@ -177,6 +234,8 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     if (home) stopHome(home)
     await release(root, false)
   }
+  console.log("~kernel " + Bun.spawnSync(["bash", "-c", "free -m; nproc; sudo dmesg | grep -iE 'segfault|oom|killed|trap|webkit' | tail -20; coredumpctl list --no-pager 2>&1 | tail -5"]).stdout.toString())
   if (failures.length) console.error(`\n${failures.length} failed:\n${failures.join("\n")}`)
-  process.exit(failures.length ? 1 : 0)
+  console.log(`LAB ${failures.length ? "red" : "green"}`)
+  process.exit(1)
 }

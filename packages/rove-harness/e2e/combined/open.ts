@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from "@playwright/test"
-import { READER, check, shoot, visit } from "../docs/stand.ts"
+import { check, shoot, visit } from "../docs/stand.ts"
+import { phoneBack } from "../phone-back.ts"
 import { WORD } from "./samples.ts"
 
 export const panel = (page: Page) => page.locator("section[data-kind='browser']").filter({ visible: true })
@@ -9,7 +10,7 @@ export const ready = (page: Page, selector: string) => panel(page).locator(selec
 
 export async function files(page: Page, phone: boolean): Promise<void> {
   if (!phone || (await field(page).count())) return
-  await button(page, READER).click()
+  await phoneBack(page)
   await field(page).waitFor()
 }
 
@@ -31,7 +32,7 @@ export async function quick(page: Page, phone: boolean, typed: string): Promise<
   const input = page.locator('input[aria-label="Open a file"]')
   await input.fill(typed)
   await input.press("Enter")
-  await page.getByRole("dialog").waitFor({ state: "detached" })
+  await page.getByRole("dialog", { name: "Open a file" }).waitFor({ state: "detached" })
 }
 
 export async function look(page: Page, phone: boolean, name: "Preview" | "Source"): Promise<void> {
