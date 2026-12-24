@@ -20,18 +20,24 @@ export const out = resolve(flags.out as string)
 mkdirSync(out, { recursive: true })
 const failures: string[] = []
 
-export function check(what: string, ok: boolean, detail: unknown = "") {
+let shown: readonly BrowserContext[] = []
+
+export async function check(what: string, ok: boolean, detail: unknown = "") {
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok ? "" : `: ${JSON.stringify(detail)}`}`)
-  if (!ok) failures.push(what)
+  if (ok) return
+  failures.push(what)
+  for (const [i, page] of shown.flatMap((one) => one.pages()).entries()) {
+    const texts = page.frames().map((frame) => frame.locator("body").innerText({ timeout: 2_000 }).catch(() => ""))
+    const text = (await Promise.all(texts)).join(" | ").replace(/\s+/g, " ")
+    console.log(`info   page ${i}, ${page.viewportSize()?.width} wide: ${text.slice(0, 500)}`)
+    await page.screenshot({ path: join(out, `fail-${failures.length}-page-${i}.png`), timeout: 10_000 }).catch(() => {})
+  }
 }
 
 export async function step(name: string, run: (opened: BrowserContext[]) => Promise<void>) {
   const opened: BrowserContext[] = []
-  await run(opened).catch(async (err) => {
-    check(name, false, String(err).slice(0, 500))
-    for (const [i, page] of opened.flatMap((one) => one.pages()).entries())
-      await page.screenshot({ path: join(out, `stuck-${name.replace(/\W+/g, "-")}-${i}.png`), timeout: 10_000 }).catch(() => {})
-  })
+  shown = opened
+  await run(opened).catch((err) => check(name, false, String(err).slice(0, 500)))
   for (const one of opened) await one.close()
 }
 
@@ -61,7 +67,7 @@ export async function walk(run: (at: Stage, url: string) => Promise<void>): Prom
     browser = await (engine === "webkit" ? webkit : chromium).launch()
     await run({ home, browser, line, via }, via(bridge.url))
   } catch (err) {
-    check("the walk", false, err instanceof Error ? err.stack : String(err))
+    await check("the walk", false, err instanceof Error ? err.stack : String(err))
   } finally {
     await browser?.close()
     await line?.close()

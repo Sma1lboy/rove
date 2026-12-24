@@ -32,9 +32,9 @@ async function board(home: Home, title: string) {
   }
 }
 
-const agree = async (people: readonly Person[], card: Card) => {
+const agree = async (people: readonly Person[], card: Card, want: string) => {
   const seen = () => Promise.all(people.map(async (one) => `${await columnOf(one, card)} by ${await byOf(one, card)}`))
-  const same = await until(async () => new Set(await seen()).size === 1)
+  const same = await until(async () => (await seen()).every((one) => one === want))
   return { same, seen: await seen() }
 }
 
@@ -47,7 +47,7 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   }
   const owner = await openAsOwner(looks.owner, url, title, at.space, await into(looks.owner))
   await owner.board.getByText(CARDS.a).waitFor()
-  check(`${name}: the owner opens the space from Rove`, true)
+  await check(`${name}: the owner opens the space from Rove`, true)
   await openShare(owner)
   const [viewLink, operateLink] = [via(await share(owner, "view")), via(await share(owner, "operate"))]
   await shot(owner, out, `${name} share`)
@@ -58,32 +58,37 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   const people = [owner, guest, viewer]
   for (const one of people) await one.board.getByText(CARDS.a).waitFor()
   const roles = await Promise.all(people.map((one) => one.board.locator("#me").innerText()))
-  check(`${name}: both guests get in with a link and a name, each with their own rights`, roles.join() === "owner,operate,view", roles)
+  await check(`${name}: both guests get in with a link and a name, each with their own rights`, roles.join() === "owner,operate,view", roles)
   for (const { page } of people) await page.evaluate(() => Object.assign(window, { neverReloaded: true }))
 
   await Promise.all([drag(owner, "a", "Testing"), drag(guest, "b", "Done")])
-  const [a, b] = [await agree(people, "a"), await agree(people, "b")]
-  const moved = a.same && b.same && a.seen[0]?.startsWith("Testing") && b.seen[0] === "Done by Mina"
-  check(`${name}: two people drag two cards at once, and everybody sees both moves`, Boolean(moved), { a: a.seen, b: b.seen })
+  const [a, b] = [await agree(people, "a", "Testing by owner"), await agree(people, "b", "Done by Mina")]
+  await check(`${name}: two people drag two cards at once, and everybody sees both moves`, a.same && b.same, { a: a.seen, b: b.seen })
+  if (!b.same) {
+    await drag(guest, "b", "Done")
+    console.log(`info   ${name}: the same drag by itself afterwards ${(await agree(people, "b", "Done by Mina")).same ? "works" : "does nothing either"}`)
+  }
   const kinds = [at.row("a").by.kind, at.row("b").by.kind, at.row("b").by.name].join()
-  check(`${name}: each move is kept under whoever made it`, kinds === "owner,guest,Mina", kinds)
+  await check(`${name}: each move is kept under whoever made it`, kinds === "owner,guest,Mina", kinds)
 
   const was = at.row("c").rev
   const drops = await Promise.all([pickUp(owner, "c", "Testing"), pickUp(guest, "c", "Done")])
   await Promise.all(drops.map((drop) => drop()))
-  await until(async () => (await noteOf(owner)) === "saved" && (await noteOf(guest)) === "saved")
-  const c = await agree(people, "c")
+  const both = await until(async () => at.row("c").rev >= was + 2)
   const kept = at.row("c")
   const right = kept.by.kind === "owner" ? "Testing" : "Done"
-  const settled = c.same && kept.rev > was && kept.value.column === right && c.seen[0] === `${right} by ${kept.by.kind === "guest" ? kept.by.name : kept.by.kind}`
-  check(`${name}: two people move the same card at once, and all screens end the same, with who did it`, settled, { seen: c.seen, kept })
+  const c = await agree(people, "c", `${right} by ${kept.by.kind === "guest" ? kept.by.name : kept.by.kind}`)
+  const settled = both && c.same && kept.value.column === right
+  await check(`${name}: two people move the same card at once, and all screens end the same, with who did it`, settled, { both, seen: c.seen, was, kept })
   for (const one of people) await shot(one, out, `${name} ${one.who} moved`)
 
   const before = at.row("a").rev
   await drag(viewer, "a", "Done")
   await until(async () => (await noteOf(viewer)).startsWith("refused"))
-  const still = await agree(people, "a")
-  check(`${name}: a guest who may only look cannot move a card`, (await noteOf(viewer)).startsWith("refused") && still.same && at.row("a").rev === before, { note: await noteOf(viewer), seen: still.seen })
+  const still = await agree(people, "a", "Testing by owner")
+  await check(`${name}: a guest who may only look cannot move a card`, (await noteOf(viewer)).startsWith("refused") && still.same && at.row("a").rev === before, { note: await noteOf(viewer), seen: still.seen })
+
+  await check(`${name}: and the page is told that it may not`, (await noteOf(viewer)) === "refused SPACE_FORBIDDEN", await noteOf(viewer))
 
   const places = async (one: Person) => (await Promise.all((Object.keys(CARDS) as Card[]).map((card) => columnOf(one, card)))).join()
   const had = await places(owner)
@@ -91,7 +96,7 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
     const all = await until(async () => (await Promise.all(people.map(columnsOf))).every((now) => now.join() === columns.join()), 30_000)
     const cards = await Promise.all(people.map(places))
     const reloaded = (await Promise.all(people.map(({ page }) => page.evaluate(() => "neverReloaded" in window)))).includes(false)
-    check(`${name}: ${what}`, all && !reloaded && cards.every((now) => now === had), { all, reloaded, had, cards, columns: await Promise.all(people.map(columnsOf)) })
+    await check(`${name}: ${what}`, all && !reloaded && cards.every((now) => now === had), { all, reloaded, had, cards, columns: await Promise.all(people.map(columnsOf)) })
   }
   const old = at.newest()
   await writeFile(at.page, boardPage(MORE))
@@ -115,7 +120,7 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   const wrote = await holds("b")
   at.restoreData(kept90)
   const back = await holds("a")
-  check(`${name}: going back with the data puts 90 KB back on every screen in one change`, wrote && back, { wrote, back })
+  await check(`${name}: going back with the data puts 90 KB back on every screen in one change`, wrote && back, { wrote, back })
 
   line.offline(true)
   line.cut()
@@ -123,22 +128,22 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   at.set("card/a", { title: CARDS.a, column: "Blocked" })
   line.offline(false)
   const caught = await until(async () => (await Promise.all(people.map((one) => columnOf(one, "a")))).every((now) => now === "Blocked"), 60_000)
-  check(`${name}: after a cut line guests see they are offline, then get what they missed`, noticed && caught, { noticed, caught })
+  await check(`${name}: after a cut line guests see they are offline, then get what they missed`, noticed && caught, { noticed, caught })
   await drag(guest, "a", "Done")
-  const again = await agree(people, "a")
-  check(`${name}: a guest who came back can still move cards, under the same name`, again.same && again.seen[0] === "Done by Mina", again.seen)
+  const again = await agree(people, "a", "Done by Mina")
+  await check(`${name}: a guest who came back can still move cards, under the same name`, again.same, again.seen)
 
   await openShare(owner)
   await linkRow(owner, "operate").getByRole("button", { name: say("guest.stop"), exact: true }).click()
   const began = Date.now()
   const ended = await until(() => guest.page.getByText(say("guest.ended"), { exact: true }).isVisible(), ENDS_WITHIN_MS)
-  check(`${name}: stopping the link shuts the guest out at once (${Date.now() - began} ms)`, ended && !(await guest.page.locator("iframe[data-space-seen]").count()))
+  await check(`${name}: stopping the link shuts the guest out at once (${Date.now() - began} ms)`, ended && !(await guest.page.locator("iframe[data-space-seen]").count()))
   await shot(guest, out, `${name} ended`)
   await owner.page.keyboard.press("Escape")
   await linkRow(owner, "operate").waitFor({ state: "hidden" })
   await drag(owner, "b", "Next")
-  const looking = await agree([owner, viewer], "b")
-  check(`${name}: the other link goes on working`, looking.same && Boolean(looking.seen[0]?.startsWith("Next")), looking.seen)
+  const looking = await agree([owner, viewer], "b", "Next by owner")
+  await check(`${name}: the other link goes on working`, looking.same, looking.seen)
   await openShare(owner)
   const newLink = via(await share(owner, "view", "guest.remake"))
   const replaced = await until(() => viewer.page.getByText(say("guest.ended"), { exact: true }).isVisible(), ENDS_WITHIN_MS)
@@ -147,10 +152,10 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   const oldShut = await until(() => viewer.page.getByText(say("guest.ended"), { exact: true }).isVisible(), 30_000)
   const newcomer = await openAsGuest(looks.view, newLink, "Nora", await into(looks.view))
   await newcomer.board.getByText(CARDS.a).waitFor()
-  check(`${name}: a new link shuts the old one, and opens itself`, newLink !== viewLink && replaced && oldShut, { replaced, oldShut })
+  await check(`${name}: a new link shuts the old one, and opens itself`, newLink !== viewLink && replaced && oldShut, { replaced, oldShut })
   await guest.page.goto("about:blank")
   await guest.page.goto(operateLink)
-  check(`${name}: the stopped link does not open again`, await until(() => guest.page.getByText(say("guest.ended"), { exact: true }).isVisible(), 30_000))
+  await check(`${name}: the stopped link does not open again`, await until(() => guest.page.getByText(say("guest.ended"), { exact: true }).isVisible(), 30_000))
 }
 
 async function tooOld(name: string, url: string, title: string, space: string, look: Look, opened: BrowserContext[]) {
@@ -161,7 +166,12 @@ async function tooOld(name: string, url: string, title: string, space: string, l
   await page.goto(url)
   await enter(page, look.phone, title, space)
   const said = page.getByText(say("spaces.tooOld"), { exact: true })
-  check(`${name}: a browser without the needed protection says which iOS and Safari to update to`, await until(() => said.isVisible()))
+  const told = await until(() => said.isVisible())
+  await check(`${name}: a browser without the needed protection says which iOS and Safari to update to`, told)
+  if (!told && look.phone) {
+    await enter(page, true, title, space)
+    console.log(`info   ${name}: pressing the row again ${(await until(() => said.isVisible())) ? "works" : "does nothing either"}`)
+  }
   await page.screenshot({ path: join(out, `${name.replace(/\W+/g, "-")}-too-old.png`) })
 }
 

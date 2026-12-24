@@ -65,20 +65,20 @@ async function round(name: string, { home, via }: Stage, url: string, title: str
   const [no, yes] = looks.owner.phone ? ["2.0.1", "2.0.2"] : ["1.0.1", "1.0.2"]
 
   await press(guest, no)
-  check(`${name}: a guest's press waits for the owner`, await until(async () => (await noteOf(guest)) === "waiting" && (await runsOf(guest)).includes("Mina: waiting")), [await noteOf(guest), await runsOf(guest)])
+  await check(`${name}: a guest's press waits for the owner`, await until(async () => (await noteOf(guest)) === "waiting" && (await runsOf(guest)).includes("Mina: waiting")), [await noteOf(guest), await runsOf(guest)])
   const declined = await decide(owner, looks.owner.phone, question, "Decline", `${name} decline`)
-  check(`${name}: the inbox shows who pressed, which button, and what would run`, declined.includes(question) && declined.includes(`version: "${no}"`) && declined.includes(promptOf("{version}")))
-  check(`${name}: the guest sees that the owner declined`, await until(async () => (await runsOf(guest)).includes("Mina: declined")), await runsOf(guest))
+  await check(`${name}: the inbox shows who pressed, which button, and what would run`, declined.includes(question) && declined.includes(`version: "${no}"`) && declined.includes(promptOf("{version}")))
+  await check(`${name}: the guest sees that the owner declined`, await until(async () => (await runsOf(guest)).includes("Mina: declined")), await runsOf(guest))
   await shot(guest, out, `${name} guest declined`)
 
   await press(guest, yes)
   await until(async () => (await runsOf(guest)).includes("Mina: waiting"))
   let early = -1
   await decide(owner, looks.owner.phone, question, "Run it", `${name} agree`, () => void (early = timesStarted(home, yes)))
-  check(`${name}: nothing runs before the owner agrees`, early === 0, early)
-  check(`${name}: the session starts once the owner agrees, with exactly that version`, await until(async () => timesStarted(home, yes) === 1, 60_000), started(home))
-  check(`${name}: the guest sees that it started`, await until(async () => (await runsOf(guest)).some((one) => /^Mina: (started|done)$/.test(one))), await runsOf(guest))
-  check(`${name}: what the owner declined never ran`, timesStarted(home, no) === 0, started(home))
+  await check(`${name}: nothing runs before the owner agrees`, early === 0, early)
+  await check(`${name}: the session starts once the owner agrees, with exactly that version`, await until(async () => timesStarted(home, yes) === 1, 60_000), started(home))
+  await check(`${name}: the guest sees that it started`, await until(async () => (await runsOf(guest)).some((one) => /^Mina: (started|done)$/.test(one))), await runsOf(guest))
+  await check(`${name}: what the owner declined never ran`, timesStarted(home, no) === 0, started(home))
   await shot(guest, out, `${name} guest started`)
 }
 
