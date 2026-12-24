@@ -48,6 +48,7 @@ export function servePreview(client: BridgeClient, port: number, transport: Rela
         { ...data, path: `/__port/${grant}${path}`, headers: headersOf(data.headers) },
         reply,
         transport,
+        true,
       )
     else if (data.type === "socket")
       await handleProxyWsOpen({ grant, path, protocols: data.protocols }, reply, transport)

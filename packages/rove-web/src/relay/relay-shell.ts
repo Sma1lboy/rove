@@ -15,6 +15,7 @@ import { relayTransport } from "./relay-adapters.ts"
 import { CSS_ASSET, JS_ASSET, inlineAssets } from "./relay-assets.ts"
 import { type ClientCache, cachingTransport, keepOnlyBuild, pairingCache } from "./relay-cache.ts"
 import { handOff } from "./relay-handoff.ts"
+import { noteRelayClosed, noteRelayOpen, relayResetsAt, relaySpent } from "./relay-spent.ts"
 import { createRelayStatus } from "./relay-status.ts"
 import type { RelayTransport } from "./relay-transport.ts"
 
@@ -261,6 +262,8 @@ async function boot(): Promise<void> {
     quiet: true,
     onDiag: (e) => {
       if (e.type === "disconnect" || e.type === "failed") diag = e
+      if (e.type === "disconnect") noteRelayClosed(found.code, e.code)
+      if (e.type === "ready") noteRelayOpen()
     },
   })
   try {
@@ -272,7 +275,9 @@ async function boot(): Promise<void> {
     stopThemeColor()
     splash.done()
   } catch (err) {
-    splash.error(relayFailure(err, savedComputers().find(isCurrent)?.token), t("workspace.retry"))
+    const token = savedComputers().find(isCurrent)?.token
+    const said = relaySpent(found.code) ? t("relay.spent", { time: relayResetsAt() }) : relayFailure(err, token)
+    splash.error(said, t("workspace.retry"))
     showFailureActions(failureDetails(found, err, diag))
   }
 }
