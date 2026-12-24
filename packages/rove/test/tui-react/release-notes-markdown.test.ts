@@ -42,6 +42,12 @@ describe("releaseNotesMarkdown", () => {
     )
   })
 
+  test("a closing list of pull requests has no bracket to wrap after, other brackets stay", () => {
+    expect(
+      releaseNotesMarkdown("- Open a file. (#3880, #3889)\n- 打开文件。(#3880)\n- Files (GBK) from (#12) open."),
+    ).toBe("- Open a file. #3880, #3889\n- 打开文件。 #3880\n- Files (GBK) from (#12) open.")
+  })
+
   test("normalizes CRLF so a Windows-authored body still parses as markdown", () => {
     expect(releaseNotesMarkdown("### Patch Changes\r\n\r\n- one\r\n")).toBe("### Patch Changes\n\n- one")
   })
