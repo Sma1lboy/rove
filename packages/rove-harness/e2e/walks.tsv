@@ -141,3 +141,4 @@ long-slow.chromium	chromium	web	240	1	ROVE_WALK_BROWSER=chromium WALK_SLOW=1 OPE
 long-edit.webkit	webkit	web webkit	54	1	ROVE_WALK_BROWSER=webkit OPEN_WEB=webkit bun e2e/web-open-long.ts
 long-view.webkit	webkit	web webkit	54	1	ROVE_WALK_BROWSER=webkit OPEN_HOW=view OPEN_GIVE_UP=60 OPEN_WEB=webkit bun e2e/web-open-any.ts
 long-slow.webkit	webkit	web webkit	240	1	ROVE_WALK_BROWSER=webkit WALK_SLOW=1 OPEN_KBS=1024 OPEN_WEB=webkit bun e2e/web-open-any.ts
+long-500.chromium	chromium	web	260	1	ROVE_WALK_BROWSER=chromium WALK_SLOW=1 OPEN_KBS=500 OPEN_WEB=chromium-500 bun e2e/web-open-any.ts
