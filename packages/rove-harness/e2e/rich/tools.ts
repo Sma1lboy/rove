@@ -85,36 +85,45 @@ export async function probeEscape(page: Page, phone: boolean, at: At, press: At)
     if (phone) await page.touchscreen.tap(box.x, box.y)
     else await page.mouse.click(box.x, box.y)
   }
-  for (const words of ["Release plan", "green gate"])
-    for (const mode of ["script", "frames", "real", "realnow"])
-      for (const wait of [0, 60])
-        for (let i = 0; i < 2; i++) {
-          await press("Find in document")
-          if (mode !== "realnow") await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
-          if (mode === "frames") await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
-          await page.evaluate(() => { (window as any).tl = []; (window as any).say("begin") })
-          if (mode === "script" || mode === "frames") await at(words)
-          else await real(words)
-          await page.waitForTimeout(wait)
-          await page.evaluate(() => (window as any).say("before Escape"))
-          await page.keyboard.press("Escape")
-          await page.waitForTimeout(400)
-          const caret = await page.evaluate(() => {
-            (window as any).say("end")
-            const s = getSelection()
-            return `${s?.anchorNode?.nodeName}:${s?.anchorNode?.textContent?.slice(0, s.anchorOffset)}@${s?.anchorOffset}`
-          })
-          const tl = await page.evaluate(() => (window as any).tl as string[])
-          const was = await saved()
-          await page.keyboard.type("QX")
-          await page.waitForTimeout(2500)
-          const line = (await saved()).split("\n").find((l) => l.includes("QX"))
-          await page.keyboard.press("Backspace")
-          await page.keyboard.press("Backspace")
-          await page.waitForTimeout(2500)
-          out.push(`${words} ${mode} wait${wait} #${i}: caret=${caret} typed=${JSON.stringify(line)} back=${(await saved()) === was}`)
-          if (i === 0) out.push(...tl.map((l) => `      ${l}`))
-        }
+  const elsewhere = { "Release plan": "green gate", "green gate": "Release plan" } as Record<string, string>
+  const tally: Record<string, number[]> = {}
+  for (const mode of ["script", "frames", "real", "realnow"])
+    for (let i = 0; i < 24; i++) {
+      const words = i % 2 ? "Release plan" : "green gate"
+      await real(elsewhere[words] as string)
+      await page.waitForTimeout(700)
+      const from = await page.evaluate((text) => (document.querySelector(text) as any).editor.state.selection.from as number, TEXT)
+      await press("Find in document")
+      if (mode !== "realnow") await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
+      if (mode === "frames") await page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => done()))))
+      await page.evaluate(() => { (window as any).tl = []; (window as any).say("begin") })
+      if (mode === "realnow") await page.waitForTimeout((i >> 1) * 3)
+      if (mode === "script" || mode === "frames") await at(words)
+      else await real(words)
+      await page.waitForTimeout(60)
+      await page.keyboard.press("Escape")
+      await page.waitForTimeout(200)
+      const got = await page.evaluate(([text, words]) => {
+        (window as any).say("end")
+        const { state } = (document.querySelector(text as string) as any).editor
+        const s = getSelection()
+        return { state: state.selection.from as number, before: state.selection.$from.parent.textBetween(0, state.selection.$from.parentOffset) as string, page: s?.anchorNode?.textContent?.slice(0, s.anchorOffset) }
+      }, [TEXT, words])
+      const tl = await page.evaluate(() => (window as any).tl as string[])
+      await page.keyboard.type("QX")
+      const line = await page.evaluate((text) => {
+        let out = ""
+        ;(document.querySelector(text) as any).editor.state.doc.descendants((n: any) => { if (n.isTextblock && n.textContent.includes("QX")) out = n.textContent })
+        return out
+      }, TEXT)
+      await page.keyboard.press("Backspace")
+      await page.keyboard.press("Backspace")
+      const ok = got.before.endsWith(words) && line.includes(`${words}QX`)
+      const row = (tally[mode] ??= [0, 0])
+      row[ok ? 0 : 1]++
+      if (!ok) out.push(`BAD ${mode} #${i} want=${words} old=${from} now=${got.state} text=${got.before} page=${got.page} typed=${line}`, ...tl.map((l) => `      ${l.replace(/\n/g, " ")}`))
+    }
+  out.push(`TALLY ${JSON.stringify(tally)}`)
   console.error(out.map((l) => `PROBE ${phone ? "phone" : "desktop"} ${l}`).join("\n"))
 }
 
