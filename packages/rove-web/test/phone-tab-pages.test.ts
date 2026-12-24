@@ -21,6 +21,7 @@ const model = {
   }),
   preparing: createStore(null),
   select: () => {},
+  hasLiveTasks: () => true,
 } as unknown as AppModel
 const stop = trackNav(model)
 narrowView.set("terminal")

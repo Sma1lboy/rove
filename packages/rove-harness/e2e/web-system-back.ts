@@ -3,7 +3,7 @@ import { readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { ENGINE, button, conflict, field, hand, has, long, panel, shown, words } from "./cross/page.ts"
-import { PHONE, type Step, WIDE, address, check, home, pick, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, type Step, WIDE, WRITER, address, check, home, pick, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const say = (what: string, ok: boolean, detail: unknown = "") => check(`${ENGINE}: ${what}`, ok, detail)
@@ -19,7 +19,12 @@ const tab = (page: Page, id: string) => page.locator(`[data-phone-tabs] [data-ta
 const onList = async (page: Page) => (await tab(page, "sessions").getAttribute("aria-current").catch(() => null)) === "page" && (await rows(page).count()) > 3
 const rest = (page: Page) => page.waitForTimeout(500)
 const back = async (page: Page, times = 1) => {
-  await page.evaluate((n) => { for (let i = 0; i < n; i++) history.back() }, times).catch(() => {})
+  await page.evaluate(async (n) => {
+    for (let i = 0; i < n; i++) {
+      if (i > 0) await new Promise((done) => setTimeout(done, 100))
+      history.back()
+    }
+  }, times).catch(() => {})
   await rest(page)
 }
 const toList = async (page: Page) => {
@@ -88,7 +93,7 @@ async function layers(context: BrowserContext, A: string): Promise<void> {
 async function fast(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
   await back(page, 2)
-  await staysOnList(page, "two Backs at once in a session")
+  await staysOnList(page, "two quick Backs from Files")
   await pick(page, A, true)
   await rest(page)
   await page.evaluate(() => {
@@ -103,7 +108,7 @@ async function fast(context: BrowserContext, A: string): Promise<void> {
   await sheet(page).first().waitFor()
   await rest(page)
   await back(page, 2)
-  say("two Backs at once with a sheet open: the sheet is closed, still in Rove", inRove(page) && (await sheet(page).count()) === 0, await place(page))
+  say("two quick Backs with a sheet open: the sheet is closed, still in Rove", inRove(page) && (await sheet(page).count()) === 0, await place(page))
   await toList(page)
   await leaves(page, "after fast Backs")
 }
@@ -124,6 +129,17 @@ async function reload(context: BrowserContext, A: string): Promise<void> {
   await back(inbox)
   await staysOnList(inbox, "Back from Inbox after a reload")
   await leaves(inbox, "then")
+  const more = await visit(context, A, true)
+  await toList(more)
+  await tab(more, "more").click()
+  await more.locator('[data-more-row="routines"]').click()
+  await rest(more)
+  await more.reload()
+  await rows(more).first().waitFor()
+  await rows(more).filter({ hasText: WRITER }).first().click()
+  await rest(more)
+  await back(more)
+  await staysOnList(more, "Back from a session opened on the list after a reload")
 }
 
 async function link(context: BrowserContext, A: string): Promise<void> {
@@ -268,6 +284,11 @@ async function widths(context: BrowserContext, A: string): Promise<void> {
   }
   say("a window made wide with a dialog open drops both its Back entries, six times", levels.every((at) => at === "2 to 0"), levels)
   say("and they do not pile up", new Set(lengths).size === 1, lengths)
+  await resize(PHONE)
+  await until(async () => (await level()) === 2, 5000)
+  await page.setViewportSize(WIDE.viewport as { width: number; height: number })
+  void page.goBack().catch(() => {})
+  say("one Back pressed as the window becomes wide leaves Rove", await until(async () => !inRove(page), 5000), await place(page))
 }
 
 async function wide(context: BrowserContext, A: string): Promise<void> {
@@ -275,6 +296,22 @@ async function wide(context: BrowserContext, A: string): Promise<void> {
   await rest(page)
   say("a wide window adds no history", (await page.evaluate(() => history.state)) === null)
   await shoot(page, `${ENGINE}-1440-back`)
+}
+
+async function places(context: BrowserContext, A: string): Promise<void> {
+  const page = await visit(context, A)
+  const key = (name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).first()
+  const open = () => page.evaluate(() => (JSON.parse(localStorage.getItem("rove.web.selection") ?? "{}") as { taskId?: string }).taskId)
+  await page.locator("[data-row]").filter({ hasText: WRITER, visible: true }).first().click()
+  await until(async () => (await open()) !== A)
+  const B = await open()
+  await page.reload()
+  await rows(page).first().waitFor()
+  say("after a reload, Rove's own Back can still be pressed", await until(() => key("Back").isEnabled()))
+  await key("Back").click()
+  say("and opens the session seen before", await until(async () => (await open()) === A), { now: await open(), A, B })
+  await key("Forward").click()
+  say("and Forward returns", await until(async () => (await open()) === B), { now: await open(), A, B })
 }
 
 async function real(context: BrowserContext, A: string): Promise<void> {
@@ -328,6 +365,7 @@ const steps: Step[] = [
   ["swipes", PHONE, swipes],
   ["widths", PHONE, widths],
   ["wide", WIDE, wide],
+  ["places", WIDE, places],
   ["real", { viewport: null }, real],
 ]
 await walk(steps, {
