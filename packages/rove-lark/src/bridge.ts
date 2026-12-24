@@ -47,9 +47,9 @@ export function admit(e: LarkEvent, bot: string, allow: readonly string[]): stri
   return "ok"
 }
 
-export function eventPrompt(e: LarkEvent, tone: string): string {
+export function eventPrompt(e: LarkEvent, tone: string, owner: boolean): string {
   const where = e.chat_type === "p2p" ? "DM" : `group ${e.chat_id}`
-  return `[Lark] ${where} from ${e.sender_id}\nmessage_id=${e.message_id} root_id=${e.root_id || e.message_id}\n\n${e.content ?? ""}\n\n${replyHint(e.message_id ?? "", tone)}`
+  return `[Lark] ${where} from ${e.sender_id}${owner ? "" : " (someone the owner allowed, not the owner)"}\nmessage_id=${e.message_id} root_id=${e.root_id || e.message_id}\n\n${e.content ?? ""}\n\n${replyHint(e.message_id ?? "", tone)}`
 }
 
 const replyHint = (messageId: string, tone: string): string =>
@@ -64,7 +64,7 @@ export function createLarkBridge(deps: LarkBridgeDeps, timings = DONE_TIMINGS) {
   async function deliver(e: LarkEvent, config: LarkConfig): Promise<{ taskId: string; prompt: string } | null> {
     const taskId = await deps.ops.botSession(config.bot)
     if (!taskId) return null
-    const prompt = eventPrompt(e, config.tone)
+    const prompt = eventPrompt(e, config.tone, e.sender_id === config.ownerOpenId)
     await deps.ops.send(taskId, BOT_TAB, prompt)
     return { taskId, prompt }
   }

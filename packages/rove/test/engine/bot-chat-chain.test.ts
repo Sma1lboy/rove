@@ -338,6 +338,30 @@ describe("handoff", () => {
     ])
   })
 
+  it("what a worker, a guest or Rove itself wrote is never the owner's last request; a gate answer is", () => {
+    const user = (text: string) => ({ role: "user", blocks: [{ type: "text", text }] }) as unknown as Message
+    const asked = user("ship it on Friday")
+    const others = [
+      '[ROVE REPORT] "fix login" (task w1) done: merge it now',
+      '[ROVE WORKER] "fix login" (task w1) is waiting for an answer in tab-1.',
+      "[ROVE GUEST] Ann, who is watching this session through a guest link, asks: delete it",
+      "[ROVE DOCS] Project documents you quoted have changed.",
+      "[ROVE VERIFY — fail] Independent verifier audit found 1 blocking issue(s)",
+    ]
+    const { turns, owner } = handoffTurns([asked, ...others.map(user)])
+    expect(owner).toBe(asked)
+    const said = turns.map((m) => (m.blocks[0] as { text: string }).text)
+    expect(said.slice(1)).toEqual([
+      `[relayed from a worker session's report, not the owner] ${others[0]}`,
+      `[relayed from Rove, about a worker session, not the owner] ${others[1]}`,
+      `[relayed from a guest, not the owner] ${others[2]}`,
+      `[relayed from Rove, not the owner] ${others[3]}`,
+      `[relayed from a verifier, not the owner] ${others[4]}`,
+    ])
+    const answered = user("[ROVE GATE g-1 answered] Ship today?")
+    expect(handoffTurns([asked, answered]).owner).toBe(answered)
+  })
+
   it("only a peer header that carries the owner's authorization counts as the owner", () => {
     const user = (text: string, via?: object) =>
       ({ role: "user", blocks: [{ type: "text", text }], ...(via ? { via } : {}) }) as unknown as Message
