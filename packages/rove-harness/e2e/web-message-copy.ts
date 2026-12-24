@@ -32,6 +32,15 @@ async function tickOf(button: Locator, press: () => Promise<void>): Promise<stri
         },
         true,
       )
+    let was = ""
+    const look = () => {
+      const status = document.querySelector("[data-tp-part=live-status]")?.getBoundingClientRect().height
+      const now = `y=${Math.round(el.getBoundingClientRect().y)} status=${status ?? "none"} focus=${document.activeElement?.tagName}`
+      if (now !== was) pressed.push(`${Math.round(performance.now() - began)} ms ${now}`)
+      was = now
+      if (performance.now() - began < 10_000) requestAnimationFrame(look)
+    }
+    look()
     return { ticks, pressed, el }
   })
   await press()
