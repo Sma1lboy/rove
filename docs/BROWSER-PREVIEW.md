@@ -12,7 +12,7 @@ A `mermaid` code block in Markdown or a chat reply, and a `.mmd` file, is drawn 
 
 HTML pages and SVGs with scripts work as they would in a browser: buttons, tabs, sorting and charts run. CSS, JavaScript, images and fonts next to the page load by relative path. The preview has no network access, so a library from a CDN does not load; put the file next to the page or inline it. JavaScript modules that import other files do not load either. A line above the page names what could not be loaded.
 
-A previewed page cannot read Rove's cookies, storage or page, call Rove, open windows or download files. In a browser without Trusted Types (Safari before 26, Firefox before 148), or through a relay that does not serve the preview frame yet, scripts stay off and the preview says so.
+A previewed page cannot read Rove's cookies, storage or page, call Rove, open windows or download files. In a browser without Trusted Types (Safari before 26, Firefox before 148) pages and spaces run too, still sandboxed and without network access; only the browser's own check behind Rove's filter of frames and links is missing there. Through a relay that does not serve the current preview frame yet, scripts stay off in such a browser and the preview says so.
 
 ## Video and audio
 
