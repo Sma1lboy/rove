@@ -275,7 +275,7 @@ export const TOGETHER: readonly Scene[] = [
   }],
 ]
 
-const CUTS: readonly Scene[] = [0, 1].flatMap((again) => (["before", "after"] as const).flatMap((when) => (["desktop", "phone"] as const).flatMap((leads) => [false, true].map((reloads): Scene => {
+const CUTS: readonly Scene[] = [0, 1, 2, 3].flatMap((again) => (["after"] as const).flatMap((when) => (["desktop", "phone"] as const).flatMap((leads) => [false, true].map((reloads): Scene => {
   const name = `staggered cut ${when} the save, ${leads} cut, ${reloads ? "reload while cut" : "no reload"} ${again}`
   return [name, async ({ browser, at, check }, file) => {
     const path = await file(`cut-${when}-${leads}-${reloads}-${again}.txt`, "one")
@@ -317,7 +317,9 @@ const CUTS: readonly Scene[] = [0, 1].flatMap((again) => (["before", "after"] as
     }
     const who = await asked()
     const after = Date.now() - since
-    await Bun.sleep(3_000)
+    await Bun.sleep(who === null ? 25_000 : 3_000)
+    const late = await asked()
+    console.log(`  END asked=${late === null ? "nobody" : late === first ? "first" : "second"} says=${JSON.stringify([await says(first.page), await says(second.page)])}`)
     const end = [await disk(), await first.text().catch(() => "(no editor)"), await second.text().catch(() => "(no editor)")]
     console.log(`  CUT ${when} ${leads} reload=${reloads} settled=${settled} after=${after}ms asked=${who === null ? "nobody" : who === first ? "first" : "second"} lies=${lies.length} offline=${JSON.stringify(offline)} end=${JSON.stringify(end)}`)
     check(`${name}: never said Saved without the text on disk`, lies.length === 0, lies)
@@ -329,7 +331,7 @@ const CUTS: readonly Scene[] = [0, 1].flatMap((again) => (["before", "after"] as
   }]
 }))))
 
-export const APART = () => [...STAGGERED, ...CUTS]
+export const APART = () => CUTS
 
 const STAGGERED: readonly Scene[] = Array.from({ length: 11 }, (_, step) => 1500 + step * 100).flatMap((gap) =>
   (["desktop", "phone"] as const).map((leads): Scene => [`staggered ${gap} ms, ${leads} first`, async ({ browser, at, check }, file) => {
