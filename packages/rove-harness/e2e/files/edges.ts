@@ -1,4 +1,4 @@
-import type { Page } from "playwright"
+import type { Page } from "@playwright/test"
 import { chmod, mkdir, rename, rm, stat, symlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { cutNotes } from "./note-fit.ts"
@@ -275,7 +275,61 @@ export const TOGETHER: readonly Scene[] = [
   }],
 ]
 
-export const APART = () => STAGGERED
+const CUTS: readonly Scene[] = [0, 1].flatMap((again) => (["before", "after"] as const).flatMap((when) => (["desktop", "phone"] as const).flatMap((leads) => [false, true].map((reloads): Scene => {
+  const name = `staggered cut ${when} the save, ${leads} cut, ${reloads ? "reload while cut" : "no reload"} ${again}`
+  return [name, async ({ browser, at, check }, file) => {
+    const path = await file(`cut-${when}-${leads}-${reloads}-${again}.txt`, "one")
+    const desk = await openEditor(await browser.newContext(WIDE), at, path)
+    const hand = await openEditor(await browser.newContext(PHONE), at, path)
+    const [first, second] = leads === "desktop" ? [desk, hand] : [hand, desk]
+    const says = (page: Page) => page.locator("output").filter({ visible: true }).allInnerTexts().catch(() => [] as string[])
+    const disk = async () => (await utf8(path)) ?? ""
+    const lies: string[] = []
+    const watch = async (one: typeof first, own: string) => {
+      const lying = async () => (await says(one.page)).some((words) => words.trim() === "Saved") && (await one.text().catch(() => "")).includes(own) && !(await disk()).includes(own)
+      if ((await lying()) && (await Bun.sleep(300), await lying())) lies.push(`${own} says Saved, disk ${await disk()}`)
+    }
+    const cut = first.cutAtSave(when)
+    await first.type(" FIRST")
+    if (!(await until(cut))) return check(`${name}: the save was cut`, false)
+    await second.type(" SECOND")
+    for (const end = Date.now() + 6_000; Date.now() < end; await Bun.sleep(200)) await Promise.all([watch(first, "FIRST"), watch(second, "SECOND")])
+    const offline = [await disk(), await says(first.page), await says(second.page)]
+    if (reloads) {
+      await first.page.reload()
+      const kept = await first.page.evaluate(() => Object.entries(localStorage).some(([key, value]) => key.startsWith("rove.web.textDraft ") && value.includes("FIRST")))
+      check(`${name}: the draft is still in the browser while cut`, kept || (await disk()).includes("FIRST"))
+      console.log(`  DRAFT kept=${kept} disk=${JSON.stringify(await disk())}`)
+    }
+    const since = Date.now()
+    await first.cut(false)
+    const asked = async () => ((await first.conflict(0)) ? first : (await second.conflict(0)) ? second : null)
+    const both = async () => { const now = await disk(); return now.includes("FIRST") && now.includes("SECOND") }
+    let settled = false
+    while (!settled && Date.now() - since < 60_000) {
+      await Promise.all([watch(first, "FIRST"), watch(second, "SECOND")])
+      if (reloads && !(await first.page.locator("[data-text-editor] .cm-content").filter({ visible: true }).count())) {
+        const row = first.page.locator(`[data-row='${at.task}']`).filter({ visible: true }).first()
+        if (await row.count()) await row.click({ timeout: 2_000 }).catch(() => {})
+      }
+      settled = (await both()) || (await asked()) !== null
+      await Bun.sleep(200)
+    }
+    const who = await asked()
+    const after = Date.now() - since
+    await Bun.sleep(3_000)
+    const end = [await disk(), await first.text().catch(() => "(no editor)"), await second.text().catch(() => "(no editor)")]
+    console.log(`  CUT ${when} ${leads} reload=${reloads} settled=${settled} after=${after}ms asked=${who === null ? "nobody" : who === first ? "first" : "second"} lies=${lies.length} offline=${JSON.stringify(offline)} end=${JSON.stringify(end)}`)
+    check(`${name}: never said Saved without the text on disk`, lies.length === 0, lies)
+    if (who === null) check(`${name}: both texts are on disk within a minute`, (end[0] as string).includes("FIRST") && (end[0] as string).includes("SECOND"), end)
+    else {
+      const [own, other] = who === first ? ["FIRST", "SECOND"] : ["SECOND", "FIRST"]
+      check(`${name}: one is asked, keeps its text, the other is on disk`, (await who.text()).includes(own) && (end[0] as string).includes(other), end)
+    }
+  }]
+}))))
+
+export const APART = () => [...STAGGERED, ...CUTS]
 
 const STAGGERED: readonly Scene[] = Array.from({ length: 11 }, (_, step) => 1500 + step * 100).flatMap((gap) =>
   (["desktop", "phone"] as const).map((leads): Scene => [`staggered ${gap} ms, ${leads} first`, async ({ browser, at, check }, file) => {
