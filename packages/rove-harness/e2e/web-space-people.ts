@@ -1,0 +1,144 @@
+import { writeFile } from "node:fs/promises"
+import { join } from "node:path"
+import type { BrowserContext } from "@playwright/test"
+import { CARDS, COLUMNS, type Card, boardPage } from "./spaces/board.ts"
+import { type Look, type Person, byOf, columnOf, columnsOf, context, drag, enter, linkRow, noteOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, until } from "./spaces/people.ts"
+import { check, engine, out, step, walk } from "./spaces/stage.ts"
+import { type Home, api } from "./tour/seed.ts"
+
+interface Row {
+  readonly rev: number
+  readonly value: { readonly column?: string }
+  readonly by: { readonly kind: string; readonly name: string }
+}
+const ENDS_WITHIN_MS = 5_000
+const MORE = [...COLUMNS, "Blocked"]
+
+async function board(home: Home, title: string) {
+  const { space, page } = api(home, ["space-create", "--title", title]) as { space: string; page: string }
+  await writeFile(page, boardPage(COLUMNS))
+  for (const [card, name] of Object.entries(CARDS))
+    api(home, ["space-set", "--space", space, "--key", `card/${card}`, "--value", JSON.stringify({ title: name })])
+  const versions = () => (api(home, ["space-versions", "--space", space]) as { versions: { version: number }[] }).versions.map((one) => one.version)
+  await until(async () => versions().length === 2)
+  return {
+    space,
+    page,
+    newest: () => Math.max(...versions()),
+    restore: (version: number) => api(home, ["space-restore", "--space", space, "--version", String(version)]),
+    row: (card: Card) => (api(home, ["space-get", "--space", space, "--key", `card/${card}`]) as { row: Row }).row,
+  }
+}
+
+const agree = async (people: readonly Person[], card: Card) => {
+  const seen = () => Promise.all(people.map(async (one) => `${await columnOf(one, card)} by ${await byOf(one, card)}`))
+  const same = await until(async () => new Set(await seen()).size === 1)
+  return { same, seen: await seen() }
+}
+
+async function round(name: string, home: Home, url: string, title: string, looks: Record<"owner" | "operate" | "view", Look>, opened: BrowserContext[]) {
+  const at = await board(home, title)
+  const into = async (look: Look) => {
+    const made = await context(look)
+    opened.push(made)
+    return made
+  }
+  const owner = await openAsOwner(looks.owner, url, title, at.space, await into(looks.owner))
+  await owner.board.getByText(CARDS.a).waitFor()
+  check(`${name}: the owner opens the space from Rove`, true)
+  await openShare(owner)
+  const [viewLink, operateLink] = [await share(owner, "view"), await share(owner, "operate")]
+  await shot(owner, out, `${name} share`)
+  await owner.page.keyboard.press("Escape")
+  await linkRow(owner, "view").waitFor({ state: "hidden" })
+  const viewer = await openAsGuest(looks.view, viewLink, "Vera", await into(looks.view))
+  const guest = await openAsGuest(looks.operate, operateLink, "Mina", await into(looks.operate))
+  const people = [owner, guest, viewer]
+  for (const one of people) await one.board.getByText(CARDS.a).waitFor()
+  const roles = await Promise.all(people.map((one) => one.board.locator("#me").innerText()))
+  check(`${name}: both guests get in with a link and a name, each with their own rights`, roles.join() === "owner,operate,view", roles)
+  for (const { page } of people) await page.evaluate(() => Object.assign(window, { neverReloaded: true }))
+
+  await Promise.all([drag(owner, "a", "Testing"), drag(guest, "b", "Done")])
+  const [a, b] = [await agree(people, "a"), await agree(people, "b")]
+  const moved = a.same && b.same && a.seen[0]?.startsWith("Testing") && b.seen[0] === "Done by Mina"
+  check(`${name}: two people drag two cards at once, and everybody sees both moves`, Boolean(moved), { a: a.seen, b: b.seen })
+  const kinds = [at.row("a").by.kind, at.row("b").by.kind, at.row("b").by.name].join()
+  check(`${name}: each move is kept under whoever made it`, kinds === "owner,guest,Mina", kinds)
+
+  const was = at.row("c").rev
+  const drops = await Promise.all([pickUp(owner, "c", "Testing"), pickUp(guest, "c", "Done")])
+  await Promise.all(drops.map((drop) => drop()))
+  await until(async () => (await noteOf(owner)) === "saved" && (await noteOf(guest)) === "saved")
+  const c = await agree(people, "c")
+  const kept = at.row("c")
+  const right = kept.by.kind === "owner" ? "Testing" : "Done"
+  const settled = c.same && kept.rev > was && kept.value.column === right && c.seen[0] === `${right} by ${kept.by.name}`
+  check(`${name}: two people move the same card at once, and all screens end the same, with who did it`, settled, { seen: c.seen, kept })
+  for (const one of people) await shot(one, out, `${name} ${one.who} moved`)
+
+  const before = at.row("a").rev
+  await drag(viewer, "a", "Done")
+  await until(async () => (await noteOf(viewer)).startsWith("refused"))
+  const still = await agree(people, "a")
+  check(`${name}: a guest who may only look cannot move a card`, (await noteOf(viewer)).startsWith("refused") && still.same && at.row("a").rev === before, { note: await noteOf(viewer), seen: still.seen })
+
+  const places = async (one: Person) => (await Promise.all((Object.keys(CARDS) as Card[]).map((card) => columnOf(one, card)))).join()
+  const had = await places(owner)
+  const show = async (columns: readonly string[], what: string) => {
+    const all = await until(async () => (await Promise.all(people.map(columnsOf))).every((now) => now.join() === columns.join()), 30_000)
+    const cards = await Promise.all(people.map(places))
+    const reloaded = (await Promise.all(people.map(({ page }) => page.evaluate(() => "neverReloaded" in window)))).includes(false)
+    check(`${name}: ${what}`, all && !reloaded && cards.every((now) => now === had), { all, reloaded, had, cards, columns: await Promise.all(people.map(columnsOf)) })
+  }
+  const old = at.newest()
+  await writeFile(at.page, boardPage(MORE))
+  await show(MORE, "a new column reaches every screen without a reload, and the cards stay where they were")
+  const added = at.newest()
+  for (const one of people) await shot(one, out, `${name} ${one.who} column`)
+  at.restore(old)
+  await show(COLUMNS, "going back to the version before takes the column away and keeps the cards")
+  at.restore(added)
+  await show(MORE, "going back can itself be undone")
+
+  await openShare(owner)
+  await linkRow(owner, "operate").getByRole("button", { name: say("guest.stop"), exact: true }).click()
+  const began = Date.now()
+  const ended = await until(() => guest.page.getByText(say("guest.ended"), { exact: true }).isVisible(), ENDS_WITHIN_MS)
+  check(`${name}: stopping the link shuts the guest out at once (${Date.now() - began} ms)`, ended && !(await guest.page.locator("iframe[data-space-seen]").count()))
+  await shot(guest, out, `${name} ended`)
+  await owner.page.keyboard.press("Escape")
+  await linkRow(owner, "operate").waitFor({ state: "hidden" })
+  await drag(owner, "b", "Next")
+  const looking = await agree([owner, viewer], "b")
+  check(`${name}: the other link goes on working`, looking.same && Boolean(looking.seen[0]?.startsWith("Next")), looking.seen)
+  await guest.page.goto("about:blank")
+  await guest.page.goto(operateLink)
+  check(`${name}: the stopped link does not open again`, await until(() => guest.page.getByText(say("guest.ended"), { exact: true }).isVisible(), 30_000))
+}
+
+async function tooOld(name: string, url: string, title: string, space: string, look: Look, opened: BrowserContext[]) {
+  const made = await context(look)
+  opened.push(made)
+  await made.addInitScript(() => Object.defineProperty(window, "trustedTypes", { value: undefined }))
+  const page = await made.newPage()
+  await page.goto(url)
+  await enter(page, look.phone, title, space)
+  const said = page.getByText(say("spaces.tooOld"), { exact: true })
+  check(`${name}: a browser without the needed protection says which iOS and Safari to update to`, await until(() => said.isVisible()))
+  await page.screenshot({ path: join(out, `${name.replace(/\W+/g, "-")}-too-old.png`) })
+}
+
+await walk(async (at, url) => {
+  const [desktop, phone] = [{ browser: at.browser, phone: false }, { browser: at.browser, phone: true }]
+  await step(`${engine}, owner on a desktop`, (opened) =>
+    round(`${engine}, owner on a desktop`, at.home, url, "Release board", { owner: desktop, operate: phone, view: desktop }, opened),
+  )
+  await step(`${engine}, owner on a phone`, (opened) =>
+    round(`${engine}, owner on a phone`, at.home, url, "Second board", { owner: phone, operate: desktop, view: phone }, opened),
+  )
+  for (const look of [desktop, phone])
+    await step(`${engine}, ${look.phone ? "phone" : "desktop"}`, (opened) =>
+      tooOld(`${engine}, ${look.phone ? "phone" : "desktop"}`, url, "Release board", "local.release-board/board", look, opened),
+    )
+})
