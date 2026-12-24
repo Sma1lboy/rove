@@ -25,46 +25,87 @@ function breakRowsOnCursorMotion(raw: string): string {
 }
 
 // biome-ignore lint/suspicious/noControlCharactersInRegex: raw terminal bytes are the point
-const COLUMN_MOVE_RE = /^\x1b\[\d*[CDG]$/
+const LINE_EDIT_RE = /^\x1b\[(?:\d*[CDGP@]|0?K)$/
 // biome-ignore lint/suspicious/noControlCharactersInRegex: raw terminal bytes are the point
-const LINE_END_RE = /(?:\r|\x08|\x1b\[\d*[CDG])*\n/g
+const LINE_END_RE = /(?:\r|\x08|\x1b\[\d*[CDGKP@])*\n/g
 // biome-ignore lint/suspicious/noControlCharactersInRegex: raw terminal bytes are the point
-const STEP_RE = /\x1b\[(\d*)([CDG])|[\s\S]/gu
+const STEP_RE = /\x1b\[(\d*)([CDGKP@])|[\s\S]/gu
 const TAB_CELLS = 8
 
-function columnAfter(col: number, move: string, count: number): number {
-  if (move === "G") return count - 1
-  return Math.max(0, move === "C" ? col + count : col - count)
+const cellsOf = (glyph: string): number => charWidth(glyph.codePointAt(0) as number)
+
+class PaintedRow {
+  private glyphs: string[] = []
+  private at = 0
+  private owed = 0
+  col = 0
+
+  constructor(private readonly cols: number) {}
+
+  private spanning(cells: number): number {
+    let end = this.at
+    for (let left = cells; left > 0 && end < this.glyphs.length; end++) left -= cellsOf(this.glyphs[end] as string) || 1
+    return end - this.at
+  }
+
+  write(glyph: string, cells: number): void {
+    if (cells === 0 && this.at > 0) this.glyphs[this.at - 1] += glyph
+    else {
+      this.glyphs.splice(this.at, this.spanning(cells), glyph)
+      this.at++
+    }
+    this.owed = 0
+    this.col += cells
+  }
+
+  back(): void {
+    if (this.col === 0) return
+    this.col--
+    if (this.at === 0 || ++this.owed < (cellsOf(this.glyphs[this.at - 1] as string) || 1)) return
+    this.at--
+    this.owed = 0
+  }
+
+  edit(code: string, count: number): void {
+    if (code === "K") this.glyphs.length = this.at
+    else if (code === "P") this.glyphs.splice(this.at, this.spanning(count))
+    else if (code === "@") {
+      const right = this.glyphs.splice(this.at)
+      this.glyphs.push(...Array<string>(Math.min(count, this.cols)).fill(" "), ...right.slice(0, this.cols))
+    } else {
+      this.at = code === "C" ? this.at + this.spanning(count) : this.glyphs.length
+      this.col = code === "G" ? count - 1 : Math.max(0, code === "C" ? this.col + count : this.col - count)
+    }
+  }
+
+  text(without = 0): string {
+    return this.glyphs.slice(0, this.glyphs.length - without).join("")
+  }
 }
 
 function lastPaint(line: string, cols: number): string {
   let kept = ""
-  let row = ""
-  let col = 0
+  let row = new PaintedRow(cols)
   let probe = ""
   for (const step of line.matchAll(STEP_RE)) {
-    const [text, count, move] = step
-    if (move) col = columnAfter(col, move, Number.parseInt(count ?? "", 10) || 1)
-    else if (text === "\b") col = Math.max(0, col - 1)
-    else if (text === "\t") {
-      row += text
-      col += TAB_CELLS - (col % TAB_CELLS)
-    } else if (text === "\r") {
-      if (probe === " " || (probe && line.startsWith(probe, step.index + 1))) kept += row.slice(0, -probe.length)
-      row = ""
+    const [text, count, code] = step
+    if (code) row.edit(code, Number.parseInt(count ?? "", 10) || 1)
+    else if (text === "\b") row.back()
+    else if (text === "\r") {
+      if (probe === " " || (probe && line.startsWith(probe, step.index + 1))) kept += row.text(1)
+      row = new PaintedRow(cols)
       probe = ""
-      col = 0
     } else {
-      const cells = charWidth(text.codePointAt(0) as number)
-      const wraps = cells > 0 && col + cells > cols
+      const cells = text === "\t" ? TAB_CELLS - (row.col % TAB_CELLS) : cellsOf(text)
+      const wraps = cells > 0 && row.col + cells > cols
+      if (wraps) row.col = 0
       if (wraps) probe = text
       else if (cells > 0) probe = ""
       else if (probe) probe += text
-      row += text
-      col = wraps ? cells : col + cells
+      row.write(text, cells)
     }
   }
-  return kept + row
+  return kept + row.text()
 }
 
 export function terminalRows(
@@ -72,12 +113,12 @@ export function terminalRows(
   opts: { readonly cols?: number; readonly maxLineChars?: number } = {},
 ): string[] {
   return breakRowsOnCursorMotion(raw)
-    .replace(ANSI_RE, (code) => (COLUMN_MOVE_RE.test(code) ? code : ""))
+    .replace(ANSI_RE, (code) => (LINE_EDIT_RE.test(code) ? code : ""))
     .replace(LINE_END_RE, "\n")
     .split("\n")
     .map((line) => {
       const last =
-        opts.cols && line.includes("\r") ? lastPaint(line, opts.cols) : line.slice(line.lastIndexOf("\r") + 1)
+        opts.cols && /[\r\b]/.test(line) ? lastPaint(line, opts.cols) : line.slice(line.lastIndexOf("\r") + 1)
       return stripTerminalControls(last).slice(0, opts.maxLineChars)
     })
 }

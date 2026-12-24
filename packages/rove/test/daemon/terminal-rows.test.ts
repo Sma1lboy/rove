@@ -98,6 +98,24 @@ describe("terminalRows with the terminal's width", () => {
     expect(rows(raw)[0]).toBe(whole)
   })
 
+  it.each([
+    ["the first letter zsh draws twice", "$ e\becho hello", "$ echo hello"],
+    ["bash erasing two letters", "$ echo helxx\b\x1b[K\b\x1b[Klo", "$ echo hello"],
+    ["zsh erasing two letters", "$ echo helxx\b \b\b \blo", "$ echo hello"],
+    ["a letter put in the middle", "$ echo heo\blo\blo\b", "$ echo hello"],
+    ["a letter taken out of the middle", "$ echo heXllo\b\b\b\b\x1b[1Pllo\b\b\b", "$ echo hello"],
+    ["room made for a letter", "$ echo hllo\b\b\b\x1b[1@e\b", "$ echo hello"],
+    ["the cursor going left and right", "$ echo hello\b\b\b\x1b[C\x1b[1C", "$ echo hello"],
+    ["a wide character replaced", "$ \u4e2d\u9519\b\b\x1b[K\u6587", "$ \u4e2d\u6587"],
+    ["a wide character put in the middle", "$ \u4e2d\u5b57\b\b\u6587\u5b57\b\b", "$ \u4e2d\u6587\u5b57"],
+  ])("reads an edited line as it ended up: %s", (_name, raw, end) => {
+    expect(rows(`${raw}\r\r\n`)[0]).toBe(end)
+  })
+
+  it("does not grow a line past what the terminal could hold", () => {
+    expect(rows(`ab\b${"\x1b[999999@".repeat(200)}\r\n`)[0]?.length).toBeLessThan(200)
+  })
+
   it("still shows only the last state of a line the program redraws", () => {
     const bar = (n: number, width: number) => `${"#".repeat(n)}${"-".repeat(width - n - 4)} ${n}%`.padEnd(width, "-")
     for (const width of [COLS - 5, COLS, COLS + 1, COLS + 25, COLS * 2 + 1]) {
