@@ -1,6 +1,6 @@
 {
   "name": "@sma1lboy/rove-daemon",
-  "version": "0.7.25",
+  "version": "0.7.26",
   "description": "Daemon server, protocol, lifecycle, and socket client for Rove.",
   "type": "module",
   "private": true,
