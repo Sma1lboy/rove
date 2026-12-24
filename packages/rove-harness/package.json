@@ -20,6 +20,7 @@
     "e2e:rail-drag": "bun e2e/web-rail-drag.ts",
     "e2e:panel-width": "bun e2e/web-panel-width.ts",
     "e2e:files": "bun e2e/web-files.ts",
+    "e2e:language": "bun e2e/web-language.ts",
     "e2e:file-edges": "bun e2e/web-file-edges.ts",
     "e2e:late-terminal": "bun e2e/web-late-terminal.ts",
     "e2e:held-enter": "bun e2e/web-held-enter.ts",

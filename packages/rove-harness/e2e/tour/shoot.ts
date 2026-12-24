@@ -88,7 +88,7 @@ export async function startBridge(home: Home, port?: number, relay?: string): Pr
 }
 
 export async function stopBridge(bridge: Bridge): Promise<void> {
-  if (bridge.proc.exitCode !== null) return
+  if (bridge.proc.exitCode !== null || bridge.proc.signalCode !== null) return
   const gone = new Promise((r) => bridge.proc.once("exit", r))
   bridge.proc.kill("SIGTERM")
   await gone
