@@ -48,6 +48,9 @@ it can do beyond drawing is `window.rove`; `await rove.ready` first.
 - Keep the sample's `<style>`: its colours are Rove's (`--paper`, `--inset`, `--line`, `--ink`, `--subtle`,
   `--accent`, set from `rove.theme`), so the page fits light, dark and every theme. `class="quiet"` is
   the small button for what is rarely pressed.
+- Dragging with pointer events of your own? Put `user-select: none` (and `-webkit-user-select`) on `body`, not only
+  on the cards, or Safari takes the next drag for one of selected text and the page never gets `pointerup`. Give
+  inputs `user-select: text` (and `-webkit-user-select`), or Safari may not let people type.
 - Text from data goes in with `textContent`, never `innerHTML`: others may have written it.
 - It runs in a sandbox: no network, cookies, `localStorage`, `alert`, `confirm` or `prompt`. Rove already
   shows the space's name above the page.
