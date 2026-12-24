@@ -59,7 +59,7 @@ async function bridge(links: SpaceRequests["space.links"]["in"]["links"] = []) {
   client.onChannel("space.ask", (payload) => asks.push(payload))
   client.onChannel("space.check", (payload) => checks.push(payload))
   await client.subscribe({ channels: ["space.check"], role: "pane" })
-  const announce = (now = links) => ask("space.links", { bridge: "b1", web: WEB, links: now }, client)
+  const announce = (now = links) => ask("space.links", { bridge: "b1", web: WEB, sharing: true, links: now }, client)
   await announce()
   return { client, asks, checks, announce }
 }
@@ -144,7 +144,9 @@ describe("a space in a running daemon", () => {
     try {
       expect(await refused(ask("space.list", {}, far))).toBe("SPACE_FORBIDDEN")
       expect(await refused(ask("space.write", { space, actor: owner, writes }, far))).toBe("SPACE_FORBIDDEN")
-      expect(await refused(ask("space.links", { bridge: "far", web: WEB, links: [] }, far))).toBe("SPACE_FORBIDDEN")
+      expect(await refused(ask("space.links", { bridge: "far", web: WEB, sharing: true, links: [] }, far))).toBe(
+        "SPACE_FORBIDDEN",
+      )
     } finally {
       far.close()
     }
@@ -180,7 +182,7 @@ describe("a space in a running daemon", () => {
     const bridges = new SpaceBridges()
     const spaces = { bridges } as unknown as Spaces
     const gone = new AbortController()
-    bridges.announce("b1", { client: 7, web: WEB, links: [], ask: () => {} }, gone.signal)
+    bridges.announce("b1", { client: 7, web: WEB, sharing: true, links: [], ask: () => {} }, gone.signal)
     expect(isConfirmed({ confirmed: true }, { clientId: 7, spaces })).toBe(true)
     expect(isConfirmed({ confirmed: true }, { clientId: 8, spaces })).toBe(false)
     expect(isConfirmed({}, { clientId: 7, spaces })).toBe(false)
@@ -190,6 +192,30 @@ describe("a space in a running daemon", () => {
 })
 
 describe("a space and the web page", () => {
+  it("with two web pages running, asks the one that keeps the links, whichever came first", async () => {
+    const other = hub.client()
+    await other.subscribe({ channels: ["space.check"], role: "pane" })
+    const web = "http://127.0.0.1:7979"
+    const wrong: SpaceChannels["space.ask"][] = []
+    other.onChannel("space.ask", (payload) => wrong.push(payload))
+    await ask("space.links", { bridge: "b0", web, sharing: false, links: [] }, other)
+    expect((await ask("space.list", {})).web).toBe(web)
+    const { client, asks } = await bridge()
+    expect((await ask("space.list", {})).web).toBe(WEB)
+    const listing = ask("space.links.list", { space, actor: owner })
+    expect(await waitFor(() => asks.length === 1)).toBe(true)
+    await ask("space.answer", { bridge: "b1", id: asks[0]!.id, out: { links: [] } }, client)
+    expect(await listing).toEqual({ links: [] })
+    expect(wrong).toEqual([])
+    client.close()
+    await expect.poll(async () => (await ask("space.list", {})).web).toBe(web)
+    const late = refused(ask("space.share", { space, actor: owner, role: "view" }))
+    expect(await waitFor(() => wrong.length === 1)).toBe(true)
+    const error = { message: "share from the other one" }
+    await ask("space.answer", { bridge: "b0", id: wrong[0]!.id, error }, other)
+    expect(await late).toBe(error.message)
+  })
+
   it("passes a share to the bridge and back, and says when there is none", async () => {
     const share = () => ask("space.share", { space, actor: owner, role: "operate" })
     expect(await refused(share())).toBe("SPACE_NO_WEB")

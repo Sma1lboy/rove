@@ -81,7 +81,8 @@ describe("rove api space-*", () => {
     const bridge = hub.client()
     const links = [{ id: "l1", space, role: "operate" }]
     const link = { id: "l1", space, role: "operate", createdAt: 1, openedAt: null }
-    const announce = (now: unknown[]) => bridge.request("space.links", { bridge: "b1", web: WEB, links: now })
+    const announce = (now: unknown[]) =>
+      bridge.request("space.links", { bridge: "b1", web: WEB, sharing: true, links: now })
     bridge.onChannel("space.ask", ({ id }: SpaceChannels["space.ask"]) => {
       const out = { link, url: "https://example.test/s/1" }
       void announce(links).then(() => bridge.request("space.answer", { bridge: "b1", id, out }))

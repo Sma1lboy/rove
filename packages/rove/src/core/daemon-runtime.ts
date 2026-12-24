@@ -256,6 +256,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
         ? t("automations.switchStartup", { name, engine })
         : t("automations.switchRecovered", { name, engine }),
   routinePausedTitle: (name, count) => t("automations.pausedAfterFailures", { name, count }),
+  spacePressText: ({ name, space, job }) => ({
+    question:
+      name === null
+        ? t("gates.spacePressUnnamed", { space, job })
+        : t("gates.spacePress", { name: JSON.stringify(name), space, job }),
+    run: t("gates.spaceRun"),
+    decline: t("gates.spaceDecline"),
+    prompt: t("gates.spacePrompt"),
+    promptHidden: t("gates.spacePromptHidden"),
+  }),
   preferredDirectoryVendor: resolvePreferredVendor,
   defaultTaskVendor: DEFAULT_TASK_VENDOR,
   placeholderTaskTitle: PLACEHOLDER_TASK_TITLE,

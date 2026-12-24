@@ -29,6 +29,7 @@ export interface DispatchDeps {
   readonly canDeliver?: () => boolean
   readonly gates?: GateLedger
   readonly runnability?: DispatchRunnability
+  readonly createTask?: () => Promise<DaemonTask>
 }
 
 export interface DispatchOutcome {
@@ -91,6 +92,7 @@ const atMenuOutcome = (where: { taskId: string; tabId?: string }, error?: string
 })
 
 async function createRunTask(deps: DispatchDeps, automation: Automation): Promise<DaemonTask> {
+  if (deps.createTask) return await deps.createTask()
   const routine = { routine: { automationId: automation.id } }
   if (!automation.repo) {
     return await deps.orch.openDirectoryTask({

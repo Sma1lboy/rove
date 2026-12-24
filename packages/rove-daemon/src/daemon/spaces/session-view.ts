@@ -15,11 +15,14 @@ export function sessionsInScope(
   scope: SpaceSessionScope,
   tasks: readonly DaemonTask[],
   statuses: Readonly<Record<string, TaskStatus>>,
+  own: ReadonlySet<string>,
 ): SpaceSession[] {
-  if (scope === "own") return []
-  const repo = scope === "all" ? null : scope.slice("repo:".length)
+  const seen = (task: DaemonTask): boolean => {
+    if (scope === "own") return own.has(task.id)
+    return scope === "all" || samePath(task.repo, scope.slice("repo:".length))
+  }
   return tasks
-    .filter((task) => !task.archived && !task.worktreeOnly && (repo === null || samePath(task.repo, repo)))
+    .filter((task) => !task.archived && !task.worktreeOnly && seen(task))
     .map((task) => {
       const status = statuses[task.id]?.task.kind ?? "idle"
       return {

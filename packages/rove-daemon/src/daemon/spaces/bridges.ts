@@ -12,6 +12,7 @@ export type LiveLinks = SpaceRequests["space.links"]["in"]["links"]
 export interface Bridge {
   readonly client: number
   readonly web: string
+  readonly sharing: boolean
   readonly links: LiveLinks
   readonly ask: (payload: SpaceChannels["space.ask"]) => void
 }
@@ -45,8 +46,13 @@ export class SpaceBridges {
     for (const [ask, waiting] of this.waiting) if (waiting.bridge === id) this.settle(ask)?.reject(noWeb())
   }
 
+  private get first(): [string, Bridge] | undefined {
+    const all = [...this.bridges]
+    return all.find(([, { sharing }]) => sharing) ?? all[0]
+  }
+
   get web(): string | undefined {
-    return this.bridges.values().next().value?.web
+    return this.first?.[1].web
   }
 
   isBridge(client: number): boolean {
@@ -60,8 +66,7 @@ export class SpaceBridges {
   }
 
   request(op: SpaceAskOp, input: { readonly space: string; readonly role?: SpaceLinkRole }): Promise<unknown> {
-    const serving = [...this.bridges].find(([, { links }]) => links.some((link) => link.space === input.space))
-    const [bridge, asked] = serving ?? this.bridges.entries().next().value ?? []
+    const [bridge, asked] = this.first ?? []
     if (!bridge || !asked) return Promise.reject(noWeb())
     const id = randomUUID()
     return new Promise((resolve, reject) => {

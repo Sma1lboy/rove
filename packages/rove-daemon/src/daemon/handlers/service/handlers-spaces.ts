@@ -13,6 +13,7 @@ import {
   spaceMay,
 } from "@sma1lboy/rove-mod-sdk/contract"
 import type { LiveLinks } from "../../spaces/bridges.ts"
+import { workOf } from "../../spaces/space-jobs.ts"
 import type { Spaces } from "../../spaces/spaces.ts"
 import { requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
@@ -105,6 +106,22 @@ export const SPACE_HANDLERS: readonly DaemonRequestHandler[] = [
     spaces.file(space, actor, count(payload, "version"), requireString(payload, "path")),
   ),
   asked("space.write", ({ spaces, space, actor, payload }) => spaces.write(space, actor, payload.writes)),
+  asked("space.run", ({ spaces, space, actor, payload }, ctx) => {
+    const press = {
+      actor,
+      job: requireString(payload, "job"),
+      params: payload.params ?? {},
+      confirmed: isConfirmed(payload, ctx),
+    }
+    return spaces.run(space, press, workOf(ctx))
+  }),
+  asked("space.allow", ({ spaces, space, payload }, ctx) => {
+    const allowed = payload.allowed === true
+    if (!allowed && payload.allowed !== false) throw new Error("allowed must be true or false")
+    if (allowed && !spaces.bridges.isBridge(ctx.clientId))
+      return forbid("guests are let in from the space's own page in Rove")
+    return spaces.allow(space, requireString(payload, "job"), allowed)
+  }),
   asked("space.report", async ({ spaces, space, actor, payload }) => {
     const errors = Array.isArray(payload.errors) ? payload.errors.filter((e) => typeof e === "string") : []
     await spaces.report(space, actor, count(payload, "version"), { ok: payload.ok === true, errors })
@@ -134,7 +151,8 @@ export const SPACE_HANDLERS: readonly DaemonRequestHandler[] = [
     async handle(payload, ctx) {
       const web = requireString(payload, "web")
       if (!/^https?:\/\/[^\s/?#@]+\/?$/.test(web)) throw new Error("web must be an http address without a path")
-      const said = { bridge: requireString(payload, "bridge"), web, links: linksOf(payload.links) }
+      const sharing = payload.sharing === true
+      const said = { bridge: requireString(payload, "bridge"), web, sharing, links: linksOf(payload.links) }
       const spaces = spacesFor(ctx)
       const ask = (payload: SpaceChannels["space.ask"]) => ctx.tell?.("space.ask", payload)
       await spaces.links(said, { client: ctx.clientId, ask }, ctx.gone)
