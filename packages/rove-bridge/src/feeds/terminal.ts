@@ -43,6 +43,7 @@ interface Attached {
   offset: number
   held: Array<{ readonly data: string; readonly offset: number }> | null
   exit?: { readonly code: number | null }
+  unwritten?: string[]
 }
 
 export class TerminalForwarder {
@@ -156,7 +157,13 @@ export class TerminalForwarder {
 
   async input(stream: string, data: string): Promise<void> {
     this.requireAttached(stream)
-    await this.pty.request("pty.write", { key: stream, data })
+    const s = this.attached.get(stream)
+    if (s?.held && s.unwritten) {
+      s.unwritten.push(data)
+      return
+    }
+    const reply = await this.pty.request<{ written?: boolean }>("pty.write", { key: stream, data })
+    if (reply?.written === false && s) s.unwritten = [...(s.unwritten ?? []), data]
   }
 
   async paste(
@@ -242,6 +249,8 @@ export class TerminalForwarder {
       this.send(pushEvent("term.exit", { stream, code: s.exit?.code ?? null }))
       return
     }
+    for (const data of s.unwritten?.splice(0) ?? []) await this.pty.request("pty.write", { key: stream, data })
+    s.unwritten = undefined
     const { res } = found
     const offset = res.offset ?? 0
     s.offset = offset

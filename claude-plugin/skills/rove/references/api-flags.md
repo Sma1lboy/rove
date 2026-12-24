@@ -168,6 +168,7 @@ interrupted-resume   --task-id --tab --all
 interrupted-dismiss  --task-id --tab --all
 queue-edit           --id(REQ) --prompt|--prompt-file(REQ)
 queue-cancel         --id(REQ)
+queue-send           --id(REQ)
 note                 --task-id(REQ) --text(REQ)
 note-list            --repo(REQ)
 note-delete          --repo(REQ) --id(REQ)

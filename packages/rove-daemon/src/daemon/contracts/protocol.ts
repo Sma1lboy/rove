@@ -211,6 +211,7 @@ export type DaemonRequestName =
   | "queue.list"
   | "queue.edit"
   | "queue.cancel"
+  | "queue.send"
   | "queue.setAside"
   | "send.check"
   | "task.runnability"

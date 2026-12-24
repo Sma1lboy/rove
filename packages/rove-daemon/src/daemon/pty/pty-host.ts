@@ -378,6 +378,8 @@ export class PtyHost {
     return restoredCount
   }
 
+  handedOver = false
+
   handoffCandidates(): HandoffCandidate[] {
     this.flushOutput()
     const candidates: HandoffCandidate[] = []
@@ -400,6 +402,7 @@ export class PtyHost {
       resume: (session, terminal) =>
         this.childController.adopt(session, (onData) => adoptPtyChild({ ...terminal, onData })),
       forget: (session) => {
+        this.handedOver = true
         if (this.sessions.get(session.key) === session) this.sessions.delete(session.key)
       },
       isOpen: (session) => this.sessions.get(session.key) === session,

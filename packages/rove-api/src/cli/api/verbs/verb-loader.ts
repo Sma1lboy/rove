@@ -83,6 +83,7 @@ export const VERB_LOADERS: Readonly<Record<string, VerbLoader>> = {
   "interrupted-dismiss": () => import("../tabs/interrupted-turns.ts").then((m) => m.INTERRUPTED_DISMISS_VERB),
   "queue-edit": () => import("../handlers/session/handlers-queue.ts").then((m) => m.QUEUE_EDIT_VERB),
   "queue-cancel": () => import("../handlers/session/handlers-queue.ts").then((m) => m.QUEUE_CANCEL_VERB),
+  "queue-send": () => import("../handlers/session/handlers-queue.ts").then((m) => m.QUEUE_SEND_VERB),
   "pane-open": () => import("../handlers/session/handlers-pane.ts").then((m) => m.PANE_VERB),
   "pane-close": () => import("../handlers/session/handlers-pane.ts").then((m) => m.PANE_CLOSE_VERB),
   "pane-graphics": () => import("../handlers/session/handlers-graphics.ts").then((m) => m.PANE_GRAPHICS_VERB),

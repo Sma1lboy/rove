@@ -10,7 +10,7 @@ import {
   TAB_SPLIT_VERB,
 } from "../handlers/session/handlers-pane.ts"
 import { PANEL_SHOW_VERB } from "../handlers/session/handlers-panel.ts"
-import { QUEUE_CANCEL_VERB, QUEUE_EDIT_VERB } from "../handlers/session/handlers-queue.ts"
+import { QUEUE_CANCEL_VERB, QUEUE_EDIT_VERB, QUEUE_SEND_VERB } from "../handlers/session/handlers-queue.ts"
 import { RESUME_QUOTA_VERB } from "../handlers/session/handlers-resume-quota.ts"
 import { TAB_REVIVE_VERB } from "../handlers/session/handlers-tab-revive.ts"
 import { WEB_VERB } from "../handlers/session/handlers-web.ts"
@@ -32,6 +32,7 @@ export const DRIVE_VERBS: readonly VerbSpec[] = [
   INTERRUPTED_DISMISS_VERB,
   QUEUE_EDIT_VERB,
   QUEUE_CANCEL_VERB,
+  QUEUE_SEND_VERB,
   {
     name: "note",
     group: "drive",

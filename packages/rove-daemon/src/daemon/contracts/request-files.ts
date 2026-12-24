@@ -146,6 +146,7 @@ export const REQUEST_FILES: Readonly<Record<DaemonRequestName, RequestFiles>> = 
   "queue.list": "none",
   "queue.edit": "none",
   "queue.cancel": "none",
+  "queue.send": "none",
   "queue.setAside": "none",
   "send.check": "none",
   "task.runnability": "none",

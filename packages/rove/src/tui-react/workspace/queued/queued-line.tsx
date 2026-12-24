@@ -35,7 +35,9 @@ export function QueuedLine(props: {
   const open = async () => {
     try {
       const reply: QueueReply | undefined = await changeQueued(dialog, t, props.queue, items)
-      if (reply?.reason) refused(t(reply.reason === "pasting" ? "terminal.queue.pasting" : "terminal.queue.gone"))
+      const { reason, sending } = reply ?? {}
+      const why = reason === "pasting" ? reason : sending === false && reason !== "not-found" ? "stillWaits" : "gone"
+      if (reason) refused(t(`terminal.queue.${why}`))
     } catch (err) {
       refused(err instanceof Error ? err.message : String(err))
     }

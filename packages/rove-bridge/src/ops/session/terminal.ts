@@ -483,6 +483,16 @@ export function terminalOps(deps: TerminalOpDeps = realDeps): OpTable {
         return await api.verb("queue-cancel", [flag("id", id)], await heldHome(a, api))
       },
     },
+    "queue.send": {
+      kind: "write",
+      destructive: false,
+      wraps: "rove api queue-send --id (send a held prompt whose session has gone quiet without ending its turn)",
+      async run(a, { api }) {
+        const id = str(a, "id")
+        if (!/^q-\d+$/.test(id)) throw new BridgeError("BAD_ARGS", "id must look like q-N")
+        return await api.verb("queue-send", [flag("id", id)], await heldHome(a, api))
+      },
+    },
     ...attachmentOps(deps),
   }
 }
