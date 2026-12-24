@@ -8,11 +8,14 @@ Object.defineProperty(globalThis, "localStorage", {
 const { BridgeClient } = await import("../src/bridge.ts")
 const { AppModel } = await import("../src/model.ts")
 
+const hadSession = Object.getOwnPropertyDescriptor(globalThis, "sessionStorage")
 const hadWindow = Object.getOwnPropertyDescriptor(globalThis, "window")
 afterEach(() => {
   mock.restore()
   if (hadWindow) Object.defineProperty(globalThis, "window", hadWindow)
   else Reflect.deleteProperty(globalThis, "window")
+  if (hadSession) Object.defineProperty(globalThis, "sessionStorage", hadSession)
+  else Reflect.deleteProperty(globalThis, "sessionStorage")
 })
 const flush = async () => {
   await new Promise((resolve) => setTimeout(resolve, 0))
@@ -20,6 +23,7 @@ const flush = async () => {
 
 function modelHarness() {
   const timers: Array<() => void> = []
+  Object.defineProperty(globalThis, "sessionStorage", { configurable: true, writable: true, value: undefined })
   Object.defineProperty(globalThis, "window", {
     configurable: true,
     writable: true,
