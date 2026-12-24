@@ -11,6 +11,10 @@
     sessionStorage.clear()
     for (const [key, value] of Object.entries(seed)) localStorage.setItem(key, value)
   }
+  const hold = Element.prototype.setPointerCapture
+  Element.prototype.setPointerCapture = function (id) {
+    if (id !== 7) hold.call(this, id)
+  }
   const visible = (el) => el.checkVisibility({ visibilityProperty: true, opacityProperty: true }) && el.getBoundingClientRect().width > 0
   const nameOf = (el) => (el.getAttribute("aria-label") || el.innerText || el.title || "").trim()
   const all = (q) => {
@@ -61,8 +65,15 @@
   }
   const typeHere = async (text) => {
     for (const letter of text) {
-      document.execCommand(letter === "\n" ? "insertParagraph" : "insertText", false, letter === "\n" ? undefined : letter)
-      await sleep(15)
+      if (letter !== "\n") {
+        document.execCommand("insertText", false, letter)
+        await sleep(15)
+        continue
+      }
+      const enter = new KeyboardEvent("keydown", { key: "Enter", code: "Enter", bubbles: true, cancelable: true })
+      Object.defineProperty(enter, "keyCode", { value: 13 })
+      if (document.activeElement.dispatchEvent(enter)) document.execCommand("insertParagraph")
+      await sleep(350)
     }
   }
   const h = { sleep, visible, all, find, press, fill, source, typeHere }

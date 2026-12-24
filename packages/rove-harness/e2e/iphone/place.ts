@@ -18,12 +18,21 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
   const open = (id: string) =>
     phone.run(
       async (id, h) => {
-        for (const end = performance.now() + 25_000; !h.all(`[data-row='${id}']`).length; await h.sleep(200)) {
-          if (performance.now() > end) throw new Error("the list never came")
-          await h.press({ css: "button[aria-label*='Back'], button[aria-label='Sessions']" }, 600).catch(() => {})
+        const row = `[data-row='${id}']`
+        const there = "section[data-kind='browser']"
+        for (const end = performance.now() + 30_000; performance.now() < end; ) {
+          if (!h.all(row).length) await h.press({ css: "[data-nav='back']", last: true }, 600).catch(() => {})
+          else {
+            await h.sleep(700)
+            await h.press(row, 2000).catch(() => {})
+            for (let i = 0; i < 30 && (h.all(row).length || !h.all(there).length); i++) await h.sleep(100)
+            await h.sleep(700)
+            if (!h.all(row).length && h.all(there).length) return
+          }
+          await h.sleep(500)
         }
-        await h.press(`[data-row='${id}']`)
-        await h.find("section[data-kind='browser']")
+        const seen = h.all("[data-nav], [data-row]").map((el) => el.dataset.nav ?? "row")
+        throw new Error(`the session never opened, on screen: ${seen.join(" ")}`)
       },
       id,
       45_000,
@@ -180,7 +189,7 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
       await reload(A)
       await shows("/next")
       near("a page reached by a link, after a reload", before, await rests(before))
-      await phone.run((_, h) => h.press({ css: "button[aria-label='Back']", last: true }))
+      await phone.run((_, h) => h.press({ css: "button[aria-label='Back']:not([data-nav])", last: true }))
       await shows("/long")
       near("Browser's Back returns to the first page's place", 3210, await rests(3210))
     }],

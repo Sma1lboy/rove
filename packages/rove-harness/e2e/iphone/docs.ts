@@ -267,7 +267,7 @@ export function docsWalk({ phone, A, dir, check }: Walk): readonly Step[] {
         phone.run(
           async ({ after, words }, h) => {
             const box = await h.find("[data-rich-editor] .ProseMirror")
-            const node = [...box.querySelectorAll("li p, li")].find((el) => el.textContent?.includes(after)) as HTMLElement
+            const node = [...box.querySelectorAll("li p")].find((el) => el.textContent?.includes(after)) as HTMLElement
             box.focus()
             const range = document.createRange()
             range.selectNodeContents(node)
