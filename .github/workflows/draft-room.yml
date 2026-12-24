@@ -41,20 +41,7 @@ jobs:
           ROVE_FILES_SHOTS: ${{ runner.temp }}/shots
           WEBKIT_SKIA_ENABLE_CPU_RENDERING: "1"
         run: |
-          timeout -k 5 1200 bun e2e/web-file-edges.ts "room: "
+          timeout -k 5 1200 bun e2e/web-file-edges.ts "room2: "
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.browser }}", path: "${{ runner.temp }}/shots", retention-days: 7 }
-  safari:
-    runs-on: macos-15
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v5
-        with: { persist-credentials: false }
-      - uses: oven-sh/setup-bun@v2
-        with: { bun-version: 1.3.14 }
-      - run: |
-          bun packages/rove-harness/e2e/tmp-safari.ts desktop
-          id=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[67]" | grep -oE "[0-9A-F-]{36}")
-          xcrun simctl boot "$id"; xcrun simctl bootstatus "$id" -b
-          bun packages/rove-harness/e2e/tmp-safari.ts iphone

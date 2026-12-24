@@ -103,6 +103,55 @@ const torn: Scene = ["room: torn", async ({ browser, at }, file) => {
   log("torn", seen)
 }]
 
+const beside = (name: string, how: typeof WIDE, order: readonly ("big" | "small" | "stuff")[]): Scene => [`room2: ${name}`, async ({ browser, at }, file) => {
+  const context = await browser.newContext(how)
+  const open: { kind: string; editor: EditorPage; path: string; before: string }[] = []
+  for (const kind of order) {
+    const last = open.at(-1)?.editor.page
+    if (kind === "stuff") {
+      const left = await last?.evaluate(() => {
+        let n = 0
+        for (let step = 4_000_000; step >= 50; step = Math.floor(step / 2)) try { localStorage.setItem("rove.web.filler", "a".repeat(n + step)); n += step } catch {}
+        return n
+      })
+      log(`${name} stuffed`, left)
+      continue
+    }
+    await last?.evaluate(() => { localStorage.removeItem("rove.web.panels"); localStorage.removeItem("rove.web.fileEditing") })
+    const path = await file(`${name.replace(/\W+/g, "-")}-${kind}.txt`, kind === "big" ? text(2_550_000, MIXED) : text(5_000, MIXED))
+    const before = await sha(path)
+    const editor = await openEditor(context, at, path)
+    await editor.cut(true)
+    await editor.type(" two", "Home")
+    await Bun.sleep(4000)
+    open.push({ kind, editor, path, before })
+    log(`${name} after ${kind}`, await look(editor))
+    if (kind === "small") await editor.page.screenshot({ path: `${SHOTS}/${name.replace(/\W+/g, "-")}.png` })
+  }
+  for (const { kind, editor, path, before } of open) {
+    let asked = ""
+    editor.page.on("dialog", (d) => { asked += `${d.type()} `; void d.accept() })
+    const note = (await look(editor)).note
+    await editor.page.evaluate((path) => {
+      const panels = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
+      for (const one of Object.values(panels) as { columns: { tabs: { urls: string[] }[] }[] }[]) for (const tab of one.columns[0]?.tabs ?? []) tab.urls = [`file:${path}`]
+      localStorage.setItem("rove.web.panels", JSON.stringify(panels))
+    }, path.split("/").pop() as string)
+    const same = (await sha(path)) === before
+    await editor.page.reload()
+    const back = await until(() => editor.page.locator("[data-text-editor] .cm-content").filter({ visible: true }).first().innerText({ timeout: 500 }).then((t) => t.includes(" two"), () => false), 10_000)
+    log(`${name} reload ${kind}`, { note, asked, back, diskSameBefore: same })
+  }
+}]
+
+export const ROOM2: readonly Scene[] = [
+  beside("big then small", WIDE, ["big", "small"]),
+  beside("big then small phone", PHONE, ["big", "small"]),
+  beside("full then small", WIDE, ["big", "stuff", "small"]),
+  beside("full then small phone", PHONE, ["big", "stuff", "small"]),
+  beside("small then two big", WIDE, ["small", "big", "big"]),
+]
+
 export const ROOM: readonly Scene[] = [
   refuse("desktop", WIDE), refuse("phone", PHONE),
   pair("mixed", 1_500_000, MIXED), pair("english", 3_000_000, "plain"), pair("filled", 1_500_000, MIXED, 2_500_000),
