@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, readFileSync } from "node:fs"
 import { hostname } from "node:os"
 import { join } from "node:path"
 import { shQuote } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import { downloadThenRun } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import {
   type DiscoverFailure,
   type DiscoverResult,
@@ -21,12 +22,19 @@ export type SetupFix =
       readonly shown: string
       readonly why: string
       readonly command?: string
+      readonly display?: string
       argv(): readonly string[]
       readonly apply?: (config: MachineConfig) => MachineConfig
     }
   | { readonly kind: "manual"; readonly id: string; readonly label: string; readonly action: string }
 
-export const INSTALL_SCRIPT = "curl -fsSL https://rove.run/install.sh | sh"
+const INSTALL_URL = "https://rove.run/install.sh"
+const INSTALL_SCRIPT = `curl -fsSL ${INSTALL_URL} | sh`
+
+export function installRoveCommand(args: readonly string[] = []): string {
+  const failed = "Could not download the Rove installer, so nothing was installed. Check this machine's connection."
+  return `sh -c ${shQuote(downloadThenRun(INSTALL_URL, args, failed))}`
+}
 
 export function fixesFor(
   failure: DiscoverFailure,
@@ -87,8 +95,9 @@ export function fixesFor(
         label: `Install Rove on ${target}`,
         shown: `ssh ${target} '${INSTALL_SCRIPT}'`,
         why: "The official install script: sets up Bun if needed, then Rove, for that user only.",
-        command: INSTALL_SCRIPT,
-        argv: () => ssh(INSTALL_SCRIPT),
+        command: installRoveCommand(),
+        display: INSTALL_SCRIPT,
+        argv: () => ssh(installRoveCommand()),
       },
     ]
   }

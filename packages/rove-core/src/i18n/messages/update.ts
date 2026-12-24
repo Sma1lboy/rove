@@ -40,6 +40,8 @@ export const en = {
     lost: "{count} session(s) did not survive the handoff: {list}",
   },
   updateComplete: "Rove update complete. Relaunch Rove to use the new version.",
+  downloadFailed:
+    "Could not download the update, so nothing was installed. Rove is still {version}. Check your connection, then run `{cli} update` again.",
   updateFailed: "Rove update failed with exit code {code}. Check the output above, then run `rove update` to retry.",
   pressAnyKey: "Press any key to close this update window.",
   webRunning: "Running {command} …",
@@ -142,6 +144,7 @@ export const zh: typeof en = {
     lost: "{count} 个会话在交接后没有保住：{list}",
   },
   updateComplete: "Rove 更新完成。请重新启动 Rove 以使用新版本。",
+  downloadFailed: "更新没有下载下来，所以什么都没装，Rove 仍是 {version}。检查网络后再运行 `{cli} update`。",
   updateFailed: "Rove 更新失败，退出码为 {code}。请检查上方输出，再运行 `rove update` 重试。",
   pressAnyKey: "按任意键关闭此更新窗口。",
   webRunning: "正在运行 {command} …",

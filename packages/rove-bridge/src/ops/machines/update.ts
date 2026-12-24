@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process"
 import { relaunchSelf } from "@sma1lboy/rove-api/cli/self-relaunch.ts"
-import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
+import { updatePlan, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { restartDaemon } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 
-import { DEFAULT_RELEASE_CHANNEL, type ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
+import type { ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import { normalizeReleaseChannel, preferredReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import { loadStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import {
@@ -14,7 +14,6 @@ import {
   checkLatestVersion,
   fetchReleaseNotes,
   fetchReleaseNotesRange,
-  updateCommandFor,
 } from "@sma1lboy/rove-core/version.ts"
 import { BridgeError, optBool } from "../../transport/protocol.ts"
 import { optOneOf, text } from "../args.ts"
@@ -39,18 +38,16 @@ interface UpdateDeps {
 const OUTPUT_CAP = 16_000
 
 function installLatest(onOutput: (chunk: string) => void, onExit: (code: number) => void): { display: string } {
-  const channel = preferredReleaseChannel(loadStateFile())
-  const command = updateCommandFor(channel === DEFAULT_RELEASE_CHANNEL ? undefined : channel)
-  const shell = updaterShell()
-  const child = spawn(shell, ["-c", command], { stdio: ["ignore", "pipe", "pipe"] })
+  const plan = updatePlan(preferredReleaseChannel(loadStateFile()))
+  const child = spawn(plan.command, plan.args, { stdio: ["ignore", "pipe", "pipe"] })
   child.stdout.on("data", (b: Buffer) => onOutput(b.toString()))
   child.stderr.on("data", (b: Buffer) => onOutput(b.toString()))
   child.on("error", (err) => {
-    onOutput(`failed to run ${shell}: ${err.message}\n${updaterShellFailureHint() ?? ""}`)
+    onOutput(`failed to run ${plan.command}: ${err.message}\n${updaterShellFailureHint() ?? ""}`)
     onExit(1)
   })
   child.on("close", (code) => onExit(code ?? 1))
-  return { display: command }
+  return { display: plan.display }
 }
 
 const ONE_SHOT = new Set(["--rotate-token", "--rotate-relay"])
