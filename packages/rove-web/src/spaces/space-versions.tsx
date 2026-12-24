@@ -1,4 +1,3 @@
-import { relativeAge } from "@sma1lboy/rove-core/lib/pure/display/relative-time.ts"
 import type { SpaceInfo, SpaceRequests, SpaceVersion } from "@sma1lboy/rove-mod-sdk/contract"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
@@ -10,6 +9,7 @@ import { useEffect, useRef, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
+import { ago } from "../lib/when.ts"
 import { useStore } from "../store.ts"
 import { dialog, toast } from "../ui.ts"
 import { Chip } from "../ui/controls/chip.tsx"
@@ -146,7 +146,7 @@ function VersionRow(props: {
               {!one.good && <Chip tone="muted">{t("spaces.versions.notGoodYet")}</Chip>}
             </div>
             <p className={SV_SUB} title={new Date(one.at).toLocaleString()}>
-              {t("spaces.versions.ago", { age: relativeAge(one.at) })}
+              {ago(one.at)}
               {one.rev === undefined && ` · ${t("spaces.versions.pageOnly")}`}
             </p>
           </div>

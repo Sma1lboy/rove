@@ -1,5 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
+import { ensureLocale, locale } from "../src/i18n/index.ts"
 import { type CheckRow, checkTiming, duration, hasChecks, mergeParts } from "../src/review/checks-data.ts"
 
 const pr = (over: Partial<TaskRowPr> = {}): TaskRowPr => ({
@@ -41,15 +42,9 @@ describe("checks section", () => {
     })
     expect(
       checkTiming(check({ state: "fail", durationMs: 192_000, completedAt: Date.parse("2026-01-01T01:00:00Z") }), now),
-    ).toEqual({ key: "files.checks.tookAgo", vars: { duration: "3m12s", age: "2h" } })
-    expect(checkTiming(check({ state: "pending", startedAt: now - 240_000 }), now)).toEqual({
-      key: "files.checks.runningFor",
-      vars: { elapsed: "4m00s" },
-    })
-    expect(checkTiming(check({ durationMs: 42_000, completedAt: undefined }), now)).toEqual({
-      key: "files.checks.took",
-      vars: { duration: "42s" },
-    })
+    ).toBe("3m12s · 2h ago")
+    expect(checkTiming(check({ state: "pending", startedAt: now - 240_000 }), now)).toBe("running 4m00s")
+    expect(checkTiming(check({ durationMs: 42_000, completedAt: undefined }), now)).toBe("42s")
     expect(checkTiming(check({ state: "fail" }), now)).toBeNull()
     expect(checkTiming(check({ state: "pending" }), now)).toBeNull()
   })
@@ -65,10 +60,19 @@ describe("checks section", () => {
       url: "",
       runId: null,
     }
-    expect(checkTiming(check, completedAt + 120_000)).toEqual({
-      key: "files.checks.finishedAgo",
-      vars: { age: "2m" },
-    })
+    expect(checkTiming(check, completedAt + 120_000)).toBe("2m ago")
+  })
+
+  test("in Chinese the age is spelled out", async () => {
+    await ensureLocale("zh")
+    locale.set("zh")
+    try {
+      const completedAt = 1793983746000
+      const check = { name: "test", state: "pass", durationMs: 192_000, completedAt, url: "", runId: null } as const
+      expect(checkTiming(check, completedAt + 3 * 3_600_000)).toBe("3m12s · 3 小时前")
+    } finally {
+      locale.set("en")
+    }
   })
 
   test("a conflict is named instead of a clean merge, and the review decision always shows", () => {
