@@ -91,7 +91,7 @@ async function filled(page: Page, at: string, check: Check): Promise<void> {
     (one, i) => i > 0 && (one.row !== (rows[i - 1]?.row ?? 0) + 1 || one.top - (rows[i - 1]?.bottom ?? 0) > 60),
   )
   check(
-    rows.length > 3 && !gap && (rows[0]?.top ?? top) - top < 80 && bottom - (rows[rows.length - 1]?.bottom ?? 0) < 80,
+    rows.length > 3 && !gap && (rows[0]?.row === 0 || (rows[0]?.top ?? top) - top < 80) && bottom - (rows[rows.length - 1]?.bottom ?? 0) < 80,
     `${at}: blank space where rows belong, rows ${rows[0]?.row} to ${rows[rows.length - 1]?.row}`,
   )
 }

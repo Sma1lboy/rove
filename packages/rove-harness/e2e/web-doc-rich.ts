@@ -108,7 +108,7 @@ async function keyboard(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true, false)
   await open(page, "keyboard.md")
   await mode(page, "Edit")
-  await rich(page).getByText("Line 21 of the plan.").tap()
+  await rich(page).getByText("Line 12 of the plan.").tap()
   const caret = () => page.evaluate(() => {
     const box = (el: Element | null | undefined) => el?.getBoundingClientRect() ?? new DOMRect()
     const bar = [...document.querySelectorAll("[data-rich-editor] [role=toolbar]")].find((el) => el.getClientRects().length)
