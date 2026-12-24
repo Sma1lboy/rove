@@ -1,4 +1,5 @@
 import type { ContentBlock, EngineUsageSnapshot, Message } from "@sma1lboy/rove-core/types/engine.ts"
+import { realPathOrSelf } from "../../../lib/node/real-path.ts"
 import type { EngineHistoryReader } from "../../core/registry.ts"
 import { bobQuery } from "./db.ts"
 
@@ -49,10 +50,12 @@ function neutralRole(role: string): Message["role"] | null {
   return null
 }
 
+const workspacePair = (worktree: string): readonly string[] => [worktree, realPathOrSelf(worktree)]
+
 async function listSessionIdsForWorktree(worktree: string, home?: string): Promise<readonly string[]> {
   const rows = await bobQuery<TaskRow>(
-    "SELECT id FROM tasks WHERE json_extract(env, '$.workspace') = ? ORDER BY created_at ASC",
-    [worktree],
+    "SELECT id FROM tasks WHERE json_extract(env, '$.workspace') IN (?, ?) ORDER BY created_at ASC",
+    workspacePair(worktree),
     home,
   )
   return rows.map((r) => String(r.id))
@@ -112,8 +115,8 @@ export function bobHistoryReaderFor(home?: string): EngineHistoryReader {
     transcriptPath: async () => null,
     async latestTranscriptMtimeForWorktree(worktree) {
       const rows = await bobQuery<{ last: number | null }>(
-        "SELECT max(updated_at) AS last FROM tasks WHERE json_extract(env, '$.workspace') = ?",
-        [worktree],
+        "SELECT max(updated_at) AS last FROM tasks WHERE json_extract(env, '$.workspace') IN (?, ?)",
+        workspacePair(worktree),
         home,
       )
       const last = Number(rows[0]?.last ?? 0)
