@@ -76,7 +76,7 @@ export const LEAVING: readonly Scene[] = [
       document.dispatchEvent(new Event("visibilitychange", { bubbles: true }))
       return Object.keys(localStorage).some((key) => key.startsWith("rove.web.textDraft") && localStorage.getItem(key)?.includes("one two"))
     })
-    if (context.browser()?.browserType().name() === "chromium") {
+    if (process.env.ROVE_WALK_BROWSER !== "webkit") {
       const cdp = await context.newCDPSession(page)
       await cdp.send("Page.setWebLifecycleState", { state: "frozen" })
     }
