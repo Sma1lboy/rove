@@ -59,7 +59,7 @@ export function useFramePlace(opts: {
     }
   }, [frame, proxied, loaded, n, reloads, prefix])
 
-  const ticket = opts.preview?.grant.ticket
+  const ticket = opts.preview?.own?.ticket
   useEffect(() => {
     if (ticket) link.current?.renewed(ticket)
   }, [ticket])
