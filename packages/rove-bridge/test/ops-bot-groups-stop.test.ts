@@ -88,7 +88,7 @@ test("the owner's own face is saved, read back, refused when malformed and clear
   const plush = { shape: "ghost", color: "#3b93f0", face: "shy", character: "nexo" }
   await run("ownerLookSet", { look: plush })
   expect(await run<{ look?: unknown }>("ownerLook", {})).toEqual({ look: plush })
-  await expect(run("ownerLookSet", { look: { shape: "../x" } })).rejects.toThrow("look: bad shape")
+  await expect(run("ownerLookSet", { look: { shape: "../x" } })).rejects.toThrow('look: no shape "../x"')
   await run("ownerLookSet", { look: null })
   expect(await run<{ look?: unknown }>("ownerLook", {})).toEqual({})
 })
