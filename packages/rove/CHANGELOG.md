@@ -1,5 +1,65 @@
 # Changelog
 
+## 0.9.347
+
+### Patch Changes
+
+- [#4024](https://github.com/Sma1lboy/rove/pull/4024) [`a7cfb56`](https://github.com/Sma1lboy/rove/commit/a7cfb56bb401ef19be99d8708573a2a4c1a711fa) **daemon** A file that grows quickly while Rove counts its lines or opens it no longer fills memory: reading stops at the size limit, also on an SSH host. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4011](https://github.com/Sma1lboy/rove/pull/4011) [`5b40aec`](https://github.com/Sma1lboy/rove/commit/5b40aec934a5473d7e294057f5e0c00bcec8e068) **web** With Rove open in several browser tabs, a reload keeps each tab on its own session, with its side panel and sidebar open or closed as you left them. Before, it jumped to the session you clicked last in any tab. A new tab still opens on the last session you used. Tabs also stop undoing each other: files and pages open in a session's side panel, its Chat view, your recent sessions and the files you marked as viewed are kept when another tab saves its own. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4007](https://github.com/Sma1lboy/rove/pull/4007) [`7880cf6`](https://github.com/Sma1lboy/rove/commit/7880cf68526f2240539b213ee4b0a6693ceb5733) **web** Buttons stay where they are while the rest is still loading. "Restore this version" now sits above the changes, so a quick press restores; the same goes for the buttons in Compare attempts, in dialogs, and under a check's log. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4015](https://github.com/Sma1lboy/rove/pull/4015) [`ceda249`](https://github.com/Sma1lboy/rove/commit/ceda2493684c8194cebe0fc12b4c86d012547017) **cli** A Claude command that switches accounts inside itself, such as a shell function that sets `CLAUDE_CONFIG_DIR`, now starts its first message in a new Rove worktree instead of stopping at "Trust this repository?". Rove used to write the trust to your default account; it now writes it to the account the command really uses, and only for worktrees Rove created. If Rove cannot tell the account, Claude asks and the session shows as waiting. Rove also no longer replaces a Claude config that is a symbolic link or read-only. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3867](https://github.com/Sma1lboy/rove/pull/3867) [`5356dca`](https://github.com/Sma1lboy/rove/commit/5356dcab2d0b498bc6b7bdf27d8de40a40983ce0) **web** Switches and segmented controls lean toward where they will go while you press them. The rows of a menu or picker you open arrive one after another, and can be pressed at once. A dragged Browser tab stays under the pointer, and a sheet you pull down and push back no longer rises a second time. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4010](https://github.com/Sma1lboy/rove/pull/4010) [`2748363`](https://github.com/Sma1lboy/rove/commit/2748363b77902444495dfc4cb05b2076a88a74f4) [desktop] Keys typed in Rove Desktop while a session moves to a new terminal host, or while its terminal reconnects, are sent once it is back instead of being lost. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4013](https://github.com/Sma1lboy/rove/pull/4013) [`6000a0f`](https://github.com/Sma1lboy/rove/commit/6000a0f0f40adbff7b13761cfb86cbce02a414a1) **daemon** A project document's history no longer names the wrong session when an edit waited for approval while the document was saved again, or when a session's edit failed. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4029](https://github.com/Sma1lboy/rove/pull/4029) [`7e24b61`](https://github.com/Sma1lboy/rove/commit/7e24b61540c9b8bdd86a8dcbe2754a89e6ed6d8f) **daemon** A session whose workspace is a symlink finds its saved conversation again after a restart. This covers Codex, Copilot, Kimi, Antigravity, Cursor and Bob, which save conversations under the real folder. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3946](https://github.com/Sma1lboy/rove/pull/3946) [`5817500`](https://github.com/Sma1lboy/rove/commit/58175006c9599d920575fde226d328b0d3c95f63) **daemon** A computer you denied terminals can adopt and remove worktrees only in projects this machine already has.
+  [cli] `add --clone` refuses a repo address with `..` in it, so a clone always lands under `~/.rove/repos`. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4016](https://github.com/Sma1lboy/rove/pull/4016) [`03b73f5`](https://github.com/Sma1lboy/rove/commit/03b73f561c3915eadfa907f456af1c1654165316) **daemon** A session with a large file that is not committed no longer fills the disk: each turn's snapshot leaves out new files over 8 MB and holds at most 200 MB of changes. Before, every change to such a file stored a whole copy.
+  [web] Go back to here and Fork from here name the files that were too large to save. Going back never changes, moves or deletes them.
+  [web] Reading "This turn" in the Diff panel no longer stores a snapshot each time. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3996](https://github.com/Sma1lboy/rove/pull/3996) [`d8176a5`](https://github.com/Sma1lboy/rove/commit/d8176a59d24b681460e1b34e3f6db1833c7fbd7e) **web** A long Markdown document opened again shows the lines you left off at right away; it used to take 2 to 4 seconds. When an agent edits a long document, only the part that changed is drawn again. Long tables open many times faster. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4018](https://github.com/Sma1lboy/rove/pull/4018) [`92d72be`](https://github.com/Sma1lboy/rove/commit/92d72be09ad76c8330c21b88d89870c30261cc87) **web** A new user who makes a session from the command line first no longer gets "New terminal renderer" and "Session rows now start with the engine's icon" on opening the page. Someone who used the older versions still sees each once. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4019](https://github.com/Sma1lboy/rove/pull/4019) [`3409288`](https://github.com/Sma1lboy/rove/commit/3409288dbb4bc03d9b538c298616fcc225835fc3) **web** A notice at the bottom right no longer covers Send when you have not clicked into the text field yet, such as right after closing a dialog that opened with the page. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3828](https://github.com/Sma1lboy/rove/pull/3828) [`6374056`](https://github.com/Sma1lboy/rove/commit/6374056c8be2310a914e1e8c2418e62e8216323e) **web** On a phone, the Browser panel's address gets its own full-width row and no longer zooms the page when tapped; back, forward, reload and the other buttons move to the bottom of the panel, and are hidden until a page is open. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3834](https://github.com/Sma1lboy/rove/pull/3834) [`1436464`](https://github.com/Sma1lboy/rove/commit/14364641227942ba6df66725b9d459d29e9e2b1e) **web** On a phone, long-pressing a session's tab opens a short sheet: Close tab, Pin, Archive and More, with Rename first under More. Nothing was removed; the desktop menu is unchanged. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4009](https://github.com/Sma1lboy/rove/pull/4009) [`b9c0bfe`](https://github.com/Sma1lboy/rove/commit/b9c0bfe325f52000e9343b3eeedc25dd835197b8) **daemon** Moving running sessions to a new terminal host no longer marks a working session idle or sends its queued message early.
+  [daemon] A queued message no longer goes in because the engine printed nothing for a while. If the turn is never reported over, the message says "Session is quiet" and has a Send now button on the web, an option in the terminal, and `rove api queue-send`.
+  [daemon] After a daemon restart, a new `send --queue` message waits for a turn that was already running.
+  [tui] Keys pressed while a session moves to a new terminal host are sent again instead of being lost.
+  [web] Keys pressed while a session moves to a new terminal host are sent again instead of being lost. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4001](https://github.com/Sma1lboy/rove/pull/4001) [`b7d0479`](https://github.com/Sma1lboy/rove/commit/b7d04792a332da9562d751aef65afd9c011ba910) **web** With many sessions, the session list takes about half the data when you open Rove through the relay: 360 KB instead of 720 KB for 800 sessions. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3994](https://github.com/Sma1lboy/rove/pull/3994) [`efd2f11`](https://github.com/Sma1lboy/rove/commit/efd2f11ae2912d5b402dac304c3c742002ed69de) **web** Opening Rove away from home, through the relay, takes about a quarter of the time on a slow connection: 7 seconds instead of 27 at 5 Mbps, 20 instead of 87 at 1.5 Mbps. The page arrives compressed, and fonts and pictures come when something uses them, without holding up what you press. A file that arrives damaged is fetched again, and if it is still wrong the page says so and offers Retry. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3952](https://github.com/Sma1lboy/rove/pull/3952) [`ca99d26`](https://github.com/Sma1lboy/rove/commit/ca99d26044c970de3d61b6ef037025b392706e86) **web** A new session on another computer says when that computer does not let yours look at the folder you picked, and which command allows it.
+  [web] The message for something another computer does not allow names the `rove machine inbound` command. It pointed at a setting that does not exist. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4014](https://github.com/Sma1lboy/rove/pull/4014) [`31a2eac`](https://github.com/Sma1lboy/rove/commit/31a2eacd2335d5a7a80233a7a4853b8a00a7b125) **web** Saving a large recording, or jumping to the middle of one, no longer fills this computer's memory when the reader is slow. Saving one from another machine now makes a temporary copy on disk first, so it starts later. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3995](https://github.com/Sma1lboy/rove/pull/3995) [`9feac14`](https://github.com/Sma1lboy/rove/commit/9feac148888f19e3af617d1e27ad7685ce25628a) **cli** `rove api send` to a session that was archived and brought back, or stopped by a restart, continues its conversation instead of starting a new one. If the old conversation cannot be reopened, the reply says so and gives its id. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4036](https://github.com/Sma1lboy/rove/pull/4036) [`68b46f9`](https://github.com/Sma1lboy/rove/commit/68b46f9816ff5ed27ef738e3c0e3c6b5dc37215f) **web** Ask an agent for a page of your own, like "make me a release board", and it appears in the sidebar, working, with its data kept on your computer. "Add a column" changes the page and leaves your cards alone, and "show the npm version" brings in data from outside. A page can also have buttons that set a session to work, like "Release": what it may ask is written down beside the page, and only checked values go into it. Give someone a link to look at it or to use it with you, without an account or Rove on their side; a button they press waits in your Inbox until you agree, unless you said not to ask for that one. A version that does not load never replaces the one you are looking at, and you can go back to an earlier page, with or without its data. It opens on the web, in Rove Desktop and on the phone; the terminal lists it and opens it in your browser. From a shell: `rove api space-create` ([Spaces](https://docs.rove.run/rove/spaces)). — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#3995](https://github.com/Sma1lboy/rove/pull/3995) [`9feac14`](https://github.com/Sma1lboy/rove/commit/9feac148888f19e3af617d1e27ad7685ce25628a) **daemon** Continue, `send`, queued messages and routines no longer type into a Claude, Codex or Antigravity login, folder trust or update menu, or into the shell left behind when the engine exits. The session or routine stays listed and says which menu to answer first. If a usage limit resets while a menu is open, Rove resumes the session once the menu is answered. — [@Sma1lboy](https://github.com/Sma1lboy)
+
+- [#4034](https://github.com/Sma1lboy/rove/pull/4034) [`c1323da`](https://github.com/Sma1lboy/rove/commit/c1323da5b55ed18a8c7263bda8d50bcf56bcbe4a) **web** Text you type in a file or project doc without pausing is no longer lost when the page crashes. Before, the browser's copy was written only after a one-second pause, so a crash took everything since the last one. Now at most about the last second is missing, or two seconds in a text over a million characters. — [@Sma1lboy](https://github.com/Sma1lboy)
+
 ## 0.9.346
 
 ### Patch Changes
