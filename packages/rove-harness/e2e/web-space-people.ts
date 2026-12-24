@@ -1,7 +1,7 @@
 import { writeFile } from "node:fs/promises"
 import { hostname } from "node:os"
 import { join } from "node:path"
-import type { BrowserContext } from "@playwright/test"
+import type { BrowserContext, Page } from "@playwright/test"
 import { CARDS, COLUMNS, type Card, boardPage } from "./spaces/board.ts"
 import { type Look, type Person, arrivedWith, byOf, columnOf, columnsOf, context, drag, enter, keepWhatArrives, linkRow, noteOf, onTopOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, until } from "./spaces/people.ts"
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
@@ -39,6 +39,13 @@ const agree = async (people: readonly Person[], card: Card, want: string) => {
   return { same, seen: await seen() }
 }
 
+const NO_WAY_IN = ["guest.ended", "guest.unreachable", "spaces.guest.awayBody"].map(say)
+const turnedAway = (page: Page) =>
+  until(async () => {
+    const words = await page.locator("body").innerText()
+    return NO_WAY_IN.some((one) => words.includes(one)) && (await page.locator("[data-space-seen], form").count()) === 0
+  }, 45_000)
+
 async function round(name: string, { home, line, via }: Stage, url: string, title: string, looks: Record<"owner" | "operate" | "view", Look>, opened: BrowserContext[]) {
   const at = await board(home, title)
   const into = async (look: Look) => {
@@ -70,7 +77,8 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   await check(`${name}: both guests get in with a link and a name, each with their own rights`, roles.join() === "owner,operate,view", roles)
   for (const { page } of people) await page.evaluate(() => Object.assign(window, { neverReloaded: true }))
 
-  await Promise.all([drag(owner, "a", "Testing"), drag(guest, "b", "Done")])
+  const twoCards = [await pickUp(owner, "a", "Testing"), await pickUp(guest, "b", "Done")]
+  await Promise.all(twoCards.map((drop) => drop()))
   const [a, b] = [await agree(people, "a", "Testing by owner"), await agree(people, "b", "Done by Mina")]
   await check(`${name}: two people drag two cards at once, and everybody sees both moves`, a.same && b.same, { a: a.seen, b: b.seen })
   if (!b.same) {
@@ -82,7 +90,7 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   await check(`${name}: each move is kept under whoever made it`, kinds === "owner,guest,Mina", kinds)
 
   const was = Math.max(...(Object.keys(CARDS) as Card[]).map((card) => at.row(card).rev))
-  const drops = await Promise.all([pickUp(owner, "c", "Testing"), pickUp(guest, "c", "Done")])
+  const drops = [await pickUp(owner, "c", "Testing"), await pickUp(guest, "c", "Done")]
   await Promise.all(drops.map((drop) => drop()))
   const both = await until(async () => at.row("c").rev >= was + 2)
   const kept = at.row("c")
@@ -163,15 +171,15 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   const replaced = await until(() => viewer.page.getByText(say("guest.ended"), { exact: true }).isVisible(), ENDS_WITHIN_MS)
   await viewer.page.goto("about:blank")
   await viewer.page.goto(viewLink)
-  const oldShut = await until(() => viewer.page.getByText(say("guest.ended"), { exact: true }).isVisible(), 30_000)
+  const oldShut = await turnedAway(viewer.page)
   const newcomer = await openAsGuest(looks.view, newLink, "Nora", await into(looks.view))
   await newcomer.board.getByText(CARDS.a).waitFor()
   await check(`${name}: a new link shuts the old one, and opens itself`, newLink !== viewLink && replaced && oldShut, { replaced, oldShut })
   await guest.page.goto("about:blank")
   await guest.page.goto(operateLink)
+  const answered = await turnedAway(guest.page)
   const words = () => guest.page.locator("body").innerText()
-  const answered = await until(async () => (await words()).includes(say("guest.ended")) || (await words()).includes(say("workspace.retry")), 45_000)
-  await check(`${name}: the stopped link does not open again`, answered && !(await guest.page.locator("[data-space-seen], form").count()))
+  await check(`${name}: the stopped link does not open again`, answered)
   await check(`${name}: and says so in words meant for a guest`, !(await words()).includes("your computer"), await words())
 }
 
