@@ -18,10 +18,10 @@ function deps(sessionId: string, raw: string): HistoryDeps {
   }
 }
 
-const turn = (model: string, input: number): string =>
+const turn = (model: string, input: number, cwd = "/work/repo"): string =>
   JSON.stringify({
     type: "assistant",
-    cwd: "/work/repo",
+    cwd,
     timestamp: "2026-01-01T00:00:01.000Z",
     message: { role: "assistant", model, content: "hi", usage: { input_tokens: input, output_tokens: 5 } },
   })
@@ -59,7 +59,7 @@ describe("Claude context probe", () => {
     await probeSessionContext("probe-1", d, async (sessionId, cwd, model) => {
       asked.push(`${sessionId}@${cwd}@${model}`)
       return reply("claude-opus-5-5[1m]")
-    })
+    }, { mcp: true })
     expect(asked).toEqual(["probe-1@/work/repo@claude-opus-5-5"])
     const snapshot = await readUsageSnapshot("probe-1", d)
     expect(snapshot?.context_tokens).toBe(50_000)
@@ -82,7 +82,7 @@ describe("Claude context probe", () => {
 
   it("keeps the parts but not the window when the probe came up on another model", async () => {
     const d = deps("probe-2", turn("claude-opus-5-5", 50_000))
-    await probeSessionContext("probe-2", d, async () => reply("claude-sonnet-5-5"))
+    await probeSessionContext("probe-2", d, async () => reply("claude-sonnet-5-5"), { mcp: true })
     const snapshot = await readUsageSnapshot("probe-2", d)
     expect(snapshot?.context_parts).toHaveLength(4)
     expect(snapshot?.context_window_tokens).toBeUndefined()
@@ -107,10 +107,10 @@ describe("Claude context probe", () => {
         skills: { skillFrontmatter: [{ name: "rove", path: "/s/rove/SKILL.md", tokens: 5_000 }] },
       }),
     ].join("\n")
-    const d = deps("probe-6", turn("claude-opus-5-5", 50_000))
-    await probeSessionContext("probe-6", d, async () => out)
-    vi.unstubAllEnvs()
+    const d = deps("probe-6", turn("claude-opus-5-5", 50_000, "/work/other"))
+    await probeSessionContext("probe-6", d, async () => out, { mcp: true })
     const snapshot = await readUsageSnapshot("probe-6", d)
+    vi.unstubAllEnvs()
     expect(snapshot?.context_costs).toEqual([
       { kind: "mcp", name: "my_chrome", tokens: 7_000, count: 2, path: "/cfg/.claude.json" },
       {
@@ -122,7 +122,7 @@ describe("Claude context probe", () => {
       },
       { kind: "mcp", name: "plug", tokens: 2_000, count: 1 },
     ])
-    expect(snapshot?.context_parts?.[0]?.items).toHaveLength(3)
+    expect(snapshot?.context_parts?.find((part) => part.key === "mcp_tools")?.items).toHaveLength(3)
   })
 
   it("reports one total when the conversation shrank under the probed fixed parts", async () => {

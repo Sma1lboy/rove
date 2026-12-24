@@ -335,13 +335,22 @@ const ENGINE_CONTEXT_USAGE_HANDLER: DaemonRequestHandler = {
   async handle(payload, ctx) {
     const taskId = requireString(payload, "taskId")
     const tabId = requireString(payload, "tabId")
-    const row = ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId && tab.kind === "engine")
+    const openTab = () => ctx.tabs?.get(taskId).state?.tabs.find((tab) => tab.id === tabId && tab.kind === "engine")
+    const row = openTab()
     const vendor = (typeof row?.vendor === "string" ? row.vendor : undefined) ?? ctx.orch.getTask(taskId)?.vendor
     const sessionId =
       ctx.activity.liveSessions().find((state) => state.taskId === taskId && state.tabId === tabId)?.sessionId ??
       (typeof row?.sessionId === "string" && row.sessionId ? row.sessionId : undefined)
     if (!vendor || !sessionId) return { usage: null }
-    const probe = payload.probe === true ? ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId) : undefined
+    const task = ctx.orch.getTask(taskId)
+    const wanted = () => {
+      const now = ctx.orch.getTask(taskId)
+      return !!now === !!task && now?.archived === task?.archived && !row === !openTab()
+    }
+    const probe =
+      payload.probe === true
+        ? ctx.runtime.probeEngineContext?.(vendor, sessionId, taskId, { mcp: payload.details === true, wanted })
+        : undefined
     const early = payload.background === true
     const probing = probe !== undefined && early && !(await settlesWithin(probe, CACHED_PROBE_MS))
     if (!early) await probe

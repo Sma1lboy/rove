@@ -73,6 +73,7 @@ export type EngineUsageSnapshot = {
   readonly context_parts?: readonly ContextPart[]
   readonly context_parts_estimated?: boolean
   readonly context_costs?: readonly ContextCost[]
+  readonly context_mcp_missing?: boolean
 }
 
 export type EngineContextSnapshot = Pick<
@@ -83,6 +84,7 @@ export type EngineContextSnapshot = Pick<
   | "context_parts"
   | "context_parts_estimated"
   | "context_costs"
+  | "context_mcp_missing"
 >
 
 export type ContextPart = {

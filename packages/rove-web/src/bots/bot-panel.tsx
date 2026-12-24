@@ -386,6 +386,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
               engine={task.engine?.name}
               compact
               stale={!context.settled}
+              onOpen={context.readDetails}
             />
           ) : (
             <ContextPending />

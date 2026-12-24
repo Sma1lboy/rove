@@ -64,7 +64,7 @@ export interface EngineHistoryReader {
   readHistoryWindow?(sessionId: string, range: HistoryRange): Promise<HistoryWindow>
   readUsageSnapshot?(sessionId: string): Promise<EngineContextSnapshot | undefined>
   readSessionModel?(sessionId: string, worktree?: string): Promise<string | null>
-  probeContext?(sessionId: string): Promise<void>
+  probeContext?(sessionId: string, ask?: { mcp?: boolean; wanted?: () => boolean }): Promise<void>
   transcriptPath(sessionId: string, worktree: string): Promise<string | null>
   transcriptFile?(sessionId: string, worktree: string, home: string): string
   latestTranscriptMtimeForWorktree(worktree: string): Promise<number>

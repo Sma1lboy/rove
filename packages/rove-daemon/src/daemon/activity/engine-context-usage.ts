@@ -24,4 +24,5 @@ export interface EngineContextUsage {
   }[]
   readonly partsEstimated?: boolean
   readonly costs?: readonly EngineContextCost[]
+  readonly mcpMissing?: true
 }

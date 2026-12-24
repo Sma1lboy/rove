@@ -13,6 +13,7 @@ export const en = {
     noParts: "{engine} reports a total, but not what fills it.",
     reported: "Sizes reported by {engine}.",
     estimated: "Sizes estimated by Rove; only the total comes from {engine}.",
+    mcpMissing: "MCP not included: its tokens are counted under Messages for now.",
     opened: "Opened {name} in {app} on your computer",
     stale: "This reading is out of date. It refreshes after the next reply.",
     cost: {
@@ -53,6 +54,7 @@ export const zh: typeof en = {
     noParts: "{engine} 只报总数，不报具体构成。",
     reported: "大小由 {engine} 报告。",
     estimated: "大小由 Rove 估算，只有总数来自 {engine}。",
+    mcpMissing: "未含 MCP：它占用的部分暂时算在「消息」里。",
     opened: "已在电脑上用 {app} 打开 {name}",
     stale: "这份读数已过期，下次回复后会刷新。",
     cost: {

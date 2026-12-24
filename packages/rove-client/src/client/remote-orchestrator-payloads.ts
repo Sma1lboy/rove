@@ -127,6 +127,7 @@ export function parseContextUsagePayload(payload: unknown): Map<string, ContextU
       ...(v.approximate === true ? { approximate: true } : {}),
       ...(Array.isArray(parts) ? { parts: parts.map(contextPart) } : {}),
       ...(v.partsEstimated === true ? { partsEstimated: true } : {}),
+      ...(v.mcpMissing === true ? { mcpMissing: true } : {}),
     })
   }
   return map

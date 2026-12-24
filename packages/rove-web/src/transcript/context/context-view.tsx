@@ -71,6 +71,7 @@ export interface ContextMeter {
   readonly approximate: boolean
   readonly estimated?: true
   readonly costs?: readonly ContextCost[]
+  readonly mcpMissing?: true
 }
 
 export const fixedTokens = (meter: ContextMeter): number | null =>
@@ -109,7 +110,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     let live = true
     const read = (probe: boolean) =>
       (probe
-        ? probedMeter(model, { taskId: task.id, tabId }, () => live)
+        ? probedMeter(model, { taskId: task.id, tabId }, () => live, undefined, true)
         : model.client
             .request<{ meter: ContextMeter | null }>("context.usage", { taskId: task.id, tabId, probe })
             .then((reply) => reply.meter)
@@ -132,7 +133,7 @@ export function ContextView({ model, task, active }: { model: AppModel; task: Ta
     void read(false).then((meter) => {
       if (!live) return
       const lastProbed = meterCache.get(session)?.probedAt ?? 0
-      if (!detailed(meter) && Date.now() - lastProbed >= PROBED_TTL_MS) probe()
+      if ((!detailed(meter) || meter?.mcpMissing) && Date.now() - lastProbed >= PROBED_TTL_MS) probe()
     })
     const stop = everyVisible(POLL_MS, probe)
     return () => {
@@ -187,6 +188,7 @@ export function ContextReading({
   brief,
   engine = "",
   stale = false,
+  onOpen,
 }: {
   meter: ContextMeter
   probing?: boolean
@@ -194,6 +196,7 @@ export function ContextReading({
   brief?: ReactNode
   engine?: string
   stale?: boolean
+  onOpen?: () => void
 }) {
   const [pointed, setPointed] = useState<string | null>(null)
   const [open, setOpen] = useState(false)
@@ -302,6 +305,7 @@ export function ContextReading({
         })}
       </ul>
       {detailed(meter) && <p className={s.CTX_NOTE}>{contextSource(meter, engine)}</p>}
+      {meter.mcpMissing && <p className={s.CTX_NOTE}>{t("context.mcpMissing")}</p>}
       {probing && shared.length < 2 && <p className={s.CTX_NOTE}>{t("context.probing")}</p>}
     </>
   )
@@ -313,7 +317,10 @@ export function ContextReading({
           className={`${BOT_FOLD_TOGGLE} w-full`}
           aria-label={summary}
           aria-expanded={open}
-          onClick={() => setOpen(!open)}
+          onClick={() => {
+            if (!open) onOpen?.()
+            setOpen(!open)
+          }}
         >
           <Chevron right={!open} />
           <span className="flex-none text-ink tabular-nums">{summary}</span>

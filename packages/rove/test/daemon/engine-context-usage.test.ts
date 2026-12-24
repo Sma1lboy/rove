@@ -56,3 +56,38 @@ it("a caller that will ask again is not held up by the probe; any other caller s
   expect(await waiting).toEqual(done)
   expect(await ask(true)).toEqual(done)
 })
+
+it("measures MCP servers only for an opened breakdown, and stops wanting it once the tab or session is closed", async () => {
+  let task: object | undefined = { id: "bot", vendor: "claude" }
+  const { ctx } = fakeCtx({ getTask: () => task })
+  let tabs = [{ id: "tab-1", kind: "engine", vendor: "claude", sessionId: "s-1" }]
+  const asks: { mcp?: boolean; wanted?: () => boolean }[] = []
+  Object.assign(ctx, {
+    activity: { liveSessions: () => [] },
+    tabs: { get: () => ({ state: { tabs } }) },
+    runtime: {
+      ...ctx.runtime,
+      readEngineContextUsage: async () => null,
+      probeEngineContext: async (_vendor: string, _session: string, _task: string, ask: (typeof asks)[number]) => {
+        asks.push(ask)
+      },
+    },
+  })
+  for (const details of [undefined, true])
+    await dispatchDaemonRequest(
+      createDaemonHandlerRegistry(),
+      "engine.contextUsage",
+      { taskId: "bot", tabId: "tab-1", probe: true, details },
+      ctx,
+    )
+  expect(asks.map((ask) => ask.mcp)).toEqual([false, true])
+  expect(asks[1]?.wanted?.()).toBe(true)
+  const open = tabs
+  tabs = []
+  expect(asks[1]?.wanted?.()).toBe(false)
+  tabs = open
+  task = { id: "bot", vendor: "claude", archived: true }
+  expect(asks[1]?.wanted?.()).toBe(false)
+  task = undefined
+  expect(asks[1]?.wanted?.()).toBe(false)
+})

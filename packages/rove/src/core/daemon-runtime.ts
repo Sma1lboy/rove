@@ -356,15 +356,16 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
       ...(snapshot.context_parts ? { parts: snapshot.context_parts } : {}),
       ...(snapshot.context_parts_estimated ? { partsEstimated: true } : {}),
       ...(snapshot.context_costs?.length ? { costs: snapshot.context_costs } : {}),
+      ...(snapshot.context_mcp_missing ? { mcpMissing: true } : {}),
     }
   },
-  probeEngineContext: async (vendor, sessionId, taskId) => {
+  probeEngineContext: async (vendor, sessionId, taskId, ask) => {
     if (
       vendor === MAGPIE_ENGINE ||
       (taskId && listBots().some((b) => b.taskId === taskId && b.engine === MAGPIE_ENGINE))
     )
       return
-    await protocolEntry(vendor).history.probeContext?.(sessionId)
+    await protocolEntry(vendor).history.probeContext?.(sessionId, ask)
   },
   quotaEnabled,
   quotaUsage: collectQuotaUsage,

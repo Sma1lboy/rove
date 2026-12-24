@@ -9,6 +9,7 @@ import { isJsonlLineWithinBound, readTextFileBounded } from "../../history/file-
 import { type HistoryRange, fullHistory, readJsonlWindow } from "../../history/history-window.ts"
 import { scanJsonlFromEnd } from "../../history/transcript-tail.ts"
 import { cwdAndModelCollector, probeContext, probedContext } from "./context-probe"
+import type { ProbeAsk, RunProbe } from "./context-probe-run"
 import { claudeFold, lastContextTokens, parseSessionRaw } from "./history-parse"
 
 export { parseJsonl } from "./history-parse"
@@ -131,7 +132,7 @@ export async function readUsageSnapshot(
   if (!file) return undefined
   const context = (await scanJsonlFromEnd(file, lastContextTokens)).value
   if (!context) return undefined
-  return { context_tokens: context, context_tokens_approximate: true, ...probedParts(sessionId, context) }
+  return { context_tokens: context, context_tokens_approximate: true, ...(await probedParts(sessionId, context)) }
 }
 
 const sessionPaths = new Map<string, string>()
@@ -150,11 +151,11 @@ async function findSessionPath(sessionId: string, deps: Pick<HistoryDeps, "proje
   return undefined
 }
 
-function probedParts(
+async function probedParts(
   sessionId: string,
   context: number,
-): Pick<EngineContextSnapshot, "context_parts" | "context_costs" | "context_window_tokens"> {
-  const probe = probedContext(sessionId)
+): Promise<Partial<Omit<EngineContextSnapshot, "context_tokens">>> {
+  const probe = await probedContext(sessionId)
   if (!probe) return {}
   const counted = probe.parts.filter((part) => !part.deferred)
   const fixed = counted.reduce((sum, part) => sum + part.tokens, 0)
@@ -166,6 +167,7 @@ function probedParts(
       ...probe.parts.filter((part) => part.deferred),
     ],
     ...(probe.costs.length ? { context_costs: probe.costs } : {}),
+    ...(probe.mcpMissing ? { context_mcp_missing: true } : {}),
     ...(probe.windowTokens && probe.windowTokens >= context ? { context_window_tokens: probe.windowTokens } : {}),
   }
 }
@@ -173,7 +175,8 @@ function probedParts(
 export async function probeSessionContext(
   sessionId: string,
   deps: HistoryDeps = defaultDeps,
-  run?: (sessionId: string, cwd: string, model?: string) => Promise<string>,
+  run?: RunProbe,
+  ask?: ProbeAsk,
 ): Promise<void> {
   await probeContext(
     sessionId,
@@ -189,6 +192,7 @@ export async function probeSessionContext(
       const mtime = file ? (await stat(file).catch(() => null))?.mtimeMs : undefined
       return mtime === undefined ? undefined : Math.floor(mtime)
     },
+    ask,
   )
 }
 
@@ -310,7 +314,7 @@ export const claudeHistoryReader: EngineHistoryReader = {
   readHistoryWindow: (id, range) => historyWindow(id, defaultDeps, range),
   readUsageSnapshot: (sessionId) => readUsageSnapshot(sessionId),
   readSessionModel: (sessionId, worktree) => readSessionModel(sessionId, worktree),
-  probeContext: (sessionId) => probeSessionContext(sessionId),
+  probeContext: (sessionId, ask) => probeSessionContext(sessionId, defaultDeps, undefined, ask),
   async transcriptPath(sessionId, worktree) {
     if (!worktree) return null
     const under = async (cwd: string) => {

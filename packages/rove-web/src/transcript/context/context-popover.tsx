@@ -3,7 +3,7 @@ import { ContextWedge, chatTool } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../../bridge.ts"
 import { fileHome } from "../../browser/file-home.ts"
@@ -29,7 +29,7 @@ import {
 const TOP = 5
 
 export function ContextRingChip({ model, task, tabId }: { model: AppModel; task: TaskRow; tabId: string }) {
-  const { meter, probed } = useContextMeter(model, task.id, tabId, task.tabStatus?.[tabId]?.kind)
+  const { meter, probed, readDetails } = useContextMeter(model, task.id, tabId, task.tabStatus?.[tabId]?.kind)
   if (!meter || meter.percent === null) return null
   return (
     <ChipPopover
@@ -54,6 +54,7 @@ export function ContextRingChip({ model, task, tabId }: { model: AppModel; task:
                 meter={meter}
                 engine={task.engine?.name ?? ""}
                 probed={probed}
+                onShown={readDetails}
                 onOpen={(item) => openCost(model, task, tabId, item, close)}
               />
             }
@@ -101,9 +102,11 @@ function Costs(props: {
   meter: ContextMeter
   engine: string
   probed: boolean
+  onShown: () => void
   onOpen: (item: ContextCostItem) => void
 }) {
   const { meter, engine } = props
+  useEffect(props.onShown, [])
   const fixed = fixedTokens(meter)
   if (fixed === null)
     return <p className={s.CTX_NOTE}>{props.probed ? t("context.noParts", { engine }) : t("context.probing")}</p>
@@ -126,6 +129,7 @@ function Costs(props: {
         </div>
       )}
       <p className={s.CTX_NOTE}>{contextSource(meter, engine)}</p>
+      {meter.mcpMissing && <p className={s.CTX_NOTE}>{t("context.mcpMissing")}</p>}
     </>
   )
 }

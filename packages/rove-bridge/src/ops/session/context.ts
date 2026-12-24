@@ -25,6 +25,7 @@ export interface ContextMeter {
   readonly approximate: boolean
   readonly estimated?: true
   readonly costs?: readonly EngineContextCost[]
+  readonly mcpMissing?: true
 }
 
 function contextMeter(ctx: EngineContextUsage | null): ContextMeter | null {
@@ -46,6 +47,7 @@ function contextMeter(ctx: EngineContextUsage | null): ContextMeter | null {
     approximate: ctx.approximate === true,
     ...(ctx.partsEstimated ? { estimated: true } : {}),
     ...(ctx.costs?.length ? { costs: ctx.costs } : {}),
+    ...(ctx.mcpMissing ? { mcpMissing: true } : {}),
   }
 }
 
@@ -70,7 +72,7 @@ export function createContextOps(usage: UsageStore, files: ContextFileDeps = rea
       kind: "read",
       destructive: false,
       wraps:
-        "daemon RPC `engine.contextUsage` (the engine history reader's reading; `probe` first asks the engine for its own breakdown; with `background` it answers at once and `probing` says that breakdown is not in yet), else the usage store's `usage.context` entry",
+        "daemon RPC `engine.contextUsage` (the engine history reader's reading; `probe` first asks the engine for its own breakdown, MCP servers included only with `details`; with `background` it answers at once and `probing` says that breakdown is not in yet), else the usage store's `usage.context` entry",
       async run(args, ctx) {
         const taskId = optText(args, "taskId", 64)
         const tabId = optText(args, "tabId", 32)
@@ -80,6 +82,7 @@ export function createContextOps(usage: UsageStore, files: ContextFileDeps = rea
             taskId,
             tabId,
             probe: args.probe === true,
+            ...(args.details === true ? { details: true } : {}),
             ...(args.background === true ? { background: true } : {}),
           })
           .catch(() => null)

@@ -12,6 +12,7 @@ export interface ContextRead {
   readonly meter: ContextMeter | null
   readonly settled: boolean
   readonly probed: boolean
+  readonly readDetails: () => void
 }
 
 export const keptMeter = (at: string) => keptEntries<Kept>(KEPT_KEY).find((kept) => kept.at === at)?.meter ?? null
@@ -38,6 +39,7 @@ export async function probedMeter(
   at: { readonly taskId: string; readonly tabId: string },
   live: () => boolean,
   waitMs = PROBE_RECHECK_MS,
+  details = false,
 ): Promise<ContextMeter | null> {
   let meter: ContextMeter | null = null
   for (let asked = 0; asked <= PROBE_RECHECKS; asked++) {
@@ -48,6 +50,7 @@ export async function probedMeter(
       ...at,
       probe: true,
       background: true,
+      ...(details ? { details } : {}),
     })
     meter = reply.meter
     if (!reply.probing) break
@@ -66,6 +69,7 @@ export function useContextMeter(model: AppModel, taskId: string, tabId: string |
   const at = `${taskId}/${tabId}`
   const [read, setRead] = useState<{ at: string; meter: ContextMeter | null } | null>(null)
   const [probed, setProbed] = useState("")
+  const [details, setDetails] = useState("")
   const kept = useMemo(() => (tabId ? keptMeter(at) : null), [at, tabId])
   // biome-ignore lint/correctness/useExhaustiveDependencies: `cue` is the tab's status: occupancy moves once a turn
   useEffect(() => {
@@ -80,17 +84,18 @@ export function useContextMeter(model: AppModel, taskId: string, tabId: string |
       .request<{ meter: ContextMeter | null }>("context.usage", { taskId, tabId, probe: false })
       .then(async (reply) => {
         show(reply.meter)
-        if (live) show(await probedMeter(model, { taskId, tabId }, () => live))
+        if (live) show(await probedMeter(model, { taskId, tabId }, () => live, undefined, details === at))
       })
       .catch(() => {})
       .finally(() => live && setProbed(at))
     return () => {
       live = false
     }
-  }, [model, taskId, tabId, at, cue])
+  }, [model, taskId, tabId, at, cue, details])
   return {
     meter: read?.at === at ? read.meter : kept,
     settled: read?.at === at,
     probed: probed === at,
+    readDetails: () => setDetails(at),
   }
 }

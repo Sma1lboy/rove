@@ -21,6 +21,7 @@ export function sameContextUsage(a: EngineContextUsage, b: EngineContextUsage): 
     a.contextTokens === b.contextTokens &&
     a.contextWindowTokens === b.contextWindowTokens &&
     a.approximate === b.approximate &&
+    a.mcpMissing === b.mcpMissing &&
     JSON.stringify(a.parts) === JSON.stringify(b.parts)
   )
 }

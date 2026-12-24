@@ -1,8 +1,8 @@
-import { spawn } from "node:child_process"
 import path from "node:path"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 import type { ContextCost, ContextCostItem, ContextPart } from "@sma1lboy/rove-core/types/engine.ts"
-import { findClaudeBinary } from "./binary.ts"
+import { type McpReading, measureMcp, readMcp } from "./context-mcp.ts"
+import { type ProbeAsk, type RunProbe, runClaude } from "./context-probe-run.ts"
 import { claudeGlobalConfigPath, userHome } from "../../core/vendor-home.ts"
 import { groupCost, rankCosts, shortPath } from "../../history/context-costs.ts"
 
@@ -11,24 +11,35 @@ export interface ProbedContext {
   readonly costs: readonly ContextCost[]
   readonly windowTokens?: number
   readonly at: number
+  readonly mcpMissing?: true
 }
 
-const PROBE_TIMEOUT_MS = 30_000
+type Reading = ProbedContext & { readonly mcpSettled: boolean }
+type Held = ProbedContext & { readonly cwd: string; readonly model?: string }
+
 const FRESH_MS = 5 * 60_000
 const RETRY_MS = 60_000
 const MAX_ITEMS = 12
-const MCP_WAIT_MS = 6_000
-const MCP_POLL_MS = 500
-const request = (subtype: string): string =>
-  `${JSON.stringify({ type: "control_request", request_id: subtype, request: { subtype } })}\n`
 
-const probed = new Map<string, ProbedContext>()
+const probed = new Map<string, Held>()
 const inFlight = new Map<string, Promise<void>>()
 const triedAt = new Map<string, number>()
 
-export function probedContext(sessionId: string): ProbedContext | undefined {
-  return probed.get(sessionId)
+const ofMcp = (key: string): boolean => key.startsWith("mcp_")
+
+export async function probedContext(sessionId: string): Promise<ProbedContext | undefined> {
+  const held = probed.get(sessionId)
+  if (!held) return undefined
+  const mcp = await readMcp(held)
+  if (!mcp) return { ...held, mcpMissing: true }
+  return { ...held, parts: [...held.parts, ...mcp.parts], costs: rankCosts([...held.costs, ...mcp.costs]) }
 }
+
+const mcpOf = (reading: Reading): McpReading => ({
+  parts: reading.parts.filter((part) => ofMcp(part.key)),
+  costs: reading.costs.filter((cost) => cost.kind === "mcp"),
+  settled: reading.mcpSettled,
+})
 
 type Item = { readonly name: string; readonly tokens: number }
 
@@ -135,7 +146,7 @@ export function parseContextProbe(
   sessionModel: string | undefined,
   at: number,
   cwd?: string,
-): ProbedContext | null {
+): Reading | null {
   for (const line of stdout.split("\n")) {
     if (!line.includes('"control_response"')) continue
     const reply = parseReply(line)
@@ -161,10 +172,17 @@ export function parseContextProbe(
       costs: costsOf(reply, mcpConfigs(stdout, cwd)),
       ...(sameModel && typeof window === "number" && window > 0 ? { windowTokens: window } : {}),
       at,
+      mcpSettled: !/"status":"(pending|failed)"/.test(mcpStatusLine(stdout)),
     }
   }
   return null
 }
+
+const mcpStatusLine = (stdout: string): string =>
+  stdout
+    .split("\n")
+    .filter((line) => line.includes('"request_id":"mcp_status"'))
+    .at(-1) ?? ""
 
 const bareModel = (model: string): string => model.replace(/\[.*\]$/, "")
 
@@ -179,76 +197,61 @@ export function cwdAndModelCollector() {
   return { found, pick }
 }
 
-async function runClaude(sessionId: string, cwd: string, model?: string): Promise<string> {
-  const binary = await findClaudeBinary()
-  return new Promise((resolve, reject) => {
-    const child = spawn(
-      binary,
-      [
-        "-p",
-        "--resume",
-        sessionId,
-        "--fork-session",
-        "--no-session-persistence",
-        "--settings",
-        JSON.stringify({ disableAllHooks: true }),
-        "--input-format",
-        "stream-json",
-        "--output-format",
-        "stream-json",
-        "--verbose",
-        ...(model ? ["--model", model] : []),
-      ],
-      { cwd, stdio: ["pipe", "pipe", "ignore"], timeout: PROBE_TIMEOUT_MS, killSignal: "SIGKILL" },
-    )
-    const startedAt = Date.now()
-    let out = ""
-    let seen = 0
-    child.stdout.on("data", (chunk: Buffer) => {
-      out += chunk.toString("utf8")
-      for (let end = out.indexOf("\n", seen); end >= 0; end = out.indexOf("\n", seen)) {
-        const line = out.slice(seen, end)
-        seen = end + 1
-        if (!line.includes('"control_response"')) continue
-        if (!line.includes('"request_id":"mcp_status"')) child.stdin.end()
-        else if (line.includes('"status":"pending"') && Date.now() - startedAt < MCP_WAIT_MS)
-          setTimeout(() => child.stdin.write(request("mcp_status")), MCP_POLL_MS)
-        else child.stdin.write(request("get_context_usage"))
-      }
-    })
-    child.on("error", reject)
-    child.on("close", () => resolve(out))
-    child.stdin.on("error", () => {})
-    child.stdin.write(request("mcp_status"))
-  })
-}
-
 export function probeContext(
   sessionId: string,
   readCwdAndModel: () => Promise<{ cwd?: string; model?: string }>,
-  run: (sessionId: string, cwd: string, model?: string) => Promise<string> = runClaude,
+  run: RunProbe = runClaude,
   transcriptChangedAt?: () => Promise<number | undefined>,
+  ask: ProbeAsk = {},
 ): Promise<void> {
   const held = probed.get(sessionId)
+  if (held && ask.mcp)
+    return readMcp(held).then((mcp) =>
+      mcp
+        ? probeContext(sessionId, readCwdAndModel, run, transcriptChangedAt, { ...ask, mcp: false })
+        : startProbe(sessionId, readCwdAndModel, run, ask),
+    )
   if (held && Date.now() - held.at < FRESH_MS) return Promise.resolve()
-  let pending = inFlight.get(sessionId)
-  if (!pending) {
-    if (held && transcriptChangedAt)
-      return transcriptChangedAt().then((at) =>
-        at !== undefined && at <= held.at ? undefined : probeContext(sessionId, readCwdAndModel, run),
-      )
-    if (Date.now() - (triedAt.get(sessionId) ?? 0) < RETRY_MS) return Promise.resolve()
-    triedAt.set(sessionId, Date.now())
-    pending = (async () => {
-      const { cwd, model } = await readCwdAndModel()
-      if (!cwd) return
+  if (held && transcriptChangedAt && !inFlight.has(sessionId))
+    return transcriptChangedAt().then((at) =>
+      at !== undefined && at <= held.at ? undefined : startProbe(sessionId, readCwdAndModel, run, ask),
+    )
+  return startProbe(sessionId, readCwdAndModel, run, ask)
+}
+
+function startProbe(
+  sessionId: string,
+  readCwdAndModel: () => Promise<{ cwd?: string; model?: string }>,
+  run: RunProbe,
+  ask: ProbeAsk,
+): Promise<void> {
+  const withMcp = `${sessionId} mcp`
+  const running = inFlight.get(withMcp) ?? (ask.mcp ? undefined : inFlight.get(sessionId))
+  if (running) return running
+  const kind = ask.mcp ? withMcp : sessionId
+  if (Date.now() - (triedAt.get(kind) ?? 0) < RETRY_MS) return Promise.resolve()
+  triedAt.set(kind, Date.now())
+  const pending = (async () => {
+    const { cwd, model } = await readCwdAndModel()
+    if (!cwd) return
+    const place = { cwd, ...(model ? { model } : {}) }
+    const mcp = ask.mcp === true && !(await readMcp(place))
+    const probe = async () => {
       const startedAt = Date.now()
-      const reading = parseContextProbe(await run(sessionId, cwd, model), model, startedAt, cwd)
-      if (reading) probed.set(sessionId, reading)
-    })()
-      .catch(() => {})
-      .finally(() => inFlight.delete(sessionId))
-    inFlight.set(sessionId, pending)
-  }
+      return parseContextProbe(await run(sessionId, cwd, model, { ...ask, mcp }), model, startedAt, cwd)
+    }
+    const reading = mcp ? await measureMcp(place, probe, (read) => read && mcpOf(read)) : await probe()
+    if (!reading) return
+    const { mcpSettled: _, ...own } = reading
+    probed.set(sessionId, {
+      ...own,
+      ...place,
+      parts: own.parts.filter((part) => !ofMcp(part.key)),
+      costs: own.costs.filter((cost) => cost.kind !== "mcp"),
+    })
+  })()
+    .catch(() => {})
+    .finally(() => inFlight.delete(kind))
+  inFlight.set(kind, pending)
   return pending
 }
