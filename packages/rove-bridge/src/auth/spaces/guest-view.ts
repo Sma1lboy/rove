@@ -1,4 +1,13 @@
-import type { SpaceBy, SpaceChannels, SpaceInfo, SpaceRequests, SpaceRun } from "@sma1lboy/rove-mod-sdk/contract"
+import {
+  type SpaceBy,
+  type SpaceChannels,
+  type SpaceInfo,
+  type SpaceRequests,
+  type SpaceRun,
+  spaceBytes,
+} from "@sma1lboy/rove-mod-sdk/contract"
+
+const PUSHED_WHOLE_BYTES = 64 * 1024
 
 export const GUEST_CHANNELS = ["spaces", "space.data", "space.sessions", "space.runs"] as const
 export type GuestChannel = (typeof GUEST_CHANNELS)[number]
@@ -17,7 +26,7 @@ function byFor(by: SpaceBy, sessions: Sessions): SpaceBy {
 export const signedFor = <T extends { readonly by: SpaceBy }>(said: readonly T[], sessions: Sessions): T[] =>
   said.map((one) => ({ ...one, by: byFor(one.by, sessions) }))
 
-export const runFor = ({ error: _error, session, ...run }: SpaceRun, sessions: Sessions): SpaceRun => ({
+export const runFor = ({ session, ...run }: SpaceRun, sessions: Sessions): SpaceRun => ({
   ...run,
   ...(session !== undefined && sessions.has(session) ? { session } : {}),
   by: byFor(run.by, sessions),
@@ -38,9 +47,17 @@ export function openedFor(opened: SpaceRequests["space.open"]["out"]): SpaceRequ
   }
 }
 
-export function newsFor(space: string, { channel, said }: GuestNews, sessions: Sessions): unknown {
-  if (channel === "spaces") return { spaces: said.spaces.filter((info) => info.space === space).map(infoFor) }
+export interface Push {
+  readonly event: string
+  readonly said: unknown
+}
+
+export function newsFor(space: string, { channel, said }: GuestNews, sessions: Sessions): Push | undefined {
+  if (channel === "spaces")
+    return { event: channel, said: { spaces: said.spaces.filter((info) => info.space === space).map(infoFor) } }
   if (said.space !== space) return undefined
-  if (channel === "space.runs") return { space, run: runFor(said.run, sessions) }
-  return channel === "space.data" ? { ...said, changes: signedFor(said.changes, sessions) } : said
+  if (channel === "space.runs") return { event: channel, said: { space, run: runFor(said.run, sessions) } }
+  if (channel === "space.sessions") return { event: channel, said }
+  if (spaceBytes(said.changes) > PUSHED_WHOLE_BYTES) return { event: "space.again", said: {} }
+  return { event: channel, said: { ...said, changes: signedFor(said.changes, sessions) } }
 }

@@ -1,10 +1,12 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
-import { page, spaceFocus } from "../ui.ts"
+import { dialog, page, spaceFocus } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { OpenSpace } from "./open-space.tsx"
+import { ShareSpaceDialog } from "./share-dialog.tsx"
 import { spacesOf } from "./space-list.ts"
 
 export function SpaceView({ model }: { model: AppModel }) {
@@ -19,7 +21,18 @@ export function SpaceView({ model }: { model: AppModel }) {
   }
   if (info)
     return (
-      <Page key={info.space} title={info.title} fill wide bleed>
+      <Page
+        key={info.space}
+        title={info.title}
+        fill
+        wide
+        bleed
+        tools={
+          <Button onClick={() => dialog.set(<ShareSpaceDialog client={client} space={info.space} />)}>
+            {t("spaces.share.button")}
+          </Button>
+        }
+      >
         <OpenSpace client={client} info={info} onSession={openSession} />
       </Page>
     )

@@ -76,7 +76,7 @@ export class LiveSpace {
   private readonly rows = new Map<string, SpaceRow>()
   private rev: number | null = null
   private me = OWNER
-  sessions: readonly SpaceSession[] = []
+  readonly sessions = createStore<readonly SpaceSession[]>([])
   private runs: readonly SpaceRun[] = []
   jobs: readonly SpaceJobView[] = []
   private readonly pages = new Set<Page>()
@@ -101,7 +101,7 @@ export class LiveSpace {
     this.offs = [
       mine("space.data", (said) => this.hear(said)),
       mine("space.sessions", ({ sessions }) => {
-        this.sessions = sessions
+        this.sessions.set(sessions)
         this.tell({ type: "sessions", sessions })
       }),
       mine("space.runs", ({ run }) => {
@@ -148,7 +148,7 @@ export class LiveSpace {
 
   private take({ me, data, sessions, runs, jobs }: Opened): void {
     this.me = me ?? OWNER
-    this.sessions = sessions
+    this.sessions.set(sessions)
     this.runs = runs
     this.jobs = jobs
     if ("snapshot" in data) {
@@ -194,13 +194,13 @@ export class LiveSpace {
   private start(page: Page): void {
     if (page.started || this.rev === null) return
     page.started = true
-    const { me, rev, sessions, runs, jobs } = this
+    const { me, rev, runs, jobs } = this
     const event: SpacePageEvent = {
       type: "start",
       me,
       rev,
       rows: [...this.rows.values()],
-      sessions,
+      sessions: this.sessions.get(),
       runs,
       jobs,
       theme: page.host.theme(),
@@ -267,7 +267,7 @@ export class LiveSpace {
     }
     if (said.type === "open") {
       const target = typeof said.target === "string" ? said.target : ""
-      const place = this.sessions.some(({ id }) => id === target) ? target : webAddress(target)
+      const place = this.sessions.get().some(({ id }) => id === target) ? target : webAddress(target)
       if (!place) throw new Error("open takes a session this space can see, or an https address")
       page.host.open(place)
       return undefined

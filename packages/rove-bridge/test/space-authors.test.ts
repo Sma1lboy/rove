@@ -73,9 +73,10 @@ test("the rows of a conflict, and what a press answers", async () => {
   }
   const { error } = await guest.request("space.write", { writes: [{ key: "k0", value: 1, ifRev: 9 }] })
   expect(authors((error as unknown as { rows: unknown }).rows)).toEqual(forGuests)
-  answers["space.run"] = () => ({ state: "started", run: { ...run, error: "/Users/me" } })
+  answers["space.run"] = () => ({ state: "started", run: { ...run, error: "the session did not start" } })
   const pressed = await guest.request("space.run", { job: "cut" })
-  expect(JSON.stringify(pressed)).not.toMatch(/Kitchen|Users/)
+  expect(JSON.stringify(pressed)).not.toContain("Kitchen")
+  expect(pressed.result).toMatchObject({ run: { error: "the session did not start" } })
 })
 
 test("rows sent back with conflicts count toward what the link may read", async () => {
@@ -114,4 +115,14 @@ test("a press names its session only when the space shows it", async () => {
   const { result } = await guest.request("space.run", { job: "cut" })
   const runs = [...guest.pushed.map(({ data }) => data), result] as { run: { session?: string } }[]
   expect(runs.map(({ run: { session } }) => session)).toEqual(["t1", undefined, undefined])
+})
+
+test("a large change is not pushed: guests are told to open the space again", async () => {
+  const { links, guest } = await opened({ rev: 0, changes: [] })
+  const change = (size: number) => [{ key: "k", value: "x".repeat(size), rev: 1, by: by.hidden, at: 1 }]
+  for (const size of [60_000, 70_000])
+    links.hear({ channel: "space.data", said: { space: SPACE, rev: 1, changes: change(size) } })
+  await until(() => guest.pushed.length === 2)
+  expect(guest.pushed.map(({ event }) => event)).toEqual(["space.data", "space.again"])
+  expect(guest.pushed[1]?.data).toEqual({})
 })
