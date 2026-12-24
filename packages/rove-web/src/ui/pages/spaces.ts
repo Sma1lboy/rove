@@ -15,3 +15,11 @@ export const GUEST_SPACE_HEAD =
   "flex flex-none items-center gap-2 border-b-hairline border-border px-4 py-2.5 pt-[max(--spacing(2.5),env(safe-area-inset-top))]"
 export const GUEST_SPACE_DOT = "size-1.5 flex-none rounded-full"
 export const GUEST_SPACE_BODY = "flex min-h-0 flex-1 flex-col px-4.5 pb-3.5 w-narrow:p-0"
+export const SV_ROW = "flex min-h-12 items-center gap-3 py-1.5 font-sans text-meta touch:min-h-14"
+export const SV_TITLE = "flex flex-wrap items-baseline gap-x-2 text-body text-foreground"
+export const SV_SUB = "m-0 text-meta text-muted-foreground"
+export const SV_ITEM = "flex flex-col not-first:border-t-hairline not-first:border-border"
+export const SV_PICK =
+  "mb-2.5 flex flex-col items-start gap-2.5 rounded-sm border-hairline border-border bg-secondary px-3 py-2.5"
+export const SV_PICK_ACTIONS = "flex flex-wrap items-center justify-end gap-2.5 self-stretch"
+export const SV_SHARED = "flex flex-col items-start gap-2 border-t-hairline border-border pt-3"
