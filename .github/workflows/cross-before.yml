@@ -40,7 +40,7 @@ jobs:
       - name: Editor walks that were here before
         working-directory: packages/rove-harness
         run: |
-          bad=0; for w in cross; do timeout -k 5 600 bun run e2e:$w phone > /tmp/$w.txt 2>&1 || bad=1; echo "== $w"; grep -E "^✗|failed" /tmp/$w.txt; grep -c "^✓" /tmp/$w.txt; done; exit $bad
+          bad=0; for s in narrow chat-narrow doc-narrow keys; do timeout -k 5 400 bun run e2e:cross $s > /tmp/$s.txt 2>&1 || bad=1; echo "== $s passed $(grep -c "^✓" /tmp/$s.txt)"; grep -E "^✗|failed" /tmp/$s.txt; [ "$(grep -c "^✓" /tmp/$s.txt)" -gt 0 ] || bad=1; done; exit $bad
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: "shots-${{ matrix.browser }}-${{ matrix.code }}", path: "${{ runner.temp }}/shots", retention-days: 7 }
