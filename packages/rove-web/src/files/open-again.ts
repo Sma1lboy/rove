@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react"
-import { fileByHand } from "../lib/cut-short.ts"
+import { fileByHand } from "./cut-short.ts"
 
 const failed = new Map<string, Set<() => void>>()
 const keyOf = (taskId: string, path: string): string => `${taskId}\0${path}`

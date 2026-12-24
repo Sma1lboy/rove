@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { fileByHand } from "../../files/cut-short.ts"
 import { useOpenedAgain } from "../../files/open-again.ts"
-import { fileByHand } from "../../lib/cut-short.ts"
 import type { AppModel } from "../../model.ts"
 import { type FilePartReply, type FileParts, readFileParts } from "../file-parts.ts"
 import { fileShown, isGone, useReadAgain } from "../live-reload.ts"

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test"
 import type { BridgeClient } from "../src/bridge.ts"
-import { byHand, fileByHand } from "../src/lib/cut-short.ts"
+import { byHand, fileByHand } from "../src/files/cut-short.ts"
 import { ImageLoader } from "../src/transcript/transcript-image-store.ts"
 import { FakeSocket, advance, connected, dropAndWaitForRetry, fakePage } from "./fixtures/fake-bridge-socket.ts"
 

@@ -12,9 +12,9 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
+import { fileByHand } from "../files/cut-short.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
-import { fileByHand } from "../lib/cut-short.ts"
 import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { dialog } from "../ui.ts"

@@ -1,7 +1,7 @@
 import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { fileByHand } from "../files/cut-short.ts"
 import { openedAgain, useOpenedAgain } from "../files/open-again.ts"
-import { fileByHand } from "../lib/cut-short.ts"
 import { rowsAround, useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"

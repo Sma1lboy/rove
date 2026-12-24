@@ -1,5 +1,5 @@
+import { type Asks, CutShort, asksFor } from "./files/cut-short.ts"
 import { t } from "./i18n/index.ts"
-import { type Asks, CutShort, asksFor } from "./lib/cut-short.ts"
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
 import { machineErrorText } from "./machines/machine-error.ts"
 import { forgetToken } from "./relay/auth.ts"
