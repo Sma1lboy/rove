@@ -47,12 +47,12 @@ See [the ticket][t] for the rest.
 [t]: https://github.com/Sma1lboy/rove/issues/1
 `
 
-interface Memory extends TextSource {
+export interface Memory extends TextSource {
   change(edit: (text: string) => string): void
   text(): string
 }
 
-function memory(first: string): Memory {
+export function memory(first: string): Memory {
   let text = first
   let rev = 1
   const disk = (): DiskText => ({ text, rev: String(rev) })
