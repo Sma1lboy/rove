@@ -1,0 +1,35 @@
+name: Android confirm and ages
+on:
+  push:
+    branches: [ci/android-confirm]
+permissions:
+  contents: read
+concurrency:
+  group: android-confirm
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: packages/rove-android
+jobs:
+  red:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: git submodule update --init --depth 1 vendor/opentui
+        working-directory: .
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: |
+          (cd ../.. && bun install --frozen-lockfile)
+          ./scripts/build-demo-web.sh
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+      - name: The new tests pass, then fail on the old words
+        run: |
+          ./gradlew :app:testDebugUnitTest --tests '*AgeTextTest*' --tests '*ModsWordingTest*'
+          sed -i 's/>停用</>关闭</' app/src/main/res/values-zh/strings_engines.xml
+          sed -i 's/%1$d 小时前/%1$dh前/' app/src/main/res/values-zh/strings_age.xml
+          if ./gradlew :app:testDebugUnitTest --tests '*AgeTextTest*' > red.log 2>&1; then echo "expected red"; exit 1; fi
+          grep -E "AgeTextTest|tests completed" red.log
