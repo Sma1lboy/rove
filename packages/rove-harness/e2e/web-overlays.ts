@@ -1,4 +1,5 @@
-import { type Locator, type Page, chromium, expect } from "@playwright/test"
+import { type Locator, type Page, expect } from "@playwright/test"
+import { engine, touching } from "./browser.ts"
 import { restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
 import { archivedPick, kanbanCard, sessionTitle } from "./web-session-open.ts"
@@ -169,9 +170,7 @@ async function sheetPull(page: Page) {
   await page.goto(`${origin}/gallery.html`)
   const sheet = page.locator("dialog[aria-modal=true]")
   const pick = page.getByRole("button", { name: /Pick sheet/ })
-  const cdp = await page.context().newCDPSession(page)
-  const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...points: { x: number; y: number; id: number }[]) =>
-    cdp.send("Input.dispatchTouchEvent", { type, touchPoints: points })
+  const touch = await touching(page)
   for (const broken of ["the pressed node is removed", "a second finger lands"]) {
     await pick.tap()
     await settled(sheet)
@@ -435,7 +434,7 @@ async function confirmLast(page: Page) {
   step("phone: with reduced motion, a confirm sheet closes before its action runs, so closing cannot undo the action")
 }
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 const errors: string[] = []
 try {
   for (const [run, options] of [
