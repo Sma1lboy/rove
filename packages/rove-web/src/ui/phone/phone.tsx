@@ -191,11 +191,20 @@ export function usePhoneScroll(keep?: string) {
   return { ref, scrolled, onScroll }
 }
 
-export function PhoneHead({ title, scrolled, fill }: { title: string; scrolled: boolean; fill?: boolean }) {
+const HEAD_SIDE_PX = 64
+const HEAD_TOOLS_ROOM_PX = 24
+
+export function PhoneHead({
+  title,
+  scrolled,
+  fill,
+  side = 0,
+}: { title: string; scrolled: boolean; fill?: boolean; side?: number }) {
   return (
     <div
       aria-hidden
       className={`pointer-events-none absolute inset-x-0 top-0 z-1 box-content flex items-center justify-center border-b-hairline border-border px-16 pt-[var(--bar-top,0px)] transition-opacity duration-150 motion-reduce:transition-none ${BAR_GLASS} ${fill ? "h-15" : "h-13"} ${scrolled ? "" : "opacity-0"}`}
+      style={side > HEAD_SIDE_PX ? { paddingInline: side } : undefined}
       data-phone-head={scrolled ? "small" : "large"}
     >
       <span className={`${fill ? "" : "translate-y-1"} truncate font-sans text-title font-semibold text-foreground`}>
@@ -235,9 +244,12 @@ export function PhoneScreen(props: {
   )
 }
 
-const pageHead = createStore<{ readonly title: string; readonly scrolled: boolean; readonly fill?: boolean } | null>(
-  null,
-)
+const pageHead = createStore<{
+  readonly title: string
+  readonly scrolled: boolean
+  readonly fill?: boolean
+  readonly side?: number
+} | null>(null)
 
 export function PhonePageHead() {
   const head = useStore(pageHead)
@@ -259,7 +271,10 @@ export function PhonePage(props: {
   usePhoneBar(props.primary ? { wide: props.primary } : props.action ? { action: props.action } : null)
   const { title, fill = false } = props
   const { ref, scrolled, onScroll } = usePhoneScroll(props.keep)
-  useLayoutEffect(() => pageHead.set({ title, scrolled: fill || scrolled, fill }), [title, scrolled, fill])
+  const tools = useRef<HTMLDivElement>(null)
+  const [side, setSide] = useState(0)
+  useLayoutEffect(() => setSide(tools.current ? tools.current.offsetWidth + HEAD_TOOLS_ROOM_PX : 0))
+  useLayoutEffect(() => pageHead.set({ title, scrolled: fill || scrolled, fill, side }), [title, scrolled, fill, side])
   useLayoutEffect(() => () => pageHead.set(null), [])
   return (
     <div
@@ -271,7 +286,7 @@ export function PhonePage(props: {
       {fill ? (
         <div className="flex min-h-0 flex-1 flex-col pt-(--head-h,0px) pb-(--tabs-h,0px)">
           {props.trailing && (
-            <div className="absolute top-(--bar-top,0px) right-3 z-3 flex h-15 items-center gap-1">
+            <div ref={tools} className="absolute top-(--bar-top,0px) right-3 z-3 flex h-15 items-center gap-1">
               {props.trailing}
             </div>
           )}
