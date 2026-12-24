@@ -130,3 +130,6 @@ file-back.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-file-b
 swipe-breaks.chromium	chromium	site		bun e2e/web-swipe-breaks.ts
 swipe-breaks.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-swipe-breaks.ts
 source-view.chromium	chromium	site		bun e2e/web-source-view.ts
+fresh-new.chromium	chromium	built	90	bun e2e/web-fresh-install.ts
+fresh-new.webkit	webkit	built webkit	90	ROVE_WALK_BROWSER=webkit bun e2e/web-fresh-install.ts
+fresh-old.chromium	chromium	built	60	FRESH_EXPECT=told FRESH_PACKAGE=@sma1lboy/rove@0.9.345 bun e2e/web-fresh-install.ts
