@@ -191,14 +191,16 @@ export function usePhoneScroll(keep?: string) {
   return { ref, scrolled, onScroll }
 }
 
-export function PhoneHead({ title, scrolled }: { title: string; scrolled: boolean }) {
+export function PhoneHead({ title, scrolled, fill }: { title: string; scrolled: boolean; fill?: boolean }) {
   return (
     <div
       aria-hidden
-      className={`pointer-events-none absolute inset-x-0 top-0 z-1 box-content flex h-13 items-center justify-center border-b-hairline border-border px-16 pt-[var(--bar-top,0px)] transition-opacity duration-150 motion-reduce:transition-none ${BAR_GLASS} ${scrolled ? "" : "opacity-0"}`}
+      className={`pointer-events-none absolute inset-x-0 top-0 z-1 box-content flex items-center justify-center border-b-hairline border-border px-16 pt-[var(--bar-top,0px)] transition-opacity duration-150 motion-reduce:transition-none ${BAR_GLASS} ${fill ? "h-15" : "h-13"} ${scrolled ? "" : "opacity-0"}`}
       data-phone-head={scrolled ? "small" : "large"}
     >
-      <span className="translate-y-1 truncate font-sans text-title font-semibold text-foreground">{title}</span>
+      <span className={`${fill ? "" : "translate-y-1"} truncate font-sans text-title font-semibold text-foreground`}>
+        {title}
+      </span>
     </div>
   )
 }
@@ -233,7 +235,9 @@ export function PhoneScreen(props: {
   )
 }
 
-const pageHead = createStore<{ readonly title: string; readonly scrolled: boolean } | null>(null)
+const pageHead = createStore<{ readonly title: string; readonly scrolled: boolean; readonly fill?: boolean } | null>(
+  null,
+)
 
 export function PhonePageHead() {
   const head = useStore(pageHead)
@@ -249,12 +253,13 @@ export function PhonePage(props: {
   rootRef?: Ref<HTMLDivElement>
   onKeyDown?: (e: KeyboardEvent<HTMLDivElement>) => void
   keep?: string
+  fill?: boolean
   children: ReactNode
 }) {
   usePhoneBar(props.primary ? { wide: props.primary } : props.action ? { action: props.action } : null)
-  const { title } = props
+  const { title, fill = false } = props
   const { ref, scrolled, onScroll } = usePhoneScroll(props.keep)
-  useLayoutEffect(() => pageHead.set({ title, scrolled }), [title, scrolled])
+  useLayoutEffect(() => pageHead.set({ title, scrolled: fill || scrolled, fill }), [title, scrolled, fill])
   useLayoutEffect(() => () => pageHead.set(null), [])
   return (
     <div
@@ -263,17 +268,28 @@ export function PhonePage(props: {
       onKeyDown={props.onKeyDown}
       className="relative flex min-h-0 flex-1 flex-col focus:outline-none"
     >
-      <div
-        ref={ref}
-        onScroll={onScroll}
-        className={`${PHONE_LIST} ${props.primary || props.action ? "pb-[calc(5rem+var(--tabs-h,0px))]!" : ""}`}
-      >
-        <div className="flex flex-col gap-1">
-          <PhoneTitle trailing={props.trailing}>{title}</PhoneTitle>
-          {props.note && <p className="m-0 font-sans text-meta text-muted-foreground">{props.note}</p>}
+      {fill ? (
+        <div className="flex min-h-0 flex-1 flex-col pt-(--head-h,0px) pb-(--tabs-h,0px)">
+          {props.trailing && (
+            <div className="absolute top-(--bar-top,0px) right-3 z-3 flex h-15 items-center gap-1">
+              {props.trailing}
+            </div>
+          )}
+          {props.children}
         </div>
-        {props.children}
-      </div>
+      ) : (
+        <div
+          ref={ref}
+          onScroll={onScroll}
+          className={`${PHONE_LIST} ${props.primary || props.action ? "pb-[calc(5rem+var(--tabs-h,0px))]!" : ""}`}
+        >
+          <div className="flex flex-col gap-1">
+            <PhoneTitle trailing={props.trailing}>{title}</PhoneTitle>
+            {props.note && <p className="m-0 font-sans text-meta text-muted-foreground">{props.note}</p>}
+          </div>
+          {props.children}
+        </div>
+      )}
     </div>
   )
 }

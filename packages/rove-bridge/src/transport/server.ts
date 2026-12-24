@@ -1,7 +1,9 @@
 import type { Server, ServerWebSocket } from "bun"
 import { admit, logDisconnect } from "../auth/admit.ts"
 import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "../auth/auth.ts"
+import { LOCAL_CREDENTIAL } from "../auth/local-access.ts"
 import { pairHello } from "../auth/pair-code.ts"
+import { computerName } from "../computer-name.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
 import { inboxHook } from "./inbox-hook.ts"
@@ -70,10 +72,12 @@ function createConnectionData(
     peer: resolvedPeer,
     viewer: `bridge-${++nextViewer}`,
     who: `device=${who.name} from=${from}`,
+    device: who.name,
     credential: who.credential,
     openedAt: Date.now(),
     closed: new AbortController(),
     lastOp: "",
+    space: null,
     enginesProbed: false,
     nativeBrowser: resolvedPeer.nativeBrowser === true,
     terminal: null,
@@ -179,6 +183,12 @@ function openClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>): void
   client.data.unsubscribePanels = deps.panels?.subscribe((p) => send(client, pushEvent("panel", p))) ?? null
   client.data.unsubscribeEngineEvents =
     deps.engineEvents?.subscribe((e) => send(client, pushEvent("engine.event", e))) ?? null
+  const { device, credential, peer } = client.data
+  client.data.space =
+    deps.spaces?.join(
+      { device, name: credential === LOCAL_CREDENTIAL ? computerName() : device, draws: peer.surface === "web" },
+      (event, data) => send(client, pushEvent(event, data)),
+    ) ?? null
   if (deps.mods) {
     send(client, pushEvent("mods", { panes: deps.mods.current() }))
     client.data.unsubscribeMods = deps.mods.subscribe((panes) => send(client, pushEvent("mods", { panes })))
@@ -199,6 +209,7 @@ function closeClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>, code
   deps.phones?.seen(client.data.credential)
   deps.rowStatus?.setViewing(client.data.viewer, null, null)
   deps.push?.setVisible(client.data.viewer, false)
+  client.data.space?.leave()
   client.data.unsubscribeTasks?.()
   client.data.unsubscribeTabs?.()
   client.data.unsubscribeNotices?.()

@@ -103,6 +103,7 @@ import {
   IconPhoto,
   IconPhotoOff,
   IconPinFilled,
+  IconPlanet,
   IconPlayerPlay,
   IconPlayerStopFilled,
   IconPlug,
@@ -115,6 +116,7 @@ import {
   IconRefresh,
   IconRepeat,
   IconRobot,
+  IconRocket,
   IconRun,
   IconSearch,
   IconSelect,
@@ -248,6 +250,7 @@ const ICONS = {
   "photo-off": IconPhotoOff,
   "pin-filled": IconPinFilled,
   play: IconPlayerPlay,
+  planet: IconPlanet,
   plug: IconPlug,
   "plug-connected": IconPlugConnected,
   "point-filled": IconPointFilled,
@@ -258,6 +261,7 @@ const ICONS = {
   repeat: IconRepeat,
   reply: IconArrowBackUp,
   robot: IconRobot,
+  rocket: IconRocket,
   run: IconRun,
   search: IconSearch,
   select: IconSelect,
@@ -282,6 +286,7 @@ const ICONS = {
 } as const
 
 export type IconName = keyof typeof ICONS
+export const isIconName = (name: string): name is IconName => Object.hasOwn(ICONS, name)
 
 const STEP = { xs: "size-3!", sm: "size-3.5!", md: "size-4!", lg: "size-5.5!", xl: "size-7!" } as const
 const NARROW = {
