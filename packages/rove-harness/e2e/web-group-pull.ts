@@ -75,8 +75,9 @@ export async function groupPull(browser: Browser, origin: string): Promise<strin
         await frames()
         if (change === "shorter, then longer") {
           first.remove()
-          void el.scrollTop
+          const end = el.scrollHeight - el.clientHeight
           block(500)
+          el.scrollTop = end
         } else {
           el.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, pointerType: "mouse", buttons: 1 }))
           el.scrollTop -= 200
@@ -110,12 +111,11 @@ export async function groupPull(browser: Browser, origin: string): Promise<strin
         `group chat on a 390 phone: dragging the scrollbar up while a bot writes went back down (${await below()}px from the end)`,
       )
     else await latest()
+    await chat.evaluate((el) => {
+      ;(el as HTMLElement).tabIndex = -1
+      ;(el as HTMLElement).focus()
+    })
     await last.locator(".msg-tail").evaluate((el) => {
-      const range = document.createRange()
-      range.selectNodeContents(el)
-      range.collapse(false)
-      getSelection()?.removeAllRanges()
-      getSelection()?.addRange(range)
       const more = setInterval(() => el.append(Object.assign(document.createElement("p"), { textContent: "more" })), 5)
       setTimeout(() => clearInterval(more), 600)
     })
