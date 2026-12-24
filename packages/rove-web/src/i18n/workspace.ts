@@ -103,6 +103,7 @@ export const en = {
     failing: "Can't reach Rove. Is `rove --web` still running? After `--rotate-token`, open the new link.",
     forget: "Forget this link",
     notConnected: "Not connected to rove — reconnecting (the view refreshes on its own)",
+    updated: "Rove was updated. Restart the daemon to continue.",
   },
   relay: {
     unpaired: "Open the relay link that `rove --web --preset relay` printed on your computer",
@@ -294,6 +295,7 @@ export const zh: typeof en = {
     failing: "连不上 rove。`rove --web` 还在运行吗？用过 `--rotate-token` 的话，请打开新的链接。",
     forget: "忘掉这个链接",
     notConnected: "没有连上 rove，正在重连（连上后这里会自动刷新）",
+    updated: "Rove 已更新，请重启后台",
   },
   relay: {
     unpaired: "打开电脑上 `rove --web --preset relay` 打印的 relay 链接",

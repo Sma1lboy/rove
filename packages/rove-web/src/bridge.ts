@@ -1,3 +1,4 @@
+import { t } from "./i18n/index.ts"
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
 import { machineErrorText } from "./machines/machine-error.ts"
 import { forgetToken } from "./relay/auth.ts"
@@ -34,6 +35,8 @@ export class BridgeRequestError extends Error {
     super(message)
   }
 }
+
+const OLD_FILE_GONE = /(?:ENOENT|Cannot find module)\b.*[\\/]rove[\\/]dist[\\/]cli[\\/][^\\/]+\.js/
 
 interface Pending {
   readonly op: string
@@ -88,6 +91,7 @@ const COALESCED_OPS = new Set([
 const NOISY_RPC_OPS = new Set(["term.ack", "term.input"])
 
 export class BridgeClient {
+  readonly replaced: Store<boolean> = createStore(false)
   readonly conn: Store<ConnView> = createStore<ConnView>({ state: "connecting", hello: null, failures: 0 })
   private ws: WebSocket | null = null
   private nextId = 1
@@ -151,14 +155,19 @@ export class BridgeClient {
           (reply) =>
             reply.ok
               ? u.resolve(reply.result)
-              : u.reject(
-                  new BridgeRequestError(reply.error?.code ?? "INTERNAL", reply.error?.message ?? "", reply.error),
-                ),
+              : u.reject(this.refusal(reply.error?.code ?? "INTERNAL", reply.error?.message ?? "", reply.error)),
           () => {
             u.posted = false
           },
         )
     }
+  }
+
+  private refusal(code: string, message: string, detail?: Readonly<Record<string, unknown>>): BridgeRequestError {
+    if (typeof detail?.machine === "string" || !OLD_FILE_GONE.test(message))
+      return new BridgeRequestError(code, message, detail)
+    this.replaced.set(true)
+    return new BridgeRequestError("ROVE_UPDATED", t("connect.updated"), detail)
   }
 
   private triedNow(once: string): void {
@@ -344,6 +353,7 @@ export class BridgeClient {
       this.request<Hello>("hello", { userAgent: navigator.userAgent }).then(
         (hello) => {
           this.clearDeadline()
+          this.replaced.set(false)
           this.conn.set({ state: "open", hello, failures: 0 })
           if (!this.firstOpenMarked) {
             this.firstOpenMarked = true
@@ -429,7 +439,7 @@ export class BridgeClient {
     const code = "code" in error && typeof error.code === "string" ? error.code : "INTERNAL"
     const message = "message" in error && typeof error.message === "string" ? error.message : code
     const detail = error as Readonly<Record<string, unknown>>
-    pending.reject(new BridgeRequestError(code, machineErrorText(code, detail.machine) ?? message, detail))
+    pending.reject(this.refusal(code, machineErrorText(code, detail.machine) ?? message, detail))
   }
 
   retryNow(): void {
