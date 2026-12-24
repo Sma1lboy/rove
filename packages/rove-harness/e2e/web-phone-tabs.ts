@@ -1,5 +1,6 @@
 import { type Page, chromium } from "@playwright/test"
 import { backSwipe } from "./web-back-swipe.ts"
+import { fileBack } from "./web-file-back.ts"
 import { chatTaps } from "./web-phone-taps.ts"
 import { openWebSite } from "./web-site.ts"
 import { ONE_LOOK, swipeBreaks } from "./web-swipe-breaks.ts"
@@ -318,6 +319,7 @@ try {
 
   failures.push(...(await backSwipe(browser, origin, process.env.ROVE_BACK_SWIPE_SHOTS)))
   failures.push(...(await swipeBreaks(browser, origin, undefined, ONE_LOOK)))
+  failures.push(...(await fileBack(browser, origin, [{ width: 390, full: false }])))
   failures.push(...(await chatTaps(browser, origin)))
 
   const visit = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true })

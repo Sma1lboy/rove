@@ -6,7 +6,7 @@ import { t } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { reopened } from "../panels/panel-layout.ts"
+import { forgetTrail, reopened } from "../panels/panel-layout.ts"
 import { columnOf } from "../panels/panel-model.ts"
 import { showPanel, useTaskPanel } from "../panels/panel-state.ts"
 import { narrowPane } from "../shell/layout.ts"
@@ -36,7 +36,9 @@ export function useLeaveGoneFile(model: AppModel, taskId: string | undefined, ta
       const gone = await goneFile(model, taskId, url)
       if (!live) return
       reopened.set(false)
-      if (gone) showPanel(taskId, "files")
+      if (!gone) return
+      showPanel(taskId, "files")
+      forgetTrail()
     }
     const off = model.client.onOpen(() => void ask().catch(() => {}))
     return () => {

@@ -29,7 +29,7 @@ Object.defineProperty(globalThis, "window", {
 
 const { createStore } = await import("../src/store.ts")
 const { renderMention } = await import("../src/transcript/mentions.tsx")
-const { backLabel, followLinkTo, narrowBack, trackNav } = await import("../src/shell/nav-history.ts")
+const { backLabel, backsToList, followLinkTo, narrowBack, trackNav } = await import("../src/shell/nav-history.ts")
 const { narrowView, openNarrowView, pickNarrowView } = await import("../src/panels/panel-layout.ts")
 const { narrowPane } = await import("../src/shell/layout.ts")
 const { flushPanelsStorage, openFile } = await import("../src/panels/panel-state.ts")
@@ -52,6 +52,7 @@ function phone(link = "rove://file/r/rove/.scratch/report.md") {
     selection,
     tasks: createStore(rows),
     remote: createStore([]),
+    preparing: createStore(null),
     select: (taskId: string, tabId: string | null = null) => selection.set({ taskId, tabId }),
   }
   trackNav(model as never)
@@ -110,13 +111,32 @@ test("back from a file opened in the Files view returns to Files, also after ope
   expect(narrowView.get()).toBe("files")
 })
 
-test("a bot's file opened some other way still goes back to the list", () => {
-  const model = phone("rove://file/h/.rove/bots/rove/SOUL.md")
-  narrowView.set("terminal")
-  openFile("B1", "SOUL.md")
-  expect(model.selection.get().taskId).toBe("B1")
+test("a tab reopened on a file from an older version goes back to the chat, and stays there when opened again", () => {
+  phone()
+  stored.set("rove.web.phoneView", JSON.stringify({ "B1::chat-tab": "browser" }))
+  openNarrowView("B1", "chat-tab")
+  expect(narrowView.get()).toBe("browser")
+  expect(backsToList()).toBe(false)
   narrowBack()
-  expect(narrowPane.get()).toBe("sidebar")
+  expect(narrowView.get()).toBe("terminal")
+  expect(narrowPane.get()).toBe("workspace")
+  expect(backsToList()).toBe(true)
+  openNarrowView("T2", "tab-1")
+  openNarrowView("B1", "chat-tab")
+  expect(narrowView.get()).toBe("terminal")
+})
+
+test("a session goes back to the view it was used in, also after a reload", () => {
+  stored.delete("rove.web.phoneView")
+  const model = phone()
+  model.select("T1", "tab-1")
+  openNarrowView("T1", "tab-1")
+  pickNarrowView("T1", "tab-1", "chat")
+  openFile("T1", "a.md")
+  openNarrowView("T1", "tab-1")
+  expect(narrowView.get()).toBe("browser")
+  narrowBack()
+  expect(narrowView.get()).toBe("chat")
 })
 
 const comeBack = () => {
@@ -149,4 +169,21 @@ test("a file opened in another session is not remembered for the one on screen",
   openNarrowView("B1", "chat-tab")
   openFile("T1", "a.md")
   expect(comeBack()).toBe("terminal")
+})
+
+test("when the view cannot be saved, the next back still goes further back", () => {
+  stored.delete("rove.web.phoneView")
+  phone()
+  openNarrowView("B1", "chat-tab")
+  pickNarrowView("B1", "chat-tab", "files")
+  openFile("B1", "a.md")
+  const set = localStorage.setItem
+  localStorage.setItem = () => {
+    throw new Error("full")
+  }
+  expect(narrowBack).toThrow("full")
+  localStorage.setItem = set
+  expect(narrowView.get()).toBe("files")
+  narrowBack()
+  expect(narrowView.get()).toBe("terminal")
 })

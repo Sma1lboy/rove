@@ -12,7 +12,14 @@ import { PagesHost } from "../mods/pages-host.tsx"
 import { LaunchView } from "../new-session/launches.tsx"
 import { awaitsTerminal } from "../new-session/opening-session.ts"
 import { PreparingWorktree, useOpening, useSlowSetup } from "../new-session/preparing-worktree.tsx"
-import { type NarrowView, chatAtMenu, followNarrowView, narrowView, openNarrowView } from "../panels/panel-layout.ts"
+import {
+  type NarrowView,
+  chatAtMenu,
+  followNarrowView,
+  forgetTrail,
+  narrowView,
+  openNarrowView,
+} from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
@@ -69,6 +76,7 @@ import {
   WORKSPACE,
   WORKSPACE_FRAME,
 } from "../ui/shell/shell.ts"
+import { onNarrowChange } from "./layout.ts"
 import {
   ExternalMessage,
   NewSessionView,
@@ -182,6 +190,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
     })
   }, [model])
   useEffect(() => trackNav(model), [model])
+  useEffect(() => onNarrowChange(forgetTrail), [])
   if (settingsOn) {
     return (
       <main key="settings" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>

@@ -5,8 +5,9 @@ import { t } from "../i18n/index.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { workspaceText } from "../keys/keymap-text.ts"
 import { everyRow, rowOf } from "../lib/every-row.ts"
+import { worktreeGone } from "../lib/optimistic.ts"
 import type { AppModel } from "../model.ts"
-import { type NarrowView, narrowTo, narrowView } from "../panels/panel-layout.ts"
+import { isMain, isOpenedByPage, leaveView, narrowBackTo, viewBehind } from "../panels/panel-layout.ts"
 import { railFolded } from "../rail/rail-layout.ts"
 import type { SettingsSection } from "../settings/settings-sections.ts"
 import { createStore } from "../store.ts"
@@ -14,6 +15,7 @@ import {
   type NewSessionStart,
   type PageId,
   botGroupFocus,
+  launchFocus,
   newSession,
   page,
   settingsAt,
@@ -106,35 +108,42 @@ export function fromTab(): "inbox" | "more" | null {
   return here?.kind === "page" && TAB_PAGES.includes(here.id) ? null : prev.id
 }
 
-function botBehindFiles(): TaskRow | undefined {
-  const place = tracked && currentPlace(tracked)
-  if (!tracked || place?.kind !== "task" || botGroupFocus.get() || narrowView.get() !== "files") return undefined
-  const row = rowOf(tracked, place.taskId)
-  return isBot(row) ? row : undefined
+function rowOnScreen(model: AppModel): TaskRow | undefined {
+  const place = currentPlace(model)
+  if (place?.kind !== "task" || botGroupFocus.get() || launchFocus.get() || model.preparing.get()) return undefined
+  const row = rowOf(model, place.taskId)
+  return row && !row.archived && !row.machine?.stale && !worktreeGone(row) ? row : undefined
 }
 
-export function narrowBack(): void {
-  if (tracked && returnFromLink(tracked)) return
-  const bot = botBehindFiles()
-  if (tracked && bot) narrowTo(bot.id, "terminal")
-  else if (tracked && fromTab()) go(tracked, -1)
-  else backToTasks()
-}
-
-export const backsToList = (): boolean => !((tracked && linkOrigin(tracked)) || botBehindFiles() || fromTab())
-
-export function backLabel(): string {
-  const origin = tracked && linkOrigin(tracked)
+function behind(): { readonly label: string; readonly open: () => void } | null {
+  const model = tracked
+  if (!model) return null
+  const row = rowOnScreen(model)
+  const leave = () => row && leaveView(row.id, isBot(row))
+  const origin = linkOrigin(model)
   if (origin) {
-    if ("group" in origin) return t("rail.tabs.bots")
-    const title = tracked && rowOf(tracked, origin.taskId)?.title
-    if (title) return title
+    const title = "group" in origin ? t("rail.tabs.bots") : rowOf(model, origin.taskId)?.title
+    const open = () => {
+      leave()
+      returnToLink(model, origin)
+    }
+    return { label: title || workspaceText("narrowBack"), open }
   }
-  const bot = botBehindFiles()
-  if (bot) return bot.label
   const tab = fromTab()
-  return tab ? t(`rail.tabs.${tab}`) : workspaceText("narrowBack")
+  const view = row && !(tab && isOpenedByPage()) && viewBehind(row.id, isBot(row))
+  if (row && view)
+    return { label: isMain(view) ? row.label : t(`panel.${view}`), open: () => narrowBackTo(row.id, view) }
+  if (!tab) return null
+  const open = () => {
+    leave()
+    go(model, -1)
+  }
+  return { label: t(`rail.tabs.${tab}`), open }
 }
+
+export const narrowBack = (): void => (behind()?.open ?? backToTasks)()
+export const backsToList = (): boolean => behind() === null
+export const backLabel = (): string => behind()?.label ?? workspaceText("narrowBack")
 
 export function trackNav(model: AppModel): () => void {
   tracked = model
@@ -191,19 +200,14 @@ export function go(model: AppModel, dir: -1 | 1): void {
   })
 }
 
-type Origin =
-  | { readonly taskId: string; readonly tabId: string | null; readonly view?: NarrowView }
-  | { readonly group: string }
+type Origin = { readonly taskId: string; readonly tabId: string | null } | { readonly group: string }
 
 export const linkBack = createStore<{ readonly to: string; readonly origin: Origin } | null>(null)
 
 export function followLinkTo(model: AppModel, to: string): void {
   const here = model.selection.get()
   const group = page.get() === "bots" ? botGroupFocus.get() : null
-  if (!group && here.taskId === to) {
-    if (isNarrow()) sameTaskLink(to, here.tabId)
-    return
-  }
+  if (!group && here.taskId === to) return
   const origin: Origin | null = group ? { group } : here.taskId ? { taskId: here.taskId, tabId: here.tabId } : null
   if (group) page.set(null)
   model.select(to)
@@ -216,28 +220,13 @@ export function followLinkTo(model: AppModel, to: string): void {
   })
 }
 
-function sameTaskLink(taskId: string, tabId: string | null): void {
-  if (narrowView.get() === "browser") return
-  const link = { to: taskId, origin: { taskId, tabId, view: narrowView.get() } }
-  linkBack.set(link)
-  const off = narrowView.subscribe(() => {
-    if (narrowView.get() === "browser") return
-    if (linkBack.get() === link) linkBack.set(null)
-    off()
-  })
-}
-
 function linkOrigin(model: AppModel): Origin | null {
   const link = linkBack.get()
   return link && page.get() === null && model.selection.get().taskId === link.to ? link.origin : null
 }
 
-export function returnFromLink(model: AppModel): boolean {
-  const origin = linkOrigin(model)
-  if (!origin) return false
+function returnToLink(model: AppModel, origin: Origin): void {
   linkBack.set(null)
   if ("group" in origin) openGroup(origin.group)
-  else if (origin.view) narrowTo(origin.taskId, origin.view)
   else model.select(origin.taskId, origin.tabId)
-  return true
 }

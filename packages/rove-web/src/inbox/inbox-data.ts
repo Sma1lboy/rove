@@ -5,6 +5,7 @@ import { botOwners } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { useEveryRow } from "../lib/every-row.ts"
 import type { AppModel, Visit } from "../model.ts"
+import { openedByPage } from "../panels/panel-layout.ts"
 import { openDiff } from "../panels/panel-state.ts"
 import { projectNamer } from "../rail/project-namer.ts"
 import { workToReview } from "../review/pr-strip.ts"
@@ -230,8 +231,10 @@ export function useInbox(model: AppModel, botId?: string, opts?: { readonly onNa
       closeDialogWithoutRestore()
       page.set(null)
       selectPane(model, card.taskId, card.tabId, card.attention?.pane)
-      if (opensChanges(card, payload?.tasks ?? [], { narrow: isNarrow(), menu }))
+      if (opensChanges(card, payload?.tasks ?? [], { narrow: isNarrow(), menu })) {
         openDiff({ taskId: card.taskId, path: ".", scope: "working" }, true)
+        openedByPage()
+      }
       enterWorkspace()
       scheduleWorkspaceFocus()
     }

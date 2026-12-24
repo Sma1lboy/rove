@@ -13,7 +13,7 @@ import { createStore, useStore } from "../store.ts"
 import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
 import { type Preview, newSession, page } from "../ui.ts"
 import { type PanelPush, applyPlan, planPanelPush } from "./panel-contract.ts"
-import { narrowTo, narrowView, panelExpanded, panelOpen } from "./panel-layout.ts"
+import { forgetTrail, narrowTo, narrowView, panelExpanded, panelOpen } from "./panel-layout.ts"
 import {
   type DiffColumn,
   type PanelKind,
@@ -336,7 +336,10 @@ export function openActiveBrowser(url: string): boolean {
 function settleClosed(taskId: string, kind: PanelKind): void {
   const left = panels.get()[taskId] ?? FRESH
   if (!isNarrow() && left.columns.length === 0) panelExpanded.set(false)
-  if (isNarrow() && narrowView.get() === kind && !columnOf(left, kind)) showPanel(taskId, "files")
+  if (isNarrow() && narrowView.get() === kind && !columnOf(left, kind)) {
+    showPanel(taskId, "files")
+    forgetTrail()
+  }
 }
 
 export function closePanelColumn(taskId: string, kind: PanelKind): void {
