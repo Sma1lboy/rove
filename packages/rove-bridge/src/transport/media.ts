@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto"
 import type { FileHandle } from "node:fs/promises"
 import { heldFile, openedFile } from "./held-file.ts"
+import type { MediaBudget } from "./media-budget.ts"
 import { BridgeError } from "./protocol.ts"
 
 const PATH = /^\/media\/([\w-]{32})(?:\/|$)/
@@ -87,7 +88,7 @@ export class MediaLinks {
     return this.grants.get(id) === grant && grant.expiresAt >= this.now() && this.valid(grant.credential)
   }
 
-  async serve(req: Request, waitForUs: () => void = () => {}): Promise<Response | null> {
+  async serve(req: Request, waitForUs: () => void = () => {}, budget?: MediaBudget): Promise<Response | null> {
     const id = PATH.exec(new URL(req.url).pathname)?.[1]
     if (id === undefined) return null
     if (req.method !== "GET" && req.method !== "HEAD") return new Response("method\n", { status: 405 })
@@ -104,14 +105,15 @@ export class MediaLinks {
         req,
         (offset, length) => {
           if (!this.live(id, grant)) throw new BridgeError("NOT_FOUND", "this link has ended")
-          return grant.read(offset, length)
+          const read = () => grant.read(offset, length)
+          return budget ? budget.spend(read) : read()
         },
-        grant.openHere,
+        budget ? async () => null : grant.openHere,
       )
     } catch (err) {
-      const gone = err instanceof BridgeError && err.code === "NOT_FOUND"
+      const code = err instanceof BridgeError ? err.code : ""
       return new Response("cannot read the file\n", {
-        status: gone ? 404 : 502,
+        status: code === "NOT_FOUND" ? 404 : code === "RELAY_MEDIA_SPENT" ? 429 : 502,
         headers: { "Cache-Control": "no-store" },
       })
     }
