@@ -1,4 +1,5 @@
 import type { Browser } from "@playwright/test"
+import { isChromium, skipped, touching } from "./browser.ts"
 
 const STEP_MS = 10_000
 
@@ -28,12 +29,16 @@ export async function groupPull(browser: Browser, origin: string): Promise<strin
     await frame()
     if ((await below()) > 1)
       failures.push(`group chat on a 390 phone: new text at the end is ${await below()}px out of view`)
-    const cdp = await context.newCDPSession(page)
-    const touch = (type: "touchStart" | "touchMove" | "touchEnd", y?: number) =>
-      cdp.send("Input.dispatchTouchEvent", { type, touchPoints: y === undefined ? [] : [{ x: 200, y }] })
-    await touch("touchStart", 350)
+    const touch = await touching(page)
+    const scrolls = isChromium(page)
+    if (!scrolls) skipped("a finger scrolling the group chat", "touch cannot scroll there; the walk scrolls by script while the finger moves")
+    await touch("touchStart", { x: 200, y: 350 })
     for (let y = 356; y <= 470; y += 6) {
-      await touch("touchMove", y)
+      await touch("touchMove", { x: 200, y })
+      if (!scrolls)
+        await chat.evaluate((el) => {
+          el.scrollTop -= 6
+        })
       await frame()
       await grow()
       await frame()

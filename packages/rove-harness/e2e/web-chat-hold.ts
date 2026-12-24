@@ -1,4 +1,5 @@
 import type { Browser, Locator, Page } from "@playwright/test"
+import { whereStopped } from "./browser.ts"
 
 const STEP_MS = 10_000
 const HOLD_MS = 700
@@ -25,6 +26,16 @@ const holdThenSelectLikeIos = (el: Locator, select: boolean) =>
     },
     [HOLD_MS, select] as const,
   )
+const selectionNow = () => {
+  const sel = getSelection()
+  const node = sel?.anchorNode
+  const at = sel?.rangeCount ? sel.getRangeAt(0).getBoundingClientRect() : null
+  const list = (node instanceof Element ? node : node?.parentElement)?.closest("[data-quote-to]")
+  const over = [...document.querySelectorAll('[role="menu"], dialog[open], .overlay, [aria-haspopup][aria-expanded="true"]')]
+    .filter((el) => el.getClientRects().length)
+    .map((el) => `${el.tagName}.${el.getAttribute("role") ?? ""}`)
+  return `selected ${JSON.stringify(sel?.toString().slice(0, 40))} at ${at && Math.round(at.top)} to ${at && Math.round(at.bottom)}, chat ${list ? `scrolled ${Math.round(list.scrollTop)} of ${list.scrollHeight - list.clientHeight}` : "not found"}, covered by ${over.join() || "nothing"}, focus ${document.activeElement?.tagName}, box ${JSON.stringify(document.querySelector("textarea")?.value.slice(0, 40))}`
+}
 const press = (el: Locator) => el.evaluate((node) => (node as HTMLElement).click())
 const selected = (page: Page) => page.evaluate(() => getSelection()?.toString() ?? "")
 const quote = (page: Page, on: boolean) => page.locator(`${QUOTE}[data-open="${on}"]`).waitFor({ state: "attached" })
@@ -48,7 +59,7 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
       await page.goto(`${origin}/demo.html?${query}`)
       await body(page, fail)
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(`${whereStopped(err)}; ${await page.evaluate(selectionNow).catch(() => "page gone")}`)
     }
     await context.close()
   }
@@ -172,10 +183,13 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
 }
 
 if (import.meta.main) {
-  const playwright = await import("@playwright/test")
-  const browser = await playwright[process.env.ROVE_BROWSER === "webkit" ? "webkit" : "chromium"].launch()
-  const failures = await chatHold(browser, process.env.ROVE_URL ?? "http://localhost:5741", process.env.ROVE_SHOTS)
+  const { engine } = await import("./browser.ts")
+  const { openWebSite } = await import("./web-site.ts")
+  const site = await openWebSite(process.env.ROVE_URL)
+  const browser = await engine.launch()
+  const failures = await chatHold(browser, site.origin, process.env.ROVE_SHOTS)
   await browser.close()
+  site.close()
   console.log(failures.length ? failures.join("\n") : "ok")
   process.exit(failures.length ? 1 : 0)
 }
