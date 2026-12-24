@@ -32,7 +32,22 @@ async function decide(owner: Person, phone: boolean, question: string, choice: s
   await page.getByText(question).filter({ visible: true }).first().click()
   const button = page.getByRole("button", { name: choice, exact: true }).filter({ visible: true })
   await button.waitFor()
-  const card = await page.locator("body").innerText()
+  const asked = page.getByText(question).filter({ visible: true }).last()
+  let last = ""
+  await until(async () => {
+    const [text, line] = [await asked.boundingBox(), await button.boundingBox()]
+    const now = JSON.stringify([text, line])
+    const still = now === last && text !== null && line !== null && line.y > text.y + text.height
+    last = now
+    await page.waitForTimeout(250)
+    return still
+  })
+  const covered = await asked.evaluate((el) => {
+    const box = el.getBoundingClientRect()
+    const top = document.elementFromPoint(box.x + box.width / 2, box.y + box.height / 2)
+    return !(top && (el.contains(top) || top.contains(el)))
+  })
+  const card = `${covered ? "covered: " : ""}${await asked.evaluate((el) => el.parentElement?.innerText ?? "")}`
   await shot(owner, out, name)
   before()
   await button.click()
@@ -69,7 +84,7 @@ async function round(name: string, { home, via }: Stage, url: string, title: str
   await press(guest, no)
   await check(`${name}: a guest's press waits for the owner`, await until(async () => (await noteOf(guest)) === "waiting" && (await runsOf(guest)).includes("Mina: waiting")), [await noteOf(guest), await runsOf(guest)])
   const declined = await decide(owner, looks.owner.phone, question, "Decline", `${name} decline`)
-  await check(`${name}: the inbox shows who pressed, which button, and what would run`, declined.includes(question) && declined.includes(`version: "${no}"`) && declined.includes(promptOf("{version}")))
+  await check(`${name}: the inbox shows who pressed, which button, and what would run`, !declined.startsWith("covered") && declined.includes(question) && declined.includes(`version: "${no}"`) && declined.includes(promptOf("{version}")), declined)
   await check(`${name}: the guest sees that the owner declined`, await until(async () => (await runsOf(guest)).includes("Mina: declined")), await runsOf(guest))
   await shot(guest, out, `${name} guest declined`)
 
