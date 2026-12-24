@@ -10,6 +10,12 @@ export const en = {
     again: "Try again",
     wantsOpen: "This space wants to open {address}",
     open: "Open",
+    runAsk: "Run “{job}”?",
+    runWhy: "People with a link could change this space, so a script of theirs may have pressed this.",
+    run: "Run",
+    runAlways: "Don't ask again for this button",
+    runAlwaysMeans:
+      "People who come in through a link that lets them make changes can then press it too, without asking you.",
   },
 }
 
@@ -25,5 +31,10 @@ export const zh: typeof en = {
     again: "再试一次",
     wantsOpen: "这个空间想打开 {address}",
     open: "打开",
+    runAsk: "运行「{job}」吗？",
+    runWhy: "有链接的人改过这个空间，这次按下也可能是他们写的脚本做的。",
+    run: "运行",
+    runAlways: "这个按钮以后不再问",
+    runAlwaysMeans: "以后有「能操作」链接的人也能直接按它，不用你同意。",
   },
 }

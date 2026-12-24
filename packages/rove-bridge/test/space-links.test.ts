@@ -9,7 +9,7 @@ import { SPACE, cleanUpSpaces, conflict, spaceSetup, until } from "./space-harne
 afterEach(cleanUpSpaces)
 
 const OWNER: SpaceActor = { role: "owner", by: { kind: "owner", id: "mac", name: "Mac" } }
-const GUESTS = ["space.open", "space.close", "space.file", "space.write", "space.report"]
+const GUESTS = ["space.open", "space.close", "space.file", "space.write", "space.run", "space.report"]
 const DAY = 24 * 60 * 60 * 1000
 const put = (key: string, value: unknown = 1) => ({ space: SPACE, writes: [{ key, value }] })
 
