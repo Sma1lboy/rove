@@ -28,9 +28,10 @@
     }
   }
   const press = async (q, ms = 15000) => {
+    let block = "nearest"
     for (const end = performance.now() + ms; ; await sleep(80)) {
       const el = await find(q, Math.max(0, end - performance.now()))
-      el.scrollIntoView({ block: "nearest", inline: "nearest" })
+      el.scrollIntoView({ block, inline: "nearest", behavior: "instant" })
       const box = el.getBoundingClientRect()
       const [clientX, clientY] = [box.left + box.width / 2, box.top + box.height / 2]
       const top = document.elementFromPoint(clientX, clientY)
@@ -43,6 +44,7 @@
         top.dispatchEvent(new MouseEvent("mouseup", init))
         return el.click()
       }
+      block = "center"
       if (performance.now() > end) throw new Error(`cannot be pressed: ${JSON.stringify(q)}, covered by ${top?.outerHTML.slice(0, 160)}`)
     }
   }
