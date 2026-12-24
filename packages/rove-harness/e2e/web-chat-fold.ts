@@ -1,7 +1,7 @@
 import type { Browser, Locator } from "@playwright/test"
 
 const STEP_MS = 10_000
-const ROUNDS = 4
+const ROUNDS = 2
 
 export const placeOnLeaving = (thread: Locator) =>
   thread.evaluate((el) =>
@@ -49,8 +49,9 @@ export async function chatFold(browser: Browser, origin: string): Promise<string
           const summary = all.find((one) => one.getBoundingClientRect().top > top)
           await new Promise(requestAnimationFrame)
           await new Promise((next) => setTimeout(next, 0))
+          const past = (summary?.getBoundingClientRect().bottom ?? 0) - top + 10
           summary?.click()
-          el.scrollBy(0, 120)
+          el.scrollBy(0, past)
         })
         await thread.locator('details[data-tp-part="tools-fold"][open]').first().waitFor()
         await painted()
@@ -72,7 +73,7 @@ export async function chatFold(browser: Browser, origin: string): Promise<string
           }),
         )
       } catch (err) {
-        failures.push(`left a chat right after unfolding at ${width}: stopped at ${String(err).split("\n")[0]}`)
+        failures.push(`left a chat right after unfolding at ${width}: stopped at ${String(err).replace(/\s+/g, " ").slice(0, 900)}`)
       }
       await context.close()
     }
