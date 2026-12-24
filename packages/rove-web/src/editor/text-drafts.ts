@@ -1,5 +1,4 @@
 import { type Store, createStore } from "../store.ts"
-import { draftShelf } from "./drafts/draft-shelf.ts"
 import {
   type Draft,
   type DraftStorage,
@@ -11,11 +10,12 @@ import {
   isDone,
   isFinished,
   namesOf,
+  reach,
   readSlot,
   setDone,
   slotsIn,
 } from "./drafts/draft-slots.ts"
-import { DONE_KEPT_MS, type LongDrafts, PATIENCE_MS, longDrafts } from "./drafts/long-drafts.ts"
+import { DONE_KEPT_MS, type LongDrafts, PATIENCE_MS, browserLongDrafts } from "./drafts/long-drafts.ts"
 import { sentMark } from "./sent-text.ts"
 
 export type { Draft, DraftStorage, Held } from "./drafts/draft-slots.ts"
@@ -98,7 +98,12 @@ export function textDrafts(
   const handled = (slot: string, at: number) => isDone(storage, slot, at) || long?.isDone(slot, at) === true
   const slotsOf = (key: string): string[] =>
     [...new Set([...slotsIn(storage), ...(long?.slots() ?? [])])].filter((slot) => namesOf(slot)[1] === key)
-  const nextAt = (key: string): number => Math.max(...slotsOf(key).map(atOf), -1) + 1 || Date.now()
+  const given = new Map<string, number>()
+  const nextAt = (key: string): number => {
+    const next = Math.max(...slotsOf(key).map(atOf), given.get(key) ?? -1) + 1 || Date.now()
+    given.set(key, next)
+    return next
+  }
   const readOwn = (key: string): Stored | undefined => {
     const own = read(at(key))
     if (own) return { ...own, held: own.held || handled(at(key), own.at) }
@@ -200,6 +205,11 @@ export function textDrafts(
     if (replaced) remove(replaced)
     forget(key)
   }
+  const nowStored = (key: string) => {
+    failed(key, false)
+    onceStored.get(key)?.()
+    onceStored.delete(key)
+  }
   const keepHere = (key: string, stored: Stored, atOnce: boolean): boolean => {
     const { length } = stored.text
     if (!storage || length > MOST_CHARS || (long && (length >= tooLong || (!atOnce && length > LONG_CHARS))))
@@ -224,12 +234,13 @@ export function textDrafts(
     const before = earlier[key]
     const fallBack = (): boolean => {
       tooLong = Number.POSITIVE_INFINITY
-      const kept = keepHere(key, stored, true)
-      failed(key, !kept)
-      return kept
+      if (!keepHere(key, stored, true)) return false
+      nowStored(key)
+      return true
     }
     const late = setTimeout(() => {
-      if (!mine.has(key) || !shelf.busy(slot) || !fallBack()) return
+      if (!mine.has(key) || !shelf.busy(slot)) return
+      if (!fallBack()) return failed(key, true)
       shelf.cancel(slot)
       if (waiting.has(key)) flushWithin(WRITE_LONG_WITHIN_MS)
     }, PATIENCE_MS)
@@ -245,13 +256,14 @@ export function textDrafts(
         if (shelf.count(slot) > 1 && (readSlot(storage, slot)?.at ?? stored.at) < stored.at) storage?.removeItem(slot)
         storage?.setItem(HINT, "1")
       } catch {}
-      onceStored.get(key)?.()
-      onceStored.delete(key)
+      nowStored(key)
     }
     if (!mine.has(key)) return
     const lost = result === "failed" && !fallBack()
-    if (!lost) failed(key, false)
-    else waiting.add(key)
+    if (lost) {
+      failed(key, true)
+      waiting.add(key)
+    }
     if (waiting.has(key)) flushWithin(lost ? RETRY_MS : WRITE_LONG_WITHIN_MS)
   }
   const flush = (atOnce = false) => {
@@ -267,7 +279,7 @@ export function textDrafts(
       const stored: Stored = { ...draft, held: draft.held === true, at: nextAt(key), over: overOf(key) }
       if (keepHere(key, stored, atOnce)) {
         long?.cancel(at(key))
-        failed(key, false)
+        nowStored(key)
       } else if (!long) failed(key, true)
       else if (job && !hurry) continue
       else void keepLong(key, stored, long, atOnce)
@@ -453,27 +465,11 @@ export function windowDrafts(tab: DraftStorage | null, storage: DraftStorage | n
   return { drafts: textDrafts(storage, owner, earlier, claim, long, lastOwner), claim }
 }
 
-function shelf(): LongDrafts | null {
-  try {
-    return typeof indexedDB === "undefined" ? null : longDrafts(draftShelf(indexedDB))
-  } catch {
-    return null
-  }
-}
-
-const reach = (open: () => Storage): Storage | null => {
-  try {
-    return open()
-  } catch {
-    return null
-  }
-}
-
 function browserDrafts(): Drafts {
   const { drafts, claim } = windowDrafts(
     reach(() => sessionStorage),
     reach(() => localStorage),
-    shelf(),
+    browserLongDrafts(),
   )
   if (typeof addEventListener === "function" && typeof document !== "undefined") {
     addEventListener("pageshow", () => claim())

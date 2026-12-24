@@ -6,7 +6,7 @@ import { storage } from "./draft-storage.ts"
 export function memoryShelf() {
   const drafts = new Map<string, Map<number, ShelfDraft>>()
   const marks = new Map<string, ShelfMark>()
-  const is = { full: false, dead: false, silent: false, slow: false }
+  const is = { full: false, dead: false, silent: false, unstoppable: false }
   const unreadable = new Set<number>()
   let release = () => {}
   let gate = Promise.resolve()
@@ -35,7 +35,7 @@ export function memoryShelf() {
       const write = async () => {
         await room()
         await gate
-        if (stopped) throw new Error("stopped")
+        if (stopped && !is.unstoppable) throw new Error("stopped")
         const kept = [...(drafts.get(slot) ?? [])].filter(([one]) => one >= keepFrom)
         drafts.set(slot, new Map([...kept, [at, draft]]))
         marks.set(slot, { seen: Date.now() })
