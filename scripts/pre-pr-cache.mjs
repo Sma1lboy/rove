@@ -1,6 +1,6 @@
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { promisify } from "node:util"
 
@@ -187,6 +187,9 @@ export function computeEnvFingerprint(root, env = process.env, toolVersions = nu
   ]) {
     h.update(`${rel}:${sha256File(join(root, rel))}\0`)
   }
+  const patches = join(root, "patches")
+  for (const file of existsSync(patches) ? readdirSync(patches).sort() : [])
+    h.update(`patches/${file}:${sha256File(join(patches, file))}\0`)
   const envCandidates = [".env", ".env.local", ".env.test"]
   for (const dir of Object.keys(manifests).sort()) {
     for (const f of [".env", ".env.local", ".env.test"]) envCandidates.push(`packages/${dir}/${f}`)

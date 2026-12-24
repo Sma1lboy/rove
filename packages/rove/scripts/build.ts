@@ -2,6 +2,7 @@ import { existsSync } from "node:fs"
 import { chmod, cp, mkdir, rm } from "node:fs/promises"
 import { API_VERBS } from "@sma1lboy/rove-api/cli/api/verbs/verbs.ts"
 import { SHELLS, generateCompletions, mergeSubVerbs } from "../src/cli/completion-scripts.ts"
+import { relayPatchProblem } from "./check-relay-patch.ts"
 
 const CLI_NAMES = ["rove"] as const
 const OUT_FILES = CLI_NAMES.flatMap((name) => [`./dist/cli/${name}.js`, `./dist/cli/${name}-run.js`])
@@ -201,6 +202,12 @@ await writeCompletionScripts()
 await copyWebUi()
 await copySkill()
 await copyVoice()
+
+const relayProblem = relayPatchProblem("./dist")
+if (relayProblem) {
+  console.error(`build failed: ${relayProblem}`)
+  process.exit(1)
+}
 
 console.log(
   `built ${OUT_FILES.join(", ")}, ./dist/cli/pty-host-node.mjs, ${COMPLETIONS_OUT_DIR}/*.${SHELLS.join("|")}, ${SKILL_OUT_DIR}, ${VOICE_OUT_DIR}`,

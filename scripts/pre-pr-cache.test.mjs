@@ -146,7 +146,7 @@ test("parseTypecheckPackages extracts every --filter package name", () => {
   ])
 })
 
-test("computeEnvFingerprint ignores origin/main advancing alone but invalidates on a new merge-base, bun.lock edit, and gitignored .env edit", () => {
+test("computeEnvFingerprint ignores origin/main advancing alone but invalidates on a new merge-base, bun.lock edit, gitignored .env edit, and dependency patch", () => {
   const dir = makeRepo()
   try {
     const tv = { bun: "1.4.2", tsc: "5.8.2", biome: "1.9.4", mergeBase: "aaa" }
@@ -170,7 +170,11 @@ test("computeEnvFingerprint ignores origin/main advancing alone but invalidates 
     assert.notEqual(fpEnv1, computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } }))
 
     writeFileSync(join(dir, "bun.lock"), '{"updated":true}\n')
-    assert.notEqual(fpEnv1, computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } }))
+    const fpLock = computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } })
+    assert.notEqual(fpEnv1, fpLock)
+    mkdirSync(join(dir, "patches"))
+    writeFileSync(join(dir, "patches", "a.patch"), "+1\n")
+    assert.notEqual(fpLock, computeEnvFingerprint(dir, {}, tv, "main", { a: { name: "pkg-a" } }))
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
