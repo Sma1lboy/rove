@@ -2,7 +2,7 @@ import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { FIRST_ROWS_MS, frames, hold, holdable, press, texts } from "./docs/long.ts"
-import { PHONE, WIDE, check, dir, list, onDisk, rich, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, dir, list, mode, onDisk, rich, shoot, until, visit, walk } from "./docs/stand.ts"
 
 const USUAL_SCROLL_MS = 150
 const USUAL_KEY_MS = process.env.ROVE_WALK_BROWSER === "webkit" ? 120 : 80
@@ -53,7 +53,7 @@ const long = (kind: keyof typeof texts, phone: boolean) => async (context: Brows
   await file.waitFor()
   const viewed = await press(file, VIEW)
   check(`${at}: the document shows its first rows within a second`, viewed[0] < FIRST_ROWS_MS, viewed)
-  const edit = page.getByRole("radio", { name: "Edit", exact: true }).filter({ visible: true })
+  const edit = page.locator("[data-doc]").getByRole("button", { name: "Edit", exact: true }).filter({ visible: true })
   const opened = await press(edit, TEXT)
   await shoot(page, `long-${at.replace(" ", "-")}`)
   check(`${at}: the editor shows the first rows within a second`, opened[0] < FIRST_ROWS_MS, opened)
@@ -103,7 +103,6 @@ const between = (kind: keyof typeof texts, phone: boolean) => async (context: Br
   await holdable(context)
   const page = await visit(context, task, phone, false)
   await list(page).getByRole("button", { name }).click()
-  const mode = (to: string) => page.getByRole("radio", { name: to, exact: true }).filter({ visible: true }).click()
   const same = async (what: string) => {
     await Bun.sleep(1500)
     const now = (await onDisk(name)) ?? ""
@@ -111,7 +110,7 @@ const between = (kind: keyof typeof texts, phone: boolean) => async (context: Br
   }
   await page.locator(VIEW).getByText("row 5 with").waitFor()
 
-  await mode("Edit")
+  await mode(page, "Edit")
   await early(page, `${at}, closing`)
   await page.evaluate(() => {
     window.dispatchEvent(new PageTransitionEvent("pagehide"))
@@ -119,9 +118,9 @@ const between = (kind: keyof typeof texts, phone: boolean) => async (context: Br
   })
   await same("hiding the page")
   await early(page, `${at}, switching`)
-  await mode("View")
+  await mode(page, "View")
   await same("switching away")
-  await mode("Edit")
+  await mode(page, "Edit")
   await early(page, `${at}, reloading`)
   await page.reload()
   await same("a reload")
