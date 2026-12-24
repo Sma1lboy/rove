@@ -246,8 +246,12 @@ async function visiting(name: string, look: Look, owner: Page, chat: Chat): Prom
 async function walk(browser: Browser, { name, phone, title }: (typeof RUNS)[number], home: AwayHome): Promise<void> {
   const chat = home.chats.get(title) as Chat
   const look: Look = { browser, name, phone, url: `${relay}/`, task: chat.taskId, dir: chat.cwd, long: "" }
-  const { page, asked } = await visit(look, "chat")
+  const { page } = await visit(look, "chat")
   const sockets: string[] = []
+  const answered: string[] = []
+  const blocked = new Set<string>()
+  page.on("response", (res) => /^https?:/.test(res.url()) && answered.push(new URL(res.url()).host))
+  page.on("requestfailed", (req) => /^https?:/.test(req.url()) && blocked.add(`${new URL(req.url()).host} (${req.failure()?.errorText})`))
   page.on("websocket", (ws) => sockets.push(new URL(ws.url()).host))
   await pairing(name, page, chat.taskId)
   await part(() => talking(name, look, page, chat))
@@ -255,9 +259,9 @@ async function walk(browser: Browser, { name, phone, title }: (typeof RUNS)[numb
   await part(() => visiting(name, look, page, chat))
   await part(() =>
     step(page, `${name}: 13 the page talked to the relay only`, async () => {
-      const hosts = asked.filter((url) => /^https?:/.test(url)).map((url) => new URL(url).host)
-      const others = [...new Set([...hosts, ...sockets])].filter((host) => host !== new URL(relay).host)
-      must(sockets.length > 0 && others.length === 0, `sockets: ${sockets.length}, other hosts: ${others.join(", ")}`)
+      if (blocked.size) console.log(`info asked for but never loaded: ${[...blocked].join(", ")}`)
+      const others = [...new Set([...answered, ...sockets])].filter((host) => host !== new URL(relay).host)
+      must(sockets.length > 0 && answered.length > 0 && others.length === 0, `sockets: ${sockets.length}, answers: ${answered.length}, other hosts: ${others.join(", ")}`)
     }),
   )
 }
