@@ -1,4 +1,5 @@
 import path from "node:path"
+import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
 import type { CheckpointRecord } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { fillIndex, headCommit } from "../checkpoint.ts"
 import { type RewindGit, must, read, shell } from "./git-read.ts"
@@ -10,10 +11,11 @@ find "$top/" -mindepth 1 -maxdepth 1 -mmin +60 -exec rm -rf {} + 2>/dev/null
 mktemp -d "$top/XXXXXX"`
 
 export async function workSince<T>(
-  g: RewindGit,
+  { deps, exec, cwd }: RewindGit,
   last: CheckpointRecord,
   show: (tree: string, env: Record<string, string>) => Promise<T>,
 ): Promise<T | undefined> {
+  const g: RewindGit = { deps, exec: fewAtOnce(exec), cwd }
   const objects = path.resolve(g.cwd, (await read(g, ["rev-parse", "--git-path", "objects"])).trim())
   const dir = (await shell(g, "making a folder for the comparison", ASIDE)).trim()
   const env = { GIT_OBJECT_DIRECTORY: dir, GIT_ALTERNATE_OBJECT_DIRECTORIES: JSON.stringify(objects) }

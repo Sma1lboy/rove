@@ -1,5 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
+import { ConnectionLostError, fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
 import type {
   CheckpointRecord,
   RewindPlan,
@@ -268,23 +268,28 @@ export async function rewind(
     } catch (err) {
       if (undo && (await isDone(g, dir).catch(() => false))) return went(undo)
       const why = plainly(err)
+      let lost = err instanceof ConnectionLostError
       const point = undo ? `; checkpoint ${undo.n} holds them as they were` : ""
-      const back = await putBack(g, dir, { files: steps, ...manifest }).catch(plainly)
+      const back = await putBack(g, dir, { files: steps, ...manifest }).catch((again: unknown) => {
+        lost ||= again instanceof ConnectionLostError
+        return plainly(again)
+      })
+      const failed = lost ? "CHECKPOINT_UNREACHABLE" : "CHECKPOINT_FAILED"
       if (typeof back === "string")
         throw new CheckpointError(
-          "CHECKPOINT_FAILED",
+          failed,
           `${why}; some files could not be put back yet (${back}). Ask again once that folder can be reached: Rove then says it went back, or puts everything back and starts over${point}`,
         )
       const { left, kept } = back
       const aside = kept.length > 0 ? `; a copy is kept in ${kept.join(", ")}` : ""
       if (left.length > 0)
         throw new CheckpointError(
-          "CHECKPOINT_FAILED",
+          failed,
           `${why}; some files could not be put back because someone changed them meanwhile: ${left.join(", ")}${point}${aside}`,
         )
       if (err instanceof CheckpointError && err.code === "CHECKPOINT_REFUSED")
         throw new CheckpointError("CHECKPOINT_REFUSED", `${UNCHANGED}${why}${aside}`)
-      throw new CheckpointError("CHECKPOINT_FAILED", `${why}; every file was put back${aside}`)
+      throw new CheckpointError(failed, `${why}; every file was put back${aside}`)
     } finally {
       closeFolder(dir)
     }
