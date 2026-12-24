@@ -10,6 +10,7 @@ export interface BridgeArgs {
   readonly hosts: readonly string[]
   readonly port: number
   readonly publicHost: string | null
+  readonly previewHost: string | null
   readonly tls: boolean
   readonly cloudflare: CloudflareAccess | null
   readonly relayServer: string | null
@@ -34,6 +35,7 @@ export interface BridgeConfig {
   readonly cfTeam?: string
   readonly cfAud?: string
   readonly publicHost?: string
+  readonly previewHost?: string
   readonly relayServer?: string
   readonly frameAncestors?: unknown
 }
@@ -48,7 +50,7 @@ const DEFAULT_BRIDGE_PORT = 7878
 export const DEFAULT_RELAY_SERVER = "https://relay.sma1lboy.me"
 
 export const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [--host <addr>]... [--port <n>]
-                  [--public-host <name>] [--cf-team <team>] [--cf-aud <aud>]
+                  [--public-host <name>] [--preview-host <pattern>] [--cf-team <team>] [--cf-aud <aud>]
                   [--relay-server <url>] [--rotate-relay] [--relay-shell <dir>]
                   [--frame-ancestors <origin>]...
                   [--rotate-token] [--no-qr] [--device <name>]
@@ -75,6 +77,10 @@ export const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [-
                        (repeatable; none by default). Rove runs commands, so list only an origin
                        you trust and where nobody else can publish: on a shared domain,
                        anyone's page there can embed it.
+  --preview-host <pattern>
+                       with --public-host only: the https names dev servers open under, one per
+                       port, like preview-*.example.com next to rove.example.com. The * becomes
+                       the port number; point that wildcard at the same tunnel.
   --port <n>           TCP port (default ${DEFAULT_BRIDGE_PORT})
   --rotate-token       mint a new pairing token, revoking every paired phone
   --no-qr              print the pairing URL without a QR code
@@ -94,8 +100,8 @@ export const BRIDGE_USAGE = `usage: rove-bridge [--preset tailscale|cf|relay] [-
   --clear-password     remove the browser login password, then exit
   --unlock             lift a password-login lockout, then exit
 
-  --cf-team, --cf-aud, --public-host and --relay-server may also live in
-  <ROVE_HOME>/.rove/bridge/config.json as cfTeam, cfAud, publicHost, relayServer;
+  --cf-team, --cf-aud, --public-host, --preview-host and --relay-server may also live in
+  <ROVE_HOME>/.rove/bridge/config.json as cfTeam, cfAud, publicHost, previewHost, relayServer;
   --frame-ancestors as frameAncestors, an array, which the flag replaces.
   \`auth\` there picks how a browser signs in to \`rove --web\`: "open" (this
   computer's own browser needs nothing; a plain local run's default), "password"
@@ -126,6 +132,17 @@ export function relayOriginOf(raw: string): string {
   return url.origin
 }
 
+export function previewHostOf(raw: string, publicHost: string | null): string {
+  const pattern = raw.trim().toLowerCase()
+  if (publicHost === null) throw new Error("--preview-host needs --public-host: both names lead to the same tunnel")
+  const rove = publicHost.toLowerCase()
+  const parent = /^([a-z0-9-]*\*[a-z0-9-]*)\.([a-z0-9-]+(?:\.[a-z0-9-]+)+)$/.exec(pattern)?.[2]
+  if (parent && (parent === rove || rove.slice(rove.indexOf(".") + 1) === parent)) return pattern
+  throw new Error(
+    `--preview-host must be a name with one * next to or under ${rove}, like preview-*.${rove.split(".").length > 2 ? rove.slice(rove.indexOf(".") + 1) : rove}, got ${raw}`,
+  )
+}
+
 const FRAME_ORIGIN = /^(https:\/\/[a-z0-9-]+(\.[a-z0-9-]+)*|http:\/\/(localhost|127\.0\.0\.1))(:\d+)?$/
 
 function frameAncestorsOf(raw: unknown, from: string): readonly string[] {
@@ -145,6 +162,7 @@ interface ScannedArgs {
   readonly preset: Preset
   readonly port: number
   readonly publicHost: string | null
+  readonly previewHost: string | null
   readonly cfTeam: string | undefined
   readonly cfAud: string | undefined
   readonly relayServer: string | undefined
@@ -162,6 +180,7 @@ function scanBridgeFlags(argv: readonly string[], config: BridgeConfig): Scanned
   let preset: Preset = "none"
   let port = DEFAULT_BRIDGE_PORT
   let publicHost: string | null = null
+  let previewHost: string | null = null
   let cfTeam = config.cfTeam
   let cfAud = config.cfAud
   let relayServer = config.relayServer
@@ -191,6 +210,7 @@ function scanBridgeFlags(argv: readonly string[], config: BridgeConfig): Scanned
       port = Number(raw)
       if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error(`--port must be 1..65535, got ${raw}`)
     } else if (arg === "--public-host") publicHost = value()
+    else if (arg === "--preview-host") previewHost = value()
     else if (arg === "--cf-team") cfTeam = value()
     else if (arg === "--cf-aud") cfAud = value()
     else if (arg === "--relay-server") relayServer = value()
@@ -220,6 +240,7 @@ function scanBridgeFlags(argv: readonly string[], config: BridgeConfig): Scanned
     preset,
     port,
     publicHost,
+    previewHost,
     cfTeam,
     cfAud,
     relayServer,
@@ -235,7 +256,11 @@ function scanBridgeFlags(argv: readonly string[], config: BridgeConfig): Scanned
   }
 }
 
-function resolveBridgePreset(scanned: ScannedArgs, config: BridgeConfig, tailscale?: () => TailscaleInfo): BridgeArgs {
+function resolveBridgePreset(
+  scanned: ScannedArgs,
+  config: BridgeConfig,
+  tailscale?: () => TailscaleInfo,
+): Omit<BridgeArgs, "previewHost"> {
   const { hosts, preset, cfTeam, cfAud, relayServer } = scanned
   const publicHost = preset === "cf" ? (scanned.publicHost ?? config.publicHost ?? null) : scanned.publicHost
   if (publicHost !== null && !/^[A-Za-z0-9.-]+$/.test(publicHost)) {
@@ -311,5 +336,9 @@ export function parseBridgeArgs(
   deps: { config?: BridgeConfig; tailscale?: () => TailscaleInfo } = {},
 ): BridgeArgs {
   const config = deps.config ?? {}
-  return resolveBridgePreset(scanBridgeFlags(argv, config), config, deps.tailscale)
+  const scanned = scanBridgeFlags(argv, config)
+  const args = resolveBridgePreset(scanned, config, deps.tailscale)
+  const named = args.tls ? config.previewHost : undefined
+  const pattern = scanned.previewHost ?? named
+  return { ...args, previewHost: pattern ? previewHostOf(pattern, args.tls ? args.publicHost : null) : null }
 }

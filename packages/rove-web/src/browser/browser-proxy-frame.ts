@@ -6,13 +6,12 @@ import { loopbackPort } from "./browser-url.ts"
 import {
   type LocalProxyGrant,
   buildProxyFrameUrl,
-  cachedProxyGrant,
-  isProxyPortApproved,
-  isProxyWorkerReady,
   proxyGrantEpoch,
+  readyProxyGrant,
   requestProxyGrant,
   watchProxyReconnect,
 } from "./local-proxy-client.ts"
+import { isProxyPortApproved } from "./preview/approved-ports.ts"
 
 type GrantState =
   | { readonly status: "idle" }
@@ -40,8 +39,8 @@ function resolveCachedProxyState(
 ): GrantState {
   if (!enabled || port === null) return { status: "idle" }
   if (!approved) return { status: "confirm", port, host }
-  if (reloads === 0 && isProxyWorkerReady()) {
-    const cached = cachedProxyGrant(port)
+  if (reloads === 0) {
+    const cached = readyProxyGrant(port)
     if (cached) return { status: "ready", port, host, grant: cached }
   }
   return { status: "loading", port, host }
@@ -58,8 +57,7 @@ export function useLocalProxyFrame(
   const port = enabled ? loopbackPort(url) : null
   const host = enabled ? new URL(url).host : ""
   const approved = port !== null && isProxyPortApproved(port, hostKey)
-  const cached =
-    enabled && port !== null && approved && reloads === 0 && isProxyWorkerReady() ? cachedProxyGrant(port) : undefined
+  const cached = enabled && port !== null && approved && reloads === 0 ? readyProxyGrant(port) : undefined
   const [state, setState] = useState<GrantState>(() => resolveCachedProxyState(enabled, port, host, approved, reloads))
 
   useEffect(() => {
