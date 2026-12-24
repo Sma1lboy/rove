@@ -72,6 +72,7 @@ async function chats(look: Look, title: string, id: string): Promise<void> {
       await panel(on).locator(ready).filter({ visible: true }).first().waitFor()
     })
     check(`${at}: a link to ${name} opens its preview`, opened)
+    if (!opened) console.log(`NOTE ${at} ${name} clicks: ${JSON.stringify(await on.evaluate(() => [performance.now(), location.href.split("#")[0], ...((Reflect.get(window, "__clicks") as string[]) ?? [])]).catch(String))}`)
     if (!opened) await on.screenshot({ path: join(out, `${at.replace(/\W+/g, "-")}-${name}.png`) })
     errors.push(...(own?.errors ?? []))
     await own?.page.context().close()

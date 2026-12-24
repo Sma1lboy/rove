@@ -82,7 +82,19 @@ const watchLast = (scope: string) => {
     const boxes = [...document.querySelectorAll(scope)].filter((el) => el.getClientRects().length)
     const all = boxes.flatMap((el) => [...el.querySelectorAll("[data-md-diagram]")])
     const now = `${all.length}${all.at(-1)?.getAttribute("data-md-diagram") ?? ""}`
-    if (states.at(-1) !== now) states.push(now)
+    if (states.at(-1) !== now) {
+      states.push(now)
+      const why = all.slice(-2).map((el) => {
+        const up: string[] = []
+        for (let at = el.parentElement; at && up.length < 6; at = at.parentElement) {
+          const data = [...at.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `${a.name}=${a.value.slice(0, 40)}`)
+          if (data.length) up.push(data.join(","))
+        }
+        return `${el.getAttribute("data-md-diagram")}@${Math.round(el.getBoundingClientRect().top)} in ${up.join(" < ")}`
+      })
+      if (!Reflect.get(window, "__why")) Reflect.set(window, "__why", [])
+      ;(Reflect.get(window, "__why") as string[]).push(`${Math.round(performance.now())} ${now}: ${why.join(" | ")}`)
+    }
     requestAnimationFrame(note)
   }
   note()
@@ -116,6 +128,7 @@ async function walkPlace(look: Look, w: World, place: Place, live: boolean, chec
   await page.waitForTimeout(1200)
   const all = await states()
   const steps = all.slice(all.findIndex((s) => s.startsWith(`${before + 1}`)))
+  if (steps.length > 2) console.log(`NOTE ${at} diagram steps: ${JSON.stringify(await page.evaluate(() => Reflect.get(window, "__why")))}`)
   check(`${at}: it goes to a picture once and stays one`, steps.length > 0 && steps.at(-1) === `${before + 1}drawn` && steps.filter((s) => !s.endsWith("drawn")).length <= 1 && steps.length <= 2, all)
 
   const last: Locator = scope.locator("[data-md-diagram]").last()
