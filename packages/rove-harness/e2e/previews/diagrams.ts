@@ -3,7 +3,7 @@ import { dirname, join } from "node:path"
 import type { Locator, Page } from "@playwright/test"
 import { type Chat, say } from "../away/fixture.ts"
 import { type World, bridgeCall } from "../away/harness.ts"
-import { type Look, pick, seen, visit } from "./look.ts"
+import { type Look, pick, seen, showsChat, stuck, visit } from "./look.ts"
 
 type Check = (what: string, ok: boolean, saw?: unknown) => void
 interface Cast {
@@ -37,8 +37,7 @@ function chatPlace(name: string, chat: Chat, w: World, live: boolean, look: Look
     scope: '[data-tp-part="transcript"]',
     open: async (page) => {
       await pick(look, page, chat.taskId)
-      const shown = page.locator('[data-tp-part="transcript"]').filter({ visible: true }).first()
-      if (!(await seen(() => shown.waitFor({ timeout: 5000 })))) await page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().click()
+      await showsChat(page)
     },
     write: async (text, done) => {
       if (done) await say(chat, "assistant", text)
@@ -83,7 +82,19 @@ const watchLast = (scope: string) => {
     const boxes = [...document.querySelectorAll(scope)].filter((el) => el.getClientRects().length)
     const all = boxes.flatMap((el) => [...el.querySelectorAll("[data-md-diagram]")])
     const now = `${all.length}${all.at(-1)?.getAttribute("data-md-diagram") ?? ""}`
-    if (states.at(-1) !== now) states.push(now)
+    if (states.at(-1) !== now) {
+      states.push(now)
+      const why = all.slice(-2).map((el) => {
+        const up: string[] = []
+        for (let at = el.parentElement; at && up.length < 6; at = at.parentElement) {
+          const data = [...at.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `${a.name}=${a.value.slice(0, 40)}`)
+          if (data.length) up.push(data.join(","))
+        }
+        return `${el.getAttribute("data-md-diagram")}@${Math.round(el.getBoundingClientRect().top)} in ${up.join(" < ")}`
+      })
+      if (!Reflect.get(window, "__why")) Reflect.set(window, "__why", [])
+      ;(Reflect.get(window, "__why") as string[]).push(`${Math.round(performance.now())} ${now}: ${why.join(" | ")}`)
+    }
     requestAnimationFrame(note)
   }
   note()
@@ -117,6 +128,7 @@ async function walkPlace(look: Look, w: World, place: Place, live: boolean, chec
   await page.waitForTimeout(1200)
   const all = await states()
   const steps = all.slice(all.findIndex((s) => s.startsWith(`${before + 1}`)))
+  if (steps.length > 2) console.log(`NOTE ${at} diagram steps: ${JSON.stringify(await page.evaluate(() => Reflect.get(window, "__why")))}`)
   check(`${at}: it goes to a picture once and stays one`, steps.length > 0 && steps.at(-1) === `${before + 1}drawn` && steps.filter((s) => !s.endsWith("drawn")).length <= 1 && steps.length <= 2, all)
 
   const last: Locator = scope.locator("[data-md-diagram]").last()
@@ -166,9 +178,9 @@ export async function diagrams(look: Look, w: World, cast: Cast, check: Check, o
     try {
       await walkPlace(look, w, place, place.name !== "session", check, out)
     } catch (err) {
-      check(`${look.name}, diagrams in a ${place.name}`, false, String(err))
       const page = look.browser.contexts().at(-1)?.pages().at(-1)
-      await page?.screenshot({ path: join(out, `${look.name.replace(/\W+/g, "-")}-diagrams-${place.name.replace(" ", "-")}-stuck.png`) }).catch(() => {})
+      const at = await stuck(page, join(out, `${look.name.replace(/\W+/g, "-")}-diagrams-${place.name.replace(" ", "-")}-stuck.png`))
+      check(`${look.name}, diagrams in a ${place.name}`, false, String(err) + at)
       for (const context of look.browser.contexts()) await context.close()
     }
   }
