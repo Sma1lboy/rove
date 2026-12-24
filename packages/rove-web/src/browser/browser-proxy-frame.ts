@@ -2,11 +2,11 @@ import { useEffect, useState } from "react"
 import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { useStore } from "../store.ts"
+import { isProxyPortApproved } from "./approved-ports.ts"
 import { loopbackPort } from "./browser-url.ts"
 import {
   type LocalProxyGrant,
   buildProxyFrameUrl,
-  isProxyPortApproved,
   proxyGrantEpoch,
   readyProxyGrant,
   requestProxyGrant,
