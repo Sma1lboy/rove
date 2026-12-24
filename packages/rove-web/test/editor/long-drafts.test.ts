@@ -150,6 +150,66 @@ test("a text over a million characters goes to the small storage at once when th
   expect((await textIn(page(), "other")).text).toBe(text)
 })
 
+const MILLION = "x".repeat(1024 * 1024)
+const over = (word: string) => `${MILLION} ${word}`
+
+test("of a copy in each storage the newer one is opened, whichever storage has it, in the same tab and in another", async () => {
+  const { drafts, local, page } = browser(Number.POSITIVE_INFINITY)
+  const tab = storage()
+  let slot = ""
+  const small = () => JSON.parse(local.getItem(slot) ?? "null")
+  const far = () => Math.max(...(drafts.get(slot)?.keys() ?? []))
+  const one = page(tab)
+  await keep(one, over("typed"))
+  one.set("k", draft(over("left")))
+  one.flush(true)
+  slot = Array.from({ length: local.length }, (_, n) => local.key(n) as string).find((key) => key.endsWith(" k")) ?? ""
+  await turn()
+  expect(small().at).toBeGreaterThan(far())
+  expect((await textIn(page())).text).toBe(over("left"))
+  const kept = local.getItem(slot) as string
+  await keep(one, over("typed on"))
+  local.setItem(slot, kept)
+  expect(small().at).toBeLessThan(far())
+  expect((await textIn(page())).text).toBe(over("typed on"))
+  expect((await textIn(page(tab))).text).toBe(over("typed on"))
+})
+
+test.each([false, true])(
+  "when the small storage refuses the text on leaving, the long one still has it (refusing too: %s)",
+  async (full) => {
+    const { is, page, used } = browser(Number.POSITIVE_INFINITY)
+    const tab = storage()
+    const one = page(tab)
+    await keep(one, over("typed"))
+    used.room = 0
+    is.full = full
+    one.set("k", draft(over("left")))
+    one.flush(true)
+    await turn()
+    is.full = false
+    const want = { text: over(full ? "typed" : "left"), note: undefined }
+    expect(await textIn(page())).toEqual(want)
+    expect(await textIn(page(tab))).toEqual(want)
+  },
+)
+
+test("a text cut below a million characters and grown again never opens as an older one", async () => {
+  const { page } = browser(Number.POSITIVE_INFINITY)
+  const tab = storage()
+  let now = page(tab)
+  for (let i = 0; i < 9; i++) {
+    const text = i % 2 ? `cut ${i}` : over(`${i}`)
+    now.set("k", draft(text))
+    now.flush(i % 3 === 1)
+    await turn()
+    expect((await textIn(page())).text).toBe(text)
+    if (i % 3 !== 2) continue
+    now = page(tab)
+    expect((await textIn(now)).text).toBe(text)
+  }
+})
+
 test("a text cut shorter while the write before it goes through unnoticed does not get the old end back", async () => {
   const { is, page } = browser()
   is.unstoppable = true
