@@ -1,4 +1,4 @@
-import { updaterShell } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
+import { updatePlan, updaterShell } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import {
   PACKAGE_NAME,
   UPDATE_COMMAND,
@@ -6,13 +6,13 @@ import {
   recommendedGlobalInstallCommand,
 } from "@sma1lboy/rove-core/version.ts"
 import { describe, expect, it, vi } from "vitest"
-import { parseUpdateArgs, runUpdateSubcommand, updatePlan } from "../../src/cli/commands/update.ts"
+import { parseUpdateArgs, runUpdateSubcommand } from "../../src/cli/commands/update.ts"
 
 describe("updatePlan", () => {
   it("delegates to the GitHub-hosted update script", () => {
     expect(updatePlan()).toEqual({
       command: updaterShell(),
-      args: ["-c", UPDATE_COMMAND],
+      args: ["-c", expect.stringMatching(/\| sh$/)],
       display: UPDATE_COMMAND,
     })
     expect(recommendedGlobalInstallCommand(null)).toBe(`npm install -g ${PACKAGE_NAME}@latest`)
@@ -21,7 +21,7 @@ describe("updatePlan", () => {
   it("a channel rides into the script through the same slot a version does", () => {
     expect(updatePlan("nightly")).toEqual({
       command: updaterShell(),
-      args: ["-c", `${UPDATE_COMMAND} -s -- nightly`],
+      args: ["-c", expect.stringMatching(/\| sh -s -- nightly$/)],
       display: `${UPDATE_COMMAND} -s -- nightly`,
     })
   })
@@ -167,7 +167,7 @@ describe("runUpdateSubcommand", () => {
       expect((err as Error).message).toBe("exit")
     })
 
-    expect(spawn).toHaveBeenCalledWith(updaterShell(), ["-c", UPDATE_COMMAND], { stdio: "inherit" })
+    expect(spawn).toHaveBeenCalledWith(updaterShell(), updatePlan().args, { stdio: "inherit" })
     expect(exits).toEqual([7])
   })
 
@@ -216,26 +216,26 @@ describe("runUpdateSubcommand channel preference", () => {
 
   it("a bare update installs the channel the user follows, not stable", async () => {
     const { spawned, remembered } = await run([], { stored: "nightly", status: 0 })
-    expect(spawned).toEqual([`${UPDATE_COMMAND} -s -- nightly`])
+    expect(spawned).toEqual([updatePlan("nightly").args[1]])
     expect(remembered).toEqual([])
   })
 
   it("--nightly is remembered only once the install succeeded", async () => {
     expect((await run(["--nightly"], { stored: "latest", status: 1 })).remembered).toEqual([])
     const ok = await run(["--nightly"], { stored: "latest", status: 0 })
-    expect(ok.spawned).toEqual([`${UPDATE_COMMAND} -s -- nightly`])
+    expect(ok.spawned).toEqual([updatePlan("nightly").args[1]])
     expect(ok.remembered).toEqual(["nightly"])
   })
 
   it("--stable from a nightly preference runs the bare script and switches back", async () => {
     const { spawned, remembered } = await run(["--stable"], { stored: "nightly", status: 0 })
-    expect(spawned).toEqual([UPDATE_COMMAND])
+    expect(spawned).toEqual([updatePlan().args[1]])
     expect(remembered).toEqual(["latest"])
   })
 
   it("a pinned version leaves the preference alone", async () => {
     const { spawned, remembered } = await run(["0.7.90"], { stored: "nightly", status: 0 })
-    expect(spawned).toEqual([`${UPDATE_COMMAND} -s -- 0.7.90`])
+    expect(spawned).toEqual([updatePlan("0.7.90").args[1]])
     expect(remembered).toEqual([])
   })
 })
