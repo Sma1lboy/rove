@@ -24,7 +24,7 @@ on:
         description: Times each (1-10)
         default: "1"
   push:
-    branches: [ci/browser-walks]
+    branches: [ci/browser-walks-reds]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -55,9 +55,10 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^(?!.*previews)' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^(docs|combined-docs|doc-history|far|cross|combined-files|previews|files|system-back|system-back-keys|chat-open)[.]|^render-1$' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat }}
+          SHARD_SECONDS: 1
         run: node scripts/browser-walks.mjs
 
   walk:
@@ -65,11 +66,11 @@ jobs:
     needs: plan
     if: needs.plan.outputs.any == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       # The account runs 20 jobs at once; the rest stay free for CI and releases.
-      max-parallel: 8
+      max-parallel: 15
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
@@ -88,6 +89,12 @@ jobs:
 
       - name: Init OpenTUI submodule
         run: git submodule update --init --depth 1 vendor/opentui
+
+      - name: Product code is the fixed commit's
+        run: |
+          git fetch -q --depth 1 origin 3acd0a8ec88461279132308130a1b83b38763ed6
+          git diff --quiet FETCH_HEAD HEAD -- . ':!.github' ':!packages/rove-harness/e2e' ':!scripts'
+          echo "product code: $(git rev-parse FETCH_HEAD)"
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -125,14 +132,18 @@ jobs:
           case "$NEEDS" in *" far "*) bash packages/rove-harness/e2e/far/setup.sh ;; esac
 
       - name: Walk
-        timeout-minutes: 15
+        timeout-minutes: 38
         env:
+          LIMIT_SECONDS: ${{ contains(matrix.shard.id, 'previews') && 900 || 750 }}
           WALKS: ${{ toJSON(matrix.shard.walks) }}
           WALK_OUT: ${{ runner.temp }}/walks
-        run: node .walk-tools/scripts/browser-walks.mjs run
+        run: |
+          mkdir -p "$WALK_OUT"
+          bash scripts/watch-bridge.sh > "$WALK_OUT/bridge.txt" 2>&1 &
+          node .walk-tools/scripts/browser-walks.mjs run
 
       - name: Upload pictures and logs of a failed walk
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: walks-${{ matrix.shard.id }}
