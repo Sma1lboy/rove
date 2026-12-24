@@ -19,7 +19,7 @@ import { WeixinStore } from "./store.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
-const WEIXIN_USAGE = [
+export const WEIXIN_USAGE = [
   `Usage: ${CLI_NAME} weixin <login|logout|status|allow|deny|send|bot>`,
   "",
   "WeChat (微信) is one bot's way in: what you send from WeChat goes to that bot and",

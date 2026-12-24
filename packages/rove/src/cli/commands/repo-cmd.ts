@@ -8,7 +8,7 @@ import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
 
-const REPO_USAGE = [
+export const REPO_USAGE = [
   `Usage: ${CLI_NAME} repo <show|set|unset> [path] [options]`,
   "",
   "Manage a repo's per-user init override (state.json fallback for repos",

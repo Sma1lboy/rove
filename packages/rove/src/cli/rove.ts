@@ -2,7 +2,23 @@
 
 const subcommand = process.argv[2]
 
-if (subcommand === "--version" || subcommand === "-v" || subcommand === "version") {
+async function ownHelp(): Promise<string | null> {
+  if (!process.argv.slice(3).some((arg) => arg === "-h" || arg.startsWith("--help"))) return null
+  const { commandHelp } = await import("./help/command-help.ts")
+  return await commandHelp(process.argv.slice(2))
+}
+
+async function flushAndExit(): Promise<void> {
+  await new Promise<void>((resolve) => process.stdout.end(() => resolve()))
+  process.exit()
+}
+
+const help = await ownHelp()
+
+if (help !== null) {
+  process.stdout.write(`${help.trimEnd()}\n`)
+  await flushAndExit()
+} else if (subcommand === "--version" || subcommand === "-v" || subcommand === "version") {
   const [{ ROVE_PRODUCT_NAME }, { CURRENT_VERSION }] = await Promise.all([
     import("@sma1lboy/rove-core/product.ts"),
     import("@sma1lboy/rove-core/version.ts"),
@@ -17,8 +33,7 @@ if (subcommand === "--version" || subcommand === "-v" || subcommand === "version
   try {
     const { runApiSubcommand } = await import("@sma1lboy/rove-api/cli/api-run.ts")
     await runApiSubcommand(process.argv.slice(3))
-    await new Promise<void>((resolve) => process.stdout.end(() => resolve()))
-    process.exit()
+    await flushAndExit()
   } catch (err) {
     const [{ ROVE_PRODUCT_NAME }, { formatCliFailure }] = await Promise.all([
       import("@sma1lboy/rove-core/product.ts"),

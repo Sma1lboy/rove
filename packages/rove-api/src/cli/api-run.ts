@@ -5,19 +5,11 @@ import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type MachineEntry, listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { type ApiEnvelope, type ApiParams, ROVE_API_VERSION } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
+import { apiHelp, parseVerbFlags, splitLeadingGlobalFlags } from "./api-help.ts"
 import { forwardParams, takeMachineFlag } from "./api/runtime/forward-cli.ts"
-import {
-  booleanFlagsOf,
-  callVerb,
-  errorBody,
-  errorEnvelope,
-  knownFlagsOf,
-  repeatableFlagsOf,
-  successEnvelope,
-  toApiError,
-} from "./api/runtime/invoke-core.ts"
-import { parseFlags, validateAgainstSpec } from "./api/verbs/flags.ts"
-import { ApiError, type ParsedArgs, type VerbSpec, requireVerbInstalled, verbInstalled } from "./api/verbs/types.ts"
+import { callVerb, errorBody, errorEnvelope, successEnvelope, toApiError } from "./api/runtime/invoke-core.ts"
+import { validateAgainstSpec } from "./api/verbs/flags.ts"
+import { ApiError, type ParsedArgs, type VerbSpec } from "./api/verbs/types.ts"
 import { loadVerb } from "./api/verbs/verb-loader.ts"
 
 const LOCAL_MACHINE = "local"
@@ -79,47 +71,6 @@ const USAGE_ERROR_CODES: ReadonlySet<string> = new Set([
   "UNKNOWN_MACHINE",
 ])
 
-function splitLeadingGlobalFlags(argv: readonly string[]): {
-  verbName: string | undefined
-  args: string[]
-} {
-  const leading: string[] = []
-  let i = 0
-  while (i < argv.length) {
-    const arg = argv[i]
-    if (arg === undefined) break
-    if (arg === "--pretty" || arg === "--envelope") {
-      leading.push(arg)
-      const next = argv[i + 1]
-      if (next !== undefined && parseBoolLiteral(next) !== undefined) {
-        leading.push(next)
-        i += 2
-      } else {
-        i += 1
-      }
-      continue
-    }
-    if (arg.startsWith("--pretty=") || arg.startsWith("--envelope=") || arg.startsWith("--machine=")) {
-      leading.push(arg)
-      i += 1
-      continue
-    }
-    if (arg === "--machine") {
-      leading.push(arg)
-      if (argv[i + 1] !== undefined) {
-        leading.push(argv[i + 1] as string)
-        i += 2
-      } else {
-        i += 1
-      }
-      continue
-    }
-    break
-  }
-  const verbName = argv[i]
-  return { verbName, args: [...leading, ...argv.slice(i + 1)] }
-}
-
 async function maybeLoadModEngines(): Promise<void> {
   if (!loadModRegistry().mods.some((entry) => entry.enabled)) return
   const { ensureModEnginesLoaded } = await import("@sma1lboy/rove-core/engine/routing/mod-engines.ts")
@@ -130,29 +81,15 @@ async function parseVerbArguments(
   verb: VerbSpec,
   rest: readonly string[],
   out: OutputOpts,
-): Promise<{ parsed: ParsedArgs; out: OutputOpts } | null> {
+): Promise<{ parsed: ParsedArgs; out: OutputOpts }> {
   let parsed: ParsedArgs
   try {
-    const verbArgv =
-      verb.name === "web" ? (await import("./api/handlers/session/handlers-web.ts")).normalizeWebArgv(rest) : rest
-    parsed = parseFlags(verbArgv, booleanFlagsOf(verb), repeatableFlagsOf(verb), knownFlagsOf(verb))
+    parsed = await parseVerbFlags(verb, rest)
   } catch (err) {
     if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
     fail(errorMessage(err), "BAD_FLAG", out, 2)
   }
   const nextOut: OutputOpts = { envelope: out.envelope, pretty: parsed.pretty }
-  if (parsed.help) {
-    if (!verbInstalled(verb)) {
-      try {
-        requireVerbInstalled(verb)
-      } catch (err) {
-        if (err instanceof ApiError) fail(err.message, err.code, nextOut, 2, err.data)
-      }
-    }
-    const { verbHelp } = await import("./api/verbs/schema.ts")
-    process.stdout.write(`${verbHelp(verb)}\n`)
-    return null
-  }
   try {
     validateAgainstSpec(verb, parsed.flags)
   } catch (err) {
@@ -213,6 +150,11 @@ async function openApiSession(verb: VerbSpec, out: OutputOpts): Promise<DaemonSe
 }
 
 export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
+  const help = await apiHelp(argv)
+  if (help !== null) {
+    process.stdout.write(`${help}\n`)
+    return
+  }
   const { verbName, args: withMachine } = splitLeadingGlobalFlags(argv)
   let out: OutputOpts = { envelope: false, pretty: false }
   let machine: string | undefined
@@ -224,22 +166,11 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
     if (err instanceof ApiError) fail(err.message, err.code, out, 2, err.data)
     fail(errorMessage(err), "BAD_FLAG", out, 2)
   }
-  if (!verbName || verbName === "--help" || verbName === "-h" || verbName === "help") {
-    if (!verbName) {
-      fail(
-        "missing verb — run `rove api schema` or `rove api --help` to list available verbs",
-        "MISSING_VERB",
-        out,
-        2,
-        {
-          hint: "list every valid verb + summary as JSON, then retry with a verb",
-          nextCommandArgs: ["api", "schema"],
-        },
-      )
-    }
-    const { apiUsage } = await import("./api/verbs/schema.ts")
-    process.stdout.write(`${apiUsage()}\n`)
-    return
+  if (!verbName) {
+    fail("missing verb — run `rove api schema` or `rove api --help` to list available verbs", "MISSING_VERB", out, 2, {
+      hint: "list every valid verb + summary as JSON, then retry with a verb",
+      nextCommandArgs: ["api", "schema"],
+    })
   }
 
   await maybeLoadModEngines()
@@ -253,7 +184,6 @@ export async function runApiSubcommand(argv: readonly string[]): Promise<void> {
   }
 
   const checked = await parseVerbArguments(verb, rest, out)
-  if (!checked) return
   const { parsed } = checked
   out = checked.out
 

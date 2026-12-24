@@ -94,6 +94,8 @@ Options:
 
 `rove version` and `rove help` work as aliases for `-v` and `-h`.
 
+`--help` or `-h` after any command or verb (`rove machine update --help`) prints its usage and exits 0. It starts nothing, does not contact the daemon and changes nothing in `~/.rove`. Commands that pass arguments on only look at their own: `rove machine exec deck 'ls --help'` runs `ls --help` on `deck`.
+
 ## Exit codes
 
 - **0:** Success (including no-op state checks like `daemon stop` when stopped).

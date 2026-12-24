@@ -16,7 +16,7 @@ const CLI_NAME = ROVE_PRODUCT_NAME
 
 const SKILL_VERBS = SUBCOMMAND_VERBS.skill
 
-function skillUsage(): string {
+export function skillUsage(): string {
   return [
     `usage: ${CLI_NAME} skill <verb>`,
     "",

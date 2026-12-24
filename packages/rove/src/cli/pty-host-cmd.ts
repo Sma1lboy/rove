@@ -9,6 +9,17 @@ import { dropParentAgentSession } from "@sma1lboy/rove-daemon/daemon/pty/pty-env
 import { formatPtyHostLine } from "@sma1lboy/rove-daemon/daemon/pty/pty-host-log.ts"
 import { startPtyHostServer } from "@sma1lboy/rove-daemon/daemon/pty/pty-server.ts"
 
+export const PTY_HOST_USAGE = [
+  "Usage: rove pty-host [handoff]",
+  "",
+  "Runs the process that owns every terminal and engine session, in the foreground.",
+  "Rove starts it itself when a session needs it.",
+  "",
+  "Commands:",
+  "  handoff   Move the running sessions to a new host process, so an updated Rove takes over",
+  "",
+].join("\n")
+
 export async function runPtyHostSubcommand(argv: readonly string[]): Promise<void> {
   if (argv[0] === "handoff") return runHandoff()
   rotateLogIfNeeded(defaultPtyHostLogPath())
