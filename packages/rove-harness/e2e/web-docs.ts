@@ -1,6 +1,7 @@
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
+import { isChromium, skipped } from "./browser.ts"
 import { PHONE, WIDE, browser, check, dir, docMenu, editor, home, list, mode, noteButton, onDisk, open, pick, quoteButton, rich, select, shoot, text, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
 import { hold } from "./files/late-code.ts"
 import { cutNotes } from "./files/note-fit.ts"
@@ -44,10 +45,12 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   await editor(one).waitFor()
   await editor(one).click()
   await one.keyboard.type("# Plan\n\nShip the limiter first.\n\n")
-  const cdp = await context.newCDPSession(one)
-  await cdp.send("Input.imeSetComposition", { text: "xian", selectionStart: 4, selectionEnd: 4 })
-  await Bun.sleep(1200)
-  await cdp.send("Input.insertText", { text: "先做限流，再改登录。" })
+  if (isChromium(one)) {
+    const cdp = await context.newCDPSession(one)
+    await cdp.send("Input.imeSetComposition", { text: "xian", selectionStart: 4, selectionEnd: 4 })
+    await Bun.sleep(1200)
+  } else skipped("a pause half-way through Chinese input", "only Chromium lets a walk compose text")
+  await one.keyboard.insertText("先做限流，再改登录。")
   const first = "# Plan\n\nShip the limiter first.\n\n先做限流，再改登录。"
   check("typing saves by itself, Chinese input included", await until(async () => (await onDisk("plan.md")) === first), await onDisk("plan.md"))
 

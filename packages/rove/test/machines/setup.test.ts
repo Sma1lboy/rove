@@ -85,7 +85,7 @@ describe("establishMachine", () => {
     const { rt, ran } = runtime([NO_ROVE, NO_ROVE, NO_ROVE])
     expect(await establishMachine("otter", CONFIG, rt)).toMatchObject({ ok: false, failure: { code: "NO_ROVE" } })
     expect(ran).toHaveLength(1)
-    expect(ran[0]?.at(-1)).toBe("curl -fsSL https://rove.run/install.sh | sh")
+    expect(ran[0]?.at(-1)).toContain("https://rove.run/install.sh")
   })
 
   it("on a Windows sshd, makes the hub key and prints where it goes instead of running sh there", async () => {

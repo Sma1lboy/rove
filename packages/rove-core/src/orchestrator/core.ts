@@ -14,7 +14,7 @@ import type {
   RewindRequest,
   TakeCheckpointOpts,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
-import type { MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+import type { CheckpointsLeft, MigratedChildInput } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
 import type {
   LandPreflightResult,
   ReparentResult,
@@ -304,8 +304,12 @@ export class Orchestrator {
     await this.deletions.deleteNow(id, opts)
   }
 
-  async prepareTaskDeletion(id: TaskId | string, opts?: TaskDeletionOpts): Promise<boolean> {
-    return this.deletions.prepare(id, opts)
+  async prepareTaskDeletion(
+    id: TaskId | string,
+    opts?: TaskDeletionOpts,
+    tell?: (left: CheckpointsLeft) => void,
+  ): Promise<boolean> {
+    return this.deletions.prepare(id, opts, tell)
   }
 
   async beginTaskDeletion(id: TaskId | string): Promise<boolean> {

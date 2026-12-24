@@ -23,7 +23,7 @@ vi.mock("@sma1lboy/rove-core/machines/forward.ts", () => ({
 
 function hub() {
   const task = taskFixture({ kind: "dir", branch: "" })
-  return new FakeClient({ "task.openDir": () => ({ taskId: "t1", task }) })
+  return new FakeClient({ "task.openDir": () => ({ taskId: "t1", task }), "task.setCommand": () => ({}) })
 }
 
 const runtime = stubRuntime({ openTab: openedTab })
@@ -45,6 +45,12 @@ describe("add --workspace-on with a folder that is not a git repository", () => 
     expect(client.requests[0]?.payload).toMatchObject({ remote: true })
     expect(result).toMatchObject({ machine: "deck", remoteTaskId: "R1", remotePath: folder, worktree: false })
     expect(existsSync(join(folder, "notes.txt"))).toBe(true)
+  })
+
+  it("starts on the engine --command names", async () => {
+    const folder = mkdtempSync(join(tmpdir(), "rove-plain-"))
+    const command = "claude --model opus"
+    expect(await add(hub(), "--repo", folder, "--command", command)).toMatchObject({ engine: { command } })
   })
 
   it("refuses a flag that needs a repository, before anything is opened there", async () => {

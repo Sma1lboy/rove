@@ -1,14 +1,14 @@
 import { firstLine } from "@sma1lboy/rove-client/lib/first-line.ts"
 import { failedText, isDiskFull } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { type LandPr, landConfirmText, landPrText, landRefusalText } from "@sma1lboy/rove-core/lib/pure/land-refusal.ts"
-import { removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
+import { checkpointsLeftTexts, removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
 import { type Landed, landedText, publishedReposText } from "@sma1lboy/rove-core/lib/pure/repo-results.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import type { ComponentProps } from "react"
-import type { PublishedRepo, TaskRow } from "rove-bridge/protocol"
+import type { PublishedRepo, TaskDeleted, TaskRow } from "rove-bridge/protocol"
 import { BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import { openTodos } from "../kanban/task-todos.ts"
@@ -337,8 +337,15 @@ export function deleteTaskDialog(
 ) {
   const children = childrenOf(model, task.id)
   const hasChildren = children.length > 0
+  const rows = [task, ...(model.tasks.get()?.tasks ?? []), ...(model.tasks.get()?.archived ?? [])]
   const remove = (opts: { readonly force?: true; readonly cascade?: true }) =>
-    model.act("task.delete", { taskId: task.id, ...opts }).then(() => {
+    model.act<TaskDeleted>("task.delete", { taskId: task.id, ...opts }).then((done) => {
+      const lost = checkpointsLeftTexts(
+        done?.checkpointsLeft,
+        (id) => rows.find((row) => row.id === id)?.label,
+        (key, params) => tc("tasks", `toast.${key}`, params),
+      )
+      for (const text of lost) toast(text, "error")
       for (const row of opts.cascade ? [task, ...children] : [task]) forgetUnsent(row.id)
     })
   const forceBody = (err: unknown) =>

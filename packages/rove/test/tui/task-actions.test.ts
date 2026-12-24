@@ -183,6 +183,21 @@ describe("deleteTaskFlow — dirty-worktree branch", () => {
   })
 })
 
+test("deleting a session says how many of its checkpoints another one did not get", async () => {
+  const checkpointsLeft = [
+    { taskId: "t1", to: "t2", count: 3 },
+    { taskId: "t1", to: "t2", count: null },
+  ]
+  const orch = makeOrch({ deleteTask: vi.fn(async () => ({ checkpointsLeft })) })
+  const { ctx, notifyError, onTaskDeleted } = makeCtx({ tasks: [makeTask({ id: "t1" }), makeTask({ id: "t2" })], orch })
+  await deleteTaskFlow(ctx, "t1")
+  expect(notifyError.mock.calls).toEqual([
+    ['3 checkpoints of "t1" did not move to "t2", so it cannot go back to them.'],
+    ['Some checkpoints of "t1" may not have moved to "t2", so it cannot go back to them.'],
+  ])
+  expect(onTaskDeleted).toHaveBeenCalledWith("t1")
+})
+
 describe("deleteTaskFlow — a session on another computer", () => {
   const on = (id: string, machine: string) =>
     makeTask({ id, kind: "dir", workspace: { backend: "remote", machine } } as Partial<Task> & { id: string })

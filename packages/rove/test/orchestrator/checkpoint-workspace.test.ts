@@ -178,6 +178,23 @@ describe("workspace-owned checkpoints", { timeout: DURABLE_WRITE_TIMEOUT_MS }, (
     expect(fs.readFileSync(path.join(wt, "a.txt"), "utf8")).toBe("a1\n")
   })
 
+  it("when the history cannot be handed over, the delete goes on and says whose and to whom", async () => {
+    const owner = await row("owner")
+    const child = await row("child", owner)
+    const left: unknown[] = []
+    const answers = [async () => 2, async () => Promise.reject(new Error("gone"))]
+    const worktrees = Object.assign(new GitWorktreeManager(), { moveTaskCheckpoints: () => answers.shift()?.() })
+    const away = new Orchestrator({ store, worktrees })
+    expect(await away.prepareTaskDeletion(owner.id, {}, (one) => left.push(one))).toBe(true)
+    const next = await row("next", child)
+    expect(await away.prepareTaskDeletion(child.id, {}, (one) => left.push(one))).toBe(true)
+    away.dispose()
+    expect(left).toEqual([
+      { taskId: owner.id, to: child.id, count: 2 },
+      { taskId: child.id, to: next.id, count: null },
+    ])
+  })
+
   it("when the owner is deleted, a folder session on the same worktree keeps the history and can still undo", async () => {
     const owner = await row("owner")
     const folder = (title: string) =>

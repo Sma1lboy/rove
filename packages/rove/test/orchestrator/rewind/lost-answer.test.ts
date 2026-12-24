@@ -15,24 +15,40 @@ const CUTS = [
   { ran: true, answer: LOST },
   { ran: true, answer: KILLED },
 ]
-const everyCut = (asked: number) =>
-  Array.from({ length: asked }, (_, step) =>
-    (EACH_WAY ? CUTS : CUTS.filter((_, i) => i === step % CUTS.length)).map((cut) => ({ step, ...cut })),
-  ).flat()
+interface Cut {
+  readonly step: number
+  readonly ran: boolean
+  readonly answer: typeof LOST
+  readonly arrived?: number
+}
+const PART = /\n[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12} \d+\n/g
+const partsOf = (stdout: string) => [...stdout.matchAll(PART)].map((mark) => mark.index + mark[0].length)
+const everyCut = (parts: readonly number[]): Cut[] =>
+  parts.flatMap((count, step) => [
+    ...(EACH_WAY ? CUTS : CUTS.filter((_, i) => i === step % CUTS.length)).map((cut) => ({ step, ...cut })),
+    ...Array.from({ length: count }, (_, i) => ({ step, ran: true, answer: LOST, arrived: i + 1 })).filter(
+      (_, i) => EACH_WAY || i === step % count,
+    ),
+  ])
 let f: Fixture
 beforeEach(() => {
   f = makeFixture(far)
 })
 afterEach(() => f.clean())
 
-function losing({ step, ran, answer }: { step: number; ran: boolean; answer: typeof LOST }) {
-  const seen = { asked: 0, lost: "" }
+function losing({ step, ran, answer, arrived }: Cut) {
+  const seen = { asked: 0, lost: "", parts: [] as number[] }
   const host = Object.create(far) as ExecHost
   host.run = async (argv, opts) => {
-    if (seen.asked++ !== step) return far.run(argv, opts)
+    const at = seen.asked++
+    if (at !== step) {
+      const out = await far.run(argv, opts)
+      seen.parts[at] = partsOf(out.stdout).length
+      return out
+    }
     seen.lost = argv.join(" ").replace(/\s+/g, " ").slice(0, 120)
-    if (ran) await far.run(argv, opts)
-    return answer
+    const out = ran ? await far.run(argv, opts) : answer
+    return arrived ? { ...answer, stdout: out.stdout.slice(0, partsOf(out.stdout)[arrived - 1]) } : answer
   }
   return { host, seen }
 }
@@ -73,10 +89,12 @@ async function goThere(to: number, undo: object) {
   await f.undo(went.undo.n)
   expect([all() === before, after === before]).toEqual([true, false])
 
+  expect(Math.max(...whole.seen.parts)).toBeGreaterThan(1)
   const wrong: string[] = []
-  for (const cut of everyCut(whole.seen.asked)) {
+  for (const cut of everyCut(whole.seen.parts)) {
     const { host, seen } = losing(cut)
-    const say = (what: string) => wrong.push(`${cut.step} ${cut.ran ? "ran" : "never ran"} ${what} | ${seen.lost}`)
+    const say = (what: string) =>
+      wrong.push(`${cut.step} ${cut.ran ? `ran, ${cut.arrived ?? 0} arrived` : "never ran"} ${what} | ${seen.lost}`)
     const first = await back(host).catch((err: unknown) => String(err))
     if (typeof first === "string") {
       if (!first.includes("CHECKPOINT_UNREACHABLE: ")) say(`does not say the connection was lost: ${first}`)
@@ -115,18 +133,21 @@ test("whichever command loses its answer: a checkpoint is saved whole or not at 
   const { checkpoint } = await take(whole.host)
   for (const one of await f.list()) saved.set(one.ref, one)
   const right = kept(checkpoint.ref)
+  expect(Math.max(...whole.seen.parts)).toBeGreaterThan(1)
   const wrong: string[] = []
-  for (const cut of everyCut(whole.seen.asked)) {
+  for (const cut of everyCut(whole.seen.parts)) {
     const { host, seen } = losing(cut)
     const said = await take(host).then(
       () => "",
       (err: unknown) => String(err),
     )
-    if (said && !said.includes("CHECKPOINT_UNREACHABLE: ")) wrong.push(`${cut.step} ${said} | ${seen.lost}`)
+    if (said && !said.includes("CHECKPOINT_UNREACHABLE: "))
+      wrong.push(`${cut.step}, ${cut.arrived ?? 0} arrived: ${said} | ${seen.lost}`)
     for (const one of await f.list()) {
       if (saved.has(one.ref)) continue
       saved.set(one.ref, one)
-      if (kept(one.ref) !== right) wrong.push(`${cut.step} saved something else | ${seen.lost}`)
+      if (kept(one.ref) !== right)
+        wrong.push(`${cut.step}, ${cut.arrived ?? 0} arrived: saved something else | ${seen.lost}`)
     }
   }
   expect(wrong).toEqual([])

@@ -52,6 +52,7 @@ import {
   type DiffFileRow,
   type SplitNodeView,
   type TabRow,
+  type TaskDeleted,
   type TaskRow,
   type TasksPayload,
 } from "./transport/protocol.ts"
@@ -71,7 +72,7 @@ export interface RoveOps {
   engines(opts?: EngineQueryOptions): Promise<readonly EngineRow[]>
   repos(): Promise<readonly string[]>
   createTask(input: { repo: string; engine?: string; prompt?: string; title?: string }): Promise<{ taskId: string }>
-  deleteTask(taskId: string, force: boolean, cascade?: boolean): Promise<{ status: string }>
+  deleteTask(taskId: string, force: boolean, cascade?: boolean): Promise<TaskDeleted>
   landTask(
     taskId: string,
     strategy: "merge" | "squash",
@@ -366,8 +367,11 @@ export function createRoveOps(
       const argv = [flag("task-id", taskId), "--wait"]
       if (force) argv.push("--force")
       if (cascade) argv.push("--cascade")
-      const res = await api.verb<{ status?: string; queued?: boolean }>("delete", argv)
-      return { status: res.status ?? (res.queued ? "queued" : "removed") }
+      const res = await api.verb<Partial<TaskDeleted> & { queued?: boolean }>("delete", argv)
+      return {
+        status: res.status ?? (res.queued ? "queued" : "removed"),
+        ...(res.checkpointsLeft ? { checkpointsLeft: res.checkpointsLeft } : {}),
+      }
     },
 
     landTask: (taskId, strategy) => runLandTask(api, taskId, strategy),

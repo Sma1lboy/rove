@@ -19,8 +19,11 @@ export async function foldersBack(
   const names = differ.map(([dir]) => dir)
   const tree = (at: string) =>
     read(g, ["--literal-pathspecs", "ls-tree", "-z", "--name-only", "--full-tree", at, "--", ...names])
-  const then = new Set((await tree(since.tree)).split("\0"))
-  const past = await Promise.all(trail.map((record) => readNotes(g, record.notes)))
+  const [listed, past] = await Promise.all([
+    tree(since.tree),
+    Promise.all(trail.map((record) => readNotes(g, record.notes))),
+  ])
+  const then = new Set(listed.split("\0"))
   const mine = (dir: string) => {
     const who = [...past.slice(1), now].flatMap((notes, i) => {
       if (notes && permIn(notes, dir) === permIn(past[i], dir)) return []

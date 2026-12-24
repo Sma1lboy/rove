@@ -1,5 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
+import { joined } from "@sma1lboy/rove-core/exec/one-trip.ts"
 import type { CheckpointRecord } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
 import { type CheckpointDeps, assertSafeWorkTree } from "../checkpoint.ts"
@@ -28,7 +28,7 @@ export async function layOut(
   cwd: string,
   checkpoint: CheckpointRecord,
 ): Promise<void> {
-  const exec = fewAtOnce(host)
+  const exec = joined(host)
   const g: RewindGit = { deps, exec, cwd }
   const git = (...args: string[]) => deps.runGit(exec, args, { cwd })
   const { tree, head = "HEAD" } = checkpoint
@@ -38,14 +38,12 @@ export async function layOut(
     await git("reset", "-q")
     return
   }
-  const gitDir = await assertSafeWorkTree(deps, exec, cwd)
+  const { gitDir } = await assertSafeWorkTree(deps, exec, cwd)
   const there = new Set(notes.there.map((name) => name.replace(/\/$/, "")))
-  const tracked = (await treeEntries(g, tree)).filter((entry) => entry.mode !== GITLINK).map((entry) => entry.path)
-  const changes = await treeChanges(g, head, tree)
+  const [entries, changes] = await Promise.all([treeEntries(g, tree, "-l"), treeChanges(g, head, tree)])
+  const tracked = entries.filter((entry) => entry.mode !== GITLINK).map((entry) => entry.path)
   const left = changes.filter((change) => change.to !== null && there.has(change.path)).map((change) => change.path)
-  const sizes = new Map(
-    left.length > 0 ? (await treeEntries(g, tree, "-l")).map(({ path, size = 0 }) => [path, size]) : [],
-  )
+  const sizes = new Map(entries.map(({ path, size = 0 }) => [path, size]))
   const pointers = left.filter((name) => (sizes.get(name) ?? 0) < LFS_POINTER_MAX)
   const large = new Map(
     [...(await statesAt(g, tree, notes, pointers))].map(([name, state]) => [name, { ...state, shape: "lfs" as const }]),
