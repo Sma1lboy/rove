@@ -1,7 +1,7 @@
 import { appendFile, readFile, readdir, stat, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContextOptions, Page } from "@playwright/test"
-import { type Edge, PHONE, WIDE, bytes, openEditor, until } from "./edge-page.ts"
+import { EDITOR, type Edge, PHONE, WIDE, bytes, openEditor, until } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
 
 const SHOTS = process.env.ROVE_FILES_SHOTS
@@ -39,9 +39,7 @@ const sized = (mb: number, [width, look]: (typeof LOOKS)[number]): Scene => [
   async ({ browser, at, check, dir }, file) => {
     const before = textOf(mb)
     const path = await file(`long-${mb}-${width}.ts`, before)
-    const start = performance.now()
-    const { page, type } = await openEditor(await browser.newContext(look), at, path)
-    const open = ms(start)
+    const { page, type, opened } = await openEditor(await browser.newContext(look), at, path)
     await type("!")
     const key = await keystroke(page)
     const typed = performance.now()
@@ -50,7 +48,7 @@ const sized = (mb: number, [width, look]: (typeof LOOKS)[number]): Scene => [
     const save = ms(typed)
     check(`${mb} MB at ${width}: what is typed is saved and every other byte stays`, saved && (await bytes(path)) === `${before}!xxxxxxxxx`)
     check(`${mb} MB at ${width}: nothing is left beside it`, await cleared(dir))
-    console.log(`  ${mb} MB at ${width}: open ${open} ms, key ${key} ms, saved after ${save} ms, page heap ${await heapOf(page)}`)
+    console.log(`  ${mb} MB at ${width}: opened after ${opened} ms, key ${key} ms, saved after ${save} ms, page heap ${await heapOf(page)}`)
   },
 ]
 
@@ -115,6 +113,31 @@ const encoded = ([width, look]: (typeof LOOKS)[number]): Scene => [
     check(`and without it the text is saved at ${width}`, await until(async () => (await bytes(path)) === "caf\xe9 \xff!"), await bytes(path))
   },
 ]
+
+const LATER_MS = 45_000
+export const OPENS: readonly Scene[] = LOOKS.flatMap(([width, look]) =>
+  [10, 25, 50].map((mb): Scene => {
+    const name = `open ${mb} MB at ${width}`
+    return [
+      name,
+      async ({ browser, at, check }, file) => {
+        const path = await file(`open-${mb}-${width}.ts`, textOf(mb))
+        const context = await browser.newContext(look)
+        try {
+          const { opened } = await openEditor(context, at, path)
+          check(`${name}: opened after ${opened} ms`, true)
+        } catch (err) {
+          const since = performance.now()
+          const page = context.pages()[0]
+          if (SHOTS) await page?.screenshot({ path: join(SHOTS, `${name.replace(/\W+/g, "-")}-at-15s.png`) }).catch((why) => console.log(`  no picture of ${name}: ${String(why).split("\n")[0]}`))
+          const came = await page?.locator(EDITOR).filter({ visible: true }).waitFor({ timeout: LATER_MS }).then(() => true, () => false)
+          console.log(`  ${name}: ${came ? `the editor came ${ms(since)} ms later` : "still no editor 45 s later"}`)
+          throw err
+        }
+      },
+    ]
+  }),
+)
 
 export const LARGE: readonly Scene[] = [
   ...LOOKS.flatMap((look) => [1, 10, 25, 50].map((mb) => sized(mb, look))),
