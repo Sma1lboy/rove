@@ -40,6 +40,7 @@
     "e2e:swipe-breaks": "bun e2e/web-swipe-breaks.ts",
     "e2e:phone-tabs": "bun e2e/web-phone-tabs.ts",
     "e2e:media": "bun e2e/web-media.ts",
+    "e2e:media-relay": "bun e2e/web-media-relay.ts",
     "e2e:code-blocks": "bun e2e/web-code-blocks.ts",
     "e2e:mermaid": "bun e2e/web-mermaid.ts",
     "e2e:bot-asks": "bun e2e/web-bot-asks.ts",

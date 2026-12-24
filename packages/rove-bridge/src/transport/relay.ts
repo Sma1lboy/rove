@@ -16,6 +16,7 @@ import {
 } from "../auth/auth.ts"
 import type { CredentialSockets } from "../auth/credential-sockets.ts"
 import { loginDeviceName } from "../auth/web-login.ts"
+import { MediaBudget } from "./media-budget.ts"
 import { BridgeError, pushEvent, roveAppOf } from "./protocol.ts"
 import { type BridgeDeps, startBridgeServer } from "./server.ts"
 
@@ -33,7 +34,8 @@ export function startRelay(
   rotate: boolean,
 ): { code: string; server: string } {
   const code = loadOrCreateToken(join(bridgeDir, "relay-code"), rotate)
-  const ingress = startBridgeServer(relayIngressDeps(deps), { hostname: "127.0.0.1", port: 0 })
+  const mediaBudget = new MediaBudget(join(bridgeDir, "relay-media.json"))
+  const ingress = startBridgeServer({ ...relayIngressDeps(deps), mediaBudget }, { hostname: "127.0.0.1", port: 0 })
   const agent = new RelayAgent({ serverUrl: server, code, localPort: ingress.port ?? 0, deviceName: osHostname() })
   agent.start()
   writeFileSync(join(bridgeDir, INGRESS_FILE), `${process.pid}\n${ingress.port}`, { mode: 0o600 })
