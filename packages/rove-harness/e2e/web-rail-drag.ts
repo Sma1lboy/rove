@@ -22,7 +22,7 @@ function spyOps(): void {
 const browser = await engine.launch()
 const failures: string[] = []
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1300 } })
   page.setDefaultTimeout(10_000)
   await page.addInitScript(spyOps)
   await page.addInitScript(countRowDraws)
@@ -368,7 +368,7 @@ try {
     moves.length > 0 && moves.every((s) => s.args.taskId === tail && s.args.direction === "up"),
     moves,
   )
-  await page.setViewportSize({ width: 1440, height: 900 })
+  await page.setViewportSize({ width: 1440, height: 1300 })
 
   await engines(failures)
   if (failures.length > 0) throw new Error(`rail drag:\n${failures.join("\n")}`)

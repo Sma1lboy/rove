@@ -9,6 +9,7 @@ const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile:
 const holdThenSelectLikeIos = (el: Locator, select: boolean) =>
   el.evaluate(
     async (node, [ms, select]) => {
+      node.dispatchEvent(new WheelEvent("wheel", { deltaY: -1, bubbles: true }))
       node.scrollIntoView({ block: "center" })
       const box = node.getBoundingClientRect()
       const at = { clientX: box.x + Math.min(20, box.width / 2), clientY: box.y + Math.min(10, box.height / 2) }

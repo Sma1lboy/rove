@@ -7,7 +7,7 @@ const origin = site.origin
 
 const browser = await engine.launch()
 try {
-  const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
+  const page = await browser.newPage({ viewport: { width: 1440, height: 1300 } })
   page.setDefaultTimeout(10_000)
   await page.goto(`${origin}/demo.html?bots`)
   const rows = page.locator("[data-rail-body] [data-row^='T-']")

@@ -34,6 +34,7 @@ interface Scene {
   readonly start: (seen?: boolean) => Promise<void>
   readonly agentGot: (word: string, ms?: number) => Promise<boolean>
   readonly agentIdle: () => Promise<boolean>
+  readonly send: () => Promise<void>
 }
 
 async function open(look: BrowserContextOptions, task: string, path: string, site = ""): Promise<Scene> {
@@ -82,7 +83,15 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
       await page.waitForTimeout(500)
     },
     agentGot: (word, ms = 1_500) => until(() => screen().includes(word), ms),
-    agentIdle: async () => !(await until(typed, 1_500)),
+    agentIdle: async () => {
+      if (!(await until(typed, 1_500))) return true
+      console.log(`the agent's last lines: ${JSON.stringify(output().terminal.tail.slice(-4))}`)
+      return false
+    },
+    async send() {
+      await page.keyboard.press("Enter")
+      if (!(await until(() => !typed(), 5_000))) throw new Error(`Enter did not reach the agent: ${JSON.stringify(output().terminal.tail.slice(-4))}`)
+    },
   }
 }
 
@@ -170,7 +179,7 @@ try {
       ),
     )
   for (const [size, look] of [["desktop", WIDE], ["phone", PHONE]] as const)
-    await play(`files that do not arrive, ${size}`, look, "", async ({ page, agentGot }) => {
+    await play(`files that do not arrive, ${size}`, look, "", async ({ page, agentGot, send }) => {
       const what = `terminal files that do not arrive, ${size}`
       const unhandled: string[] = []
       page.once("framenavigated", () => page.on("pageerror", (err) => unhandled.push(err.message)))
@@ -197,7 +206,7 @@ try {
       await inTerminal(page)
       await page.keyboard.type("zagain")
       check(`${what}: then typing goes to the agent`, await agentGot("zagain", 8_000))
-      await page.keyboard.press("Enter")
+      await send()
     })
   await play("editor", WIDE, await file("desktop.txt"), (scene) => editor(scene, "editor", "zdesk"))
   await play("editor on a phone", PHONE, await file("phone.txt"), (scene) => editor(scene, "editor on a phone", "zhand", false))
@@ -296,7 +305,7 @@ try {
     check("terminal: it has the keyboard once it is ready", await inTerminal(scene.page))
     await scene.page.keyboard.type("typedhere")
     check("terminal: what is typed then goes to the agent", await scene.agentGot("typedhere", 8_000))
-    await scene.page.keyboard.press("Enter")
+    await scene.send()
   })
   const thereAndBack = async (page: Page) => {
     for (const look of [PHONE, WIDE, PHONE, WIDE]) {
@@ -321,7 +330,7 @@ try {
     check(`${what}: Escape closes it`, await until(async () => (await page.locator("dialog[open]").count()) === 0, 3_000))
   }
   await play("dialog while the window changes width", WIDE, await file("width.txt"), async (scene) => {
-    const { page, agentGot, agentIdle } = scene
+    const { page, agentGot, agentIdle, send } = scene
     const name = await askName(scene)
     await thereAndBack(page)
     await page.keyboard.type("zbehind")
@@ -335,7 +344,7 @@ try {
     check("dialog while the window changes width: then the terminal has the keyboard", await inTerminal(page))
     await page.keyboard.type("zafter")
     check("dialog while the window changes width: and goes on typing", await agentGot("zafter", 8_000))
-    await page.keyboard.press("Enter")
+    await send()
   })
   await play("something behind a dialog asks for the keyboard", WIDE, await file("behind.txt"), async (scene) => {
     const { page } = scene
@@ -347,7 +356,7 @@ try {
     await page.keyboard.type("zback")
     check("behind a dialog: typing goes on in the same field", (await name.inputValue()).includes("zback"), await name.inputValue())
   })
-  await play("menu while the window changes width", WIDE, await file("menu.txt"), async ({ page, start, agentGot }) => {
+  await play("menu while the window changes width", WIDE, await file("menu.txt"), async ({ page, start, agentGot, send }) => {
     await start()
     await page.locator("[data-stream]").filter({ visible: true }).first().click()
     await inTerminal(page)
@@ -363,7 +372,7 @@ try {
     check("menu while the window changes width: then the terminal has the keyboard", await inTerminal(page))
     await page.keyboard.type("zmenu")
     check("menu while the window changes width: and goes on typing", await agentGot("zmenu", 8_000))
-    await page.keyboard.press("Enter")
+    await send()
   })
   await play("next session", WIDE, await file("next.txt"), async ({ page, start }) => {
     await start()
