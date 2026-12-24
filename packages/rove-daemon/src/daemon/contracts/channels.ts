@@ -1,4 +1,4 @@
-import { DAEMON_CHANNELS, type ModPaneView } from "@sma1lboy/rove-mod-sdk/contract"
+import { DAEMON_CHANNELS, type ModPaneView, type SpaceChannels } from "@sma1lboy/rove-mod-sdk/contract"
 import type {
   EngineEventPayload,
   EngineLifecyclePayload,
@@ -47,7 +47,7 @@ import type { TaskStatus } from "../tasks/row-status.ts"
 import type { RowTokenMap } from "../tasks/row-tokens.ts"
 import type { SerializedTask } from "./protocol.ts"
 
-export interface ChannelPayloads {
+export interface ChannelPayloads extends SpaceChannels {
   "task.snapshot": { tasks: SerializedTask[]; seq?: number }
   "issue.snapshot": RepoIssues
   "tabs.changed": TabsChangedPayload
@@ -163,6 +163,15 @@ const CHANNEL_NAME_SET: ReadonlySet<string> = new Set<string>(CHANNEL_NAMES)
 
 export function isChannelName(value: unknown): value is ChannelName {
   return typeof value === "string" && CHANNEL_NAME_SET.has(value)
+}
+
+const isSpaceChannel = (name: string): boolean => name === "spaces" || name.startsWith("space.")
+
+export function hears(
+  client: { readonly channels: ReadonlySet<ChannelName> | null; readonly far?: boolean },
+  channel: ChannelName,
+): boolean {
+  return !(client.far && isSpaceChannel(channel)) && (!client.channels || client.channels.has(channel))
 }
 
 export function normalizeChannelFilter(value: unknown): ReadonlySet<ChannelName> | null {

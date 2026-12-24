@@ -2,7 +2,11 @@ import { pastePromptWhenEngineUp } from "@sma1lboy/rove-core/engine/session/host
 import { logClientError } from "@sma1lboy/rove-daemon/client/client-log.ts"
 import type { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { reattachPtySession } from "@sma1lboy/rove-daemon/client/pty-reattach.ts"
-import { PTY_WRITE_FAILED, type PtyOpenResult } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  PTY_WRITE_FAILED,
+  type PtyOpenResult,
+  type PtyWriteResult,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { SerializeAddon } from "@xterm/addon-serialize"
 import {
   getMachinePtyClient,
@@ -118,9 +122,10 @@ export class HostedTaskPty extends XtermTaskPty {
       const fresh = HostedTaskPty.createdFresh(res)
       if (opts.initialInput && fresh && !opts.machine) this.sendInput(opts.initialInput)
       if (opts.firstMessage && fresh && !opts.machine) {
-        void pastePromptWhenEngineUp(client, this.taskId, opts.engineBin, opts.firstMessage).catch((err) =>
-          logClientError("pty-hosted", err),
-        )
+        void pastePromptWhenEngineUp(client, this.taskId, opts.engineBin, opts.firstMessage, {
+          vendor: opts.engineVendor,
+          menuTimeoutMs: Number.POSITIVE_INFINITY,
+        }).catch((err) => logClientError("pty-hosted", err))
       }
       for (const data of this.pendingInput.splice(0)) this.sendInput(data)
       const exitedEarly = this.takeParkedExit()
@@ -297,10 +302,15 @@ export class HostedTaskPty extends XtermTaskPty {
 
   private sendInput(data: string): void {
     const client = this.client
-    void client?.request("pty.write", { key: this.taskId, data }).catch((err: unknown) => {
-      if (client !== this.client) return
-      if (!(err instanceof Error && err.name === PTY_WRITE_FAILED)) this.linkLost()
-    })
+    void client?.request<PtyWriteResult | undefined>("pty.write", { key: this.taskId, data }).then(
+      (reply) => {
+        if (reply?.written === false) this.pendingInput.push(data)
+      },
+      (err: unknown) => {
+        if (client !== this.client) return
+        if (!(err instanceof Error && err.name === PTY_WRITE_FAILED)) this.linkLost()
+      },
+    )
   }
 
   protected sendResize(cols: number, rows: number): void {

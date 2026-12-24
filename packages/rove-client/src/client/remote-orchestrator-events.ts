@@ -383,6 +383,7 @@ const EVENT_HANDLERS: Readonly<Record<string, EventHandler>> = {
   state: (payload, signals) => signals.setRawSig("state", payload),
   machines: (payload, signals) => signals.setRawSig("machines", payload),
   connectors: (payload, signals) => signals.setRawSig("connectors", payload),
+  spaces: (payload, signals) => signals.setRawSig("spaces", payload),
   keybindings: handleKeybindings,
 }
 

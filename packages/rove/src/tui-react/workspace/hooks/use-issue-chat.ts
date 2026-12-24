@@ -80,6 +80,7 @@ export function useIssueChat(
       initialInput: spawn.initialInput,
       firstMessage: spawn.firstMessage,
       engineBin: spawn.engineBin,
+      engineVendor: spawn.engineVendor,
     })
     setTaskTabs(child.id, spawn.tabsSnapshot)
     await finish(request, child.id)
@@ -101,6 +102,7 @@ export function useIssueChat(
       initialInput: spawn.initialInput,
       firstMessage: spawn.firstMessage,
       engineBin: spawn.engineBin,
+      engineVendor: spawn.engineVendor,
     })
     setTaskTabs(task.id, spawn.tabsSnapshot)
     return { task }

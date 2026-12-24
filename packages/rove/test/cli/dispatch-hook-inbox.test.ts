@@ -43,6 +43,7 @@ import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import { fakeCtx } from "../daemon/handler-test-context"
+import { INPUT_SCREEN } from "../engine/input-screen.ts"
 import { stubRuntime } from "./api-handler-fixtures"
 
 class SimulatedProvider implements PtyChild {
@@ -125,7 +126,7 @@ it("routes repository tasks through real dispatch, hosted paste, hook normalizat
           command: ["codex"],
           answersQueries: true,
         })
-        children[children.length - 1]?.emit("\x1b[?2004h")
+        children[children.length - 1]?.emit(INPUT_SCREEN)
         return { tab: { kind: "engine", id: "tab-1", title: null, ordinal: 1 }, session: `${target.id}::tab-1` }
       },
     })

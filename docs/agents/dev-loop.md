@@ -92,6 +92,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:relay-ports` opens Rove through a local relay in Chromium and WebKit, at 1440 and 390 px, and checks that the panel shows its note in place of a `localhost` page. HTML files, notebooks, recordings and other sites still open. Not a `pre-pr` gate.
 
+`bun --filter rove-harness e2e:relay-open` (after the same build; `ROVE_WALK_BROWSER=webkit` for WebKit) opens Rove over a local relay and checks how much the first and second open take, that a changed or wrong file is refused, and that the terminal lines up before and after its font arrives. Not a `pre-pr` gate.
+
 ## Finding files and searching text
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:files` searches a session's files, opens results at their line, opens files by name, line and absolute path, and searches a folder outside the session, at 1440 and 390 px. It uses a throwaway home and a real `rove --web`. `ROVE_FILES_SHOTS=<dir>` saves screenshots. Not a `pre-pr` gate, for the same reasons as `e2e:away`.

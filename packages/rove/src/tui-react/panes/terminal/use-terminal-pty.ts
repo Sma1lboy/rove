@@ -1,6 +1,7 @@
 import { useRenderer } from "@opentui/react"
 import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type RefObject, useCallback, useEffect, useRef, useState } from "react"
 import type {
   CursorPos,
@@ -41,6 +42,7 @@ export interface UseTerminalPtyOpts {
   initialInput?: string
   firstMessage?: FirstPrompt
   engineBin?: string
+  engineVendor?: VendorId
   defaultColors?: TaskPtyOpts["defaultColors"]
   alternateScreenStyleRewrites?: TaskPtyOpts["alternateScreenStyleRewrites"]
   resetToken?: number
@@ -83,6 +85,7 @@ function buildPtyLaunchOpts(
     initialInput: latest.initialInput,
     firstMessage: latest.firstMessage,
     engineBin: latest.engineBin,
+    engineVendor: latest.engineVendor,
     defaultColors: latest.defaultColors,
     alternateScreenStyleRewrites: latest.alternateScreenStyleRewrites,
     scheduleRefresh,

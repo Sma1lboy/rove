@@ -3,7 +3,7 @@ import { dirname, join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import type { DocAuthor } from "@sma1lboy/rove-daemon/daemon/contracts/doc-contracts.ts"
 import { DocHistory } from "@sma1lboy/rove-daemon/daemon/docs/doc-history.ts"
-import { PHONE, WIDE, WRITER, check, dir, list, mode, onDisk, open, shoot, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, WRITER, check, dir, grab, late, list, mode, onDisk, open, shoot, until, visit, walk } from "./docs/stand.ts"
 
 const FIRST = "# Release plan\n\n## Order\n\nShip the login fix first.\n\n## Owners\n\nNobody yet.\n"
 const SECOND = FIRST.replace("Ship the login fix first.", "Ship the rate limiter first, then the login fix.")
@@ -23,6 +23,8 @@ async function seedHistory(root: string, session: DocAuthor): Promise<void> {
   }
   await save("plan.md", FIRST, { kind: "person" })
   await save("plan.md", SECOND, session)
+  await save("quick.md", FIRST, { kind: "person" })
+  await save("quick.md", SECOND, { kind: "person" })
   await mkdir(dirname(dir), { recursive: true })
   await rename(draft, dir)
 }
@@ -32,8 +34,8 @@ const version = (page: Page, i: number) => versions(page).nth(i)
 const unfold = (page: Page, i: number) => version(page, i).locator("button[aria-expanded]").click()
 const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).filter({ visible: true }).click()
 
-async function openHistory(page: Page): Promise<void> {
-  await open(page, "plan.md")
+async function openHistory(page: Page, name = "plan.md"): Promise<void> {
+  await open(page, name)
   await mode(page, "History")
   await versions(page).first().waitFor()
 }
@@ -95,6 +97,22 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   check("Open session goes to the session that made the change", await until(picked))
 }
 
+async function hurried(context: BrowserContext, A: string): Promise<void> {
+  await late(context, ["doc.changes"], 700)
+  const page = await visit(context, A)
+  await openHistory(page, "quick.md")
+  await unfold(page, 1)
+  const restore = version(page, 1).getByRole("button", { name: "Restore this version" })
+  await page.waitForTimeout(80)
+  const waiting = await version(page, 1).locator("[data-pending]").count()
+  const { y } = await grab(page, restore)
+  await version(page, 1).getByText("Ship the login fix first.").waitFor()
+  const moved = ((await restore.boundingBox())?.y ?? -1) - y
+  check("Restore is there before the changes are, and stays put when they arrive", waiting === 1 && Math.abs(moved) < 0.5, { waiting, moved })
+  await page.mouse.up()
+  check("a press that began before they arrived still restores", await until(async () => (await onDisk("quick.md")) === FIRST, 4000))
+}
+
 async function deleted(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A)
   await list(page).getByRole("button", { name: "plan.md" }).click({ button: "right" })
@@ -139,6 +157,7 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
 await walk(
   [
     ["phone", PHONE, phone],
+    ["hurried", WIDE, hurried],
     ["desktop", WIDE, desktop],
     ["deleted", WIDE, deleted],
   ],

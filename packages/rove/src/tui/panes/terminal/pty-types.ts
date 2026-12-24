@@ -1,6 +1,7 @@
 import { parse } from "@ansi-tools/parser"
 import type { FirstPrompt } from "@sma1lboy/rove-core/engine/session/first-prompt.ts"
 import type { TerminalStyleRewrite } from "@sma1lboy/rove-core/types/terminal-presentation.ts"
+import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { resolveSessionShell } from "@sma1lboy/rove-daemon/daemon/infra/platform-shell.js"
 import type { TerminalDefaultColors } from "@sma1lboy/rove-daemon/daemon/tasks/terminal-colors.ts"
 import type { MouseTransition, TerminalInputModes } from "./keys-pure"
@@ -27,6 +28,7 @@ export type TaskPtyOpts = {
   initialInput?: string
   firstMessage?: FirstPrompt
   engineBin?: string
+  engineVendor?: VendorId
   restore?: ParkedScreen
 }
 

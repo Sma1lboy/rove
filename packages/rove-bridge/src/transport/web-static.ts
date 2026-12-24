@@ -191,6 +191,7 @@ export async function prewarmWebFiles(web: WebRoot): Promise<void> {
 export function clearWebStaticCache(): void {
   assets.clear()
   inflight.clear()
+  packedOnce.clear()
   cachedBytes = 0
 }
 
@@ -251,6 +252,36 @@ function buildResponse(
   return new Response(req.method === "HEAD" ? null : (body as BodyInit), { headers })
 }
 
+const PACKED = /^\/packed(\/(?:relay-client\/)?assets\/\w[\w.-]*?)(\.gz)?$/
+
+const packedOnce = new Map<string, { readonly of: string; readonly gz: Promise<Uint8Array | null> }>()
+
+async function packedFile(path: string): Promise<Uint8Array | null> {
+  const st = await stat(path)
+  const of = `${st.mtimeMs}:${st.size}`
+  const known = packedOnce.get(path)
+  if (known?.of === of) return known.gz
+  const gz = loadAsset(path, st).then((asset) => asset.gz)
+  packedOnce.set(path, { of, gz })
+  gz.catch(() => packedOnce.delete(path))
+  return gz
+}
+
+async function servePacked(root: string, req: Request, path: string, gz: boolean): Promise<Response> {
+  const file = resolve(root, `.${path}`)
+  const body = await (gz ? packedFile(file) : loadAsset(file).then((asset) => asset.raw)).catch(() => null)
+  if (!body) return missing()
+  const headers = { ...BASE_HEADERS, ...NO_STORE, "Content-Type": "application/octet-stream" }
+  const range = /^bytes=(\d+)-(\d+)$/.exec(req.headers.get("range") ?? "")
+  if (!range) return new Response(body as BodyInit, { headers })
+  const [from, to] = [Number(range[1]), Math.min(Number(range[2]), body.byteLength - 1)]
+  if (from > to) return new Response(null, { status: 416, headers })
+  return new Response(body.subarray(from, to + 1) as BodyInit, {
+    status: 206,
+    headers: { ...headers, "Content-Range": `bytes ${from}-${to}/${body.byteLength}` },
+  })
+}
+
 export async function serveWebFile(
   web: WebRoot,
   req: Request,
@@ -266,6 +297,8 @@ export async function serveWebFile(
   } catch {
     return new Response("bad path\n", { status: 400 })
   }
+  const packed = PACKED.exec(pathname)
+  if (packed?.[1]) return servePacked(root, req, packed[1], packed[2] !== undefined)
   const target = resolve(root, `.${pathname}`)
   if (target !== root && !target.startsWith(root + sep)) return missing()
 

@@ -20,6 +20,7 @@ export interface RelayTransport {
   readonly WebSocket: new (url: string, protocols: string[]) => WebSocket
   readonly fetchStream?: (path: string, init: RelayStreamInit) => Promise<void>
   readonly openProxySocket?: (path: string) => Promise<RelayProxySocket>
+  readonly lateFile?: (url: string) => Promise<string>
 }
 
 const relay = Reflect.get(globalThis, "__roveRelay") as RelayTransport | undefined
@@ -39,6 +40,8 @@ export async function bridgeScriptUrl(path: string): Promise<string> {
   if (!res.ok) return path
   return URL.createObjectURL(new Blob([await res.arrayBuffer()], { type: "text/javascript" }))
 }
+
+export const lateFile = (url: string): Promise<string> => relay?.lateFile?.(url) ?? Promise.resolve(url)
 
 export function openBridgeSocket(url: string, protocols: string[]): WebSocket {
   return relay ? new relay.WebSocket(url, protocols) : new WebSocket(url, protocols)

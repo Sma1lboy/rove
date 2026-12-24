@@ -15,6 +15,7 @@ import { workspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
 import { reportBranchDeletion } from "../../review/delete-branch-report.ts"
 import { promptlessTasks } from "../../review/list-filter.ts"
 import { type Dispatcher, ownSession } from "../../runtime/dispatcher.ts"
+import { refuseProject } from "../../runtime/project-limit.ts"
 import { ApiError, type VerbContext, splitDaemonCode } from "../../verbs/types.ts"
 import { DEFAULT_BATCH_CONCURRENCY, batchFailureRow, mapConcurrent, parseTaskIds } from "../batch-helpers.ts"
 import { daemonOf } from "../handler-helpers.ts"
@@ -383,8 +384,10 @@ export async function removeTaskWorktree(ctx: VerbContext): Promise<unknown> {
 export async function adopt(ctx: VerbContext): Promise<unknown> {
   const daemon = daemonOf(ctx)
   const { args } = ctx
+  const repo = args.requireRepo("repo")
+  await refuseProject(ctx, repo, "adopts")
   const input: Record<string, string> = {
-    repo: args.requireRepo("repo"),
+    repo,
     worktreePath: args.requirePath("worktree"),
   }
   const branch = args.str("branch")

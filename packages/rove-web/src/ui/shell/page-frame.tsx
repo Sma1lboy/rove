@@ -28,6 +28,7 @@ export function Page(props: {
   action?: PhoneAction
   fill?: boolean
   wide?: boolean
+  bleed?: boolean
   className?: string
   keep?: string
   rootRef?: Ref<HTMLDivElement>
@@ -44,10 +45,12 @@ export function Page(props: {
         primary={primary?.disabled ? undefined : primary}
         action={props.action}
         keep={props.keep}
+        fill={props.bleed}
+        trailing={props.bleed && tools}
         rootRef={props.rootRef}
         onKeyDown={props.onKeyDown}
       >
-        {tools}
+        {!props.bleed && tools}
         {props.children}
       </PhonePage>
     )

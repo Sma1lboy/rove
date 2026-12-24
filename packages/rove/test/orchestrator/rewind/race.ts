@@ -40,7 +40,7 @@ const someone = spawn(process.execPath, [fileURLToPath(new URL("./meddler.ts", i
 const answers = createInterface({ input: someone.stdout })[Symbol.asyncIterator]()
 const tell = (go: boolean, pause = 0) => someone.stdin.write(`${JSON.stringify({ go, paths: names, pause })}\n`)
 const tally = {
-  rounds,
+  rounds: 0,
   ops: 0,
   written: 0,
   wentBack: 0,
@@ -55,7 +55,9 @@ const noSpace = () => {
   throw new Error("no space")
 }
 
-for (let round = 0; round < rounds; round++) {
+const bothSeen = () => Math.min(tally.written, tally.wentBack) > 0
+for (let round = 0; round < rounds || (!bothSeen() && round < rounds * 10); round++) {
+  tally.rounds = round + 1
   f.put(".gitignore", "")
   for (const name of ["a.txt", "d/x", "e/f/g", "out.gen"]) {
     fs.rmSync(f.at(name), { recursive: true, force: true })

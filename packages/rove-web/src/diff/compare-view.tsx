@@ -194,8 +194,35 @@ function Attempt(props: {
       <span className={CMP_BRANCH} title={row.branch}>
         {row.branch}
       </span>
+      {!offline && (
+        <div className={CMP_ACTIONS}>
+          {hasBranch && !row.noWorktree && !landed && !refused && (
+            <Button tone="primary" onClick={() => void landAttempt(model, row, round, preflight.reload)}>
+              {t(row.machine ? "taskops.publishButton" : "compare.land")}
+            </Button>
+          )}
+          {kept ? (
+            <Button hit="tight" onClick={() => void unkeepAttempt(model, row)}>
+              {t("compare.unkeep")}
+            </Button>
+          ) : (
+            <Button hit="tight" onClick={() => void keepAttempt(model, row, round)}>
+              {t("compare.keep")}
+            </Button>
+          )}
+          <Button hit="tight" onClick={() => model.select(row.id)}>
+            {t("compare.terminal")}
+          </Button>
+          <Button hit="tight" onClick={() => showDiff(".")}>
+            {t("compare.diff")}
+          </Button>
+        </div>
+      )}
       {offline && (
         <p className="m-0 text-muted-foreground">{t("compare.unread", { machine: row.machine?.label ?? "" })}</p>
+      )}
+      {refused && (
+        <p className="m-0 text-muted-foreground">{t("compare.pushRefused", { machine: row.machine?.label ?? "" })}</p>
       )}
       {reply === undefined && offline ? null : reply === undefined ? (
         <SectionPending
@@ -223,33 +250,6 @@ function Attempt(props: {
         refresh={refresh}
         onOpen={showDiff}
       />
-      {refused && (
-        <p className="m-0 text-muted-foreground">{t("compare.pushRefused", { machine: row.machine?.label ?? "" })}</p>
-      )}
-      {!offline && (
-        <div className={CMP_ACTIONS}>
-          {hasBranch && !row.noWorktree && !landed && !refused && (
-            <Button tone="primary" onClick={() => void landAttempt(model, row, round, preflight.reload)}>
-              {t(row.machine ? "taskops.publishButton" : "compare.land")}
-            </Button>
-          )}
-          {kept ? (
-            <Button hit="tight" onClick={() => void unkeepAttempt(model, row)}>
-              {t("compare.unkeep")}
-            </Button>
-          ) : (
-            <Button hit="tight" onClick={() => void keepAttempt(model, row, round)}>
-              {t("compare.keep")}
-            </Button>
-          )}
-          <Button hit="tight" onClick={() => model.select(row.id)}>
-            {t("compare.terminal")}
-          </Button>
-          <Button hit="tight" onClick={() => showDiff(".")}>
-            {t("compare.diff")}
-          </Button>
-        </div>
-      )}
     </section>
   )
 }

@@ -1,4 +1,5 @@
 import type { TaskRow } from "rove-bridge/protocol"
+import { keepOwnTab, ownTab } from "../lib/kept/own-tab.ts"
 import { CELL_PX, MIN_WORKSPACE_WIDTH } from "../shell/layout.ts"
 import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { createStore } from "../store.ts"
@@ -128,8 +129,8 @@ export const PANEL_BOT_PX = 380
 storage()?.removeItem(PANEL_WIDTH_KEY)
 export const panelDrag = createStore<{ readonly taskId: string; readonly px: number } | null>(null)
 
-export const panelOpen = createStore<boolean>(storage()?.getItem(PANEL_OPEN_KEY) === "1")
-panelOpen.subscribe(() => storage()?.setItem(PANEL_OPEN_KEY, panelOpen.get() ? "1" : "0"))
+export const panelOpen = createStore<boolean>(ownTab(PANEL_OPEN_KEY) === "1")
+panelOpen.subscribe(() => keepOwnTab(PANEL_OPEN_KEY, panelOpen.get() ? "1" : "0"))
 
 export const panelExpanded = createStore<boolean>(false)
 let expandSnapFrame = 0

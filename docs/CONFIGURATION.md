@@ -18,6 +18,7 @@ rove config --path   # print the path to state.json
 | `~/.rove/themes/` | User themes and [theme packages](./THEME-PACKAGES.md) | `rove theme add` or you |
 | `~/.rove/profiles/<vendor>/<name>/` | Isolated per-profile engine config directories ([Engine profiles](./ENGINES-PROFILES.md)) | Rove |
 | `~/.rove/attachments/` | Prompt and transcript attachments | Rove |
+| `~/.rove/sending/` | Temporary copies of large recordings being saved from another machine; removed by themselves | Rove |
 | `~/.rove/settings/keybindings.yaml` | Keybinding overrides | You or Settings → Keys |
 | `<repo>/.rove/init.sh` | Per-workspace worktree setup script | Committed in repo |
 | `<repo>/.rove/init-prompt.md` | Per-workspace initial prompt | Committed in repo |

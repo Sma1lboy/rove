@@ -61,6 +61,7 @@ const DAEMON: Readonly<Record<string, string>> = {
   "queue.add": "drive",
   "queue.edit": "drive",
   "queue.cancel": "drive",
+  "queue.send": "drive",
   "queue.setAside": "drive",
   "send.admit": "drive",
   "send.release": "drive",

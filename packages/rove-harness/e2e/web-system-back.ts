@@ -22,6 +22,9 @@ const back = async (page: Page, times = 1) => {
   await page.evaluate((n) => { for (let i = 0; i < n; i++) history.back() }, times).catch(() => {})
   await rest(page)
 }
+const toList = async (page: Page) => {
+  for (let i = 0; i < 4 && !(await onList(page)); i++) await back(page)
+}
 const place = async (page: Page) => ({
   rove: inRove(page),
   list: await onList(page).catch(() => false),
@@ -56,7 +59,7 @@ async function layers(context: BrowserContext, A: string): Promise<void> {
   await sheet(page).first().waitFor()
   await rest(page)
   await back(page)
-  say("Back closes the open menu first", (await sheet(page).count()) === 0 && (await panel(page).count()) === 1, await place(page))
+  say("Back closes the open menu first", (await until(async () => (await sheet(page).count()) === 0, 3000)) && (await panel(page).count()) === 1, await place(page))
   say("and leaves no hint over the page", (await page.getByRole("tooltip").filter({ visible: true }).count()) === 0)
   say("and the unsaved text is still there", await has(page, MINE), (await words(page)).slice(-40))
   await shoot(page, `${ENGINE}-390-back-menu`)
@@ -78,7 +81,7 @@ async function layers(context: BrowserContext, A: string): Promise<void> {
   if (!(await has(page, MINE, 3000))) await mode(page, "Edit")
   say("after all of it the unsaved text is there", await has(page, MINE), await shown(page))
   say("and the agent's file was not overwritten", (await readFile(join(work, "a.ts"), "utf8")).startsWith("// agent"))
-  for (let i = 0; i < 4 && !(await onList(page)); i++) await back(page)
+  await toList(page)
   await leaves(page, "on the list")
 }
 
@@ -101,7 +104,7 @@ async function fast(context: BrowserContext, A: string): Promise<void> {
   await rest(page)
   await back(page, 2)
   say("two Backs at once with a sheet open: the sheet is closed, still in Rove", inRove(page) && (await sheet(page).count()) === 0, await place(page))
-  for (let i = 0; i < 4 && !(await onList(page)); i++) await back(page)
+  await toList(page)
   await leaves(page, "after fast Backs")
 }
 
@@ -112,7 +115,7 @@ async function reload(context: BrowserContext, A: string): Promise<void> {
   await rest(page)
   await leaves(page, "reloaded onto the list")
   const inbox = await visit(context, A, true)
-  await back(inbox)
+  await toList(inbox)
   await tab(inbox, "inbox").click()
   await rest(inbox)
   await inbox.reload()
@@ -152,7 +155,7 @@ async function dialogs(context: BrowserContext, A: string): Promise<void> {
   say("and another Back does not drop the text", inRove(page) && (await page.locator("dialog[open] input").first().inputValue().catch(() => "")) === "typed and not saved", await place(page))
   const settings = await visit(context, A, true)
   const appearance = settings.locator('dialog [data-section="appearance"]').filter({ visible: true })
-  await back(settings)
+  await toList(settings)
   await tab(settings, "more").click()
   await button(settings, "Settings").click()
   await appearance.click()
@@ -194,8 +197,7 @@ async function frames(context: BrowserContext, A: string): Promise<void> {
       ;(frame.contentWindow as Window).location.href = `${origin}?3`
     })
   }, site.url.href)
-  await back(page)
-  if (!(await onList(page))) await back(page)
+  await toList(page)
   await staysOnList(page, "Back after that panel is closed")
   await leaves(page, "then")
   site.stop(true)
@@ -220,7 +222,8 @@ async function swipes(context: BrowserContext, A: string): Promise<void> {
     await rest(page)
   }
   const page = await visit(context, A, true)
-  await rest(page)
+  await back(page)
+  say("Back from Files goes to the session", inRove(page) && !(await onList(page)) && (await field(page).count()) === 0, await place(page))
   await swipe(page, 4)
   say("the page leaves a swipe from the left edge to the browser", !(await onList(page)), await place(page))
   await page.locator('[data-nav="view"]').filter({ visible: true }).first().click()
@@ -235,6 +238,7 @@ async function swipes(context: BrowserContext, A: string): Promise<void> {
   await leaves(page, "then")
   await context.addInitScript(() => Object.assign(window, { webkit: { messageHandlers: { shell: { postMessage() {} } } } }))
   const app = await visit(context, A, true)
+  await app.locator('[data-nav="back"]').filter({ visible: true }).last().click()
   await rest(app)
   await swipe(app, 4)
   await staysOnList(app, "in the phone app, a swipe from the left edge")

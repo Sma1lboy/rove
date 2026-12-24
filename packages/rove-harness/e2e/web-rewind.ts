@@ -29,7 +29,7 @@ const PREVIEW = {
   running: false,
   commands: true,
   conversation: { available: true },
-  files: { available: true, token: "tok", commits: 2, pushed: 1, list: FILES, repos: ["vendor/icons"], cut: 7 },
+  files: { available: true, token: "tok", commits: 2, pushed: 1, list: FILES, large: { count: 3, names: ["public/demo.mov"] }, repos: ["vendor/icons"], cut: 7 },
 }
 const history = (messages: readonly object[]) => ({ messages, firstIndex: 0, totalMessages: messages.length })
 
@@ -116,6 +116,7 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
       if (!/2, 1 already pushed/.test(words)) fail("it does not say which commits stay")
       if (await dialog.getByRole("checkbox").isChecked()) fail("files only a person edited are ticked from the start")
       if (!words.includes("while it was working")) fail("it does not say that edits made during a turn go back too")
+      if (!words.includes("stay as they are: public/demo.mov and 2 more")) fail("it does not name the file too large to save")
       if (!words.includes("stay as they are: vendor/icons")) fail("it does not name the submodule that stays")
       if (!words.includes("checkpoint 7 holds")) fail("it does not say that an earlier rewind broke off")
       if (!words.includes("such as a dev server")) fail("it does not say that background commands stop")

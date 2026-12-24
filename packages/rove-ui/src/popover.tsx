@@ -3,14 +3,13 @@ import { bindLayer, keepFocus } from "@ui-sdk/core"
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import { buttonClass } from "./button"
+import { reducedMotion, turnRound } from "./motion"
 import { usePhoneWide } from "./phone-wide"
 import { CLIP, popClass } from "./popover-recipes"
 import { Sheet } from "./sheet"
 
 type ButtonExtras = Omit<ComponentProps<"button">, "children" | "className" | "onClick" | "type" | "title" | "ref"> &
   Record<`data-${string}`, string | undefined>
-
-const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 const POP_LEAVE_MS = 140
 const POP_PAD = 8
@@ -106,7 +105,10 @@ export function Popover(props: {
   }, [open, narrow, props.align])
   const dismiss = (refocus: boolean) => {
     if (narrow || reducedMotion()) setPhase("closed")
-    else setPhase((now) => (now === "open" ? "leaving" : now))
+    else {
+      turnRound(pop.current)
+      setPhase((now) => (now === "open" ? "leaving" : now))
+    }
     if (refocus) keepFocus(() => button.current ?? undefined)
   }
   const close = () => dismiss(true)
@@ -158,6 +160,7 @@ export function Popover(props: {
         onClick={() => {
           if (open) return dismiss(false)
           props.onOpen?.()
+          turnRound(pop.current)
           setPhase("open")
         }}
       >

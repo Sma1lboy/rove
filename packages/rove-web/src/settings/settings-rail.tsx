@@ -50,6 +50,7 @@ function backLabel(openPage: PageId | null): string {
     worktrees: t("settings.general.groupFiles"),
     inbox: t("inbox.phone.title"),
     more: t("rail.tabs.more"),
+    space: t("spaces.name"),
   }
   return t("settings.backTo", { page: name[openPage] })
 }

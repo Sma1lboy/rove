@@ -81,6 +81,7 @@ function world(
       pollMs: 15,
       silenceMs: opts.silenceMs ?? 60,
       correctAfterMs: opts.correctAfterMs ?? 0,
+      absentMs: 0,
       walkEveryTicks: opts.walkEveryTicks ?? 2,
       log: () => {},
     },

@@ -1,4 +1,4 @@
-import { sameHistoryWorktree } from "@sma1lboy/rove-core/engine/history/history-worktree.ts"
+import { historyWorktree } from "@sma1lboy/rove-core/engine/history/history-worktree.ts"
 import { relativeToWorktree } from "@sma1lboy/rove-core/lib/node/editor-launch.ts"
 import { splitPathForDirSuggest } from "@sma1lboy/rove-core/lib/node/path-helpers.ts"
 import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
@@ -21,7 +21,7 @@ it("accepts the same daemon home in native and git spelling", () => {
 })
 
 it("finds engine history with a trailing directory separator", () => {
-  expect(sameHistoryWorktree("C:\\repo\\", "C:/repo")).toBe(true)
+  expect(historyWorktree("C:/repo")("C:\\repo\\")).toBe(true)
 })
 
 it("shortens a native Windows home and completes native directory input", () => {

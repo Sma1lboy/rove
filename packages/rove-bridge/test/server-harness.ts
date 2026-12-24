@@ -1,3 +1,4 @@
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { TaskFeed } from "../src/feeds/feed.ts"
 import type { PtyHostClient } from "../src/feeds/terminal.ts"
 import type { RoveOps } from "../src/rove-ops.ts"
@@ -11,7 +12,8 @@ export class FakePty implements PtyHostClient {
   readonly calls: Array<[string, unknown]> = []
   hostDown = false
   enterFails = false
-  sessions: Array<{ key: string; alive: boolean; restored?: boolean }> = [
+  peeked = "frozen"
+  sessions: Array<{ key: string; alive: boolean; restored?: boolean; pid?: number }> = [
     { key: "T1::tab-1", alive: true },
     { key: "T1::tab-2", alive: false, restored: true },
   ]
@@ -19,14 +21,15 @@ export class FakePty implements PtyHostClient {
   private readonly handlers = new Map<string, (frame: { payload: unknown }) => void>()
   async request<T>(name: string, payload?: unknown): Promise<T> {
     this.calls.push([name, payload])
-    if (this.hostDown) throw Object.assign(new Error("connect ENOENT /tmp/pty.sock"), { code: "ENOENT" })
+    if (this.hostDown && name !== "pty.peek")
+      throw Object.assign(new Error("connect ENOENT /tmp/pty.sock"), { code: "ENOENT" })
     if (this.enterFails && name === "pty.write" && (payload as { data: string }).data.endsWith("\r"))
       throw Object.assign(new Error("pty write failed"), { name: "PtyWriteFailed" })
     const reply: Record<string, unknown> = {
       "pty.write": { written: true },
       "pty.list": { sessions: this.sessions },
       "pty.open": { replay: Buffer.from("hello").toString("base64"), alive: true, cols: 80, rows: 24 },
-      "pty.peek": { data: Buffer.from("frozen").toString("base64") },
+      "pty.peek": { alive: true, data: Buffer.from(this.peeked).toString("base64") },
     }
     return (reply[name] ?? {}) as T
   }
@@ -99,6 +102,7 @@ export function start(extra: Partial<BridgeDeps> = {}): Harness {
       rpc: async () => {
         throw new Error("no RPCs in this harness")
       },
+      localTask: (id) => ({ id, vendor: "codex" }) as SerializedTask,
     },
     areaOps: {},
     ...extra,

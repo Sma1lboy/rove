@@ -15,7 +15,7 @@ import {
   openHostedSessionHost,
   pastePromptWhenEngineUp,
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
-import { enginePresence } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
+import { enginePresence, noEngineMessage } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import {
   type EngineSessionLaunch,
   initMarkerSaysFinished,
@@ -85,12 +85,12 @@ export async function deliverOnceInitDone(
   engineBin: string | undefined,
   cwd: string,
   prompt: string,
-  snapshot?: PsSnapshot,
+  opts: { readonly snapshot?: PsSnapshot; readonly vendor?: VendorId } = {},
 ): Promise<DeliveredPrompt | null> {
   if (!repoInitRunning(cwd)) return null
   const outcome = await pastePromptWhenEngineUp(rpc, key, engineBin, prompt, {
     initMarkerPath: worktreeInitMarkerPath(cwd),
-    snapshot,
+    ...opts,
   })
   if (outcome) return { session: key, pane: key, started: false, ...outcomeFields(outcome) }
   throw new ApiError(
@@ -115,13 +115,14 @@ async function deliverToExistingEngine(
     throw engineProbeFailedError(`task ${target.id}'s engine tab (${existingKey})`)
   }
   if (presence.kind !== "engine") {
-    const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, snapshot)
+    const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, {
+      snapshot,
+      vendor: target.vendor,
+    })
     if (waited) return waited
     const { failure } = await hostedStartFailure(rpc, existingKey, target.vendor ?? DEFAULT_TASK_VENDOR)
     throw new ApiError(
-      failure
-        ? startFailureText(failure)
-        : `task ${target.id}'s engine tab (${existingKey}) has no live engine process — its engine exited into a plain shell`,
+      failure ? startFailureText(failure) : noEngineMessage(`${existingKey.split("::")[1]} of task ${target.id}`),
       "ENGINE_NOT_RUNNING",
       {
         ...(failure ? { taskId: target.id, tabId: existingKey.split("::")[1], failure } : {}),
@@ -130,7 +131,11 @@ async function deliverToExistingEngine(
       },
     )
   }
-  const outcome = await deliverToKey(rpc, existingKey, prompt, { vendor: presence.vendor })
+  const outcome = await deliverToKey(rpc, existingKey, prompt, {
+    vendor: presence.vendor ?? target.vendor,
+    engineBin: target.engineBin,
+    snapshot,
+  })
   return { session: existingKey, pane: existingKey, started: false, ...outcomeFields(outcome) }
 }
 
@@ -157,13 +162,18 @@ async function awaitFreshLaunchOutcome(
   }
   if (launch.firstMessage) {
     const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, launch.firstMessage, {
+      vendor: target.vendor,
+      launchedAt,
       initMarkerPath: launch.initMarkerPath,
       initTimeoutMs: launch.initTimeoutMs,
     })
     return { session: launch.key, pane: launch.key, started, ...outcomeFields(outcome), ...disclose }
   }
   if (open.created === false && open.respawned !== true) {
-    const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, prompt, { snapshot })
+    const outcome = await pastePromptWhenEngineUp(rpc, launch.key, target.engineBin, prompt, {
+      vendor: target.vendor,
+      snapshot,
+    })
     return { session: launch.key, pane: launch.key, started, ...outcomeFields(outcome), ...disclose }
   }
   const pendingInit: DeliveredPrompt = {

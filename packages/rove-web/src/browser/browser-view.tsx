@@ -14,6 +14,7 @@ import {
   BROWSER_ERROR_CARD,
   BROWSER_FRAME,
   BROWSER_STAGE,
+  BROWSER_TOOLS,
   BROWSER_URL,
   SIDE_EMPTY,
 } from "../ui/shell/panel.ts"
@@ -98,7 +99,8 @@ export function BrowserView({
   const bridgeSupportsProxy = hello?.localProxy === true
   const proxySupported = bridgeSupportsProxy && canUseLocalProxy()
   const isNative = hasDesktopBrowser()
-  const barless = useNarrow() && path !== null
+  const narrow = useNarrow()
+  const barless = narrow && path !== null
   const verdict = url && path === null ? canFrame(url, window.location, peerLocal, isNative, proxySupported) : null
 
   useEffect(() => {
@@ -256,6 +258,101 @@ export function BrowserView({
     Boolean(native?.state && framed && native.state.owner === "human" && native.state.handoffReason) &&
     dismissedHandoffAt !== (native?.state?.handoffAt ?? 0)
 
+  const nav = (
+    <>
+      <button
+        type="button"
+        className={iconButton({ small: true })}
+        disabled={backDisabled}
+        title={t("browser.back")}
+        aria-label={t("browser.back")}
+        onClick={() => (native && path === null ? native.goBack() : onStep(tab.at - 1))}
+      >
+        <Icon name="chevron-left" narrow="md" />
+      </button>
+      <button
+        type="button"
+        className={iconButton({ small: true })}
+        disabled={forwardDisabled}
+        title={t("browser.forward")}
+        aria-label={t("browser.forward")}
+        onClick={() => (native && path === null ? native.goForward() : onStep(tab.at + 1))}
+      >
+        <Icon name="chevron-right" narrow="md" />
+      </button>
+      <button
+        type="button"
+        className={iconButton({ small: true })}
+        disabled={!framed && path === null && proxy.status !== "error" && !retryableError}
+        title={t("browser.reload")}
+        aria-label={t("browser.reload")}
+        onClick={retry}
+      >
+        <Icon
+          name="refresh"
+          narrow="md"
+          key={spins}
+          className={spins > 0 ? "motion-safe:animate-spin-once" : undefined}
+        />
+      </button>
+    </>
+  )
+  const acts = (
+    <>
+      {native?.activity && framed && <BrowserActivityPill action={native.activity.action} />}
+      {native?.state && framed && (
+        <Button
+          variant="pill"
+          aria-current={native.state.owner === "agent" ? "true" : undefined}
+          title={native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent")}
+          onClick={() => native.toggleHandoff()}
+        >
+          {native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent")}
+        </Button>
+      )}
+      {(canCapture() || isNative) && (
+        <Button
+          variant={annotating && framed ? "iconOn" : "icon"}
+          disabled={!framed}
+          title={t("browser.annotate")}
+          aria-label={t("browser.annotate")}
+          aria-pressed={annotating && framed}
+          onClick={toggleAnnotate}
+        >
+          <Icon name="edit" narrow="md" />
+        </Button>
+      )}
+      {path === null && (
+        <PickButton
+          model={model}
+          taskId={taskId}
+          url={url}
+          nativeId={native?.state?.id}
+          frame={frame}
+          framed={framed}
+          shown={shown && !hidden}
+        />
+      )}
+      {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
+      {externalHref && path === null ? (
+        <a
+          className={iconButton({ small: true })}
+          href={externalHref}
+          target="_blank"
+          rel="noopener noreferrer"
+          title={t("browser.openTab")}
+          aria-label={t("browser.openTab")}
+        >
+          <Icon name="external" narrow="md" />
+        </a>
+      ) : (
+        <button type="button" className={iconButton({ small: true })} disabled aria-label={t("browser.openTab")}>
+          <Icon name="external" narrow="md" />
+        </button>
+      )}
+    </>
+  )
+
   return (
     <div className={BROWSER}>
       <form
@@ -266,36 +363,7 @@ export function BrowserView({
           load(draft)
         }}
       >
-        <button
-          type="button"
-          className={iconButton({ small: true })}
-          disabled={backDisabled}
-          title={t("browser.back")}
-          aria-label={t("browser.back")}
-          onClick={() => (native && path === null ? native.goBack() : onStep(tab.at - 1))}
-        >
-          <Icon name="chevron-left" />
-        </button>
-        <button
-          type="button"
-          className={iconButton({ small: true })}
-          disabled={forwardDisabled}
-          title={t("browser.forward")}
-          aria-label={t("browser.forward")}
-          onClick={() => (native && path === null ? native.goForward() : onStep(tab.at + 1))}
-        >
-          <Icon name="chevron-right" />
-        </button>
-        <button
-          type="button"
-          className={iconButton({ small: true })}
-          disabled={!framed && path === null && proxy.status !== "error" && !retryableError}
-          title={t("browser.reload")}
-          aria-label={t("browser.reload")}
-          onClick={retry}
-        >
-          <Icon name="refresh" key={spins} className={spins > 0 ? "motion-safe:animate-spin-once" : undefined} />
-        </button>
+        {!narrow && nav}
         <input
           ref={bar}
           className={`browser-url mono ${BROWSER_URL}`}
@@ -311,57 +379,7 @@ export function BrowserView({
           inputMode="url"
           onChange={(e) => setDraft(e.target.value)}
         />
-        {native?.activity && framed && <BrowserActivityPill action={native.activity.action} />}
-        {native?.state && framed && (
-          <Button
-            variant="pill"
-            aria-current={native.state.owner === "agent" ? "true" : undefined}
-            title={native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent")}
-            onClick={() => native.toggleHandoff()}
-          >
-            {native.state.owner === "agent" ? t("browser.takeControl") : t("browser.handToAgent")}
-          </Button>
-        )}
-        {(canCapture() || isNative) && (
-          <Button
-            variant={annotating && framed ? "iconOn" : "icon"}
-            disabled={!framed}
-            title={t("browser.annotate")}
-            aria-label={t("browser.annotate")}
-            aria-pressed={annotating && framed}
-            onClick={toggleAnnotate}
-          >
-            <Icon name="edit" />
-          </Button>
-        )}
-        {path === null && (
-          <PickButton
-            model={model}
-            taskId={taskId}
-            url={url}
-            nativeId={native?.state?.id}
-            frame={frame}
-            framed={framed}
-            shown={shown && !hidden}
-          />
-        )}
-        {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
-        {externalHref && path === null ? (
-          <a
-            className={iconButton({ small: true })}
-            href={externalHref}
-            target="_blank"
-            rel="noopener noreferrer"
-            title={t("browser.openTab")}
-            aria-label={t("browser.openTab")}
-          >
-            <Icon name="external" />
-          </a>
-        ) : (
-          <button type="button" className={iconButton({ small: true })} disabled aria-label={t("browser.openTab")}>
-            <Icon name="external" />
-          </button>
-        )}
+        {!narrow && acts}
       </form>
       {showHandoffBanner && native?.state?.handoffReason && (
         <BrowserHandoffBanner
@@ -464,6 +482,12 @@ export function BrowserView({
       ) : message ? (
         <BrowserErrorCard message={message} retryable={retryableError} externalHref={externalHref} onRetry={retry} />
       ) : null}
+      {narrow && !barless && url && (
+        <div className={BROWSER_TOOLS} data-browser-tools="">
+          {nav}
+          {acts}
+        </div>
+      )}
     </div>
   )
 }

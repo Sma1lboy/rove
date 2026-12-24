@@ -310,7 +310,7 @@ async function countUntracked(
 
 async function countAddedLines(worktreePath: string, relPath: string, signal?: AbortSignal): Promise<number | null> {
   if (signal?.aborted) return null
-  const text = await readWorktreeFile(worktreePath, relPath)
+  const text = await readWorktreeFile(worktreePath, relPath, COUNTED_FILE_MAX)
   if (text == null) return null
   if (text.includes("\u0000")) return null
   if (text.length === 0) return 0

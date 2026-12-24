@@ -8,7 +8,17 @@ import {
   type WidgetFieldType,
   type WidgetVisibility,
 } from "@sma1lboy/rove-mod-sdk/contract"
-import { asCommand, asPlatforms, asString, asStringArray, asTableArray, asTimeoutMs, fail } from "./manifest-coerce.ts"
+import {
+  asCommand,
+  asPlatforms,
+  asString,
+  asStringArray,
+  asTableArray,
+  asTimeoutMs,
+  fail,
+  oneOf,
+  onlyKeys,
+} from "./manifest-coerce.ts"
 import { insideMod } from "./manifest-pages.ts"
 import type { ModCommandSpec } from "./manifest.ts"
 
@@ -42,15 +52,6 @@ function minutes(value: unknown, field: string, min: number, max: number): numbe
   if (typeof value !== "number" || !Number.isInteger(value) || value < min || value > max)
     fail(`\`${field}\` must be a whole number of minutes between ${min} and ${max}`)
   return value
-}
-
-function onlyKeys(table: Record<string, unknown>, allowed: readonly string[], at: string): void {
-  for (const key of Object.keys(table)) if (!allowed.includes(key)) fail(`${at} has no key \`${key}\``)
-}
-
-function oneOf<T extends string>(value: unknown, allowed: readonly T[], field: string): T {
-  if (!(allowed as readonly unknown[]).includes(value)) fail(`\`${field}\` must be ${allowed.join(" | ")}`)
-  return value as T
 }
 
 const askFirst = (type: WidgetFieldType): boolean => type === "text" || type === "list"

@@ -40,6 +40,11 @@ async function click(page: Page, label: string): Promise<void> {
     await form.getByRole("button", { name: "Add note" }).click({ timeout: STEP_MS })
     return
   }
+  if (label.startsWith("doc:")) {
+    await page.locator("[data-doc]").getByRole("button", { name: label.slice(4), exact: true }).filter({ visible: true }).click({ timeout: STEP_MS })
+    await page.waitForTimeout(350)
+    return
+  }
   if (label.startsWith("pick:")) {
     const id = label.slice(5)
     await page.locator(`[data-pick="${id}"]`).click({ timeout: STEP_MS })
@@ -56,7 +61,7 @@ async function click(page: Page, label: string): Promise<void> {
   }
   if (label.startsWith("open:")) {
     const selection = JSON.stringify({ taskId: label.slice(5), tabId: "tab-1" })
-    await page.evaluate((to) => localStorage.setItem("rove.web.selection", to), selection)
+    await page.evaluate((to) => sessionStorage.setItem("rove.web.selection", to), selection)
     await page.reload()
     const recent = page.getByRole("button", { name: /^Recent/ })
     if ((page.viewportSize()?.width ?? 0) < 560) await recent.first().click({ timeout: STEP_MS })
@@ -75,6 +80,7 @@ async function click(page: Page, label: string): Promise<void> {
   const exact = { name: label, exact: true }
   const tries = [
     page.getByRole("menuitem", exact),
+    page.getByRole("menuitemradio", exact),
     page.getByRole("radio", exact),
     page.getByRole("button", exact),
     page.getByRole("tab", exact),

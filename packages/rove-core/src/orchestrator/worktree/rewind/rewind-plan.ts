@@ -10,6 +10,7 @@ import {
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
 import { GITLINK, type RewindGit, chunks, must, oneCase, read, readOr, treeEntries } from "./git-read.ts"
+import { bothSides, summary } from "./large-files.ts"
 import { type Notes, type Snapshot, statesAt } from "./notes.ts"
 import { lfsCopies } from "./work-folder.ts"
 
@@ -133,7 +134,7 @@ async function hiddenNow(g: RewindGit, now: Snapshot, gone: readonly string[]): 
     sameName(g),
   ])
   const ignored = under(listed.split("\0").filter(Boolean), same)
-  const nested = under([...links, ...now.skipped], same)
+  const nested = under([...links, ...now.skipped, ...now.large], same)
   const hits = new Set(gone.filter((file) => ignored.at(file) || nested.at(file) || nested.inside(file)))
   const near = gone.filter((file) => !hits.has(file) && ignored.inside(file))
   for (const batch of chunks(near)) {
@@ -153,6 +154,18 @@ async function hiddenThen(
   if (!notes || created.length === 0) return new Set(created)
   const there = under([...notes.there, ...(await reposIn(g, tree))], await sameName(g))
   return new Set(created.filter((file) => there.at(file) || there.inside(file)))
+}
+
+async function unsavedOnOneSide(
+  g: RewindGit,
+  now: Snapshot,
+  notes: Notes | undefined,
+  changed: readonly string[],
+): Promise<Set<string>> {
+  if (changed.length === 0 || (now.large.length === 0 && !notes?.there.length)) return new Set()
+  const same = await sameName(g)
+  const unsaved = new Set([...now.large, ...(notes?.there ?? []).map((name) => name.replace(/\/$/, ""))].map(same))
+  return new Set(changed.filter((file) => unsaved.has(same(file))))
 }
 
 async function onlyStaged(
@@ -224,33 +237,40 @@ export async function drawPlan(
   const paths = (pick: (change: TreeChange) => boolean) => changes.filter(pick).map((change) => change.path)
   const since = after ?? target
   const created = paths((change) => change.from === null)
-  const [seen, pulled, inTheWay, before, missing, staged, counts, history, linksThen, linksNow] = await Promise.all([
-    whole ? new Map<string, Toucher>() : touchers(g, [since, ...all.filter((c) => c.n > since.n)], now.tree, req),
-    whole ? new Map<string, string | null>() : pulledIn(g, since, now.head),
-    hiddenNow(
-      g,
-      now,
-      paths((change) => change.to === null),
-    ),
-    hiddenThen(g, target.tree, notes, created),
-    withoutCopies(
-      g,
-      target,
-      notes,
-      paths((change) => change.from !== null),
-    ),
-    onlyStaged(g, now, notes),
-    lineCounts(g, target.tree, now.tree),
-    commitsSince(g, target),
-    linksIn(g, target.tree),
-    linksIn(g, now.tree),
-  ])
+  const [seen, pulled, inTheWay, before, unsaved, missing, staged, counts, history, linksThen, linksNow] =
+    await Promise.all([
+      whole ? new Map<string, Toucher>() : touchers(g, [since, ...all.filter((c) => c.n > since.n)], now.tree, req),
+      whole ? new Map<string, string | null>() : pulledIn(g, since, now.head),
+      hiddenNow(
+        g,
+        now,
+        paths((change) => change.to === null),
+      ),
+      hiddenThen(g, target.tree, notes, created),
+      unsavedOnOneSide(
+        g,
+        now,
+        notes,
+        paths(() => true),
+      ),
+      withoutCopies(
+        g,
+        target,
+        notes,
+        paths((change) => change.from !== null),
+      ),
+      onlyStaged(g, now, notes),
+      lineCounts(g, target.tree, now.tree),
+      commitsSince(g, target),
+      linksIn(g, target.tree),
+      linksIn(g, now.tree),
+    ])
   const relinked = [...new Set([...linksThen.keys(), ...linksNow.keys()])].filter(
     (link) => linksThen.get(link) !== linksNow.get(link),
   )
   const listed = relinked.some((link) => linksThen.has(link) !== linksNow.has(link))
   const ownerOf = (change: TreeChange): RewindOwner => {
-    if (inTheWay.has(change.path) || before.has(change.path)) return "ignored"
+    if (inTheWay.has(change.path) || before.has(change.path) || unsaved.has(change.path)) return "ignored"
     if (listed && change.path === ".gitmodules") return "ignored"
     if (missing.has(change.path)) return "missing"
     if (whole) return "mine"
@@ -272,6 +292,7 @@ export async function drawPlan(
       ...(added !== undefined && removed !== undefined ? { added, removed } : {}),
     }
   })
+  const large = bothSides(summary(now.large), target.large)
   const cut = all.findLast((c) => c.kind === "undo" || c.kind === "rewind")
   return {
     target,
@@ -279,6 +300,7 @@ export async function drawPlan(
     files,
     ...history,
     ...(notes ? {} : { old: true }),
+    ...(large ? { large } : {}),
     ...(relinked.length > 0 ? { repos: relinked } : {}),
     ...(cut?.kind === "undo" ? { cut: cut.n } : {}),
   }

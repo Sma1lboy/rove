@@ -16,7 +16,10 @@ export const isInterrupted = (row: AttentionRow | undefined): row is Interrupted
 export const isResuming = (row: InterruptedRow, now = Date.now()): boolean =>
   now - (row.interrupted.resumingAt ?? 0) < RESUME_CLAIM_MS
 
-export function interruptedText({ interrupted: { reason, stoppedAt } }: InterruptedRow, now = Date.now()): string {
+export function interruptedText(row: InterruptedRow, now = Date.now()): string {
+  const { reason, stoppedAt, needs } = row.interrupted
+  if (needs !== undefined && !isResuming(row, now))
+    return needs ? t("workspace.interruptedMenu", { option: needs }) : t("workspace.interruptedNotReady")
   const time = now - stoppedAt < 12 * 3_600_000 ? clock(stoppedAt) : dayClock(stoppedAt)
   return t(reason === "restart" ? "workspace.interruptedRestart" : "workspace.interruptedExit", { time })
 }
@@ -32,6 +35,7 @@ interface ResumeReply {
     readonly taskId?: string
     readonly status: string
     readonly error?: string
+    readonly code?: string
     readonly failure?: StartFailure
   }[]
 }
@@ -50,10 +54,16 @@ export function useResumeInterrupted(model: AppModel) {
       )
       const failed = replies.flatMap((reply) => reply.results).filter((result) => result.status === "failed")
       const known = failed.filter((result) => result.failure)
+      const held = failed.filter((result) => result.code === "AWAITING_PERMISSION")
+      const other = failed.find((result) => !result.failure && result.code !== "AWAITING_PERMISSION")
       setFailure(known[0]?.failure)
       for (const { taskId } of known) if (taskId) void model.refreshTabsNow(taskId)
-      if (failed.length > known.length)
-        toast(t("workspace.interruptedFailed", { count: failed.length, message: failed[0]?.error ?? "" }), "error")
+      if (held.length > 0) toast(t("workspace.interruptedHeld", { count: held.length }), "error")
+      if (other)
+        toast(
+          t("workspace.interruptedFailed", { count: failed.length - held.length, message: other.error ?? "" }),
+          "error",
+        )
     } catch (err) {
       toast(err instanceof Error ? err.message : String(err), "error")
     } finally {

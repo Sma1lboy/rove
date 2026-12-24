@@ -62,6 +62,7 @@ export const en = {
     exported: "Saved to {path}",
     download: "Download",
     share: "Share…",
+    shareShort: "Share",
     shareTitle: "Share {name}",
     shareLead:
       "This is the page {server} will show. Anyone with the link can read it, and Rove cannot take it down again.",
@@ -203,6 +204,7 @@ export const zh: typeof en = {
     exported: "已保存到 {path}",
     download: "下载",
     share: "分享…",
+    shareShort: "分享",
     shareTitle: "分享 {name}",
     shareLead: "{server} 上会显示这个页面。拿到链接的人都能看，Rove 无法把它撤下来。",
     shareNamed: "页面名为“{title}”。",

@@ -44,18 +44,10 @@ export interface QueueItem {
   readonly waits?: string
 }
 
-const waitText = (item: QueueItem): string =>
-  item.waits === "answer"
-    ? t("chatbar.queuedAnswer")
-    : item.waits === "limit"
-      ? t("chatbar.queuedLimit")
-      : item.waits === "engine"
-        ? t("chatbar.queuedEngine")
-        : item.waits === "unsure"
-          ? t("chatbar.queuedUnsure")
-          : item.waits === "aside"
-            ? t("chatbar.queuedAside")
-            : t("chatbar.queued")
+const NAMED_WAITS = ["answer", "limit", "engine", "unsure", "aside", "quiet", "sending"]
+
+const waitText = ({ waits = "" }: QueueItem): string =>
+  t(NAMED_WAITS.includes(waits) ? `chatbar.queued${waits.charAt(0).toUpperCase()}${waits.slice(1)}` : "chatbar.queued")
 
 export function useQueue(model: AppModel, taskId: string, tabId: string, status: TabStatus | undefined, asks: boolean) {
   const key = liveKey(taskId, tabId)
@@ -116,10 +108,21 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
     await refresh()
     return reply?.cancelled === true
   }
+  const send = async (id: string) => {
+    const reply = await model.client
+      .request<{ sending?: boolean; reason?: string }>("queue.send", { id, taskId })
+      .catch((e) => {
+        toast(String(e), "error")
+        return null
+      })
+    if (reply?.sending === false)
+      toast(t(reply.reason === "not-found" ? "chatbar.queueGone" : "chatbar.queueStillWaits"), "error")
+    await refresh()
+  }
   const optimistic = held
     .filter((item) => !items.some((row) => row.id === item.queueId))
     .map((item) => ({ id: item.queueId ?? `pending-${item.id}`, tabId, text: item.text, pending: !item.queueId }))
-  return { items: [...items.filter((item) => !isPlaced(taskId, item)), ...optimistic], unread, cancel, refresh }
+  return { items: [...items.filter((item) => !isPlaced(taskId, item)), ...optimistic], unread, cancel, send, refresh }
 }
 
 const RELAYED = /^\s*\[rove /i
@@ -141,6 +144,7 @@ export function QueueList(props: {
   unread: boolean
   onEdit: (item: QueueItem) => void
   onRemove: (item: QueueItem) => void
+  onNow: (item: QueueItem) => void
 }) {
   const label = useNoticeLabel()
   const sent = new Map(props.items.map((item) => [item.id, parseNotice(item.text)]))
@@ -156,9 +160,9 @@ export function QueueList(props: {
         items={props.items.map((item) => ({ ...item, text: from(item)?.summary ?? quoteOf(item) }))}
         tag={(item) => {
           const notice = from(item)
-          if (item.waits !== "unsure") return notice ? label(notice) : waitText(item)
+          if (item.waits !== "unsure" && item.waits !== "quiet") return notice ? label(notice) : waitText(item)
           return (
-            <span className="text-warning">
+            <span className={item.waits === "unsure" ? "text-warning" : ""}>
               {[notice && label(notice), waitText(item)].filter(Boolean).join(" · ")}
             </span>
           )
@@ -166,6 +170,9 @@ export function QueueList(props: {
         fixed={(item) => item.pending || (item.waits !== "unsure" && from(item) !== null)}
         onEdit={(item) => props.onEdit(props.items.find((one) => one.id === item.id) ?? item)}
         onRemove={props.onRemove}
+        onNow={props.onNow}
+        canNow={(item) => item.waits === "quiet"}
+        nowLabel={t("chatbar.queueSendQuiet")}
         editLabel={t("chatbar.queueEdit")}
         removeLabel={t("chatbar.queueRemove")}
       />

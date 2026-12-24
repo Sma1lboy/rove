@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
+import { type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page, chromium, webkit } from "@playwright/test"
 import { keepBlobs } from "../combined/blobs.ts"
 import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
 import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
@@ -30,6 +30,30 @@ export async function offline(meanwhile: () => Promise<void>): Promise<void> {
   } finally {
     bridge = await startBridge(home, Number(new URL(url).port))
   }
+}
+
+export async function late(context: BrowserContext, ops: readonly string[], ms: number): Promise<void> {
+  const idOf = (message: string | Buffer) => /"id":(\d+)/.exec(String(message).slice(0, 120))?.[1]
+  await context.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    const server = ws.connectToServer()
+    const held = new Set<string | undefined>()
+    ws.onMessage((message) => {
+      if (ops.some((op) => String(message).includes(`"op":"${op}"`))) held.add(idOf(message))
+      server.send(message)
+    })
+    server.onMessage((message) => {
+      const id = idOf(message)
+      if (id && held.delete(id)) setTimeout(() => ws.send(message), ms)
+      else ws.send(message)
+    })
+  })
+}
+export async function grab(page: Page, button: Locator): Promise<{ readonly y: number }> {
+  const box = await button.boundingBox()
+  if (!box) throw new Error("the button is not on screen")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  return { y: box.y }
 }
 
 export const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)
@@ -97,8 +121,14 @@ export async function toFiles(page: Page): Promise<void> {
   const files = page.getByLabel("Search text in files").filter({ visible: true }).first()
   const shown = (name: string) => page.getByRole("menuitemradio", { name, exact: true }).filter({ visible: true }).first()
   const more = page.getByRole("button", { name: "More", exact: true }).filter({ visible: true }).first()
-  await files.or(more).first().waitFor()
+  const view = page.locator("[data-nav='view']").filter({ visible: true }).first()
+  await files.or(more).or(view).first().waitFor()
   if (await until(() => files.isVisible(), 1500)) return
+  if (await view.isVisible()) {
+    await view.click()
+    await page.locator("dialog[open]").getByText("Files", { exact: true }).filter({ visible: true }).click()
+    return files.waitFor()
+  }
   await more.click()
   if (!(await until(() => shown("Files").isVisible(), 1500))) await page.getByText("Views", { exact: true }).filter({ visible: true }).last().click()
   await shown("Files").click()
@@ -111,7 +141,35 @@ export async function pick(page: Page, taskId: string, phone = false): Promise<v
 
 export const list = (page: Page) => page.locator("[data-docs]").filter({ visible: true })
 export const open = (page: Page, name: string) => list(page).getByRole("button", { name }).click()
-export const mode = (page: Page, name: "View" | "Edit" | "History") => page.getByRole("radio", { name, exact: true }).filter({ visible: true }).click()
+const lead = (page: Page) => page.locator("[data-doc]").getByRole("button", { name: "View or edit", exact: true }).filter({ visible: true })
+const inMenu = (page: Page, name: string) =>
+  page.getByRole("menuitemradio", { name, exact: true }).or(page.getByRole("menuitem", { name, exact: true })).filter({ visible: true }).first()
+export async function docMenu(page: Page, name: string): Promise<void> {
+  for (const end = Date.now() + 15_000; Date.now() < end; ) {
+    await lead(page).click()
+    await inMenu(page, "History").waitFor()
+    if (await inMenu(page, name).isVisible()) break
+    await page.keyboard.press("Escape")
+    await inMenu(page, "History").waitFor({ state: "detached" })
+    await page.waitForTimeout(500)
+  }
+  await inMenu(page, name).click()
+  await inMenu(page, name).waitFor({ state: "detached" }).catch(() => {})
+}
+export async function inDocMenu(page: Page, name: string): Promise<boolean> {
+  await lead(page).click()
+  await inMenu(page, "History").waitFor()
+  const there = await inMenu(page, name).isVisible()
+  await page.keyboard.press("Escape")
+  await inMenu(page, "History").waitFor({ state: "detached" })
+  return there
+}
+export const mode = (page: Page, name: "View" | "Edit" | "History") => docMenu(page, name)
+export const toggleMarkdown = (page: Page) => docMenu(page, "Edit Markdown")
+const chosen = (page: Page, floating: string, label: string) =>
+  page.locator(`${floating}, [data-selection-bar] button[aria-label="${label}"]`).filter({ visible: true }).first()
+export const noteButton = (page: Page) => chosen(page, "[data-note-selection]", "Write a note on this passage")
+export const quoteButton = (page: Page) => chosen(page, "[data-quote-selection][data-open='true']", "Quote")
 export const text = (page: Page) => page.locator("[data-doc-text]").filter({ visible: true })
 export const editor = (page: Page) => page.locator("[data-text-editor] .cm-content").filter({ visible: true })
 export const rich = (page: Page) => page.locator("[data-rich-editor] .ProseMirror").filter({ visible: true })

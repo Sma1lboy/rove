@@ -3,7 +3,7 @@ import type { ServerWebSocket } from "bun"
 
 type Peer = { role: "agent"; th: string } | { role: "phone"; th: string; id: string }
 
-export function startRelay(opts: { port?: number; shell?: string } = {}) {
+export function startRelay(opts: { port?: number; shell?: string; seen?: string[] } = {}) {
   const agents = new Map<string, ServerWebSocket<Peer>>()
   const phones = new Map<string, ServerWebSocket<Peer>>()
   let next = 0
@@ -33,6 +33,7 @@ export function startRelay(opts: { port?: number; shell?: string } = {}) {
       },
       message(ws, msg) {
         const peer = ws.data
+        opts.seen?.push(typeof msg === "string" ? msg : Buffer.from(msg).toString("latin1"))
         if (peer.role === "phone") {
           const wire = typeof msg === "string" ? { s: msg } : { b: Buffer.from(msg).toString("base64") }
           agents.get(peer.th)?.send(JSON.stringify({ t: "wmsg", id: peer.id, ...wire }))

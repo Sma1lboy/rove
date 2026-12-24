@@ -5,7 +5,12 @@ import { type ProgramStatusEvent, parseProgramStatusEvent } from "./program-stat
 
 export function watchProgramStatus(
   receive: (event: ProgramStatusEvent) => Promise<void>,
-  options: { homeDir?: string; socketPath?: string; retryMs?: number } = {},
+  options: {
+    homeDir?: string
+    socketPath?: string
+    retryMs?: number
+    onClosed?: (key: string, at: number) => void
+  } = {},
 ): () => Promise<void> {
   let stopped = false
   let client: RoveDaemonClient | undefined
@@ -37,6 +42,10 @@ export function watchProgramStatus(
       const delivery = receive({ ...event, host }).catch((err) => logDaemonError("program-status", err))
       deliveries.add(delivery)
       void delivery.then(() => deliveries.delete(delivery))
+    })
+    connection.on("pty.closed", (frame) => {
+      const { key, at } = frame.payload as { key?: unknown; at?: unknown }
+      if (!stopped && typeof key === "string" && typeof at === "number") options.onClosed?.(key, at)
     })
     connection.onLifecycle("close", schedule)
     connecting = connection

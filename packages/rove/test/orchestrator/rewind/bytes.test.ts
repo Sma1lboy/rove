@@ -1,8 +1,9 @@
 import { createHash } from "node:crypto"
 import fs from "node:fs"
 import path from "node:path"
+import { layOut } from "@sma1lboy/rove-core/orchestrator/worktree/rewind/lay-out.ts"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { type Fixture, hosts, makeFixture } from "./fixture.ts"
+import { type Fixture, git, hosts, makeFixture } from "./fixture.ts"
 
 vi.setConfig({ testTimeout: 60_000 })
 let f: Fixture
@@ -54,7 +55,7 @@ describe.each(hosts)("bytes and permissions on %s", (_where, exec) => {
     expect(fs.existsSync(path.join(f.top, "ran"))).toBe(false)
   })
 
-  test("large files come from the local store; one that is not there stays and is listed", async () => {
+  const localLfs = () => {
     const clean = path.join(f.top, "clean.sh")
     const store = path.join(f.repo, ".git/lfs/objects")
     fs.writeFileSync(
@@ -66,6 +67,11 @@ printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:%s\\nsize %s\\n'
     f.put(".gitattributes", "*.bin filter=lfs\n")
     f.git("config", "filter.lfs.clean", `sh ${clean}`)
     f.git("config", "filter.lfs.smudge", `touch ${f.top}/ran; cat`)
+    return store
+  }
+
+  test("large files come from the local store; one that is not there stays and is listed", async () => {
+    const store = localLfs()
     f.put("x.bin", "x".repeat(5000))
     f.put("y.bin", "old y".repeat(900))
     const { n } = await f.start()
@@ -87,6 +93,29 @@ printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:%s\\nsize %s\\n'
     await f.undo(undo.n)
     expect(f.read("x.bin")).toBe("z".repeat(6000))
     expect(fs.existsSync(path.join(f.top, "ran"))).toBe(false)
+  })
+
+  test("a fork gets the staged large file from the local store when the one on disk was left out", async () => {
+    const store = localLfs()
+    f.put("x.bin", "x".repeat(5000))
+    f.git("add", "-A")
+    f.git("commit", "-qm", "lfs")
+    f.put("x.bin", "z".repeat(6000))
+    f.git("add", "x.bin")
+    fs.truncateSync(f.at("x.bin"), 201 * 1024 * 1024)
+    const { checkpoint } = await f.save()
+    expect(checkpoint.large?.names).toEqual(["x.bin"])
+    const fork = path.join(path.dirname(f.wt), "fork")
+    const laidOut = async () => {
+      git(f.repo, "-c", "filter.lfs.smudge=cat", "worktree", "add", "-q", fork, "-B", "fork", "feature")
+      await layOut(f.deps(), exec, fork, checkpoint)
+      const text = fs.readFileSync(path.join(fork, "x.bin"), "utf8")
+      git(f.repo, "worktree", "remove", "--force", fork)
+      return text
+    }
+    expect(await laidOut()).toBe("z".repeat(6000))
+    fs.rmSync(store, { recursive: true })
+    expect(await laidOut()).toMatch(/^version .*\noid sha256:\w+\nsize 6000\n$/)
   })
 
   test("permissions of files and folders come back both ways", async () => {

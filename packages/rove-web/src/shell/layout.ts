@@ -15,21 +15,13 @@ import {
   sessionsSearch,
   sessionsTab,
   settingsAt,
+  spaceFocus,
 } from "../ui.ts"
+import { loadStoredSelection } from "./boot/boot-cache.ts"
 
 export const CELL_PX = 8
 export const MIN_WORKSPACE_WIDTH = 40
 const NARROW_QUERY = `(max-width: ${NARROW_BREAKPOINT * CELL_PX - 1}px)`
-
-function selectedTaskId(): string | null {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(SELECTION_KEY) ?? "null")
-    const id = raw && typeof raw === "object" ? (raw as { taskId?: unknown }).taskId : null
-    return typeof id === "string" ? id : null
-  } catch {
-    return null
-  }
-}
 
 const reopensChat =
   typeof window !== "undefined" &&
@@ -37,7 +29,11 @@ const reopensChat =
   window.matchMedia(NARROW_QUERY).matches &&
   (page.get() === "inbox" ||
     page.get() === "more" ||
-    resumesChat(chatLeftOpen(), { page: page.get(), group: botGroupFocus.get(), taskId: selectedTaskId() }))
+    resumesChat(chatLeftOpen(), {
+      page: page.get(),
+      group: botGroupFocus.get(),
+      taskId: loadStoredSelection(SELECTION_KEY).taskId,
+    }))
 
 export const narrowPane = createStore<"sidebar" | "workspace">(reopensChat ? "workspace" : "sidebar")
 
@@ -62,6 +58,19 @@ export function openConnectors(focus?: string): void {
   connectorFocus.set(focus ?? null)
   closeDialog()
   openPage("connectors")
+}
+export function openSpace(space: string): void {
+  spaceFocus.set(space)
+  openPage("space")
+}
+
+export function openSpaceFromLink(): void {
+  const url = new URL(window.location.href)
+  const space = url.searchParams.get("space")
+  if (!space) return
+  url.searchParams.delete("space")
+  history.replaceState(history.state, "", url)
+  openSpace(space)
 }
 export function openCompare(groupId: string): void {
   compareGroup.set(groupId)

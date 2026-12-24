@@ -21,7 +21,7 @@ export async function wakeExitedBot(
   if (!lostRow && (!row || (row.alive && row.engineAlive !== false))) return false
   await runtime.reviveTab(daemon, promptTargetOf(task, { worktreePath: cwd }), tab, cwd, {
     replaceExited: true,
-    awaitEngine: true,
+    awaitInput: true,
   })
   return true
 }

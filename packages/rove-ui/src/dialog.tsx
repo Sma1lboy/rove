@@ -73,6 +73,23 @@ export function DialogClose({ label = "Close", onClick }: { label?: string; onCl
 }
 
 const LEAVE_MS = 200
+const PRESS_MS = 100
+
+function holdHeight({ currentTarget: dialog }: { readonly currentTarget: HTMLElement }): void {
+  if (dialog.dataset.pressed !== undefined) return
+  dialog.style.height = `${dialog.offsetHeight}px`
+  dialog.dataset.pressed = ""
+  const over = new AbortController()
+  const release = () => {
+    over.abort()
+    window.setTimeout(() => {
+      dialog.style.height = ""
+      delete dialog.dataset.pressed
+    }, PRESS_MS)
+  }
+  for (const end of ["pointerup", "pointercancel", "blur"])
+    window.addEventListener(end, release, { signal: over.signal })
+}
 
 function leaveCopy(box: HTMLElement | null): void {
   const ghost = box?.firstElementChild?.cloneNode(true)
@@ -191,6 +208,7 @@ export function DialogShell(
         open
         className={`${dialogClass(props.wide)} ${DIALOG_GRAB} ${pull.className}`}
         style={pull.style}
+        onPointerDown={holdHeight}
         aria-label={props.title}
         {...(narrow ? pull.bind : {})}
       >

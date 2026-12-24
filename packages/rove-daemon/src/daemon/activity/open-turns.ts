@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises"
+import { ABSENT_MS } from "../../client/emptied-host.ts"
 import type { EngineActivityKind, TurnInterruption } from "../contracts/contracts.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
@@ -69,7 +70,6 @@ export interface OpenTurnsDeps {
 }
 
 const SEEN_EVERY_MS = 60_000
-const ABSENT_MS = 5_000
 
 export const tabKey = (taskId: string, tabId: string) => `${taskId}::${tabId}`
 

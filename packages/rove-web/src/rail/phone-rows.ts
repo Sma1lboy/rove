@@ -1,5 +1,6 @@
 import type { ModPaneView } from "@sma1lboy/rove-core/lib/pure/mods-core.ts"
 import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
+import type { ReactNode } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { createStore } from "../store.ts"
 
@@ -14,6 +15,7 @@ export interface MoreLink {
   readonly id: string
   readonly label: string
   readonly icon: IconName
+  readonly mark?: (size: "md" | "lg") => ReactNode
   readonly onOpen: () => void
 }
 export function morePages(links: readonly MoreLink[], panes: readonly ModPaneView[], openPane: (key: string) => void) {
