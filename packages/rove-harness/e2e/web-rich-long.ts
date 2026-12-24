@@ -1,5 +1,6 @@
 import { join } from "node:path"
 import { type Page, chromium, devices, webkit } from "@playwright/test"
+import { matching, step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 interface Held {
@@ -107,7 +108,10 @@ async function evidence(name: string): Promise<string> {
 type Check = (ok: boolean, what: string) => void
 
 async function walk(kind: string, phone: boolean): Promise<void> {
-  const check: Check = (ok, what) => void (ok || failures.push(`${kind} ${phone ? "phone" : "desktop"}: ${what}`))
+  const check: Check = (ok, what) => {
+    step()
+    if (!ok) failures.push(`${kind} ${phone ? "phone" : "desktop"}: ${what}`)
+  }
   const context = await browser.newContext({
     viewport: phone ? { width: 390, height: 844 } : { width: 1280, height: 900 },
     hasTouch: phone,
@@ -260,7 +264,7 @@ const until = async (done: () => Promise<boolean>): Promise<boolean> => {
 }
 
 const browser = await (safari ? webkit : chromium).launch()
-for (const kind of Object.keys(kinds).filter((kind) => !only || kind === only))
+for (const kind of matching(Object.keys(kinds), only, (kind, only) => kind === only))
   for (const phone of [false, true])
     await walk(kind, phone).catch(async (err) => {
       const name = `${kind} ${phone ? "phone" : "desktop"}`

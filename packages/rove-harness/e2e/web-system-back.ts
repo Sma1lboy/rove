@@ -4,6 +4,7 @@ import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { ENGINE, button, conflict, field, hand, has, long, panel, shown, words } from "./cross/page.ts"
 import { PHONE, type Step, WIDE, WRITER, address, check, home, pick, shoot, until, visit, walk } from "./docs/stand.ts"
+import { skip } from "./steps.ts"
 import { worktree } from "./tour/seed.ts"
 
 const say = (what: string, ok: boolean, detail: unknown = "") => check(`${ENGINE}: ${what}`, ok, detail)
@@ -229,7 +230,7 @@ async function apps(context: BrowserContext, A: string): Promise<void> {
 }
 
 async function swipes(context: BrowserContext, A: string): Promise<void> {
-  if (ENGINE !== "chromium") return console.log(`${ENGINE}: swipes skipped, Playwright has touch drags in Chromium only`)
+  if (ENGINE !== "chromium") return skip("swipes, Playwright has touch drags in Chromium only")
   const swipe = async (page: Page, from: number) => {
     const cdp = await context.newCDPSession(page)
     const touch = (type: "touchStart" | "touchMove" | "touchEnd", ...xs: number[]) =>
@@ -316,7 +317,7 @@ async function places(context: BrowserContext, A: string): Promise<void> {
 }
 
 async function real(context: BrowserContext, A: string): Promise<void> {
-  if (!process.env.ROVE_WALK_HEADED) return console.log("real keys: skipped, needs ROVE_WALK_HEADED, X and xdotool")
+  if (!process.env.ROVE_WALK_HEADED) return skip("real keys, they need ROVE_WALK_HEADED, X and xdotool")
   const read = async (page: Page, expression: string) => {
     const cdp = await context.newCDPSession(page)
     const { result } = await cdp.send("Runtime.evaluate", { expression, returnByValue: true })

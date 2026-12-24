@@ -14,14 +14,21 @@ const LIMIT_SECONDS = 900
 export const MAX_REPEAT = 10
 
 export function readWalks(text) {
-  return text
+  const [head, ...rows] = text
     .trim()
     .split("\n")
-    .slice(1)
-    .map((line) => {
-      const [name, browser, needs, seconds, command] = line.split("\t")
-      return { name, browser, needs: needs.split(" "), seconds: Number(seconds) || UNKNOWN_SECONDS, command }
-    })
+    .map((line) => line.split("\t"))
+  return rows.map((row) => {
+    const { name, browser, needs, seconds, steps, command } = Object.fromEntries(head.map((key, i) => [key, row[i]]))
+    return {
+      name,
+      browser,
+      needs: needs.split(" "),
+      seconds: Number(seconds) || UNKNOWN_SECONDS,
+      steps: Number(steps) || null,
+      command,
+    }
+  })
 }
 
 export function pick(walks, { only = "", browser = "all" }) {
@@ -45,7 +52,7 @@ export function shards(walks, repeat = 1) {
     }
     bin.seconds += run.seconds
     for (const need of run.needs) bin.needs.add(need)
-    bin.walks.push({ name: run.name, run: run.run, command: run.command })
+    bin.walks.push({ name: run.name, run: run.run, steps: run.steps, command: run.command })
   }
   return bins.map((b, i) => ({ id: String(i + 1), needs: ` ${[...b.needs].join(" ")} `, walks: b.walks }))
 }
@@ -62,10 +69,31 @@ export function split(walks, has) {
   return { here, missing }
 }
 
-export function resultOf({ status, signal, text }) {
-  if (status === 0) return "ok"
-  const crashed = text.includes("THE BROWSER CRASHED") ? ", the browser crashed during a step" : ""
-  return `${status === 124 ? `stopped after ${LIMIT_SECONDS} s` : `failed (${signal ?? status})`}${crashed}`
+export function stepsOf(text) {
+  const line = [...text.matchAll(/^walk steps: (\d+) of (\d+), (\d+) skipped$/gm)].at(-1)
+  return line ? { ran: Number(line[1]), planned: Number(line[2]), skipped: Number(line[3]) } : null
+}
+
+export function resultOf({ status, signal, text, floor = null, counts = true }) {
+  const steps = stepsOf(text)
+  if (status !== 0) {
+    const crashed = text.includes("THE BROWSER CRASHED") ? ", the browser crashed during a step" : ""
+    const why = status === 124 ? `stopped after ${LIMIT_SECONDS} s` : `failed (${signal ?? status})`
+    return { state: "red", said: `${why}${crashed}`, steps }
+  }
+  const red = (said) => ({ state: "red", said, steps })
+  if (!steps && !counts) return { state: "old", said: "old script, no step count", steps }
+  if (!steps) return red("no step count in the log")
+  if (steps.ran === 0) return red("0 steps ran")
+  if (steps.ran < steps.planned) return red(`only ${steps.ran} of ${steps.planned} steps ran`)
+  if (floor && steps.ran < floor) return red(`only ${steps.ran} steps ran, walks.tsv asks for ${floor}`)
+  return { state: "ok", said: floor ? "ok" : "ok, no floor set", steps }
+}
+
+export function stepsText(steps, floor) {
+  const least = floor ? `at least ${floor}` : "no floor"
+  if (!steps) return `none counted (${least})`
+  return `${steps.ran} of ${steps.planned} (${least}${steps.skipped ? `, ${steps.skipped} skipped` : ""})`
 }
 
 export function withoutPaths(text, { workspace, home }) {
@@ -97,9 +125,13 @@ async function plan() {
 
 async function run() {
   const out = process.env.WALK_OUT
-  const rows = ["| walk | run | result | seconds | browser crashes |", "|---|---|---|---|---|"]
+  const rows = ["| walk | run | result | steps | seconds | browser crashes |", "|---|---|---|---|---|---|"]
+  const old = []
+  const loose = []
   let failed = 0
-  for (const { name, run, command } of JSON.parse(process.env.WALKS)) {
+  const counts = existsSync(join(HARNESS, "e2e/steps.ts"))
+  const list = counts ? readWalks(readFileSync(join(HARNESS, "e2e/walks.tsv"), "utf8")) : []
+  for (const { name, run, steps, command } of JSON.parse(process.env.WALKS)) {
     const id = `${name}.${run}`
     const shots = join(out, id)
     mkdirSync(shots, { recursive: true })
@@ -118,16 +150,29 @@ async function run() {
       workspace: process.cwd(),
       home: process.env.HOME,
     })
-    const result = resultOf({ status, signal, text })
-    if (status !== 0) {
+    const floor = list.find((walk) => walk.name === name)?.steps ?? steps
+    const { state, said, steps: count } = resultOf({ status, signal, text, floor, counts })
+    if (state === "old") old.push(id)
+    if (state === "ok" && !floor) loose.push(id)
+    if (state === "red") {
       failed++
-      console.log(`::group::${id} ${result}\n${text.split("\n").slice(-80).join("\n")}\n::endgroup::`)
+      console.log(`::group::${id} ${said}\n${text.split("\n").slice(-80).join("\n")}\n::endgroup::`)
     }
     const crashes = countText(await collect(shots, Math.ceil(began / 1000)))
-    console.log(`${id} ${result} ${seconds}s, browser crashes: ${crashes}`)
-    rows.push(`| ${name} | ${run} | ${result} | ${seconds} | ${crashes} |`)
+    const did = stepsText(count, floor)
+    console.log(`${id} ${said}, steps: ${did}, ${seconds}s, browser crashes: ${crashes}`)
+    rows.push(`| ${name} | ${run} | ${said} | ${did} | ${seconds} | ${crashes} |`)
   }
   summary(rows.join("\n"))
+  for (const [ids, what] of [
+    [old, "old scripts without a step count, neither passed nor failed"],
+    [loose, "passed without a floor in walks.tsv"],
+  ])
+    if (ids.length) {
+      const text = `${ids.length} ${what}: ${ids.join(", ")}`
+      console.log(`::warning::${text}`)
+      summary(`\n${text}`)
+    }
   process.exitCode = failed ? 1 : 0
 }
 

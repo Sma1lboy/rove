@@ -7,6 +7,7 @@ import { buildFixtureEnv, fixturePaths, seedGitRepo } from "../../rove/scripts/f
 import { writeNotebooks } from "./data-files/notebook-samples.ts"
 import { walkNotebooks } from "./data-files/notebook-walk.ts"
 import { HUGE_ROWS, LARGE_ROWS, writeSamples } from "./data-files/samples.ts"
+import { matching, step } from "./steps.ts"
 
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
@@ -18,6 +19,7 @@ const { values: flags } = parseArgs({
     shots: { type: "boolean", default: false },
   },
 })
+if (flags.only) matching(["notebooks"], flags.only as string, (one, only) => one === only)
 const ROVE = resolve(import.meta.dirname, "../../rove")
 const TASK = "01MA000000000000000DATA000"
 const out = flags.out as string
@@ -102,6 +104,7 @@ for await (const chunk of server.stdout) {
 
 const failures: string[] = []
 const check = (name: string, ok: boolean, saw?: unknown) => {
+  step()
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok ? "" : ` · ${JSON.stringify(saw)}`}`)
   if (!ok) failures.push(name)
 }

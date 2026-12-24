@@ -6,6 +6,7 @@ import { join, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { type Page, chromium, webkit } from "@playwright/test"
 import { within } from "./away/cleanup.ts"
+import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -25,6 +26,7 @@ const out = resolve(flags.out as string)
 mkdirSync(out, { recursive: true })
 const failures: string[] = []
 const check = (ok: boolean, what: string, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "ok  " : "FAIL"} ${name}: ${what}${ok ? "" : `: ${JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }

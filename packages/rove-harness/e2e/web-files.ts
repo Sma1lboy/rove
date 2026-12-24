@@ -5,6 +5,7 @@ import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { editWalk } from "./files/edit-walk.ts"
 import { phoneBack } from "./phone-back.ts"
+import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -13,6 +14,7 @@ const SHOTS = process.env.ROVE_FILES_SHOTS
 const LONG_LINES = 3000
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }
