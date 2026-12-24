@@ -106,6 +106,8 @@ test("others on the link wait a sixth of the time for a silent guest, who still 
   const other = new Receipts(link, () => {})
   other.sent(1, MB - 1)
   expect(await free(link)).toBe(true)
+  other.sent(2, 1)
+  expect(await free(link)).toBe(false)
   other.close()
 })
 
