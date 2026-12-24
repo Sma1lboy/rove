@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs"
 import { basename, isAbsolute, join, relative, resolve } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { expandTilde } from "@sma1lboy/rove-core/lib/node/path-home.ts"
-import { updateModRegistry } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
+import { registerMod } from "@sma1lboy/rove-core/state/integrations/mod-registry.ts"
 import { CURRENT_VERSION, compareSemver } from "@sma1lboy/rove-core/version.ts"
 import {
   MOD_MANIFEST_FILENAMES,
@@ -14,8 +14,8 @@ import {
   parseModManifest,
   supportsPlatform,
 } from "@sma1lboy/rove-daemon/mods/manifest.ts"
-import { modCheckoutDir, modConfigDir, modStateDir, modsRootDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
-import { type ModRegistryEntry, loadModRegistry, upsertModEntry } from "@sma1lboy/rove-daemon/mods/registry.ts"
+import { modCheckoutDir, modsRootDir } from "@sma1lboy/rove-daemon/mods/mod-paths.ts"
+import { loadModRegistry } from "@sma1lboy/rove-daemon/mods/registry.ts"
 
 const GITHUB_SPEC_RE = /^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+)(\/.+)?$/
 
@@ -142,12 +142,6 @@ function moveModTree(from: string, to: string): void {
   }
 }
 
-function register(entry: ModRegistryEntry): void {
-  updateModRegistry((registry) => upsertModEntry(registry, entry))
-  mkdirSync(modConfigDir(entry.id), { recursive: true, mode: 0o700 })
-  mkdirSync(modStateDir(entry.id), { recursive: true, mode: 0o700 })
-}
-
 function validateSubdir(subdir: string, spec: string): string {
   const segments = subdir.split("/")
   if (segments.some((s) => s.length === 0 || s === "." || s === ".." || s.includes("\\"))) {
@@ -221,7 +215,7 @@ export async function prepareModInstall(spec: string, opts: ModInstallOptions = 
           rmSync(checkout, { recursive: true, force: true })
           mkdirSync(join(checkout, ".."), { recursive: true })
           moveModTree(tmp, checkout)
-          register({
+          registerMod({
             id,
             source: { kind: "github", spec },
             root: subdir ? join(checkout, subdir) : checkout,
@@ -295,7 +289,7 @@ export function linkMod(dir: string): void {
       `warning: declares platforms [${parsed.manifest.platforms?.join(", ")}]; nothing will run on this machine`,
     )
   }
-  register({
+  registerMod({
     id,
     source: { kind: "link" },
     root,

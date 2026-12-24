@@ -106,6 +106,10 @@ integrate           --repo --task-ids <a,b,c> --group --base --check --timeout(1
                     --limit(12)
 gates               --repo --task-id --status{open|answered|withdrawn|all}(open)
 page-list           --task-id
+space-list          (none)
+space-check         --space(REQ)
+space-get           --space(REQ) --key
+space-versions      --space(REQ)
 bots                (none)
 group-info          (none)
 group-history       --before --limit --thread
@@ -210,6 +214,10 @@ gate-raise           --task-id(REQ) --tab --question(REQ) --option --recommend -
 gate-answer          --gate(REQ) --option --text
 gate-withdraw        --gate(REQ)
 page-publish         --file(REQ) --title --task-id --tab
+space-set            --space(REQ) --key(REQ) --value --remove --if-rev
+space-restore        --space(REQ) --version(REQ) --data
+space-share          --space(REQ) --role{view|operate}(REQ)
+space-unshare        --space(REQ) --role{view|operate}(REQ)
 group-call           --member(REQ) --about
 ```
 <!-- generated:end -->
@@ -310,6 +318,7 @@ add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
                   --start --prompt|--prompt-file
+space-create      --title(REQ) --id --icon
 update            --task-id --task-ids <a,b,c> --title --tab --branch --parent --project
                   --no-project --group --command --model --effort --pinned --kept
                   --connector --require-report{on|off} --auto-fix-ci{on|off}

@@ -296,6 +296,10 @@ export const BLOCKING_RPCS: ReadonlySet<DaemonRequestName> = new Set<DaemonReque
   "task.rewindPlan",
   "task.rewind",
   "task.exportBranch",
+  "space.check",
+  "space.share",
+  "space.unshare",
+  "space.links.list",
 ])
 
 export type SubscribeRole = "gui" | "pane"

@@ -183,6 +183,8 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_IN_GROUP` | `group-*`: not run from a bot's group session, or the bot is no longer a member of that group |
 | `GROUP_GONE` | `group-*` / `memory*` from a group session: the group was dissolved or deleted |
 | `NOT_A_BOT` | `memory*`: not run from a bot's own session |
+| `SPACE_EXISTS` | `space-create`: a folder or mod of that name is already there; nothing was written |
+| `SPACE_FORBIDDEN` | `space-*`: the call came from another machine, or may not do this |
 | `BOARD_FULL` | `group-board-add`: the group board already holds its maximum number of items |
 | `BAD_MEMORY` | `memory*`: bad topic name, text over the size limit, or a memory path that is a symlink |
 | `MEMORY_CHANGED` | `memory-save`: the file changed since `--expect`; nothing was overwritten, your text is kept under `memory/conflicts/`, read again and merge |
