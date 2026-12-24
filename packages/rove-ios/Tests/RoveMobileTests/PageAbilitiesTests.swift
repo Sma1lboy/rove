@@ -4,6 +4,9 @@ import XCTest
 
 @MainActor
 final class PageAbilitiesTests: XCTestCase {
+    /// A page out of a window neither draws nor scrolls, so the window has to outlive `shown`.
+    private var window: UIWindow?
+
     func testMicrophoneSamplesBecome16BitAndClip() {
         let pcm = PageMic.pcm16([0, 0.5, -1, 4])
         XCTAssertEqual(pcm.withUnsafeBytes { Array($0.bindMemory(to: Int16.self)) }, [0, 16383, -32767, 32767])
@@ -31,11 +34,134 @@ final class PageAbilitiesTests: XCTestCase {
     /// The whole way round: rove-web's grant and iframe, the native view over it, and its request back through the page.
     func testALocalhostPortIsDrawnOverItsFrame() async throws {
         let ports = PortFrames()
+        let page = portPage(ports)
+        var drawn: WKWebView? { page.subviews.compactMap { $0 as? WKWebView }.first }
+        for _ in 0..<100 where drawn?.title != "/__port/g1/hello" { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertEqual(drawn?.title, "/__port/g1/hello")
+        XCTAssertEqual(drawn?.frame, CGRect(x: 10, y: 100, width: 300, height: 400))
+        _ = try await page.evaluateJavaScript("document.querySelector('iframe').remove()")
+        for _ in 0..<50 where drawn != nil { try await Task.sleep(for: .milliseconds(100)) }
+        XCTAssertNil(drawn)
+    }
+
+    func testAPdfIsDrawnOverItsFrame() async throws {
+        let page = pdfPage(PdfFrames())
+        var drawn: PdfPageView? { page.subviews.compactMap { $0 as? PdfPageView }.first }
+        try await until { drawn?.document != nil && drawn?.isHidden == false }
+        XCTAssertEqual(drawn?.document?.pageCount, 2)
+        XCTAssertEqual(drawn?.isHidden, false)
+        XCTAssertEqual(drawn?.frame, CGRect(x: 0, y: 100, width: 390, height: 400))
+        _ = try await page.evaluateJavaScript("document.querySelector('iframe').remove()")
+        try await until { drawn == nil }
+        XCTAssertNil(drawn)
+    }
+
+    func testAPageThatReloadsItselfTakesItsPdfAlong() async throws {
+        let shell = WebShellView.Coordinator(shellView("https://rove.example.com/"))
+        let page = pdfPage(shell.pdfs)
+        page.navigationDelegate = shell
+        try await leavesNothing(on: page) { $0 is PdfPageView }
+    }
+
+    func testAPageThatReloadsItselfTakesItsLocalhostPortAlong() async throws {
+        let shell = WebShellView.Coordinator(shellView("https://relay.example.com/"))
+        let page = portPage(shell.ports)
+        page.navigationDelegate = shell
+        try await leavesNothing(on: page) { $0 is WKWebView }
+    }
+
+    func testOnlyTheSamePdfKeepsItsPage() throws {
+        let frame = PdfFrame()
+        let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 700))
+        self.window = window
+        frame.view.frame = window.bounds
+        window.addSubview(frame.view)
+        window.isHidden = false
+        var at: Int? { frame.view.currentPage.flatMap { frame.view.document?.index(for: $0) } }
+        frame.show(pdf(pages: 8), url: "blob:1", path: "docs/a.pdf")
+        frame.view.go(to: try XCTUnwrap(frame.view.document?.page(at: 4)))
+        XCTAssertEqual(at, 4)
+        frame.show(pdf(pages: 8), url: "blob:2", path: "docs/a.pdf")
+        XCTAssertEqual(at, 4)
+        frame.show(pdf(pages: 8), url: "blob:3", path: "other/a.pdf")
+        XCTAssertEqual(at, 0)
+        XCTAssertEqual(frame.name, "a.pdf")
+    }
+
+    func testStatusBarTapReturnsThePagesOwnScrollerToItsTop() async throws {
+        let page = shown([], handler: nil, name: "", body: """
+            <div id="list" style="height:700px;overflow-y:auto"><div style="height:5000px"></div></div>
+            """)
+        try await until { (try? await page.evaluateJavaScript("list.scrollTop = 900; list.scrollTop")) as? Int == 900 }
+        let moved = try await page.callAsyncJavaScript(PageScript.toTop.source, arguments: [:], in: nil, contentWorld: .page)
+        XCTAssertEqual(moved as? Bool, true)
+        try await until { (try? await page.evaluateJavaScript("list.scrollTop")) as? Int == 0 }
+        let top = try await page.evaluateJavaScript("list.scrollTop")
+        XCTAssertEqual(top as? Int, 0)
+    }
+
+    func testOpenOnAHeldLocalhostLinkIsATapInThePage() async throws {
+        let shell = WebShellView.Coordinator(shellView("https://rove.example.com/"))
+        for link in ["http://localhost:5173/a%20b?q=1#top", "http://127.0.0.1:3000/", "http://[::1]:8080/", "http://app.localhost:5173/"] {
+            let page = shown([], handler: nil, name: "", body: """
+                <a href="https://example.com/">other</a><a href="\(link)" target="_blank">held</a>
+                <script>
+                  document.links[1].onclick = (e) => { e.preventDefault(); document.title = "tapped" }
+                </script>
+                """)
+            try await until { (try? await page.evaluateJavaScript("document.links.length")) as? Int == 2 }
+            shell.openHeld(try XCTUnwrap(URL(string: link)), from: page)
+            try await until { page.title == "tapped" }
+            XCTAssertEqual(page.title, "tapped", link)
+        }
+        XCTAssertFalse(try XCTUnwrap(URL(string: "https://localhost.example.com/")).isLoopback)
+    }
+
+    func testAPictureIsNamedAfterItsFile() {
+        let bytes = Data([1])
+        XCTAssertEqual(PictureFile(data: bytes, mime: "image/jpeg", called: "shots/home.png")?.name, "home.jpeg")
+        XCTAssertEqual(PictureFile(data: bytes, mime: nil, called: "../../x")?.name, "x.png")
+        XCTAssertEqual(PictureFile(data: bytes, mime: "image/png", called: "/")?.name, "\(String(localized: "Picture")).png")
+        XCTAssertNil(PictureFile(data: Data(), mime: "image/png", called: "a.png"))
+    }
+
+    private func shellView(_ url: String) -> WebShellView {
+        WebShellView(computer: ShellComputer(url: URL(string: url)!, name: nil), reloadToken: 0, onFail: { _ in }, onSwitch: {})
+    }
+
+    private func leavesNothing(on page: WKWebView, _ native: (UIView) -> Bool) async throws {
+        try await until { page.subviews.contains(where: native) }
+        XCTAssertTrue(page.subviews.contains(where: native))
+        page.loadHTMLString("<title>new</title>", baseURL: page.url)
+        try await until { page.title == "new" && !page.isLoading }
+        XCTAssertEqual(page.title, "new")
+        XCTAssertFalse(page.subviews.contains(where: native))
+    }
+
+    private func pdf(pages: Int) -> Data {
+        UIGraphicsPDFRenderer(bounds: CGRect(x: 0, y: 0, width: 200, height: 200)).pdfData { draw in
+            for _ in 0..<pages { draw.beginPage() }
+        }
+    }
+
+    private func pdfPage(_ pdfs: PdfFrames) -> WKWebView {
+        shown([.blobs, .frames, .pdf], handler: pdfs, name: "pdf", body: """
+            <div style="position:absolute;left:0;top:100px;width:390px;height:400px"><iframe title="docs/a.pdf" style="width:100%;height:100%;border:0"></iframe></div>
+            <script>
+              const bytes = Uint8Array.from(atob("\(pdf(pages: 2).base64EncodedString())"), (c) => c.charCodeAt(0))
+              document.querySelector("iframe").src = URL.createObjectURL(new Blob([bytes], { type: "application/pdf" }))
+            </script>
+            """)
+    }
+
+    private func portPage(_ ports: PortFrames) -> WKWebView {
         let config = WKWebViewConfiguration()
+        config.userContentController.addUserScript(PageScript.frames.script(.atDocumentStart))
         config.userContentController.addUserScript(PageScript.relayPorts.script(.atDocumentEnd))
         config.userContentController.add(ports, name: "port")
         let page = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: config)
         let window = UIWindow(frame: page.frame)
+        self.window = window
         window.addSubview(page)
         window.isHidden = false
         page.loadHTMLString("""
@@ -51,12 +177,26 @@ final class PageAbilitiesTests: XCTestCase {
               })
             </script>
             """, baseURL: URL(string: "https://relay.example.com/"))
-        var drawn: WKWebView? { page.subviews.compactMap { $0 as? WKWebView }.first }
-        for _ in 0..<100 where drawn?.title != "/__port/g1/hello" { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertEqual(drawn?.title, "/__port/g1/hello")
-        XCTAssertEqual(drawn?.frame, CGRect(x: 10, y: 100, width: 300, height: 400))
-        _ = try await page.evaluateJavaScript("document.querySelector('iframe').remove()")
-        for _ in 0..<50 where drawn != nil { try await Task.sleep(for: .milliseconds(100)) }
-        XCTAssertNil(drawn)
+        return page
+    }
+
+    private func shown(_ scripts: [PageScript], handler: WKScriptMessageHandler?, name: String, body: String) -> WKWebView {
+        let config = WKWebViewConfiguration()
+        scripts.forEach { config.userContentController.addUserScript($0.script(.atDocumentStart)) }
+        if let handler { config.userContentController.add(handler, name: name) }
+        let page = WKWebView(frame: CGRect(x: 0, y: 0, width: 390, height: 700), configuration: config)
+        let window = UIWindow(frame: page.frame)
+        window.addSubview(page)
+        window.isHidden = false
+        self.window = window
+        page.loadHTMLString("<body style='margin:0'>\(body)", baseURL: URL(string: "https://rove.example.com/"))
+        return page
+    }
+
+    private func until(_ done: () async -> Bool) async throws {
+        for _ in 0..<100 {
+            if await done() { return }
+            try await Task.sleep(for: .milliseconds(100))
+        }
     }
 }
