@@ -97,5 +97,6 @@ tour 没覆盖的：任务页的 Chat、Bot、Context、Files、Browser 面板�
 - 测中继不用碰线上的：`packages/rove-relay` 里 `bun run build` 后 `bunx wrangler@4 dev --local --port 8797`，再用 `dev-sandbox.ts --name <名字> run web --preset relay --relay-server http://127.0.0.1:8797` 起 bridge。同一个 home 里先起的 bridge 占住中继，要先起这个。更省事的是 `packages/rove-harness/e2e/away/relay.ts` 的 `localRelay(root)`，再把它的地址传给 `startBridge`。
 - 测「不是安全上下文」的行为时，探针页要放在本机局域网 IP（`ipconfig getifaddr en0`）上：`127.0.0.1` 算安全上下文，会把问题藏起来。剪贴板结果用 `simctl pbpaste` 读。
 - 不用点屏幕的验证办法：本机 `python3 -m http.server` 起一个测试页，`simctl launch … run.rove.app -resetPairing -pairLink "http://127.0.0.1:<port>/page.html#token=x"`，页面里用 `setTimeout` 跑要测的那段 web 代码。脚本开新窗口要用户手势，探针构建临时打开 `javaScriptCanOpenWindowsAutomatically`，别提交。
+- 推送前跑 `packages/rove-ios/scripts/lint-colors.sh`：`pre-pr` 不跑它，iOS CI 第一步就跑，颜色写在 `Theme.swift` 之外会直接失败。
 - 构建前先跑 `packages/rove-ios/scripts/build-demo-web.sh`，`xcodegen generate` 之后才有工程。
 - 原生页面的坑（fixture bridge、`KeyboardStateTests` 等）见这个文件 `b2a443261` 版本的同名一节。
