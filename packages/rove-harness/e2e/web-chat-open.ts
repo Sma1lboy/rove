@@ -268,7 +268,7 @@ async function readingPlace(width: number): Promise<void> {
 
   await away()
   await held("opened again", row)
-  console.log(`${told.slice(-60).join("\n")}\nNOW ${await at(row.index)}`)
+  if (failures.length > 0) console.log(`${told.slice(-80).join("\n")}\nNOW ${await at(row.index)}`)
   if ((await folds.count()) !== 1) fail("opened again: the tool calls that were unfolded are folded again")
   if ((await field.inputValue()) !== "half-written to Yuzu") fail("opened again: the draft was lost")
 
@@ -317,6 +317,17 @@ async function readingPlace(width: number): Promise<void> {
 }
 const browser = await engine.launch()
 try {
+  const busy: ReturnType<typeof Bun.spawn>[] = []
+  for (let i = 1; i <= 80 && failures.length === 0; i++) {
+    if (i === 40) for (let n = 0; n < 6; n++) busy.push(Bun.spawn(["sh", "-c", "while :; do :; done"]))
+    console.log(`ROUND ${i} busy ${busy.length}`)
+    await readingPlace(1440).catch((err) => failures.push(`stopped at ${String(err).split("\n")[0]}`))
+  }
+  for (const one of busy) one.kill()
+  if (failures.length >= 0) {
+    console.log(failures.join("\n") || "all rounds green")
+    process.exit(failures.length ? 1 : 0)
+  }
   for (const chat of CHATS) {
     const other = CHATS.find((c) => c !== chat) as (typeof CHATS)[number]
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
