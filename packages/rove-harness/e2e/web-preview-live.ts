@@ -224,7 +224,7 @@ const began = Date.now()
 try {
   await Promise.race([run(), Bun.sleep(LIMIT_MS).then(() => Promise.reject(new Error("took longer than five minutes")))])
 } catch (err) {
-  check("the walk finished", false, err instanceof Error ? err.message : String(err))
+  check("the walk finished", false, (err instanceof Error ? err.message : String(err)).split("\n")[0])
 } finally {
   await browser?.close().catch(() => {})
   if (bridge) await stopBridge(bridge)
