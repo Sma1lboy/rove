@@ -1,0 +1,35 @@
+name: iPhone drafts
+on:
+  push:
+    branches: [ci/iphone-drafts]
+permissions:
+  contents: read
+jobs:
+  iphone:
+    name: iphone ${{ matrix.code }}
+    runs-on: macos-15
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix:
+        code: [fixed]
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false, fetch-depth: 0, filter: "blob:none" }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - if: matrix.code == 'before'
+        run: git checkout "$(git merge-base origin/main HEAD)" -- packages/rove-web/src
+      - run: |
+          git submodule update --init --depth 1 vendor/opentui
+          bun install --frozen-lockfile || bun install --frozen-lockfile
+          bun --filter @sma1lboy/rove-mod-sdk build
+          cd packages/rove-web && bun run build
+      - run: |
+          id=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[67]" | grep -oE "[0-9A-F-]{36}")
+          cd packages/rove-harness && PHONE_ID="$id" bun e2e/tmp-iphone.ts ${{ matrix.code }}
+          xcrun simctl io booted screenshot /tmp/last.png
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "iphone-${{ matrix.code }}", path: "/tmp/*.png", retention-days: 7 }
