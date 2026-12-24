@@ -17,8 +17,9 @@ function byFor(by: SpaceBy, sessions: Sessions): SpaceBy {
 export const signedFor = <T extends { readonly by: SpaceBy }>(said: readonly T[], sessions: Sessions): T[] =>
   said.map((one) => ({ ...one, by: byFor(one.by, sessions) }))
 
-export const runFor = ({ error: _error, ...run }: SpaceRun, sessions: Sessions): SpaceRun => ({
+export const runFor = ({ error: _error, session, ...run }: SpaceRun, sessions: Sessions): SpaceRun => ({
   ...run,
+  ...(session !== undefined && sessions.has(session) ? { session } : {}),
   by: byFor(run.by, sessions),
 })
 

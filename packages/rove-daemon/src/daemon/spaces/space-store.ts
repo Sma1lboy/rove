@@ -16,6 +16,7 @@ import {
 } from "@sma1lboy/rove-mod-sdk/contract"
 import { type SqliteDatabase, type SqliteStatement, openSqlite } from "../../sqlite.ts"
 import { OWNER_ONLY_DIR_MODE, tightenDirPermissionsSync, tightenFilePermissionsSync } from "../infra/owner-only.ts"
+import { RUN_SCHEMA, RunTable } from "./run-table.ts"
 import { SharedMark } from "./shared-mark.ts"
 
 const SCHEMA = `
@@ -34,7 +35,7 @@ CREATE TABLE IF NOT EXISTS versions (
 );
 CREATE TABLE IF NOT EXISTS counters (id INTEGER PRIMARY KEY CHECK (id = 0), rev INTEGER NOT NULL, history INTEGER NOT NULL);
 INSERT OR IGNORE INTO counters VALUES (0, 0, 0);
-`
+${RUN_SCHEMA}`
 
 const HISTORY_ROW_BYTES = 64
 
@@ -77,6 +78,7 @@ const rowOf = ({ key, value, rev, who, at }: CurrentRecord): SpaceRow => ({
 export class SpaceStore {
   private readonly statements = new Map<string, SqliteStatement>()
   private readonly mark: SharedMark
+  readonly runs: RunTable
 
   private constructor(
     private readonly db: SqliteDatabase,
@@ -85,6 +87,7 @@ export class SpaceStore {
     private readonly limits: SpaceStoreLimits,
   ) {
     this.mark = new SharedMark(dir)
+    this.runs = new RunTable((text) => this.sql(text), now)
   }
 
   static async open(
@@ -314,6 +317,7 @@ export class SpaceStore {
       const removed = this.rows().flatMap(({ key }) => (stay.has(key) ? [] : [{ key, remove: true as const }]))
       const done = this.apply([...removed, ...kept], by)
       this.forgetBefore(this.rev + 1)
+      this.runs.forget()
       return done
     })
     this.mark.remove()

@@ -40,6 +40,14 @@ export interface EngineTurnDetectorAdapter {
 
 export type { PollCadenceConfig, PollScheduleState } from "./poll-scheduling.ts"
 
+export interface SpacePressText {
+  readonly question: string
+  readonly run: string
+  readonly decline: string
+  readonly prompt: string
+  readonly promptHidden: string
+}
+
 export interface DaemonRuntimeAdapter {
   readonly currentVersion: string
   readonly tabsPersistence?: import("../stores/tabs-store.ts").TabsPersistence
@@ -90,6 +98,7 @@ export interface DaemonRuntimeAdapter {
   ): Promise<{ readonly error?: string; readonly output?: string }>
   engineSwitchTitle?(name: string, engine: string, reason: "startup" | "quota" | "recovered"): string
   routinePausedTitle?(name: string, count: number): string
+  spacePressText(press: { readonly name: string | null; readonly space: string; readonly job: string }): SpacePressText
   preferredDirectoryVendor?(): VendorId
   readonly defaultTaskVendor: VendorId
   readonly placeholderTaskTitle: string

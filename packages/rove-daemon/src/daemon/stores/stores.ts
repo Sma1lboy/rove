@@ -267,7 +267,7 @@ export async function initDaemonStores(
     pendingStarts,
     gateway,
     mcp,
-    spaces: new Spaces({ ...(homeDir ? { homeDir } : {}), bus, tasks: () => orch.listTasks() }),
+    spaces: new Spaces({ ...(homeDir ? { homeDir } : {}), bus, tasks: () => orch.listTasks(), gates: core.gates }),
   }
 }
 

@@ -147,4 +147,23 @@ describe("the shared mark", () => {
     expect(store.shared).toBe(false)
     expect(table(store.open())).toEqual({})
   })
+
+  it("frees a link's hourly starts one by one as they turn an hour old, and keeps them past many other runs", () => {
+    const hour = 60 * 60 * 1000
+    const add = (id: string, source: string, state: "started" | "waiting" = "started") => {
+      const ask = { label: "Go", repo: "/app", session: "own", prompt: "go" } as const
+      store.runs.add({ id, job: "go", by: guest.by, state, at: clock }, ask, source)
+      if (state === "started") store.runs.move(id, "started", "done")
+    }
+    add("a", "l1")
+    clock += 1000
+    add("b", "l1")
+    add("w", "l1", "waiting")
+    for (let n = 0; n < 250; n++) add(`o${n}`, "l2")
+    expect(store.runs.msUntilNextStart("l1", 3)).toBe(0)
+    expect(store.runs.msUntilNextStart("l1", 2)).toBe(hour - 1000)
+    clock += hour - 1000
+    expect(store.runs.msUntilNextStart("l1", 2)).toBe(0)
+    expect(store.runs.msUntilNextStart("l1", 1)).toBe(1000)
+  })
 })

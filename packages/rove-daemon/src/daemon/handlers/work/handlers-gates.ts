@@ -1,5 +1,6 @@
 import {
   GATE_LOOK_MAX,
+  GATE_PRESS_RUN,
   type Gate,
   type GateAnswerSurface,
   type GateLook,
@@ -8,6 +9,7 @@ import {
 } from "../../contracts/gate-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
+import { workOf } from "../../spaces/space-jobs.ts"
 import { type GateAnswerDelivery, armGateAnswerDelivery, countGateRaiseAsReport } from "../../stores/gate-deliveries.ts"
 import { takeUndeliveredGateAnswers } from "../../stores/gate-handoff.ts"
 import { optionalString, requireString } from "../handler-validators.ts"
@@ -108,6 +110,16 @@ async function raiseGate(payload: Record<string, unknown>, ctx: DaemonHandlerCon
   return { gate: reported ? await ctx.gates.attachDelivery(gate.id, reported.id) : gate, ...extra }
 }
 
+async function answerPress(ctx: DaemonHandlerContext, { press, answer }: Gate): Promise<boolean> {
+  if (!press || !ctx.spaces) return false
+  try {
+    return await ctx.spaces.decide(press, answer?.option === GATE_PRESS_RUN, workOf(ctx))
+  } catch (err) {
+    logDaemonError("space-press", err)
+    return false
+  }
+}
+
 export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "gate.raise",
@@ -131,6 +143,7 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
         ...optionalLook(payload),
         by: by as GateAnswerSurface,
       })
+      if (gate.press) return { gate, delivered: await answerPress(ctx, gate) }
       const delivered = gate.handoff === "delivered" || (await deliverGateAnswer(ctx, gate))
       return { gate: ctx.gates.get(gateId) ?? gate, delivered }
     },
