@@ -150,6 +150,7 @@ const SCRIPT_TESTS = [
   "scripts/strip-rove-session-env.test.mjs",
   "scripts/ui-evidence.test.mjs",
   "scripts/pre-pr.test.mjs",
+  "scripts/browser-walks.test.mjs",
   "scripts/pre-pr-rove-tests.test.mjs",
   "scripts/pre-pr-cache.test.mjs",
   "scripts/pre-pr-env.test.mjs",
@@ -374,7 +375,7 @@ async function main() {
   if (!opts.quick && process.platform === "win32" && opts.wsl && !distro)
     console.warn("warning: no WSL distro found; running the POSIX suites natively (many fail on Windows)")
 
-  const tier = opts.quick ? "quick" : opts.full ? "full" : "fast"
+  const tier = opts.quick ? "quick" : opts.gates ? "gates" : opts.full ? "full" : "fast"
   process.stdout.write(`▶ ${tier} tier, gates and suites in parallel (--jobs ${opts.jobs}), logs in ${LOGS}\n`)
 
   const fetchPromise = opts.fetch
@@ -398,7 +399,7 @@ async function main() {
     p.add(typecheckJob(typecheckArgs, manifests, cache))
     if (opts.full) {
       buildPromise = job("build", [buildCmd])()
-    } else if (!distro) {
+    } else if (!distro && !opts.gates) {
       p.add(cachedJob(cache, "rove architecture guards", "arch-guards", null, [bun(["x", "vitest", "run", "test/architecture", "--minWorkers=1", `--maxWorkers=${suiteWorkers}`], ROVE)]))
       for (const name of ALWAYS) p.add(packageTestJob(name, manifests, cache))
     }
@@ -447,7 +448,7 @@ async function main() {
     return errors.length === 0
   })
   if (!opts.quick) {
-    addWebWalks({ touched, job, bun, harness: HARNESS, site: join(tmpdir(), "web-site"), add: p.add })
+    if (!opts.gates) addWebWalks({ touched, job, bun, harness: HARNESS, site: join(tmpdir(), "web-site"), add: p.add })
     if (touched.some((f) => /\.(tsx?|jsx?|mjs)$/.test(f))) {
       p.add(
         job("file-size-cap", [
@@ -462,7 +463,7 @@ async function main() {
       check("file-size-cap", () => true)
     }
     const wsl = distro ? wslJob(touched, distro, opts.jobs, opts.full)() : null
-    if (!opts.full && !distro && sdkOk) {
+    if (!opts.full && !opts.gates && !distro && sdkOk) {
       for (const j of fastJobs(touched, false, cache)) p.add(j)
     } else if (opts.full && sdkOk && (await buildPromise)) {
       for (const j of distro ? [harnessJob(WINDOWS_HARNESS)] : heavyJobs(touched)) p.add(j)

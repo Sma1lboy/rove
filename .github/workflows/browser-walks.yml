@@ -1,0 +1,157 @@
+# Browser walks (packages/rove-harness/e2e) on standard Ubuntu runners.
+#   - by hand: any commit, any walks, either browser, up to ten times each;
+#     everything left empty is the full list before a release;
+#   - on a pull request: only the walks its files touch (scripts/pre-pr-suites.mjs).
+# The list is packages/rove-harness/e2e/walks.tsv; scripts/browser-walks.mjs splits it.
+# Fake data and fake engines only: logs and artifacts here are public.
+name: Browser walks
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, branch or tag to walk (empty = the branch chosen above)
+        default: ""
+      only:
+        description: Walk names, as a regular expression (empty = all)
+        default: ""
+      browser:
+        description: Browser
+        type: choice
+        options: [all, chromium, webkit]
+        default: all
+      repeat:
+        description: Times each (1-10)
+        default: "1"
+  push:
+    branches: [ci/browser-walks-reds, ci/browser-walks-before-4012]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: browser-walks-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      any: ${{ steps.plan.outputs.any }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+
+      - name: Split the walks
+        id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^now-lab-1$' || '') }}
+          BROWSER: ${{ inputs.browser || 'all' }}
+          REPEAT: ${{ inputs.repeat || '1' }}
+          SHARD_SECONDS: 1
+        run: node scripts/browser-walks.mjs
+
+  walk:
+    name: walks ${{ matrix.shard.id }}
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      # The account runs 20 jobs at once; the rest stay free for CI and releases.
+      max-parallel: 15
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Checkout the runner script
+        uses: actions/checkout@v5
+        with:
+          path: .walk-tools
+          sparse-checkout: scripts
+          persist-credentials: false
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
+      - name: Product code is the fixed commit's
+        run: |
+          git fetch -q --depth 1 origin 2926a3a625e5dbecf3780f1bd4024581670cbc9e
+          git diff --quiet FETCH_HEAD HEAD -- . ':!.github' ':!packages/rove-harness/e2e' ':!scripts'
+          echo "product code: $(git rev-parse FETCH_HEAD)"
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      # Chromium's cache is the one CI fills; WebKit has its own.
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-${{ contains(matrix.shard.needs, ' webkit ') && 'walks-webkit' || 'playwright' }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install browsers, fonts and ffmpeg
+        working-directory: packages/rove-harness
+        env:
+          WEBKIT: ${{ contains(matrix.shard.needs, ' webkit ') && 'webkit' || '' }}
+          X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg $X > /dev/null
+          bunx playwright install --with-deps chromium $WEBKIT
+
+      - name: Build what these walks open
+        env:
+          NEEDS: ${{ matrix.shard.needs }}
+        run: |
+          bun --filter @sma1lboy/rove-mod-sdk build
+          case "$NEEDS" in *" web "*) (cd packages/rove-web && bun run build) ;; esac
+          case "$NEEDS" in *" site "*) (cd packages/rove-harness && bun e2e/web-site.ts "$RUNNER_TEMP/site"); echo "ROVE_WEB_SITE_DIR=$RUNNER_TEMP/site" >> "$GITHUB_ENV" ;; esac
+          case "$NEEDS" in *" built "*) bun run build ;; esac
+          case "$NEEDS" in *" far "*) bash packages/rove-harness/e2e/far/setup.sh ;; esac
+
+      - name: Put the fake engine on PATH
+        run: |
+          printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/packages/rove-harness/e2e/away/claude.mjs" | sudo tee /usr/local/bin/claude > /dev/null
+          sudo chmod +x /usr/local/bin/claude
+
+      - name: Walk
+        timeout-minutes: 38
+        env:
+          LIMIT_SECONDS: ${{ contains(matrix.shard.id, 'previews') && 900 || 750 }}
+          WALKS: ${{ toJSON(matrix.shard.walks) }}
+          WALK_OUT: ${{ runner.temp }}/walks
+        run: |
+          mkdir -p "$WALK_OUT"
+          bash scripts/watch-bridge.sh > "$WALK_OUT/bridge.txt" 2>&1 &
+          node .walk-tools/scripts/browser-walks.mjs run
+
+      - name: Upload pictures and logs of a failed walk
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: walks-${{ matrix.shard.id }}
+          path: ${{ runner.temp }}/walks
+          if-no-files-found: ignore
+          retention-days: 7

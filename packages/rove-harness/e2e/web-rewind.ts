@@ -172,9 +172,9 @@ export async function rewindChat(browser: Browser, origin: string, shots?: strin
 }
 
 if (import.meta.main) {
-  const { chromium } = await import("@playwright/test")
+  const { engine } = await import("./browser.ts")
   const site = await openWebSite(process.env.ROVE_URL)
-  const browser = await chromium.launch()
+  const browser = await engine.launch()
   const failures = await rewindChat(browser, site.origin, process.env.ROVE_SHOTS)
   await browser.close()
   site.close()

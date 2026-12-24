@@ -172,8 +172,8 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
 }
 
 if (import.meta.main) {
-  const playwright = await import("@playwright/test")
-  const browser = await playwright[process.env.ROVE_BROWSER === "webkit" ? "webkit" : "chromium"].launch()
+  const { engine } = await import("./browser.ts")
+  const browser = await engine.launch()
   const failures = await chatHold(browser, process.env.ROVE_URL ?? "http://localhost:5741", process.env.ROVE_SHOTS)
   await browser.close()
   console.log(failures.length ? failures.join("\n") : "ok")

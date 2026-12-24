@@ -42,7 +42,10 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
     await context.close()
   }
   const open = (page: Page, row: string) => page.getByRole("button", { name: row }).filter({ visible: true }).first().click()
-  const button = (page: Page, on: boolean) => page.locator(`${QUOTE}[data-open="${on}"]`).waitFor({ state: "attached" })
+  const button = async (page: Page, on: boolean) => {
+    await page.locator(`${QUOTE}[data-open="${on}"]`).waitFor({ state: "attached" })
+    if (!on) await page.locator(QUOTE).waitFor({ state: "hidden" })
+  }
   const field = async (area: Locator) => {
     const read = () =>
       area.evaluate((el) => {
@@ -228,8 +231,8 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
 }
 
 if (import.meta.main) {
-  const { chromium } = await import("@playwright/test")
-  const browser = await chromium.launch()
+  const { engine } = await import("./browser.ts")
+  const browser = await engine.launch()
   const failures = await chatQuote(browser, process.env.ROVE_URL ?? "http://localhost:5741", process.env.ROVE_SHOTS)
   await browser.close()
   console.log(failures.length ? failures.join("\n") : "ok")

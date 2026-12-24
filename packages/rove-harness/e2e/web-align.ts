@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
-import { type Page, chromium } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
 import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
 import { SCENES } from "./web-align-scenes.ts"
@@ -148,7 +149,7 @@ const schemes = AUDIT ? (["light", "dark"] as const) : (["light"] as const)
 const report: { scene: string; size: Size; scheme: string; shot: string; findings: AlignFinding[] }[] = []
 const unreached: string[] = []
 await mkdir(OUT, { recursive: true })
-const browser = await chromium.launch()
+const browser = await engine.launch()
 const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => SCENES.filter((scene) => !ONLY || scene.name === ONLY).map((scene) => ({ size, scheme, scene }))))
 
 async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void> {

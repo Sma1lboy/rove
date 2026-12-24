@@ -9,6 +9,7 @@ import { fakeSsh } from "../../rove/test/daemon/fake-ssh.ts"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type AwayHome, api, rove, say, seedAway, stopHome } from "./away/fixture.ts"
 import { type World, bridgeCall } from "./away/harness.ts"
+import { phoneBack } from "./phone-back.ts"
 import { diagrams } from "./previews/diagrams.ts"
 import { type Look, crashed, panel, pick, seen, visit } from "./previews/look.ts"
 import { FLOW, HOUR, LINKED, OUTSIDE, block, hoursOfSound, put } from "./previews/samples.ts"
@@ -80,9 +81,9 @@ async function chats(look: Look, title: string, id: string): Promise<void> {
   await page.context().close()
 }
 
-const finder = (look: Look, page: Page, title: string) => async (name: string, ready: string, ms = 30_000) => {
+const finder = (look: Look, page: Page) => async (name: string, ready: string, ms = 30_000) => {
   if (look.phone) {
-    if (!(await page.getByLabel("Search text in files").filter({ visible: true }).count())) await page.getByRole("button", { name: title, exact: true }).filter({ visible: true }).first().click()
+    if (!(await page.getByLabel("Search text in files").filter({ visible: true }).count())) await phoneBack(page)
     await page.getByRole("button", { name: "Open a file", exact: true }).filter({ visible: true }).first().click()
   } else {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -101,7 +102,7 @@ async function files(look: Look): Promise<void> {
   const at = look.name
   await pick(look, page, look.task)
   const field = page.getByLabel("Search text in files").filter({ visible: true })
-  const open = finder(look, page, SESSION)
+  const open = finder(look, page)
   await field.first().waitFor()
   const shot = (name: string) => page.screenshot({ path: join(out, `${at.replace(/\W+/g, "-")}-${name}.png`) })
   const part = async (what: string, run: () => Promise<void>) => {
@@ -221,7 +222,7 @@ async function remote(look: Look): Promise<void> {
   const { page, errors } = await visit(look, "files")
   const at = `${look.name}, over ssh`
   await pick(look, page, look.task)
-  const open = finder(look, page, FAR)
+  const open = finder(look, page)
   if (look.phone) {
     await page.getByRole("button", { name: /^Views: / }).filter({ visible: true }).first().click()
     await page.getByText("Files", { exact: true }).filter({ visible: true }).last().click()
