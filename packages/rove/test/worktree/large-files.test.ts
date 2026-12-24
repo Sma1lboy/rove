@@ -22,15 +22,22 @@ const put = (name: string, head: string, size = head.length) => {
   truncateSync(join(repo, name), size)
 }
 
-const read = { total: 0, now: 0, most: 0, printed: 0 }
+const read = { total: 0, now: 0, most: 0, printed: 0, held: 0 }
+let growing: ((path: string) => void) | undefined
 
 beforeEach(() => {
   repo = mkdtempSync(join(tmpdir(), "rove-large-"))
   git(repo, "init", "-q")
   git(repo, "commit", "-q", "--allow-empty", "-m", "start")
-  Object.assign(read, { total: 0, now: 0, most: 0, printed: 0 })
+  Object.assign(read, { total: 0, now: 0, most: 0, printed: 0, held: 0 })
+  growing = undefined
   const { readFile, run } = LocalExecHost.prototype
-  vi.spyOn(LocalExecHost.prototype, "readFile").mockImplementation(async function (this: LocalExecHost, path) {
+  vi.spyOn(LocalExecHost.prototype, "readFile").mockImplementation(async function (
+    this: LocalExecHost,
+    path,
+    maxBytes,
+  ) {
+    growing?.(path)
     const { size } = statSync(path)
     read.total += size
     read.now += size
@@ -39,7 +46,8 @@ beforeEach(() => {
       read.now -= size
       return null
     }
-    const text = await readFile.call(this, path)
+    const text = await readFile.call(this, path, maxBytes)
+    if (text !== null) read.held = Math.max(read.held, text.length)
     read.now -= size
     return text
   })
@@ -70,6 +78,18 @@ test("many new files are counted, a bounded amount of them in memory at once", a
   expect(read.most).toBeLessThanOrEqual(32 * MB)
 })
 
+test("a file that grows after its size was taken is not read whole", async () => {
+  put("run.log", "started\n".repeat(2000))
+  growing = (path) => truncateSync(path, 90 * MB)
+  expect((await statusFiles(repo)).map((row) => [row.path, row.added])).toEqual([["run.log", undefined]])
+  put("run.log", "started\n".repeat(2000))
+  expect(await loadFileContent(repo, "run.log")).toMatchObject({
+    kind: "error",
+    message: expect.stringContaining("64 MB"),
+  })
+  expect(read.held).toBe(0)
+})
+
 test("opening a very large file says what it is without reading it", async () => {
   put("long.wav", "RIFF\0", 2048 * MB)
   put("server.log", "started\n".repeat(2000), 2048 * MB)
@@ -95,6 +115,7 @@ test("all changes and a turn's changes name large new text without holding it", 
       return exec.run(["git", ...args], opts)
     },
   }
+  put("dump.sql", "insert;\n".repeat(900_000))
   await takeCheckpoint(deps as never, new LocalExecHost(), repo, "T1")
   expect(notes(await worktreeTurnDiff(repo, "T1", "."))).toEqual([
     ["dump.sql", "large"],

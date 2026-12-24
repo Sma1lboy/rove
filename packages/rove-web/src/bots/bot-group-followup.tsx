@@ -1,7 +1,7 @@
 import type { BotGroup, GroupHandoff } from "@sma1lboy/rove-core/bots/group.ts"
 import { buildIssueBoard } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { ACTIONS, DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Fact, Facts } from "@sma1lboy/rove-ui/facts.tsx"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -143,7 +143,7 @@ function FollowUp(props: {
           </ErrorLine>
         )}
         <p className={HINT}>{t("bots.followNote")}</p>
-        <div className="flex justify-end gap-2">
+        <div className={ACTIONS}>
           <Button onClick={closeDialog}>{t("bots.followClose")}</Button>
           <Button tone="primary" disabled={!now || "gone" in now} data-follow-open="" onClick={open}>
             {t(to.kind === "issue" ? "bots.followOpenCard" : "bots.followOpenSession")}

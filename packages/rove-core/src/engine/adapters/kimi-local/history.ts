@@ -4,7 +4,7 @@ import type { EngineHistoryReader } from "../../core/registry.ts"
 import { vendorConfigHome } from "../../core/vendor-home"
 import { EMPTY_HISTORY } from "../../history/empty-history.ts"
 import { isJsonlLineWithinBound, readTextFileBounded } from "../../history/file-bounds"
-import { sameHistoryWorktree } from "../../history/history-worktree"
+import { historyWorktree } from "../../history/history-worktree"
 
 export interface KimiHistoryDeps {
   kimiDir(): string
@@ -65,9 +65,10 @@ async function worktreeSessionFiles(
   deps: KimiHistoryDeps,
 ): Promise<{ id: string; mtimeMs: number }[]> {
   if (!worktree) return []
+  const here = historyWorktree(worktree)
   const matches: { id: string; mtimeMs: number }[] = []
   for (const entry of await sessionIndex(deps)) {
-    if (!sameHistoryWorktree(entry.workDir, worktree)) continue
+    if (!here(entry.workDir)) continue
     const file = wirePath(entry.sessionDir)
     const info = await deps.stat(file).catch(() => null)
     if (info) matches.push({ id: entry.sessionId, mtimeMs: info.mtimeMs })

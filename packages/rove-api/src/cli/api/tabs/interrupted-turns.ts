@@ -4,6 +4,7 @@ import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { attentionInboxItemKey } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { AttentionInboxItem, TurnInterruption } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
+import { AT_MENU } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import type { ObservedLanguage } from "@sma1lboy/rove-daemon/prompts/observed-language.ts"
 import { mapConcurrent } from "../handlers/batch-helpers.ts"
 import { daemonOf, promptTargetOf, taskToActOn } from "../handlers/handler-helpers.ts"
@@ -66,7 +67,7 @@ async function targetsOf(ctx: VerbContext, verb: string): Promise<CutOff[]> {
   })
 }
 
-async function reviveAndSend(ctx: VerbContext, { taskId, tabId }: CutOff): Promise<void> {
+async function reviveAndSend(ctx: VerbContext, { taskId, tabId, needs }: CutOff): Promise<void> {
   const daemon = daemonOf(ctx)
   const task = await taskToActOn(daemon, taskId)
   const cwd = taskCwd(task)
@@ -75,7 +76,8 @@ async function reviveAndSend(ctx: VerbContext, { taskId, tabId }: CutOff): Promi
   const row = tabs.find((tab) => tab.id === tabId)
   await ctx.runtime.reviveTab(daemon, promptTargetOf(task, { worktreePath: cwd }), tabId, cwd, {
     replaceExited: row?.alive === true && row.engineAlive === false,
-    awaitEngine: true,
+    awaitInput: true,
+    heldBefore: needs !== undefined,
   })
   const { runVerb } = await import("../runtime/invoke.ts")
   await runVerb(
@@ -90,8 +92,15 @@ async function reviveAndSend(ctx: VerbContext, { taskId, tabId }: CutOff): Promi
 async function resumeOne(ctx: VerbContext, cut: CutOff): Promise<ResumeResult> {
   const daemon = daemonOf(ctx)
   const { key, at, taskId, tabId } = cut
-  const mark = async (action: "resume" | "resumeFailed" | "handle") =>
-    (await daemon.request<{ updated: boolean }>("attention.update", { key, at, action })).updated
+  const mark = async (action: "resume" | "resumeFailed" | "handle", needs?: string) =>
+    (
+      await daemon.request<{ updated: boolean }>("attention.update", {
+        key,
+        at,
+        action,
+        ...(needs === undefined ? {} : { needs }),
+      })
+    ).updated
   try {
     if (!(await mark("resume"))) return { taskId, tabId, status: "already-resuming" }
   } catch (err) {
@@ -100,7 +109,8 @@ async function resumeOne(ctx: VerbContext, cut: CutOff): Promise<ResumeResult> {
   try {
     await reviveAndSend(ctx, cut)
   } catch (err) {
-    await mark("resumeFailed").catch(() => {})
+    const needs = err instanceof ApiError && err.code === AT_MENU ? String(err.data?.needs ?? "") : undefined
+    await mark("resumeFailed", needs).catch(() => {})
     return {
       taskId,
       tabId,
@@ -134,7 +144,7 @@ export const INTERRUPTED_LIST_VERB: VerbSpec = {
   brief: "List turns that a crash or restart cut off.",
   group: "drive",
   summary:
-    "List the turns that were cut off before they finished because the engine died or the machine or Rove's terminal host went down. A turn the user stopped, a clean quit, an archived or deleted task and a daemon restart that left the terminals running are not listed. Returns { count, interrupted }; each entry has taskId, tabId, reason (engine_exit or restart), startedAt, stoppedAt (for a restart, the last time the session was seen working) and resumingAt while a continue is in progress.",
+    "List the turns that were cut off before they finished because the engine died or the machine or Rove's terminal host went down. A turn the user stopped, a clean quit, an archived or deleted task and a daemon restart that left the terminals running are not listed. Returns { count, interrupted }; each entry has taskId, tabId, reason (engine_exit or restart), startedAt, stoppedAt (for a restart, the last time the session was seen working) resumingAt while a continue is in progress, and needs when the last continue was held back because the engine was at a menu or not ready (the highlighted option, or empty).",
   flags: [],
   async handler(ctx) {
     const interrupted = (await cutOffTurns(daemonOf(ctx))).map(({ key: _key, at: _at, ...cut }) => cut)
@@ -147,7 +157,7 @@ export const INTERRUPTED_RESUME_VERB: VerbSpec = {
   brief: "Reopen interrupted sessions and tell each engine to continue.",
   group: "drive",
   summary:
-    "Continue turns that a crash or restart cut off: reopen each tab with its own conversation, then send one continue message. Each turn is claimed first, so two callers at once send it a single message; the loser gets status already-resuming. A failed continue stays in `interrupted-list` and can be retried. Returns { count, resumed, failures, results }; each result has taskId, tabId and status resumed, already-resuming or failed (with .error and .code). --task-id with nothing interrupted fails with NOT_INTERRUPTED; --all with none returns count 0.",
+    "Continue turns that a crash or restart cut off: reopen each tab with its own conversation, then send one continue message. Each turn is claimed first, so two callers at once send it a single message; the loser gets status already-resuming. A session showing a login, trust, update or approval menu is not typed into: it fails with AWAITING_PERMISSION, and the others go on. A failed continue stays in `interrupted-list` and can be retried. Returns { count, resumed, failures, results }; each result has taskId, tabId and status resumed, already-resuming or failed (with .error and .code). --task-id with nothing interrupted fails with NOT_INTERRUPTED; --all with none returns count 0.",
   flags: TARGET_FLAGS,
   async handler(ctx) {
     const targets = await targetsOf(ctx, "interrupted-resume")

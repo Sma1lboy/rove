@@ -6,6 +6,9 @@ import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
+import { DaemonActivityRegistry } from "@sma1lboy/rove-daemon/daemon/activity/activity-registry.ts"
+import { OpenTurns } from "@sma1lboy/rove-daemon/daemon/activity/open-turns.ts"
+import { DaemonEventBus } from "@sma1lboy/rove-daemon/daemon/runtime/event-bus.ts"
 import { describe, expect, it } from "vitest"
 import { TASK, dispatch, fakeCtx } from "./handler-test-context.ts"
 
@@ -43,6 +46,34 @@ function archiveCtx(states: Record<string, string> = {}) {
 }
 
 describe("task.archive", () => {
+  it("ends the turn and the working state at once, for archiving and for a closed tab", async () => {
+    const activity = new DaemonActivityRegistry(new DaemonEventBus())
+    const root = mkdtempSync(join(tmpdir(), "rove-archive-turn-"))
+    const openTurns = new OpenTurns({
+      path: join(root, "turns.json"),
+      hostPid: async () => null,
+      hostGone: async () => false,
+      resumable: () => true,
+      onInterrupted: async () => {},
+    })
+    try {
+      const ctx = { ...archiveCtx().ctx, activity, openTurns }
+      for (const id of ["o", "g"]) {
+        activity.report(id, "turn-start", undefined, "tab-1")
+        await openTurns.report(id, "tab-1", "turn-start")
+      }
+      await dispatch("task.archive", { taskId: "g", archived: true, force: true }, ctx)
+      expect(openTurns.list().map((turn) => turn.taskId)).toEqual(["o"])
+      expect(activity.stateOf("g", "tab-1") ?? "idle").toBe("idle")
+      await dispatch("ui.reportEvent", { kind: "tab.closed", taskId: "o", detail: { tabId: "tab-1" } }, ctx)
+      expect(openTurns.list()).toEqual([])
+      expect(activity.stateOf("o", "tab-1") ?? "idle").toBe("idle")
+    } finally {
+      activity.close()
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
   it("archives the task and every descendant, deepest first, and nothing else", async () => {
     const { ctx, calls } = archiveCtx()
     await expect(dispatch("task.archive", { taskId: "p", archived: true }, ctx)).resolves.toEqual({

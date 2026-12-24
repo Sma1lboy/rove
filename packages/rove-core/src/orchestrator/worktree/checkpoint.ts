@@ -4,17 +4,19 @@ import {
   type CheckpointKind,
   type CheckpointRecord,
   END_SLACK_MS,
+  type LargeFiles,
   type TakeCheckpointOpts,
   type TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
-import { addAll } from "./add-all.ts"
+import { addAll, addExcept } from "./add-all.ts"
 import { CheckpointError } from "./checkpoint-error.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { canonicalize } from "./paths.ts"
 import { GITLINK, type RewindGit, must, readOr, treeEntries } from "./rewind/git-read.ts"
+import { findLarge, largeMark, readLargeMark, summary } from "./rewind/large-files.ts"
 import { type Snapshot, takeNotes } from "./rewind/notes.ts"
 import { settleFolders } from "./rewind/put-back.ts"
-import { type TempIndexGit, removeStaleTempIndexes, withTempIndex } from "./rewind/temp-index.ts"
+import { type TempIndexGit, listBeside, removeStaleTempIndexes, withTempIndex } from "./rewind/temp-index.ts"
 
 export interface CheckpointDeps {
   runGit(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult>
@@ -31,6 +33,8 @@ const BUSY_MARKERS: Readonly<Record<string, string>> = {
   REVERT_HEAD: "a revert",
   BISECT_LOG: "a bisect",
 }
+
+const ADD_LISTED = 'git update-index --add --remove -z --stdin < "$1"'
 
 export function checkpointRef(taskId: string, n: number): string {
   return `${REF_ROOT}/${taskId}/${n}`
@@ -56,6 +60,7 @@ function parseSubject(subject: string): Omit<CheckpointRecord, "n" | "ref" | "co
   const notes = marks.get("notes")
   const [of, to] = [marks.get("of"), marks.get("to")]
   const [wrote, ask] = [marks.get("wrote"), marks.get("ask")]
+  const large = readLargeMark(marks.get("large") ?? "")
   return {
     at,
     ...(tabId ? { tabId } : {}),
@@ -67,6 +72,7 @@ function parseSubject(subject: string): Omit<CheckpointRecord, "n" | "ref" | "co
     ...(to ? { to: Number(to) } : {}),
     ...(wrote ? { wrote } : {}),
     ...(ask ? { ask } : {}),
+    ...(large ? { large } : {}),
   }
 }
 
@@ -148,10 +154,13 @@ export async function fillIndex(
   exec: ExecHost,
   cwd: string,
   head: string,
-  gitIdx: TempIndexGit,
+  tempGit: TempIndexGit,
   indexPath: string,
-  keepAs?: string,
+  opts: { readonly keepAs?: string; readonly savedIn?: string; readonly env?: Record<string, string> } = {},
 ): Promise<Snapshot> {
+  const { keepAs, savedIn, env } = opts
+  const g = { deps, exec, cwd }
+  const gitIdx: TempIndexGit = (args, more) => tempGit(args, { ...env, ...more })
   const real = (
     await deps.runGit(exec, ["rev-parse", "--git-path", "index"], { cwd, allowFail: true, readOnly: true })
   ).stdout.trim()
@@ -161,21 +170,15 @@ export async function fillIndex(
     throw new CheckpointError("CHECKPOINT_FAILED", "read-tree failed")
   if (copied && keepAs) must(await exec.run(["cp", "-p", indexPath, keepAs], { cwd }), "copying the staging area")
   const staged = await writeTree(gitIdx)
-  const { out, skipped } = await addAll(gitIdx)
+  const found = await findLarge(g, indexPath, savedIn)
+  const addListed = async (names: readonly string[]) =>
+    exec.run(["sh", "-c", ADD_LISTED, "sh", await listBeside(g, indexPath, names)], {
+      cwd,
+      env: { ...env, GIT_INDEX_FILE: indexPath },
+    })
+  const { out, skipped } = await (found.large.length === 0 ? addAll(gitIdx) : addExcept(gitIdx, addListed, found))
   if (out.exitCode !== 0) throw new CheckpointError("CHECKPOINT_FAILED", `git add -A failed: ${out.stderr.trim()}`)
-  return { tree: await writeTree(gitIdx), staged, skipped }
-}
-
-export async function snapshotTree(
-  deps: CheckpointDeps,
-  exec: ExecHost,
-  cwd: string,
-  head: string,
-): Promise<{ tree: string; uncaptured: string[] }> {
-  const { tree, skipped } = await withTempIndex({ deps, exec, cwd }, (gitIdx, indexPath) =>
-    fillIndex(deps, exec, cwd, head, gitIdx, indexPath),
-  )
-  return { tree, uncaptured: [...(await gitlinkPaths(exec, deps, cwd, tree)), ...skipped] }
+  return { tree: await writeTree(gitIdx), staged, skipped, large: found.large }
 }
 
 export async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
@@ -225,9 +228,10 @@ export async function takeCheckpoint(
       tree: now.tree,
       notes,
       head,
+      large: summary(now.large),
       last: latest?.n,
     })
-    return { created: true, checkpoint, uncaptured: [...repos, ...now.skipped] }
+    return { created: true, checkpoint, uncaptured: [...repos, ...now.skipped, ...now.large] }
   })
 }
 
@@ -245,6 +249,7 @@ export async function recordCheckpoint(
     readonly to?: number
     readonly wrote?: string
     readonly ask?: string
+    readonly large?: LargeFiles
   },
 ): Promise<CheckpointRecord> {
   const { tree, head } = opts
@@ -274,6 +279,7 @@ export async function recordCheckpoint(
     opts.to && `to=${opts.to}`,
     opts.wrote && `wrote=${opts.wrote}`,
     opts.ask && `ask=${opts.ask}`,
+    opts.large && largeMark(opts.large),
     at,
   ].filter(Boolean)
   for (let n = (opts.last ?? 0) + 1, attempt = 0; attempt < 5; n++, attempt++) {

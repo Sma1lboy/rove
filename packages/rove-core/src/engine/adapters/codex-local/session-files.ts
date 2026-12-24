@@ -2,7 +2,7 @@ import { readdir, stat } from "node:fs/promises"
 import path from "node:path"
 import { vendorConfigHome } from "../../core/vendor-home"
 import { isJsonlLineWithinBound, readFirstLineBounded, readTextFileBounded } from "../../history/file-bounds"
-import { sameHistoryWorktree } from "../../history/history-worktree"
+import { historyWorktree } from "../../history/history-worktree"
 
 export interface HistoryDeps {
   sessionsDir(): string
@@ -211,7 +211,8 @@ export function findRolloutFile(
 
 export async function worktreeRollouts(worktree: string, deps: HistoryDeps = defaultHistoryDeps) {
   if (!worktree) return []
-  return (await catalog(deps).sessions()).filter((file) => sameHistoryWorktree(file.cwd, worktree))
+  const here = historyWorktree(worktree)
+  return (await catalog(deps).sessions()).filter((file) => here(file.cwd))
 }
 
 export async function listSessionIdsForWorktree(
@@ -226,9 +227,10 @@ export async function findLatestRolloutForWorktree(
   deps: HistoryDeps = defaultHistoryDeps,
 ): Promise<{ path: string; mtimeMs: number } | null> {
   if (!worktree) return null
+  const here = historyWorktree(worktree)
   let best: { path: string; mtimeMs: number } | null = null
   for (const file of await catalog(deps).sessions()) {
-    if (sameHistoryWorktree(file.cwd, worktree) && (!best || file.stamp.mtimeMs > best.mtimeMs))
+    if (here(file.cwd) && (!best || file.stamp.mtimeMs > best.mtimeMs))
       best = { path: file.path, mtimeMs: file.stamp.mtimeMs }
   }
   return best

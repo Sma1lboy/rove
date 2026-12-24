@@ -11,7 +11,7 @@ import { showPanel } from "../panels/panel-state.ts"
 import { VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { stateOf } from "../rail/rail-states.ts"
 import { tabLabel } from "../rail/rail.ts"
-import { taskMenu } from "../rail/row-actions.tsx"
+import { sessionTabMenu } from "../rail/row-actions.tsx"
 import { useMode } from "../sessions/task-colors.ts"
 import type { Mode } from "../settings/prefs-theme.ts"
 import { usePrefs } from "../settings/prefs.ts"
@@ -21,7 +21,7 @@ import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { packageView, showPackageView } from "../theme-package/package-view.ts"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { ownWorktree } from "../theme-package/slot-extras.ts"
-import { openMenu, tuckRare } from "../ui.ts"
+import { openMenu } from "../ui.ts"
 import { TAB_STRIP, TAB_STRIP_RIGHT } from "../ui/shell/panel.ts"
 
 export function TabStrip({
@@ -46,7 +46,7 @@ export function TabStrip({
           aria-selected={tab.id === selection.tabId}
           className={`group/tab flex items-center gap-1.5 whitespace-nowrap rounded-sm px-2.5 py-1 active:scale-97 motion-reduce:active:scale-none touch:select-none touch:touch-callout-none ${hidden ? "hidden" : ""} ${tab.id === selection.tabId ? "bg-inset text-ink" : "text-muted-foreground hover:bg-hover data-menu-open:bg-hover"}`}
           onClick={() => openTab(model, task.id, tab.id)}
-          onContextMenu={(e) => openMenu(e, tuckRare(taskMenu(model, task, tab), t("menu.more")))}
+          onContextMenu={(e) => openMenu(e, sessionTabMenu(model, task, tab, narrow))}
         >
           <span className="text-subtle group-aria-selected/tab:text-primary">{i + 1}</span>
           {tabLabel(tab)}

@@ -17,7 +17,7 @@ Register any CLI under Settings → Engines → **+ Add engine**, or in `state.j
 }
 ```
 
-- Set `engineProtocol.<id>` to a built-in id (for wrappers or shims) to reuse its transcript reader, trust pre-answer, and delivery rules.
+- Set `engineProtocol.<id>` to a built-in id (for wrappers or shims) to reuse its transcript reader, trust pre-answer, and delivery rules. A Claude wrapper that picks its own account [has a few limits](ENGINES-PICKING.md#claude-commands-that-switch-accounts).
 - Set `"engineProtocol.<id>": "acp"` for any CLI speaking Agent Client Protocol (JSON-RPC 2.0 over stdio). Rove bridges it automatically with resume, OSC 7501 activity, and transcripts under `~/.rove/acp-sessions/`.
 - Omit `engineProtocol.<id>` to run with the **generic** protocol (paste delivery, no history or trust pre-answer).
 - Press `x` on an engine row in Settings to reset overrides or remove a custom engine.

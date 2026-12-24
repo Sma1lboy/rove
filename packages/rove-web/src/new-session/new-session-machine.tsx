@@ -227,22 +227,22 @@ export function useRemoteRepos(model: AppModel, machine: string): RemoteRepos {
   return { repos: reply.repos, loaded: true, problem }
 }
 
-export function useRemotePlain(model: AppModel, machine: string, path: string | null): boolean {
-  const [hit, setHit] = useState<{ readonly key: string; readonly plain: boolean } | null>(null)
+export function useRemoteProbe(model: AppModel, machine: string, path: string | null): ProbeResult | undefined {
+  const [hit, setHit] = useState<{ readonly key: string; readonly probe: ProbeResult } | null>(null)
   const key = machine && path ? `${machine}\n${path}` : ""
   useEffect(() => {
     if (!key) return
     let stale = false
     requestRemembered<ProbeResult>(model, "repo.probe", { machine, path })
-      .then((res) => !stale && setHit({ key, plain: res.git === false }))
+      .then((probe) => !stale && setHit({ key, probe }))
       .catch(() => {})
     return () => {
       stale = true
     }
   }, [model, key, machine, path])
-  if (!key) return false
-  if (hit?.key === key) return hit.plain
-  return lastReply<ProbeResult>(model, "repo.probe", { machine, path })?.git === false
+  if (!key) return undefined
+  if (hit?.key === key) return hit.probe
+  return lastReply<ProbeResult>(model, "repo.probe", { machine, path })
 }
 
 export function remoteEmpty(machine: string, list: RemoteRepos): string {
@@ -437,13 +437,23 @@ export async function spawnInSandbox(
 export function ComposerNote(props: {
   progress: string | null
   error: string | null
+  hint?: string
   failure?: ReactNode
   busy: boolean
   onRetry: (() => void) | undefined
 }) {
   const { progress, error } = props
   if (props.failure && !progress) return <div className={NOTE}>{props.failure}</div>
-  if (!progress && !error) return null
+  if (!progress && !error) {
+    if (!props.hint) return null
+    return (
+      <div className={NOTE}>
+        <output className="text-muted-foreground motion-safe:animate-fade-in" data-field="folder-denied">
+          {props.hint}
+        </output>
+      </div>
+    )
+  }
   return (
     <div className={NOTE}>
       {progress && (

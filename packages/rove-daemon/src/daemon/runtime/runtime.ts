@@ -15,6 +15,10 @@ import type {
 } from "../contracts/contracts.ts"
 import type { PtyScope, TeardownScope } from "../pty/pty-alias.ts"
 
+export type ProjectUse = "asks" | "adopts" | "removes"
+
+export type ProjectRow = Pick<DaemonTask, "kind" | "repo" | "gitRepo" | "worktreePath" | "extraRepos">
+
 export interface EngineTabRef {
   readonly id: string
   readonly vendor?: string
@@ -57,6 +61,7 @@ export interface DaemonRuntimeAdapter {
     },
   ): Promise<ApiEnvelope>
   refuseFileOutside?(worktree: string, path: string): Promise<void>
+  refuseUnknownProject?(tasks: readonly ProjectRow[], path: string, use: ProjectUse): Promise<void>
   botInfo?(
     id: string,
   ): { readonly name: string; readonly createdAt: string; readonly taskId?: string; readonly paused?: boolean } | null
@@ -117,10 +122,16 @@ export interface DaemonRuntimeAdapter {
     query: {
       readonly words: readonly string[]
       readonly cwd: string
+      readonly activeSince: number
       readonly since: number
       readonly until: number
     },
-  ): Promise<readonly { readonly at: number; readonly input: unknown }[]>
+  ): Promise<readonly { readonly at: number; readonly callId: string; readonly input: unknown }[]>
+  toolCallEnd?(
+    vendor: VendorId,
+    sessionId: string,
+    query: { readonly callId: string; readonly cwd: string },
+  ): Promise<{ readonly at: number; readonly failed: boolean; readonly declined: boolean } | null>
   turnsUsd?(turns: readonly Pick<AgentTurn, "model" | "usage">[]): number | null
   checkLatestVersion(): Promise<UpdateInfo | null>
   latestTranscriptMtime(vendor: VendorId, worktreePath: string): Promise<number>
@@ -152,7 +163,7 @@ export interface DaemonRuntimeAdapter {
       readonly resumedPrompt?: string
       readonly envPolicy?: AutomationEnvPolicy
     },
-  ): Promise<{ started: boolean; error?: string; resumed?: boolean }>
+  ): Promise<{ started: boolean; error?: string; resumed?: boolean; atMenu?: true }>
   tearDownTaskSession(taskId: string, scope?: TeardownScope): Promise<void>
   stopTaskEngineTab(taskId: string, tabId: string, scope?: PtyScope): Promise<void>
   quotaEnabled?(vendor: VendorId): boolean
@@ -183,6 +194,7 @@ export interface DaemonRuntimeAdapter {
     | { readonly outcome: "wrong-engine" }
     | { readonly outcome: "delivered"; readonly tabId: string }
     | { readonly outcome: "no-session" }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   deliverPromptToLiveEngineTabDetailed(
@@ -198,7 +210,8 @@ export interface DaemonRuntimeAdapter {
     prompt: string,
   ): Promise<
     | { readonly outcome: "delivered"; readonly tabId: string }
-    | { readonly outcome: "no-session" | "busy" | "awaiting-permission" }
+    | { readonly outcome: "no-session" | "busy" }
+    | { readonly outcome: "awaiting-permission"; readonly error?: string }
     | { readonly outcome: "no-engine"; readonly tabId: string }
   >
   wantsDocNote?(target: { readonly taskId: string; readonly tabId: string; readonly engine?: string }): boolean

@@ -14,8 +14,9 @@ import { useContextPercent } from "../transcript/context/context-percent.ts"
 import { useChatReadable } from "../transcript/screen-chat.ts"
 import { ICON_BUTTON_DOT, PANEL_LAUNCH } from "../ui/shell/panel.ts"
 import { LAUNCHED_KINDS } from "./panel-layout.ts"
+import { panelUnreadKey, usePanelUnreadSet } from "./panel-marks.ts"
 import { columnOf } from "./panel-model.ts"
-import { launchPanel, panelUnreadKey, usePanelShown, usePanelUnreadSet, useTaskPanel } from "./panel-state.ts"
+import { launchPanel, usePanelShown, useTaskPanel } from "./panel-state.ts"
 import { ICONS } from "./panel-tabs.tsx"
 
 export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: string }) {

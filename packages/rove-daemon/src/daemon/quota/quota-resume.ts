@@ -3,10 +3,12 @@ import type { ObservedLanguage } from "../../prompts/observed-language.ts"
 import type { DispatchRunnability } from "../automations/automation-dispatch.ts"
 import type { TaskActivityState } from "../contracts/attention-contracts.ts"
 import type { DaemonOrchestrator, DaemonTask, EngineQuotaUsage } from "../contracts/contracts.ts"
+import { refusedAtMenu } from "../contracts/protocol.ts"
 import { logDaemonError, logDaemonInfo } from "../infra/crash-log.ts"
 import { ptyScopeFor } from "../pty/pty-alias.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import { startTicker } from "../runtime/ticker.ts"
+import type { AttentionInboxStore } from "../stores/attention-inbox.ts"
 import { InflightClaims } from "../stores/inflight-claims.ts"
 import { messageResetAt } from "./quota-message.ts"
 import type { QuotaUsageCache } from "./quota-usage-cache.ts"
@@ -93,11 +95,12 @@ export async function resumeQuotaTask(
   claims: InflightClaims,
   mods?: () => Pick<ModRuntime, "handleUiReport"> | null,
   runnability?: Pick<DispatchRunnability, "check">,
+  onMenu?: (task: DaemonTask, err: Error) => Promise<void>,
 ): Promise<QuotaResumeOutcome> {
   if (claims.isClaimed(task.id, null)) return { taskId: task.id, status: "declined", reason: "busy" }
   const verdict = runnability?.check(task.id, null, ["quota"])
   if (verdict && !verdict.run) {
-    await orch.setQuotaResume(task.id, null)
+    if (verdict.reason !== "awaiting-permission") await orch.setQuotaResume(task.id, null)
     logDaemonInfo("quota-resume", `declined task=${task.id} reason=${verdict.reason}`)
     return { taskId: task.id, status: "declined", reason: verdict.reason }
   }
@@ -118,6 +121,12 @@ export async function resumeQuotaTask(
     logDaemonInfo("quota-resume", `resume task=${task.id} delivered=${delivered}`)
     mods?.()?.handleUiReport({ kind: "quota.resumed", taskId: task.id, detail: { delivered } })
     return { taskId: task.id, status: delivered ? "resumed" : "not-delivered" }
+  } catch (err) {
+    if (!refusedAtMenu(err)) throw err
+    if (task.quotaResume) await orch.setQuotaResume(task.id, task.quotaResume)
+    await onMenu?.(task, err as Error)
+    logDaemonInfo("quota-resume", `declined task=${task.id} reason=awaiting-permission`)
+    return { taskId: task.id, status: "declined", reason: "awaiting-permission" }
   } finally {
     claims.release(claimId, delivered)
   }
@@ -131,7 +140,15 @@ export function startQuotaResumeRunner(
   mods?: () => Pick<ModRuntime, "handleUiReport"> | null,
   runnability?: DispatchRunnability,
   claims: InflightClaims = new InflightClaims(),
+  inbox?: Pick<AttentionInboxStore, "record">,
 ): ReturnType<typeof startTicker> {
+  const told = new Map<string, string | undefined>()
+  const tellOnce = async (task: DaemonTask, err: Error) => {
+    if (!inbox || told.get(task.id) === task.quotaResume?.resumeAt) return
+    told.set(task.id, task.quotaResume?.resumeAt)
+    const { tabIds } = (err as Error & { data?: { tabIds?: readonly string[] } }).data ?? {}
+    await inbox.record(task.id, "awaiting-input", { waiting: "input", note: err.message }, tabIds?.[0] ?? null)
+  }
   return startTicker({
     name: "quota-resume",
     tickMs,
@@ -141,7 +158,7 @@ export function startQuotaResumeRunner(
           await orch.setQuotaResume(task.id, null)
           continue
         }
-        await resumeQuotaTask(orch, runtime, task, claims, mods, runnability).catch((err) =>
+        await resumeQuotaTask(orch, runtime, task, claims, mods, runnability, tellOnce).catch((err) =>
           logDaemonError("quota-resume", err),
         )
       }

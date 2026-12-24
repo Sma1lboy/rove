@@ -171,6 +171,18 @@ function resolve(value: Json, now: number): Json {
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, resolve(v, now)]))
 }
 
+function firstOpened(): number {
+  const key = "rove.demo.openedAt"
+  const now = Date.now()
+  try {
+    const kept = Number(sessionStorage.getItem(key))
+    if (kept) return kept
+    sessionStorage.setItem(key, String(now))
+  } catch {}
+  return now
+}
+const openedAt = firstOpened()
+
 const placed = new Set<string>()
 
 export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
@@ -282,6 +294,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
     entry = entry[fields.map((f) => String(args[String(f)] ?? "")).join(":")] ?? entry["*"] ?? {}
   }
+  if (op === "tasks.subscribe" && isObj(entry) && entry.attention)
+    entry = { ...entry, attention: resolve(entry.attention, openedAt) }
   return resolve(entry, now)
 }
 

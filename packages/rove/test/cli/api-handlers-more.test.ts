@@ -27,6 +27,7 @@ function stubRuntime(): ApiRuntime {
     isTaskRunning: async () => false,
     liveTaskIds: async () => null,
     taskTabs: async () => ({ tabs: [], running: false }),
+    menuOption: async () => undefined,
     closeTerminalTab: async () => ({ kind: "engine", wasAlive: false }),
     openTab: async () => {
       throw new Error("openTab should not run in this test")

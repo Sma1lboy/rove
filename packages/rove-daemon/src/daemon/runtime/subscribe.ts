@@ -1,6 +1,6 @@
 import type { DaemonActivityRegistry } from "../activity/activity-registry.ts"
 import type { CellPixelSize } from "../contracts/channels-events.ts"
-import { type ChannelName, normalizeChannelFilter } from "../contracts/channels.ts"
+import { type ChannelName, hears, normalizeChannelFilter } from "../contracts/channels.ts"
 import type { DaemonEventName } from "../contracts/protocol.ts"
 import { logDaemonInfo } from "../infra/crash-log.ts"
 import { type TaskListState, withoutPrompts } from "../tasks/task-delta.ts"
@@ -14,6 +14,7 @@ export interface SubscribingClient {
   taskPrompts?: boolean
   holdsLifetime: boolean
   channels: ReadonlySet<ChannelName> | null
+  far?: boolean
   cellPixelSize: CellPixelSize | null
 }
 
@@ -54,7 +55,7 @@ export function handleSubscribe(
     `client #${client.id} subscribed as ${role}${client.channels ? ` [${[...client.channels].join(",")}]` : ""} — ${deps.clientCount()} client(s), ${deps.lifetime.guiCount()} gui${firstSubscriber ? " (collectors resume)" : ""}`,
   )
   for (const event of deps.bus.snapshot()) {
-    if (client.channels && !client.channels.has(event.channel)) continue
+    if (!hears(client, event.channel)) continue
     const lean = event.channel === "task.snapshot" && !client.taskPrompts
     const payload = lean ? withoutPrompts(event.payload as TaskListState) : event.payload
     deps.writeEvent(client, event.channel as DaemonEventName, payload)

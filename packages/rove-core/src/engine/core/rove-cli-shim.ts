@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto"
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
-import { join } from "node:path"
+import { dirname, join } from "node:path"
 import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { HOOK_ENV_NAMES } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
 import { roveStateDir } from "@sma1lboy/rove-core/env.ts"
@@ -62,16 +62,18 @@ export function roveCliShimScript(
   ].join("\n")
 }
 
-export function ensureRoveCliShim(dir: string, argv: readonly string[]): string {
-  const path = join(dir, "rove")
-  const script = roveCliShimScript(dir, argv)
+export function installShim(path: string, script: string): void {
   try {
-    if (readFileSync(path, "utf8") === script) return dir
+    if (readFileSync(path, "utf8") === script) return
   } catch {}
-  mkdirSync(dir, { recursive: true })
+  mkdirSync(dirname(path), { recursive: true })
   const staging = `${path}.${process.pid}`
   writeFileSync(staging, script, { mode: 0o755 })
   renameSync(staging, path)
+}
+
+export function ensureRoveCliShim(dir: string, argv: readonly string[]): string {
+  installShim(join(dir, "rove"), roveCliShimScript(dir, argv))
   return dir
 }
 

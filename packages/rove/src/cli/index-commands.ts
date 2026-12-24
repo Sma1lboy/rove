@@ -43,11 +43,12 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
   ],
   [
     "_trust-claude-worktree",
-    async (paths) => {
+    async (args) => {
       const { trustClaudeWorktree } = await import("../engine/claude-code-local/trust.ts")
-      for (const path of paths) {
+      const exact = args[0] === "--exact"
+      for (const path of exact ? args.slice(1) : args) {
         try {
-          trustClaudeWorktree(path)
+          trustClaudeWorktree(path, undefined, { exact })
         } catch {}
       }
     },

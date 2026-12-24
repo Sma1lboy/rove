@@ -16,20 +16,11 @@ import {
   sessionsTab,
   settingsAt,
 } from "../ui.ts"
+import { loadStoredSelection } from "./boot/boot-cache.ts"
 
 export const CELL_PX = 8
 export const MIN_WORKSPACE_WIDTH = 40
 const NARROW_QUERY = `(max-width: ${NARROW_BREAKPOINT * CELL_PX - 1}px)`
-
-function selectedTaskId(): string | null {
-  try {
-    const raw: unknown = JSON.parse(localStorage.getItem(SELECTION_KEY) ?? "null")
-    const id = raw && typeof raw === "object" ? (raw as { taskId?: unknown }).taskId : null
-    return typeof id === "string" ? id : null
-  } catch {
-    return null
-  }
-}
 
 const reopensChat =
   typeof window !== "undefined" &&
@@ -37,7 +28,11 @@ const reopensChat =
   window.matchMedia(NARROW_QUERY).matches &&
   (page.get() === "inbox" ||
     page.get() === "more" ||
-    resumesChat(chatLeftOpen(), { page: page.get(), group: botGroupFocus.get(), taskId: selectedTaskId() }))
+    resumesChat(chatLeftOpen(), {
+      page: page.get(),
+      group: botGroupFocus.get(),
+      taskId: loadStoredSelection(SELECTION_KEY).taskId,
+    }))
 
 export const narrowPane = createStore<"sidebar" | "workspace">(reopensChat ? "workspace" : "sidebar")
 

@@ -92,12 +92,12 @@ function createPtyHostInstance(
   log: (event: string, message: string) => void,
   hooks: { cancelIdle: () => void; onEmpty: () => void },
 ): PtyHost {
+  const tellWatchers = (name: "pty.programStatus" | "pty.closed", payload: unknown): void => {
+    for (const client of clients) if (client.watchProgramStatus) writeFrame(client, { type: "event", name, payload })
+  }
   const ptys = new PtyHost({
-    onProgramStatus: (event) => {
-      for (const client of clients) {
-        if (client.watchProgramStatus) writeFrame(client, { type: "event", name: "pty.programStatus", payload: event })
-      }
-    },
+    onProgramStatus: (event) => tellWatchers("pty.programStatus", event),
+    onSessionClosed: (key) => tellWatchers("pty.closed", { key, at: Date.now() }),
     onSessionStart: hooks.cancelIdle,
     onSessionSpawned: (key) => {
       try {

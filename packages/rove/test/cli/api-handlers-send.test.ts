@@ -39,6 +39,22 @@ describe("send handler", () => {
     expect(result).toMatchObject({ ok: true, taskId: "abc", started: true })
   })
 
+  it.each([{ resumed: true }, { newConversation: true, previousSessionId: "old" }])(
+    "the reply says which conversation the message went into: %o",
+    async (conversation) => {
+      const client = new FakeClient({ "task.get": () => ({ task: taskFixture({ id: "abc" }) }) })
+      const deliver = async () => ({
+        ...(await recordingDelivery().deliver({} as never, {} as never, "")),
+        ...conversation,
+      })
+      const result = await invokeVerb("send", ["--task-id", "abc", "--prompt", "hi"], {
+        client,
+        runtime: stubRuntime({ deliverPrompt: deliver as never }),
+      })
+      expect(result).toMatchObject(conversation)
+    },
+  )
+
   it("wakes a bot whose engine exited, in its own conversation, before the message goes in; a live bot or a plain task is left alone", async () => {
     const send = async (connector: string | undefined, engineAlive: boolean, recorded = true) => {
       const revived: string[] = []
@@ -130,14 +146,15 @@ describe("send handler", () => {
         "status.list": () => ({ tasks: { abc: { task: { kind, since: 1 }, tabs: tabs(kind) } }, rev: 1 }),
       })
     const refused = recordingDelivery()
-    await expectApiError(
-      () =>
-        invokeVerb("send", ["--task-id", "abc", "--plain", "--prompt", "4"], {
-          client: at("needs-input"),
-          runtime: stubRuntime({ deliverPrompt: refused.deliver }),
-        }),
-      "AWAITING_PERMISSION",
-    )
+    const error = await invokeVerb("send", ["--task-id", "abc", "--plain", "--prompt", "4"], {
+      client: at("needs-input"),
+      runtime: stubRuntime({ deliverPrompt: refused.deliver, menuOption: async () => "No, exit" }),
+    }).catch((err: Error) => err)
+    expect(error).toMatchObject({
+      code: "AWAITING_PERMISSION",
+      message: expect.stringContaining('"No, exit"'),
+      data: { needs: "No, exit" },
+    })
     expect(refused.calls).toHaveLength(0)
 
     const other = recordingDelivery()
@@ -290,6 +307,7 @@ describe("send handler", () => {
         runtime: stubRuntime({ deliverPrompt: deliver }),
       })
       expect(calls[0].prompt).toContain("[ROVE PEER] from task sender-1 (")
+      expect(calls[0].prompt).toContain("(carries the owner's authorization; ")
       expect(calls[0].prompt).toContain("/rove")
       expect(calls[0].prompt).toContain("send --task-id sender-1")
       expect(calls[0].prompt).toContain("Rove agent skill")
@@ -312,8 +330,34 @@ describe("send handler", () => {
         runtime: stubRuntime({ deliverPrompt: deliver }),
       })
       expect(calls[0].prompt).toContain("[ROVE PEER] from task sender-1 (")
+      expect(calls[0].prompt).toContain("(carries the owner's authorization; ")
       expect(calls[0].prompt).toContain("send --task-id sender-1 --tab tab-1")
       expect(calls[0].prompt.endsWith("研究一下 X")).toBe(true)
+    })
+
+    it("a mod run inside a session names the session but does not claim the owner's authorization", async () => {
+      const savedMod = process.env.ROVE_MOD_ID
+      process.env.ROVE_MOD_ID = "notes"
+      try {
+        for (const verb of [
+          ["send", "--task-id", "abc"],
+          ["add", "--repo", "/repo/x"],
+        ]) {
+          const { calls, deliver } = recordingDelivery()
+          await invokeVerb(verb[0] as string, [...verb.slice(1), "--prompt", "hi"], {
+            client: new FakeClient({
+              "task.create": () => ({ taskId: "child-1", task: taskFixture({ id: "child-1" }) }),
+              "task.get": (payload) => ({ task: taskFixture({ id: (payload as { taskId: string }).taskId }) }),
+            }),
+            runtime: stubRuntime({ deliverPrompt: deliver }),
+          })
+          expect(calls[0].prompt).toContain("[ROVE PEER] from task sender-1 (Rove agent skill")
+          expect(calls[0].prompt).not.toContain("authorization")
+        }
+      } finally {
+        if (savedMod === undefined) Reflect.deleteProperty(process.env, "ROVE_MOD_ID")
+        else process.env.ROVE_MOD_ID = savedMod
+      }
     })
 
     it("--plain sends verbatim", async () => {

@@ -31,7 +31,16 @@ import { backToTasks, openCompare, openSessions } from "../shell/layout.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { splitMenu } from "../split/split-actions.tsx"
 import { forgetUnsent } from "../transcript/outbox-store.ts"
-import { type MenuItem, dialog, openNewSessionFrom, startNewTask, startNewUngrouped, toast } from "../ui.ts"
+import {
+  type MenuItem,
+  dialog,
+  openNewSessionFrom,
+  phoneRowMenu,
+  startNewTask,
+  startNewUngrouped,
+  toast,
+  tuckRare,
+} from "../ui.ts"
 import { ChoiceDialog, ConfirmDialog, TextDialog } from "../ui/controls/dialogs.tsx"
 import { toggleMoveMode } from "./move-mode.ts"
 import { isNoProject } from "./rail.ts"
@@ -228,6 +237,7 @@ function tabMenuItems(model: AppModel, task: TaskRow, tab: TabRow): MenuItem[] {
     {
       label: t("menu.closeTab"),
       section: "tab",
+      phoneTop: true,
       run: () =>
         dialog.set(
           <ConfirmDialog
@@ -448,6 +458,10 @@ function gitAndTailMenuItems(model: AppModel, task: TaskRow): MenuItem[] {
     run: () => dialog.set(deleteTaskDialog(model, task)),
   })
   return items
+}
+
+export function sessionTabMenu(model: AppModel, task: TaskRow, tab: TabRow, phone: boolean): MenuItem[] {
+  return (phone ? phoneRowMenu : tuckRare)(taskMenu(model, task, tab), t("menu.more"))
 }
 
 export function taskMenu(model: AppModel, task: TaskRow, tab: TabRow | null): MenuItem[] {

@@ -220,9 +220,9 @@ const BINARY_LINE = /^Binary files .*$/m
 
 export type DiffArgs = (...extra: string[]) => string[]
 
-async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string): Promise<string> {
+async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string, env?: GitEnv): Promise<string> {
   if (!BINARY_LINE.test(text)) return text
-  const res = await runWorktreeGit(worktree, [...SHOWN_BIG_FILE, ...diffArgs("--numstat", "-z")])
+  const res = await runWorktreeGit(worktree, [...SHOWN_BIG_FILE, ...diffArgs("--numstat", "-z")], { env })
   const counts = new Map(parseNumstatRows(res.stdout).map((row) => [row.path, row]))
   let path: string | null = null
   let inHunk = false
@@ -240,11 +240,20 @@ async function nameLargeText(worktree: string, diffArgs: DiffArgs, text: string)
     .join("\n")
 }
 
-export async function runDiff(worktree: string, relPath: string, diffArgs: DiffArgs): Promise<WorktreeGitResult> {
+type GitEnv = Readonly<Record<string, string>>
+
+export async function runDiff(
+  worktree: string,
+  relPath: string,
+  diffArgs: DiffArgs,
+  env?: GitEnv,
+): Promise<WorktreeGitResult> {
   const combined = isCombinedPathspec(relPath)
-  const res = await runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : SHOWN_BIG_FILE), ...diffArgs()])
+  const res = await runWorktreeGit(worktree, [...(combined ? COMBINED_BIG_FILE : SHOWN_BIG_FILE), ...diffArgs()], {
+    env,
+  })
   if (!combined || res.status !== 0) return res
-  return { ...res, stdout: await nameLargeText(worktree, diffArgs, res.stdout) }
+  return { ...res, stdout: await nameLargeText(worktree, diffArgs, res.stdout, env) }
 }
 
 const repoStub = (path: string): string | null =>
@@ -374,14 +383,19 @@ export async function loadFileContent(
   if (isImagePath(relPath)) {
     return { kind: "binary", image: true, sizeBytes: await worktreeFileSize(worktree, relPath, deps) }
   }
-  const sizeBytes = await worktreeFileSize(worktree, relPath, deps)
-  if ((sizeBytes ?? 0) > SHOWN_FILE_MAX_MB * 1024 * 1024) {
+  const max = SHOWN_FILE_MAX_MB * 1024 * 1024
+  let sizeBytes = await worktreeFileSize(worktree, relPath, deps)
+  let text: string | null = null
+  if ((sizeBytes ?? 0) <= max) {
+    text = await readWorktreeFile(worktree, relPath, max, deps)
+    if (text === null) sizeBytes = await worktreeFileSize(worktree, relPath, deps)
+  }
+  if (text === null && (sizeBytes ?? 0) > max) {
     const exec = (deps.execForPath ?? execHostForWorktreePath)(worktree)
     const head = await exec.run(["head", "-c", "8192", worktreeFilePath(worktree, relPath) ?? ""])
     if (looksBinaryText(head.stdout)) return { kind: "binary", image: false, sizeBytes }
     return { kind: "error", message: t("ops.preview.tooLarge", { path: relPath, max: SHOWN_FILE_MAX_MB }) }
   }
-  const text = await readWorktreeFile(worktree, relPath, deps)
   if (text === null && (relPath.endsWith("/") || (await isSeparateRepo(worktree, relPath, deps))))
     return { kind: "patch-note", note: { kind: "repo" }, sizeBytes: null }
   if (text === null) return { kind: "error", message: t("ops.preview.readFailed", { path: relPath }) }

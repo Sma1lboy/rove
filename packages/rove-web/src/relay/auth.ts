@@ -1,6 +1,8 @@
+import { currentComputer } from "../machines/computers.ts"
 import { clearArchived } from "../shell/boot/archived-rows.ts"
 import { clearBootSnapshot, currentHost } from "../shell/boot/boot-cache.ts"
 import { forgetPages } from "../unsent/pages.ts"
+import { forgetPairingCaches } from "./relay-cache.ts"
 
 const STORAGE_KEY = "rove.bridge.token"
 const OPEN_AUTH_KEY = "rove.bridge.openAuth"
@@ -50,7 +52,8 @@ export function rememberOpenAuth(open: boolean): void {
   } catch {}
 }
 
-export function forgetToken(): void {
+export function forgetToken(): Promise<void> {
+  const forgotten = forgetPairingCaches(currentComputer()?.code ?? "")
   forgetPages()
   try {
     if (typeof localStorage !== "undefined") {
@@ -60,4 +63,5 @@ export function forgetToken(): void {
   } catch {}
   clearBootSnapshot()
   clearArchived()
+  return forgotten
 }

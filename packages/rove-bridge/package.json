@@ -1,6 +1,6 @@
 {
   "name": "rove-bridge",
-  "version": "0.0.106",
+  "version": "0.0.107",
   "description": "Mac-side WebSocket bridge between the Rove daemon and its phone and browser clients. Off unless started.",
   "private": true,
   "type": "module",
@@ -9,6 +9,8 @@
     ".": "./src/index.ts",
     "./cli-args": "./src/cli-args.ts",
     "./protocol": "./src/transport/protocol.ts",
+    "./pack-rows": "./src/feeds/packed/pack.ts",
+    "./packed-rows": "./src/feeds/packed/rows.ts",
     "./tasks-patch": "./src/feeds/tasks-patch.ts",
     "./terminal": "./src/feeds/terminal.ts",
     "./web-static": "./src/transport/web-static.ts"

@@ -6,7 +6,12 @@ import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { type SkipVerdict, deliveryFooter } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
-import { type SerializedTask, TYPED_NOT_SENT, mayHaveLanded } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
+import {
+  type SerializedTask,
+  TYPED_NOT_SENT,
+  mayHaveLanded,
+  refusedAtMenu,
+} from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
 import type { IssueStatus } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
 import { assertNotEmptySuccess } from "../../review/empty-success-guard.ts"
@@ -22,7 +27,7 @@ import {
 import { modPrompt } from "../../runtime/mod-prompt.ts"
 import { activityView, readActivityRegistry } from "../../tabs/activity-view.ts"
 import { handoffBrief } from "../../tabs/handoff-brief.ts"
-import { replaceDeadTab } from "../../tabs/handoff-replace.ts"
+import { replaceDeadTab, withUnsentPrompt } from "../../tabs/handoff-replace.ts"
 import { ptyScopeOf } from "../../tabs/pty-scope.ts"
 import { awaitingChoiceError, tabsAwaitingChoice } from "../../tabs/send-menu-guard.ts"
 import { F } from "../../verbs/flags.ts"
@@ -167,6 +172,8 @@ function parseSendOptions(ctx: VerbContext): SendOptions {
   return { tab, replace, tabCommand, prompt, reviewed, respawn, viaProject }
 }
 
+const quotesTranscript = (opts: SendOptions): boolean => opts.replace && !opts.reviewed
+
 async function resolveSendTarget(
   ctx: VerbContext,
   daemon: DaemonRpc,
@@ -184,7 +191,7 @@ async function resolveSendTarget(
   const sendTo = await resolveSendTask(ctx, daemon, opts.tab)
   const task = await taskToActOn(daemon, sendTo.taskId)
   const prompt =
-    opts.replace && sendTo.tab && !opts.reviewed
+    quotesTranscript(opts) && sendTo.tab
       ? [await handoffBrief(ctx, task, sendTo.tab, "send"), opts.prompt].filter(Boolean).join("\n\n")
       : opts.prompt
   await assertNotEmptySuccess(daemon, ctx, prompt)
@@ -277,7 +284,12 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   let tab = resolved.tab
   let replacedTab: string | undefined
   if (opts.replace && tab) {
-    rollback.undo = await replaceDeadTab({ runtime: ctx.runtime, daemon }, task, tab, opts.tabCommand)
+    const swapped = tab
+    rollback.undo = await replaceDeadTab({ runtime: ctx.runtime, daemon }, task, swapped, opts.tabCommand).catch(
+      (err) => {
+        throw withUnsentPrompt(err, taskId, swapped, prompt)
+      },
+    )
     replacedTab = tab
   }
   const alias = task.ptyAlias
@@ -291,13 +303,20 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     })
   }
   const woke = await wakeExitedBot(daemon, ctx.runtime, task, tab)
-  const plain = ctx.args.bool("plain") ? prompt : modPrompt(await withPeerProvenance(daemon, taskId, prompt))
+  const plain = ctx.args.bool("plain")
+    ? prompt
+    : modPrompt(await withPeerProvenance(daemon, taskId, prompt, quotesTranscript(opts)))
   const host = hostTakes(ctx, task, tab)
   const held = host === "card" ? null : await queueIfBusy(ctx, daemon, task, tab, plain)
   if (held) return held
   const target = await activityView(await readActivityRegistry(daemon), task, tab)
   const waiting = host ? null : await tabsAwaitingChoice(daemon, taskId, tab, target)
-  if (waiting) throw awaitingChoiceError(taskId, waiting)
+  if (waiting) {
+    const [only, ...others] = waiting
+    const option =
+      only && others.length === 0 ? await ctx.runtime.menuOption(task, only).catch(() => undefined) : undefined
+    throw awaitingChoiceError(taskId, waiting, option)
+  }
   const owed = opts.reviewed ? undefined : await takeOwedGateAnswers(daemon, taskId, tab)
   const answered = owed ? `${owed.text}\n\n${plain}` : plain
   const { claimId, deliveryId } = await admitAndArmDelivery(ctx, daemon, taskId, tab, opts.respawn, prompt, task)
@@ -319,12 +338,12 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     delivered = await deliverSendPrompt(ctx, daemon, taskId, task, tab, opts.respawn, text)
   } catch (err) {
     const mayLand = mayHaveLanded(err)
-    if (mayLand) rollback.undo = undefined
-    else await giveBackDocNote(ask, news)
+    if (mayLand || refusedAtMenu(err)) rollback.undo = undefined
+    if (!mayLand) await giveBackDocNote(ask, news)
     await settle(mayLand)
     if (owed && err instanceof ApiError && err.code === TYPED_NOT_SENT)
       await markGateAnswersDelivered(daemon, owed.gateIds)
-    throw err
+    throw replacedTab ? withUnsentPrompt(err, taskId, replacedTab, prompt) : err
   }
   if (!delivered.delivered) {
     const mayLand = promptMayHaveLanded(delivered)
@@ -354,6 +373,9 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     ...(delivered.promptEcho ? { promptEcho: delivered.promptEcho } : {}),
     ...(delivered.reason ? { reason: delivered.reason } : {}),
     ...(delivered.respawned ? { respawned: true } : {}),
+    ...(delivered.resumed ? { resumed: true } : {}),
+    ...(delivered.newConversation ? { newConversation: true } : {}),
+    ...(delivered.previousSessionId ? { previousSessionId: delivered.previousSessionId } : {}),
     ...(delivered.frozenTabs?.length ? { frozenTabs: delivered.frozenTabs } : {}),
     ...(target && TARGET_FAILED.has(target.state)
       ? { targetState: target.state, ...(target.detail ? { targetDetail: target.detail } : {}) }

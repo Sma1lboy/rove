@@ -130,3 +130,4 @@ file-back.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-file-b
 swipe-breaks.chromium	chromium	site		bun e2e/web-swipe-breaks.ts
 swipe-breaks.webkit	webkit	site webkit		ROVE_WALK_BROWSER=webkit bun e2e/web-swipe-breaks.ts
 source-view.chromium	chromium	site		bun e2e/web-source-view.ts
+engine-failed.chromium	chromium	site	90	bun e2e/web-ef2.ts; bun e2e/web-ef.ts; bun e2e/web-align.ts --only=session-engine-failed; bun e2e/web-align.ts --only=session-engine-failed; exit 1

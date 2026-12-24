@@ -1,5 +1,6 @@
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { teardownScope } from "../../pty/pty-alias.ts"
+import { sessionClosed } from "../../pty/pty-exit-watch.ts"
 
 import { subtreeIds, withOwnedCheckouts } from "../../../task-tree.ts"
 import type { ArchiveBlock, ArchivePreflightRow } from "../../contracts/archive-contracts.ts"
@@ -110,10 +111,16 @@ export const ARCHIVE_HANDLERS: readonly DaemonRequestHandler[] = [
       if (archived) {
         const tasks = ctx.orch.listTasks()
         const leaving = new Set(ids)
+        const end = sessionClosed(ctx.activity, (owner) => owner, ctx.openTurns)
         for (const id of ids) {
-          await ctx.runtime
-            .tearDownTaskSession(id, teardownScope(tasks, id, leaving))
-            .catch((err) => logDaemonError("task-archive-session-teardown", err))
+          try {
+            await ctx.runtime.tearDownTaskSession(id, teardownScope(tasks, id, leaving))
+            for (const { taskId: owner, tabId } of ctx.activity.replaySnapshot?.() ?? [])
+              if (owner === id && tabId) end(`${id}::${tabId}`, Date.now())
+            await ctx.openTurns?.closeTask(id)
+          } catch (err) {
+            logDaemonError("task-archive-session-teardown", err)
+          }
         }
       }
       ctx.inbox.publish()

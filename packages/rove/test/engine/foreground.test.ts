@@ -247,3 +247,13 @@ describe("custom engine presets in the walk", () => {
     expect(foregroundEngineIn(rows, 10)?.vendor).toBe("claude")
   })
 })
+
+describe("an engine written in a scripting language", () => {
+  const python = "/Library/Frameworks/Python.framework/Versions/3.13/Resources/Python.app/Contents/MacOS/Python"
+
+  it.each([python, "python3", "/usr/bin/python3.12", "ruby"])("is known by its script when %s runs it", (runner) => {
+    const rows = parsePsSnapshot(`42 1 /bin/zsh -il\n43 42 ${runner} /usr/local/bin/my-agent --fast`)
+    expect(engineProcessIn(rows, 42, ["my-agent", "--fast"])).toBe(true)
+    expect(engineProcessIn(rows, 42, ["other-agent"])).toBe(false)
+  })
+})

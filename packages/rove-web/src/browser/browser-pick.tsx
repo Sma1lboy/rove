@@ -139,7 +139,7 @@ export function PickButton({
       aria-pressed={picking}
       onClick={() => void start()}
     >
-      <Icon name="pointer" />
+      <Icon name="pointer" narrow="md" />
     </Button>
   )
 }

@@ -63,7 +63,7 @@ export async function submitPassword(password: string, fetchFn: Fetch = bridgeFe
 
 export async function signOut(fetchFn: Fetch = bridgeFetch): Promise<void> {
   const token = storedToken()
-  forgetToken()
+  await forgetToken()
   if (!token) return
   await fetchFn("/logout", { method: "POST", headers: { Authorization: `Bearer ${token}` } }).catch(() => {})
 }

@@ -27,6 +27,7 @@ import type { DaemonEventBus } from "../runtime/event-bus.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import { readPidFile } from "../runtime/socket-guard.ts"
 import { startTicker } from "../runtime/ticker.ts"
+import { Spaces } from "../spaces/spaces.ts"
 import { AliasKeeper } from "../tasks/alias-keeper.ts"
 import { RowTokenStore } from "../tasks/row-tokens.ts"
 import { TaskDeletionRunner } from "../tasks/task-deletion-runner.ts"
@@ -69,6 +70,7 @@ export interface DaemonStores {
   readonly pendingStarts: PendingStartsStore
   readonly gateway: ProviderGatewayController
   readonly mcp: McpServerController
+  readonly spaces: Spaces
 }
 
 const PAGE_NOTES_TICK_MS = 60_000
@@ -265,6 +267,7 @@ export async function initDaemonStores(
     pendingStarts,
     gateway,
     mcp,
+    spaces: new Spaces({ ...(homeDir ? { homeDir } : {}), bus, tasks: () => orch.listTasks() }),
   }
 }
 
@@ -273,5 +276,6 @@ export async function closeDaemonStores(stores: DaemonStores): Promise<void> {
   stores.activity.close()
   stores.rowTokens.close()
   stores.tabs.flush()
+  await stores.spaces.close()
   await stores.dispatches.close()
 }
