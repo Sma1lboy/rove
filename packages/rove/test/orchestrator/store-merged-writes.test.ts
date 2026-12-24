@@ -136,3 +136,57 @@ it("a change made on top of one that failed goes back to the last saved value wh
   await expect(second).rejects.toThrow("ENOSPC")
   expect(store.list().map((t) => t.title)).toEqual(["0"])
 })
+
+it("a session deleted while it is being written does not come back for a moment", async () => {
+  const [kept, gone] = [await store.create(session("kept")), await store.create(session("gone"))]
+  const shown: string[][] = []
+  let removal: Promise<unknown> = Promise.resolve()
+  disk.atRename = () => {
+    disk.atRename = undefined
+    removal = store.remove(gone.id)
+    store.subscribe((tasks) => shown.push(tasks.map((t) => t.title)))
+  }
+  await store.update(gone.id, { title: "gone too" })
+  await removal
+  expect(shown.length).toBeGreaterThan(1)
+  expect(shown.every((titles) => titles.join() === "kept")).toBe(true)
+  expect(titles()).toEqual({ [kept.id]: "kept" })
+})
+
+it("a change that cannot be turned into text fails, and the ones beside it can still be saved", async () => {
+  const [a, b] = [await store.create(session("a")), await store.create(session("b"))]
+  const both = await Promise.allSettled([
+    store.update(a.id, { title: "a1" }),
+    store.update(b.id, { title: 1n as unknown as string }),
+    store.remove(a.id),
+  ])
+  expect(both.map((r) => r.status)).toEqual(["rejected", "rejected", "rejected"])
+  expect(store.list()).toEqual([a, b])
+  await store.update(a.id, { title: "a2" })
+  expect(titles()).toEqual({ [a.id]: "a2", [b.id]: "b" })
+})
+
+it("whenever the process ends, every change reported as made is in the file", async () => {
+  const made = await Promise.all(Array.from({ length: 8 }, (_, i) => store.create(session(`${i}`))))
+  const reported = new Map<string, number>()
+  let looked = 0
+  const check = () => {
+    looked++
+    const saved = titles()
+    for (const [id, n] of reported) expect(Number(saved[id])).toBeGreaterThanOrEqual(n)
+  }
+  disk.writes = 0
+  disk.atRename = check
+  await Promise.all(
+    made.map(async ({ id }, i) => {
+      for (let n = 100; n < 106; n++) {
+        await new Promise((resolve) => setTimeout(resolve, (i * n) % 4))
+        await store.update(id, { title: `${n}` })
+        reported.set(id, n)
+        check()
+      }
+    }),
+  )
+  expect(looked).toBeGreaterThan(48)
+  expect(disk.writes).toBeLessThan(48)
+})
