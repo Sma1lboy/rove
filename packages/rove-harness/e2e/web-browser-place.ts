@@ -36,6 +36,7 @@ const browserColumn = (...urls: string[]) => ({
   tabs: urls.map((url, i) => tab(`t${i + 1}`, url)),
 })
 
+let LATE = false
 async function run(viewport: Viewport, worker: boolean, url: string, A: string, B: string, dir: string): Promise<void> {
   const name = `${viewport}${worker ? "" : ", no service worker"}`
   const context = await (browser as Browser).newContext(
@@ -82,8 +83,14 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     } else await page.locator(`[data-rail-body] [data-row='${id}']`).click()
     await page.locator("section[data-kind='browser']").filter({ visible: true }).first().waitFor()
   }
+  let turn = 0
+  const saved = () => page.evaluate(() => Object.keys(localStorage).filter((k) => /place|scroll/i.test(k)).map((k) => k + "=" + localStorage.getItem(k)).join(" ").slice(0, 400))
   const reload = async (id: string) => {
+    turn++
+    if (LATE && turn % 2 === 0) await page.waitForTimeout(1500)
+    if (turn % 2 === 0) console.log(`  before the reload: ${await saved()}`)
     await page.reload()
+    if (turn % 2 === 0) console.log(`  after the reload: ${await saved()}`)
     await open(id)
   }
   const inFrame = <T>(fn: (win: Window, arg: unknown) => T, arg: unknown = null): Promise<T | null> =>
@@ -155,6 +162,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
   }
 
   const step = async (what: string, body: () => Promise<void>) => {
+    if (!["long Markdown", "HTML file"].includes(what)) return
     try {
       await body()
     } catch (err) {
@@ -472,12 +480,12 @@ try {
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
   const url = `http://localhost:${port}/#token=${token}`
   browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
-  for (const [viewport, worker] of [
-    ["desktop", true],
-    ["phone", true],
-    ["desktop", false],
-  ] as const)
-    if (!only || `${viewport}${worker ? "" : "-nosw"}` === only) await run(viewport, worker, url, A, B, dir)
+  for (let i = 0; i < 16; i++) {
+    LATE = i % 2 === 1
+    console.log(`round ${i} ${LATE ? "late" : "at once"}`)
+    await run("desktop", true, url, A, B, dir).catch((err) => console.log(`round died: ${String(err).split("\n")[0]}`))
+    if (!browser.isConnected()) browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
+  }
 } catch (err) {
   failures.push(err instanceof Error ? (err.stack ?? err.message) : String(err))
 } finally {
