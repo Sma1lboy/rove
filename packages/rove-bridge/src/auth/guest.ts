@@ -1,29 +1,17 @@
-import { createHash, randomBytes, timingSafeEqual } from "node:crypto"
 import { chmodSync, existsSync, readFileSync, renameSync, writeFileSync } from "node:fs"
 import { join } from "node:path"
-import { RelayAgent } from "@hsinsekai-nanami/agent"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
 import { GATE_REVIEW_MAX } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
-import type { ServerWebSocket } from "bun"
 import { DEFAULT_RELAY_SERVER } from "../cli-args.ts"
 import { computerName } from "../computer-name.ts"
 import type { TranscriptFeed } from "../feeds/transcript-feed.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import type { BridgeApi } from "../ops/types.ts"
-import {
-  BRIDGE_PROTOCOL_VERSION,
-  BridgeError,
-  optStr,
-  parseRequest,
-  pushEvent,
-  requestIdOf,
-  responseError,
-  responseOk,
-  str,
-} from "../transport/protocol.ts"
-import { type WebRoot, serveWebFile } from "../transport/web-static.ts"
-import { presentedToken, relayLink } from "./auth.ts"
+import { BRIDGE_PROTOCOL_VERSION, BridgeError, optStr, str } from "../transport/protocol.ts"
+import type { WebRoot } from "../transport/web-static.ts"
+import { relayLink } from "./auth.ts"
+import { type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom } from "./room.ts"
 
 export const GUEST_TOKEN_PREFIX = "guest-"
 export const GUEST_LINK_MS = 24 * 60 * 60 * 1000
@@ -31,13 +19,9 @@ export const GUEST_ASK_MAX = GATE_REVIEW_MAX
 export const GUEST_PENDING_MAX = 5
 const GUEST_NAME_MAX = 40
 const GUEST_OPS = new Set(["hello", "output.read", "transcript.subscribe", "transcript.unsubscribe", "guest.ask"])
-const GONE = 4401
-const GOODBYE_MS = 1000
 
-interface SavedLink {
+interface SavedLink extends RoomKey {
   readonly taskId: string
-  readonly code: string
-  readonly sha256: string
   readonly expiresAt: string
 }
 
@@ -46,36 +30,19 @@ export interface GuestShare {
   readonly expiresAt: string
 }
 
-interface GuestConn {
-  subs: Map<string, () => void>
-}
-
 interface LiveLink {
   readonly saved: SavedLink
-  readonly sockets: Set<ServerWebSocket<GuestConn>>
-  readonly asked: Set<string>
   stop(): void
 }
 
-export interface GuestDeps {
+export interface GuestDeps extends RoomHost {
   readonly path: string
-  readonly server: () => string
-  readonly web: WebRoot
   readonly api: BridgeApi
   readonly transcripts: Pick<TranscriptFeed, "subscribe" | "poke">
   readonly roveVersion: string
   readonly titleOf: (taskId: string) => Promise<string | null>
-  readonly tunnel?: (code: string, port: number) => { stop(): void }
   readonly now?: () => number
   readonly log?: (line: string) => void
-}
-
-const sha = (token: string): string => createHash("sha256").update(token).digest("hex")
-
-function sameHash(a: string, b: string): boolean {
-  const x = Buffer.from(a)
-  const y = Buffer.from(b)
-  return x.length === y.length && timingSafeEqual(x, y)
 }
 
 export function guestAskGate(
@@ -121,11 +88,10 @@ export class GuestLinks {
   async share(taskId: string): Promise<GuestShare & { link: string }> {
     if ((await this.deps.titleOf(taskId)) === null) throw new BridgeError("TASK_NOT_FOUND", `no session ${taskId}`)
     this.stop(taskId)
-    const token = GUEST_TOKEN_PREFIX + randomBytes(32).toString("base64url")
+    const { key, token } = newRoomKey(GUEST_TOKEN_PREFIX)
     const saved: SavedLink = {
       taskId,
-      code: randomBytes(32).toString("base64url"),
-      sha256: sha(token),
+      ...key,
       expiresAt: new Date(this.now() + GUEST_LINK_MS).toISOString(),
     }
     this.open(saved)
@@ -187,94 +153,30 @@ export class GuestLinks {
   }
 
   private open(saved: SavedLink): void {
-    const sockets = new Set<ServerWebSocket<GuestConn>>()
+    const { taskId } = saved
     const asked = new Set<string>()
-    let gone = false
-    const server = Bun.serve<GuestConn, never>({
-      hostname: "127.0.0.1",
-      port: 0,
-      maxRequestBodySize: 64 * 1024,
-      fetch: async (req, srv) => {
-        if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") {
-          return (await serveWebFile(this.deps.web, req, this.deps.server())) ?? new Response(null, { status: 404 })
-        }
-        if (gone || !sameHash(sha(presentedToken(req, true) ?? ""), saved.sha256)) {
-          return new Response("unauthorized\n", { status: 401 })
-        }
-        const offered = (req.headers.get("sec-websocket-protocol") ?? "").split(",").map((p) => p.trim())
-        const headers = offered.includes("rove.v1") ? { "Sec-WebSocket-Protocol": "rove.v1" } : undefined
-        if (srv.upgrade(req, { data: { subs: new Map() }, headers })) return undefined
-        return new Response(null, { status: 426 })
-      },
-      websocket: {
-        maxPayloadLength: 64 * 1024,
-        open: (ws) => void sockets.add(ws),
-        close: (ws) => {
-          sockets.delete(ws)
-          for (const unsub of ws.data.subs.values()) unsub()
-        },
-        message: (ws, message) =>
-          void this.onMessage(saved, asked, ws, typeof message === "string" ? message : message.toString("utf8")),
+    const room = openRoom(this.deps, saved, {
+      ops: GUEST_OPS,
+      answer: (visitor, op, args) => this.handle(saved, asked, visitor, op, args),
+      refused: (code) => {
+        if (code === "TASK_NOT_FOUND") this.stop(taskId)
       },
     })
-    const tunnel =
-      this.deps.tunnel?.(saved.code, server.port ?? 0) ??
-      (() => {
-        const agent = new RelayAgent({
-          serverUrl: this.deps.server(),
-          code: saved.code,
-          localPort: server.port ?? 0,
-          deviceName: computerName(),
-          quiet: true,
-        })
-        agent.start()
-        return agent
-      })()
-    const timer = setTimeout(() => this.stop(saved.taskId), Math.max(0, Date.parse(saved.expiresAt) - this.now()))
+    const timer = setTimeout(() => this.stop(taskId), Math.max(0, Date.parse(saved.expiresAt) - this.now()))
     timer.unref?.()
-    this.live.set(saved.taskId, {
+    this.live.set(taskId, {
       saved,
-      sockets,
-      asked,
       stop: () => {
         clearTimeout(timer)
-        for (const ws of sockets) {
-          ws.send(pushEvent("guest.ended", {}))
-          ws.close(GONE, "sharing stopped")
-        }
-        gone = true
-        setTimeout(() => {
-          tunnel.stop()
-          void server.stop()
-        }, GOODBYE_MS).unref?.()
+        room.stop()
       },
     })
-  }
-
-  private async onMessage(
-    saved: SavedLink,
-    asked: Set<string>,
-    ws: ServerWebSocket<GuestConn>,
-    raw: string,
-  ): Promise<void> {
-    let id: number | null = null
-    try {
-      const req = parseRequest(raw, (op) => GUEST_OPS.has(op))
-      id = req.id
-      ws.send(responseOk(req.id, await this.handle(saved, asked, ws, req.op, req.args)))
-    } catch (err) {
-      const e = err instanceof BridgeError ? err : new BridgeError("INTERNAL", String(err))
-      const code = e.code === "UNKNOWN_OP" ? "FORBIDDEN" : e.code
-      const said = code.startsWith("MACHINE_") ? "this session cannot be reached right now" : e.message
-      ws.send(responseError(id ?? requestIdOf(err), code, said))
-      if (code === "TASK_NOT_FOUND") this.stop(saved.taskId)
-    }
   }
 
   private async handle(
     saved: SavedLink,
     asked: Set<string>,
-    ws: ServerWebSocket<GuestConn>,
+    visitor: Visitor,
     op: string,
     a: Readonly<Record<string, unknown>>,
   ): Promise<unknown> {
@@ -298,16 +200,16 @@ export class GuestLinks {
         return spec.run({ ...rest, taskId }, { api: this.deps.api })
       }
       case "transcript.subscribe": {
-        ws.data.subs.get(taskId)?.()
+        visitor.subs.get(taskId)?.()
         const unsub = this.deps.transcripts.subscribe({ taskId, cursor: optStr(a, "cursor") ?? null }, (update) =>
-          ws.send(pushEvent("transcript.update", update)),
+          visitor.push("transcript.update", update),
         )
-        ws.data.subs.set(taskId, unsub)
+        visitor.subs.set(taskId, unsub)
         return { streaming: true }
       }
       case "transcript.unsubscribe":
-        ws.data.subs.get(taskId)?.()
-        ws.data.subs.delete(taskId)
+        visitor.subs.get(taskId)?.()
+        visitor.subs.delete(taskId)
         return {}
       case "guest.ask": {
         const text = typeof a.text === "string" ? a.text.trim() : ""
