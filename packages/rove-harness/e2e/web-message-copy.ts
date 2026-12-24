@@ -21,11 +21,26 @@ async function tickOf(button: Locator, press: () => Promise<void>): Promise<stri
     const began = performance.now()
     const note = () => ticks.push(`${el.hasAttribute("data-copied") ? "on" : "off"} at ${Math.round(performance.now() - began)} ms`)
     new MutationObserver(note).observe(el, { attributes: true, attributeFilter: ["data-copied"] })
-    return { ticks, el }
+    const pressed: string[] = []
+    for (const type of ["pointerdown", "pointerup", "click"])
+      document.addEventListener(
+        type,
+        (e) => {
+          const at = e.target as Element
+          const where = el.contains(at) ? "the button" : `${at.tagName.toLowerCase()}.${at.getAttribute("class")?.slice(0, 40)}`
+          pressed.push(`${type} y=${Math.round((e as MouseEvent).clientY)} on ${where}, button at ${Math.round(el.getBoundingClientRect().y)}`)
+        },
+        true,
+      )
+    return { ticks, pressed, el }
   })
   await press()
   await button.page().waitForFunction(({ ticks }) => ticks.length > 0, seen).catch(() => {})
-  return seen.evaluate(({ ticks, el }) => (ticks[0]?.startsWith("on") ? "" : `no tick (${ticks.join(", ") || "never changed"}, button ${el.isConnected ? "still there" : "replaced"})`))
+  return seen.evaluate(({ ticks, pressed, el }) =>
+    ticks[0]?.startsWith("on")
+      ? ""
+      : `no tick (${ticks.join(", ") || "never changed"}, button ${el.isConnected ? "still there" : "replaced"}; ${pressed.join("; ") || "no press seen"})`,
+  )
 }
 
 const copied = (page: Page) => page.evaluate(() => (Reflect.get(window, "__copied") as string[]).slice())
