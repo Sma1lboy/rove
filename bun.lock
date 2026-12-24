@@ -512,6 +512,9 @@
     "electron",
     "node-pty",
   ],
+  "patchedDependencies": {
+    "@hsinsekai-nanami/agent@0.2.4": "patches/@hsinsekai-nanami%2Fagent@0.2.4.patch",
+  },
   "overrides": {
     "postcss": "^8.5.28",
   },

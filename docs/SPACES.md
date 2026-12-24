@@ -108,7 +108,7 @@ They see this space and the title and state of the sessions it shows, and nothin
 
 There is one link of each kind. Its address is shown only when you make it; a new one ends the old one. **Stop sharing** or `rove api space-unshare` ends it at once, and one nobody opens for 30 days ends by itself.
 
-Your computer has to be on with `rove --web` running. Everything they load comes over your computer's upload: with a large page, many people opening it at once and a slow upload, some of them are cut off. On an iPhone they need iOS 26, and in Safari on a Mac Safari 26.
+Your computer has to be on with `rove --web` running. Everything they load comes over your computer's upload: a large page that several people open at once takes minutes on a slow upload, and on a very slow one some of them are cut off. On an iPhone they need iOS 26, and in Safari on a Mac Safari 26.
 
 An agent that reads a space people could change is told that strangers may have written what is in it.
 
