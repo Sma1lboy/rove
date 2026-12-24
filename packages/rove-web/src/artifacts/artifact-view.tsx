@@ -5,12 +5,11 @@ import { type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef
 import { fileLinks } from "../docs/doc-links.tsx"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
-import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { fileMedia } from "../transcript/chat-images.tsx"
 import { ImagesContext } from "../transcript/markdown-view.tsx"
-import { LongMarkdown } from "../transcript/markdown/long-markdown.tsx"
+import { LongMarkdown, useLongScroll } from "../transcript/markdown/long-markdown.tsx"
 import { PathLinksContext } from "../transcript/markdown/markdown-body.tsx"
 import { MermaidFile } from "../transcript/mermaid/mermaid-block.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
@@ -180,7 +179,14 @@ function ArtifactBody({
   )
 
   const scrollable = load.kind === "ready" && (kind === "md" || kind === "mermaid" || url !== null)
-  const onScroll = useKeptScroll(scroller, scrollKey, scrollable, readArtifactScroll, writeArtifactScroll)
+  const { onScroll, onReady } = useLongScroll(
+    scroller,
+    load.kind === "ready" ? load.key : scrollKey,
+    scrollable,
+    kind === "md",
+    readArtifactScroll,
+    writeArtifactScroll,
+  )
 
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
   if (load.kind === "failed") return <ErrorLine className="mx-2.5 my-3">{load.text}</ErrorLine>
@@ -197,9 +203,10 @@ function ArtifactBody({
             <ImagesContext.Provider value={media}>
               <LongMarkdown
                 key={load.key}
-                box={scroller}
                 source={decodedText ?? ""}
-                now={readArtifactScroll(scrollKey) > 0}
+                placeKey={load.key}
+                scrolled={readArtifactScroll(load.key) > 0}
+                onReady={onReady}
               />
             </ImagesContext.Provider>
           </PathLinksContext.Provider>
