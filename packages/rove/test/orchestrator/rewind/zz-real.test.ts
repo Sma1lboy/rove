@@ -44,13 +44,14 @@ test("the connection is cut while the staging area is copied, then is back", { t
       done = true
       const slow =
         kind === 2
-          ? argv.map((arg) => arg.replace("|| exit 0\n", "|| exit 0\nsleep 1\n"))
+          ? argv.map((arg) => arg.replace(/>&2; done$/, ">&2; [ $i != 3 ] || sleep 1; done"))
           : ["sh", "-c", '"$@"; c=$?; sleep 1; exit "$c"', "sh", ...argv]
       const out = ssh.run(slow, opts)
       await new Promise((next) => setTimeout(next, 500))
       cut()
       const result = await out
       hit = result.exitCode === 255
+      if (kind === 2) console.log(`REAL half: ${result.stdout.match(/\n[0-9a-f-]{36} \d+\n/g)?.length ?? 0} of ${argv.length - 5} answers arrived`)
       if (result.stdout) partly[kind]++
       if (hit) lost++
       return result

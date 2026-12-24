@@ -43,17 +43,3 @@ jobs:
         if: steps.sshd.outcome == 'success'
         working-directory: packages/rove
         run: bunx vitest run --minWorkers=1 --maxWorkers=1 --reporter=basic test/orchestrator/rewind/zz-real.test.ts
-      - name: The new test, as it runs in CI
-        if: "!cancelled()"
-        working-directory: packages/rove
-        run: bunx vitest run --minWorkers=1 --maxWorkers=1 --reporter=basic test/orchestrator/rewind/lost-answer.test.ts
-      - name: The new test, every way at every command
-        if: "!cancelled()"
-        working-directory: packages/rove
-        env:
-          REWIND_LOSE_EACH_WAY: "1"
-        run: bunx vitest run --minWorkers=1 --maxWorkers=1 --reporter=basic test/orchestrator/rewind/lost-answer.test.ts
-      - name: Cut off at Git commands
-        if: "!cancelled()"
-        working-directory: packages/rove
-        run: bunx vitest run --minWorkers=1 --maxWorkers=1 --reporter=basic test/orchestrator/rewind/cut-off.test.ts test/orchestrator/rewind/take-cut-off.test.ts
