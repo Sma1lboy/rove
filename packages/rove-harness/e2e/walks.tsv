@@ -133,3 +133,9 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+slow-open-at-once.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=at-once bun e2e/web-slow-open.ts
+slow-open-medium.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=medium bun e2e/web-slow-open.ts
+slow-open-at-once-zip.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=at-once-zip bun e2e/web-slow-open.ts
+slow-open-medium-zip.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=medium-zip bun e2e/web-slow-open.ts
+slow-open-wait.chromium	chromium	web	400	WALK_SLOW=1 WALK_ENGINE=packages/rove-harness/e2e/noisy.sh ROVE_WALK_BROWSER=chromium SLOW_HOW=wait bun e2e/web-slow-open.ts
+dropped-answers.chromium	chromium	web	540	bun e2e/web-file-edges.ts dropped
