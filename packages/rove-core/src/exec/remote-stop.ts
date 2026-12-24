@@ -36,12 +36,8 @@ const BORN =
 
 const ANNOUNCE = `${BORN} printf "\\036%s %s %s\\n" "$1" "$PPID" "$(born $PPID)" >&2`
 
-const STOP_NOW = [
-  "exec >/dev/null 2>&1;",
-  BORN,
-  ...FIND_TREE,
-  '[ -n "$2" ] && [ "$(born $1)" = "$2" ] || exit 3;',
-  "k=$(hold $1); kill -TERM $k; kill -CONT $k;",
+const END_HELD = [
+  "kill -TERM $k; kill -CONT $k;",
   `n=${GRACE_SECONDS};`,
   "while [ $n -gt 0 ]; do",
   "l=; for p in $k; do kill -0 $p && l=1; done;",
@@ -49,7 +45,51 @@ const STOP_NOW = [
   "sleep 1; n=$((n-1));",
   "done;",
   "kill -KILL $k; exit 0",
+]
+
+const STOP_NOW = [
+  "exec >/dev/null 2>&1;",
+  BORN,
+  ...FIND_TREE,
+  '[ -n "$2" ] && [ "$(born $1)" = "$2" ] || exit 3;',
+  "k=$(hold $1);",
+  ...END_HELD,
 ].join(" ")
+
+const STOP_CHILD = [
+  "exec >/dev/null 2>&1;",
+  ...FIND_TREE,
+  `c=$(ps -A -o pid= -o ppid= | awk -v r="$1" -v w=$$ '$2 == r && $1 != w { print $1 }');`,
+  '[ "$c" ] || exit 0;',
+  "k=$(hold $c); kill -KILL $1;",
+  ...END_HELD,
+].join(" ")
+
+const ON_HANGUP =
+  '($s,$p,@f)=@ARGV; close STDIN if $f[0]; @h=(*STDIN,*STDOUT,*STDERR)[@f]; (-p $_ || -S _) or exit for @h; for (@h) { $r=""; vec($r,fileno $_,1)=1; 1 until select($x=$r,undef,undef,undef)>0 } exec "sh","-c",$s,"sh",$p if getppid==$p'
+
+const ENDS_WITH_CONNECTION = [
+  'w=; command -v perl >/dev/null 2>&1 && { LC_ALL=C perl -e "$1" "$2" $$ $3 <&3 3<&- & w=$!; } 3<&0;',
+  '[ "$3" = 0 ] && exec </dev/null;',
+  '[ "$w" ] || exec "${SHELL:-sh}" -lc "$4";',
+  "exec 3>&2 2>/dev/null;",
+  '(exec "${SHELL:-sh}" -lc "$4") 2>&3 3>&-; e=$?;',
+  "kill -KILL $w; exit $e",
+].join(" ")
+
+export const LOGIN_SHELL_COMMAND = `sh -c ${quoteShellArgv([ENDS_WITH_CONNECTION, "sh", ON_HANGUP, STOP_CHILD])} `
+
+const STDIN_ENDED =
+  'exit 0 if -c STDIN && !-t STDIN; exit 1 unless -p STDIN || -S _; vec($r="",0,1)=1; exit 1 unless select($r,undef,undef,0)>0; $n=pack("i",0); ioctl(STDIN,$^O eq "linux"?0x541b:0x4004667f,$n) or exit 1; exit(unpack("i",$n)?1:0)'
+
+export const HOLD_STDIN_OPEN = [
+  'watch="1 2"',
+  'quiet="${0%/*}/quiet"',
+  `if perl -e ${quoteShellArg(STDIN_ENDED)} 2>/dev/null && { [ -p "$quiet" ] || mkfifo "$quiet" 2>/dev/null || [ -p "$quiet" ]; }; then`,
+  '  exec 0<>"$quiet"',
+  "  watch=0",
+  "fi",
+]
 
 export function stopTreeCommand({ pid, born }: RemoteProcess): string {
   return `sh -c ${quoteShellArg(STOP_NOW)} sh ${pid} ${quoteShellArg(born)}`
