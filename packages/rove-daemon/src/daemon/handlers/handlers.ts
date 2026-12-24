@@ -41,6 +41,7 @@ import { API_HANDLERS, invokingVerbs } from "./service/handlers-api.ts"
 import { GATEWAY_HANDLERS } from "./service/handlers-gateway.ts"
 import { MCP_HANDLERS } from "./service/handlers-mcp.ts"
 import { PAGE_HANDLERS } from "./service/handlers-pages.ts"
+import { SPACE_HANDLERS } from "./service/handlers-spaces.ts"
 import { AGENT_TURN_HANDLERS } from "./session/handlers-agent-turns.ts"
 import { ATTACHMENT_HANDLERS } from "./session/handlers-attachment.ts"
 import { DELIVERY_HANDLERS } from "./session/handlers-deliveries.ts"
@@ -89,6 +90,7 @@ export interface DaemonHandlerContext {
   readonly inbox: AttentionInboxStore
   readonly gates: GatesStore
   readonly pages?: import("../stores/pages.ts").PagesStore
+  readonly spaces?: import("../spaces/spaces.ts").Spaces
   readonly gateway?: import("../../gateway/controller.ts").ProviderGatewayController
   readonly mcp?: import("../../mcp/controller.ts").McpServerController
   readonly rowTokens?: import("../tasks/row-tokens.ts").RowTokenStore
@@ -380,6 +382,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...GATE_HANDLERS,
     ...DOC_HANDLERS,
     ...PAGE_HANDLERS,
+    ...SPACE_HANDLERS,
     ...GATEWAY_HANDLERS,
     ...MCP_HANDLERS,
     ...AUTOMATION_HANDLERS,
