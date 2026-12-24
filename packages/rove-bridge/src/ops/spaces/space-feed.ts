@@ -18,17 +18,17 @@ type Opened = "space.data" | "space.sessions" | "space.runs"
 export interface SpaceOwner {
   readonly device: string
   readonly name: string
-  readonly draws: boolean
 }
 
 export interface SpaceSeat {
+  draws(): void
   request(name: SpaceRequestName, args: Readonly<Record<string, unknown>>): Promise<unknown>
   close(space: string): void
   leave(): void
 }
 
 interface Seated {
-  readonly draws: boolean
+  draws: boolean
   readonly open: Set<string>
   readonly send: (event: string, data: unknown) => void
 }
@@ -53,12 +53,15 @@ export class SpaceFeed {
   ) {}
 
   join(owner: SpaceOwner, send: Seated["send"]): SpaceSeat {
-    const seat: Seated = { draws: owner.draws, open: new Set(), send }
+    const seat: Seated = { draws: false, open: new Set(), send }
     const actor: SpaceActor = { role: "owner", by: { kind: "owner", id: owner.device, name: owner.name } }
     const me = { id: owner.device, name: owner.name, role: "owner" }
     this.seats.add(seat)
     if (this.last) send("spaces", this.last)
     return {
+      draws: () => {
+        seat.draws = true
+      },
       request: async (name, args) => {
         const space = typeof args.space === "string" ? args.space : ""
         if (name === "space.open") seat.open.add(space)

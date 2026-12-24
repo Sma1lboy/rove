@@ -24,8 +24,6 @@ function serve(answer: (name: string, payload: Record<string, unknown>) => unkno
   return { ...h, feed, asked, device }
 }
 
-const WEB = { "Sec-WebSocket-Protocol": "rove.v1" }
-
 const said = (c: { pushes: { event: string; data: unknown }[] }, event: string) =>
   c.pushes.filter((push) => push.event === event).map((push) => push.data)
 
@@ -114,12 +112,16 @@ test("a daemon that is away takes nothing off the screen, and a space opened mea
   expect(said(c, "spaces")).toEqual([LIST, LIST])
 })
 
-test("one browser at a time looks at a new version, the next one only when the first says nothing", async () => {
+test("one page at a time looks at a new version, however it is connected, the next one only when the first says nothing", async () => {
   const ask = { space: BOARD, version: 3 }
   const h = serve(undefined, 60)
   const native = await h.device("dev-native")
-  const first = await h.device("dev-a", WEB)
-  const second = await h.device("dev-b", WEB)
+  await native.call("hello")
+  const first = await h.device("dev-a")
+  await first.call("hello", { spaces: true })
+  await first.call("hello")
+  const second = await h.device("dev-b", { "Sec-WebSocket-Protocol": "rove.v1" })
+  await second.call("hello", { spaces: true })
   h.feed.check(ask)
   await until(() => said(second, "space.check").length === 1)
   expect(said(first, "space.check")).toEqual([])
