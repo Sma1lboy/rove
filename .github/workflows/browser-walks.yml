@@ -55,7 +55,7 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^back-(chromium|keys)' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^crashmore-' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat || '1' }}
           SHARD_SECONDS: 1
@@ -139,7 +139,7 @@ jobs:
       - name: Walk
         timeout-minutes: 38
         env:
-          LIMIT_SECONDS: ${{ (contains(matrix.shard.id, 'draw') || contains(matrix.shard.id, 'later')) && 2100 || (contains(matrix.shard.id, 'again') || contains(matrix.shard.id, 'quote') || contains(matrix.shard.id, 'crash')) && 1500 || contains(matrix.shard.id, 'previews') && 900 || 750 }}
+          LIMIT_SECONDS: ${{ (contains(matrix.shard.id, 'draw') || contains(matrix.shard.id, 'later') || contains(matrix.shard.id, 'crashmore')) && 2100 || (contains(matrix.shard.id, 'again') || contains(matrix.shard.id, 'quote') || contains(matrix.shard.id, 'crash')) && 1500 || contains(matrix.shard.id, 'previews') && 900 || 750 }}
           WALKS: ${{ toJSON(matrix.shard.walks) }}
           WALK_OUT: ${{ runner.temp }}/walks
         run: |

@@ -11,7 +11,8 @@ import { startBridge, stopBridge } from "./tour/shoot.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 const OUT = process.env.ROVE_DOCS_SHOTS ?? tmpdir()
 const ONLY = process.argv[2] ?? "all"
-const ROUNDS = ONLY === "all" ? 2 : 4
+const ROUNDS = ONLY === "all" ? 2 : ONLY === "straight" ? 5 : 4
+const STAY = ONLY === "straight" ? 100 : 60
 const GIVE_UP = 180_000
 const STALL = 5_000
 const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 }
@@ -176,9 +177,9 @@ try {
   for (let n = 1; ONLY !== "unloaded" && n <= ROUNDS; n++) {
     await step(`${n} phone terminal`, PHONE, "terminal", ["files"], async (page) => {
       await page.waitForTimeout(3000)
-      await look(page, `${n} phone terminal`, 60)
+      await look(page, `${n} phone terminal`, STAY)
     })
-    if (ONLY === "terminal") continue
+    if (ONLY === "terminal" || ONLY === "straight") continue
     await step(`${n} phone file`, PHONE, "files", ["files"], async (page) => {
       await files(page).getByText("long.ts", { exact: true }).first().waitFor()
       if (!(await look(page, `${n} phone files`, 15))) return

@@ -227,3 +227,6 @@ later-plain-2	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e
 draw-off-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=off,cpu,off,cpu bun e2e/web-cpu-lab.ts
 draw-cpu-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=cpu,off,cpu,off bun e2e/web-cpu-lab.ts
 later-plain-3	webkit	web webkit	900	DEBUG=pw:browser LAB_ORDER=plain,plain bun e2e/web-cpu-lab.ts
+crashmore-straight-1	webkit	web webkit	900	bun e2e/web-stall-lab.ts straight
+crashmore-straight-2	webkit	web webkit	900	bun e2e/web-stall-lab.ts straight
+crashmore-unloaded	webkit	web webkit	900	bun e2e/web-stall-lab.ts unloaded
