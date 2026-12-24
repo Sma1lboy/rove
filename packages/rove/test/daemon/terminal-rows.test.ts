@@ -58,6 +58,56 @@ describe("terminalRows", () => {
   })
 })
 
+describe("terminalRows with the terminal's width", () => {
+  const COLS = 40
+  const rows = (raw: string) => terminalRows(raw, { cols: COLS })
+  const letters = "abcdefghij".repeat(6)
+
+  it.each([
+    ["bash", "$ echo abcdefghijabcdefghijabcdefghijabc \rdefghijabcdefghijabcdefghij\r\n"],
+    [
+      "zsh",
+      "$ \x1b[K\x1b[?2004he\becho abcdefghijabcdefghijabcdefghijabc \r\x1b[Kd\rdefghijabcdefghijabcdefghij\x1b[?2004l\r\r\n",
+    ],
+  ])("keeps the first part of an input line %s wrapped", (_shell, raw) => {
+    expect(rows(raw)[0]).toContain(`cho ${letters}`)
+  })
+
+  it("keeps every part of an input line that wrapped twice", () => {
+    const part = "x".repeat(COLS)
+    expect(rows(`$ ${"x".repeat(COLS - 2)} \r${part} \r${part}yz\r\n`)[0]).toBe(`$ ${"x".repeat(COLS * 3 - 2)}yz`)
+  })
+
+  it("counts from the prompt when a right-hand prompt moved the cursor away and back", () => {
+    const typed = "x".repeat(COLS - 2)
+    expect(rows(`$ \x1b[30C12:00\x1b[35D${typed} \r\x1b[Kx\rxyz`)[0]).toContain(`${typed}xyz`)
+  })
+
+  const cjk = "\u4e2d\u6587\u6298\u884c"
+  const emoji = "\u{1f600}\u{1f389}\u{1f600}\u{1f389}"
+  it.each([
+    ["Chinese ending at the edge", `$ echo a${cjk.repeat(4)} \r${cjk}\r\n`, `$ echo a${cjk.repeat(5)}`],
+    ["emoji ending at the edge", `$ echo a${emoji.repeat(4)} \r${emoji}\r\n`, `$ echo a${emoji.repeat(5)}`],
+    ["Chinese one cell too wide", `$ echo ${cjk.repeat(4)} \x1b[K\u4e2d\r${cjk}\r\n`, `$ echo ${cjk.repeat(4)} ${cjk}`],
+    [
+      "emoji one cell too wide",
+      `$ echo ${emoji.repeat(4)} \x1b[K\u{1f600}\r${emoji}\r\n`,
+      `$ echo ${emoji.repeat(4)} ${emoji}`,
+    ],
+  ])("loses no character of a wrapped line: %s", (_name, raw, whole) => {
+    expect(rows(raw)[0]).toBe(whole)
+  })
+
+  it("still shows only the last state of a line the program redraws", () => {
+    const bar = (n: number, width: number) => `${"#".repeat(n)}${"-".repeat(width - n - 4)} ${n}%`.padEnd(width, "-")
+    for (const width of [COLS - 5, COLS, COLS + 1, COLS + 25, COLS * 2 + 1]) {
+      const states = [10, 11, 12, 13].map((n) => bar(n, width))
+      expect(rows(states.join("\r"))).toEqual([states.at(-1)])
+    }
+    expect(rows("10% \r20% \r30% ")).toEqual(["30% "])
+  })
+})
+
 describe("plainTail (the death record's tail)", () => {
   it("keeps the dialog's question, not just its last painted line", () => {
     const tail = plainTail(ALT_SCREEN_DIALOG)
