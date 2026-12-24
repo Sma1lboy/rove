@@ -129,7 +129,8 @@ export function PhoneBotsLink() {
 }
 
 export const PageNav = memo(function PageNav({ model }: { model: AppModel }) {
-  const items = usePageNav(model)
+  const settled = useStore(model.tasks) !== null || modsKnown(model.client)
+  const items = usePageNav(model).filter((item) => settled || item.id === "bots")
   const chatsDown = useChatsDown(model.client)
   return (
     <div className={RAIL_NAV}>

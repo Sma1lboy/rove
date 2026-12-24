@@ -8,7 +8,7 @@ import { ViewingReport } from "./inbox/viewing.ts"
 import { type TasksEdit, needsWorktree, provisioned, taskEdit } from "./lib/optimistic.ts"
 import { markPerf, markSessionSwitch, startPerf } from "./lib/perf-marks.ts"
 import { requestRemembered } from "./lib/remembered.ts"
-import { fetchInstalledMods, installedMods } from "./mods/installed-mods.ts"
+import { type WithMods, fetchInstalledMods, installedMods, keepInstalledMods } from "./mods/installed-mods.ts"
 import { requestRows } from "./relay/rows.ts"
 import { ArchivedSync } from "./shell/boot/archived-rows.ts"
 import {
@@ -34,6 +34,7 @@ export type Visit = StoredVisit
 
 const TAB_READ_GAP_MS = 300
 const VISITS_KEY = "rove.web.visits"
+const SUBSCRIBE = { patches: true, archived: "later", builtinMods: true }
 
 export function selectedRow(payload: TasksPayload | null, taskId: string | null): TaskRow | undefined {
   if (!taskId) return undefined
@@ -150,8 +151,11 @@ export class AppModel {
   }
 
   private resync(): Promise<void> {
-    this.syncing ??= requestRows<TasksPayload>(this.client, "tasks.subscribe", { patches: true, archived: "later" })
-      .then((payload) => this.archived.snapshot(payload, this.selection.get().taskId, this.tasks.get()))
+    this.syncing ??= requestRows<WithMods<TasksPayload>>(this.client, "tasks.subscribe", SUBSCRIBE)
+      .then(({ builtinMods: mods, ...payload }) => {
+        if (mods) this.installedMods.set(keepInstalledMods(this.client, { mods }))
+        this.archived.snapshot(payload, this.selection.get().taskId, this.tasks.get())
+      })
       .catch(() => {})
       .finally(() => {
         this.syncing = null
