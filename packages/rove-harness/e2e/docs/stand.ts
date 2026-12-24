@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
-import { type Browser, type BrowserContext, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
+import { type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page, chromium, webkit } from "@playwright/test"
 import { keepBlobs } from "../combined/blobs.ts"
 import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
 import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
@@ -30,6 +30,30 @@ export async function offline(meanwhile: () => Promise<void>): Promise<void> {
   } finally {
     bridge = await startBridge(home, Number(new URL(url).port))
   }
+}
+
+export async function late(context: BrowserContext, ops: readonly string[], ms: number): Promise<void> {
+  const idOf = (message: string | Buffer) => /"id":(\d+)/.exec(String(message).slice(0, 120))?.[1]
+  await context.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+    const server = ws.connectToServer()
+    const held = new Set<string | undefined>()
+    ws.onMessage((message) => {
+      if (ops.some((op) => String(message).includes(`"op":"${op}"`))) held.add(idOf(message))
+      server.send(message)
+    })
+    server.onMessage((message) => {
+      const id = idOf(message)
+      if (id && held.delete(id)) setTimeout(() => ws.send(message), ms)
+      else ws.send(message)
+    })
+  })
+}
+export async function grab(page: Page, button: Locator): Promise<{ readonly y: number }> {
+  const box = await button.boundingBox()
+  if (!box) throw new Error("the button is not on screen")
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
+  await page.mouse.down()
+  return { y: box.y }
 }
 
 export const onDisk = (name: string) => readFile(join(dir, name), "utf8").catch(() => null)

@@ -118,12 +118,6 @@ function Version(props: {
         <span className={CK_AGE}>{compactAge(now - Date.parse(version.at))}</span>
       </Button>
       <Fold open={open}>
-        {seen &&
-          (version.unsaved ? (
-            <p className={PLACEHOLDER_LINE}>{t("docs.notKept")}</p>
-          ) : (
-            <Changes model={model} taskId={task.id} name={name} version={version} from={from} />
-          ))}
         {(restorable || (author && author.id !== task.id)) && (
           <div className={DOC_VERSION_ACTIONS}>
             {restorable && (
@@ -145,6 +139,12 @@ function Version(props: {
             )}
           </div>
         )}
+        {seen &&
+          (version.unsaved ? (
+            <p className={PLACEHOLDER_LINE}>{t("docs.notKept")}</p>
+          ) : (
+            <Changes model={model} taskId={task.id} name={name} version={version} from={from} />
+          ))}
       </Fold>
     </li>
   )
