@@ -17,8 +17,8 @@ jobs:
         include:
           - { machine: 1, page: edit, cpu: 0, id: edit-1 }
           - { machine: 2, page: edit, cpu: 0, id: edit-2 }
-          - { machine: 21, page: file, cpu: 0, id: file-21 }
-          - { machine: 22, page: file, cpu: 0, id: file-22 }
+          - { machine: 1, page: beat, cpu: 0, id: beat-1 }
+          - { machine: 2, page: beat, cpu: 0, id: beat-2 }
     env:
       ROUNDS: 20
       FREEZE_PAGE: ${{ matrix.page }}
