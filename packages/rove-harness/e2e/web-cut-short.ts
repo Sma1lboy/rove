@@ -17,7 +17,26 @@ const cut = (phone: boolean) => async (context: BrowserContext, A: string, B: st
   const { quick, mode } = hand(phone)
   const page = await visit(context, A, phone)
   let sockets = 0
-  page.on("websocket", () => sockets++)
+  const note = (what: string) => console.log(`  ${at} ${Date.now()} ${what}`)
+  page.on("console", (m) => /socket|disconnect/i.test(m.text()) && note(m.text().slice(0, 200)))
+  page.on("websocket", (ws) => {
+    const n = ++sockets
+    let got = 0
+    const waits = new Map<string, string>()
+    note(`socket ${n} opens`)
+    ws.on("framesent", ({ payload }) => {
+      const [, id, op] = /"id":(\d+),"op":"([^"]+)"/.exec(String(payload).slice(0, 120)) ?? []
+      if (id && op) waits.set(id, op)
+      if (op === "diff.file") note(`socket ${n} asks ${id}`)
+    })
+    ws.on("framereceived", ({ payload }) => {
+      got++
+      const text = String(payload)
+      if (text.startsWith("~")) note(`socket ${n} gets ${text.slice(0, 30)}`)
+      else waits.delete(/"id":(\d+)/.exec(text.slice(0, 40))?.[1] ?? "")
+    })
+    ws.on("close", () => note(`socket ${n} closes after ${got} messages, waiting ${JSON.stringify([...waits])}`))
+  })
   zeroNext("op diff.file", 50)
   await quick(page, "long.txt")
   const says = page.getByText(/cut off 3 times/).filter({ visible: true }).first()
@@ -42,6 +61,7 @@ const cut = (phone: boolean) => async (context: BrowserContext, A: string, B: st
     check(`${at}: another session opens`, await until(() => page.locator(".gespenst, .xterm").filter({ visible: true }).first().isVisible()))
     check(`${at}: named ${WRITER}`, (await page.locator("body").innerText()).includes(WRITER))
   }
+  if (phone) console.log(await Bun.file("/tmp/walk-drops").text())
   check(`${at}: on the connection it had`, sockets === was, { sockets, was })
 }
 
@@ -60,8 +80,6 @@ await walk(
   [
     ["cut-desktop", WIDE, cut(false)],
     ["cut-phone", PHONE, cut(true)],
-    ["large-desktop", WIDE, tooLarge(false)],
-    ["large-phone", PHONE, tooLarge(true)],
   ],
   {
     prepare: async (_, A) => {

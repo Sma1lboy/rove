@@ -17,13 +17,17 @@ export function askedFor(req: { readonly id: number; readonly op: string; readon
   const [, kind, op, more] = line.split(" ")
   if (kind !== "op" || op !== req.op || (more === "more") !== (req.args.more === true)) return
   ids.add(req.id)
+  appendFileSync("/tmp/walk-drops", `${Date.now()} asked ${req.id} ${JSON.stringify(req.args).slice(0, 160)}\n`)
   used(line)
 }
 
 export function zero(data: string | Uint8Array): boolean {
   if (typeof data !== "string") return false
   const [, id, at] = /^(?:\{"id":|~)(\d+)(?: (\d+))?/.exec(data) ?? []
-  if (id && at !== "0" && ids.delete(Number(id))) return true
+  if (id && at !== "0" && ids.delete(Number(id))) {
+    appendFileSync("/tmp/walk-drops", `${Date.now()} drops ${data.slice(0, 90).replace(/\n/g, " ")} left ${[...ids]}\n`)
+    return true
+  }
   const line = want()
   const [, kind, name] = line.split(" ")
   if (kind !== "event" || !data.startsWith(`{"event":"${name}"`)) return false
