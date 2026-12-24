@@ -1,8 +1,9 @@
 import { writeFile } from "node:fs/promises"
+import { hostname } from "node:os"
 import { join } from "node:path"
 import type { BrowserContext } from "@playwright/test"
 import { CARDS, COLUMNS, type Card, boardPage } from "./spaces/board.ts"
-import { type Look, type Person, byOf, columnOf, columnsOf, context, drag, enter, linkRow, noteOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, until } from "./spaces/people.ts"
+import { type Look, type Person, arrivedWith, byOf, columnOf, columnsOf, context, drag, enter, keepWhatArrives, linkRow, noteOf, onTopOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, until } from "./spaces/people.ts"
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { type Home, api } from "./tour/seed.ts"
 
@@ -53,8 +54,16 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   await shot(owner, out, `${name} share`)
   await owner.page.keyboard.press("Escape")
   await linkRow(owner, "view").waitFor({ state: "hidden" })
-  const viewer = await openAsGuest(looks.view, viewLink, "Vera", await into(looks.view))
-  const guest = await openAsGuest(looks.operate, operateLink, "Mina", await into(looks.operate))
+  const [viewing, operating] = [await into(looks.view), await into(looks.operate)]
+  await keepWhatArrives(viewing)
+  await keepWhatArrives(operating)
+  const viewer = await openAsGuest(looks.view, viewLink, "Vera", viewing)
+  const guest = await openAsGuest(looks.operate, operateLink, "Mina", operating)
+  await guest.board.getByText(CARDS.b).waitFor()
+  const above = await onTopOf(guest, "b")
+  await drag(guest, "b", "Testing")
+  const first = await until(async () => at.row("b").by.name === "Mina" && at.row("b").value.column === "Testing")
+  await check(`${name}: the first card a guest drags right after coming in moves`, first, { above, row: at.row("b") })
   const people = [owner, guest, viewer]
   for (const one of people) await one.board.getByText(CARDS.a).waitFor()
   const roles = await Promise.all(people.map((one) => one.board.locator("#me").innerText()))
@@ -68,6 +77,7 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
     await drag(guest, "b", "Done")
     console.log(`info   ${name}: the same drag by itself afterwards ${(await agree(people, "b", "Done by Mina")).same ? "works" : "does nothing either"}`)
   }
+  const ownerDevice = at.row("a").by.name
   const kinds = [at.row("a").by.kind, at.row("b").by.kind, at.row("b").by.name].join()
   await check(`${name}: each move is kept under whoever made it`, kinds === "owner,guest,Mina", kinds)
 
@@ -132,6 +142,10 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   await drag(guest, "a", "Done")
   const again = await agree(people, "a", "Done by Mina")
   await check(`${name}: a guest who came back can still move cards, under the same name`, again.same, again.seen)
+
+  const names = [hostname().split(".")[0] ?? "", "Demo Mac", ownerDevice].filter(Boolean)
+  const told = await Promise.all([guest, viewer].map((one) => arrivedWith(one, names)))
+  await check(`${name}: nothing sent to a guest names the owner's computer or device`, told.every(({ messages, found }) => messages > 0 && found.length === 0), told)
 
   await openShare(owner)
   await linkRow(owner, "operate").getByRole("button", { name: say("guest.stop"), exact: true }).click()

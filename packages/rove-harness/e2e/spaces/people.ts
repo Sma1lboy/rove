@@ -48,6 +48,35 @@ export async function openAsOwner(look: Look, url: string, title: string, space:
   return { who: "owner", page, board: boardIn(page) }
 }
 
+export async function keepWhatArrives(from: BrowserContext) {
+  await from.addInitScript(() => {
+    const parse = JSON.parse
+    const heard: string[] = []
+    Object.assign(window, { heard })
+    JSON.parse = (text, reviver) => {
+      heard.push(String(text))
+      return parse(text, reviver)
+    }
+  })
+}
+export const arrivedWith = ({ page }: Person, words: readonly string[]) =>
+  page.evaluate((words) => {
+    const { heard } = window as unknown as { heard: string[] }
+    const found = words.flatMap((word) => {
+      const text = heard.find((one) => one.toLowerCase().includes(word.toLowerCase()))
+      const at = text?.toLowerCase().indexOf(word.toLowerCase()) ?? 0
+      return text === undefined ? [] : [`${word}: ${text.slice(Math.max(0, at - 80), at + word.length + 20)}`]
+    })
+    return { messages: heard.length, found }
+  }, words)
+export const onTopOf = async (person: Person, card: Card) => {
+  const box = await cardOf(person, card).boundingBox()
+  return person.page.evaluate(
+    ([x, y]) => document.elementsFromPoint(x ?? 0, y ?? 0).slice(0, 4).map((el) => `${el.tagName}#${el.id}`),
+    [(box?.x ?? 0) + (box?.width ?? 0) / 2, (box?.y ?? 0) + 20],
+  )
+}
+
 export async function openAsGuest(look: Look, url: string, name: string, from?: BrowserContext): Promise<Person> {
   const page = await (from ?? (await context(look))).newPage()
   await page.goto(url)
