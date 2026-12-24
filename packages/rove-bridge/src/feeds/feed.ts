@@ -1,4 +1,5 @@
 import { type TasksPayload, pushEvent } from "../transport/protocol.ts"
+import { steadyOrder } from "./rows/steady-order.ts"
 import { type PayloadIndex, type TasksPatch, archivedKeyOf, diffPayload, indexPayload } from "./tasks-patch.ts"
 
 const serializedTasks = new WeakMap<TasksPayload, string>()
@@ -35,6 +36,8 @@ export class TaskFeed {
   private index: PayloadIndex | null = null
   private rev = 0
   private archivedKey = ""
+  private readonly liveOrder = steadyOrder()
+  private readonly archivedOrder = steadyOrder()
   private readonly listeners = new Set<(payload: TasksPayload, patch: TasksPatch | null) => void>()
   private timer: ReturnType<typeof setTimeout> | null = null
   private lastDone = Number.NEGATIVE_INFINITY
@@ -74,9 +77,14 @@ export class TaskFeed {
     }
     this.missed = false
     const began = this.now()
-    const p = this.read().then((payload) => {
+    const p = this.read().then((read) => {
       this.lastDone = this.now()
       this.lastCost = this.lastDone - began
+      const payload = {
+        ...read,
+        tasks: this.liveOrder(read.tasks),
+        ...(read.archived ? { archived: this.archivedOrder(read.archived) } : {}),
+      }
       const index = indexPayload(payload)
       const patch = this.index ? diffPayload(this.index, index, payload, this.rev) : null
       const changed = !this.index || patch !== null
