@@ -1,3 +1,4 @@
+import { turnRound } from "@sma1lboy/rove-ui/motion.tsx"
 import { hud } from "../keys/prefix-state.ts"
 import { LEAVE_MS, dialog, menu, reducedMotion } from "../ui.ts"
 
@@ -20,10 +21,12 @@ function leaveCopies(selector: string): void {
       })
     }
     document.body.append(ghost)
+    turnRound(ghost, el)
     const from = el.querySelectorAll<HTMLElement>("*")
     const to = ghost.querySelectorAll<HTMLElement>("*")
     from.forEach((node, i) => {
       const copy = to[i]
+      if (el.matches(".menu") && node.getAnimations().length) copy.style.opacity = getComputedStyle(node).opacity
       if (node.scrollTop) copy.scrollTop = node.scrollTop
       if (node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement) {
         ;(copy as HTMLInputElement | HTMLTextAreaElement).value = node.value

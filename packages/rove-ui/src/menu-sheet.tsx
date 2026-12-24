@@ -1,7 +1,8 @@
-import { Fragment, useEffect, useState } from "react"
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { Chevron } from "./chevron"
 import { MENU_WHY } from "./menu"
 import type { MenuItem, MenuState } from "./menu-items"
+import { rowsIn } from "./motion"
 import { SHEET_LIST, SHEET_SEP, Sheet, SheetCheck, SheetRow } from "./sheet"
 
 export function MenuSheet({
@@ -24,6 +25,9 @@ export function MenuSheet({
     target?.setAttribute("data-menu-open", "")
     return () => target?.removeAttribute("data-menu-open")
   }, [state])
+  const list = useRef<HTMLDivElement>(null)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a menu or a submenu opening is the trigger
+  useLayoutEffect(() => rowsIn(list.current), [state, sub])
   const items = sub?.children ?? state.items
   return (
     <Sheet
@@ -40,7 +44,7 @@ export function MenuSheet({
           item.run?.()
         }
         return (
-          <div className={SHEET_LIST} role="menu">
+          <div ref={list} className={SHEET_LIST} role="menu">
             {sub && (
               <SheetRow tone="muted" onClick={() => setSub(null)}>
                 <Chevron className="rotate-90" />
@@ -72,7 +76,7 @@ export function MenuSheet({
             ))}
             <hr className={SHEET_SEP} />
             <SheetRow tone="cancel" onClick={close}>
-              {cancelLabel}
+              <span>{cancelLabel}</span>
             </SheetRow>
           </div>
         )
