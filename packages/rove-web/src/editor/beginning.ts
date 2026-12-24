@@ -1,5 +1,5 @@
-const LONG_CHARS = 48_000
-const FIRST_CHARS = 12_000
+export const LONG_CHARS = 48_000
+export const FIRST_CHARS = 12_000
 
 export function beginning(text: string): string {
   if (text.length < LONG_CHARS) return text
