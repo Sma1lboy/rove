@@ -7,6 +7,7 @@ const TYPE_MS = 12_000
 const KEY_MS = 80
 const MOST_PAUSE_MS = 100
 const MOST_ANSWER_MS = 50
+const WHOLE_UP_TO_MB = 2.9
 const line = (word: string) => `line 000000 ${word} and enough other words to fill it\n`
 const CHINESE = "第 000000 行 城市里的人们写了很多字，这一行也不短\n"
 const upTo = (chars: number, one: string) => one.repeat(Math.ceil(chars / one.length)).slice(0, chars)
@@ -46,6 +47,22 @@ const left = (name: string, look: typeof WIDE, text: () => string): Scene => [
     check(`${name}: and its copy in the browser is gone`, await until(async () => (await longKept(editor.page)) === 0), await longKept(editor.page))
   },
 ]
+
+const longest: Scene = ["long text, 7 million characters", async ({ browser, at, check }, file) => {
+  const before = upTo(7_000_000, line("城市"))
+  const path = await file("long-text-7.txt", before)
+  const editor = await openEditor(await browser.newContext(WIDE), at, path)
+  await offline(editor, "early ")
+  await Bun.sleep(8000)
+  await editor.page.keyboard.type("late ")
+  await editor.cut(false)
+  const asked = await editor.reload()
+  check("7 million characters: text typed 8 s before a reload is there", await editor.shows("early ", 30_000))
+  const back = (await editor.text()).split("line")[0] ?? ""
+  console.log(`  7 million characters, reloaded right after typing "late ": asked: ${asked}, back: ${JSON.stringify(back)}`)
+  check("7 million characters: the reload asks, or loses nothing", asked || back === "early late ", { asked, back })
+  check("7 million characters: what is there is saved by itself", await until(async () => (await utf8(path)) === `${back}${before}`, 60_000))
+}]
 
 const around: Scene = ["long text, around the limit", async ({ browser, at, check }, file) => {
   const before = upTo(2_700_000, line("城市"))
@@ -244,7 +261,9 @@ const closing = (mb: number): Scene => [
       const back = (await again.text()).split("第")[0] ?? ""
       console.log(`  ${mb} MB of Chinese, closed right after typing "late ": asked: ${asked}, back: ${JSON.stringify(back)}`)
       check(`${mb} MB: text typed 8 s before closing is there`, early, back)
-      check(`${mb} MB: closing asks, or loses nothing`, asked || back === "early late ", { asked, back })
+      const all = back === "early late "
+      if (mb <= WHOLE_UP_TO_MB) check(`${mb} MB: and text typed right before closing`, all, { asked, back })
+      else check(`${mb} MB: closing asks, or loses nothing`, asked || all, { asked, back })
       await context.close()
     }
   },
@@ -273,7 +292,7 @@ const staying: Scene = ["long text, staying on the page", async ({ browser, at, 
 export const LONG_TEXT: readonly Scene[] = [
   left("3 million characters", WIDE, () => upTo(3_000_000, line("城市"))),
   left("3 million characters on a phone", PHONE, () => upTo(3_000_000, line("城市"))),
-  left("7 million characters", WIDE, () => upTo(7_000_000, line("城市"))),
+  longest,
   around,
   agent,
   full,

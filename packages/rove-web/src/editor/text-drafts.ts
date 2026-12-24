@@ -42,7 +42,7 @@ export interface Drafts {
   delete(key: string): void
   move(from: string, to: string): void
   leave(key: string): void
-  flush(atOnce?: boolean): void
+  flush(atOnce?: boolean, tryHere?: boolean): void
   atRisk(): boolean
   readonly unstored: Store<ReadonlySet<string>>
 }
@@ -267,7 +267,7 @@ export function textDrafts(
     }
     if (waiting.has(key)) flushWithin(lost ? RETRY_MS : WRITE_LONG_WITHIN_MS)
   }
-  const flush = (atOnce = false) => {
+  const flush = (atOnce = false, tryHere = atOnce) => {
     clearTimeout(timer)
     due = Number.POSITIVE_INFINITY
     for (const [key, draft] of mine) {
@@ -278,7 +278,7 @@ export function textDrafts(
         continue
       }
       const stored: Stored = { ...draft, held: draft.held === true, at: nextAt(key), over: overOf(key) }
-      if (keepHere(key, stored, atOnce)) {
+      if (keepHere(key, stored, tryHere)) {
         long?.cancel(at(key))
         nowStored(key)
       } else if (!long) failed(key, true)

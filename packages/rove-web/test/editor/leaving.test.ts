@@ -81,10 +81,11 @@ test("a long text not stored yet is asked about before anything is written, and 
     drafts.set("k", draft(`${MILLION} typed`))
     const items = local.length
     expect(tell("beforeunload")).toBe(true)
-    await turn()
+    await Promise.resolve()
     expect([local.length, far.size]).toEqual([items, 0])
     if (goes) tell("pagehide")
-    for (const late = Date.now() + 4000; !(await kept("k")) && Date.now() < late; ) await Bun.sleep(50)
+    await turn()
+    await turn()
     expect(await kept("k")).toBe(`${MILLION} typed`)
     if (!goes) expect(tell("beforeunload")).toBe(false)
   }
@@ -112,4 +113,15 @@ test("a long text changed back to what the file holds is not asked about", async
   expect(tell("beforeunload")).toBe(true)
   doc.edit(MILLION)
   expect(tell("beforeunload")).toBe(false)
+})
+
+test("the write that follows the answer goes to the long storage only, and starts before the page goes", async () => {
+  const { far, local, drafts, tell } = window(Number.POSITIVE_INFINITY)
+  drafts.set("k", draft(`${MILLION} typed`))
+  tell("beforeunload")
+  await turn()
+  expect(far.size).toBe(1)
+  expect(Array.from({ length: local.length }, (_, i) => local.getItem(local.key(i) as string)).join()).not.toContain(
+    "typed",
+  )
 })

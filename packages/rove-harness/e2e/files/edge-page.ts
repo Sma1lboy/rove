@@ -63,7 +63,7 @@ export interface EditorPage {
   readonly conflict: (ms?: number) => Promise<boolean>
   readonly cut: (off: boolean) => Promise<void>
   readonly loseSaveAnswers: (lose: boolean) => () => number
-  readonly reload: () => Promise<void>
+  readonly reload: () => Promise<boolean>
 }
 
 export interface Target {
@@ -146,11 +146,16 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
       return () => dropped
     },
     async reload() {
-      const leave = (dialog: Dialog) => void dialog.accept().catch(() => {})
+      let asked = false
+      const leave = (dialog: Dialog) => {
+        asked ||= dialog.type() === "beforeunload"
+        void dialog.accept().catch(() => {})
+      }
       page.on("dialog", leave)
       await page.reload()
       page.off("dialog", leave)
       await ready()
+      return asked
     },
   }
 }
