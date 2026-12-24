@@ -3,7 +3,7 @@ import { MD_CELL, MD_PRE } from "../chat/transcript.ts"
 export const RICH = "relative flex min-h-0 min-w-0 flex-1 flex-col"
 
 export const RICH_SCROLL =
-  "min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] overscroll-contain scroll-pt-[50px] px-7 pt-[50px] pb-24 font-sans text-body leading-[1.7] tracking-[0.008em] @min-[560px]/doc:px-[50.5px] touch:px-4 touch:pt-16"
+  "min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] overscroll-contain scroll-pt-[50px] px-7 pt-[50px] pb-24 font-sans text-body leading-[round(1.7em,1px)] tracking-[0.008em] @min-[560px]/doc:px-[50.5px] touch:px-4 touch:pt-16"
 
 export const RICH_TEXT =
   "relative mx-auto min-h-full max-w-[720px] whitespace-break-spaces [&_::selection]:bg-(--doc-selection) [&>:first-child]:mt-0! wrap-anywhere outline-none [font-variant-ligatures:none] caret-foreground select-text [&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-empty]:before:float-left [&_.is-empty]:before:h-0 [&_.is-empty]:before:text-subtle-foreground [&_.is-empty]:before:content-[attr(data-placeholder)] [&_.ProseMirror-selectednode]:outline-1 [&_.ProseMirror-selectednode]:outline-ring [&_.selectedCell]:bg-primary-soft [&_.ProseMirror-gapcursor]:relative [&_.ProseMirror-gapcursor]:block [&_.ProseMirror-gapcursor]:border-t [&_.ProseMirror-gapcursor]:border-foreground"
