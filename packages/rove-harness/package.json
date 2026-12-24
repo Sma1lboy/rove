@@ -53,6 +53,7 @@
     "e2e:combined-guard": "bun e2e/web-combined-guard.ts",
     "e2e:doc-rich": "bun e2e/web-doc-rich.ts",
     "e2e:doc-long": "bun e2e/web-doc-long.ts",
+    "e2e:doc-view": "bun e2e/web-doc-view.ts",
     "e2e:away": "bun e2e/web-away.ts",
     "bench:chat": "bun e2e/web-chat-bench.ts",
     "visual": "ROVE_VISUAL=1 playwright test e2e/sandbox.spec.ts",

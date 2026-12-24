@@ -2,6 +2,7 @@ import type { Editor } from "@tiptap/core"
 import { Fragment, type Node as PmNode, type Slice } from "@tiptap/pm/model"
 import { EditorState, Plugin, Selection, type Transaction } from "@tiptap/pm/state"
 import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from "@tiptap/pm/transform"
+import { beginning } from "../beginning.ts"
 import type { TextDoc } from "../text-doc.ts"
 import { plainText } from "./blocks.ts"
 import { MarkdownDocument, childrenOf } from "./markdown/document.ts"
@@ -114,12 +115,6 @@ function rehome(tr: Transaction, base: PmNode, { block, slice }: Homeless, gap: 
 
 const REMOTE = "rich-remote"
 const SEND_AFTER_MS = 150
-const FIRST_CHARS = 24_000
-
-function beginning(text: string): string {
-  if (text.length < FIRST_CHARS * 2) return text
-  return text.slice(0, text.lastIndexOf("\n", FIRST_CHARS) + 1) || text
-}
 
 export class RichSync {
   markdown!: MarkdownDocument

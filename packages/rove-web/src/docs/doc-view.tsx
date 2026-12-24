@@ -17,7 +17,7 @@ import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
-import { MarkdownBody } from "../transcript/markdown/markdown-body.tsx"
+import { LongMarkdown } from "../transcript/markdown/long-markdown.tsx"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { openMenu } from "../ui.ts"
 import { DOC_TEXT, DOC_TOOLS } from "../ui/controls/editor.ts"
@@ -81,7 +81,11 @@ function Rendered(props: {
   return (
     <div ref={box} className={DOC_TEXT} onScroll={onScroll} data-quote-to={docKey} data-doc-text="">
       {text.trim() ? (
-        <MarkdownBody source={text.replace(/^\uFEFF/, "")} lines />
+        <LongMarkdown
+          box={box}
+          source={text.replace(/^\uFEFF/, "")}
+          now={goTo !== null || (docScroll.get(docKey) ?? 0) > 0}
+        />
       ) : (
         <p className={PLACEHOLDER_LINE}>{t("docs.blank")}</p>
       )}

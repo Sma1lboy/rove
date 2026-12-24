@@ -1,41 +1,15 @@
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { BrowserContext, Locator, Page } from "@playwright/test"
+import type { BrowserContext, Page } from "@playwright/test"
+import { FIRST_ROWS_MS, frames, hold, holdable, press, texts } from "./docs/long.ts"
 import { PHONE, WIDE, check, dir, list, onDisk, rich, shoot, until, visit, walk } from "./docs/stand.ts"
 
-const ROWS = 7000
-const FIRST_ROWS_MS = 1000
 const USUAL_SCROLL_MS = 150
 const USUAL_KEY_MS = process.env.ROVE_WALK_BROWSER === "webkit" ? 120 : 80
-const words = (i: number) =>
-  `row ${i} with **bold**, \`code\` and 一些中文 in one line${i % 9 ? "" : ", long enough to wrap on a phone".repeat(3)}.`
-const rows = (make: (i: number) => string) => Array.from({ length: ROWS }, (_, i) => make(i)).join("")
-const texts = {
-  bullets: `# Long\n\n${rows((i) => `- ${words(i)}\n`)}\n## The end\n\nlast words\n`,
-  paragraphs: `# Long\n\n${rows((i) => `${words(i)}\n\n`)}## The end\n\nlast words\n`,
-}
 const TEXT = "[data-rich-editor] .ProseMirror"
 const VIEW = "[data-doc-text]"
 
-const press = (button: Locator, root: string): Promise<[number, number]> =>
-  button.evaluate(async (el, root) => {
-    const from = performance.now()
-    const shown = async (words: string) => {
-      const there = () => [...document.querySelectorAll<HTMLElement>(root)].some((one) => one.textContent?.includes(words))
-      while (!there()) await new Promise(requestAnimationFrame)
-      await new Promise((done) => {
-        const { port1, port2 } = new MessageChannel()
-        port1.onmessage = done
-        port2.postMessage(0)
-      })
-      return Math.round(performance.now() - from)
-    }
-    ;(el as HTMLElement).click()
-    return [await shown("row 5 with"), await shown("last words")] as [number, number]
-  }, root)
 const middle = (all: number[]) => Math.round(all.sort((a, b) => a - b)[all.length >> 1] ?? 0)
-const frames = (page: Page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0))))
-
 const scrollBy = (page: Page, by: number) =>
   page.evaluate(([root, by]) => {
     const dom = [...document.querySelectorAll<HTMLElement>(root)].find((one) => one.getClientRects().length)
@@ -78,6 +52,7 @@ const long = (kind: keyof typeof texts, phone: boolean) => async (context: Brows
   const file = list(page).getByRole("button", { name })
   await file.waitFor()
   const viewed = await press(file, VIEW)
+  check(`${at}: the document shows its first rows within a second`, viewed[0] < FIRST_ROWS_MS, viewed)
   const edit = page.getByRole("radio", { name: "Edit", exact: true }).filter({ visible: true })
   const opened = await press(edit, TEXT)
   await shoot(page, `long-${at.replace(" ", "-")}`)
@@ -115,14 +90,6 @@ const long = (kind: keyof typeof texts, phone: boolean) => async (context: Brows
   console.log(`  ${at}: view ${viewed.join(" / ")} ms, edit ${opened.join(" / ")} ms, scroll ${scroll} ms, key ${key} ms`)
 }
 
-const hold = (page: Page, on: boolean) => page.evaluate((on) => void ((window as unknown as { held: boolean }).held = on), on)
-const holdable = (context: BrowserContext) =>
-  context.addInitScript(() => {
-    const next = window.requestAnimationFrame.bind(window)
-    const at = window as unknown as { held?: boolean }
-    at.held = true
-    window.requestAnimationFrame = (run) => (at.held && document.querySelector("[data-rich-editor]") ? 0 : next(run))
-  })
 const early = async (page: Page, context: string) => {
   await rich(page).getByText("row 5 with").waitFor()
   check(`${context}: only the beginning is there`, (await rich(page).getByText("last words").count()) === 0)
