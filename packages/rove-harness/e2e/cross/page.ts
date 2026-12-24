@@ -22,7 +22,11 @@ export const hand = (phone: boolean) => {
   const files = async (page: Page) => {
     if (await field(page).count()) return
     if (!phone) return
-    await menu(page, "Files")
+    const view = page.locator("[data-nav='view']").filter({ visible: true })
+    if (await view.count()) {
+      await view.first().click()
+      await page.locator("dialog[open]").getByText("Files", { exact: true }).filter({ visible: true }).click()
+    } else await menu(page, "Files")
     await field(page).waitFor()
   }
   const menu = async (page: Page, name: string) => {
