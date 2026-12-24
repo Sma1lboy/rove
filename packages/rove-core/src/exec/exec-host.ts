@@ -62,6 +62,10 @@ function remoteEnvPrefix(env: Readonly<Record<string, string>> | undefined): str
   return `${pairs.map(([key, value]) => `${key}=${shQuote(value)}`).join(" ")} `
 }
 
+export function remoteCommandText(argv: readonly string[], opts: Pick<ExecOpts, "cwd" | "env"> = {}): string {
+  return remoteShellCommand(`${remoteEnvPrefix(opts.env)}${shJoin(argv)}`, opts.cwd)
+}
+
 export function sshConnectArgs(spec: RemoteSpec, opts: { tty?: boolean; batch?: boolean } = {}): string[] {
   const argv = ["ssh"]
   if (opts.tty) argv.push("-tt")
@@ -275,8 +279,9 @@ export class RemoteExecHost implements ExecHost {
 
   async run(argv: readonly string[], opts: ExecOpts = {}): Promise<ExecResult> {
     this.ensureReady()
-    const command = opts.signal ? stoppableCommand(argv) : shJoin(argv)
-    const remote = remoteShellCommand(`${remoteEnvPrefix(opts.env)}${command}`, opts.cwd)
+    const remote = opts.signal
+      ? remoteShellCommand(`${remoteEnvPrefix(opts.env)}${stoppableCommand(argv)}`, opts.cwd)
+      : remoteCommandText(argv, opts)
     const result = await this.spawnAsync([...sshConnectArgs(this.spec, { batch: true }), remote], undefined, {
       signal: opts.signal,
       onStderr: opts.onStderr,
