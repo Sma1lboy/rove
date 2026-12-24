@@ -127,3 +127,5 @@ space-run-phone.chromium	chromium	web		bun e2e/web-space-run.ts --browser chromi
 space-run-phone.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser webkit --size phone --out /tmp/shots
 crash-noticed.chromium	chromium	any	60	bun e2e/web-crash-noticed.ts
 crash-noticed.webkit	webkit	webkit	60	ROVE_WALK_BROWSER=webkit bun e2e/web-crash-noticed.ts
+kept-lab.chromium	chromium	web	300	ROVE_WALK_BROWSER=chromium bun e2e/web-kept-lab.ts
+kept-lab.webkit	webkit	web webkit	300	ROVE_WALK_BROWSER=webkit bun e2e/web-kept-lab.ts
