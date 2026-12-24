@@ -1,10 +1,11 @@
-import { chromium, expect } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { openWebSite } from "./web-site.ts"
 
 const site = await openWebSite(process.env.ROVE_CONTROLS_URL)
 const origin = site.origin
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   await page.goto(`${origin}/gallery.html`)

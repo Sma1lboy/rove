@@ -1,10 +1,11 @@
-import { chromium, expect } from "@playwright/test"
+import { expect } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { openWebSite } from "./web-site.ts"
 
 const site = await openWebSite(process.env.ROVE_RAIL_PICK_URL)
 const origin = site.origin
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   page.setDefaultTimeout(10_000)
