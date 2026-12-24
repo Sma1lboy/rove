@@ -13,7 +13,7 @@ for pair in $(cat $HERE/versions); do
     bun install --frozen-lockfile | tail -1
     python3 $HERE/trace.py .
     git diff --stat
-    cp $HERE/../first-chat.ts packages/rove-harness/e2e/first-chat.ts; cp $HERE/../hold.ts packages/rove-harness/e2e/hold.ts
+    cp $HERE/../first-chat.ts packages/rove-harness/e2e/first-chat.ts; cp $HERE/../hold.ts packages/rove-harness/e2e/hold.ts; cp $HERE/../find.ts packages/rove-harness/e2e/find.ts
     bun --filter @sma1lboy/rove-mod-sdk build > /dev/null
     cd packages/rove-web && bun run build | tail -1
   )
