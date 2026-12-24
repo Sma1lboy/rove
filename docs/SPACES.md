@@ -139,7 +139,6 @@ sessions = "own"  # own | repo:<absolute path> | all
 
 [process]         # optional: brings outside data in
 command = ["node", "data.mjs"]
-platforms = ["macos", "linux"]
 ```
 
 The page talks to Rove through `window.rove`:

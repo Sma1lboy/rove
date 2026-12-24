@@ -19,6 +19,14 @@ describe("resolveModBinPath", () => {
     expect(resolveModBinPath(["node", packaged, "daemon", "start"])).toBe(packaged)
   })
 
+  it("on Windows names the launcher, which finds Bun itself; elsewhere the running file", () => {
+    const launcher = entry("rove.js", 0o755)
+    const packaged = entry("rove-run.js", 0o755)
+    const argv = ["bun", packaged, "daemon", "start"]
+    expect(resolveModBinPath(argv, undefined, "win32")).toBe(launcher)
+    expect(resolveModBinPath(argv, undefined, "linux")).toBe(packaged)
+  })
+
   it("falls back to the invoked name when the entry needs a runtime in front", () => {
     const source = entry("rove.ts", 0o644)
     expect(resolveModBinPath(["bun", source, "daemon", "start"])).toBe("rove")

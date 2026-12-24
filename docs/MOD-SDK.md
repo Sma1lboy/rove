@@ -31,7 +31,7 @@ const mode = setting(ctx.configDir, "YOU_EXAMPLE_MODE", "fast")
 
 ## CLI helpers
 
-All helpers exec `$ROVE_BIN_PATH`. Use them for portable callbacks; use `RoveSocket` only for live push channels.
+All helpers exec `$ROVE_BIN_PATH`, on Windows too, where it can be a `.js` file. Use them for portable callbacks; use `RoveSocket` only for live push channels.
 
 | Export | Signature | Purpose |
 |---|---|---|
