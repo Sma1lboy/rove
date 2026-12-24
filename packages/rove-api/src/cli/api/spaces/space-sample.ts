@@ -22,9 +22,10 @@ title = ${text(o.title)}
 ${o.icon ? `icon = ${text(o.icon)}\n` : ""}dir = "web"
 sessions = "own"
 
-# Outside data: remove the two # below, and Rove starts data.mjs and restarts it when it changes.
+# Outside data: remove the three # below, and Rove starts data.mjs and restarts it when it changes.
 # [process]
 # command = ["node", "data.mjs"]
+# platforms = ["macos", "linux"]
 `
 }
 
