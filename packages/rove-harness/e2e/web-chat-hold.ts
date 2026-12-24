@@ -1,4 +1,5 @@
 import type { Browser, Locator, Page } from "@playwright/test"
+import { whereStopped } from "./browser.ts"
 
 const STEP_MS = 10_000
 const HOLD_MS = 700
@@ -48,7 +49,7 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
       await page.goto(`${origin}/demo.html?${query}`)
       await body(page, fail)
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
@@ -172,10 +173,13 @@ export async function chatHold(browser: Browser, origin: string, shots?: string)
 }
 
 if (import.meta.main) {
-  const playwright = await import("@playwright/test")
-  const browser = await playwright[process.env.ROVE_BROWSER === "webkit" ? "webkit" : "chromium"].launch()
-  const failures = await chatHold(browser, process.env.ROVE_URL ?? "http://localhost:5741", process.env.ROVE_SHOTS)
+  const { engine } = await import("./browser.ts")
+  const { openWebSite } = await import("./web-site.ts")
+  const site = await openWebSite(process.env.ROVE_URL)
+  const browser = await engine.launch()
+  const failures = await chatHold(browser, site.origin, process.env.ROVE_SHOTS)
   await browser.close()
+  site.close()
   console.log(failures.length ? failures.join("\n") : "ok")
   process.exit(failures.length ? 1 : 0)
 }

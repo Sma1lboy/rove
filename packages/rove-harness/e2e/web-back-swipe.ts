@@ -1,26 +1,20 @@
 import type { Browser, Page } from "@playwright/test"
+import { type Finger, type Touch, touching } from "./browser.ts"
 
 const STEP_MS = 5_000
 const WIDTH = 390
 const Y = 420
 
-interface Finger {
-  readonly x: number
-  readonly y: number
-  readonly id: number
-}
-
 const at = (x: number, id = 0, y = Y): Finger => ({ x, y, id })
 const frame = (page: Page) => page.evaluate(() => new Promise((done) => requestAnimationFrame(done)))
 
-async function touches(page: Page) {
-  const cdp = await page.context().newCDPSession(page)
-  return async (type: "touchStart" | "touchMove" | "touchEnd" | "touchCancel", ...touchPoints: Finger[]) => {
-    await cdp.send("Input.dispatchTouchEvent", { type, touchPoints })
+async function touches(page: Page): Promise<Touch> {
+  const touch = await touching(page)
+  return async (...step) => {
+    await touch(...step)
     await frame(page)
   }
 }
-type Touch = Awaited<ReturnType<typeof touches>>
 
 const PLACES: readonly { name: string; panel: string; open: (page: Page) => Promise<void> }[] = [
   {
