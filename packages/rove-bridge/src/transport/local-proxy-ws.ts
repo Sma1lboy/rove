@@ -1,6 +1,7 @@
 import type { ServerWebSocket } from "bun"
 import type { LocalCookieJar } from "./local-proxy-cookies.ts"
 import { PROXY_MAX_RELAY_FRAME_BYTES } from "./local-proxy-shim.ts"
+import { PROXY_WAITING_MAX, sendOrEnd } from "./outgoing.ts"
 
 const WS_PROTO_PARAM = "_rove_wsp"
 
@@ -45,6 +46,11 @@ function extractWsProtocols(req: Request, targetPath: string): { targetPath: str
     url.searchParams.delete(WS_PROTO_PARAM)
   }
   return { targetPath: `${url.pathname}${url.search}`, protocols }
+}
+
+function pass(ws: ServerWebSocket<ProxyWsConn>, data: string | Uint8Array): void {
+  if (ws.getBufferedAmount() > PROXY_WAITING_MAX) ws.terminate()
+  else sendOrEnd(ws, data)
 }
 
 export class LocalProxySockets {
@@ -179,9 +185,7 @@ export class LocalProxySockets {
           this.log?.(`[rove-bridge] local-proxy dropped >512KB ws text frame on :${conn.port}`)
           return
         }
-        try {
-          ws.send(data)
-        } catch {}
+        pass(ws, data)
         return
       }
       const bytes =
@@ -195,9 +199,7 @@ export class LocalProxySockets {
         this.log?.(`[rove-bridge] local-proxy dropped >512KB ws binary frame on :${conn.port}`)
         return
       }
-      try {
-        ws.send(bytes)
-      } catch {}
+      pass(ws, bytes)
     })
     upstream.addEventListener("close", (ev) => {
       if (!opened && allowFallback) {
