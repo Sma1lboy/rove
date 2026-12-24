@@ -1,5 +1,6 @@
 import { isLoopbackHost } from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 import { offersWebSubprotocol } from "../auth/auth.ts"
+import { sendOrEnd } from "./outgoing.ts"
 import type { ViewingFields } from "./protocol.ts"
 
 export interface Peer {
@@ -60,8 +61,8 @@ export function viewingFields(
 }
 
 export function sendFrame(
-  ws: { readonly data: { readonly peer: Peer }; send(frame: string, compress?: boolean): unknown },
+  ws: { readonly data: { readonly peer: Peer } } & Parameters<typeof sendOrEnd>[0],
   frame: string,
 ): void {
-  ws.send(frame, !ws.data.peer.local)
+  sendOrEnd(ws, frame, !ws.data.peer.local)
 }

@@ -12,8 +12,6 @@
     <string name="routines_subtitle">%1$s · %2$s · next %3$s</string>
     <string name="routines_next_line">next %1$s · %2$s</string>
     <string name="routines_next_none">next —</string>
-    <string name="routines_in">in %1$s</string>
-    <string name="routines_ago">%1$s ago</string>
     <string name="routines_due">due</string>
     <string name="routines_failed">Request failed. Check the result before retrying.</string>
     <string name="routines_kicker">routine</string>

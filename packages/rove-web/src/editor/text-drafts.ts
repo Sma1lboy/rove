@@ -31,7 +31,7 @@ const LONG_CHARS = 1024 * 1024
 const RETRY_MS = 5000
 const MOST_CHARS = 5 * 1024 * 1024
 
-export type LoadNote = "older" | "unread"
+export type LoadNote = "older" | "unread" | "unchecked"
 
 export interface Drafts {
   look(): Promise<boolean>
@@ -335,7 +335,7 @@ export function textDrafts(
     if (!(await look())) {
       if (storage?.getItem(HINT) !== "1") return undefined
       unsure.add(key)
-      return "unread"
+      return "unchecked"
     }
     unsure.delete(key)
     let note: LoadNote | undefined = slotsOf(key).some(isBroken) ? "unread" : undefined
@@ -386,6 +386,7 @@ export function textDrafts(
         held: left.held || unsure.has(key) || "restored",
         sent: left.sent,
         encoding: left.encoding,
+        kept: left.kept,
       }
     },
     has: (key) => mine.has(key) || readOwn(key) !== undefined || elsewhere(key).length > 0,

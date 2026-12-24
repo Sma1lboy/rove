@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
 import { failedTurn, modelFailure } from "../src/transcript/failed-turn.ts"
-import { unsettled } from "../src/transcript/headless-live.ts"
+import { unsettled, unwritten } from "../src/transcript/headless-live.ts"
 import type { Entry } from "../src/transcript/transcript-data.ts"
 
 const entry = (index: number, role: Entry["role"], text: string, tools: Entry["tools"] = []): Entry => ({
@@ -56,4 +56,18 @@ test("an error the engine also printed is not shown again as something the bot s
   } as Parameters<typeof unsettled>[0]
   expect(unsettled(live, [entry(0, "system", MODEL)])).toBe("")
   expect(unsettled({ ...live, error: null }, [])).toBe(MODEL)
+})
+
+test("a reply still being written leaves in the frame its saved copy arrives, and only then", () => {
+  const live = { working: true, settled: "", text: "Here is the\nplan: fir" }
+  const asked = entry(4, "user", "plan?")
+  const saved = entry(5, "assistant", "Here is the plan: first, second.")
+  expect(unwritten(live, [asked])).toBe(live.text)
+  expect(unwritten(live, [asked, saved])).toBe("")
+  expect(unwritten(live, [saved, entry(6, "user", "again")])).toBe(live.text)
+  const next = { working: true, settled: saved.text, text: "Here is" }
+  expect(unwritten(next, [asked, saved])).toBe("Here is")
+  expect(unwritten(next, [asked, saved, entry(6, "assistant", "Here is more.")])).toBe("")
+  expect(unwritten(next, [asked, entry(5, "assistant", `${saved.text}\n\nHere is more.`)])).toBe("")
+  expect(unwritten({ working: true, settled: "", text: "[qui" }, [asked])).toBe("")
 })

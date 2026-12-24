@@ -426,6 +426,11 @@ describe("read-output terminal tail shaping", () => {
     expect(capped.tail[0]).toBe("l50")
   })
 
+  it("a typed line that wrapped comes back whole when the terminal's width is known", () => {
+    const typed = "$ run-the-long-comman \rd --flag\r\nok\r\n"
+    expect(boundedTail(typed, 5, 21).tail).toEqual(["$ run-the-long-command --flag", "ok"])
+  })
+
   it("a screen ending in blank rows still yields its last text lines", () => {
     const screen = ["❯ fix the build", "✻ Worked for 3s", ...Array.from({ length: 24 }, () => "   ")].join("\n")
     expect(boundedTail(screen, 2).tail).toEqual(["❯ fix the build", "✻ Worked for 3s"])

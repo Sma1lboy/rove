@@ -1,4 +1,5 @@
-import { type Page, expect } from "@playwright/test"
+import { type Page } from "@playwright/test"
+import { expect } from "./steps.ts"
 
 export async function sessionTitle(page: Page, origin: string) {
   await page.goto(`${origin}/demo.html?bots`)

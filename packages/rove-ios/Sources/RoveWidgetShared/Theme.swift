@@ -125,6 +125,8 @@ enum Theme {
     static let inkUI = UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? Hex.inkDark : Hex.inkLight) }
     /// `accent` for UIKit tints (the in-app Safari sheet's controls).
     static let accentUI = UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? Hex.accentDark : Hex.accentLight) }
+    /// `muted`, for UIKit.
+    static let mutedUI = UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? Hex.mutedDark : Hex.mutedLight) }
 
     /// The launch animation's wordmark: the logo's ink on light paper, its signal orange on dark (orange on paper
     /// is below contrast). Its ground is `paper`, as LaunchGround in the asset catalog is for the launch screen.

@@ -1,5 +1,6 @@
 import SafariServices
 import UIKit
+import WebKit
 
 /// A link off the computer's page stays in the app: the app that claims it (GitHub, YouTube…) when one is
 /// installed, else Safari as a sheet over Rove with Done to come back. Other schemes (mailto, tel) go to iOS.
@@ -8,12 +9,48 @@ enum OutsideLink {
         guard ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return UIApplication.shared.open(url) }
         UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { claimed in
             guard !claimed else { return }
-            guard var top = view?.window?.rootViewController else { return UIApplication.shared.open(url) }
-            while let shown = top.presentedViewController { top = shown }
+            guard let view else { return UIApplication.shared.open(url) }
             let safari = SFSafariViewController(url: url)
             safari.preferredControlTintColor = Theme.accentUI
             safari.dismissButtonStyle = .done
-            top.present(safari, animated: true)
+            view.present(safari)
+        }
+    }
+}
+
+extension URL {
+    /// The hosts rove-web takes for the computer's own (`isLoopbackHost`).
+    var isLoopback: Bool {
+        guard let host = host()?.lowercased() else { return false }
+        return ["localhost", "::1", "[::1]"].contains(host) || host.hasSuffix(".localhost")
+            || host.wholeMatch(of: /127(\.\d{1,3}){3}/) != nil
+    }
+}
+
+extension UIView {
+    /// Shows a system screen over everything in this view's window, light or dark as the page is.
+    func present(_ screen: UIViewController) {
+        var top = window?.rootViewController
+        while let shown = top?.presentedViewController { top = shown }
+        if let web = self as? WKWebView { screen.overrideUserInterfaceStyle = web.pageStyle }
+        top?.present(screen, animated: true)
+    }
+}
+
+extension WKWebView {
+    func share(_ item: URL, then: @escaping () -> Void = {}) {
+        let sheet = UIActivityViewController(activityItems: [item], applicationActivities: nil)
+        sheet.popoverPresentationController?.sourceView = self
+        sheet.completionWithItemsHandler = { _, _, _, _ in then() }
+        present(sheet)
+    }
+
+    /// Light or dark as the page is, which follows the theme picked in rove-web and not the phone.
+    var pageStyle: UIUserInterfaceStyle {
+        switch Theme.colorScheme(for: underPageBackgroundColor) {
+        case .light: .light
+        case .dark: .dark
+        default: .unspecified
         }
     }
 }

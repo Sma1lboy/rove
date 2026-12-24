@@ -12,6 +12,7 @@ export interface Draft {
   readonly held: Held
   readonly sent?: Sent
   readonly encoding?: DiskText["encoding"]
+  readonly kept?: string
 }
 
 export interface Slot {
@@ -44,8 +45,17 @@ export function parseStored(json: string | null, text?: string): Stored | undefi
   try {
     const draft = { ...(JSON.parse(json ?? "null") as Partial<Stored> | null), ...(text === undefined ? {} : { text }) }
     if (typeof draft.text !== "string") return undefined
-    const { base = null, held, sent, encoding, over = [] } = draft
-    return { text: draft.text, base, held: held === true, sent, encoding, at: draft.at ?? draft.text.length, over }
+    const { base = null, held, sent, encoding, kept, over = [] } = draft
+    return {
+      text: draft.text,
+      base,
+      held: held === true,
+      sent,
+      encoding,
+      kept,
+      at: draft.at ?? draft.text.length,
+      over,
+    }
   } catch {
     return undefined
   }

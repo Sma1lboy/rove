@@ -33,14 +33,14 @@ export async function evictPtySession(
   }
 }
 
-async function peekPtyTail(homeDir: string | undefined, key: string): Promise<string> {
+async function peekPtyTail(homeDir: string | undefined, key: string): Promise<{ tail: string; cols?: number }> {
   const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
   try {
     await client.connect()
-    const result = await client.request<{ data?: string }>("pty.peek", { key })
-    return Buffer.from(result.data ?? "", "base64").toString("utf8")
+    const result = await client.request<{ data?: string; cols?: number }>("pty.peek", { key })
+    return { tail: Buffer.from(result.data ?? "", "base64").toString("utf8"), cols: result.cols }
   } catch {
-    return ""
+    return { tail: "" }
   } finally {
     client.close()
   }
@@ -54,7 +54,10 @@ async function scanPtyExitBanner(
   const client = new RoveDaemonClient(defaultPtyHostSocketPath(homeDir))
   try {
     await client.connect()
-    const result = await client.request<{ data?: string; offset?: number }>("pty.peek", { key, sinceOffset })
+    const result = await client.request<{ data?: string; offset?: number; cols?: number }>("pty.peek", {
+      key,
+      sinceOffset,
+    })
     const raw = Buffer.from(result.data ?? "", "base64").toString("utf8")
     const offset = typeof result.offset === "number" ? result.offset : sinceOffset
     if (wrapperBannerCodeFromTail(plainTail(raw)) === null) {
@@ -62,7 +65,7 @@ async function scanPtyExitBanner(
     }
     const path = defaultPtyExitsPath(homeDir)
     if (!readPtyExitRecords(path)[`${key}#engine`])
-      recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw }, path)
+      recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw, cols: result.cols }, path)
     logDaemonInfo("engine-exit", `recorded a launch that never ran an engine in ${key}`)
     return { offset, died: true }
   } catch (err) {
@@ -137,9 +140,9 @@ function handleEngineAbsentAtStart(
     return
   }
   return peekPtyTail(homeDir, key)
-    .then((raw) => {
-      if (engineExitCodeFromTail(plainTail(raw)) === null) return
-      recordEngineExit({ key, pid: null, at: new Date().toISOString(), tail: raw, atApproximate: true }, path)
+    .then((peeked) => {
+      if (engineExitCodeFromTail(plainTail(peeked.tail)) === null) return
+      recordEngineExit({ key, pid: null, at: new Date().toISOString(), ...peeked, atApproximate: true }, path)
       logDaemonInfo("engine-exit", `recorded an unwatched death in ${key} (exit time unknown)`)
     })
     .catch((err) => logDaemonInfo("engine-exit", `boot record failed for ${key}: ${String(err)}`))
@@ -155,8 +158,8 @@ export function createActivityObserverIo(
   return {
     onEngineExit({ key, vendor, pid }) {
       const pending = peekPtyTail(homeDir, key)
-        .then((tail) =>
-          recordEngineExit({ key, vendor, pid, at: new Date().toISOString(), tail }, defaultPtyExitsPath(homeDir)),
+        .then((peeked) =>
+          recordEngineExit({ key, vendor, pid, at: new Date().toISOString(), ...peeked }, defaultPtyExitsPath(homeDir)),
         )
         .catch((err) => logDaemonInfo("engine-exit", `record failed for ${key}: ${String(err)}`))
       logDaemonInfo("engine-exit", `${vendor} (pid ${pid ?? "?"}) gone from live session ${key}`)

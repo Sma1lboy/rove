@@ -1,0 +1,59 @@
+# Edit a file
+
+Fix a line yourself without leaving Rove. Your text is saved as you type, and an agent's change is never overwritten without asking.
+
+![retry.ts open in Edit beside the file list, with coloured code, line numbers and the word Saved](assets/clients/web-files-edit.png)
+
+Open a text file and press **Edit** (on a phone, **More** > **Edit**). **View** goes back.
+
+| Key | What it does |
+|---|---|
+| `ctrl+s` | Save now |
+| `ctrl+f` | Find and replace |
+| `ctrl+z` | Undo |
+
+On macOS, use `cmd`. On a phone, undo, redo and find are in the bar at the bottom. Undo takes back your own edits only, until the page is reloaded.
+
+## When an agent changes it too
+
+If you have unsaved text, nothing is written and a bar asks:
+
+| Choice | What happens |
+|---|---|
+| **Compare** | Shows what differs. Nothing changes |
+| **Reload from disk** | Takes the version on disk; **Undo** brings yours back |
+| **Overwrite** | Saves your text over the version you were shown |
+| **Keep my edits** | Closes the bar; your next edit saves over the disk |
+
+If another program saves at the same instant, one of the two texts goes to a copy next to the file, such as `notes.rove-1a2b3c4d.md`. The bar names it.
+
+## If the page closes or crashes
+
+Unsaved text is kept in the browser while you type. Open the file for editing again in the same browser and it is back; a crash loses about the last second. If the file did not change meanwhile, the text is saved by itself.
+
+In a large file, over a million characters:
+
+- A crash loses up to the last 3.5 seconds of typing.
+- If you close or reload the page right after typing, the browser may ask first. If you leave anyway, the last few seconds can be missing.
+- If the browser's storage does not answer, Rove opens the file as it is on disk and says that unsaved text may be missing. Nothing is deleted: open the file again to retry.
+- Unsaved text that nobody opens again is removed after 30 days.
+
+In a private window, unsaved text lasts only while the browser is open.
+
+## What a save keeps
+
+Line endings, permissions and a missing last newline stay as they were. Another hard link to the file keeps the old text, and Finder tags on macOS are lost.
+
+A file that is not UTF-8 asks for its encoding first: GBK, Big5, Shift JIS, EUC-KR, Windows-1252 or UTF-16. It is saved in the same one.
+
+## Limits
+
+- Files over 50 MB, and files of an `ssh://` project, cannot be edited here.
+- On another computer with an older Rove, the limit is 4 MB in UTF-8.
+- If the browser has no room for unsaved text, **Not stored yet** shows until it is saved.
+- Safari on an iPhone does not ask before it reloads a page. Safari may also close a busy page without asking.
+
+## See also
+
+- [Find and open files](WEB-FILES.md)
+- [Project docs](WEB-DOCS.md): Markdown that every session shares

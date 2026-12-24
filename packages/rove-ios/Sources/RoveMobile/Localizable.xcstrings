@@ -1463,7 +1463,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将 %@ 设为新任务默认启动的引擎。它当前已关闭，此操作会同时将其开启。"
+            "value" : "将 %@ 设为新任务默认启动的引擎。它当前已停用，此操作会同时将其启用。"
           }
         }
       }
@@ -2483,7 +2483,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭 %@：其 actions 和 events 在 Mac 上停止运行。仍保持已安装。"
+            "value" : "停用 %@：其 actions 和 events 在 Mac 上停止运行。仍保持已安装。"
           }
         }
       }
@@ -2493,7 +2493,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭 %@：TUI 不再提供它，新任务不再默认使用它。其设置保留。"
+            "value" : "停用 %@：TUI 不再提供它，新任务不再默认使用它。其设置保留。"
           }
         }
       }
@@ -2503,7 +2503,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭 %@：TUI 不再提供它，新任务不再默认使用它。其设置保留。它当前是默认引擎，将由另一个已开启的引擎接任默认。"
+            "value" : "停用 %@：TUI 不再提供它，新任务不再默认使用它。其设置保留。它当前是默认引擎，将由另一个已启用的引擎接任默认。"
           }
         }
       }
@@ -2513,7 +2513,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启 %@：其 actions 和 events 在 Mac 上恢复运行。"
+            "value" : "启用 %@：其 actions 和 events 在 Mac 上恢复运行。"
           }
         }
       }
@@ -2523,7 +2523,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启 %@：TUI 重新提供它，新任务可默认使用它。"
+            "value" : "启用 %@：TUI 重新提供它，新任务可默认使用它。"
           }
         }
       }
@@ -2694,6 +2694,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "它们会合并为一条消息发给该任务的引擎。"
+          }
+        }
+      }
+    },
+    "This PDF can't be shown." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "这个 PDF 无法显示。"
           }
         }
       }
@@ -8145,7 +8155,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭"
+            "value" : "停用"
           }
         }
       }
@@ -8155,7 +8165,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关闭 %@？"
+            "value" : "停用 %@？"
           }
         }
       }
@@ -8165,7 +8175,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启"
+            "value" : "启用"
           }
         }
       }
@@ -8175,7 +8185,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "开启 %@？"
+            "value" : "启用 %@？"
           }
         }
       }
@@ -8385,7 +8395,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "最后一个已开启的引擎必须保持开启"
+            "value" : "最后一个已启用的引擎必须保持启用"
           }
         }
       }
@@ -9163,6 +9173,86 @@
     },
     "⋯" : {
       "shouldTranslate" : false
+    },
+    "Open" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "打开"
+          }
+        }
+      }
+    },
+    "Copy Link" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制链接"
+          }
+        }
+      }
+    },
+    "Share…" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "共享…"
+          }
+        }
+      }
+    },
+    "Save to Photos" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "存储到相册"
+          }
+        }
+      }
+    },
+    "Copy" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "复制"
+          }
+        }
+      }
+    },
+    "The picture could not be read." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "无法读取这张图片。"
+          }
+        }
+      }
+    },
+    "Allow Rove to add photos in Settings, then save again." : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "请在“设置”里允许 Rove 添加照片，再存一次。"
+          }
+        }
+      }
+    },
+    "Picture" : {
+      "localizations" : {
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "图片"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

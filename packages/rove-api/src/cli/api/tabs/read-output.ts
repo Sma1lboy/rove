@@ -264,7 +264,7 @@ async function firstTerminalPage(
       ],
     }
   }
-  const { tail, truncated } = boundedTail(t.text, lines)
+  const { tail, truncated } = boundedTail(t.text, lines, t.cols)
   return {
     taskId: input.taskId,
     source: "terminal",
@@ -295,7 +295,7 @@ async function continueTerminal(
   if (!t) throw sourceChanged("the terminal session is gone")
   if (t.pid !== cursor.pid) throw sourceChanged("the terminal session restarted (new process)")
   const warnings = t.sinceValid ? [] : ["scrollback trimmed — there is a gap before this page"]
-  const { tail, truncated } = boundedTail(t.text, lines)
+  const { tail, truncated } = boundedTail(t.text, lines, t.cols)
   const fr = cursor.fr ?? null
   return {
     taskId: input.taskId,

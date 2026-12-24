@@ -203,7 +203,7 @@ async function states(context: BrowserContext, A: string, phone = false): Promis
       server.send(raw)
     })
     server.onMessage((raw) => {
-      const got = typeof raw === "string" ? JSON.parse(raw) : null
+      const got = typeof raw === "string" && raw.startsWith("{") ? JSON.parse(raw) : null
       if (got && writes.delete(got.id) && got.result?.conflict) ws.send(JSON.stringify({ ...got, result: { ...got.result, kept: copy } }))
       else ws.send(raw)
     })

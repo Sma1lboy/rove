@@ -1,6 +1,7 @@
 import type { Page } from "@playwright/test"
 import { type EditorPage, PHONE, WIDE, bytes, openEditor, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
+import { NEVER_ANSWERS } from "./never-answers.ts"
 
 const MB = 1024 * 1024
 const TYPE_MS = 12_000
@@ -302,6 +303,7 @@ export const LONG_TEXT: readonly Scene[] = [
   smooth(50),
   ...[2.4, 2.9, 10, 25, 50].map(closing),
   staying,
+  ...NEVER_ANSWERS,
   leaving(2.9),
   leaving(10),
   leaving(25),

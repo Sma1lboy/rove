@@ -257,7 +257,7 @@ test("a long storage that does not answer is not waited for, and its texts are k
   is.silent = true
   const next = page()
   const asked = performance.now()
-  expect(await textIn(next)).toEqual({ text: undefined, note: "unread" })
+  expect(await textIn(next)).toEqual({ text: undefined, note: "unchecked" })
   expect(performance.now() - asked).toBeLessThan(4000)
   next.set("k", draft(long("two")))
   next.flush()
@@ -468,7 +468,7 @@ test("the editor opens the file when the long storage never answers, and says th
   is.silent = true
   const { now, notes, close } = await open(sourceOf({ text: "one" }), page())
   expect(now().text).toBe("one")
-  expect(notes).toEqual(["unread"])
+  expect(notes).toEqual(["unchecked"])
   close()
 }, 10_000)
 

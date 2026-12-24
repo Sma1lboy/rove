@@ -102,6 +102,8 @@ export const en = {
     unstored: "Not stored yet: save or copy this text.",
     draftOlder: "The newest unsaved text of {name} could not be read. This is the copy before it.",
     draftUnread: "Unsaved text of {name} could not be read. It is still kept: open the file again to retry.",
+    draftUnchecked:
+      "The browser's storage did not answer, so newer unsaved text of {name} may be missing here. Nothing was deleted: open the file again to retry.",
     held: "Not saved. Your next edit replaces the version on disk.",
     failed: "Not saved, trying again: {error}",
     notSaved: "Not saved: {error}",
@@ -241,6 +243,7 @@ export const zh: typeof en = {
     unstored: "这些字还没存住，请先保存或复制走。",
     draftOlder: "没能读出 {name} 最新的未存文字，现在显示的是前一份。",
     draftUnread: "没能读出 {name} 的未存文字。它还留着，重新打开文件可以再试。",
+    draftUnchecked: "浏览器的存储没有应答，{name} 更新的未存文字可能没显示出来。什么都没删，重新打开文件可以再试。",
     held: "还没保存。下次编辑会替换磁盘上的版本。",
     failed: "没保存成功，正在重试：{error}",
     notSaved: "没保存成功：{error}",

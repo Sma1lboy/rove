@@ -32,17 +32,11 @@ object IssueLogic {
     fun currentRepo(repos: List<String>?, stored: String): String =
         if (repos.isNullOrEmpty()) "" else if (stored in repos) stored else repos[0]
 
+    fun ageMs(iso: String, nowMs: Long): Double? =
+        runCatching { Instant.parse(iso).toEpochMilli() }.getOrNull()?.let { maxOf(0L, nowMs - it).toDouble() }
+
     /** `3d`, `4h`, `12m`, `30s` since [iso]; null when the time does not parse. */
-    fun age(iso: String, nowMs: Long): String? {
-        val at = runCatching { Instant.parse(iso).toEpochMilli() }.getOrNull() ?: return null
-        val s = (maxOf(0L, nowMs - at) / 1000).toInt()
-        return when {
-            s < 60 -> "${s}s"
-            s < 3600 -> "${s / 60}m"
-            s < 86400 -> "${s / 3600}h"
-            else -> "${s / 86400}d"
-        }
-    }
+    fun age(iso: String, nowMs: Long): String? = ageMs(iso, nowMs)?.let(TaskAge::label)
 
     /** `author · 3d ago · [bug] [ui] [p1]`: who and when, then the first three labels. */
     fun meta(item: WorkItem, ago: String?): String {

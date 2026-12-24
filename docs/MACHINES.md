@@ -96,6 +96,7 @@ rove api session-move --task-id ID --to local --delete-source
 ## In this section
 
 - [Run work on a machine](MACHINES-RUN.md)
+- [Limit what other machines may do](MACHINES-INBOUND.md)
 - [Run one command on a machine](MACHINES-EXEC.md)
 - [Pair through the relay (no SSH)](MACHINES-RELAY.md)
 - [What a paired computer can do](MACHINES-RELAY-ACCESS.md)

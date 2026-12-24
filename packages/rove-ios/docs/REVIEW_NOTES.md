@@ -46,6 +46,9 @@ does what a web page cannot:
 - Haptic feedback on its own buttons and on the page's main actions, swipes and hold-to-talk.
 - A native screen when the computer can't be reached, with **Try again now** and the list of computers; it keeps asking and opens the page once the computer answers.
 - Opening links to other sites in the app that claims them (GitHub and the like) when installed, else in a Safari sheet over the app.
+- Reading a PDF from a session's files in the page, and in the system's reader with search and sharing.
+- A menu on a held picture (share, save to Photos, copy) and on a held link (open, copy, share).
+- A tap on the status bar returns the list or document being read to its top.
 - Home Screen and Lock Screen widgets, drawn natively. What a "From your mods" widget shows comes from the user's own
   computer as data: text, numbers and a fixed set of layout pieces built into the app. No code is downloaded or run.
 - The demo, served from inside the app.
@@ -55,7 +58,7 @@ computer, which turns it into text. The app never records in the background.
 
 **Camera.** To scan the pairing QR code or take a photo to attach to a session. Nothing is recorded in the background; pasting the link works without camera access.
 
-**Photo library.** Shown as a recent-photos strip in the attachment sheet so screenshots can be sent in one tap. Only photos the user taps are read and uploaded to their own computer. The Photos button also works through the system picker without granting full library access.
+**Photo library.** Shown as a recent-photos strip in the attachment sheet so screenshots can be sent in one tap. Only photos the user taps are read and uploaded to their own computer. The Photos button also works through the system picker without granting full library access. **Save to Photos** on a held picture asks for add-only access the first time; it adds that one picture and reads nothing.
 
 **Accounts.** None. There is no sign-up and no login. The pairing link carries a token for the user's own
 computer.

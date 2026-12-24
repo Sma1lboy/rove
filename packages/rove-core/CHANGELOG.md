@@ -1,5 +1,13 @@
 # @sma1lboy/rove-core
 
+## 0.0.39
+
+### Patch Changes
+
+- Updated dependencies [[`6b156ec`](https://github.com/Sma1lboy/rove/commit/6b156ece79b4984479acee158354536c1af7f80a), [`5052b45`](https://github.com/Sma1lboy/rove/commit/5052b45d32dff2ee1e85d65e3f92113e24390e0a), [`57df84c`](https://github.com/Sma1lboy/rove/commit/57df84c3d2ff1a2562aedcc4741f93908ea4b2d1), [`5bba2c8`](https://github.com/Sma1lboy/rove/commit/5bba2c801ab6ba94c9e82b54a1e0fa055afe72a7), [`449838f`](https://github.com/Sma1lboy/rove/commit/449838f362ae87faf4bff17401ab885c7c6012fe), [`c1553db`](https://github.com/Sma1lboy/rove/commit/c1553dbf364970f57a026d1cf71e9feca4f3c32f), [`fde18e6`](https://github.com/Sma1lboy/rove/commit/fde18e61a330990cb044fd51b8d78d5658befc0d), [`bc14dea`](https://github.com/Sma1lboy/rove/commit/bc14dea0d09668e2df51a05fc806fb1c278f3bba), [`6079cc8`](https://github.com/Sma1lboy/rove/commit/6079cc8f7ddc981644bffd3ac778a169e4df9b00), [`f58eb15`](https://github.com/Sma1lboy/rove/commit/f58eb156d8237efa0f68e086cc5f3521eec27bb0), [`df22c35`](https://github.com/Sma1lboy/rove/commit/df22c35fc49f8a7f11fb6c5804e1c6a7ec3ce86a), [`737aa24`](https://github.com/Sma1lboy/rove/commit/737aa24325b7233839dfe4241c5dff11647e1781), [`3bea54e`](https://github.com/Sma1lboy/rove/commit/3bea54e8bbb82d06ac0016a8d748b1a243bb492e), [`d252756`](https://github.com/Sma1lboy/rove/commit/d2527561fc382c2c1bae6a47c736ab653c4efadb), [`223e063`](https://github.com/Sma1lboy/rove/commit/223e0631861c3eed940c18161131922802b9a8ea), [`9a2855e`](https://github.com/Sma1lboy/rove/commit/9a2855ec34df9ac73ece1506ada0f484dacbead7), [`3fa5471`](https://github.com/Sma1lboy/rove/commit/3fa5471e4a8332acb5df178f3898c7216c70b6d5), [`1930486`](https://github.com/Sma1lboy/rove/commit/193048613de4a7a9b76fba2b1935518f5b670bd8), [`5c7235e`](https://github.com/Sma1lboy/rove/commit/5c7235efa4cfc7a9ef960dbf4036c4af543f2054), [`63976e5`](https://github.com/Sma1lboy/rove/commit/63976e5a2fae4bba0e1ef29849e337ce20151c63)]:
+  - @sma1lboy/rove@0.9.348
+  - @sma1lboy/rove-daemon@0.7.26
+
 ## 0.0.38
 
 ### Patch Changes

@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { type Browser, chromium } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { at, elsewhere, hopFrom, seedFiles, site } from "./browser-place/site.ts"
+import { done, matching, plan, step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -12,6 +13,7 @@ const SHOTS = process.env.ROVE_BROWSER_PLACE_SHOTS
 const only = process.env.ROVE_BROWSER_PLACE_ONLY
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${detail === "" ? "" : `: ${typeof detail === "string" ? detail : JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }
@@ -463,12 +465,13 @@ try {
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
   const url = `http://localhost:${port}/#token=${token}`
   browser = await chromium.launch()
-  for (const [viewport, worker] of [
-    ["desktop", true],
-    ["phone", true],
-    ["desktop", false],
-  ] as const)
-    if (!only || `${viewport}${worker ? "" : "-nosw"}` === only) await run(viewport, worker, url, A, B, dir)
+  const looks = [["desktop", true], ["phone", true], ["desktop", false]] as const
+  const chosen = matching(looks, only, ([viewport, worker], only) => `${viewport}${worker ? "" : "-nosw"}` === only)
+  plan(chosen.length)
+  for (const [viewport, worker] of chosen) {
+    await run(viewport, worker, url, A, B, dir)
+    done()
+  }
 } catch (err) {
   failures.push(err instanceof Error ? (err.stack ?? err.message) : String(err))
 } finally {

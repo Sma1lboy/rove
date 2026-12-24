@@ -6,6 +6,7 @@ import { parseArgs } from "node:util"
 import { type Browser, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { localRelay } from "./away/relay.ts"
+import { step } from "./steps.ts"
 import { api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -18,6 +19,7 @@ const out = resolve(flags.out as string)
 mkdirSync(out, { recursive: true })
 const failures: string[] = []
 const check = (ok: boolean, what: string, detail = "") => {
+  step()
   console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || !detail ? "" : `: ${detail}`}`)
   if (!ok) failures.push(what)
 }

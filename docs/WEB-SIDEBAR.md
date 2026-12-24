@@ -32,11 +32,19 @@ To undo a group, right-click its name and choose **Ungroup**.
 
 Archiving hides a session and ends its terminals. Its files, branch and conversation stay.
 
-Click a workspace name to open its **Sessions** page. **Active** has a **Select** button for archiving many at once. Ticking a session ticks its children too. Sessions that are working, waiting on you, holding a queued message or running a background command are skipped, with the reason next to them. The confirm dialog names the sessions whose engine does not say whether a background command is running. When some sessions have a merged pull request and nothing newer in their worktree, an **N merged** button ticks all of those. Archiving stops their terminals and keeps files, branches and conversations; **Undo** in the message that follows brings back exactly the sessions it took, and puts children you kept back under their parent. **Archived** has **Unarchive**, which also brings back the session's children. For all workspaces, open **Session archive** from the command palette.
+Click a workspace name to open its **Sessions** page.
 
-The search box on that page, the sidebar filter and the command palette all find a session by title, branch or pull request: type `420`, `#420` or paste the pull request's link. The page and the palette also search what was said. Picking an archived session in the palette opens it to read; **Unarchive** there brings it back. Sending a message in an archived session unarchives it, reopens its agent and delivers the message.
+- **Active** has a **Select** button for archiving many at once. Ticking a session ticks its children too.
+- **N merged** ticks every session whose pull request is merged and has nothing newer in its worktree.
+- Sessions that are working, waiting on you, holding a queued message or running a background command are skipped, with the reason next to them.
+- **Undo** in the message that follows brings back exactly the sessions it took.
+- **Archived** has **Unarchive**, which also brings back the session's children.
 
-With text in its search box, the Sessions page lists active and archived sessions together and marks the archived ones. Below them it lists what was said, and says if it stopped early or could not search some sessions. The words can come in any order, with exact phrases first. What was said before `/clear` or in a closed tab is found too: opening it shows that earlier conversation in Chat at the matching message, and **Back to the current one**, sending a message, or opening the session or one of its tabs again returns to the live one. Other computers are searched at the same time: this one's results show at once, theirs join when they answer, and one line names a computer that did not answer within 3 seconds or whose Rove is too old. Clear the box to get the two tabs back.
+For all workspaces, open **Session archive** from the command palette.
+
+## Find a session
+
+Type in the sidebar filter to find one by title, branch or pull request number. To search what was said, archived sessions and your other computers, see [Search sessions and conversations](WEB-SEARCH.md).
 
 ## Change the marks
 

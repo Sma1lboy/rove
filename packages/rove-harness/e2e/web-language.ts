@@ -5,6 +5,7 @@ import { type Browser, type BrowserContextOptions, type Page, chromium, webkit }
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type World, bridgeCall, until } from "./away/harness.ts"
 import { localRelay } from "./away/relay.ts"
+import { step } from "./steps.ts"
 import { type Home, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -18,6 +19,7 @@ type Seen = Lang | "key"
 
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)}`}`)
   if (!ok) failures.push(what)
 }

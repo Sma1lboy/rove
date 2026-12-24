@@ -60,6 +60,11 @@ const slotOf = (key: string): string => {
 const revOf = (disk: DiskText | null | undefined): string | null => disk?.rev ?? null
 
 const OPEN = new Set<TextDoc>()
+const DRAFT_NOTES = {
+  older: "editor.draftOlder",
+  unread: "editor.draftUnread",
+  unchecked: "editor.draftUnchecked",
+} as const
 
 export function moveDraft(from: string, to: string): void {
   DRAFTS.move(slotOf(from), slotOf(to))
@@ -266,6 +271,7 @@ export class TextDoc {
       this.resume()
     } else {
       this.put({ conflict: kept ? { disk, kept } : { disk } })
+      if (kept) this.keepDraft()
       this.forgetSent(disk)
     }
   }
@@ -286,7 +292,7 @@ export class TextDoc {
       return
     }
     const shown = disk?.readOnly ? undefined : disk?.text
-    if (!draft || (shown === draft.text && (draft.sent === undefined || draft.base !== revOf(disk)))) {
+    if (!draft || (!draft.kept && shown === draft.text && (draft.sent === undefined || draft.base !== revOf(disk)))) {
       this.adopt(disk)
       return
     }
@@ -297,7 +303,7 @@ export class TextDoc {
       phase: "ready",
       text: draft.text,
       disk: same ? disk : draft.base === null ? null : { text: "", rev: draft.base, encoding: draft.encoding },
-      conflict: same ? undefined : { disk },
+      conflict: same ? undefined : { disk, kept: draft.kept },
       held: draft.held === "restored" && draft.base === null ? true : draft.held,
       error: undefined,
       outside: this.state.get().outside + 1,
@@ -316,6 +322,7 @@ export class TextDoc {
         held: s.held,
         sent: this.crossing(s),
         encoding: s.disk?.encoding,
+        kept: s.conflict?.kept,
       })
     else if (this.movedTo === null) this.drafts.delete(slot)
   }
@@ -468,8 +475,7 @@ export function useTextDoc(source: TextSource, shown: boolean): { doc: TextDoc; 
         DRAFTS,
         () => toast(t("editor.left", { name: source.name }), "error", undefined, undefined, source.key),
         () => toast(t("editor.locked", { name: source.name })),
-        (note) =>
-          toast(t(note === "older" ? "editor.draftOlder" : "editor.draftUnread", { name: source.name }), "error"),
+        (note) => toast(t(DRAFT_NOTES[note], { name: source.name }), "error"),
       ),
     [source],
   )

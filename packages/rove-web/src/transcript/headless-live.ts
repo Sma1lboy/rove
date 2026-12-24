@@ -119,3 +119,18 @@ export function unsettled(live: HeadlessLive, entries: readonly Entry[]): string
   const kept = entries.slice(-RECENT).some((entry) => entry.role === "assistant" && squash(entry.text).includes(said))
   return kept ? "" : live.settled
 }
+
+export function unwritten(
+  live: Pick<HeadlessLive, "text" | "settled" | "working">,
+  entries: readonly Entry[],
+  startedAt = 0,
+): string {
+  if (liveQuiet(live.text, live.working)) return ""
+  const last = entries.at(-1)
+  const said = squash(live.text)
+  if (said === "" || last?.role !== "assistant" || Date.parse(last.at) < startedAt) return live.text
+  const all = squash(last.text)
+  const before = squash(live.settled)
+  const from = before === "" ? -1 : all.lastIndexOf(before)
+  return all.startsWith(said, from < 0 ? 0 : from + before.length) ? "" : live.text
+}
