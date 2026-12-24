@@ -13,7 +13,7 @@ import {
 import { SwipeRow } from "@sma1lboy/rove-ui/swipe-row.tsx"
 import { type ReactNode, memo, useEffect } from "react"
 import { BotAvatar } from "../bot-avatar.tsx"
-import { botLine, botMood, freshBots, isBot } from "../bots/bots.ts"
+import { botLine, botPose, freshBots, isBot } from "../bots/bots.ts"
 import type { Hello } from "../bridge.ts"
 import { useChatsDown } from "../connectors/chat-health.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -109,7 +109,7 @@ function PhoneRailRowInner(props: RailRowProps) {
   const status = row.fold?.collapsed ? props.rollup : task.rowStatus
   const bot = isBot(task)
   const fresh = useSelector(freshBots, (ids) => ids.has(task.id))
-  const action = botMood(task, props.asks, status)
+  const action = botPose(task, props.asks, status)
   const said = bot ? botLine(task, props.asks, status) : null
   const native = (
     <PhoneStatusRow
