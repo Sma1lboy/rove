@@ -16,13 +16,15 @@ export const releaseBoardPage = (title: string, locale: LocaleId): string => {
   h2 span, .fact, .by { color: var(--subtle, GrayText); font-weight: normal; }
   .fact b { color: var(--ink, CanvasText); }
   .bad b { color: light-dark(#b3261e, #ff8a80); }
-  main { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 1rem; align-items: start; }
+  main { display: grid; gap: 1rem; align-items: start; }
+  @media (min-width: 35rem) { main { grid-auto-flow: column; grid-auto-columns: minmax(15rem, 1fr); overflow-x: auto; margin: 0 -1.25rem; padding: 2px 1.25rem 1rem; } }
   section { background: var(--inset, #8881); border-radius: 12px; padding: .75rem .625rem .625rem; min-height: 6rem; box-sizing: border-box; }
   section.over { outline: 2px solid var(--accent, Highlight); }
   article { background: var(--paper, Canvas); border: 1px solid var(--line, #8884); border-radius: 10px; padding: .625rem .75rem .375rem; margin-top: .5rem; overflow-wrap: anywhere; }
   article[draggable=true] { cursor: grab; }
-  article div { display: flex; align-items: center; gap: .25rem; margin: .25rem -.5rem 0; }
-  .by { flex: 1; min-width: 0; padding-left: .5rem; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  article div { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 0 .25rem; margin: .25rem -.5rem 0; }
+  .do { display: flex; gap: .25rem; }
+  .by { flex: 1 1 auto; max-width: 100%; box-sizing: border-box; padding-left: .5rem; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 </style>
 <header></header>
 <form><input name="title" aria-label="${say.newCard}" placeholder="${say.newCard}" autocomplete="off" required><button>${say.add}</button></form>
@@ -88,7 +90,7 @@ export const releaseBoardPage = (title: string, locale: LocaleId): string => {
     const place = make("select", { className: "quiet", ariaLabel: ${text(say.column)} }, ...columns.map(([id, name]) => make("option", { value: id }, name)))
     place.value = columnOf(value)
     place.onchange = () => move(key, place.value)
-    foot.append(place, make("button", { className: "quiet", onclick: () => attempt(() => rove.data.remove(key)) }, ${text(say.remove)}))
+    foot.append(make("span", { className: "do" }, place, make("button", { className: "quiet", onclick: () => attempt(() => rove.data.remove(key)) }, ${text(say.remove)})))
     return card
   }
 
