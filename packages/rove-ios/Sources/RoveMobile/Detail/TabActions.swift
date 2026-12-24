@@ -217,7 +217,7 @@ struct NewSessionSheet: View {
         if context == .continued {
             lines.append(String(localized: "Continue hands the new session this conversation's transcript. A native fork needs the desktop, so even the same engine gets a handoff here."))
         }
-        lines.append(String(localized: "Shell tabs and plugin panes need a desktop terminal, so the phone starts engines only."))
+        lines.append(String(localized: "Shell tabs and mod panes need a desktop terminal, so the phone starts engines only."))
         return lines.joined(separator: " ")
     }
 

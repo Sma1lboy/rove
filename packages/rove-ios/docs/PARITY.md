@@ -57,7 +57,7 @@
 | # | 功能 | 状态 | 手机上 |
 |---|---|---|---|
 | S1 | 新开引擎 tab（`ctrl+t`） | 已有 | `+ tab`，选引擎 + 首条消息 |
-| S2 | 新会话对话框：引擎 / 插件面板 | 已有 | `+ tab` / `…` → New session…：选引擎。插件面板不适用（`pane-open` 只广播给已挂载的 TUI，没有 TUI 就是空操作） |
+| S2 | 新会话对话框：引擎 / 模组面板 | 已有 | `+ tab` / `…` → New session…：选引擎。模组面板不适用（`pane-open` 只广播给已挂载的 TUI，没有 TUI 就是空操作） |
 | S2b | 新会话对话框里的 shell / 右键 New shell | 缺失 | 没有无头的公开接口：`add --parent --no-worktree` 必须带 prompt 且只开引擎 tab，`pane-open` 要已连接的 TUI。已提需（rove issue #120） |
 | S3 | 目标切换：本 worktree 新 tab ⇄ fork 子任务（新 worktree，从当前分支切） | 已有 | 新会话 sheet 的 `where`；子任务用 `add --base-branch <本任务分支>`；单个 attempt 会跳进子任务 |
 | S4 | 上下文切换：全新会话 ⇄ 接着这段对话（continue / handoff） | 已有 | 新会话 sheet 的 `conversation`。无头环境没有原生 fork，同引擎也走 transcript handoff，界面里写明 |
@@ -135,9 +135,9 @@
 | G5 | Engines：列表、检测到的路径、登录状态、上报方式 | 已有 | 设置 → engines：二进制路径、是否登录（不传邮箱，也不传命令参数）、上报方式（hooks / markers / screen rules） |
 | G6 | Engines：开关、改命令、改名、重置/删除、设默认 | 已有 | 开关、设默认、改名、重置覆盖 / 删除自定义引擎；每一项都二次确认；bridge 守住“最后一个启用的引擎不关、默认必须是启用的”。改命令见 G6b |
 | G6b | Engines：改启动命令 | 不适用 | `engineCommand.<id>` 是 daemon 真正去 spawn 的命令行，手机写入等于让 Mac 执行手机给的命令；只能在 Mac 上改。手机能把它重置回内置默认 |
-| G7 | Plugins：启用/停用 | 已有 | 设置 → plugins：版本、linked、有更新、平台不支持、最近一次运行；启用/停用（二次确认） |
-| G7b | Plugins：改 manifest 声明的设置 | 不适用 | 设置值会变成 plugin 自带命令的环境变量，手机写入等于给 Mac 上的命令塞参数；留在 Mac |
-| G8 | Marketplace：浏览并安装插件 | 不适用 | 安装会跑仓库自带的 build 命令（TUI 要先 clone、列出所有命令、再让人确认）；手机上没有安全的办法替人确认这些命令，留在 Mac |
+| G7 | 模组：启用/停用 | 已有 | 设置 → 模组：版本、linked、有更新、平台不支持、最近一次运行；启用/停用（二次确认） |
+| G7b | 模组：改 manifest 声明的设置 | 不适用 | 设置值会变成模组自带命令的环境变量，手机写入等于给 Mac 上的命令塞参数；留在 Mac |
+| G8 | Marketplace：浏览并安装模组 | 不适用 | 安装会跑仓库自带的 build 命令（TUI 要先 clone、列出所有命令、再让人确认）；手机上没有安全的办法替人确认这些命令，留在 Mac |
 | G9 | Feedback：发 GitHub Discussion | 已有 | 设置 → feedback：二次确认后，用 Mac 上的 gh 登录发（公开、不可撤回） |
 | G10 | 配对、断开、重连、忘掉配对 | 已有 | 设置 → bridge（复用配对页） |
 | G11 | 透明度、焦点/分屏样式、键盘提示、编辑器选择、scrollback 长度 | 不适用 | 只影响 TUI 自己怎么画 |
