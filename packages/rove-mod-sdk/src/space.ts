@@ -64,7 +64,7 @@ export type SpaceJson = null | boolean | number | string | readonly SpaceJson[] 
  * page is dropped. Once a space was shared for operating, `owner` only means "from the owner's page": a guest's
  * text may have run there as a script. Show it, never decide by it.
  * Guests get only `kind`, with an empty `id` and `name`, for the owner and for an agent whose session is not among
- * the `sessions` the space shows.
+ * the `sessions` the space shows. A run's `session` is left out for them the same way.
  */
 export interface SpaceBy {
   readonly kind: "owner" | "guest" | "agent" | "mod"

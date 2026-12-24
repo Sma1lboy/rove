@@ -104,3 +104,14 @@ test("a guest whose opening takes too long to keep every change is told to come 
   for (let rev = 1; rev <= 1001; rev++) links.hear({ channel: "space.data", said: { space: SPACE, rev, changes: [] } })
   expect(await guest.closed).toBe(1012)
 })
+
+test("a press names its session only when the space shows it", async () => {
+  const { links, guest, answers } = await opened({ rev: 0, changes: [] })
+  const said = (session: string) => ({ ...run, session })
+  for (const id of ["t1", "t9"]) links.hear({ channel: "space.runs", said: { space: SPACE, run: said(id) } })
+  await until(() => guest.pushed.length === 2)
+  answers["space.run"] = () => ({ state: "started", run: said("t9") })
+  const { result } = await guest.request("space.run", { job: "cut" })
+  const runs = [...guest.pushed.map(({ data }) => data), result] as { run: { session?: string } }[]
+  expect(runs.map(({ run: { session } }) => session)).toEqual(["t1", undefined, undefined])
+})
