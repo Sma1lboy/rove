@@ -99,6 +99,11 @@ function run() {
       }
     }
     console.log(`${id} ${result} ${seconds}s`)
+    if (existsSync(join(shots, "log.txt"))) {
+      console.log(readFileSync(join(shots, "log.txt"), "utf8").slice(-20_000))
+      const since = String(Math.floor(Date.now() / 1000) - seconds - 1)
+      spawnSync("bash", [fileURLToPath(new URL("./after-walk.sh", import.meta.url)), id, shots, since], { stdio: "inherit", timeout: 400_000 })
+    }
     rows.push(`| ${name} | ${run} | ${result} | ${seconds} |`)
   }
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, `${rows.join("\n")}\n`)
