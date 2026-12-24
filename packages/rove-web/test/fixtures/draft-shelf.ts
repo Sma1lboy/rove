@@ -37,7 +37,8 @@ export function memoryShelf() {
         await gate
         if (stopped && !is.unstoppable) throw new Error("stopped")
         const kept = [...(drafts.get(slot) ?? [])].filter(([one]) => one >= keepFrom)
-        drafts.set(slot, new Map([...kept, [at, draft]]))
+        const tail = drafts.get(slot)?.get(at)?.text.slice(draft.text.length) ?? ""
+        drafts.set(slot, new Map([...kept, [at, { ...draft, text: draft.text + tail }]]))
         marks.set(slot, { seen: Date.now() })
       }
       return {
