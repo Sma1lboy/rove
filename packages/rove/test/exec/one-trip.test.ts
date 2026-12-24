@@ -64,6 +64,24 @@ describe("commands asked for at the same moment", () => {
     expect(trips).toBe(3)
   })
 
+  test.each([
+    ["with a temporary folder", "mktemp -d"],
+    ["without one", "false"],
+  ])("never fill the ten sessions an ssh server allows, %s", async (_, temp) => {
+    let [open, most] = [0, 0]
+    const busy = Object.create(far) as ExecHost
+    busy.run = async (argv) => {
+      most = Math.max(most, ++open)
+      const out = await far.run(argv.map((arg) => arg.replace("mktemp -d", temp)))
+      open--
+      return out
+    }
+    const exec = joined(busy)
+    const found = await Promise.all(Array.from({ length: 200 }, (_, i) => exec.run(["echo", `${i}`])))
+    expect(found.map((one) => one.stdout)).toEqual(Array.from({ length: 200 }, (_, i) => `${i}\n`))
+    expect(most).toBeLessThanOrEqual(4)
+  })
+
   test("too much for one command line goes in several trips", async () => {
     const exec = joined(far)
     const long = "x".repeat(40_000)

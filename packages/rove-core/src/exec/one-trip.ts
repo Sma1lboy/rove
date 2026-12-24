@@ -4,6 +4,7 @@ import { type ExecHost, type ExecOpts, type ExecResult, remoteCommandText } from
 
 const MOST_BYTES = 60_000
 const MOST_AT_ONCE = 32
+const MOST_TRIPS = 4
 const NOT_RUN: ExecResult = { stdout: "", stderr: "not run", exitCode: -1 }
 
 const NO_TEMP_DIR = 97
@@ -36,14 +37,27 @@ interface Waiting {
 export function joined(exec: ExecHost): ExecHost {
   if (!exec.isRemote) return exec
   let waiting: Waiting[] = []
+  let trips = 0
+  const line: (() => void)[] = []
+  const go: ExecHost["run"] = async (argv, opts) => {
+    if (trips < MOST_TRIPS) trips++
+    else await new Promise<void>((next) => line.push(next))
+    try {
+      return await exec.run(argv, opts)
+    } finally {
+      const next = line.shift()
+      if (next) next()
+      else trips--
+    }
+  }
   const send = async (group: readonly Waiting[]): Promise<void> => {
     const [first] = group
-    if (first && group.length === 1) return first.settle(exec.run(first.argv, first.opts))
+    if (first && group.length === 1) return first.settle(go(first.argv, first.opts))
     const mark = randomUUID()
-    const all = exec.run(["sh", "-c", SIDE_BY_SIDE, "sh", mark, ...group.map(({ text }) => text)])
+    const all = go(["sh", "-c", SIDE_BY_SIDE, "sh", mark, ...group.map(({ text }) => text)])
     const each = all.then((out) =>
       out.exitCode === NO_TEMP_DIR && out.stdout === ""
-        ? Promise.all(group.map(({ argv, opts }) => exec.run(argv, opts)))
+        ? Promise.all(group.map(({ argv, opts }) => go(argv, opts)))
         : answers(out, mark, group.length),
     )
     group.forEach(({ settle }, i) => settle(each.then((results) => results[i] ?? NOT_RUN)))
