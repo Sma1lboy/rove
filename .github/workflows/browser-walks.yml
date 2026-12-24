@@ -19,8 +19,8 @@ permissions:
   contents: read
 
 env:
-  OLD: 5bfb5bf931d9fc1c3c6ffd2615c9819f134d6811
-  CUT: 0bcdddc37ce2783d95f3674078bccfd3317b7817
+  OLD: a8d76359adeb60969863b090e4753301e21dd9b2
+  CUT: 022c1739d29c618ed2d9cde42c48cf1bb56199ef
   MAIN: b51c3c42998a01fc8e814484c6fd0c485b307862
 
 jobs:
@@ -76,6 +76,9 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/walks"
           (lscpu | grep -E '^(Model name|Flags)'; df -h /) | tee "$RUNNER_TEMP/walks/machine.txt"
+          for lib in $(ldconfig -p | awk '/libc\.so\.6 .*x86-64/{print $NF; exit}') $(find ~/.cache/ms-playwright -name 'libWPEWebKit-2.0.so.1*' -type f); do
+            echo "$(basename "$lib") $(eu-readelf -n "$lib" | grep -i 'build id' || true)"
+          done | tee -a "$RUNNER_TEMP/walks/machine.txt"
       - name: Give the machine a made-up name
         run: |
           echo "127.0.0.1 walk-machine" | sudo tee -a /etc/hosts > /dev/null

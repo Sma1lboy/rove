@@ -86,17 +86,34 @@ export async function collect(out, since) {
   if (kernel.length) writeFileSync(join(out, "kernel.txt"), `${kernel.join("\n")}\n`)
   const cores = ask("sudo", "find", "/var/lib/systemd/coredump", "-type", "f", "-name", "core.*").split("\n")
   const stacks = []
+  const read = new Set()
+  const readOne = async (pid) => {
+    read.add(pid)
+    let info = ask("sudo", "coredumpctl", "info", pid, "--no-pager")
+    if (!info.includes("Stack trace of thread")) {
+      await sleep(3000)
+      info = ask("sudo", "coredumpctl", "info", pid, "--no-pager")
+    }
+    const program = basename(/^\s*Executable: (.+)$/m.exec(info)?.[1] ?? "unknown")
+    const text = `${program} ${pid}\n${crashText(info, rowsOf(pid))}\n`
+    writeFileSync(join(out, `crash-${pid}.txt`), text)
+    if (!/^#1 /m.test(text)) writeFileSync(join(out, `info-${pid}.txt`), info)
+    stacks.push({ text, thread: /Stack trace of thread (\d+)/.exec(info)?.[1] })
+  }
   for (const core of cores.filter(Boolean)) {
     const pid = /\.(\d+)\.\d+(\.[a-z0-9]+)?$/.exec(core)?.[1]
-    if (pid) {
-      const info = ask("sudo", "coredumpctl", "info", pid, "--no-pager")
-      const program = basename(/^\s*Executable: (.+)$/m.exec(info)?.[1] ?? "unknown")
-      const text = `${program} ${pid}\n${crashText(info, rowsOf(pid))}\n`
-      writeFileSync(join(out, `crash-${pid}.txt`), text)
-      if (!/^#1 /m.test(text)) writeFileSync(join(out, `info-${pid}.txt`), info)
-      stacks.push({ text, thread: /Stack trace of thread (\d+)/.exec(info)?.[1] })
-    }
+    if (pid) await readOne(pid)
     ask("sudo", "rm", "-f", core)
+  }
+  if (withoutStack(kernel, stacks)) {
+    await sleep(5000)
+    const list = ask("sudo", "coredumpctl", "list", "--no-pager", "--no-legend", `--since=@${since}`)
+    const seen = [...list.matchAll(/^\S+ \S+ \S+ \S+ +(\d+) .*WPE/gm)].map((m) => m[1])
+    for (const pid of seen.filter((one) => !read.has(one))) await readOne(pid)
+    const said = ask("sudo", "journalctl", "--no-pager", "--no-hostname", "-u", "systemd-coredump*", "--since", `@${since}`)
+      .split("\n")
+      .filter((line) => !/^\s/.test(line))
+    writeFileSync(join(out, "missing.txt"), `${withoutStack(kernel, stacks)} still without a stack\n\n${list}\n${said.join("\n")}\n`)
   }
   for (const text of [...kernel, ...stacks.map((one) => one.text)]) console.log(text)
   return { stacks, bare: withoutStack(kernel, stacks), off: existsSync(DUMPS_OFF) }
