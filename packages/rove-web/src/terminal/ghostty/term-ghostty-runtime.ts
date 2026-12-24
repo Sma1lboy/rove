@@ -60,9 +60,9 @@ export function preloadGhosttyRuntime(): Promise<{
         throw err
       })
   } else {
-    void compiledWasm
-      .then(() => preloadWorkerFonts(terminalFontFamily.get() ?? FONT_FAMILY, prefsStore.get().prefs.termFontWeight))
-      .catch(() => {})
+    void compiledWasm.then(() =>
+      preloadWorkerFonts(terminalFontFamily.get() ?? FONT_FAMILY, prefsStore.get().prefs.termFontWeight),
+    )
   }
   return compiledWasm
 }
