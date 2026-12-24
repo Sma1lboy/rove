@@ -4,11 +4,11 @@ export type Card = keyof typeof CARDS
 
 export const boardPage = (columns: readonly string[]) => `<!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width"><title>Release board</title><style>
-body { font: 14px system-ui; margin: 12px }
+body { font: 14px system-ui; margin: 12px; user-select: none; -webkit-user-select: none }
 main { display: grid; grid-template-columns: repeat(${columns.length}, minmax(0, 1fr)); gap: 8px }
 section { min-height: 320px; padding: 6px; border: 1px solid #8888; border-radius: 8px }
 h2 { font-size: 13px; margin: 0 0 8px }
-article { min-height: 44px; margin-bottom: 8px; padding: 6px; border: 1px solid #8888; border-radius: 6px; touch-action: none; user-select: none; -webkit-user-select: none; position: relative }
+article { min-height: 44px; margin-bottom: 8px; padding: 6px; border: 1px solid #8888; border-radius: 6px; touch-action: none; position: relative }
 small { display: block; opacity: .7 }
 </style></head><body><p id="me"></p><main></main><p id="note"></p><p id="big"></p><p id="trail"></p><script>
 const columns = ${JSON.stringify(columns)}
