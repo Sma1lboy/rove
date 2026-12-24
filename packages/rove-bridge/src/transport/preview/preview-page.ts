@@ -43,9 +43,7 @@ export function entryPage(req: Request, roves: readonly string[]): Response {
   )
 }
 
-const linkScript = (rove: string): string => `if(parent===window)return;
-try{if(parent.document)return}catch(_){}
-var ch=new MessageChannel();
+const linkTo = (rove: string): string => `var ch=new MessageChannel();
 ch.port1.onmessage=function(e){
   var d=e.data||{};
   if(typeof d.ticket==="string")fetch("${OPEN_PATH}",{method:"POST",body:d.ticket}).catch(function(){});
@@ -53,18 +51,31 @@ ch.port1.onmessage=function(e){
 };
 parent.postMessage({type:"rove.preview.page"},${rove},[ch.port2]);`
 
-const pageScript = ({ own, rove }: PreviewSite, port: number): string => `(function(){
+const linkScript = (rove: string): string => `if(parent===window)return;
+try{if(parent.document)return}catch(_){}
+${linkTo(rove)}`
+
+const cookiesByRequest = (
+  own: string,
+): string => `var kept=Object.getOwnPropertyDescriptor(Document.prototype,"cookie"),open=XMLHttpRequest.prototype.open,send=XMLHttpRequest.prototype.send,seen=null,text="";
+var at=function(){var m=kept.get.call(document).match(/(?:^|; )${revisionName(own)}=([^;]*)/);return(m?m[1]:"")+" "+location.pathname};
+var ask=function(method,body){try{var x=new XMLHttpRequest();open.call(x,method,"${COOKIE_PATH}?path="+encodeURIComponent(location.pathname),false);send.call(x,body);if(x.status===200){text=x.responseText;seen=at()}}catch(_){}};
+Object.defineProperty(document,"cookie",{configurable:true,get:function(){if(at()!==seen)ask("GET");return text},set:function(v){ask("POST",String(v))}});`
+
+const OUTER = `var outer=null;
+try{for(var w=window;w!==w.parent&&!outer;w=w.parent)outer=w.parent.roveJar?w.parent:null}catch(_){}`
+
+const COOKIES_IN_OUTER = `Object.defineProperty(document,"cookie",{configurable:true,get:function(){return outer?outer.roveJar.read():""},set:function(v){if(outer)outer.roveJar.write(String(v),location.pathname)}});`
+
+const pageScript = ({ own, rove }: PreviewSite, port: number, relayed: boolean): string => `(function(){
 var OWN=${JSON.stringify(own)},ROVE=${JSON.stringify(rove)},LOOP=/^https?:\\/\\/(localhost|127\\.0\\.0\\.1|\\[::1\\]):${port}(?=[\\/?#]|$)/i;
 [["HTMLScriptElement","src"],["HTMLLinkElement","href"],["HTMLImageElement","src"],["HTMLAnchorElement","href"],["HTMLFormElement","action"],["HTMLIFrameElement","src"]].forEach(function(p){
   var proto=window[p[0]]&&window[p[0]].prototype,was=proto&&Object.getOwnPropertyDescriptor(proto,p[1]);
   if(was&&was.set)Object.defineProperty(proto,p[1],{configurable:true,enumerable:was.enumerable,get:was.get,set:function(v){was.set.call(this,typeof v==="string"?v.replace(LOOP,OWN):v)}});
 });
-var kept=Object.getOwnPropertyDescriptor(Document.prototype,"cookie"),open=XMLHttpRequest.prototype.open,send=XMLHttpRequest.prototype.send,seen=null,text="";
-var at=function(){var m=kept.get.call(document).match(/(?:^|; )${revisionName(own)}=([^;]*)/);return(m?m[1]:"")+" "+location.pathname};
-var ask=function(method,body){try{var x=new XMLHttpRequest();open.call(x,method,"${COOKIE_PATH}?path="+encodeURIComponent(location.pathname),false);send.call(x,body);if(x.status===200){text=x.responseText;seen=at()}}catch(_){}};
-Object.defineProperty(document,"cookie",{configurable:true,get:function(){if(at()!==seen)ask("GET");return text},set:function(v){ask("POST",String(v))}});
+${relayed ? `${OUTER}\n${COOKIES_IN_OUTER}` : cookiesByRequest(own)}
 if("cookieStore" in window)Object.defineProperty(window,"cookieStore",{configurable:true,value:undefined});
-${linkScript("ROVE")}
+${relayed ? `if(parent!==outer)return;\n${linkTo("OWN")}` : linkScript("ROVE")}
 })();`
 
 const POLICY_META =
@@ -78,11 +89,11 @@ const localLinks = (port: number): RegExp =>
 
 const ROOTED_LINK = /(\s(?:src|href|action|formaction|poster)\s*=\s*["']?)(?=\/(?!\/))/gi
 
-export function previewHtml(html: string, site: PreviewSite, port: number): string {
+export function previewHtml(html: string, site: PreviewSite, port: number, relayed: boolean): string {
   const text = html.replace(POLICY_META, "").replace(localLinks(port), `$1${site.own}`)
   return injectHtmlShim(
     text,
-    `${buildLocalProxyShim({ port, relayed: false })}<script>${pageScript(site, port)}</script>`,
+    `${buildLocalProxyShim({ port, relayed })}<script>${pageScript(site, port, relayed)}</script>`,
   )
 }
 

@@ -294,6 +294,10 @@
         "vitest": "2.1.9",
       },
     },
+    "packages/rove-preview": {
+      "name": "rove-preview",
+      "version": "0.0.0",
+    },
     "packages/rove-pty-win32": {
       "name": "@sma1lboy/rove-pty-win32",
       "version": "1.1.0",
@@ -3199,6 +3203,8 @@
     "rove-harness": ["rove-harness@workspace:packages/rove-harness"],
 
     "rove-lark": ["rove-lark@workspace:packages/rove-lark"],
+
+    "rove-preview": ["rove-preview@workspace:packages/rove-preview"],
 
     "rove-relay": ["rove-relay@workspace:packages/rove-relay"],
 

@@ -53,6 +53,7 @@ function readConfig(path: string): BridgeConfig {
     publicHost: pick("publicHost"),
     previewHost: pick("previewHost"),
     relayServer: pick("relayServer"),
+    relayPreviewHost: pick("relayPreviewHost"),
     frameAncestors: fields.get("frameAncestors"),
   }
 }
