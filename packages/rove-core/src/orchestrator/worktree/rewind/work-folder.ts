@@ -1,12 +1,13 @@
 import { createHash } from "node:crypto"
 import { hostname } from "node:os"
 import { posix } from "node:path"
+import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { startedBy } from "@sma1lboy/rove-daemon/daemon/infra/process-record.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
-import { LINK, type RewindGit, chunks, hashFiles, must, oneCase, putText, shell } from "./git-read.ts"
+import { LINK, type RewindGit, chunks, hashFiles, must, oneCase, putText, shell, trip } from "./git-read.ts"
 import { type Move, PLAIN, moveFiles, removeAt } from "./move-files.ts"
 import type { FileState } from "./notes.ts"
-import { feedIndex, withTempIndex } from "./temp-index.ts"
+import { feedSteps, withTempIndex } from "./temp-index.ts"
 
 export interface Step {
   readonly path: string
@@ -239,13 +240,17 @@ const PLAIN_BYTES = ["-c", "core.attributesFile=/dev/null", "-c", "core.eol=lf"]
 const GIT_PLACES = `(cd "$(git rev-parse --git-dir)" && pwd -P) || exit 1
 if [ -s "$(git rev-parse --git-path info/attributes)" ]; then echo rules; fi`
 
+export const gitPlaces = async (g: RewindGit): Promise<readonly string[]> =>
+  (await shell(g, "looking for the Git directory", GIT_PLACES)).split("\n")
+
 export async function fillFolder(
   g: RewindGit,
   dir: string,
   wanted: readonly { readonly path: string; readonly state?: FileState }[],
+  places?: readonly string[],
 ): Promise<string[]> {
   const files = wanted.flatMap(({ path, state }, i) => (state ? [{ i, path, state, file: `${dir}/in/${i}` }] : []))
-  const [gitDir = "", rules = ""] = (await shell(g, "looking for the Git directory", GIT_PLACES)).split("\n")
+  const [gitDir = "", rules = ""] = places ?? (await gitPlaces(g))
   const into = `${dir}/in`
   for (const shape of ["raw", "crlf"] as const) {
     if (shape === "crlf" && rules) continue
@@ -254,7 +259,6 @@ export async function fillFolder(
     )
     if (lines.length === 0) continue
     await withTempIndex(g, async (_git, indexPath) => {
-      await feedIndex(g, indexPath, lines)
       const convert = `core.autocrlf=${shape === "crlf"}`
       const env = {
         GIT_DIR: gitDir,
@@ -263,7 +267,8 @@ export async function fillFolder(
         GIT_INDEX_FILE: posix.resolve(g.cwd, indexPath),
       }
       const args = [...PLAIN_BYTES, "-c", convert, "checkout-index", "-q", "-a"]
-      must(await g.deps.runGit(g.exec, args, { cwd: into, allowFail: true, env }), "writing files")
+      const write = (exec: ExecHost) => g.deps.runGit(exec, args, { cwd: into, allowFail: true, env })
+      await trip(g, [...feedSteps(g, indexPath, lines), { what: "writing files", run: write }])
     })
   }
   const copies = await lfsCopies(g, new Map(files.map(({ path, state }) => [path, state])))
@@ -292,8 +297,13 @@ export async function fillFolder(
     shas[i] = sha
   })
   const withPerm = files.filter(({ state }) => state.perm && state.mode !== LINK)
-  for (const perm of new Set(withPerm.map(({ state }) => state.perm ?? "")))
-    for (const batch of chunks(withPerm.filter(({ state }) => state.perm === perm)))
-      must(await g.exec.run(["chmod", perm, ...batch.map(({ file }) => file)], { cwd: g.cwd }), "chmod")
+  const perms = [...new Set(withPerm.map(({ state }) => state.perm ?? ""))].flatMap((perm) =>
+    chunks(withPerm.filter(({ state }) => state.perm === perm)).map((batch) => [
+      perm,
+      ...batch.map(({ file }) => file),
+    ]),
+  )
+  for (const out of await Promise.all(perms.map((args) => g.exec.run(["chmod", ...args], { cwd: g.cwd }))))
+    must(out, "chmod")
   return shas
 }
