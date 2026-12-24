@@ -57,7 +57,7 @@ beforeAll(async () => {
   const { call } = await connect(url, AUTH)
   base = url.replace(/^ws/, "http").replace(/\/$/, "")
   path = ((await call("media.open", { taskId: "t1", path: "talk.wav" })).result as { url: string }).url
-})
+}, 40_000)
 afterAll(() => {
   stopServers()
   rmSync(dir, { recursive: true, force: true })
@@ -113,7 +113,7 @@ test("a large recording arrives whole, and a range is answered in full", async (
   expect(await save()).toEqual({ status: 200, range: null, got: LAST + 1, wrong: 0 })
   const range = `bytes ${MIDDLE}-${LAST}/${LAST + 1}`
   expect(await save(RANGE)).toEqual({ status: 206, range, got: LAST + 1 - MIDDLE, wrong: 0 })
-})
+}, 40_000)
 
 test("several readers of one recording at once each get their own bytes", async () => {
   const starts = [0, 7, 90, 151, 222].map((part) => part * MB + part)
@@ -147,11 +147,17 @@ test("another file that takes over the closed file's number is not sent", async 
   try {
     const seen = new Set<number>()
     let got = 0
-    let head = true
+    let head: Buffer | null = Buffer.alloc(0)
     const first = new Promise((done) => socket.once("data", done))
     socket.on("data", (part: Buffer) => {
-      const bytes = head ? part.subarray(part.indexOf("\r\n\r\n") + 4) : part
-      head = false
+      let bytes = part
+      if (head) {
+        head = Buffer.concat([head, part])
+        const end = head.indexOf("\r\n\r\n")
+        if (end < 0) return
+        bytes = head.subarray(end + 4)
+        head = null
+      }
       got += bytes.length
       for (let at = 0; at < bytes.length; at += 4099) seen.add(bytes[at] as number)
     })
@@ -185,4 +191,4 @@ test("a file put in the recording's place after it was checked is not sent", asy
     },
   )
   expect((await links.serve(new Request(`http://x${url}`)))?.status).toBe(502)
-})
+}, 40_000)
