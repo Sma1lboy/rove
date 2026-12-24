@@ -137,3 +137,13 @@ ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
 ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts
 open-long.chromium	chromium	web	20	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=chromium bun e2e/web-open-long.ts
 open-long.webkit	webkit	web webkit	50	1	ROVE_WALK_BROWSER=webkit OPEN_WEB=webkit bun e2e/web-open-long.ts
+cmp-list-direct.chromium	chromium	web	90	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=b WALK_SLOW=1  bun e2e/web-list-behind.ts
+cmp-edit50-direct.chromium	chromium	web	120	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=b WALK_SLOW=1 OPEN_KBS=1024 bun e2e/web-open-any.ts
+cmp-edit10-direct.chromium	chromium	web	40	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=b WALK_SLOW=1 OPEN_MB=10 OPEN_KBS=1024 bun e2e/web-open-any.ts
+cmp-full-direct.chromium	chromium	web	25	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=b OPEN_GIVE_UP=120 bun e2e/web-open-any.ts
+cmp-list-relay.chromium	chromium	web	90	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=b WALK_RELAY=1 WALK_SLOW=1  bun e2e/web-list-behind.ts
+cmp-edit50-relay.chromium	chromium	web	120	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=b WALK_RELAY=1 WALK_SLOW=1 OPEN_KBS=1024 bun e2e/web-open-any.ts
+cmp-edit10-relay.chromium	chromium	web	40	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=b WALK_RELAY=1 WALK_SLOW=1 OPEN_MB=10 OPEN_KBS=1024 bun e2e/web-open-any.ts
+cmp-full-relay.chromium	chromium	web	25	1	ROVE_WALK_BROWSER=chromium OPEN_WEB=b WALK_RELAY=1 OPEN_GIVE_UP=120 bun e2e/web-open-any.ts
+cmp-list-direct.webkit	webkit	web webkit	100	1	ROVE_WALK_BROWSER=webkit OPEN_WEB=b WALK_SLOW=1  bun e2e/web-list-behind.ts
+cmp-edit10-direct.webkit	webkit	web webkit	60	1	ROVE_WALK_BROWSER=webkit OPEN_WEB=b WALK_SLOW=1 OPEN_MB=10 OPEN_KBS=1024 bun e2e/web-open-any.ts

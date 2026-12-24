@@ -1,3 +1,5 @@
+import { slowly } from "../slow-line.ts"
+import { localRelay } from "../away/relay.ts"
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -183,14 +185,15 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
   try {
     const roveDir = join(REPO, "packages/rove")
     const version = JSON.parse(await readFile(join(roveDir, "package.json"), "utf8")).version as string
-    home = await seedHome("full", root, roveDir, version, undefined, `node ${join(REPO, "packages/rove-harness/e2e/away/claude.mjs")}`)
+    home = await seedHome("full", root, roveDir, version, undefined, process.env.WALK_ENGINE ? `bash ${join(REPO, process.env.WALK_ENGINE)}` : `node ${join(REPO, "packages/rove-harness/e2e/away/claude.mjs")}`)
     const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
     const idOf = (title: string) => tasks.find((t) => t.title === title)?.id as string
     const [A, B] = [idOf(READER), idOf(WRITER)]
     dir = (api(home, ["doc-list", "--task-id", A]) as { dir: string }).dir
     await prepare?.(root, A, B)
     await mkdir(dir, { recursive: true })
-    bridge = await startBridge(home)
+    bridge = await startBridge(home, undefined, process.env.WALK_RELAY ? `http://127.0.0.1:${await localRelay(root)}` : undefined)
+    if (process.env.WALK_SLOW) bridge = { ...bridge, url: await slowly(bridge.url) }
     browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED })
     const chosen = matching(steps, process.argv[2], ([name], only) => name === only)
     plan(chosen.length)
