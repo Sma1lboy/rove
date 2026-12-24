@@ -14,6 +14,7 @@ import { SOURCE_BAR } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { type FileSource, fileSource } from "./file-source.ts"
+import { useOpenedAgain } from "./open-again.ts"
 
 const PICKS = ENCODINGS.filter((value) => value !== "utf-8")
 
@@ -59,6 +60,8 @@ export function FileEditor(props: {
     },
     [model, source, quoteTo],
   )
+  const retry = () => void doc.refresh()
+  useOpenedAgain(taskId, path, state.phase === "failed" && retry)
   const readOnly = state.disk?.readOnly
   const [tools, setTools] = useState<SourceTools | null>(null)
   const picked = source.picked()
@@ -85,7 +88,7 @@ export function FileEditor(props: {
           error={state.error}
           rows={8}
           className="px-3"
-          onRetry={() => void doc.refresh()}
+          onRetry={retry}
         />
       </>
     )

@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react"
+import { fileByHand } from "../../files/cut-short.ts"
+import { useOpenedAgain } from "../../files/open-again.ts"
 import type { AppModel } from "../../model.ts"
 import { type FilePartReply, type FileParts, readFileParts } from "../file-parts.ts"
 import { fileShown, isGone, useReadAgain } from "../live-reload.ts"
@@ -29,6 +31,7 @@ export function useDataFile(model: AppModel, taskId: string, path: string, reloa
   useEffect(() => {
     const stop = new AbortController()
     const source = { taskId, path }
+    if (!held.current) setError(null)
     const read = async (): Promise<FileParts> => {
       const was = held.current
       if (was && (was.whole || was.bytes.length >= maxBytes)) {
@@ -62,11 +65,17 @@ export function useDataFile(model: AppModel, taskId: string, path: string, reloa
     )
     return () => stop.abort()
   }, [client, taskId, path, reloadAt, maxBytes, again, reopened, failed])
+  const retry = useCallback(() => setAgain((n) => n + 1), [])
+  useOpenedAgain(taskId, path, error !== null && !parts && retry)
   return {
     parts,
     progress,
     error,
-    readMore: useCallback(() => setMaxBytes(MOST_BYTES), []),
-    retry: useCallback(() => setAgain((n) => n + 1), []),
+    readMore: useCallback(() => {
+      fileByHand(path)
+      setMaxBytes(MOST_BYTES)
+      setAgain((n) => n + 1)
+    }, [path]),
+    retry,
   }
 }
