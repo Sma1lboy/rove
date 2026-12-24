@@ -495,7 +495,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
         web,
         roveVersion: CURRENT_VERSION,
         daemon: runtime.spaces.client,
-        tell: (links) => runtime.spaces.tell(links),
+        tell: () => runtime.spaces.tell(),
       }),
     )
   return { deps, signIn }

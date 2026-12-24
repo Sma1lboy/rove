@@ -23,12 +23,14 @@ import { BridgeError, optInt, str } from "../../transport/protocol.ts"
 import { relayLink } from "../auth.ts"
 import { readLinks, writeLinks } from "../link-file.ts"
 import { type Room, type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom, roomHello } from "../room.ts"
-import { GuestLimits } from "./guest-limits.ts"
+import { GuestLimits, READ_BYTES_PER_MINUTE } from "./guest-limits.ts"
 import { type GuestNews, newsFor, openedFor } from "./guest-view.ts"
 
 export const SPACE_TOKEN_PREFIX = "space-"
 const FRAME_MAX = 4 * 1024 * 1024
+const UNSENT_SPARE = 32 * 1024 * 1024
 const SWEEP_MS = 60 * 60 * 1000
+const MOST_READS = 2 * SPACE_LIMITS.pageFiles
 const OPENED_STEP_MS = 60 * 1000
 const GUEST_OPS = ["space.open", "space.close", "space.file", "space.write", "space.run", "space.report"] as const
 
@@ -45,13 +47,19 @@ interface Person {
 interface Seen {
   person?: Person
   open: boolean
-  held: [string, unknown][] | null
+  closes: number
+  opening: number
+  held: [string, unknown][]
+  reading: number
 }
 
 interface Live {
   saved: SavedLink
   readonly limits: GuestLimits
   readonly seen: Map<Visitor, Seen>
+  readonly files: Map<string, Promise<SpaceRequests["space.file"]["out"]>>
+  filesOf: number
+  reads: Promise<unknown>
   room?: Room
 }
 
@@ -61,7 +69,7 @@ export interface SpaceLinksDeps extends RoomHost {
   readonly path: string
   readonly roveVersion: string
   readonly daemon: Pick<DaemonRpcClient, "request">
-  readonly tell: (links: LiveLinks) => Promise<void>
+  readonly tell: () => Promise<void>
   readonly now?: () => number
   readonly log?: (line: string) => void
 }
@@ -108,6 +116,9 @@ export class SpaceLinks {
   private readonly log: (line: string) => void
   private readonly sweeper: ReturnType<typeof setInterval>
   private turn: Promise<unknown> = Promise.resolve()
+  private coming: SavedLink | undefined
+  private unsaved = false
+  private closed = false
 
   constructor(private readonly deps: SpaceLinksDeps) {
     this.now = deps.now ?? Date.now
@@ -118,14 +129,18 @@ export class SpaceLinks {
   }
 
   live(): LiveLinks {
-    return [...this.links.values()].map(({ saved: { id, space, role } }) => ({ id, space, role }))
+    const { coming } = this
+    const kept = coming ? this.savedBut(coming) : this.savedNow()
+    return [...kept, ...(coming ? [coming] : [])].map(({ id, space, role }) => ({ id, space, role }))
   }
 
   connected(): void {
-    for (const live of this.links.values()) {
-      if (live.room) live.room.hangUp()
-      else this.open(live)
-    }
+    this.hangUp()
+    for (const live of this.links.values()) if (!live.room) this.open(live)
+  }
+
+  hangUp(): void {
+    for (const { room } of this.links.values()) room?.hangUp()
   }
 
   hear(news: GuestNews): void {
@@ -133,7 +148,7 @@ export class SpaceLinks {
       const said = newsFor(saved.space, news)
       if (said === undefined) continue
       for (const [visitor, at] of seen) {
-        if (at.held) at.held.push([news.channel, said])
+        if (at.opening > 0) at.held.push([news.channel, said])
         else if (at.open) visitor.push(news.channel, said)
       }
     }
@@ -165,18 +180,19 @@ export class SpaceLinks {
         secret: randomBytes(32).toString("base64url"),
         people: 0,
       }
-      const kept = this.live().filter((link) => link.space !== space || link.role !== role)
-      await this.deps.tell([...kept, { id: saved.id, space, role }])
-      this.drop(space, role)
-      const live = this.add(saved)
+      this.coming = saved
       try {
-        this.write()
+        await this.deps.tell()
+        if (this.closed) throw new Error("the web page is closing")
+        this.write([...this.savedBut(saved), saved])
       } catch (err) {
-        this.drop(space, role)
+        this.coming = undefined
         await this.say()
         throw err
       }
-      this.open(live)
+      this.coming = undefined
+      this.drop(space, role)
+      this.open(this.add(saved))
       return { link: shown(saved), url: relayLink({ server: this.deps.server(), code: saved.code, token }) }
     })
   }
@@ -186,12 +202,14 @@ export class SpaceLinks {
     return this.inTurn(async () => {
       const later = this.stop(space, role)
       if (now || later) await this.say()
+      if (this.unsaved) this.write()
       return { stopped: now || later }
     })
   }
 
   async sweep(): Promise<void> {
     let ended = false
+    if (this.unsaved) this.keep()
     for (const live of [...this.links.values()]) {
       if (live.room?.visitors) this.opened(live)
       else if (this.idle(live.saved)) ended = this.drop(live.saved.space, live.saved.role) || ended
@@ -202,6 +220,7 @@ export class SpaceLinks {
   }
 
   close(): void {
+    this.closed = true
     clearInterval(this.sweeper)
     for (const { room } of this.links.values()) room?.stop()
     this.links.clear()
@@ -226,14 +245,21 @@ export class SpaceLinks {
 
   private async say(): Promise<void> {
     try {
-      await this.deps.tell(this.live())
+      await this.deps.tell()
     } catch (err) {
       this.log(`[rove-bridge] spaces: the daemon was not told which links are left: ${errorMessage(err)}`)
     }
   }
 
   private add(saved: SavedLink): Live {
-    const live: Live = { saved, limits: new GuestLimits(this.now), seen: new Map() }
+    const live: Live = {
+      saved,
+      limits: new GuestLimits(this.now),
+      seen: new Map(),
+      files: new Map(),
+      filesOf: 0,
+      reads: Promise.resolve(),
+    }
     this.links.set(`${saved.role} ${saved.space}`, live)
     return live
   }
@@ -246,15 +272,23 @@ export class SpaceLinks {
 
   private stop(space: string, role: SpaceLinkRole): boolean {
     const stopped = this.drop(space, role)
-    if (stopped) this.write()
+    if (stopped) this.keep()
     return stopped
   }
 
-  private write(): void {
-    writeLinks(
-      this.deps.path,
-      [...this.links.values()].map(({ saved }) => saved),
-    )
+  private savedNow(): SavedLink[] {
+    return [...this.links.values()].map(({ saved }) => saved)
+  }
+
+  private savedBut({ space, role }: SavedLink): SavedLink[] {
+    return this.savedNow().filter((link) => link.space !== space || link.role !== role)
+  }
+
+  private write(links = this.savedNow()): void {
+    if (this.closed) return
+    this.unsaved = true
+    writeLinks(this.deps.path, links)
+    this.unsaved = false
   }
 
   private keep(): void {
@@ -277,6 +311,8 @@ export class SpaceLinks {
     live.room = openRoom(this.deps, live.saved, {
       ops: new Set(["hello", "space.join", ...GUEST_OPS.filter((op) => spaceMay(role, op))]),
       frameMax: FRAME_MAX,
+      unsentMax: READ_BYTES_PER_MINUTE + UNSENT_SPARE,
+      admits: () => !this.idle(live.saved),
       answer: (visitor, op, args) => this.serve(live, visitor, op, args).catch((err) => this.fail(op, err)),
     })
   }
@@ -290,7 +326,7 @@ export class SpaceLinks {
   }
 
   private join(live: Live, seen: Seen, a: Readonly<Record<string, unknown>>): SpaceRoomOps["space.join"]["out"] {
-    let number = returning(live.saved.secret, a.ticket)
+    let number = seen.person?.id.split("#")[1] ?? returning(live.saved.secret, a.ticket)
     if (number === null) {
       live.limits.join()
       live.saved = { ...live.saved, people: live.saved.people + 1 }
@@ -304,7 +340,7 @@ export class SpaceLinks {
   private seen(live: Live, visitor: Visitor): Seen {
     const known = live.seen.get(visitor)
     if (known) return known
-    const seen: Seen = { open: false, held: null }
+    const seen: Seen = { open: false, closes: 0, opening: 0, held: [], reading: 0 }
     live.seen.set(visitor, seen)
     visitor.hold("seen", () => void live.seen.delete(visitor))
     return seen
@@ -330,11 +366,11 @@ export class SpaceLinks {
       case "space.open":
         return this.look(live, visitor, seen, actor, optInt(a, "since", 0, Number.MAX_SAFE_INTEGER))
       case "space.close":
-        Object.assign(seen, { open: false, held: null })
+        Object.assign(seen, { open: false, closes: seen.closes + 1, held: [] })
         return {}
       case "space.file": {
         const version = optInt(a, "version", 0, Number.MAX_SAFE_INTEGER) ?? 0
-        return this.ask("space.file", { space, actor, version, path: str(a, "path") })
+        return this.file(live, visitor, actor, version, str(a, "path"))
       }
       case "space.report": {
         const version = optInt(a, "version", 0, Number.MAX_SAFE_INTEGER) ?? 0
@@ -365,22 +401,56 @@ export class SpaceLinks {
     return person.id
   }
 
+  private read<T>(live: Live, visitor: Visitor, sizeOf: (said: T) => number, work: () => Promise<T>): Promise<T> {
+    const seen = this.seen(live, visitor)
+    if (seen.reading >= MOST_READS) throw new SpaceError("SPACE_SLOW_DOWN", "too many reads at once", { retryMs: 1000 })
+    seen.reading++
+    const done = live.reads.then(async () => {
+      if (live.seen.get(visitor) !== seen) throw new SpaceError("SPACE_FORBIDDEN", "nobody is waiting for this")
+      live.limits.mayRead()
+      const said = await work()
+      live.limits.wasRead(sizeOf(said))
+      return said
+    })
+    live.reads = done.catch(() => {}).then(() => void seen.reading--)
+    return done
+  }
+
+  private file(live: Live, visitor: Visitor, actor: SpaceActor, version: number, path: string) {
+    return this.read(
+      live,
+      visitor,
+      (said: SpaceRequests["space.file"]["out"]) => said.base64.length,
+      () => {
+        if (live.filesOf !== version) live.files.clear()
+        live.filesOf = version
+        const known = live.files.get(path)
+        if (known) return known
+        const file = this.ask("space.file", { space: live.saved.space, actor, version, path })
+        live.files.set(path, file)
+        file.catch(() => live.files.delete(path))
+        return file
+      },
+    )
+  }
+
   private async look(live: Live, visitor: Visitor, seen: Seen, actor: SpaceActor, since: number | undefined) {
-    const held: [string, unknown][] = []
-    seen.held = held
+    const { closes } = seen
+    seen.opening++
     try {
       const { space } = live.saved
-      const opened = await this.ask("space.open", { space, actor, ...(since === undefined ? {} : { since }) })
+      const opened = await this.read(live, visitor, spaceBytes, () =>
+        this.ask("space.open", { space, actor, ...(since === undefined ? {} : { since }) }),
+      )
+      if (seen.closes === closes) seen.open = true
       this.opened(live)
-      setTimeout(() => {
-        if (seen.held !== held) return
-        Object.assign(seen, { open: true, held: null })
-        for (const [event, said] of held) visitor.push(event, said)
-      }, 0)
       return openedFor(opened)
-    } catch (err) {
-      if (seen.held === held) seen.held = null
-      throw err
+    } finally {
+      setTimeout(() => {
+        if (--seen.opening > 0) return
+        const held = seen.held.splice(0)
+        if (seen.open) for (const [event, said] of held) visitor.push(event, said)
+      }, 0)
     }
   }
 }

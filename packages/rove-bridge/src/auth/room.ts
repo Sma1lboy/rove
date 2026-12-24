@@ -65,7 +65,9 @@ function seat(push: Visitor["push"]): Seat {
 export interface RoomRules {
   readonly ops: ReadonlySet<string>
   readonly frameMax?: number
+  readonly unsentMax?: number
   answer(visitor: Visitor, op: string, args: Readonly<Record<string, unknown>>): Promise<unknown>
+  admits?(): boolean
   refused?(code: string): void
 }
 
@@ -111,7 +113,7 @@ export function openRoom(host: RoomHost, key: RoomKey, rules: RoomRules): Room {
       if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") {
         return (await serveWebFile(host.web, req, host.server())) ?? new Response(null, { status: 404 })
       }
-      if (gone || !sameHash(sha(presentedToken(req, true) ?? ""), key.sha256)) {
+      if (gone || rules.admits?.() === false || !sameHash(sha(presentedToken(req, true) ?? ""), key.sha256)) {
         return new Response("unauthorized\n", { status: 401 })
       }
       const offered = (req.headers.get("sec-websocket-protocol") ?? "").split(",").map((p) => p.trim())
@@ -121,6 +123,7 @@ export function openRoom(host: RoomHost, key: RoomKey, rules: RoomRules): Room {
     },
     websocket: {
       maxPayloadLength: rules.frameMax ?? FRAME_MAX,
+      ...(rules.unsentMax ? { backpressureLimit: rules.unsentMax, closeOnBackpressureLimit: true } : {}),
       open: (ws) => {
         ws.data.seat = seat((event, data) => void ws.send(pushEvent(event, data)))
         sockets.add(ws)

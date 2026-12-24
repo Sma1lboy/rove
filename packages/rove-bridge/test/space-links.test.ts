@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
-import { readFileSync, statSync } from "node:fs"
+import { chmodSync, readFileSync, statSync } from "node:fs"
+import { dirname } from "node:path"
 import { SPACE_LIMITS, type SpaceActor } from "@sma1lboy/rove-mod-sdk/contract"
 import { AREA_OPS } from "../src/ops/index.ts"
 import { OPS } from "../src/transport/protocol.ts"
@@ -7,7 +8,7 @@ import { SPACE, cleanUpSpaces, conflict, spaceSetup } from "./space-harness.ts"
 
 afterEach(cleanUpSpaces)
 
-const OWNER = { role: "owner", by: { kind: "owner", id: "mac", name: "Mac" } }
+const OWNER: SpaceActor = { role: "owner", by: { kind: "owner", id: "mac", name: "Mac" } }
 const DAY = 24 * 60 * 60 * 1000
 const put = (key: string, value: unknown = 1) => ({ space: SPACE, writes: [{ key, value }] })
 async function until(done: () => boolean): Promise<void> {
@@ -70,7 +71,7 @@ describe("what a guest of a space may do", () => {
 
   test("somebody who comes back keeps their number, and nobody can take another's", async () => {
     const { make, share, enter } = spaceSetup()
-    make()
+    const links = make()
     const link = await share("operate")
     type Joined = { me: { id: string; name: string; role: string }; ticket: string }
     const join = async (args: Record<string, unknown>) =>
@@ -81,12 +82,18 @@ describe("what a guest of a space may do", () => {
     expect(await join({ name: "Anna", ticket: ann.ticket })).toMatchObject({ me: { id: ann.me.id, name: "Anna" } })
     const forged = await join({ name: "Mallory", ticket: `1.${bo.ticket.split(".")[1]}` })
     expect(forged.me.id.split("#")[1]).toBe("3")
+    const guest = await enter(link, "Cy")
+    const renamed = (await guest.request("space.join", { name: "Dee" })).result as Joined
+    expect(renamed.me).toMatchObject({ id: expect.stringMatching(/#4$/), name: "Dee" })
+    links.close()
+    make().connected()
+    expect((await join({ name: "Eve" })).me.id.split("#")[1]).toBe("5")
     const nobody = await enter(link)
     expect((await nobody.request("space.write", put("a"))).error?.code).toBe("SPACE_FORBIDDEN")
   })
 
   test("errors carry what the page needs, and never what went wrong inside this computer", async () => {
-    const { make, share, enter, answers } = spaceSetup()
+    const { make, share, enter, answers, calls } = spaceSetup()
     make()
     const guest = await enter(await share("operate"), "Ann")
     const rows = [{ key: "a", value: 2, rev: 7 }]
@@ -97,6 +104,10 @@ describe("what a guest of a space may do", () => {
     answers["space.write"] = () => {
       throw new Error("ENOENT /Users/me/.rove/data.db")
     }
+    answers["space.run"] = () => ({ state: "confirm", text: "Run it?", mayAllow: true })
+    expect((await guest.request("space.run", { job: "cut" })).error?.code).toBe("SPACE_FORBIDDEN")
+    await guest.request("space.report", { version: 4, ok: false, errors: ["<script>"] })
+    expect(calls.at(-1)).toMatchObject(["space.report", { ok: false, errors: [] }])
     const { error } = await guest.request("space.write", put("a"))
     expect(error?.code).toBe("INTERNAL")
     expect(JSON.stringify(error)).not.toContain("/Users")
@@ -128,12 +139,21 @@ describe("what a guest of a space sees", () => {
     links.hear({ channel: "spaces", said: { spaces: [other, info] } })
     links.hear({ channel: "space.data", said: { space: other.space, rev: 9, changes: [] } })
     links.hear({ channel: "space.sessions", said: { space: SPACE, sessions: [] } })
-    await until(() => bo.pushed.length === 3)
+    const failed = {
+      id: "r1",
+      job: "cut",
+      by: OWNER.by,
+      state: "failed",
+      at: 1,
+      error: "no folder /Users/me/app",
+    } as const
+    links.hear({ channel: "space.runs", said: { space: SPACE, run: failed } })
+    await until(() => bo.pushed.length === 4)
     expect(JSON.stringify(bo.pushed)).not.toMatch(/Secret|\/Users/)
     await bo.request("space.close")
     await ann.request("space.write", put("a", "later"))
     await bo.request("hello")
-    expect(bo.pushed).toHaveLength(3)
+    expect(bo.pushed).toHaveLength(4)
     expect(idle.pushed).toEqual([])
   })
 
@@ -155,6 +175,83 @@ describe("what a guest of a space sees", () => {
   })
 })
 
+describe("opening and closing", () => {
+  const change = (rev: number) => ({ channel: "space.data", said: { space: SPACE, rev, changes: [] } }) as const
+  const revs = (pushed: { data: unknown }[]) => pushed.map(({ data }) => (data as { rev: number }).rev)
+
+  test("a second open that fails loses no change and leaves the first one open", async () => {
+    const { make, share, enter, answers } = spaceSetup()
+    const links = make()
+    const guest = await enter(await share("view"))
+    await guest.request("space.open")
+    const open = answers["space.open"]
+    answers["space.open"] = () => {
+      links.hear(change(1))
+      throw new Error("busy")
+    }
+    expect((await guest.request("space.open")).ok).toBe(false)
+    let asked = 0
+    answers["space.open"] = (args) => {
+      if (++asked === 2) throw new Error("busy")
+      return open?.(args)
+    }
+    const both = await Promise.all([guest.request("space.open"), guest.request("space.open")])
+    expect(both.map(({ ok }) => ok)).toEqual([true, false])
+    await Bun.sleep(5)
+    links.hear(change(2))
+    await until(() => guest.pushed.length === 2)
+    expect(revs(guest.pushed)).toEqual([1, 2])
+  })
+
+  test("closing while it opens leaves it closed", async () => {
+    const { make, share, enter, answers } = spaceSetup()
+    const links = make()
+    const guest = await enter(await share("view"))
+    const [asked, go] = [Promise.withResolvers<void>(), Promise.withResolvers<void>()]
+    const open = answers["space.open"]
+    answers["space.open"] = async (args) => {
+      asked.resolve()
+      await go.promise
+      return open?.(args)
+    }
+    const opening = guest.request("space.open")
+    await asked.promise
+    links.hear(change(1))
+    await guest.request("space.close")
+    go.resolve()
+    await opening
+    await Bun.sleep(5)
+    links.hear(change(2))
+    await guest.request("hello")
+    expect(guest.pushed).toEqual([])
+  })
+
+  test("reads of one link go to the daemon one at a time, and each file of a version once", async () => {
+    const { make, share, enter, answers, calls, clock } = spaceSetup()
+    make()
+    const [guest, other] = [await enter(await share("view")), await enter(await share("operate"))]
+    let [now, most] = [0, 0]
+    answers["space.file"] = async () => {
+      most = Math.max(most, ++now)
+      await Bun.sleep(1)
+      now--
+      return { size: 1, base64: "x".repeat(20 * 1024 * 1024) }
+    }
+    const files = await Promise.all(
+      [1, 2, 3, 1, 2, 3].map((n) => guest.request("space.file", { version: 4, path: `${n}.js` })),
+    )
+    expect(files.every((answer) => answer.ok)).toBe(true)
+    expect(most).toBe(1)
+    expect(calls.filter(([name]) => name === "space.file")).toHaveLength(3)
+    let read = 6
+    for (; read < 50; read++) if (!(await guest.request("space.file", { version: 4, path: "1.js" })).ok) break
+    expect(read).toBe(7)
+    expect((await other.request("space.open")).ok).toBe(true)
+    clock.now += 60_000
+    expect((await guest.request("space.open")).ok).toBe(true)
+  })
+})
+
 describe("how much a guest may write", () => {
   test("five a second each and twenty a link, over every connection and name; reading goes on", async () => {
     const { make, share, enter, clock } = spaceSetup()
@@ -168,6 +265,7 @@ describe("how much a guest may write", () => {
     await again.request("space.join", { name: "Somebody else", ticket })
     const refused = (await again.request("space.write", put("a", 9))).error
     expect(refused).toMatchObject({ code: "SPACE_SLOW_DOWN", retryMs: 1000 })
+    expect((await again.request("space.run", { job: "cut" })).error?.code).toBe("SPACE_SLOW_DOWN")
     expect((await again.request("space.open", { space: SPACE })).ok).toBe(true)
 
     const others = await Promise.all(["Bo", "Cy", "Di", "Ed"].map((name) => enter(link, name)))
@@ -227,16 +325,21 @@ describe("how much a guest may write", () => {
     const { make, share, enter, clock } = spaceSetup()
     make()
     const link = await share("operate")
-    const guest = await enter(link)
-    const { ticket } = (await guest.request("space.join", { name: "Ann" })).result as { ticket: string }
+    const join = async (args: Record<string, unknown>) => {
+      const guest = await enter(link)
+      const answer = await guest.request("space.join", args)
+      guest.ws.close()
+      return answer
+    }
+    const { ticket } = (await join({ name: "Ann" })).result as { ticket: string }
     let joined = 1
-    for (; joined < 1000; joined++) if (!(await guest.request("space.join", { name: "x" })).ok) break
+    for (; joined < 1000; joined++) if (!(await join({ name: "x" })).ok) break
     expect(joined).toBe(SPACE_LIMITS.linkJoinsPerHour)
     const back = await enter(link)
     expect((await back.request("space.join", { name: "Ann", ticket })).ok).toBe(true)
     expect((await back.request("space.write", put("a"))).ok).toBe(true)
     clock.now += 60 * 60 * 1000
-    expect((await guest.request("space.join", { name: "Bo" })).ok).toBe(true)
+    expect((await join({ name: "Bo" })).ok).toBe(true)
   })
 
   test("a ticket is worth nothing on another link", async () => {
@@ -302,6 +405,41 @@ describe("the links themselves", () => {
     expect(await links.unshare(SPACE, "operate")).toEqual({ stopped: false })
   })
 
+  test("a link stopped while the file cannot be saved is over; saving is tried again, and the owner is told", async () => {
+    const { make, share, enter, path, told } = spaceSetup()
+    const links = make()
+    const guest = await enter(await share("operate"), "Ann")
+    const before = readFileSync(path, "utf8")
+    chmodSync(dirname(path), 0o500)
+    try {
+      await expect(links.unshare(SPACE, "operate")).rejects.toThrow()
+      expect(await guest.closed).toBe(4401)
+      expect(told.at(-1)).toEqual([])
+      expect(readFileSync(path, "utf8")).toBe(before)
+      await expect(links.unshare(SPACE, "operate")).rejects.toThrow()
+    } finally {
+      chmodSync(dirname(path), 0o700)
+    }
+    expect(await links.unshare(SPACE, "operate")).toEqual({ stopped: false })
+    expect(readFileSync(path, "utf8")).toBe("[]\n")
+  })
+
+  test("a new link that cannot be saved leaves the old one as it was", async () => {
+    const { make, share, enter, path, told, ports } = spaceSetup()
+    const links = make()
+    const guest = await enter(await share("operate"), "Ann")
+    const [link] = links.live()
+    chmodSync(dirname(path), 0o500)
+    try {
+      await expect(links.share(SPACE, "operate")).rejects.toThrow()
+    } finally {
+      chmodSync(dirname(path), 0o700)
+    }
+    expect(told.at(-1)).toEqual([link as NonNullable<typeof link>])
+    expect(ports.size).toBe(1)
+    expect((await guest.request("space.write", put("a"))).ok).toBe(true)
+  })
+
   test("after a restart links open once the daemon knows them; after a daemon restart guests come back in", async () => {
     const { make, share, enter, ports } = spaceSetup()
     const before = make()
@@ -328,6 +466,7 @@ describe("the links themselves", () => {
     await guest.request("space.open", { space: SPACE })
     expect(links.list(SPACE).links.map(({ openedAt }) => openedAt)).toEqual([clock.now, null])
     clock.now += DAY
+    expect(await enter(operate).then((late) => late.opened)).toBe(false)
     await links.sweep()
     expect(told.at(-1)?.map(({ role }) => role)).toEqual(["view"])
     expect(await enter(operate).then((late) => late.opened)).toBe(false)
