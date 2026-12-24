@@ -183,6 +183,14 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NOT_IN_GROUP` | `group-*`: not run from a bot's group session, or the bot is no longer a member of that group |
 | `GROUP_GONE` | `group-*` / `memory*` from a group session: the group was dissolved or deleted |
 | `NOT_A_BOT` | `memory*`: not run from a bot's own session |
+| `SPACE_EXISTS` | `space-create`: a folder or mod of that name is already there; nothing was written |
+| `SPACE_FORBIDDEN` | `space-*`: the call came from another machine, or may not do this |
+| `SPACE_NOT_FOUND` | `space-*`: there is no space of that name; `space-list` has the names |
+| `SPACE_CONFLICT` | `space-set --if-rev`: the row changed since; `rows` holds it as it is now, and nothing was written |
+| `SPACE_BAD_WRITE` | `space-set`: a key with characters it may not have, or a value over 32 KB |
+| `SPACE_FULL` | `space-set`: the space's data would go over 5 MB; nothing was written |
+| `SPACE_NO_VERSION` | `space-restore`: no such version, or `--data` for one whose data history is gone (put back the page alone) |
+| `SPACE_NO_WEB` | `space-share`, `space-unshare`: the web page is not running; run `rove --web` first |
 | `BOARD_FULL` | `group-board-add`: the group board already holds its maximum number of items |
 | `BAD_MEMORY` | `memory*`: bad topic name, text over the size limit, or a memory path that is a symlink |
 | `MEMORY_CHANGED` | `memory-save`: the file changed since `--expect`; nothing was overwritten, your text is kept under `memory/conflicts/`, read again and merge |

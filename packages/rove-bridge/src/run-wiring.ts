@@ -42,6 +42,7 @@ import { NoticeFeed } from "./feeds/notices.ts"
 import { PanelFeed } from "./feeds/panels.ts"
 import { PromptFeed } from "./feeds/prompts.ts"
 import { type FarStatus, RowStatusFeed } from "./feeds/row-status.ts"
+import { SpacePresence } from "./feeds/spaces/space-presence.ts"
 import { createStateReader } from "./feeds/state-reader.ts"
 import { TabFeed } from "./feeds/tab-feed.ts"
 import { createBridgeTranscriptFeed } from "./feeds/transcript-feed.ts"
@@ -95,6 +96,7 @@ export interface BridgeRuntime {
   readonly rowStatus: RowStatusFeed
   readonly connectorHealth: ReturnType<RemoteOrchestrator["rawChannelSignal"]>
   readonly dispatches: DispatchFeed
+  readonly spaces: SpacePresence
   readonly statePath: string
   readonly readState: () => Record<string, unknown>
 }
@@ -107,6 +109,8 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
   statusClient.onChannel("panel.show", (panel) => panels.push(panel))
   const engineEvents = new EngineEventFeed()
   statusClient.onChannel("engine.event", (event) => engineEvents.push(event))
+  const spaces = new SpacePresence(statusClient)
+  statusClient.onChannel("space.ask", (ask) => void spaces.refuse(ask))
   let statusRetryMs = STATUS_RECONNECT_MS
   const syncStatus = async (): Promise<void> => {
     try {
@@ -122,6 +126,7 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
         ],
         role: "pane",
       })
+      void spaces.announce()
       await Promise.all([rowStatus.resync(), dispatches.resync()])
       statusRetryMs = STATUS_RECONNECT_MS
     } catch {
@@ -134,7 +139,7 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
     setTimeout(() => void syncStatus(), STATUS_RECONNECT_MS)
   })
   await syncStatus()
-  return { statusClient, rowStatus, dispatches, panels, engineEvents }
+  return { statusClient, rowStatus, dispatches, panels, engineEvents, spaces }
 }
 
 function wireOrchestratorFeeds(
@@ -211,7 +216,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   }
   const statePath = defaultUiPrefsStatePath()
   const readState = createStateReader(statePath)
-  const { statusClient, rowStatus, dispatches, panels, engineEvents } = await connectStatusClient(
+  const { statusClient, rowStatus, dispatches, panels, engineEvents, spaces } = await connectStatusClient(
     daemonSocket,
     farStatus(hub, machineOf),
   )
@@ -293,6 +298,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     rowStatus,
     connectorHealth: orchestrator.rawChannelSignal("connectors"),
     dispatches,
+    spaces,
     statePath,
     readState,
   }

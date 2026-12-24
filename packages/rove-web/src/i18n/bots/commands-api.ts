@@ -160,6 +160,15 @@ export const en = {
   "github-apply": "Taking a GitHub sign-in from another computer",
   schema: "Looking up what Rove can do",
   "engine-list": "Looking at the engines on hand",
+  "space-create": "Making a space",
+  "space-list": "Looking over your spaces",
+  "space-check": "Checking that a space opens",
+  "space-get": "Reading what is in a space",
+  "space-set": "Writing something into a space",
+  "space-versions": "Looking at a space's earlier versions",
+  "space-restore": "Putting back an earlier version of a space",
+  "space-share": "Making a link to a space",
+  "space-unshare": "Stopping the link to a space",
 }
 
 export const zh: typeof en = {
@@ -324,4 +333,13 @@ export const zh: typeof en = {
   "github-apply": "接收另一台电脑的 GitHub 登录",
   schema: "查查 Rove 能做什么",
   "engine-list": "看看有哪些引擎能用",
+  "space-create": "做一个空间",
+  "space-list": "看看有哪些空间",
+  "space-check": "试试空间能不能打开",
+  "space-get": "看看空间里的数据",
+  "space-set": "往空间里写点东西",
+  "space-versions": "看看空间以前的版本",
+  "space-restore": "把空间退回以前的版本",
+  "space-share": "给空间开一条链接",
+  "space-unshare": "停掉空间的链接",
 }

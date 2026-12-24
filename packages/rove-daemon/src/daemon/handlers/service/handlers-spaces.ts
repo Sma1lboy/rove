@@ -110,7 +110,7 @@ export const SPACE_HANDLERS: readonly DaemonRequestHandler[] = [
     await spaces.report(space, actor, count(payload, "version"), { ok: payload.ok === true, errors })
     return {}
   }),
-  asked("space.check", ({ spaces, space }) => spaces.check(space)),
+  { ...asked("space.check", ({ spaces, space }) => spaces.check(space)), blocking: true },
   asked("space.versions", async ({ spaces, space }) => ({ versions: await spaces.versions(space) })),
   asked("space.restore", ({ spaces, space, actor, payload }) =>
     spaces.restore(space, actor, count(payload, "version"), payload.data === true),
@@ -120,12 +120,15 @@ export const SPACE_HANDLERS: readonly DaemonRequestHandler[] = [
     if (to !== "before" && to !== "empty") throw new Error("to must be before | empty")
     return spaces.clearShared(space, actor, to)
   }),
-  relayed("space.share"),
-  relayed("space.unshare"),
-  asked("space.links.list", ({ spaces, space }) => {
-    const answer = spaces.bridges.request("space.links.list", { space })
-    return answer as Promise<SpaceRequests["space.links.list"]["out"]>
-  }),
+  { ...relayed("space.share"), blocking: true },
+  { ...relayed("space.unshare"), blocking: true },
+  {
+    ...asked("space.links.list", ({ spaces, space }) => {
+      const answer = spaces.bridges.request("space.links.list", { space })
+      return answer as Promise<SpaceRequests["space.links.list"]["out"]>
+    }),
+    blocking: true,
+  },
   {
     name: "space.links",
     async handle(payload, ctx) {
