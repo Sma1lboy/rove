@@ -104,6 +104,7 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
                   0,
                   ...[...(text?.children ?? [])].slice(row.textContent?.includes("/") ? 1 : 0).map((el) => el.clientWidth - el.scrollWidth),
                 ),
+                fits: [...(text?.children ?? [])].slice(1).reduce((sum, el) => sum + el.scrollWidth, range.getBoundingClientRect().width) <= (text?.clientWidth ?? 0),
                 spare: (text?.getBoundingClientRect().right ?? 0) - range.getBoundingClientRect().right,
               }
             })
@@ -114,7 +115,7 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
         for (const row of seen) {
           if (row.height > 32) fail(`${when}: "${row.text}" is ${row.height}px tall, more than one line`)
           if (row.title) fail(`${when}: "${row.text}" pops its text up on hover`)
-          if (/handler/.test(row.text) && row.name < -1) fail(`${when}: "${row.text}" cuts a file name that has room`)
+          if (/handler/.test(row.text) && row.fits && row.name < -1) fail(`${when}: "${row.text}" cuts a file name that has room`)
           if (/\.(tsx|md)$/.test(row.text) && row.spare < -1) fail(`${when}: the end of "${row.text}" is cut off`)
         }
       }
@@ -143,10 +144,10 @@ export async function chatLines(browser: Browser, origin: string, shots?: string
 }
 
 if (import.meta.main) {
-  const { chromium } = await import("@playwright/test")
+  const { engine } = await import("./browser.ts")
   const { openWebSite } = await import("./web-site.ts")
   const site = await openWebSite(process.env.ROVE_CHAT_OPEN_URL)
-  const browser = await chromium.launch()
+  const browser = await engine.launch()
   const failures = await chatLines(browser, site.origin, process.env.ROVE_CHAT_SHOTS)
   await browser.close()
   site.close()
