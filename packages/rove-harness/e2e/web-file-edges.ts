@@ -7,6 +7,7 @@ import { type Edge, WIDE, holds, openEditor, until, utf8 } from "./files/edge-pa
 import { LEAVING, MEANWHILE, SHAPES, type Scene, TOGETHER } from "./files/edges.ts"
 import { LARGE, OPENS } from "./files/large.ts"
 import { LATE } from "./files/late-code.ts"
+import { REAL } from "./files/late-real.ts"
 import { WHY } from "./files/late-why.ts"
 import { LOST } from "./files/lost-answer.ts"
 import { type Home, api, rove, seedHome, stopHome, worktree } from "./tour/seed.ts"
@@ -96,7 +97,7 @@ try {
       for (let scene = queue.shift(); scene; scene = queue.shift()) await play(scene, edge)
     }),
   )
-  for (const scene of only === "why" ? WHY : only === "large-open" ? OPENS : wanted([...LARGE, ...LATE, ...RESTARTS])) await play(scene, edge)
+  for (const scene of only === "real" ? REAL : only === "why" ? WHY : only === "large-open" ? OPENS : wanted([...LARGE, ...LATE, ...RESTARTS])) await play(scene, edge)
 } catch (err) {
   check("the walk ran to its end", false, err instanceof Error ? err.message : String(err))
 } finally {
