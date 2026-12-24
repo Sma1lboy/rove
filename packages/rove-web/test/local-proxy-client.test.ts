@@ -1,12 +1,6 @@
 import { afterEach, describe, expect, test } from "bun:test"
 import type { BridgeClient, ConnView } from "../src/bridge.ts"
 import {
-  approveProxyPort,
-  isProxyPortApproved,
-  listApprovedProxyPorts,
-  revokeApprovedProxyPort,
-} from "../src/browser/approved-ports.ts"
-import {
   buildProxyFrameUrl,
   cachedProxyGrant,
   clearProxyTestState,
@@ -16,6 +10,12 @@ import {
   resetProxyMemoryForTest,
   watchProxyReconnect,
 } from "../src/browser/local-proxy-client.ts"
+import {
+  approveProxyPort,
+  isProxyPortApproved,
+  listApprovedProxyPorts,
+  revokeApprovedProxyPort,
+} from "../src/browser/preview/approved-ports.ts"
 import { MAX_RELAY_PROXY_BODY_BYTES, type Tunnel, relayTransport } from "../src/relay/relay-adapters.ts"
 import { createStore } from "../src/store.ts"
 

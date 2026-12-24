@@ -1,4 +1,3 @@
-import { approveProxyPort } from "../browser/approved-ports.ts"
 import { type BrowserColumn, activateTab, blankBrowser, closeTab } from "../browser/browser-tabs.ts"
 import { loopbackPort } from "../browser/browser-url.ts"
 import {
@@ -7,6 +6,7 @@ import {
   closeNativePanelTab,
   queueAdoptedTab,
 } from "../browser/desktop-browser.ts"
+import { approveProxyPort } from "../browser/preview/approved-ports.ts"
 import { openedAgain } from "../files/open-again.ts"
 import { rememberFile } from "../files/recent-files.ts"
 import { isNarrow } from "../shell/layout.ts"
