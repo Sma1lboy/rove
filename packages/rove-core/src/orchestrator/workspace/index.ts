@@ -19,4 +19,5 @@ export type {
   WorkspaceCapabilities,
   WorkspaceCheckpointer,
   WorkspaceHandle,
+  WorkspaceRemount,
 } from "./types.ts"
