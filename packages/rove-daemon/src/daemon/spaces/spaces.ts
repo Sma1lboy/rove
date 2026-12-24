@@ -263,7 +263,7 @@ export class Spaces {
 
   private async saveNow(
     live: LiveSpace,
-    { unfinished = false, good = false } = {},
+    { unfinished = false, good = false, data = false } = {},
   ): Promise<{ readonly saved: VersionRecord | undefined; readonly scan: PageScan }> {
     const store = await this.store(live)
     const scan = scanPage(live.root, live.said.dir)
@@ -276,13 +276,14 @@ export class Spaces {
     }
     const page = await readPage(scan)
     let saved = newest
-    if (page.hash !== newest?.hash) {
+    const samePage = page.hash === newest?.hash
+    if (!samePage || (data && newest.rev !== store.rev)) {
       const version = (newest?.version ?? 0) + 1
       await keepVersion(this.folderOf(live, version), page)
       saved = {
         version,
         at: this.now(),
-        good,
+        good: good || (samePage && newest.good),
         rev: store.rev,
         bytes: page.bytes,
         hash: page.hash,
@@ -428,14 +429,14 @@ export class Spaces {
       const files = await this.filesOf(live, kept)
       let replaced = false
       for (let tries = 0; !replaced && tries < RESTORE_TRIES; tries++) {
-        const { scan } = await this.saveNow(live, { unfinished: true })
+        const { scan } = await this.saveNow(live, { unfinished: true, data })
         if (scan.unreadable) throw new Error(`${scan.problem}, so the page as it is now cannot be kept first`)
         replaced = await replacePage(files, scan, () => scanPage(live.root, live.said.dir))
       }
       if (!replaced)
         throw new Error("the page's files are still being changed; nothing was put back, try again shortly")
-      const { saved } = await this.saveNow(live, { unfinished: true, good: kept.good })
       const { rev } = data ? this.changed(space, store.goBackTo(kept.rev, actor.by)) : store
+      const { saved } = await this.saveNow(live, { unfinished: true, good: kept.good })
       return { version: saved?.version ?? 0, rev }
     })
   }
