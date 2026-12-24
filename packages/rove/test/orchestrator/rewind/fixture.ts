@@ -83,6 +83,12 @@ export function makeFixture(exec: ExecHost, above: string = os.tmpdir()) {
     read: (rel: string) => (fs.existsSync(at(rel)) ? fs.readFileSync(at(rel), "utf8") : "<gone>"),
     bytes: (rel: string) => fs.readFileSync(at(rel)).toString("latin1"),
     mode: (rel: string) => (fs.statSync(at(rel)).mode & 0o7777).toString(8),
+    save: () =>
+      take({}) as Promise<{
+        created: true
+        checkpoint: Awaited<ReturnType<typeof take>>["checkpoint"]
+        uncaptured: string[]
+      }>,
     start: async (who = ME, by: string[] = []) => (await take({ kind: "start", who, by })).checkpoint,
     end: async (by: string[] = [ME]) => (await take({ by })).checkpoint,
     list: () => listCheckpoints(deps(), exec, wt, TASK),
