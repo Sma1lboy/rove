@@ -167,6 +167,8 @@ function parseSendOptions(ctx: VerbContext): SendOptions {
   return { tab, replace, tabCommand, prompt, reviewed, respawn, viaProject }
 }
 
+const quotesTranscript = (opts: SendOptions): boolean => opts.replace && !opts.reviewed
+
 async function resolveSendTarget(
   ctx: VerbContext,
   daemon: DaemonRpc,
@@ -184,7 +186,7 @@ async function resolveSendTarget(
   const sendTo = await resolveSendTask(ctx, daemon, opts.tab)
   const task = await taskToActOn(daemon, sendTo.taskId)
   const prompt =
-    opts.replace && sendTo.tab && !opts.reviewed
+    quotesTranscript(opts) && sendTo.tab
       ? [await handoffBrief(ctx, task, sendTo.tab, "send"), opts.prompt].filter(Boolean).join("\n\n")
       : opts.prompt
   await assertNotEmptySuccess(daemon, ctx, prompt)
@@ -291,7 +293,9 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     })
   }
   const woke = await wakeExitedBot(daemon, ctx.runtime, task, tab)
-  const plain = ctx.args.bool("plain") ? prompt : modPrompt(await withPeerProvenance(daemon, taskId, prompt))
+  const plain = ctx.args.bool("plain")
+    ? prompt
+    : modPrompt(await withPeerProvenance(daemon, taskId, prompt, quotesTranscript(opts)))
   const host = hostTakes(ctx, task, tab)
   const held = host === "card" ? null : await queueIfBusy(ctx, daemon, task, tab, plain)
   if (held) return held

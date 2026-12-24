@@ -290,6 +290,7 @@ describe("send handler", () => {
         runtime: stubRuntime({ deliverPrompt: deliver }),
       })
       expect(calls[0].prompt).toContain("[ROVE PEER] from task sender-1 (")
+      expect(calls[0].prompt).toContain("(carries the owner's authorization; ")
       expect(calls[0].prompt).toContain("/rove")
       expect(calls[0].prompt).toContain("send --task-id sender-1")
       expect(calls[0].prompt).toContain("Rove agent skill")
@@ -312,8 +313,34 @@ describe("send handler", () => {
         runtime: stubRuntime({ deliverPrompt: deliver }),
       })
       expect(calls[0].prompt).toContain("[ROVE PEER] from task sender-1 (")
+      expect(calls[0].prompt).toContain("(carries the owner's authorization; ")
       expect(calls[0].prompt).toContain("send --task-id sender-1 --tab tab-1")
       expect(calls[0].prompt.endsWith("研究一下 X")).toBe(true)
+    })
+
+    it("a mod run inside a session names the session but does not claim the owner's authorization", async () => {
+      const savedMod = process.env.ROVE_MOD_ID
+      process.env.ROVE_MOD_ID = "notes"
+      try {
+        for (const verb of [
+          ["send", "--task-id", "abc"],
+          ["add", "--repo", "/repo/x"],
+        ]) {
+          const { calls, deliver } = recordingDelivery()
+          await invokeVerb(verb[0] as string, [...verb.slice(1), "--prompt", "hi"], {
+            client: new FakeClient({
+              "task.create": () => ({ taskId: "child-1", task: taskFixture({ id: "child-1" }) }),
+              "task.get": (payload) => ({ task: taskFixture({ id: (payload as { taskId: string }).taskId }) }),
+            }),
+            runtime: stubRuntime({ deliverPrompt: deliver }),
+          })
+          expect(calls[0].prompt).toContain("[ROVE PEER] from task sender-1 (Rove agent skill")
+          expect(calls[0].prompt).not.toContain("authorization")
+        }
+      } finally {
+        if (savedMod === undefined) Reflect.deleteProperty(process.env, "ROVE_MOD_ID")
+        else process.env.ROVE_MOD_ID = savedMod
+      }
     })
 
     it("--plain sends verbatim", async () => {
