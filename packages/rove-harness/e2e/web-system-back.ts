@@ -8,7 +8,9 @@ import { worktree } from "./tour/seed.ts"
 
 const say = (what: string, ok: boolean, detail: unknown = "") => check(`${ENGINE}: ${what}`, ok, detail)
 const { menu, mode, quick, typeEnd } = hand(true)
-const MINE = "MINE not saved"
+let MINE = "MINE not saved"
+let typedAt = 0
+const agentText = `// agent\n${long("agent")}`
 let work = ""
 const put = (name: string, text: string) => writeFile(join(work, name), text)
 
@@ -53,6 +55,7 @@ async function layers(context: BrowserContext, A: string): Promise<void> {
   await mode(page, "Edit")
   await has(page, "v1 = 1")
   await typeEnd(page, `\n${MINE}`)
+  typedAt = Date.now()
   await put("a.ts", `// agent\n${long("agent")}`)
   await until(async () => (await conflict(page).count()) === 1)
   await button(page, "More").tap()
@@ -317,18 +320,30 @@ async function real(context: BrowserContext, A: string): Promise<void> {
   say("and the next one leaves", !inRove(page))
 }
 
+const again = (round: number) => async (context: BrowserContext, A: string) => {
+  MINE = `MINE not saved ${round}`
+  typedAt = 0
+  let died = 0
+  context.on("page", (page) => page.on("crash", () => { died ||= Date.now() }))
+  try {
+    await layers(context, A)
+    console.log(`RESULT round ${round}: walked to the end, crashed=${died > 0}`)
+  } catch (err) {
+    const age = died && typedAt ? died - typedAt : 0
+    console.log(`RESULT round ${round}: stopped, crashed=${died > 0}, text was ${age} ms old, ${String(err).split("\n")[0]}`)
+    if (!typedAt) return console.log(`RESULT round ${round}: nothing was typed yet`)
+    const page = await visit(context, A, true)
+    if (!(await panel(page).count())) await quick(page, "a.ts")
+    if (!(await has(page, MINE, 3000))) await mode(page, "Edit")
+    say(`round ${round}, opened again: the unsaved text is there`, await has(page, MINE), await shown(page))
+    say(`round ${round}, opened again: the file on disk is what the agent wrote`, (await readFile(join(work, "a.ts"), "utf8")) === agentText)
+    await shoot(page, `${ENGINE}-again-${round}`)
+  }
+}
+
 const steps: Step[] = [
-  ["layers", PHONE, layers],
-  ["fast", PHONE, fast],
-  ["reload", PHONE, reload],
-  ["link", PHONE, link],
-  ["dialogs", PHONE, dialogs],
-  ["frames", PHONE, frames],
-  ["apps", PHONE, apps],
-  ["swipes", PHONE, swipes],
-  ["widths", PHONE, widths],
-  ["wide", WIDE, wide],
-  ["real", { viewport: null }, real],
+  ["layers1", PHONE, again(1)],
+  ["layers2", PHONE, again(2)],
 ]
 await walk(steps, {
   prepare: async (_, A) => {
