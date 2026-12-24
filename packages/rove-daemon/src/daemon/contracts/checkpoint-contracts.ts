@@ -83,9 +83,13 @@ export interface RewindResult {
   readonly aside?: readonly string[]
 }
 
+export interface FolderLookup {
+  readonly recent?: boolean
+}
+
 export interface CheckpointOrchestrator {
-  canCheckpoint(id: string): boolean
-  checkpointScope(id: string): { ownerId: string; sharerIds: string[] }
+  canCheckpoint(id: string, lookup?: FolderLookup): boolean
+  checkpointScope(id: string, lookup?: FolderLookup): { ownerId: string; sharerIds: string[] }
   takeCheckpoint(id: string, opts?: TakeCheckpointOpts): Promise<TakeCheckpointResult>
   listCheckpoints(id: string): Promise<CheckpointRecord[]>
   planRewind(id: string, req: RewindRequest): Promise<RewindPlan>

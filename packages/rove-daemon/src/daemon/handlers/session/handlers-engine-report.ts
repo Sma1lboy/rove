@@ -286,8 +286,8 @@ export const ENGINE_REPORT_HANDLER: DaemonRequestHandler = {
             latest ? { ...modReport, detail: { ...(modReport.detail ?? {}), turn: latest } } : modReport,
           ),
       )
-      if (!snapshotsItself && ctx.orch.canCheckpoint(taskId)) {
-        ctx.checkpoints.schedule(ctx.orch.checkpointScope(taskId).ownerId, () =>
+      if (!snapshotsItself && ctx.orch.canCheckpoint(taskId, { recent: true })) {
+        ctx.checkpoints.schedule(ctx.orch.checkpointScope(taskId, { recent: true }).ownerId, () =>
           ctx.orch.takeCheckpoint(
             taskId,
             tabId ? { tabId, who: tabKey(taskId, tabId), kind: "end", now: new Date(at) } : undefined,

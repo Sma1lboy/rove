@@ -1,6 +1,7 @@
 import { spawn, spawnSync } from "node:child_process"
 import { existsSync } from "node:fs"
 import { mkdir, readFile as readFileAsync, readdir as readdirAsync } from "node:fs/promises"
+import { setImmediate } from "node:timers"
 import { quoteShellArg, quoteShellArgv } from "../lib/pure/shell-command"
 import { SSH_LIVENESS } from "../machines/ssh-args.ts"
 import { HEARTBEAT_MS, stoppableCommand } from "./remote-stop.ts"
@@ -73,6 +74,23 @@ export function sshConnectArgs(spec: RemoteSpec, opts: { tty?: boolean; batch?: 
   return argv
 }
 
+const waitingToStart: (() => void)[] = []
+let startedOne = false
+
+function startInTurn(start: () => void): void {
+  if (startedOne) {
+    waitingToStart.push(start)
+    return
+  }
+  startedOne = true
+  setImmediate(() => {
+    startedOne = false
+    const next = waitingToStart.shift()
+    if (next) startInTurn(next)
+  })
+  start()
+}
+
 function spawnCollect(
   argv: readonly string[],
   opts: Pick<ExecOpts, "cwd" | "signal" | "onStderr" | "onStdout"> & {
@@ -80,56 +98,58 @@ function spawnCollect(
     heartbeat?: boolean
   } = {},
 ): Promise<ExecResult> {
-  return new Promise((resolve) => {
-    const [cmd, ...rest] = argv
-    let stdout = ""
-    let stderr = ""
-    let settled = false
-    let beat: ReturnType<typeof setInterval> | undefined
-    const finish = (exitCode: number) => {
-      if (settled) return
-      settled = true
-      clearInterval(beat)
-      resolve({ stdout, stderr, exitCode })
-    }
-    let child: ReturnType<typeof spawn>
-    try {
-      child = spawn(cmd ?? "", rest, {
-        cwd: opts.cwd,
-        env: opts.env,
-        shell: false,
-        signal: opts.signal,
-      })
-    } catch {
-      finish(-1)
-      return
-    }
-    child.stdout?.setEncoding("utf8")
-    child.stdout?.on("data", (d: string) => {
-      if (!opts.onStdout) {
-        stdout += d
+  return new Promise((resolve) =>
+    startInTurn(() => {
+      const [cmd, ...rest] = argv
+      let stdout = ""
+      let stderr = ""
+      let settled = false
+      let beat: ReturnType<typeof setInterval> | undefined
+      const finish = (exitCode: number) => {
+        if (settled) return
+        settled = true
+        clearInterval(beat)
+        resolve({ stdout, stderr, exitCode })
+      }
+      let child: ReturnType<typeof spawn>
+      try {
+        child = spawn(cmd ?? "", rest, {
+          cwd: opts.cwd,
+          env: opts.env,
+          shell: false,
+          signal: opts.signal,
+        })
+      } catch {
+        finish(-1)
         return
       }
-      const taken = opts.onStdout(d)
-      if (!(taken instanceof Promise)) return
-      const resume = () => child.stdout?.resume()
-      child.stdout?.pause()
-      opts.signal?.addEventListener("abort", resume, { once: true })
-      void taken.then(resume, resume).finally(() => opts.signal?.removeEventListener("abort", resume))
-      if (opts.signal?.aborted) resume()
-    })
-    child.stderr?.setEncoding("utf8")
-    child.stderr?.on("data", (d: string) => {
-      stderr += d
-      opts.onStderr?.(d)
-    })
-    if (opts.heartbeat) {
-      child.stdin?.on("error", () => {})
-      beat = setInterval(() => child.stdin?.write("\n"), HEARTBEAT_MS)
-    }
-    child.on("error", () => finish(-1))
-    child.on("close", (code) => finish(code ?? -1))
-  })
+      child.stdout?.setEncoding("utf8")
+      child.stdout?.on("data", (d: string) => {
+        if (!opts.onStdout) {
+          stdout += d
+          return
+        }
+        const taken = opts.onStdout(d)
+        if (!(taken instanceof Promise)) return
+        const resume = () => child.stdout?.resume()
+        child.stdout?.pause()
+        opts.signal?.addEventListener("abort", resume, { once: true })
+        void taken.then(resume, resume).finally(() => opts.signal?.removeEventListener("abort", resume))
+        if (opts.signal?.aborted) resume()
+      })
+      child.stderr?.setEncoding("utf8")
+      child.stderr?.on("data", (d: string) => {
+        stderr += d
+        opts.onStderr?.(d)
+      })
+      if (opts.heartbeat) {
+        child.stdin?.on("error", () => {})
+        beat = setInterval(() => child.stdin?.write("\n"), HEARTBEAT_MS)
+      }
+      child.on("error", () => finish(-1))
+      child.on("close", (code) => finish(code ?? -1))
+    }),
+  )
 }
 
 export class LocalExecHost implements ExecHost {
