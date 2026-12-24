@@ -26,10 +26,10 @@ const previewFrames = (req: Request): string => {
 const csp = (req: Request, relay?: string, ancestors: readonly string[] = []): string => {
   const connect = relay ? `'self' ${relay} ${relay.replace(/^http/, "ws")}` : "'self'"
   const embedders = ancestors.length ? `'self' ${ancestors.join(" ")}` : "'none'"
-  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:*${previewFrames(req)} 'self' blob:; frame-ancestors ${embedders}; base-uri 'none'; form-action 'none'`
+  return `default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; media-src 'self' https:; connect-src ${connect}; worker-src 'self' blob:; frame-src https: http://localhost:* http://127.0.0.1:*${previewFrames(req)} 'self' blob:; frame-ancestors ${embedders}; base-uri 'none'; form-action 'none'`
 }
 
-const FRAME_CSP: Readonly<Record<string, string>> = {
+export const FRAME_CSP: Readonly<Record<string, string>> = {
   "/widget-frame.html":
     "sandbox allow-scripts; default-src 'none'; script-src 'unsafe-inline'; worker-src blob:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'",
   "/artifact-frame.html":

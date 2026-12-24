@@ -368,6 +368,18 @@ describe("async ConfirmDialog safety", () => {
     expect(el.props.escalate.when(new BridgeRequestError("DIRTY_WORKTREE", "dirty"))).toBe(true)
   })
 
+  test("deleteTaskDialog says how many checkpoints another session did not get", async () => {
+    const other = { id: "T-heir", label: "Heir" } as TaskRow
+    const checkpointsLeft = [{ taskId: "T-del", to: "T-heir", count: 3 }]
+    const model = {
+      tasks: { get: () => ({ tasks: [other], archived: [] }) },
+      act: async () => ({ status: "removed", checkpointsLeft }),
+    } as unknown as AppModel
+    const gone = { id: "T-del", title: "Fix bug", label: "Fix bug", branch: "fix/bug", kind: "task" } as const
+    await (deleteTaskDialog(model, gone) as ReactElement<{ onConfirm: () => Promise<void> }>).props.onConfirm()
+    expect(toasts.get().at(-1)?.text).toMatch(/3 .*Fix bug.*Heir/)
+  })
+
   test("archiveFlow ConfirmDialog awaits task.archive instead of closing early", async () => {
     let resolveArchive!: () => void
     const model = {

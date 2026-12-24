@@ -1,7 +1,8 @@
 import { appendFile, writeFile } from "node:fs/promises"
 import path from "node:path"
-import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
+import type { ExecHost, ExecResult } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { unlessLost } from "@sma1lboy/rove-core/exec/few-at-once.ts"
+import { type TripStep, inOrder } from "@sma1lboy/rove-core/exec/one-trip.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
 import type { GitRunOpts, GitRunResult } from "../git.ts"
 
@@ -9,6 +10,8 @@ export interface RewindGit {
   readonly deps: { runGit(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult> }
   readonly exec: ExecHost
   readonly cwd: string
+  readonly gitDir?: string
+  readonly tidying?: Promise<unknown>[]
 }
 
 export interface TreeEntry {
@@ -38,6 +41,24 @@ export async function read(g: RewindGit, args: readonly string[]): Promise<strin
 
 export const readOr = (g: RewindGit, args: readonly string[]): Promise<string> => read(g, args).catch(unlessLost(""))
 
+export interface NamedStep extends TripStep {
+  readonly what: string
+}
+
+export async function trip(g: RewindGit, steps: readonly NamedStep[]): Promise<ExecResult[]> {
+  const results = await inOrder(g.exec, steps)
+  results.forEach((result, i) => {
+    const step = steps[i]
+    if (step && !step.soft) must(result, step.what)
+  })
+  return results
+}
+
+export const script = (g: RewindGit, what: string, text: string, args: readonly string[] = []): NamedStep => ({
+  what,
+  run: (exec) => exec.run(["sh", "-c", text, "sh", ...args], { cwd: g.cwd }),
+})
+
 export async function shell(
   g: RewindGit,
   what: string,
@@ -50,14 +71,20 @@ export async function shell(
   return out.stdout
 }
 
-export async function putText(g: RewindGit, file: string, records: readonly string[], more = false): Promise<void> {
-  if (!g.exec.isRemote) {
-    const text = records.map((record) => `${record}\0`).join("")
+export function putStep(g: RewindGit, file: string, records: readonly string[], more = false): NamedStep {
+  const what = "writing a list"
+  if (g.exec.isRemote)
+    return script(g, what, `f=$1; shift; printf '%s\\0' "$@" ${more ? ">>" : ">"} "$f"`, [file, ...records])
+  const text = records.map((record) => `${record}\0`).join("")
+  const run = async () => {
     await (more ? appendFile : writeFile)(path.resolve(g.cwd, file), text)
-    return
+    return { stdout: "", stderr: "", exitCode: 0 }
   }
-  const script = `f=$1; shift; printf '%s\\0' "$@" ${more ? ">>" : ">"} "$f"`
-  await shell(g, "writing a list", script, [file, ...records])
+  return { what, run }
+}
+
+export async function putText(g: RewindGit, file: string, records: readonly string[], more = false): Promise<void> {
+  must(await putStep(g, file, records, more).run(g.exec), "writing a list")
 }
 
 function parseEntries(text: string): TreeEntry[] {
@@ -86,7 +113,12 @@ export async function entriesAt(g: RewindGit, tree: string, paths: readonly stri
 
 const KINDS =
   'for f; do if [ -L "$f" ]; then printf l; elif [ -f "$f" ]; then printf f; elif [ -e "$f" ]; then printf d; else printf -- -; fi; done'
-const LINKS = 'for f; do printf %s "$(readlink "$f")" | git hash-object -w --stdin; done'
+const AT_ONCE = `w=$1; shift; kinds=$(${KINDS}); printf '%s\\n' "$kinds"; left=$kinds
+for f; do shift; kind=\${left%"\${left#?}"}; left=\${left#?}
+case $kind in l) printf %s "$(readlink "$f")" | git hash-object -w --stdin 2>/dev/null || echo "?" ;; f) set -- "$@" "$f" ;; esac; done
+[ $# -gt 0 ] || exit 0; if hashes=$(git hash-object $w --no-filters -- "$@" 2>/dev/null); then printf '%s\\n' "$hashes"
+else for f; do git hash-object $w --no-filters -- "$f" 2>/dev/null || echo "?"; done; fi`
+const LINKS = 'for f; do printf %s "$(readlink "$f")" | git hash-object -w --stdin 2>/dev/null || echo "?"; done'
 const ONE_BY_ONE = 'w=$1; shift; for f; do git hash-object $w --no-filters -- "$f" 2>/dev/null || echo "?"; done'
 
 export const oneCase = (name: string): string => name.normalize("NFC").toLowerCase()
@@ -101,6 +133,14 @@ export async function hashFiles(
   const found: Found[] = []
   const save = opts.save ? ["-w"] : []
   for (const batch of chunks(names)) {
+    if (g.exec.isRemote) {
+      const [kinds = "", ...hashes] = (await shell(g, "hashing files", AT_ONCE, [save.join(""), ...batch])).split("\n")
+      const links = [...kinds].filter((kind) => kind === "l").length
+      const [nextLink, nextFile] = [hashes.slice(0, links).values(), hashes.slice(links).values()]
+      for (const kind of kinds)
+        found.push(kind === "f" || kind === "l" ? (kind === "f" ? nextFile : nextLink).next().value || "?" : kind)
+      continue
+    }
     const kinds = await shell(g, "looking at files", KINDS, batch)
     const files = batch.filter((_, i) => kinds[i] === "f")
     const links = batch.filter((_, i) => kinds[i] === "l")

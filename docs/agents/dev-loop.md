@@ -78,7 +78,7 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun --filter rove-harness e2e:mermaid` builds the gallery and the demo and draws diagrams in both ways, in a worker and on the page as through a relay: while a reply is written, after a theme change, broken, too large and hostile ones, in a chat and from a `.mmd` file. Add `webkit` to run WebKit too.
 
-`bun --filter rove-harness e2e:media` builds the demo and plays a recording, a sound and a broken file, on the desktop, on a phone and through a relay; add `webkit` to run WebKit too. The bridge's own range code serves the files, in 16 KB parts.
+`bun --filter rove-harness e2e:media` builds the demo and plays a recording, a sound, a broken file and one from another site, on the desktop, on a phone and through a relay; add `webkit` to run WebKit too. The bridge's own range code serves the files, in 16 KB parts.
 
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:previews` opens tables, JSON, notebooks, diagrams and recordings the way a person reaches them: from a session's reply, a bot's reply, a group message, **Files**, a project document, and a session over ssh. It runs in Chromium and WebKit at 1440 and 390 px on a throwaway home with a real `rove --web`; the ssh computer is a stand-in that runs the commands in another folder. The `diagrams` part writes a reply piece by piece in a bot, a group and its side thread, then enlarges the diagram, shows its source and changes the theme; a terminal session gets its reply whole, because its unfinished words come from the screen. It also opens a 1.6 GB sound and checks that the bridge stays small. Playwright's WebKit on Linux cannot seek in that file: it asks for it without a range, and Bun sends a streamed answer without its length. The walk only plays it from the start there. `--engine webkit` and `--only session|bot|files|docs|group|diagrams|ssh|heavy` run a part, `--out <dir>` picks where pictures go. Playwright's WebKit on Linux sometimes crashes in its own drawing threads; that part then runs once more, and the output says so. A phone here is an emulated one, not iOS Safari. Not a `pre-pr` gate.
 
@@ -95,6 +95,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 `bun --filter rove-harness e2e:relay-open` (after the same build; `ROVE_WALK_BROWSER=webkit` for WebKit) opens Rove over a local relay and checks how much the first and second open take, that a changed or wrong file is refused, and that the terminal lines up before and after its font arrives. Not a `pre-pr` gate.
 
 `bun --filter rove-harness e2e:preview-origin` (same build) opens Rove at this computer's network address in Chromium and WebKit and checks that previews are isolated from each other. It also runs a real Vite server with hot reload and a cookie login, across a bridge restart. `ROVE_PREVIEW_ONLY=chromium|webkit`, `ROVE_PREVIEW_SHOTS=<dir>`. Not a `pre-pr` gate.
+
+`bun --filter rove-harness e2e:preview-links` follows links and sends forms in two previews at once, through the real port proxy and service worker. It needs no build. In Chromium it runs a second time with the empty `clientId` Safari gives; `ROVE_WALK_BROWSER=webkit` runs it in WebKit. Not a `pre-pr` gate.
 
 ## Finding files and searching text
 

@@ -56,8 +56,9 @@ export async function openDirSession(
     ...(effort ? { effort } : {}),
     ...(profile ? { profile } : {}),
   })
-  if (choice.command) await daemon.request("task.setCommand", { taskId: opened.task.id, command: choice.command })
-  return opened.task
+  if (!choice.command) return opened.task
+  await daemon.request("task.setCommand", { taskId: opened.task.id, command: choice.command })
+  return { ...opened.task, command: choice.command }
 }
 
 export async function startDirSession(

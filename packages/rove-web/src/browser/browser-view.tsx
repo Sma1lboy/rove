@@ -44,7 +44,7 @@ import {
   normalizeUrl,
 } from "./browser-url.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
-import { useFileReader } from "./file-home.ts"
+import { useFileReader, useReloads } from "./file-home.ts"
 import { useFramePlace } from "./frame-place.ts"
 import { approveProxyPort, canUseLocalProxy } from "./local-proxy-client.ts"
 import { OpenTabLink } from "./open-tab-link.tsx"
@@ -83,7 +83,7 @@ export function BrowserView({
   const reader = useFileReader(model, taskId, path)
   const [draft, setDraft] = useState(address)
   const [problem, setProblem] = useState<"invalid" | null>(null)
-  const [reloads, setReloads] = useState(0)
+  const [reloads, readAgain] = useReloads(path)
   const [, setApprovalTick] = useState(0)
   const [spins, setSpins] = useState(0)
   const [annotating, setAnnotating] = useState(false)
@@ -185,6 +185,7 @@ export function BrowserView({
     ? Boolean(native?.state?.loading)
     : iframeLoading || pending || loopbackStatus === "checking" || (verdict === "proxy" && proxy.status === "loading")
 
+  const reload = () => (native && path === null ? native.reload() : readAgain())
   const load = (input: string) => {
     const fromHome = /^~(\/.*)/.exec(input.trim())?.[1]
     if (fromHome) {
@@ -205,8 +206,7 @@ export function BrowserView({
     setIframeFailed(false)
     if (next === url) {
       setDraft(address)
-      if (native && path === null) native.reload()
-      else setReloads((n) => n + 1)
+      reload()
     } else {
       onNavigate(next)
     }
@@ -215,8 +215,7 @@ export function BrowserView({
   const retry = () => {
     setIframeFailed(false)
     setSpins((n) => n + 1)
-    if (native && path === null) native.reload()
-    else setReloads((n) => n + 1)
+    reload()
   }
 
   const toggleAnnotate = () => {
@@ -454,7 +453,7 @@ export function BrowserView({
       ) : trouble ? (
         <BrowserErrorCard message={trouble} retryable externalHref={externalHref} onRetry={retry} />
       ) : verdict === "proxy" && proxy.status === "error" ? (
-        <ProxyErrorCard proxy={proxy} onRetry={() => setReloads((n) => n + 1)} />
+        <ProxyErrorCard proxy={proxy} onRetry={readAgain} />
       ) : verdict === null && problem === null ? (
         <BlankTab model={model} taskId={taskId} active={shown && !hidden} hostKey={hello?.host} onOpen={onNavigate} />
       ) : message ? (
