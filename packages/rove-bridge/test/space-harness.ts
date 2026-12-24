@@ -38,7 +38,7 @@ export function spaceSetup(over: Partial<SpaceLinksDeps> = {}) {
       info,
       data: store.open(since as number | undefined),
       sessions: [{ id: "t1", title: "Ship", status: "active", working: false }],
-      runs: [{ ...run, error: "no such folder /Users/me/app" }],
+      runs: [{ ...run, error: "the session did not start" }],
       jobs: [],
     }),
     "space.write": ({ writes, actor }) => {

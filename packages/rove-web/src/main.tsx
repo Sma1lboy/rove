@@ -1,5 +1,11 @@
 import { requireChunk } from "./lib/chunk-load.ts"
-import { GUEST_TOKEN_PREFIX, rememberOpenAuth, rememberedOpenAuth, storedToken } from "./relay/auth.ts"
+import {
+  GUEST_TOKEN_PREFIX,
+  SPACE_TOKEN_PREFIX,
+  rememberOpenAuth,
+  rememberedOpenAuth,
+  storedToken,
+} from "./relay/auth.ts"
 import "@fontsource/jetbrains-mono/400.css"
 import "@fontsource/jetbrains-mono/500.css"
 import "@fontsource/jetbrains-mono/600.css"
@@ -80,8 +86,21 @@ function startGuest(token: string): void {
   )
 }
 
+function startGuestSpace(token: string): void {
+  void Promise.all([
+    localeReady,
+    requireChunk(import("./spaces/guest/guest-client.ts")),
+    requireChunk(import("./spaces/guest/guest-space.tsx")),
+  ]).then(([, { GuestSpaceClient }, { GuestSpaceApp }]) => {
+    const client = new GuestSpaceClient(bridgeUrl(), token)
+    client.start()
+    show(<GuestSpaceApp client={client} />)
+  })
+}
+
 const token = storedToken()
 if (token?.startsWith(GUEST_TOKEN_PREFIX)) startGuest(token)
+else if (token?.startsWith(SPACE_TOKEN_PREFIX)) startGuestSpace(token)
 else if (token) start(token)
 else if (!relayed && rememberedOpenAuth()) start("")
 else {

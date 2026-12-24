@@ -117,6 +117,10 @@ export class LiveSpace {
     return this.rev !== null
   }
 
+  get sessionTitles(): readonly string[] {
+    return this.sessions.map(({ title }) => title)
+  }
+
   stop(): void {
     this.stopped = true
     for (const off of this.offs) off()

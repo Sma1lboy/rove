@@ -138,12 +138,12 @@ export class SpaceLinks {
   hear(news: GuestNews): void {
     for (const live of this.links.values()) {
       if (news.channel === "space.sessions" && news.said.space === live.saved.space) this.sees(live, news.said.sessions)
-      const said = newsFor(live.saved.space, news, live.sessions)
-      if (said === undefined) continue
+      const push = newsFor(live.saved.space, news, live.sessions)
+      if (!push) continue
       for (const [visitor, at] of live.seen) {
         if (at.opening > 0 && at.held.length >= MOST_HELD) visitor.sendAway()
         else if (at.opening > 0) at.held.push(news)
-        else if (at.open) visitor.push(news.channel, said)
+        else if (at.open) visitor.push(push.event, push.said)
       }
     }
   }
@@ -481,13 +481,16 @@ export class SpaceLinks {
       if (seen.closes === closes) seen.open = true
       this.opened(live)
       this.sees(live, opened.sessions)
-      return openedFor(opened)
+      return { ...openedFor(opened), me: { id: actor.by.id, name: actor.by.name, role: actor.role } }
     } finally {
       setTimeout(() => {
         if (--seen.opening > 0) return
         const held = seen.held.splice(0)
         if (!seen.open) return
-        for (const news of held) visitor.push(news.channel, newsFor(live.saved.space, news, live.sessions))
+        for (const news of held) {
+          const push = newsFor(live.saved.space, news, live.sessions)
+          if (push) visitor.push(push.event, push.said)
+        }
       }, 0)
     }
   }

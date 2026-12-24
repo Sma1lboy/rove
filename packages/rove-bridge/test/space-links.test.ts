@@ -164,7 +164,7 @@ describe("what a guest of a space sees", () => {
       by: OWNER.by,
       state: "failed",
       at: 1,
-      error: "no folder /Users/me/app",
+      error: "the session did not start",
     } as const
     links.hear({ channel: "space.runs", said: { space: SPACE, run: failed } })
     await until(() => bo.pushed.length === 4)
