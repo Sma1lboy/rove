@@ -469,8 +469,8 @@ share one wrapper now: their top and bottom edges were 4 px apart (891 and
 
 **The owner has a face.** A plain person icon stood where every bot has a
 character. The owner's face is built from the same parts as a bot's
-(`bot-owner.tsx`), brown short hair and a crown by default so it is not
-mistaken for either built-in bot. `bots.ownerLook` and `bots.ownerLookSet`
+(`bot-owner.tsx`), the ready-made character Fred by default (it was brown
+short hair and a crown before the plush faces) so it is not mistaken for a bot. `bots.ownerLook` and `bots.ownerLookSet`
 keep it in `bot-groups/owner.json`, so a second browser shows the same face;
 a null look brings the default back. Uploading a picture was left out: bots'
 own pictures come from files in their home, and the owner has no such folder.
