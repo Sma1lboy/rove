@@ -14,6 +14,7 @@ import {
 } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
+import { fileByHand } from "../lib/cut-short.ts"
 import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import type { AppModel } from "../model.ts"
 import { dialog } from "../ui.ts"
@@ -98,7 +99,13 @@ export function ImageRef({
           <Icon name="photo-off" />
           <span>{t("transcript.imageFailed")}</span>
         </span>
-        <Button variant="link" onClick={() => loader.retry(key)}>
+        <Button
+          variant="link"
+          onClick={() => {
+            fileByHand(path)
+            loader.retry(key)
+          }}
+        >
           {t("transcript.retry")}
         </Button>
       </span>

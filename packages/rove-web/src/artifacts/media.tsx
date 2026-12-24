@@ -3,8 +3,10 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type ReactNode, type SyntheticEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { BridgeRequestError } from "../bridge.ts"
+import { useOpenedAgain } from "../files/open-again.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { isTouch } from "../keys/key-hints.ts"
+import { fileByHand } from "../lib/cut-short.ts"
 import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import * as s from "../ui/media.ts"
@@ -173,6 +175,7 @@ export function LocalMedia({
   }, [reloadAt, ask])
   useEffect(() => (lost ? client.onOpen(() => ask(playable)) : undefined), [client, lost, playable, ask])
   useMachineRetry(held?.away === true && held, () => ask(true))
+  useOpenedAgain(taskId, path, !chat && load.kind === "failed" && ask)
   const url = load.kind === "ready" || load.kind === "failed" ? load.url : undefined
   const blob = url?.startsWith("blob:") ? url : null
   useEffect(() => () => void (blob && URL.revokeObjectURL(blob)), [blob])
@@ -226,7 +229,14 @@ export function LocalMedia({
         return load.size > MAX_DOWNLOAD ? (
           <span className={box}>{t("artifact.mediaTooLarge", { size: sizeText(load.size) })}</span>
         ) : (
-          <Button variant="row" className={`${box} ${s.MEDIA_BOX_PRESS}`} onClick={() => void download(load.size)}>
+          <Button
+            variant="row"
+            className={`${box} ${s.MEDIA_BOX_PRESS}`}
+            onClick={() => {
+              fileByHand(path)
+              void download(load.size)
+            }}
+          >
             <Icon name="play" size="md" />
             <span className="max-w-full truncate">{t("artifact.mediaLoad", { size: sizeText(load.size) })}</span>
           </Button>
@@ -265,7 +275,13 @@ export function LocalMedia({
           <span className={box}>
             <ErrorLine as="span">{load.text}</ErrorLine>
             <span className="flex gap-3">
-              <Button variant="link" onClick={() => ask()}>
+              <Button
+                variant="link"
+                onClick={() => {
+                  fileByHand(path)
+                  ask()
+                }}
+              >
                 {t("transcript.retry")}
               </Button>
               {load.url && (

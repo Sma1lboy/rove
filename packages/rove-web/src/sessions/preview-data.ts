@@ -15,7 +15,9 @@ import {
 } from "../diff/diff-viewed.ts"
 import { type DiffRow, fileStats, visibleIndexes } from "../diff/diff.ts"
 import { hasWorkingDiff } from "../diff/file-status.ts"
+import { useOpenedAgain } from "../files/open-again.ts"
 import { t } from "../i18n/index.ts"
+import { fileByHand } from "../lib/cut-short.ts"
 import { useRow } from "../lib/every-row.ts"
 import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
@@ -121,6 +123,12 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
   }, [view.taskId, taskChangeKey, turnKind, reloadAt])
 
   useMachineRetry(away, () => setNonce((n) => n + 1))
+
+  const reload = () => {
+    fileByHand(view.path)
+    setNonce((n) => n + 1)
+  }
+  useOpenedAgain(view.taskId, view.path, file && loaded?.kind === "text" && loaded.error === true && reload)
 
   const setFoldChoice = (update: (cur: ReadonlyMap<string, boolean>) => ReadonlyMap<string, boolean>) =>
     setFoldChoiceState((cur) => {
@@ -295,7 +303,7 @@ export function usePreviewData(model: AppModel, view: Preview, active: boolean, 
     stale,
     changes,
     nonce,
-    reload: () => setNonce((n) => n + 1),
+    reload,
     refreshNotes,
     rows,
     checkPeers,
