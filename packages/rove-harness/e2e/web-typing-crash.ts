@@ -90,7 +90,6 @@ const file = (phone: boolean, agent: boolean) => async (context: BrowserContext,
     await conflict(page).first().waitFor()
   }
   const typed = await crashWhile(page, letters(page))
-  await page.close()
   const back = await edit()
   await has(back, typed.must, 5000)
   await shoot(back, `crash-${ENGINE}-${name}`)
@@ -116,7 +115,6 @@ const formatted = (name: string, press: (page: Page) => Promise<(n: number) => P
   await writeFile(join(dir, name), TEXT.replace("Plan", "Plan of the agent"))
   await conflict(page).first().waitFor()
   const typed = await crashWhile(page, await press(page))
-  await page.close()
   const back = await edit()
   const now = () => rich(back).innerText()
   await until(async () => (await now()).includes(typed.must), 5000)
