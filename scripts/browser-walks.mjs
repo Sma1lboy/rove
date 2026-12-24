@@ -8,7 +8,10 @@ import { fileURLToPath } from "node:url"
 const LIST = fileURLToPath(new URL("../packages/rove-harness/e2e/walks.tsv", import.meta.url))
 const HARNESS = "packages/rove-harness"
 const UNKNOWN_SECONDS = 120
-const SHARD_SECONDS = 540
+const SHARD_SECONDS = Number(process.env.SHARD_SECONDS) || 540
+const LIMIT_SECONDS = Number(process.env.LIMIT_SECONDS) || 600
+const CRASHED = /Target crashed|Page crashed|browser itself crashed|browser has been closed/
+const AGAIN_AFTER_A_CRASH = 2
 export const MAX_REPEAT = 10
 
 export function readWalks(text) {
@@ -45,7 +48,11 @@ export function shards(walks, repeat = 1) {
     for (const need of run.needs) bin.needs.add(need)
     bin.walks.push({ name: run.name, run: run.run, command: run.command })
   }
-  return bins.map((b, i) => ({ id: String(i + 1), needs: ` ${[...b.needs].join(" ")} `, walks: b.walks }))
+  return bins.map((b, i) => ({
+    id: b.walks.length === 1 ? `${b.walks[0].name}-${b.walks[0].run}` : String(i + 1),
+    needs: ` ${[...b.needs].join(" ")} `,
+    walks: b.walks,
+  }))
 }
 
 export async function walksForChange(touched, walks) {
@@ -90,7 +97,10 @@ function run() {
   const out = process.env.WALK_OUT
   const rows = ["| walk | run | result | seconds |", "|---|---|---|---|"]
   let failed = 0
-  for (const { name, run, command } of JSON.parse(process.env.WALKS)) {
+  const waiting = JSON.parse(process.env.WALKS)
+  while (waiting.length) {
+    const walk = waiting.shift()
+    const { name, run, command } = walk
     const file = /e2e\/[^ ]+\.ts/.exec(command)?.[0]
     const id = `${name}.${run}`
     const shots = join(out, id)
@@ -103,17 +113,26 @@ function run() {
       const env = { ...process.env }
       for (const key of ["ROVE_DOCS_SHOTS", "ROVE_FILES_SHOTS", "ROVE_FILE_BACK_SHOTS", "ROVE_BACK_SWIPE_SHOTS"])
         env[key] = shots
-      const { status, signal } = spawnSync("bash", ["-c", command.replaceAll("/tmp/shots", shots)], {
-        cwd: HARNESS,
-        env,
-        stdio: ["ignore", log, log],
-        timeout: 600_000,
-      })
+      const { status } = spawnSync(
+        "timeout",
+        ["-k", "10", String(LIMIT_SECONDS), "bash", "-c", command.replaceAll("/tmp/shots", shots)],
+        {
+          cwd: HARNESS,
+          env,
+          stdio: ["ignore", log, log],
+        },
+      )
       seconds = Math.round((Date.now() - began) / 1000)
-      result = status === 0 ? "ok" : `failed (${signal ?? status})`
+      result = status === 0 ? "ok" : status === 124 ? `stopped after ${LIMIT_SECONDS} s` : `failed (${status})`
+      const text = readFileSync(join(shots, "log.txt"), "utf8")
+      if (CRASHED.test(text)) {
+        result += ", the browser itself crashed"
+        if (!walk.again)
+          for (let i = 1; i <= AGAIN_AFTER_A_CRASH; i++)
+            waiting.push({ ...walk, run: `${run}-again-${i}`, again: true })
+      }
       if (status !== 0) {
         failed++
-        const text = readFileSync(join(shots, "log.txt"), "utf8")
         console.log(`::group::${id} ${result}\n${text.split("\n").slice(-80).join("\n")}\n::endgroup::`)
       }
     }
