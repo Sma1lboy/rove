@@ -35,4 +35,5 @@ await startPtyHostServer({
   handoffCommand: () => [process.execPath, import.meta.path, socketPath, pidPath, freezeDir],
   onStop: () => process.exit(0),
 })
+setInterval(() => Bun.gc(true), 50).unref()
 console.log(`[${process.pid}] ready`)

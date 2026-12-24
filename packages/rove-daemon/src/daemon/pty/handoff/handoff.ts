@@ -1,4 +1,4 @@
-import { spawn, spawnSync } from "node:child_process"
+import { type ChildProcess, spawn, spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { closeSync, fstatSync, openSync, readFileSync, statSync, writeSync } from "node:fs"
 import type { Readable, Writable } from "node:stream"
@@ -356,6 +356,8 @@ export interface HandOffOptions {
   readonly readyTimeoutMs?: number
 }
 
+const neverCollected = new Set<ChildProcess>()
+
 export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: number; sessions: number }> {
   if (process.platform === "win32") throw handoffError(HANDOFF_UNSUPPORTED, "live handoff needs POSIX PTYs")
   const [file, ...args] = opts.command
@@ -368,6 +370,7 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
     detached: true,
     env: { ...(opts.env ?? process.env), [HANDOFF_FDS_ENV]: String(fds.length) },
   })
+  neverCollected.add(child)
   const control = child.stdio[3] as (Readable & Writable) | null
   control?.on("error", () => {})
   const gone = new Promise<string>((resolve) => {
