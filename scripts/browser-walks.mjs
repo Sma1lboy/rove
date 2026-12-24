@@ -107,7 +107,7 @@ function run() {
         cwd: HARNESS,
         env,
         stdio: ["ignore", log, log],
-        timeout: 600_000,
+        timeout: (Number(process.env.LIMIT_SECONDS) || 600) * 1000,
       })
       seconds = Math.round((Date.now() - began) / 1000)
       result = status === 0 ? "ok" : `failed (${signal ?? status})`

@@ -89,6 +89,9 @@ jobs:
       - name: Init OpenTUI submodule
         run: git submodule update --init --depth 1 vendor/opentui
 
+      - name: Walks that follow Back, and say more when they fail
+        run: cp -v .walk-tools/scripts/overlay/*.ts packages/rove-harness/e2e/
+
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
         with:
@@ -124,12 +127,21 @@ jobs:
           case "$NEEDS" in *" built "*) bun run build ;; esac
           case "$NEEDS" in *" far "*) bash packages/rove-harness/e2e/far/setup.sh ;; esac
 
+      - name: Put the fake engine on PATH
+        run: |
+          printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/packages/rove-harness/e2e/away/claude.mjs" | sudo tee /usr/local/bin/claude > /dev/null
+          sudo chmod +x /usr/local/bin/claude
+
       - name: Walk
         timeout-minutes: 32
         env:
+          LIMIT_SECONDS: 900
           WALKS: ${{ toJSON(matrix.shard.walks) }}
           WALK_OUT: ${{ runner.temp }}/walks
-        run: node .walk-tools/scripts/browser-walks.mjs run
+        run: |
+          mkdir -p "$WALK_OUT"
+          (while sleep 5; do date -u +%T; ps -eo pid,stat,wchan:30,etimes,pcpu,rss,comm | grep -E 'WPE|MiniBrowser|bun|coredum'; done) > "$WALK_OUT/processes.txt" 2>&1 &
+          node .walk-tools/scripts/browser-walks.mjs run
 
       - name: What crashed, and where
         if: always()
