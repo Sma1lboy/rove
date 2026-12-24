@@ -160,7 +160,7 @@ async function clearShared(page: Page, home: Home, made: Made): Promise<void> {
     await press(page.getByRole("button", { name: "Versions", exact: true }))
     await press(page.locator("[data-shared-data] button"))
     const sure = page.getByRole("button", { name: "Clear shared data", exact: true })
-    await page.waitForFunction(() => document.querySelectorAll("[data-shared-data] button").length > 1)
+    await page.getByText("What you wrote after sharing goes too").waitFor()
     await unfolded(page)
     await (phone ? sure.last().tap() : sure.last().click())
   }
