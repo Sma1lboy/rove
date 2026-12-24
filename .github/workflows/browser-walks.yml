@@ -55,7 +55,7 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^chat-open[.]' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^files[.]' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat }}
           SHARD_SECONDS: 1
@@ -130,6 +130,11 @@ jobs:
           case "$NEEDS" in *" site "*) (cd packages/rove-harness && bun e2e/web-site.ts "$RUNNER_TEMP/site"); echo "ROVE_WEB_SITE_DIR=$RUNNER_TEMP/site" >> "$GITHUB_ENV" ;; esac
           case "$NEEDS" in *" built "*) bun run build ;; esac
           case "$NEEDS" in *" far "*) bash packages/rove-harness/e2e/far/setup.sh ;; esac
+
+      - name: Put the fake engine on PATH
+        run: |
+          printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/packages/rove-harness/e2e/away/claude.mjs" | sudo tee /usr/local/bin/claude > /dev/null
+          sudo chmod +x /usr/local/bin/claude
 
       - name: Walk
         timeout-minutes: 38
