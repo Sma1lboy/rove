@@ -394,20 +394,31 @@ export async function deleteTaskCheckpoints(
 
 export async function moveTaskCheckpoints(
   deps: CheckpointDeps,
-  exec: ExecHost,
+  host: ExecHost,
   cwd: string,
   fromId: string,
   toId: string,
-): Promise<number> {
-  let moved = 0
-  for (const c of await listCheckpoints(deps, exec, cwd, fromId)) {
-    const created = await deps.runGit(exec, ["update-ref", checkpointRef(toId, c.n), c.commit, ""], {
-      cwd,
-      allowFail: true,
-    })
-    if (created.exitCode !== 0) continue
-    await deleteRefs(deps, exec, cwd, [c.ref])
-    moved++
+): Promise<number | null> {
+  const exec = fewAtOnce(host)
+  let left: number | null = null
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const all = await listCheckpoints(deps, exec, cwd, fromId)
+      left = all.length
+      for (const { n, ref, commit } of all) {
+        const to = checkpointRef(toId, n)
+        const made = await deps.runGit(exec, ["update-ref", to, commit, ""], { cwd, allowFail: true })
+        if (made.exitCode !== 0) {
+          const has = await deps.runGit(exec, ["rev-parse", "--verify", "-q", to], { cwd, allowFail: true })
+          if (has.stdout.trim() !== commit) continue
+        }
+        await deleteRefs(deps, exec, cwd, [ref])
+        left--
+      }
+      return left
+    } catch (err) {
+      if (!(err instanceof ConnectionLostError)) throw err
+    }
   }
-  return moved
+  return left
 }

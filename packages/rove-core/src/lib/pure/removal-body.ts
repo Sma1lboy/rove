@@ -1,3 +1,5 @@
+import type { CheckpointsLeft } from "@sma1lboy/rove-daemon/daemon/contracts/child-contracts.ts"
+
 export type RemovalBody =
   | "deleteBodyDir"
   | "deleteBodyTask"
@@ -17,4 +19,17 @@ export function removalBody(
   if (!box) return "deleteBodyRemote"
   if (box.owner) return box.owner === task.id ? "deleteBodySandboxOwner" : "deleteBodySandbox"
   return machinesInUse.includes(machine) ? "deleteBodySandbox" : "deleteBodySandboxLast"
+}
+
+export function checkpointsLeftTexts(
+  left: readonly CheckpointsLeft[] | undefined,
+  titleOf: (taskId: string) => string | undefined,
+  say: (key: "checkpointsLeft" | "checkpointsLeftSome", params: Record<string, string>) => string,
+): string[] {
+  return (left ?? []).map(({ taskId, to, count }) => {
+    const names = { title: titleOf(taskId) ?? taskId, to: titleOf(to) ?? to }
+    return count === null
+      ? say("checkpointsLeftSome", names)
+      : say("checkpointsLeft", { ...names, count: String(count) })
+  })
 }
