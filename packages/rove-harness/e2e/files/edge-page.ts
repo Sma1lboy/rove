@@ -21,6 +21,7 @@ export interface EditorPage {
   readonly act: (name: string) => Promise<void>
   readonly conflict: (ms?: number) => Promise<boolean>
   readonly cut: (off: boolean) => Promise<void>
+  readonly cutAtSave: (when: "before" | "after") => () => boolean
   readonly loseSaveAnswers: (lose: boolean) => () => number
   readonly reload: () => Promise<void>
 }
@@ -36,15 +37,31 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
   page.setDefaultTimeout(15_000)
   let off = false
   let losing = false
+  let atSave: "before" | "after" | null = null
+  let wasCut = false
+  let opened = 0
+  let mine = false
   const lost = new Set<unknown>()
   let dropped = 0
   const live = new Set<{ close: () => Promise<void> }>()
   await page.routeWebSocket(/\/ws(\?|$)/, (ws) => {
     if (off) return void ws.close()
+    opened++
+    if (opened > 1) console.log(`  ${mine ? "REOPENED" : "DROPPED"} ${basename(path)} open=${opened}`)
+    mine = false
     const server = ws.connectToServer()
     ws.onMessage((message) => {
       const { id, op, args } = JSON.parse(String(message)) as { id?: unknown; op?: string; args?: { more?: true } }
       if (losing && op === "files.save" && !args?.more) lost.add(id)
+      if (atSave && op === "files.save" && !args?.more) {
+        if (atSave === "after") server.send(message)
+        atSave = null
+        off = true
+        mine = true
+        wasCut = true
+        setTimeout(() => void Promise.all([...live].map((one) => one.close())).then(() => live.clear()), 20)
+        return
+      }
       server.send(message)
     })
     server.onMessage((message) => {
@@ -91,8 +108,13 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
     async cut(now) {
       off = now
       if (!now) return
+      mine = true
       for (const ws of live) await ws.close()
       live.clear()
+    },
+    cutAtSave(when) {
+      atSave = when
+      return () => wasCut
     },
     loseSaveAnswers(now) {
       losing = now
