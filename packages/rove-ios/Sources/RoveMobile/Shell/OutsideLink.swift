@@ -18,6 +18,15 @@ enum OutsideLink {
     }
 }
 
+extension URL {
+    /// The hosts rove-web takes for the computer's own (`isLoopbackHost`).
+    var isLoopback: Bool {
+        guard let host = host()?.lowercased() else { return false }
+        return ["localhost", "::1", "[::1]"].contains(host) || host.hasSuffix(".localhost")
+            || host.wholeMatch(of: /127(\.\d{1,3}){3}/) != nil
+    }
+}
+
 extension UIView {
     /// Shows a system screen over everything in this view's window, light or dark as the page is.
     func present(_ screen: UIViewController) {

@@ -291,7 +291,7 @@ struct WebShellView: UIViewRepresentable {
             completionHandler(UIContextMenuConfiguration(actionProvider: { [weak self, weak web] _ in
                 UIMenu(title: url.absoluteString, children: [
                     UIAction(title: String(localized: "Open"), image: UIImage(systemName: "safari")) { _ in
-                        if let web { self?.follow(URLRequest(url: url), from: web) }
+                        if let web { self?.openHeld(url, from: web) }
                     },
                     UIAction(title: String(localized: "Copy Link"), image: UIImage(systemName: "doc.on.doc")) { _ in
                         UIPasteboard.general.url = url
@@ -301,6 +301,14 @@ struct WebShellView: UIViewRepresentable {
                     },
                 ])
             }))
+        }
+
+        /// A localhost link means the computer's port, which only the page can reach: it gets the tap it would have had.
+        /// One that left the page meanwhile opens nothing, since the phone's own localhost is never what it meant.
+        func openHeld(_ url: URL, from web: WKWebView) {
+            guard url.isLoopback else { return follow(URLRequest(url: url), from: web) }
+            web.callAsyncJavaScript("[...document.links].find((a) => a.href === href)?.click()",
+                                    arguments: ["href": url.absoluteString], in: nil, in: .page, completionHandler: nil)
         }
 
         /// `window.open` / `target=_blank`: the page's own origin loads here, anything else opens as an `OutsideLink`.

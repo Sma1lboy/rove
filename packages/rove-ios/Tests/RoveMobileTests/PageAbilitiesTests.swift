@@ -100,6 +100,23 @@ final class PageAbilitiesTests: XCTestCase {
         XCTAssertEqual(top as? Int, 0)
     }
 
+    func testOpenOnAHeldLocalhostLinkIsATapInThePage() async throws {
+        let shell = WebShellView.Coordinator(shellView("https://rove.example.com/"))
+        for link in ["http://localhost:5173/a%20b?q=1#top", "http://127.0.0.1:3000/", "http://[::1]:8080/", "http://app.localhost:5173/"] {
+            let page = shown([], handler: nil, name: "", body: """
+                <a href="https://example.com/">other</a><a href="\(link)" target="_blank">held</a>
+                <script>
+                  document.links[1].onclick = (e) => { e.preventDefault(); document.title = "tapped" }
+                </script>
+                """)
+            try await until { (try? await page.evaluateJavaScript("document.links.length")) as? Int == 2 }
+            shell.openHeld(try XCTUnwrap(URL(string: link)), from: page)
+            try await until { page.title == "tapped" }
+            XCTAssertEqual(page.title, "tapped", link)
+        }
+        XCTAssertFalse(try XCTUnwrap(URL(string: "https://localhost.example.com/")).isLoopback)
+    }
+
     func testAPictureIsNamedAfterItsFile() {
         let bytes = Data([1])
         XCTAssertEqual(PictureFile(data: bytes, mime: "image/jpeg", called: "shots/home.png")?.name, "home.jpeg")
