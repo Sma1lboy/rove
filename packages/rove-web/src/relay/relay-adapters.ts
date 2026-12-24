@@ -52,8 +52,7 @@ function createRelaySocketClass(tunnel: Tunnel): RelayTransport["WebSocket"] {
     }
 
     close(): void {
-      const silent =
-        this.readyState !== 3 && tunnel.state === "ready" && Date.now() - tunnel.lastFrameAt >= SILENT_MS
+      const silent = this.readyState !== 3 && tunnel.state === "ready" && Date.now() - tunnel.lastFrameAt >= SILENT_MS
       this.sock?.close()
       if (silent) tunnel.close()
       this.closed()
