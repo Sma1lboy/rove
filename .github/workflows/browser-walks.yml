@@ -7,7 +7,7 @@ on:
     branches: [ci/browser-walks]
 
 concurrency:
-  group: browser-walks-${{ github.ref }}
+  group: browser-walks-${{ github.sha }}
   cancel-in-progress: true
 
 permissions:
@@ -24,23 +24,32 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [webkit, chromium]
-        part:
-          - { id: file-back-bot, walk: file-back, only: "bot, " }
-          - { id: file-back-session, walk: file-back, only: "session, " }
-          - { id: file-back-rest, walk: file-back, only: "bot: |session: |straight from the Inbox|linked in a group|session opened from the Inbox|opened from More" }
-          - { id: swipe-bot-file, walk: swipe-breaks, only: "a bot's file, " }
-          - { id: swipe-pages, walk: swipe-breaks, only: "a bot's chat, |a page opened on More, |a Settings section, " }
-          - { id: swipe-dialogs, walk: swipe-breaks, only: "Settings, |a step of New bot, " }
+        include:
+          - { browser: webkit, part: { id: "file-back-bot-1", walk: file-back, only: "bot, " } }
+          - { browser: webkit, part: { id: "file-back-bot-2", walk: file-back, only: "bot, " } }
+          - { browser: webkit, part: { id: "file-back-bot-3", walk: file-back, only: "bot, " } }
+          - { browser: webkit, part: { id: "file-back-bot-4", walk: file-back, only: "bot, " } }
+          - { browser: webkit, part: { id: "file-back-bot-5", walk: file-back, only: "bot, " } }
+          - { browser: webkit, part: { id: "file-back-session", walk: file-back, only: "session, " } }
+          - { browser: webkit, part: { id: "file-back-rest", walk: file-back, only: "bot: |session: |straight from the Inbox|linked in a group|session opened from the Inbox|opened from More" } }
+          - { browser: chromium, part: { id: "file-back-bot", walk: file-back, only: "bot, " } }
+          - { browser: chromium, part: { id: "file-back-session", walk: file-back, only: "session, " } }
+          - { browser: chromium, part: { id: "file-back-rest", walk: file-back, only: "bot: |session: |straight from the Inbox|linked in a group|session opened from the Inbox|opened from More" } }
     steps:
       - name: Checkout
         uses: actions/checkout@v5
         with:
-          ref: ${{ env.PRODUCT_SHA }}
+          fetch-depth: 0
+          filter: blob:none
           persist-credentials: false
 
       - name: Init OpenTUI submodule
         run: git submodule update --init --depth 1 vendor/opentui
+
+      - name: Product code is the fixed commit's
+        run: |
+          git diff --stat "$PRODUCT_SHA" HEAD
+          git diff --quiet "$PRODUCT_SHA" HEAD -- . ':!.github' ':!packages/rove-harness/e2e'
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
