@@ -55,9 +55,9 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^quote-lab' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^previews[.]webkit' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
-          REPEAT: ${{ inputs.repeat }}
+          REPEAT: ${{ inputs.repeat || '3' }}
           SHARD_SECONDS: 1
         run: node scripts/browser-walks.mjs
 
