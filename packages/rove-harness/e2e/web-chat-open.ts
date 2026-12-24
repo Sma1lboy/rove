@@ -2,6 +2,7 @@ import { type Page, chromium } from "@playwright/test"
 import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
+import { chatFold } from "./web-chat-fold.ts"
 import { chatHold } from "./web-chat-hold.ts"
 import { chatLines } from "./web-chat-lines.ts"
 import { chatQuote } from "./web-chat-quote.ts"
@@ -250,15 +251,13 @@ async function readingPlace(width: number): Promise<void> {
   await thread.evaluate((el) => el.scrollTo(0, el.scrollHeight - el.clientHeight - 500))
   await painted()
   const folds = thread.locator('details[data-tp-part="tools-fold"][open]')
-  await thread.evaluate(async (el) => {
+  await thread.evaluate((el) => {
     const top = el.getBoundingClientRect().top
-    const all = [...el.querySelectorAll<HTMLElement>('[data-tp-part="tools-summary"]')]
-    const fold = all.find((summary) => summary.getBoundingClientRect().top > top)
-    el.scrollBy(0, (fold?.closest("[data-index]")?.getBoundingClientRect().bottom ?? 0) - top + 10)
-    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
-    fold?.click()
+    const fold = [...el.querySelectorAll<HTMLElement>('[data-tp-part="tools-summary"]')]
+    fold.find((summary) => summary.getBoundingClientRect().top > top)?.click()
   })
   await folds.first().waitFor()
+  await thread.evaluate((el) => el.scrollBy(0, 120))
   await painted()
   await page.waitForTimeout(200)
   const row = await reading()
@@ -406,6 +405,7 @@ try {
     await readingPlace(width).catch((err) =>
       failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),
     )
+  failures.push(...(await chatFold(browser, origin)))
   failures.push(...(await groupFind(browser, origin, process.env.ROVE_FIND_SHOTS)))
   failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
   failures.push(...(await groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS)))
@@ -427,5 +427,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started; a single bot opened again at 1440 and 390 is where it was being read with its draft, says when replies arrived below, leaves a new scroll alone, and follows again from the newest message; on a desktop and a phone a group's old message opens on screen from a board item and from a search hit, going back returns to the newest message, a repeated word lists every message newest first, an absent phrase is reported as absent, and the draft is kept throughout; a bot's quiet turns nobody asked for are read through on the way up without moving the message being read, and one collapsing as it ends leaves the chat where it was; an earlier conversation opened from search gives way to the current one on Back, on another tab, from the Inbox and when a message is sent",
+  "chat open: a single bot and a group each show all their messages at once on first open, on return and after a reload, and send what is typed before the first reply; a group whose members changed unseen sends nothing and says so; a long single chat keeps its newest message still while earlier ones load, keeps what it loaded on return and after a reload, and shows every turn in order when scrolled to the start; on a phone a hand-off from a board item, a thread message and a group message opens on top, says it sends the text that was picked, can be tapped through, and comes back to where it started; a single bot opened again at 1440 and 390 is where it was being read with its draft, says when replies arrived below, leaves a new scroll alone, and follows again from the newest message; a chat left right after unfolding its tool calls and scrolling comes back to the message being read; on a desktop and a phone a group's old message opens on screen from a board item and from a search hit, going back returns to the newest message, a repeated word lists every message newest first, an absent phrase is reported as absent, and the draft is kept throughout; a bot's quiet turns nobody asked for are read through on the way up without moving the message being read, and one collapsing as it ends leaves the chat where it was; an earlier conversation opened from search gives way to the current one on Back, on another tab, from the Inbox and when a message is sent",
 )
