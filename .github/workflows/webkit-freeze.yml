@@ -1,0 +1,52 @@
+# Two released versions, the same walk and the same fake data, in turn on each runner.
+name: WebKit freeze rounds
+on:
+  push:
+    branches: [ci/webkit-freeze]
+permissions:
+  contents: read
+jobs:
+  rounds:
+    name: machine ${{ matrix.machine }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        machine: [1]
+    env:
+      ROUNDS: 4
+    steps:
+      - uses: actions/checkout@v5
+        with: { path: v345, persist-credentials: false }
+      - uses: actions/checkout@v5
+        with: { path: v346, ref: v0.9.346, persist-credentials: false }
+      - name: Product code is each tag's
+        working-directory: v345
+        run: |
+          git fetch -q --depth 1 origin tag v0.9.345
+          git diff --quiet v0.9.345 HEAD -- . ':!.github' ':!packages/rove-harness/e2e' ':!scripts/freeze-rounds.sh'
+          git -C ../v346 rev-parse HEAD
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - name: Install and build both
+        run: |
+          for v in v345 v346; do
+            (cd $v && git submodule update --init --depth 1 vendor/opentui && bun install --frozen-lockfile && bun --filter @sma1lboy/rove-mod-sdk build && cd packages/rove-web && bun run build) > $v.log 2>&1 &
+          done
+          wait -n || { tail -40 v34*.log; exit 1; }; wait -n || { tail -40 v34*.log; exit 1; }
+      - name: Install WebKit
+        working-directory: v345/packages/rove-harness
+        run: |
+          sudo apt-get update -qq && sudo apt-get install -y -qq fonts-noto-cjk gdb > /dev/null
+          bunx playwright install --with-deps webkit
+      - name: Rounds
+        timeout-minutes: 42
+        run: bash v345/scripts/freeze-rounds.sh ${{ matrix.machine }} $ROUNDS "$RUNNER_TEMP/rounds" "$PWD/v345" "$PWD/v346"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rounds-${{ matrix.machine }}
+          path: ${{ runner.temp }}/rounds
+          retention-days: 14
