@@ -4,10 +4,8 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { build } from "vite"
 import { relayClientUrl } from "../scripts/relay-client-urls.ts"
-import { JS_ASSET, inlineAssets } from "../src/relay/relay-assets.ts"
-import type { RelayTransport } from "../src/relay/relay-transport.ts"
 
-test("over the relay, an asset the client's JS references loads through the tunnel as a blob:", async () => {
+test("over the relay, an asset the client's JS references is asked of the start script", async () => {
   const root = mkdtempSync(join(tmpdir(), "relay-client-urls-"))
   writeFileSync(join(root, "a.png"), "png")
   writeFileSync(join(root, "entry.js"), 'globalThis.assetUrl = new URL("./a.png", import.meta.url).href\n')
@@ -23,17 +21,7 @@ test("over the relay, an asset the client's JS references loads through the tunn
       rolldownOptions: { input: join(root, "entry.js"), output: { entryFileNames: "entry.js" } },
     },
   })
-  const tunnel = {
-    fetch: async (path: string) =>
-      new Response(readFileSync(join(root, "out", path.replace("/relay-client/", ""))), {
-        headers: { "content-type": "image/png" },
-      }),
-  } as unknown as RelayTransport
-  const js = await inlineAssets(tunnel, readFileSync(join(root, "out", "entry.js"), "utf8"), JS_ASSET, JSON.stringify)
-  const location = { href: "https://relay.example/" }
-  new Function("location", js.replaceAll("import.meta.url", JSON.stringify("blob:https://relay.example/0f2c")))(
-    location,
-  )
-  const asset = await fetch(Reflect.get(globalThis, "assetUrl"))
-  expect(await asset.text()).toBe("png")
+  Reflect.set(globalThis, "__roveFile", (path: string) => `data:,${path}`)
+  new Function(readFileSync(join(root, "out", "entry.js"), "utf8").replaceAll("import.meta.url", '"blob:x"'))()
+  expect(Reflect.get(globalThis, "assetUrl")).toMatch(/^data:,\/relay-client\/assets\/a-[\w-]+\.png$/)
 })
