@@ -133,3 +133,8 @@ space-board.chromium	chromium	-	10		bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20		ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40		bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+lost-timed-1.webkit	webkit	web webkit	500		bash e2e/lost-probe.sh 2
+lost-timed-2.webkit	webkit	web webkit	500		bash e2e/lost-probe.sh 2
+lost-timed-3.webkit	webkit	web webkit	500		bash e2e/lost-probe.sh 2
+lost-timed-4.webkit	webkit	web webkit	500		bash e2e/lost-probe.sh 2
+lost-timed-5.webkit	webkit	web webkit	500		bash e2e/lost-probe.sh 2
