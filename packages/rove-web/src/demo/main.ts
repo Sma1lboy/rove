@@ -7,3 +7,5 @@ Reflect.set(globalThis, "__roveRelay", { ...demoTransport, direct: new URLSearch
 if (new URLSearchParams(location.search).has("load") && demoLoad.get() === null) demoLoad.set("live")
 void import("../main.tsx")
 void import("./load-switch.tsx").then((it) => it.mountLoadSwitch())
+if (new URLSearchParams(location.search).has("pose"))
+  void import("./pose-switch.tsx").then((it) => it.mountPoseSwitch())
