@@ -1,0 +1,63 @@
+name: Android mods wording
+on:
+  push:
+    branches: [ci/android-mods]
+permissions:
+  contents: read
+concurrency:
+  group: android-mods
+  cancel-in-progress: true
+defaults:
+  run:
+    working-directory: packages/rove-android
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: git submodule update --init --depth 1 vendor/opentui
+        working-directory: .
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: |
+          (cd ../.. && bun install --frozen-lockfile)
+          ./scripts/build-demo-web.sh
+      - run: ./scripts/verify.sh
+  shots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - run: git submodule update --init --depth 1 vendor/opentui
+        working-directory: .
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: |
+          (cd ../.. && bun install --frozen-lockfile)
+          ./scripts/build-demo-web.sh
+          npm ci --prefix web --ignore-scripts --no-audit --no-fund
+      - name: Draw with the new words, then with the old ones
+        run: |
+          cp ci-lab/ModShots.kt app/src/test/java/run/rove/mobile/ModShots.kt
+          sed -i -E 's/private fun (BuiltinModRow|PluginRow|SettingsRow)\(/internal fun \1(/' app/src/main/java/run/rove/mobile/ui/SettingsPlugins.kt app/src/main/java/run/rove/mobile/ui/SettingsScreen.kt
+          mkdir -p out/after out/before
+          ./gradlew :app:recordPaparazziDebug --tests '*ModShots*'
+          cp app/src/test/snapshots/images/*ModShots* out/after/
+          cp ci-lab/old/values/* app/src/main/res/values/
+          cp ci-lab/old/values-zh/* app/src/main/res/values-zh/
+          ./gradlew :app:recordPaparazziDebug --tests '*ModShots*'
+          cp app/src/test/snapshots/images/*ModShots* out/before/
+      - name: The wording test fails on the old words
+        run: |
+          if ./gradlew :app:testDebugUnitTest --tests '*ModsWordingTest*' > red.log 2>&1; then echo "expected red"; exit 1; fi
+          grep -E "ModsWordingTest|tests completed" red.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-mods
+          path: packages/rove-android/out
