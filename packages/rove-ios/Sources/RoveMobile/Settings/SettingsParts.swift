@@ -97,10 +97,9 @@ enum SettingsFormat {
         return "\(short) (\(build))"
     }
 
-    /// `5m`, `3h`, `2d` for an epoch-ms stamp; empty when the stamp is missing.
-    static func age(since ms: Double, now: Date = Date()) -> String {
+    static func ago(since ms: Double, now: Date = Date()) -> String {
         guard ms > 0 else { return "" }
-        return TaskListLogic.age(ms: max(0, now.timeIntervalSince1970 * 1000 - ms))
+        return TaskListLogic.ago(ms: now.timeIntervalSince1970 * 1000 - ms)
     }
 }
 

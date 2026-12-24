@@ -13,16 +13,6 @@
     " ]" : {
       "shouldTranslate" : false
     },
-    "%@ ago" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@前"
-          }
-        }
-      }
-    },
     "%@ finished working" : {
       "localizations" : {
         "zh-Hans" : {
@@ -4950,16 +4940,6 @@
         }
       }
     },
-    "in %@" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@后"
-          }
-        }
-      }
-    },
     "in main" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5240,12 +5220,12 @@
         }
       }
     },
-    "last run %@ %@ %@ ago" : {
+    "last run %@ %@ %@" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "上次运行 %1$@ %2$@，%3$@前"
+            "value" : "上次运行 %1$@ %2$@，%3$@"
           }
         }
       }
