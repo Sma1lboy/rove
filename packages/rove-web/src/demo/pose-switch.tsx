@@ -1,9 +1,10 @@
+import { glass } from "@sma1lboy/rove-ui/glass.ts"
+import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useState, useSyncExternalStore } from "react"
 import { createRoot } from "react-dom/client"
 import { tFrom, useLocale } from "../i18n/index.ts"
-import { glass } from "../ui/glass.ts"
-import { Segmented } from "../ui/segmented.tsx"
-import { DEMO_POSES, type DemoPose, demoPose } from "./transport.ts"
+import { DEMO_POSES, type DemoPose } from "./poses.ts"
+import { demoPose } from "./transport.ts"
 
 const COPY = {
   en: {

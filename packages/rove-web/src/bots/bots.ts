@@ -1,6 +1,6 @@
 import type { BotLook } from "@sma1lboy/rove-core/bots/look.ts"
 import { BOT_QUIET, saysQuiet, withoutQuietLine } from "@sma1lboy/rove-core/bots/quiet.ts"
-import { dotLook } from "@sma1lboy/rove-core/lib/status-dots.ts"
+import { dotLook } from "@sma1lboy/rove-core/lib/pure/display/status-dots.ts"
 import type { GateRow, RowStatus, TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
