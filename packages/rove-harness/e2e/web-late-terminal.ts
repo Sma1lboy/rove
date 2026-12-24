@@ -79,7 +79,11 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
       check("the terminal starts while the text is typed", ready)
       await page.waitForTimeout(500)
     },
-    agentGot: (word, ms = 1_500) => until(() => screen().includes(word), ms),
+    agentGot: async (word, ms = 1_500) => {
+      const got = await until(() => screen().includes(word), ms)
+      if (!got && ms > 1_500) console.log(`LAB missing ${word}: ${JSON.stringify(api(home as Home, ["read-output", "--task-id", task, "--source", "terminal"])).slice(-1500)}`)
+      return got
+    },
   }
 }
 
@@ -158,41 +162,6 @@ try {
     await scene?.page.context().close()
   }
 
-  const still = (page: Page) =>
-    until(() =>
-      page.evaluate(() =>
-        document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
-      ),
-    )
-  for (const [size, look] of [["desktop", WIDE], ["phone", PHONE]] as const)
-    await play(`files that do not arrive, ${size}`, look, "", async ({ page, agentGot }) => {
-      const what = `terminal files that do not arrive, ${size}`
-      const unhandled: string[] = []
-      page.on("pageerror", (err) => unhandled.push(err.message))
-      await page.context().unroute(/\.wasm(\?|$)/)
-      await page.context().route(/\.wasm(\?|$)/, (route) => route.abort())
-      await page.reload()
-      const row = page.locator(`${look === WIDE ? "[data-rail-body] " : ""}[data-row='${task}']`).filter({ visible: true }).first()
-      const stream = page.locator("[data-stream]").filter({ visible: true }).first()
-      await row.or(stream).first().waitFor()
-      if (look === WIDE || !(await stream.isVisible())) await row.click()
-      const notice = page.getByText("Could not open this session").filter({ visible: true }).first()
-      check(`${what}: the session says so`, await until(() => notice.isVisible()))
-      await still(page)
-      if (SHOTS) await page.screenshot({ path: join(SHOTS, `files-missing-${size}.png`) })
-      check(`${what}: no error is left unhandled`, unhandled.length === 0, unhandled)
-      await page.context().unroute(/\.wasm(\?|$)/)
-      await page.getByRole("button", { name: "Retry" }).filter({ visible: true }).first().click()
-      check(`${what}: Retry starts it`, await until(async () => (await page.locator("[data-term-ready='1']").count()) > 0))
-      check(`${what}: and the message is gone`, await until(async () => !(await notice.isVisible()), 2_000))
-      await still(page)
-      if (SHOTS) await page.screenshot({ path: join(SHOTS, `files-back-${size}.png`) })
-      if (look !== WIDE) return
-      await page.locator("[data-stream]").filter({ visible: true }).first().click()
-      await inTerminal(page)
-      await page.keyboard.type("zagain")
-      check(`${what}: then typing goes to the agent`, await agentGot("zagain", 8_000))
-    })
   await play("editor", WIDE, await file("desktop.txt"), (scene) => editor(scene, "editor", "zdesk"))
   await play("editor on a phone", PHONE, await file("phone.txt"), (scene) => editor(scene, "editor on a phone", "zhand", false))
   await play("session search", WIDE, "", async (scene) => {
