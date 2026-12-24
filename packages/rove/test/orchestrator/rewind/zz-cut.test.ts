@@ -41,7 +41,7 @@ test("a real connection cut during a rewind", { timeout: 3_000_000 }, async () =
   fs.rmSync(f.at("dir/old.txt"))
   fs.chmodSync(f.at("dir"), 0o700)
   await f.end()
-  const before = all()
+  let before = all()
   let lost = 0
 
   const cutAt = (step: number, wait: number, stays: boolean) => {
@@ -51,6 +51,7 @@ test("a real connection cut during a rewind", { timeout: 3_000_000 }, async () =
     host.run = async (argv, opts) => {
       if (dead) return LOST
       const mine = runs++ === step
+      trips.push(`${runs - 1}: ${argv.join(" ").slice(-160).replace(/\n/g, " ")}`)
       const out = ssh.run(argv, opts)
       if (mine) void out.then((result) => result.exitCode === 255 && lost++)
       if (mine)
@@ -64,16 +65,21 @@ test("a real connection cut during a rewind", { timeout: 3_000_000 }, async () =
   }
   const whole = cutAt(-1, 0, false)
   const { undo } = await f.back(n, {}, f.deps(), whole.host)
-  const after = all()
+  let after = all()
   await f.undo(undo.n)
   expect([all(), after === before]).toEqual([before, false])
 
   const wrong: string[] = []
+  const differ = (was: string, now: string) => {
+    const [a, b] = [JSON.parse(was), JSON.parse(now)] as [unknown[], unknown[]]
+    return ["files", "staged", "dir", "head"].flatMap((name, i) => (JSON.stringify(a[i]) === JSON.stringify(b[i]) ? [] : [`${name}: ${JSON.stringify(a[i])} -> ${JSON.stringify(b[i])}`])).join(" ;; ")
+  }
+  const trips: string[] = []
   const seen: Record<string, number> = {}
   let cuts = 0
   console.log(`START ${whole.runs()} trips`)
-  for (const stays of [true, false])
-    for (const wait of stays ? [2] : [10])
+  for (const stays of [false, true])
+    for (const wait of stays ? [2, 10] : [2, 5, 10, 20])
       for (let step = 0; step < whole.runs(); step++) {
         const at = `${stays ? "stays down" : "back at once"} ${wait}ms step ${step}`
         console.log(`AT ${at}`)
@@ -95,7 +101,11 @@ test("a real connection cut during a rewind", { timeout: 3_000_000 }, async () =
         if (!known || all() !== after || f.leftovers().some((name) => name.includes("rewind")))
           wrong.push(`${at}: ${kind} ${failed} leftovers ${f.leftovers()}`)
         await f.undo(again.undo.n)
-        if (all() !== before) wrong.push(`${at}: undo`)
+        const undone = all()
+        if (undone !== before) {
+          wrong.push(`${at}: undo ${differ(before, undone)} ;; then ${kind} ;; list ${(await f.list()).slice(-4).map((c) => `${c.n}${c.kind ?? ""}`)} ;; trips ${trips.slice(-one.runs()).join(" || ")}`)
+          before = undone
+        }
       }
   console.log(`CUT trips ${whole.runs()} cuts that hit ${cuts} trips answered with a lost connection ${lost} ${JSON.stringify(seen)} wrong ${wrong.length}`)
   console.log(wrong.map((line) => `WRONG ${line}`).join("\n"))
