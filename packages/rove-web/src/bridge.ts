@@ -350,7 +350,7 @@ export class BridgeClient {
     this.armDeadline(ws, CONNECT_DEADLINE_MS)
     ws.onmessage = (ev) => this.receive(String(ev.data))
     ws.onopen = () => {
-      this.request<Hello>("hello", { userAgent: navigator.userAgent }).then(
+      this.request<Hello>("hello", { userAgent: navigator.userAgent, spaces: true }).then(
         (hello) => {
           this.clearDeadline()
           this.replaced.set(false)

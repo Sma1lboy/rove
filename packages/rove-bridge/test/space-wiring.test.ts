@@ -50,7 +50,7 @@ test("the owner and a guest with the same space open both hear one change, once"
   const guest = await enter(await share("view"), "Bo")
   expect((await guest.request("space.open", {})).ok).toBe(true)
   const heard: [string, unknown][] = []
-  const seat = spaceFeed.join({ device: "mac", name: "Mac", draws: true }, (event, data) => heard.push([event, data]))
+  const seat = spaceFeed.join({ device: "mac", name: "Mac" }, (event, data) => heard.push([event, data]))
   await seat.request("space.open", { space: SPACE })
   const written = store.write([{ key: "a", value: 1 }], {
     role: "owner",
@@ -73,7 +73,7 @@ test("a share request is answered, and after the daemon was away the bridge says
   spaces.serve(make())
   await spaces.answerAt("http://127.0.0.1:7890")
   const again: string[] = []
-  const seat = spaceFeed.join({ device: "mac", name: "Mac", draws: true }, (event) => again.push(event))
+  const seat = spaceFeed.join({ device: "mac", name: "Mac" }, (event) => again.push(event))
   await seat.request("space.open", { space: SPACE })
   const told = () => asked.filter(({ name }) => name === "space.links")
   expect(told()).toHaveLength(1)

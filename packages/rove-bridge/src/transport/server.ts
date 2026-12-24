@@ -183,11 +183,10 @@ function openClientSocket(deps: BridgeDeps, client: ServerWebSocket<Conn>): void
   client.data.unsubscribePanels = deps.panels?.subscribe((p) => send(client, pushEvent("panel", p))) ?? null
   client.data.unsubscribeEngineEvents =
     deps.engineEvents?.subscribe((e) => send(client, pushEvent("engine.event", e))) ?? null
-  const { device, credential, peer } = client.data
+  const { device, credential } = client.data
   client.data.space =
-    deps.spaces?.join(
-      { device, name: credential === LOCAL_CREDENTIAL ? computerName() : device, draws: peer.surface === "web" },
-      (event, data) => send(client, pushEvent(event, data)),
+    deps.spaces?.join({ device, name: credential === LOCAL_CREDENTIAL ? computerName() : device }, (event, data) =>
+      send(client, pushEvent(event, data)),
     ) ?? null
   if (deps.mods) {
     send(client, pushEvent("mods", { panes: deps.mods.current() }))
