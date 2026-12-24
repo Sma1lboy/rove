@@ -342,7 +342,7 @@ try {
   for (const one of busy) one.kill()
   if (failures.length >= 0) {
     console.log(failures.join("\n") || "all rounds green")
-    process.exit(failures.length ? 1 : 0)
+    process.exit(1)
   }
   for (const chat of CHATS) {
     const other = CHATS.find((c) => c !== chat) as (typeof CHATS)[number]
