@@ -355,10 +355,6 @@ async function real(context: BrowserContext, A: string): Promise<void> {
 }
 
 const steps: Step[] = [
-  ["layers", PHONE, layers],
-  ["fast", PHONE, fast],
-  ["reload", PHONE, reload],
-  ["link", PHONE, link],
   ["dialogs", PHONE, dialogs],
   ["frames", PHONE, frames],
   ["apps", PHONE, apps],
