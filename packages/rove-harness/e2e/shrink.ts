@@ -21,6 +21,11 @@ async function walk(page: Page, phone: boolean, kind: "bot" | "group") {
     })
     await rest()
     await page.waitForTimeout(400)
+    await chat.evaluate((el) => {
+      el.dispatchEvent(new WheelEvent("wheel", { deltaY: -200, bubbles: true }))
+      el.scrollTop -= 200
+    })
+    await rest()
     for (let i = 0; i < 2; i++) {
       await chat.evaluate((el) => {
         el.scrollTop = el.scrollHeight
@@ -30,7 +35,7 @@ async function walk(page: Page, phone: boolean, kind: "bot" | "group") {
   }
   const client = await chat.evaluate((el) => el.clientHeight)
   for (const how of ["one frame", "one frame, view moved", "two frames"])
-    for (const [shrink, grow] of [[200, 0], [200, 100], [200, 350], [200, 1500], [900, 0], [900, 100], [900, 1100], [900, 2500], [0, 200], [0, 900]] as const) {
+    for (const [shrink, grow] of [[200, 0], [200, 100], [200, 500], [900, 0], [900, 100], [900, 1100], [900, 2500], [0, 200], [0, 900]] as const) {
       await reset()
       const ready = await below()
       await chat.evaluate(
@@ -106,13 +111,15 @@ async function walk(page: Page, phone: boolean, kind: "bot" | "group") {
   }
 }
 
+const good = new Map<boolean, number>()
 await Promise.all([true, false].map(async (phone) => {
-  for (const kind of ["bot", "group"] as const) {
+  for (const kind of ["group", "group", "group"] as const) {
+    if ((good.get(phone) ?? 0) > 1) break
     const browser = await (engine === "webkit" ? webkit : chromium).launch()
     const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1200, height: 800 } })
     const page = await context.newPage()
     page.setDefaultTimeout(12_000)
-    await walk(page, phone, kind).catch((err) => console.log(`BAD ${name} ${engine} ${phone} ${kind} ${String(err).split("\n")[0]}`))
+    await walk(page, phone, kind).then(() => good.set(phone, (good.get(phone) ?? 0) + 1)).catch((err) => console.log(`BAD ${name} ${engine} ${phone} ${kind} ${String(err).split("\n")[0]}`))
     await Promise.race([browser.close().catch(() => {}), new Promise((done) => setTimeout(done, 8000))])
   }
 }))

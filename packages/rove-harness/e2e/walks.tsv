@@ -133,5 +133,5 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
-find-f	webkit	webkit	500	ROVE_FIND_FRESH=1 bash e2e/first-chat/real.sh main:webkit:page:7 fix:webkit:page:7
-find-g	webkit	chromium webkit	500	bash e2e/first-chat/real.sh fix:webkit:follow fix:chromium:follow ratio:webkit:follow both:webkit:follow main:webkit:follow ratio:chromium:follow both:chromium:follow main:chromium:follow
+find-h	webkit	webkit	500	bash e2e/first-chat/real.sh fix:webkit:follow main:webkit:follow both:webkit:follow
+find-i	chromium	chromium	500	bash e2e/first-chat/real.sh fix:chromium:follow main:chromium:follow both:chromium:follow
