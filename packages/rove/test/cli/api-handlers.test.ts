@@ -1,5 +1,5 @@
 import { tmpdir } from "node:os"
-import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { type PromptTarget, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import { homeDir } from "@sma1lboy/rove-core/env.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import {
@@ -80,6 +80,40 @@ describe("add handler", () => {
       "NOT_A_REPO",
     )
     expect(client.requestNames).toEqual(["task.openDir"])
+  })
+
+  it.each([
+    ["--start", ["--start"]],
+    ["--prompt", ["--prompt", "tidy up"]],
+  ])("a session in a plain folder starts on the engine --command names (%s)", async (_name, how) => {
+    const dir = tmpdir()
+    const stored = taskFixture({ kind: "dir", repo: dir, worktreePath: dir, branch: "" })
+    const client = new FakeClient({
+      "task.openDir": () => ({ taskId: "t1", task: { ...stored } }),
+      "task.setCommand": (payload) => {
+        stored.command = (payload as { command: string }).command
+        return {}
+      },
+      "task.setPrompt": () => ({}),
+      "task.get": () => ({ task: { ...stored } }),
+    })
+    const { calls, deliver } = recordingDelivery()
+    const opened: PromptTarget[] = []
+    const runtime = stubRuntime({
+      deliverPrompt: deliver,
+      openTab: async (daemon, target, kind) => {
+        opened.push(target)
+        return openedTab(daemon, target, kind)
+      },
+      isUsableRepo: async () => false,
+    })
+    const command = "claude --model opus --add-dir /srv/shared"
+    const result = await invokeVerb("add", ["--repo", dir, "--no-parent", "--command", command, ...how], {
+      client,
+      runtime,
+    })
+    expect([...opened, ...calls.map((call) => call.target)]).toMatchObject([{ id: "t1", command }])
+    expect(result).toMatchObject({ engine: { command }, task: { command } })
   })
 
   it.each(["a b", "-rf", "feat/x..y"])(
