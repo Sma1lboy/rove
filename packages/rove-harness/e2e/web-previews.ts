@@ -11,7 +11,7 @@ import { type AwayHome, api, rove, say, seedAway, stopHome } from "./away/fixtur
 import { type World, bridgeCall } from "./away/harness.ts"
 import { phoneBack } from "./phone-back.ts"
 import { diagrams } from "./previews/diagrams.ts"
-import { type Look, crashed, panel, pick, seen, visit } from "./previews/look.ts"
+import { type Look, crashed, panel, pick, seen, showsChat, stuck, visit } from "./previews/look.ts"
 import { FLOW, HOUR, LINKED, OUTSIDE, block, hoursOfSound, put } from "./previews/samples.ts"
 import { sh } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
@@ -40,8 +40,7 @@ async function chats(look: Look, title: string, id: string): Promise<void> {
   check(`${at}: the first screen loads none of the preview code`, !asked.some((url) => LAZY.test(url)), asked.filter((url) => LAZY.test(url)))
   await pick(look, page, id)
   const last = page.locator('[data-tp-part="transcript"]').filter({ visible: true })
-  const toggle = page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first()
-  if (!(await seen(() => last.first().waitFor({ timeout: 5000 })))) await toggle.click()
+  await showsChat(page)
   check(`${at}: a diagram in a reply is drawn`, await seen(() => last.locator('[data-md-diagram="drawn"]').first().waitFor()))
   check(`${at}: a broken one shows its text and why`, await seen(() => last.locator('[data-md-diagram="failed"]').first().waitFor()))
   const video = last.locator("video")
@@ -190,6 +189,7 @@ async function group(look: Look, name: string): Promise<void> {
     check(`${at}: a diagram from ${who} is drawn`, await seen(() => said(who).locator('[data-md-diagram="drawn"]').waitFor()))
     check(`${at}: a recording from ${who} has a player`, await seen(() => said(who).locator("video").waitFor({ timeout: 6000 })))
   }
+  await said("Alfred").locator("video").scrollIntoViewIfNeeded()
   const played = await said("Alfred").locator("video").evaluate(async (el: HTMLVideoElement) => {
     el.muted = true
     await el.play()
@@ -334,9 +334,9 @@ try {
       if (flags.only && flags.only !== name) continue
       const step = async () => {
         await run().catch(async (err) => {
-          check(`${look.name}: ${name}`, false, String(err))
           const page = browser.contexts().at(-1)?.pages().at(-1)
-          await page?.screenshot({ path: join(out, `${look.name.replace(/\W+/g, "-")}-${name}-stuck.png`) }).catch(() => {})
+          const at = await stuck(page, join(out, `${look.name.replace(/\W+/g, "-")}-${name}-stuck.png`))
+          check(`${look.name}: ${name}`, false, String(err) + at)
         })
         for (const context of browser.contexts()) await context.close()
       }
