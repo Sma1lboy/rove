@@ -1,4 +1,4 @@
-import { createHmac, randomBytes, randomUUID, timingSafeEqual } from "node:crypto"
+import { randomBytes, randomUUID } from "node:crypto"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import type { DaemonRpcClient } from "@sma1lboy/rove-daemon/client/rpc.ts"
 import {
@@ -13,6 +13,7 @@ import {
   type SpaceRequests,
   type SpaceRoomHello,
   type SpaceRoomOps,
+  type SpaceRow,
   type SpaceWrite,
   checkSpaceWrites,
   spaceBytes,
@@ -24,7 +25,8 @@ import { relayLink } from "../auth.ts"
 import { readLinks, writeLinks } from "../link-file.ts"
 import { type Room, type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom, roomHello } from "../room.ts"
 import { GuestLimits, READ_BYTES_PER_MINUTE } from "./guest-limits.ts"
-import { type GuestNews, newsFor, openedFor } from "./guest-view.ts"
+import { nameOf, returning, ticket } from "./guest-names.ts"
+import { type GuestNews, newsFor, openedFor, runFor, signedFor } from "./guest-view.ts"
 import { Backlog, LINK_UNREAD_BYTES, Receipts } from "./receipts.ts"
 
 export const SPACE_TOKEN_PREFIX = "space-"
@@ -32,6 +34,7 @@ const FRAME_MAX = 4 * 1024 * 1024
 const UNSENT_SPARE = 32 * 1024 * 1024
 const SWEEP_MS = 60 * 60 * 1000
 const MOST_READS = 2 * SPACE_LIMITS.pageFiles
+const MOST_HELD = 1000
 const OPENED_STEP_MS = 60 * 1000
 const GUEST_OPS = ["space.open", "space.close", "space.file", "space.write", "space.run", "space.report"] as const
 
@@ -50,7 +53,7 @@ interface Seen {
   open: boolean
   closes: number
   opening: number
-  held: [string, unknown][]
+  held: GuestNews[]
   reading: number
   turn: Promise<unknown>
   readonly receipts: Receipts
@@ -65,6 +68,7 @@ interface Live {
   reads: Promise<unknown>
   reporting: boolean
   readonly unread: Backlog
+  sessions: ReadonlySet<string>
   room?: Room
 }
 
@@ -95,26 +99,8 @@ const shown = ({ id, space, role, createdAt, openedAt }: SavedLink): SpaceLink =
   openedAt,
 })
 
-const ticket = (secret: string, person: string): string =>
-  `${person}.${createHmac("sha256", secret).update(person).digest("base64url")}`
-
-function returning(secret: string, raw: unknown): string | null {
-  if (typeof raw !== "string") return null
-  const person = raw.split(".")[0] ?? ""
-  const [given, real] = [Buffer.from(raw), Buffer.from(ticket(secret, person))]
-  return given.length === real.length && timingSafeEqual(given, real) ? person : null
-}
-
 const writeBytes = (write: SpaceWrite): number =>
   write.key.length + ("value" in write ? spaceBytes(write.value) : 0) + SPACE_LIMITS.writeOverheadBytes
-
-const nameOf = (raw: unknown): string =>
-  typeof raw === "string"
-    ? raw
-        .replace(/[\p{C}\p{Z}]+/gu, " ")
-        .trim()
-        .slice(0, SPACE_LIMITS.personName)
-    : ""
 
 export class SpaceLinks {
   private readonly links = new Map<string, Live>()
@@ -150,11 +136,13 @@ export class SpaceLinks {
   }
 
   hear(news: GuestNews): void {
-    for (const { saved, seen } of this.links.values()) {
-      const said = newsFor(saved.space, news)
+    for (const live of this.links.values()) {
+      if (news.channel === "space.sessions" && news.said.space === live.saved.space) this.sees(live, news.said.sessions)
+      const said = newsFor(live.saved.space, news, live.sessions)
       if (said === undefined) continue
-      for (const [visitor, at] of seen) {
-        if (at.opening > 0) at.held.push([news.channel, said])
+      for (const [visitor, at] of live.seen) {
+        if (at.opening > 0 && at.held.length >= MOST_HELD) visitor.sendAway()
+        else if (at.opening > 0) at.held.push(news)
         else if (at.open) visitor.push(news.channel, said)
       }
     }
@@ -267,6 +255,7 @@ export class SpaceLinks {
       reads: Promise.resolve(),
       reporting: false,
       unread: new Backlog(LINK_UNREAD_BYTES),
+      sessions: new Set(),
     }
     this.links.set(`${saved.role} ${saved.space}`, live)
     return live
@@ -321,14 +310,24 @@ export class SpaceLinks {
       frameMax: FRAME_MAX,
       unsentMax: READ_BYTES_PER_MINUTE + UNSENT_SPARE,
       admits: () => !this.idle(live.saved),
-      answer: (visitor, op, args, id) => this.serve(live, visitor, op, args, id).catch((err) => this.fail(op, err)),
+      answer: (visitor, op, args, id) =>
+        this.serve(live, visitor, op, args, id).catch((err) => this.fail(live, op, err)),
     })
   }
 
-  private fail(op: string, err: unknown): never {
+  private sees(live: Live, sessions: readonly { readonly id: string }[]): void {
+    live.sessions = new Set(sessions.map(({ id }) => id))
+  }
+
+  private fail(live: Live, op: string, err: unknown): never {
     if (err instanceof BridgeError) throw err
     const known = spaceErrorOf(err)
-    if (known) throw new BridgeError(known.code, known.message, known.data)
+    if (known) {
+      const { rows } = known.data as { rows?: readonly SpaceRow[] }
+      if (!rows) throw new BridgeError(known.code, known.message, known.data)
+      live.limits.wasRead(spaceBytes(rows))
+      throw new BridgeError(known.code, known.message, { ...known.data, rows: signedFor(rows, live.sessions) })
+    }
     this.log(`[rove-bridge] spaces: a guest's ${op} failed: ${errorMessage(err)}`)
     throw new BridgeError("INTERNAL", "this space cannot be reached right now")
   }
@@ -372,7 +371,7 @@ export class SpaceLinks {
       return { ...roomHello(this.deps.roveVersion), ...here }
     }
     if (op === "space.got") {
-      seen.receipts.got(optInt(a, "id", 0, Number.MAX_SAFE_INTEGER) ?? -1)
+      seen.receipts.got(optInt(a, "id", Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER) ?? Number.NaN)
       return {}
     }
     if (op === "space.join") return this.join(live, seen, a)
@@ -399,6 +398,7 @@ export class SpaceLinks {
       }
       case "space.write": {
         const person = this.personOf(seen)
+        live.limits.mayRead()
         const writes = checkSpaceWrites(a.writes, actor)
         live.limits.change(
           person,
@@ -412,7 +412,7 @@ export class SpaceLinks {
         live.limits.change(person, spaceBytes(params))
         const reply = await this.ask("space.run", { space, actor, job: str(a, "job"), params })
         if (reply.state === "confirm") throw new SpaceError("SPACE_FORBIDDEN", "only the owner can confirm this")
-        return reply
+        return { ...reply, run: runFor(reply.run, live.sessions) }
       }
     }
   }
@@ -480,12 +480,14 @@ export class SpaceLinks {
       )
       if (seen.closes === closes) seen.open = true
       this.opened(live)
+      this.sees(live, opened.sessions)
       return openedFor(opened)
     } finally {
       setTimeout(() => {
         if (--seen.opening > 0) return
         const held = seen.held.splice(0)
-        if (seen.open) for (const [event, said] of held) visitor.push(event, said)
+        if (!seen.open) return
+        for (const news of held) visitor.push(news.channel, newsFor(live.saved.space, news, live.sessions))
       }, 0)
     }
   }
