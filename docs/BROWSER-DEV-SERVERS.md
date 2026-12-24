@@ -12,3 +12,25 @@ Over the relay, only the iPhone app opens these pages for now. In a browser or t
 - A port you did not open yourself asks for confirmation once.
 - Links, forms, and Back and Forward stay in the project the preview shows, also with several previews open. In Safari, a form sent as `text/plain` is refused with a message.
 - Over the relay, a request body or WebSocket frame is capped at 512 KB.
+
+## Where a preview runs
+
+Where Rove can, it opens each preview at an address of its own, apart from Rove and from other previews.
+
+| You open Rove at | A preview opens at |
+| --- | --- |
+| `http://<name or IPv4 address>:<port>` | The same host on a port from 27800 to 28799. A dev port keeps the port it got |
+| `https://rove.example.com` with `--preview-host 'preview-*.example.com'` | `https://preview-5173.example.com` |
+| `https://rove.example.com` alone, or the relay | Rove's address. Preview only pages you trust |
+
+- **Firewall:** allow incoming connections to 27800–28799 on the computer that runs Rove. Rove listens there only while a preview is open, on the addresses Rove itself listens on, and answers only a browser that Rove let in. It stops a minute after the last Rove page leaves, and at once when you sign that device out.
+- **Cookies:** what a dev server sets stays on the computer that runs Rove. The page still reads its plain cookies through `document.cookie`.
+- **IPv6:** a page opened at an IPv6 address cannot open previews. Use the computer's name or IPv4 address.
+
+### Preview names for your own domain
+
+```sh
+rove --web --public-host rove.example.com --preview-host 'preview-*.example.com'
+```
+
+Point the wildcard name (`*.example.com` in DNS and in the tunnel's ingress) at the same tunnel as Rove; the `*` becomes the dev server's port. The preview name must sit next to or under Rove's own name, or browsers drop its cookie. With Cloudflare Access, cover the wildcard name with the same application. `previewHost` in `~/.rove/bridge/config.json` does the same as the flag.

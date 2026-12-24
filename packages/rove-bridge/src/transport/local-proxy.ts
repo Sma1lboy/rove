@@ -1,16 +1,25 @@
 import { randomBytes } from "node:crypto"
+import { join } from "node:path"
 import type { ServerWebSocket } from "bun"
 import { browserOriginAllowed } from "../auth/auth.ts"
 import { LocalCookieJar, stripClientSetCookie } from "./local-proxy-cookies.ts"
+import {
+  PROXY_PATH_PREFIX,
+  isConnectionRefused,
+  parseProxyPath,
+  rewriteLocation,
+  rewriteReferer,
+} from "./local-proxy-paths.ts"
 import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim, injectHtmlShim } from "./local-proxy-shim.ts"
 import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
 import { MediaLinks } from "./media.ts"
+import { revisionCookie } from "./preview/preview-gate.ts"
+import { framedBy, previewHtml } from "./preview/preview-page.ts"
+import { type PreviewOptions, type PreviewTarget, Previews } from "./preview/previews.ts"
 import { BridgeError } from "./protocol.ts"
 
 export type { ProxyWsConn } from "./local-proxy-ws.ts"
 
-const PROXY_PATH_PREFIX = "/__port/"
-const GRANT_PATTERN = /^[A-Za-z0-9_-]{16,64}$/
 const DEFAULT_GRANT_TTL_MS = 30 * 60_000
 const DEFAULT_SSE_KEEPALIVE_MS = 20_000
 const MAX_GRANTS = 128
@@ -41,6 +50,7 @@ const STRIPPED_RES_HEADERS = new Set([
   "content-security-policy",
   "content-security-policy-report-only",
   "referrer-policy",
+  "clear-site-data",
 ])
 
 const ROVE_OWN_PREFIXES = [
@@ -71,6 +81,11 @@ interface ResolvedProxyTarget {
   readonly targetPath: string
 }
 
+type HttpTarget = ResolvedProxyTarget | PreviewTarget
+
+const siteOf = (target: HttpTarget) => ("site" in target ? target.site : null)
+const prefixOf = (target: HttpTarget): string => ("grant" in target ? `${PROXY_PATH_PREFIX}${target.grant}` : "")
+
 interface GrantRecord {
   readonly grant: string
   readonly port: number
@@ -82,67 +97,22 @@ interface LocalPortProxyOptions {
   readonly blockedPorts?: () => ReadonlySet<number>
   readonly credentialValid?: (credential: string) => boolean
   readonly cookieJarPath?: string
+  readonly preview?: PreviewOptions
   readonly ttlMs?: number
   readonly keepaliveMs?: number
   readonly now?: () => number
   readonly log?: (line: string) => void
 }
 
-function isLoopbackRedirectHost(hostname: string, port: number): boolean {
-  const lower = hostname.toLowerCase()
-  const loop = lower === "localhost" || lower === "127.0.0.1" || lower === "[::1]" || lower.endsWith(".localhost")
-  return loop && port > 0
-}
-
-function rewriteLocation(location: string, grant: string, port: number): string {
-  const prefix = `${PROXY_PATH_PREFIX}${grant}`
-  if (location.startsWith(`${prefix}/`) || location === prefix) return location
-  if (location.startsWith("/") && !location.startsWith("//")) return `${prefix}${location}`
-  try {
-    const parsed = new URL(location)
-    const parsedPort = Number(parsed.port || (parsed.protocol === "https:" ? 443 : 80))
-    if (parsed.protocol === "http:" && isLoopbackRedirectHost(parsed.hostname, parsedPort) && parsedPort === port) {
-      return `${prefix}${parsed.pathname}${parsed.search}${parsed.hash}`
-    }
-  } catch {
-    return location
-  }
-  return location
-}
-
-function rewriteReferer(referer: string, grant: string, port: number): string | null {
-  try {
-    const parsed = new URL(referer)
-    const prefix = `${PROXY_PATH_PREFIX}${grant}`
-    let path = parsed.pathname || "/"
-    if (path === prefix) path = "/"
-    else if (path.startsWith(`${prefix}/`)) path = path.slice(prefix.length) || "/"
-    return `http://localhost:${port}${path}${parsed.search}`
-  } catch {
-    return null
-  }
-}
-
-function isConnectionRefused(err: unknown): boolean {
-  if (!err || typeof err !== "object") return false
-  const code = "code" in err ? String(err.code) : ""
-  const msg = "message" in err ? String(err.message) : ""
-  return code === "ConnectionRefused" || code === "ECONNREFUSED" || /ECONNREFUSED|Unable to connect/i.test(msg)
-}
-
-function parseProxyPath(pathname: string): { grant: string; rest: string } | null {
-  if (!pathname.startsWith(PROXY_PATH_PREFIX)) return null
-  const after = pathname.slice(PROXY_PATH_PREFIX.length)
-  const slash = after.indexOf("/")
-  const grant = slash === -1 ? after : after.slice(0, slash)
-  if (!GRANT_PATTERN.test(grant)) return null
-  const rest = slash === -1 ? "/" : after.slice(slash) || "/"
-  return { grant, rest }
-}
+export const proxyFiles = (dir: string, previewHost: string | null): LocalPortProxyOptions => ({
+  cookieJarPath: join(dir, "local-proxy-cookies.json"),
+  preview: { host: previewHost, portsPath: join(dir, "preview-ports.json") },
+})
 
 export class LocalPortProxy {
   readonly cookies: LocalCookieJar
   readonly media: MediaLinks
+  readonly previews: Previews
   private readonly grants = new Map<string, GrantRecord>()
   private readonly byOwnerPort = new Map<string, string>()
   private readonly extraBlockedPorts = new Set<number>()
@@ -158,6 +128,19 @@ export class LocalPortProxy {
     this.media = new MediaLinks(opts.credentialValid, this.now)
     this.cookies = new LocalCookieJar(opts.cookieJarPath, this.now)
     this.wsProxy = new LocalProxySockets(this.cookies, this.now, opts.log)
+    this.previews = new Previews({
+      ...opts.preview,
+      cookies: this.cookies,
+      sockets: this.wsProxy,
+      blocked: (port) => this.isBlockedPort(port),
+      credentialValid: (credential) => {
+        if (opts.credentialValid?.(credential) !== false) return true
+        this.revokeCredential(credential)
+        return false
+      },
+      http: (req, target) => this.handleHttp(req, target, { relayed: false }),
+      now: this.now,
+    })
   }
 
   blockPort(port: number | undefined): void {
@@ -165,16 +148,27 @@ export class LocalPortProxy {
   }
 
   private isBlockedPort(port: number): boolean {
-    return this.extraBlockedPorts.has(port) || this.opts.blockedPorts?.().has(port) === true
+    return this.extraBlockedPorts.has(port) || this.opts.blockedPorts?.().has(port) === true || this.previews.owns(port)
   }
 
-  grant(credential: string, port: number): ProxyGrant {
+  private checkPort(port: number): void {
     if (!Number.isInteger(port) || port < 1 || port > 65535) {
       throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
     }
     if (this.isBlockedPort(port)) {
       throw new BridgeError("PORT_BLOCKED", `port ${port} belongs to Rove and cannot be proxied`)
     }
+  }
+
+  openFor(credential: string, port: number, page: { origin: string | null; own: boolean; closed: AbortSignal }) {
+    this.checkPort(port)
+    if (page.origin === null || !this.previews.offers(page.origin)) return this.grant(credential, port)
+    if (!page.own) throw new BridgeError("CLIENT_OUTDATED", "this page is older than Rove here; reload it")
+    return this.previews.grant(credential, port, page.origin, page.closed)
+  }
+
+  grant(credential: string, port: number): ProxyGrant {
+    this.checkPort(port)
     this.pruneExpired()
     const ownerKey = `${credential}\0${port}`
     const existingId = this.byOwnerPort.get(ownerKey)
@@ -207,6 +201,7 @@ export class LocalPortProxy {
     }
     this.media.revokeCredential(credential)
     this.cookies.clearCredential(credential)
+    this.previews.revokeCredential(credential)
     this.wsProxy.revokeCredential(credential)
   }
 
@@ -274,7 +269,7 @@ export class LocalPortProxy {
     return { grant: rec.grant, port: rec.port, credential: rec.credential, targetPath }
   }
 
-  async handleHttp(req: Request, target: ResolvedProxyTarget, opts: { readonly relayed: boolean }): Promise<Response> {
+  async handleHttp(req: Request, target: HttpTarget, opts: { readonly relayed: boolean }): Promise<Response> {
     const method = req.method.toUpperCase()
     const maxBody = opts.relayed ? PROXY_MAX_RELAY_FRAME_BYTES : MAX_DIRECT_BODY_BYTES
     const contentLength = Number(req.headers.get("content-length") ?? "0")
@@ -316,12 +311,17 @@ export class LocalPortProxy {
       const lower = name.toLowerCase()
       if (STRIPPED_RES_HEADERS.has(lower)) return
       if (lower === "location") {
-        resHeaders.set("location", rewriteLocation(value, target.grant, target.port))
+        resHeaders.set("location", rewriteLocation(value, prefixOf(target), target.port))
         return
       }
       resHeaders.append(name, value)
     })
-    for (const raw of setCookies) {
+    const site = siteOf(target)
+    if (site) {
+      resHeaders.set("content-security-policy", framedBy([site.rove]))
+      if (setCookies.length > 0) resHeaders.append("set-cookie", revisionCookie(site.own, this.cookies.revision()))
+    }
+    for (const raw of site ? [] : setCookies) {
       const clientCookie = stripClientSetCookie(raw)
       if (clientCookie) resHeaders.append("set-cookie", clientCookie)
     }
@@ -334,8 +334,10 @@ export class LocalPortProxy {
     }
     if (contentType.includes("text/html")) {
       const html = await upstream.text()
-      const shim = buildLocalProxyShim({ grant: target.grant, port: target.port, relayed: opts.relayed })
-      const rewritten = injectHtmlShim(html, shim)
+      const rewritten =
+        "site" in target
+          ? previewHtml(html, target.site, target.port)
+          : injectHtmlShim(html, buildLocalProxyShim({ ...target, relayed: opts.relayed }))
       resHeaders.delete("content-length")
       resHeaders.delete("content-encoding")
       return new Response(rewritten, { status: upstream.status, headers: resHeaders })
@@ -369,7 +371,7 @@ export class LocalPortProxy {
     this.wsProxy.close(ws, code, reason)
   }
 
-  private buildUpstreamHeaders(req: Request, target: ResolvedProxyTarget, method: string): Headers {
+  private buildUpstreamHeaders(req: Request, target: HttpTarget, method: string): Headers {
     const out = new Headers()
     req.headers.forEach((value, name) => {
       const lower = name.toLowerCase()
@@ -391,7 +393,7 @@ export class LocalPortProxy {
     }
     const referer = req.headers.get("referer")
     if (referer) {
-      const rewritten = rewriteReferer(referer, target.grant, target.port)
+      const rewritten = rewriteReferer(referer, prefixOf(target), target.port)
       if (rewritten) out.set("referer", rewritten)
     }
     const pathname = new URL(target.targetPath, "http://localhost").pathname
@@ -399,7 +401,7 @@ export class LocalPortProxy {
       target.credential,
       target.port,
       pathname,
-      req.headers.get("cookie"),
+      siteOf(target) ? null : req.headers.get("cookie"),
       this.now(),
     )
     if (cookie) out.set("cookie", cookie)
