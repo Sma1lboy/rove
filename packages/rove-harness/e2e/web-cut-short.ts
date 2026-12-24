@@ -52,6 +52,7 @@ const tooLarge = (phone: boolean) => async (context: BrowserContext, A: string) 
   await hand(phone).quick(page, "quotes.txt")
   const says = page.getByText("Too large to send to this page").filter({ visible: true }).first()
   check(`${at}: a file over the limit says so`, await until(() => says.isVisible(), 40_000))
+  await page.waitForTimeout(1000)
   await shoot(page, `too-large-${at}`)
 }
 
