@@ -1,9 +1,8 @@
 import { writeFile } from "node:fs/promises"
 import { hostname } from "node:os"
-import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { CARDS, COLUMNS, type Card, boardPage } from "./spaces/board.ts"
-import { type Look, type Person, arrivedWith, byOf, columnOf, columnsOf, context, drag, enter, keepWhatArrives, linkRow, noteOf, onTopOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, until } from "./spaces/people.ts"
+import { type Look, type Person, arrivedWith, byOf, columnOf, columnsOf, context, drag, keepWhatArrives, linkRow, noteOf, onTopOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, until } from "./spaces/people.ts"
 import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { type Home, api } from "./tour/seed.ts"
 
@@ -193,21 +192,16 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   await check(`${name}: and says so in words meant for a guest`, !(await words()).includes("your computer"), await words())
 }
 
-async function tooOld(name: string, url: string, title: string, space: string, look: Look, opened: BrowserContext[]) {
+async function olderBrowser(name: string, url: string, look: Look, opened: BrowserContext[]) {
   const made = await context(look)
   opened.push(made)
   await made.addInitScript(() => Object.defineProperty(window, "trustedTypes", { value: undefined }))
-  const page = await made.newPage()
-  await page.goto(url)
-  await enter(page, look.phone, title, space)
-  const said = page.getByText(say("spaces.tooOld"), { exact: true })
-  const told = await until(() => said.isVisible())
-  await check(`${name}: a browser without the needed protection says which iOS and Safari to update to`, told)
-  if (!told && look.phone) {
-    await enter(page, true, title, space)
-    console.log(`info   ${name}: pressing the row again ${(await until(() => said.isVisible())) ? "works" : "does nothing either"}`)
-  }
-  await page.screenshot({ path: join(out, `${name.replace(/\W+/g, "-")}-too-old.png`) })
+  const person = await openAsOwner(look, url, "Release board", "local.release-board/board", made)
+  const drawn = await until(() => person.board.getByText(CARDS.a).isVisible())
+  await check(`${name}: a browser without Trusted Types opens the space too`, drawn)
+  await drag(person, "c", "Done")
+  await check(`${name}: and a card moves there`, await until(async () => (await columnOf(person, "c")) === "Done" && (await noteOf(person)) === "saved"), await noteOf(person))
+  await shot(person, out, `${name} older browser`)
 }
 
 await walk(async (at, url) => {
@@ -220,6 +214,6 @@ await walk(async (at, url) => {
   )
   for (const look of [desktop, phone])
     await step(`${engine}, ${look.phone ? "phone" : "desktop"}`, (opened) =>
-      tooOld(`${engine}, ${look.phone ? "phone" : "desktop"}`, url, "Release board", "local.release-board/board", look, opened),
+      olderBrowser(`${engine}, ${look.phone ? "phone" : "desktop"}`, url, look, opened),
     )
 })
