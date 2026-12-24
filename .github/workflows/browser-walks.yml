@@ -1,0 +1,95 @@
+# Browser walks (packages/rove-harness/e2e) on standard Ubuntu runners.
+# Fake data and fake engines only: logs and artifacts here are public.
+name: Browser walks
+
+on:
+  push:
+    branches: [ci/browser-walks]
+
+concurrency:
+  group: browser-walks-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  PRODUCT_SHA: 3acd0a8ec88461279132308130a1b83b38763ed6
+
+jobs:
+  walk:
+    name: ${{ matrix.browser }} ${{ matrix.part.id }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [webkit, chromium]
+        part:
+          - { id: file-back-bot, walk: file-back, only: "bot, " }
+          - { id: file-back-session, walk: file-back, only: "session, " }
+          - { id: file-back-rest, walk: file-back, only: "bot: |session: |straight from the Inbox|linked in a group|session opened from the Inbox|opened from More" }
+          - { id: swipe-bot-file, walk: swipe-breaks, only: "a bot's file, " }
+          - { id: swipe-pages, walk: swipe-breaks, only: "a bot's chat, |a page opened on More, |a Settings section, " }
+          - { id: swipe-dialogs, walk: swipe-breaks, only: "Settings, |a step of New bot, " }
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ env.PRODUCT_SHA }}
+          persist-credentials: false
+
+      - name: Init OpenTUI submodule
+        run: git submodule update --init --depth 1 vendor/opentui
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Cache Playwright browsers
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: walks-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('bun.lock') }}
+
+      - name: Install the browser
+        working-directory: packages/rove-harness
+        run: bunx playwright install --with-deps chromium ${{ matrix.browser }}
+
+      - name: Build the page once
+        working-directory: packages/rove-harness
+        run: bun e2e/web-site.ts "$RUNNER_TEMP/site"
+
+      - name: Walk
+        working-directory: packages/rove-harness
+        shell: bash
+        env:
+          ROVE_WALK_BROWSER: ${{ matrix.browser }}
+          WALK: ${{ matrix.part.walk }}
+          ONLY: ${{ matrix.part.only }}
+        run: |
+          export ROVE_WEB_SITE_DIR="$RUNNER_TEMP/site" ROVE_FILE_BACK_SHOTS="$RUNNER_TEMP/out" ROVE_BACK_SWIPE_SHOTS="$RUNNER_TEMP/out"
+          mkdir -p "$RUNNER_TEMP/out"
+          git log -1 --format='product code: %H'
+          status=0
+          IFS='|' read -ra names <<< "$ONLY"
+          for name in "${names[@]}"; do
+            log="$RUNNER_TEMP/out/$WALK-${name//[^A-Za-z]/-}.log"
+            ROVE_FILE_BACK_ONLY="$name" ROVE_SWIPE_ONLY="$name" bun run "e2e:$WALK" 2>&1 | tee "$log" || status=1
+            grep -qE '^(✓|✗)' "$log" || { echo "no case matched: $name"; status=1; }
+          done
+          echo "passed $(cat "$RUNNER_TEMP"/out/*.log | grep -c '^✓'), failed $(cat "$RUNNER_TEMP"/out/*.log | grep -c '^✗')"
+          exit $status
+
+      - name: Upload pictures and logs of a failed walk
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.browser }}-${{ matrix.part.id }}
+          path: ${{ runner.temp }}/out
+          if-no-files-found: ignore
+          retention-days: 7
