@@ -92,7 +92,7 @@ final class PdfPageView: PDFView {
         autoScales = true
         displayMode = .singlePageContinuous
         broken.text = String(localized: "This PDF can't be shown.")
-        broken.textColor = UIColor(Theme.muted)
+        broken.textColor = Theme.mutedUI
         broken.font = .preferredFont(forTextStyle: .subheadline)
         broken.textAlignment = .center
         broken.isHidden = true
