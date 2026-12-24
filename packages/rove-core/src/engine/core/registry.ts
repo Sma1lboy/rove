@@ -118,7 +118,7 @@ export interface EngineRegistryEntry {
   readonly firstMessageArgv?: (argv: readonly string[], text: string) => readonly string[]
   readonly processNames?: readonly string[]
   readonly trustWorktree?: (worktreePath: string) => void
-  readonly trustWorktreeArgv?: (worktrees: readonly string[]) => readonly string[]
+  readonly trustWorktreeArgv?: (worktrees: readonly string[], opts?: { readonly exact?: boolean }) => readonly string[]
   readonly readTurns?: EngineTurnReader
   readonly usageLog?: EngineUsageLog
   readonly readTurnFailure?: (session: {

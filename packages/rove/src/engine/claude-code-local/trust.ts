@@ -1,4 +1,4 @@
-import { existsSync, lstatSync } from "node:fs"
+import { constants, accessSync, existsSync, lstatSync, realpathSync } from "node:fs"
 import path from "node:path"
 import { updateSharedJsonSync } from "@sma1lboy/rove-core/engine/core/shared-config-write.ts"
 import {
@@ -9,17 +9,25 @@ import {
 import { realPathOrSelf } from "@sma1lboy/rove-core/lib/node/real-path.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
 
-export function trustClaudeWorktree(worktreePath: string, home?: string): void {
-  const resolved = realPathOrSelf(worktreePath)
+export function trustClaudeWorktree(worktreePath: string, home?: string, opts: { exact?: boolean } = {}): void {
+  if (opts.exact && !(realpathSync(worktreePath) === worktreePath && lstatSync(worktreePath).isDirectory())) {
+    throw new Error("Refusing to trust a worktree that moved")
+  }
+  const resolved = opts.exact ? worktreePath : realPathOrSelf(worktreePath)
   const project = process.platform === "win32" ? resolved.replaceAll("\\", "/") : resolved
   const deps = vendorWriteHomeDeps(home)
   const current = claudeGlobalConfigPath(deps.env, deps.home())
   const legacy = path.join(vendorConfigHome("claude", deps), ".config.json")
   const stat = lstatSync(legacy, { throwIfNoEntry: false })
-  if (stat?.isSymbolicLink()) throw new Error("Refusing to replace a symlinked Claude config")
   const useLegacy = stat?.isFile() && (stat.size > 0 || ((stat.mode & 0o222) !== 0 && !existsSync(current)))
+  const file = useLegacy ? legacy : current
+  const target = lstatSync(file, { throwIfNoEntry: false })
+  if (stat?.isSymbolicLink() || target?.isSymbolicLink()) {
+    throw new Error("Refusing to replace a symlinked Claude config")
+  }
+  if (target) accessSync(file, constants.W_OK)
   updateSharedJsonSync(
-    useLegacy ? legacy : current,
+    file,
     (raw) => {
       if (raw === undefined) return {}
       const doc: unknown = JSON.parse(raw)
