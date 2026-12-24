@@ -178,7 +178,7 @@ function runPluginRemove(deps: SettingsDeps, args: Args) {
   return { id, ...deps.removeMod(id) }
 }
 
-export function listBuiltinMods(deps: Pick<SettingsDeps, "installedMods"> = realDeps) {
+function listBuiltinMods(deps: SettingsDeps) {
   const installed = new Set(deps.installedMods())
   return {
     mods: BUILTIN_MODS.map((mod) => ({

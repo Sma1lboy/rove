@@ -19,7 +19,6 @@ import { subscription } from "../feeds/transcript-subs.ts"
 import { oneOf } from "../ops/args.ts"
 import { AREA_OPS, servedOp } from "../ops/index.ts"
 import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
-import { listBuiltinMods } from "../ops/settings/settings.ts"
 import { taskOpDeps } from "../ops/tasks/tasks-shared.ts"
 import { widgetOp } from "../widgets/widget-ops.ts"
 import type { LocalPortProxy } from "./local-proxy.ts"
@@ -221,10 +220,7 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
       conn.unsubscribeTasks ??= deps.feed.subscribe(taskPusher((frame) => sendFrame(ws, frame), a.patches === true))
       conn.unsubscribeTabs ??= deps.tabs?.subscribe((taskIds) => sendFrame(ws, pushEvent("tabs", { taskIds }))) ?? null
       const { archived: _later, ...first } = snapshot
-      const reply = {
-        ...(a.archived === "later" ? first : snapshot),
-        ...(a.builtinMods === true ? { builtinMods: listBuiltinMods().mods } : {}),
-      }
+      const reply = a.archived === "later" ? first : snapshot
       return a.packed === true ? packRows(reply) : reply
     }
     case "tasks.archived": {

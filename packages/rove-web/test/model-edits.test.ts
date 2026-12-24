@@ -157,7 +157,7 @@ test("a closed tab leaves the strip on the click, and comes back if the close wa
 
 test("a patch changes the rows it names; one that starts from another revision asks for the list again", async () => {
   const { model, calls, push } = modelHarness()
-  expect(calls[0].args).toEqual({ patches: true, archived: "later", builtinMods: true })
+  expect(calls[0].args).toEqual({ patches: true, archived: "later" })
   calls[0].resolve({
     rev: 4,
     tasks: [
