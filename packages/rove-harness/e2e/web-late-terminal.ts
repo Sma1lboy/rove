@@ -79,7 +79,11 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
       check("the terminal starts while the text is typed", ready)
       await page.waitForTimeout(500)
     },
-    agentGot: (word, ms = 1_500) => until(() => screen().includes(word), ms),
+    agentGot: async (word, ms = 1_500) => {
+      const got = await until(() => screen().includes(word), ms)
+      if (!got && ms > 1_500) console.log(`LAB missing ${word}: ${JSON.stringify(api(home as Home, ["read-output", "--task-id", task, "--source", "terminal"])).slice(-1500)}`)
+      return got
+    },
   }
 }
 
@@ -158,6 +162,13 @@ try {
     await scene?.page.context().close()
   }
 
+  await play("zagain first", WIDE, "", async (scene) => {
+    await scene.page.locator("[data-stream]").filter({ visible: true }).first().click()
+    await scene.start()
+    await inTerminal(scene.page)
+    await scene.page.keyboard.type("zagain")
+    check("zagain first: it arrives", await scene.agentGot("zagain", 8_000))
+  })
   await play("editor", WIDE, await file("desktop.txt"), (scene) => editor(scene, "editor", "zdesk"))
   await play("editor on a phone", PHONE, await file("phone.txt"), (scene) => editor(scene, "editor on a phone", "zhand", false))
   await play("session search", WIDE, "", async (scene) => {
