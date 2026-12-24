@@ -150,18 +150,17 @@ test("a text over a million characters goes to the small storage at once when th
   expect((await textIn(page(), "other")).text).toBe(text)
 })
 
-test("text stored on leaving wins over a long write that had already gone through unnoticed", async () => {
-  const { is, page } = browser(Number.POSITIVE_INFINITY)
+test("a text cut shorter while the write before it goes through unnoticed does not get the old end back", async () => {
+  const { is, page } = browser()
   is.unstoppable = true
-  const text = "x".repeat(1024 * 1024 + 1)
   const one = page()
-  await keep(one, text)
-  one.set("k", draft(`${text} and`))
+  await keep(one, long("one"))
+  one.set("k", draft(`${long("two")} and an end`))
   one.flush()
-  one.set("k", draft(`${text} and the last words`))
+  one.set("k", draft(long("two")))
   one.flush(true)
   await turn()
-  expect((await textIn(page())).text).toBe(`${text} and the last words`)
+  expect((await textIn(page())).text).toBe(long("two"))
 })
 
 test("a renamed long text that the small storage takes instead leaves nothing under its old name", async () => {
