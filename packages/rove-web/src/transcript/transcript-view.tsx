@@ -310,9 +310,7 @@ export function TranscriptView({
     place.note()
   }
   const latest = (away || place.unread) && (
-    <div className={s.CHAT_JUMP}>
-      <JumpToLatest label={t(place.unread ? "chatbar.newBelow" : "chatbar.latest")} onClick={toLatest} />
-    </div>
+    <JumpToLatest label={t(place.unread ? "chatbar.newBelow" : "chatbar.latest")} onClick={toLatest} />
   )
   const back = session && (
     <div className={s.CHAT_EARLIER} data-tp-part="earlier-chat">
@@ -381,7 +379,9 @@ export function TranscriptView({
             </div>
           ) : (
             <>
-              {latest}
+              <div className={back ? s.CHAT_JUMP_OVER : "contents"}>
+                {latest && <div className={s.CHAT_JUMP}>{latest}</div>}
+              </div>
               {back}
               {liveStatus && <div className={s.CHAT_BAR_STATUS}>{liveStatus}</div>}
             </>

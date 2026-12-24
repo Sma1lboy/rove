@@ -17,7 +17,7 @@ import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { groupAt } from "../ui.ts"
-import { CHAT, CHAT_JUMP, CHAT_THREAD } from "../ui/chat/transcript.ts"
+import { CHAT, CHAT_THREAD } from "../ui/chat/transcript.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { PANE } from "../ui/shell/shell.ts"
 import { useGroupActions } from "./bot-group-actions.tsx"
@@ -302,11 +302,7 @@ export function GroupChat({ model, id, back }: { model: AppModel; id: string; ba
             {peek.view ? (
               <JumpToLatest label={t("bots.peekBack")} onClick={unpeek} />
             ) : (
-              away && (
-                <div className={CHAT_JUMP}>
-                  <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
-                </div>
-              )
+              away && <JumpToLatest label={t("chatbar.latest")} onClick={toLatest} />
             )}
             <ActivityStrip model={model} id={id} turn={turnIn(shown)} runs={runs} task={task} reload={read.reload} />
             <GroupComposer
