@@ -2,6 +2,7 @@ import { writeFile } from "node:fs/promises"
 import type { Page } from "@playwright/test"
 import { type Edge, WIDE, drop, openEditor, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
+import { zeroNext, zeroed } from "../zero-next.ts"
 
 const ROUNDS = 5
 const LINE = "a line of the file that is long enough to count\n"
@@ -34,10 +35,10 @@ export const DROPPED: readonly Scene[] = [
   ...rounds("save answer", async (edge, file, n, say) => {
     const path = await file(`save-${n}.txt`, "start")
     const one = await openEditor(await edge.browser.newContext(WIDE), edge.at, path)
-    Object.assign(drop, { op: "files.save", left: 1 })
+    zeroNext("op files.save")
     await one.type(" one")
     edge.check("the save is on disk", await until(async () => (await utf8(path)) === "start one"), await utf8(path))
-    edge.check("and its answer was dropped", await until(() => drop.lost === 1))
+    edge.check("and its answer was dropped", await until(() => zeroed() === 1))
     say(`right after: "${await note(one.page)}"`)
     await one.type(" two")
     await Bun.sleep(30_000)
@@ -52,10 +53,10 @@ export const DROPPED: readonly Scene[] = [
   ...rounds("save answer, then an agent writes", async (edge, file, n, say) => {
     const path = await file(`agent-${n}.txt`, "start")
     const one = await openEditor(await edge.browser.newContext(WIDE), edge.at, path)
-    Object.assign(drop, { op: "files.save", left: 1 })
+    zeroNext("op files.save")
     await one.type(" one")
     await until(async () => (await utf8(path)) === "start one")
-    await until(() => drop.lost === 1)
+    await until(() => zeroed() === 1)
     await writeFile(path, "agent: start one")
     await one.type(" two")
     await Bun.sleep(20_000)
@@ -70,8 +71,8 @@ export const DROPPED: readonly Scene[] = [
   ...rounds("disk change answer", async (edge, file, n, say) => {
     const path = await file(`change-${n}.txt`, "start")
     const one = await openEditor(await edge.browser.newContext(WIDE), edge.at, path)
-    Object.assign(drop, { op: "files.text", left: 1 })
-    edge.check("the answer to a look at the disk was dropped", await until(() => drop.lost === 1))
+    zeroNext("op files.text")
+    edge.check("the answer to a look at the disk was dropped", await until(() => zeroed() === 1))
     await writeFile(path, "agent: start")
     await Bun.sleep(10_000)
     say(`10 s after the agent wrote: editor "${await one.text()}", conflict ${await one.conflict(0)}`)
@@ -88,9 +89,9 @@ export const DROPPED: readonly Scene[] = [
     const before = LINE.repeat(Math.floor((10 * 1024 * 1024) / LINE.length))
     const path = await file(`part-${n}.txt`, before)
     const one = await openEditor(await edge.browser.newContext(WIDE), edge.at, path)
-    Object.assign(drop, { op: "files.save", left: 1, more: true })
+    zeroNext("op files.save more")
     await one.type("one")
-    edge.check("the answer to a part was dropped", await until(() => drop.lost === 1, 20_000))
+    edge.check("the answer to a part was dropped", await until(() => zeroed() === 1, 20_000))
     await one.type(" two")
     await Bun.sleep(30_000)
     const size = ((await utf8(path)) ?? "").length - before.length

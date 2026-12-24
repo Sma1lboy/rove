@@ -1,4 +1,5 @@
 import { slowly } from "../slow-line.ts"
+import { localRelay } from "../away/relay.ts"
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
@@ -189,7 +190,7 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     dir = (api(home, ["doc-list", "--task-id", A]) as { dir: string }).dir
     await prepare?.(root, A, B)
     await mkdir(dir, { recursive: true })
-    bridge = await startBridge(home)
+    bridge = await startBridge(home, undefined, process.env.WALK_RELAY ? `http://127.0.0.1:${await localRelay(root)}` : undefined)
     if (process.env.WALK_SLOW) bridge = { ...bridge, url: await slowly(bridge.url) }
     browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED })
     const only = process.argv[2]
