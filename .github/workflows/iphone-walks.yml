@@ -1,0 +1,39 @@
+name: iPhone walks
+on:
+  push:
+    branches: [ci/iphone-walks]
+permissions:
+  contents: read
+concurrency:
+  group: iphone-walks
+  cancel-in-progress: false
+jobs:
+  iphone:
+    name: iphone walks
+    runs-on: macos-15
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false, fetch-depth: 0, filter: "blob:none" }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - run: |
+          echo "127.0.0.1 relay.sma1lboy.me" | sudo tee -a /etc/hosts
+          git submodule update --init --depth 1 vendor/opentui
+          bun install --frozen-lockfile || bun install --frozen-lockfile
+          bun --filter @sma1lboy/rove-mod-sdk build
+          cd packages/rove-web && bun run build
+      - run: |
+          set -o pipefail
+          . packages/rove-harness/e2e/iphone/run.env
+          id=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[67]" | grep -oE "[0-9A-F-]{36}")
+          mkdir -p /tmp/iphone-walk
+          cd packages/rove-harness/e2e
+          PHONE_ID="$id" PHONE_ROUNDS="$rounds" PHONE_COMMIT="$(git rev-parse HEAD), base $(git merge-base origin/main HEAD)" bun web-iphone.ts | tee /tmp/iphone-walk/log.txt
+      - if: always()
+        run: |
+          mkdir -p /tmp/iphone-walk/reports
+          find ~/Library/Logs/DiagnosticReports -type f \( -name "*WebKit*" -o -name "*WebContent*" -o -name "*Safari*" \) | head -20 | while read -r f; do cp "$f" /tmp/iphone-walk/reports/; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: iphone-walks, path: /tmp/iphone-walk, retention-days: 7 }
