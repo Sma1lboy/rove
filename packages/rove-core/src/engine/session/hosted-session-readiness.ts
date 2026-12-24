@@ -84,14 +84,22 @@ export async function hostedStartFailure(
       ...(launchedAt ? { sinceOffset: launchedAt } : {}),
     })
     const raw = Buffer.from(peek.data, "base64").toString("utf8")
-    const tail = plainTail(raw)
+    const tail = plainTail(raw, peek.cols)
     const code = engineExitCodeFromTail(tail)
     if (code === null) {
       const last = tail.findLast((row) => row.trim().length > 0)?.trim()
       return last ? { reason: last.slice(0, 200) } : {}
     }
     if (launchedAt !== undefined && !readPtyExitRecords()[`${key}#engine`])
-      recordEngineExit({ key, vendor, pid: null, at: new Date().toISOString(), tail: raw, atStart: true })
+      recordEngineExit({
+        key,
+        vendor,
+        pid: null,
+        at: new Date().toISOString(),
+        tail: raw,
+        cols: peek.cols,
+        atStart: true,
+      })
     const failure =
       engineExitFailure(vendor, { code, signal: null, tail, ...(launchedAt === undefined ? {} : { atStart: true }) }) ??
       engineStartFailure(vendor, code, tail)
