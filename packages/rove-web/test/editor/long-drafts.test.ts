@@ -150,6 +150,35 @@ test("a text over a million characters goes to the small storage at once when th
   expect((await textIn(page(), "other")).text).toBe(text)
 })
 
+test("text stored on leaving wins over a long write that had already gone through unnoticed", async () => {
+  const { is, page } = browser(Number.POSITIVE_INFINITY)
+  is.unstoppable = true
+  const text = "x".repeat(1024 * 1024 + 1)
+  const one = page()
+  await keep(one, text)
+  one.set("k", draft(`${text} and`))
+  one.flush()
+  one.set("k", draft(`${text} and the last words`))
+  one.flush(true)
+  await turn()
+  expect((await textIn(page())).text).toBe(`${text} and the last words`)
+})
+
+test("a renamed long text that the small storage takes instead leaves nothing under its old name", async () => {
+  const { is, page, used } = browser()
+  await keep(page(), long("one"), "from")
+  const next = page()
+  await textIn(next, "from")
+  is.full = true
+  next.move("from", "to")
+  used.room = 5000
+  await turn()
+  await turn()
+  is.full = false
+  expect((await textIn(page(), "to")).text).toBe(long("one"))
+  expect((await textIn(page(), "from")).text).toBeUndefined()
+})
+
 test("with the long storage gone, a text that had no room is stored once there is some", async () => {
   const { is, page, used } = browser()
   is.dead = true

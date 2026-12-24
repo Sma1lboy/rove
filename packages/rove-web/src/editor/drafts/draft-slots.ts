@@ -86,3 +86,11 @@ export function dropDone(storage: DraftStorage | null, keptMs: number, except: r
     storage?.removeItem(key)
   }
 }
+
+export const reach = (open: () => Storage): Storage | null => {
+  try {
+    return open()
+  } catch {
+    return null
+  }
+}

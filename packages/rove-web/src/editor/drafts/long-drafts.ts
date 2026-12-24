@@ -1,4 +1,4 @@
-import type { DraftShelf, Putting, ShelfList, ShelfMark } from "./draft-shelf.ts"
+import { type DraftShelf, type Putting, type ShelfList, type ShelfMark, draftShelf } from "./draft-shelf.ts"
 import { type Stored, parseStored } from "./draft-slots.ts"
 
 export const PATIENCE_MS = 3000
@@ -163,4 +163,12 @@ export function longDrafts(shelf: DraftShelf): LongDrafts {
       ),
   }
   return long
+}
+
+export function browserLongDrafts(): LongDrafts | null {
+  try {
+    return typeof indexedDB === "undefined" ? null : longDrafts(draftShelf(indexedDB))
+  } catch {
+    return null
+  }
 }
