@@ -135,3 +135,78 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+no-room.webkit	webkit	web webkit	60	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "the browser has no room"
+aged-main-2.4-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 2.4 0 5 pause
+aged-mine-2.4-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 2.4 0 5 pause
+aged-mine-2.4-w500-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 2.4 500 5 pause
+aged-main-2.9-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 2.9 0 5 pause
+aged-mine-2.9-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 2.9 0 5 pause
+aged-mine-2.9-w500-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 2.9 500 5 pause
+aged-main-10-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 10 0 5 pause
+aged-mine-10-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 10 0 5 pause
+aged-mine-10-w500-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 10 500 5 pause
+aged-main-25-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 25 0 5 pause
+aged-mine-25-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 25 0 5 pause
+aged-mine-25-w500-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 25 500 5 pause
+aged-main-50-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 50 0 5 pause
+aged-mine-50-w0-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 50 0 5 pause
+aged-mine-50-w500-pause-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 50 500 5 pause
+aged-mine-10-w0-steady-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 10 0 5 steady
+aged-main-10-w0-steady-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 10 0 5 steady
+aged-mine-25-w0-steady-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 25 0 5 steady
+aged-main-25-w0-steady-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 25 0 5 steady
+aged-mine-50-w0-steady-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 50 0 5 steady
+aged-main-50-w0-steady-1.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 50 0 5 steady
+aged-main-2.4-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 2.4 0 5 pause
+aged-mine-2.4-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 2.4 0 5 pause
+aged-mine-2.4-w500-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 2.4 500 5 pause
+aged-main-2.9-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 2.9 0 5 pause
+aged-mine-2.9-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 2.9 0 5 pause
+aged-mine-2.9-w500-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 2.9 500 5 pause
+aged-main-10-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 10 0 5 pause
+aged-mine-10-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 10 0 5 pause
+aged-mine-10-w500-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 10 500 5 pause
+aged-main-25-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 25 0 5 pause
+aged-mine-25-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 25 0 5 pause
+aged-mine-25-w500-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 25 500 5 pause
+aged-main-50-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 50 0 5 pause
+aged-mine-50-w0-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 50 0 5 pause
+aged-mine-50-w500-pause-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 50 500 5 pause
+aged-mine-10-w0-steady-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 10 0 5 steady
+aged-main-10-w0-steady-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 10 0 5 steady
+aged-mine-25-w0-steady-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 25 0 5 steady
+aged-main-25-w0-steady-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 25 0 5 steady
+aged-mine-50-w0-steady-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh mine 50 0 5 steady
+aged-main-50-w0-steady-2.webkit	webkit	web webkit	500	bash e2e/close-probe.sh main 50 0 5 steady
+busy-mine-2.4-1.webkit	webkit	web webkit	490	bash e2e/close-probe.sh mine 2.4c 0 5 pause 2
+busy-mine-2.6-1.webkit	webkit	web webkit	490	bash e2e/close-probe.sh mine 2.6c 0 5 pause 2
+busy-mine-3.0-1.webkit	webkit	web webkit	490	bash e2e/close-probe.sh mine 3.0c 0 5 pause 2
+busy-mine-3.8-1.webkit	webkit	web webkit	490	bash e2e/close-probe.sh mine 3.8c 0 5 pause 2
+busy-main-2.4-1.webkit	webkit	web webkit	480	bash e2e/close-probe.sh main 2.4c 0 5 pause 2
+fit-main-2.4-1.webkit	webkit	web webkit	400	bash e2e/close-probe.sh main 2.4c 0 5 pause 0
+fit-main-2.5-1.webkit	webkit	web webkit	400	bash e2e/close-probe.sh main 2.5c 0 5 pause 0
+fit-main-english-1.webkit	webkit	web webkit	400	bash e2e/close-probe.sh main 4.9e 0 5 pause 0
+fit-main-taken-1.webkit	webkit	web webkit	390	bash e2e/close-probe.sh main 0.3c 0 5 pause 0 2.5
+fit-mine-2.4-1.webkit	webkit	web webkit	400	bash e2e/close-probe.sh mine 2.4c 0 5 pause 0
+fit-mine-2.5-1.webkit	webkit	web webkit	400	bash e2e/close-probe.sh mine 2.5c 0 5 pause 0
+fit-mine-english-1.webkit	webkit	web webkit	400	bash e2e/close-probe.sh mine 4.9e 0 5 pause 0
+fit-mine-taken-1.webkit	webkit	web webkit	390	bash e2e/close-probe.sh mine 0.3c 0 5 pause 0 2.5
+busy-mine-2.4-2.webkit	webkit	web webkit	490	bash e2e/close-probe.sh mine 2.4c 0 5 pause 2
+busy-mine-2.6-2.webkit	webkit	web webkit	490	bash e2e/close-probe.sh mine 2.6c 0 5 pause 2
+busy-mine-3.0-2.webkit	webkit	web webkit	490	bash e2e/close-probe.sh mine 3.0c 0 5 pause 2
+busy-mine-3.8-2.webkit	webkit	web webkit	490	bash e2e/close-probe.sh mine 3.8c 0 5 pause 2
+busy-main-2.4-2.webkit	webkit	web webkit	480	bash e2e/close-probe.sh main 2.4c 0 5 pause 2
+fit-main-2.4-2.webkit	webkit	web webkit	400	bash e2e/close-probe.sh main 2.4c 0 5 pause 0
+fit-main-2.5-2.webkit	webkit	web webkit	400	bash e2e/close-probe.sh main 2.5c 0 5 pause 0
+fit-main-english-2.webkit	webkit	web webkit	400	bash e2e/close-probe.sh main 4.9e 0 5 pause 0
+fit-main-taken-2.webkit	webkit	web webkit	390	bash e2e/close-probe.sh main 0.3c 0 5 pause 0 2.5
+fit-mine-2.4-2.webkit	webkit	web webkit	400	bash e2e/close-probe.sh mine 2.4c 0 5 pause 0
+fit-mine-2.5-2.webkit	webkit	web webkit	400	bash e2e/close-probe.sh mine 2.5c 0 5 pause 0
+fit-mine-english-2.webkit	webkit	web webkit	400	bash e2e/close-probe.sh mine 4.9e 0 5 pause 0
+fit-mine-taken-2.webkit	webkit	web webkit	390	bash e2e/close-probe.sh mine 0.3c 0 5 pause 0 2.5
+answer-0-1.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 0 1300000 2300000
+answer-2-1.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 2 1300000 2300000
+answer-0-2.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 0 2600000 3000000
+answer-2-2.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 2 2600000 3000000
+answer-0-3.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 0 3800000 4492140
+answer-2-3.webkit	webkit	web webkit	260	ROVE_WALK_BROWSER=webkit bun e2e/web-answer-probe.ts 2 3800000 4492140
