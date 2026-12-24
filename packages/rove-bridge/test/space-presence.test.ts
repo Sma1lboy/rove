@@ -28,9 +28,9 @@ test("it says where it is only once the page is served, again on every connectio
   expect(sent).toEqual([])
   await presence.answerAt("http://127.0.0.1:7890")
   await presence.announce()
-  expect(sent.map(([name, payload]) => [name, payload.web, payload.links])).toEqual([
-    ["space.links", "http://127.0.0.1:7890", []],
-    ["space.links", "http://127.0.0.1:7890", []],
+  expect(sent.map(([name, payload]) => [name, payload.web, payload.sharing, payload.links])).toEqual([
+    ["space.links", "http://127.0.0.1:7890", false, []],
+    ["space.links", "http://127.0.0.1:7890", false, []],
   ])
   const bridge = sent[0]?.[1].bridge as string
   expect(sent[1]?.[1].bridge).toBe(bridge)
@@ -44,11 +44,13 @@ test("it says where it is only once the page is served, again on every connectio
 test("a link on its way is in whatever the daemon is told meanwhile, and a refused list sends guests back in", async () => {
   const held = Promise.withResolvers<void>()
   const lists: string[][] = []
+  const sharing: unknown[] = []
   let answer: () => Promise<unknown> = () => held.promise
   const presence = new SpacePresence(
     {
       request: async <T>(name: string, payload?: unknown) => {
         if (name !== "space.links") return { spaces: [{ space: "a/b" }] } as T
+        sharing.push((payload as { sharing?: boolean }).sharing)
         lists.push((payload as { links: { role: string }[] }).links.map(({ role }) => role))
         return (await answer()) as T
       },
@@ -73,6 +75,7 @@ test("a link on its way is in whatever the daemon is told meanwhile, and a refus
   held.resolve()
   await Promise.all([up, shared, again])
   expect(lists).toEqual([[], ["operate"], ["operate"]])
+  expect(sharing).toEqual([true, true, true])
   const hungUp = spyOn(links, "hangUp")
   answer = () => Promise.reject(new Error("not now"))
   await presence.announce()

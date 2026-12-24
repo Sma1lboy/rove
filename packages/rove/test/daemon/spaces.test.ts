@@ -192,10 +192,12 @@ describe("a space in a running daemon", () => {
 })
 
 describe("a space and the web page", () => {
-  it("asks the bridge that has the links in hand, whichever came first", async () => {
+  it("with two web pages running, asks the one that keeps the links, whichever came first", async () => {
     const other = hub.client()
     await other.subscribe({ channels: ["space.check"], role: "pane" })
     const web = "http://127.0.0.1:7979"
+    const wrong: SpaceChannels["space.ask"][] = []
+    other.onChannel("space.ask", (payload) => wrong.push(payload))
     await ask("space.links", { bridge: "b0", web, sharing: false, links: [] }, other)
     expect((await ask("space.list", {})).web).toBe(web)
     const { client, asks } = await bridge()
@@ -204,6 +206,14 @@ describe("a space and the web page", () => {
     expect(await waitFor(() => asks.length === 1)).toBe(true)
     await ask("space.answer", { bridge: "b1", id: asks[0]!.id, out: { links: [] } }, client)
     expect(await listing).toEqual({ links: [] })
+    expect(wrong).toEqual([])
+    client.close()
+    await expect.poll(async () => (await ask("space.list", {})).web).toBe(web)
+    const late = refused(ask("space.share", { space, actor: owner, role: "view" }))
+    expect(await waitFor(() => wrong.length === 1)).toBe(true)
+    const error = { message: "share from the other one" }
+    await ask("space.answer", { bridge: "b0", id: wrong[0]!.id, error }, other)
+    expect(await late).toBe(error.message)
   })
 
   it("passes a share to the bridge and back, and says when there is none", async () => {
