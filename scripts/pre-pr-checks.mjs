@@ -49,6 +49,7 @@ export function parseArgs(argv) {
     base: "main",
     bodyFile: null,
     quick: false,
+    gates: false,
     full: false,
     fetch: true,
     cache: true,
@@ -62,6 +63,7 @@ export function parseArgs(argv) {
     const [flag, inline] = argv[i].split(/=(.*)/s)
     const value = () => inline ?? argv[++i]
     if (flag === "--quick") opts.quick = true
+    else if (flag === "--gates") opts.gates = true
     else if (flag === "--full") opts.full = true
     else if (flag === "--no-fetch") opts.fetch = false
     else if (flag === "--no-cache") opts.cache = false

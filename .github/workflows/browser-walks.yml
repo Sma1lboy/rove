@@ -1,40 +1,48 @@
 # Browser walks (packages/rove-harness/e2e) on standard Ubuntu runners.
+#   - by hand: any commit, any walks, either browser, up to ten times each;
+#     everything left empty is the full list before a release;
+#   - on a pull request: only the walks its files touch (scripts/pre-pr-suites.mjs).
+# The list is packages/rove-harness/e2e/walks.tsv; scripts/browser-walks.mjs splits it.
 # Fake data and fake engines only: logs and artifacts here are public.
 name: Browser walks
 
 on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Commit, branch or tag to walk (empty = the branch chosen above)
+        default: ""
+      only:
+        description: Walk names, as a regular expression (empty = all)
+        default: ""
+      browser:
+        description: Browser
+        type: choice
+        options: [all, chromium, webkit]
+        default: all
+      repeat:
+        description: Times each (1-10)
+        default: "1"
   push:
     branches: [ci/browser-walks]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
 
 concurrency:
-  group: browser-walks-${{ github.sha }}
+  group: browser-walks-${{ github.event.pull_request.number || github.run_id }}
   cancel-in-progress: true
 
 permissions:
   contents: read
 
-env:
-  PRODUCT_SHA: 3acd0a8ec88461279132308130a1b83b38763ed6
-
 jobs:
-  walk:
-    name: ${{ matrix.browser }} ${{ matrix.part.id }}
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { browser: webkit, part: { id: "file-back-bot-1", walk: file-back, only: "bot, " } }
-          - { browser: webkit, part: { id: "file-back-bot-2", walk: file-back, only: "bot, " } }
-          - { browser: webkit, part: { id: "file-back-bot-3", walk: file-back, only: "bot, " } }
-          - { browser: webkit, part: { id: "file-back-bot-4", walk: file-back, only: "bot, " } }
-          - { browser: webkit, part: { id: "file-back-bot-5", walk: file-back, only: "bot, " } }
-          - { browser: webkit, part: { id: "file-back-session", walk: file-back, only: "session, " } }
-          - { browser: webkit, part: { id: "file-back-rest", walk: file-back, only: "bot: |session: |straight from the Inbox|linked in a group|session opened from the Inbox|opened from More" } }
-          - { browser: chromium, part: { id: "file-back-bot", walk: file-back, only: "bot, " } }
-          - { browser: chromium, part: { id: "file-back-session", walk: file-back, only: "session, " } }
-          - { browser: chromium, part: { id: "file-back-rest", walk: file-back, only: "bot: |session: |straight from the Inbox|linked in a group|session opened from the Inbox|opened from More" } }
+    timeout-minutes: 5
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+      any: ${{ steps.plan.outputs.any }}
     steps:
       - name: Checkout
         uses: actions/checkout@v5
@@ -43,13 +51,43 @@ jobs:
           filter: blob:none
           persist-credentials: false
 
+      - name: Split the walks
+        id: plan
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^(?!.*previews)' || '') }}
+          BROWSER: ${{ inputs.browser || 'all' }}
+          REPEAT: ${{ inputs.repeat }}
+        run: node scripts/browser-walks.mjs
+
+  walk:
+    name: walks ${{ matrix.shard.id }}
+    needs: plan
+    if: needs.plan.outputs.any == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      # The account runs 20 jobs at once; the rest stay free for CI and releases.
+      max-parallel: 8
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Checkout the runner script
+        uses: actions/checkout@v5
+        with:
+          path: .walk-tools
+          sparse-checkout: scripts
+          persist-credentials: false
+
       - name: Init OpenTUI submodule
         run: git submodule update --init --depth 1 vendor/opentui
-
-      - name: Product code is the fixed commit's
-        run: |
-          git diff --stat "$PRODUCT_SHA" HEAD
-          git diff --quiet "$PRODUCT_SHA" HEAD -- . ':!.github' ':!packages/rove-harness/e2e'
 
       - name: Setup Bun
         uses: oven-sh/setup-bun@v2
@@ -59,46 +97,45 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # Chromium's cache is the one CI fills; WebKit has its own.
       - name: Cache Playwright browsers
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: walks-${{ runner.os }}-${{ matrix.browser }}-${{ hashFiles('bun.lock') }}
+          key: ${{ runner.os }}-${{ contains(matrix.shard.needs, ' webkit ') && 'walks-webkit' || 'playwright' }}-${{ hashFiles('bun.lock') }}
 
-      - name: Install the browser
+      - name: Install browsers, fonts and ffmpeg
         working-directory: packages/rove-harness
-        run: bunx playwright install --with-deps chromium ${{ matrix.browser }}
+        env:
+          WEBKIT: ${{ contains(matrix.shard.needs, ' webkit ') && 'webkit' || '' }}
+          X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }}
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg $X > /dev/null
+          bunx playwright install --with-deps chromium $WEBKIT
 
-      - name: Build the page once
-        working-directory: packages/rove-harness
-        run: bun e2e/web-site.ts "$RUNNER_TEMP/site"
+      - name: Build what these walks open
+        env:
+          NEEDS: ${{ matrix.shard.needs }}
+        run: |
+          bun --filter @sma1lboy/rove-mod-sdk build
+          case "$NEEDS" in *" web "*) (cd packages/rove-web && bun run build) ;; esac
+          case "$NEEDS" in *" site "*) (cd packages/rove-harness && bun e2e/web-site.ts "$RUNNER_TEMP/site"); echo "ROVE_WEB_SITE_DIR=$RUNNER_TEMP/site" >> "$GITHUB_ENV" ;; esac
+          case "$NEEDS" in *" built "*) bun run build ;; esac
+          case "$NEEDS" in *" far "*) bash packages/rove-harness/e2e/far/setup.sh ;; esac
 
       - name: Walk
-        working-directory: packages/rove-harness
-        shell: bash
+        timeout-minutes: 15
         env:
-          ROVE_WALK_BROWSER: ${{ matrix.browser }}
-          WALK: ${{ matrix.part.walk }}
-          ONLY: ${{ matrix.part.only }}
-        run: |
-          export ROVE_WEB_SITE_DIR="$RUNNER_TEMP/site" ROVE_FILE_BACK_SHOTS="$RUNNER_TEMP/out" ROVE_BACK_SWIPE_SHOTS="$RUNNER_TEMP/out"
-          mkdir -p "$RUNNER_TEMP/out"
-          git log -1 --format='product code: %H'
-          status=0
-          IFS='|' read -ra names <<< "$ONLY"
-          for name in "${names[@]}"; do
-            log="$RUNNER_TEMP/out/$WALK-${name//[^A-Za-z]/-}.log"
-            ROVE_FILE_BACK_ONLY="$name" ROVE_SWIPE_ONLY="$name" bun run "e2e:$WALK" 2>&1 | tee "$log" || status=1
-            grep -qE '^(✓|✗)' "$log" || { echo "no case matched: $name"; status=1; }
-          done
-          echo "passed $(cat "$RUNNER_TEMP"/out/*.log | grep -c '^✓'), failed $(cat "$RUNNER_TEMP"/out/*.log | grep -c '^✗')"
-          exit $status
+          WALKS: ${{ toJSON(matrix.shard.walks) }}
+          WALK_OUT: ${{ runner.temp }}/walks
+        run: node .walk-tools/scripts/browser-walks.mjs run
 
       - name: Upload pictures and logs of a failed walk
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: ${{ matrix.browser }}-${{ matrix.part.id }}
-          path: ${{ runner.temp }}/out
+          name: walks-${{ matrix.shard.id }}
+          path: ${{ runner.temp }}/walks
           if-no-files-found: ignore
           retention-days: 7
