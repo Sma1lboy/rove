@@ -210,7 +210,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
                 {card.label}
               </span>
               <span className={INBOX_SUB}>
-                {card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1`} />}
+                {card.bot && <BotAvatar task={card.bot} className={`${BOT_AVATAR_INLINE} mr-1`} still />}
                 {[card.project, card.subtitle].filter(Boolean).join(" · ")}
               </span>
             </span>
