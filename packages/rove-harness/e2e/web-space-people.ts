@@ -3,7 +3,7 @@ import { join } from "node:path"
 import type { BrowserContext } from "@playwright/test"
 import { CARDS, COLUMNS, type Card, boardPage } from "./spaces/board.ts"
 import { type Look, type Person, byOf, columnOf, columnsOf, context, drag, enter, linkRow, noteOf, openAsGuest, openAsOwner, openShare, pickUp, say, share, shot, until } from "./spaces/people.ts"
-import { check, engine, out, step, walk } from "./spaces/stage.ts"
+import { type Stage, check, engine, out, step, walk } from "./spaces/stage.ts"
 import { type Home, api } from "./tour/seed.ts"
 
 interface Row {
@@ -26,6 +26,8 @@ async function board(home: Home, title: string) {
     page,
     newest: () => Math.max(...versions()),
     restore: (version: number) => api(home, ["space-restore", "--space", space, "--version", String(version)]),
+    restoreData: (version: number) => api(home, ["space-restore", "--space", space, "--version", String(version), "--data"]),
+    set: (key: string, value: unknown) => api(home, ["space-set", "--space", space, "--key", key, "--value", JSON.stringify(value)]),
     row: (card: Card) => (api(home, ["space-get", "--space", space, "--key", `card/${card}`]) as { row: Row }).row,
   }
 }
@@ -36,7 +38,7 @@ const agree = async (people: readonly Person[], card: Card) => {
   return { same, seen: await seen() }
 }
 
-async function round(name: string, home: Home, url: string, title: string, looks: Record<"owner" | "operate" | "view", Look>, opened: BrowserContext[]) {
+async function round(name: string, { home, line, via }: Stage, url: string, title: string, looks: Record<"owner" | "operate" | "view", Look>, opened: BrowserContext[]) {
   const at = await board(home, title)
   const into = async (look: Look) => {
     const made = await context(look)
@@ -47,7 +49,7 @@ async function round(name: string, home: Home, url: string, title: string, looks
   await owner.board.getByText(CARDS.a).waitFor()
   check(`${name}: the owner opens the space from Rove`, true)
   await openShare(owner)
-  const [viewLink, operateLink] = [await share(owner, "view"), await share(owner, "operate")]
+  const [viewLink, operateLink] = [via(await share(owner, "view")), via(await share(owner, "operate"))]
   await shot(owner, out, `${name} share`)
   await owner.page.keyboard.press("Escape")
   await linkRow(owner, "view").waitFor({ state: "hidden" })
@@ -73,7 +75,7 @@ async function round(name: string, home: Home, url: string, title: string, looks
   const c = await agree(people, "c")
   const kept = at.row("c")
   const right = kept.by.kind === "owner" ? "Testing" : "Done"
-  const settled = c.same && kept.rev > was && kept.value.column === right && c.seen[0] === `${right} by ${kept.by.name}`
+  const settled = c.same && kept.rev > was && kept.value.column === right && c.seen[0] === `${right} by ${kept.by.kind === "guest" ? kept.by.name : kept.by.kind}`
   check(`${name}: two people move the same card at once, and all screens end the same, with who did it`, settled, { seen: c.seen, kept })
   for (const one of people) await shot(one, out, `${name} ${one.who} moved`)
 
@@ -101,6 +103,31 @@ async function round(name: string, home: Home, url: string, title: string, looks
   at.restore(added)
   await show(MORE, "going back can itself be undone")
 
+  const big = (letter: string) => [1, 2, 3].map((n) => at.set(`big/${n}`, letter.repeat(30_000)))
+  const holds = (letter: string) =>
+    until(async () => (await Promise.all(people.map(({ board }) => board.locator("#big").innerText()))).every((now) => now === [1, 2, 3].map(() => `${letter}30000`).join()), 30_000)
+  big("a")
+  const last = at.newest()
+  await writeFile(at.page, `${boardPage(MORE)}\n`)
+  await until(async () => at.newest() > last)
+  const kept90 = at.newest()
+  big("b")
+  const wrote = await holds("b")
+  at.restoreData(kept90)
+  const back = await holds("a")
+  check(`${name}: going back with the data puts 90 KB back on every screen in one change`, wrote && back, { wrote, back })
+
+  line.offline(true)
+  line.cut()
+  const noticed = await until(async () => (await Promise.all([guest, viewer].map(({ page }) => page.getByText(say("guest.offline"), { exact: true }).isVisible()))).every(Boolean), 30_000)
+  at.set("card/a", { title: CARDS.a, column: "Blocked" })
+  line.offline(false)
+  const caught = await until(async () => (await Promise.all(people.map((one) => columnOf(one, "a")))).every((now) => now === "Blocked"), 60_000)
+  check(`${name}: after a cut line guests see they are offline, then get what they missed`, noticed && caught, { noticed, caught })
+  await drag(guest, "a", "Done")
+  const again = await agree(people, "a")
+  check(`${name}: a guest who came back can still move cards, under the same name`, again.same && again.seen[0] === "Done by Mina", again.seen)
+
   await openShare(owner)
   await linkRow(owner, "operate").getByRole("button", { name: say("guest.stop"), exact: true }).click()
   const began = Date.now()
@@ -112,6 +139,15 @@ async function round(name: string, home: Home, url: string, title: string, looks
   await drag(owner, "b", "Next")
   const looking = await agree([owner, viewer], "b")
   check(`${name}: the other link goes on working`, looking.same && Boolean(looking.seen[0]?.startsWith("Next")), looking.seen)
+  await openShare(owner)
+  const newLink = via(await share(owner, "view", "guest.remake"))
+  const replaced = await until(() => viewer.page.getByText(say("guest.ended"), { exact: true }).isVisible(), ENDS_WITHIN_MS)
+  await viewer.page.goto("about:blank")
+  await viewer.page.goto(viewLink)
+  const oldShut = await until(() => viewer.page.getByText(say("guest.ended"), { exact: true }).isVisible(), 30_000)
+  const newcomer = await openAsGuest(looks.view, newLink, "Nora", await into(looks.view))
+  await newcomer.board.getByText(CARDS.a).waitFor()
+  check(`${name}: a new link shuts the old one, and opens itself`, newLink !== viewLink && replaced && oldShut, { replaced, oldShut })
   await guest.page.goto("about:blank")
   await guest.page.goto(operateLink)
   check(`${name}: the stopped link does not open again`, await until(() => guest.page.getByText(say("guest.ended"), { exact: true }).isVisible(), 30_000))
@@ -132,10 +168,10 @@ async function tooOld(name: string, url: string, title: string, space: string, l
 await walk(async (at, url) => {
   const [desktop, phone] = [{ browser: at.browser, phone: false }, { browser: at.browser, phone: true }]
   await step(`${engine}, owner on a desktop`, (opened) =>
-    round(`${engine}, owner on a desktop`, at.home, url, "Release board", { owner: desktop, operate: phone, view: desktop }, opened),
+    round(`${engine}, owner on a desktop`, at, url, "Release board", { owner: desktop, operate: phone, view: desktop }, opened),
   )
   await step(`${engine}, owner on a phone`, (opened) =>
-    round(`${engine}, owner on a phone`, at.home, url, "Second board", { owner: phone, operate: desktop, view: phone }, opened),
+    round(`${engine}, owner on a phone`, at, url, "Second board", { owner: phone, operate: desktop, view: phone }, opened),
   )
   for (const look of [desktop, phone])
     await step(`${engine}, ${look.phone ? "phone" : "desktop"}`, (opened) =>

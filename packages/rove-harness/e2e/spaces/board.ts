@@ -10,7 +10,7 @@ section { min-height: 320px; padding: 6px; border: 1px solid #8888; border-radiu
 h2 { font-size: 13px; margin: 0 0 8px }
 article { min-height: 44px; margin-bottom: 8px; padding: 6px; border: 1px solid #8888; border-radius: 6px; touch-action: none; user-select: none; -webkit-user-select: none; position: relative }
 small { display: block; opacity: .7 }
-</style></head><body><p id="me"></p><main></main><p id="note"></p><script>
+</style></head><body><p id="me"></p><main></main><p id="note"></p><p id="big"></p><script>
 const columns = ${JSON.stringify(columns)}
 const main = document.querySelector("main"), note = document.getElementById("note")
 let held = null, late = null
@@ -29,7 +29,7 @@ const cardOf = ({ key, value, by }) => {
   const card = document.createElement("article"), who = document.createElement("small")
   card.dataset.card = key.slice(5)
   who.dataset.by = ""
-  who.textContent = by.name
+  who.textContent = by.kind === "guest" ? by.name : by.kind
   card.append(value.title, who)
   card.onpointerdown = (event) => {
     held = { card, x: event.clientX, y: event.clientY }
@@ -55,4 +55,5 @@ const cardOf = ({ key, value, by }) => {
 }
 rove.ready.then(() => { document.getElementById("me").textContent = rove.me.role })
 rove.data.on("card/", draw)
+rove.data.on("big/", (rows) => { document.getElementById("big").textContent = rows.map(({ value }) => value[0] + value.length).join() })
 </script></body></html>`
