@@ -3,6 +3,7 @@ import { tmpdir } from "node:os"
 import { basename, join, resolve } from "node:path"
 import { type Browser, type BrowserContextOptions, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
+import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -12,6 +13,7 @@ const WIDE: BrowserContextOptions = { viewport: { width: 1440, height: 900 } }
 const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   console.log(`${ok ? "✓" : "✗"} ${what}${ok || detail === "" ? "" : `: ${JSON.stringify(detail)?.slice(0, 300)}`}`)
   if (!ok) failures.push(what)
 }

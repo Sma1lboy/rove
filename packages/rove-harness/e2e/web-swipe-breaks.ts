@@ -1,4 +1,5 @@
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const Y = 420
@@ -185,6 +186,7 @@ export async function swipeBreaks(browser: Browser, origin: string, shots?: stri
         wrong.push(String(err).split("\n")[0] ?? "")
       }
       const what = `${at}: ${place.name}, ${name}`
+      step()
       console.log(`${wrong.length ? "✗" : "✓"} ${what}${wrong.length ? `: ${wrong.join("; ")}` : ""}`)
       failures.push(...wrong.map((one) => `${what}: ${one}`))
       await context.close()

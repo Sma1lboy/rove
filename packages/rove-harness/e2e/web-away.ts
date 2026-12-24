@@ -9,6 +9,7 @@ import { type Engine, type Result, type World, bridgeCall, runScenario, sh } fro
 import { hop } from "./away/proxy.ts"
 import { overRelay } from "./away/relay.ts"
 import { SCENARIOS } from "./away/scenarios.ts"
+import { done, plan, step } from "./steps.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
 const SCENARIO_MS = 150_000
@@ -37,6 +38,7 @@ const root = await mkdtemp(join(tmpdir(), PREFIX))
 claim(root)
 const version = (await Bun.file(join(REPO, "packages/rove/package.json")).json()).version as string
 const results: Result[] = []
+plan(picked.length)
 let a: AwayHome | null = null
 let w: World | null = null
 
@@ -115,6 +117,8 @@ try {
         )
     if (stopping) break
     results.push(r)
+    for (let i = 0; i < r.steps; i++) step()
+    if (!r.failed) done()
     const secs = ((Date.now() - t0) / 1000).toFixed(0)
     log(r.failed ? `✗ ${s.id} (${s.engine}, ${secs}s) at ${r.failed.step}: ${r.failed.why}${r.failed.shot ? `\n    ${r.failed.shot}` : ""}` : `✓ ${s.id} (${s.engine}, ${r.steps} steps, ${secs}s)`)
   }

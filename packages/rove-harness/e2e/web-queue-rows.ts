@@ -1,4 +1,5 @@
 import { chromium } from "@playwright/test"
+import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
 const shots = process.env.ROVE_QUEUE_ROWS_SHOTS
@@ -37,6 +38,7 @@ async function run(name: string, session: string, width: number, height: number,
         .every((a) => a.playState !== "running" || a.effect?.getComputedTiming().iterations === Number.POSITIVE_INFINITY),
     )
     for (const [i, [waits, label]] of Object.entries(WAITS).entries()) {
+      step()
       const row = rows.nth(i)
       const said = await row.locator("span").first().textContent()
       if (!said?.includes(label)) failures.push(`${name}: row ${i + 1} reads "${said}", want "${label}"`)
