@@ -39,14 +39,14 @@ beforeEach(() => {
 
 afterEach(() => {
   for (const client of clients.splice(0)) client.close()
-  for (const pid of pids.splice(0)) kill(pid, "SIGKILL")
   try {
     kill(Number(readFileSync(pidPath, "utf8")), "SIGKILL")
   } catch {}
   for (const host of hosts.splice(0)) host.kill("SIGKILL")
+  for (const pid of pids.splice(0)) kill(pid, "SIGKILL")
   if (savedHome === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
   else process.env.ROVE_HOME_DIR = savedHome
-  rmSync(dir, { recursive: true, force: true })
+  rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
 })
 
 function kill(pid: number, signal: NodeJS.Signals): void {

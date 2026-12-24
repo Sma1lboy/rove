@@ -1,16 +1,16 @@
-import { spawn, spawnSync } from "node:child_process"
+import { type ChildProcess, spawn, spawnSync } from "node:child_process"
 import { randomUUID } from "node:crypto"
 import { closeSync, fstatSync, openSync, readFileSync, statSync, writeSync } from "node:fs"
 import type { Readable, Writable } from "node:stream"
 import { StringDecoder } from "node:string_decoder"
 import { isatty } from "node:tty"
-import { type AutomationEnvPolicy, parseAutomationEnvPolicy } from "../automations/automation-env.ts"
-import { HANDOFF_FAILED, HANDOFF_UNSUPPORTED } from "../contracts/protocol.ts"
-import { DEFAULT_TERMINAL_COLORS, parseTerminalDefaultColors } from "../tasks/terminal-colors.ts"
-import { freshModeTrack, normalizeTerminalModes } from "../tasks/terminal-modes.ts"
-import { KittyTransmits } from "./kitty-transmits.ts"
-import type { PtyChild, PtyExit, PtyHandoffSource } from "./pty-driver.ts"
-import type { PtySessionState } from "./pty-host-types.ts"
+import { type AutomationEnvPolicy, parseAutomationEnvPolicy } from "../../automations/automation-env.ts"
+import { HANDOFF_FAILED, HANDOFF_UNSUPPORTED } from "../../contracts/protocol.ts"
+import { DEFAULT_TERMINAL_COLORS, parseTerminalDefaultColors } from "../../tasks/terminal-colors.ts"
+import { freshModeTrack, normalizeTerminalModes } from "../../tasks/terminal-modes.ts"
+import { KittyTransmits } from "../kitty-transmits.ts"
+import type { PtyChild, PtyExit, PtyHandoffSource } from "../pty-driver.ts"
+import type { PtySessionState } from "../pty-host-types.ts"
 
 export const HANDOFF_FDS_ENV = "ROVE_PTY_HANDOFF_FDS"
 const CONTROL_FD = 3
@@ -21,6 +21,7 @@ const READY_TIMEOUT_MS = 20_000
 const EXIT_POLL_MS = 1000
 const EXIT_DRAIN_MS = 200
 const WRITE_RETRY_MS = 10
+const NOTHING_LEFT: HandoffRest = { typed: {}, closed: [] }
 
 export interface HandoffSession {
   readonly key: string
@@ -49,10 +50,16 @@ export interface HandoffCandidate {
   readonly source: PtyHandoffSource
 }
 
+export interface HandoffRest {
+  readonly typed: Readonly<Record<string, readonly string[]>>
+  readonly closed: readonly string[]
+}
+
 type ControlMessage =
   | { readonly t: "prepared"; readonly pid: number }
   | { readonly t: "snapshot"; readonly sessions: readonly HandoffSession[] }
-  | { readonly t: "ready"; readonly pid: number }
+  | { readonly t: "ready"; readonly pid: number; readonly takesRest?: true }
+  | ({ readonly t: "rest" } & HandoffRest)
   | { readonly t: "error"; readonly message: string }
 
 export function handoffError(name: string, message: string, extra: Record<string, unknown> = {}): Error {
@@ -168,7 +175,7 @@ export function fromHandoffSession(record: HandoffSession): PtySessionState {
   }
 }
 
-function pidAlive(pid: number): boolean {
+export function pidAlive(pid: number): boolean {
   try {
     process.kill(pid, 0)
     return true
@@ -177,53 +184,9 @@ function pidAlive(pid: number): boolean {
   }
 }
 
-export function adoptPtyChild(opts: {
-  readonly fd: number
-  readonly pid: number
-  readonly slavePath: string
-  readonly onData: (data: Uint8Array) => void
-}): PtyChild {
-  const { fd, pid, slavePath } = opts
-  let settle!: (exit: PtyExit) => void
-  const exited = new Promise<PtyExit>((resolve) => {
-    settle = resolve
-  })
-  let stopped = false
+export function terminalWriter(fd: number): { write(data: string): void; settled(): Promise<void> } {
   let pending: Buffer[] = []
-  let resizing: Promise<unknown> = Promise.resolve()
-  const reader = Bun.file(fd).stream().getReader()
-  const stop = (): void => {
-    if (stopped) return
-    stopped = true
-    clearInterval(poll)
-    void reader
-      .cancel()
-      .catch(() => {})
-      .finally(() => {
-        try {
-          closeSync(fd)
-        } catch {}
-      })
-  }
-  const finish = (): void => {
-    settle({ code: null, signal: null })
-  }
-  const poll = setInterval(() => {
-    if (pidAlive(pid)) return
-    clearInterval(poll)
-    setTimeout(finish, EXIT_DRAIN_MS)
-  }, EXIT_POLL_MS)
-  poll.unref?.()
-  void (async () => {
-    try {
-      for (;;) {
-        const { value, done } = await reader.read()
-        if (done) break
-        if (value) opts.onData(value)
-      }
-    } catch {}
-    if (!stopped) finish()
-  })()
+  const settle: (() => void)[] = []
   const flush = (): void => {
     while (pending.length > 0) {
       const head = pending[0] as Buffer
@@ -233,6 +196,7 @@ export function adoptPtyChild(opts: {
       } catch (err) {
         if ((err as NodeJS.ErrnoException).code !== "EAGAIN") {
           pending = []
+          for (const done of settle.splice(0)) done()
           throw err
         }
         setTimeout(() => {
@@ -245,15 +209,82 @@ export function adoptPtyChild(opts: {
       if (n < head.byteLength) pending[0] = head.subarray(n)
       else pending.shift()
     }
+    for (const done of settle.splice(0)) done()
   }
+  return {
+    write(data) {
+      const idle = pending.length === 0
+      pending.push(Buffer.from(data, "utf8"))
+      if (idle) flush()
+    },
+    settled: () => (pending.length === 0 ? Promise.resolve() : new Promise((resolve) => settle.push(resolve))),
+  }
+}
+
+export function adoptPtyChild(opts: {
+  readonly fd: number
+  readonly pid: number
+  readonly slavePath: string
+  readonly onData: (data: Uint8Array) => void
+  readonly start?: Promise<readonly string[]>
+}): PtyChild {
+  const { fd, pid, slavePath } = opts
+  let settle!: (exit: PtyExit) => void
+  const exited = new Promise<PtyExit>((resolve) => {
+    settle = resolve
+  })
+  let stopped = false
+  const input = terminalWriter(fd)
+  let waiting: string[] | undefined = opts.start ? [] : undefined
+  let resizing: Promise<unknown> = Promise.resolve()
+  let reader: ReadableStreamDefaultReader<Uint8Array> | undefined
+  let poll: ReturnType<typeof setInterval> | undefined
+  const stop = (): void => {
+    if (stopped) return
+    stopped = true
+    clearInterval(poll)
+    void Promise.resolve(reader?.cancel())
+      .catch(() => {})
+      .finally(() => {
+        try {
+          closeSync(fd)
+        } catch {}
+      })
+  }
+  const finish = (): void => {
+    settle({ code: null, signal: null })
+  }
+  void (async () => {
+    const typed = (await opts.start) ?? []
+    if (stopped) return
+    const held = [...typed, ...(waiting ?? [])]
+    waiting = undefined
+    try {
+      for (const data of held) input.write(data)
+    } catch {}
+    poll = setInterval(() => {
+      if (pidAlive(pid)) return
+      clearInterval(poll)
+      setTimeout(finish, EXIT_DRAIN_MS)
+    }, EXIT_POLL_MS)
+    poll.unref?.()
+    try {
+      reader = Bun.file(fd).stream().getReader()
+      for (;;) {
+        const { value, done } = await reader.read()
+        if (done) break
+        if (value) opts.onData(value)
+      }
+    } catch {}
+    if (!stopped) finish()
+  })()
   return {
     pid,
     exited,
     write(data) {
       if (stopped) throw new Error("pty released")
-      const idle = pending.length === 0
-      pending.push(Buffer.from(data, "utf8"))
-      if (idle) flush()
+      if (waiting) waiting.push(data)
+      else input.write(data)
     },
     resize(cols, rows) {
       resizing = resizing.then(
@@ -309,15 +340,23 @@ function nextMessage(
   return Promise.race(race).finally(() => clearTimeout(timer))
 }
 
+export interface HeldSessions {
+  readonly sessions: readonly HandoffSession[]
+  handedOver(takesRest: boolean): Promise<HandoffRest>
+  takeBack(): void
+}
+
 export interface HandOffOptions {
   readonly command: readonly string[]
   readonly candidates: readonly HandoffCandidate[]
-  readonly commit: () => readonly HandoffSession[]
+  readonly commit: () => HeldSessions
   readonly env?: NodeJS.ProcessEnv
   readonly log?: (event: string, message: string) => void
   readonly prepareTimeoutMs?: number
   readonly readyTimeoutMs?: number
 }
+
+const neverCollected = new Set<ChildProcess>()
 
 export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: number; sessions: number }> {
   if (process.platform === "win32") throw handoffError(HANDOFF_UNSUPPORTED, "live handoff needs POSIX PTYs")
@@ -331,33 +370,40 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
     detached: true,
     env: { ...(opts.env ?? process.env), [HANDOFF_FDS_ENV]: String(fds.length) },
   })
+  neverCollected.add(child)
   const control = child.stdio[3] as (Readable & Writable) | null
+  control?.on("error", () => {})
   const gone = new Promise<string>((resolve) => {
     child.once("exit", (code, signal) => resolve(`exited (${signal ?? `code ${code}`})`))
     child.once("error", (err) => resolve(`failed to start (${err.message})`))
   })
-  let committed = false
+  let held: HeldSessions | undefined
   try {
     if (!control) throw new Error("successor has no control channel")
     const messages = controlMessages(control)
     const prepared = await nextMessage(messages, opts.prepareTimeoutMs ?? PREPARE_TIMEOUT_MS, "prepared", gone)
     if (prepared.t !== "prepared") throw new Error(`expected prepared, got ${prepared.t}`)
-    committed = true
-    const sessions = opts.commit()
+    held = opts.commit()
+    const { sessions } = held
     control.write(`${JSON.stringify({ t: "snapshot", sessions } satisfies ControlMessage)}\n`)
     const ready = await nextMessage(messages, opts.readyTimeoutMs ?? READY_TIMEOUT_MS, "ready", gone)
     if (ready.t !== "ready") throw new Error(`expected ready, got ${ready.t}`)
+    const rest = await held.handedOver(ready.takesRest === true)
+    await new Promise<void>((resolve) => {
+      void gone.then(() => resolve())
+      control.end(`${JSON.stringify({ t: "rest", ...rest } satisfies ControlMessage)}\n`, () => resolve())
+    })
     opts.log?.("handoff", `pid ${ready.pid} took over ${sessions.length} live session(s)`)
     return { pid: ready.pid, sessions: sessions.length }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
-    if (!committed) {
-      try {
-        child.kill("SIGKILL")
-      } catch {}
-    }
-    opts.log?.("handoff", `${committed ? "failed after commit" : "aborted, still serving"}: ${message}`)
-    throw handoffError(HANDOFF_FAILED, message, { committed })
+    try {
+      if (child.pid) process.kill(-child.pid, "SIGKILL")
+    } catch {}
+    await gone
+    held?.takeBack()
+    opts.log?.("handoff", `aborted, still serving: ${message}`)
+    throw handoffError(HANDOFF_FAILED, message, { tookBack: held !== undefined })
   } finally {
     control?.destroy()
     child.unref()
@@ -366,6 +412,7 @@ export async function handOffToSuccessor(opts: HandOffOptions): Promise<{ pid: n
 
 export interface IncomingHandoff {
   receive(): Promise<Array<{ readonly record: HandoffSession; readonly fd: number }>>
+  readonly released: Promise<HandoffRest>
   ready(): void
   fail(err: unknown): void
 }
@@ -379,6 +426,7 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
     writeSync(CONTROL_FD, `${JSON.stringify(msg)}\n`)
   }
   const messages = controlMessages(Bun.file(CONTROL_FD).stream() as unknown as AsyncIterable<Uint8Array>)
+  let released!: (rest: HandoffRest) => void
   const done = (): void => {
     void messages.return(undefined).finally(() => {
       try {
@@ -388,6 +436,9 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
     })
   }
   return {
+    released: new Promise<HandoffRest>((resolve) => {
+      released = resolve
+    }),
     async receive() {
       if (!Number.isInteger(count) || count < 0) throw new Error(`bad ${HANDOFF_FDS_ENV}=${raw}`)
       assertDistinctTerminals(count)
@@ -400,9 +451,18 @@ export function takeIncomingHandoff(env: NodeJS.ProcessEnv = process.env): Incom
     },
     ready() {
       try {
-        send({ t: "ready", pid: process.pid })
+        send({ t: "ready", pid: process.pid, takesRest: true })
       } catch {}
-      done()
+      void messages
+        .next()
+        .then(
+          ({ value }) => (value?.t === "rest" ? value : NOTHING_LEFT),
+          () => NOTHING_LEFT,
+        )
+        .then((rest) => {
+          released(rest)
+          done()
+        })
     },
     fail(err) {
       try {
