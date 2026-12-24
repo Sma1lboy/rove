@@ -128,7 +128,7 @@ space-run-desktop.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser w
 space-run-phone.chromium	chromium	web		bun e2e/web-space-run.ts --browser chromium --size phone --out /tmp/shots
 space-run-phone.webkit	webkit	web webkit		bun e2e/web-space-run.ts --browser webkit --size phone --out /tmp/shots
 late-why.webkit	webkit	web webkit	180	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts why
-late-real.webkit	webkit	web webkit	240	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts real
-late-real.chromium	chromium	web	240	bun e2e/web-file-edges.ts real
-late-lab.webkit	webkit	webkit	200	ROVE_WALK_BROWSER=webkit bun e2e/web-late-lab.ts
-late-lab.chromium	chromium	any	200	bun e2e/web-late-lab.ts
+late-real.webkit	webkit	web webkit	900	ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts real
+late-real.chromium	chromium	web	900	bun e2e/web-file-edges.ts real
+late-lab.webkit	webkit	webkit	500	ROVE_WALK_BROWSER=webkit bun e2e/web-late-lab.ts
+late-lab.chromium	chromium	any	500	bun e2e/web-late-lab.ts

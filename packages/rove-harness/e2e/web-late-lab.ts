@@ -1,10 +1,17 @@
 import { type Socket, createServer } from "node:net"
-import { type Page, chromium, webkit } from "@playwright/test"
+import { chromium, webkit } from "@playwright/test"
 
 const NAME = process.env.ROVE_WALK_BROWSER === "webkit" ? "webkit" : "chromium"
 const HTML = `<!doctype html><title>start</title><script type="module">
 const at = new URL(location.href).searchParams
 const n = Number(sessionStorage.getItem("n") ?? 0)
+if (at.get("link")) {
+  const link = document.createElement("link")
+  link.rel = "modulepreload"
+  link.crossOrigin = ""
+  link.href = "/assets/late.js"
+  document.head.appendChild(link)
+}
 import("/assets/late.js").then(() => { document.title = "ok after " + n + " reloads" }, async (err) => {
   if (n >= 3) { document.title = "stuck after " + n + " reloads: " + err.message; return }
   sessionStorage.setItem("n", String(n + 1))
@@ -35,34 +42,23 @@ const server = createServer((socket: Socket) => {
 await new Promise<void>((done) => server.listen(0, "127.0.0.1", done))
 const { port } = server.address() as { port: number }
 
-async function byHand(page: Page): Promise<() => number> {
-  let n = 0
-  await page.route(/late\.js/, (route) => {
-    n++
-    if (n > 1) return route.fulfill({ status: 200, contentType: "text/javascript", body: "export const a = 1" })
-    return how === "cut" ? route.abort() : route.fulfill({ status: 404, body: "", headers: { "Cache-Control": "no-store" } })
-  })
-  return () => n
-}
-
 const browser = await (NAME === "webkit" ? webkit : chromium).launch()
 console.log(`${NAME} ${browser.version()}`)
-for (const by of ["server", "playwright"])
+for (const link of ["", "1"])
   for (how of ["404", "cut"])
     for (const way of ["reload", "replace", "fetch"])
-      for (const wait of [0, 2000]) {
+      for (const wait of [0, 100, 2000]) {
         const seen: string[] = []
-        for (let i = 0; i < 3; i++) {
+        for (let i = 0; i < 4; i++) {
           asked = 0
           bad = 1
           const page = await (await browser.newContext()).newPage()
-          const count = by === "playwright" ? await byHand(page) : () => asked
-          await page.goto(`http://127.0.0.1:${port}/?way=${way}&wait=${wait}`)
+          await page.goto(`http://127.0.0.1:${port}/?way=${way}&wait=${wait}&link=${link}`)
           await page.waitForFunction(() => /^(ok|stuck)/.test(document.title), null, { timeout: 15_000 }).catch(() => {})
-          seen.push(`${await page.title()} [asked ${count()}]`)
+          seen.push(`${(await page.title()).slice(0, 30)} [asked ${asked}]`)
           await page.context().close()
         }
-        console.log(`· failed by ${by}, ${how}, ${way} after ${wait} ms: ${seen.join(" | ")}`)
+        console.log(`· preload ${link || 0}, ${how}, ${way} after ${wait} ms: ${seen.join(" | ")}`)
       }
 await browser.close()
 server.close()

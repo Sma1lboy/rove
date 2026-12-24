@@ -3,7 +3,7 @@ import { PHONE, openSession, until } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
 import { onPhone } from "./late-code.ts"
 
-async function through(to: number, how: "404" | "cut", note: (s: string) => void) {
+async function through(to: number, how: "404" | "cut", target: string, note: (s: string) => void) {
   let n = 0
   const server = createServer((from: Socket) => {
     const up = connect(to, "127.0.0.1")
@@ -13,7 +13,7 @@ async function through(to: number, how: "404" | "cut", note: (s: string) => void
     }
     up.pipe(from)
     from.on("data", (data) => {
-      if (!/^GET \/assets\/lazy-panels-/.test(data.subarray(0, 40).toString("latin1"))) return void up.write(data)
+      if (!String(data).startsWith(`GET /assets/${target}-`)) return void up.write(data)
       note(`server: asked for the file, ${++n === 1 ? how : "sent"}`)
       if (n > 1) return void up.write(data)
       if (how === "cut") return void from.destroy()
@@ -24,15 +24,28 @@ async function through(to: number, how: "404" | "cut", note: (s: string) => void
   return { port: (server.address() as { port: number }).port, stop: () => server.close() }
 }
 
-const scene = (how: "404" | "cut", i: number): Scene => [`real ${how} ${i}`, async ({ browser, at, check }, file) => {
+type Skip = "none" | "self" | "every"
+const scene = (how: "404" | "cut", target: string, skip: Skip, i: number): Scene => [`real ${how} ${target} without ${skip} ${i}`, async ({ browser, at, check }, file) => {
   await file("why.txt", "one")
   const t0 = performance.now()
   const lines: string[] = []
   const note = (s: string) => void lines.push(`   ${String(Math.round(performance.now() - t0)).padStart(6)} ${s}`)
   const url = new URL(at.url)
-  const proxy = await through(Number(url.port), how, note)
+  const proxy = await through(Number(url.port), how, target, note)
   url.port = String(proxy.port)
   const page = await (await browser.newContext(PHONE)).newPage()
+  await page.addInitScript(
+    ([skip, target]) => {
+      if (skip === "none") return
+      const add = Node.prototype.appendChild
+      Node.prototype.appendChild = function <T extends Node>(this: Node, node: T): T {
+        const link = node as unknown as HTMLLinkElement
+        if (link.rel === "modulepreload" && (skip === "every" || link.href.includes(`/${target}-`))) return node
+        return add.call(this, node) as T
+      }
+    },
+    [skip, target] as const,
+  )
   page.on("pageerror", (e) => note(`page error ${e.message.slice(0, 120)}`))
   page.on("domcontentloaded", () => note("page loaded anew"))
   const more = page.locator("[data-nav='browser-menu']").filter({ visible: true }).first()
@@ -58,8 +71,10 @@ const scene = (how: "404" | "cut", i: number): Scene => [`real ${how} ${i}`, asy
     await Bun.sleep(5000)
     note(`opened again in the same tab: ${(await works().catch(() => false)) ? "works" : "still broken"}`)
   }
-  console.log(`-- real ${how} ${i}\n${lines.join("\n")}`)
-  check(`real ${how} ${i}: More works in the end`, ok)
+  console.log(`-- ${how} ${target}, preload left out: ${skip}, ${i}: ${presses} presses, ${ok ? "works" : "BROKEN"}\n${lines.join("\n")}`)
+  check(`${how} ${target}, preload left out: ${skip}, ${i}: comes back by itself`, ok && presses === 0)
   proxy.stop()
 }]
-export const REAL: readonly Scene[] = [scene("404", 1), scene("404", 2), scene("404", 3), scene("cut", 1), scene("cut", 2), scene("cut", 3)]
+export const REAL: readonly Scene[] = [1, 2, 3].flatMap((i) =>
+  ["lazy-panels", "page-view"].flatMap((target) => (["none", "self", "every"] as const).map((skip) => scene("404", target, skip, i))),
+)
