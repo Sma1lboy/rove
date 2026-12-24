@@ -10,7 +10,6 @@ import {
   breakingVersionsCrossed,
   fetchReleaseNotes,
   fetchReleaseSummaries,
-  updateCommandFor,
 } from "@sma1lboy/rove-core/version.ts"
 import { useEffect, useState } from "react"
 import { useTheme } from "../context/theme"
@@ -69,7 +68,7 @@ export function VersionsPage(props: {
       renderer,
       t,
       targetLabel: selected.version,
-      command: updateCommandFor(selected.version),
+      target: selected.version,
     })
   }
 

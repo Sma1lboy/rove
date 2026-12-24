@@ -10,7 +10,7 @@ import {
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
 import { errorMessage, errorWithHint, failedText } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
-import { removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
+import { checkpointsLeftTexts, removalBody } from "@sma1lboy/rove-core/lib/pure/removal-body.ts"
 import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { listMachines } from "@sma1lboy/rove-core/machines/registry.ts"
 import { dirtyRefusalReason } from "@sma1lboy/rove-core/orchestrator/errors.ts"
@@ -192,6 +192,9 @@ async function removeTask(
     }
   }
   if (!deleted) return false
+  const titleOf = (id: string) => ctx.tasks().find((candidate) => candidate.id === id)?.title
+  const lost = checkpointsLeftTexts(reply?.checkpointsLeft, titleOf, (key, params) => t(`tasks.toast.${key}`, params))
+  for (const text of lost) ctx.notifyError?.(text)
   const removed = reply?.deleted ?? [taskId]
   const gone = new Set(removed)
   const remaining = ctx.tasks().filter((candidate) => !gone.has(candidate.id))

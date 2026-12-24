@@ -104,15 +104,18 @@ test("a changed host key is only explained", async () => {
   })
 })
 
+const isInstall = (one: string) => one.includes("rove.run/install.sh")
+
 test("Rove is installed there only when asked, once for two presses, and a failed install says why", async () => {
   const { did, call } = setup([NO_ROVE])
   const offer = (await call("machines.add", { target: "studio" })) as { fix: { runs: string } }
   expect(offer).toMatchObject({ reason: "no-rove", fix: { id: "install-rove" } })
-  expect(did).not.toContain(offer.fix.runs)
+  expect(offer.fix.runs).toContain("rove.run/install.sh")
+  expect(did.filter(isInstall)).toHaveLength(0)
 
   const fix = { target: "studio", fix: "install-rove" }
   const [first] = await Promise.all([call("machines.add", fix), call("machines.add", fix)])
-  expect(did.filter((one) => one === offer.fix.runs)).toHaveLength(1)
+  expect(did.filter(isInstall)).toHaveLength(1)
   expect(first).toMatchObject({ reason: "no-rove", detail: "curl: could not resolve" })
 })
 

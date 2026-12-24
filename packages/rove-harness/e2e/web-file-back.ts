@@ -1,7 +1,7 @@
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
-import { drag, finger } from "./web-swipe-breaks.ts"
+import { drag, finger, until } from "./web-swipe-breaks.ts"
 
 const VIEWS = "rove.web.phoneView"
 const FILE = "settings.json"
@@ -73,6 +73,12 @@ const where = (page: Page, who: Who) =>
     },
     [who.said, FILE] as const,
   )
+
+const soon = (ask: () => Promise<boolean>) => until(ask, 5_000)
+const reach = async (page: Page, who: Who, stop: string) => {
+  await soon(async () => (await where(page, who)) === stop)
+  return where(page, who)
+}
 
 const open = async (page: Page, who: Who) => {
   await text(page, who.row).tap()
@@ -161,7 +167,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           }
           await press[way](page)
           await page.waitForTimeout(way === "button" ? 450 : 900)
-          const now = await where(page, who)
+          const now = await reach(page, who, stop)
           say(now === stop, `${way} went to "${now}", not "${stop}"`)
           const named = stop === "files" ? "Files" : stop === "list" ? "Sessions" : who.row
           say(label === named, `the button is named "${label}", not "${named}"`)
@@ -172,11 +178,11 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
         const on = `${who.name}, ${way}`
         await run(width, `${on}: a file linked in the chat`, async (page, say) => {
           await openChat(page, who)
-          say((await where(page, who)) === "chat", `did not start in the chat: ${await where(page, who)}`)
+          say((await reach(page, who, "chat")) === "chat", `did not start in the chat: ${await where(page, who)}`)
           await openLink(page, FILE)
           await back(page, say, way, "chat", "list")
           await open(page, who)
-          say((await where(page, who)) === "chat", "opened again, it is not the chat")
+          say((await reach(page, who, "chat")) === "chat", "opened again, it is not the chat")
         })
         await run(width, `${on}: a file opened in Files`, async (page, say) => {
           await openChat(page, who)
@@ -189,7 +195,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           await page.reload()
           await rest(page)
           if ((await where(page, who)) === "list") await open(page, who)
-          say((await where(page, who)) === "file", `the reload did not keep the file: ${await where(page, who)}`)
+          say((await reach(page, who, "file")) === "file", `the reload did not keep the file: ${await where(page, who)}`)
           await back(page, say, way, "chat", "list")
         })
         await run(width, `${on}: another session and back`, async (page, say) => {
@@ -203,7 +209,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           await press.button(page)
           await rest(page)
           await open(page, who)
-          say((await where(page, who)) === "file", `it did not open on the file again: ${await where(page, who)}`)
+          say((await reach(page, who, "file")) === "file", `it did not open on the file again: ${await where(page, who)}`)
           await back(page, say, way, "chat", "list")
         })
         await run(
@@ -211,10 +217,10 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           `${on}: a file kept by an older version`,
           async (page, say) => {
             await open(page, who)
-            if (!(await seen(page, '[data-nav="browser-menu"]').count())) say(false, "the old value was not read")
+            say(await soon(async () => (await seen(page, '[data-nav="browser-menu"]').count()) > 0), "the old value was not read")
             await back(page, say, way, main, "list")
             await open(page, who)
-            say((await where(page, who)) === main, `opened again, it is ${await where(page, who)}`)
+            say((await reach(page, who, main)) === main, `opened again, it is ${await where(page, who)}`)
           },
           { [`${who.id}::tab-1`]: "browser" },
         )
@@ -228,7 +234,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           await text(page, "Diff").tap()
         } else await view(page, who, "Diff")
         await rest(page)
-        say((await where(page, who)) === "diff", `the Diff did not open: ${await where(page, who)}`)
+        say((await reach(page, who, "diff")) === "diff", `the Diff did not open: ${await where(page, who)}`)
         await back(page, say, "button", main, "list")
       })
       await run(width, `${who.name}: SOUL.md, MEMORY.md and AGENTS.md`, async (page, say) => {
@@ -245,7 +251,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
         for (const name of ["release-checklist.md", "payment-retries.md", "release-checklist.md"]) {
           await seen(page, ".app > main a").getByText(name.replace(".md", "").replace("-", " "), { exact: true }).first().tap()
           await rest(page)
-          say((await seen(page, ".app > main").innerText()).includes(name), `the link did not open ${name}`)
+          say(await soon(async () => (await seen(page, ".app > main").innerText()).includes(name)), `the link did not open ${name}`)
         }
         await back(page, say, "button", "files", "chat", "list")
       })
@@ -265,10 +271,10 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
         await page.keyboard.type("MINE")
         await press.button(page)
         await rest(page)
-        say((await where(page, who)) === "files", `went to ${await where(page, who)}`)
+        say((await reach(page, who, "files")) === "files", `went to ${await where(page, who)}`)
         await text(page, DOCS[0]).tap()
         await edit(page)
-        say((await seen(page, '[contenteditable="true"]').first().innerText()).includes("MINE"), "the typed text is gone")
+        say(await soon(async () => (await seen(page, '[contenteditable="true"]').first().innerText()).includes("MINE")), "the typed text is gone")
       })
     }
     await run(width, "bot: AGENTS.md opened from the context meter", async (page, say) => {
@@ -276,13 +282,13 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
       await seen(page, '[data-field="context"]').first().tap()
       await page.getByRole("button", { name: /^AGENTS\.md.*1\.6k/ }).tap()
       await seen(page, '[data-nav="browser-menu"]').waitFor()
-      say((await seen(page, ".app > main").innerText()).includes("AGENTS.md"), "AGENTS.md did not open")
+      say(await soon(async () => (await seen(page, ".app > main").innerText()).includes("AGENTS.md")), "AGENTS.md did not open")
       await press.button(page)
       await rest(page)
-      say((await where(page, BOT)) === "chat", `went to ${await where(page, BOT)}`)
+      say((await reach(page, BOT, "chat")) === "chat", `went to ${await where(page, BOT)}`)
       await press.button(page)
       await rest(page)
-      say((await where(page, BOT)) === "list", `then to ${await where(page, BOT)}`)
+      say((await reach(page, BOT, "list")) === "list", `then to ${await where(page, BOT)}`)
     })
     for (const name of ["SOUL.md", "MEMORY.md"])
       await run(width, `bot: ${name} edited in the bot's panel`, async (page, say) => {
@@ -293,8 +299,8 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
         await rest(page)
         await press.system(page)
         await rest(page)
-        say((await seen(page, "dialog[open]").count()) === 0, "the panel is still open")
-        say((await where(page, BOT)) === "chat", `went to ${await where(page, BOT)}`)
+        say(await soon(async () => (await seen(page, "dialog[open]").count()) === 0), "the panel is still open")
+        say((await reach(page, BOT, "chat")) === "chat", `went to ${await where(page, BOT)}`)
       })
     await run(width, "a Diff opened straight from the Inbox goes back to the Inbox", async (page, say) => {
       await seen(page, '[data-phone-tabs] [data-tab="inbox"]').tap()
@@ -310,11 +316,12 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
         }
         await jump.tap()
         await rest(page)
-        opened = (await where(page, SESSION)) === "diff"
+        opened = (await reach(page, SESSION, "diff")) === "diff"
       }
       say(opened, "no card opened a Diff")
       await press.button(page)
       await rest(page)
+      await soon(async () => (await page.locator('[data-phone-tabs] [aria-current="page"]').getAttribute("data-tab")) === "inbox" && (await where(page, SESSION)) !== "diff")
       const at = await page.locator('[data-phone-tabs] [aria-current="page"]').getAttribute("data-tab")
       say(at === "inbox" && (await where(page, SESSION)) !== "diff", `on ${at}, ${await where(page, SESSION)}`)
     })
@@ -324,16 +331,17 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
       await openLink(page, FILE)
       await press.button(page)
       await rest(page)
-      say(await text(page, "Thanks, both.").isVisible(), "not in the group")
+      say(await soon(() => text(page, "Thanks, both.").isVisible()), "not in the group")
     })
     await run(width, "a session opened from the Inbox goes back to the Inbox", async (page, say) => {
       await seen(page, '[data-phone-tabs] [data-tab="inbox"]').tap()
       await rest(page)
       await seen(page, ".app > main").getByRole("button", { name: /Verify refund webhook signatures/ }).first().tap()
       await rest(page)
-      if (await seen(page, '[data-nav="back"]').count()) await press.button(page)
+      if (await soon(async () => (await seen(page, '[data-nav="back"]').count()) > 0)) await press.button(page)
       else say(false, "the session did not open")
       await rest(page)
+      await soon(async () => (await page.locator('[data-phone-tabs] [aria-current="page"]').getAttribute("data-tab")) === "inbox")
       const label = await page.locator('[data-phone-tabs] [aria-current="page"]').getAttribute("data-tab")
       say(label === "inbox", `on ${label}`)
     })
@@ -343,7 +351,7 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
       await rest(page)
       await press.button(page)
       await rest(page)
-      say(await seen(page, '[data-more-row="routines"]').isVisible(), "not on More")
+      say(await soon(() => seen(page, '[data-more-row="routines"]').isVisible()), "not on More")
     })
   }
   return failures

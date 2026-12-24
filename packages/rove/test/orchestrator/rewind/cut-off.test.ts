@@ -1,7 +1,7 @@
 import fs from "node:fs"
 import path from "node:path"
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest"
-import { type Fixture, git, hosts, makeFixture, savesResult } from "./fixture.ts"
+import { type Fixture, asks, git, hosts, makeFixture } from "./fixture.ts"
 
 vi.setConfig({ testTimeout: 600_000 })
 const EVERY = Number(process.env.ROVE_REWIND_CUT_EVERY ?? 37)
@@ -83,7 +83,7 @@ describe.each(hosts)("a rewind that is cut off on %s", (_where, exec) => {
     let dead = false
     const host = Object.create(exec) as typeof exec
     host.run = async (argv, more) => {
-      dead ||= savesResult(argv.slice(1), {})
+      dead ||= asks(argv, "commit-tree", "kind=rewind")
       return dead ? LOST : exec.run(argv, more)
     }
     await expect(f.back(n, {}, f.deps(), host)).rejects.toThrow(/could not be put back yet/)
@@ -107,9 +107,9 @@ describe.each(hosts)("a rewind that is cut off on %s", (_where, exec) => {
     const host = Object.create(exec) as typeof exec
     host.run = async (argv, more) => {
       if (dead) return LOST
-      last ||= savesResult(argv.slice(1), {})
+      last ||= asks(argv, "commit-tree", "kind=rewind")
       const out = await exec.run(argv, more)
-      if (last && argv.includes("update-ref")) {
+      if (last && asks(argv, "update-ref")) {
         dead = true
         fs.chmodSync(work(), 0o500)
       }
