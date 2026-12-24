@@ -60,6 +60,10 @@ test("every frame the bridge serves sandboxed goes straight to the bridge", () =
   for (const path of Object.keys(FRAME_CSP)) expect(worker().ask(path)).toBeUndefined()
 })
 
+test("the frame a recording plays in over the relay is left to the recording worker", () => {
+  expect(worker().ask("/relay-media/frame")).toBeUndefined()
+})
+
 async function page(given: { frameElement?: () => unknown; ready?: Promise<unknown> }) {
   const html = (await (await worker().ask("/next"))?.text()) ?? ""
   const script = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? ""

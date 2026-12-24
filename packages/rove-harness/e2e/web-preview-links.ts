@@ -53,7 +53,7 @@ async function walk(browser: Browser, like: "as it is" | "as Safari"): Promise<v
       if (target instanceof Response) return target
       if (target) return proxy.handleHttp(req, target, { relayed: false })
       const { pathname } = new URL(req.url)
-      if (pathname === "/sw.js" || pathname === "/preview-frame.js") {
+      if (["/sw.js", "/preview-frame.js", "/sw-media.js"].includes(pathname)) {
         const source = await readFile(join(PUBLIC, pathname), "utf8")
         const blind = source.replaceAll("event.clientId", '(event.request.mode === "navigate" ? "" : event.clientId)')
         return new Response(like === "as Safari" ? blind : source, { headers: { "Content-Type": "text/javascript" } })
