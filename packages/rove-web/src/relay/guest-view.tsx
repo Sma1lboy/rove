@@ -140,7 +140,7 @@ export function GuestApp({ model }: { model: AppModel }) {
   if (!task || !guest) return <GuestNotice title={t("guest.offline")} />
   const live = conn.state === "open"
   return (
-    <div className="relative flex h-full min-h-0 flex-col font-sans">
+    <div className="relative flex h-full min-h-0 flex-col font-sans" data-no-wordmark>
       <header className={GUEST_HEAD}>
         <h1 className={GUEST_TITLE}>{guest.title}</h1>
         <p className="relative mt-2.5 mb-0 flex flex-wrap gap-x-3 pl-3.5 text-meta text-muted-foreground">

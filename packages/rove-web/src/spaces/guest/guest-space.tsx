@@ -99,7 +99,7 @@ function Room(props: { client: GuestSpaceClient; space: string; live: boolean; o
         <output className="flex-none text-meta text-muted-foreground">
           <Swap on={state}>{state}</Swap>
         </output>
-        {me && <span className="max-w-32 truncate text-meta text-subtle-foreground narrow:hidden">{me.name}</span>}
+        {me && <span className="max-w-32 truncate text-meta text-subtle-foreground w-narrow:hidden">{me.name}</span>}
       </header>
       <div className={GUEST_SPACE_BODY}>
         {info ? (

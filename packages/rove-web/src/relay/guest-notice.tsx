@@ -9,7 +9,7 @@ export function GuestNotice({ title, body, children }: { title: string; body?: s
   return (
     <div className={CONNECT}>
       <div className={CONNECT_CARD}>
-        <RoveWordmark size={32} />
+        <RoveWordmark size={32} data-wordmark />
         <h1 className={`${KICKER} text-muted-foreground`}>{title}</h1>
         {body && <p className="text-muted-foreground">{body}</p>}
         {children}
