@@ -5,6 +5,7 @@ import {
   quietAfterReplyHint,
   sentFromHint,
 } from "@sma1lboy/rove-core/connectors/bot-entry.ts"
+import { NOT_OWNER } from "@sma1lboy/rove-core/connectors/inbound-log.ts"
 import type { MessageVia } from "@sma1lboy/rove-core/types/engine.ts"
 import type { LarkConfig, LarkStore } from "./store.ts"
 
@@ -49,7 +50,7 @@ export function admit(e: LarkEvent, bot: string, allow: readonly string[]): stri
 
 export function eventPrompt(e: LarkEvent, tone: string, owner: boolean): string {
   const where = e.chat_type === "p2p" ? "DM" : `group ${e.chat_id}`
-  return `[Lark] ${where} from ${e.sender_id}${owner ? "" : " (someone the owner allowed, not the owner)"}\nmessage_id=${e.message_id} root_id=${e.root_id || e.message_id}\n\n${e.content ?? ""}\n\n${replyHint(e.message_id ?? "", tone)}`
+  return `[Lark] ${where} from ${e.sender_id}${owner ? "" : ` (${NOT_OWNER})`}\nmessage_id=${e.message_id} root_id=${e.root_id || e.message_id}\n\n${e.content ?? ""}\n\n${replyHint(e.message_id ?? "", tone)}`
 }
 
 const replyHint = (messageId: string, tone: string): string =>

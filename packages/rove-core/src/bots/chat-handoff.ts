@@ -1,7 +1,7 @@
 import { constants } from "node:fs"
 import { access } from "node:fs/promises"
 import { PEER_AUTHORIZED } from "../client/peer-authorized.ts"
-import { withConnectorSources } from "../connectors/inbound-log.ts"
+import { otherSender, withConnectorSources } from "../connectors/inbound-log.ts"
 import { MAGPIE_ENGINE } from "../engine/core/magpie.ts"
 import { protocolEntry } from "../engine/core/registry.ts"
 import { engineDisplayName } from "../engine/session/interactive-command.ts"
@@ -99,7 +99,9 @@ export function handoffTurns(messages: readonly Message[]): { turns: Message[]; 
       const via =
         m.via && !m.via.owner
           ? `${m.via.connector}${"sender" in m.via && m.via.sender ? ` (${m.via.sender})` : ""}`
-          : null
+          : m.via
+            ? null
+            : otherSender(text)
       if (!via && AUTHORIZED.test(text)) {
         owner = m
         const said = `[from another session, ${PEER_AUTHORIZED}] ${text}`
