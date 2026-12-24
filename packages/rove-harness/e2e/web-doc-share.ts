@@ -62,6 +62,8 @@ async function hurried(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A)
   const steady = async (what: string, name: string, arrived: Locator) => {
     const pressed = button(page, name)
+    await pressed.waitFor()
+    await dialogOf(page).evaluate((el) => Promise.all(el.getAnimations().map((one) => one.finished)))
     const { y } = await grab(page, pressed)
     const waiting = await dialogOf(page).locator("[data-pending]").count()
     await arrived.waitFor()
