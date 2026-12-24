@@ -141,6 +141,30 @@ const SHIM_HTTP_FALLBACK = `if(!R&&!hasSw){
   }
 }`
 
+const SHIM_NEW_TAB = `if(hasSw){
+  var tabUrl=function(raw){
+    try{
+      var u=new URL(raw,document.baseURI);
+      var m=u.origin===location.origin?matchLocal(u.href):null;
+      return m?m.proxyPath+u.hash:raw;
+    }catch(_){return raw}
+  };
+  addEventListener("click",function(ev){
+    var a=ev.target instanceof Element&&ev.target.closest("a[href][target],area[href][target]");
+    if(!a||ev.defaultPrevented||a.hasAttribute("download")||/^(_self|_parent|_top|)$/i.test(a.target))return;
+    var was=a.getAttribute("href"),to=tabUrl(a.href);
+    if(to===a.href)return;
+    a.setAttribute("href",to);
+    setTimeout(function(){if(a.getAttribute("href")===to)a.setAttribute("href",was)},0);
+  });
+  var origWinOpen=window.open;
+  window.open=function(url){
+    var args=Array.prototype.slice.call(arguments);
+    if(url)args[0]=tabUrl(String(url));
+    return origWinOpen.apply(window,args);
+  };
+}`
+
 export function buildLocalProxyShim(opts: LocalProxyShimOptions): string {
   const grant = JSON.stringify(opts.grant)
   const port = Math.trunc(opts.port)
@@ -153,6 +177,7 @@ var G=${grant},P=${port},R=${relayed},MAX=${maxFrame},PRE="/__port/"+G;
 ${SHIM_MATCH_HELPERS}
 ${SHIM_WEBSOCKET}
 ${SHIM_HTTP_FALLBACK}
+${SHIM_NEW_TAB}
 })();`
   return `<script>${script}</script>`
 }
