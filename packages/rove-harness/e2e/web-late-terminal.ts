@@ -152,7 +152,9 @@ try {
     let scene: Scene | null = null
     try {
       scene = await open(look, task, path, site)
-      await run(scene)
+      const { page } = scene
+      const crashed = new Promise<never>((_, stop) => page.once("crash", () => stop(new Error("the page crashed"))))
+      await Promise.race([run(scene), crashed])
     } catch (err) {
       check(name, false, err instanceof Error ? err.message.split("\n").slice(0, 4).join(" ") : String(err))
     }
@@ -171,7 +173,7 @@ try {
     await play(`files that do not arrive, ${size}`, look, "", async ({ page, agentGot }) => {
       const what = `terminal files that do not arrive, ${size}`
       const unhandled: string[] = []
-      page.on("pageerror", (err) => unhandled.push(err.message))
+      page.once("framenavigated", () => page.on("pageerror", (err) => unhandled.push(err.message)))
       await page.context().unroute(/\.wasm(\?|$)/)
       await page.context().route(/\.wasm(\?|$)/, (route) => route.abort())
       await page.reload()
@@ -195,6 +197,7 @@ try {
       await inTerminal(page)
       await page.keyboard.type("zagain")
       check(`${what}: then typing goes to the agent`, await agentGot("zagain", 8_000))
+      await page.keyboard.press("Enter")
     })
   await play("editor", WIDE, await file("desktop.txt"), (scene) => editor(scene, "editor", "zdesk"))
   await play("editor on a phone", PHONE, await file("phone.txt"), (scene) => editor(scene, "editor on a phone", "zhand", false))
