@@ -168,4 +168,10 @@ test("a reply is on screen once when the history has it before the engine says i
   const shown = (messages: readonly RawMessage[]) => renderToStaticMarkup(<Thread messages={messages} />)
   expect(shown([asked])).toContain('data-tp-part="live-text"')
   expect(shown([asked, said("assistant", "The plan is first, second.")])).not.toContain("live-text")
+  const last = { ...said("assistant", "The plan is first, second."), timestamp: new Date(1_000).toISOString() }
+  turnProgress.set({
+    [liveKey("T", "tab-1")]: { progress: { startedAt: 2_000, movedAt: 2_000, phase: "writing" }, skew: 0 },
+  })
+  expect(shown([last])).toContain('data-tp-part="live-text"')
+  expect(shown([last, asked, { ...last, timestamp: new Date(3_000).toISOString() }])).not.toContain("live-text")
 })
