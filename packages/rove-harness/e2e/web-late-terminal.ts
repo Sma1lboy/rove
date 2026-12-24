@@ -33,6 +33,7 @@ interface Scene {
   readonly path: string
   readonly start: (seen?: boolean) => Promise<void>
   readonly agentGot: (word: string, ms?: number) => Promise<boolean>
+  readonly agentIdle: () => Promise<boolean>
 }
 
 async function open(look: BrowserContextOptions, task: string, path: string, site = ""): Promise<Scene> {
@@ -65,8 +66,9 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
   const rail = look === WIDE ? "[data-rail-body] " : ""
   await page.locator(`${rail}[data-row='${task}']`).filter({ visible: true }).first().click()
   const started = () => page.locator("[data-term-ready='1']").count()
-  const screen = () =>
-    JSON.stringify(api(home as Home, ["read-output", "--task-id", task, "--source", "terminal"])).replace(/","|\\n|\s/g, "")
+  const output = () => api(home as Home, ["read-output", "--task-id", task, "--source", "terminal"]) as { terminal: { tail: string[] } }
+  const screen = () => JSON.stringify(output()).replace(/","|\\n|\s/g, "")
+  const typed = () => !/[$#]\s*$/.test(output().terminal.tail.at(-1) ?? "")
   return {
     page,
     task,
@@ -80,10 +82,11 @@ async function open(look: BrowserContextOptions, task: string, path: string, sit
       await page.waitForTimeout(500)
     },
     agentGot: (word, ms = 1_500) => until(() => screen().includes(word), ms),
+    agentIdle: async () => !(await until(typed, 1_500)),
   }
 }
 
-async function editor({ page, path, start, agentGot }: Scene, name: string, word: string, seen = true): Promise<void> {
+async function editor({ page, path, start, agentIdle }: Scene, name: string, word: string, seen = true): Promise<void> {
   const text = page.locator("[data-text-editor] .cm-content").filter({ visible: true })
   await text.click({ position: { x: 60, y: 12 } })
   await page.keyboard.press("ControlOrMeta+End")
@@ -96,10 +99,10 @@ async function editor({ page, path, start, agentGot }: Scene, name: string, word
     await until(async () => (await onDisk()) === `one ${word}early ${word}late`),
     await onDisk(),
   )
-  check(`${name}: and none is in the agent's prompt`, !(await agentGot(word)))
+  check(`${name}: and none is in the agent's prompt`, await agentIdle())
 }
 
-async function field({ page, start, agentGot }: Scene, name: string, word: string, selector: string): Promise<void> {
+async function field({ page, start, agentIdle }: Scene, name: string, word: string, selector: string): Promise<void> {
   const input = page.locator(selector).filter({ visible: true }).first()
   await input.click()
   await page.keyboard.type(`${word}early`)
@@ -107,7 +110,7 @@ async function field({ page, start, agentGot }: Scene, name: string, word: strin
   await page.keyboard.type(`${word}late`)
   const got = await input.inputValue()
   check(`${name}: every letter is in it`, got === `${word}early${word}late`, got)
-  check(`${name}: and none is in the agent's prompt`, !(await agentGot(word)))
+  check(`${name}: and none is in the agent's prompt`, await agentIdle())
 }
 
 const READ = "Ship the login fix first"
@@ -222,7 +225,7 @@ try {
     hostname: "127.0.0.1",
     fetch: () => new Response("<!doctype html><input id=box autocomplete=off>", { headers: { "content-type": "text/html" } }),
   })
-  await play("page in the side panel", WIDE, "", async ({ page, start, agentGot }) => {
+  await play("page in the side panel", WIDE, "", async ({ page, start, agentIdle }) => {
     const box = page.locator(".side-panel iframe").first().contentFrame().locator("#box")
     await box.click()
     await page.keyboard.type("zsiteearly")
@@ -230,7 +233,7 @@ try {
     await page.keyboard.type("zsitelate")
     const got = await box.inputValue()
     check("page in the side panel: every letter is in its field", got === "zsiteearlyzsitelate", got)
-    check("page in the side panel: and none is in the agent's prompt", !(await agentGot("zsite")))
+    check("page in the side panel: and none is in the agent's prompt", await agentIdle())
   }, `http://127.0.0.1:${site.port}/`)
   await site.stop(true)
   await writeFile(join(dir, "read.md"), `# Plan\n\n${READ}\n`)
@@ -290,6 +293,7 @@ try {
     check("terminal: it has the keyboard once it is ready", await inTerminal(scene.page))
     await scene.page.keyboard.type("typedhere")
     check("terminal: what is typed then goes to the agent", await scene.agentGot("typedhere", 8_000))
+    await scene.page.keyboard.press("Enter")
   })
   const thereAndBack = async (page: Page) => {
     for (const look of [PHONE, WIDE, PHONE, WIDE]) {
@@ -314,7 +318,7 @@ try {
     check(`${what}: Escape closes it`, await until(async () => (await page.locator("dialog[open]").count()) === 0, 3_000))
   }
   await play("dialog while the window changes width", WIDE, await file("width.txt"), async (scene) => {
-    const { page, agentGot } = scene
+    const { page, agentGot, agentIdle } = scene
     const name = await askName(scene)
     await thereAndBack(page)
     await page.keyboard.type("zbehind")
@@ -324,10 +328,11 @@ try {
     check("dialog while the window changes width: a button in it keeps the keyboard", await inDialog(page))
     await page.keyboard.type("zbehind")
     await closes(page, "dialog while the window changes width")
-    check("dialog while the window changes width: none is in the agent's prompt", !(await agentGot("zbehind")))
+    check("dialog while the window changes width: none is in the agent's prompt", await agentIdle())
     check("dialog while the window changes width: then the terminal has the keyboard", await inTerminal(page))
     await page.keyboard.type("zafter")
     check("dialog while the window changes width: and goes on typing", await agentGot("zafter", 8_000))
+    await page.keyboard.press("Enter")
   })
   await play("something behind a dialog asks for the keyboard", WIDE, await file("behind.txt"), async (scene) => {
     const { page } = scene
@@ -355,6 +360,7 @@ try {
     check("menu while the window changes width: then the terminal has the keyboard", await inTerminal(page))
     await page.keyboard.type("zmenu")
     check("menu while the window changes width: and goes on typing", await agentGot("zmenu", 8_000))
+    await page.keyboard.press("Enter")
   })
   await play("next session", WIDE, await file("next.txt"), async ({ page, start }) => {
     await start()
