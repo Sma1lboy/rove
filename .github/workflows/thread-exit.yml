@@ -17,8 +17,9 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq fonts-noto-cjk ffmpeg > /dev/null
-          mkdir w && cd w && echo '{}' > package.json && bun add playwright@1.61.1 && bunx playwright install --with-deps webkit > /dev/null
+          mkdir w; cd w; echo '{}' > package.json && bun add playwright@1.61.1 && bunx playwright install --with-deps webkit > /dev/null
           sudo apt-get install -y -qq --no-upgrade gdb binutils debuginfod elfutils > /dev/null
+          sudo apt-get install -y -qq --no-upgrade "libc6-dbg=$(dpkg-query -W -f '${Version}' libc6)" > /dev/null || echo "no libc6-dbg of this version"
           cp ../look/* .
       - name: libc
         timeout-minutes: 6
@@ -31,6 +32,6 @@ jobs:
         run: bash live.sh
       - name: Close browsers and read the crashes
         if: always()
-        timeout-minutes: 12
+        timeout-minutes: 11
         working-directory: w
         run: bash again.sh

@@ -9,14 +9,14 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms))
 if (process.argv[2] === "live") {
   const b = await webkit.launch(); const p = await b.newPage(); await p.goto(url); await wait(3000)
   console.log("workers draw with", await p.evaluate(() => said.join()))
-  await wait(20000)
+  await wait(35000)
   await p.evaluate(() => { for (const w of ws) w.terminate() }); await wait(5000)
   await p.evaluate(() => add()); await wait(2000)
   await Promise.race([b.close(), wait(20000)])
 } else {
   const end = Date.now() + Number(process.argv[2]) * 1000; let n = 0
   while (Date.now() < end) {
-    const b = await webkit.launch()
+    let b; try { b = await webkit.launch({ timeout: 20000 }) } catch (e) { console.log(String(e).split('\n')[0]); await wait(1000); continue }
     try {
       const pages = await Promise.all([0, 1].map(async () => { const p = await b.newPage(); await p.goto(url); return p }))
       await wait(300 + Math.random() * 1200)
