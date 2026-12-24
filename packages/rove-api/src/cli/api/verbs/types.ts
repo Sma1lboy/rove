@@ -55,7 +55,7 @@ export interface FlagSpec {
   readonly default?: string
   readonly placeholder?: string
   readonly repeatable?: true
-  readonly file?: true | "folder" | "sent" | "sent-or-url" | "output"
+  readonly file?: true | "folder" | "project" | "sent" | "sent-or-url" | "output"
   readonly runs?: true
   readonly emptyOk?: true
 }

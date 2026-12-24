@@ -12,6 +12,7 @@ import {
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isDirectory } from "../add/add-dir-session.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
+import { refuseProject } from "../runtime/project-limit.ts"
 import { ApiError, type VerbContext, type VerbSpec } from "./types.ts"
 
 async function localCheckouts(ctx: VerbContext, withRoot: boolean): Promise<Checkout[]> {
@@ -59,6 +60,7 @@ export const REPO_MATCH_VERB: VerbSpec = {
     {
       name: "path",
       type: "string",
+      file: "project",
       placeholder: "DIR",
       description: "A directory on this machine: is it a git repository, a plain folder, or neither.",
     },
@@ -66,6 +68,7 @@ export const REPO_MATCH_VERB: VerbSpec = {
   handler: async (ctx) => {
     const path = ctx.args.str("path")
     if (path) {
+      await refuseProject(ctx, path, "asks")
       const root = await ctx.runtime.resolveRepoRoot(path)
       const usable = await ctx.runtime.isUsableRepo(root)
       return {

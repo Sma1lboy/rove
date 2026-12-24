@@ -5,6 +5,7 @@ import { serializeTask } from "../../tasks/serialize-task.ts"
 import { tasksAtWorktreePath } from "../../worktree/cwd-task.ts"
 import { optionalString, optionalVendor, requireString } from "../handler-validators.ts"
 import type { DaemonRequestHandler } from "../handlers.ts"
+import { limitToProjects } from "./file-limit.ts"
 
 export const NOT_A_ROVE_WORKTREE_CODE = "NOT_A_ROVE_WORKTREE"
 
@@ -36,8 +37,10 @@ export const WORKTREE_HANDLERS: readonly DaemonRequestHandler[] = [
     name: "worktree.adopt",
     blocking: true,
     async handle(payload, ctx) {
+      const repo = requireString(payload, "repo")
+      await limitToProjects(ctx, repo, "adopts")
       const task = await ctx.orch.adoptWorktree({
-        repo: requireString(payload, "repo"),
+        repo,
         worktreePath: requireString(payload, "worktreePath"),
         branch: optionalString(payload, "branch"),
         vendor: optionalVendor(payload, "vendor"),
@@ -59,6 +62,7 @@ export const WORKTREE_HANDLERS: readonly DaemonRequestHandler[] = [
     blocking: true,
     async handle(payload, ctx) {
       const path = requireString(payload, "path")
+      await limitToProjects(ctx, path, "removes")
       const force = payload.force === true
       const tasks = ctx.orch ? ctx.orch.listTasks() : []
       const holderIds = tasksAtWorktreePath(tasks, path)
