@@ -106,7 +106,7 @@ async function walk(page: Page, phone: boolean, kind: "bot" | "group") {
   }
 }
 
-for (const phone of [true, false])
+await Promise.all([true, false].map(async (phone) => {
   for (const kind of ["bot", "group"] as const) {
     const browser = await (engine === "webkit" ? webkit : chromium).launch()
     const context = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1200, height: 800 } })
@@ -115,5 +115,6 @@ for (const phone of [true, false])
     await walk(page, phone, kind).catch((err) => console.log(`BAD ${name} ${engine} ${phone} ${kind} ${String(err).split("\n")[0]}`))
     await Promise.race([browser.close().catch(() => {}), new Promise((done) => setTimeout(done, 8000))])
   }
+}))
 site.close()
 process.exit(0)
