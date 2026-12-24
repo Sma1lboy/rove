@@ -231,8 +231,8 @@ export async function chatQuote(browser: Browser, origin: string, shots?: string
 }
 
 if (import.meta.main) {
-  const { chromium } = await import("@playwright/test")
-  const browser = await chromium.launch()
+  const { engine } = await import("./browser.ts")
+  const browser = await engine.launch()
   const failures = await chatQuote(browser, process.env.ROVE_URL ?? "http://localhost:5741", process.env.ROVE_SHOTS)
   await browser.close()
   console.log(failures.length ? failures.join("\n") : "ok")

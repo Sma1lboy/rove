@@ -69,6 +69,7 @@ export async function typedLineShows(page: Page, origin: string) {
 
 export async function unsaved(page: Page, origin: string) {
   await page.goto(`${origin}/gallery.html`)
+  await page.addStyleTag({ content: "::-webkit-scrollbar{display:none}" })
   const dialog = page.locator(".overlay:not(.is-leaving) > dialog")
   const field = dialog.locator("input")
   const ask = dialog.filter({ hasText: "Discard what you typed?" })
@@ -80,7 +81,8 @@ export async function unsaved(page: Page, origin: string) {
   await opener.tap()
   await settled(dialog)
   const box = await dialog.boundingBox()
-  expect([box?.x, box?.width, (box?.y ?? 0) + (box?.height ?? 0)]).toEqual([0, 390, 844])
+  const screen = await page.evaluate(() => [visualViewport?.width, visualViewport?.height])
+  expect([box?.x, box?.width, (box?.y ?? 0) + (box?.height ?? 0)]).toEqual([0, ...screen])
   const was = await field.inputValue()
   await field.fill("Typed")
   await field.fill(was)

@@ -1,4 +1,5 @@
 import type { Browser, BrowserContextOptions, Page } from "@playwright/test"
+import { touching } from "./browser.ts"
 
 const STEP_MS = 10_000
 
@@ -148,11 +149,10 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       )
       const box = await body.boundingBox()
       if (!box) throw new Error("no message body")
-      const cdp = await context.newCDPSession(page)
-      const at = { x: box.x + 20, y: box.y + box.height / 2 }
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] })
+      const touch = await touching(page)
+      await touch("touchStart", { x: box.x + 20, y: box.y + box.height / 2 })
       await page.waitForTimeout(900)
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await touch("touchEnd")
       if (await page.getByRole("menuitem").count()) fail("a long press on the words opened the menu")
       await page.evaluate(() => getSelection()?.removeAllRanges())
       await body.tap()
@@ -272,10 +272,10 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
 }
 
 if (import.meta.main) {
-  const { chromium } = await import("@playwright/test")
+  const { engine } = await import("./browser.ts")
   const { openWebSite } = await import("./web-site.ts")
   const site = await openWebSite(process.env.ROVE_URL)
-  const browser = await chromium.launch()
+  const browser = await engine.launch()
   const failures = await messageCopy(browser, site.origin, process.env.ROVE_SHOTS)
   await browser.close()
   site.close()

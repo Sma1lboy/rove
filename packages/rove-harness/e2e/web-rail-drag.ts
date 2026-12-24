@@ -1,4 +1,5 @@
-import { type Page, chromium } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { checkRowDraws, countRowDraws } from "./web-row-draws.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -18,7 +19,7 @@ function spyOps(): void {
   } as typeof JSON.parse
 }
 
-const browser = await chromium.launch()
+const browser = await engine.launch()
 const failures: string[] = []
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
