@@ -44,7 +44,7 @@ function isExcludedTest(rel) {
 }
 
 function isFullTrigger(rel) {
-  return ROVE_FULL_TRIGGER_FILES.has(rel) || rel.startsWith("vendor/opentui/")
+  return ROVE_FULL_TRIGGER_FILES.has(rel) || rel.startsWith("vendor/opentui/") || rel.startsWith("patches/")
 }
 
 function isDaemonRelevant(rel) {
