@@ -31,6 +31,8 @@ type Hook = (args: readonly string[], env: Readonly<Record<string, string>>) => 
 export const savesUndo: Hook = (args) => args[0] === "commit-tree" && args.some((a) => a.includes("kind=undo"))
 export const savesResult: Hook = (args) => args[0] === "commit-tree" && args.some((a) => a.includes("kind=rewind"))
 export const checksAside: Hook = (args) => args[0] === "hash-object" && args.some((a) => a.includes("/out/"))
+export const asks = (argv: readonly string[], ...words: string[]): boolean =>
+  words.every((word) => argv.some((arg) => arg.includes(word)))
 export const stages: Hook = (args, env) => args.includes("--refresh") && env.GIT_INDEX_FILE?.endsWith("-next") === true
 
 export function git(cwd: string, ...args: string[]): string {

@@ -23,9 +23,16 @@ export interface TreeChange {
 const NOTHING = "000000"
 const DIFFS_AT_ONCE = 8
 
-export async function treeChanges(g: RewindGit, from: string, to: string): Promise<TreeChange[]> {
-  if (from === to) return []
-  const parts = (await read(g, ["diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev", from, to])).split("\0")
+export const diffArgs = (from: string, to: string): string[] => [
+  ...["diff-tree", "-r", "-z", "--raw", "--no-renames", "--no-abbrev"],
+  ...[from, to],
+]
+
+export const treeChanges = async (g: RewindGit, from: string, to: string): Promise<TreeChange[]> =>
+  from === to ? [] : changesIn(await read(g, diffArgs(from, to)))
+
+export function changesIn(text: string): TreeChange[] {
+  const parts = text.split("\0")
   const changes: TreeChange[] = []
   for (let i = 0; i + 1 < parts.length; i += 2) {
     const [oldMode = "", newMode = "", oldSha = "", newSha = ""] = (parts[i] ?? "").slice(1).split(" ")
@@ -77,13 +84,8 @@ async function touchers(
   return seen
 }
 
-export async function baseOf(g: RewindGit, record: CheckpointRecord): Promise<string> {
-  const base = (await readOr(g, ["rev-parse", "--verify", "-q", `${record.commit}^1`])).trim()
-  return base === record.notes ? "" : base
-}
-
 async function pulledIn(g: RewindGit, target: CheckpointRecord, head: string): Promise<Map<string, string | null>> {
-  const base = await baseOf(g, target)
+  const { head: base } = target
   if (!head || !base || base === head) return new Map()
   for (const upstream of ["origin/HEAD", "origin/main", "origin/master"]) {
     const [before, after] = await Promise.all(
@@ -202,7 +204,7 @@ async function lineCounts(g: RewindGit, from: string, to: string): Promise<Map<s
 }
 
 async function commitsSince(g: RewindGit, target: CheckpointRecord): Promise<{ commits: number; pushed: number }> {
-  const base = await baseOf(g, target)
+  const { head: base } = target
   const range = base ? `${base}..HEAD` : "HEAD"
   const [all, local] = await Promise.all([
     readOr(g, ["rev-list", "--count", range]),
@@ -232,8 +234,12 @@ export async function drawPlan(
 ): Promise<RewindPlan> {
   const { target, after } = findTarget(all, taskId, req)
   const whole = req.who === undefined
-  const undone = after && new Set((await treeChanges(g, target.tree, after.tree)).map((change) => change.path))
-  const changes = (await treeChanges(g, target.tree, now.tree)).filter((change) => !undone || undone.has(change.path))
+  const [turned, every] = await Promise.all([
+    after && treeChanges(g, target.tree, after.tree),
+    treeChanges(g, target.tree, now.tree),
+  ])
+  const undone = turned && new Set(turned.map((change) => change.path))
+  const changes = every.filter((change) => !undone || undone.has(change.path))
   const paths = (pick: (change: TreeChange) => boolean) => changes.filter(pick).map((change) => change.path)
   const since = after ?? target
   const created = paths((change) => change.from === null)

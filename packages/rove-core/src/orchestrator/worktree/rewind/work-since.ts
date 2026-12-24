@@ -20,7 +20,7 @@ export async function workSince<T>(
   try {
     const tree = await withTempIndex(g, async (gitIdx, indexPath) => {
       const head = await headCommit(g.deps, g.exec, g.cwd)
-      const now = await fillIndex(g.deps, g.exec, g.cwd, head, gitIdx, indexPath, { env })
+      const now = await fillIndex(g, head, gitIdx, indexPath, { env })
       if (now.large.length === 0) return now.tree
       await feedIndex(g, indexPath, await linesFrom(g, last.tree, now.large))
       const written = await gitIdx(["write-tree"], env)
