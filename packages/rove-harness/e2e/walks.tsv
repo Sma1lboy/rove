@@ -200,3 +200,21 @@ first-unsaved-3	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=unsaved ROVE_WAL
 first-unsaved-4	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=unsaved ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
 first-file-1	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=file ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
 first-file-2	webkit	web webkit	900	DEBUG=pw:browser LAB_CASE=file ROVE_WALK_BROWSER=webkit bun e2e/web-freeze-lab.ts
+duel-cpu-1	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 1
+duel-cpu-2	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 2
+duel-cpu-3	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 3
+duel-cpu-4	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 4
+duel-cpu-5	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 5
+duel-cpu-6	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 6
+duel-cpu-7	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 7
+duel-cpu-8	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 8
+duel-cpu-9	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 9
+duel-cpu-10	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 10
+duel-cpu-11	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 11
+duel-cpu-12	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh LAB_CPU=1 12
+extra-composition-1	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 1
+extra-composition-2	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 2
+extra-composition-3	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 3
+extra-composition-4	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 4
+extra-composition-5	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 5
+extra-composition-6	webkit	web webkit	900	DEBUG=pw:browser ROVE_WALK_BROWSER=webkit bash e2e/skia-pair.sh WEBKIT_USE_SKIA_FOR_COMPOSITION=0 6

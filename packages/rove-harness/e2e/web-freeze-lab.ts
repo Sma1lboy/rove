@@ -12,6 +12,8 @@ import { api, worktree } from "./tour/seed.ts"
 const CASES = ["base", "xterm", "noedit", "noconflict", "silent", "nopictures", "straight", "file", "unsaved"] as const
 const CASE = (process.env.LAB_CASE ?? "base") as (typeof CASES)[number]
 if (!CASES.includes(CASE)) throw new Error(`LAB_CASE is one of ${CASES.join(", ")}`)
+const CPU = process.env.LAB_CPU === "1"
+if (CPU) process.env.WEBKIT_SKIA_ENABLE_CPU_RENDERING = "1"
 const ROUNDS = Number(process.env.LAB_ROUNDS ?? 3)
 const SECONDS = Number(process.env.LAB_SECONDS ?? 100)
 const OUT = process.env.ROVE_DOCS_SHOTS ?? tmpdir()
@@ -119,7 +121,7 @@ const drawnBy = (page: Page) =>
   page.evaluate(() => ({ url: location.search, xterm: document.querySelectorAll(".xterm").length, ghostty: document.querySelectorAll(".gespenst").length, agent: navigator.userAgent }))
 
 const go = (n: number) => async (context: BrowserContext) => {
-  const tag = `${CASE}-${n}`
+  const tag = `${CASE}${CPU ? "-cpu" : ""}-${n}`
   const say = (what: string, ok: boolean, detail: unknown = "") => check(`${ENGINE} ${tag}: ${what}`, ok, detail)
   const name = `freeze${n}.ts`
   const kept: string[] = []
@@ -167,6 +169,8 @@ const go = (n: number) => async (context: BrowserContext) => {
     await page.locator(".term-host canvas").filter({ visible: true }).first().waitFor()
   }
   line("draws with", { tag, by: await drawnBy(page).catch((e) => String(e)) })
+  const names = browserPids().flatMap((pid) => { try { return threads(pid).map((t) => `${read(`/proc/${pid}/comm`)}/${t.name}`) } catch { return [] } })
+  line("threads", { tag, gpu: names.filter((name) => /gpu|gallium|llvmpipe|skia|worker/i.test(name)) })
   const from = Date.now()
   out = 0
   let frozen = 0
@@ -210,6 +214,7 @@ const go = (n: number) => async (context: BrowserContext) => {
   say("and the agent's file is untouched", (await readFile(join(chat.dir, name), "utf8")).startsWith("// agent"))
 }
 
+line("switches this WebKit knows", { skia: [...new Set(run("bash", ["-c", "grep -haoE 'WEBKIT_SKIA[A-Z_]+' ~/.cache/ms-playwright/webkit-*/minibrowser-wpe/lib/libWPEWebKit*.so* || true"], 60_000).split("\n").filter(Boolean))] })
 await walk(Array.from({ length: ROUNDS }, (_, i) => [`round ${i + 1}`, PHONE, go(i + 1)] as const), {
   prepare: async (root) => {
     if (CASE !== "silent") {
