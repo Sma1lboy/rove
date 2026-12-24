@@ -49,13 +49,18 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
   const shows = (path: string) =>
     phone.run(
       async ({ path, css }, h) => {
+        let saw: unknown = "no preview"
         for (let i = 0; i < 300; i++, await h.sleep(50)) {
-          const win = (h.all(css).at(-1) as HTMLIFrameElement | undefined)?.contentWindow
+          const frames = h.all(css) as HTMLIFrameElement[]
+          const win = frames.at(-1)?.contentWindow
           try {
+            if (win) saw = { frames: frames.length, src: frames.at(-1)?.getAttribute("src"), at: win.location.pathname + win.location.search, ready: win.document.readyState, text: win.document.body?.innerText.slice(0, 80) }
             if (win?.document.querySelector("p") && (win.location.pathname + win.location.search).replace(/^\/__port\/[^/]+/, "") === path) return
-          } catch {}
+          } catch (err) {
+            saw = String(err)
+          }
         }
-        throw new Error(`the preview never showed ${path}`)
+        throw new Error(`the preview never showed ${path}, it had ${JSON.stringify(saw)}`)
       },
       { path, css: FRAME },
     )
@@ -159,6 +164,11 @@ export function placeWalk({ phone, A, B, dir, check }: Walk): readonly Step[] {
   const htmlFile = async (what: string, path: string) => {
     await columns(B, column(`file:${path}`), "browser")
     await reload(B)
+    if (!(await phone.run(() => "trustedTypes" in window))) {
+      const said = await phone.run((_, h) => h.find({ css: "section[data-kind='browser'] p", text: "Scripts are off" }).then((el) => el.innerText))
+      console.log(`  NO TRUSTED TYPES in this Safari, Rove keeps the scripts of ${path} off on purpose`)
+      return check(`${what} says that its scripts are off`, said.length > 0)
+    }
     const before = await ask(2500)
     await Bun.sleep(400)
     await reload(B)

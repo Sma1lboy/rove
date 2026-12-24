@@ -1,9 +1,9 @@
 import { spawnSync } from "node:child_process"
-import { mkdir, mkdtemp, readFile } from "node:fs/promises"
+import { mkdir, mkdtemp, readFile, readdir, rename } from "node:fs/promises"
 import { loadavg } from "node:os"
 import { join, resolve } from "node:path"
 import { hopFrom, site, elsewhere } from "./browser-place/site.ts"
-import { docsWalk } from "./iphone/docs.ts"
+import { docsWalk, enter, filesFirst } from "./iphone/docs.ts"
 import { Stopped, bootPhone, closeSafari, crashReports, killed, phoneOn, picture, processes, stopPhone } from "./iphone/phone.ts"
 import { placeWalk } from "./iphone/place.ts"
 import type { Step } from "./iphone/walk.ts"
@@ -48,6 +48,11 @@ const MOST_LEAVES = { docs: 0, "browser-place": Number(process.env.PHONE_MOST_LE
 
 async function walk(round: number, name: keyof typeof walks): Promise<void> {
   const since = Date.now()
+  if (name === "docs") {
+    const old = join(root, `docs-before-${round}`)
+    await mkdir(old, { recursive: true })
+    for (const one of await readdir(docs)) await rename(join(docs, one), join(old, one))
+  }
   let checks = 0
   const failed: string[] = []
   const check = (what: string, ok: boolean, detail: unknown = "") => {
@@ -109,6 +114,11 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
     if (lost) await phone.run(() => document.body.innerText.slice(0, 600)).then((text) => console.log(`  on screen: ${JSON.stringify(text)}`), () => {})
     console.log(`  ${what}: ${Math.round((Date.now() - at) / 100) / 10} s${errors.length ? `, page errors ${JSON.stringify(errors).slice(0, 400)}` : ""}`)
     if (lost || silent > 1) break
+    if (failed.length > bad) await phone.run(async (_, h) => {
+      for (const box of h.all("dialog[open]").reverse()) box.dispatchEvent(new Event("cancel", { cancelable: true }))
+      await h.sleep(500)
+      return h.all("dialog[open]").length
+    }).then((left) => left && console.log(`  ${left} dialogs stayed open`), () => {})
   }
   const last = tally()
   starts += last.boots
@@ -190,6 +200,15 @@ async function close(): Promise<void> {
 }
 process.once("SIGTERM", () => void close().finally(() => process.exit(1)))
 
+async function warmUp(): Promise<void> {
+  const at = Date.now()
+  const got = await phone.open(filesFirst(A)).then(() => enter(phone, A, "[data-docs]")).then(() => "ready", (err) => `not ready: ${err.message}`)
+  const has = await phone.run(() => ["navigation", "trustedTypes"].filter((one) => one in window).join(" ")).catch(() => "unknown")
+  console.log(`WARM UP, not counted: ${got} after ${Math.round((Date.now() - at) / 1000)} s, this Safari has: ${has || "neither navigation nor trustedTypes"}`)
+  picture(join(OUT, "warm-up.png"))
+  phone.forget()
+}
+
 let proven = false
 const first = process.env.PHONE_PROOF === "first"
 const debug = process.env.PHONE_GO_ON === "1"
@@ -202,6 +221,7 @@ try {
     phone.forget()
   }
   const minutes = Number(process.env.PHONE_MINUTES ?? 1000) * 60_000
+  await warmUp()
   const longest: Record<string, number> = { docs: 200_000, "browser-place": 300_000 }
   for (let round = 1; round <= ROUNDS; round++)
     for (const name of ORDER) {

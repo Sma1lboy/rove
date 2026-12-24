@@ -201,7 +201,7 @@ export function phoneOn(address: string, traceAt: string) {
       if ((url.pathname !== "/" && dest !== "document") || !(got.headers.get("content-type") ?? "").includes("text/html")) return new Response(got.body, { status: got.status, headers: out })
       out.set("content-security-policy", `connect-src 'self' ws://localhost:${server.port} blob: data:`)
       out.set("cache-control", "no-store")
-      const mine = `<script>${INJECT.replace("__AT__", () => JSON.stringify({ walk, seed }).replaceAll("<", "\\u003c"))}</script>`
+      const mine = `<script>${INJECT.replace("__NO_NAVIGATION__", String(process.env.PHONE_NO_NAVIGATION === "1")).replace("__AT__", () => JSON.stringify({ walk, seed }).replaceAll("<", "\\u003c"))}</script>`
       if (url.searchParams.get("walk") === String(walk)) seed = null
       return new Response((await got.text()).replace("<head>", () => `<head>${mine}`), { status: got.status, headers: out })
     },

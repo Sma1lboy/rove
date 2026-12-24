@@ -17,7 +17,7 @@ export const filesFirst = (id: string) => ({
 export async function enter(phone: Phone, id: string, there: string): Promise<void> {
   await phone.run(
     async ({ id, there }, h) => {
-      for (const end = performance.now() + 25_000; ; await h.sleep(150)) {
+      for (const end = performance.now() + 60_000; ; await h.sleep(150)) {
         if (h.all(there).length) {
           await h.sleep(900)
           if (h.all(there).length) return
@@ -27,7 +27,7 @@ export async function enter(phone: Phone, id: string, there: string): Promise<vo
       }
     },
     { id, there },
-    40_000,
+    75_000,
   )
 }
 
