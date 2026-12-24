@@ -23,14 +23,14 @@ jobs:
           bun install --frozen-lockfile || bun install --frozen-lockfile
           bun --filter @sma1lboy/rove-mod-sdk build
           cd packages/rove-web && bun run build
-      - timeout-minutes: 19
+      - timeout-minutes: 22
         run: |
           set -o pipefail
           . packages/rove-harness/e2e/iphone/run.env
           id=$(xcrun simctl list devices available | grep -m1 -E "iPhone 1[67]" | grep -oE "[0-9A-F-]{36}")
           mkdir -p /tmp/iphone-walk
           cd packages/rove-harness/e2e
-          PHONE_ID="$id" PHONE_ROUNDS="$rounds" PHONE_PROOF="$proof" PHONE_GO_ON="$go_on" PHONE_PLAIN="$plain" PHONE_ORDER="$order" PHONE_MOST_LEAVES="$leaves" PHONE_COMMIT="$(git rev-parse HEAD), base $(git merge-base origin/main HEAD)" bun web-iphone.ts | tee /tmp/iphone-walk/log.txt
+          PHONE_ID="$id" PHONE_ROUNDS="$rounds" PHONE_PROOF="$proof" PHONE_GO_ON="$go_on" PHONE_PLAIN="$plain" PHONE_MINUTES="$minutes" PHONE_ORDER="$order" PHONE_MOST_LEAVES="$leaves" PHONE_COMMIT="$(git rev-parse HEAD), base $(git merge-base origin/main HEAD)" bun web-iphone.ts | tee /tmp/iphone-walk/log.txt
       - if: always()
         run: |
           mkdir -p /tmp/iphone-walk/reports

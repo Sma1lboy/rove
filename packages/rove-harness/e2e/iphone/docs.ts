@@ -17,7 +17,11 @@ export const filesFirst = (id: string) => ({
 export async function enter(phone: Phone, id: string, there: string): Promise<void> {
   await phone.run(
     async ({ id, there }, h) => {
-      for (const end = performance.now() + 25_000; !h.all(there).length; await h.sleep(150)) {
+      for (const end = performance.now() + 25_000; ; await h.sleep(150)) {
+        if (h.all(there).length) {
+          await h.sleep(900)
+          if (h.all(there).length) return
+        }
         if (h.all(`[data-row='${id}']`).length) await h.press(`[data-row='${id}']`, 1500).catch(() => {})
         if (performance.now() > end) throw new Error(`never reached ${there}`)
       }

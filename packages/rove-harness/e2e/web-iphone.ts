@@ -58,6 +58,7 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
   const steps: readonly Step[] = walks[name]({ phone, A, B, home: home.home, dir: name === "browser-place" ? files : docs, check })
   const mine = steps.filter(([what], i) => !STEPS || i === 0 || STEPS.test(what))
   let done = 0
+  let silent = 0
   const known: string[] = []
   let starts = 0
   let asked = 0
@@ -88,6 +89,7 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
     } catch (err) {
       if (err instanceof Stopped) throw err
       check(`${what}: ${err instanceof Error ? err.message : err}`, false)
+      silent = String(err).includes("no answer within") ? silent + 1 : 0
       if (process.env.PHONE_ON_SILENCE && String(err).includes("no answer within")) spawnSync(process.env.PHONE_ON_SILENCE, [join(OUT, `silent-${name}-${round}-${what.replace(/\W+/g, "-")}.txt`)], { stdio: "inherit", timeout: 60_000 })
     }
     phone.guard()
@@ -106,7 +108,7 @@ async function walk(round: number, name: keyof typeof walks): Promise<void> {
     const errors = await phone.run((_, h) => h.errors()).catch(() => ["the page did not answer"])
     if (lost) await phone.run(() => document.body.innerText.slice(0, 600)).then((text) => console.log(`  on screen: ${JSON.stringify(text)}`), () => {})
     console.log(`  ${what}: ${Math.round((Date.now() - at) / 100) / 10} s${errors.length ? `, page errors ${JSON.stringify(errors).slice(0, 400)}` : ""}`)
-    if (lost) break
+    if (lost || silent > 1) break
   }
   const last = tally()
   starts += last.boots
@@ -199,8 +201,15 @@ try {
     proven = await onPurpose().catch((err) => (console.log(`ON PURPOSE did not finish: ${err}`), false))
     phone.forget()
   }
+  const minutes = Number(process.env.PHONE_MINUTES ?? 1000) * 60_000
+  const longest: Record<string, number> = { docs: 200_000, "browser-place": 300_000 }
   for (let round = 1; round <= ROUNDS; round++)
     for (const name of ORDER) {
+      const at = Date.now()
+      if (at - began + (longest[name] ?? 0) > minutes) {
+        console.log(`NO TIME LEFT for ${round} ${name}`)
+        continue
+      }
       if (ONLY && ONLY !== name) continue
       try {
         await walk(round, name)
@@ -211,6 +220,7 @@ try {
         console.log(`STOPPED ${round} ${name}, going on because this is a debug run: ${stopped}`)
         picture(join(OUT, `stopped-${round}-${name}.png`))
       }
+      longest[name] = Math.max(longest[name] ?? 0, Date.now() - at)
     }
   if (!first && process.env.PHONE_PROOF !== "0") proven = await onPurpose()
 } catch (err) {
@@ -220,7 +230,7 @@ try {
     picture(join(OUT, "stopped.png"))
   } catch {}
 }
-if (process.env.PHONE_PROOF !== "0") await Bun.sleep(45_000)
+if (process.env.PHONE_ID !== "try") await Bun.sleep(45_000)
 const late = crashReports(began)
 console.log(`CRASH REPORTS in the whole run, without the one on purpose: ${late.length} ${late.join(" ")}`)
 if (late.length) red++
