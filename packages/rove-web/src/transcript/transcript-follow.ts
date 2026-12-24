@@ -12,16 +12,16 @@ export function useThreadFollowsGrowth(
   useLayoutEffect(() => {
     const over = float.current
     const list = thread.current
-    if (!shown || !over || !list) return
+    if (!shown || !list) return
     const fit = () => {
-      list.style.paddingBottom = `${over.offsetHeight}px`
+      if (over) list.style.paddingBottom = `${over.offsetHeight}px`
       if (pinned.current) {
         list.scrollTop = list.scrollHeight
         if (lastTop) lastTop.current = list.scrollTop
       }
     }
     const watchSizes = new ResizeObserver(fit)
-    watchSizes.observe(over)
+    watchSizes.observe(over ?? list)
     for (const child of list.children) watchSizes.observe(child)
     const watchNewChildren = new MutationObserver((changes) => {
       for (const change of changes)

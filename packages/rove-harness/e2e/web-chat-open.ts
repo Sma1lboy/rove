@@ -2,6 +2,7 @@ import { type Page, chromium } from "@playwright/test"
 import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
+import { chatEnd } from "./web-chat-end.ts"
 import { chatFold, placeOnLeaving } from "./web-chat-fold.ts"
 import { chatHold } from "./web-chat-hold.ts"
 import { chatLines } from "./web-chat-lines.ts"
@@ -397,6 +398,7 @@ try {
       failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),
     )
   failures.push(...(await chatFold(browser, origin)))
+  failures.push(...(await chatEnd(browser, origin, process.env.ROVE_END_SHOTS)))
   failures.push(...(await groupFind(browser, origin, process.env.ROVE_FIND_SHOTS)))
   failures.push(...(await groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS)))
   failures.push(...(await groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS)))
