@@ -1,7 +1,7 @@
-import { createHash } from "node:crypto"
-import { constants, type Dirent, lstatSync, readdirSync, realpathSync } from "node:fs"
-import { mkdir, open, realpath, rename, rm, writeFile } from "node:fs/promises"
-import { dirname, join } from "node:path"
+import { createHash, randomUUID } from "node:crypto"
+import { constants, type Dirent, lstatSync, mkdirSync, readdirSync, realpathSync, renameSync, rmSync } from "node:fs"
+import { mkdir, open, rename, rm, writeFile } from "node:fs/promises"
+import { dirname, join, relative, sep } from "node:path"
 import { SPACE_LIMITS } from "@sma1lboy/rove-mod-sdk/contract"
 import { pathWithin } from "../../path-identity.ts"
 import { OWNER_ONLY_DIR_MODE, OWNER_ONLY_FILE_MODE } from "../infra/owner-only.ts"
@@ -9,10 +9,11 @@ import { isMissing } from "../infra/real-file.ts"
 
 const SERVED = /\.(?:html|css|m?js|png|jpe?g|gif|webp|svg|woff2?|ttf|otf)$/i
 const SKIPPED = new Set(["node_modules"])
-const MOST_ENTRIES = 2000
+const MOST_ENTRIES = 300
 const DEEPEST = 8
 
 export interface PageScan {
+  readonly root: string
   readonly top: string
   readonly stamp: string
   readonly files: readonly string[]
@@ -23,14 +24,17 @@ export interface PageScan {
 const pageFile = (entry: Dirent): boolean => entry.isFile() && SERVED.test(entry.name)
 
 export function scanPage(modRoot: string, dir: string): PageScan {
-  let top = join(modRoot, dir)
-  const refuse = (problem: string): PageScan => ({ top, stamp: problem, files: [], problem, unreadable: true })
+  let root = modRoot
+  let top = join(root, dir)
+  const refuse = (problem: string): PageScan => ({ root, top, stamp: problem, files: [], problem, unreadable: true })
   try {
+    root = realpathSync(modRoot)
+    top = join(root, dir)
     top = realpathSync(top)
-    if (!pathWithin(realpathSync(modRoot), top)) return refuse(`${dir} is outside the mod`)
+    if (!pathWithin(root, top)) return refuse(`${dir} is outside the mod`)
   } catch (err) {
     return isMissing(err)
-      ? { top, stamp: "missing", files: [], problem: `there is no ${dir} folder` }
+      ? { root, top, stamp: "missing", files: [], problem: `there is no ${dir} folder` }
       : refuse(`${dir} cannot be read`)
   }
   const files: string[] = []
@@ -56,8 +60,10 @@ export function scanPage(modRoot: string, dir: string): PageScan {
     return refuse(`${dir} cannot be read`)
   }
   files.sort()
-  const scan = { top, stamp: stamps.sort().join("\n"), files }
-  if (seen > MOST_ENTRIES || files.length > SPACE_LIMITS.pageFiles)
+  const scan = { root, top, stamp: stamps.sort().join("\n"), files }
+  if (seen > MOST_ENTRIES)
+    return { ...scan, problem: `${dir} holds more than ${MOST_ENTRIES} files and folders`, unreadable: true }
+  if (files.length > SPACE_LIMITS.pageFiles)
     return { ...scan, problem: `${dir} has more than ${SPACE_LIMITS.pageFiles} page files`, unreadable: true }
   if (bytes > SPACE_LIMITS.pageBytes)
     return { ...scan, problem: `${dir} is larger than ${SPACE_LIMITS.pageBytes / 1024 / 1024} MB`, unreadable: true }
@@ -107,19 +113,45 @@ export async function keepVersion(dir: string, page: PageCopy): Promise<void> {
 
 export const dropVersionFolder = (dir: string): Promise<void> => rm(dir, { recursive: true, force: true })
 
-export async function putBack(files: ReadonlyMap<string, Buffer>, now: PageScan): Promise<void> {
-  await mkdir(now.top, { recursive: true })
-  const top = await realpath(now.top)
-  for (const [path, body] of files) {
-    const target = join(top, path)
-    await mkdir(dirname(target), { recursive: true })
-    const folder = await realpath(dirname(target))
-    if (pathWithin(top, folder) === null) throw new Error(`${path} would be written outside the page's folder`)
-    const next = `${target}.rove-next`
-    await writeFile(next, body)
-    await rename(next, target)
+function folderFor(top: string, path: string, create: boolean): void {
+  let at = top
+  for (const part of path.split("/").slice(0, -1)) {
+    at = join(at, part)
+    const found = lstatSync(at, { throwIfNoEntry: false })
+    if (found && !found.isDirectory()) throw new Error(`${path} cannot be put back: ${part} is not a folder`)
+    if (!found && !create) return
+    if (!found) mkdirSync(at)
   }
-  for (const path of now.files) if (!files.has(path)) await rm(join(top, path), { force: true })
+}
+
+export async function replacePage(
+  files: ReadonlyMap<string, Buffer>,
+  saved: PageScan,
+  rescan: () => PageScan,
+): Promise<boolean> {
+  const { root, top } = saved
+  folderFor(root, `${relative(root, top).split(sep).join("/")}/index.html`, true)
+  const staged = join(top, `.rove-${randomUUID()}`)
+  mkdirSync(staged, { mode: OWNER_ONLY_DIR_MODE })
+  try {
+    const moves = [...files].map(([path, body], i) => ({ path, body, from: join(staged, String(i)) }))
+    for (const { from, body } of moves) await writeFile(from, body, { flag: "wx" })
+    for (const { path } of moves) {
+      folderFor(top, path, false)
+      if (lstatSync(join(top, path), { throwIfNoEntry: false })?.isDirectory())
+        throw new Error(`${path} cannot be put back: it is a folder now`)
+    }
+    const now = rescan()
+    if (now.top !== top || (now.stamp !== saved.stamp && saved.files.length + now.files.length > 0)) return false
+    for (const { path, from } of moves) {
+      folderFor(top, path, true)
+      renameSync(from, join(top, path))
+    }
+    for (const path of saved.files) if (!files.has(path)) rmSync(join(top, path), { force: true })
+    return true
+  } finally {
+    await rm(staged, { recursive: true, force: true })
+  }
 }
 
 export interface KeptVersion {

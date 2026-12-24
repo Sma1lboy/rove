@@ -330,7 +330,7 @@ export interface SpaceChannels {
   "space.sessions": { readonly space: string; readonly sessions: readonly SpaceSession[] }
   "space.runs": { readonly space: string; readonly run: SpaceRun }
   "space.check": { readonly space: string; readonly version: number }
-  /** For the one bridge named; every other one ignores it. */
+  /** Sent only to the bridge it names, on the connection its `space.links` came on. */
   "space.ask": {
     readonly bridge: string
     readonly id: string

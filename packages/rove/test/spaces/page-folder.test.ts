@@ -1,7 +1,7 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { putBack, readPage, scanPage, versionsToDrop } from "@sma1lboy/rove-daemon/daemon/spaces/page-folder.ts"
+import { readPage, replacePage, scanPage, versionsToDrop } from "@sma1lboy/rove-daemon/daemon/spaces/page-folder.ts"
 import { parseModManifest } from "@sma1lboy/rove-daemon/mods/manifest.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
 
@@ -29,27 +29,44 @@ describe("a space's page folder", () => {
     expect(scanPage(root, "elsewhere").problem).toContain("outside the mod")
   })
 
-  it("puts old files back without writing through a link or touching what is not a page", async () => {
-    const old = new Map([
-      ["index.html", Buffer.from("old")],
-      ["out/app.js", Buffer.from("old")],
-    ])
-    mkdirSync(join(base, "out"))
-    symlinkSync(join(base, "out"), join(root, "web", "out"))
-    await expect(putBack(old, scanPage(root, "web"))).rejects.toThrow("outside the page")
-    expect(existsSync(join(base, "out", "app.js"))).toBe(false)
+  const old = (...paths: string[]) => new Map(paths.map((path) => [path, Buffer.from("old")]))
+  const web = () => scanPage(root, "web")
+
+  it("puts old files back and leaves what is not a page alone", async () => {
     put("new.js")
     put("notes.md", "mine")
-    old.delete("out/app.js")
-    await putBack(old, scanPage(root, "web"))
+    expect(await replacePage(old("index.html", "deep/er/a.js"), web(), web)).toBe(true)
+    expect(web().files).toEqual(["deep/er/a.js", "index.html"])
     expect(readFileSync(join(root, "web", "index.html"), "utf8")).toBe("old")
-    expect(existsSync(join(root, "web", "new.js"))).toBe(false)
-    expect(readFileSync(join(root, "web", "notes.md"), "utf8")).toBe("mine")
+    expect(readdirSync(join(root, "web")).sort()).toEqual(["deep", "img", "index.html", "notes.md"])
+  })
+
+  it("makes nothing outside the folder when a link stands in the way, and changes nothing inside", async () => {
+    mkdirSync(join(base, "out"))
+    symlinkSync(join(base, "out"), join(root, "web", "out"))
+    await expect(replacePage(old("index.html", "out/deep/app.js"), web(), web)).rejects.toThrow("out is not a folder")
+    expect(readdirSync(join(base, "out"))).toEqual([])
+    expect(readFileSync(join(root, "web", "index.html"), "utf8")).toBe("x")
+    writeFileSync(join(base, "victim.js"), "mine")
+    symlinkSync(join(base, "victim.js"), join(root, "web", "app.js"))
+    symlinkSync(join(base, "victim.js"), join(root, "web", "app.js.rove-next"))
+    expect(await replacePage(old("index.html", "app.js"), web(), web)).toBe(true)
+    expect(readFileSync(join(base, "victim.js"), "utf8")).toBe("mine")
+    expect(readFileSync(join(root, "web", "app.js"), "utf8")).toBe("old")
+  })
+
+  it("leaves everything as it is when the folder changed since it was saved", async () => {
+    const saved = web()
+    put("late.js", "just written")
+    expect(await replacePage(old("index.html"), saved, web)).toBe(false)
+    expect(web().files).toEqual(["index.html", "late.js"])
   })
 
   it("says what is wrong with a folder that cannot be a page", () => {
     for (let i = 0; i < 60; i++) put(`${i}.js`)
     expect(scanPage(root, "web").problem).toContain("more than 60")
+    for (let i = 0; i < 300; i++) put(`${i}.txt`)
+    expect(scanPage(root, "web")).toMatchObject({ unreadable: true, problem: expect.stringContaining("more than 300") })
     expect(scanPage(root, "img").problem).toContain("no img folder")
     mkdirSync(join(root, "empty"))
     expect(scanPage(root, "empty").problem).toContain("no empty/index.html")

@@ -58,7 +58,7 @@ async function bridge(links: SpaceRequests["space.links"]["in"]["links"] = []) {
   const checks: SpaceChannels["space.check"][] = []
   client.onChannel("space.ask", (payload) => asks.push(payload))
   client.onChannel("space.check", (payload) => checks.push(payload))
-  await client.subscribe({ channels: ["space.ask", "space.check"], role: "pane" })
+  await client.subscribe({ channels: ["space.check"], role: "pane" })
   const announce = (now = links) => ask("space.links", { bridge: "b1", web: WEB, links: now }, client)
   await announce()
   return { client, asks, checks, announce }
@@ -150,11 +150,37 @@ describe("a space in a running daemon", () => {
     }
   })
 
+  it("sends another machine no space event, whatever it subscribes to", async () => {
+    const heard = async (client: RoveDaemonClient, channels?: readonly ("spaces" | "space.data")[]) => {
+      const names: string[] = []
+      client.on("*", ({ name }) => names.push(name))
+      await client.subscribe({ role: "pane", ...(channels ? { channels } : {}) })
+      return names
+    }
+    const far = [1, 2].map(() => new RoveDaemonClient(hub.socketPath, "laptop"))
+    try {
+      const near = await heard(hub.client())
+      const all = await heard(far[0]!)
+      const picked = await heard(far[1]!, ["spaces", "space.data"])
+      await ask("space.write", { space, actor: owner, writes: [{ key: "a", value: "private" }] })
+      page("two")
+      await versionIs(2)
+      expect(await waitFor(() => near.includes("space.data") && near.filter((n) => n === "spaces").length > 1)).toBe(
+        true,
+      )
+      for (const client of far) await client.request("hello", {})
+      expect([...all, ...picked].filter((name) => name.startsWith("space"))).toEqual([])
+      expect(all.length).toBeGreaterThan(0)
+    } finally {
+      for (const client of far) client.close()
+    }
+  })
+
   it("takes a confirmation only from the connection a bridge announced itself on", () => {
-    const bridges = new SpaceBridges(() => {})
+    const bridges = new SpaceBridges()
     const spaces = { bridges } as unknown as Spaces
     const gone = new AbortController()
-    bridges.announce("b1", { client: 7, web: WEB, links: [] }, gone.signal)
+    bridges.announce("b1", { client: 7, web: WEB, links: [], ask: () => {} }, gone.signal)
     expect(isConfirmed({ confirmed: true }, { clientId: 7, spaces })).toBe(true)
     expect(isConfirmed({ confirmed: true }, { clientId: 8, spaces })).toBe(false)
     expect(isConfirmed({}, { clientId: 7, spaces })).toBe(false)

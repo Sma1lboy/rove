@@ -5,13 +5,7 @@ export interface ChannelEvent<C extends ChannelName = ChannelName> {
   readonly payload: ChannelPayloads[C]
 }
 
-const PASSING: ReadonlySet<ChannelName> = new Set([
-  "space.data",
-  "space.sessions",
-  "space.runs",
-  "space.check",
-  "space.ask",
-])
+const PASSING: ReadonlySet<ChannelName> = new Set(["space.data", "space.sessions", "space.runs", "space.check"])
 
 export class DaemonEventBus {
   private readonly last = new Map<ChannelName, unknown>()

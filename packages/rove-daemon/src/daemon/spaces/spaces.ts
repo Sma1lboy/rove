@@ -18,13 +18,13 @@ import type { DaemonTask } from "../contracts/contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized } from "../infra/json-file.ts"
 import type { DaemonEventBus } from "../runtime/event-bus.ts"
-import { SpaceBridges } from "./bridges.ts"
+import { type Bridge, SpaceBridges } from "./bridges.ts"
 import {
   type PageScan,
   dropVersionFolder,
   keepVersion,
-  putBack,
   readPage,
+  replacePage,
   scanPage,
   versionsToDrop,
 } from "./page-folder.ts"
@@ -36,6 +36,8 @@ const SESSIONS_MS = 300
 const CHECK_MS = 20_000
 const SVG_BYTES = 64 * 1024
 const MOST_ERRORS = 20
+const REST_PER_SCAN = 100
+const RESTORE_TRIES = 2
 const ERROR_CHARS = 500
 
 export interface SpaceMod {
@@ -52,6 +54,7 @@ interface LiveSpace {
   readonly icon: Pick<SpaceInfo, "icon">
   stamp?: string
   changedAt: number
+  scanAfter: number
   due: boolean
   problem?: string
 }
@@ -101,7 +104,7 @@ export class Spaces {
 
   constructor(private readonly opts: SpacesOptions) {
     this.now = opts.now ?? Date.now
-    this.bridges = new SpaceBridges((payload) => opts.bus.publish("space.ask", payload))
+    this.bridges = new SpaceBridges()
     this.off = opts.bus.onPublish(({ channel }) => {
       if (channel !== "task.snapshot" && channel !== "row.status") return
       if (this.live.size === 0 || this.sessionsTimer || this.closed) return
@@ -129,6 +132,7 @@ export class Spaces {
           icon: iconOf(root, said.icon),
           ...(same && was.stamp !== undefined ? { stamp: was.stamp } : {}),
           changedAt: same ? was.changedAt : this.now(),
+          scanAfter: same ? was.scanAfter : 0,
           due: same ? was.due : true,
           ...(same && was.problem !== undefined ? { problem: was.problem } : {}),
         })
@@ -140,7 +144,11 @@ export class Spaces {
 
   poll(): void {
     for (const live of this.live.values()) {
+      const started = performance.now()
+      if (started < live.scanAfter) continue
       const { stamp } = scanPage(live.root, live.said.dir)
+      const done = performance.now()
+      live.scanAfter = done + (done - started) * REST_PER_SCAN
       if (stamp !== live.stamp) {
         live.stamp = stamp
         live.changedAt = this.now()
@@ -231,22 +239,22 @@ export class Spaces {
     }
   }
 
-  private save(live: LiveSpace): Promise<VersionRecord | undefined> {
-    return serialized(live.dir, () => this.saveNow(live))
+  private async save(live: LiveSpace): Promise<VersionRecord | undefined> {
+    return (await serialized(live.dir, () => this.saveNow(live))).saved
   }
 
   private async saveNow(
     live: LiveSpace,
     { unfinished = false, good = false } = {},
-  ): Promise<VersionRecord | undefined> {
+  ): Promise<{ readonly saved: VersionRecord | undefined; readonly scan: PageScan }> {
     const store = await this.store(live)
-    const scan: PageScan = scanPage(live.root, live.said.dir)
+    const scan = scanPage(live.root, live.said.dir)
     live.problem = scan.problem
     const newest = store.versions()[0]
     const savable = !scan.problem || (unfinished && !scan.unreadable && scan.files.length > 0)
     if (!savable) {
       this.tell()
-      return newest
+      return { saved: newest, scan }
     }
     const page = await readPage(scan)
     let saved = newest
@@ -269,7 +277,7 @@ export class Spaces {
       }
     }
     this.tell()
-    return saved
+    return { saved, scan }
   }
 
   private folderOf(live: LiveSpace, version: number): string {
@@ -380,12 +388,16 @@ export class Spaces {
       if (!kept) throw new SpaceError("SPACE_NO_VERSION", `version ${version} is not there`)
       if (data && kept.rev < store.reachesBackTo)
         throw new SpaceError("SPACE_NO_VERSION", "the data from then is gone; only the page can go back")
-      const now = scanPage(live.root, live.said.dir)
-      if (now.unreadable) throw new Error(`${now.problem}, so the page as it is now cannot be kept first`)
       const files = await this.filesOf(live, kept)
-      await this.saveNow(live, { unfinished: true })
-      await putBack(files, scanPage(live.root, live.said.dir))
-      const saved = await this.saveNow(live, { unfinished: true, good: kept.good })
+      let replaced = false
+      for (let tries = 0; !replaced && tries < RESTORE_TRIES; tries++) {
+        const { scan } = await this.saveNow(live, { unfinished: true })
+        if (scan.unreadable) throw new Error(`${scan.problem}, so the page as it is now cannot be kept first`)
+        replaced = await replacePage(files, scan, () => scanPage(live.root, live.said.dir))
+      }
+      if (!replaced)
+        throw new Error("the page's files are still being changed; nothing was put back, try again shortly")
+      const { saved } = await this.saveNow(live, { unfinished: true, good: kept.good })
       const { rev } = data ? this.changed(space, store.goBackTo(kept.rev, actor.by)) : store
       return { version: saved?.version ?? 0, rev }
     })
@@ -400,14 +412,14 @@ export class Spaces {
 
   async links(
     { bridge, web, links }: SpaceRequests["space.links"]["in"],
-    client: number,
+    connection: Pick<Bridge, "client" | "ask">,
     gone?: AbortSignal,
   ): Promise<void> {
     for (const link of links) {
       const live = this.live.get(link.space)
       if (live && link.role === "operate") (await this.store(live)).markShared()
     }
-    this.bridges.announce(bridge, { client, web, links }, gone)
+    this.bridges.announce(bridge, { ...connection, web, links }, gone)
     this.tell()
   }
 

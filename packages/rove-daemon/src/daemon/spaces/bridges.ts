@@ -9,10 +9,11 @@ import {
 
 export type LiveLinks = SpaceRequests["space.links"]["in"]["links"]
 
-interface Bridge {
+export interface Bridge {
   readonly client: number
   readonly web: string
   readonly links: LiveLinks
+  readonly ask: (payload: SpaceChannels["space.ask"]) => void
 }
 
 interface Waiting {
@@ -28,10 +29,7 @@ export class SpaceBridges {
   private readonly bridges = new Map<string, Bridge>()
   private readonly waiting = new Map<string, Waiting>()
 
-  constructor(
-    private readonly ask: (payload: SpaceChannels["space.ask"]) => void,
-    private readonly answerMs = 30_000,
-  ) {}
+  constructor(private readonly answerMs = 30_000) {}
 
   announce(id: string, bridge: Bridge, gone: AbortSignal | undefined): void {
     const known = this.bridges.get(id)
@@ -63,8 +61,8 @@ export class SpaceBridges {
 
   request(op: SpaceAskOp, input: { readonly space: string; readonly role?: SpaceLinkRole }): Promise<unknown> {
     const serving = [...this.bridges].find(([, { links }]) => links.some((link) => link.space === input.space))
-    const bridge = serving?.[0] ?? this.bridges.keys().next().value
-    if (bridge === undefined) return Promise.reject(noWeb())
+    const [bridge, asked] = serving ?? this.bridges.entries().next().value ?? []
+    if (!bridge || !asked) return Promise.reject(noWeb())
     const id = randomUUID()
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
@@ -73,7 +71,7 @@ export class SpaceBridges {
       )
       timer.unref?.()
       this.waiting.set(id, { bridge, resolve, reject, timer })
-      this.ask({ bridge, id, op, in: input })
+      asked.ask({ bridge, id, op, in: input })
     })
   }
 

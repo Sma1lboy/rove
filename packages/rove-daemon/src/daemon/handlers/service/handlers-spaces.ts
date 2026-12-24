@@ -5,6 +5,7 @@ import {
   type SpaceActor,
   type SpaceAskOp,
   type SpaceBy,
+  type SpaceChannels,
   SpaceError,
   type SpaceLinkRole,
   type SpaceRequestName,
@@ -131,7 +132,9 @@ export const SPACE_HANDLERS: readonly DaemonRequestHandler[] = [
       const web = requireString(payload, "web")
       if (!/^https?:\/\/[^\s/?#@]+\/?$/.test(web)) throw new Error("web must be an http address without a path")
       const said = { bridge: requireString(payload, "bridge"), web, links: linksOf(payload.links) }
-      await spacesFor(ctx).links(said, ctx.clientId, ctx.gone)
+      const spaces = spacesFor(ctx)
+      const ask = (payload: SpaceChannels["space.ask"]) => ctx.tell?.("space.ask", payload)
+      await spaces.links(said, { client: ctx.clientId, ask }, ctx.gone)
       return {}
     },
   },
