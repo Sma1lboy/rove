@@ -1,7 +1,8 @@
+import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
 import { CheckpointError } from "../checkpoint-error.ts"
 import type { GitRunResult } from "../git.ts"
-import { type RewindGit, chunks, entriesAt, must, putText } from "./git-read.ts"
+import { type NamedStep, type RewindGit, chunks, entriesAt, putStep, putText, trip } from "./git-read.ts"
 
 const TEMP_INDEX_PREFIX = "rove-ckpt-index-"
 const STALE_TEMP_INDEX_MINUTES = 60
@@ -19,23 +20,50 @@ export async function removeStaleTempIndexes(
   await exec.run(["find", `${gitDir}/`, "-maxdepth", "1", "-type", "f", ...match, ...old]).catch(() => undefined)
 }
 
-export async function withTempIndex<T>(
-  { deps, exec, cwd }: RewindGit,
-  body: (gitIdx: TempIndexGit, indexPath: string) => Promise<T>,
-): Promise<T> {
-  const name = `${TEMP_INDEX_PREFIX}${process.pid}-${Math.random().toString(36).slice(2, 8)}`
-  const indexPath = (
-    await deps.runGit(exec, ["rev-parse", "--git-path", name], { cwd, allowFail: true, readOnly: true })
-  ).stdout.trim()
-  if (!indexPath) throw new CheckpointError("CHECKPOINT_FAILED", `${cwd} is not a git work tree`)
+export async function gitPath({ deps, exec, cwd, gitDir }: RewindGit, name: string): Promise<string> {
+  if (gitDir) return path.join(gitDir, name)
+  const opts = { cwd, allowFail: true, readOnly: true }
+  return (await deps.runGit(exec, ["rev-parse", "--git-path", name], opts)).stdout.trim()
+}
+
+export const onIndex = (
+  { deps, cwd }: RewindGit,
+  index: string,
+  args: readonly string[],
+  more: { readonly env?: Record<string, string>; readonly readOnly?: boolean } = {},
+): NamedStep => ({
+  what: `git ${args.find((arg) => !arg.startsWith("-"))}`,
+  run: (exec) =>
+    deps.runGit(exec, args, { cwd, allowFail: true, ...more, env: { GIT_INDEX_FILE: index, ...more.env } }),
+})
+
+export async function tidied<T>(g: RewindGit, body: () => Promise<T>): Promise<T> {
   try {
-    return await body(
-      (args, extraEnv) =>
-        deps.runGit(exec, args, { cwd, allowFail: true, env: { GIT_INDEX_FILE: indexPath, ...extraEnv } }),
-      indexPath,
-    )
+    return await body()
   } finally {
-    await exec.run(["rm", "-f", indexPath, ...BESIDE.map((end) => indexPath + end)], { cwd }).catch(() => undefined)
+    await Promise.all(g.tidying ?? [])
+  }
+}
+
+export async function withTempIndex<T>(
+  g: RewindGit,
+  body: (gitIdx: TempIndexGit, indexPath: string, drop: () => void) => Promise<T>,
+): Promise<T> {
+  const { exec, cwd } = g
+  const name = `${TEMP_INDEX_PREFIX}${process.pid}-${Math.random().toString(36).slice(2, 8)}`
+  const indexPath = await gitPath(g, name)
+  if (!indexPath) throw new CheckpointError("CHECKPOINT_FAILED", `${cwd} is not a git work tree`)
+  let dropped: Promise<unknown> | undefined
+  const drop = () => {
+    const files = [indexPath, ...BESIDE.map((end) => indexPath + end)]
+    dropped ??= exec.run(["rm", "-f", ...files], { cwd }).catch(() => undefined)
+  }
+  try {
+    return await body((args, env) => onIndex(g, indexPath, args, { env }).run(exec), indexPath, drop)
+  } finally {
+    drop()
+    if (g.tidying && dropped) g.tidying.push(dropped)
+    else await dropped
   }
 }
 
@@ -52,29 +80,18 @@ export interface IndexLine {
   readonly path: string
 }
 
-export async function treeOf(g: RewindGit, lines: readonly IndexLine[]): Promise<string> {
-  return withTempIndex(g, async (gitIdx, indexPath) => {
-    await feedIndex(g, indexPath, lines)
-    const out = await gitIdx(["write-tree"])
-    must(out, "write-tree")
-    return out.stdout.trim()
-  })
+export function feedSteps(g: RewindGit, indexPath: string, lines: readonly IndexLine[]): NamedStep[] {
+  if (lines.length === 0) return []
+  const list = `${indexPath}-lines`
+  const rows = lines.map(({ mode, sha, path }) => `${mode} ${sha}\t${path}`)
+  const put = chunks(rows, g.exec.isRemote ? undefined : rows.length).map((batch, i) => putStep(g, list, batch, i > 0))
+  const args = ["sh", "-c", 'git update-index -z --index-info < "$1"', "sh", list]
+  const opts = { cwd: g.cwd, env: { GIT_INDEX_FILE: indexPath } }
+  return [...put, { what: "git update-index", run: (exec) => exec.run(args, opts) }]
 }
 
 export async function feedIndex(g: RewindGit, indexPath: string, lines: readonly IndexLine[]): Promise<void> {
-  if (lines.length === 0) return
-  const list = await listBeside(
-    g,
-    indexPath,
-    lines.map(({ mode, sha, path }) => `${mode} ${sha}\t${path}`),
-  )
-  must(
-    await g.exec.run(["sh", "-c", 'git update-index -z --index-info < "$1"', "sh", list], {
-      cwd: g.cwd,
-      env: { GIT_INDEX_FILE: indexPath },
-    }),
-    "git update-index",
-  )
+  if (lines.length > 0) await trip(g, feedSteps(g, indexPath, lines))
 }
 
 export async function linesFrom(g: RewindGit, tree: string, paths: readonly string[]): Promise<IndexLine[]> {

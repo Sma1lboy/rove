@@ -1,5 +1,5 @@
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
+import { joined, outputOf } from "@sma1lboy/rove-core/exec/one-trip.ts"
 import type {
   CheckpointRecord,
   RewindPlan,
@@ -16,22 +16,23 @@ import {
   recordCheckpoint,
 } from "../checkpoint.ts"
 import { foldersBack } from "./folder-perms.ts"
-import { GITLINK, type RewindGit, hashFiles, must, oneCase, read } from "./git-read.ts"
+import { GITLINK, type RewindGit, hashFiles, must, oneCase, read, trip } from "./git-read.ts"
 import { summary } from "./large-files.ts"
 import { type Notes, type Snapshot, foldersOf, readNotes, statesAt, takeNotes } from "./notes.ts"
-import { putBack, settleFolders } from "./put-back.ts"
-import { baseOf, drawPlan, findTarget, treeChanges } from "./rewind-plan.ts"
+import { leftIn, putBack, settleFolders } from "./put-back.ts"
+import { changesIn, diffArgs, drawPlan, findTarget, treeChanges } from "./rewind-plan.ts"
 import { type StagedThen, everyPath, restage } from "./staging.ts"
-import { type TempIndexGit, feedIndex, linesFrom, withTempIndex } from "./temp-index.ts"
+import { type TempIndexGit, feedSteps, linesFrom, onIndex, tidied, withTempIndex } from "./temp-index.ts"
 import {
   type Manifest,
   type Step,
   behind,
   changedAside,
+  clearFolder,
   closeFolder,
-  closeUp,
   fillFolder,
   forward,
+  gitPlaces,
   isDone,
   markDone,
   moveAll,
@@ -41,6 +42,26 @@ import {
   writeManifest,
 } from "./work-folder.ts"
 
+async function start(
+  deps: CheckpointDeps,
+  host: ExecHost,
+  cwd: string,
+  taskId: string,
+  asked: number,
+): Promise<{ g: RewindGit & { gitDir: string }; head: string; aside: string[]; all: CheckpointRecord[] }> {
+  const exec = joined(host)
+  const [looked, head, listed] = await Promise.all([
+    assertSafeWorkTree(deps, exec, cwd),
+    headCommit(deps, exec, cwd),
+    listCheckpoints(deps, exec, cwd, taskId),
+  ])
+  const g = { deps, exec, cwd, gitDir: looked.gitDir, tidying: [] }
+  const left = leftIn(g, looked)
+  if (left.length === 0) return { g, head, aside: [], all: listed }
+  const aside = await settleFolders(g, left, asked)
+  return { g, head, aside, all: await listCheckpoints(deps, exec, cwd, taskId) }
+}
+
 export async function planRewind(
   deps: CheckpointDeps,
   host: ExecHost,
@@ -48,22 +69,22 @@ export async function planRewind(
   taskId: string,
   req: RewindRequest,
 ): Promise<RewindPlan> {
-  const exec = fewAtOnce(host)
-  const g: RewindGit = { deps, exec, cwd }
-  const aside = await settleFolders(g, await assertSafeWorkTree(deps, exec, cwd), req.to)
-  const all = await listCheckpoints(deps, exec, cwd, taskId)
+  const { g, head, aside, all } = await start(deps, host, cwd, taskId, req.to)
   const { target, after } = findTarget(all, taskId, req)
-  const head = await headCommit(deps, exec, cwd)
-  return withTempIndex(g, async (gitIdx, indexPath) => {
+  const planning = withTempIndex(g, async (gitIdx, indexPath, drop) => {
     const [now, notes] = await Promise.all([
-      fillIndex(deps, exec, cwd, head, gitIdx, indexPath, { savedIn: after?.tree }),
+      fillIndex(g, head, gitIdx, indexPath, { savedIn: after?.tree }),
       readNotes(g, target.notes),
     ])
-    const plan = await drawPlan(g, all, taskId, req, { ...now, head }, notes)
-    const dirty = await dirtyRepos(gitIdx)
+    const [plan, dirty] = await Promise.all([
+      drawPlan(g, all, taskId, req, { ...now, head }, notes),
+      dirtyRepos(gitIdx),
+    ])
+    drop()
     const repos = [...new Set([...(plan.repos ?? []), ...dirty])].sort()
     return { ...plan, ...(repos.length > 0 ? { repos } : {}), ...(aside.length > 0 ? { aside } : {}) }
   })
+  return tidied(g, () => planning)
 }
 
 async function dirtyRepos(gitIdx: TempIndexGit): Promise<string[]> {
@@ -82,15 +103,19 @@ function alreadyBack(all: readonly CheckpointRecord[], now: string, req: RewindR
 
 async function mixTree(g: RewindGit, now: string, target: string, paths: readonly string[]): Promise<string> {
   if (paths.length === 0) return now
-  const mixed = await withTempIndex(g, async (gitIdx, indexPath) => {
-    must(await gitIdx(["read-tree", now]), "choosing files")
-    await feedIndex(g, indexPath, await linesFrom(g, target, paths))
-    const written = await gitIdx(["write-tree"])
-    must(written, "write-tree")
-    return written.stdout.trim()
+  const lines = await linesFrom(g, target, paths)
+  const [written, changed] = await withTempIndex(g, async (_git, indexPath) => {
+    const steps = [
+      { ...onIndex(g, indexPath, ["read-tree", now]), what: "choosing files" },
+      ...feedSteps(g, indexPath, lines),
+      onIndex(g, indexPath, ["write-tree"]),
+    ]
+    const compare = onIndex(g, indexPath, diffArgs(now, outputOf(steps.length - 1)), { readOnly: true })
+    return (await trip(g, [...steps, compare])).slice(-2)
   })
+  const mixed = written?.stdout.trim() ?? ""
   const wanted = new Set(paths)
-  const stray = (await treeChanges(g, now, mixed)).find((change) => !wanted.has(change.path))
+  const stray = changesIn(changed?.stdout ?? "").find((change) => !wanted.has(change.path))
   if (stray)
     throw new CheckpointError(
       "CHECKPOINT_REFUSED",
@@ -105,7 +130,7 @@ async function stagedAt(
   notes: Notes | undefined,
 ): Promise<StagedThen | undefined> {
   if (!notes?.staged) return undefined
-  const base = await baseOf(g, record)
+  const { head: base } = record
   const paths = base
     ? (await treeChanges(g, base, notes.staged)).map((change) => change.path)
     : await everyPath(g, notes.staged)
@@ -114,8 +139,11 @@ async function stagedAt(
 
 async function notesAfter(g: RewindGit, index: string, tree: string, now: Snapshot): Promise<string> {
   return withTempIndex(g, async (gitIdx) => {
-    must(await gitIdx(["read-tree", tree]), "read-tree")
-    const staged = await gitIdx(["write-tree"], { GIT_INDEX_FILE: index })
+    const [filled, staged] = await Promise.all([
+      gitIdx(["read-tree", tree]),
+      gitIdx(["write-tree"], { GIT_INDEX_FILE: index }),
+    ])
+    must(filled, "read-tree")
     must(staged, "write-tree")
     return (await takeNotes(g, gitIdx, { ...now, tree, staged: staged.stdout.trim() })).notes
   })
@@ -128,11 +156,12 @@ const refused = (paths: readonly string[]) =>
   new CheckpointError("CHECKPOINT_REFUSED", `${UNCHANGED}someone changed ${paths.join(", ")} just now`)
 
 async function assertUntouched(g: RewindGit, steps: readonly Step[]): Promise<void> {
-  const found = await hashFiles(
-    g,
-    steps.map((step) => step.path),
-  )
-  const blind = (await read(g, ["config", "--type=bool", "--default=false", "core.ignorecase"])).trim() === "true"
+  const paths = steps.map((step) => step.path)
+  const [found, ignoresCase] = await Promise.all([
+    hashFiles(g, paths),
+    read(g, ["config", "--type=bool", "--default=false", "core.ignorecase"]),
+  ])
+  const blind = ignoresCase.trim() === "true"
   const fold = (name: string) => (blind ? oneCase(name) : name)
   const held = new Set(steps.filter((step) => step.from).map((step) => fold(step.path)))
   const moved = steps.filter(({ path, from }, i) =>
@@ -150,11 +179,8 @@ export async function rewind(
   taskId: string,
   req: RewindRequest,
 ): Promise<RewindResult> {
-  const exec = fewAtOnce(host)
-  const g: RewindGit = { deps, exec, cwd }
-  const gitDir = await assertSafeWorkTree(deps, exec, cwd)
-  const before = await settleFolders(g, gitDir, req.to)
-  const all = await listCheckpoints(deps, exec, cwd, taskId)
+  const { g, head, aside: before, all } = await start(deps, host, cwd, taskId, req.to)
+  const { exec, gitDir } = g
   const { target, after } = findTarget(all, taskId, req)
   const answered = req.ask ? all.find((c) => c.kind === "rewind" && c.ask === req.ask) : undefined
   const first = answered && all.find((c) => c.n === answered.of && c.kind === "undo")
@@ -167,14 +193,12 @@ export async function rewind(
       already: true,
       ...(before.length > 0 ? { aside: before } : {}),
     }
-  const head = await headCommit(deps, exec, cwd)
 
-  return await withTempIndex(g, async (gitIdx, indexPath) => {
-    const now = await fillIndex(deps, exec, cwd, head, gitIdx, indexPath, {
-      keepAs: `${indexPath}-was`,
-      savedIn: after?.tree,
-    })
-    const targetNotes = await readNotes(g, target.notes)
+  const going = withTempIndex(g, async (gitIdx, indexPath, drop) => {
+    const [now, targetNotes] = await Promise.all([
+      fillIndex(g, head, gitIdx, indexPath, { keepAs: `${indexPath}-was`, savedIn: after?.tree }),
+      readNotes(g, target.notes),
+    ])
     const plan = await drawPlan(g, all, taskId, req, { ...now, head }, targetNotes)
     const made = plan.files.some((file) => file.reverts) ? undefined : alreadyBack(all, now.tree, req)
     if (made) {
@@ -191,16 +215,19 @@ export async function rewind(
     if (req.expect !== undefined && req.expect !== plan.token)
       throw new CheckpointError("PLAN_CHANGED", "files were edited since the preview; look at the new list first")
     const paths = plan.files.filter((file) => file.reverts).map((file) => file.path)
-    const mixed = await mixTree(g, now.tree, target.tree, paths)
-    const { notes, repos } = await takeNotes(g, gitIdx, now, new Set(paths))
-    const nowNotes = await readNotes(g, notes)
-    const [from, to, stagedThen] = await Promise.all([
-      statesAt(g, now.tree, nowNotes, paths),
+    const [mixed, { notes, repos }] = await Promise.all([
+      mixTree(g, now.tree, target.tree, paths),
+      takeNotes(g, gitIdx, now, new Set(paths)),
+    ])
+    const reading = readNotes(g, notes)
+    const [nowNotes, from, to, stagedThen] = await Promise.all([
+      reading,
+      statesAt(g, now.tree, reading, paths),
       statesAt(g, target.tree, targetNotes, paths),
       stagedAt(g, target, targetNotes),
     ])
     const steps: Step[] = paths.map((path) => ({ path, from: from.get(path)?.sha ?? "", to: "" }))
-    await assertUntouched(g, steps)
+    const [places] = await Promise.all([gitPlaces(g), assertUntouched(g, steps)])
 
     const since = after ?? target
     const trail = [since, ...all.filter((c) => c.n > since.n)]
@@ -216,7 +243,8 @@ export async function rewind(
     const mark = { head, large: summary(now.large), ...(req.who ? { who: req.who } : {}) }
     let undo: CheckpointRecord | undefined
     const went = async (made: CheckpointRecord): Promise<RewindResult> => {
-      const aside = [...before, ...(await closeUp(g, dir, steps).catch(() => []))]
+      drop()
+      const aside = [...before, ...(await clearFolder(g, dir, steps, []).catch(() => []))]
       const uncaptured = [...repos, ...now.skipped, ...now.large]
       return { target, undo: made, uncaptured, files: plan.files, ...(aside.length > 0 ? { aside } : {}) }
     }
@@ -229,6 +257,7 @@ export async function rewind(
           const perm = state?.perm ?? from.get(path)?.perm
           return { path, ...(state ? { state: { ...state, ...(perm ? { perm } : {}) } } : {}) }
         }),
+        places,
       )
       shas.forEach((sha, i) => {
         const step = steps[i] as Step
@@ -289,4 +318,5 @@ export async function rewind(
       closeFolder(dir)
     }
   })
+  return tidied(g, () => going)
 }

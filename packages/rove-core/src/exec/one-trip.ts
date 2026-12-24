@@ -3,6 +3,7 @@ import { setImmediate } from "node:timers"
 import { type ExecHost, type ExecOpts, type ExecResult, remoteCommandText } from "./exec-host.ts"
 
 const MOST_BYTES = 60_000
+const MOST_AT_ONCE = 32
 const NOT_RUN: ExecResult = { stdout: "", stderr: "not run", exitCode: -1 }
 
 const SIDE_BY_SIDE = `d=$(mktemp -d) || exit 1
@@ -46,7 +47,7 @@ export function joined(exec: ExecHost): ExecHost {
     let size = 0
     for (const one of waiting) {
       const bytes = Buffer.byteLength(one.text)
-      if (group.length > 0 && size + bytes > MOST_BYTES) {
+      if (group.length === MOST_AT_ONCE || (group.length > 0 && size + bytes > MOST_BYTES)) {
         void send(group)
         group = []
         size = 0
@@ -110,6 +111,11 @@ export async function inOrder(exec: ExecHost, steps: readonly TripStep[]): Promi
     for (const settle of settles) settle(NOT_RUN)
     await all
     throw new Error("a step of a trip has to start exactly one command")
+  }
+  if (Buffer.byteLength(texts.join("")) > MOST_BYTES) {
+    for (const settle of settles) settle(NOT_RUN)
+    await all
+    return oneByOne(exec, steps)
   }
   const mark = randomUUID()
   const used = new Set(texts.flatMap((text) => [...text.matchAll(OUTPUT)].map((found) => Number(found[1]))))

@@ -1,6 +1,6 @@
 import path from "node:path"
 import type { ExecHost } from "@sma1lboy/rove-core/exec/exec-host.ts"
-import { fewAtOnce } from "@sma1lboy/rove-core/exec/few-at-once.ts"
+import { inOrder, joined, outputOf } from "@sma1lboy/rove-core/exec/one-trip.ts"
 import {
   type CheckpointKind,
   type CheckpointRecord,
@@ -13,11 +13,19 @@ import { addAll, addExcept } from "./add-all.ts"
 import { CheckpointError } from "./checkpoint-error.ts"
 import type { GitRunOpts, GitRunResult } from "./git.ts"
 import { canonicalize } from "./paths.ts"
-import { GITLINK, type RewindGit, must, readOr, treeEntries } from "./rewind/git-read.ts"
-import { findLarge, largeMark, readLargeMark, summary } from "./rewind/large-files.ts"
+import { GITLINK, type RewindGit, must, readOr, shell, treeEntries } from "./rewind/git-read.ts"
+import { findLarge, largeMark, readLargeMark, sizeSteps, summary } from "./rewind/large-files.ts"
 import { type Snapshot, takeNotes } from "./rewind/notes.ts"
-import { settleFolders } from "./rewind/put-back.ts"
-import { type TempIndexGit, listBeside, removeStaleTempIndexes, withTempIndex } from "./rewind/temp-index.ts"
+import { type Looked, leftIn, settleFolders } from "./rewind/put-back.ts"
+import {
+  type TempIndexGit,
+  gitPath,
+  listBeside,
+  onIndex,
+  removeStaleTempIndexes,
+  tidied,
+  withTempIndex,
+} from "./rewind/temp-index.ts"
 
 export interface CheckpointDeps {
   runGit(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult>
@@ -83,16 +91,17 @@ export async function listCheckpoints(
   cwd: string,
   taskId: string,
 ): Promise<CheckpointRecord[]> {
+  return checkpointsIn(await askCheckpoints(deps, exec, cwd, taskId), taskId)
+}
+
+const askCheckpoints = (deps: CheckpointDeps, exec: ExecHost, cwd: string, taskId: string): Promise<GitRunResult> => {
+  const format = "--format=%(refname)%09%(objectname)%09%(tree)%09%(parent)%09%(subject)"
+  const args = ["for-each-ref", format, `${REF_ROOT}/${taskId}/`]
+  return deps.runGit(exec, args, { cwd, allowFail: true, readOnly: true })
+}
+
+function checkpointsIn(out: GitRunResult, taskId: string): CheckpointRecord[] {
   const prefix = `${REF_ROOT}/${taskId}/`
-  const out = await deps.runGit(
-    exec,
-    ["for-each-ref", "--format=%(refname)%09%(objectname)%09%(tree)%09%(parent)%09%(subject)", prefix],
-    {
-      cwd,
-      allowFail: true,
-      readOnly: true,
-    },
-  )
   if (out.exitCode !== 0) return []
   const records: CheckpointRecord[] = []
   for (const line of out.stdout.split("\n")) {
@@ -119,59 +128,73 @@ async function isSameDir(exec: ExecHost, dir: string, toplevel: string): Promise
   return physical.exitCode === 0 && norm(physical.stdout.trim()) === norm(toplevel)
 }
 
-export async function assertSafeWorkTree(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
-  const out = await deps.runGit(exec, ["rev-parse", "--show-toplevel", "--git-dir"], {
-    cwd,
-    allowFail: true,
-    readOnly: true,
-  })
+const NAMES = `d=$(git rev-parse --git-dir) && ls -1A -- "$d" && echo / && ls -1A`
+
+async function namesAt(g: RewindGit): Promise<readonly [string[], string[]]> {
+  const [inGit = "", inTree = ""] = (await shell(g, "looking for unfinished work", NAMES)).split("\n/\n")
+  return [inGit.split("\n"), inTree.split("\n")]
+}
+
+export async function assertSafeWorkTree(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<Looked> {
+  const opts = { cwd, allowFail: true, readOnly: true }
+  const [out, unmerged, there] = await Promise.all([
+    deps.runGit(exec, ["rev-parse", "--show-toplevel", "--git-dir"], opts),
+    deps.runGit(exec, ["ls-files", "--unmerged"], opts),
+    exec.isRemote ? namesAt({ deps, exec, cwd }).catch((err: unknown) => ({ err })) : undefined,
+  ])
   const [toplevel, rawGitDir] = out.stdout.split("\n")
   if (out.exitCode !== 0 || !toplevel || !rawGitDir)
     throw new CheckpointError("CHECKPOINT_FAILED", `${cwd} is not a git work tree`)
   if (!(await isSameDir(exec, cwd, toplevel)))
     throw new CheckpointError("CHECKPOINT_REFUSED", `${cwd} is not the root of its git work tree (${toplevel})`)
   const gitDir = path.resolve(cwd, rawGitDir)
-  const busy = (await exec.readdir(gitDir)).find((name) => Object.hasOwn(BUSY_MARKERS, name))
+  if (there && "err" in there) throw there.err
+  const [inGit, inTree] = there ?? (await Promise.all([exec.readdir(gitDir), exec.readdir(cwd)]))
+  const busy = inGit.find((name) => Object.hasOwn(BUSY_MARKERS, name))
   if (busy)
     throw new CheckpointError(
       "CHECKPOINT_REFUSED",
       `${BUSY_MARKERS[busy]} is in progress in ${cwd} (${busy}); finish or abort it first`,
     )
-  const unmerged = await deps.runGit(exec, ["ls-files", "--unmerged"], { cwd, allowFail: true, readOnly: true })
   if (unmerged.exitCode !== 0) throw new CheckpointError("CHECKPOINT_FAILED", "git ls-files --unmerged failed")
   if (unmerged.stdout.trim())
     throw new CheckpointError("CHECKPOINT_REFUSED", `${cwd} has unresolved merge conflicts in its index`)
-  return gitDir
+  return { gitDir, inGit, inTree }
 }
 
-async function writeTree(gitIdx: TempIndexGit): Promise<string> {
-  const tree = (await gitIdx(["write-tree"])).stdout.trim()
+function treeIn(written: GitRunResult): string {
+  const tree = written.stdout.trim()
   if (!tree) throw new CheckpointError("CHECKPOINT_FAILED", "write-tree failed")
   return tree
 }
 
 export async function fillIndex(
-  deps: CheckpointDeps,
-  exec: ExecHost,
-  cwd: string,
+  g: RewindGit,
   head: string,
   tempGit: TempIndexGit,
   indexPath: string,
   opts: { readonly keepAs?: string; readonly savedIn?: string; readonly env?: Record<string, string> } = {},
 ): Promise<Snapshot> {
   const { keepAs, savedIn, env } = opts
-  const g = { deps, exec, cwd }
+  const { exec, cwd } = g
   const gitIdx: TempIndexGit = (args, more) => tempGit(args, { ...env, ...more })
-  const real = (
-    await deps.runGit(exec, ["rev-parse", "--git-path", "index"], { cwd, allowFail: true, readOnly: true })
-  ).stdout.trim()
-  const copied =
-    real !== "" && (await exec.run(["cp", "-p", real, indexPath], { cwd }).catch(() => undefined))?.exitCode === 0
+  const real = await gitPath(g, "index")
+  const copy = (from: string, to: string) => ({ run: (on: ExecHost) => on.run(["cp", "-p", from, to], { cwd }) })
+  const write = onIndex(g, indexPath, ["write-tree"], { env })
+  const keep = keepAs ? [copy(indexPath, keepAs)] : []
+  const first = real ? await inOrder(exec, [copy(real, indexPath), ...keep, write, ...sizeSteps(g, indexPath)]) : []
+  const copied = first[0]?.exitCode === 0
+  if (copied && keepAs && first[1]) must(first[1], "copying the staging area")
   if (!copied && head && (await gitIdx(["read-tree", head])).exitCode !== 0)
     throw new CheckpointError("CHECKPOINT_FAILED", "read-tree failed")
-  if (copied && keepAs) must(await exec.run(["cp", "-p", indexPath, keepAs], { cwd }), "copying the staging area")
-  const staged = await writeTree(gitIdx)
-  const found = await findLarge(g, indexPath, savedIn)
+  const [before, ...seen] = copied ? first.slice(-3) : []
+  const staged = treeIn(before ?? (await gitIdx(["write-tree"])))
+  const found = await findLarge(g, indexPath, savedIn, seen)
+  if (found.large.length === 0) {
+    const add = onIndex(g, indexPath, ["add", "-A"], { env: { ...env, LC_ALL: "C" } })
+    const [added, after] = await inOrder(exec, [add, write])
+    if (added?.exitCode === 0 && after) return { tree: treeIn(after), staged, skipped: [], large: [] }
+  }
   const addListed = async (names: readonly string[]) =>
     exec.run(["sh", "-c", ADD_LISTED, "sh", await listBeside(g, indexPath, names)], {
       cwd,
@@ -179,7 +202,7 @@ export async function fillIndex(
     })
   const { out, skipped } = await (found.large.length === 0 ? addAll(gitIdx) : addExcept(gitIdx, addListed, found))
   if (out.exitCode !== 0) throw new CheckpointError("CHECKPOINT_FAILED", `git add -A failed: ${out.stderr.trim()}`)
-  return { tree: await writeTree(gitIdx), staged, skipped, large: found.large }
+  return { tree: treeIn(await gitIdx(["write-tree"])), staged, skipped, large: found.large }
 }
 
 export async function headCommit(deps: CheckpointDeps, exec: ExecHost, cwd: string): Promise<string> {
@@ -201,8 +224,10 @@ const unlessMoving = (err: unknown): string[] => {
 }
 
 export async function settleRewinds(deps: CheckpointDeps, host: ExecHost, cwd: string): Promise<string[]> {
-  const exec = fewAtOnce(host)
-  return settleFolders({ deps, exec, cwd }, await assertSafeWorkTree(deps, exec, cwd))
+  const exec = joined(host)
+  const looked = await assertSafeWorkTree(deps, exec, cwd)
+  const g = { deps, exec, cwd, gitDir: looked.gitDir }
+  return settleFolders(g, leftIn(g, looked))
 }
 
 export async function takeCheckpoint(
@@ -212,19 +237,27 @@ export async function takeCheckpoint(
   taskId: string,
   opts: TakeCheckpointOpts = {},
 ): Promise<TakeCheckpointResult> {
-  const exec = fewAtOnce(host)
-  const g = { deps, exec, cwd: worktreePath }
-  const gitDir = await assertSafeWorkTree(deps, exec, worktreePath)
-  await Promise.all([removeStaleTempIndexes(exec, gitDir), settleFolders(g, gitDir).catch(unlessMoving)])
-  const head = await headCommit(deps, exec, worktreePath)
-  return withTempIndex(g, async (gitIdx, indexPath) => {
-    const now = await fillIndex(deps, exec, worktreePath, head, gitIdx, indexPath)
-    const latest = (await listCheckpoints(deps, exec, worktreePath, taskId)).at(-1)
-    const { notes, repos } = await takeNotes(g, gitIdx, now)
+  const exec = joined(host)
+  const [looked, head] = await Promise.all([
+    assertSafeWorkTree(deps, exec, worktreePath),
+    headCommit(deps, exec, worktreePath),
+  ])
+  const { gitDir } = looked
+  const g = { deps, exec, cwd: worktreePath, gitDir, tidying: [] as Promise<unknown>[] }
+  await settleFolders(g, leftIn(g, looked)).catch(unlessMoving)
+  g.tidying.push(removeStaleTempIndexes(exec, gitDir))
+  const taking = withTempIndex<TakeCheckpointResult>(g, async (gitIdx, indexPath, drop) => {
+    const [now, all] = await Promise.all([
+      fillIndex(g, head, gitIdx, indexPath),
+      listCheckpoints(deps, exec, worktreePath, taskId),
+    ])
+    const latest = all.at(-1)
+    const [{ notes, repos }, latestNotes] = await Promise.all([takeNotes(g, gitIdx, now), latest && notesOf(g, latest)])
     const sameFiles = latest?.tree === now.tree
     const known = !opts.kind || (opts.kind === "end" && latest !== undefined && sameEnd(latest, opts))
-    if (known && latest && sameFiles && (latest.head ?? "") === head && (await notesOf(g, latest)) === notes)
+    if (known && latest && sameFiles && (latest.head ?? "") === head && latestNotes === notes)
       return { created: false, checkpoint: latest }
+    drop()
     const checkpoint = await recordCheckpoint(deps, exec, worktreePath, taskId, {
       ...opts,
       kind: opts.kind && opts.kind !== "end" ? opts.kind : sameFiles ? "end" : undefined,
@@ -236,6 +269,7 @@ export async function takeCheckpoint(
     })
     return { created: true, checkpoint, uncaptured: [...repos, ...now.skipped, ...now.large] }
   })
+  return tidied(g, () => taking)
 }
 
 export async function recordCheckpoint(
@@ -257,42 +291,48 @@ export async function recordCheckpoint(
 ): Promise<CheckpointRecord> {
   const { tree, head } = opts
   const at = (opts.now ?? new Date()).toISOString()
-  const hasIdentity =
-    (await deps.runGit(exec, ["var", "GIT_COMMITTER_IDENT"], { cwd, allowFail: true, readOnly: true })).exitCode === 0
-  const commitTree = async (of: string, parents: readonly string[], message: string): Promise<string> => {
-    const args = ["commit-tree", of, ...parents.flatMap((parent) => ["-p", parent]), "-m", message]
-    const commit = await deps.runGit(exec, args, {
-      cwd,
-      allowFail: true,
-      ...(hasIdentity ? {} : { env: FALLBACK_IDENTITY }),
-    })
-    if (commit.exitCode !== 0 || !commit.stdout.trim())
-      throw new CheckpointError("CHECKPOINT_FAILED", `commit-tree failed: ${commit.stderr.trim()}`)
-    return commit.stdout.trim()
-  }
-  const headParent = head ? [head] : []
-  const notes = await commitTree(opts.notes, [], "rove snapshot notes")
-  const marks = [
-    opts.tabId,
-    opts.who && `who=${opts.who}`,
-    opts.kind && `kind=${opts.kind}`,
-    opts.by && `by=${opts.by.join(",")}`,
-    `notes=${notes}`,
-    opts.of && `of=${opts.of}`,
-    opts.to && `to=${opts.to}`,
-    opts.wrote && `wrote=${opts.wrote}`,
-    opts.ask && `ask=${opts.ask}`,
-    opts.large && largeMark(opts.large),
-    at,
-  ].filter(Boolean)
-  for (let n = (opts.last ?? 0) + 1, attempt = 0; attempt < 5; n++, attempt++) {
-    const subject = ["rove checkpoint", n, ...marks].join(" ")
-    const commit = await commitTree(tree, [...headParent, notes], subject)
+  const git = (args: readonly string[], env?: Record<string, string>) => ({
+    run: (on: ExecHost) => deps.runGit(on, args, { cwd, allowFail: true, ...(env ? { env } : {}) }),
+  })
+  const headParent = head ? ["-p", head] : []
+  const marks = (notes: string) =>
+    [
+      opts.tabId,
+      opts.who && `who=${opts.who}`,
+      opts.kind && `kind=${opts.kind}`,
+      opts.by && `by=${opts.by.join(",")}`,
+      `notes=${notes}`,
+      opts.of && `of=${opts.of}`,
+      opts.to && `to=${opts.to}`,
+      opts.wrote && `wrote=${opts.wrote}`,
+      opts.ask && `ask=${opts.ask}`,
+      opts.large && largeMark(opts.large),
+      at,
+    ].filter(Boolean)
+  let identity: Record<string, string> | undefined
+  for (let n = (opts.last ?? 0) + 1, attempt = 0; attempt < 5; attempt++) {
+    const subject = (notes: string) => ["rove checkpoint", n, ...marks(notes)].join(" ")
     const ref = checkpointRef(taskId, n)
-    if ((await deps.runGit(exec, ["update-ref", ref, commit, ""], { cwd, allowFail: true })).exitCode === 0) {
-      await pruneCheckpoints(deps, exec, cwd, taskId).catch(() => undefined)
-      return { n, ref, commit, tree, ...(head ? { head } : {}), ...parseSubject(subject) }
+    const [known, noted, committed, saved, listed] = await inOrder(exec, [
+      { ...git(["var", "GIT_COMMITTER_IDENT"], identity), soft: true },
+      git(["commit-tree", opts.notes, "-m", "rove snapshot notes"], identity),
+      git(["commit-tree", tree, ...headParent, "-p", outputOf(1), "-m", subject(outputOf(1))], identity),
+      git(["update-ref", ref, outputOf(2), ""]),
+      { run: (on) => askCheckpoints(deps, on, cwd, taskId), soft: true },
+    ])
+    const failed = [noted, committed].find((out) => out?.exitCode !== 0)
+    if (failed || !noted || !committed) {
+      if (identity || known?.exitCode === 0)
+        throw new CheckpointError("CHECKPOINT_FAILED", `commit-tree failed: ${failed?.stderr.trim()}`)
+      identity = FALLBACK_IDENTITY
+      continue
     }
+    if (saved?.exitCode === 0) {
+      if (listed) await prune(deps, exec, cwd, checkpointsIn(listed, taskId)).catch(() => undefined)
+      const commit = committed.stdout.trim()
+      return { n, ref, commit, tree, ...(head ? { head } : {}), ...parseSubject(subject(noted.stdout.trim())) }
+    }
+    n++
   }
   throw new CheckpointError("CHECKPOINT_FAILED", `could not allocate a checkpoint number for ${taskId}`)
 }
@@ -308,7 +348,17 @@ export async function pruneCheckpoints(
   taskId: string,
   keep: number = CHECKPOINT_RETENTION,
 ): Promise<number> {
-  const all = (await listCheckpoints(deps, exec, cwd, taskId)).filter((c) => c.kind !== "undo" && c.kind !== "rewind")
+  return prune(deps, exec, cwd, await listCheckpoints(deps, exec, cwd, taskId), keep)
+}
+
+async function prune(
+  deps: CheckpointDeps,
+  exec: ExecHost,
+  cwd: string,
+  listed: readonly CheckpointRecord[],
+  keep: number = CHECKPOINT_RETENTION,
+): Promise<number> {
+  const all = listed.filter((c) => c.kind !== "undo" && c.kind !== "rewind")
   const doomed = all.slice(0, Math.max(0, all.length - keep))
   await deleteRefs(
     deps,
