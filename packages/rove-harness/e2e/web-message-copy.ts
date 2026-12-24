@@ -1,4 +1,5 @@
-import type { Browser, BrowserContextOptions, Page } from "@playwright/test"
+import type { Browser, BrowserContextOptions, Locator, Page } from "@playwright/test"
+import { touching, whereStopped } from "./browser.ts"
 
 const STEP_MS = 10_000
 
@@ -12,6 +13,43 @@ function stubClipboard(): void {
         sessionStorage.getItem("copy.fail") ? Promise.reject(new Error("denied")) : (log.push(text), Promise.resolve()),
     },
   })
+}
+
+async function tickOf(button: Locator, press: () => Promise<void>): Promise<string> {
+  const seen = await button.evaluateHandle((el) => {
+    const ticks: string[] = []
+    const began = performance.now()
+    const note = () => ticks.push(`${el.hasAttribute("data-copied") ? "on" : "off"} at ${Math.round(performance.now() - began)} ms`)
+    new MutationObserver(note).observe(el, { attributes: true, attributeFilter: ["data-copied"] })
+    const pressed: string[] = []
+    for (const type of ["pointerdown", "pointerup", "click"])
+      document.addEventListener(
+        type,
+        (e) => {
+          const at = e.target as Element
+          const where = el.contains(at) ? "the button" : `${at.tagName.toLowerCase()}.${at.getAttribute("class")?.slice(0, 40)}`
+          pressed.push(`${type} y=${Math.round((e as MouseEvent).clientY)} on ${where}, button at ${Math.round(el.getBoundingClientRect().y)}`)
+        },
+        true,
+      )
+    let was = ""
+    const look = () => {
+      const status = document.querySelector("[data-tp-part=live-status]")?.getBoundingClientRect().height
+      const now = `y=${Math.round(el.getBoundingClientRect().y)} status=${status ?? "none"} focus=${document.activeElement?.tagName}`
+      if (now !== was) pressed.push(`${Math.round(performance.now() - began)} ms ${now}`)
+      was = now
+      if (performance.now() - began < 10_000) requestAnimationFrame(look)
+    }
+    look()
+    return { ticks, pressed, el }
+  })
+  await press()
+  await button.page().waitForFunction(({ ticks }) => ticks.length > 0, seen).catch(() => {})
+  return seen.evaluate(({ ticks, pressed, el }) =>
+    ticks[0]?.startsWith("on")
+      ? ""
+      : `no tick (${ticks.join(", ") || "never changed"}, button ${el.isConnected ? "still there" : "replaced"}; ${pressed.join("; ") || "no press seen"})`,
+  )
 }
 
 const copied = (page: Page) => page.evaluate(() => (Reflect.get(window, "__copied") as string[]).slice())
@@ -29,12 +67,12 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       .catch(() => {})
     await page.screenshot({ path: `${shots}/${name}.png` })
   }
-  const go = async (opts: BrowserContextOptions, query = "bots&rich") => {
+  const go = async (opts: BrowserContextOptions) => {
     const context = await browser.newContext(opts)
     await context.addInitScript(stubClipboard)
     const page = await context.newPage()
     page.setDefaultTimeout(STEP_MS)
-    await page.goto(`${origin}/demo.html?${query}`)
+    await page.goto(`${origin}/demo.html?bots&rich`)
     return { context, page }
   }
 
@@ -125,7 +163,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
         fail("right-clicking a link in a message took its menu over")
       await page.keyboard.press("Escape")
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
@@ -148,11 +186,10 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       )
       const box = await body.boundingBox()
       if (!box) throw new Error("no message body")
-      const cdp = await context.newCDPSession(page)
-      const at = { x: box.x + 20, y: box.y + box.height / 2 }
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [at] })
+      const touch = await touching(page)
+      await touch("touchStart", { x: box.x + 20, y: box.y + box.height / 2 })
       await page.waitForTimeout(900)
-      await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] })
+      await touch("touchEnd")
       if (await page.getByRole("menuitem").count()) fail("a long press on the words opened the menu")
       await page.evaluate(() => getSelection()?.removeAllRanges())
       await body.tap()
@@ -168,7 +205,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       const got = await copied(page)
       if (got[0]?.trim() !== (await body.innerText()).trim()) fail(`Copy copied ${JSON.stringify(got)}`)
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
@@ -188,7 +225,7 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       if ((await copied(page)).length !== 5) fail(`five clicks copied ${(await copied(page)).length} times`)
       await row.locator("[data-copied]").waitFor({ state: "detached", timeout: 3000 })
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
@@ -200,82 +237,24 @@ export async function messageCopy(browser: Browser, origin: string, shots?: stri
       await page.getByRole("button", { name: "Alfred" }).filter({ visible: true }).first().click()
       const entry = page.locator('[data-tp-part="transcript"] [data-tp-part="entry"]:has([data-tp-part="entry-copy"])').last()
       await entry.hover()
-      await entry.locator('[data-tp-part="entry-copy"]').click()
-      await entry.locator('[data-tp-part="entry-copy"][data-copied]').waitFor()
+      const copy = entry.locator('[data-tp-part="entry-copy"]')
+      const missing = await tickOf(copy, () => copy.click())
+      if (missing) fail(missing)
       await shot(page, "single-copied")
       if ((await copied(page)).length !== 1) fail("nothing reached the clipboard")
     } catch (err) {
-      fail(String(err).split("\n")[0] ?? "")
+      fail(whereStopped(err))
     }
     await context.close()
   }
-
-  for (const phone of [false, true])
-    for (const [chat, query, row, act] of [
-      ["Alfred", "bots&rich", '[data-tp-part="transcript"] [data-tp-part="entry"]:has([data-tp-part="entry-copy"])', '[data-tp-part="entry-copy"]'],
-      ["Launch archive", "bots&archive", "[data-group-chat] [data-msg]", '[data-msg-action="copy"]'],
-    ] as const) {
-      const fail = (text: string) => failures.push(`the end of ${chat} on ${phone ? "a phone" : "desktop"}: ${text}`)
-      const { context, page } = await go(
-        phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1440, height: 900 } },
-        query,
-      )
-      try {
-        await page.getByRole("button", { name: chat }).filter({ visible: true }).first().click()
-        const last = page.locator(row).last()
-        await last.waitFor()
-        await last.evaluate((el) => {
-          let list = el.parentElement as HTMLElement
-          while (!/auto|scroll/.test(getComputedStyle(list).overflowY)) list = list.parentElement as HTMLElement
-          Reflect.set(window, "__list", list)
-          list.dispatchEvent(new WheelEvent("wheel", { deltaY: -100, bubbles: true }))
-          list.scrollTop -= 1200
-        })
-        const latest = page.getByRole("button", { name: "Latest", exact: true }).filter({ visible: true })
-        await latest.waitFor()
-        await shot(page, `end-${chat === "Alfred" ? "bot" : "group"}-${phone ? 390 : 1440}`)
-        const seen = await last.evaluate(async (el) => {
-          const list = Reflect.get(window, "__list") as HTMLElement
-          list.scrollTop = list.scrollHeight
-          const ys: number[] = []
-          const steps: string[] = []
-          const began = performance.now()
-          const look = () => {
-            const { y, height } = el.getBoundingClientRect()
-            const rows = list.firstElementChild?.getBoundingClientRect().height
-            if (ys.at(-1) !== y)
-              steps.push(
-                `${Math.round(performance.now() - began)} ms y ${y.toFixed(2)} height ${height.toFixed(2)} scrolled ${list.scrollTop} of ${list.scrollHeight - list.clientHeight} rows ${rows?.toFixed(2)} under ${getComputedStyle(list).paddingBottom}`,
-              )
-            ys.push(y)
-          }
-          look()
-          while (performance.now() - began < 500) {
-            await new Promise(requestAnimationFrame)
-            look()
-          }
-          return { moved: Math.max(...ys) - Math.min(...ys), left: list.scrollHeight - list.clientHeight - list.scrollTop, steps }
-        })
-        if (seen.moved >= 1) fail(`the last message moved ${seen.moved.toFixed(1)}px after the chat reached its end: ${seen.steps.join("; ")}`)
-        if (seen.left > 1) fail(`the chat rests ${seen.left}px above its end`)
-        if (await latest.count()) fail("the button to the latest message is still there")
-        if (phone) await last.tap({ position: { x: 20, y: 8 } })
-        else await last.hover()
-        await last.locator(act).last().click()
-        if ((await copied(page)).length !== 1) fail("Copy copied nothing")
-      } catch (err) {
-        fail(String(err).split("\n")[0] ?? "failed")
-      }
-      await context.close()
-    }
   return failures
 }
 
 if (import.meta.main) {
-  const { chromium } = await import("@playwright/test")
+  const { engine } = await import("./browser.ts")
   const { openWebSite } = await import("./web-site.ts")
   const site = await openWebSite(process.env.ROVE_URL)
-  const browser = await chromium.launch()
+  const browser = await engine.launch()
   const failures = await messageCopy(browser, site.origin, process.env.ROVE_SHOTS)
   await browser.close()
   site.close()

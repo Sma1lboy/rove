@@ -3,7 +3,6 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type BrowserContext, type BrowserContextOptions, type Locator, type Page, chromium, webkit } from "@playwright/test"
 import { keepBlobs } from "../combined/blobs.ts"
-import { dumpingNow, whyStuck } from "../crash/why-stuck.ts"
 import { PREFIX, claim, release, sweepStale } from "../away/cleanup.ts"
 import { type Home, api, seedHome, stopHome } from "../tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "../tour/shoot.ts"
@@ -193,14 +192,11 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     const only = process.argv[2]
     for (const [name, look, run] of steps) {
       if (only && name !== only) continue
-      const dumping = dumpingNow()
       try {
         await run(await browser.newContext(look), A, B)
       } catch (err) {
-        const pages = browser.contexts().flatMap((c) => c.pages())
-        const why = await whyStuck(pages, dumping)
-        check(`${name}: ${why ? `${why}; the step said: ` : ""}${String(err).split("\n").slice(0, 3).join(" ")}`, false)
-        for (const [i, page] of why ? [] : pages.entries()) await shoot(page, `failed-${name}-${i}`).catch(() => {})
+        check(`${name}: ${String(err).split("\n").slice(0, 3).join(" ")}`, false)
+        for (const [i, page] of browser.contexts().flatMap((c) => c.pages()).entries()) await shoot(page, `failed-${name}-${i}`).catch(() => {})
       }
       for (const context of browser.contexts()) await context.close()
     }

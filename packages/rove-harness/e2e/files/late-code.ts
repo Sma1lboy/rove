@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { PHONE, type Target, WIDE, holds, openEditor, openSession, until, utf8 } from "./edge-page.ts"
+import { PHONE, type Target, WIDE, holds, openEditor, until, utf8 } from "./edge-page.ts"
 import type { Scene } from "./edges.ts"
 
 const PANELS = /\/assets\/lazy-panels-[\w-]+\.js/
@@ -36,7 +36,9 @@ async function onPhone(page: Page, at: Target, file: string): Promise<void> {
 }
 
 async function toFile(page: Page, at: Target): Promise<void> {
-  await openSession(page, at.task, more(page))
+  const row = page.locator(`[data-row='${at.task}']`).filter({ visible: true }).first()
+  await row.or(more(page)).first().waitFor()
+  if (!(await more(page).isVisible())) await row.click()
   await more(page).waitFor()
 }
 
