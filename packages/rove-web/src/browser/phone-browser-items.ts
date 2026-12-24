@@ -4,6 +4,7 @@ import { editorShown, fileViewKey, notesAsked, showSource, sourceShown } from ".
 import { canEdit } from "../files/file-source.ts"
 import { startEditing } from "../files/start-editing.ts"
 import { t } from "../i18n/index.ts"
+import { fileByHand } from "../lib/cut-short.ts"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { closeBrowserTab, editBrowserColumn } from "../panels/panel-state.ts"
 import { narrowViewsFor, showNarrowView, viewName } from "../rail/rail-chrome.tsx"
@@ -33,7 +34,11 @@ export function phoneBrowserItems(
   const edit = (change: (col: BrowserColumn) => BrowserColumn) => editBrowserColumn(taskId, change)
   const items: MenuItem[] = []
   if (path !== null) {
-    items.push({ label: t("browser.reload"), run: () => edit((col) => rereadFileTab(col, url, Date.now())) })
+    const reload = () => {
+      fileByHand(path)
+      edit((col) => rereadFileTab(col, url, Date.now()))
+    }
+    items.push({ label: t("browser.reload"), run: reload })
     if (tab.at > 0) items.push({ label: t("browser.back"), run: () => edit((col) => stepTab(col, tab.id, tab.at - 1)) })
     const reader = fileReader(taskId, path, tasks)
     const key = fileViewKey(reader.taskId, reader.path)

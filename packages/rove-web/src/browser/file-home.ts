@@ -1,4 +1,7 @@
+import { useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
+import { openedAgain, useOpenedAgain } from "../files/open-again.ts"
+import { fileByHand } from "../lib/cut-short.ts"
 import { rowsAround, useEveryRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
 import { useStore } from "../store.ts"
@@ -44,10 +47,21 @@ export function fileReader(
   return home ? { taskId: home.task.id, path: home.rel } : { taskId, path }
 }
 
+export function useReloads(path: string | null) {
+  const [reloads, setReloads] = useState(0)
+  const readAgain = () => {
+    if (path !== null) fileByHand(path)
+    setReloads((n) => n + 1)
+  }
+  return [reloads, readAgain] as const
+}
+
 export function useFileReader(model: AppModel, taskId: string, path: string | null) {
   const loaded = useStore(model.tasks) !== null
   useEveryRow(model)
-  if (path === null) return null
-  if (!loaded && path.startsWith("/")) return undefined
-  return fileReader(taskId, path, rowsAround(model, taskId))
+  const known = path !== null && (loaded || !path.startsWith("/"))
+  const reader = known ? fileReader(taskId, path, rowsAround(model, taskId)) : null
+  const elsewhere = reader && (reader.taskId !== taskId || reader.path !== path)
+  useOpenedAgain(taskId, path ?? "", elsewhere && (() => openedAgain(reader.taskId, reader.path)))
+  return path === null || known ? reader : undefined
 }

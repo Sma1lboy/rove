@@ -1,5 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { BridgeClient } from "../src/bridge.ts"
+import { byHand, fileByHand } from "../src/lib/cut-short.ts"
+import { ImageLoader } from "../src/transcript/transcript-image-store.ts"
 import { FakeSocket, advance, connected, dropAndWaitForRetry, fakePage } from "./fixtures/fake-bridge-socket.ts"
 
 fakePage()
@@ -107,6 +109,82 @@ describe("an answer that comes in pieces", () => {
     say(answer(idOf("other"), "fine"))
     expect(await other).toBe("fine")
     expect(client.conn.get().state).toBe("open")
+  })
+
+  const pressEnds = () => new Promise((done) => setTimeout(done))
+  const cutThrice = async (client: BridgeClient, args: Record<string, unknown>) => {
+    for (let i = 0; i < 3; i++) {
+      const asked = client.request("file.part", args).catch(() => {})
+      say(`~${idOf(String(args.path))} 0 ${50 * 1024 * 1024} {"id":`)
+      await back()
+      await asked
+    }
+  }
+  const asked = () => last().sent.filter((s) => s.op === "file.part").length
+  const refused = async (client: BridgeClient, args: Record<string, unknown>) => {
+    const before = asked()
+    const said = client.request("file.part", args).catch((err) => err.code)
+    return asked() === before && (await said) === "CUT_SHORT"
+  }
+
+  test("a press of Retry asks again with three tries, for every part of that file and no other", async () => {
+    const client = await connected()
+    const [first, second, other] = [
+      { taskId: "t", path: "a.csv", offset: 0, length: 9 },
+      { taskId: "t", path: "a.csv", offset: 9, length: 9 },
+      { taskId: "t", path: "b.csv", offset: 0, length: 9 },
+    ]
+    for (const args of [first, second, other]) await cutThrice(client, args)
+    expect([await refused(client, first), await refused(client, second), await refused(client, other)]).toEqual([
+      true,
+      true,
+      true,
+    ])
+    const pressed = byHand(() => client.request<string>("file.part", first))
+    expect(asked()).toBe(1)
+    say(answer(idOf("a.csv"), "one"))
+    expect(await pressed).toBe("one")
+    await pressEnds()
+    expect(await refused(client, other)).toBe(true)
+    await cutThrice(client, second)
+    expect(await refused(client, second)).toBe(true)
+  })
+
+  test("a picture is asked for again by a press of its Retry, not by the page itself", async () => {
+    const client = await connected()
+    const long = { path: "/a/one.png" }
+    const ask = () => client.request("attachment.get", long).catch(() => {})
+    for (let i = 0; i < 3; i++) {
+      const cut = ask()
+      say(`~${idOf(long.path)} 0 ${50 * 1024 * 1024} {"id":`)
+      await back()
+      await cut
+    }
+    const loader = new ImageLoader(client, { createUrl: () => "blob:one", revokeUrl: () => {} })
+    loader.mount(long.path, () => null)
+    await pressEnds()
+    const asks = () => last().sent.filter((s) => s.op === "attachment.get").length
+    loader.retry(long.path)
+    await pressEnds()
+    expect([loader.snapshot(long.path).kind, asks()]).toEqual(["failed", 0])
+    fileByHand(long.path)
+    loader.retry(long.path)
+    say(JSON.stringify({ id: idOf(long.path), ok: true, result: { base64: "AQID" } }))
+    await pressEnds()
+    expect([loader.snapshot(long.path).kind, asks()]).toEqual(["ready", 1])
+  })
+
+  test("a press while the connection is away counts once it is back", async () => {
+    const client = await connected()
+    const long = { taskId: "t", path: "a.csv", offset: 0, length: 9 }
+    await cutThrice(client, long)
+    last().readyState = 3
+    expect(await byHand(() => client.request("file.part", long)).catch((err) => err.code)).toBe("NOT_CONNECTED")
+    await pressEnds()
+    await back()
+    const again = client.request<string>("file.part", long)
+    say(answer(idOf("a.csv"), "fine"))
+    expect(await again).toBe("fine")
   })
 
   test("once known to be large, a cut before its first piece counts too; a short one never does", async () => {

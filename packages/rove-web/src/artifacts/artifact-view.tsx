@@ -3,6 +3,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { fileLinks } from "../docs/doc-links.tsx"
+import { useOpenedAgain } from "../files/open-again.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
 import { lastReply, requestRemembered } from "../lib/remembered.ts"
@@ -33,13 +34,14 @@ type Load =
 const FILE_FRESH_MS = 5_000
 
 function useFile(model: AppModel, taskId: string, path: string, asked: string): Load {
-  const { again, failed } = useReadAgain(model.client)
+  const { again, failed, readAgain } = useReadAgain(model.client)
   const reloadAt = `${asked}|${again}`
   const key = `${taskId}\0${path}`
   const [load, setLoad] = useState<Load>(() => {
     const cached = lastReply<FileReply>(model, "file.read", { taskId, path })
     return cached ? { kind: "ready", key, file: cached, stale: false } : { kind: "loading" }
   })
+  useOpenedAgain(taskId, path, load.kind === "failed" && readAgain)
   const prevRef = useRef({ key, reloadAt })
   const switched = prevRef.current.key !== key
 

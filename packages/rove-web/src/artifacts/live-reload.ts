@@ -127,6 +127,7 @@ export function useFileChanges(model: AppModel, taskId: string, path: string, wa
 export function useReadAgain(client: Pick<BridgeClient, "onOpen">): {
   readonly again: number
   readonly failed: (err: unknown) => void
+  readonly readAgain: () => void
 } {
   const [again, setAgain] = useState(0)
   const [lost, setLost] = useState(false)
@@ -143,5 +144,6 @@ export function useReadAgain(client: Pick<BridgeClient, "onOpen">): {
     setLost(err instanceof BridgeRequestError && err.code === "NOT_CONNECTED")
     setAway(isMachineAway(err) ? { err } : null)
   }, [])
-  return { again, failed }
+  const readAgain = useCallback(() => setAgain((n) => n + 1), [])
+  return { again, failed, readAgain }
 }
