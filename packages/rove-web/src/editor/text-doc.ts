@@ -7,7 +7,7 @@ import { currentComputer } from "../machines/computers.ts"
 import { createStore, useStore } from "../store.ts"
 import { dismissToastsAbout, toast } from "../ui.ts"
 import { type Sent, isSent } from "./sent-text.ts"
-import { DRAFTS, type Drafts } from "./text-drafts.ts"
+import { DRAFTS, type Drafts, type Held } from "./text-drafts.ts"
 
 export interface TextSource {
   readonly key: string
@@ -24,7 +24,7 @@ export interface TextState {
   readonly text: string
   readonly disk: DiskText | null
   readonly conflict?: { readonly disk: DiskText | null; readonly kept?: string }
-  readonly held: boolean
+  readonly held: Held
   readonly saving: boolean
   readonly error?: string
   readonly refused?: boolean
@@ -293,7 +293,7 @@ export class TextDoc {
       text: draft.text,
       disk: same ? disk : draft.base === null ? null : { text: "", rev: draft.base, encoding: draft.encoding },
       conflict: same ? undefined : { disk },
-      held: draft.held,
+      held: draft.held === "restored" && draft.base === null ? true : draft.held,
       error: undefined,
       outside: this.state.get().outside + 1,
     })
@@ -332,7 +332,7 @@ export class TextDoc {
     this.cancel()
     const s = this.state.get()
     const ms = asked ?? (s.text.length > LONG_CHARS ? SAVE_LONG_AFTER_MS : SAVE_AFTER_MS)
-    if (this.closed || s.conflict || s.held || s.disk?.readOnly || !this.pending(s)) return
+    if (this.closed || s.conflict || s.held === true || s.disk?.readOnly || !this.pending(s)) return
     this.timer = setTimeout(() => {
       this.timer = undefined
       void this.save()
@@ -354,8 +354,11 @@ export class TextDoc {
 
   async save(): Promise<void> {
     const s = this.state.get()
-    if (this.movedTo === null && !s.conflict && !s.held && !s.disk?.readOnly && this.pending(s))
-      await this.write(revOf(s.disk))
+    if (this.movedTo !== null || s.conflict || s.held === true || s.disk?.readOnly || !this.pending(s)) return
+    if (s.held === "restored" && !this.drafts.untouched(this.slot)) {
+      this.put({ held: true })
+      await this.refresh()
+    } else await this.write(revOf(s.disk))
   }
 
   async settle(): Promise<TextState> {

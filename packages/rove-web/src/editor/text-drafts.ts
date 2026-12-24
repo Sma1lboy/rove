@@ -12,10 +12,12 @@ const LONG_CHARS = 1024 * 1024
 const RETRY_MS = 5000
 const MOST_CHARS = 5 * 1024 * 1024
 
+export type Held = boolean | "restored"
+
 export interface Draft {
   readonly text: string
   readonly base: string | null
-  readonly held: boolean
+  readonly held: Held
   readonly sent?: Sent
   readonly encoding?: DiskText["encoding"]
 }
@@ -27,6 +29,7 @@ interface Slot {
 }
 
 interface Stored extends Draft {
+  readonly held: boolean
   readonly at: number
   readonly over: readonly Slot[]
 }
@@ -34,6 +37,7 @@ interface Stored extends Draft {
 export interface Drafts {
   take(key: string): Draft | undefined
   has(key: string): boolean
+  untouched(key: string): boolean
   set(key: string, draft: Draft): void
   delete(key: string): void
   move(from: string, to: string): void
@@ -54,6 +58,7 @@ export function textDrafts(
 ): Drafts {
   const mine = new Map<string, Draft>()
   const found = new Map<string, readonly Slot[]>()
+  const borrowed = new Map<string, Slot>()
   const waiting = new Set<string>()
   const unstored = createStore<ReadonlySet<string>>(new Set())
   const fails = (key: string) => unstored.get().has(key)
@@ -154,7 +159,7 @@ export function textDrafts(
       try {
         if (!storage || draft.text.length > MOST_CHARS) throw new Error("this browser has no room for it")
         if (waiting.has(key) || readOwn(key)?.text !== draft.text) {
-          const stored: Stored = { ...draft, at: Date.now(), over: overOf(key) }
+          const stored: Stored = { ...draft, held: draft.held === true, at: Date.now(), over: overOf(key) }
           try {
             write(key, JSON.stringify(stored))
           } catch (err) {
@@ -187,9 +192,20 @@ export function textDrafts(
       const [slot, left] = newestElsewhere(key) ?? []
       if (!slot || !left) return undefined
       found.set(key, [...left.over.map(({ slot, at }) => ({ slot, at })), { slot, at: left.at }])
-      return { text: left.text, base: left.base, held: true, sent: left.sent, encoding: left.encoding }
+      borrowed.set(key, { slot, at: left.at })
+      return {
+        text: left.text,
+        base: left.base,
+        held: left.held || "restored",
+        sent: left.sent,
+        encoding: left.encoding,
+      }
     },
     has: (key) => mine.has(key) || readOwn(key) !== undefined || newestElsewhere(key) !== undefined,
+    untouched(key) {
+      const from = borrowed.get(key)
+      return !from || (read(from.slot)?.at === from.at && !isDone(storage, from.slot, from.at))
+    },
     set(key, draft) {
       mine.set(key, draft)
       waiting.add(key)
