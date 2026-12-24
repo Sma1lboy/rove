@@ -6,6 +6,7 @@ const MB = 1024 * 1024
 const TYPE_MS = 12_000
 const KEY_MS = 80
 const MOST_PAUSE_MS = 100
+const MOST_ANSWER_MS = 50
 const line = (word: string) => `line 000000 ${word} and enough other words to fill it\n`
 const CHINESE = "第 000000 行 城市里的人们写了很多字，这一行也不短\n"
 const upTo = (chars: number, one: string) => one.repeat(Math.ceil(chars / one.length)).slice(0, chars)
@@ -174,6 +175,45 @@ const smooth = (mb: number): Scene => [
   },
 ]
 
+const leave = (page: Page) =>
+  page.evaluate(() => {
+    const event = new Event("beforeunload", { cancelable: true })
+    const start = performance.now()
+    dispatchEvent(event)
+    return { ms: Math.round((performance.now() - start) * 10) / 10, asks: event.defaultPrevented }
+  })
+
+const leaving = (mb: number): Scene => [
+  `long text, leaving ${mb} MB of Chinese`,
+  async ({ browser, at, check }, file) => {
+    const path = await file(`long-leaving-${mb}.txt`, upToBytes(mb * MB - 4096, CHINESE))
+    const editor = await openEditor(await browser.newContext(WIDE), at, path)
+    const { page } = editor
+    await offline(editor, "a")
+    await Bun.sleep(5000)
+    await page.keyboard.type("b")
+    const roomy = await leave(page)
+    await Bun.sleep(5000)
+    await page.evaluate(() => {
+      const refuse = () => {
+        throw new DOMException("no room", "QuotaExceededError")
+      }
+      Storage.prototype.setItem = refuse
+      IDBDatabase.prototype.transaction = refuse
+    })
+    await page.keyboard.type("c")
+    check(`${mb} MB: with no room the text is said not to be stored`, await until(() => notStored(page).isVisible(), 30_000))
+    const got = []
+    for (let i = 0; i < 5; i++) {
+      await page.keyboard.type("d")
+      got.push(await leave(page))
+    }
+    const most = Math.max(...got.map(({ ms }) => ms))
+    console.log(`  ${mb} MB of Chinese, leaving the page: ${roomy.ms} ms with room (asks: ${roomy.asks}), ${most} ms at most with none`)
+    check(`${mb} MB: with no room the page asks, within ${MOST_ANSWER_MS} ms`, got.every(({ asks }) => asks) && most < MOST_ANSWER_MS, got)
+  },
+]
+
 export const LONG_TEXT: readonly Scene[] = [
   left("3 million characters", WIDE, () => upTo(3_000_000, line("城市"))),
   left("3 million characters on a phone", PHONE, () => upTo(3_000_000, line("城市"))),
@@ -184,4 +224,6 @@ export const LONG_TEXT: readonly Scene[] = [
   smooth(2.9),
   smooth(10),
   smooth(50),
+  leaving(10),
+  leaving(50),
 ]

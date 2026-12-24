@@ -63,7 +63,8 @@ export function longDrafts(shelf: DraftShelf): LongDrafts {
       const mark = marks.get(slot)
       if (written.has(slot) || isOurs(slot)) continue
       if (!mark) quiet(shelf.mark(slot, { seen: Date.now() }))
-      else if (Date.now() - mark.seen > (long.isDone(slot, long.at(slot) ?? 0) ? DONE_KEPT_MS : LEFT_KEPT_MS)) long.drop(slot)
+      else if (Date.now() - mark.seen > (long.isDone(slot, long.at(slot) ?? 0) ? DONE_KEPT_MS : LEFT_KEPT_MS))
+        long.drop(slot)
     }
   }
   const long: LongDrafts = {

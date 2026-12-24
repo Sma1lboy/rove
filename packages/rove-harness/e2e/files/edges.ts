@@ -244,11 +244,12 @@ export const TOGETHER: readonly Scene[] = [
       const asked = page.waitForEvent("dialog", { timeout: 10_000 }).catch(() => null)
       await page.close({ runBeforeUnload: true })
       const dialog = await asked
+      const closed = page.isClosed()
       check(`${name}: closing the page asks when the text has no room`, dialog?.type() === "beforeunload", { before: kept })
       if (!dialog) {
         const after = await context.newPage()
         await after.goto(at.url)
-        console.log(`  not asked; kept before: ${JSON.stringify(kept)}, after: ${JSON.stringify(await after.evaluate(drafts))}`)
+        console.log(`  not asked, the page was ${closed ? "closed already" : "still open"}; kept before: ${JSON.stringify(kept)}, after: ${JSON.stringify(await after.evaluate(drafts))}`)
         continue
       }
       await dialog.dismiss()

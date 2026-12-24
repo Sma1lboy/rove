@@ -59,7 +59,7 @@ Open a text file and press **Edit** (on a phone, **More** > **Edit**). Code is c
 - A file outside the session can be edited too, if your account on that computer may write it.
 - Over the relay, only common languages are coloured, to keep the page small to download. Other files are edited as plain text.
 - A file that is not UTF-8 asks for its encoding first (GBK, Big5, Shift JIS, EUC-KR, Windows-1252 or UTF-16) and is saved in it. It opens only when a save would leave the text you did not touch byte for byte the same. If you type a character the encoding lacks, nothing is written and the line at the top names it.
-- A text over 4 MB is saved three seconds after you stop typing. If the browser has no room left for unsaved text, the line at the top says **Not stored yet** until it is saved or there is room. Safari on an iPhone does not ask before it reloads a page, so copy the text first.
+- A text over 4 MB is saved three seconds after you stop typing. If the browser has no room left for unsaved text, the line at the top says **Not stored yet** until it is saved or there is room. Safari on an iPhone does not ask before it reloads a page, so copy the text first. Safari may also close a page without asking while the page is busy.
 - Unsaved text of a large file that nobody opens again is removed from the browser after 30 days.
 - A file over 1 million characters that keeps changing, such as a log, is read again every few seconds to once a minute: the larger the file or the slower the connection, the longer the wait.
 - Files over 50 MB and files of an `ssh://` project cannot be edited here. On another computer with an older Rove the limit is 4 MB, in UTF-8.

@@ -15,6 +15,7 @@ import {
   setDone,
   slotsIn,
 } from "./drafts/draft-slots.ts"
+import { keepOnLeaving } from "./drafts/leaving.ts"
 import { DONE_KEPT_MS, type LongDrafts, PATIENCE_MS, browserLongDrafts } from "./drafts/long-drafts.ts"
 import { sentMark } from "./sent-text.ts"
 
@@ -471,18 +472,8 @@ function browserDrafts(): Drafts {
     reach(() => localStorage),
     browserLongDrafts(),
   )
-  if (typeof addEventListener === "function" && typeof document !== "undefined") {
-    addEventListener("pageshow", () => claim())
-    addEventListener("pagehide", () => {
-      drafts.flush(true)
-      claim(true)
-    })
-    addEventListener("visibilitychange", () => drafts.flush(document.visibilityState === "hidden"))
-    addEventListener("beforeunload", (e) => {
-      drafts.flush(true)
-      if (drafts.atRisk()) e.preventDefault()
-    })
-  }
+  if (typeof addEventListener === "function" && typeof document !== "undefined")
+    keepOnLeaving(drafts, claim, globalThis, () => document.visibilityState === "hidden")
   return drafts
 }
 
