@@ -2,6 +2,7 @@ import { afterEach, expect, test } from "bun:test"
 import { connect as dial } from "node:net"
 import { CredentialSockets } from "../src/auth/credential-sockets.ts"
 import type { OpTable } from "../src/ops/types.ts"
+import { sendAnswer } from "../src/transport/outgoing.ts"
 import { pushEvent } from "../src/transport/protocol.ts"
 import { cleanUp, parts, setup } from "./guest-harness.ts"
 import { AUTH, connect, start, stopServers } from "./server-harness.ts"
@@ -16,6 +17,12 @@ const areaOps: OpTable = {
     destructive: false,
     wraps: "a text of the asked size",
     run: async ({ mb }) => ({ text: "a".repeat(Number(mb) * MB) }),
+  },
+  "test.signs": {
+    kind: "read",
+    destructive: false,
+    wraps: "a text of signs that take two units, starting at an odd place",
+    run: async () => ({ text: `a${"😀城".repeat(200_000)}` }),
   },
   "test.short": { kind: "read", destructive: false, wraps: "a short text", run: async () => ({ text: "short" }) },
 }
@@ -38,7 +45,7 @@ interface Got {
 async function stalled(url: string, path = "/") {
   const { port } = new URL(url)
   const got: Got[] = []
-  const coming: { id: number; bytes: number }[] = []
+  const pieces: string[] = []
   let closed = false
   let rest: Buffer[] = []
   let held = 0
@@ -67,9 +74,12 @@ async function stalled(url: string, path = "/") {
         break
       }
       if (size > 0 && ((all[0] ?? 0) & 15) === 1) {
-        const frame = JSON.parse(all.subarray(head, head + size).toString())
-        if (frame.event === "answer.coming") coming.push(frame.data)
-        else got.push({ id: frame.id, ok: frame.ok, code: frame.error?.code, size })
+        const text = all.subarray(head, head + size).toString()
+        if (text.startsWith("~")) pieces.push(text)
+        else {
+          const frame = JSON.parse(text)
+          got.push({ id: frame.id, ok: frame.ok, code: frame.error?.code, size })
+        }
       }
       all = all.subarray(head + size)
     }
@@ -93,7 +103,7 @@ async function stalled(url: string, path = "/") {
     sock.write(Buffer.concat([Buffer.from([0x81, 0x80 | body.length, 0, 0, 0, 0]), body]))
     return next
   }
-  return { ask, got, coming, read: () => sock.resume(), closed: () => closed, drop: () => sock.destroy() }
+  return { ask, got, pieces, read: () => sock.resume(), closed: () => closed, drop: () => sock.destroy() }
 }
 
 test("short messages behind big ones all arrive, in the order they were sent", async () => {
@@ -108,7 +118,7 @@ test("short messages behind big ones all arrive, in the order they were sent", a
   await until(() => c.got.length === 5)
   expect(c.got.map(({ id, ok }) => [id, ok])).toEqual([1, 2, 3, 4, 5].map((id) => [id, true]))
   expect(c.got.map(({ size }) => size > MB)).toEqual([true, false, true, false, false])
-  expect(c.coming).toEqual([c.got[0], c.got[2]].map((one) => ({ id: one?.id ?? 0, bytes: one?.size ?? 0 })))
+  expect(c.pieces).toEqual([])
   c.drop()
 })
 
@@ -175,16 +185,34 @@ test("a guest that does not read past the limit of a shared session is cut off",
   await until(() => c.closed())
 })
 
-test("only the connection that asked is told how large its answer is", async () => {
-  const h = start({ areaOps })
-  const other = await connect(h.url, AUTH)
-  const c = await stalled(h.url)
+test("a client that takes pieces gets them small, in order, and whole again letter for letter", async () => {
+  const c = await stalled(start({ areaOps }).url)
+  c.ask("hello", { pieces: true })
+  const id = c.ask("test.signs")
+  c.ask("test.short")
   c.read()
-  c.ask("test.text", { mb: 2 })
-  await until(() => c.got.length === 1)
-  expect(c.coming).toHaveLength(1)
-  expect((await other.call("test.short")).ok).toBe(true)
-  expect(other.pushes.filter(({ event }) => event === "answer.coming")).toEqual([])
+  await until(() => c.got.length === 2)
+  const read = c.pieces.map((piece) => /^~(\d+) (\d+) (\d+) ([\s\S]*)$/.exec(piece) as RegExpExecArray)
+  const whole = read.map(([, , , , text]) => text).join("")
+  expect(JSON.parse(whole)).toEqual({ id, ok: true, result: { text: `a${"😀城".repeat(200_000)}` } })
+  let at = 0
+  for (const [, of, from, total, text] of read) {
+    expect([Number(of), Number(from), Number(total)]).toEqual([id, at, whole.length])
+    expect(Buffer.byteLength(text ?? "")).toBeLessThan(50_000)
+    at += text?.length ?? 0
+  }
+  c.drop()
+})
+
+test("a piece that is dropped ends the connection at once, one that only waits does not", () => {
+  const line = (answers: number[]) => {
+    const seen = { sent: 0, ended: 0 }
+    const send = () => answers[seen.sent++] ?? 1
+    sendAnswer({ send, terminate: () => seen.ended++, getBufferedAmount: () => 0 }, 1, "a".repeat(2 * MB), true)
+    return seen
+  }
+  expect(line([1, -1, -1]).ended).toBe(0)
+  expect(line([1, 1, 0])).toEqual({ sent: 3, ended: 1 })
 })
 
 test("a page of another port that does not read is cut off, and an empty message is not a lost one", async () => {

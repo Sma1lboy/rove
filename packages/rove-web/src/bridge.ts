@@ -51,7 +51,9 @@ interface Pending {
   readonly reject: (err: Error) => void
   readonly progress?: (line: string) => void
   readonly bytes: number
-  coming?: number
+  readonly pieces: string[]
+  arrived: number
+  big: boolean
   readonly again?: () => void
 }
 
@@ -81,9 +83,9 @@ const SEND_ON_RECONNECT = new Set([
   "attachment.part",
 ])
 const SLOW_UPLINK_BYTES_PER_MS = 32
-const SLOW_DOWNLINK_BYTES_PER_MS = 100
-const COMING_MOST_MS = 120_000
+const PIECE = /^~(\d+) (\d+) (\d+) /
 const CUT_SHORT_MOST = 3
+const BIG_ANSWER_CHARS = 1024 * 1024
 const COALESCED_OPS = new Set([
   "pendingStart.list",
   "theme.packages",
@@ -231,13 +233,8 @@ export class BridgeClient {
 
   private armProbe(ws: WebSocket): void {
     let ahead = 0
-    let coming = 0
-    for (const p of this.pending.values()) {
-      ahead += p.bytes
-      coming = Math.max(coming, p.coming ?? 0)
-    }
-    const arriving = Math.min(COMING_MOST_MS, coming / SLOW_DOWNLINK_BYTES_PER_MS)
-    this.armDeadline(ws, PROBE_MS + ahead / SLOW_UPLINK_BYTES_PER_MS + arriving)
+    for (const p of this.pending.values()) ahead += p.bytes
+    this.armDeadline(ws, PROBE_MS + ahead / SLOW_UPLINK_BYTES_PER_MS)
   }
 
   private armDeadline(ws: WebSocket, ms: number): void {
@@ -331,7 +328,7 @@ export class BridgeClient {
       }
       return Promise.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
     }
-    const asks = `${op}:${args.path ?? ""}:${args.taskId ?? ""}`
+    const asks = [op, args.path, args.taskId, args.from].join(" ")
     if ((this.cutShort.get(asks) ?? 0) >= CUT_SHORT_MOST)
       return Promise.reject(new BridgeRequestError("CUT_SHORT", t("connect.cutShort")))
     const id = this.nextId++
@@ -354,6 +351,9 @@ export class BridgeClient {
         reject,
         progress: onProgress,
         bytes: frame.length,
+        pieces: [],
+        arrived: 0,
+        big: false,
         ...(again ? { again } : {}),
       })
       if (once !== null && (op === "tab.send" || op === "bots.groupSend")) this.triedNow(once)
@@ -370,7 +370,7 @@ export class BridgeClient {
     this.armDeadline(ws, CONNECT_DEADLINE_MS)
     ws.onmessage = (ev) => this.receive(String(ev.data))
     ws.onopen = () => {
-      this.request<Hello>("hello", { userAgent: navigator.userAgent, spaces: true }).then(
+      this.request<Hello>("hello", { userAgent: navigator.userAgent, spaces: true, pieces: true }).then(
         (hello) => {
           this.clearDeadline()
           this.replaced.set(false)
@@ -405,7 +405,7 @@ export class BridgeClient {
     ws.onmessage = null
     ws.close()
     for (const p of this.pending.values()) {
-      if (p.coming) this.cutShort.set(p.asks, (this.cutShort.get(p.asks) ?? 0) + 1)
+      if (p.big) this.cutShort.set(p.asks, (this.cutShort.get(p.asks) ?? 0) + 1)
       if (code !== 4401 && p.again) p.again()
       else p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost"))
     }
@@ -428,8 +428,23 @@ export class BridgeClient {
 
   private receive(raw: string): void {
     this.heardAt = Date.now()
-    this.take(raw)
+    if (raw.startsWith("~")) this.takePiece(raw)
+    else this.take(raw)
     if (this.ws && this.deadline !== null && this.conn.get().state === "open") this.armProbe(this.ws)
+  }
+
+  private takePiece(raw: string): void {
+    const [head = "", id, at, total] = PIECE.exec(raw) ?? []
+    const waits = this.pending.get(Number(id))
+    if (!waits) return
+    if (Number(at) !== waits.arrived) {
+      if (this.ws) this.lost(this.ws)
+      return
+    }
+    waits.big = Number(total) >= BIG_ANSWER_CHARS
+    waits.pieces.push(raw.slice(head.length))
+    waits.arrived += raw.length - head.length
+    if (waits.arrived === Number(total)) this.take(waits.pieces.join(""))
   }
 
   private take(raw: string): void {
@@ -447,12 +462,6 @@ export class BridgeClient {
         if (typeof p?.id === "number" && typeof p.line === "string") this.pending.get(p.id)?.progress?.(p.line)
         return
       }
-      if (frame.event === "answer.coming") {
-        const { id, bytes } = data as { id: number; bytes: number }
-        const waits = this.pending.get(id)
-        if (waits) waits.coming = bytes
-        return
-      }
       for (const handler of this.listeners.get(frame.event) ?? []) handler(data)
       return
     }
@@ -460,7 +469,7 @@ export class BridgeClient {
     const pending = this.pending.get(frame.id)
     if (!pending) return
     this.pending.delete(frame.id)
-    if (pending.coming) this.cutShort.delete(pending.asks)
+    if (pending.big) this.cutShort.delete(pending.asks)
     const ok = "ok" in frame && frame.ok === true
     if (!NOISY_RPC_OPS.has(pending.op)) {
       recordPerf(`rpc:${pending.op}`, perfNow() - pending.startedAt, { source: ok ? "ok" : "error" })

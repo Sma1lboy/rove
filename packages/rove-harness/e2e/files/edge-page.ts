@@ -98,7 +98,7 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
       server.send(message)
     })
     server.onMessage((message) => {
-      if (lost.size > 0 && lost.delete((JSON.parse(String(message)) as { id?: unknown }).id)) dropped++
+      if (lost.size > 0 && String(message).startsWith("{") && lost.delete((JSON.parse(String(message)) as { id?: unknown }).id)) dropped++
       else ws.send(message)
     })
     live.add(ws)

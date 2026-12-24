@@ -48,7 +48,7 @@ async function onMessage(
   ws.data.lastOp = req.op
   try {
     const frame = responseOk(req.id, await handleRequest(deps, localProxy, ws, req))
-    sendAnswer(ws, req.id, frame, !ws.data.peer.local)
+    sendAnswer(ws, req.id, frame, ws.data.takesPieces, !ws.data.peer.local)
   } catch (err) {
     const code = err instanceof BridgeError ? err.code : "INTERNAL"
     const detail = err instanceof BridgeError ? err.detail : undefined
@@ -82,6 +82,7 @@ function createConnectionData(
     space: null,
     enginesProbed: false,
     nativeBrowser: resolvedPeer.nativeBrowser === true,
+    takesPieces: false,
     terminal: null,
     machineTerminals: new Map(),
     streamOwner: new Map(),

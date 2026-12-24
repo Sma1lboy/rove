@@ -1,4 +1,4 @@
-import { pushEvent, responseError } from "./protocol.ts"
+import { responseError } from "./protocol.ts"
 
 const MB = 1024 * 1024
 
@@ -7,6 +7,8 @@ export const OWNER_WAITING_MAX = ANSWERS_MAX + 16 * MB
 export const PROXY_WAITING_MAX = 16 * MB
 const ALL_ANSWERS_MAX = 256 * MB
 const BIG_ANSWER = MB
+const PIECE_CHARS = 16 * 1024
+const WHOLE_CHARS = 4 * PIECE_CHARS
 
 interface Line {
   send(data: string | Uint8Array, compress?: boolean): unknown
@@ -29,8 +31,10 @@ function waitingInAll(): number {
   return all
 }
 
-export function sendOrEnd(ws: Line, data: string | Uint8Array, compress?: boolean): void {
-  if (ws.send(data, compress) === 0 && data.length > 0) ws.terminate?.()
+export function sendOrEnd(ws: Line, data: string | Uint8Array, compress?: boolean): boolean {
+  if (ws.send(data, compress) !== 0 || data.length === 0) return true
+  ws.terminate?.()
+  return false
 }
 
 function refusal(ws: AnswerLine, bytes: number): readonly [code: string, message: string] | null {
@@ -40,12 +44,20 @@ function refusal(ws: AnswerLine, bytes: number): readonly [code: string, message
   return null
 }
 
-export function sendAnswer(ws: AnswerLine, id: number, frame: string, compress?: boolean): void {
+function sendPieces(ws: Line, id: number, frame: string, compress?: boolean): void {
+  for (let at = 0; at < frame.length; ) {
+    let end = Math.min(at + PIECE_CHARS, frame.length)
+    if (end < frame.length && (frame.charCodeAt(end - 1) & 0xfc00) === 0xd800) end++
+    if (!sendOrEnd(ws, `~${id} ${at} ${frame.length} ${frame.slice(at, end)}`, compress)) return
+    at = end
+  }
+}
+
+export function sendAnswer(ws: AnswerLine, id: number, frame: string, pieces: boolean, compress?: boolean): void {
   const bytes = frame.length * 3 < BIG_ANSWER ? 0 : Buffer.byteLength(frame)
   const refused = bytes < BIG_ANSWER ? null : refusal(ws, bytes)
-  if (!refused && bytes >= BIG_ANSWER) {
-    behind.add(ws)
-    sendOrEnd(ws, pushEvent("answer.coming", { id, bytes }), compress)
-  }
-  sendOrEnd(ws, refused ? responseError(id, ...refused) : frame, compress)
+  if (refused) sendOrEnd(ws, responseError(id, ...refused), compress)
+  else if (pieces && frame.length > WHOLE_CHARS) sendPieces(ws, id, frame, compress)
+  else sendOrEnd(ws, frame, compress)
+  if (bytes >= BIG_ANSWER) behind.add(ws)
 }
