@@ -219,6 +219,7 @@ export function openDiff(view: Preview, auto?: true): void {
   )
   panelOpen.set(true)
   if (isNarrow()) narrowTo(view.taskId, "diff")
+  openedAgain(view.taskId, view.path)
 }
 
 export function openFile(taskId: string, path: string, place?: Parameters<typeof showFile>[3]): void {

@@ -471,7 +471,7 @@ export function BrowserView({
                 : t("browser.proxyFailed", { host: proxy.host, error: proxy.error })}
           </p>
           {proxy.code !== "PORT_BLOCKED" && proxy.code !== "SW_UNAVAILABLE" && (
-            <Button tone="primary" onClick={() => setReloads((n) => n + 1)}>
+            <Button tone="primary" onClick={readAgain}>
               {t("browser.proxyRetry")}
             </Button>
           )}
