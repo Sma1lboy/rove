@@ -114,10 +114,10 @@ const KINDS =
   'for f; do if [ -L "$f" ]; then printf l; elif [ -f "$f" ]; then printf f; elif [ -e "$f" ]; then printf d; else printf -- -; fi; done'
 const AT_ONCE = `w=$1; shift; kinds=$(${KINDS}); printf '%s\\n' "$kinds"; left=$kinds
 for f; do shift; kind=\${left%"\${left#?}"}; left=\${left#?}
-case $kind in l) printf %s "$(readlink "$f")" | git hash-object -w --stdin ;; f) set -- "$@" "$f" ;; esac; done
+case $kind in l) printf %s "$(readlink "$f")" | git hash-object -w --stdin 2>/dev/null || echo "?" ;; f) set -- "$@" "$f" ;; esac; done
 [ $# -gt 0 ] || exit 0; if hashes=$(git hash-object $w --no-filters -- "$@" 2>/dev/null); then printf '%s\\n' "$hashes"
 else for f; do git hash-object $w --no-filters -- "$f" 2>/dev/null || echo "?"; done; fi`
-const LINKS = 'for f; do printf %s "$(readlink "$f")" | git hash-object -w --stdin; done'
+const LINKS = 'for f; do printf %s "$(readlink "$f")" | git hash-object -w --stdin 2>/dev/null || echo "?"; done'
 const ONE_BY_ONE = 'w=$1; shift; for f; do git hash-object $w --no-filters -- "$f" 2>/dev/null || echo "?"; done'
 
 export const oneCase = (name: string): string => name.normalize("NFC").toLowerCase()
