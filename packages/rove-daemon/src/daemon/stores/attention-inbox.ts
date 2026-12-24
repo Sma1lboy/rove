@@ -262,12 +262,12 @@ export class AttentionInboxStore {
     return !!(await this.update(attentionInboxItemKey({ taskId, tabId }), at, "read"))
   }
 
-  async update(key: string, at: number, action: InboxAction): Promise<AttentionInboxItem | null> {
+  async update(key: string, at: number, action: InboxAction, needs?: string): Promise<AttentionInboxItem | null> {
     return this.enqueue(async () => {
       const item = this.items.get(key)
       if (!item || item.state === "decision_needed") return null
       if (item.at !== at && action !== "resumeFailed") return null
-      if (action === "resume" || action === "resumeFailed") return await this.claimResume(key, item, action)
+      if (action === "resume" || action === "resumeFailed") return await this.claimResume(key, item, action, needs)
       const later = action === "read" ? item.later : action === "later"
       if (action !== "handle" && !item.unread && !!later === !!item.later) return null
       const next = new Map(this.items)
@@ -282,12 +282,14 @@ export class AttentionInboxStore {
     key: string,
     item: AttentionInboxItem,
     action: "resume" | "resumeFailed",
+    needs: string | undefined,
   ): Promise<AttentionInboxItem | null> {
     const cut = item.detail?.interrupted
     if (!cut) return null
-    const { resumingAt, ...idle } = cut
+    const { resumingAt, needs: _answered, ...idle } = cut
     if (action === "resume" && resumingAt !== undefined && this.now() - resumingAt < RESUME_CLAIM_MS) return null
-    const interrupted = action === "resume" ? { ...idle, resumingAt: this.now() } : idle
+    const interrupted =
+      action === "resume" ? { ...idle, resumingAt: this.now() } : { ...idle, ...(needs === undefined ? {} : { needs }) }
     const next = new Map(this.items)
     next.set(key, { ...item, unread: false, detail: { ...item.detail, interrupted } })
     await this.commit(next)

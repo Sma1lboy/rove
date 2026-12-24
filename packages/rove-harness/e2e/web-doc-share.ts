@@ -1,7 +1,7 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
+import type { BrowserContext, Locator, Page } from "@playwright/test"
+import { PHONE, WIDE, browser, check, dir, editor, grab, home, late, list, mode, open, rich, shoot, until, visit, walk } from "./docs/stand.ts"
 import { worktree } from "./tour/seed.ts"
 
 const PLAN = "# Release plan\n\nShip the login fix first.\n\n- [ ] Tell support\n\n![Chart](./chart.png)\n\n<script>document.title = 'ran'</script>\n"
@@ -55,6 +55,29 @@ async function importing(context: BrowserContext, A: string): Promise<void> {
   await dialogOf(page).getByLabel("Name here").fill("copy.md")
   await button(page, "Import").click()
   check("a taken name asks for another", await until(async () => (await read(join(dir, "copy.md"))) === PLAN))
+}
+
+async function hurried(context: BrowserContext, A: string): Promise<void> {
+  await late(context, ["files.list", "doc.exportPreview"], 900)
+  const page = await visit(context, A)
+  const steady = async (what: string, name: string, arrived: Locator) => {
+    const pressed = button(page, name)
+    await pressed.waitFor()
+    await dialogOf(page).evaluate((el) => Promise.all(el.getAnimations().map((one) => one.finished)))
+    const { y } = await grab(page, pressed)
+    const waiting = await dialogOf(page).locator("[data-pending]").count()
+    await arrived.waitFor()
+    const moved = ((await pressed.boundingBox())?.y ?? -1) - y
+    check(`${what}: ${name} stays under the pointer while the rest loads`, waiting === 1 && Math.abs(moved) < 0.5, { waiting, moved })
+    await page.mouse.up()
+    await dialogOf(page).waitFor({ state: "detached" })
+  }
+  await list(page).getByRole("button", { name: "Import a file" }).click()
+  await steady("importing", "Cancel", dialogOf(page).locator("[data-doc-files] button").first())
+  await writeFile(join(dir, "late.md"), "Late.\n")
+  await list(page).getByRole("button", { name: "late.md" }).click({ button: "right" })
+  await page.getByRole("menuitem", { name: "Save a copy to…" }).click()
+  await steady("exporting", "Cancel", dialogOf(page).locator("[data-export-preview]"))
 }
 
 async function exporting(context: BrowserContext, A: string): Promise<void> {
@@ -304,6 +327,7 @@ await walk(
     ["together-desktop", WIDE, together(false)],
     ["together-phone", WIDE, together(true)],
     ["phone", PHONE, phone],
+    ["hurried", WIDE, hurried],
   ],
   {
     prepare: async (_root, A) => {

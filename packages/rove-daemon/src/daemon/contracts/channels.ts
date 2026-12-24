@@ -165,6 +165,15 @@ export function isChannelName(value: unknown): value is ChannelName {
   return typeof value === "string" && CHANNEL_NAME_SET.has(value)
 }
 
+const isSpaceChannel = (name: string): boolean => name === "spaces" || name.startsWith("space.")
+
+export function hears(
+  client: { readonly channels: ReadonlySet<ChannelName> | null; readonly far?: boolean },
+  channel: ChannelName,
+): boolean {
+  return !(client.far && isSpaceChannel(channel)) && (!client.channels || client.channels.has(channel))
+}
+
 export function normalizeChannelFilter(value: unknown): ReadonlySet<ChannelName> | null {
   if (!Array.isArray(value)) return null
   const set = new Set<ChannelName>()

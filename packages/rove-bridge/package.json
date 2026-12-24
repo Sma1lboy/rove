@@ -9,6 +9,8 @@
     ".": "./src/index.ts",
     "./cli-args": "./src/cli-args.ts",
     "./protocol": "./src/transport/protocol.ts",
+    "./pack-rows": "./src/feeds/packed/pack.ts",
+    "./packed-rows": "./src/feeds/packed/rows.ts",
     "./tasks-patch": "./src/feeds/tasks-patch.ts",
     "./terminal": "./src/feeds/terminal.ts",
     "./web-static": "./src/transport/web-static.ts"

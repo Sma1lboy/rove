@@ -184,6 +184,8 @@ export const en = {
     remoteFailed: "Could not read {machine}'s workspaces: {message}",
     remoteNone: "{machine} has no workspaces yet. Type owner/repo to clone one there",
     remoteLoading: "Reading {machine}'s workspaces…",
+    remoteFolderDenied:
+      "{machine} does not let other computers look at folders outside its projects: run `rove machine inbound allow terminals` there to allow it.",
     branchTypeRef: "Type a branch or ref to start from",
     branchRemoteDefault: "Its current branch",
   },
@@ -433,6 +435,8 @@ export const zh: typeof en = {
     remoteFailed: "读不到 {machine} 上的工作区：{message}",
     remoteNone: "{machine} 上还没有工作区。输入 owner/repo 就能在那里克隆",
     remoteLoading: "正在读取 {machine} 上的工作区…",
+    remoteFolderDenied:
+      "{machine} 不让别的电脑查看项目以外的文件夹，要放开就在那边运行 `rove machine inbound allow terminals`。",
     branchTypeRef: "输入要基于的分支或 ref",
     branchRemoteDefault: "它当前的分支",
   },

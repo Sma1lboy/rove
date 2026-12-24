@@ -13,6 +13,7 @@ export const lazyApiRuntime: ApiRuntime = {
   isTaskRunning: async (...args) => (await loadTabs()).isTaskRunning(...args),
   taskTabs: async (...args) => (await loadTabs()).taskTabs(...args),
   liveTaskIds: async (...args) => (await loadTabs()).liveTaskIds(...args),
+  menuOption: async (...args) => (await loadTabs()).menuOption(...args),
   closeTerminalTab: async (...args) => (await loadRuntime()).closeTerminalTab(...args),
   deliverPrompt: async (...args) => (await loadRuntime()).deliverPrompt(...args),
   openTab: async (...args) => (await loadRuntime()).openTab(...args),

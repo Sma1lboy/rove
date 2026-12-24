@@ -71,6 +71,7 @@ export function stubRuntime(overrides: Partial<ApiRuntime> = {}): ApiRuntime {
   return {
     isTaskRunning: async () => false,
     liveTaskIds: async () => null,
+    menuOption: async () => undefined,
     taskTabs: async () => ({ tabs: [], running: false }),
     closeTerminalTab: async () => ({ kind: "engine", wasAlive: false }),
     openTab: async () => {
