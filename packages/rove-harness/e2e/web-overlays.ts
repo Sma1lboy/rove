@@ -458,9 +458,11 @@ try {
     [gateLook, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [newBotFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {
-    const page = await (await browser.newContext(options)).newPage()
+    const context = await browser.newContext(options)
+    const page = await context.newPage()
     page.on("pageerror", (e) => errors.push(String(e)))
     await run(page)
+    await context.close()
   }
   expect(errors).toEqual([])
 } finally {
