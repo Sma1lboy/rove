@@ -47,7 +47,7 @@ import {
   ComposerNote,
   MachineChip,
   remoteEmpty,
-  useRemotePlain,
+  useRemoteProbe,
   useRemoteTarget,
 } from "./new-session-machine.tsx"
 import { AdvancedOptions, ComposerMore } from "./new-session-more.tsx"
@@ -141,7 +141,8 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
   const plain = repos.some((path) => probes[path]?.git === false)
   const inPlace = !remote && startsInPlace(worktree, plain, pickedCount)
   const remotePath = remote ? remoteCheckout(remotePick, remoteList.repos) : null
-  const remotePlain = useRemotePlain(model, machine, remotePath)
+  const remoteProbe = useRemoteProbe(model, machine, remotePath)
+  const remotePlain = remoteProbe?.git === false
   const remoteCheckoutPath = engineThere ? null : remotePath
   const remoteInPlace = remoteCheckoutPath !== null && !worktree && !remotePlain
   const primary = repos[0] ?? ""
@@ -398,6 +399,11 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
         <ComposerNote
           progress={busy ? progress : ""}
           error={error}
+          hint={
+            remoteProbe?.denied && !remoteList.problem
+              ? t("newSession.remoteFolderDenied", { machine: machineName })
+              : undefined
+          }
           failure={
             failure && (
               <EngineFailure
