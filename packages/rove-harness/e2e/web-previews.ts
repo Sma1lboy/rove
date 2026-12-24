@@ -9,6 +9,7 @@ import { fakeSsh } from "../../rove/test/daemon/fake-ssh.ts"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { type AwayHome, api, rove, say, seedAway, stopHome } from "./away/fixture.ts"
 import { type World, bridgeCall } from "./away/harness.ts"
+import { phoneBack } from "./phone-back.ts"
 import { diagrams } from "./previews/diagrams.ts"
 import { type Look, crashed, panel, pick, seen, visit } from "./previews/look.ts"
 import { FLOW, HOUR, LINKED, OUTSIDE, block, hoursOfSound, put } from "./previews/samples.ts"
@@ -18,7 +19,7 @@ import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 const REPO = resolve(import.meta.dirname, "../../..")
 const { values: flags } = parseArgs({
   args: process.argv.slice(2),
-  options: { out: { type: "string", default: join(REPO, ".scratch", "web-previews") }, only: { type: "string", default: "" }, engine: { type: "string", default: "" } },
+  options: { out: { type: "string", default: join(REPO, ".scratch", "web-previews") }, only: { type: "string", default: "" }, engine: { type: "string", default: "chromium" } },
 })
 const out = flags.out as string
 await mkdir(out, { recursive: true })
@@ -80,9 +81,9 @@ async function chats(look: Look, title: string, id: string): Promise<void> {
   await page.context().close()
 }
 
-const finder = (look: Look, page: Page, title: string) => async (name: string, ready: string, ms = 30_000) => {
+const finder = (look: Look, page: Page) => async (name: string, ready: string, ms = 30_000) => {
   if (look.phone) {
-    if (!(await page.getByLabel("Search text in files").filter({ visible: true }).count())) await page.getByRole("button", { name: title, exact: true }).filter({ visible: true }).first().click()
+    if (!(await page.getByLabel("Search text in files").filter({ visible: true }).count())) await phoneBack(page)
     await page.getByRole("button", { name: "Open a file", exact: true }).filter({ visible: true }).first().click()
   } else {
     await page.evaluate(() => (document.activeElement as HTMLElement | null)?.blur())
@@ -101,7 +102,7 @@ async function files(look: Look): Promise<void> {
   const at = look.name
   await pick(look, page, look.task)
   const field = page.getByLabel("Search text in files").filter({ visible: true })
-  const open = finder(look, page, SESSION)
+  const open = finder(look, page)
   await field.first().waitFor()
   const shot = (name: string) => page.screenshot({ path: join(out, `${at.replace(/\W+/g, "-")}-${name}.png`) })
   const part = async (what: string, run: () => Promise<void>) => {
@@ -221,7 +222,7 @@ async function remote(look: Look): Promise<void> {
   const { page, errors } = await visit(look, "files")
   const at = `${look.name}, over ssh`
   await pick(look, page, look.task)
-  const open = finder(look, page, FAR)
+  const open = finder(look, page)
   if (look.phone) {
     await page.getByRole("button", { name: /^Views: / }).filter({ visible: true }).first().click()
     await page.getByText("Files", { exact: true }).filter({ visible: true }).last().click()
@@ -316,49 +317,46 @@ try {
   const replies = [yuzu, bot].map((chat, i) => ({ id: i + 1, member: saved.members.find((m) => m.taskId === chat.taskId), state: "done", at, text: words(chat.title, chat.cwd) }))
   await writeFile(join(store, "1.json"), JSON.stringify({ seq: 1, at, text: words("me", bot.cwd), replies }))
   await writeFile(join(store, "group.json"), JSON.stringify({ ...saved, seq: 1 }))
-  for (const engine of [chromium, webkit].filter((e) => !flags.engine || e.name() === flags.engine)) {
-    const browser = await engine.launch()
-    for (const phone of [false, true]) {
-      const look: Look = { browser, name: `${engine.name()}${phone ? " phone" : ""}`, phone, url: bridge.url, task: session.taskId, dir, long }
-      const steps: [string, () => Promise<void>][] = [
-        ["session", () => chats(look, "session", session.taskId)],
-        ["bot", () => chats(look, "bot", bot.taskId)],
-        ["files", () => files(look)],
-        ["docs", () => docs(look, folder)],
-        ["group", () => group(look, "Release planning")],
-        ["diagrams", () => diagrams(look, w, { session, bot, members }, check, out)],
-        ["ssh", () => remote({ ...look, ...far! })],
-      ]
-      for (const [name, run] of steps) {
-        if (flags.only && flags.only !== name) continue
-        const step = async () => {
-          await run().catch(async (err) => {
-            check(`${look.name}: ${name}`, false, String(err))
-            const page = browser.contexts().at(-1)?.pages().at(-1)
-            await page?.screenshot({ path: join(out, `${look.name.replace(/\W+/g, "-")}-${name}-stuck.png`) }).catch(() => {})
-          })
-          for (const context of browser.contexts()) await context.close()
-        }
-        const [red, down] = [failures.length, crashed.length]
-        await step()
-        if (crashed.length === down) continue
-        console.log(`the browser itself crashed in ${look.name}, ${name}; that part runs once more`)
-        failures.length = red
-        await step()
+  const engine = flags.engine === "webkit" ? webkit : chromium
+  const browser = await engine.launch()
+  for (const phone of [false, true]) {
+    const look: Look = { browser, name: `${engine.name()}${phone ? " phone" : ""}`, phone, url: bridge.url, task: session.taskId, dir, long }
+    const steps: [string, () => Promise<void>][] = [
+      ["session", () => chats(look, "session", session.taskId)],
+      ["bot", () => chats(look, "bot", bot.taskId)],
+      ["files", () => files(look)],
+      ["docs", () => docs(look, folder)],
+      ["group", () => group(look, "Release planning")],
+      ["diagrams", () => diagrams(look, w, { session, bot, members }, check, out)],
+      ["ssh", () => remote({ ...look, ...far! })],
+    ]
+    for (const [name, run] of steps) {
+      if (flags.only && flags.only !== name) continue
+      const step = async () => {
+        await run().catch(async (err) => {
+          check(`${look.name}: ${name}`, false, String(err))
+          const page = browser.contexts().at(-1)?.pages().at(-1)
+          await page?.screenshot({ path: join(out, `${look.name.replace(/\W+/g, "-")}-${name}-stuck.png`) }).catch(() => {})
+        })
+        for (const context of browser.contexts()) await context.close()
       }
+      const [red, down] = [failures.length, crashed.length]
+      await step()
+      if (crashed.length === down) continue
+      console.log(`the browser itself crashed in ${look.name}, ${name}; that part runs once more`)
+      failures.length = red
+      await step()
     }
-    await browser.close()
   }
-  if (!flags.only || flags.only === "heavy") {
+  if (engine === chromium && (!flags.only || flags.only === "heavy")) {
     await hoursOfSound(join(dir, "long.wav"))
-    const browser = await chromium.launch()
     const { page } = await visit({ browser, name: "", phone: false, url: bridge.url, task: session.taskId, dir, long }, "files")
     await page.locator(`[data-rail-body] [data-row="${session.taskId}"]`).first().click()
     await page.waitForTimeout(15_000)
     const rss = Number((await Bun.$`ps -o rss= -p ${bridge.proc.pid}`.nothrow().text()).trim()) / 1024
     check(`a 1.6 GB recording in the session leaves the bridge small (${Math.round(rss)} MB)`, rss > 0 && rss < 800)
-    await browser.close()
   }
+  await browser.close()
 } catch (err) {
   check(`the walk (${err instanceof Error ? err.stack : err})`, false)
 } finally {

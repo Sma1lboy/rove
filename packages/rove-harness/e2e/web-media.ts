@@ -379,17 +379,15 @@ async function relayFile(browser: Browser, engine: string) {
   await page.context().close()
 }
 
-const engines = process.argv.includes("webkit") ? [chromium, webkit] : [chromium]
-for (const engine of engines) {
-  const browser = await engine.launch()
-  try {
-    for (const walk of [desktop, phone, relay, file, relayFile])
-      await walk(browser, engine.name()).catch((err) =>
-        expect(false, `${engine.name()}, ${walk.name}: ${String(err).split("\n")[0]}`),
-      )
-  } finally {
-    await browser.close()
-  }
+const engine = process.argv.includes("webkit") ? webkit : chromium
+const browser = await engine.launch()
+try {
+  for (const walk of [desktop, phone, relay, file, relayFile])
+    await walk(browser, engine.name()).catch((err) =>
+      expect(false, `${engine.name()}, ${walk.name}: ${String(err).split("\n")[0]}`),
+    )
+} finally {
+  await browser.close()
 }
 await server.stop(true)
 site.close()

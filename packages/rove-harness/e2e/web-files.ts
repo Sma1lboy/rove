@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { editWalk } from "./files/edit-walk.ts"
+import { phoneBack } from "./phone-back.ts"
 import { type Home, api, seedHome, stopHome, worktree } from "./tour/seed.ts"
 import { type Bridge, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -81,7 +82,7 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
   const says = (text: string) => page.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor()
   const files = async () => {
     if (!phone || (await field.count())) return
-    await button("Dark mode for settings page").click()
+    await phoneBack(page)
     await field.waitFor()
   }
   const lineShows = async (line: number, text: string) => {
@@ -216,7 +217,7 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
   if (phone)
     await step("a bot's files", async () => {
       const chat = page.locator("[data-bot-head]")
-      const back = () => page.getByRole("button", { name: "Pepper", exact: true }).filter({ visible: true }).first().click()
+      const back = () => phoneBack(page)
       await page.goto(`${url.split("#")[0]}`)
       await page.locator(`[data-row='${bot}']`).filter({ visible: true }).first().click()
       await chat.waitFor()
