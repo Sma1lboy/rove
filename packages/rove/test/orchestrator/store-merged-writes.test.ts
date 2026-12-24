@@ -45,9 +45,12 @@ afterEach(() => rmSync(home, { recursive: true, force: true }))
 it("20 changes at once are written together, and the file is not read again when nobody else wrote it", async () => {
   const made = await Promise.all(Array.from({ length: 20 }, (_, i) => store.create(session(`s${i}`))))
   Object.assign(disk, { writes: 0, reads: 0 })
+  let told = 0
+  store.subscribe(() => told++)
   await Promise.all(made.map(({ id }, i) => store.update(id, { title: `changed ${i}` })))
   expect(disk.writes).toBeLessThanOrEqual(2)
   expect(disk.reads).toBe(0)
+  expect(told).toBeLessThanOrEqual(1 + disk.writes)
   expect(Object.values(titles())).toEqual(made.map((_, i) => `changed ${i}`))
 })
 
@@ -110,7 +113,7 @@ it("changes that could not be written are all taken back, also two of the same s
 
 it("every change of a failed write fails, and a later change is tried again and kept", async () => {
   const made = await Promise.all(["a", "b", "c"].map((title) => store.create(session(title))))
-  const [a, b, c] = made.map((t) => t.id) as [string, string, string]
+  const [a, b, c] = made.map((t) => String(t.id)) as [string, string, string]
   disk.full = true
   const first = Promise.allSettled([store.update(a, { title: "a1" }), store.remove(b), store.create(session("new"))])
   expect((await first).map((r) => r.status)).toEqual(["rejected", "rejected", "rejected"])

@@ -180,10 +180,12 @@ export class TaskIndexStore {
   }
 
   private async doSave(): Promise<void> {
-    let changes: Undo[] | undefined
+    let changes: Undo[] = []
+    let taken = false
     let dirty = new Set<string>()
     let removed = new Map<string, string>()
     const take = () => {
+      taken = true
       this.nextSave = undefined
       changes = this.unsaved
       this.unsaved = []
@@ -213,12 +215,12 @@ export class TaskIndexStore {
           console.error("[rove TaskIndexStore] index lock release failed:", err)
         })
       }
-      if (cacheChanged) this.notifyListeners()
+      if (cacheChanged || changes.length > 0) this.notifyListeners()
     } catch (err) {
-      if (!changes) take()
+      if (!taken) take()
       for (const id of dirty) this.dirtyIds.add(id)
       for (const [id, at] of removed) this.removedIds.set(id, at)
-      this.takeBack((changes ?? []).toReversed())
+      this.takeBack(changes.toReversed())
       throw err
     }
   }
@@ -260,7 +262,6 @@ export class TaskIndexStore {
       this.cache.tasks = this.cache.tasks.filter((t) => t !== task)
       return true
     }, task.id)
-    this.notifyListeners()
     return task
   }
 
@@ -289,7 +290,6 @@ export class TaskIndexStore {
       this.cache.tasks = this.cache.tasks.with(at, existing)
       return true
     }, String(id))
-    this.notifyListeners()
     return next
   }
 
@@ -318,7 +318,6 @@ export class TaskIndexStore {
       this.cache.tasks = this.cache.tasks.toSpliced(at, 1).toSpliced(fromIdx, 0, task)
       return true
     }, String(id))
-    this.notifyListeners()
     return next
   }
 
@@ -340,7 +339,6 @@ export class TaskIndexStore {
       this.cache.tasks = this.cache.tasks.toSpliced(at, 1).toSpliced(fromIdx, 0, task)
       return true
     }, String(id))
-    this.notifyListeners()
     return next
   }
 
@@ -362,7 +360,6 @@ export class TaskIndexStore {
       this.cache.tasks = prior
       return true
     })
-    this.notifyListeners()
   }
 
   async remove(id: TaskId | string): Promise<boolean> {
@@ -379,7 +376,6 @@ export class TaskIndexStore {
       this.cache.tasks = this.cache.tasks.toSpliced(idx, 0, removed)
       return true
     })
-    this.notifyListeners()
     return true
   }
 
