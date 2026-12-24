@@ -264,7 +264,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
     }
     return out
   },
-  titleTurnHint: (vendor, title) => engineTitleTurnHint(sessionProtocol(vendor), title),
+  titleTurnHint: (vendor, title, statusLost) => engineTitleTurnHint(sessionProtocol(vendor), title, statusLost),
   programStatusTurnOver,
   requiresTaskSession: (vendor) => !!protocolEntry(vendor).history.matchSession,
   matchLaunchedSession(task, vendor) {

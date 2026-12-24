@@ -144,11 +144,12 @@ export class PtyChildController {
   }
 
   private reportStatus(session: PtySessionState, status: import("./osc-signals").ProgramStatus | null): void {
+    const at = Date.now()
     const event = {
       key: session.key,
       generation: session.generation,
-      revision: (session.programStatusEvent?.revision ?? 0) + 1,
-      at: Date.now(),
+      revision: Math.max((session.programStatusEvent?.revision ?? 0) + 1, at),
+      at,
       status,
     }
     session.programStatusEvent = event

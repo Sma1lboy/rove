@@ -29,11 +29,12 @@ export function watchProgramStatus(
     }
     const connection = new RoveDaemonClient(options.socketPath ?? defaultPtyHostSocketPath(options.homeDir))
     client = connection
+    let host: number | undefined
     connection.on("pty.programStatus", (frame) => {
       if (stopped) return
       const event = parseProgramStatusEvent(frame.payload)
       if (!event) return
-      const delivery = receive(event).catch((err) => logDaemonError("program-status", err))
+      const delivery = receive({ ...event, host }).catch((err) => logDaemonError("program-status", err))
       deliveries.add(delivery)
       void delivery.then(() => deliveries.delete(delivery))
     })
@@ -42,6 +43,7 @@ export function watchProgramStatus(
       .connect()
       .then(async () => {
         if (stopped) return
+        host = (await connection.request<{ pid?: number }>("hello")).pid
         await connection.request("pty.watchStatus")
         delay = baseDelay
       })

@@ -41,7 +41,7 @@ export interface ActivityObserverIo {
   onProgramStatusEvent?(event: ProgramStatusEvent): void | Promise<void>
   listSessions(): Promise<readonly ObservedPtySession[] | null>
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: string; pid: number } | null>>
-  titleTurnHint(vendor: string, title: string): "working" | "rest" | null
+  titleTurnHint(vendor: string, title: string, statusLost: boolean): "working" | "rest" | null
   screenAsks?(vendor: string, key: string, announced: boolean): Promise<boolean | null>
   onScreenAsks?(taskId: string, tabId: string, asks: boolean, since?: number): void | Promise<void>
   onEngineEvidence?(
@@ -307,6 +307,11 @@ async function readScreen(state: ObserverState, track: SessionTrack, vendor: str
   track.screenRead = { bytes, asks, since }
 }
 
+function statusLost({ programStatusEvent: event }: ObservedPtySession): boolean {
+  if (!event) return true
+  return event.guessed === true && (event.status?.state === "working" || event.status?.state === "blocked")
+}
+
 function evaluateLiveTracks(
   state: ObserverState,
   sessions: readonly ObservedPtySession[],
@@ -323,7 +328,7 @@ function evaluateLiveTracks(
       )
     if (session.programStatusEvent && state.io.onProgramStatusEvent) {
       effects.push(state.io.onProgramStatusEvent(session.programStatusEvent))
-      if (session.programStatusEvent.status !== null) continue
+      if (session.programStatusEvent.status !== null && !session.programStatusEvent.guessed) continue
     }
     effects.push(readScreen(state, track, track.vendor))
     if (track.pane) continue
@@ -334,7 +339,7 @@ function evaluateLiveTracks(
       continue
     }
     const silentForMs = now - (track.lastActivityAt ?? track.firstSeenAt)
-    const hint = state.io.titleTurnHint(track.vendor, session.title)
+    const hint = state.io.titleTurnHint(track.vendor, session.title, statusLost(session))
     const claimWorking = (why: string): void => {
       const outcome = state.activity.observeTab(track.taskId, track.tabId, "working", {
         vendor: track.vendor ?? undefined,
@@ -396,7 +401,9 @@ async function runActivityObserverTick(state: ObserverState): Promise<void> {
     scanExitBanners(state.io, live, effects)
     if (state.stopped) return
     evaluateLiveTracks(state, listed, live, now, effects)
-    const statuses = new Map(listed.map((s) => [s.key, s.programStatusEvent?.status?.state]))
+    const statuses = new Map(
+      listed.map(({ key, programStatusEvent: event }) => [key, event?.guessed ? undefined : event?.status?.state]),
+    )
     looked = live
       .filter((track) => !track.pane)
       .map(({ taskId, tabId, vendor, key }) => ({

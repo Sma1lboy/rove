@@ -93,7 +93,7 @@ export interface DaemonRuntimeAdapter {
   affectsActivityState(value: string): boolean
   hookReport?(record: import("../activity/hook-spool.ts").HookRecord): Record<string, unknown> | undefined
   foregroundEngines(pids: readonly number[]): Promise<ReadonlyMap<number, { vendor: VendorId; pid: number } | null>>
-  titleTurnHint(vendor: VendorId, title: string): "working" | "rest" | null
+  titleTurnHint(vendor: VendorId, title: string, statusLost?: boolean): "working" | "rest" | null
   programStatusTurnOver?(app: string | undefined, msg: string | undefined): boolean
   requiresTaskSession?(vendor: VendorId): boolean
   matchLaunchedSession?(task: DaemonTask, vendor: VendorId): Promise<string | null> | undefined

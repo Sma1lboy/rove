@@ -4,6 +4,7 @@ import { closeSync, fstatSync, openSync, readFileSync, statSync, writeSync } fro
 import type { Readable, Writable } from "node:stream"
 import { StringDecoder } from "node:string_decoder"
 import { isatty } from "node:tty"
+import type { ProgramStatusEvent } from "../../activity/program-status-event.ts"
 import { type AutomationEnvPolicy, parseAutomationEnvPolicy } from "../../automations/automation-env.ts"
 import { HANDOFF_FAILED, HANDOFF_UNSUPPORTED } from "../../contracts/protocol.ts"
 import { DEFAULT_TERMINAL_COLORS, parseTerminalDefaultColors } from "../../tasks/terminal-colors.ts"
@@ -11,6 +12,7 @@ import { freshModeTrack, normalizeTerminalModes } from "../../tasks/terminal-mod
 import { KittyTransmits } from "../kitty-transmits.ts"
 import type { PtyChild, PtyExit, PtyHandoffSource } from "../pty-driver.ts"
 import type { PtySessionState } from "../pty-host-types.ts"
+import { handedStatus } from "./handed-status.ts"
 
 export const HANDOFF_FDS_ENV = "ROVE_PTY_HANDOFF_FDS"
 const CONTROL_FD = 3
@@ -41,6 +43,7 @@ export interface HandoffSession {
   readonly modes: unknown
   readonly defaultColors: unknown
   readonly interruptedAt?: number
+  readonly programStatusEvent?: ProgramStatusEvent
 }
 
 export interface HandoffCandidate {
@@ -133,6 +136,7 @@ export function toHandoffSession(candidate: HandoffCandidate): HandoffSession {
     modes: session.modes.modes,
     defaultColors: session.defaultColors,
     ...(session.interruptedAt ? { interruptedAt: session.interruptedAt } : {}),
+    ...(session.programStatusEvent ? { programStatusEvent: session.programStatusEvent } : {}),
   }
 }
 
@@ -172,6 +176,7 @@ export function fromHandoffSession(record: HandoffSession): PtySessionState {
     lastFreezeAtMs: 0,
     frozenTotalBytes: record.totalBytes,
     ...(typeof record.interruptedAt === "number" ? { interruptedAt: record.interruptedAt } : {}),
+    ...handedStatus(record, ring),
   }
 }
 

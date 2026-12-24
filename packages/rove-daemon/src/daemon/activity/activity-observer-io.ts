@@ -96,7 +96,7 @@ export async function listObservedPtyHost(
     }>("pty.list")
     const sessions = (result.sessions ?? []).map((s) => ({
       key: s.key ?? "",
-      programStatusEvent: s.programStatusEvent,
+      programStatusEvent: s.programStatusEvent && { ...s.programStatusEvent, host: result.pid },
       alive: s.alive === true,
       pid: typeof s.pid === "number" ? s.pid : null,
       title: typeof s.title === "string" ? s.title : "",
@@ -164,7 +164,7 @@ export function createActivityObserverIo(
     scanEngineExitBanner: ({ key, sinceOffset }) => scanPtyExitBanner(homeDir, key, sinceOffset),
     listSessions: async () => (await listObservedPtyHost(homeDir))?.sessions ?? null,
     foregroundEngines: (pids) => runtime.foregroundEngines(pids),
-    titleTurnHint: (vendor, title) => runtime.titleTurnHint(vendor, title),
+    titleTurnHint: (vendor, title, statusLost) => runtime.titleTurnHint(vendor, title, statusLost),
     screenAsks: async (vendor, key, announced) => (await runtime.screenAsks?.(vendor, key, homeDir, announced)) ?? null,
   }
 }
