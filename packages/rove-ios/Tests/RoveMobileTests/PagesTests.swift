@@ -168,6 +168,16 @@ final class PagesTests: XCTestCase {
         XCTAssertEqual(RoutineLogic.ago("2026-10-04T00:00:00Z", now: now), "1d ago")
     }
 
+    func testAgesInSentencesAreSpelledOutInChinese() {
+        let spans: [Double] = [5_000, 300_000, 10_800_000, 28 * 86_400_000]
+        let zh = Locale(identifier: "zh-Hans"), en = Locale(identifier: "en")
+        XCTAssertEqual(spans.map { TaskListLogic.ago(ms: $0, locale: zh) }, ["5 秒前", "5 分钟前", "3 小时前", "28 天前"])
+        XCTAssertEqual(spans.map { TaskListLogic.ago(ms: $0, locale: en) }, ["5s ago", "5m ago", "3h ago", "28d ago"])
+        XCTAssertEqual(TaskListLogic.ahead(ms: 3 * 86_400_000, locale: zh), "3 天后")
+        XCTAssertEqual(TaskListLogic.ahead(ms: 7_200_000, locale: en), "in 2h")
+        XCTAssertEqual(TaskListLogic.ago(ms: -5_000, locale: en), "1s ago")
+    }
+
     func testScheduleValidationMatchesTheBridge() {
         XCTAssertTrue(RoutineLogic.validSchedule("0 9 * * MON-FRI"))
         XCTAssertTrue(RoutineLogic.validSchedule("*/15 * * * *"))
