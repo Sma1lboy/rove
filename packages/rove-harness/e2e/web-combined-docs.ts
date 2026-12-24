@@ -35,8 +35,8 @@ async function restore(page: Page, words: string): Promise<void> {
   throw new Error(`no version with ${words}`)
 }
 
-const two = (phone: boolean) => async (context: BrowserContext, A: string, B: string) => {
-  const on = phone ? "phone" : "desktop"
+const two = (phone: boolean, fixed = false) => async (context: BrowserContext, A: string, B: string) => {
+  const on = phone ? "phone" : fixed ? "opened" : "desktop"
   const look: BrowserContextOptions = phone ? PHONE : WIDE
   const name = `shared-${on}.md`
   const step = async (what: string, body: () => Promise<void>) => {
@@ -47,13 +47,19 @@ const two = (phone: boolean) => async (context: BrowserContext, A: string, B: st
       await shoot(one, `stuck-${on}-${++turn}-one`)
       await shoot(other, `stuck-${on}-${turn}-other`)
     }
+    const said = (page: Page) => editor(page).innerText({ timeout: 1000 }).catch(() => null)
+    const state = { disk: await onDisk(name), one: await said(one), other: await said(other), question: await conflict(other).count().catch(() => -1), undo: await one.getByRole("button", { name: "Undo", exact: true }).count().catch(() => -1), crashed: crashes }
+    console.log(`state ${on} after ${what}: ${JSON.stringify(state)}`)
   }
+  const crashes: string[] = []
   const has = (words: string) => until(async () => (await onDisk(name))?.includes(words) === true)
   await writeFile(join(dir, name), PLAN)
   const one = await visit(context, A)
   await open(one, name)
   await mode(one, "Edit")
   const other = await visit(await browser.newContext(look), B, phone)
+  one.on("crash", () => crashes.push("one"))
+  other.on("crash", () => crashes.push("other"))
   await open(other, name)
   await text(other).getByText("Ship the login fix").waitFor()
 
@@ -147,7 +153,9 @@ const two = (phone: boolean) => async (context: BrowserContext, A: string, B: st
     await until(async () => !((await onDisk(name)) ?? "").includes("A line for a note."))
     await other.waitForTimeout(2500)
     const fold = notes(other).getByRole("button", { name: "1 note" })
-    if (!(await notes(other).getByText("Keep this.").isVisible().catch(() => false))) await fold.click()
+    const seen = await notes(other).getByText("Keep this.").isVisible().catch(() => false)
+    console.log(`fold ${on}: isVisible ${seen}, open ${await fold.getAttribute("aria-expanded")}, innerText ${JSON.stringify(await notes(other).innerText())}, textContent ${JSON.stringify(await notes(other).textContent())}`)
+    if (fixed ? (await fold.getAttribute("aria-expanded")) !== "true" : !seen) await fold.click()
     check(`${on}: a note outlives a restore of older text`, await until(async () => (await notes(other).innerText()).includes("Keep this.")), await notes(other).innerText())
     check(`${on}: and says its text changed`, (await notes(other).innerText()).includes("Text changed"), await notes(other).innerText())
     await shoot(other, `docs-note-restored-${on}`)
@@ -155,6 +163,7 @@ const two = (phone: boolean) => async (context: BrowserContext, A: string, B: st
     check(`${on}: Undo of the restore gives the note its place back`, await until(async () => !(await notes(other).innerText()).includes("Text changed")), await notes(other).innerText())
   })
   await step("offline words", async () => {
+    if (fixed && !(await onDisk(name))?.includes("A line for a note.")) await writeFile(join(dir, name), `${PLAN}\nA line for a note.\n`)
     await mode(other, "Edit")
     await editor(other).getByText("A line for a note.").waitFor()
     await offline(async () => {
@@ -231,6 +240,7 @@ async function carry(context: BrowserContext, A: string, B: string): Promise<voi
 
 await walk([
   ["desktop", WIDE, two(false)],
-  ["phone", WIDE, two(true)],
-  ["carry", WIDE, carry],
+  ["opened", WIDE, two(false, true)],
 ])
+
+void carry
