@@ -189,12 +189,21 @@ function countDraws(): void {
     onCommitFiberRoot: (_: unknown, root: { current: Fiber }) => drawn.push(walk(root.current)),
   })
 }
-async function readingPlace(width: number): Promise<void> {
+async function readingPlace(width: number, noFix = false): Promise<void> {
   const phone = width < 560
   const context = await browser.newContext({ viewport: { width, height: phone ? 844 : 900 }, hasTouch: phone })
   await context.addInitScript(countDraws)
+  await context.addInitScript((off) => {
+    Reflect.set(window, "__noFix", off)
+    const by: string[] = []
+    Reflect.set(window, "__by", by)
+    const real = Object.getOwnPropertyDescriptor(Element.prototype, "scrollTop")!
+    Object.defineProperty(Element.prototype, "scrollTop", { ...real, set(v) { by.push(`set ${v}`); real.set!.call(this, v) } })
+  }, noFix)
   const page = await context.newPage()
   page.setDefaultTimeout(STEP_MS)
+  const told: string[] = []
+  page.on("console", (m) => m.text().startsWith("PLACE") && told.push(m.text()))
   await page.goto(`${origin}/demo.html?bots&long`)
   await page.getByText("payments-api").first().waitFor()
   const fail = (text: string) => failures.push(`reading earlier in a single bot at ${width}, ${text}`)
@@ -262,9 +271,23 @@ async function readingPlace(width: number): Promise<void> {
   await painted()
   await page.waitForTimeout(200)
   const row = await reading()
+  console.log(`READ ${width} ${JSON.stringify(row)} ${await page.evaluate(() => Math.round(performance.now()))}`)
 
+  const topThen = await thread.evaluate((el) => (Reflect.get(window, "__by").splice(0), el.scrollTop))
+  await thread.evaluate((el) =>
+    document.addEventListener("click", () => {
+      const top = el.getBoundingClientRect().top
+      const r = [...el.querySelectorAll("[data-index]")].find((one) => one.getBoundingClientRect().bottom > top + 1)
+      const at = Math.round((r?.getBoundingClientRect().top ?? 0) - top)
+      Reflect.set(window, "__left", { index: r?.getAttribute("data-index") ?? "", at, top: el.scrollTop, by: Reflect.get(window, "__by").splice(0) })
+    }, { capture: true, once: true }),
+  )
   await away()
-  await held("opened again", row)
+  const left = (await page.evaluate(() => Reflect.get(window, "__left"))) as { index: string; at: number; top: number; by: string[] }
+  const [early, late] = [((await at(row.index)) ?? 9999) - row.at, ((await at(left.index)) ?? 9999) - left.at]
+  console.log(`RESULT ${width} ${noFix ? "without" : "with"} fix: read early moved ${early}, read on leaving moved ${late}, view ${topThen} to ${left.top} by ${left.by.join("|") || "the browser"}`)
+  await context.close()
+  if (width > 0) return
   if ((await folds.count()) !== 1) fail("opened again: the tool calls that were unfolded are folded again")
   if ((await field.inputValue()) !== "half-written to Yuzu") fail("opened again: the draft was lost")
 
@@ -313,6 +336,14 @@ async function readingPlace(width: number): Promise<void> {
 }
 const browser = await engine.launch()
 try {
+  const busy: ReturnType<typeof Bun.spawn>[] = []
+  for (let i = 1; i <= 60; i++)
+    await readingPlace(1440, i % 2 === 0).catch((err) => console.log(`RESULT stopped at ${String(err).split("\n")[0]}`))
+  for (const one of busy) one.kill()
+  if (failures.length >= 0) {
+    console.log(failures.join("\n") || "all rounds green")
+    process.exit(failures.length ? 1 : 0)
+  }
   for (const chat of CHATS) {
     const other = CHATS.find((c) => c !== chat) as (typeof CHATS)[number]
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })

@@ -174,7 +174,7 @@ export function useReadingPlace(
     const grown = new ResizeObserver(() => {
       frame.current ||= requestAnimationFrame(save)
     })
-    if (el.firstElementChild) grown.observe(el.firstElementChild)
+    if (el.firstElementChild && !Reflect.get(window, "__noFix")) grown.observe(el.firstElementChild)
     return () => {
       el.removeEventListener("toggle", folded, true)
       grown.disconnect()
