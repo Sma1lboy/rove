@@ -10,10 +10,13 @@ section { min-height: 320px; padding: 6px; border: 1px solid #8888; border-radiu
 h2 { font-size: 13px; margin: 0 0 8px }
 article { min-height: 44px; margin-bottom: 8px; padding: 6px; border: 1px solid #8888; border-radius: 6px; touch-action: none; user-select: none; -webkit-user-select: none; position: relative }
 small { display: block; opacity: .7 }
-</style></head><body><p id="me"></p><main></main><p id="note"></p><p id="big"></p><script>
+</style></head><body><p id="me"></p><main></main><p id="note"></p><p id="big"></p><p id="trail"></p><script>
 const columns = ${JSON.stringify(columns)}
 const main = document.querySelector("main"), note = document.getElementById("note")
 let held = null, late = null
+const trail = (word) => { document.getElementById("trail").textContent += word + " " }
+for (const kind of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture"])
+  addEventListener(kind, (event) => trail(kind + ":" + (event.target.dataset?.card ?? event.target.tagName) + "@" + Math.round(event.clientX)), true)
 const draw = (rows) => {
   if (held) return void (late = rows)
   main.replaceChildren(...columns.map((name) => {
