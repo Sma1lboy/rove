@@ -7,9 +7,9 @@
     <string name="widget_needs">等你</string>
     <string name="widget_errors">出错</string>
     <string name="widget_running">运行中</string>
-    <string name="widget_mod">来自你的 Mod</string>
-    <string name="widget_mod_about">待办清单、倒计时，电脑上的 Mod 画什么就显示什么。</string>
-    <string name="widget_mod_lock">来自你的 Mod（两行）</string>
+    <string name="widget_mod">来自你的模组</string>
+    <string name="widget_mod_about">待办清单、倒计时，电脑上的模组画什么就显示什么。</string>
+    <string name="widget_mod_lock">来自你的模组（两行）</string>
     <string name="widget_mod_lock_about">你在 Rove 的 设置 → 小组件 里允许上锁屏的内容。</string>
     <string name="widget_choose">选择小组件</string>
     <string name="widget_choose_hint">点一下来选</string>
@@ -19,7 +19,7 @@
     <string name="widget_stale_hint">打开 Rove 更新</string>
     <string name="widget_waiting">还没有内容</string>
     <string name="widget_waiting_hint">电脑开着时打开 Rove</string>
-    <string name="widget_paused">这个 Mod 变了</string>
+    <string name="widget_paused">这个模组变了</string>
     <string name="widget_paused_hint">打开 Rove 重新允许</string>
     <string name="widget_lock_off">没有允许上锁屏</string>
     <string name="widget_lock_off_hint">在 Rove 里允许</string>
