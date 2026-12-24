@@ -18,6 +18,18 @@ export function recordInbound(prompt: string, via: MessageVia, file = inboundLog
   if (lines.length > TRIM_AT) writeFileSync(file, `${lines.slice(-KEEP).join("\n")}\n`, { mode: 0o600 })
 }
 
+export const NOT_OWNER = "someone the owner allowed, not the owner"
+
+const OTHER_ON_LARK = new RegExp(`^\\s*\\[Lark\\] (?:DM|group \\S+) from (\\S+) \\(${NOT_OWNER}\\)(?:\\r?\\n|$)`)
+const OTHER_ON_WEIXIN = /^\s*\[WeChat from ([^\]\n]+)\]/
+
+export function otherSender(text: string): string | null {
+  const lark = OTHER_ON_LARK.exec(text)?.[1]
+  if (lark) return `lark (${lark})`
+  const weixin = OTHER_ON_WEIXIN.exec(text)?.[1]
+  return weixin ? `weixin (${weixin})` : null
+}
+
 let cache: { file: string; mtimeMs: number; size: number; byPrompt: Map<string, MessageVia> } | null = null
 
 function readInbound(file: string): Map<string, MessageVia> {
