@@ -86,9 +86,6 @@ object UsageLogic {
 enum class StatusTone { Success, Muted, Warning, Error }
 
 object SettingsFormat {
-    /** `5s`, `5m`, `3h`, `2d` since an epoch-ms stamp; empty when the stamp is missing. */
-    fun age(sinceMs: Double, nowMs: Long): String = if (sinceMs > 0) TaskAge.label(maxOf(0.0, nowMs - sinceMs)) else ""
-
     /** `1.2k`, `48k`, `3.4m`: token counts as the stats screen prints them. */
     fun compact(n: Int): String = when {
         n < 1_000 -> "$n"

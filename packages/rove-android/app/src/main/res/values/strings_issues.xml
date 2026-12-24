@@ -12,7 +12,6 @@
     <string name="issues_retry">retry</string>
     <string name="issues_task">task</string>
     <string name="issues_opens_task">opens task</string>
-    <string name="issues_ago">%1$s ago</string>
     <string name="issues_hint_no_remote">this repo has no github remote</string>
     <string name="issues_hint_gh_missing">install the gh cli on the mac</string>
     <string name="issues_hint_auth">run gh auth login on the mac</string>

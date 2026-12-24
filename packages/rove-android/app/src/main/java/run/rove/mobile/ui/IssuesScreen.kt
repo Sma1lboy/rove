@@ -184,7 +184,7 @@ private fun rawMessage(e: Exception): String =
 }
 
 @Composable private fun IssueRow(item: WorkItem, linkedTask: String?, group: String?, onClick: () -> Unit) {
-    val ago = IssueLogic.age(item.updatedAt, System.currentTimeMillis())?.let { stringResource(R.string.issues_ago, it) }
+    val ago = IssueLogic.ageMs(item.updatedAt, System.currentTimeMillis())?.let { agoText(it) }
     Column(Modifier.fillMaxWidth().tile().pressable(onClick = onClick).padding(horizontal = 14.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.Top) {

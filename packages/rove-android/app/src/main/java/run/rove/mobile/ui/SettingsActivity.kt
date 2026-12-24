@@ -151,8 +151,7 @@ import run.rove.mobile.domain.*
                 }
                 Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(SettingsFormat.duration(turn.durationMs), color = Rove.c.ink, style = Rove.mono(13))
-                    val age = SettingsFormat.age(turn.endedAt, now)
-                    if (age.isNotEmpty()) Text(stringResource(R.string.settings_ago, age), color = Rove.c.muted, style = Rove.mono(11))
+                    sinceText(turn.endedAt, now)?.let { Text(it, color = Rove.c.muted, style = Rove.mono(11)) }
                 }
             }
         }
