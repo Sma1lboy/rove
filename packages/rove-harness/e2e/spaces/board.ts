@@ -14,7 +14,7 @@ small { display: block; opacity: .7 }
 const columns = ${JSON.stringify(columns)}
 const main = document.querySelector("main"), note = document.getElementById("note")
 let held = null, late = null
-const trail = (word) => { document.getElementById("trail").textContent += word + " " }
+const trail = (word) => { document.getElementById("trail").textContent += word + "+" + (Date.now() % 1e6) + " " }
 for (const kind of ["pointerdown", "pointerup", "pointercancel", "lostpointercapture"])
   addEventListener(kind, (event) => trail(kind + ":" + (event.target.dataset?.card ?? event.target.tagName) + "@" + Math.round(event.clientX)), true)
 const draw = (rows) => {
@@ -57,6 +57,9 @@ const cardOf = ({ key, value, by }) => {
   return card
 }
 rove.ready.then(() => { document.getElementById("me").textContent = rove.me.role })
-rove.data.on("card/", draw)
+rove.data.on("card/", (rows) => {
+  trail("heard-rev" + Math.max(0, ...rows.map(({ rev }) => rev)) + (held ? "-while-held" : ""))
+  draw(rows)
+})
 rove.data.on("big/", (rows) => { document.getElementById("big").textContent = rows.map(({ value }) => value[0] + value.length).join() })
 </script></body></html>`

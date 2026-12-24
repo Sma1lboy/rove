@@ -100,6 +100,15 @@ async function round(name: string, { home, line, via }: Stage, url: string, titl
   await check(`${name}: two people move the same card at once, and all screens end the same, with who did it`, settled, { both, seen: c.seen, was, kept })
   for (const one of people) await shot(one, out, `${name} ${one.who} moved`)
 
+  const letGo = await pickUp(owner, "a", "Testing")
+  await drag(guest, "b", "Testing")
+  await until(async () => at.row("b").value.column === "Testing")
+  const sent = at.row("b").rev
+  const heard = await until(async () => (await owner.board.locator("#trail").innerText()).includes(`heard-rev${sent}-while-held`))
+  await letGo()
+  const caughtUp = await agree(people, "b", "Testing by Mina")
+  await check(`${name}: somebody else's move arrives while a card is held, and shows once it is let go`, heard && caughtUp.same, { sent, heard, seen: caughtUp.seen, trail: await owner.board.locator("#trail").innerText() })
+
   const before = at.row("a").rev
   await drag(viewer, "a", "Done")
   await until(async () => (await noteOf(viewer)).startsWith("refused"))
