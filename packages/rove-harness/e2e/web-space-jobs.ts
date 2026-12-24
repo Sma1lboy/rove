@@ -37,7 +37,11 @@ async function decide(owner: Person, phone: boolean, question: string, choice: s
   before()
   await button.click()
   await button.waitFor({ state: "hidden" })
-  if (!phone) await page.keyboard.press("Escape")
+  const box = page.getByRole("dialog").filter({ visible: true })
+  for (let i = 0; !phone && i < 5 && (await box.count()); i++) {
+    await page.keyboard.press("Escape")
+    await page.waitForTimeout(400)
+  }
   return card
 }
 
