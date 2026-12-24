@@ -230,6 +230,7 @@ const MODULES = [
       {
         title: "Customize",
         pages: [
+          ["SPACES.md", "rove/spaces"],
           {
             title: "Themes",
             pages: [

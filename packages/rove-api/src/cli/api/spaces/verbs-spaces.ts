@@ -13,7 +13,7 @@ import {
 import { daemonOf } from "../handlers/handler-helpers.ts"
 import { ownSession } from "../runtime/dispatcher.ts"
 import { ApiError, type FlagSpec, type VerbContext, type VerbSpec } from "../verbs/types.ts"
-import { createSpace } from "./create-space.ts"
+import { SPACE_SAMPLES, type SpaceSample, createSpace, filesOf } from "./create-space.ts"
 
 const LISTED_WITHIN_MS = 10_000
 const LOOK_EVERY_MS = 200
@@ -80,7 +80,14 @@ async function target(ctx: VerbContext): Promise<{ space: string; actor: SpaceAc
 async function spaceCreate(ctx: VerbContext): Promise<unknown> {
   refuseFar(ctx)
   const { args } = ctx
-  const made = createSpace({ title: args.require("title"), id: args.str("id"), icon: args.str("icon") })
+  const made = createSpace({
+    title: args.require("title"),
+    id: args.str("id"),
+    icon: args.str("icon"),
+    sample: args.enumOf<SpaceSample>("sample"),
+    npm: args.str("npm"),
+    github: args.str("github"),
+  })
   const until = Date.now() + LISTED_WITHIN_MS
   for (;;) {
     const { spaces } = await ask(ctx, "space.list", {})
@@ -94,7 +101,11 @@ async function spaceCreate(ctx: VerbContext): Promise<unknown> {
 async function spaceList(ctx: VerbContext): Promise<unknown> {
   const { spaces, web } = await ask(ctx, "space.list", {})
   return {
-    spaces: spaces.map((info) => (web ? { ...info, url: spaceUrl(web, info.space) } : info)),
+    spaces: spaces.map((info) => ({
+      ...info,
+      ...filesOf(info.space),
+      ...(web ? { url: spaceUrl(web, info.space) } : {}),
+    })),
     ...(web ? { web } : {}),
   }
 }
@@ -162,6 +173,24 @@ export const SPACE_VERBS: VerbSpec[] = [
         description: "Folder and mod name, lowercase letters, digits and hyphens. Default: made from the title.",
       },
       { name: "icon", type: "string", placeholder: "NAME", description: "A Rove icon name (e.g. rocket)." },
+      {
+        name: "sample",
+        type: "enum",
+        values: SPACE_SAMPLES,
+        description: "The page to start from. release-board: cards in columns. Default: list.",
+      },
+      {
+        name: "npm",
+        type: "string",
+        placeholder: "PACKAGE",
+        description: "With release-board: show this package's version on npm.",
+      },
+      {
+        name: "github",
+        type: "string",
+        placeholder: "OWNER/REPO",
+        description: "With release-board: show the newest CI run on main, read with `gh`.",
+      },
     ],
     handler: spaceCreate,
   },
@@ -170,7 +199,7 @@ export const SPACE_VERBS: VerbSpec[] = [
     brief: "List the spaces on this computer.",
     group: "read",
     summary:
-      "List the spaces on this computer: name, title, newest page version, newest one that opened without an error, and what is wrong with one that cannot open. `url` opens it in a browser, and is there only while the web page is running.",
+      "List the spaces on this computer: name, title, newest page version, newest one that opened without an error, and what is wrong with one that cannot open. `page` and `manifest` are the files to edit to change it. `url` opens it in a browser, and is there only while the web page is running.",
     flags: [],
     handler: spaceList,
   },

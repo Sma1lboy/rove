@@ -318,7 +318,7 @@ add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
                   --start --prompt|--prompt-file
-space-create      --title(REQ) --id --icon
+space-create      --title(REQ) --id --icon --sample{list|release-board} --npm --github
 update            --task-id --task-ids <a,b,c> --title --tab --branch --parent --project
                   --no-project --group --command --model --effort --pinned --kept
                   --connector --require-report{on|off} --auto-fix-ci{on|off}
