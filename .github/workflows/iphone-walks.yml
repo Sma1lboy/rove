@@ -33,6 +33,7 @@ jobs:
       - if: always()
         run: |
           mkdir -p /tmp/iphone-walk/reports
+          find ~/Library/Logs/DiagnosticReports ~/Library/Developer/CoreSimulator/Devices ~/Library/Logs/CoreSimulator /Library/Logs/DiagnosticReports \( -name "*.ips" -o -name "*.crash" \) -exec ls -lT {} + 2>/dev/null | tee /tmp/iphone-walk/reports/all.txt
           find ~/Library/Logs/DiagnosticReports -type f \( -name "*WebKit*" -o -name "*WebContent*" -o -name "*Safari*" \) | head -20 | while read -r f; do cp "$f" /tmp/iphone-walk/reports/; done
       - uses: actions/upload-artifact@v4
         if: always()

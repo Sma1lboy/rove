@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process"
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { loadavg } from "node:os"
 import { join, resolve } from "node:path"
@@ -115,6 +116,9 @@ async function onPurpose(): Promise<boolean> {
   await phone.open({})
   await phone.run(async (id, h) => void (await h.find(`[data-row='${id}']`)), A)
   const pids = processes().WebContent
+  const lines = spawnSync("ps", ["-axww", "-o", "pid=,ppid=,command="], { encoding: "utf8" }).stdout.split("\n").filter((one) => /launchd_sim|WebKit\.(WebContent|GPU)|MobileSafari/.test(one))
+  console.log(`PROCESSES ${JSON.stringify(processes())}\n${lines.map((one) => one.slice(0, 260)).join("\n")}`)
+  picture(join(OUT, "before-crash.png"))
   for (const pid of pids) process.kill(pid, "SIGSEGV")
   const again = await phone.startsAgain(20_000)
   let reports: string[] = []
