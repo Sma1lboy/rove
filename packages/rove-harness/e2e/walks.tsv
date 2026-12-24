@@ -146,3 +146,6 @@ soon-far-webkit-2	webkit	web far webkit	497	ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge
 soon-combined-files-webkit-1	webkit	web webkit	379	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts
 soon-combined-files-webkit-2	webkit	web webkit	379	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts
 soon-combined-files-webkit-3	webkit	web webkit	379	ROVE_WALK_BROWSER=webkit bun e2e/web-combined-files.ts
+pair-stall-1	webkit	web webkit	600	bun e2e/web-stall-lab.ts
+pair-stall-2	webkit	web webkit	600	bun e2e/web-stall-lab.ts
+pair-stall-3	webkit	web webkit	600	bun e2e/web-stall-lab.ts
