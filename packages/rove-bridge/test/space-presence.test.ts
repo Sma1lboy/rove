@@ -1,4 +1,8 @@
-import { expect, test } from "bun:test"
+import { expect, spyOn, test } from "bun:test"
+import { mkdtempSync, rmSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
+import { SpaceLinks } from "../src/auth/spaces/space-links.ts"
 import { SpacePresence, webAddress } from "../src/feeds/spaces/space-presence.ts"
 
 test("the address given to the daemon is one a browser on this computer can open", () => {
@@ -31,8 +35,48 @@ test("it says where it is only once the page is served, again on every connectio
   const bridge = sent[0]?.[1].bridge as string
   expect(sent[1]?.[1].bridge).toBe(bridge)
   const ask = { id: "a1", op: "space.share", in: { space: "a/b", role: "view" } } as const
-  await presence.refuse({ ...ask, bridge: "another" })
+  await presence.asked({ ...ask, bridge: "another" })
   expect(sent).toHaveLength(2)
-  await presence.refuse({ ...ask, bridge })
+  await presence.asked({ ...ask, bridge })
   expect(sent[2]).toEqual(["space.answer", { bridge, id: "a1", error: { message: expect.any(String) } }])
+})
+
+test("a link on its way is in whatever the daemon is told meanwhile, and a refused list sends guests back in", async () => {
+  const held = Promise.withResolvers<void>()
+  const lists: string[][] = []
+  let answer: () => Promise<unknown> = () => held.promise
+  const presence = new SpacePresence(
+    {
+      request: async <T>(name: string, payload?: unknown) => {
+        if (name !== "space.links") return { spaces: [{ space: "a/b" }] } as T
+        lists.push((payload as { links: { role: string }[] }).links.map(({ role }) => role))
+        return (await answer()) as T
+      },
+    },
+    () => {},
+  )
+  const dir = mkdtempSync(join(tmpdir(), "rove-space-presence-"))
+  const links = new SpaceLinks({
+    path: join(dir, "space-links.json"),
+    server: () => "https://relay.example",
+    web: { root: dir },
+    roveVersion: "0.0.0",
+    daemon: presence.client,
+    tell: () => presence.tell(),
+    tunnel: () => ({ stop: () => {} }),
+  })
+  presence.serve(links)
+  const up = presence.answerAt("http://127.0.0.1:7890")
+  const shared = links.share("a/b", "operate")
+  await Bun.sleep(5)
+  const again = presence.announce()
+  held.resolve()
+  await Promise.all([up, shared, again])
+  expect(lists).toEqual([[], ["operate"], ["operate"]])
+  const hungUp = spyOn(links, "hangUp")
+  answer = () => Promise.reject(new Error("not now"))
+  await presence.announce()
+  expect(hungUp).toHaveBeenCalledTimes(1)
+  links.close()
+  rmSync(dir, { recursive: true, force: true })
 })

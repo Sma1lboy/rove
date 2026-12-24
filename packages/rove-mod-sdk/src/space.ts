@@ -29,6 +29,10 @@ export const SPACE_LIMITS = {
   linkWritesPerSecond: 20,
   linkWritesPerHour: 3000,
   linkBytesPerDay: 20 * 1024 * 1024,
+  /** Counted for each write of a batch on top of its key and value, so many small ones are not free. */
+  writeOverheadBytes: 200,
+  /** New visitor numbers one link gives out. Coming back with a ticket is not counted. */
+  linkJoinsPerHour: 300,
   /** Runs one link may have waiting for the owner. */
   linkRunsWaiting: 5,
   /** A link nobody opened for this long stops working. */
@@ -57,6 +61,8 @@ export type SpaceJson = null | boolean | number | string | readonly SpaceJson[] 
  * Who wrote or pressed. The bridge fills it from the connection and the CLI from its environment; one sent by a
  * page is dropped. Once a space was shared for operating, `owner` only means "from the owner's page": a guest's
  * text may have run there as a script. Show it, never decide by it.
+ * Guests get only `kind`, with an empty `id` and `name`, for the owner and for an agent whose session is not among
+ * the `sessions` the space shows.
  */
 export interface SpaceBy {
   readonly kind: "owner" | "guest" | "agent" | "mod"
@@ -318,6 +324,30 @@ export interface SpaceLinkOps {
   /** `url` is shown once. A second link of the same role replaces the first. */
   "space.share": { in: { space: string; role: SpaceLinkRole }; out: { link: SpaceLink; url: string } }
   "space.unshare": { in: { space: string; role: SpaceLinkRole }; out: { stopped: boolean } }
+}
+
+/** What `hello` says in a link's room, so the page knows it was opened through one. */
+export interface SpaceRoomHello {
+  readonly space: { readonly space: string; readonly role: SpaceLinkRole }
+}
+
+/** Requests only a link's room answers; the bridge never passes them to the daemon. */
+export interface SpaceRoomOps {
+  /**
+   * Says who is there. Needed once on every connection before `space.write` and `space.run`. With the `ticket` from
+   * an earlier answer of the same link the visitor keeps their number; without one they are somebody new.
+   */
+  "space.join": {
+    in: { name: string; ticket?: string }
+    out: { me: { id: string; name: string; role: SpaceLinkRole }; ticket: string }
+  }
+  /**
+   * An answer to `space.open` or `space.file` has arrived; `id` is that request's. Send it for every such answer.
+   * Further reads wait while 1 MB of one visitor has no receipt, or 3 MB of the link that is younger than ten
+   * seconds. An answer without one for a minute, and a minute more for every 8 MB in it, sends the visitor away with
+   * 1012. An id can be used again after its receipt. Receipts are the guest's own word: they only pace, never allow.
+   */
+  "space.got": { in: { id: number }; out: Record<string, never> }
 }
 
 /**
