@@ -43,6 +43,7 @@ export interface Drafts {
   move(from: string, to: string): void
   leave(key: string): void
   flush(atOnce?: boolean, tryHere?: boolean): void
+  keepHere(): void
   atRisk(): boolean
   readonly unstored: Store<ReadonlySet<string>>
 }
@@ -211,7 +212,7 @@ export function textDrafts(
     onceStored.get(key)?.()
     onceStored.delete(key)
   }
-  const keepHere = (key: string, stored: Stored, atOnce: boolean): boolean => {
+  const keepHere = (key: string, stored: Stored, atOnce: boolean, quick = false): boolean => {
     const { length } = stored.text
     if (!storage || length > MOST_CHARS || (long && (length >= tooLong || (!atOnce && length > LONG_CHARS))))
       return false
@@ -221,12 +222,12 @@ export function textDrafts(
         write(key, json)
         lastWritten = { slot: at(key), json, stored }
       } catch (err) {
-        if (stored.sent === undefined || (long && length > LONG_CHARS)) throw err
+        if (stored.sent === undefined || (quick && length > LONG_CHARS)) throw err
         write(key, JSON.stringify({ ...stored, sent: sentMark(stored.sent) }))
       }
       return true
     } catch {
-      tooLong = length
+      if (!quick || stored.sent === undefined) tooLong = length
       return false
     }
   }
@@ -267,9 +268,24 @@ export function textDrafts(
     }
     if (waiting.has(key)) flushWithin(lost ? RETRY_MS : WRITE_LONG_WITHIN_MS)
   }
+  const newest = (key: string, draft: Draft): Stored => {
+    return { ...draft, held: draft.held === true, at: nextAt(key), over: overOf(key) }
+  }
+  const takeHere = (key: string, stored: Stored, atOnce: boolean, quick = false): boolean => {
+    if (!keepHere(key, stored, atOnce, quick)) return false
+    long?.cancel(at(key))
+    nowStored(key)
+    waiting.delete(key)
+    return true
+  }
+  const keepAllHere = (quick = true) => {
+    for (const [key, draft] of mine)
+      if (waiting.has(key) || long?.busy(at(key))) takeHere(key, newest(key, draft), true, quick)
+  }
   const flush = (atOnce = false, tryHere = atOnce) => {
     clearTimeout(timer)
     due = Number.POSITIVE_INFINITY
+    if (tryHere) keepAllHere(false)
     for (const [key, draft] of mine) {
       const job = long?.busy(at(key))
       const hurry = job !== undefined && atOnce && !job.atOnce
@@ -277,11 +293,9 @@ export function textDrafts(
         if (!job) failed(key, false)
         continue
       }
-      const stored: Stored = { ...draft, held: draft.held === true, at: nextAt(key), over: overOf(key) }
-      if (keepHere(key, stored, tryHere)) {
-        long?.cancel(at(key))
-        nowStored(key)
-      } else if (!long) failed(key, true)
+      const stored = newest(key, draft)
+      if (takeHere(key, stored, tryHere)) continue
+      if (!long) failed(key, true)
       else if (job && !hurry) continue
       else void keepLong(key, stored, long, atOnce)
       waiting.delete(key)
@@ -427,6 +441,7 @@ export function textDrafts(
       [...mine.keys()].some((key) => long?.busy(at(key)) !== undefined) ||
       [...waiting].reduce((chars, key) => chars + (mine.get(key)?.text.length ?? 0), 0) > LONG_CHARS,
     flush,
+    keepHere: () => keepAllHere(),
     unstored,
   }
   return drafts
