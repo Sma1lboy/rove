@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto"
 import { setImmediate } from "node:timers"
 import { type ExecHost, type ExecOpts, type ExecResult, remoteCommandText } from "./exec-host.ts"
+import { fewAtOnce } from "./few-at-once.ts"
 
 const MOST_BYTES = 60_000
 const MOST_AT_ONCE = 32
@@ -33,8 +34,9 @@ interface Waiting {
   readonly settle: (result: ExecResult | Promise<ExecResult>) => void
 }
 
-export function joined(exec: ExecHost): ExecHost {
-  if (!exec.isRemote) return exec
+export function joined(host: ExecHost): ExecHost {
+  if (!host.isRemote) return host
+  const exec = fewAtOnce(host)
   let waiting: Waiting[] = []
   const send = async (group: readonly Waiting[]): Promise<void> => {
     const [first] = group
