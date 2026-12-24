@@ -1,7 +1,10 @@
+import { sendOrEnd } from "../transport/outgoing.ts"
+
 interface CredentialSocket {
   readonly data: { readonly credential: string; readonly peer?: { readonly local: boolean } }
   close(code?: number, reason?: string): void
-  send?(frame: string, compress?: boolean): unknown
+  send(frame: string | Uint8Array, compress?: boolean): unknown
+  terminate?(): void
 }
 
 const SIGNED_OUT_CLOSE_CODE = 4401
@@ -24,7 +27,7 @@ export class CredentialSockets {
 
   broadcast(frame: string, except?: CredentialSocket): void {
     for (const set of this.byCredential.values())
-      for (const ws of set) if (ws !== except) ws.send?.(frame, !ws.data.peer?.local)
+      for (const ws of set) if (ws !== except) sendOrEnd(ws, frame, !ws.data.peer?.local)
   }
 
   holds(credential: string): boolean {
