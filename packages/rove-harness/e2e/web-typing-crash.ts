@@ -11,12 +11,15 @@ const KEY_MS = 80
 const KEPT_WITHIN_MS = 2000
 const HANDED_IN_MS = 400
 const LONG_KEPT_WITHIN_MS = 3500
+const CHINESE = "第 000000 行 城市里的人们写了很多字，这一行也不短\n"
+const chinese = (mb: number) => CHINESE.repeat(Math.floor((mb * 1024 * 1024 - 8192) / Buffer.byteLength(CHINESE)))
 const LETTERS = "abcdefghijklmnopqrstuvwxyz"
 let work = ""
 
 interface Typed {
   readonly must: string
   readonly all: string
+  readonly ages: readonly number[]
 }
 
 async function crashWhile(page: Page, press: (n: number) => Promise<string>, within = KEPT_WITHIN_MS): Promise<Typed> {
@@ -39,7 +42,7 @@ async function crashWhile(page: Page, press: (n: number) => Promise<string>, wit
   await Promise.race([crashed, Bun.sleep(10_000).then(() => Promise.reject(new Error(`the page did not die, killed ${pages.length}`)))])
   await Promise.race([typing, Bun.sleep(1000)])
   const wordsOf = (some: typeof typed) => some.map(({ text }) => text).join("")
-  return { must: wordsOf(typed.filter(({ at }) => dead - at > within)), all: wordsOf(typed.filter(({ at }) => at <= dead)) }
+  return { must: wordsOf(typed.filter(({ at }) => dead - at > within)), all: wordsOf(typed.filter(({ at }) => at <= dead)), ages: typed.filter(({ at }) => at <= dead).map(({ at }) => dead - at) }
 }
 
 const letters = (page: Page) => async (n: number) => {
@@ -48,10 +51,10 @@ const letters = (page: Page) => async (n: number) => {
   return letter
 }
 
-function verdict(what: string, { must, all }: Typed, now: string, within = KEPT_WITHIN_MS): void {
+function verdict(what: string, { must, all, ages }: Typed, now: string, within = KEPT_WITHIN_MS): void {
   let kept = all.length
   while (kept > 0 && !now.includes(all.slice(0, kept))) kept--
-  console.log(`· ${ENGINE}, ${what}: typed ${all.length}, older than ${within / 1000} s ${must.length}, there again ${kept}, lost ${all.length - kept}`)
+  console.log(`· ${ENGINE}, ${what}: typed ${all.length}, older than ${within / 1000} s ${must.length}, there again ${kept}, lost ${all.length - kept}, oldest lost letter ${kept < all.length ? ages[kept] : 0} ms before the kill`)
   check(`${what}: enough was typed`, must.length > 40, must.length)
   check(`${what}: every letter older than ${within / 1000} seconds is there again`, kept >= must.length, now.slice(-200))
 }
@@ -97,27 +100,33 @@ const file = (phone: boolean, agent: boolean) => async (context: BrowserContext,
   await saved(what, join(work, name), agent ? `// agent\n${LINES}` : null, () => words(back))
 }
 
-const longFile = async (context: BrowserContext, task: string) => {
-  const what = "file of 3 million characters"
-  const rest = "one more line of 城市 and other words\n".repeat(80_000)
+const longFile = (what: string, rest: string) => async (context: BrowserContext, task: string) => {
   await writeFile(join(work, "typed-long.txt"), `first\n${rest}`)
-  const { quick, mode: view } = hand(false)
+  await context.addInitScript(
+    ([task, path]) => {
+      if (window !== window.top || localStorage.getItem("rove.web.panels")) return
+      const tab = { id: "t1", urls: [`file:${path}`], at: 0 }
+      localStorage.setItem("rove.web.panels", JSON.stringify({ [task as string]: { columns: [{ kind: "browser", tabs: [tab], active: "t1", recent: ["t1"], next: 2 }], weights: {} } }))
+      localStorage.setItem("rove.web.panelOpen", "1")
+      localStorage.setItem("rove.web.fileEditing", JSON.stringify({ [`${task}\0${path}`]: 1 }))
+    },
+    [task, "typed-long.txt"],
+  )
   const edit = async () => {
     const page = await visit(context, task, false)
-    await quick(page, "typed-long.txt")
-    await view(page, "Edit")
-    await has(page, "first", 30_000)
+    if (!(await has(page, "first", 90_000))) throw new Error("no editor after 90 s")
     return page
   }
   const page = await edit()
-  await editor(page).getByText("first", { exact: true }).click()
+  await editor(page).click({ position: { x: 60, y: 12 }, timeout: 90_000 })
+  await page.keyboard.press("ControlOrMeta+Home")
   await page.keyboard.press("End")
   const typed = await crashWhile(page, letters(page), LONG_KEPT_WITHIN_MS)
   const back = await edit()
-  await has(back, typed.must, 10_000)
+  await has(back, typed.must, 30_000)
   verdict(what, typed, (await words(back)).slice(0, 2000), LONG_KEPT_WITHIN_MS)
   const shown = async () => (await words(back)).split("\n")[0] ?? ""
-  const there = await until(async () => (await readFile(join(work, "typed-long.txt"), "utf8")) === `${await shown()}\n${rest}`, 20_000)
+  const there = await until(async () => (await readFile(join(work, "typed-long.txt"), "utf8")) === `${await shown()}\n${rest}`, 60_000)
   check(`${what}: the text is on disk without another edit`, there && (await shown()).includes(typed.must), await shown())
 }
 
@@ -183,7 +192,9 @@ await walk(
     ["file", WIDE, file(false, false)],
     ["file-agent", WIDE, file(false, true)],
     ["file-phone", PHONE, file(true, true)],
-    ["file-long", WIDE, longFile],
+    ...[1, 2, 3].flatMap((n) => [
+      [`big-${n}`, WIDE, longFile(`50 MB, round ${n}`, chinese(50))] as const,
+    ]),
     ["formatted", WIDE, formatted("typed.md", async (page) => letters(page))],
     ...(ENGINE === "chromium" ? [["input-method", WIDE, formatted("typed-chinese.md", inputMethod)] as const] : []),
   ],

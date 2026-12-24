@@ -135,3 +135,7 @@ space-board.chromium	chromium	-	10	bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20	ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
 rail-load.chromium	chromium	web	40	bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50	ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+kill-edit-1.chromium	chromium	web	170	ROVE_WALK_BROWSER=chromium bun e2e/web-typing-crash.ts big-1
+kill-edit-2.chromium	chromium	web	170	ROVE_WALK_BROWSER=chromium bun e2e/web-typing-crash.ts big-2
+kill-edit-3.chromium	chromium	web	170	ROVE_WALK_BROWSER=chromium bun e2e/web-typing-crash.ts big-3
+open-reload.chromium	chromium	web	530	bash e2e/open-long.sh main main main main main main main main main main
