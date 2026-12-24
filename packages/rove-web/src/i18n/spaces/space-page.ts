@@ -59,7 +59,7 @@ export const zh: typeof en = {
     wantsOpen: "这个空间想打开 {address}",
     open: "打开",
     runAsk: "运行「{job}」吗？",
-    runWhy: "有链接的人改过这个空间，这次按下也可能是他们写的脚本做的。",
+    runWhy: "拿到链接的人能改这个空间，这次按下也可能是他们写的脚本做的。",
     run: "运行",
     runAlways: "这个按钮以后不再问",
     runAlwaysMeans: "以后有「能操作」链接的人也能直接按它，不用你同意。",
