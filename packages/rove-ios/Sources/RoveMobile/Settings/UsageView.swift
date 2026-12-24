@@ -44,8 +44,8 @@ struct UsageView: View {
     }
 
     private func captured(_ vendor: UsageVendor) -> String? {
-        let age = SettingsFormat.age(since: vendor.capturedAt)
-        return age.isEmpty ? nil : String(localized: "\(age) ago")
+        let ago = SettingsFormat.ago(since: vendor.capturedAt)
+        return ago.isEmpty ? nil : ago
     }
 
     private func load() async {
