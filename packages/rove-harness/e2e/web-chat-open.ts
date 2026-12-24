@@ -249,13 +249,15 @@ async function readingPlace(width: number): Promise<void> {
   await thread.evaluate((el) => el.scrollTo(0, el.scrollHeight - el.clientHeight - 500))
   await painted()
   const folds = thread.locator('details[data-tp-part="tools-fold"][open]')
-  await thread.evaluate((el) => {
+  await thread.evaluate(async (el) => {
     const top = el.getBoundingClientRect().top
-    const fold = [...el.querySelectorAll<HTMLElement>('[data-tp-part="tools-summary"]')]
-    fold.find((summary) => summary.getBoundingClientRect().top > top)?.click()
+    const all = [...el.querySelectorAll<HTMLElement>('[data-tp-part="tools-summary"]')]
+    const fold = all.find((summary) => summary.getBoundingClientRect().top > top)
+    el.scrollBy(0, (fold?.closest("[data-index]")?.getBoundingClientRect().bottom ?? 0) - top + 10)
+    for (let i = 0; i < 3; i++) await new Promise(requestAnimationFrame)
+    fold?.click()
   })
   await folds.first().waitFor()
-  await thread.evaluate((el) => el.scrollBy(0, 120))
   await painted()
   await page.waitForTimeout(200)
   const row = await reading()
