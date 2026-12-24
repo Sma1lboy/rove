@@ -96,6 +96,8 @@ relay-ports.chromium	chromium	web			bun e2e/web-relay-ports.ts --engine chromium
 relay-ports.webkit	webkit	web webkit			bun e2e/web-relay-ports.ts --engine webkit --out /tmp/shots/relay-ports
 preview-origin.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-origin.ts
 preview-origin.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-origin.ts
+preview-https.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-https.ts
+preview-https.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-https.ts
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
 browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop bun e2e/web-browser-place.ts
 browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts
