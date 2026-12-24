@@ -31,6 +31,8 @@ file-list.chromium	chromium	web	56		bun e2e/web-file-list.ts
 file-list.webkit	webkit	web webkit	58		ROVE_WALK_BROWSER=webkit bun e2e/web-file-list.ts
 system-back.chromium	chromium	web	476		bun e2e/web-system-back.ts
 system-back.webkit	webkit	web webkit	409		ROVE_WALK_BROWSER=webkit bun e2e/web-system-back.ts
+phone-return.chromium	chromium	web			bun e2e/web-phone-return.ts
+phone-return.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-return.ts
 files.chromium	chromium	web	141		bun e2e/web-files.ts
 files.webkit	webkit	web webkit	146		ROVE_WALK_BROWSER=webkit bun e2e/web-files.ts
 file-edges.chromium	chromium	web	300		bun e2e/web-file-edges.ts
