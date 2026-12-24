@@ -16,9 +16,9 @@ A previewed page cannot read Rove's cookies, storage or page, call Rove, open wi
 
 ## Video and audio
 
-`.mp4`, `.m4v`, `.mov`, `.webm`, `.mp3`, `.m4a`, `.aac`, `.wav`, `.ogg`, `.oga`, `.opus` and `.flac` files play in the panel, at any size. A link to one in a chat reply shows a player above the link. Playing and seeking read only the parts they need.
+`.mp4`, `.m4v`, `.mov`, `.webm`, `.mp3`, `.m4a`, `.aac`, `.wav`, `.ogg`, `.oga`, `.opus` and `.flac` files play in the panel, at any size. A link to one in a chat reply shows a player above the link, and so does an `https` address that ends in one of these names. Playing and seeking read only the parts they need.
 
-On a phone nothing is downloaded until you press play. Through a relay, press **Load and play** to download the whole file first, up to 200 MB. Links to recordings on other sites stay links. Whether a file plays depends on the browser: one it cannot play offers **Download** instead.
+On a phone nothing is downloaded until you press play, and a recording from another site is never fetched before that. Through a relay, press **Load and play** to download the whole file first, up to 200 MB; recordings on other sites stay links there. Whether a file plays depends on the browser: one it cannot play offers **Download** instead.
 
 Pictures, recordings and sounds that a Markdown file names show in its preview, whether written as a picture (`![](demo.webm)`) or as a link. A relative path counts from the folder of that Markdown file, on the computer the file is on. The words of a link stay. A changed picture is read again with the text; a recording is read when the preview opens. A picture on another site loads when you press it.
 
