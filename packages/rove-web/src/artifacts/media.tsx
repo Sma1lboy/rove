@@ -301,3 +301,14 @@ export function LocalMedia({
     </span>
   )
 }
+
+export function ExternalMedia({ src, kind, fallback }: { src: string; kind: MediaKind; fallback: ReactNode }) {
+  const [failed, setFailed] = useState(false)
+  if (failed || relayed) return fallback
+  return (
+    <span className={s.MEDIA_CHAT} data-media="external">
+      <Player place={src} kind={kind} src={src} name={src} chat preload="none" onError={() => setFailed(true)} />
+      {fallback}
+    </span>
+  )
+}
