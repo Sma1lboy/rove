@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test"
-import { packRows } from "../../rove-bridge/src/feeds/packed/pack.ts"
-import type { TasksPayload } from "../../rove-bridge/src/transport/protocol.ts"
+import { packRows } from "rove-bridge/pack-rows"
+import type { TasksPayload } from "rove-bridge/protocol"
 import { askRows } from "../src/relay/ask-rows.ts"
 
 const rows = Array.from({ length: 300 }, (_, n) => ({
