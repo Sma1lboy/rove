@@ -72,7 +72,7 @@ function engineRelaunch(target: PromptTarget, row: EngineTab, worktree: string, 
   return { launch, resumed: resumeArgv !== null, sessionId: resumeArgv ? row.sessionId : pinned?.sessionId }
 }
 
-async function withDiscoveredSession(
+export async function withDiscoveredSession(
   client: TabsRpc,
   target: PromptTarget,
   row: EngineTab,

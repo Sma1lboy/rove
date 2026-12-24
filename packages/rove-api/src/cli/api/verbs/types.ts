@@ -173,6 +173,9 @@ export interface DeliveredPrompt {
   readonly promptEcho?: "confirmed" | "unconfirmed"
   readonly frozenTabs?: readonly RestoredTabRef[]
   readonly respawned?: true
+  readonly resumed?: true
+  readonly newConversation?: true
+  readonly previousSessionId?: string
   readonly reason?: string
   readonly failure?: EngineStartFailure
 }

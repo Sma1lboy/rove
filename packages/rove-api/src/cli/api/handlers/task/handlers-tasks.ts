@@ -373,6 +373,9 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
     ...(delivered.promptEcho ? { promptEcho: delivered.promptEcho } : {}),
     ...(delivered.reason ? { reason: delivered.reason } : {}),
     ...(delivered.respawned ? { respawned: true } : {}),
+    ...(delivered.resumed ? { resumed: true } : {}),
+    ...(delivered.newConversation ? { newConversation: true } : {}),
+    ...(delivered.previousSessionId ? { previousSessionId: delivered.previousSessionId } : {}),
     ...(delivered.frozenTabs?.length ? { frozenTabs: delivered.frozenTabs } : {}),
     ...(target && TARGET_FAILED.has(target.state)
       ? { targetState: target.state, ...(target.detail ? { targetDetail: target.detail } : {}) }
