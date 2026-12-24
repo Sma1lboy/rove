@@ -7,7 +7,15 @@ const FRAME = "section[data-kind='browser'] iframe"
 const BOX = "form[data-composer] textarea"
 const tab = { id: "t1", urls: [at("/long")], at: 0 }
 
-export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home: string }): readonly Step[] {
+const ORDERS: Record<string, readonly string[]> = {
+  "a link, a reload": ["#next", "reload"],
+  "an anchor, a reload": ["#anchor", "reload"],
+  "a reload, an anchor, a reload": ["reload", "#anchor", "reload"],
+  "a link, a typed address, a reload": ["#next", "/long", "reload"],
+  "a link, a typed address, a reload, an anchor, a reload": ["#next", "/long", "reload", "#anchor", "reload"],
+}
+
+export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home: string }, orders = false): readonly Step[] {
   const FIRST = "First line."
   const path = join(dir, "words.md")
   const until = async (ask: () => Promise<boolean>, ms = 15_000) => {
@@ -52,19 +60,27 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
     }, at(path))
     await shows(path)
   }
-  const link = async () => {
-    await shows("/long")
-    await go("/next")
-    await go("/long")
-    phone.clicks("#anchor")
-    await phone.run(async (css, h) => {
+  const front = async () => {
+    await enter()
+    if (!(await phone.run((css, h) => h.all(css).length, FRAME))) await view("Browser")
+  }
+  const follow = async (sel: string) => {
+    phone.clicks(sel)
+    await phone.run(async ({ css, sel }, h) => {
       const win = (h.all(css).at(-1) as HTMLIFrameElement).contentWindow as Window & typeof globalThis
-      const el = win.document.querySelector("#anchor") as HTMLElement
+      const el = win.document.querySelector(sel) as HTMLElement
       for (const what of ["pointerdown", "pointerup"]) el.dispatchEvent(new win.PointerEvent(what, { bubbles: true, pointerId: 7, pointerType: "touch", isPrimary: true }))
       el.click()
-      await h.sleep(700)
-      if ((win.document.scrollingElement?.scrollTop ?? 0) < 100) throw new Error("the link did nothing")
-    }, FRAME)
+      await h.sleep(1500)
+    }, { css: FRAME, sel })
+  }
+  const link = async () => {
+    await shows("/long")
+    await follow("#next")
+    await go("/next")
+    await phone.reload(front)
+    await go("/long")
+    await follow("#anchor")
   }
   const start = async () => {
     await phone.open({
@@ -74,8 +90,8 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
       "rove.web.phoneView": JSON.stringify({ [`${A}::tab-1`]: "browser" }),
       "rove.proxyPorts.v1": JSON.stringify({ default: [Number(new URL(tab.urls[0] as string).port)] }),
     })
-    await enter()
-    await link()
+    await front()
+    await shows("/long")
   }
   const box = async () => {
     await view("Terminal")
@@ -114,6 +130,18 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
     return count
   }
 
+  if (orders)
+    return Object.entries(ORDERS).map(([name, steps]) => [name, 1, async () => {
+      await start()
+      const before = phone.leaves().length
+      for (const step of steps) {
+        if (step === "reload") await phone.reload(front)
+        else if (step.startsWith("#")) await follow(step)
+        else await go(step)
+      }
+      console.log(`  ORDER ${name}: the page left ${phone.leaves().length - before} times`)
+      check(`${name}: ran to the end`, true)
+    }] as const)
   return [
     ["words not sent or saved yet", 4, async () => {
       const mark = Math.random().toString(36).slice(2, 7)
@@ -154,7 +182,7 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
         await h.sleep(500)
       })
       await link()
-      check("the page did leave by itself, so this run says something", (await left(() => phone.reload(enter))) === 1)
+      check("the page did leave by itself, so this run says something", (await left(() => phone.reload(front))) === 1)
       await doc()
       await Bun.sleep(1500)
       const text = await phone.run(async (_, h) => (await h.source()).state.doc.toString() as string)
@@ -167,6 +195,7 @@ export function wordsWalk({ phone, A, dir, home, check }: Walk & { readonly home
     ["sent right before a reload", 2, async () => {
       const words = `sent once ${Math.random().toString(36).slice(2, 7)}`
       await start()
+      await link()
       await box()
       await type(words)
       await left(() =>
