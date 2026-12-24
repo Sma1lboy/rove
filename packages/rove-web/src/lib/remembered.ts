@@ -22,6 +22,7 @@ const watchers = new Map<string, Set<() => void>>()
 const KEPT_OPS: ReadonlySet<string> = new Set([
   "hello",
   "builtinMods.list",
+  "space.list",
   "usage.get",
   "usage.stats",
   "usage.sessions",

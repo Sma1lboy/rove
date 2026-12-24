@@ -16,6 +16,7 @@ export interface Home {
 }
 
 const SHELL = "bash --norc --noprofile -i"
+const STAND_INS = ".stand-ins"
 const GIT_ID = {
   GIT_AUTHOR_NAME: "dev",
   GIT_AUTHOR_EMAIL: "dev@example.com",
@@ -27,7 +28,8 @@ const GIT_ID = {
 
 export function homeEnv(root: string, extra: Record<string, string> = {}): Record<string, string> {
   const home = join(root, "home")
-  return buildFixtureEnv({ root, home, ports: {}, homePolicy: "redirect", extra: { ...GIT_ID, LANG: "en_US.UTF-8", ...extra } })
+  const env = buildFixtureEnv({ root, home, ports: {}, homePolicy: "redirect", extra: { ...GIT_ID, LANG: "en_US.UTF-8", ...extra } })
+  return { ...env, PATH: `${join(home, STAND_INS)}:${env.PATH}` }
 }
 
 export function rove(h: Pick<Home, "env" | "roveDir">, args: readonly string[], cwd = h.roveDir): string {
@@ -93,6 +95,8 @@ async function seed(h: Home, version: string, loginCommand: string, theme?: stri
   const { name, root, env } = h
   await mkdir(join(h.home, ".runtime"), { recursive: true })
   await chmod(join(h.home, ".runtime"), 0o700)
+  await mkdir(join(h.home, STAND_INS))
+  await writeFile(join(h.home, STAND_INS, "scutil"), "#!/bin/sh\necho 'Demo Mac'\n", { mode: 0o755 })
   await writeFixtureWebToken(h.home)
   await writeFile(join(h.home, ".zshrc"), "PROMPT='%# '\n")
   if (name === "empty") {

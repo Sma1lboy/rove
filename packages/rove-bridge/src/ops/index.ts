@@ -36,6 +36,7 @@ import { keybindingsOps } from "./settings/keybindings.ts"
 import { prefsOps } from "./settings/prefs.ts"
 import { engineOps } from "./settings/settings-engines.ts"
 import { settingsOps } from "./settings/settings.ts"
+import { spaceOps } from "./spaces/space-ops.ts"
 import { GATE_OPS } from "./tasks/gates.ts"
 import { pagesOps } from "./tasks/pages.ts"
 import { TASKOPS_OPS } from "./tasks/taskops.ts"
@@ -105,6 +106,7 @@ export const AREA_OPS: OpTable = mergeOpTables(
   contextOps,
   voiceOps,
   voiceSetupOps,
+  spaceOps,
 )
 
 export function servedOp(table: OpTable, op: string, local: boolean): OpSpec {

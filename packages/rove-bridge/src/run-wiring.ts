@@ -29,7 +29,6 @@ import { LOCAL_CREDENTIAL, plainLocalRun } from "./auth/local-access.ts"
 import { type PairCodeSession, openPairCode, whereIs } from "./auth/pair-code.ts"
 import { createPairingGate } from "./auth/pairing-gate.ts"
 import { createSignIn } from "./auth/sign-in.ts"
-import { GUEST_CHANNELS, type GuestNews } from "./auth/spaces/guest-view.ts"
 import { SpaceLinks } from "./auth/spaces/space-links.ts"
 import { createWebLogin, loginDeviceName } from "./auth/web-login.ts"
 import { type BridgeArgs, DEFAULT_RELAY_SERVER } from "./cli-args.ts"
@@ -44,7 +43,8 @@ import { NoticeFeed } from "./feeds/notices.ts"
 import { PanelFeed } from "./feeds/panels.ts"
 import { PromptFeed } from "./feeds/prompts.ts"
 import { type FarStatus, RowStatusFeed } from "./feeds/row-status.ts"
-import { SpacePresence } from "./feeds/spaces/space-presence.ts"
+import type { SpacePresence } from "./feeds/spaces/space-presence.ts"
+import { SPACE_CHANNELS, wireSpaces } from "./feeds/spaces/space-wiring.ts"
 import { createStateReader } from "./feeds/state-reader.ts"
 import { TabFeed } from "./feeds/tab-feed.ts"
 import { createBridgeTranscriptFeed } from "./feeds/transcript-feed.ts"
@@ -53,6 +53,7 @@ import { withInboxBotRows } from "./inbox-agent.ts"
 import { createBridgeApi } from "./ops/api.ts"
 import { machineStore } from "./ops/machines/machines.ts"
 import { alertPrefs } from "./ops/settings/alert-prefs.ts"
+import type { SpaceFeed } from "./ops/spaces/space-feed.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { type RoveOps, createRoveOps } from "./rove-ops.ts"
 import { watchThemePick } from "./theme/theme-watch.ts"
@@ -99,6 +100,7 @@ export interface BridgeRuntime {
   readonly connectorHealth: ReturnType<RemoteOrchestrator["rawChannelSignal"]>
   readonly dispatches: DispatchFeed
   readonly spaces: SpacePresence
+  readonly spaceFeed: SpaceFeed
   readonly statePath: string
   readonly readState: () => Record<string, unknown>
 }
@@ -111,10 +113,7 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
   statusClient.onChannel("panel.show", (panel) => panels.push(panel))
   const engineEvents = new EngineEventFeed()
   statusClient.onChannel("engine.event", (event) => engineEvents.push(event))
-  const spaces = new SpacePresence(statusClient)
-  statusClient.onChannel("space.ask", (ask) => void spaces.asked(ask))
-  for (const channel of GUEST_CHANNELS)
-    statusClient.onChannel(channel, (said) => spaces.hear({ channel, said } as GuestNews))
+  const { spaces, spaceFeed, resync: resyncSpaces } = wireSpaces(statusClient)
   let statusRetryMs = STATUS_RECONNECT_MS
   const syncStatus = async (): Promise<void> => {
     try {
@@ -127,12 +126,11 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
           "engine-state",
           "engine.lifecycle",
           "engine.event",
-          ...GUEST_CHANNELS,
+          ...SPACE_CHANNELS,
         ],
         role: "pane",
       })
-      void spaces.announce()
-      await Promise.all([rowStatus.resync(), dispatches.resync()])
+      await Promise.all([rowStatus.resync(), dispatches.resync(), resyncSpaces()])
       statusRetryMs = STATUS_RECONNECT_MS
     } catch {
       statusClient.forceDisconnect()
@@ -144,7 +142,7 @@ async function connectStatusClient(daemonSocket: string, far: FarStatus) {
     setTimeout(() => void syncStatus(), STATUS_RECONNECT_MS)
   })
   await syncStatus()
-  return { statusClient, rowStatus, dispatches, panels, engineEvents, spaces }
+  return { statusClient, rowStatus, dispatches, panels, engineEvents, spaces, spaceFeed }
 }
 
 function wireOrchestratorFeeds(
@@ -221,7 +219,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
   }
   const statePath = defaultUiPrefsStatePath()
   const readState = createStateReader(statePath)
-  const { statusClient, rowStatus, dispatches, panels, engineEvents, spaces } = await connectStatusClient(
+  const { statusClient, rowStatus, dispatches, panels, engineEvents, spaces, spaceFeed } = await connectStatusClient(
     daemonSocket,
     farStatus(hub, machineOf),
   )
@@ -304,6 +302,7 @@ export async function connectBridgeRuntime(bridgeDir: string): Promise<BridgeRun
     connectorHealth: orchestrator.rawChannelSignal("connectors"),
     dispatches,
     spaces,
+    spaceFeed,
     statePath,
     readState,
   }
@@ -442,6 +441,7 @@ export function buildBridgeDeps(input: BuildBridgeDepsInput) {
     transcripts: runtime.transcripts,
     rowStatus: runtime.rowStatus,
     dispatches: runtime.dispatches,
+    spaces: runtime.spaceFeed,
     deviceOf: (presented) => deviceOf(devicesPath, presented),
     pairingGate,
     relayPeer: async () => (relayRef.current ? whereIs(relayRef.current) : {}),

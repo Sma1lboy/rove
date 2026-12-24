@@ -336,11 +336,11 @@ export function MorePage({ model }: { model: AppModel }) {
     modPane.set(key)
     openPage("mods")
   })
-  const row = (key: string, icon: IconName, label: string, run: () => void, note?: ReactNode) => (
+  const row = (key: string, icon: IconName | ReactNode, label: string, run: () => void, note?: ReactNode) => (
     <PhoneNavRow
       key={key}
       data-more-row={key}
-      icon={<Icon name={icon} size="lg" />}
+      icon={typeof icon === "string" ? <Icon name={icon as IconName} size="lg" /> : icon}
       label={label}
       note={note}
       onClick={run}
@@ -352,7 +352,7 @@ export function MorePage({ model }: { model: AppModel }) {
         {pages.map((link) =>
           row(
             link.id,
-            link.icon,
+            link.mark?.("lg") ?? link.icon,
             link.label,
             link.id === "mods"
               ? () => {
