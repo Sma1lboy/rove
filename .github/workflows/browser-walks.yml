@@ -9,7 +9,7 @@ on:
       machines:
         description: Machines at once
         type: choice
-        options: ["1", "2"]
+        options: ["1", "2", "4"]
         default: "1"
 
 permissions:
@@ -50,6 +50,7 @@ jobs:
           bun-version: 1.3.14
           no-cache: true
       - name: Install and build both sides
+        timeout-minutes: 10
         run: |
           for side in old new; do
             (cd $side && git submodule update --init --depth 1 vendor/opentui && bun install --frozen-lockfile && bun --filter @sma1lboy/rove-mod-sdk build && cd packages/rove-web && bun run build)
