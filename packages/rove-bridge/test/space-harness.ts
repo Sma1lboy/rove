@@ -93,3 +93,7 @@ export function spaceSetup(over: Partial<SpaceLinksDeps> = {}) {
 }
 
 export const conflict = (rows: unknown[]) => new SpaceError("SPACE_CONFLICT", "changed by somebody else", { rows })
+
+export async function until(done: () => boolean): Promise<void> {
+  while (!done()) await Bun.sleep(5)
+}
