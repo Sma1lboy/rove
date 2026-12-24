@@ -181,6 +181,7 @@ export const LONG_TEXT: readonly Scene[] = [
   around,
   agent,
   full,
+  smooth(2.9),
   smooth(10),
   smooth(50),
 ]
