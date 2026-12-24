@@ -73,7 +73,7 @@ export function PaperPage() {
             onQuote={none}
             lead={() => (
               <DocGroup>
-                <DocTool look="mode" icon="align-box" label="View or edit" menu onClick={none} />
+                <DocTool look="mode" icon="page" label="View or edit" menu onClick={none} />
               </DocGroup>
             )}
             trail={
@@ -89,7 +89,7 @@ export function PaperPage() {
                   <DocTool look="words" icon="share" text="Share" label="Share" onClick={none} />
                 </DocGroup>
                 <DocGroup>
-                  <DocTool look="round" icon="expand" label="Expand" onClick={none} />
+                  <DocTool look="round" icon="expand-corners" label="Expand" onClick={none} />
                 </DocGroup>
                 <DocGroup>
                   <DocTool look="round" icon="close" label="Close" onClick={none} />
