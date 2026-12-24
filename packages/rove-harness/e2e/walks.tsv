@@ -53,7 +53,7 @@ rail-pick.chromium	chromium	site	5		bun e2e/web-rail-pick.ts
 rail-drag.chromium	chromium	site	53		bun e2e/web-rail-drag.ts
 panel-width.chromium	chromium	site	28		bun e2e/web-panel-width.ts
 code-blocks.chromium	chromium	site	6	15	bun e2e/web-code-blocks.ts
-queue-rows.chromium	chromium	site	7	24	bun e2e/web-queue-rows.ts
+queue-rows.chromium	chromium	site	7	25	bun e2e/web-queue-rows.ts
 held-enter.chromium	chromium	site	53		bun e2e/web-held-enter.ts
 held-enter.webkit	webkit	site webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-held-enter.ts
 rich-editor.chromium	chromium	site	87		bun e2e/web-rich-editor.ts
