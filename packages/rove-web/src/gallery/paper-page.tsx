@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import { RichEditor } from "../editor/lazy-editor.ts"
 import { useTextDoc } from "../editor/text-doc.ts"
+import { Overlays } from "../shell/overlays.tsx"
 import { DocGroup, DocTool } from "../ui/controls/doc-bar.tsx"
 import { DOC_PAPER, DOC_STATE } from "../ui/controls/doc-paper.ts"
 import { memory } from "./documents.tsx"
@@ -99,6 +100,7 @@ export function PaperPage() {
           />
         )}
       </div>
+      <Overlays />
     </div>
   )
 }
