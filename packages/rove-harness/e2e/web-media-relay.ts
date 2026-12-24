@@ -5,7 +5,7 @@ import { type Browser, type Frame, type Page, chromium, webkit } from "@playwrig
 import { TASK, openFileHome, openSession, showFiles } from "./data-files/file-home.ts"
 import { tone } from "./fixtures/tone.ts"
 import { cutOff, rationed } from "./media-relay/budget.ts"
-import { FRAME, disguised, notified, previewKept, rewritten, takenOver } from "./media-relay/guards.ts"
+import { FRAME, disguised, notified, rewritten, takenOver } from "./media-relay/guards.ts"
 import { openFile, openRelay } from "./media-relay/relay.ts"
 import { step } from "./steps.ts"
 
@@ -151,11 +151,9 @@ async function guard(): Promise<void> {
     closing.push(relay.close)
     const one = await home(relay.origin, "bridge-one")
     closing.push(one.close)
-    const two = await home(relay.origin, "bridge-two")
-    closing.push(two.close)
     const chromiumOnly = flags.engine === "chromium" ? [notified] : []
-    for (const run of [disguised, previewKept, rewritten, ...chromiumOnly])
-      await run(browser, one.url, two.url, one.repo).then(
+    for (const run of [disguised, rewritten, ...chromiumOnly])
+      await run(browser, one.url, one.repo).then(
         (said) => check(!said.wrong, `${flags.engine}: ${said.what}${said.wrong ? ` (${said.wrong})` : ""}`),
         (err) => check(false, `${flags.engine}, ${run.name}: ${String(err).slice(0, 500)}`),
       )

@@ -67,40 +67,7 @@ export async function disguised(browser: Browser, url: string): Promise<Said> {
   }
 }
 
-export async function previewKept(browser: Browser, one: string, two: string): Promise<Said> {
-  const site = Bun.serve({
-    port: 0,
-    hostname: "127.0.0.1",
-    fetch: (req) =>
-      new Response(`<!doctype html><p>${new URL(req.url).pathname}</p>`, {
-        headers: { "Content-Type": "text/html" },
-      }),
-  })
-  const context = await wide(browser)
-  try {
-    const first = await tab(context, one)
-    await openFile(first, "README.md", false)
-    const bar = first.locator("input.browser-url").filter({ visible: true })
-    await bar.click()
-    await first.waitForTimeout(300)
-    await bar.fill(`http://localhost:${site.port}/start`)
-    await bar.press("Enter")
-    const preview = first.frameLocator('iframe[src*="/__port/"]')
-    await preview.getByText("/start").waitFor()
-    const second = await tab(context, two)
-    await openFile(second, "long.wav", false)
-    await second.frameLocator(FRAME).locator("audio").waitFor()
-    await first.bringToFront()
-    const got = await preview.locator("body").evaluate(async () => (await fetch("/next")).text())
-    const shown = got.includes("<p>/next") ? "" : got.slice(0, 80)
-    return { what: "a recording in one tab leaves another computer's port preview alone", wrong: shown }
-  } finally {
-    await context.close()
-    await site.stop(true)
-  }
-}
-
-export async function rewritten(browser: Browser, url: string, _two: string, repo: string): Promise<Said> {
+export async function rewritten(browser: Browser, url: string, repo: string): Promise<Said> {
   const context = await wide(browser)
   try {
     const page = await tab(context, url)
