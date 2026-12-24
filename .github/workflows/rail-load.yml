@@ -1,0 +1,58 @@
+name: Rail load
+on:
+  push:
+    branches: [ci/rail-load]
+permissions:
+  contents: read
+concurrency:
+  group: rail-load
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          path: lab
+          sparse-checkout: packages/rove-harness/e2e
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+          ref: 373e2dffce0fb5521a30953c0eead2f1a3dad181
+          path: rove
+          fetch-depth: 1
+      - working-directory: rove
+        run: git submodule update --init --depth 1 vendor/opentui
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - working-directory: rove
+        run: bun install --frozen-lockfile
+      - working-directory: rove/packages/rove-harness
+        run: bunx playwright install --with-deps chromium webkit
+      - working-directory: rove
+        run: |
+          bun --filter @sma1lboy/rove-mod-sdk build
+          cd packages/rove-web && bun run build
+      - name: Measure
+        run: |
+          cp -a rove before
+          cd before
+          git -c credential.helper= fetch -q --depth 1 https://github.com/Sma1lboy/rove 7f28cded7b11d4326a363b06187864ce45c25c02
+          git checkout -q --force 7f28cded7b11d4326a363b06187864ce45c25c02
+          (cd packages/rove-web && bun run build)
+          cd ..
+          for d in rove before; do sed 's/6_000/1_500/' lab/packages/rove-harness/e2e/rail-measure.ts > $d/packages/rove-harness/e2e/rail-measure.ts; done
+          sudo hostname demo-computer; echo "127.0.0.1 demo-computer" | sudo tee -a /etc/hosts
+          mkdir -p "$RUNNER_TEMP/rail"
+          for turn in 1 2 3; do for b in webkit chromium; do for d in before rove; do
+            (cd $d/packages/rove-harness && RAIL_TIMES=12 RAIL_LABEL=$d ROVE_WALK_BROWSER=$b timeout -k 10 300 bun e2e/rail-measure.ts wide < /dev/null 2>&1) | sed "s/^RAIL /RAIL $b /" | tee -a "$RUNNER_TEMP/rail/turns.txt"
+          done; done; done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rail-turns
+          path: ${{ runner.temp }}/rail
+          retention-days: 7
