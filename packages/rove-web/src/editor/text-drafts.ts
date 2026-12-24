@@ -1,51 +1,52 @@
+import type { DiskText } from "rove-bridge/protocol"
 import { type Store, createStore } from "../store.ts"
-import {
-  type Draft,
-  type DraftStorage,
-  PREFIX,
-  type Slot,
-  type Stored,
-  dropDone,
-  dropProbe,
-  isDone,
-  isFinished,
-  namesOf,
-  reach,
-  readSlot,
-  setDone,
-  slotsIn,
-} from "./drafts/draft-slots.ts"
-import { keepOnLeaving } from "./drafts/leaving.ts"
-import { DONE_KEPT_MS, type LongDrafts, PATIENCE_MS, browserLongDrafts } from "./drafts/long-drafts.ts"
-import { sentMark } from "./sent-text.ts"
+import { type Sent, sentMark } from "./sent-text.ts"
 
-export type { Draft, DraftStorage, Held } from "./drafts/draft-slots.ts"
-
+const PREFIX = "rove.web.textDraft "
 const WINDOW = "rove.web.textWindow"
-const HINT = "rove.web.textLong"
-const PROBE = "probe"
+const DONE = "rove.web.textDone "
+const DONE_KEPT_MS = 7 * 24 * 60 * 60 * 1000
 const WRITE_WITHIN_MS = 500
 const WRITE_LONG_WITHIN_MS = 1500
 const LONG_CHARS = 1024 * 1024
 const RETRY_MS = 5000
 const MOST_CHARS = 5 * 1024 * 1024
 
-export type LoadNote = "older" | "unread"
+export type Held = boolean | "restored"
+
+export interface Draft {
+  readonly text: string
+  readonly base: string | null
+  readonly held: Held
+  readonly sent?: Sent
+  readonly encoding?: DiskText["encoding"]
+}
+
+interface Slot {
+  readonly slot: string
+  readonly at: number
+  readonly shared?: boolean
+}
+
+interface Stored extends Draft {
+  readonly held: boolean
+  readonly at: number
+  readonly over: readonly Slot[]
+}
 
 export interface Drafts {
-  look(): Promise<boolean>
-  load(key: string): Promise<LoadNote | undefined> | undefined
   take(key: string): Draft | undefined
   has(key: string): boolean
-  mayRestore(key: string): Promise<"yes" | "touched" | "unmarked">
+  untouched(key: string): boolean
   set(key: string, draft: Draft): void
   delete(key: string): void
   move(from: string, to: string): void
   leave(key: string): void
-  flush(atOnce?: boolean): void
-  atRisk(): boolean
+  flush(): void
   readonly unstored: Store<ReadonlySet<string>>
 }
+
+export type DraftStorage = Pick<Storage, "getItem" | "setItem" | "removeItem" | "key" | "length">
 
 type Earlier = Record<string, Slot>
 
@@ -54,17 +55,11 @@ export function textDrafts(
   owner: string,
   earlier: Earlier = {},
   forgot: () => void = () => {},
-  long: LongDrafts | null = null,
-  lastOwner?: { readonly name: string; readonly shared: boolean },
 ): Drafts {
   const mine = new Map<string, Draft>()
   const found = new Map<string, readonly Slot[]>()
   const borrowed = new Map<string, Slot>()
   const waiting = new Set<string>()
-  const unsure = new Set<string>()
-  const onceStored = new Map<string, () => void>()
-  let tooLong = Number.POSITIVE_INFINITY
-  let looked = false
   const unstored = createStore<ReadonlySet<string>>(new Set())
   const fails = (key: string) => unstored.get().has(key)
   const failed = (key: string, now: boolean) => {
@@ -81,49 +76,29 @@ export function textDrafts(
     if (by >= due) return
     clearTimeout(timer)
     due = by
-    timer = setTimeout(() => flush(), ms)
+    timer = setTimeout(flush, ms)
   }
   const at = (key: string) => `${PREFIX}${owner} ${key}`
 
-  let lastWritten: { readonly slot: string; readonly json: string; readonly stored: Stored } | undefined
-  const readHere = (slot: string): Stored | undefined =>
-    lastWritten?.slot === slot && storage?.getItem(slot) === lastWritten.json
-      ? lastWritten.stored
-      : readSlot(storage, slot)
-  const read = (slot: string): Stored | undefined => {
-    const here = readHere(slot)
-    const there = long?.peek(slot)
-    return there && !(here && here.at > there.at) ? there : here
-  }
-  const atOf = (slot: string): number => Math.max(readHere(slot)?.at ?? -1, long?.at(slot) ?? -1)
-  const handled = (slot: string, at: number) => isDone(storage, slot, at) || long?.isDone(slot, at) === true
-  const slotsOf = (key: string): string[] =>
-    [...new Set([...slotsIn(storage), ...(long?.slots() ?? [])])].filter((slot) => namesOf(slot)[1] === key)
-  const given = new Map<string, number>()
-  const nextAt = (key: string): number => {
-    const next = Math.max(...slotsOf(key).map(atOf), given.get(key) ?? -1) + 1 || Date.now()
-    given.set(key, next)
-    return next
-  }
+  const read = (slot: string) => readSlot(storage, slot)
   const readOwn = (key: string): Stored | undefined => {
     const own = read(at(key))
-    if (own) return { ...own, held: own.held || handled(at(key), own.at) }
+    if (own) return { ...own, held: own.held || isDone(storage, at(key), own.at) }
     const before = earlier[key]
     const left = before && read(before.slot)
     if (!left || left.at !== before.at) return undefined
-    return { ...left, held: left.held || handled(before.slot, before.at), over: [...left.over, before] }
+    return { ...left, held: left.held || isDone(storage, before.slot, before.at), over: [...left.over, before] }
   }
-  const elsewhere = (key: string): Slot[] =>
-    slotsOf(key)
-      .map((slot) => ({ slot, at: atOf(slot) }))
-      .filter(({ slot, at }) => at >= 0 && !handled(slot, at))
-      .sort((a, b) => b.at - a.at)
   const newestElsewhere = (key: string): readonly [string, Stored] | undefined => {
-    for (const { slot, at } of elsewhere(key)) {
-      const draft = read(slot)
-      if (draft?.at === at) return [slot, draft]
+    let best: readonly [string, Stored] | undefined
+    for (let i = 0; i < (storage?.length ?? 0); i++) {
+      const slot = storage?.key(i)
+      if (!slot?.startsWith(PREFIX)) continue
+      const rest = slot.slice(PREFIX.length)
+      const draft = rest.slice(rest.indexOf(" ") + 1) === key ? read(slot) : undefined
+      if (draft && !isDone(storage, slot, draft.at) && (!best || draft.at > best[1].at)) best = [slot, draft]
     }
-    return undefined
+    return best
   }
   const forget = (key: string) => {
     if (!earlier[key]) return
@@ -131,7 +106,7 @@ export function textDrafts(
     forgot()
   }
   const overOf = (key: string) =>
-    (found.get(key) ?? readOwn(key)?.over ?? []).filter(({ slot, at }) => atOf(slot) === at)
+    (found.get(key) ?? readOwn(key)?.over ?? []).filter(({ slot, at }) => read(slot)?.at === at)
   const outdated = (except: string) => {
     const prefix = at("")
     const written = Array.from({ length: storage?.length ?? 0 }, (_, i) => storage?.key(i) ?? "")
@@ -140,41 +115,12 @@ export function textDrafts(
     return [...new Set([...written, ...Object.keys(earlier)])]
       .filter((key) => key !== except)
       .flatMap((key) => (read(at(key)) ?? read(earlier[key]?.slot ?? ""))?.over ?? [])
-      .filter(({ slot, at, shared }) => shared !== undefined && atOf(slot) === at)
-  }
-  const remove = (slot: string) => {
-    try {
-      storage?.removeItem(slot)
-    } catch {}
-    long?.drop(slot)
-  }
-  const handle = (slot: string, at: number) => {
-    if (!long || long.at(slot) !== undefined) long?.done(slot, at)
-    try {
-      setDone(storage, slot, at)
-    } catch {
-      long?.done(slot, at)
-      const left = readSlot(storage, slot)
-      try {
-        if (left?.at === at) storage?.setItem(slot, JSON.stringify({ ...left, held: true, over: [] }))
-      } catch {}
-    }
-  }
-  const erase = (key: string, over: readonly Slot[]) => {
-    const far = long?.at(at(key))
-    try {
-      if (far !== undefined) setDone(storage, at(key), far, true)
-    } catch {}
-    remove(at(key))
-    for (const { slot, at, shared } of over) {
-      if (shared === false) remove(slot)
-      else handle(slot, at)
-    }
+      .filter(({ slot, at, shared }) => shared !== undefined && read(slot)?.at === at)
   }
   const write = (key: string, text: string) => {
     if (!storage) throw new Error("this browser keeps nothing")
     const before = earlier[key]
-    const replaced = before && !before.shared && atOf(before.slot) === before.at ? before.slot : undefined
+    const replaced = before && !before.shared && read(before.slot)?.at === before.at ? before.slot : undefined
     const store = () => {
       try {
         storage.setItem(at(key), text)
@@ -203,151 +149,33 @@ export function textDrafts(
         throw new Error("no room")
       }
     }
-    if (replaced) remove(replaced)
+    if (replaced) storage.removeItem(replaced)
     forget(key)
   }
-  const nowStored = (key: string) => {
-    failed(key, false)
-    onceStored.get(key)?.()
-    onceStored.delete(key)
-  }
-  const keepHere = (key: string, stored: Stored, atOnce: boolean): boolean => {
-    const { length } = stored.text
-    if (!storage || length > MOST_CHARS || (long && (length >= tooLong || (!atOnce && length > LONG_CHARS))))
-      return false
-    try {
-      try {
-        const json = JSON.stringify(stored)
-        write(key, json)
-        lastWritten = { slot: at(key), json, stored }
-      } catch (err) {
-        if (stored.sent === undefined || (long && length > LONG_CHARS)) throw err
-        write(key, JSON.stringify({ ...stored, sent: sentMark(stored.sent) }))
-      }
-      return true
-    } catch {
-      tooLong = length
-      return false
-    }
-  }
-  const keepLong = async (key: string, stored: Stored, shelf: LongDrafts, atOnce: boolean) => {
-    const slot = at(key)
-    const before = earlier[key]
-    const fallBack = (): boolean => {
-      tooLong = Number.POSITIVE_INFINITY
-      if (!keepHere(key, stored, true)) return false
-      nowStored(key)
-      return true
-    }
-    const late = setTimeout(() => {
-      if (!mine.has(key) || !shelf.busy(slot)) return
-      if (!fallBack()) return failed(key, true)
-      shelf.cancel(slot)
-      if (waiting.has(key)) flushWithin(WRITE_LONG_WITHIN_MS)
-    }, PATIENCE_MS)
-    const result = await shelf.put(slot, stored, atOnce)
-    clearTimeout(late)
-    if (result === "stopped") return
-    if (result === "stored") {
-      if (before && earlier[key] === before) {
-        if (!before.shared && atOf(before.slot) === before.at) remove(before.slot)
-        forget(key)
-      }
-      try {
-        if (shelf.count(slot) > 1 && (readSlot(storage, slot)?.at ?? stored.at) < stored.at) storage?.removeItem(slot)
-        storage?.setItem(HINT, "1")
-      } catch {}
-      nowStored(key)
-    }
-    if (!mine.has(key)) return
-    const lost = result === "failed" && !fallBack()
-    if (lost) {
-      failed(key, true)
-      waiting.add(key)
-    }
-    if (waiting.has(key)) flushWithin(lost ? RETRY_MS : WRITE_LONG_WITHIN_MS)
-  }
-  const flush = (atOnce = false) => {
+  const flush = () => {
     clearTimeout(timer)
     due = Number.POSITIVE_INFINITY
     for (const [key, draft] of mine) {
-      const job = long?.busy(at(key))
-      const hurry = job !== undefined && atOnce && !job.atOnce
-      if (!hurry && !waiting.has(key) && (job || readOwn(key)?.text === draft.text)) {
-        if (!job) failed(key, false)
-        continue
+      try {
+        if (!storage || draft.text.length > MOST_CHARS) throw new Error("this browser has no room for it")
+        if (waiting.has(key) || readOwn(key)?.text !== draft.text) {
+          const stored: Stored = { ...draft, held: draft.held === true, at: Date.now(), over: overOf(key) }
+          try {
+            write(key, JSON.stringify(stored))
+          } catch (err) {
+            if (draft.sent === undefined) throw err
+            write(key, JSON.stringify({ ...stored, sent: sentMark(draft.sent) }))
+          }
+        }
+        failed(key, false)
+      } catch {
+        failed(key, true)
       }
-      const stored: Stored = { ...draft, held: draft.held === true, at: nextAt(key), over: overOf(key) }
-      if (keepHere(key, stored, atOnce)) {
-        long?.cancel(at(key))
-        nowStored(key)
-      } else if (!long) failed(key, true)
-      else if (job && !hurry) continue
-      else void keepLong(key, stored, long, atOnce)
-      waiting.delete(key)
     }
+    waiting.clear()
     if (unstored.get().size > 0) flushWithin(RETRY_MS)
   }
-  const isOurs = (slot: string) =>
-    namesOf(slot)[0] === lastOwner?.name || Object.values(earlier).some((one) => one.slot === slot)
-  const look = async (): Promise<boolean> => {
-    if (!long) return true
-    if (!(await long.look(isOurs))) return false
-    if (looked) return true
-    looked = true
-    for (const [key, { slot, at, long: kept }] of Object.entries(earlier))
-      if (kept && atOf(slot) !== at) delete earlier[key]
-    for (const slot of long.slots()) {
-      const [name, key] = namesOf(slot)
-      if (isFinished(storage, slot, atOf(slot))) {
-        remove(slot)
-        continue
-      }
-      if (name !== lastOwner?.name || mine.has(key) || (earlier[key]?.slot === slot && earlier[key].at >= atOf(slot)))
-        continue
-      earlier[key] = { slot, at: atOf(slot), shared: lastOwner.shared, long: true }
-    }
-    forgot()
-    return true
-  }
-  const isBroken = (slot: string) => {
-    try {
-      return Boolean(storage?.getItem(slot)) && readSlot(storage, slot) === undefined
-    } catch {
-      return false
-    }
-  }
-  const load = async (key: string, shelf: LongDrafts): Promise<LoadNote | undefined> => {
-    if (!(await look())) {
-      if (storage?.getItem(HINT) !== "1") return undefined
-      unsure.add(key)
-      return "unread"
-    }
-    unsure.delete(key)
-    let note: LoadNote | undefined = slotsOf(key).some(isBroken) ? "unread" : undefined
-    const own = [at(key), earlier[key]?.slot ?? ""].filter((slot) => atOf(slot) >= 0)
-    for (const slot of new Set([...own, ...elsewhere(key).map(({ slot }) => slot)])) {
-      const here = readSlot(storage, slot)
-      if ((shelf.at(slot) ?? -1) <= (here?.at ?? -1)) return note && "older"
-      const got = await shelf.fetch(slot)
-      const before = earlier[key]
-      if (before?.slot === slot) earlier[key] = { ...before, at: atOf(slot) }
-      if (got !== "broken") return note || got === "older" ? "older" : undefined
-      note = "unread"
-    }
-    return note
-  }
-  const close = (key: string) => {
-    mine.delete(key)
-    waiting.delete(key)
-    onceStored.delete(key)
-    failed(key, false)
-    forget(key)
-    found.delete(key)
-  }
   const drafts: Drafts = {
-    look,
-    load: (key) => (long && !mine.has(key) ? load(key, long) : undefined),
     take(key) {
       const open = mine.get(key)
       if (open) {
@@ -359,8 +187,7 @@ export function textDrafts(
         const { at: _, over, ...draft } = own
         mine.set(key, draft)
         found.set(key, over)
-        const again = long !== null && earlier[key]?.long === true
-        return { ...draft, held: draft.held || unsure.has(key) || (again && "restored") }
+        return draft
       }
       const [slot, left] = newestElsewhere(key) ?? []
       if (!slot || !left) return undefined
@@ -369,24 +196,15 @@ export function textDrafts(
       return {
         text: left.text,
         base: left.base,
-        held: left.held || unsure.has(key) || "restored",
+        held: left.held || "restored",
         sent: left.sent,
         encoding: left.encoding,
       }
     },
-    has: (key) => mine.has(key) || readOwn(key) !== undefined || elsewhere(key).length > 0,
-    async mayRestore(key) {
+    has: (key) => mine.has(key) || readOwn(key) !== undefined || newestElsewhere(key) !== undefined,
+    untouched(key) {
       const from = borrowed.get(key)
-      const known = await look()
-      if (from && !(known && atOf(from.slot) === from.at && !handled(from.slot, from.at))) return "touched"
-      const slot = `${PREFIX}${PROBE} ${from?.slot ?? at(key)}`
-      try {
-        setDone(storage, slot, Date.now())
-        dropProbe(storage, slot)
-        return "yes"
-      } catch {
-        return (await long?.canMark(PROBE)) ? "yes" : "unmarked"
-      }
+      return !from || (read(from.slot)?.at === from.at && !isDone(storage, from.slot, from.at))
     },
     set(key, draft) {
       mine.set(key, draft)
@@ -395,37 +213,32 @@ export function textDrafts(
     },
     delete(key) {
       const over = overOf(key)
-      close(key)
-      erase(key, over)
+      mine.delete(key)
+      waiting.delete(key)
+      failed(key, false)
+      forget(key)
+      found.delete(key)
+      try {
+        storage?.removeItem(at(key))
+        for (const { slot, at, shared } of over)
+          if (shared === false) storage?.removeItem(slot)
+          else storage?.setItem(DONE + slot, `${at} ${Date.now()}`)
+      } catch {}
     },
     move(from, to) {
-      if (from === to) return
-      const kept = !mine.has(from) && !readOwn(from) && !newestElsewhere(from) ? drafts.load(from) : undefined
-      if (kept && elsewhere(from).length > 0)
-        return void kept.then(() => newestElsewhere(from) && drafts.move(from, to))
       const draft = drafts.take(from)
-      if (!draft) return
-      const over = overOf(from)
+      if (!draft || from === to) return
       drafts.set(to, draft)
       flush()
-      close(from)
-      if (long?.busy(at(to))) {
-        onceStored.set(to, () => erase(from, over))
-        return
-      }
-      erase(from, over)
+      drafts.delete(from)
       if (fails(to)) flush()
     },
     leave(key) {
       flush()
-      if (fails(key) || waiting.has(key) || long?.busy(at(key))) return
+      if (fails(key)) return
       mine.delete(key)
       found.delete(key)
     },
-    atRisk: () =>
-      unstored.get().size > 0 ||
-      [...mine.keys()].some((key) => long?.busy(at(key)) !== undefined) ||
-      [...waiting].reduce((chars, key) => chars + (mine.get(key)?.text.length ?? 0), 0) > LONG_CHARS,
     flush,
     unstored,
   }
@@ -434,10 +247,37 @@ export function textDrafts(
 
 const oldestFirst = (slots: readonly Slot[]) => [...slots].sort((a, b) => a.at - b.at).map(({ slot }) => slot)
 
-export function windowDrafts(tab: DraftStorage | null, storage: DraftStorage | null, long: LongDrafts | null = null) {
+function readSlot(storage: DraftStorage | null, slot: string): Stored | undefined {
+  try {
+    const draft = JSON.parse(storage?.getItem(slot) ?? "null") as Partial<Stored> | null
+    if (typeof draft?.text !== "string") return undefined
+    const { text, base = null, held, sent, encoding, over = [] } = draft
+    return { text, base, held: held === true, sent, encoding, at: draft.at ?? text.length, over }
+  } catch {
+    return undefined
+  }
+}
+
+const isDone = (storage: DraftStorage | null, slot: string, at: number) =>
+  storage?.getItem(DONE + slot)?.startsWith(`${at} `) === true
+
+function dropDone(storage: DraftStorage | null, keptMs: number, except: readonly string[]): void {
+  const mine = new Set(except)
+  for (const key of Array.from({ length: storage?.length ?? 0 }, (_, i) => storage?.key(i))) {
+    if (!key?.startsWith(DONE)) continue
+    const slot = key.slice(DONE.length)
+    if (mine.has(slot)) continue
+    const at = readSlot(storage, slot)?.at
+    const done = at !== undefined && isDone(storage, slot, at)
+    if (done && Date.now() - Number(storage?.getItem(key)?.split(" ")[1]) < keptMs) continue
+    if (done) storage?.removeItem(slot)
+    storage?.removeItem(key)
+  }
+}
+
+export function windowDrafts(tab: DraftStorage | null, storage: DraftStorage | null) {
   const owner = Math.random().toString(36).slice(2)
   const earlier: Earlier = {}
-  let lastOwner: { name: string; shared: boolean } | undefined
   try {
     const name = tab?.getItem(WINDOW)
     const last = (name?.startsWith("{") ? JSON.parse(name) : { owner: name }) as {
@@ -446,7 +286,6 @@ export function windowDrafts(tab: DraftStorage | null, storage: DraftStorage | n
       left?: boolean
     }
     const shared = last.left !== true
-    if (last.owner) lastOwner = { name: last.owner, shared }
     for (const [key, before] of Object.entries(last.earlier ?? {}))
       earlier[key] = { ...before, shared: shared || before.shared }
     const prefix = `${PREFIX}${last.owner} `
@@ -455,8 +294,8 @@ export function windowDrafts(tab: DraftStorage | null, storage: DraftStorage | n
       const draft = slot?.startsWith(prefix) ? readSlot(storage, slot) : undefined
       if (slot && draft) earlier[slot.slice(prefix.length)] = { slot, at: draft.at, shared }
     }
-    for (const [key, { slot, at, long: kept }] of Object.entries(earlier))
-      if (!(kept && long) && readSlot(storage, slot)?.at !== at) delete earlier[key]
+    for (const [key, { slot, at }] of Object.entries(earlier))
+      if (readSlot(storage, slot)?.at !== at) delete earlier[key]
     const own = Object.values(earlier).map(({ slot }) => slot)
     dropDone(storage, DONE_KEPT_MS, own)
   } catch {}
@@ -466,17 +305,34 @@ export function windowDrafts(tab: DraftStorage | null, storage: DraftStorage | n
     } catch {}
   }
   claim()
-  return { drafts: textDrafts(storage, owner, earlier, claim, long, lastOwner), claim }
+  return { drafts: textDrafts(storage, owner, earlier, claim), claim }
+}
+
+const reach = (open: () => Storage): Storage | null => {
+  try {
+    return open()
+  } catch {
+    return null
+  }
 }
 
 function browserDrafts(): Drafts {
   const { drafts, claim } = windowDrafts(
     reach(() => sessionStorage),
     reach(() => localStorage),
-    browserLongDrafts(),
   )
-  if (typeof addEventListener === "function" && typeof document !== "undefined")
-    keepOnLeaving(drafts, claim, globalThis, () => document.visibilityState === "hidden")
+  if (typeof addEventListener === "function" && typeof document !== "undefined") {
+    addEventListener("pageshow", () => claim())
+    addEventListener("pagehide", () => {
+      drafts.flush()
+      claim(true)
+    })
+    addEventListener("visibilitychange", drafts.flush)
+    addEventListener("beforeunload", (e) => {
+      drafts.flush()
+      if (drafts.unstored.get().size > 0) e.preventDefault()
+    })
+  }
   return drafts
 }
 
