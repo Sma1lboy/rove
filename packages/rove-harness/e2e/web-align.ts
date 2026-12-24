@@ -40,6 +40,11 @@ async function click(page: Page, label: string): Promise<void> {
     await form.getByRole("button", { name: "Add note" }).click({ timeout: STEP_MS })
     return
   }
+  if (label.startsWith("doc:")) {
+    await page.locator("[data-doc]").getByRole("button", { name: label.slice(4), exact: true }).filter({ visible: true }).click({ timeout: STEP_MS })
+    await page.waitForTimeout(350)
+    return
+  }
   if (label.startsWith("pick:")) {
     const id = label.slice(5)
     await page.locator(`[data-pick="${id}"]`).click({ timeout: STEP_MS })

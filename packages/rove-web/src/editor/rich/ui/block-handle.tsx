@@ -89,6 +89,7 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
   const unit = useRef<Unit | null>(null)
   const drag = useRef<Drag | null>(null)
   const pointer = useRef<{ x: number; y: number } | null>(null)
+  const strayed = useRef(false)
 
   useEffect(() => {
     const box = scroller.current
@@ -110,7 +111,8 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
     }
     const move = (e: globalThis.PointerEvent) => {
       if (e.pointerType === "touch") return
-      pointer.current = { x: e.clientX, y: e.clientY }
+      const onBar = e.target instanceof Element && e.target.closest("[data-selection-bar]")
+      pointer.current = onBar ? null : { x: e.clientX, y: e.clientY }
       if (e.buttons === 0 && !(e.target instanceof Node && grip.current?.contains(e.target))) place()
     }
     const leave = () => {
@@ -122,10 +124,10 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
       const held = drag.current
       if (held) {
         const { pos, deleted } = transaction.mapping.mapResult(held.pos, 1)
-        if (deleted) drag.current = null
+        if (deleted) end(false)
         else held.pos = pos
       }
-      requestAnimationFrame(place)
+      requestAnimationFrame(drag.current?.moved ? seek : place)
     }
     const typing = () => {
       if (grip.current) grip.current.hidden = true
@@ -190,6 +192,7 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
     requestAnimationFrame(roll)
   }
   const end = (drop: boolean) => {
+    if (drop) seek()
     const now = drag.current
     drag.current = null
     cover(null)
@@ -200,6 +203,7 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
     editor.view.focus()
   }
   const down = (e: PointerEvent<HTMLButtonElement>) => {
+    strayed.current = false
     if (e.button !== 0 || !unit.current) return
     e.currentTarget.setPointerCapture(e.pointerId)
     const { pos, el } = unit.current
@@ -211,6 +215,7 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
     if (!now) return
     if (!now.moved && Math.hypot(e.clientX - now.x, e.clientY - now.y) > START_PX) {
       now.moved = true
+      strayed.current = true
       requestAnimationFrame(roll)
     }
     seek()
@@ -233,10 +238,9 @@ export function BlockHandle({ editor, scroller }: { editor: Editor; scroller: Re
         data-block-handle=""
         onPointerDown={down}
         onPointerMove={dragged}
-        onPointerUp={(e) => {
-          const clicked = drag.current && !drag.current.moved
-          end(true)
-          if (clicked) open(e.currentTarget, false)
+        onPointerUp={() => end(true)}
+        onClick={(e) => {
+          if (!strayed.current) open(e.currentTarget, false)
         }}
         onPointerCancel={() => end(false)}
         onKeyDown={(e) => {
