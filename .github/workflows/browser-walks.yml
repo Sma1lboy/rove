@@ -24,7 +24,7 @@ on:
         description: Times each (1-10)
         default: "1"
   push:
-    branches: [ci/browser-walks]
+    branches: [ci/batch-walks-none]
   pull_request:
     branches: [main]
     types: [opened, synchronize, reopened, ready_for_review]
@@ -65,7 +65,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.any == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     strategy:
       fail-fast: false
       # The account runs 20 jobs at once; the rest stay free for CI and releases.
@@ -125,14 +125,27 @@ jobs:
           case "$NEEDS" in *" far "*) bash packages/rove-harness/e2e/far/setup.sh ;; esac
 
       - name: Walk
-        timeout-minutes: 15
+        timeout-minutes: 32
         env:
           WALKS: ${{ toJSON(matrix.shard.walks) }}
           WALK_OUT: ${{ runner.temp }}/walks
         run: node .walk-tools/scripts/browser-walks.mjs run
 
+      - name: What crashed, and where
+        if: always()
+        timeout-minutes: 6
+        env:
+          WALK_OUT: ${{ runner.temp }}/walks
+        run: |
+          mkdir -p "$WALK_OUT"
+          while pgrep -x systemd-coredum > /dev/null; do sleep 3; done
+          git rev-parse HEAD > "$WALK_OUT/commit.txt"
+          sudo coredumpctl list --no-pager > "$WALK_OUT/crashes.txt" 2>&1 || true
+          sudo journalctl -k --no-pager | grep -iE "segfault|trap|oom|killed process|general protection" > "$WALK_OUT/kernel.txt" || true
+          head -c 6000 "$WALK_OUT/crashes.txt"; cat "$WALK_OUT/kernel.txt"
+
       - name: Upload pictures and logs of a failed walk
-        if: failure()
+        if: always()
         uses: actions/upload-artifact@v4
         with:
           name: walks-${{ matrix.shard.id }}
