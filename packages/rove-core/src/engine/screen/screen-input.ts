@@ -47,11 +47,9 @@ export function engineWaits(
     below.filter((line) => OPTION.test(line)).at(-1) ??
     (footer
       ? below
-          .slice(
-            0,
-            below.findLastIndex((line) => FOOTER.test(line)),
-          )
-          .findLast((line) => CURSOR.test(line))
+          .slice(0, below.map((line) => FOOTER.test(line)).lastIndexOf(true))
+          .filter((line) => CURSOR.test(line))
+          .at(-1)
       : undefined)
   const covered = OPTION.test(lines[at] ?? "") || lines.slice(rules.at(-1)).some((line) => CURSOR.test(line))
   if (at >= 0 && !(footer && (covered || !box.ruled))) {
