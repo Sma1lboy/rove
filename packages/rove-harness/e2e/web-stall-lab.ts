@@ -124,6 +124,27 @@ try {
       },
       [task, view, kinds] as const,
     )
+    if (ONLY === "straight")
+      await page.addInitScript(() => {
+        if (window !== window.top) return
+        let frames = 0
+        const tick = () => {
+          frames++
+          requestAnimationFrame(tick)
+        }
+        requestAnimationFrame(tick)
+        setInterval(() => {
+          console.log(`BEAT frames=${frames} canvases=${document.querySelectorAll("canvas").length}`)
+          frames = 0
+        }, 1000)
+      })
+    let beats = 0
+    let last = ""
+    page.on("console", (msg) => {
+      if (!msg.text().startsWith("BEAT")) return
+      last = msg.text()
+      if (++beats % 20 === 0) say("beat", { last })
+    })
     await page.goto(url)
     await page.locator(how === PHONE ? `[data-row='${task}']` : `[data-rail-body] [data-row='${task}']`).filter({ visible: true }).first().click()
     return {
