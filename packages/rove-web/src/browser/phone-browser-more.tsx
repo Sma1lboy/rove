@@ -1,33 +1,19 @@
+import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { GlassButton } from "@sma1lboy/rove-ui/phone.tsx"
-import { useEffect } from "react"
-import type { TaskRow } from "rove-bridge/protocol"
-import { artifactKind, isMedia } from "../artifacts/artifact.ts"
-import { editorShown, fileViewKey, notesAsked, showSource, sourceShown } from "../artifacts/file-view-state.ts"
-import { canEdit } from "../files/file-source.ts"
-import { startEditing } from "../files/start-editing.ts"
+import { useEffect, useReducer, useState } from "react"
 import { t } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
 import { rowsAround } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
-import { type NarrowView, narrowView, reopened } from "../panels/panel-layout.ts"
+import { reopened } from "../panels/panel-layout.ts"
 import { columnOf } from "../panels/panel-model.ts"
-import { closeBrowserTab, editBrowserColumn, showPanel, useTaskPanel } from "../panels/panel-state.ts"
-import { narrowViewsFor, showNarrowView, viewName } from "../rail/rail-chrome.tsx"
+import { showPanel, useTaskPanel } from "../panels/panel-state.ts"
+import { narrowPane } from "../shell/layout.ts"
+import { panels } from "../shell/lazy-views.tsx"
 import { useStore } from "../store.ts"
 import { type MenuItem, menu } from "../ui.ts"
-import {
-  type BrowserColumn,
-  type BrowserTab,
-  activateTab,
-  browserTabLabel,
-  browserUrl,
-  newTab,
-  rereadFileTab,
-  stepTab,
-} from "./browser-tabs.ts"
-import { filePath } from "./browser-url.ts"
-import { fileReader } from "./file-home.ts"
+import { type BrowserColumn, type BrowserTab, browserTabLabel, browserUrl } from "./browser-tabs.ts"
 
 export const pageMenu: { items: (() => MenuItem[]) | null } = { items: null }
 
@@ -60,100 +46,40 @@ export function useLeaveGoneFile(model: AppModel, taskId: string | undefined, ta
   }, [model, back, taskId, url])
 }
 
-export function phoneBrowserItems(
-  taskId: string,
-  tabId: string | null,
-  bot: boolean,
-  { column, tab }: { column: BrowserColumn; tab: BrowserTab },
-  tasks: readonly TaskRow[] = [],
-): MenuItem[] {
-  const url = browserUrl(tab)
-  const path = filePath(url)
-  const edit = (change: (col: BrowserColumn) => BrowserColumn) => editBrowserColumn(taskId, change)
-  const items: MenuItem[] = []
-  if (path !== null) {
-    items.push({ label: t("browser.reload"), run: () => edit((col) => rereadFileTab(col, url, Date.now())) })
-    if (tab.at > 0) items.push({ label: t("browser.back"), run: () => edit((col) => stepTab(col, tab.id, tab.at - 1)) })
-    const reader = fileReader(taskId, path, tasks)
-    const key = fileViewKey(reader.taskId, reader.path)
-    const editable = canEdit(
-      reader.path,
-      tasks.find((task) => task.id === reader.taskId),
-    )
-    const editing = editable && editorShown.get().has(key)
-    const editItem: MenuItem[] = editable
-      ? [{ label: t("docs.edit"), section: "look", checked: editing, run: () => startEditing(key) }]
-      : []
-    if (artifactKind(path) && !isMedia(artifactKind(path))) {
-      const source = sourceShown.get().has(key)
-      items.push(
-        {
-          label: t("artifact.preview"),
-          section: "look",
-          checked: !source && !editing,
-          run: () => showSource(key, false),
-        },
-        { label: t("artifact.source"), section: "look", checked: source && !editing, run: () => showSource(key, true) },
-        ...editItem,
-        {
-          label: t("artifactNotes.title"),
-          section: "look",
-          run: () => {
-            showSource(key, false)
-            notesAsked.set(key)
-          },
-        },
-      )
-    } else if (editable) {
-      items.push(
-        { label: t("docs.read"), section: "look", checked: !editing, run: () => showSource(key, false) },
-        ...editItem,
-      )
-    }
-  }
-  const tabs: MenuItem[] = column.tabs.map((row) => ({
-    label: tabName(row),
-    checked: row.id === column.active,
-    run: () => edit((col) => activateTab(col, row.id)),
-  }))
-  if (column.tabs.length > 1) items.push({ label: t("panel.openTabs"), section: "tabs", children: tabs })
-  items.push(
-    { label: t("panel.new"), section: "tabs", run: () => edit(newTab) },
-    { label: t("panel.close"), section: "tabs", run: () => closeBrowserTab(taskId, tab.id) },
-  )
-  const view = narrowView.get()
-  items.push({
-    label: t("layout.narrowViews"),
-    section: "views",
-    children: narrowViewsFor(bot).map((id: NarrowView) => ({
-      label: viewName(id),
-      checked: id === view,
-      run: () => showNarrowView(taskId, tabId, id),
-    })),
-  })
-  return items
-}
-
 export function PhoneBrowserMore(props: { model: AppModel; taskId: string; tabId: string | null; bot: boolean }) {
   const shown = usePhoneBrowserTab(props.taskId)
+  const [asked, setAsked] = useState(false)
+  const [, loaded] = useReducer((n: number) => n + 1, 0)
+  const pane = useStore(narrowPane)
+  const open = () => {
+    if (!panels.mod || !shown) return
+    const { model, taskId, tabId, bot } = props
+    const own = panels.mod.phoneBrowserItems(taskId, tabId, bot, shown, rowsAround(model, taskId))
+    menu.set({ x: 0, y: 0, fromKeyboard: true, items: [...(pageMenu.items?.() ?? []), ...own] })
+  }
+  useEffect(() => {
+    if (!asked) return
+    if (pane !== "workspace") return setAsked(false)
+    if (panels.mod) {
+      const timer = setTimeout(() => {
+        setAsked(false)
+        open()
+      })
+      return () => clearTimeout(timer)
+    }
+    let live = true
+    void panels.load().then(
+      () => live && loaded(),
+      () => live && setAsked(false),
+    )
+    return () => {
+      live = false
+    }
+  })
   if (!shown) return null
   return (
-    <GlassButton
-      kind="browser-menu"
-      label={t("menu.more")}
-      onClick={() =>
-        menu.set({
-          x: 0,
-          y: 0,
-          fromKeyboard: true,
-          items: [
-            ...(pageMenu.items?.() ?? []),
-            ...phoneBrowserItems(props.taskId, props.tabId, props.bot, shown, rowsAround(props.model, props.taskId)),
-          ],
-        })
-      }
-    >
-      <Icon name="more" size="lg" />
+    <GlassButton kind="browser-menu" label={t("menu.more")} onClick={() => (panels.mod ? open() : setAsked(true))}>
+      {asked ? <Dots /> : <Icon name="more" size="lg" />}
     </GlassButton>
   )
 }

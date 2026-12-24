@@ -282,6 +282,7 @@ function followSelection(button: HTMLElement): () => void {
   window.addEventListener("pointercancel", onUp, { capture: true, signal })
   button.addEventListener("mousedown", keepSelection, { signal })
   button.addEventListener("click", onClick, { signal })
+  onSelection()
   return () => {
     off.abort()
     window.clearTimeout(timer)

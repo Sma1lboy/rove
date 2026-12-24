@@ -19,9 +19,10 @@ import { headlessLive, liveKey } from "./headless-live.ts"
 import { stepBrief } from "./live/step-brief.ts"
 import { ImagesContext, MarkdownView, MentionsContext } from "./markdown-view.tsx"
 import { renderMention } from "./mentions.tsx"
+import { TaskTitles, useNoticeLabel } from "./notice-label.ts"
 import { useEngineTab } from "./screen-chat.ts"
 import { askLeft, askedAnswers } from "./tool-results.ts"
-import { type Entry, type Notice, type ToolLine, askedQuestions, namesFile } from "./transcript-data.ts"
+import { type Entry, type ToolLine, askedQuestions, namesFile } from "./transcript-data.ts"
 
 export interface TranscriptShow {
   readonly thinking?: boolean
@@ -74,8 +75,6 @@ function EditBlock({ before, after }: { before: string; after: string }) {
     </pre>
   )
 }
-
-const TaskTitles = createContext<(taskId: string) => string | undefined>(() => undefined)
 
 interface MadeBots {
   readonly find: (bot: { name: string; id?: string }) => TaskRow | undefined
@@ -170,23 +169,6 @@ function MadeBot({ bot }: { bot: { name: string; id?: string } }) {
       <span className={BOT_LINE_TEXT}>{task.label}</span>
     </Button>
   )
-}
-
-const ROVE_LABEL = {
-  report: "transcript.roveReport",
-  worker: "transcript.roveWorker",
-  gate: "transcript.roveGate",
-  routine: "transcript.roveRoutine",
-} as const
-
-export function useNoticeLabel(): (notice: Notice) => string {
-  const titleOf = useContext(TaskTitles)
-  return (notice) =>
-    !notice.rove
-      ? notice.kind
-      : notice.rove === "peer"
-        ? t("transcript.rovePeer", { who: (notice.from && titleOf(notice.from)) ?? t("transcript.roveSession") })
-        : t(ROVE_LABEL[notice.rove])
 }
 
 export function CompactionRow({ entry, flash, when }: { entry: Entry; flash: boolean; when: string }) {

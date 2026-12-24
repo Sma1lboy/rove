@@ -27,11 +27,11 @@ import {
 } from "./chat-picker.ts"
 import { ContextRingChip } from "./context/context-popover.tsx"
 import { type ModeWant, headlessLive, liveKey, modeName, modeVerdict, wantMode } from "./headless-live.ts"
+import { useNoticeLabel } from "./notice-label.ts"
 import { type Unsent, outbox, queueRead } from "./outbox.tsx"
 import { clearAside, isPlaced } from "./rewind/set-aside.ts"
 import { hasLiveScreen, screenFacts } from "./screen-chat.ts"
 import { parseNotice } from "./transcript-data.ts"
-import { useNoticeLabel } from "./transcript-parts.tsx"
 
 const QUEUE_POLL_MS = 4_000
 const SHIFT_TAB = "\x1b[Z"
