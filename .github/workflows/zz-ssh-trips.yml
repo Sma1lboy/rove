@@ -1,0 +1,59 @@
+name: probe ssh trips
+on:
+  push:
+    branches: [probe/lost-answer]
+permissions:
+  contents: read
+jobs:
+  ssh:
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        v: [8e81e0b311612aa16f413423987f38abb99017a3]
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          filter: blob:none
+          persist-credentials: false
+      - run: |
+          mkdir /tmp/probe && cp packages/rove/test/orchestrator/rewind/zz-*.ts packages/rove/test/orchestrator/rewind/lost-answer.test.ts /tmp/probe/
+          git checkout -q --detach ${{ matrix.v }} && git log -1 --oneline
+          cp /tmp/probe/*.ts packages/rove/test/orchestrator/rewind/
+      - run: git submodule update --init --depth 1 vendor/opentui
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: A throwaway sshd on this machine
+        id: sshd
+        run: |
+          which sshd || sudo apt-get install -y -qq openssh-server
+          mkdir -m 700 /tmp/far && cd /tmp/far
+          ssh-keygen -q -t ed25519 -N '' -f key && ssh-keygen -q -t ed25519 -N '' -f host && cp key.pub allowed
+          printf '%s\n' 'Port 2222' 'ListenAddress 127.0.0.1' 'HostKey /tmp/far/host' 'AuthorizedKeysFile /tmp/far/allowed' 'StrictModes no' 'UsePAM yes' 'LogLevel VERBOSE' > base
+          (cat base; echo 'PidFile /tmp/far/pid'; echo 'PerSourcePenalties no') > conf
+          (sed 's/2222/2223/' base; echo 'PidFile /tmp/far/pid2') > conf2; ssh -V; lsb_release -ds
+          sudo mkdir -p /run/sshd && sudo /usr/sbin/sshd -f /tmp/far/conf -E /tmp/far/log && sleep 1
+          ssh -p 2222 -i key -o BatchMode=yes -o StrictHostKeyChecking=accept-new runner@127.0.0.1 'echo sshd answers; ps -Ao command | grep sshd'
+      - name: Real cut
+        if: steps.sshd.outcome == 'success'
+        working-directory: packages/rove
+        run: bunx vitest run --minWorkers=1 --maxWorkers=1 --reporter=basic test/orchestrator/rewind/zz-real.test.ts
+      - name: One lost answer at every command
+        if: "!cancelled()"
+        working-directory: packages/rove
+        run: bunx vitest run --minWorkers=1 --maxWorkers=1 --reporter=basic test/orchestrator/rewind/zz-blip.test.ts
+      - name: The new test, as it runs in CI
+        if: "!cancelled()"
+        working-directory: packages/rove
+        run: bunx vitest run --minWorkers=1 --maxWorkers=1 --reporter=basic test/orchestrator/rewind/lost-answer.test.ts
+      - name: The new test, every way at every command
+        if: "!cancelled()"
+        working-directory: packages/rove
+        env:
+          REWIND_LOSE_EACH_WAY: "1"
+        run: bunx vitest run --minWorkers=1 --maxWorkers=1 --reporter=basic test/orchestrator/rewind/lost-answer.test.ts
