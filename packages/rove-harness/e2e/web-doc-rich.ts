@@ -1,7 +1,7 @@
 import { chmod, stat, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, browser, check, dir, editor, mode, onDisk, open, pick, rich, shoot, toFiles, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
+import type { BrowserContext, Locator, Page } from "@playwright/test"
+import { PHONE, WIDE, browser, check, dir, editor, mode, onDisk, open, pick, rich, shoot, text, toFiles, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
 
 const TEXT = "---\nowner: web\n---\n\nPlan\n====\n\nFirst words.\n\n*   one\n*   two\n\nSecond words.\n\n<!-- kept -->\n"
 const bar = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -310,6 +310,29 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   check("phone: one press to Markdown and one back", true)
 }
 
+const BLOCKS = "# Plan\n\nFirst words.\n\n- one\n- two\n\n## Next\n\nSecond words.\n"
+const level = (phone: boolean) => async (context: BrowserContext, A: string) => {
+  await writeFile(join(dir, "level.md"), BLOCKS)
+  const page = await visit(context, A, phone, false)
+  await open(page, "level.md")
+  const tops = (root: Locator) =>
+    root.evaluate((el) =>
+      ["Plan", "First words.", "one", "two", "Next", "Second words."].map((words) => {
+        const row = [...el.querySelectorAll("h1,h2,h3,p,li")].findLast((one) => one.textContent?.trim() === words)
+        const range = document.createRange()
+        if (row) range.selectNodeContents(row)
+        return row ? Math.round(range.getBoundingClientRect().top) : null
+      }),
+    )
+  await text(page).getByText("Second words.").waitFor()
+  const read = await tops(text(page))
+  await mode(page, "Edit")
+  await rich(page).getByText("Second words.").waitFor()
+  const edit = await tops(rich(page))
+  const off = read.map((top, i) => (top === null || edit[i] == null ? null : (edit[i] as number) - top))
+  check(`${phone ? "phone: " : ""}going from View to Edit leaves every line where it was`, off.every((by) => by !== null && Math.abs(by) <= 1), { read, edit })
+}
+
 await walk([
   ["together", WIDE, together],
   ["choice", WIDE, choice],
@@ -319,6 +342,8 @@ await walk([
   ["removed", WIDE, removed],
   ["links", WIDE, links(false)],
   ["links-phone", PHONE, links(true)],
+  ["level", WIDE, level(false)],
+  ["level-phone", PHONE, level(true)],
   ["states", WIDE, (context, A) => states(context, A)],
   ["states-phone", PHONE, (context, A) => states(context, A, true)],
 ])
