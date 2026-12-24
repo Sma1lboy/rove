@@ -55,7 +55,7 @@ jobs:
         id: plan
         env:
           BASE: ${{ github.event.pull_request.base.sha }}
-          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^freeze-(nogl|noedit|noconflict|silent|nopictures|straight|trace)-' || '') }}
+          ONLY: ${{ inputs.only || (github.event_name == 'push' && '^freeze-base-' || '') }}
           BROWSER: ${{ inputs.browser || 'all' }}
           REPEAT: ${{ inputs.repeat || '1' }}
           SHARD_SECONDS: 1
@@ -146,6 +146,18 @@ jobs:
           mkdir -p "$WALK_OUT"
           bash scripts/watch-bridge.sh > "$WALK_OUT/bridge.txt" 2>&1 &
           node .walk-tools/scripts/browser-walks.mjs run
+
+      - name: What crashed, and where
+        if: always()
+        timeout-minutes: 6
+        env:
+          WALK_OUT: ${{ runner.temp }}/walks
+        run: |
+          while pgrep -x systemd-coredum > /dev/null; do sleep 3; done
+          sudo coredumpctl list --no-pager > "$WALK_OUT/crashes.txt" 2>&1 || true
+          sudo coredumpctl info --no-pager >> "$WALK_OUT/crashes.txt" 2>&1 || true
+          sudo journalctl -k --no-pager | grep -iE "segfault|trap|oom|killed process|general protection" > "$WALK_OUT/kernel.txt" || true
+          head -c 6000 "$WALK_OUT/crashes.txt"; cat "$WALK_OUT/kernel.txt"
 
       - name: Upload pictures and logs of a failed walk
         if: always()
