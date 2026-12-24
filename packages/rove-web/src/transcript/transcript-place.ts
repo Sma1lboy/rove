@@ -171,15 +171,8 @@ export function useReadingPlace(
       note()
     }
     el.addEventListener("toggle", folded, true)
-    const grown = new ResizeObserver(() => {
-      frame.current ||= requestAnimationFrame(save)
-    })
-    if (el.firstElementChild) grown.observe(el.firstElementChild)
-    return () => {
-      el.removeEventListener("toggle", folded, true)
-      grown.disconnect()
-    }
-  }, [key, thread, note, save])
+    return () => el.removeEventListener("toggle", folded, true)
+  }, [key, thread, note])
 
   return { unread, note }
 }
