@@ -256,6 +256,15 @@ export const TOGETHER: readonly Scene[] = [
     check("the desktop shows what the phone saved", await desk.shows("one from-phone"), await desk.text())
     await Promise.all([desk.type(" DESK"), hand.type(" HAND")])
     check("desktop and phone typing at once: one is asked", await until(async () => (await desk.conflict(0)) || (await hand.conflict(0))))
+    if (!(await desk.conflict(0)) && !(await hand.conflict(0))) {
+      const both = await until(async () => {
+        const now = (await utf8(path)) ?? ""
+        return now.includes("DESK") && now.includes("HAND")
+      })
+      check("nobody was asked: both texts are on disk", both, [await utf8(path), await desk.text(), await hand.text()])
+      console.log(`  nobody asked, disk: ${JSON.stringify(await utf8(path))}`)
+      return
+    }
     const asked = (await desk.conflict(0)) ? desk : hand
     await asked.act("Overwrite")
     const word = asked === desk ? "DESK" : "HAND"
