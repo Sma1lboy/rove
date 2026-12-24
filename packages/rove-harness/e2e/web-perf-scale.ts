@@ -112,7 +112,8 @@ async function watchWire(page: Page): Promise<Wire> {
     })
     ws.on("framereceived", ({ payload }) => {
       const text = String(payload)
-      const frame = JSON.parse(text) as { id?: number; event?: string }
+      const piece = /^~(\d+) /.exec(text)
+      const frame = (piece ? { id: Number(piece[1]) } : JSON.parse(text)) as { id?: number; event?: string }
       const name = frame.event ? `push:${frame.event}` : (ops.get(frame.id ?? -1) ?? "?")
       const at = wire.frames.get(name) ?? { n: 0, bytes: 0 }
       wire.frames.set(name, { n: at.n + 1, bytes: at.bytes + text.length })
