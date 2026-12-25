@@ -21,7 +21,7 @@ export default function TableDemo() {
       <tbody>
         {ROWS.map((row) => (
           <TableRow key={row.branch}>
-            <TableCell className="max-w-48 truncate font-mono text-meta">{row.branch}</TableCell>
+            <TableCell className="max-w-48 truncate w-narrow:max-w-36 font-mono text-meta">{row.branch}</TableCell>
             <TableCell>
               <Chip tone={row.tone}>{row.state}</Chip>
             </TableCell>

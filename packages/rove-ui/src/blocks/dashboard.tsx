@@ -12,7 +12,7 @@ import { EmptyState } from "../display/empty-state"
 import { HoverCard } from "../display/hover-card"
 import { Keys } from "../display/kbd"
 import { Pagination } from "../display/pagination"
-import { Progress, ProgressRing } from "../display/progress"
+import { Progress } from "../display/progress"
 import { ScrollArea } from "../display/scroll-area"
 import { Separator } from "../display/separator"
 import { Sidebar, type SidebarGroup } from "../display/sidebar"
@@ -161,21 +161,23 @@ const COLUMNS: readonly Column<Session>[] = [
     cell: (row) => (
       <span className="inline-flex items-center gap-2 whitespace-nowrap">
         <Avatar {...row.owner} size="xs" />
-        <HoverCard
-          card={
-            <span className="flex items-center gap-2">
-              <Avatar {...row.owner} size="lg" />
-              <span className="flex min-w-0 flex-col">
-                <span className="truncate font-semibold">{row.owner.name}</span>
-                <span className="text-meta text-muted-foreground">
-                  {SESSIONS.filter((s) => s.owner === row.owner).length} sessions this week
+        <span className="hidden @lg/table:inline w-narrow:inline">
+          <HoverCard
+            card={
+              <span className="flex items-center gap-2">
+                <Avatar {...row.owner} size="lg" />
+                <span className="flex min-w-0 flex-col">
+                  <span className="truncate font-semibold">{row.owner.name}</span>
+                  <span className="text-meta text-muted-foreground">
+                    {SESSIONS.filter((s) => s.owner === row.owner).length} sessions this week
+                  </span>
                 </span>
               </span>
-            </span>
-          }
-        >
-          {row.owner.name}
-        </HoverCard>
+            }
+          >
+            {row.owner.name}
+          </HoverCard>
+        </span>
       </span>
     ),
   },
@@ -188,7 +190,14 @@ const COLUMNS: readonly Column<Session>[] = [
       </Badge>
     ),
   },
-  { id: "cost", header: "Cost", end: true, sort: (a, b) => a.cost - b.cost, cell: (row) => `$${row.cost.toFixed(2)}` },
+  {
+    id: "cost",
+    header: "Cost",
+    className: "hidden @lg/table:table-cell",
+    end: true,
+    sort: (a, b) => a.cost - b.cost,
+    cell: (row) => `$${row.cost.toFixed(2)}`,
+  },
   { id: "when", header: "Active", end: true, sort: (a, b) => a.minutes - b.minutes, cell: (row) => ago(row.minutes) },
 ]
 
@@ -327,15 +336,12 @@ export function Dashboard({ className }: { className?: string }) {
               <Sparkline label="Review time per day" tone="ink" points={[3.6, 3.1, 3.4, 2.9, 3.3, 3, 3.2]} />
             </Stat>
           </Card>
-          <Card row="start" className="justify-between">
-            <Stat label="Context used" icon={<Icon name="cpu" />} value={used} unit="%" hint="of 200k tokens" />
-            <ProgressRing
-              label="Context used"
-              value={used}
-              size={56}
-              stroke={5}
-              tone={used > 80 ? "warning" : "primary"}
-            />
+          <Card>
+            <Stat label="Context used" icon={<Icon name="cpu" />} value={used} unit="%" hint="of 200k tokens">
+              <div className="mt-auto flex h-8 items-end pb-1">
+                <Progress label="Context used" value={used} tone={used > 80 ? "warning" : "primary"} />
+              </div>
+            </Stat>
           </Card>
         </div>
         <div className="grid grid-cols-1 items-start gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -353,21 +359,23 @@ export function Dashboard({ className }: { className?: string }) {
                 }}
               />
             </div>
-            <DataTable
-              label="Sessions"
-              columns={COLUMNS}
-              rows={rows.slice((current - 1) * PER_PAGE, current * PER_PAGE)}
-              rowId={(row) => row.id}
-              selectLabel={(row) => `Select ${row.title}`}
-              selected={selected}
-              onSelect={setSelected}
-              loading={loading}
-              empty={
-                <EmptyState icon={<Icon name="archive" />} title="Nothing archived">
-                  Sessions you archive stay here for 30 days.
-                </EmptyState>
-              }
-            />
+            <div className="@container/table min-w-0">
+              <DataTable
+                label="Sessions"
+                columns={COLUMNS}
+                rows={rows.slice((current - 1) * PER_PAGE, current * PER_PAGE)}
+                rowId={(row) => row.id}
+                selectLabel={(row) => `Select ${row.title}`}
+                selected={selected}
+                onSelect={setSelected}
+                loading={loading}
+                empty={
+                  <EmptyState icon={<Icon name="archive" />} title="Nothing archived">
+                    Sessions you archive stay here for 30 days.
+                  </EmptyState>
+                }
+              />
+            </div>
             <CardFooter>
               <span className="tabular-nums">
                 {rows.length} {rows.length === 1 ? "session" : "sessions"}

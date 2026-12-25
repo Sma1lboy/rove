@@ -5,7 +5,7 @@ export default function SidebarCollapsedDemo() {
   const [page, setPage] = useState("inbox")
   const [collapsed, setCollapsed] = useState(true)
   return (
-    <div className="flex h-56 rounded-overlay bg-canvas">
+    <div className="flex h-56 w-narrow:h-auto rounded-overlay bg-canvas">
       <Sidebar
         label="Main"
         collapsed={collapsed}

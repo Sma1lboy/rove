@@ -57,7 +57,9 @@ export function EmptyState({
       <div className={cn("flex min-w-0 flex-col gap-1", size !== "sm" && "items-center")}>
         <p className={cn("m-0 text-balance wrap-anywhere text-foreground", look.title)}>{title}</p>
         {children && (
-          <p className={cn("m-0 max-w-[40ch] leading-body text-pretty wrap-anywhere text-muted-foreground", look.note)}>
+          <p
+            className={cn("m-0 max-w-[40ch] leading-body text-balance wrap-anywhere text-muted-foreground", look.note)}
+          >
             {children}
           </p>
         )}

@@ -9,9 +9,9 @@ import type { ReactNode } from "react"
 import { cn } from "../cn"
 
 const FADE_Y =
-  "[mask-image:linear-gradient(to_bottom,transparent,#000_min(var(--scroll-area-overflow-y-start,0px),1.5rem),#000_calc(100%_-_min(var(--scroll-area-overflow-y-end,0px),1.5rem)),transparent)]"
+  "[--scroll-area-overflow-y-end:inherit] [--scroll-area-overflow-y-start:inherit] [mask-image:linear-gradient(to_bottom,transparent,#000_min(var(--scroll-area-overflow-y-start,0px),1.5rem),#000_calc(100%_-_min(var(--scroll-area-overflow-y-end,0px),1.5rem)),transparent)]"
 const FADE_X =
-  "[mask-image:linear-gradient(to_right,transparent,#000_min(var(--scroll-area-overflow-x-start,0px),1.5rem),#000_calc(100%_-_min(var(--scroll-area-overflow-x-end,0px),1.5rem)),transparent)]"
+  "[--scroll-area-overflow-x-end:inherit] [--scroll-area-overflow-x-start:inherit] [mask-image:linear-gradient(to_right,transparent,#000_min(var(--scroll-area-overflow-x-start,0px),1.5rem),#000_calc(100%_-_min(var(--scroll-area-overflow-x-end,0px),1.5rem)),transparent)]"
 const BAR =
   "flex touch-none p-0.5 opacity-0 transition-opacity duration-180 ease-out select-none data-dragging:opacity-100 data-visible:opacity-100 motion-reduce:transition-none data-[orientation=horizontal]:h-2.5 data-[orientation=vertical]:w-2.5 data-[orientation=vertical]:flex-col"
 const THUMB =
