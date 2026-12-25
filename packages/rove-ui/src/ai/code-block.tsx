@@ -106,9 +106,7 @@ export function CodeBlock({
           wrap ? "whitespace-pre-wrap wrap-anywhere" : "overflow-x-auto",
           long && !open && "mask-[linear-gradient(to_bottom,black_calc(100%-3.2em),transparent)]",
         )}
-        style={
-          long && !wrap ? { maxHeight: `calc(${shown * LINE_EM}em + ${header ? 12 : 24}px)` } : undefined
-        }
+        style={long && !wrap ? { maxHeight: `calc(${shown * LINE_EM}em + ${header ? 12 : 24}px)` } : undefined}
       >
         <code>
           {(long && !open && wrap ? lines.slice(0, maxLines) : lines).map((tokens, i) => (

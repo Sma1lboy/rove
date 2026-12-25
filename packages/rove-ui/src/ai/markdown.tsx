@@ -1,7 +1,7 @@
 import { type ReactNode, memo, useMemo } from "react"
 import { cn } from "../cn"
-import { tickBox } from "../task-box"
 import { Mark } from "../glyph"
+import { tickBox } from "../task-box"
 import { CodeBlock } from "./code-block"
 import { AI_TINT } from "./copy-button"
 import { type Block, parse, settle } from "./markdown-parse"

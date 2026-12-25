@@ -185,12 +185,20 @@ export function ToolGroup({
   const body = useId()
   return (
     <div className="flex min-w-0 flex-col">
-      <button type="button" className={TOOL_ROW} aria-expanded={open} aria-controls={body} onClick={() => setOpen(!open)}>
+      <button
+        type="button"
+        className={TOOL_ROW}
+        aria-expanded={open}
+        aria-controls={body}
+        onClick={() => setOpen(!open)}
+      >
         <span className={LEAD} aria-hidden="true">
           <Chevron className={cn("text-subtle-foreground", open ? "" : "-rotate-90")} />
         </span>
         <span className="min-w-0 truncate">{label}</span>
-        {count !== undefined && <span className="font-sans text-meta text-subtle-foreground tabular-nums">{count}</span>}
+        {count !== undefined && (
+          <span className="font-sans text-meta text-subtle-foreground tabular-nums">{count}</span>
+        )}
       </button>
       <Fold open={open}>
         <div id={body} className="flex flex-col pl-6.5">
