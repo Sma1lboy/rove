@@ -3,7 +3,7 @@ import { MD_CELL, MD_PRE } from "../chat/transcript.ts"
 export const RICH = "relative flex min-h-0 min-w-0 flex-1 flex-col"
 
 export const RICH_SCROLL =
-  "min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] overscroll-contain scroll-pt-[50px] px-7 pt-[50px] pb-24 font-sans text-body leading-[round(1.7em,1px)] tracking-[0.008em] @min-[560px]/doc:px-[50.5px] touch:px-4 touch:pt-16"
+  "min-h-0 flex-1 overflow-y-auto [overflow-anchor:none] overscroll-contain scroll-pt-[50px] px-7 pt-[50px] pb-24 font-sans text-body leading-[round(1.7em,1px)] tracking-[0.008em] @min-[560px]/doc:px-[50.5px] touch:px-4 touch:pt-16 data-finding:scroll-pt-[100px] data-finding:pt-[100px] touch:data-finding:scroll-pt-[128px] touch:data-finding:pt-[128px]"
 
 export const RICH_TEXT =
   "relative mx-auto min-h-full max-w-[720px] whitespace-break-spaces [&_::selection]:bg-(--doc-selection) [&>:first-child]:mt-0! wrap-anywhere outline-none [font-variant-ligatures:none] caret-foreground select-text [&_.is-editor-empty:first-child]:before:pointer-events-none [&_.is-empty]:before:float-left [&_.is-empty]:before:h-0 [&_.is-empty]:before:text-subtle-foreground [&_.is-empty]:before:content-[attr(data-placeholder)] [&_.ProseMirror-selectednode]:outline-1 [&_.ProseMirror-selectednode]:outline-ring [&_.selectedCell]:bg-primary-soft [&_.ProseMirror-gapcursor]:relative [&_.ProseMirror-gapcursor]:block [&_.ProseMirror-gapcursor]:border-t [&_.ProseMirror-gapcursor]:border-foreground"
@@ -26,6 +26,7 @@ export const RICH_CODE = "group/code relative my-[14px]"
 export const RICH_PRE = `${MD_PRE} mb-0! whitespace-pre pt-7! pb-1! touch:pt-9! touch:pb-2!`
 export const RICH_CODE_HEAD =
   "absolute inset-x-1 top-0.5 z-1 flex items-center justify-between gap-2 font-sans text-meta text-subtle-foreground select-none"
+export const RICH_CODE_NAME = "truncate px-1.5 py-0.5 touch:px-2.5"
 export const RICH_CODE_BUTTON =
   "cursor-pointer rounded-xs border-none bg-transparent px-1.5 py-0.5 font-sans text-meta text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring touch:min-h-8 touch:px-2.5"
 export const RICH_SOURCE = "my-[14px] rounded-sm border-hairline border-border border-dashed"
@@ -35,7 +36,11 @@ export const RICH_SOURCE_TEXT =
 
 export const RICH_TASK = "relative list-none"
 export const RICH_BOX =
-  "absolute top-[0.2em] -left-[1.58em] grid size-4 cursor-pointer place-items-center rounded-sm border-hairline border-border-strong bg-card p-0 text-transparent aria-checked:border-primary aria-checked:bg-primary aria-checked:text-primary-foreground focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+  "absolute top-[0.2em] -left-[1.58em] grid size-4 cursor-pointer place-items-center rounded-sm border-hairline p-0 focus-visible:outline-1 focus-visible:outline-ring disabled:cursor-default touch:after:absolute touch:after:-inset-3 touch:after:content-['']"
+export const RICH_BOX_OPEN = "border-border-strong bg-card text-transparent"
+export const RICH_BOX_DONE = "border-primary bg-primary text-primary-foreground"
+export const RICH_TICK = "size-3 fill-none stroke-current [stroke-width:1.8]"
+export const RICH_TICK_PATH = "M3.5 8.5l3 3 6-7"
 
 export const RICH_NOTED = "bg-primary-soft"
 export const RICH_FOUND = "bg-primary-soft"

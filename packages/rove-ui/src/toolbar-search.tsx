@@ -10,7 +10,7 @@ const SEARCH_FIELD = `${FIELD_FRAME} w-full py-1.25 pl-7.5 font-sans w-narrow:ro
 const CLEAR =
   "absolute inset-y-0 right-1 grid w-6 flex-none place-items-center text-subtle-foreground hover:text-foreground touch:w-9"
 
-const NO_NATIVE_CLEAR = "[&::-webkit-search-cancel-button]:appearance-none"
+const NO_NATIVE_CLEAR = "[&::-webkit-search-cancel-button]:hidden"
 const SIZE = {
   toolbar: `${TOOLBAR_HEIGHT} pr-7 text-meta narrow:text-body`,
   form: `${FORM_HEIGHT} pr-7 text-body w-narrow:pr-9`,

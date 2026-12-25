@@ -43,6 +43,7 @@ export function FindBar({ editor, onClose }: { editor: Editor; onClose: () => vo
       <ToolbarSearch
         className="min-w-0 flex-1"
         label={t("rich.find")}
+        placeholder={t("rich.findHint")}
         value={query}
         autoFocus
         onChange={(next) => {

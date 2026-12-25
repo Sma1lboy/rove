@@ -14,6 +14,7 @@ import { requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { LongMarkdown, useLongScroll } from "../transcript/markdown/long-markdown.tsx"
+import { OnPaper } from "../transcript/markdown/markdown-body.tsx"
 import { passageHosts } from "../transcript/quote-selection.tsx"
 import { type MenuItem, toast } from "../ui.ts"
 import { DocTop } from "../ui/controls/doc-bar.tsx"
@@ -82,13 +83,15 @@ function Rendered(props: {
   return (
     <div ref={box} className={DOC_TEXT} onScroll={onScroll} data-quote-to={docKey} data-doc-text="">
       {text.trim() ? (
-        <LongMarkdown
-          source={text.replace(/^\uFEFF/, "")}
-          placeKey={docKey}
-          scrolled={(docScroll.get(docKey) ?? 0) > 0}
-          aim={goTo?.from}
-          onReady={onReady}
-        />
+        <OnPaper.Provider value>
+          <LongMarkdown
+            source={text.replace(/^\uFEFF/, "")}
+            placeKey={docKey}
+            scrolled={(docScroll.get(docKey) ?? 0) > 0}
+            aim={goTo?.from}
+            onReady={onReady}
+          />
+        </OnPaper.Provider>
       ) : (
         <p className={PLACEHOLDER_LINE}>{t("docs.blank")}</p>
       )}

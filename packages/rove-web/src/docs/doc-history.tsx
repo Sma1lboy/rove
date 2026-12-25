@@ -14,7 +14,6 @@ import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { copy } from "../rail/row-actions.tsx"
 import { toast } from "../ui.ts"
-import { Chip } from "../ui/controls/chip.tsx"
 import { DOC_CHANGE, DOC_VERSIONS, DOC_VERSION_ACTIONS } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
@@ -116,11 +115,14 @@ function Version(props: {
         }}
       >
         <Chevron right={!open} />
-        <span className={ROW_TITLE}>
-          {authorName(by)} <span className="text-subtle-foreground">{versionNote(version)}</span>
+        <span className={`${ROW_TITLE} flex gap-1.5`}>
+          <span className="min-w-6 truncate">{authorName(by)}</span>
+          <span className="max-w-[70%] flex-none truncate text-subtle-foreground">{versionNote(version)}</span>
         </span>
-        {latest && <Chip tone="muted">{t("docs.current")}</Chip>}
-        <span className={CK_AGE}>{compactAge(now - Date.parse(version.at))}</span>
+        <span className={`${CK_AGE} pl-2`}>
+          {latest && `${t("docs.current")} · `}
+          {compactAge(now - Date.parse(version.at))}
+        </span>
       </Button>
       <Fold open={open}>
         {(restorable || (author && author.id !== task.id)) && (

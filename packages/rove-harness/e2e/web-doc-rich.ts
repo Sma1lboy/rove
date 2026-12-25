@@ -1,7 +1,7 @@
 import { chmod, stat, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Locator, Page } from "@playwright/test"
-import { PHONE, WIDE, browser, check, dir, editor, mode, onDisk, open, pick, rich, shoot, text, toFiles, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, browser, check, dir, docMenu, editor, mode, onDisk, open, pick, rich, shoot, text, toFiles, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
 
 const TEXT = "---\nowner: web\n---\n\nPlan\n====\n\nFirst words.\n\n*   one\n*   two\n\nSecond words.\n\n<!-- kept -->\n"
 const bar = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
@@ -357,27 +357,75 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   check("phone: one press to Markdown and one back", true)
 }
 
-const BLOCKS = "# Plan\n\nFirst words.\n\n- one\n- two\n\n## Next\n\nSecond words.\n"
+const FENCE = "`".repeat(3)
+const BLOCKS = `# Plan\n\nFirst words.\n\n- one\n- two\n\n- [x] done\n- [ ] not done\n\n${FENCE}ts\nconst wide = "${"x".repeat(300)}needle"\n${FENCE}\n\n## Next\n\nSecond words.\n`
 const level = (phone: boolean) => async (context: BrowserContext, A: string) => {
+  const at = phone ? 390 : 1440
   await writeFile(join(dir, "level.md"), BLOCKS)
   const page = await visit(context, A, phone, false)
   await open(page, "level.md")
-  const tops = (root: Locator) =>
+  const places = (root: Locator) =>
     root.evaluate((el) =>
-      ["Plan", "First words.", "one", "two", "Next", "Second words."].map((words) => {
+      ["Plan", "First words.", "one", "two", "done", "not done", "Next", "Second words."].map((words) => {
         const row = [...el.querySelectorAll("h1,h2,h3,p,li")].findLast((one) => one.textContent?.trim() === words)
         const range = document.createRange()
         if (row) range.selectNodeContents(row)
-        return row ? Math.round(range.getBoundingClientRect().top) : null
+        const at = range.getClientRects()[range.getClientRects().length - 1]
+        return row && at ? [Math.round(at.left), Math.round(at.top)] : null
       }),
     )
   await text(page).getByText("Second words.").waitFor()
-  const read = await tops(text(page))
+  const read = await places(text(page))
+  const ticks = await text(page).locator("li [role=img] svg").evaluateAll((all) =>
+    all.map((svg) => {
+      const { color } = getComputedStyle(svg)
+      const box = getComputedStyle(svg.parentElement as Element).backgroundColor
+      return color !== box && !/^rgba\(.*, 0\)$|\/ 0\)$/.test(color)
+    }),
+  )
+  check(`${at}: View draws a tick in the done box and none in the other`, ticks.join() === "true,false", ticks)
+  const code = text(page).locator("[data-paper-code]")
+  check(`${at}: View names the language of a code block, colours it and offers Copy`, (await code.getByText("ts", { exact: true }).count()) === 1 && (await code.getByRole("button", { name: "Copy", exact: true }).count()) === 1 && (await until(async () => (await code.locator("[class*=syntax]").count()) > 0)))
   await mode(page, "Edit")
   await rich(page).getByText("Second words.").waitFor()
-  const edit = await tops(rich(page))
-  const off = read.map((top, i) => (top === null || edit[i] == null ? null : (edit[i] as number) - top))
-  check(`${phone ? "phone: " : ""}going from View to Edit leaves every line where it was`, off.every((by) => by !== null && Math.abs(by) <= 1), { read, edit })
+  const edit = await places(rich(page))
+  const same = read.every((was, i) => was?.every((n, axis) => Math.abs(n - (edit[i]?.[axis] ?? Number.NaN)) <= 1))
+  check(`${at}: going from View to Edit leaves every line where it was`, same, { read, edit })
+
+  if (phone) {
+    await rich(page).getByText("First words.").tap()
+    await page.locator("[data-rich-editor] [role=toolbar]").getByRole("button", { name: "More", exact: true }).tap()
+    await page.getByRole("menuitemradio", { name: "Find in document" }).or(page.getByRole("menuitem", { name: "Find in document" })).tap()
+  } else await docMenu(page, "Find in document")
+  const bar = page.locator("[data-rich-find]").filter({ visible: true })
+  const view = () =>
+    page.evaluate(() => {
+      const shown = (sel: string) => [...document.querySelectorAll(sel)].find((el) => el.getClientRects().length)
+      const box = shown("[data-rich-editor] .ProseMirror")
+      const code = shown("[data-rich-editor] .ProseMirror pre")
+      const hit = shown("[data-rich-editor] .ProseMirror [class*=outline-ring]:not([class*=focus])")?.getBoundingClientRect()
+      const frame = code?.getBoundingClientRect()
+      let outside = 0
+      for (let el = box?.parentElement?.parentElement; el; el = el.parentElement) outside += el.scrollTop
+      return {
+        outside,
+        bar: Math.round(shown("[data-rich-find]")?.getBoundingClientRect().bottom ?? Number.NaN),
+        title: Math.round(box?.querySelector("h1")?.getBoundingClientRect().top ?? Number.NaN),
+        hit: hit && frame ? [hit.left - frame.left, frame.right - hit.right].map(Math.round) : null,
+      }
+    })
+  await bar.waitFor()
+  const opened = await view()
+  check(`${at}: Find opens above the title, not over it`, opened.title >= opened.bar && opened.outside === 0, opened)
+  await bar.getByRole("searchbox").fill("First")
+  await bar.locator("output").getByText("1 of 1").waitFor()
+  const near = await view()
+  check(`${at}: a match already in sight moves nothing`, near.title === opened.title && near.outside === 0, { opened, near })
+  await bar.getByRole("searchbox").fill("needle")
+  await bar.locator("output").getByText("1 of 1").waitFor()
+  const far = await view()
+  check(`${at}: a match far along a code line comes into view`, far.outside === 0 && far.hit !== null && far.hit.every((room) => room >= 0), far)
+  await shoot(page, `rich-find-${phone ? "phone" : "desktop"}`)
 }
 
 await walk([

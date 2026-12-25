@@ -201,6 +201,18 @@ function Rich(props: RichEditorProps) {
     }
   }, [held])
 
+  useLayoutEffect(() => {
+    const el = scroller.current
+    if (!el || !finding) return
+    const makeRoom = (on: boolean) => {
+      const { scrollHeight, scrollTop } = el
+      el.toggleAttribute("data-finding", on)
+      if (scrollTop > 0) el.scrollTop = scrollTop + el.scrollHeight - scrollHeight
+    }
+    makeRoom(true)
+    return () => makeRoom(false)
+  }, [finding])
+
   useEffect(() => {
     if (whole && marks) markPassages(whole.editor, whole.sync.markdown, marks)
   }, [whole, marks])

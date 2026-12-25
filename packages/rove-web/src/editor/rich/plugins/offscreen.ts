@@ -469,10 +469,25 @@ export const offscreenPlugin = (): Plugin =>
 
 export const beforeUpdate = (view: EditorView, next: EditorState): void => held.get(view)?.prepare(next)
 
-export function scrollToPos(view: EditorView, pos: number, block: ScrollLogicalPosition): void {
+function sideways(view: EditorView, pos: number): void {
+  const { left } = view.coordsAtPos(pos)
+  const { node } = view.domAtPos(pos)
+  const from = node instanceof Element ? node : node.parentElement
+  for (let el = from; el && el !== view.dom; el = el.parentElement) {
+    if (el.scrollWidth <= el.clientWidth) continue
+    const side = el.getBoundingClientRect().left
+    if (left < side || left > side + el.clientWidth * 0.8) el.scrollLeft += left - side - el.clientWidth / 3
+  }
+}
+
+export function scrollToPos(view: EditorView, pos: number, block: "start" | "center"): void {
   held.get(view)?.reveal(pos)
-  const { node, offset } = view.domAtPos(pos)
-  const inside = node.childNodes[offset]
-  const el = inside instanceof Element ? inside : node instanceof Element ? node : node.parentElement
-  el?.scrollIntoView({ block })
+  const box = view.dom.parentElement
+  if (!box) return
+  const at = view.coordsAtPos(pos)
+  const head = box.getBoundingClientRect().top + (Number.parseFloat(getComputedStyle(box).scrollPaddingTop) || 0)
+  const foot = box.getBoundingClientRect().top + box.clientHeight
+  if (block === "start") box.scrollTop += at.top - head
+  else if (at.top < head || at.bottom > foot) box.scrollTop += (at.top + at.bottom - head - foot) / 2
+  sideways(view, pos)
 }
