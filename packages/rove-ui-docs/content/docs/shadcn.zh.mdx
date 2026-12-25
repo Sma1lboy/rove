@@ -1,0 +1,59 @@
+---
+title: 在 shadcn 项目里用
+description: 项目已经在用 shadcn/ui 时，Rove UI 会加进来什么，不会动什么。
+---
+
+Rove UI 就是一个 shadcn registry。项目里已经有 `components.json` 和 shadcn 主题的话，只差一行配置。
+
+## 不会动的
+
+- **你的组件。** 文件落在 `components/ui/rove`，`components/ui/button.tsx` 和 `components/ui/rove/button.tsx` 各放各的。
+- **你的颜色。** `theme` 条目不会设置任何 shadcn 自己的名字。`background`、`primary`、`border` 这些都保持你的值。
+- **你的深色模式。** 深色的值放在 `.dark` 下面，和 shadcn 的做法一样。
+
+## 会加进来的
+
+装第一个组件时会带上 `@rove/theme`。它往你的样式表里写这些：
+
+- shadcn 没有的十一个颜色名（`canvas`、`panel`、`control`、`raised`、`selected`、`subtle-foreground`、`border-strong`、`primary-soft`、`success`、`warning`、`info`），每个都用 `color-mix()` 从你自己的颜色算出来
+- 四个圆角：`--radius-control`、`--radius-item`、`--radius-overlay`、`--radius-panel`
+- 字号 `text-meta`（12px）、`text-body`（13px）、`text-title`（14px）、`text-display`（16px）
+- `touch`、`narrow`、`short` 三个变体，一条发丝线边框，以及组件动效用到的 keyframes
+
+完整列表见[主题和 token](/zh/theming)。
+
+## 套上你的颜色看看
+
+这个站点的每个示例都有 **Rove / shadcn default** 切换。选后者会把 shadcn 的 neutral 主题套到示例上，你能看到组件在没装 Rove 配色的项目里是什么样子。
+
+<Preview name="button" />
+
+## 两个按钮一起用
+
+两者不冲突，可以放在同一页：
+
+```tsx
+import { Button } from "@/components/ui/button"
+import { Button as RoveButton } from "@/components/ui/rove/button"
+```
+
+多数项目会在一块区域里只用一种。Rove 的控件是无描边的填充胶囊，shadcn 的是带描边的矩形，混在同一条工具栏里会显得没做完。
+
+## 让 Rove UI 跟上 shadcn 的形状
+
+想用 Rove 的组件、但要 shadcn 那种更方的圆角，就在主题变量后面设置这几个圆角：
+
+```css
+:root {
+  --radius-control: var(--radius-md);
+  --radius-item: var(--radius-sm);
+  --radius-overlay: var(--radius-lg);
+  --radius-panel: var(--radius-xl);
+}
+```
+
+## 连 Rove 的配色一起要
+
+`@rove/theme-rove` 是一套完整的 shadcn 主题：暖纸色、深墨色、陶土色。装上它会替换你的 `background`、`primary` 等 shadcn 名字，所以只在想要整套样子时再装。
+
+<Command run="add @rove/theme-rove" />

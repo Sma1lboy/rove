@@ -1,0 +1,59 @@
+---
+title: In a shadcn project
+description: What Rove UI adds to a project that already uses shadcn/ui, and what it leaves alone.
+---
+
+Rove UI is a shadcn registry. If your project already has `components.json` and a shadcn theme, you are one line away.
+
+## What it leaves alone
+
+- **Your components.** Files land in `components/ui/rove`, so `components/ui/button.tsx` and `components/ui/rove/button.tsx` live side by side.
+- **Your colours.** The `theme` item never sets a name shadcn owns. `background`, `primary`, `border` and the rest keep your values.
+- **Your dark mode.** Dark values go under `.dark`, the way shadcn does it.
+
+## What it adds
+
+The first component brings `@rove/theme` with it. That item writes to your stylesheet:
+
+- eleven colour names shadcn does not have (`canvas`, `panel`, `control`, `raised`, `selected`, `subtle-foreground`, `border-strong`, `primary-soft`, `success`, `warning`, `info`), each worked out from your own colours with `color-mix()`
+- four corner radii: `--radius-control`, `--radius-item`, `--radius-overlay`, `--radius-panel`
+- text sizes `text-meta` (12px), `text-body` (13px), `text-title` (14px) and `text-display` (16px)
+- the `touch`, `narrow` and `short` variants, a hairline border and the keyframes components animate with
+
+[Theming and tokens](/theming) lists every one.
+
+## Try it on your colours
+
+Each example on this site has a **Rove / shadcn default** switch. The second one puts shadcn's neutral theme on the example, so you can see a component the way it will look in a project that has not installed Rove's colours.
+
+<Preview name="button" />
+
+## Using both buttons
+
+The two do not collide, and they can sit on one page:
+
+```tsx
+import { Button } from "@/components/ui/button"
+import { Button as RoveButton } from "@/components/ui/rove/button"
+```
+
+Most projects pick one per surface. Rove's controls are filled pills with no border. shadcn's are outlined rectangles. A toolbar that mixes them looks unfinished.
+
+## Making Rove UI match shadcn's shape
+
+If you want Rove's pieces with shadcn's squarer corners, set the radii after the theme's variables:
+
+```css
+:root {
+  --radius-control: var(--radius-md);
+  --radius-item: var(--radius-sm);
+  --radius-overlay: var(--radius-lg);
+  --radius-panel: var(--radius-xl);
+}
+```
+
+## Taking Rove's colours too
+
+`@rove/theme-rove` is a full shadcn theme: warm paper, dark ink, terracotta. Installing it replaces your `background`, `primary` and the other shadcn names, so only do it when you want the whole look.
+
+<Command run="add @rove/theme-rove" />

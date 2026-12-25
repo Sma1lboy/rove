@@ -1,0 +1,18 @@
+{
+  "title": "Rove UI",
+  "pages": [
+    "---开始---",
+    "introduction",
+    "installation",
+    "shadcn",
+    "---主题---",
+    "theming",
+    "dark-mode",
+    "theme-builder",
+    "---更多---",
+    "rove-web",
+    "changelog",
+    "[全部组件](/zh/components)",
+    "...components"
+  ]
+}
