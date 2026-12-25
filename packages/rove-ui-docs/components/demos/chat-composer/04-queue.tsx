@@ -33,7 +33,7 @@ export default function ChatComposerQueue() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Add another message to the queue"
-        className="bg-transparent px-4 pt-3.5 pb-3 text-title outline-none placeholder:text-subtle-foreground touch:text-display"
+        className="bg-transparent px-edge-4 pt-edge-3 pb-3 text-title outline-none placeholder:text-subtle-foreground touch:text-display"
       />
       <ChatBar
         start={null}

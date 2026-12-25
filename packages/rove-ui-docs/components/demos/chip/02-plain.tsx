@@ -7,9 +7,9 @@ const FILES = [
 
 export default function ChipPlain() {
   return (
-    <ul className="m-0 flex w-full max-w-xs list-none flex-col rounded-panel border border-border/60 bg-panel p-2.5">
+    <ul className="m-0 flex w-full max-w-xs list-none flex-col rounded-panel border border-border/60 bg-panel p-edge-2">
       {FILES.map(([path, added, removed]) => (
-        <li key={path} className="flex items-center gap-2 px-2.5 py-1.5">
+        <li key={path} className="flex items-center gap-2 px-2 py-1">
           <span className="min-w-0 flex-1 truncate font-mono text-meta">{path}</span>
           <Chip plain tone="success">
             +{added}

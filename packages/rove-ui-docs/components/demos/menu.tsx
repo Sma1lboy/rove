@@ -7,7 +7,7 @@ import { useState } from "react"
 export default function MenuDemo() {
   const [menu, setMenu] = useState<MenuState | null>(null)
   return (
-    <div className="flex w-full max-w-xs items-center justify-between gap-2 rounded-panel border-hairline border-border/60 bg-panel py-2.5 pr-2.5 pl-4">
+    <div className="flex w-full max-w-xs items-center justify-between gap-2 rounded-panel border-hairline border-border/60 bg-panel py-edge-2 pr-edge-2 pl-edge-4">
       <span className="min-w-0 truncate font-medium">Refunds round to the cent</span>
       <Button
         variant="icon"
