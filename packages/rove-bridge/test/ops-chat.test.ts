@@ -1,4 +1,4 @@
-import { afterEach, expect, test } from "bun:test"
+import { afterAll, afterEach, expect, test } from "bun:test"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
@@ -12,7 +12,11 @@ import { switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
 
+const { confirm } = switchDeps
 switchDeps.confirm = async () => {}
+afterAll(() => {
+  switchDeps.confirm = confirm
+})
 
 const before = process.env.ROVE_HOME_DIR
 let home = ""

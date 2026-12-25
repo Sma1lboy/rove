@@ -1,0 +1,63 @@
+{
+  "use": "For a short list of actions on one thing, opened from a button or a right-click. You hold the open state and pass it in.",
+  "avoid": "To pick a value that stays chosen use Select, or OptionList inside a Popover. On a phone pass the same state to MenuSheet.",
+  "keys": [
+    ["↑ ↓ / J K", "Move to the next or previous item, wrapping at the ends"],
+    ["Home / End", "Move to the first or last item"],
+    ["Enter", "Run the item, or open its submenu"],
+    ["→ / L", "Open the submenu of the item"],
+    ["← / H", "Close the submenu and go back to its parent"],
+    ["A–Z", "Run the item with that shortcut key, or move to the item whose label starts with what you type"],
+    ["Esc", "Close the menu, or the submenu you are in"]
+  ],
+  "related": ["menu-sheet", "popover", "option-list", "select"],
+  "lines": {
+    "shortcuts": "`key` shows a letter at the right of the row, and pressing that letter while the menu is open runs the item.",
+    "submenu": "An item with `children` opens a second menu beside it on hover, click, Enter or the right arrow.",
+    "checked": "`checked` adds a tick and a filled row, and the item is announced as a radio item; rebuild the items each time the menu opens.",
+    "danger": "`danger` colours the item red, and giving it a different `section` from the row above draws a divider between them.",
+    "unavailable": "`unavailable` takes the reason as a string: the item dims, shows the reason under its label, and cannot be run.",
+    "context-menu": "Set `x` and `y` from the pointer in `onContextMenu` and the menu opens at the cursor; it flips to stay inside the window.",
+    "slide-to-a-submenu": "Moving the pointer diagonally towards an open submenu keeps it open, even while crossing the rows in between.",
+    "align-right": "`right` is the x the menu's right edge lines up with, so a wide menu grows leftwards from the trigger's right edge.",
+    "from-keyboard": "`fromKeyboard` moves focus into the menu as it opens, and `start` picks which row is highlighted first."
+  },
+  "open": { "main": "press", "shortcuts": "press", "checked": "press" },
+  "openRoom": "md",
+  "zh": {
+    "description": "出现在屏幕某一点的右键菜单或下拉菜单：分区、多层子菜单、选中项、快捷键提示、方向键和 vim 键、输入字母定位，还会翻转位置留在窗口内。指针在一行上停 220 毫秒才打开子菜单，朝子菜单滑过去的途中它不会关，路过的行也不会触发。打开状态由你保存再传进来。",
+    "use": "对某一样东西的几个动作，从按钮或右键打开时用。打开状态由你保存再传进来。",
+    "avoid": "要选一个会保留下来的值，用 Select，或在 Popover 里放 OptionList。手机上把同一份状态交给 MenuSheet。",
+    "keys": [
+      "移到下一项或上一项，到头后绕回",
+      "移到第一项或最后一项",
+      "执行这一项，或打开它的子菜单",
+      "打开这一项的子菜单",
+      "关闭子菜单，回到上一层",
+      "执行对应快捷键的那一项，或移到以输入内容开头的那一项",
+      "关闭菜单，或关闭当前所在的子菜单"
+    ],
+    "examples": {
+      "shortcuts": "快捷键",
+      "submenu": "子菜单",
+      "checked": "选中项",
+      "danger": "危险项",
+      "unavailable": "不可选项",
+      "context-menu": "右键菜单",
+      "align-right": "右对齐",
+      "from-keyboard": "键盘打开",
+      "slide-to-a-submenu": "滑向子菜单"
+    },
+    "lines": {
+      "shortcuts": "`key` 在行的右边显示一个字母，菜单打开时按这个字母就直接执行该项。",
+      "submenu": "带 `children` 的项在悬停、点击、回车或按右方向键时，会在旁边打开第二层菜单。",
+      "checked": "`checked` 给这一项打勾并加底色，读屏软件会把它读成单选项；每次打开菜单时重新生成 items。",
+      "danger": "`danger` 把这一项标红；它的 `section` 和上一行不同，两行之间就会画一条分隔线。",
+      "unavailable": "`unavailable` 传的是原因文字：这一项变淡，原因显示在标签下面，无法执行。",
+      "context-menu": "在 `onContextMenu` 里把指针坐标填进 `x` 和 `y`，菜单就在光标处打开，靠近窗口边缘时会翻到另一侧。",
+      "slide-to-a-submenu": "指针斜着移向已打开的子菜单时，即使中途划过别的行，子菜单也不会关。",
+      "align-right": "`right` 是菜单右边缘要对齐的横坐标，菜单比按钮宽时会从按钮右边缘向左展开。",
+      "from-keyboard": "`fromKeyboard` 让菜单一打开焦点就进到里面，`start` 决定一开始高亮哪一行。"
+    }
+  }
+}

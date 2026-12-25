@@ -7,6 +7,7 @@ export default function TabsFull() {
     <div className="w-full max-w-sm">
       <Tabs
         full
+        label="Sessions"
         tabs={[
           { id: "running", label: "Running" },
           { id: "waiting", label: "Waiting" },

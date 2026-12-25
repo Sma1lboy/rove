@@ -14,7 +14,7 @@ export function diffRowClass(kind: string, o: { readonly cursor: boolean; readon
         ? "text-subtle-foreground"
         : ""
   const pointer = kind === "file" || kind === "note" ? "cursor-pointer" : "cursor-default"
-  return `relative grid ${pointer} grid-cols-[4ch_4ch_2ch_minmax(0,1fr)] gap-x-2 gap-y-0 whitespace-pre px-3 group-data-file/preview:grid-cols-[4ch_1ch_minmax(0,1fr)] @max-md/preview:grid-cols-[3ch_3ch_1ch_minmax(0,1fr)] @max-md/preview:gap-x-1 @max-md/preview:px-1.5 @max-md/preview:group-data-file/preview:grid-cols-[3ch_1ch_minmax(0,1fr)] ${bg} ${look}`
+  return `relative grid ${pointer} grid-cols-[4ch_4ch_2ch_minmax(0,1fr)] gap-x-2 gap-y-0 whitespace-pre px-3 group-data-file/preview:grid-cols-[4ch_1ch_minmax(0,1fr)] @max-md/preview:grid-cols-[3ch_3ch_1ch_minmax(0,1fr)] @max-md/preview:gap-x-1 @max-md/preview:px-2 @max-md/preview:group-data-file/preview:grid-cols-[3ch_1ch_minmax(0,1fr)] ${bg} ${look}`
 }
 
 export const DIFF_GUTTER = "text-right text-subtle-foreground"

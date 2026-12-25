@@ -154,7 +154,7 @@ export function ForkComposer({ model, taskId, seed }: SourceProps) {
           <label className="flex min-w-0 flex-1 basis-56 items-center gap-2">
             <span className={FIELD_LABEL}>{t("taskops.forkBranch")}</span>
             <input
-              className={`${INPUT_FRAME} min-w-0 flex-1 px-2 py-1.5`}
+              className={`${INPUT_FRAME} min-w-0 flex-1 px-4 py-2`}
               data-field="fork-base"
               spellCheck={false}
               value={baseRef}

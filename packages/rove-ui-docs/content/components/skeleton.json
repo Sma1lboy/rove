@@ -1,0 +1,23 @@
+{
+  "use": "Content that takes more than a moment to load and whose shape you know. It waits 300 ms before it shows, so a quick answer never flashes it.",
+  "avoid": "For a short wait inside a button use Spinner. When you know how far along it is, use Progress.",
+  "related": ["spinner", "progress", "stale"],
+  "lines": {
+    "card": "Size each `Skeleton` with `className`; `SkeletonText` makes its last line shorter, and `aria-busy` goes on the card because the blocks are hidden from screen readers.",
+    "then-content": "Skeleton and content swap inside one container with a minimum height, so nothing jumps; the button flips between the two."
+  },
+  "zh": {
+    "description": "灰色的形状，给加载中的内容占位。一道光同时扫过页面上所有形状，系统要求减弱动效时停下。",
+    "use": "加载要等上一会儿、形状又已知的内容。它等 300 毫秒才出现，很快就到的内容不会闪一下。",
+    "avoid": "按钮里的短暂等待用 Spinner。知道进度时用 Progress。",
+    "keys": [],
+    "examples": {
+      "card": "卡片",
+      "then-content": "加载完成"
+    },
+    "lines": {
+      "card": "每块 `Skeleton` 的尺寸用 `className` 定；`SkeletonText` 的最后一行会短一截，占位块对读屏软件不可见，所以 `aria-busy` 加在卡片上。",
+      "then-content": "骨架和真实内容在同一个带最小高度的容器里互换，布局不会跳；点按钮可以来回切换。"
+    }
+  }
+}

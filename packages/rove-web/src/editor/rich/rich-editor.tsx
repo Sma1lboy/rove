@@ -56,7 +56,7 @@ export function RichEditor(props: RichEditorProps) {
   return (
     <div className={lead ? DOC_BELOW : RICH}>
       {lead && <DocTop trail={trail}>{lead(() => [])}</DocTop>}
-      <p className={`${PANEL_BANNER} mx-2 mt-0 mb-1.5`}>{t(`rich.sourceOnly.${why}`)}</p>
+      <p className={`${PANEL_BANNER} mx-2 mt-0 mb-2`}>{t(`rich.sourceOnly.${why}`)}</p>
       <SourceEditor {...props} />
     </div>
   )

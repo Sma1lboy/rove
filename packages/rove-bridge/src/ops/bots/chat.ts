@@ -1,6 +1,7 @@
 import type { Automation } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import { botEndpoint, setBotEndpoint } from "@sma1lboy/rove-core/bots/endpoint.ts"
+import { alignBot } from "@sma1lboy/rove-core/bots/home/running-engine.ts"
 import { type BotLook, newLook } from "@sma1lboy/rove-core/bots/look.ts"
 import {
   DEFAULT_BOT_ENGINE,
@@ -233,7 +234,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "moveBotEngine: move the bot whose session is the task to another headless engine in the same chat. Refused while it works, runs a check-in or waits on a question (BUSY), unless it was stopped with tab.interrupt or its process is gone; a stopped engine that hangs is killed. Returning to an engine it used in this chat resumes that engine's own session; otherwise a new session starts. Either way nothing is sent: the next message the bot gets, from anyone, carries a handoff of what was said since. On failure the old engine, model and session are restored (SWITCH_FAILED), or RESTORE_FAILED says to retry",
+      "moveBotEngine: move the bot whose session is the task to another headless engine in the same chat. Refused while it works, runs a check-in or waits on a question (BUSY), unless it was stopped with tab.interrupt or its process is gone; a stopped engine that hangs is killed. Returning to an engine it used in this chat resumes that engine's own session; otherwise a new session starts. Either way nothing is sent: the next message the bot gets, from anyone, carries a handoff of what was said since. Waits for as long as the new engine's process lives; once it has exited, the old engine, model and session are restored (SWITCH_FAILED), or RESTORE_FAILED says to retry",
     async run(args, { api }) {
       const task = taskId(args)
       const tab = tabId(args)
@@ -242,7 +243,7 @@ export const chatOps: OpTable = {
         engine === MAGPIE_ENGINE ? await magpieModel(args, await chatDeps.magpie()) : (optModel(args) ?? null)
       const effort = optEffort(args)
       checkBotEffort(engine, effort)
-      const bot = getBot(botOf(args))
+      const bot = await alignBot({ request: api.rpc.bind(api) }, getBot(botOf(args)))
       if (!bot || (botEngine(bot) === engine && engine !== MAGPIE_ENGINE)) return {}
       if (botEngine(bot) === engine) {
         await setBotModel({ request: api.rpc.bind(api) }, bot, model as string, tab)

@@ -1,0 +1,30 @@
+{
+  "use": "For the pages listed in a sidebar. Set active on the row for the page that is open. Add plus to the row that creates something, such as a new session.",
+  "avoid": "To switch views inside one page, use Tabs or Segmented. For a list of choices in a popover, use OptionList.",
+  "keys": [["Enter / Space", "Open the row's page"], ["Tab", "Move to the next row"]],
+  "related": ["tabs", "option-list", "status-dots", "icons"],
+  "lines": {
+    "active": "`active` fills the row and sets `aria-current=\"page\"`; you hold which row is current and update it in `onSelect`.",
+    "plus": "`plus` puts a primary-coloured add icon at the right end, for a row that creates something instead of going somewhere.",
+    "without-icon": "Leave out `icon` and the label starts at the row's left padding; a label too long for the row is cut with an ellipsis.",
+    "mark": "`mark` takes any node for the icon slot and wins over `icon`; here it holds live status dots for each session."
+  },
+  "zh": {
+    "description": "侧栏导航里的一行：一个图标、一个名字，当前页会标出来；用来新建东西的那一行，末尾可以加一个加号。",
+    "use": "列出侧栏里的各个页面时用。当前打开的页面那一行设 active。用来新建东西的那一行加 plus，比如新建会话。",
+    "avoid": "在同一页里切换视图，用 Tabs 或 Segmented。浮层里的一列选项，用 OptionList。",
+    "keys": ["打开这一行的页面", "移到下一行"],
+    "examples": {
+      "active": "当前页",
+      "plus": "带加号",
+      "without-icon": "没有图标",
+      "mark": "自定义标记"
+    },
+    "lines": {
+      "active": "`active` 给这一行加底色并设置 `aria-current=\"page\"`；哪一行是当前页由你保存，在 `onSelect` 里更新。",
+      "plus": "`plus` 在行尾放一个主色的加号图标，用于新建东西而不是跳转页面的行。",
+      "without-icon": "不传 `icon` 时文字从行的左内边距开始；文字太长放不下会截断成省略号。",
+      "mark": "`mark` 可以在图标的位置放任意节点，优先于 `icon`；这里放的是每个会话的实时状态点。"
+    }
+  }
+}

@@ -257,7 +257,7 @@ const heading = (
 function Check({ done }: { done: boolean }) {
   if (!useContext(OnPaper))
     return (
-      <span className="-ml-0.5">
+      <span className="-ml-1">
         <TaskBox done={done} />
       </span>
     )

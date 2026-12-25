@@ -5,13 +5,15 @@ export default function SwipeRowBothSides() {
   const [last, setLast] = useState("Drag the row sideways on a touch screen")
   return (
     <div className="flex w-full max-w-sm flex-col gap-2">
-      <SwipeRow
-        left={{ label: "Pin", tone: "accent", run: () => setLast("Pinned") }}
-        right={{ label: "Delete", tone: "danger", run: () => setLast("Deleted") }}
-      >
-        <div className="px-3 py-2.5">Fix the flaky login test</div>
-      </SwipeRow>
-      <span className="text-meta text-muted-foreground">{last}</span>
+      <div className="overflow-hidden rounded-panel border-hairline border-border/60 bg-panel">
+        <SwipeRow
+          left={{ label: "Archive", tone: "danger", run: () => setLast("Archived") }}
+          right={{ label: "Pin", tone: "accent", run: () => setLast("Pinned") }}
+        >
+          <div className="flex min-h-13 items-center px-4 font-medium">Fix the flaky login test</div>
+        </SwipeRow>
+      </div>
+      <span className="px-4 text-meta text-muted-foreground">{last}</span>
     </div>
   )
 }

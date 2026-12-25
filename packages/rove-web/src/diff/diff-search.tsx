@@ -56,7 +56,7 @@ export function DiffSearchField({ search, onDone }: { search: DiffSearch; onDone
     e.preventDefault()
   }
   return (
-    <span className="flex min-w-0 items-center gap-x-1.5 w-narrow:basis-full">
+    <span className="flex min-w-0 items-center gap-x-1 w-narrow:basis-full">
       <TextField
         toolbar
         label={t("review.search")}

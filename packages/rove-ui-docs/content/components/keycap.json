@@ -1,0 +1,30 @@
+{
+  "use": "For showing a keyboard shortcut that the reader can change: press the key to rebind it. The tone says where it stands: idle, changed from the default, empty, or active while it waits for a key.",
+  "avoid": "It does not listen for the new key; your code does that after onPress. For an ordinary action use Button, and for a label that is not a shortcut use Chip.",
+  "keys": [
+    ["Tab", "Move to the key, then to its remove button"],
+    ["Enter / Space", "Press the key to rebind it, or press the remove button"]
+  ],
+  "related": ["button", "chip", "settings-rows"],
+  "lines": {
+    "tone": "`tone` has four values: the default for a stock binding, `changed` for an edited one, `active` while recording, `empty` for an unset slot.",
+    "removable": "`onRemove` adds a small close button at the top right corner; it shows on hover or keyboard focus, and always on touch screens.",
+    "remove-shown": "`removeShown` keeps the remove button visible without hover; use it when removing is the main thing to do with the cap."
+  },
+  "zh": {
+    "description": "把快捷键画成一个键帽，按一下重新绑定，可以带一个移除按钮。",
+    "use": "展示一个可以改的快捷键时用：按一下键帽重新绑定。色调表示它的状态：idle、改过默认值的 changed、空着的 empty、正在等按键的 active。",
+    "avoid": "它不负责监听新按键，这要在 onPress 之后由你的代码来做。普通动作用 Button，不是快捷键的标签用 Chip。",
+    "keys": ["移到键帽，再按一次到移除按钮", "按下键帽重新绑定，或按下移除按钮"],
+    "examples": {
+      "tone": "色调",
+      "removable": "可移除",
+      "remove-shown": "常显移除"
+    },
+    "lines": {
+      "tone": "`tone` 有四个值：默认用于原始按键，`changed` 用于改过的，`active` 用于正在录入，`empty` 用于还没设置的空位。",
+      "removable": "传 `onRemove` 会在右上角加一个小关闭按钮，悬停或键盘聚焦时出现，触屏上一直显示。",
+      "remove-shown": "`removeShown` 让移除按钮不用悬停也一直显示，移除是这个键帽的主要操作时用它。"
+    }
+  }
+}

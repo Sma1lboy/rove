@@ -82,7 +82,7 @@ export function AdvancedOptions(props: { open: boolean; onToggle: () => void; ch
         aria-expanded={open}
         onClick={onToggle}
       >
-        <span className="flex h-lh items-center gap-1.5 text-subtle">
+        <span className="flex h-lh items-center gap-1 text-subtle">
           <Icon name="adjustments-horizontal" size="md" narrow="lg" />
           <Chevron className="narrow:hidden" right={!open} />
         </span>

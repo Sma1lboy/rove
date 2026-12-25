@@ -80,7 +80,7 @@ export function ArtifactNotesBar({
   if (tucked && !open && notes.length === 0) return null
   return (
     <div className="flex max-h-1/2 min-h-0 flex-none flex-col border-t-hairline border-line font-sans text-meta">
-      <div className="flex items-center gap-3 px-3 py-1.5 narrow:px-2">
+      <div className="flex items-center gap-3 px-3 py-2 narrow:px-2">
         <Button
           variant="row"
           className="flex min-w-0 flex-1 items-center gap-2 text-left text-ink"
@@ -100,7 +100,7 @@ export function ArtifactNotesBar({
         )}
       </div>
       {open && (
-        <div className="flex min-h-0 flex-col gap-1.5 overflow-y-auto px-3 pb-2 narrow:px-2">
+        <div className="flex min-h-0 flex-col gap-2 overflow-y-auto px-3 pb-2 narrow:px-2">
           {notes.length > 0 && (
             <ul className="m-0 list-none p-0">
               {notes.map((note) => (

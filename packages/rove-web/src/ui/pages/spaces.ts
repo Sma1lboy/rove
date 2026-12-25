@@ -1,25 +1,25 @@
 export const SPACE_STAGE =
-  "relative -mx-4.5 -mb-3.5 min-h-0 min-w-0 flex-1 overflow-hidden border-t-hairline border-border w-narrow:m-0 w-narrow:border-0"
+  "relative -mx-6 -mb-4 min-h-0 min-w-0 flex-1 overflow-hidden border-t-hairline border-border w-narrow:m-0 w-narrow:border-0"
 export const SPACE_FRAME =
   "absolute inset-0 size-full border-none [color-scheme:inherit] transition-opacity duration-150 motion-reduce:transition-none"
 export const SPACE_RUN = "flex flex-none flex-col gap-2 pb-3 font-sans text-meta w-narrow:px-3 w-narrow:pt-2"
 export const SPACE_RUN_ROW = "flex flex-wrap items-center gap-x-3 gap-y-1"
 export const SPACE_RUN_WHAT =
-  "max-h-40 overflow-y-auto overscroll-contain whitespace-pre-wrap rounded-md bg-secondary px-3 py-2 font-mono wrap-anywhere"
+  "max-h-40 overflow-y-auto overscroll-contain whitespace-pre-wrap rounded-item bg-secondary px-3 py-2 font-mono wrap-anywhere"
 export const SPACE_LINE =
   "flex flex-none flex-wrap items-center gap-x-3 gap-y-1 pb-2 font-sans text-meta w-narrow:px-3 w-narrow:pt-2"
 export const SPACE_CHECK = "pointer-events-none fixed inset-0 -z-1 opacity-0"
 export const SHARE_ROW = "flex flex-col gap-2 border-t-hairline border-border pt-3"
 export const GUEST_SPACE = "flex h-full min-h-0 flex-col font-sans"
 export const GUEST_SPACE_HEAD =
-  "flex flex-none items-center gap-2 border-b-hairline border-border px-4 py-2.5 pt-[max(--spacing(2.5),env(safe-area-inset-top))]"
+  "flex flex-none items-center gap-2 border-b-hairline border-border px-4 py-2 pt-[max(--spacing(2),env(safe-area-inset-top))]"
 export const GUEST_SPACE_DOT = "size-1.5 flex-none rounded-full"
-export const GUEST_SPACE_BODY = "flex min-h-0 flex-1 flex-col px-4.5 pb-3.5 w-narrow:p-0"
-export const SV_ROW = "flex min-h-12 items-center gap-3 py-1.5 font-sans text-meta touch:min-h-14"
+export const GUEST_SPACE_BODY = "flex min-h-0 flex-1 flex-col px-4 pb-4 w-narrow:p-0"
+export const SV_ROW = "flex min-h-12 items-center gap-3 py-1 font-sans text-meta touch:min-h-14"
 export const SV_TITLE = "flex flex-wrap items-baseline gap-x-2 text-body text-foreground"
 export const SV_SUB = "m-0 text-meta text-muted-foreground"
 export const SV_ITEM = "flex flex-col not-first:border-t-hairline not-first:border-border"
 export const SV_PICK =
-  "mb-2.5 flex flex-col items-start gap-2.5 rounded-sm border-hairline border-border bg-secondary px-3 py-2.5"
-export const SV_PICK_ACTIONS = "flex flex-wrap items-center justify-end gap-2.5 self-stretch"
+  "border-hairline border-border mb-2 flex flex-col items-start gap-2 rounded-overlay bg-secondary px-4 py-3"
+export const SV_PICK_ACTIONS = "flex flex-wrap items-center justify-end gap-2 self-stretch"
 export const SV_SHARED = "flex flex-col items-start gap-2 border-t-hairline border-border pt-3"

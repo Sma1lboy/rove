@@ -20,7 +20,7 @@ export function RenameMachine({ model, row, onClose }: ManageProps) {
   return (
     <Arrive fresh plain leave={() => true}>
       <form
-        className="flex flex-col gap-1.5 pt-1.5"
+        className="flex flex-col gap-2 pt-2"
         onSubmit={(e) => {
           e.preventDefault()
           void save()

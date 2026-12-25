@@ -104,7 +104,7 @@ export function PhoneSearchResults(props: {
           key={`${hit.section}:${hit.id}`}
           variant="row"
           data-search-result={hit.id}
-          className={`${SETTINGS_OPEN_ROW} px-3`}
+          className={`${SETTINGS_OPEN_ROW} px-4`}
           onClick={() => props.onPick(hit)}
         >
           <span className={SETTINGS_TEXT_STACK}>

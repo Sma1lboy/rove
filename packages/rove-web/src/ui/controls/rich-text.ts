@@ -20,19 +20,19 @@ export const RICH_TABLE = "my-[14px] w-fit max-w-full border-collapse text-meta"
 export const RICH_TABLE_BOX = "max-w-full overflow-x-auto"
 export const RICH_CHIP = "rounded-xs bg-secondary px-1 font-mono text-meta text-muted-foreground"
 export const RICH_PICTURE = "max-w-full rounded-[5px] align-top"
-export const RICH_PICTURE_NAME = "rounded-xs border-hairline border-border bg-secondary px-1.5 py-0.5 text-meta"
+export const RICH_PICTURE_NAME = "rounded-full bg-secondary px-2 py-0.5 text-meta"
 
 export const RICH_CODE = "group/code relative my-[14px]"
 export const RICH_PRE = `${MD_PRE} mb-0! whitespace-pre pt-7! pb-1! touch:pt-9! touch:pb-2!`
 export const RICH_CODE_HEAD =
-  "absolute inset-x-1 top-0.5 z-1 flex items-center justify-between gap-2 font-sans text-meta text-subtle-foreground select-none"
-export const RICH_CODE_NAME = "truncate px-1.5 py-0.5 touch:px-2.5"
+  "absolute inset-x-1 top-0.5 z-1 flex items-center justify-between gap-2 font-sans text-meta text-subtle-foreground select-none touch:inset-x-0"
+export const RICH_CODE_NAME = "truncate px-1 py-0.5 touch:px-2"
 export const RICH_CODE_BUTTON =
-  "cursor-pointer rounded-xs border-none bg-transparent px-1.5 py-0.5 font-sans text-meta text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring touch:min-h-8 touch:px-2.5"
+  "cursor-pointer rounded-control border-none bg-transparent px-1 py-0.5 font-sans text-meta text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring touch:min-h-8 touch:px-2"
 export const RICH_SOURCE = "my-[14px] rounded-sm border-hairline border-border border-dashed"
-export const RICH_SOURCE_NOTE = "px-2.5 pt-1.5 font-sans text-meta text-subtle-foreground select-none"
+export const RICH_SOURCE_NOTE = "px-2 pt-2 font-sans text-meta text-subtle-foreground select-none"
 export const RICH_SOURCE_TEXT =
-  "m-0 overflow-x-auto px-2.5 py-1.5 font-mono text-meta leading-[1.45] whitespace-pre text-muted-foreground touch:whitespace-pre-wrap"
+  "m-0 overflow-x-auto px-2 py-2 font-mono text-meta leading-[1.45] whitespace-pre text-muted-foreground touch:whitespace-pre-wrap"
 
 export const RICH_TASK = "relative list-none"
 export const RICH_BOX =
@@ -56,4 +56,4 @@ export const RICH_FIND =
 export const RICH_COUNT = "min-w-12 flex-none text-center font-sans text-meta text-subtle-foreground tabular-nums"
 
 export const RICH_SLASH =
-  "fixed top-0 left-0 z-30 flex max-h-[min(calc(var(--vvh,100dvh)*0.4),320px)] w-60 max-w-[calc(100vw-16px)] flex-col overflow-y-auto rounded-md border-hairline border-border-strong bg-popover p-1.5 font-sans text-meta shadow-popover motion-safe:animate-pop-in"
+  "fixed top-0 left-0 z-30 flex max-h-[min(calc(var(--vvh,100dvh)*0.4),320px)] w-60 max-w-[calc(100vw-16px)] flex-col overflow-y-auto rounded-overlay border-hairline border-border bg-popover p-edge-1 font-sans text-meta shadow-popover motion-safe:animate-pop-in"

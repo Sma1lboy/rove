@@ -1,0 +1,27 @@
+{
+  "use": "For a short list of names and values that the reader only looks at: a version, a path, a status. Set warn on a value that needs attention.",
+  "avoid": "If the reader can change a value, use Settings rows. For one status word on its own, use Chip.",
+  "keys": [],
+  "related": ["settings-rows", "chip", "card-head"],
+  "lines": {
+    "warn": "`warn` on a `Fact` paints its value in the warning colour; the term keeps its normal colour.",
+    "rich-content": "A value can hold any nodes; several in one `Fact` sit on one baseline with a gap and wrap when they run out of room.",
+    "long-value": "Long values wrap inside their column, breaking a path anywhere; the term column never takes more than 45% of the width."
+  },
+  "zh": {
+    "description": "两列的名称和值，用来列版本、路径、状态。Facts 是整个列表，Fact 是其中一对，加 warn 后值变成琥珀色。",
+    "use": "列出几对只看不改的名称和值时用：版本、路径、状态。需要留意的值加 warn。",
+    "avoid": "值可以改的话，用 Settings rows。只有一个状态词，用 Chip。",
+    "keys": [],
+    "examples": {
+      "warn": "警告",
+      "rich-content": "值里放别的组件",
+      "long-value": "长内容"
+    },
+    "lines": {
+      "warn": "`Fact` 加上 `warn` 后值显示成警告色，左边的名称颜色不变。",
+      "rich-content": "值里可以放任意节点；同一个 `Fact` 里的几个节点按基线对齐、留出间距，放不下就换行。",
+      "long-value": "长的值在自己那一列里换行，路径可以在任意位置断开；名称那一列最多占 45% 宽度。"
+    }
+  }
+}

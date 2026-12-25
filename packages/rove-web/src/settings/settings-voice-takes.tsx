@@ -72,7 +72,7 @@ function Partials({ take }: { take: VoiceTake }) {
   const shown = partials.filter((p) => p.text || p.error)
   const last = shown.at(-1)?.text ?? ""
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <p className="m-0 font-sans text-meta text-subtle">
         {t("voice.takes.live", {
           chunks: take.chunks ?? 0,
@@ -80,9 +80,9 @@ function Partials({ take }: { take: VoiceTake }) {
           by: take.partialBackend ?? t("voice.takes.noPartials"),
         })}
       </p>
-      <ol className="m-0 flex list-none flex-col gap-1 border-l-2 border-line p-0 pl-2.5">
+      <ol className="m-0 flex list-none flex-col gap-1 border-l-2 border-line p-0 pl-2">
         {shown.map((partial, i) => (
-          <li key={partial.audio} className="flex items-baseline gap-2.5">
+          <li key={partial.audio} className="flex items-baseline gap-2">
             <span className="w-28 flex-none whitespace-nowrap font-sans text-meta text-subtle tabular-nums">
               {partial.audio.toFixed(1)}s · {partial.ms} ms
             </span>
@@ -94,7 +94,7 @@ function Partials({ take }: { take: VoiceTake }) {
           </li>
         ))}
         {take.stages?.[0] && (
-          <li className="flex items-baseline gap-2.5">
+          <li className="flex items-baseline gap-2">
             <span className="w-28 flex-none whitespace-nowrap font-mono text-meta text-primary">
               {t("voice.takes.final")}
             </span>
@@ -110,7 +110,7 @@ function Partials({ take }: { take: VoiceTake }) {
 function TakeRow({ take }: { take: VoiceTake }) {
   const stages = take.stages ?? []
   return (
-    <details className="py-2.5">
+    <details className="py-2">
       <summary className="flex cursor-pointer list-none items-baseline gap-3 text-body">
         <span className="flex-none font-sans text-meta text-subtle tabular-nums">{clock(take.at)}</span>
         <span className="flex-none font-sans text-meta text-muted-foreground tabular-nums">
@@ -124,7 +124,7 @@ function TakeRow({ take }: { take: VoiceTake }) {
         )}
       </summary>
       {stages.length > 0 && (
-        <div className="mt-2.5 flex flex-col gap-2.5 pl-1">
+        <div className="mt-2 flex flex-col gap-2 pl-1">
           <p className="m-0 font-sans text-meta text-subtle">
             {[
               take.backend,
@@ -152,7 +152,7 @@ function TakeRow({ take }: { take: VoiceTake }) {
               return (
                 <li
                   key={stage.stage}
-                  className={`flex flex-col gap-0.5 border-l-2 pl-2.5 ${changed ? "border-primary" : "border-line"}`}
+                  className={`flex flex-col gap-0.5 border-l-2 pl-2 ${changed ? "border-primary" : "border-line"}`}
                 >
                   <span className="flex items-baseline gap-2 text-meta">
                     <span className="text-muted-foreground">{stageName(stage.stage)}</span>

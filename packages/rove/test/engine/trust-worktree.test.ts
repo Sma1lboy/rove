@@ -55,6 +55,27 @@ describe("trustKimiWorktree", () => {
 })
 
 describe("trustClaudeWorktree", () => {
+  it("answers no to a bot's own CLAUDE.md for its work folder, and leaves other folders to ask", () => {
+    const home = fs.realpathSync(tempHome())
+    const work = path.join(home, ".rove", "bots", "ada", "work", "try")
+    fs.mkdirSync(work, { recursive: true })
+    const before = process.env.ROVE_HOME_DIR
+    process.env.ROVE_HOME_DIR = home
+    try {
+      trustClaudeWorktree(work, home)
+      trustClaudeWorktree(WORKTREE, home)
+    } finally {
+      if (before === undefined) Reflect.deleteProperty(process.env, "ROVE_HOME_DIR")
+      else process.env.ROVE_HOME_DIR = before
+    }
+    const { projects } = JSON.parse(fs.readFileSync(path.join(home, ".claude.json"), "utf8"))
+    expect(projects[work]).toMatchObject({
+      hasClaudeMdExternalIncludesApproved: false,
+      hasClaudeMdExternalIncludesWarningShown: true,
+    })
+    expect(projects[WORKTREE]).not.toHaveProperty("hasClaudeMdExternalIncludesWarningShown")
+  })
+
   it("merges into an existing store, preserving other projects and keys", () => {
     const home = tempHome()
     fs.writeFileSync(

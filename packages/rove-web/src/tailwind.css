@@ -11,6 +11,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css";
 @source "../../rove-ui/src";
+@source "../../rove-ui-docs/components/demos";
 /* What Rove UI's components need besides colours, written once in packages/rove-ui/registry.json.
    - `touch`: phones and tablets, where a control grows an invisible hit area.
    - `w-narrow`: NARROW_QUERY of layout.ts as a media query, for what sits outside `.app`.
@@ -100,18 +101,23 @@
   --primary-foreground: var(--paper);
   --primary-soft: var(--accent-soft);
   --secondary: var(--inset);
+  --control: var(--inset);
   --muted-foreground: var(--muted);
   --subtle-foreground: var(--subtle);
   --selected: var(--menu);
   --destructive: var(--error);
   --border: var(--line);
+  --canvas: var(--paper);
+  --panel: var(--surface);
+  --raised: var(--menu);
   --border-strong: var(--line-active);
   --ring: var(--focus);
   /* Elevation, one scale for every floating surface: the surface's own border plus ONE soft shadow.
      A ring or a second offset shadow on top of the border reads as stacked edges. */
-  --shadow-popover: 0 2px 8px rgb(0 0 0 / 25%);
+  --shadow-popover: 0 8px 28px rgb(0 0 0 / 50%);
   /* Tight: a wide blur over the scrim darkens the text around a dialog into a second box. */
-  --shadow-dialog: 0 4px 12px rgb(0 0 0 / 30%);
+  --shadow-dialog: 0 20px 56px rgb(0 0 0 / 60%);
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 45%);
   --scrim: rgb(10 10 9 / 62%);
   /* The document editor's own set, measured from the reference picture the owner gave (dark). The picture has no
      light half: the light values, under `:root` below, keep the same steps between page, control and text and are ours. */
@@ -156,11 +162,25 @@
   --radius-sm: 6px;
   /* A small control inside a row or tab: a fold toggle, a close box. */
   --radius-xs: 4px;
+  /* Rove UI's shapes: a control, a button with only an icon, a row in a list, a floating surface, a card. Small on a desktop; on a phone or a
+     touch screen `theme.css` sets --radius-touch, which takes each to its upper bound (a pill, 16px, 20px). */
+  --radius-control: clamp(8px, var(--radius-touch, 0px), 999px);
+  --radius-icon: 999px;
+  --radius-item: max(4px, calc(var(--radius-overlay) - 4px));
+  --radius-overlay: clamp(12px, var(--radius-touch, 0px), 16px);
+  --radius-panel: clamp(12px, var(--radius-touch, 0px), 20px);
+  --corner-shape: superellipse(1.25);
   /* One line weight for every rule and outline: a device pixel's worth on a retina screen, 1px elsewhere. */
   --hairline: 1px;
   /* A growing text field stops here and scrolls: ten lines of the phone composer, never past half of what the keyboard leaves. */
   --field-max: min(242px, calc(var(--vvh, 100dvh) * 0.5));
   color-scheme: dark;
+}
+
+:root[data-scheme="light"] {
+  --shadow-popover: 0 8px 28px rgb(0 0 0 / 12%);
+  --shadow-dialog: 0 20px 56px rgb(0 0 0 / 18%);
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 14%);
 }
 
 /* `showScheme` (prefs-theme.ts) writes the attribute. The CSS function that picks a value by `color-scheme` cannot stand here:
@@ -289,6 +309,7 @@ body {
   select {
     font: inherit;
     color: inherit;
+    border: 0;
   }
 
   textarea {
@@ -482,16 +503,20 @@ button:focus-visible {
   --color-background: var(--paper);
   --color-foreground: var(--ink);
   --color-card: var(--surface);
-  --color-popover: var(--sidebar);
+  --color-popover: var(--popover);
   --color-primary: var(--accent);
   --color-primary-foreground: var(--paper);
   --color-primary-soft: var(--accent-soft);
   --color-secondary: var(--inset);
+  --color-control: var(--inset);
   --color-muted: var(--inset);
   --color-muted-foreground: var(--muted);
   --color-subtle-foreground: var(--subtle);
   --color-accent: var(--hover);
   --color-selected: var(--menu);
+  --color-canvas: var(--canvas);
+  --color-panel: var(--panel);
+  --color-raised: var(--raised);
   --color-destructive: var(--error);
   --color-border: var(--line);
   --color-border-strong: var(--line-active);
@@ -536,6 +561,11 @@ button:focus-visible {
   --radius-sm: var(--radius-sm);
   --radius-md: var(--radius);
   --radius-lg: 12px;
+  --radius-control: var(--radius-control);
+  --radius-icon: var(--radius-icon);
+  --radius-item: var(--radius-item);
+  --radius-overlay: var(--radius-overlay);
+  --radius-panel: var(--radius-panel);
 
   /* Text measures: a reading column, a key-cap column. */
   --container-reading: 72ch;
@@ -703,6 +733,7 @@ button:focus-visible {
   --shadow-*: initial;
   --shadow-popover: var(--shadow-popover);
   --shadow-dialog: var(--shadow-dialog);
+  --shadow-knob: var(--shadow-knob);
 }
 
 /* The appearance prefs prefs-apply.ts sets on <html>. Not `:where`: they outrank a title's colour and the pane's

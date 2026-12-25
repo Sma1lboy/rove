@@ -20,7 +20,7 @@ export function BotTiles() {
   return (
     <>
       <Tile name="BotAvatar, BotPat" from="bot-avatar.tsx" wide>
-        <div className="flex w-full flex-col gap-2.5">
+        <div className="flex w-full flex-col gap-2">
           <Segmented
             label="What the bot is doing"
             value={action}

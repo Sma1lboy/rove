@@ -1,0 +1,23 @@
+{
+  "use": "To show how much of the context or a monthly allowance is used.",
+  "avoid": "Not for progress of a task; that is a Plan or an AgentStatus.",
+  "related": ["chat-composer", "session-card"],
+  "lines": {
+    "compact": "`compact` shrinks the meter to a wedge and a percentage; the text turns to the warning colour from 70% and the danger colour from 90%.",
+    "almost-full": "At 90% of `limit` and above, the bar turns red and the `fullLabel` line appears; press Compact to see it return to normal."
+  },
+  "zh": {
+    "description": "上下文用了多少：放在工具栏里的小圆环加百分比，或者按 token 用途分段的长条，带费用。到 70% 变琥珀色，到 90% 变红。",
+    "use": "显示上下文或每月额度用掉了多少。",
+    "avoid": "任务进度不用它，那是 Plan 或 AgentStatus。",
+    "keys": [],
+    "examples": {
+      "compact": "紧凑",
+      "almost-full": "快满了"
+    },
+    "lines": {
+      "compact": "`compact` 把用量缩成一个扇形加百分比；到 70% 起文字变成警告色，到 90% 起变成危险色。",
+      "almost-full": "用量达到 `limit` 的 90% 及以上时，进度条变红并显示 `fullLabel` 那句话；点 Compact 可以看到它恢复正常。"
+    }
+  }
+}

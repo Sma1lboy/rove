@@ -1,0 +1,27 @@
+{
+  "use": "To choose which model answers, in a chat input or a settings row.",
+  "avoid": "Not for a choice of two or three fixed options (Segmented) or a plain list of values (Select).",
+  "keys": [
+    ["Enter / Space", "Open the list"],
+    ["↑ ↓", "Move through the models"],
+    ["Enter", "Pick the model"],
+    ["Esc", "Close without changing"]
+  ],
+  "open": { "main": "press", "many-models": "press" },
+  "related": ["select", "popover", "option-list"],
+  "lines": {
+    "many-models": "With more than eight models the list gains a search box that matches on the name and the provider."
+  },
+  "zh": {
+    "description": "一颗药丸形按钮，写着由哪个模型回答，点开列表可以换。模型超过八个时，列表里会多一个搜索输入框。",
+    "use": "选由哪个模型回答，放在聊天输入框或设置行里。",
+    "avoid": "两三个固定选项用 Segmented，普通的一列值用 Select。",
+    "keys": ["打开列表", "在模型之间移动", "选中这个模型", "关闭，不做更改"],
+    "examples": {
+      "many-models": "很多模型"
+    },
+    "lines": {
+      "many-models": "模型超过八个时，列表顶部会多出一个搜索框，按名称和提供方匹配。"
+    }
+  }
+}

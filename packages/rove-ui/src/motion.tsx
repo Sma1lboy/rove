@@ -119,7 +119,7 @@ export function Arrive({
       <div
         className={
           fresh
-            ? `min-h-0 overflow-hidden ${plain ? "" : "rounded-sm animate-row-new motion-reduce:animate-none"}`
+            ? `min-h-0 overflow-hidden ${plain ? "" : "rounded-item animate-row-new motion-reduce:animate-none"}`
             : "contents"
         }
       >

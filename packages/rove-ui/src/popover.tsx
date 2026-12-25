@@ -13,7 +13,7 @@ type ButtonExtras = Omit<ComponentProps<"button">, "children" | "className" | "o
 
 const POP_LEAVE_MS = 140
 const POP_PAD = 8
-const POP_GAP = 6
+const POP_GAP = 4
 
 function clipRightEdge(el: HTMLElement): number {
   let edge = window.innerWidth - POP_PAD
@@ -46,20 +46,24 @@ export function Popover(props: {
   wrapClassName?: string
   button?: ButtonExtras
   refocusOnAway?: boolean
+  popup?: "menu" | "listbox" | "dialog" | "true"
   onOpen?: () => void
   onClose?: () => void
   children: (close: () => void) => ReactNode
 }) {
   const [phase, setPhase] = useState<"closed" | "open" | "leaving">("closed")
   const [resolvedAlign, setResolvedAlign] = useState<"start" | "end">(props.align === "end" ? "end" : "start")
+  const [below, setBelow] = useState(false)
   const open = phase === "open"
   const leaving = phase === "leaving"
   const measured = usePhoneWide()
   const narrow = props.narrow ?? measured
   const onClose = useRef(props.onClose)
   onClose.current = props.onClose
+  const opened = useRef(false)
   useEffect(() => {
-    if (phase === "closed") onClose.current?.()
+    if (phase !== "closed") opened.current = true
+    else if (opened.current) onClose.current?.()
   }, [phase])
   useEffect(() => {
     if (!leaving) return
@@ -82,6 +86,7 @@ export function Popover(props: {
     const y0 = rawY >= POP_PAD ? rawY : Math.min(window.innerHeight - POP_PAD - el.offsetHeight, box.bottom + POP_GAP)
     el.style.left = `${Math.round(x0)}px`
     el.style.top = `${Math.round(Math.max(POP_PAD, y0))}px`
+    setBelow(rawY < POP_PAD)
     const placement: Placement = side === "end" ? "top-end" : "top-start"
     const fallbackPlacements: Placement[] =
       side === "end" ? ["top-start", "bottom-end", "bottom-start"] : ["top-end", "bottom-start", "bottom-end"]
@@ -94,17 +99,19 @@ export function Popover(props: {
           offset(POP_GAP),
           flip({ fallbackPlacements, padding: POP_PAD }),
           shift({ padding: POP_PAD }),
-          props.tall &&
-            size({
-              padding: POP_PAD,
-              apply: ({ availableHeight }) => el.style.setProperty("--pop-room", `${Math.floor(availableHeight)}px`),
-            }),
+          size({
+            padding: POP_PAD,
+            apply: ({ availableHeight }) => {
+              el.style.maxHeight = `min(${Math.floor(availableHeight)}px, ${props.tall ? "600px" : "50vh, 420px"})`
+            },
+          }),
         ],
       }).then((pos) => {
         if (!live) return
         el.style.left = `${Math.round(pos.x)}px`
         el.style.top = `${Math.round(pos.y)}px`
         setResolvedAlign(pos.placement.endsWith("-end") ? "end" : "start")
+        setBelow(pos.placement.startsWith("bottom"))
       })
     }
     const stop = autoUpdate(anchor, el, update)
@@ -162,9 +169,9 @@ export function Popover(props: {
         ref={button}
         {...props.button}
         type="button"
-        className={props.className ?? `${buttonClass()} min-w-0 gap-1`}
+        className={props.className ?? `${buttonClass()} min-w-0 gap-1 aria-expanded:bg-selected`}
         title={props.title}
-        aria-haspopup="menu"
+        aria-haspopup={props.popup ?? "menu"}
         aria-expanded={open}
         disabled={props.disabled}
         onClick={() => {
@@ -185,7 +192,7 @@ export function Popover(props: {
           createPortal(
             <div
               ref={pop}
-              className={popClass(leaving, { align: resolvedAlign, sans: props.sans, tall: props.tall })}
+              className={popClass(leaving, { align: resolvedAlign, below, sans: props.sans, tall: props.tall })}
               inert={leaving || undefined}
               aria-hidden={leaving || undefined}
               onAnimationEnd={(e) => {

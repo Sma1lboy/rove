@@ -6,6 +6,7 @@ export default function PhoneTitleExample() {
       <PhoneTitle>Routines</PhoneTitle>
       <PhoneGroup>
         <PhoneListRow title="Morning pull request check" subtitle="Every day at 9:00" onClick={() => {}} />
+        <PhoneListRow title="Weekly release notes" subtitle="Fridays at 16:00" onClick={() => {}} />
       </PhoneGroup>
     </div>
   )

@@ -279,7 +279,7 @@ export function SearchTile() {
   return (
     <Command
       ref={tile}
-      className="flex h-full flex-col gap-1.5 font-sans"
+      className="flex h-full flex-col gap-2 font-sans"
       query={shown}
       onQueryChange={setOwn}
       filter={false}
@@ -295,7 +295,7 @@ export function SearchTile() {
         />
         {!held && query && <span className="-ml-2 inline-block h-3.5 w-px bg-primary" />}
       </div>
-      <CommandList className="flex min-h-0 flex-col gap-1.5 pt-2">
+      <CommandList className="flex min-h-0 flex-col gap-2 pt-2">
         {rows.length > 0 && <p className={SEARCH_HEAD}>Tasks and chats</p>}
         {rows.map((hit, i) => (
           <CommandItem

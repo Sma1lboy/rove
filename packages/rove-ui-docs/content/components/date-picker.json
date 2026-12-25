@@ -1,0 +1,40 @@
+{
+  "use": "A date in a form, or a start and an end. It can be typed or picked from the calendar.",
+  "avoid": "A calendar that should stay on screen is a calendar. A rough period like 'last 30 days' alone is a select.",
+  "keys": [
+    ["Enter", "Read the typed date"],
+    ["Alt ↓", "Open the calendar from the field"],
+    ["Enter / Space", "Open or close it from the calendar button"],
+    ["Escape", "Close the calendar"],
+    ["← → ↑ ↓", "Move between days in the calendar"]
+  ],
+  "related": ["calendar", "text-field", "field"],
+  "lines": {
+    "range-with-presets": "`range` gives two inputs and a start–end value; each entry in `presets` is a button under the calendar that fills both dates.",
+    "states": "`invalid` turns the border red until a date is picked; `disabled` dims the field and blocks typing and the calendar.",
+    "far-date": "`jump` puts a month and a year select above the days, so a date years back does not take dozens of presses."
+  },
+  "open": { "main": "press", "range-with-presets": "press", "far-date": "press" },
+  "zh": {
+    "description": "可以输入也可以从日历里选的日期，单日或起止。",
+    "use": "表单里的日期，或一个开始和一个结束。",
+    "avoid": "要一直显示的日历用日历组件；只要「最近 30 天」这种粗略时段用下拉。",
+    "keys": [
+      ["Enter", "读取输入的日期"],
+      ["Alt ↓", "从输入框打开日历"],
+      ["Enter / Space", "用日历按钮打开或关闭"],
+      ["Escape", "关闭日历"],
+      ["← → ↑ ↓", "在日历里按天移动"]
+    ],
+    "examples": {
+      "range-with-presets": "带预设的范围",
+      "states": "状态",
+      "far-date": "很远的日期"
+    },
+    "lines": {
+      "range-with-presets": "`range` 给出起止两个输入框，`presets` 里每一项是日历下方的一个按钮，点一下填好两个日期。",
+      "states": "`invalid` 在选好日期前把边框标红，`disabled` 让输入框变淡，不能输入也打不开日历。",
+      "far-date": "`jump` 在日期上方放月份和年份两个下拉，几年前的日期不用一个月一个月翻。"
+    }
+  }
+}

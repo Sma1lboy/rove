@@ -7,6 +7,7 @@ import { t } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
 import type { AppModel } from "../model.ts"
 import { FIELD, FIELD_LABEL } from "../ui/controls/form.ts"
+import { ON_WHITE } from "../ui/media.ts"
 import { PAIR_SHORT_CODE } from "../ui/pages/pairing.ts"
 
 interface Pairing {
@@ -47,7 +48,7 @@ export function ShowPairCode({ model }: { model: AppModel }) {
       {pairing && (
         <div className="flex flex-wrap items-start gap-4">
           <img
-            className="size-32 flex-none rounded-sm bg-white p-1.5"
+            className={`size-32 flex-none rounded-item p-2 ${ON_WHITE}`}
             alt={t("settings.connectors.phoneQrAlt")}
             src={pairing.qr}
           />

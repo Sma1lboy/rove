@@ -191,7 +191,7 @@ export function BrowserSettingsSection() {
         {sources.map((source) => (
           <span
             key={source.id}
-            className="inline-flex items-center gap-1.5 text-meta text-muted-foreground"
+            className="inline-flex items-center gap-1 text-meta text-muted-foreground"
             title={source.name}
           >
             <BrowserLogo id={source.id} size="sm" />

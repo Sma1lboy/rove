@@ -1,0 +1,26 @@
+{
+  "use": "The state of a thing, with a dot or an icon: running, failing, merged. Text too long for its place is cut and shows whole in a tip; pass tip when the badge holds more than plain text.",
+  "avoid": "For a bare fact about a row, such as a branch name, use Chip. For a count on a button, use CountBadge.",
+  "related": ["chip", "count-badge", "status-dots"],
+  "lines": {
+    "tone": "The first row uses `dot`, the second `solid`; a label too long for its space is cut and shows `tip` on hover.",
+    "with-icon": "`icon` puts an icon before the text; it works with `size=\"sm\"` and with `solid`.",
+    "or-a-chip": "Use Chip for a plain fact about the row, and Badge when a state needs a dot, an icon or a solid fill."
+  },
+  "zh": {
+    "description": "表示状态的小徽标，可以带圆点、表示正在进行的脉冲圆点或图标，颜色有柔和和实心两种。只是行上的一条信息（比如分支名）用 Chip。",
+    "use": "某样东西的状态，带圆点或图标：运行中、失败、已合并。文字太长时会截断，悬停显示全文；徽标里不只是纯文本时传 tip。",
+    "avoid": "只是行上的一条信息（比如分支名）用 Chip。按钮上的计数用 CountBadge。",
+    "keys": [],
+    "examples": {
+      "tone": "色调",
+      "with-icon": "带图标",
+      "or-a-chip": "还是用 Chip"
+    },
+    "lines": {
+      "tone": "第一行用 `dot`，第二行用 `solid`；放不下的文字会被截断，悬停时显示 `tip`。",
+      "with-icon": "`icon` 在文字前放一个图标，和 `size=\"sm\"`、`solid` 都能一起用。",
+      "or-a-chip": "只是说明这一行的事实用 Chip；要表示状态，需要圆点、图标或实心底色时用 Badge。"
+    }
+  }
+}

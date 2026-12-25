@@ -57,7 +57,7 @@ export function ReviewTray(props: {
   ]
   return (
     <div className="flex max-h-2/5 min-h-0 flex-none flex-col border-t-hairline border-line font-sans text-meta motion-safe:animate-rise-in">
-      <div className="flex items-center gap-3 px-3 py-1.5 narrow:px-2">
+      <div className="flex items-center gap-3 px-3 py-2 narrow:px-2">
         <Button
           variant="row"
           className="flex min-w-0 flex-1 items-center gap-2 text-left text-ink"

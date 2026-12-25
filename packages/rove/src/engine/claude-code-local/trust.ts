@@ -6,8 +6,11 @@ import {
   vendorConfigHome,
   vendorWriteHomeDeps,
 } from "@sma1lboy/rove-core/engine/core/vendor-home.ts"
+import { isBotWork } from "@sma1lboy/rove-core/engine/headless/kept-mode.ts"
 import { realPathOrSelf } from "@sma1lboy/rove-core/lib/node/real-path.ts"
 import { isObject } from "@sma1lboy/rove-core/lib/pure/is-object.ts"
+
+const NO_BOT_IMPORTS = { hasClaudeMdExternalIncludesApproved: false, hasClaudeMdExternalIncludesWarningShown: true }
 
 export function trustClaudeWorktree(worktreePath: string, home?: string, opts: { exact?: boolean } = {}): void {
   if (opts.exact && !(realpathSync(worktreePath) === worktreePath && lstatSync(worktreePath).isDirectory())) {
@@ -41,8 +44,14 @@ export function trustClaudeWorktree(worktreePath: string, home?: string, opts: {
       const projects = { ...doc.projects }
       const existing = Object.hasOwn(projects, project) ? projects[project] : {}
       if (!isObject(existing)) throw new Error("Claude trust project must be an object")
-      if (existing.hasTrustDialogAccepted === true) return undefined
-      projects[project] = { ...existing, hasTrustDialogAccepted: true, hasCompletedProjectOnboarding: true }
+      const unasked = isBotWork(resolved) && existing.hasClaudeMdExternalIncludesWarningShown !== true
+      if (existing.hasTrustDialogAccepted === true && !unasked) return undefined
+      projects[project] = {
+        ...existing,
+        hasTrustDialogAccepted: true,
+        hasCompletedProjectOnboarding: true,
+        ...(unasked ? NO_BOT_IMPORTS : {}),
+      }
       return JSON.stringify({ ...doc, projects }, null, 2)
     },
   )

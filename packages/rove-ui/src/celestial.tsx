@@ -82,6 +82,7 @@ export function CelestialPlate({ scene = "orbit", className }: { scene?: Celesti
       visible = !!entry?.isIntersecting
       sync()
     })
+    draw()
     seen.observe(canvas)
     const theme = new MutationObserver(() => {
       colors = readColors(canvas)
@@ -100,7 +101,7 @@ export function CelestialPlate({ scene = "orbit", className }: { scene?: Celesti
   }, [scene])
 
   return (
-    <div aria-hidden="true" className={cn("w-96 max-w-full shrink-0", className)}>
+    <div aria-hidden="true" className={cn("[:where(&)]:w-96 max-w-full shrink-0", className)}>
       <canvas
         key={scene}
         ref={ref}

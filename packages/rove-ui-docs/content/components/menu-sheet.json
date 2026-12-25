@@ -1,0 +1,36 @@
+{
+  "use": "To show a menu on a phone. It takes the same state as Menu, so one list of items serves both: render Menu on a wide screen and MenuSheet on a narrow one.",
+  "avoid": "On a desktop use Menu. For a sheet with your own content use Sheet, and for a pick-one list use PickSheet.",
+  "keys": [
+    ["Tab / Shift+Tab", "Move between the rows"],
+    ["Enter / Space", "Run the row, open its submenu, or go back"],
+    ["Esc", "Close the sheet"]
+  ],
+  "related": ["menu", "sheet", "popover"],
+  "lines": {
+    "submenu": "A row with `children` replaces the list with its submenu in the same sheet, with a back row at the top.",
+    "checked-and-danger": "`checked` puts a tick on a row and `danger` colours it red; a new `section` value draws a divider above the row.",
+    "custom-labels": "Without a `target` the sheet has no trigger text to use as its name, so `moreLabel` names it; `cancelLabel` renames the last row.",
+    "unavailable": "`unavailable` takes the reason as a string: the row dims, shows the reason under its label, and a tap does nothing."
+  },
+  "open": { "main": "press" },
+  "openNarrow": true,
+  "zh": {
+    "description": "和 Menu 用同一份菜单状态，在手机上画成底部面板：分区变成分隔线，子菜单会替换整个列表并带一个返回入口，Cancel 排在最后。",
+    "use": "在手机上显示菜单。它和 Menu 用同一份状态，所以一份菜单项两边都能用：宽屏渲染 Menu，窄屏渲染 MenuSheet。",
+    "avoid": "桌面上用 Menu。面板里放自己的内容用 Sheet，几选一的列表用 PickSheet。",
+    "keys": ["在行之间移动", "执行这一行、打开它的子菜单，或返回", "关闭底部面板"],
+    "examples": {
+      "submenu": "子菜单",
+      "checked-and-danger": "选中项和危险项",
+      "custom-labels": "自定义文字",
+      "unavailable": "不可选项"
+    },
+    "lines": {
+      "submenu": "带 `children` 的行会在同一个面板里把列表换成子菜单，顶部多出一行返回。",
+      "checked-and-danger": "`checked` 给行打勾，`danger` 把它标红；`section` 的值一变，这一行上面就画一条分隔线。",
+      "custom-labels": "没有 `target` 时面板拿不到触发按钮的文字当名字，就用 `moreLabel`；`cancelLabel` 改最后一行的文字。",
+      "unavailable": "`unavailable` 传的是原因文字：这一行变淡，原因显示在标签下面，点了没有反应。"
+    }
+  }
+}

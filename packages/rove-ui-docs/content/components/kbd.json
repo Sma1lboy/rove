@@ -1,0 +1,23 @@
+{
+  "use": "Telling people which keys to press, in a menu, a tooltip, a button or help text.",
+  "avoid": "To let people change a shortcut, use Keycap. For a row of hints at the bottom of a panel, use Legend.",
+  "related": ["keycap", "legend", "tooltip"],
+  "lines": {
+    "on-a-colour": "`tone=\"ghost\"` tints the caps from the surrounding text colour, so they stay readable on a filled button.",
+    "apple-or-not": "`Keys` detects the platform itself and draws `mod` as ⌘ or Ctrl; pass `apple` to force one. `Kbd` is a single cap."
+  },
+  "zh": {
+    "description": "要按的键，画成键帽。把快捷键写成文本，比如 mod+shift+p 或 g i，它在 Mac 上画对应的符号，在其他系统上写对应的单词。要让人修改快捷键，用 Keycap。",
+    "use": "告诉人该按哪些键，用在菜单、提示、按钮或帮助文字里。",
+    "avoid": "要让人修改快捷键，用 Keycap。面板底部的一排按键提示用 Legend。",
+    "keys": [],
+    "examples": {
+      "on-a-colour": "在色块上",
+      "apple-or-not": "Mac 与其他系统"
+    },
+    "lines": {
+      "on-a-colour": "`tone=\"ghost\"` 让键帽的底色取自周围文字的颜色，放在有底色的按钮上也看得清。",
+      "apple-or-not": "`Keys` 自己识别平台，把 `mod` 画成 ⌘ 或 Ctrl；传 `apple` 可以强制指定。`Kbd` 是单个键帽。"
+    }
+  }
+}

@@ -256,4 +256,11 @@ describe("an engine written in a scripting language", () => {
     expect(engineProcessIn(rows, 42, ["my-agent", "--fast"])).toBe(true)
     expect(engineProcessIn(rows, 42, ["other-agent"])).toBe(false)
   })
+
+  it("counts Rove's own host as its engine before the engine's process shows, but not the shell that starts it", () => {
+    const host = "/usr/bin/bun /opt/rove/src/cli/rove.ts _headless antigravity --model m"
+    const rows = (args: string) => [{ pid: 2, ppid: 1, args }]
+    expect(foregroundEngineIn(rows(host), 1)?.vendor).toBe("antigravity")
+    expect(foregroundEngineIn(rows(`/bin/zsh -ilc ${host}`), 1)).toBeNull()
+  })
 })

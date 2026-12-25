@@ -298,7 +298,7 @@ function ReceiptBody({
             <section>
               <h2 className={USG_HEAD}>{t("usage.total")}</h2>
               <div className={USG_TOTAL}>{compactTokens(total.tokens)}</div>
-              <div className={`mt-1.5 ${USG_DIM}`}>
+              <div className={`mt-2 ${USG_DIM}`}>
                 {`${fill(t(total.turns === 1 ? "usage.turnsOne" : "usage.turns"), { count: total.turns })} · ${formatDuration(total.ms)} · ${sumUsd(total)}`}
               </div>
             </section>

@@ -3,7 +3,7 @@ import { engine, touching, whereStopped } from "./browser.ts"
 import { step } from "./steps.ts"
 import { backSwipe } from "./web-back-swipe.ts"
 import { fileBack } from "./web-file-back.ts"
-import { phoneEnds } from "./web-phone-ends.ts"
+import { phoneEnds, terminalEnd } from "./web-phone-ends.ts"
 import { chatTaps } from "./web-phone-taps.ts"
 import { openWebSite } from "./web-site.ts"
 import { ONE_LOOK, swipeBreaks } from "./web-swipe-breaks.ts"
@@ -437,6 +437,7 @@ try {
   await surf.close()
 
   failures.push(...(await phoneEnds(browser, origin)))
+  failures.push(...(await terminalEnd(browser, origin)))
 
   const wide = await browser.newPage({ viewport: { width: 1440, height: 900 } })
   wide.setDefaultTimeout(STEP_MS)

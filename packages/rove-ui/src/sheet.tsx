@@ -8,24 +8,29 @@ import { usePullDown } from "./pull-down"
 
 const SCRIM = "fixed inset-x-0 top-(--vvt,0px) z-50 flex h-(--vvh,100dvh) items-end bg-[var(--scrim)]"
 const PANEL =
-  "static m-0 flex w-full max-w-none flex-col rounded-t-lg border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
+  "static m-0 flex w-full max-w-none flex-col rounded-t-overlay border-0 p-0 text-inherit bg-card pb-[calc(env(safe-area-inset-bottom)+12px)] shadow-dialog focus:outline-none keyboard:max-h-[calc(var(--vvh,100dvh)-24px)] keyboard:pb-3"
 const TALL = "max-h-[calc(100dvh-env(safe-area-inset-top)-24px)]"
 const HEAD = "flex flex-none touch-none flex-col"
-const HANDLE = "mx-auto mt-2 mb-1 h-1 w-9 rounded-full bg-border-strong"
-const TITLE = "m-0 px-5 pt-2 pb-2 font-sans text-body font-semibold text-foreground"
-export const SHEET_LIST = "flex min-h-0 flex-col overflow-y-auto px-3 pb-1"
+const HANDLE = "mx-auto my-2 h-1 w-9 rounded-full bg-border-strong/50"
+const TITLE = "m-0 px-5 pt-1 pb-2 font-sans text-title font-semibold text-foreground"
+export const SHEET_LIST = "flex min-h-0 flex-col overflow-y-auto scrollbar-thin px-3 pb-1"
 const ROW =
-  "flex min-h-11 w-full flex-none items-center gap-3 rounded-sm px-2 text-left font-sans text-body hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none"
+  "flex min-h-11 w-full flex-none items-center gap-3 rounded-item px-2 text-left font-sans text-body font-medium transition-[background-color,scale] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-none disabled:opacity-50"
+const ROW_WASH =
+  "hover:bg-accent active:bg-accent focus-visible:bg-accent aria-checked:bg-selected aria-pressed:bg-selected"
+const ROW_PILL =
+  "mt-2 justify-center rounded-control! active:scale-97 motion-reduce:active:scale-none focus-visible:outline-1! focus-visible:outline-offset-1 focus-visible:outline-ring"
 const ROW_TONE = {
-  ink: "text-foreground",
-  danger: "text-destructive",
-  muted: "text-muted-foreground",
-  cancel: "justify-center font-semibold text-foreground",
-  action: "justify-center font-semibold text-primary",
+  ink: `${ROW_WASH} text-foreground`,
+  danger:
+    "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))] hover:bg-destructive/10 active:bg-destructive/10 focus-visible:bg-destructive/10",
+  muted: `${ROW_WASH} text-subtle-foreground`,
+  cancel: `${ROW_PILL} bg-control text-foreground hover:bg-selected`,
+  action: `${ROW_PILL} bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_88%,var(--foreground))]`,
 } as const
 const STACK =
-  "flex min-h-11 w-full flex-none flex-col justify-center gap-1 rounded-sm px-2 py-2 text-left font-sans text-foreground hover:bg-accent active:bg-accent focus-visible:bg-accent focus-visible:outline-none disabled:opacity-60"
-export const SHEET_SEP = "mx-2 my-1 h-px flex-none border-none bg-border"
+  "flex min-h-11 w-full flex-none flex-col justify-center gap-0.5 rounded-item px-2 py-2 text-left font-sans text-body text-foreground transition-[background-color] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-none disabled:opacity-50 [&>:first-child]:font-medium"
+export const SHEET_SEP = "mx-2 my-1 h-(--hairline) flex-none border-none bg-border has-[+[data-sheet-pill]]:hidden"
 
 export function Sheet(props: {
   label: string
@@ -114,7 +119,14 @@ export function SheetRow(
   props: Omit<ComponentProps<"button">, "className" | "type"> & { tone?: keyof typeof ROW_TONE; stacked?: boolean },
 ) {
   const { tone = "ink", stacked = false, ...rest } = props
-  return <button type="button" className={stacked ? STACK : `${ROW} ${ROW_TONE[tone]}`} {...rest} />
+  return (
+    <button
+      type="button"
+      data-sheet-pill={tone === "cancel" || tone === "action" ? "" : undefined}
+      className={stacked ? `${STACK} ${ROW_WASH}` : `${ROW} ${ROW_TONE[tone]}`}
+      {...rest}
+    />
+  )
 }
 
 export function SheetCheck() {

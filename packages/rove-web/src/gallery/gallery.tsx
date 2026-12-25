@@ -102,7 +102,7 @@ function Controls() {
       <Tile name="Button: tone × size" from="packages/rove-ui/src/button.tsx" wide>
         <div className="flex w-full flex-col gap-4">
           {SIZES.map((size) => (
-            <div key={size} className="flex flex-wrap items-start gap-2.5">
+            <div key={size} className="flex flex-wrap items-start gap-2">
               <span className="w-8 pt-1 font-mono text-meta text-subtle">{size}</span>
               {TONES.map((tone) => (
                 <Sized key={tone}>
@@ -135,7 +135,7 @@ function Controls() {
               )}
             </div>
           ))}
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="w-8 font-mono text-meta text-subtle">text</span>
             <Button variant="link">link</Button>
             <Button variant="linkDanger">linkDanger</Button>
@@ -228,7 +228,7 @@ function Marks() {
         </Named>
       </Tile>
       <Tile name="AgentStatus · AgentGlyph" from="packages/rove-ui/src/agent-status.tsx" wide>
-        <div className="flex flex-wrap gap-x-6 gap-y-2.5">
+        <div className="flex flex-wrap gap-x-6 gap-y-2">
           {AGENT_STATES.map((state) => (
             <AgentStatus key={state} state={state} className="w-36" />
           ))}
@@ -340,9 +340,9 @@ export function Gallery() {
         </header>
         <IndexList />
         {SECTIONS.map(([title, tiles]) => (
-          <section key={title} className="flex flex-col gap-2.5">
+          <section key={title} className="flex flex-col gap-2">
             <h2 className="m-0 font-mono text-meta text-subtle">{title}</h2>
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">{tiles}</div>
+            <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">{tiles}</div>
           </section>
         ))}
       </main>

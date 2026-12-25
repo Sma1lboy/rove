@@ -1,0 +1,38 @@
+{
+  "use": "For the files of a project or the files a session changed.",
+  "avoid": "Not for a flat list of a few files; plain rows are enough.",
+  "keys": [
+    ["↑ ↓", "Move through the rows"],
+    ["→", "Open a folder, or go to its first file"],
+    ["←", "Close a folder, or go to its parent"],
+    ["Home / End", "Go to the first or last row"],
+    ["Enter / Space", "Pick the file, or open and close the folder"],
+    ["A–Z", "Jump to the next row that starts with it"]
+  ],
+  "related": ["diff-view", "nav-row"],
+  "lines": {
+    "changed-files": "`status` gives each file a coloured letter, `note` holds the line counts, and a folder with changes inside gets a dot.",
+    "from-paths": "`treeFromPaths` turns a flat list of paths into nodes, joins folder chains with a single child into one row, and sorts folders first."
+  },
+  "zh": {
+    "description": "文件夹和文件组成的树，用方向键展开，标出新增、修改和删除的文件，并告诉你选中了哪一个。treeFromPaths 能从一份平铺的路径列表生成它。",
+    "use": "显示一个项目的文件，或一个会话改过的文件。",
+    "avoid": "只有几个文件的平铺列表用不着它，普通的行就够了。",
+    "keys": [
+      "在各行之间移动",
+      "展开文件夹，或移到它的第一个文件",
+      "收起文件夹，或移到它的上一层",
+      "移到第一行或最后一行",
+      "选中文件，或展开、收起文件夹",
+      "跳到下一个以它开头的行"
+    ],
+    "examples": {
+      "changed-files": "改动的文件",
+      "from-paths": "从路径生成"
+    },
+    "lines": {
+      "changed-files": "`status` 给文件加一个带颜色的字母，`note` 放增删行数，里面有改动的文件夹会带一个圆点。",
+      "from-paths": "`treeFromPaths` 把一组平铺的路径变成节点，只有一个子目录的目录链合并成一行，文件夹排在文件前面。"
+    }
+  }
+}

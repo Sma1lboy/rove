@@ -12,7 +12,7 @@ const TONE = {
   neutral: "bg-border-strong text-foreground",
 } as const
 
-const GROUND = { surface: "bg-card", paper: "bg-background" } as const
+const GROUND = { surface: "bg-panel", paper: "bg-background" } as const
 
 export interface SwipeAction {
   readonly label: string
@@ -24,9 +24,12 @@ export function SwipeRow(props: {
   left?: SwipeAction
   right?: SwipeAction
   ground?: keyof typeof GROUND
+  keys?: boolean
+  peek?: number
   children: ReactNode
 }) {
-  const [dx, setDx] = useState(0)
+  const rest = props.peek ?? 0
+  const [dx, setDx] = useState(rest)
   const stop = useRef<(() => void) | undefined>(undefined)
   useEffect(() => () => stop.current?.(), [])
   const action = dx < 0 ? props.left : dx > 0 ? props.right : undefined
@@ -36,6 +39,17 @@ export function SwipeRow(props: {
     <div
       className="relative overflow-hidden touch-pan-y"
       data-swipes-right={props.right ? "" : undefined}
+      onKeyDown={
+        props.keys
+          ? (e) => {
+              if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return
+              const run = e.key === "ArrowLeft" ? props.left : e.key === "ArrowRight" ? props.right : undefined
+              if (!run) return
+              e.preventDefault()
+              run.run()
+            }
+          : undefined
+      }
       onPointerDown={(e) => {
         if (e.pointerType !== "touch" || !e.isPrimary || e.clientX <= EDGE_PX) return
         const from = { x: e.clientX, y: e.clientY }
@@ -58,7 +72,7 @@ export function SwipeRow(props: {
               haptic("medium")
               run.run()
             }
-            setDx(0)
+            setDx(rest)
           },
         })
       }}
@@ -66,9 +80,14 @@ export function SwipeRow(props: {
       {action && (
         <div
           aria-hidden="true"
-          className={`absolute inset-0 flex items-center px-5 font-sans text-body font-semibold ${dx < 0 ? "justify-end" : "justify-start"} ${TONE[action.tone]}`}
+          className={`absolute inset-y-0 flex items-center overflow-hidden px-5 font-sans text-body font-semibold whitespace-nowrap ${dx < 0 ? "right-0 justify-end" : "left-0 justify-start"} ${TONE[action.tone]}`}
+          style={{ width: Math.abs(dx) }}
         >
-          {action.label}
+          <span
+            className={`transition-[scale,opacity] duration-120 ease-snap motion-reduce:transition-none ${dx < 0 ? "origin-right" : "origin-left"} ${Math.abs(dx) < COMMIT_PX ? "scale-90 opacity-70" : ""}`}
+          >
+            {action.label}
+          </span>
         </div>
       )}
       <div

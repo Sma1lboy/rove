@@ -6,7 +6,7 @@ import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
 import { FACT_TERM, factClass } from "@sma1lboy/rove-ui/facts.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
-import { SETTINGS_FLASH, SETTINGS_GROUP_HINT } from "@sma1lboy/rove-ui/settings-recipes.ts"
+import { SETTINGS_FLASH, SETTINGS_GROUP_FOOT } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { Group, Row, Toggle } from "@sma1lboy/rove-ui/settings-rows.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
@@ -118,9 +118,6 @@ export function EnginesSection({ model }: { model: AppModel }) {
           <EnginesPhone engines={engines} icons={icons} run={run} />
         ) : (
           <section data-setting-id="engines.list" className={SETTINGS_FLASH}>
-            <p className={SETTINGS_GROUP_HINT}>
-              {ts("engines.hint")} {ts("engines.orderHint")}
-            </p>
             <DndContext {...drag.context}>
               <div className={ENG_LIST} {...drag.list}>
                 {engines.map((e) => {
@@ -147,6 +144,9 @@ export function EnginesSection({ model }: { model: AppModel }) {
                 })}
               </div>
             </DndContext>
+            <p className={SETTINGS_GROUP_FOOT}>
+              {ts("engines.hint")} {ts("engines.orderHint")}
+            </p>
           </section>
         )}
         <NotInstalled

@@ -1,24 +1,123 @@
 ---
-title: Theming
-description: The colour names Rove UI reads, and the two registry items that give them values.
+title: Theming and tokens
+description: The colours, surfaces, corner radii, text sizes and motion components read, and how to change them.
 ---
 
-Components use shadcn's colour names (`bg-background`, `text-foreground`, `border-border`, `bg-primary`), so a project that already has a shadcn theme keeps its look.
+Components use shadcn's colour names (`bg-background`, `text-foreground`, `border-border`, `bg-primary`). A project that already has a shadcn theme keeps its look.
 
-## The theme item
+## What gets added to your stylesheet
 
-Every component depends on `@rove/theme`, and the CLI installs it with the first component. It adds seven colour names shadcn does not have: `subtle-foreground`, `border-strong`, `primary-soft`, `selected`, `success`, `warning` and `info`. Each gets a default worked out from your own shadcn colours, and the item never sets a name shadcn owns.
+Every component depends on `@rove/theme`, so the CLI installs it with the first one. It holds the names shadcn does not have. Each has a default, and most are worked out from your own colours. It never sets a name shadcn owns.
 
-It also adds a 4px radius, four text sizes (12, 13, 14 and 16px), the hairline border, the `touch`, `narrow` and `short` variants, and the keyframes the components animate with.
+| Name | What it is for |
+| --- | --- |
+| `canvas` | the page itself |
+| `panel` | a card on the page |
+| `control` | a button, a field, a select, the track of a segmented control |
+| `raised` | the thumb that marks the picked segment |
+| `selected` | the current row in a list |
+| `subtle-foreground` | placeholders, hints and unselected labels, dark enough to read on `control` and `selected` |
+| `border-strong` | a line that has to stand out |
+| `primary-soft` | a light tint of `primary` |
+| `success`, `warning`, `info` | states, next to shadcn's `destructive` |
+| `scrim` | the dim layer behind a sheet or dialog |
+
+Each is a CSS variable (`--canvas`) and a Tailwind colour (`bg-canvas`, `text-subtle-foreground`).
+
+## Surfaces
+
+Each layer has its own fill and a thin border. The page is `canvas`, which is your `background`. Cards on it are `panel`, which is your `card`. Buttons are `control`. A field has a border and no fill, so it takes the colour of what it sits on. Menus and dialogs use `popover` with a border and a shadow.
+
+<Surfaces />
+
+To put a component on your page the way this site does, set the background once:
+
+```css
+body {
+  background-color: var(--canvas);
+}
+```
+
+## Corners
+
+There are five radii. Change one and everything that uses it follows.
+
+| Variable | Default | Used by |
+| --- | --- | --- |
+| `--radius-control` | `8px`, a pill on a phone | buttons, fields, selects, chips, segments |
+| `--radius-icon` | `999px` | buttons that hold only an icon |
+| `--radius-item` | the overlay radius minus `4px`: `8px`, `12px` on a phone | rows in a list or a menu |
+| `--radius-overlay` | `12px`, `16px` on a phone | menus, dialogs, toasts |
+| `--radius-panel` | `12px`, `20px` on a phone | cards on the page |
+
+"On a phone" means a window under 560px wide or a touch screen. The theme sets `--radius-touch` there, and the defaults read it: `clamp(8px, var(--radius-touch, 0px), 999px)`.
+
+Switches, slider and radio marks, avatars, counts and status badges are always round. No variable changes them.
+
+Rows, overlays and cards get continuous corners in a browser that draws them (`corner-shape`). Set `--corner-shape: round` to keep plain arcs everywhere.
+
+A plain value replaces the default at every width. For pills everywhere, set the first one after the theme's variables, or use `4px` for square controls and give `--radius-icon` the same value:
+
+```css
+:root {
+  --radius-control: 999px;
+}
+```
+
+Radii nest. A shape inside another takes the outer radius minus the gap between them, so a row 4px inside a 12px menu gets 8px. In your own markup write it as `rounded-[calc(var(--radius-overlay)-0.25rem)]`.
+
+## Text sizes
+
+| Class | Size | Used for |
+| --- | --- | --- |
+| `text-meta` | 12px | labels on controls, hints, counts |
+| `text-body` | 13px | rows, menus, body text in a panel |
+| `text-title` | 14px | row titles, the label of a large button |
+| `text-display` | 16px | the title of a dialog or a card |
+
+They are variables (`--fs-meta`, `--fs-body`, `--fs-title`, `--fs-display`), so a denser or roomier app changes four numbers.
+
+## Heights
+
+Controls come in 24, 28 and 32px (`sm`, `md`, `lg`) so toolbars line up, and 40px (`xl`) for a page's main action. On a touch screen every control grows to at least 40px.
+
+## Shadows
+
+| Variable | Used by |
+| --- | --- |
+| `--shadow-knob` | the thumb of a switch or a segmented control |
+| `--shadow-popover` | menus, popovers, toasts |
+| `--shadow-dialog` | dialogs and sheets |
+
+Cards have no shadow. Dark mode has its own, stronger values.
+
+## Motion
+
+A change of state is shown, not jumped to. The timings are part of the theme:
+
+| What | Duration | Easing |
+| --- | --- | --- |
+| a colour or a press | 120ms | ease-out |
+| a thumb sliding to a new pick | 180ms | `--ease-snap` |
+| a menu or popover opening | 120 to 180ms | ease-out with a soft landing |
+| a sheet rising | 260ms | `--ease-snap` |
+| a block folding open | 180ms | `--ease-snap` |
+
+`--ease-snap` is `cubic-bezier(0.2, 0, 0, 1)`. Every animation stops when the system asks for reduced motion: things still change, they just do not travel.
+
+## Variants
+
+| Variant | Applies when |
+| --- | --- |
+| `touch:` | the device has no hover and a coarse pointer |
+| `narrow:` | the viewport is 559px wide or less; it reads the window, not the container the component sits in |
+| `short:` | the window is under 500px tall |
+| `keyboard:` | `<html data-keyboard>` is set, which `followVisualViewport()` does while a phone keyboard is open |
 
 ## Rove's colours
 
-`@rove/theme-rove` is Rove's own look as a shadcn theme: warm paper and dark ink in light mode, and its dark counterpart under `.dark`. This site wears it. Install it when your project has no theme of its own:
+`@rove/theme-rove` is Rove's own look as a shadcn theme: warm paper, dark ink and a terracotta brand colour, with a dark set. This site wears it. Install it if your project has no theme yet:
 
-```bash
-npx shadcn@latest add @rove/theme-rove
-```
+<Command run="add @rove/theme-rove" />
 
-## Dark mode
-
-Dark values live under the `.dark` class, the same as shadcn. Put `class="dark"` on `<html>` to switch.
+To try other colours first, use the [theme builder](/theme-builder). For dark values see [Dark mode](/dark-mode).

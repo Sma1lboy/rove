@@ -140,7 +140,7 @@ export function GuestApp({ model }: { model: AppModel }) {
     <div className="relative flex h-full min-h-0 flex-col font-sans" data-no-wordmark>
       <header className={GUEST_HEAD}>
         <h1 className={GUEST_TITLE}>{guest.title}</h1>
-        <p className="relative mt-2.5 mb-0 flex flex-wrap gap-x-3 pl-3.5 text-meta text-muted-foreground">
+        <p className="relative mt-2 mb-0 flex flex-wrap gap-x-3 pl-4 text-meta text-muted-foreground">
           <span className={`${GUEST_DOT} ${live ? "bg-success" : "bg-subtle"}`} aria-hidden="true" />
           <span>{live ? t("guest.viewing", { name: conn.hello?.name ?? "" }) : t("guest.offline")}</span>
           {live && <span className="text-subtle">{t("guest.until", { time: timeOf(guest.expiresAt) })}</span>}

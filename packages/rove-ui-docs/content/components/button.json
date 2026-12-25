@@ -1,0 +1,39 @@
+{
+  "use": "For an action that happens when it is pressed: save, cancel, create, delete. Give one button per surface the primary tone.",
+  "avoid": "To go to another page use a link, and to pick one of a few use Segmented or Select.",
+  "keys": [["Enter / Space", "Press the button"], ["Tab", "Move to the next control"]],
+  "related": ["segmented", "select", "keycap", "icons"],
+  "lines": {
+    "tone": "`tone` picks the fill: `primary` for the main action, `danger` for a destructive one, `raised` for buttons on the page background.",
+    "size": "`size` sets the minimum height and the side padding; `md` is the default and `xl` also uses larger text.",
+    "with-an-icon": "Put an `Icon` before or after the text as a child; the button spaces them and needs no extra prop.",
+    "icon-only": "A button whose only child is an icon becomes square and needs `aria-label`; `variant=\"icon\"` is the frameless toolbar kind.",
+    "disabled": "`disabled` is the native attribute: the button dims, ignores presses and leaves the tab order.",
+    "link": "`variant=\"link\"` and `linkDanger` are buttons that sit inside a sentence and underline on hover.",
+    "busy": "Press Save: `busy` ignores further presses and sets `aria-busy`, and dots cover the label if it lasts beyond 300ms."
+  },
+  "zh": {
+    "description": "按钮，四种高度（24、28、32、40）、六种色调，另有链接、图标和药丸几种样式。只放一个图标时是圆形。动作在跑的时候传 busy：按钮宽度不变、不再接受点按，300 毫秒后文字换成跳动的点。",
+    "use": "按下就执行一个动作时用：保存、取消、新建、删除。一块区域里只给一个按钮用 primary 色调。",
+    "avoid": "跳到另一个页面用链接；几个里选一个用 Segmented 或 Select。",
+    "keys": ["按下按钮", "移到下一个控件"],
+    "examples": {
+      "tone": "色调",
+      "size": "尺寸",
+      "with-an-icon": "带图标",
+      "icon-only": "只有图标",
+      "disabled": "禁用",
+      "link": "链接",
+      "busy": "忙碌"
+    },
+    "lines": {
+      "tone": "`tone` 决定底色：主要操作用 `primary`，会删东西的用 `danger`，放在页面底色上的按钮用 `raised`。",
+      "size": "`size` 决定最小高度和左右内边距；默认是 `md`，`xl` 的字也更大。",
+      "with-an-icon": "把 `Icon` 作为子元素放在文字前面或后面就行，间距由按钮处理，不需要额外的 prop。",
+      "icon-only": "子元素只有一个图标时按钮变成正方形，必须写 `aria-label`；`variant=\"icon\"` 是工具栏里不带边框的那种。",
+      "disabled": "`disabled` 就是原生属性：按钮变淡、点不动，Tab 键也跳过它。",
+      "link": "`variant=\"link\"` 和 `linkDanger` 是放在句子里的按钮，悬停时出现下划线。",
+      "busy": "点一下保存：`busy` 期间再点无效，并带上 `aria-busy`；超过 300 毫秒，文字上会盖一排跳动的点。"
+    }
+  }
+}

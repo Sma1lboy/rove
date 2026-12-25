@@ -1,23 +1,26 @@
 import { ResizeGrip } from "@sma1lboy/rove-ui/resize-grip.tsx"
-import { useState } from "react"
+import { useRef, useState } from "react"
+
+const fit = (width: number) => Math.max(120, Math.min(320, width))
 
 export default function ResizeGripEdge() {
   const [width, setWidth] = useState(180)
+  const from = useRef(width)
   return (
-    <div className="flex h-32 w-full max-w-md overflow-hidden rounded-md border border-border">
-      <div className="relative flex-none bg-card p-3 text-meta text-muted-foreground" style={{ width }}>
-        Drag my right edge
+    <div className="flex h-32 w-full max-w-md overflow-hidden rounded-panel border-hairline border-border/60 bg-panel">
+      <div className="relative flex-none bg-canvas p-4 text-meta text-subtle-foreground" style={{ width }}>
+        Drag my right edge, or focus it and press the arrow keys
         <ResizeGrip
           edge="right"
-          onPointerDown={(e) => e.currentTarget.setPointerCapture(e.pointerId)}
-          onPointerMove={(e) => {
-            if (!e.currentTarget.hasPointerCapture(e.pointerId)) return
-            const left = e.currentTarget.parentElement?.getBoundingClientRect().left ?? 0
-            setWidth(Math.max(120, Math.min(320, e.clientX - left)))
+          title="Resize the panel"
+          onResizeStart={() => {
+            from.current = width
           }}
+          onResize={(dx) => setWidth(fit(from.current + dx))}
+          onNudge={(dx) => setWidth(fit(width + dx))}
         />
       </div>
-      <div className="min-w-0 flex-1 p-3 text-meta text-muted-foreground">{Math.round(width)}px</div>
+      <div className="min-w-0 flex-1 p-4 text-meta text-muted-foreground tabular-nums">{Math.round(width)}px</div>
     </div>
   )
 }

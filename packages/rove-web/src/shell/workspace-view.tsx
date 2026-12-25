@@ -71,6 +71,7 @@ import {
   CHAT_MAIN,
   HEAD_FLOAT,
   HEAD_ROW,
+  PAGE_CANVAS,
   PANE,
   PANE_COVER,
   PHONE_BOT_MAIN,
@@ -198,7 +199,11 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   useEffect(() => onNarrowChange(forgetTrail), [])
   if (settingsOn) {
     return (
-      <main key="settings" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${paneCard}`}>
+      <main
+        key="settings"
+        data-tp-region="workspace"
+        className={`${WORKSPACE} ${WORKSPACE_FRAME} ${PAGE_CANVAS} ${paneCard}`}
+      >
         <SettingsWorkspacePane model={model} section={settingsOpen.section} focus={settingsOpen.focus} />
       </main>
     )
@@ -209,7 +214,11 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
   const pushedPage = drawsHead ? `${PHONE_UNDER_BARS} ${PHONE_HEAD_PUSHED}` : underTabs
   if (pageOn === "worktrees") {
     return (
-      <main key="worktrees" data-tp-region="workspace" className={`${WORKSPACE} ${WORKSPACE_FRAME} ${pushedPage}`}>
+      <main
+        key="worktrees"
+        data-tp-region="workspace"
+        className={`${WORKSPACE} ${WORKSPACE_FRAME} ${PAGE_CANVAS} ${pushedPage}`}
+      >
         {narrow && <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} page />} />}
         <Suspense fallback={null}>
           <WorktreesView model={model} />
@@ -224,7 +233,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       <main
         key="page"
         data-tp-region="workspace"
-        className={`${WORKSPACE} ${WORKSPACE_FRAME} ${inGroup ? "" : root ? rootPage : pushedPage}`}
+        className={`${WORKSPACE} ${WORKSPACE_FRAME} ${inGroup ? "" : `${PAGE_CANVAS} ${root ? rootPage : pushedPage}`}`}
       >
         {narrow && !inGroup && (
           <PhoneSlot slot="phone.sessionHeader" fallback={<NarrowBackBar client={model.client} root={root} page />} />

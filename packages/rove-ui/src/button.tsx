@@ -1,20 +1,27 @@
 import { Children, type ComponentProps, type ReactNode } from "react"
 import { cn } from "./cn"
-import { EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
+import { Dots } from "./dots"
+import { CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
-const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-11 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`
+const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+const ICON_ONLY = "has-[>svg:only-child]:aspect-square has-[>svg:only-child]:rounded-icon has-[>svg:only-child]:px-0"
+const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} not-disabled:active:scale-97 motion-reduce:not-disabled:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-11 ${FOCUS}`
 
-const SURFACE = "border-border bg-secondary hover:border-border-strong hover:bg-selected"
 const TONE = {
-  primary: "border-transparent bg-primary font-semibold text-primary-foreground",
-  danger: "border-transparent bg-destructive font-semibold text-background",
-  neutral: `${SURFACE} text-foreground`,
-  dangerQuiet: `${SURFACE} text-destructive`,
+  primary:
+    "border-transparent bg-primary text-primary-foreground not-disabled:hover:bg-[color-mix(in_oklab,var(--primary)_88%,var(--foreground))]",
+  danger:
+    "border-transparent bg-destructive text-background not-disabled:hover:bg-[color-mix(in_oklab,var(--destructive)_88%,var(--foreground))]",
+  neutral: `${CONTROL_FILL} text-foreground disabled:hover:bg-control`,
+  ink: "border-transparent bg-foreground text-background not-disabled:hover:bg-foreground/88",
+  raised: `${CONTROL_FILL} text-foreground disabled:hover:bg-control`,
+  dangerQuiet: `${CONTROL_FILL} text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))] disabled:hover:bg-control`,
 } as const
 const SIZE = {
-  sm: "min-h-6 px-2 py-0.5",
-  md: "min-h-7 px-3.5 py-1",
-  lg: `${TOOLBAR_HEIGHT} px-2.5 py-1`,
+  sm: "min-h-6 gap-1 px-2 py-0 touch:px-3",
+  md: "min-h-7 gap-1 px-3 py-1",
+  lg: `${TOOLBAR_HEIGHT} gap-1 px-4 py-1`,
+  xl: "min-h-10 gap-2 px-5 py-1 text-title touch:min-h-11 narrow:min-h-11",
 } as const
 
 export type ButtonTone = keyof typeof TONE
@@ -24,20 +31,20 @@ export const buttonClass = ({ tone = "neutral", size = "md" }: { tone?: ButtonTo
   `${BUTTON_FRAME} ${TONE[tone]} ${SIZE[size]}`
 
 const VARIANT = {
-  link: "link text-primary hover:underline",
+  link: "link text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] hover:underline",
   linkDanger: "link text-destructive hover:underline",
   floating:
-    "whitespace-nowrap rounded-sm border-hairline border-border-strong bg-popover px-2 py-0.5 font-sans text-meta text-foreground shadow-popover",
+    "whitespace-nowrap rounded-control border-hairline border-border bg-popover px-3 py-1 font-sans text-meta font-medium text-foreground shadow-popover",
   row: "",
-  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-primary",
+  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
   mention:
-    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-xs bg-secondary px-1.5 align-bottom text-foreground hover:bg-accent hover:text-primary",
-  icon: iconButton({ small: true }),
-  iconOn: iconButton({ small: true, on: true }),
+    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1 rounded-control bg-control px-2 align-bottom text-foreground hover:bg-accent hover:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
+  icon: `${iconButton({ small: true })} ${FOCUS}`,
+  iconOn: `${iconButton({ small: true, on: true })} ${FOCUS}`,
   pillDrop:
-    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-full bg-accent text-muted-foreground hover:text-foreground",
-  pillSend: "grid size-5 place-items-center rounded-full bg-foreground text-background",
-  card: "flex min-w-0 flex-col gap-1.5 rounded-sm border-hairline p-1.5 text-left focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring",
+    "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-icon bg-accent text-muted-foreground hover:text-foreground",
+  pillSend: "grid size-5 place-items-center rounded-icon bg-foreground text-background",
+  card: `flex min-w-0 flex-col gap-1 rounded-item border-hairline p-edge-1 text-left ${FOCUS}`,
 } as const
 
 const HIT = {
@@ -47,6 +54,10 @@ const HIT = {
 } as const
 
 export const ROOMY_HIT = HIT.roomy
+
+const BUSY =
+  "relative cursor-default! not-disabled:active:scale-100! [&>:not([data-busy])]:[animation:fade-out_120ms_ease-in_300ms_forwards]"
+const BUSY_MARK = "absolute inset-0 grid place-items-center [animation:fade-in_140ms_ease-out_300ms_backwards]"
 
 export const CAP_CENTRED = "[text-box:trim-both_cap_alphabetic]"
 
@@ -78,21 +89,35 @@ export function Button({
   tone,
   size,
   hit: h,
+  busy = false,
   className,
   type = "button",
   children,
+  onClick,
   ...rest
 }: {
   variant?: keyof typeof VARIANT
   tone?: ButtonTone
   size?: ButtonSize
   hit?: keyof typeof HIT
+  busy?: boolean
 } & ComponentProps<"button">) {
   const look = variant ? VARIANT[variant] : buttonClass({ tone, size: size ?? (h === "tight" ? "sm" : "md") })
   const hit = h ?? (variant === "link" || variant === "pill" ? "roomy" : "none")
   return (
-    <button type={type} className={cn(look, HIT[hit], className)} {...rest}>
+    <button
+      type={type}
+      aria-busy={busy || undefined}
+      className={cn(look, !variant && ICON_ONLY, HIT[hit], busy && !variant && BUSY, className)}
+      onClick={(e) => (busy ? e.preventDefault() : onClick?.(e))}
+      {...rest}
+    >
       {variant ? children : capCentred(children)}
+      {busy && !variant && (
+        <span data-busy="" className={BUSY_MARK}>
+          <Dots />
+        </span>
+      )}
     </button>
   )
 }

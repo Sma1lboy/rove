@@ -2,18 +2,18 @@ import { Input, InputClear, InputGroup } from "@ui-sdk/react/input"
 import type { ComponentProps } from "react"
 import { cn } from "./cn"
 import { Icon } from "./icon"
-import { FIELD_FRAME, FORM_HEIGHT, TOOLBAR_HEIGHT } from "./recipes"
+import { EASE_COLORS, FIELD_FRAME, FORM_HEIGHT, TOOLBAR_HEIGHT } from "./recipes"
 
 const SEARCH_WRAP = "relative flex items-center"
-const SEARCH_ICON = "pointer-events-none absolute left-2.5 block text-subtle-foreground w-narrow:left-3"
-const SEARCH_FIELD = `${FIELD_FRAME} w-full py-1.25 pl-7.5 font-sans w-narrow:rounded-lg w-narrow:bg-card/65 w-narrow:py-2 w-narrow:pl-9`
+const SEARCH_ICON = "pointer-events-none absolute left-3 block text-subtle-foreground"
+const SEARCH_FIELD = `${FIELD_FRAME} ${EASE_COLORS} w-full py-1 pl-8 font-sans w-narrow:bg-card/65 w-narrow:py-2 w-narrow:pl-9`
 const CLEAR =
-  "absolute inset-y-0 right-1 grid w-6 flex-none place-items-center text-subtle-foreground hover:text-foreground touch:w-9"
+  "absolute inset-y-0 right-2 grid w-5 flex-none animate-fade-in cursor-pointer place-items-center text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground motion-reduce:animate-none motion-reduce:transition-none touch:w-9"
 
 const NO_NATIVE_CLEAR = "[&::-webkit-search-cancel-button]:hidden"
 const SIZE = {
-  toolbar: `${TOOLBAR_HEIGHT} pr-7 text-meta narrow:text-body`,
-  form: `${FORM_HEIGHT} pr-7 text-body w-narrow:pr-9`,
+  toolbar: `${TOOLBAR_HEIGHT} pr-8 text-meta narrow:text-body`,
+  form: `${FORM_HEIGHT} pr-8 text-body w-narrow:pr-9`,
 } as const
 
 export function ToolbarSearch({
