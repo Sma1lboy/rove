@@ -29,6 +29,12 @@ test("a write refused for lack of permission says so and keeps the path", async 
   )
 })
 
+test("a file Rove may not touch is named by its path alone", async () => {
+  expect(await refusedWith("Rove is not allowed to do this with /w/a.txt")).toBe(
+    "Rove has no permission to read or write this: /w/a.txt",
+  )
+})
+
 test("any other refusal keeps the bridge's own words", async () => {
   expect(await refusedWith("a.txt is a link to nothing")).toBe("a.txt is a link to nothing")
 })

@@ -1,6 +1,15 @@
+import { existsSync } from "node:fs"
 import { rm } from "node:fs/promises"
-import { chat, composer, must, pageUrl, restartBridge, typedCount, until } from "./harness.ts"
+import { join } from "node:path"
+import { type Run, chat, chatShows, composer, must, pageUrl, restartBridge, typedCount, until } from "./harness.ts"
 import { A, B, type Scenario, go, openChat } from "./steps.ts"
+
+async function openOn({ page, w }: Run, title: string): Promise<void> {
+  const url = new URL(pageUrl(w))
+  url.searchParams.set("task", chat(w, title).taskId)
+  await page.goto("about:blank")
+  await page.goto(url.toString())
+}
 
 const DRAFT = "a draft nobody sent yet"
 
@@ -19,9 +28,7 @@ export const KEEPS: readonly Scenario[] = [
         must(await until(async () => (await composer(page).inputValue()) === DRAFT), "the draft is gone")
       })
       await run.step("the page is reloaded on that session", async () => {
-        const url = new URL(pageUrl(w))
-        url.searchParams.set("task", chat(w, A).taskId)
-        await page.goto(url.toString())
+        await openOn(run, A)
         await go(page, A)
       })
       await run.step(
@@ -49,19 +56,39 @@ export const KEEPS: readonly Scenario[] = [
       const { page, w } = run
       await openChat(run, A)
       await run.step(`the folder of ${B} is deleted behind Rove's back`, () => rm(chat(w, B).cwd, { recursive: true, force: true }))
-      await run.step(`opening ${B} shows something to read, not an empty page`, async () => {
+      await run.step(`${B} still shows its chat`, async () => {
         await go(page, B)
-        await Bun.sleep(4000)
-        const said = await page.evaluate(() => (document.querySelector("main") ?? document.body).innerText)
-        console.log(`TRACE worktree-deleted :: ${said.replace(/\s+/g, " ").slice(0, 900)}`)
-        must(said.trim().length > 40, "the page is empty")
+        await chatShows(page, `First answer in ${B}`)
       })
+      const gone = page.getByText("This session's folder is no longer on disk").filter({ visible: true }).first()
       await run.step("its files panel says the folder is gone", async () => {
         await page.locator("button:has(svg.tabler-icon-folder)").filter({ visible: true }).first().click()
-        await Bun.sleep(4000)
-        const said = await page.evaluate(() => document.body.innerText)
-        console.log(`TRACE worktree-deleted files :: ${said.replace(/\s+/g, " ").slice(0, 1500)}`)
+        await gone.waitFor()
       })
+      await page.screenshot({ path: join(w.out, "folder-gone-1440.png") })
+      const again = page.getByRole("button", { name: /^Make it again from / }).filter({ visible: true })
+      await run.step("a phone says it too, with the same button", async () => {
+        const wide = page.viewportSize()!
+        await page.setViewportSize({ width: 390, height: 844 })
+        await page.evaluate((id) => localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "files" })), chat(w, B).taskId)
+        await openOn(run, B)
+        await gone.waitFor()
+        await again.waitFor()
+        await page.screenshot({ path: join(w.out, "folder-gone-390.png") })
+        await page.setViewportSize(wide)
+        await openOn(run, B)
+        await gone.waitFor()
+      }, 30_000)
+      await run.step(
+        "one press makes the folder again and lists its files",
+        async () => {
+          await again.click()
+          await gone.waitFor({ state: "hidden", timeout: 30_000 })
+          await page.locator('[data-row="0"]').filter({ visible: true }).first().waitFor()
+          must(existsSync(chat(w, B).cwd), "the folder is not back on disk")
+        },
+        45_000,
+      )
     },
   },
 ]
