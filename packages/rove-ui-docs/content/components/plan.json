@@ -8,7 +8,7 @@
   "related": ["tool-call", "reasoning", "task-box"],
   "zh": {
     "description": "agent 的待办清单：哪些做完了、正在做哪一步、还剩什么，带计数和一条逐渐填满的进度条。传入 onToggle，读者也能自己勾选步骤。",
-    "use": "显示 agent 打算做的步骤，随着它干活不断更新。",
+    "use": "显示 agent 打算做的步骤，随着它干活不断更新。标题太长时会截断，悬停显示全文；标题不是纯文本时传 titleTip。",
     "avoid": "已经发生的工具调用用 ToolCall，设置里的勾选清单用 CheckRow。",
     "keys": ["列表可编辑时，勾选或取消一个步骤", "在标题上按，收起列表"],
     "examples": {
