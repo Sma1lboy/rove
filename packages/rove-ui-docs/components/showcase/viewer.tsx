@@ -33,13 +33,15 @@ export function Viewer() {
   return (
     <div className="flex flex-col gap-3 text-body">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <Tabs
-          label={c.example}
-          boxed
-          tabs={EXAMPLES.map((one) => ({ id: one.id, label: c.examples[one.id]?.[0] ?? one.id }))}
-          value={id}
-          onChange={pick}
-        />
+        <div className="max-w-full min-w-0 overflow-x-auto rounded-control">
+          <Tabs
+            label={c.example}
+            boxed
+            tabs={EXAMPLES.map((one) => ({ id: one.id, label: c.examples[one.id]?.[0] ?? one.id }))}
+            value={id}
+            onChange={pick}
+          />
+        </div>
         <div className="flex flex-wrap items-center gap-2">
           <Segmented
             label={c.width}

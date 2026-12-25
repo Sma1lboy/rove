@@ -1,3 +1,4 @@
+import { AgentBlock, BoardBlock, PhoneBlock } from "@/components/showcase/blocks"
 import { ChatPage } from "@/components/showcase/chat"
 import { DashboardPage } from "@/components/showcase/dashboard"
 import { FormPage } from "@/components/showcase/form"
@@ -12,4 +13,7 @@ export const PAGES: Record<ExampleId, () => ReactNode> = {
   settings: SettingsPage,
   form: FormPage,
   dashboard: DashboardPage,
+  agent: AgentBlock,
+  board: BoardBlock,
+  phone: PhoneBlock,
 }

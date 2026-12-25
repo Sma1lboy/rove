@@ -10,6 +10,10 @@ import { SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { ChatRow } from "@sma1lboy/rove-ui/chat-row.tsx"
 import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
 import { ConfirmDialog } from "@sma1lboy/rove-ui/dialog.tsx"
+import { Pagination } from "@sma1lboy/rove-ui/display/pagination.tsx"
+import { Progress } from "@sma1lboy/rove-ui/display/progress.tsx"
+import { Stat } from "@sma1lboy/rove-ui/display/stat.tsx"
+import { Stepper } from "@sma1lboy/rove-ui/display/stepper.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import type { MenuState } from "@sma1lboy/rove-ui/menu-items.ts"
@@ -242,7 +246,47 @@ function Foundations() {
   )
 }
 
+const RUNS = [
+  [128, 4, 72],
+  [131, 2, 78],
+  [140, 7, 91],
+] as const
+
+function Display() {
+  const [run, setRun] = useState(0)
+  const { t: { site: c } } = useLang()
+  const [passing, delta, covered] = RUNS[run % RUNS.length] ?? RUNS[0]
+  return (
+    <div className="flex w-56 max-w-full flex-col items-start gap-4">
+      <Stat label={c.passing} value={passing} delta={delta} className="w-full" />
+      <Progress label={c.coverage} caption value={covered} />
+      <Button onClick={() => setRun(run + 1)}>{c.rerun}</Button>
+    </div>
+  )
+}
+
+function Navigation() {
+  const [at, setAt] = useState(1)
+  const [page, setPage] = useState(3)
+  const { t: { site: c } } = useLang()
+  return (
+    <div className="flex w-full max-w-80 flex-col items-center gap-4">
+      <Stepper
+        label={c.stepsLabel}
+        layout="across"
+        steps={c.steps.map((label) => ({ label }))}
+        current={at}
+        onStep={setAt}
+      />
+      <Pagination label={c.pagesLabel} page={page} pages={9} around={0} onPage={setPage} />
+      <Button onClick={() => setAt((at + 1) % (c.steps.length + 1))}>{c.nextStep}</Button>
+    </div>
+  )
+}
+
 const PREVIEWS: Record<string, () => ReactNode> = {
+  display: Display,
+  navigation: Navigation,
   controls: Controls,
   fields: Fields,
   overlays: Overlays,
