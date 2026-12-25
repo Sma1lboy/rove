@@ -370,6 +370,7 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
     items.push({
       label: tc("tasks", "menu.moveOut"),
       section: "edit",
+      phoneTop: true,
       run: () => void model.act("task.moveOut", { taskId: task.id }),
     })
   }
