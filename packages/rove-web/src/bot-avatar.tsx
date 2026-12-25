@@ -3,7 +3,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type ReactNode, memo, useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { PLUSH_STATE, plushOf } from "./bots/bot-plush.ts"
+import { DONE_EYES, PLUSH_FIT, PLUSH_STATE, plushOf, plushPhase } from "./bots/bot-plush.ts"
 import { type BotFace, type BotLook, type BotPose, napsAt } from "./bots/bots.ts"
 import { botFaces } from "./bots/face/face-cache.ts"
 import { t } from "./i18n/index.ts"
@@ -47,7 +47,7 @@ const BADGE = {
   working: "device-laptop",
   waiting: "question-mark",
   done: "check",
-  failed: "alert-triangle",
+  failed: "exclamation-mark",
   asleep: "zzz",
 } as const
 
@@ -96,12 +96,16 @@ const PlushFace = memo(function PlushFace(props: {
 }) {
   const { pose, lively } = props
   const plush = plushOf(props.repo, props.look)
+  const fit = plush.character ? undefined : PLUSH_FIT[plush.shape]
   const follow =
     useSyncExternalStore(lively ? watchPointer : noWatch, lively ? isMoving : never, never) && lively && pose === "idle"
   const reduced = useSyncExternalStore(typeof matchMedia === "function" ? watchMotion : noWatch, reducedMotion, never)
   return (
     <PlushBot
       className={BOT_PLUSH}
+      style={fit && { scale: fit.scale, translate: `0 ${fit.y ?? 0}%` }}
+      eyeScale={(fit?.eyes ?? 1) * (pose === "done" ? DONE_EYES : 1)}
+      initialPhase={plushPhase(props.repo)}
       character={plush.character}
       shape={plush.shape}
       color={plush.color}

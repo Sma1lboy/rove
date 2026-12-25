@@ -28,7 +28,7 @@ export function GroupFace({
     <span className={`relative flex-none ${large ? "size-12" : "size-8"}`} aria-hidden="true">
       {group.members.slice(0, 2).map((m, i) => (
         <span key={m.taskId} className={`absolute ${face} ${i ? "right-0 bottom-0" : "top-0 left-0"}`}>
-          <BotAvatar task={task(m.taskId) ?? { repo: m.id }} className={`${BOT_AVATAR} ${face}`} />
+          <BotAvatar task={task(m.taskId) ?? { repo: m.id }} action="idle" className={`${BOT_AVATAR} ${face}`} />
         </span>
       ))}
     </span>
@@ -52,7 +52,7 @@ export function FaceStack({
           key={m.taskId}
           className={`${size} ${i ? "-ml-1.5" : ""} flex-none rounded-full bg-background ring-2 ring-background motion-safe:animate-fade-in`}
         >
-          <BotAvatar task={task(m.taskId) ?? { repo: m.id }} className={`${BOT_AVATAR} ${size}`} />
+          <BotAvatar task={task(m.taskId) ?? { repo: m.id }} action="idle" className={`${BOT_AVATAR} ${size}`} />
         </span>
       ))}
       {more > 0 && <span className="ml-1 font-sans text-meta text-muted-foreground">+{more}</span>}
