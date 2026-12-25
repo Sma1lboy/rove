@@ -46,15 +46,22 @@ export const EARLY: Scenario = {
         await typeEarly("stray")
         await row(page, "Other shell").click()
       })
-      await step("the page says it was not typed", () =>
-        page.getByText("Not typed, the terminal was not ready").filter({ visible: true }).first().waitFor(),
-      )
+      const refused = () => page.getByText("Not typed, the terminal was not ready").filter({ visible: true }).first().waitFor()
+      await step("the page says it was not typed", refused)
       await step("it runs in neither session", async () => {
         letGo()
         await terminal.first().waitFor()
         await row(page, "Early shell").click()
         await Bun.sleep(3000)
         must((await ran()).join() === "early", `a shell ran ${(await ran()).join()}`)
+      })
+      await step("a command typed early into a session that waits for an answer is refused", async () => {
+        taskApi(w, ["engine-report", "--task-id", tasks[0]!, "--tab", "tab-1", "--kind", "awaiting-input"])
+        await typeEarly("answer")
+        letGo()
+        await refused()
+        await Bun.sleep(3000)
+        must((await ran()).join() === "early", `the shell ran ${(await ran()).join()}`)
       })
     } finally {
       letGo()

@@ -241,6 +241,7 @@ function WebTerminal(props: TerminalViewProps) {
   useEarlyKeys(client, streamKey(taskId, tabId, leafId), handle, {
     mine: shouldFocus,
     failed: notice.kind === "failed",
+    asking: atMenu,
   })
   const arrived = useRef<TermHandle | null>(null)
   useEffect(() => {

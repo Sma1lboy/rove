@@ -31,8 +31,8 @@ export class EarlyKeys {
     this.held.push(key)
   }
 
-  hand(stream: string, type: (key: string) => void): void {
-    if (stream !== this.stream || Date.now() - this.since > HELD_MS) this.drop()
+  hand(to: { readonly stream: string; readonly asking: boolean }, type: (key: string) => void): void {
+    if (to.stream !== this.stream || to.asking || Date.now() - this.since > HELD_MS) this.drop()
     const keys = this.held
     this.held = []
     for (const key of keys) type(key)
@@ -49,11 +49,13 @@ export function useEarlyKeys(
   client: BridgeClient,
   stream: string,
   handle: TermHandle | null,
-  { mine, failed }: { readonly mine: boolean; readonly failed: boolean },
+  { mine, failed, asking }: { readonly mine: boolean; readonly failed: boolean; readonly asking: boolean },
 ): void {
   const open = useStore(client.conn).state === "open"
   const catching = mine && open && !failed
   const early = useRef<EarlyKeys | null>(null)
+  const askingNow = useRef(asking)
+  askingNow.current = asking
   useEffect(() => {
     if (!catching) return
     const keys = new EarlyKeys(stream, (lost) => toast(t("workspace.keysTooEarly", { keys: shownKeys(lost) }), "error"))
@@ -66,7 +68,7 @@ export function useEarlyKeys(
   useEffect(() => {
     if (!catching) return
     if (handle) {
-      early.current?.hand(handle.stream, (key) => handle.term.input(key, true))
+      early.current?.hand({ stream: handle.stream, asking: askingNow.current }, (key) => handle.term.input(key, true))
       return
     }
     const onKey = (e: KeyboardEvent) => {
