@@ -83,7 +83,14 @@ jobs:
       - name: Tests of this change
         if: always()
         working-directory: packages/rove
-        run: bunx vitest run test/cli/exact-tab-delivery.test.ts test/cli/pty-delivery.test.ts test/cli/codex-submit.test.ts test/engine test/daemon/sent-means-sent.test.ts test/architecture
+        run: bunx vitest run test/cli/exact-tab-delivery.test.ts test/cli/pty-delivery.test.ts test/cli/codex-submit.test.ts test/engine test/architecture
+      - name: Socket test of the send path
+        if: always()
+        working-directory: packages/rove
+        env:
+          ROVE_INCLUDE_SOCKET: "1"
+        run: bunx vitest run test/daemon/sent-means-sent.test.ts
+
       - name: Start a session and send to it at once
         if: always()
         timeout-minutes: 6
