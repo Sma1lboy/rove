@@ -7,7 +7,7 @@
   ],
   "related": ["chat-row", "attach", "menu", "text-field"],
   "lines": {
-    "send-or-stop": "`ready` enables the send button, `busy` dims it while sending, and `stops` swaps it for a stop button.",
+    "send-or-stop": "`ready` enables the send button, `busy` dims it and shows three dots while sending, and `stops` swaps it for a stop button.",
     "context-ring": "`percent` fills the ring; it turns amber from 70 and red from 90, and `label` is the tooltip and the accessible name.",
     "chat-chip": "`ChatChip` shows only the icon and keeps `label` for screen readers; `CHAT_CHIP` is the same shape for a chip with text.",
     "queue": "Type and submit to add a row; Edit puts a row's text back in the field and Remove drops it.",
@@ -21,7 +21,7 @@
     "picker-rows": "`dim` fades a row that cannot be used right now, and `trail` puts a short reason or value at its right end."
   },
   "zh": {
-    "description": "聊天输入区的各个部件：CHAT_PANEL 是它们所在的圆角面板，ChatBar 负责排按钮，SendOrStop 是圆形的发送按钮、会变成停止按钮，ContextRing 显示上下文用了多少，PickerMenu 是 @ 和 / 补全的列表，QueueRows 是排队等着发送的消息，JumpToLatest 滚回最底部。",
+    "description": "聊天输入区的各个部件：CHAT_PANEL 是它们所在的圆角面板，ChatBar 负责排按钮，SendOrStop 是圆形的发送按钮、会变成停止按钮，发送途中显示三个点，ContextRing 显示上下文用了多少，PickerMenu 是 @ 和 / 补全的列表，QueueRows 是排队等着发送的消息，JumpToLatest 滚回最底部。",
     "use": "做和 agent 聊天的输入区时用。输入框你自己提供，再用这些部件搭在它周围。PickerMenu 自己不监听按键：由你的输入框用方向键移动选中项，按 Enter 时调用 onPick。",
     "avoid": "表单里的单行输入，用 TextField。从按钮打开的菜单，用 Menu。",
     "keys": [
@@ -43,7 +43,7 @@
       "picker-rows": "变暗和带备注的行"
     },
     "lines": {
-      "send-or-stop": "`ready` 让发送按钮可点，`busy` 在发送途中把它变淡，`stops` 把它换成停止按钮。",
+      "send-or-stop": "`ready` 让发送按钮可点，`busy` 在发送途中把它变淡并显示三个跳动的点，`stops` 把它换成停止按钮。",
       "context-ring": "`percent` 决定圆环填多少；到 70 变成琥珀色，到 90 变红；`label` 既是悬浮提示也是读屏软件读到的名字。",
       "chat-chip": "`ChatChip` 只显示图标，`label` 留给读屏软件；要显示文字的标签用同一套样式 `CHAT_CHIP`。",
       "queue": "输入后提交会多出一行；点编辑把那一行的文字放回输入框，点删除去掉它。",
