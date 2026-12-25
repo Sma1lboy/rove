@@ -92,7 +92,6 @@
   & th {
     background: transparent;
     color: var(--muted-foreground);
-  }
     white-space: nowrap;
   }
 
