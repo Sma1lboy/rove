@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark, type MarkName } from "@sma1lboy/rove-ui/glyph.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
@@ -10,7 +11,7 @@ import { recall, remember, replyAge, requestRemembered } from "../lib/remembered
 import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
 import { Pending } from "../ui/controls/stale.tsx"
-import { CK, CK_AGE, CK_GLYPH, CK_HEAD, CK_LOG, CK_NAME, CK_ROW, CK_TOGGLE } from "../ui/review/checks.ts"
+import { PANE_HINT, PANE_INSET, PANE_LOG, PaneLine, PaneSection } from "../ui/shell/pane.tsx"
 import { TONE, type Tone } from "../ui/status/tone.ts"
 import { AutoFixLine } from "./auto-fix-line.tsx"
 import {
@@ -22,6 +23,7 @@ import {
   checkTiming,
   hasChecks,
   mergeParts,
+  mostUrgent,
 } from "./checks-data.ts"
 
 const GLYPH: Record<CheckState, { glyph: MarkName; tone: Tone }> = {
@@ -50,6 +52,7 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
     return age === null || age >= CHECKS_FRESH_MS
   })
   const [open, setOpen] = useState<boolean | null>(null)
+  const [read, setRead] = useState<ReadonlySet<string>>(new Set())
   const [logs, setLogs] = useState<Readonly<Record<string, LogView>>>({})
   const [refresh, setRefresh] = useState(0)
   const [now, setNow] = useState(() => Date.now())
@@ -92,10 +95,8 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
 
   const showLog = (check: CheckRow) => {
     const key = `${check.runId}:${check.name}`
-    if (logs[key]) {
-      setLogs(({ [key]: _, ...rest }) => rest)
-      return
-    }
+    setRead((cur) => new Set(cur.has(key) ? [...cur].filter((one) => one !== key) : [...cur, key]))
+    if (read.has(key)) return
     setLogs((cur) => ({ ...cur, [key]: { state: "loading" } }))
     model.client
       .request<LogReply>("pr.checkLog", { taskId, runId: check.runId, job: check.name })
@@ -117,7 +118,6 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
   }
 
   const counts = useMemo(() => (reply?.outcome === "ok" ? checkCounts(reply.checks) : null), [reply])
-  const merge = useMemo(() => (reply?.outcome === "ok" ? mergeParts(reply) : []), [reply])
   const pendingCount = counts?.pending ?? 0
 
   useEffect(() => {
@@ -127,97 +127,107 @@ function Checks({ model, task }: { model: AppModel; task: TaskRow }) {
 
   const refreshButton = (
     <Button
-      hit="tight"
-      className="flex-none whitespace-nowrap"
+      variant="icon"
+      aria-label={t("files.checks.refresh")}
+      title={t("files.checks.refresh")}
       disabled={stale}
       onClick={() => {
         setStale(true)
         setRefresh((n) => n + 1)
       }}
     >
-      {t("files.checks.refresh")}
+      <Icon name="refresh" />
     </Button>
   )
 
-  if (!reply) return <Pending rows={1} row="h-6" className={CK} />
-  const shell = `${CK} ${staleClass(stale)}`
-  if (reply.outcome !== "ok" || !counts) {
+  if (!reply) return <Pending rows={1} row="h-7" className={PANE_INSET} />
+  if (reply.outcome !== "ok" || !counts || reply.total === 0) {
+    const none = reply.outcome === "none" || reply.outcome === "ok"
     return (
-      <div className={shell} aria-busy={stale || undefined}>
-        <div className={CK_HEAD}>
-          <span className="min-w-0 flex-1 text-muted-foreground wrap-anywhere">
-            {reply.outcome === "none"
-              ? t("files.checks.none")
-              : t("files.checks.unavailable", { detail: reply.outcome === "unavailable" ? reply.detail : "" })}
-          </span>
-          {refreshButton}
-        </div>
+      <div className={staleClass(stale)} aria-busy={stale || undefined}>
+        <PaneSection
+          title={
+            <span className="min-w-0 wrap-anywhere">
+              {none
+                ? t("files.checks.none")
+                : t("files.checks.unavailable", { detail: reply.outcome === "unavailable" ? reply.detail : "" })}
+            </span>
+          }
+          tools={refreshButton}
+        />
       </div>
     )
   }
 
+  const summary = t("files.checks.summary", { pass: counts.pass + counts.skipped, total: reply.total })
+  const merge = mergeParts(reply).map((part) => ({ text: t(part.key), tone: part.tone }))
+  const states = [
+    ...(counts.fail > 0
+      ? [{ text: t("files.checks.failed", { count: counts.fail }), tone: "attention" as const }]
+      : []),
+    ...(counts.pending > 0
+      ? [{ text: t("files.checks.running", { count: counts.pending }), tone: "warning" as const }]
+      : []),
+    ...merge,
+  ]
+  const top = mostUrgent(states)
+  const rest = merge.filter((part) => part !== top)
   const expanded = open ?? (counts.fail > 0 || counts.pending > 0)
   return (
-    <div className={shell} aria-busy={stale || undefined}>
-      <div className={CK_HEAD}>
-        <Button
-          variant="row"
-          className={CK_TOGGLE}
-          aria-expanded={expanded}
-          disabled={reply.total === 0}
-          onClick={() => setOpen(!expanded)}
-        >
-          {reply.total > 0 && <Chevron right={!expanded} />}
-          <span>
-            {reply.total === 0
-              ? t("files.checks.none")
-              : t("files.checks.summary", { pass: counts.pass + counts.skipped, total: reply.total })}
-          </span>
-          {counts.fail > 0 && (
-            <span className={TONE.attention}>{t("files.checks.failed", { count: counts.fail })}</span>
-          )}
-          {counts.pending > 0 && (
-            <span className={TONE.warning}>{t("files.checks.running", { count: counts.pending })}</span>
-          )}
-          {merge.map((part) => (
-            <span key={part.key} className={TONE[part.tone]}>
-              {t(part.key)}
-            </span>
-          ))}
-        </Button>
-        {refreshButton}
-      </div>
-      {expanded &&
-        reply.checks.map((check) => {
+    <div className={staleClass(stale)} aria-busy={stale || undefined}>
+      <PaneSection
+        open={expanded}
+        onToggle={() => setOpen(!expanded)}
+        tools={refreshButton}
+        hint={[summary, ...states.map((state) => state.text)].join(" · ")}
+        title={
+          <>
+            <span className="flex-none">{summary}</span>
+            {top && <span className={`min-w-0 truncate ${TONE[top.tone]}`}>{top.text}</span>}
+          </>
+        }
+      >
+        {rest.length > 0 && (
+          <p className={`${PANE_HINT} flex flex-wrap gap-x-2`}>
+            {rest.map((part) => (
+              <span key={part.text} className={TONE[part.tone]}>
+                {part.text}
+              </span>
+            ))}
+          </p>
+        )}
+        {reply.checks.map((check) => {
           const { glyph, tone } = GLYPH[check.state]
-          const timing = checkTiming(check, now)
           const key = `${check.runId}:${check.name}`
           const log = logs[key]
+          const shown = read.has(key)
+          const readable = check.state === "fail" && !!check.runId
           return (
-            <div key={`${check.name}:${check.url}`} className="flex flex-col gap-0.5">
-              <div className={CK_ROW}>
-                <span className={`${CK_GLYPH} ${TONE[tone]}`}>
-                  <Mark is={glyph} />
-                </span>
-                <span className={CK_NAME} title={check.name}>
-                  {check.name}
-                </span>
-                {timing && <span className={CK_AGE}>{timing}</span>}
-                {check.state === "fail" && check.runId && (
-                  <Button hit="tight" className="flex-none whitespace-nowrap" onClick={() => showLog(check)}>
-                    {log ? t("files.checks.hideLog") : t("files.checks.log")}
-                  </Button>
+            <div key={`${check.name}:${check.url}`} className="flex flex-col">
+              <PaneLine
+                lead={
+                  <span className={`grid ${TONE[tone]}`}>
+                    <Mark is={glyph} />
+                  </span>
+                }
+                text={check.name}
+                hint={readable ? `${check.name}: ${t("files.checks.log")}` : check.name}
+                note={checkTiming(check, now) || undefined}
+                open={readable ? shown : undefined}
+                onPress={readable ? () => showLog(check) : undefined}
+              />
+              <Fold open={shown}>
+                {log && (
+                  <pre className={PANE_LOG}>{log.state === "loading" ? <Pending rows={2} row="h-4" /> : log.text}</pre>
                 )}
-              </div>
-              {log && (
-                <pre className={CK_LOG}>{log.state === "loading" ? <Pending rows={2} row="h-4" /> : log.text}</pre>
-              )}
+              </Fold>
             </div>
           )
         })}
-      {expanded && reply.total > reply.checks.length && (
-        <span className="pl-4 text-subtle">{t("files.checks.more", { count: reply.total - reply.checks.length })}</span>
-      )}
+        {reply.total > reply.checks.length && (
+          <p className={PANE_HINT}>{t("files.checks.more", { count: reply.total - reply.checks.length })}</p>
+        )}
+      </PaneSection>
     </div>
   )
 }

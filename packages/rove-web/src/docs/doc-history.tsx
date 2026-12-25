@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Fold } from "@sma1lboy/rove-ui/motion.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
@@ -15,9 +16,10 @@ import { copy } from "../rail/row-actions.tsx"
 import { toast } from "../ui.ts"
 import { DOC_CHANGE, DOC_VERSIONS, DOC_VERSION_ACTIONS } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { HINT, PLACEHOLDER_LINE } from "../ui/controls/text.ts"
+import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { CK_AGE } from "../ui/review/checks.ts"
+import { PANE_INSET, PaneHead, PaneLine } from "../ui/shell/pane.tsx"
 import { docErrorText } from "./doc-source.ts"
 import { PatchLines } from "./patch-lines.tsx"
 
@@ -239,28 +241,27 @@ export function DeletedDocs({
     }
   }
   return (
-    <div className="pt-1" data-deleted-docs="">
-      <Button
-        variant="row"
-        className={rowClass({ size: "file-narrow" })}
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        <Chevron right={!open} />
-        <span className={`${ROW_TITLE} ${HINT}`}>{t("docs.deletedCount", { count: gone.length })}</span>
-      </Button>
+    <div data-deleted-docs="">
+      <PaneHead title={t("docs.deletedCount", { count: gone.length })} open={open} onPress={() => setOpen(!open)} />
       <Fold open={open}>
-        <ErrorLine className="px-2">{error}</ErrorLine>
+        <ErrorLine className={PANE_INSET}>{error}</ErrorLine>
         {gone.map((doc) => (
-          <div key={doc.latest.id} className="flex items-center gap-2 px-2 py-0.5 font-mono text-meta">
-            <span className={ROW_TITLE} title={authorName(doc.latest.by)}>
-              {doc.name}
-            </span>
-            <span className={CK_AGE}>{compactAge(now - Date.parse(doc.latest.at))}</span>
-            <Button size="sm" onClick={() => void restore(doc)}>
-              {t("docs.restoreDeleted")}
-            </Button>
-          </div>
+          <PaneLine
+            key={doc.latest.id}
+            text={doc.name}
+            hint={authorName(doc.latest.by)}
+            note={compactAge(now - Date.parse(doc.latest.at))}
+            tools={
+              <Button
+                variant="icon"
+                aria-label={t("docs.restoreDeleted")}
+                title={t("docs.restoreDeleted")}
+                onClick={() => void restore(doc)}
+              >
+                <Icon name="undo" />
+              </Button>
+            }
+          />
         ))}
       </Fold>
     </div>

@@ -6,7 +6,7 @@ export interface AlignBox {
   readonly h: number
 }
 export interface AlignFinding {
-  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line" | "overflow" | "ink"
+  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line" | "overflow" | "ink" | "wrap"
   readonly region: string
   readonly delta: number
   readonly a: AlignBox
@@ -251,20 +251,35 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
         out.push({ rule: "rows", region, delta: bad.d, a: box(bad.p), b: box(bad.q) })
     }
   }
+  for (const row of document.querySelectorAll("[data-align-one-line]")) {
+    const parts = [...row.children].filter((el) => inView(el.getBoundingClientRect()))
+    const first = parts[0]?.getBoundingClientRect()
+    const low = parts.find((el) => first && el.getBoundingClientRect().top >= first.bottom)
+    if (first && low) out.push({ rule: "wrap", region: box(row).what, delta: low.getBoundingClientRect().top - first.top, a: box(parts[0]!), b: box(low) })
+  }
+  const LINE = 0.1
   const declared = new Map<string, Element[]>()
-  for (const el of document.querySelectorAll("[data-align-left]")) {
+  const marked = (side: "left" | "right") => [...document.querySelectorAll(`[data-align-${side}]`)].map((el) => ({ el, side }))
+  for (const { el, side } of [...marked("left"), ...marked("right")]) {
     const r = el.getBoundingClientRect()
     if (!inView(r) || !onTop(el, r)) continue
     const scope = el.closest("[data-align-scope]") ?? document.body
     const scopes = [...document.querySelectorAll("[data-align-scope]")]
-    const key = `${scopes.indexOf(scope)}:${el.getAttribute("data-align-left")}`
+    const key = `${scopes.indexOf(scope)}:${side}:${el.getAttribute(`data-align-${side}`)}`
     declared.set(key, [...(declared.get(key) ?? []), el])
   }
-  const inner = (el: Element) => el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft)
+  const inner = (el: Element, right: boolean) => {
+    const at = (right && [...el.querySelectorAll("svg")].at(-1)) || el
+    const [r, css] = [at.getBoundingClientRect(), getComputedStyle(at)]
+    return right
+      ? r.right - Number.parseFloat(css.paddingRight) - Number.parseFloat(css.borderRightWidth)
+      : r.left + Number.parseFloat(css.paddingLeft) + Number.parseFloat(css.borderLeftWidth)
+  }
   for (const [key, els] of declared) {
     for (const el of els.slice(1)) {
-      const d = inner(el) - inner(els[0]!)
-      if (Math.abs(d) > min) out.push({ rule: "line", region: key, delta: d, a: box(els[0]!), b: box(el) })
+      const right = key.includes(":right:")
+      const d = inner(el, right) - inner(els[0]!, right)
+      if (Math.abs(d) > LINE) out.push({ rule: "line", region: key, delta: d, a: box(els[0]!), b: box(el) })
     }
   }
   return out
