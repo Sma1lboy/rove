@@ -25,7 +25,7 @@ export function Stage({
   return (
     <div
       style={style}
-      className={`flex flex-wrap items-center justify-center gap-4 rounded-panel px-4 py-10 text-body text-foreground transition-colors duration-180 motion-reduce:transition-none sm:px-10 ${tall ? "min-h-56" : "min-h-36"} ${style && dark !== true ? "outline-6 outline-canvas" : ""} ${tone(dark)}`}
+      className={`flex flex-wrap items-center justify-center gap-4 rounded-panel px-4 py-10 text-body text-foreground transition-colors duration-180 motion-reduce:transition-none sm:px-10 ${tall ? "min-h-56" : "min-h-36"} ${tone(dark)}`}
     >
       {children}
     </div>
@@ -35,7 +35,14 @@ export function Stage({
 function LookPicker() {
   const { look, pick } = useLook()
   const { t } = useLang()
-  return <Segmented label={t.colours} value={look} picks={LOOKS} onPick={pick} />
+  return (
+    <Segmented
+      label={t.colours}
+      value={look}
+      picks={LOOKS.map((one) => (one.value === "shadcn" ? { ...one, label: t.shadcnDefault } : one))}
+      onPick={pick}
+    />
+  )
 }
 
 function useStage() {

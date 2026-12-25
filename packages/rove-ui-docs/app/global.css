@@ -80,6 +80,10 @@
   box-decoration-break: clone;
 }
 
+.prose :where(td code):not(:where(.not-prose, .not-prose *)) {
+  box-decoration-break: slice;
+}
+
 .prose :where(table):not(:where(.not-prose, .not-prose *)) {
   border: 0;
   border-radius: var(--radius-panel);

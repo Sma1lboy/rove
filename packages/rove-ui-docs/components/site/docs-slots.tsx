@@ -1,11 +1,11 @@
 "use client"
 import { DocsNav } from "@/components/site/docs-nav"
+import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useActiveAnchor, useTOCItems } from "fumadocs-ui/components/toc"
 import { useFooterItems } from "fumadocs-ui/utils/use-footer-items"
 import Link from "next/link"
-import { useLang } from "@/lib/use-lang"
 import { usePathname } from "next/navigation"
 import { type ComponentProps, useEffect, useRef } from "react"
 
@@ -88,7 +88,8 @@ export function PageTurn() {
   const items = useFooterItems()
   const path = usePathname()
   const { t } = useLang()
-  const at = items.findIndex((item) => item.url === path)
+  const here = path.replace(/\.html$/, "")
+  const at = items.findIndex((item) => item.url === here)
   const before = items[at - 1]
   const after = at < 0 ? undefined : items[at + 1]
   const link = `${buttonClass({ tone: "raised", size: "xl" })} gap-2`
