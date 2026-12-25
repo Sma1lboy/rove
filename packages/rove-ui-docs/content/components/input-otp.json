@@ -7,5 +7,16 @@
     ["← →", "Move between boxes"],
     ["⌘ V / Ctrl V", "Paste the whole code"]
   ],
-  "related": ["pair-digits", "text-field", "field"]
+  "related": ["pair-digits", "text-field", "field"],
+  "zh": {
+    "description": "分格输入的一次性验证码，底下是一个真输入框，粘贴和短信自动填充都能用。",
+    "use": "邮件、短信发来的短码，或另一台设备上显示的码。",
+    "avoid": "密码或很长的密钥用文本框；只是展示的码用配对数字。",
+    "keys": [
+      ["0–9, A–Z", "填入下一格"],
+      ["Backspace", "清掉最后一格"],
+      ["← →", "在格子间移动"],
+      ["⌘ V / Ctrl V", "粘贴整段验证码"]
+    ]
+  }
 }

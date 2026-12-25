@@ -6,5 +6,11 @@
     ["← →", "Move between toggles in a group"],
     ["Home / End", "Go to the first or last toggle"]
   ],
-  "related": ["segmented", "switch", "button", "checkbox"]
+  "related": ["segmented", "switch", "button", "checkbox"],
+  "zh": {
+    "description": "按下后保持按下的按钮，以及可多选或单选的一排。",
+    "use": "像加粗、筛选这样保持开启的按钮，单个或一排。",
+    "avoid": "表单里的设置用开关或勾选框；必须始终有一个选中的视图用分段控件。",
+    "keys": [["Enter / Space", "按下或松开"], ["← →", "在一组里移动"], ["Home / End", "到第一个或最后一个"]]
+  }
 }
