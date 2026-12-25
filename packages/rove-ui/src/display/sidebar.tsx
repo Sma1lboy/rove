@@ -105,9 +105,12 @@ export function Sidebar({
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin">
         {groups.map((group, g) => (
-          <div key={group.title ?? group.items[0]?.id} className="flex flex-col gap-0.5">
+          <div
+            key={group.title ?? group.items[0]?.id}
+            className={cn("flex flex-col gap-0.5", g > 0 && group.title && "mt-2")}
+          >
             {group.title ? (
-              <h3 className="relative m-0 flex h-7 flex-none items-center px-2 text-meta font-medium whitespace-nowrap text-subtle-foreground">
+              <h3 className="relative m-0 flex h-7 flex-none items-center px-2 text-meta font-normal whitespace-nowrap text-subtle-foreground">
                 <span className={HIDE}>{group.title}</span>
                 <span
                   aria-hidden="true"

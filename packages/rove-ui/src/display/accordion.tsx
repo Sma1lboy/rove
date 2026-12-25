@@ -62,7 +62,7 @@ export function Accordion<Id extends string>({
             </AccordionTrigger>
           </AccordionHeader>
           <AccordionPanel className={cn(PANEL, "h-(--accordion-panel-height)")}>
-            <div className={BODY}>{item.content}</div>
+            <div className={cn(BODY, item.icon ? "pl-9" : undefined)}>{item.content}</div>
           </AccordionPanel>
         </AccordionItem>
       ))}

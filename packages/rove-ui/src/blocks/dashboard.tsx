@@ -142,9 +142,13 @@ const COLUMNS: readonly Column<Session>[] = [
     header: "Session",
     sort: (a, b) => a.title.localeCompare(b.title),
     cell: (row) => (
-      <span className="flex min-w-0 flex-col">
-        <span className="font-medium wrap-anywhere">{row.title}</span>
-        <span className="font-mono text-meta text-subtle-foreground">{row.branch}</span>
+      <span className="grid max-w-44 min-w-0">
+        <span className="truncate font-medium" data-tip={row.title} data-tip-cut="">
+          {row.title}
+        </span>
+        <span className="truncate font-mono text-meta text-subtle-foreground" data-tip={row.branch} data-tip-cut="">
+          {row.branch}
+        </span>
       </span>
     ),
   },
@@ -284,25 +288,23 @@ export function Dashboard({ className }: { className?: string }) {
               good="down"
               hint="vs last week"
             >
-              <Sparkline label="Spend per day" tone="ink" points={[9, 8, 9, 7, 6, 7, 5 + tick]} />
+              <Sparkline label="Spend per day" tone="success" points={[9, 8, 9, 7, 6, 7, 5 + tick]} />
             </Stat>
           </Card>
           <Card>
             <Stat label="Median review" icon={<Icon name="clock" />} value="3.2" unit="h" delta={0} hint="no change">
-              <Sparkline label="Review time per day" tone="ink" points={[3, 3, 4, 3, 3, 3, 3]} />
+              <Sparkline label="Review time per day" tone="ink" points={[3.6, 3.1, 3.4, 2.9, 3.3, 3, 3.2]} />
             </Stat>
           </Card>
-          <Card row className="justify-between">
-            <Stat label="Context used" icon={<Icon name="cpu" />} value={used} unit="%" />
+          <Card row className="items-start justify-between">
+            <Stat label="Context used" icon={<Icon name="cpu" />} value={used} unit="%" hint="of 200k tokens" />
             <ProgressRing
               label="Context used"
               value={used}
               size={56}
               stroke={5}
               tone={used > 80 ? "warning" : "primary"}
-            >
-              {used}
-            </ProgressRing>
+            />
           </Card>
         </div>
         <div className="grid grid-cols-1 items-start gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">

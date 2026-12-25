@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, useState } from "react"
 import { cn } from "../cn"
+import { Mark } from "../glyph"
 import { Icon } from "../icon"
 import { iconButton } from "../recipes"
 
@@ -73,7 +74,7 @@ export function Pagination({
             aria-hidden="true"
             style={{ left: thumb.left, width: thumb.width }}
             className={cn(
-              "pointer-events-none absolute inset-y-0 rounded-control bg-foreground motion-reduce:transition-none",
+              "pointer-events-none absolute inset-y-0 rounded-control bg-selected motion-reduce:transition-none",
               thumb.moved && "transition-[left,width] duration-180 ease-snap",
             )}
           />
@@ -85,7 +86,7 @@ export function Pagination({
               aria-hidden="true"
               className="grid h-7 min-w-5 place-items-center text-subtle-foreground"
             >
-              …
+              <Mark is="more" />
             </li>
           ) : (
             <li key={p} className="grid">
@@ -97,7 +98,7 @@ export function Pagination({
                   PAGE,
                   FOCUS,
                   p === page
-                    ? cn("text-background", !thumb && "bg-foreground")
+                    ? cn("font-semibold text-foreground", !thumb && "bg-selected")
                     : "text-muted-foreground hover:bg-accent hover:text-foreground",
                 )}
                 onClick={() => p !== page && onPage(p)}
