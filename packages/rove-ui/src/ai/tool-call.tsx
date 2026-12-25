@@ -135,9 +135,12 @@ export function ToolCall({
         <ToolMark state={state} doing={doing ?? agentStateFor(name)} />
         <span
           className={cn(
-            "flex-none font-medium",
+            "truncate font-medium",
+            summary ? "max-w-[60%] flex-none" : "min-w-0",
             state === "running" ? TOOL_RUNNING : state === "failed" ? AI_TINT.danger : "text-foreground",
           )}
+          data-tip={name}
+          data-tip-cut=""
         >
           {name}
         </span>
