@@ -55,7 +55,7 @@ export function SettingsPage({ className }: { className?: string }) {
       <div className="flex size-full min-h-0 min-w-0 gap-2 p-2 @max-[40rem]/settings:flex-col">
         <nav
           aria-label="Settings"
-          className="flex w-48 flex-none flex-col gap-0.5 p-2 @max-[40rem]/settings:w-full @max-[40rem]/settings:flex-row @max-[40rem]/settings:overflow-x-auto @max-[40rem]/settings:scrollbar-none @max-[40rem]/settings:p-0"
+          className="flex w-48 flex-none flex-col gap-0.5 p-2 @max-[40rem]/settings:w-full @max-[40rem]/settings:flex-row @max-[40rem]/settings:overflow-x-auto @max-[40rem]/settings:scrollbar-none @max-[40rem]/settings:gap-1 @max-[40rem]/settings:p-0"
         >
           <h2 className="m-0 px-2 pt-1 pb-3 text-title font-semibold @max-[40rem]/settings:hidden">Settings</h2>
           {PAGES.map((item) => (
@@ -64,7 +64,7 @@ export function SettingsPage({ className }: { className?: string }) {
               icon={item.icon}
               active={page === item.id}
               onSelect={() => setPage(item.id)}
-              className="flex-none @max-[40rem]/settings:pr-3"
+              className="flex-none @max-[40rem]/settings:min-h-11! @max-[40rem]/settings:rounded-control @max-[40rem]/settings:px-3 @max-[40rem]/settings:pr-4"
             >
               {item.title}
             </NavRow>
