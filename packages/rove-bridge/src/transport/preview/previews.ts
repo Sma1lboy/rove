@@ -135,6 +135,12 @@ export class Previews {
     return /^[1-9]\d{0,4}$/.test(label) && Number(label) <= 65_535 ? Number(label) : null
   }
 
+  isStray(host: string | null, publicHost: string | null): boolean {
+    const beside = this.deps.host?.split("*")[1]
+    const name = (host ?? "").toLowerCase().replace(/:\d+$/, "")
+    return Boolean(beside && name.endsWith(beside)) && name !== publicHost?.toLowerCase()
+  }
+
   async answer(req: Request, server: Upgrader, port: number, own: string): Promise<Response | undefined> {
     this.asked.set(port, (this.asked.get(port) ?? 0) + 1)
     server.timeout(req, IDLE_SECONDS)

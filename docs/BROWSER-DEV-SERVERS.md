@@ -11,6 +11,7 @@ Over Rove's relay these pages open too, each at an address of its own; with a re
 - Only loopback ports are proxied.
 - A port you did not open yourself asks for confirmation once.
 - Links, forms, and Back and Forward stay in the project the preview shows, also with several previews open. In Safari, a form sent as `text/plain` is refused with a message.
+- A page that asks another local port by its full address, such as `http://localhost:3000`, can't reach it when Rove is open at an `https://` address: Safari blocks the request and Chrome asks for permission first. Have the front end's dev server forward those requests to the back end.
 - Over the relay, a request body or WebSocket frame is capped at 512 KB.
 
 ## Where a preview runs
@@ -39,7 +40,7 @@ Where Rove can, it opens each preview at an address of its own, apart from Rove 
 rove --web --public-host rove.example.com --preview-host 'preview-*.example.com'
 ```
 
-Point the wildcard name (`*.example.com` in DNS and in the tunnel's ingress) at the same tunnel as Rove; the `*` becomes the dev server's port. The preview name must sit next to or under Rove's own name, or browsers drop its cookie. Safari also drops it on a made-up ending such as `.test`; use a real domain. With Cloudflare Access, cover the wildcard name with the same application. `previewHost` in `~/.rove/bridge/config.json` does the same as the flag.
+Point the wildcard name (`*.example.com` in DNS and in the tunnel's ingress) at the same tunnel as Rove; the `*` becomes the dev server's port. The preview name must sit next to or under Rove's own name, or browsers drop its cookie. Safari also drops it on a made-up ending such as `.test`; use a real domain. With Cloudflare Access, cover the wildcard name with the same application. `previewHost` in `~/.rove/bridge/config.json` does the same as the flag. Other names under the wildcard get a 404 from Rove.
 
 ### Preview names over the relay
 
