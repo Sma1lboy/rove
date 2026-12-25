@@ -1,39 +1,34 @@
-import {
-  IconAlertCircleFilled,
-  IconAlertTriangleFilled,
-  IconCircleCheckFilled,
-  IconInfoCircleFilled,
-} from "@tabler/icons-react"
 import { type ReactNode, useState } from "react"
 import { cn } from "../cn"
 import { Mark } from "../glyph"
+import { Icon } from "../icon"
 import { Fold, reducedMotion } from "../motion"
 import { iconButton } from "../recipes"
 
 const TONE = {
-  neutral: { box: "bg-control", mark: "text-muted-foreground", Glyph: IconInfoCircleFilled, role: "note" },
+  neutral: { box: "bg-control", mark: "text-muted-foreground", glyph: "info-circle-filled", role: "note" },
   info: {
     box: "bg-[color-mix(in_oklab,var(--info)_15%,var(--panel))]",
     mark: "text-info",
-    Glyph: IconInfoCircleFilled,
+    glyph: "info-circle-filled",
     role: "note",
   },
   success: {
     box: "bg-[color-mix(in_oklab,var(--success)_16%,var(--panel))]",
     mark: "text-success",
-    Glyph: IconCircleCheckFilled,
+    glyph: "circle-check-filled",
     role: "status",
   },
   warning: {
     box: "bg-[color-mix(in_oklab,oklch(from_var(--warning)_l_calc(c*2.2)_h)_15%,var(--panel))]",
     mark: "text-warning",
-    Glyph: IconAlertTriangleFilled,
+    glyph: "alert-triangle-filled",
     role: "alert",
   },
   danger: {
     box: "bg-[color-mix(in_oklab,var(--destructive)_15%,var(--panel))]",
     mark: "text-destructive",
-    Glyph: IconAlertCircleFilled,
+    glyph: "alert-circle-filled",
     role: "alert",
   },
 } as const
@@ -70,8 +65,8 @@ export function Alert({
         className,
       )}
     >
-      <span className={cn("grid h-[1.4em] flex-none place-items-center [&>svg]:size-4.5", look.mark)}>
-        {icon ?? <look.Glyph aria-hidden="true" />}
+      <span className={cn("grid h-[1.4em] flex-none place-items-center [&>svg]:size-4.5!", look.mark)}>
+        {icon ?? <Icon name={look.glyph} />}
       </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         {title && <p className="m-0 font-semibold wrap-anywhere">{title}</p>}

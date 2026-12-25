@@ -372,7 +372,7 @@ export function GroupComposer({
           ) : null,
           end: (
             <SendOrStop
-              ready={ready_}
+              ready={ready_ || sending}
               busy={sending}
               stops={false}
               sendLabel={t(busy ? "bots.queueSend" : "chatbar.send")}

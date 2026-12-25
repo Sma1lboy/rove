@@ -1378,7 +1378,6 @@
       "categories": ["feedback"],
       "title": "Alert",
       "description": "A tinted box that tells the reader one thing about the page: a note, good news, a warning or an error. It takes a title, a sentence, buttons, and a close button that folds it away.",
-      "dependencies": ["@tabler/icons-react"],
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion"],
       "files": [
         {
