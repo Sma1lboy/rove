@@ -37,7 +37,7 @@ export function Install() {
       <ol className="flex min-w-0 flex-col gap-6">
         <li className="flex min-w-0 flex-col gap-2">
           <p className="font-medium">{c.installStep1}</p>
-          <div className="relative rounded-overlay bg-canvas">
+          <div className="relative rounded-overlay bg-control">
             <pre className="fade-end mr-12 overflow-x-auto touch:mr-14 narrow:mr-14 px-4 py-3.5 font-mono text-body leading-relaxed scrollbar-none max-sm:whitespace-pre-wrap max-sm:break-all max-sm:[mask-image:none]">
               {REGISTRY}
             </pre>
@@ -46,7 +46,7 @@ export function Install() {
         </li>
         <li className="flex min-w-0 flex-col gap-2">
           <p className="font-medium">{c.installStep2}</p>
-          <Command run="add @rove/button @rove/menu" className="bg-canvas!" />
+          <Command run="add @rove/button @rove/menu" className="bg-control!" />
         </li>
       </ol>
     </section>

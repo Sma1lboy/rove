@@ -158,7 +158,7 @@ export function KanbanPage() {
             <section
               key={column.id}
               aria-label={column.title}
-              className="flex min-h-0 w-72 min-w-64 flex-1 snap-center flex-col rounded-panel bg-control/60 p-2 w-narrow:w-[85%] w-narrow:flex-none"
+              className="flex min-h-0 w-72 min-w-64 flex-1 snap-center flex-col rounded-panel bg-foreground/3 p-2 w-narrow:w-[85%] w-narrow:flex-none"
             >
               <h2 className="flex min-h-9 flex-none items-center gap-2 px-2 font-semibold text-title">
                 {column.title}
