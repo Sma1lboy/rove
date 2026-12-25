@@ -35,6 +35,7 @@ export interface GuestShare {
 }
 
 interface LiveLink {
+  readonly saved: SavedLink
   stop(): void
 }
 
@@ -136,23 +137,27 @@ export class GuestLinks {
   }
 
   private end(ends: (link: SavedLink) => boolean): boolean {
-    let ended = false
+    let ended = this.cut(ends)
     this.change((links) => {
       const left = links.filter((link) => !ends(link))
-      ended = left.length < links.length
+      ended ||= left.length < links.length
       return left
     })
-    this.follow()
     return ended
+  }
+
+  private cut(ends: (link: SavedLink) => boolean): boolean {
+    const over = [...this.live.values()].filter((link) => ends(link.saved))
+    for (const link of over) {
+      link.stop()
+      this.live.delete(link.saved.code)
+    }
+    return over.length > 0
   }
 
   private follow(): void {
     const codes = new Set(this.saved().map((link) => link.code))
-    for (const [code, link] of this.live) {
-      if (codes.has(code)) continue
-      link.stop()
-      this.live.delete(code)
-    }
+    this.cut((link) => !codes.has(link.code))
   }
 
   private open(saved: SavedLink): void {
@@ -169,6 +174,7 @@ export class GuestLinks {
     const timer = setTimeout(endThis, Math.max(0, Date.parse(saved.expiresAt) - this.now()))
     timer.unref?.()
     this.live.set(saved.code, {
+      saved,
       stop: () => {
         clearTimeout(timer)
         room.stop()
