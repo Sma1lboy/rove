@@ -2,6 +2,8 @@ interface Scene {
   readonly name: string
   readonly steps: readonly string[]
   readonly phone?: readonly string[] | null
+  readonly query?: string
+  readonly shows?: string
 }
 
 const UNDER_MORE = new Set(["Routines", "Connectors", "Settings"])
@@ -85,6 +87,8 @@ const ALL: readonly Scene[] = [
   { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
   { name: "new-error", steps: [] },
   { name: "kanban", steps: ["Kanban"], phone: ["More", "Kanban"] },
+  { name: "kanban-no-workspace", steps: ["Kanban"], phone: ["More", "Kanban"], query: "&bare", shows: "Start a session in a folder to get a board for it." },
+  { name: "kanban-empty", steps: ["Kanban"], phone: ["More", "Kanban"], query: "&empty", shows: "No issues in this workspace yet." },
   { name: "routines", steps: ["Routines"] },
   { name: "routine-edit", steps: ["Routines", "docs link check", "Edit"], phone: ["More", "Routines", "docs link check", "More actions", "Edit routine"] },
   { name: "routine-delivery", steps: ["Routines", "Morning brief: PRs, CI, inbox", "Routine-owned standing session"] },
