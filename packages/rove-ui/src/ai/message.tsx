@@ -144,7 +144,7 @@ export function Message({
   ) : null
   const tools =
     actions || copyText ? (
-      <MessageActions className={user ? "justify-end" : undefined}>
+      <MessageActions className={user ? "-mb-6 justify-end touch:mb-0" : undefined}>
         {user && stamp ? <span className="px-1.5">{stamp}</span> : null}
         {copyText && <CopyButton text={copyText} />}
         {actions}

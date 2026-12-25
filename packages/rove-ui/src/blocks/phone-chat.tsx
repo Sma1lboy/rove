@@ -43,7 +43,7 @@ export function PhoneChat({
         <PhoneBar
           back={{ label: "Back to sessions", onClick: () => {} }}
           center={
-            <span className="flex min-w-0 items-center gap-2 rounded-control bg-panel px-3.5 py-2 text-body font-medium">
+            <span className="my-1.5 flex min-h-11 min-w-0 items-center gap-2 rounded-control bg-panel px-4 text-body font-medium">
               <StatusDots look={state} />
               <span className="min-w-0 truncate" data-tip={title} data-tip-cut="">
                 {title}
@@ -80,6 +80,7 @@ export function PhoneChat({
           busy={state === "working"}
           percent={42}
           placeholder="Reply"
+          className="rounded-[calc(var(--radius-panel)*2-8px)]"
         />
       </div>
     </div>

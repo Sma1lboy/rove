@@ -50,8 +50,8 @@ export function DiffStat({
       aria-label={label(added, removed)}
       className={cn("inline-flex flex-none items-center gap-1.5 font-mono text-meta tabular-nums", className)}
     >
-      <span className={AI_TINT.success}>+{added}</span>
-      <span className={AI_TINT.danger}>−{removed}</span>
+      <span className={added ? AI_TINT.success : "text-subtle-foreground"}>+{added}</span>
+      <span className={removed ? AI_TINT.danger : "text-subtle-foreground"}>−{removed}</span>
       {bar && (
         <span className="ml-0.5 inline-flex gap-px">
           {SQUARES.map((i) => (
@@ -117,12 +117,12 @@ function Line({ row, language, wrap }: { row: DiffRow; language: string; wrap: b
   )
 }
 
-function UnifiedRow({ row, language }: { row: DiffRow; language: string }) {
+function UnifiedRow({ row, language, one }: { row: DiffRow; language: string; one: boolean }) {
   if (row.kind === "hunk") return <div className={cn("px-3.5 py-1", ROW_FILL.hunk)}>{row.text}</div>
   return (
     <div className={cn("flex min-h-[1.6em]", ROW_FILL[row.kind])} data-diff={row.kind}>
-      <span className={NUMBER}>{row.kind === "add" ? "" : row.old}</span>
-      <span className={NUMBER}>{row.kind === "del" ? "" : row.new}</span>
+      {!(one && row.kind === "add") && <span className={NUMBER}>{row.kind === "add" ? "" : row.old}</span>}
+      {!(one && row.kind === "del") && <span className={NUMBER}>{row.kind === "del" ? "" : row.new}</span>}
       <Line row={row} language={language} wrap={false} />
     </div>
   )
@@ -141,11 +141,21 @@ function SplitSide({ row, side, language }: { row: DiffRow | undefined; side: "o
   )
 }
 
-function Rows({ rows, split, language }: { rows: readonly DiffRow[]; split: boolean; language: string }) {
+function Rows({
+  rows,
+  split,
+  language,
+  one,
+}: {
+  rows: readonly DiffRow[]
+  split: boolean
+  language: string
+  one: boolean
+}) {
   if (!split)
     return rows.map((row, i) => (
       // biome-ignore lint/suspicious/noArrayIndexKey: rows of one diff never reorder
-      <UnifiedRow key={i} row={row} language={language} />
+      <UnifiedRow key={i} row={row} language={language} one={one} />
     ))
   return splitPairs(rows).map(({ left, right }, i) =>
     left?.kind === "hunk" ? (
@@ -243,6 +253,8 @@ export function DiffView({
     1,
   )
   const empty = stat.added + stat.removed === 0
+  const lines = parsed.rows.filter((row) => row.kind !== "hunk")
+  const one = lines.every((row) => row.kind === "add") || lines.every((row) => row.kind === "del")
   return (
     <figure
       ref={root}
@@ -286,7 +298,7 @@ export function DiffView({
           tabIndex={split ? undefined : 0}
           className={cn(
             CODE_TEXT,
-            "min-w-0 overflow-hidden rounded-b-[inherit] focus-visible:outline-none",
+            "min-w-0 overflow-hidden rounded-b-[inherit] pb-1.5 focus-visible:outline-none",
             !split && "overflow-x-auto scrollbar-thin",
             !header && "rounded-t-[inherit]",
           )}
@@ -317,7 +329,7 @@ export function DiffView({
                     chunk.gap && "motion-safe:animate-fade-in",
                   )}
                 >
-                  <Rows rows={chunk.rows} split={split} language={lang} />
+                  <Rows rows={chunk.rows} split={split} language={lang} one={one} />
                 </div>
               ),
             )}

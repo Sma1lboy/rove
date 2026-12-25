@@ -3,7 +3,7 @@ import { ToolCall, ToolGroup } from "@sma1lboy/rove-ui/ai/tool-call.tsx"
 export default function ToolCallGrouped() {
   return (
     <div className="flex w-full max-w-xl flex-col">
-      <ToolGroup label="Read 3 files" count={3}>
+      <ToolGroup label="Read files" count={3}>
         <ToolCall name="Read" summary="src/billing/refund.ts" state="ok" duration="0.2s" />
         <ToolCall name="Read" summary="src/billing/lines.ts" state="ok" duration="0.1s" />
         <ToolCall name="Read" summary="test/refund.test.ts" state="ok" duration="0.2s" />
@@ -12,7 +12,6 @@ export default function ToolCallGrouped() {
       <ToolGroup
         label={<span>Searched the billing package and its tests for every place a refund is rounded</span>}
         labelTip="Searched the billing package and its tests for every place a refund is rounded"
-        count={1}
       >
         <ToolCall
           name="Grep"
