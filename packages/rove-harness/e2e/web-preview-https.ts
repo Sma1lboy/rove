@@ -32,6 +32,7 @@ const [a, b] = [plainSite("SECRET-A"), plainSite("SECRET-B")]
 let home: Home | null = null
 let bridge: Bridge | null = null
 let browser: Browser | null = null
+let bridgePort = 0
 let vite: Awaited<ReturnType<typeof viteSite>> | null = null
 let front: Awaited<ReturnType<typeof httpsFront>> | null = null
 
@@ -110,7 +111,8 @@ async function shared(name: string, on: Browser, token: string, task: string): P
   const frame = await framed("#secret:text('SECRET-A')")
   const reads = await readsOf(frame)
   check(`${name}, one name: a preview is kept apart from Rove and from other previews`, denied(reads), reads)
-  check(`${name}, one name: the panel says what does not work here`, await noteIn(page).isVisible())
+  const note = await noteIn(page).innerText()
+  check(`${name}, one name: the panel says what does not work here, and where on this computer it does`, note.includes(`http://localhost:${bridgePort} `), note)
   const works = await frame.evaluate(async () => {
     const said: Record<string, string> = {}
     said.fetch = await fetch("/data.json").then((r) => r.text(), (e: Error) => e.name)
@@ -250,6 +252,7 @@ try {
   const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
   const task = tasks.find((t) => t.title === "Fix login redirect loop")?.id as string
   const port = await freePort()
+  bridgePort = port
   front = await httpsFront(root, port)
   for (const [mode, walk, flags] of [
     ["one name", shared, ["--public-host", "rove.example.com"]],

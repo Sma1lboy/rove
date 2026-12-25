@@ -7,7 +7,7 @@ import type { SpaceLinks } from "../../auth/spaces/space-links.ts"
 import type { BridgeArgs } from "../../cli-args.ts"
 
 const LOOPBACK = /^(127\.|localhost$|::1$)/
-const EVERY_INTERFACE = ["0.0.0.0", "::"]
+export const EVERY_INTERFACE = ["0.0.0.0", "::"]
 
 export function webAddress(args: Pick<BridgeArgs, "hosts" | "publicHost" | "cloudflare">, port: number): string {
   if (args.cloudflare && args.publicHost) return `https://${args.publicHost}`
