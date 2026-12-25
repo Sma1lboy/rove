@@ -54,9 +54,15 @@ export function AdoptTab({ vm }: { vm: NewTaskVm }) {
       ) : null}
       {!vm.adoptLoading && vm.adoptList.length === 0 ? (
         <box paddingLeft={2}>
-          <text fg={theme.textMuted} wrapMode="none">
-            {vm.adoptDiscoveredCount === 0 ? t("newTask.adopt.noUnlinked") : t("newTask.adopt.noMatch")}
-          </text>
+          {vm.adoptError === null ? (
+            <text fg={theme.textMuted} wrapMode="none">
+              {vm.adoptDiscoveredCount === 0 ? t("newTask.adopt.noUnlinked") : t("newTask.adopt.noMatch")}
+            </text>
+          ) : (
+            <text fg={theme.error} wrapMode="word">
+              {t("worktrees.loadFailed", { message: vm.adoptError })}
+            </text>
+          )}
         </box>
       ) : null}
       {vm.adoptList.length > 0 ? (
