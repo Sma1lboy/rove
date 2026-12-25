@@ -82,6 +82,8 @@ interface Notes {
   keys?: [string, string][]
   related?: string[]
   lines?: Record<string, string>
+  open?: Record<string, "press" | "repeat" | "hover">
+  openNarrow?: boolean
   zh?: {
     description?: string
     use?: string
@@ -230,7 +232,11 @@ function manual(item: RegistryItem, lang: Lang): string {
 }
 
 const demoCode = (name: string) => fence("tsx", local(read(demoOf(name))))
-const example = (name: string) => `<Example name="${name}">\n\n${demoCode(name)}\n\n</Example>`
+function example(name: string, notes: Notes = {}) {
+  const opens = notes.open?.[name.includes("/") ? (name.split("/")[1] ?? "").replace(/^\d+-/, "") : "main"]
+  const how = opens ? ` opens="${opens}"${notes.openNarrow ? " narrow" : ""}` : ""
+  return `<Example name="${name}"${how}>\n\n${demoCode(name)}\n\n</Example>`
+}
 const slugOf = (name: string) => (name.split("/")[1] ?? "").replace(/^\d+-/, "")
 const titled = (name: string, notes: Notes, lang: Lang) =>
   (lang === "zh" && notes.zh?.examples?.[slugOf(name)]) || heading(slugOf(name))
@@ -259,13 +265,13 @@ function page(item: RegistryItem, usage: string, examples: readonly string[], la
   const api = reference(item, propsTable, lang)
   return [
     `---\ntitle: ${JSON.stringify(named(lang, item.title))}\ndescription: ${JSON.stringify(described(item, lang))}\n---`,
-    ...(existsSync(demoOf(item.name)) ? [example(item.name)] : []),
+    ...(existsSync(demoOf(item.name)) ? [example(item.name, notes)] : []),
     ...(use || avoid ? [`<WhenTo use={${JSON.stringify(use ?? "")}} avoid={${JSON.stringify(avoid ?? "")}} />`] : []),
     `## ${w.installation}\n\n<Command run="add @rove/${item.name}" />\n\n<ByHand>\n\n${manual(item, lang)}\n\n</ByHand>`,
     ...(usage ? [`## ${w.usage}\n\n${usage}`] : []),
     ...(examples.length
       ? [
-          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${lined(name, notes, lang)}${example(name)}`).join("\n\n")}`,
+          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${lined(name, notes, lang)}${example(name, notes)}`).join("\n\n")}`,
         ]
       : []),
     ...(keys.length ? [`## ${w.keyboard}\n\n<Keys rows={${JSON.stringify(keys)}} />`] : []),

@@ -106,10 +106,18 @@ function Tools({ name, stage }: { name: string; stage: ReturnType<typeof useStag
   )
 }
 
-const frameUrl = (name: string, stage: { look: string; dark: boolean }) =>
-  `/preview/${name}?look=${stage.look}&mode=${stage.dark ? "dark" : "light"}`
+export type Opens = "press" | "repeat" | "hover"
 
-function Shown({ name, tall, stage }: { name: string; tall?: boolean; stage: ReturnType<typeof useStage> }) {
+const frameUrl = (name: string, stage: { look: string; dark: boolean }, opens?: Opens) =>
+  `/preview/${name}?look=${stage.look}&mode=${stage.dark ? "dark" : "light"}${opens ? `&open=${opens}` : ""}`
+
+function Shown({
+  name,
+  tall,
+  stage,
+  opens,
+  narrow,
+}: { name: string; tall?: boolean; stage: ReturnType<typeof useStage>; opens?: Opens; narrow?: boolean }) {
   const Demo = DEMOS[name]
   const { t } = useLang()
   if (!Demo) return null
@@ -124,6 +132,28 @@ function Shown({ name, tall, stage }: { name: string; tall?: boolean; stage: Ret
         />
       </div>
     )
+  if (opens)
+    return (
+      <div
+        style={stage.style}
+        className={`overflow-hidden rounded-panel text-body text-foreground ${tone(stage.forced)}`}
+      >
+        <iframe
+          key={`${frameUrl(name, stage, opens)}#${stage.run}`}
+          src={frameUrl(name, stage, opens)}
+          title={t.previewOpened}
+          inert
+          tabIndex={-1}
+          aria-hidden="true"
+          loading="lazy"
+          className={narrow ? "mx-auto block h-140 w-97.5 max-w-full" : "block h-104 w-full"}
+        />
+        <div className="flex flex-wrap items-center justify-center gap-3 border-border/60 border-t-hairline px-4 py-4">
+          <span className="text-meta text-subtle-foreground">{t.tryIt}</span>
+          <Demo key={stage.run} />
+        </div>
+      </div>
+    )
   return (
     <Stage style={stage.style} dark={stage.forced} tall={tall}>
       <Demo key={stage.run} />
@@ -131,7 +161,12 @@ function Shown({ name, tall, stage }: { name: string; tall?: boolean; stage: Ret
   )
 }
 
-export function Example({ name, children }: { name: string; children: ReactNode }) {
+export function Example({
+  name,
+  opens,
+  narrow,
+  children,
+}: { name: string; opens?: Opens; narrow?: boolean; children: ReactNode }) {
   const { t } = useLang()
   const stage = useStage()
   const [view, setView] = useState<"preview" | "code">("preview")
@@ -156,7 +191,7 @@ export function Example({ name, children }: { name: string; children: ReactNode 
       </div>
       {view === "preview" ? (
         <div className="not-prose">
-          <Shown name={name} tall={main} stage={stage} />
+          <Shown name={name} tall={main} stage={stage} opens={opens} narrow={narrow} />
         </div>
       ) : (
         <div className="[&_figure]:my-0">{children}</div>

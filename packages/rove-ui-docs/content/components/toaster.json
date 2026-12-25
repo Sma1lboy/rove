@@ -25,6 +25,7 @@
     "pill": "`ToastPill` is the pill on its own, drawn in place with no `Toaster`; without an `action` the whole pill is the dismiss button.",
     "dismiss": "`dismissToast(id)` takes down the toast that was shown with the same `id`, for when the work behind it ends before the timer."
   },
+  "open": {"main": "repeat"},
   "zh": {
     "description": "基于 sonner 的胶囊形轻提示：Toaster 是容器，showToast 弹出一条，可以带色调、一个可选的动作和你自己的图标，dismissToast 把它收起。ToastPill 是单独的胶囊。轻提示用来回应用户刚做的事，过一会儿自己消失；带动作的停留六秒。必须处理的问题写在出问题的那一项上，不放进轻提示。",
     "use": "刚发生、不需要回答的短消息：已合并、已推送、失败了。挂一个 Toaster，之后在任何地方调用 showToast。一条轻提示可以带一个动作，比如 Retry。",

@@ -62,6 +62,16 @@ API Reference comes from the component's source (`scripts/api.ts`): one props ta
 
 Every field is optional. `keys` lists only keys the code handles; leave it out for a piece with no keyboard use. `zh.keys` is the second column again, in the same order. `zh.examples` maps an example's file name without its number to a Chinese heading. `lines` and `zh.lines` use the same keys and put one sentence under the heading; write plain text or Markdown, no JSX. Whatever `zh` lacks shows in English on the Chinese page, so a new component can ship before it is translated.
 
+## Overlays show themselves opened
+
+A page for something that opens (a dialog, a menu, a sheet, a tip) shows it open without a press. In the notes file:
+
+```json
+{ "open": { "main": "press", "confirm": "press" }, "openNarrow": true }
+```
+
+The keys are `main` for the first example or an example's file name without its number. `press` clicks the example's first button, `repeat` clicks it again every few seconds (toasts), `hover` points at its first element with a `title` or `data-tip`. `openNarrow` draws it at phone width. The stage then holds the example opened inside a frame nobody can focus or click, and the live example under it, so the page neither scrolls nor moves focus on load. The example needs no change, as long as the thing that opens it comes first.
+
 ## Two languages
 
 English pages are at `/…`, Chinese at `/zh/…`. A guide is `content/docs/<slug>.mdx` and `<slug>.zh.mdx`; links inside the Chinese one start with `/zh/`. The words of the site itself are in `lib/i18n.ts` (`zh: typeof en`, so a missing one fails the type check); a client component reads them with `useLang()`. The header's language button keeps the choice in `localStorage` and a visitor who arrives on an English page with Chinese saved is sent to the Chinese one. `sitemap.xml` and each page's `<link rel="alternate" hreflang>` name both. The export writes `lang="en"` on every page, so `scripts/lang.ts` rewrites it to `zh-CN` under `out/zh` after the build.

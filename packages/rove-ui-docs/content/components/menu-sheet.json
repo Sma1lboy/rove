@@ -13,6 +13,8 @@
     "custom-labels": "Without a `target` the sheet has no trigger text to use as its name, so `moreLabel` names it; `cancelLabel` renames the last row.",
     "unavailable": "`unavailable` takes the reason as a string: the row dims, shows the reason under its label, and a tap does nothing."
   },
+  "open": {"main": "press"},
+  "openNarrow": true,
   "zh": {
     "description": "和 Menu 用同一份菜单状态，在手机上画成底部面板：分区变成分隔线，子菜单会替换整个列表并带一个返回入口，Cancel 排在最后。",
     "use": "在手机上显示菜单。它和 Menu 用同一份状态，所以一份菜单项两边都能用：宽屏渲染 Menu，窄屏渲染 MenuSheet。",
