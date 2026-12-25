@@ -53,6 +53,34 @@ export function useStickToBottom(): {
   return { viewport, content, pinned, toBottom }
 }
 
+export function ConversationDivider({
+  action,
+  className,
+  children,
+}: {
+  action?: ReactNode
+  className?: string
+  children: ReactNode
+}) {
+  const line = <span className="h-0 min-w-4 flex-1 border-0 border-t-hairline border-solid border-border" />
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 items-center gap-3 font-sans text-meta text-subtle-foreground motion-safe:animate-fade-in",
+        className,
+      )}
+      data-divider=""
+    >
+      {line}
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 truncate">{children}</span>
+        {action}
+      </span>
+      {line}
+    </div>
+  )
+}
+
 export function Conversation({
   label = "Conversation",
   jumpLabel = "Jump to latest",

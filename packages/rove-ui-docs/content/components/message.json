@@ -12,7 +12,8 @@
       "waiting": "等待回复",
       "without-avatars": "不带头像",
       "long-text": "长文本",
-      "versions": "多个版本"
+      "versions": "多个版本",
+      "queued-and-quoted": "排队和引用"
     }
   }
 }

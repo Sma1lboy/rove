@@ -142,6 +142,50 @@ export function MessageBranch({
   )
 }
 
+export function MessageQuote({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <blockquote
+      className={cn(
+        "m-0 mb-1 line-clamp-2 max-w-full border-0 border-l-2 border-solid border-border-strong pl-2 font-sans text-body text-muted-foreground wrap-anywhere",
+        className,
+      )}
+    >
+      {children}
+    </blockquote>
+  )
+}
+
+export function MessageQueued({
+  label = "Queued",
+  onRemove,
+  removeLabel = "Remove from the queue",
+  className,
+  children,
+}: {
+  label?: string
+  onRemove?: () => void
+  removeLabel?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={cn("flex min-w-0 flex-col items-end gap-1 motion-safe:animate-rise-in", className)} data-queued="">
+      <div
+        className={cn(
+          MESSAGE_TEXT,
+          "line-clamp-2 max-w-[min(85%,36rem)] rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] px-4 py-2 text-muted-foreground outline-hairline outline-border-strong/70 outline-dashed",
+        )}
+      >
+        {children}
+      </div>
+      <span className={cn(MESSAGE_META, "flex min-h-7 items-center gap-1 pl-2")}>
+        {label}
+        {onRemove && <MessageAction icon="close" label={removeLabel} onClick={onRemove} />}
+      </span>
+    </div>
+  )
+}
+
 export function MessagePending({ label = "Waiting for the first words" }: { label?: string }) {
   return (
     <output className="flex min-h-[1.6em] items-center text-subtle-foreground" aria-label={label}>

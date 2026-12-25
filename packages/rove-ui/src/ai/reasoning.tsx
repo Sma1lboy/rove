@@ -72,6 +72,7 @@ export function Reasoning({
   onOpenChange,
   thinkingLabel = "Thinking",
   doneLabel = (took) => (took ? `Thought for ${took}` : "Thought it through"),
+  action,
   className,
   children,
 }: {
@@ -83,6 +84,7 @@ export function Reasoning({
   onOpenChange?: (open: boolean) => void
   thinkingLabel?: string
   doneLabel?: (took: string | undefined) => string
+  action?: ReactNode
   className?: string
   children: ReactNode
 }) {
@@ -102,33 +104,36 @@ export function Reasoning({
   })
   return (
     <div className={cn("flex min-w-0 flex-col", className)} data-reasoning={streaming ? "live" : "done"}>
-      <button
-        type="button"
-        className={cn(TOOL_ROW, "w-fit max-w-full")}
-        aria-expanded={open}
-        aria-controls={body}
-        onClick={() => {
-          setOwn(!open)
-          onOpenChange?.(!open)
-        }}
-      >
-        <span className="grid size-4.5 flex-none place-items-center" aria-hidden="true">
-          {streaming ? <AgentGlyph state="thinking" className="text-primary" /> : <Icon name="sparkles" />}
-        </span>
-        <span
-          className={cn("min-w-0 truncate", streaming && `font-medium ${TOOL_RUNNING}`)}
-          data-tip={streaming ? thinkingLabel : doneLabel(took)}
-          data-tip-cut=""
+      <div className="flex min-w-0 items-center gap-3">
+        <button
+          type="button"
+          className={cn(TOOL_ROW, "w-fit")}
+          aria-expanded={open}
+          aria-controls={body}
+          onClick={() => {
+            setOwn(!open)
+            onOpenChange?.(!open)
+          }}
         >
-          {streaming ? thinkingLabel : doneLabel(took)}
-        </span>
-        {streaming && took && (
-          <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
-            {took}
+          <span className="grid size-4.5 flex-none place-items-center" aria-hidden="true">
+            {streaming ? <AgentGlyph state="thinking" className="text-primary" /> : <Icon name="sparkles" />}
           </span>
-        )}
-        <Chevron className={cn("text-subtle-foreground", open ? "" : "-rotate-90")} />
-      </button>
+          <span
+            className={cn("min-w-0 truncate", streaming && `font-medium ${TOOL_RUNNING}`)}
+            data-tip={streaming ? thinkingLabel : doneLabel(took)}
+            data-tip-cut=""
+          >
+            {streaming ? thinkingLabel : doneLabel(took)}
+          </span>
+          {streaming && took && (
+            <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
+              {took}
+            </span>
+          )}
+          <Chevron className={cn("text-subtle-foreground", open ? "" : "-rotate-90")} />
+        </button>
+        {streaming && action}
+      </div>
       <Fold open={open || peek}>
         <div
           id={body}

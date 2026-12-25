@@ -68,6 +68,7 @@ function Bar({ span, total, order, drawn }: { span: TraceSpan; total: number; or
 export function Trace({
   spans,
   total: held,
+  now,
   title = "Trace",
   selected,
   onSelect,
@@ -78,6 +79,7 @@ export function Trace({
 }: {
   spans: readonly TraceSpan[]
   total?: number
+  now?: number
   title?: ReactNode
   selected?: string
   onSelect?: (id: string) => void
@@ -119,6 +121,12 @@ export function Trace({
                   style={{ left: percent(tick) }}
                 />
               ))}
+              {now !== undefined && total > 0 && (
+                <i
+                  className="absolute inset-y-0 border-0 border-l-hairline border-solid border-primary transition-[left] duration-120 ease-linear motion-reduce:transition-none"
+                  style={{ left: percent(now / total) }}
+                />
+              )}
             </span>
           </div>
           <ul className="relative m-0 flex list-none flex-col p-0">

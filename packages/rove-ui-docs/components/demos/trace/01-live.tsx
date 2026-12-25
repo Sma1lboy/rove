@@ -32,7 +32,7 @@ export default function TraceLive() {
       <Button size="sm" className="self-start" onClick={() => setNow(0)}>
         Replay
       </Button>
-      <Trace spans={spans} total={END} title="Running" />
+      <Trace spans={spans} total={END} now={now < END ? now : undefined} title="Running" />
     </div>
   )
 }
