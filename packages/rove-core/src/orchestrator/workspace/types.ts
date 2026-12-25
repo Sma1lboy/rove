@@ -6,10 +6,10 @@ import type {
   TakeCheckpointOpts,
   TakeCheckpointResult,
 } from "@sma1lboy/rove-daemon/daemon/contracts/checkpoint-contracts.ts"
-import type { WorkspaceBackendId, WorkspaceCapabilities } from "@sma1lboy/rove-daemon/workspace.ts"
+import type { WorkspaceBackendId, WorkspaceCapabilities, WorkspaceRemount } from "@sma1lboy/rove-daemon/workspace.ts"
 import type { RemoveOpts } from "../worktree/manager-remove.ts"
 
-export type { WorkspaceBackendId, WorkspaceCapabilities }
+export type { WorkspaceBackendId, WorkspaceCapabilities, WorkspaceRemount }
 
 export interface MaterializeSpec {
   readonly repo: string
@@ -48,6 +48,7 @@ export interface WorkspaceBackend {
   preflight?(): Promise<void>
   materialize(spec: MaterializeSpec): Promise<WorkspaceHandle>
   dispose(target: DisposeTarget, opts: Omit<RemoveOpts, "repo" | "branch">): Promise<void>
+  remount?(path: string): Promise<WorkspaceRemount | null>
   dirtyPaths?(path: string): Promise<readonly string[]>
   readonly checkpoints?: WorkspaceCheckpointer
   exportBranch?(target: DisposeTarget & { repo: string; branch: string }): Promise<{ branch: string; commit: string }>
