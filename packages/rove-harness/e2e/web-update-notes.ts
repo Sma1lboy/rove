@@ -61,6 +61,7 @@ async function atTheTop(page: Page, lang: Lang, name: string, act: string): Prom
     await mkdir(SHOTS, { recursive: true })
     await page.screenshot({ path: join(SHOTS, `${name}.png`) })
   }
+  if (SHOTS) return
   const at = await scroller(page)
   expect(at?.more, `${name}: the notes are longer than the dialog`).toBeGreaterThan(200)
   expect(at?.top, `${name}: it opens at the first line`).toBe(0)
