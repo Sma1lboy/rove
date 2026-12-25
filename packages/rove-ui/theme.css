@@ -86,6 +86,30 @@
 @utility scrollbar-none {
   scrollbar-width: none;
 }
+@utility scrollbar-thin {
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--border-strong) 45%, transparent) transparent;
+  }
+  &::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    min-width: 32px;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--scroll-thumb-now, color-mix(in oklab, var(--border-strong) 45%, transparent)) padding-box;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--border-strong) 70%, transparent);
+  }
+}
 @supports (corner-shape: squircle) {
   [class*="rounded-item"],
   [class*="rounded-overlay"],
