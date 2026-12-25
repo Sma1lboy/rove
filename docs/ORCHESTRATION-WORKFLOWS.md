@@ -41,7 +41,7 @@ const check = await review(draft)
 return { passed: check.verdict === "PASS", by: reviewer.engine, ...draft, check }
 ```
 
-`engine` is an id from `rove api engine-list`; the `agy` CLI, for example, is `antigravity`. Model ids depend on how you set up that engine, so replace the DeepSeek id with the one your OMP lists. Without `model`, the engine uses its default.
+`engine` is an id from `rove api engine-list`; the `agy` CLI, for example, is `antigravity`. Model ids depend on how you set up that engine, so replace the DeepSeek id with the one your OMP lists. Without `model`, the engine uses its default. A later step in the same `tree` instead starts on the model and effort of the session that opened the tree; on another engine it takes only the nearest effort level. Set `model` and `effort` on that step to choose them yourself.
 
 ## Permissions
 

@@ -43,7 +43,9 @@ EOF_JS
 A complete example: DeepSeek writes, GPT reviews, and after three rejections GPT takes over in the same
 worktree and a new GPT session checks it. Only `PASS` counts. Model ids depend on the user's own engine
 setup: check `rove api engine-list` for engines (`agy` is `antigravity`), and replace the OMP model id with
-one the user has. Without `model`, the engine uses its default.
+one the user has. Without `model`, the engine uses its default, but a later step in
+the same `tree` takes the model and effort of the session that opened it (on another engine, only the
+nearest effort). Set both on the step to choose.
 
 It prints a size estimate on stderr and `{ runId, status, limits }` on stdout. Then end your
 turn. `[ROVE WORKFLOW] <runId> done|failed|paused` arrives in this tab with the result or reason.
