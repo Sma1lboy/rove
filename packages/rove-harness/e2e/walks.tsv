@@ -61,8 +61,8 @@ bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
 bot-return.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-return.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
 phone-tabs.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-tabs.ts
-bot-asks.chromium	chromium	site	8		bun e2e/web-bot-asks.ts
-bot-asks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-asks.ts
+bot-asks.chromium	chromium	site	8		ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
+bot-asks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
 overlays.chromium	chromium	site	56		bun e2e/web-overlays.ts
 overlays.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-overlays.ts
 controls.chromium	chromium	site	5		bun e2e/web-controls.ts
@@ -73,6 +73,10 @@ rail-drag.chromium	chromium	site	53		bun e2e/web-rail-drag.ts
 rail-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-rail-drag.ts
 panel-width.chromium	chromium	site	28		bun e2e/web-panel-width.ts
 panel-width.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-panel-width.ts
+diff-tools.chromium	chromium	web			ROVE_DOCS_SHOTS=/tmp/shots bun e2e/web-diff-tools.ts
+diff-tools.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit ROVE_DOCS_SHOTS=/tmp/shots bun e2e/web-diff-tools.ts
+tab-drag.chromium	chromium	site			bun e2e/web-tab-drag.ts
+tab-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-tab-drag.ts
 code-blocks.chromium	chromium	site	6		bun e2e/web-code-blocks.ts
 code-blocks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-code-blocks.ts
 queue-rows.chromium	chromium	site	7		bun e2e/web-queue-rows.ts

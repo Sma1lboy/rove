@@ -1,23 +1,35 @@
 import { type BotLook, botLook } from "@sma1lboy/rove-core/bots/look.ts"
-import { Button, type ButtonSize } from "@sma1lboy/rove-ui/button.tsx"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { GATE_STACK } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { BotLookPicker, LookSheet } from "../bots/bot-look.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
+import { askLabel } from "../ui/chat/ask-label.ts"
 import {
+  ASK_OPTIONS,
+  ASK_OPTIONS_CAP,
+  ASK_OPTION_DETAIL,
+  ASK_OPTION_DOT,
+  ASK_OPTION_END,
+  ASK_OPTION_LEAD,
+  ASK_OPTION_PICKED,
+  ASK_OPTION_TEXT,
   BOT_ASK,
   BOT_ASK_ANSWERED,
-  BOT_ASK_CHOICES,
   BOT_ASK_CONTEXT,
   BOT_ASK_FACE,
   BOT_ASK_LOOK,
   BOT_AVATAR_START,
+  askOptionClass,
 } from "../ui/chat/bot.ts"
+import { halfRowCut } from "../ui/chat/half-row.ts"
 import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
 import { answerGate } from "./inbox-peek.ts"
 
@@ -31,6 +43,8 @@ function shownLook(gate: GateRow | undefined): BotLook | undefined {
   }
 }
 type Answered = GateAnswer & { readonly gate: GateRow }
+
+const SHOW_PICK_MS = 300
 
 const raised = (a: GateRow, b: GateRow): number =>
   a.createdAt.localeCompare(b.createdAt) || a.id.localeCompare(b.id, undefined, { numeric: true })
@@ -50,6 +64,7 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
   const [last, setLast] = useState<string | null>(null)
   const [sending, setSending] = useState<GateRow | null>(null)
   const [picked, setPicked] = useState<Readonly<Record<string, BotLook>>>({})
+  const [chosen, setChosen] = useState<{ gate: string; key: string } | null>(null)
   const inFlight = useRef(false)
   const open = gates.filter((g) => !answered.has(g.id))
   const held = [...answered.values()].map((a) => a.gate)
@@ -72,13 +87,25 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
     if (!gate || inFlight.current || answered.has(gate.id)) return false
     inFlight.current = true
     setSending(gate)
+    const shows = "option" in reply
+    if (shows) setChosen({ gate: gate.id, key: reply.option })
     const ok = await answerGate(model, gate.id, { ...reply, ...(picked[gate.id] ? { look: picked[gate.id] } : {}) })
     inFlight.current = false
     setSending(null)
-    if (!ok) return false
+    if (!ok) {
+      setChosen(null)
+      return false
+    }
     setAnswered((prev) => new Map(prev).set(gate.id, { ...reply, gate }))
     setLast(gate.id)
-    setAt((viewing) => (viewing === null || viewing === gate.id ? null : viewing))
+    const moveOn = () => {
+      setChosen(null)
+      setAt((viewing) => (viewing === null || viewing === gate.id ? null : viewing))
+    }
+    if (shows) {
+      setAt((viewing) => viewing ?? gate.id)
+      window.setTimeout(moveOn, SHOW_PICK_MS)
+    } else moveOn()
     return true
   }
   const slidFrom = at === null && !sending ? last : null
@@ -88,6 +115,7 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
     answered,
     answer,
     busy: sending !== null,
+    chosen: chosen && chosen.gate === current?.id ? chosen.key : null,
     done,
     slidFrom,
     go: setAt,
@@ -147,22 +175,55 @@ export function GateFace({ steps }: { steps: GateSteps }) {
   )
 }
 
-export function GateChoices({
-  steps,
-  className,
-  size,
-}: {
-  steps: GateSteps
-  className: string
-  size?: ButtonSize
-}) {
+const markHidden = (el: HTMLElement): void => {
+  el.style.setProperty("--above", `${Math.max(0, el.scrollTop)}px`)
+  el.style.setProperty("--below", `${Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop)}px`)
+}
+
+function AskOptions({ children }: { children: ReactNode }) {
+  const list = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!el) return
+    const fit = () => {
+      const top = el.scrollTop
+      el.style.maxHeight = ""
+      const rows = [...el.children].filter((row) => row instanceof HTMLElement)
+      const cut = halfRowCut(
+        rows.map((row) => ({ top: row.offsetTop - (rows[0]?.offsetTop ?? 0), height: row.offsetHeight })),
+        el.clientHeight,
+      )
+      if (cut !== null && el.scrollHeight > el.clientHeight) el.style.maxHeight = `${cut}px`
+      el.scrollTop = top
+      markHidden(el)
+    }
+    const later = () => requestAnimationFrame(fit)
+    const sizes = new ResizeObserver(fit)
+    for (const row of el.children) sizes.observe(row)
+    window.visualViewport?.addEventListener("resize", later)
+    fit()
+    return () => {
+      sizes.disconnect()
+      window.visualViewport?.removeEventListener("resize", later)
+    }
+  }, [])
+  return (
+    <div ref={list} className={ASK_OPTIONS} data-ask-options="" onScroll={(e) => markHidden(e.currentTarget)}>
+      {children}
+    </div>
+  )
+}
+
+export function GateChoices({ steps }: { steps: GateSteps }) {
   const firstPress = useRef<{ gate: string; at: number } | null>(null)
   const gate = steps.current
   if (!gate) return null
   const done = steps.answered.get(gate.id)
-  if (done) {
+  if (done && steps.chosen === null) {
     const picked =
-      "option" in done ? (gate.options.find((o) => o.key === done.option)?.label ?? done.option) : done.text
+      "option" in done
+        ? askLabel(gate.options.find((o) => o.key === done.option)?.label ?? done.option).text
+        : done.text
     return (
       <output className={BOT_ASK_ANSWERED}>
         <Mark is="check" className="text-success" />
@@ -171,26 +232,46 @@ export function GateChoices({
     )
   }
   return (
-    <div className={className}>
-      {gate.options.map((option, at) => (
-        <Button
-          key={option.key}
-          title={option.detail}
-          size={size}
-          disabled={steps.busy}
-          className="max-w-full text-left whitespace-normal wrap-anywhere"
-          onClick={(e) => {
-            const first = firstPress.current
-            if (e.detail > 1 && first?.gate === steps.slidFrom && first.at === at) return
-            firstPress.current = { gate: gate.id, at }
-            void steps.answer({ option: option.key })
-          }}
-        >
-          {option.key === gate.recommended && <Mark is="star" className="mr-1" />}
-          {option.label}
-        </Button>
-      ))}
-    </div>
+    <AskOptions key={gate.id}>
+      {gate.options.map((option, at) => {
+        const { text, best } = askLabel(option.label, option.key === gate.recommended)
+        return (
+          <Button
+            key={option.key}
+            variant="row"
+            aria-label={option.label}
+            aria-description={option.detail}
+            disabled={steps.busy || steps.chosen !== null}
+            data-ask-option={best ? "best" : ""}
+            className={askOptionClass(option.key === steps.chosen)}
+            onClick={(e) => {
+              const first = firstPress.current
+              if (e.detail > 1 && first?.gate === steps.slidFrom && first.at === at) return
+              firstPress.current = { gate: gate.id, at }
+              void steps.answer({ option: option.key })
+            }}
+          >
+            <span className={ASK_OPTION_LEAD}>
+              {option.key === steps.chosen ? (
+                <Mark is="check" className="text-success" />
+              ) : best ? (
+                <Mark is="star" className="text-primary" />
+              ) : (
+                <span className={ASK_OPTION_DOT} />
+              )}
+            </span>
+            <span className={ASK_OPTION_TEXT}>
+              <span className={best ? "font-semibold" : undefined}>{text}</span>
+              {option.detail && <span className={ASK_OPTION_DETAIL}>{option.detail}</span>}
+            </span>
+            <span className={ASK_OPTION_END}>
+              <Chevron right className={option.key === steps.chosen ? "invisible" : ""} />
+            </span>
+            {option.key === steps.chosen && <span className={ASK_OPTION_PICKED}>{t("inbox.gateSelected")}</span>}
+          </Button>
+        )
+      })}
+    </AskOptions>
   )
 }
 
@@ -203,7 +284,7 @@ function GateCard({ steps }: { steps: GateSteps }) {
       <p className={PEEK_QUESTION}>{gate.question}</p>
       {gate.context && <p className={BOT_ASK_CONTEXT}>{gate.context}</p>}
       <GateFace steps={steps} />
-      <GateChoices steps={steps} className={BOT_ASK_CHOICES} size="lg" />
+      <GateChoices steps={steps} />
     </div>
   )
 }
@@ -215,6 +296,8 @@ function GateAsk({ model, gates }: { model: AppModel; gates: readonly GateRow[] 
 export function GateAsks({ model, gates }: { model: AppModel; gates: readonly GateRow[] }) {
   return gateGroups(gates).map((group) => <GateAsk key={group[0]?.group ?? group[0]?.id} model={model} gates={group} />)
 }
+
+export const ASK_STACK = `${GATE_STACK} ${ASK_OPTIONS_CAP}`
 
 export function ComposerAsks({
   model,

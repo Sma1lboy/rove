@@ -92,4 +92,28 @@ const TOUCH = { activationConstraint: { delay: HOLD_BEFORE_MENU_MS, tolerance: 8
 
 export const useMouseDrag = () => useSensors(useSensor(HeldMouseSensor, MOUSE))
 
-export const usePointerDrag = () => useSensors(useSensor(HeldMouseSensor, MOUSE), useSensor(TouchSensor, TOUCH))
+const noteLift = (e: TouchEvent) => {
+  const at = e.changedTouches[0]
+  if (at) letGo = { x: at.clientX, y: at.clientY }
+}
+
+class HeldTouchSensor extends TouchSensor {
+  constructor(props: ConstructorParameters<typeof TouchSensor>[0]) {
+    const release = () => window.removeEventListener("touchend", noteLift, true)
+    letGo = null
+    super({
+      ...props,
+      onEnd: () => {
+        release()
+        props.onEnd()
+      },
+      onCancel: () => {
+        release()
+        props.onCancel()
+      },
+    })
+    window.addEventListener("touchend", noteLift, true)
+  }
+}
+
+export const usePointerDrag = () => useSensors(useSensor(HeldMouseSensor, MOUSE), useSensor(HeldTouchSensor, TOUCH))
