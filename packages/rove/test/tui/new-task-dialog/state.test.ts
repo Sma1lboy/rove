@@ -1,4 +1,5 @@
 import {
+  branchRowFor,
   clampCursor,
   computeRepoOptions,
   filterAdoptableByGlob,
@@ -275,24 +276,10 @@ describe("resolveBaseRef (picker highlight vs typed text)", () => {
   })
 })
 
-describe("filterBranches → resolveBaseRef (set-branch dialog composition)", () => {
-  const branches = ["main", "master", "feature/login"]
-  const resolveTyped = (typed: string, cursor = 0): string => {
-    const filtered = filterBranches(branches, typed)
-    return resolveBaseRef(typed, filtered, cursor)
-  }
-
-  it("passes a brand-new name through verbatim (no branch matches it)", () => {
-    expect(resolveTyped("release-2")).toBe("release-2")
-  })
-
-  it("keeps a typed exact existing name", () => {
-    expect(resolveTyped("main")).toBe("main")
-  })
-
-  it("resolves to the highlighted row when the typed text only substring-matches", () => {
-    const filtered = filterBranches(branches, "feat")
-    expect(resolveBaseRef("feat", filtered, 0)).toBe("feature/login")
+describe("branchRowFor (the row Enter takes before an arrow key moves it)", () => {
+  it("is the branch typed in full, wherever the list puts it, else the first match", () => {
+    expect(branchRowFor("login", ["feature/login", "Login"])).toBe(1)
+    expect(branchRowFor("feat", ["feature/login"])).toBe(0)
   })
 })
 
