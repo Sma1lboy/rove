@@ -36,6 +36,7 @@ export function DataTable<Row>({
   loading,
   empty,
   stack = true,
+  dense,
   className,
 }: {
   label: string
@@ -50,6 +51,7 @@ export function DataTable<Row>({
   loading?: boolean
   empty?: ReactNode
   stack?: boolean
+  dense?: boolean
   className?: string
 }) {
   const [own, setOwn] = useState<Sort | null>(null)
@@ -82,7 +84,7 @@ export function DataTable<Row>({
   const count = ids.filter((id) => selected?.has(id)).length
   const span = columns.length + (picks ? 1 : 0)
   return (
-    <Table label={label} sticky stack={stack} className={className} aria-busy={loading || undefined}>
+    <Table label={label} sticky stack={stack} dense={dense} className={className} aria-busy={loading || undefined}>
       <thead>
         <tr>
           {picks && (
