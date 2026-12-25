@@ -402,7 +402,7 @@ function WhatsNewDialog(props: { from: string; to: string; notes: ReleaseNotesRa
               <div className={WHATS_NEW_SHEET_FOOT}>
                 <PhoneActions
                   actions={[
-                    { label: t("whatsNew.openRelease"), href: releaseHref },
+                    { label: t("whatsNew.releaseNotes"), href: releaseHref },
                     { label: t("whatsNew.continue"), tone: "accent", onClick: close },
                   ]}
                 />
