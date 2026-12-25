@@ -108,7 +108,9 @@ export function Sidebar({
           <div key={group.title ?? group.items[0]?.id} className="flex flex-col gap-0.5">
             {group.title ? (
               <h3 className="relative m-0 flex h-7 flex-none items-center px-2 text-meta font-medium whitespace-nowrap text-subtle-foreground">
-                <span className={HIDE}>{group.title}</span>
+                <span className={`${HIDE} truncate`} data-tip={group.title} data-tip-cut="">
+                  {group.title}
+                </span>
                 <span
                   aria-hidden="true"
                   className={`absolute inset-x-2 top-1/2 h-(--hairline) bg-border/60 opacity-0 transition-[opacity] ${EASE} group-data-collapsed/side:opacity-100`}
