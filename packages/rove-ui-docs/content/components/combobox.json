@@ -34,7 +34,7 @@
     "pick-several": "Passing `values` and `onChange` makes each pick a removable tag; `keywords` let chen wei find 陈伟.",
     "states": "`invalid` gives the field a red border until a region is picked, and `disabled` fades both the single and the multiple field."
   },
-  "open": { "main": "press", "groups": "press" },
+  "open": { "main": "press", "groups": "press", "pick-several": "type" },
   "zh": {
     "description": "边打字边筛选的下拉，可单选、多选、分组。",
     "use": "选项很多或会变化，打几个字比滚动快。",
