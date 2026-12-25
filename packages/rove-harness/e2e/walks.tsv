@@ -181,3 +181,8 @@ space-jobs.chromium	chromium	web	32		ROVE_WALK_BROWSER=chromium bun e2e/web-spac
 space-jobs.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
 ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
 ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts
+tour-phone.chromium	chromium	-	420		ROVE_TOUR_AUDIT=1 bun e2e/tour/tour.ts --viewports phone --variants light --out /tmp/shots
+tour-phone-375.chromium	chromium	-	300		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=375x667 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-phone-430.chromium	chromium	-	300		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=430x932 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-phone-wide.chromium	chromium	-	300		ROVE_TOUR_AUDIT=1 ROVE_TOUR_PHONE=844x390 bun e2e/tour/tour.ts --viewports phone --out /tmp/shots
+tour-desktop.chromium	chromium	-	420		bun e2e/tour/tour.ts --viewports desktop --out /tmp/shots
