@@ -125,12 +125,17 @@ export function Fieldset(props: {
   children: ReactNode
 }) {
   return (
-    <Group disabled={props.disabled} className={cn("m-0 flex min-w-0 flex-col gap-4 border-0 p-0", props.className)}>
-      <FieldLegend className="p-0 font-sans text-title leading-[1.4] font-semibold text-foreground">
+    <Group disabled={props.disabled} className={cn("m-0 min-w-0 border-0 p-0", props.className)}>
+      <FieldLegend
+        className={cn(
+          "float-none w-full p-0 font-sans text-title leading-[1.4] font-semibold text-foreground",
+          props.hint ? "mb-0.5" : "mb-4",
+        )}
+      >
         {props.legend}
       </FieldLegend>
-      {props.hint && <FieldDescription className={`${HINT} -mt-3.5`}>{props.hint}</FieldDescription>}
-      {props.children}
+      {props.hint && <FieldDescription className={`${HINT} mb-4`}>{props.hint}</FieldDescription>}
+      <div className="flex min-w-0 flex-col gap-4">{props.children}</div>
     </Group>
   )
 }

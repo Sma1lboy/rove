@@ -8,5 +8,17 @@
     ["Backspace", "Remove the last pick, when the field is empty"],
     ["← →", "Move between picks"]
   ],
-  "related": ["select", "option-list", "tags-input", "field"]
+  "related": ["select", "option-list", "tags-input", "field"],
+  "zh": {
+    "description": "边打字边筛选的下拉，可单选、多选、分组。",
+    "use": "选项很多或会变化，打几个字比滚动快。",
+    "avoid": "固定的六个以内用下拉；自由输入加少量建议用标签输入或文本框。",
+    "keys": [
+      ["↓ ↑", "打开列表并移动"],
+      ["Enter", "选中高亮的选项"],
+      ["Escape", "关闭列表"],
+      ["Backspace", "输入为空时删掉最后一个已选"],
+      ["← →", "在已选项之间移动"]
+    ]
+  }
 }

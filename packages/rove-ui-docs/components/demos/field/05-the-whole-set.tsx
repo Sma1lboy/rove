@@ -92,9 +92,6 @@ export default function FieldTheWholeSet() {
               placeholder="What it is for"
               clearLabel="Clear"
               onChange={setTitle}
-              onBlur={() => {}}
-              onKeyDown={() => {}}
-              onClear={() => setTitle("")}
             />
           </Field>
           <Field label="Model" inset>

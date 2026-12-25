@@ -6,5 +6,11 @@
     ["Space", "Pick the focused option"],
     ["Tab", "Enter or leave the group"]
   ],
-  "related": ["segmented", "select", "checkbox", "field"]
+  "related": ["segmented", "select", "checkbox", "field"],
+  "zh": {
+    "description": "从几个各带一行说明的选项里选一个：普通列表，或右侧带价格的卡片。",
+    "use": "两到五个选项，每个都需要一行说明，而且要一直能看到。",
+    "avoid": "选项只有一个词用分段控件；六个以上或会变多的用下拉或可搜索下拉。",
+    "keys": [["↑ ↓ ← →", "移到下一个选项并选中"], ["Space", "选中当前选项"], ["Tab", "进入或离开这一组"]]
+  }
 }

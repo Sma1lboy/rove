@@ -9,5 +9,18 @@
     ["Enter / Space", "Pick the focused day"],
     ["Escape", "Drop a range that has only its start"]
   ],
-  "related": ["date-picker", "field"]
+  "related": ["date-picker", "field"],
+  "zh": {
+    "description": "选一天或一段日期的月历，可并排两个月。",
+    "use": "看着月份选更方便的日期：发版日、封版期。",
+    "avoid": "表单里用日期选择器更省地方还能输入；离今天很远的日期直接输入更快。",
+    "keys": [
+      ["← → ↑ ↓", "按天或按周移动"],
+      ["Page Up / Page Down", "按月移动"],
+      ["Shift + Page Up / Page Down", "按年移动"],
+      ["Home / End", "到本周第一天或最后一天"],
+      ["Enter / Space", "选中当前日期"],
+      ["Escape", "放弃只选了起点的范围"]
+    ]
+  }
 }

@@ -21,9 +21,6 @@ export default function FieldDemo() {
           placeholder="Branch name"
           clearLabel="Clear"
           onChange={setValue}
-          onBlur={() => {}}
-          onKeyDown={() => {}}
-          onClear={() => setValue("")}
         />
       </Field>
     </div>
