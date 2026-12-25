@@ -1,0 +1,11 @@
+{
+  "use": "One place to run any action or jump anywhere by typing, opened with ⌘K.",
+  "avoid": "Picking a value for a field is a combobox. A handful of actions on one thing is a menu.",
+  "keys": [
+    ["⌘ K / Ctrl K", "Open or close the palette, with useCommandKey"],
+    ["↓ ↑", "Move through the commands"],
+    ["Enter", "Run the highlighted command"],
+    ["Escape", "Close the palette"]
+  ],
+  "related": ["menu", "combobox", "option-list", "dialog"]
+}

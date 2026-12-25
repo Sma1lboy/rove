@@ -1,0 +1,6 @@
+{
+  "use": "A choice that takes effect when the form is saved, or several choices that can all be on at once.",
+  "avoid": "A setting that applies the moment it changes is a switch. Exactly one of a few is a radio group.",
+  "keys": [["Space", "Tick or untick the box"], ["Tab", "Move to the next box"]],
+  "related": ["switch", "radio-group", "check-row", "field"]
+}

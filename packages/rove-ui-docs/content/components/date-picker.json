@@ -1,0 +1,12 @@
+{
+  "use": "A date in a form, or a start and an end. It can be typed or picked from the calendar.",
+  "avoid": "A calendar that should stay on screen is a calendar. A rough period like 'last 30 days' alone is a select.",
+  "keys": [
+    ["Enter", "Read the typed date"],
+    ["Alt ↓", "Open the calendar from the field"],
+    ["Enter / Space", "Open or close it from the calendar button"],
+    ["Escape", "Close the calendar"],
+    ["← → ↑ ↓", "Move between days in the calendar"]
+  ],
+  "related": ["calendar", "text-field", "field"]
+}

@@ -1,0 +1,11 @@
+{
+  "use": "A list of short free-text values: labels, email addresses, branch names.",
+  "avoid": "When every value must come from a known list, use a combobox that picks several.",
+  "keys": [
+    ["Enter / ,", "Turn the text into a tag"],
+    ["Backspace", "Remove the last tag, when the field is empty"],
+    ["← →", "Move between tags"],
+    ["↓ ↑", "Move through the suggestions"]
+  ],
+  "related": ["combobox", "chip", "text-field", "field"]
+}

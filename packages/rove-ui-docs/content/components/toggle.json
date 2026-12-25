@@ -1,0 +1,10 @@
+{
+  "use": "A button that stays on, like bold or a filter, alone or in a row where any number can be on.",
+  "avoid": "A setting in a form is a switch or a checkbox. A view that must always have one choice is a segmented control.",
+  "keys": [
+    ["Enter / Space", "Press or release the toggle"],
+    ["← →", "Move between toggles in a group"],
+    ["Home / End", "Go to the first or last toggle"]
+  ],
+  "related": ["segmented", "switch", "button", "checkbox"]
+}

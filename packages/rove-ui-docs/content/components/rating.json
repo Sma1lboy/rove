@@ -1,0 +1,9 @@
+{
+  "use": "A quick score for something that just happened, or an average shown read-only.",
+  "avoid": "A yes or no is a toggle. A score that needs words for each step is a radio group.",
+  "keys": [
+    ["← → ↑ ↓", "Lower or raise the score by a step"],
+    ["Space", "Pick the focused star, or clear it when clearable"]
+  ],
+  "related": ["slider", "radio-group", "field"]
+}
