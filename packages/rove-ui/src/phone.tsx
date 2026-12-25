@@ -51,7 +51,7 @@ export function PhoneBar(props: {
       </div>
     )
   return (
-    <div className="flex items-center gap-2.5 px-1">
+    <div className="relative z-1 flex items-center gap-2.5 px-1">
       {back}
       {props.title && (
         <span className="min-w-0 flex-1 truncate font-sans text-body font-medium text-foreground">{props.title}</span>
