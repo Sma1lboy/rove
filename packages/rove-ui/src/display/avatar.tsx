@@ -118,7 +118,7 @@ export function AvatarGroup({
     <ul
       aria-label={label}
       className={cn(
-        "m-0 inline-flex flex-none list-none items-center p-0 align-middle [--lap:calc(var(--av)*0.12)]",
+        "m-0 inline-flex flex-none list-none items-center p-0 align-middle [--lap:max(1px,calc(var(--av)*0.25_-_4px))]",
         SIZE[size],
       )}
     >
