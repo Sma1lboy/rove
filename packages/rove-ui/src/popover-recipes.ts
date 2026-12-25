@@ -1,8 +1,10 @@
 export const popClass = (
   leaving = false,
-  o: { readonly align?: "start" | "end"; readonly sans?: boolean } = {},
+  o: { readonly align?: "start" | "end"; readonly sans?: boolean; readonly tall?: boolean } = {},
 ): string =>
-  `fixed top-0 left-0 z-30 flex max-h-[min(50vh,420px)] w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden rounded-md border-hairline border-border-strong bg-popover shadow-popover ${
+  `fixed top-0 left-0 z-30 flex w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden rounded-md border-hairline border-border-strong bg-popover shadow-popover ${
+    o.tall ? "max-h-[min(var(--pop-room,100vh),600px)]" : "max-h-[min(50vh,420px)]"
+  } ${
     o.sans
       ? "font-sans text-body leading-[1.4]"
       : "font-sans text-meta leading-[1.5] font-normal not-italic normal-nums"

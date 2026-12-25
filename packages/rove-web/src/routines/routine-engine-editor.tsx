@@ -3,10 +3,10 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Swap } from "@sma1lboy/rove-ui/motion.tsx"
+import { EngineDialog } from "../engine-pick/engine-dialog.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage } from "../mods/pages-kit.ts"
-import { ChangeEngineDialog } from "../new-session/engine-dialog.tsx"
 import { dialog, toast } from "../ui.ts"
 
 type Choice = { vendor: string; model?: string }
@@ -99,19 +99,19 @@ export function routineEngineEditor(props: {
   const change = (index: number) => {
     const current = choices[index]
     dialog.set(
-      <ChangeEngineDialog
+      <EngineDialog
         model={props.model}
         modelOnly={index !== 0}
         exclude={choices.filter((_, i) => i !== index).map((e) => e.vendor)}
-        current={async () => ({
+        start={{
           engine: current?.vendor,
           model: current?.model,
           effort: index === 0 ? routine.modelEffort : undefined,
-        })}
+        }}
         onSet={async (pick) => {
           const next = [...choices]
-          next[index] = { vendor: pick.engine.id, model: pick.model }
-          await save(next, index === 0 ? (pick.effort ?? "") : undefined)
+          next[index] = { vendor: pick.engine, ...(pick.model ? { model: pick.model } : {}) }
+          await save(next, index === 0 ? pick.effort : undefined)
         }}
       />,
     )

@@ -80,6 +80,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
       badCommand: /^error: (unknown option|option .* argument)/,
     },
     listModels: async () => CLAUDE_MODELS,
+    defaultModel: "default",
     modelArgv: (base, model) => [...base, "--model", model],
     addDirArgv: (base, dirs) => [...base, ...dirs.map((dir) => `--add-dir=${dir}`)],
     remoteWorkspace: { argv: claudeRemoteWorkspaceArgv, notes: { file: "CLAUDE.md", text: claudeRemoteNotes } },

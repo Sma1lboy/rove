@@ -187,6 +187,8 @@ tab-new              --task-id(REQ) --kind{shell|engine|editor|pane|viewport}(RE
 tab-split            --task-id(REQ) --tab(REQ) --action{open|close|rename|reset}(REQ)
                      --direction{right|down}(right) --leaf --title --cols --rows
 tab-revive           --task-id(REQ) --tab(REQ) --restart-exited
+tab-engine           --task-id(REQ) --tab(REQ) --model --effort
+                     --when{after-turn|idle|now}(after-turn)
 panel-show           --task-id --view{browser|files|diff}(REQ) --url --path
 web                  --action{tab|nav|snap|batch|eval|fetch|handoff|screenshot}(REQ)
                      --tab-action{list|new|close|focus|handoff}(list) --id --task-id --url
@@ -283,6 +285,9 @@ your rc's PATH work.
 and ends that tab's hosted PTYs. It accepts engine, shell/command, and content
 tabs; closing the last tab leaves the task open with no session. A missing or
 already-closed id returns `TAB_NOT_FOUND` and points back to `get-task`.
+
+`tab-engine` changes the model or effort of a running session: the engine restarts and
+reopens the same conversation. Do not type `/model` or `/effort` into the tab for this.
 
 `tab-revive` reopens one tab's own session when no PTY runs in it — a dead or
 freeze-restored tab, or one the PTY host lost. Engine tabs resume the

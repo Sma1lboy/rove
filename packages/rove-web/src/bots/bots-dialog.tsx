@@ -83,7 +83,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
   })
   const [start, setStart] = useState<Start | null>(typeof first === "object" ? "own" : (first ?? null))
   const [looks, setLooks] = useState(false)
-  const { engine, label: engineLabel, picker } = useNewBotEngine(model)
+  const engine = useNewBotEngine(model)
   const narrow = useNarrow()
   const worn = bots.map((task) => faces[task.id]?.look)
   const [slot, setSlot] = useState(() => (typeof first === "object" ? first.role.id : (first ?? "")))
@@ -139,13 +139,14 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
       const reply = await model.client
         .request<{ taskId: string; checkins?: boolean | null; mode?: string }>(botOp(asking), {
           ...args,
-          ...(engine ? { engine } : {}),
+          ...engine.args,
         })
         .catch((err) => {
           if (asking && err instanceof BridgeRequestError && err.code === "UNKNOWN_OP")
             throw new Error(t("bots.asksTooOld"))
           throw err
         })
+      engine.keep()
       if (asking && reply.mode !== "default") toast(t("bots.asksUnsure"), "error")
       const { taskId } = reply
       if (!(start === "rove" && hiddenRove) && "checkins" in reply && reply.checkins !== (args.checkins !== false))
@@ -314,7 +315,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
   }
   const defaults = {
     model,
-    engine: !restores && picker,
+    engine: !restores && engine.picker,
     needsGithub: start === "prs",
     checkins: restores ? null : checkins,
     onCheckins: setCheckins,
@@ -359,7 +360,7 @@ function NewBotDialog({ model, back, first }: { model: AppModel; back?: BotRetur
           }
         />
         <PhoneGroup label={t("bots.runs")}>
-          <BotRunsRow {...defaults} engineLabel={restores ? undefined : engineLabel} />
+          <BotRunsRow {...defaults} engineLabel={restores ? undefined : engine.label} />
         </PhoneGroup>
       </NewBotScreen>
     )

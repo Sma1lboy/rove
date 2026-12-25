@@ -92,6 +92,7 @@ export interface EngineRegistryEntry {
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]
   readonly listModels?: () => Promise<readonly EngineModel[]>
   readonly modelArgv?: (base: readonly string[], model: string) => readonly string[]
+  readonly defaultModel?: string
   readonly ownPinArg?: RegExp
   readonly addDirArgv?: (base: readonly string[], dirs: readonly string[]) => readonly string[]
   readonly remoteWorkspace?: {

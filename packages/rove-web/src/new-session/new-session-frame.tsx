@@ -6,6 +6,9 @@ import { type ReactNode, type Ref, useEffect, useRef, useState } from "react"
 import { isBot } from "../bots/bots.ts"
 import { primaryModifier } from "../browser/desktop-browser.ts"
 import { CelestialPlate } from "../celestial/plate.tsx"
+import { EngineSetChip } from "../engine-pick/engine-chip.tsx"
+import { panelRows } from "../engine-pick/engine-rows.ts"
+import { useEngineSets } from "../engine-pick/engine-set.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useReturnField } from "../lib/soft-return.ts"
 import type { AppModel } from "../model.ts"
@@ -14,7 +17,6 @@ import { openTab, useEngineChoice } from "../sessions/task-dialogs.tsx"
 import { useStore } from "../store.ts"
 import { useFormDraft } from "../terminal/composer/form-draft.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, withRefs } from "../transcript/attachments.tsx"
-import { HandoffEngineChip } from "../transcript/chat-engine-chip.tsx"
 import { usePromptField } from "../transcript/prompt-field.ts"
 import {
   type HandoffSource,
@@ -27,7 +29,6 @@ import {
 import * as C from "../ui/chat/composer.ts"
 import { ClipGlyph } from "../ui/chat/term-composer.tsx"
 import { useKeyboardScroll } from "../ui/controls/grow.ts"
-import { modelChoices } from "./new-session.ts"
 
 export function useFallbackRepo(model: AppModel) {
   const selected = useStore(model.selection).taskId
@@ -69,9 +70,8 @@ export function HandoffComposer({
   const tab = useStore(model.tabs)[taskId]?.find((row) => row.id === tabId)
   const replace = task?.tabStatus?.[tabId]?.reason === "dead" || tab?.status?.reason === "dead"
   const sourceProtocol = tab?.engineProtocol ?? task?.engine?.protocol ?? task?.engine?.id ?? undefined
-  const { engines, engine: target, setEngine } = useEngineChoice(model, undefined, sourceProtocol)
-  const [selected, setSelected] = useState({ engine: "", model: "" })
-  const modelId = selected.engine === target ? selected.model : ""
+  const { engines, engine: target, setEngine } = useEngineChoice(model, seed.engine, sourceProtocol)
+  const sets = useEngineSets(engines, target, seed.pins && { engine: seed.engine, ...seed.pins })
   const [brief, setBrief] = useState("")
   const form = useFormDraft(actionDraftKey(seed), { prompt: brief })
   const { prompt } = form.now
@@ -84,13 +84,9 @@ export function HandoffComposer({
   const { attachments, attach, ready } = uploads
   const scroller = useKeyboardScroll(`${prompt.length}:${attachments.length}`)
   const engine = engines.find((e) => e.id === target && e.ready !== false)
-  const models = replace ? [] : modelChoices(engine, t("newChat.defaultModel"))
   const pick = (id: string) => {
-    if (busy) return
-    if (target !== id) setSelected({ engine: id, model: "" })
-    setEngine(id)
+    if (!busy) setEngine(id)
   }
-  const choice = { engines, engine: target, setEngine: pick }
   const loading = status === "loading"
   useEffect(() => {
     if (!loading) return
@@ -125,9 +121,11 @@ export function HandoffComposer({
         kind: "handoff",
         engine: target,
         prompt: first,
-        ...(!replace && modelId ? { model: modelId } : {}),
+        model: sets.set.model,
+        effort: sets.set.effort,
         ...(replace ? { replaceTab: tabId } : {}),
       })
+      sets.keep()
       finishAction(seed)
     } catch {
       setError(t("newChat.sendFailed"))
@@ -198,12 +196,7 @@ export function HandoffComposer({
           blocked={blocked}
           submitLabel={t("chatbar.send")}
           picker={
-            <HandoffEngineChip
-              choice={choice}
-              models={models}
-              model={modelId}
-              onModel={(model) => setSelected({ engine: target, model })}
-            />
+            <EngineSetChip look="chat" engines={panelRows(engines)} sets={sets} onEngine={pick} />
           }
         />
       </form>

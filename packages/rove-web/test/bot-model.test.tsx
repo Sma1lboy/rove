@@ -1,17 +1,12 @@
 import { afterEach, expect, test } from "bun:test"
 import { renderToStaticMarkup } from "react-dom/server"
 import type { TaskRow } from "rove-bridge/protocol"
-import {
-  botModelOptimistic,
-  formatModelLabel,
-  knownEngines,
-  resolveBotRuntime,
-  sessionModels,
-} from "../src/bots/bot-model.ts"
+import { botModelOptimistic, knownEngines, resolveBotRuntime, sessionModels } from "../src/bots/bot-model.ts"
 import { BotPanel } from "../src/bots/bot-panel.tsx"
+import type { PickerEngine } from "../src/engine-pick/engine-set.ts"
+import { formatModelLabel } from "../src/engine-pick/model-name.ts"
 import { locale } from "../src/i18n/index.ts"
 import type { AppModel } from "../src/model.ts"
-import type { PickerEngine } from "../src/new-session/engine-dialog.tsx"
 import { createStore } from "../src/store.ts"
 import { ChatEngineChip } from "../src/transcript/chat-engine-chip.tsx"
 import { headlessLive, liveKey } from "../src/transcript/headless-live.ts"

@@ -20,9 +20,10 @@ function isItem(value: unknown): value is QueuedPrompt {
 
 export function loadQueue(path: string): QueueSnapshot {
   try {
-    const saved = JSON.parse(readFileSync(path, "utf8")) as Partial<QueueSnapshot>
+    const saved = JSON.parse(readFileSync(path, "utf8")) as Partial<QueueSnapshot> & { restarts?: unknown }
     if (!Array.isArray(saved.items) || !Array.isArray(saved.pasting)) throw new Error("not a prompt queue")
-    const items = saved.items.filter(isItem)
+    const restarts = Array.isArray(saved.restarts) ? saved.restarts : []
+    const items = [...restarts, ...saved.items].filter(isItem)
     const used = items.map((item) => Number(/^q-(\d+)$/.exec(item.id)?.[1] ?? 0))
     return {
       seq: Math.max(Number(saved.seq) || 1, ...used.map((n) => n + 1)),
@@ -39,5 +40,7 @@ export function loadQueue(path: string): QueueSnapshot {
 }
 
 export function saveQueue(path: string, snapshot: QueueSnapshot): void {
-  writeTextAtomicSync(path, `${JSON.stringify(snapshot)}\n`, OWNER_ONLY_FILE_MODE)
+  const items = snapshot.items.filter((item) => !item.restart)
+  const restarts = snapshot.items.filter((item) => item.restart)
+  writeTextAtomicSync(path, `${JSON.stringify({ ...snapshot, items, restarts })}\n`, OWNER_ONLY_FILE_MODE)
 }

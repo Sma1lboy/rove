@@ -27,6 +27,8 @@ test("reviewed handoffs carry exactly the edited message to the selected target"
     effort: "high",
     prompt: "approved only",
   })
+  const defaults = newTabInvocation("T1", newTabRequest({ ...args, model: "", effort: "" }))
+  expect(argvToParams(defaults.verb, defaults.argv)).toMatchObject({ model: "", effort: "" })
   expect(() => newTabRequest({ ...args, engine: "" })).toThrow()
   expect(() => newTabRequest({ ...args, prompt: "  " })).toThrow()
 })

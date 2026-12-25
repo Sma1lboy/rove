@@ -120,6 +120,17 @@ test("after Stop a hung engine that never ends its turn is killed and the switch
   expect(getBot("cody")?.engine).toBe("codex")
 })
 
+test("a switch starts the new engine on the model and effort picked with it", async () => {
+  const { op } = rig()
+  await expect(op("bots.setEngine", { engine: "codex", effort: "not-a-level" })).rejects.toThrow()
+  expect(getBot("cody")?.engine).toBe("claude")
+  await op("bots.setEngine", { engine: "codex", model: "gpt-6-astra", effort: "high" })
+  expect(getBot("cody")).toMatchObject({ engine: "codex", model: "gpt-6-astra", effort: "high" })
+  tab(S2)
+  await rig().op("bots.setEngine", { engine: "claude" })
+  expect(getBot("cody")).not.toHaveProperty("effort")
+})
+
 test("a live file left by a process that is gone doesn't block a switch", async () => {
   live({ working: true }, 2 ** 22 + 7)
   await rig().op("bots.setEngine", { engine: "codex" })

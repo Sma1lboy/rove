@@ -4,6 +4,7 @@ import { type EngineIcon, engineEntry } from "@sma1lboy/rove-core/engine/core/re
 import { resetAvailableVendorsCache } from "@sma1lboy/rove-core/engine/routing/account-detect.ts"
 import { engineOfferable } from "@sma1lboy/rove-core/engine/routing/engine-health.ts"
 import type { EngineStatus } from "@sma1lboy/rove-core/engine/routing/engine-status.ts"
+import { hasEngineInput } from "@sma1lboy/rove-core/engine/screen/screen-input.ts"
 import { inEngineOrder } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { loadStateFile, nonEmptyStrings } from "@sma1lboy/rove-core/state/store.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -21,6 +22,7 @@ export interface EngineRow {
   readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
   readonly effortLevels?: readonly string[]
   readonly acceptsModel?: boolean
+  readonly readsDraft?: boolean
   readonly ready?: boolean
   readonly icon?: EngineIcon & { readonly image?: string }
 }
@@ -63,6 +65,7 @@ export function createEngineCache(api: BridgeApi, probeStatus: (id: VendorId) =>
           models: models ?? null,
           effortLevels: [...(engineEntry(protocol).effortLevels ?? [])],
           acceptsModel: engineEntry(protocol).modelArgv !== undefined,
+          readsDraft: hasEngineInput(protocol),
           ...(engineEntry(protocol).icon ? { icon: engineEntry(protocol).icon } : {}),
           ...(status
             ? {

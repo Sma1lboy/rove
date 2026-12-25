@@ -8,6 +8,9 @@ import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { Legend } from "@sma1lboy/rove-ui/legend.tsx"
 import { type ClipboardEvent, type DragEvent, useEffect, useRef, useState } from "react"
 import { primaryModifier } from "../browser/desktop-browser.ts"
+import { EnginePanel } from "../engine-pick/engine-panel.tsx"
+import { panelRows } from "../engine-pick/engine-rows.ts"
+import { type EnginePins, type PickerEngine, setPins, useEngineSets } from "../engine-pick/engine-set.ts"
 import { t } from "../i18n/index.ts"
 import { deviceHint, isTouch } from "../keys/key-hints.ts"
 import type { AppModel } from "../model.ts"
@@ -45,11 +48,6 @@ export interface Issue {
   readonly taskId?: string
 }
 
-export interface EngineOption {
-  readonly id: string
-  readonly name: string
-}
-
 export interface Draft {
   readonly title: string
   readonly body: string
@@ -58,6 +56,7 @@ export interface Draft {
 
 export interface StartChoice {
   readonly engine: string
+  readonly pins: EnginePins
   readonly placement: Placement
   readonly jump: boolean
 }
@@ -69,7 +68,7 @@ export type Outcome =
   | ({ kind: "close" } & Draft)
   | { kind: "create"; title: string; body: string; start: StartChoice | null }
 
-type Field = "title" | "description" | "status" | "engine" | "workspace" | "jump" | "open" | "unlink"
+type Field = "title" | "description" | "status" | "workspace" | "jump" | "open" | "unlink"
 
 interface EventRow {
   readonly kind: string
@@ -115,7 +114,7 @@ export function IssueDrawer(props: {
   repo: string
   issue: Issue
   mode: "detail" | "create"
-  engines: readonly EngineOption[]
+  engines: readonly PickerEngine[]
   defaultEngine: string
   onOutcome: (outcome: Outcome) => Promise<void>
 }) {
@@ -130,6 +129,7 @@ export function IssueDrawer(props: {
   const { title, body } = form.now
   const [status, setStatus] = useState<IssueStatus>(issue.status)
   const [engine, setEngine] = useState(props.defaultEngine)
+  const sets = useEngineSets(props.engines, engine)
   const [placement, setPlacement] = useState<Placement>(PLACEMENTS[0] as Placement)
   const [jump, setJump] = useState(false)
   const [uploading, setUploading] = useState(false)
@@ -143,12 +143,13 @@ export function IssueDrawer(props: {
   useEffect(() => refs.current[first]?.focus({ preventScroll: isTouch() }), [first])
 
   const draft = (): Draft => ({ title: title.trim() || issue.title, body, status })
-  const choice = (): StartChoice => ({ engine, placement, jump })
+  const choice = (): StartChoice => ({ engine, pins: setPins(sets.set), placement, jump })
   const leave = (outcome: Outcome | null) => {
     if (busy) return
     if (outcome)
       void submit(async () => {
         await props.onOutcome(outcome)
+        if (outcome.kind === "start" || (outcome.kind === "create" && outcome.start)) sets.keep()
         form.clear()
       })
     else closeDialog()
@@ -302,20 +303,7 @@ export function IssueDrawer(props: {
 
           {startable ? (
             <>
-              <div className={FIELD}>
-                <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
-                  {kanban.detail.engine}
-                  <span className={`keys-only text-muted-foreground ${KB_HINT}`}>←/→</span>
-                </span>
-                <ChipRow
-                  chosenRef={at("engine")}
-                  label={kanban.detail.engine}
-                  value={engine}
-                  onChange={setEngine}
-                  onEnter={commit}
-                  choices={props.engines.map((option) => ({ id: option.id, label: option.name }))}
-                />
-              </div>
+              <EnginePanel engines={panelRows(props.engines)} sets={sets} onEngine={setEngine} onEnter={commit} />
               <div className={FIELD}>
                 <span className={`${FIELD_LABEL} ${KB_LABEL}`}>
                   {kanban.detail.workspace}

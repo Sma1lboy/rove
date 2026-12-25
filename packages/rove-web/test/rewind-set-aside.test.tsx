@@ -5,7 +5,7 @@ import { createStore } from "../src/store.ts"
 import { TermComposer } from "../src/terminal/composer/term-composer.tsx"
 import { draftKey, getDraft, setDraft } from "../src/terminal/composer/term-drafts.ts"
 import { quoteOf, splitRefs, useAttachments } from "../src/transcript/attachments.tsx"
-import { reclaimQueued } from "../src/transcript/chat-tools.tsx"
+import { reclaimQueued } from "../src/transcript/queue/queue-list.tsx"
 import { backInComposer, isPlaced } from "../src/transcript/rewind/set-aside.ts"
 
 const HELD = { id: "q-1", text: "then the tests" }
@@ -60,6 +60,22 @@ test("a prompt nobody has put in a box stays in sight, and a stopped terminal do
   expect(getDraft(key)).toBe("")
   backInComposer(model, "t-lost", "tab-1", [HELD])
   expect(isPlaced("t-lost", { ...row, text: "another prompt under a reused id" })).toBe(false)
+})
+
+test("a stopped terminal gives back the messages that waited, never the engine restart", async () => {
+  const items = [
+    { id: "q-1", tabId: "tab-1", text: "restart", waits: "engine", restart: { effort: "high" } },
+    { id: "q-2", tabId: "tab-1", text: "then the tests", waits: "engine" },
+  ]
+  const cancelled: string[] = []
+  const request = async (op: string, args: { id: string }) => {
+    if (op === "queue.list") return { items }
+    cancelled.push(args.id)
+    return { cancelled: true }
+  }
+  await reclaimQueued({ client: { request } } as unknown as AppModel, "t-restart", "tab-1")
+  expect(cancelled).toEqual(["q-2"])
+  expect(getDraft(draftKey("t-restart", "tab-1"))).toBe("then the tests")
 })
 
 const KEPT_IN = "/h/.rove/attachments"

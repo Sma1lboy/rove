@@ -51,17 +51,15 @@ import {
 import { type TranscriptOrigin, taskSessionId } from "@sma1lboy/rove-core/engine/history/task-transcript.ts"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
-import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
-import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
-import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
-import { flag, oneOf, optText, tabId, taskId, taskOrigin, text } from "../args.ts"
+import { flag, oneOf, optText, tabId, taskId, text } from "../args.ts"
 import { optEffort, optModel } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpTable } from "../types.ts"
 import { checkBotEffort, magpieModel, restartKeepingConversation } from "./bot-engine-restart.ts"
 import { moveBotEngine, switchPlan } from "./bot-engine-switch.ts"
+import { sessionModelOps } from "./session-model.ts"
 
 const FILE_MAX = 256 * 1024
 export const chatDeps = {
@@ -170,6 +168,7 @@ async function makeBot(args: Args, api: BridgeApi, asks: boolean) {
 }
 
 export const chatOps: OpTable = {
+  ...sessionModelOps(chatDeps),
   "commands.list": {
     kind: "read",
     destructive: false,
@@ -213,46 +212,6 @@ export const chatOps: OpTable = {
     },
   },
 
-  "session.model": {
-    kind: "read",
-    destructive: false,
-    wraps:
-      "readHeadlessLive + task.get + engine history readSessionModel: resolve the session's running engine and model (live > configured > session history > engine default)",
-    async run(args, { api }) {
-      const id = taskId(args)
-      const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
-      const live = readHeadlessLive(headlessLivePath(id, tab))
-      const task =
-        (api.machineOf?.(id) === undefined ? api.localTask?.(id) : undefined) ??
-        (await api.rpc<{ task: SerializedTask }>("task.get", { taskId: id }).catch(() => null))?.task ??
-        null
-      const tabs = readTabsSnapshot(id)?.tabs ?? []
-      const tabRow = tabs.find((t) => t.id === tab) ?? canonicalEngineTab(tabs)
-      const bot = listBots().find((row) => row.taskId === id)
-      const engine =
-        live?.engine ||
-        (bot && botEngine(bot) === MAGPIE_ENGINE ? MAGPIE_ENGINE : undefined) ||
-        (tabRow?.kind === "engine" ? tabRow.vendor : undefined) ||
-        task?.vendor ||
-        null
-      const models = live?.models ?? null
-      const window = bot?.compactWindow
-      const effort = bot ? bot.effort : task?.modelEffort
-      const pins = { ...(window ? { compactWindow: window } : {}), ...(effort ? { effort } : {}) }
-      if (live?.model) return { engine, model: live.model, source: "live", models, ...pins }
-      if (task?.model) return { engine, model: task.model, source: "configured", models, ...pins }
-      const worktree = task?.worktreePath
-      if (engine && worktree && !api.machineOf?.(id) && !isRemoteWorkspace(worktree)) {
-        const pinned = tabRow?.kind === "engine" ? (tabRow.sessionId ?? undefined) : undefined
-        const observed = await chatDeps
-          .historyModel(engine, worktree, pinned, task ? taskOrigin(api, task) : undefined, tabRow?.id ?? tab)
-          .catch(() => null)
-        if (observed) return { engine, model: observed, source: "history", models, ...pins }
-      }
-      return { engine, model: null, source: "default", models, ...pins }
-    },
-  },
-
   "bots.engines": {
     kind: "read",
     destructive: false,
@@ -279,7 +238,10 @@ export const chatOps: OpTable = {
       const task = taskId(args)
       const tab = tabId(args)
       const engine = oneOf(args, "engine", [...headlessEngineIds(), MAGPIE_ENGINE])
-      const model = engine === MAGPIE_ENGINE ? await magpieModel(args, await chatDeps.magpie()) : null
+      const model =
+        engine === MAGPIE_ENGINE ? await magpieModel(args, await chatDeps.magpie()) : (optModel(args) ?? null)
+      const effort = optEffort(args)
+      checkBotEffort(engine, effort)
       const bot = getBot(botOf(args))
       if (!bot || (botEngine(bot) === engine && engine !== MAGPIE_ENGINE)) return {}
       if (botEngine(bot) === engine) {
@@ -291,7 +253,7 @@ export const chatOps: OpTable = {
         await chatDeps.claude().catch(() => {
           throw new BridgeError("NOT_FOUND", "Claude Code is not installed on this machine.")
         })
-      return moveBotEngine(api, task, tab, bot, { engine, model, plan: switchPlan(bot, engine, model) })
+      return moveBotEngine(api, task, tab, bot, { engine, model, effort, plan: switchPlan(bot, engine, model) })
     },
   },
 

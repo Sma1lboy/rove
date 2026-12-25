@@ -96,13 +96,17 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `STAGED_GONE` | `worktree-write --staged`: the parts are gone, or one is missing or came twice; send the whole text again |
 | `BAD_PATTERN` | `worktree-search`: `--query` is not a valid regex |
 | `SEARCH_FAILED` | `worktree-search`: `git grep` failed; the message is its own |
-| `TASK_BUSY` | `fork-from --through`: the turn that message started is still running; fork once it ends |
+| `TASK_BUSY` | `fork-from --through`: the turn that message started is still running; fork once it ends. `tab-engine --when idle`: a turn is running |
+| `ENGINE_DRAFT` | `tab-engine`: the engine's own message box holds text that was not sent, so it was not restarted |
+| `COMMANDS_RUNNING` | `tab-engine`: commands the session started are still running, so it was not restarted; `--when now` ends them |
+| `CANNOT_RESUME` | `tab-engine`: Rove cannot reopen this conversation in the engine, so it was not restarted |
+| `RESTART_FAILED` | `tab-engine`: the engine did not come back with the new model or effort; the old ones were put back, and the message says whether the session runs again |
 | `MESSAGE_NOT_FOUND` | `rewind --message`, `fork-from --message`: no such message in the tab's current conversation, or it was sent into a running turn |
 | `REWIND_NOT_FOUND` | `rewind --undo`: not the tab's latest rewind, or its latest one still in effect |
 | `NOTHING_CHANGED` | `rewind --message`: no file to take back and no conversation to shorten |
 | `PLAN_CHANGED` | `rewind --expect`: a person edited files since the preview; nothing was changed, preview again |
 | `CHECKPOINT_UNREACHABLE` | The connection to the computer that holds the files was lost while saving, listing or going back to a checkpoint. Nothing is guessed; ask again once it is back, and a half-done `rewind` is finished or put back first |
-| `ENGINE_STILL_RUNNING` | `rewind`: the session did not stop, so nothing was taken back |
+| `ENGINE_STILL_RUNNING` | `rewind`, `tab-engine`: the session did not stop, so nothing was changed |
 | `REWIND_FAILED` | `rewind`: a step failed; the message says whether everything was put back. `queued` lists waiting prompts still set aside (`aside` in `queue-list`) |
 | `ENGINE_UNSUPPORTED` / `EARLIER_ENGINE` | `rewind --only conversation`: the engine's conversations cannot be shortened, or the message was sent to a bot's earlier engine. `fork-from`: the same, in a session that also has no snapshots of its files |
 | `BASE_CHECKOUT` | Target is the repo's primary checkout |
@@ -150,7 +154,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `TASK_NOT_MOVABLE` | Cannot reparent or move a routine session, or `session-move` on a session that does not own a local managed worktree, such as one of an `ssh://` workspace |
 | `PARTIAL_FANOUT` | Parallel round had at least one failure (exit 3) |
 | `SKIPPED` | `should-run` or `send --if-runnable` skipped (exit 3) |
-| `UNSUPPORTED` | `interrupt` on engine without interrupt sequence |
+| `UNSUPPORTED` | `interrupt` on engine without interrupt sequence; `tab-engine` on a bot |
 | `WATCH_TIMEOUT` | `watch` hit `--timeout` before matching |
 | `DAEMON_GONE` | Daemon exited mid-`watch` |
 | `GITHUB_SIGNED_OUT` | `gh` has no github.com login on target |

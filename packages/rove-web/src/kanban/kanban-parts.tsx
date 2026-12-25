@@ -1,5 +1,6 @@
 import type { IssueBoardColumn } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import { useEffect, useState } from "react"
+import type { PickerEngine } from "../engine-pick/engine-set.ts"
 import { t } from "../i18n/index.ts"
 import { recordPerf, startPerf } from "../lib/perf-marks.ts"
 import { recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
@@ -17,7 +18,7 @@ import {
   kbCardClass,
   kbCardTitleClass,
 } from "../ui/pages/kanban.ts"
-import type { EngineOption, Issue } from "./kanban-drawer.tsx"
+import type { Issue } from "./kanban-drawer.tsx"
 
 export interface Board {
   readonly repoRoot: string
@@ -33,7 +34,7 @@ export const TONE: Record<string, string> = {
   working: "text-primary",
 }
 
-export function useEngines(model: AppModel): { engines: readonly EngineOption[]; defaultEngine: string } {
+export function useEngines(model: AppModel): { engines: readonly PickerEngine[]; defaultEngine: string } {
   const { engines, engine } = useEngineChoice(model)
   return { engines, defaultEngine: engine }
 }

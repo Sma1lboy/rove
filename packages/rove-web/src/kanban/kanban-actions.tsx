@@ -1,26 +1,27 @@
 import { type IssueBoardColumn, moveBoardSelection } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import { errorText } from "@sma1lboy/rove-ui/dialog.tsx"
+import type { PickerEngine } from "../engine-pick/engine-set.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { errorMessage, fill, type useCopy, usePageKeys } from "../mods/pages-kit.ts"
 import { type MenuItem, dialog, menu, page, toast } from "../ui.ts"
 import { ConfirmDialog } from "../ui/controls/dialogs.tsx"
 import {
-  type EngineOption,
   ISSUE_STATUSES,
   type Issue,
   IssueDrawer,
   type IssueStatus,
   type Outcome,
+  type StartChoice,
 } from "./kanban-drawer.tsx"
 import type { Board } from "./kanban-parts.tsx"
-import { type Placement, startStory } from "./kanban-start.ts"
+import { startStory } from "./kanban-start.ts"
 
 export function useKanbanActions(args: {
   model: AppModel
   board: Board | undefined
   kanban: ReturnType<typeof useCopy>["kanban"]
-  engines: readonly EngineOption[]
+  engines: readonly PickerEngine[]
   defaultEngine: string
   selectedId: number | null
   setSelectedId: (id: number | null) => void
@@ -46,9 +47,9 @@ export function useKanbanActions(args: {
     model.select(taskId)
   }
 
-  const start = async (repo: string, issue: Issue, choice: { engine: string; placement: Placement; jump: boolean }) => {
+  const start = async (repo: string, issue: Issue, { jump, ...choice }: StartChoice) => {
     try {
-      const res = await startStory(model.client, { repo, issue, engine: choice.engine, placement: choice.placement })
+      const res = await startStory(model.client, { repo, issue, ...choice })
       for (const warning of res.warnings) {
         toast(
           fill(warning.kind === "link" ? kanban.linkFailed : kanban.statusFailed, {
@@ -58,7 +59,7 @@ export function useKanbanActions(args: {
           "error",
         )
       }
-      if (choice.jump) {
+      if (jump) {
         page.set(null)
         model.selectWhenListed(res.taskId)
       } else {

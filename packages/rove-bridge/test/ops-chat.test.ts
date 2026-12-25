@@ -6,6 +6,8 @@ import { readBotFile, writeBotFile } from "@sma1lboy/rove-core/bots/bot-files.ts
 import { botSessionArchived, botSessionRenamed } from "@sma1lboy/rove-core/bots/session.ts"
 import { botHome, botTrashDir, createBot, getBot, listBots, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { headlessControlPath, headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
+import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
 import { switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
@@ -421,6 +423,7 @@ test("session.model resolves live > configured > session history > engine defaul
       model: "claude-sonnet-5-5",
       source: "configured",
       models: null,
+      pinned: "claude-sonnet-5-5",
     })
 
     const models = [{ id: "claude-fable-5-2", label: "Fable 5.2" }]
@@ -433,10 +436,31 @@ test("session.model resolves live > configured > session history > engine defaul
       model: "claude-fable-5-2",
       source: "live",
       models,
+      pinned: "claude-sonnet-5-5",
     })
   } finally {
     chatDeps.historyModel = origHistory
   }
+})
+
+test("session.model reads what the tab itself was told to run on, before its session's settings", async () => {
+  home = mkdtempSync(join(tmpdir(), "rove-chat-ops-"))
+  process.env.ROVE_HOME_DIR = home
+  const task = { id: "T-1", vendor: "claude", model: "opus", modelEffort: "low" }
+  const { api } = fakeApi({ "task.get": () => ({ task }) })
+  patchStateFile({
+    [terminalTabsKey("T-1")]: {
+      tabs: [
+        { kind: "engine", id: "tab-1", ordinal: 1, vendor: "claude" },
+        { kind: "engine", id: "tab-2", ordinal: 2, vendor: "claude", model: "sonnet", modelEffort: "high" },
+      ],
+      activeId: "tab-1",
+      nextOrdinal: 3,
+    },
+  })
+  const op = (tabId: string) => chatOps["session.model"]?.run({ taskId: "T-1", tabId }, { api })
+  expect(await op("tab-1")).toMatchObject({ model: "opus", effort: "low", pinned: "opus" })
+  expect(await op("tab-2")).toMatchObject({ model: "sonnet", effort: "high", pinned: "sonnet" })
 })
 
 test("bots.setCompactWindow persists the window, pushes it live, reads back through session.model, and clears", async () => {

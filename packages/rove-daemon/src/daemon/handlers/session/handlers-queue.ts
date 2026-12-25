@@ -4,7 +4,15 @@ import type { DocNotice } from "../../contracts/doc-contracts.ts"
 import { logDaemonError } from "../../infra/crash-log.ts"
 import { noteSend } from "../../infra/sent-once.ts"
 import { ptyScopeFor } from "../../pty/pty-alias.ts"
-import { type PromptQueue, type QueuedPrompt, UNSURE } from "../../stores/prompt-queue.ts"
+import {
+  COMMANDS,
+  DRAFT,
+  type EngineRestart,
+  type PromptQueue,
+  type QueuedPrompt,
+  UNSURE,
+} from "../../stores/prompt-queue.ts"
+import { rowReopening } from "../../stores/tabs-ops.ts"
 import { optionalBoolean, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
 import { docNotice } from "../work/handlers-docs.ts"
@@ -25,9 +33,10 @@ export function awaitingMenu(
 }
 
 export function heldBack(
-  ctx: Pick<DaemonHandlerContext, "activity" | "rowStatus" | "promptQueue">,
+  ctx: Pick<DaemonHandlerContext, "activity" | "rowStatus" | "promptQueue" | "tabs">,
   item: Pick<QueuedPrompt, "taskId" | "tabId">,
 ): string | null {
+  if (ctx.tabs?.get(item.taskId).state?.tabs.some((tab) => tab.id === item.tabId && rowReopening(tab))) return "busy"
   const state = ctx.activity.stateOf(item.taskId, item.tabId)
   if (state === "permission_needed" || awaitingMenu(ctx, item.taskId, item.tabId)) return "awaiting-permission"
   if (state === "running" || state === "rate_limited") return "busy"
@@ -50,11 +59,42 @@ function docNoteFor(
   }
 }
 
+const RESTART_WAITS: Readonly<Record<string, string>> = {
+  ENGINE_DRAFT: DRAFT,
+  COMMANDS_RUNNING: COMMANDS,
+  TASK_BUSY: "busy",
+}
+
+async function restartQueued(
+  ctx: DaemonHandlerContext,
+  item: QueuedPrompt,
+  pins: EngineRestart,
+): Promise<string | null> {
+  if (!ctx.runtime.invokeApi) return "this daemon cannot restart an engine"
+  const reply = await ctx.runtime.invokeApi(
+    "tab-engine",
+    { "task-id": item.taskId, tab: item.tabId, when: "idle", ...pins },
+    ctx.daemon.socketPath,
+  )
+  if (reply.ok) return null
+  const waits = RESTART_WAITS[reply.error.code]
+  if (waits) return waits
+  logDaemonError("queue-engine-restart", new Error(`${reply.error.code}: ${reply.error.message}`))
+  return UNSURE
+}
+
+function restartOf(payload: Readonly<Record<string, unknown>>): EngineRestart | undefined {
+  if (typeof payload.restart !== "object" || payload.restart === null) return undefined
+  const { model, effort } = payload.restart as Record<string, unknown>
+  return { ...(typeof model === "string" ? { model } : {}), ...(typeof effort === "string" ? { effort } : {}) }
+}
+
 export async function pasteQueued(ctx: DaemonHandlerContext, item: QueuedPrompt): Promise<string | null> {
   const task = ctx.orch.getTask(item.taskId)
   if (!task || task.deletion || !task.worktreePath) return "task is gone"
   const blocked = heldBack(ctx, item)
   if (blocked) return blocked
+  if (item.restart) return restartQueued(ctx, item, item.restart)
   let deliveryId: string | null = null
   let writing = false
   let news: DocNotice | null = null
@@ -115,6 +155,7 @@ export const QUEUE_HANDLERS: readonly DaemonRequestHandler[] = [
         tabId,
         text: requireString(payload, "text"),
         expectReport: optionalBoolean(payload, "expectReport") === true,
+        restart: restartOf(payload),
       })
       const once = optionalString(payload, "once")
       if (once && added.queued) {

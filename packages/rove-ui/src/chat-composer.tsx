@@ -208,6 +208,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   editLabel?: string
   removeLabel?: string
   onEdit?: (item: T) => void
+  canEdit?: (item: T) => boolean
   onRemove?: (item: T) => void
   nowLabel?: string
   onNow?: (item: T) => void
@@ -245,7 +246,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
           )}
           {onRemove && !props.fixed?.(item) && (
             <>
-              {onEdit && (
+              {onEdit && props.canEdit?.(item) !== false && (
                 <button
                   type="button"
                   className={chatTool()}

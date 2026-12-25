@@ -104,8 +104,12 @@ function tabRow(task: string, tab: string): Record<string, unknown> {
   return (row ?? {}) as Record<string, unknown>
 }
 
-async function applyEngine(api: BridgeApi, bot: BotRecord, engine: string, model: string | null): Promise<void> {
-  await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, { engine, model }))
+async function applyEngine(
+  api: BridgeApi,
+  bot: BotRecord,
+  pick: { readonly engine: string; readonly model: string | null; readonly effort?: string | null },
+): Promise<void> {
+  await ensureBotSession({ request: api.rpc.bind(api) }, updateBot(bot.id, pick))
   invalidateBotsCache()
 }
 
@@ -158,7 +162,11 @@ async function restore(api: BridgeApi, task: string, tab: string, before: Snapsh
     else set[field] = before.fields[field]
   }
   await patchTab(api, task, tab, set, unset)
-  await applyEngine(api, before.bot, botEngine(before.bot), before.bot.model ?? null)
+  await applyEngine(api, before.bot, {
+    engine: botEngine(before.bot),
+    model: before.bot.model ?? null,
+    effort: before.bot.effort ?? null,
+  })
   updateThread(before.bot.id, threadKey(task, tab), () => before.thread)
   await revive(api, task, tab)
   await switchDeps.confirm(task, tab, (before.fields.sessionId as string | undefined) ?? null)
@@ -167,6 +175,7 @@ async function restore(api: BridgeApi, task: string, tab: string, before: Snapsh
 export interface EngineMove {
   readonly engine: string
   readonly model: string | null
+  readonly effort?: string
   readonly plan: (
     thread: ChatThread,
     closeAt: ChainPos | null,
@@ -215,7 +224,11 @@ export async function moveBotEngine(api: BridgeApi, task: string, tab: string, b
       if (live) await stopEngine(live.pid)
       const keep = resume ? OLD_CONVERSATION.filter((f) => f !== "sessionId" && f !== "spawned") : OLD_CONVERSATION
       await patchTab(api, task, tab, resume ? { sessionId: resume, spawned: true } : {}, keep)
-      await applyEngine(api, bot, move.engine, move.model ?? planned.resume?.model ?? null)
+      await applyEngine(api, bot, {
+        engine: move.engine,
+        model: move.model ?? planned.resume?.model ?? null,
+        effort: move.effort ?? (move.engine === from ? undefined : null),
+      })
       updateThread(bot.id, key, () => planned.thread)
       await revive(api, task, tab)
       await switchDeps.confirm(task, tab, resume)

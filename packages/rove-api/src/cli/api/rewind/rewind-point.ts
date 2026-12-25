@@ -54,7 +54,7 @@ export async function rewindTab(daemon: DaemonRpc, taskId: string, tabId: string
   const row = (await readDaemonTabs(daemon, taskId))?.tabs.find((tab) => tab.id === tabId)
   const key = hostedKeyFor(taskId, tabId, scope)
   if (row?.kind !== "engine" || row.ptyTask || isGroupTab(tabId) || key === null)
-    throw new ApiError(`${tabId} of task ${taskId} has no conversation of its own to go back in`, "TAB_NOT_FOUND", {
+    throw new ApiError(`${tabId} of task ${taskId} has no conversation of its own`, "TAB_NOT_FOUND", {
       taskId,
       tabId,
       nextCommandArgs: ["api", "get-task", "--task-id", taskId],

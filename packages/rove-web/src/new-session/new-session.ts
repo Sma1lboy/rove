@@ -1,16 +1,8 @@
 import { projectLabel } from "@sma1lboy/rove-core/lib/pure/repo-label.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
+import { type EnginePins, setPins } from "../engine-pick/engine-set.ts"
 import { cloneLabel } from "./new-session-remote.ts"
 import { isAbsolutePath } from "./new-task-paths.ts"
-
-export interface ComposerEngine {
-  readonly id: string
-  readonly models?: ReadonlyArray<{ readonly id: string; readonly label?: string }> | null
-  readonly acceptsModel?: boolean
-  readonly installed?: boolean
-  readonly ready?: boolean
-  readonly enabled?: boolean
-}
 
 export function offeredEngines<
   E extends { readonly id: string; readonly enabled?: boolean; readonly installed?: boolean },
@@ -23,20 +15,6 @@ export function defaultEngineId(
   preferred?: string,
 ): string {
   return (offered.find((e) => e.id === preferred) ?? offered.find((e) => e.ready !== false) ?? offered[0])?.id ?? ""
-}
-
-export interface Choice {
-  readonly id: string
-  readonly label: string
-}
-
-export function modelChoices(engine: ComposerEngine | undefined, defaultLabel: string): readonly Choice[] {
-  if (!engine || engine.acceptsModel === false) return []
-  return [{ id: "", label: defaultLabel }, ...(engine.models ?? []).map((m) => ({ id: m.id, label: m.label ?? m.id }))]
-}
-
-export function modelChipLabel(models: readonly Choice[], model: string, defaultLabel: string): string {
-  return model ? (models.find((m) => m.id === model)?.label ?? model) : defaultLabel
 }
 
 export function toggleEngine(ids: readonly string[], id: string): readonly string[] {
@@ -128,7 +106,9 @@ export interface StartInput {
   readonly engines?: readonly string[]
   readonly prompt: string
   readonly at?: Date
-  readonly model: string
+  readonly model?: string
+  readonly effort?: string
+  readonly pinsOf?: Readonly<Record<string, EnginePins>>
   readonly clones?: readonly string[]
 }
 
@@ -137,6 +117,11 @@ export interface SpawnReply {
   readonly groupId?: string
   readonly machine?: string
   readonly pendingStartId?: string
+}
+
+function agentPins(name: string, pin: keyof EnginePins, { engines = [], pinsOf = {} }: StartInput) {
+  const set = engines.flatMap((id) => (pinsOf[id]?.[pin] ? [[id, pinsOf[id][pin]]] : []))
+  return set.length > 0 ? { [name]: Object.fromEntries(set) } : {}
 }
 
 export function spawnArgs(input: StartInput): Record<string, unknown> {
@@ -159,10 +144,16 @@ export function spawnArgs(input: StartInput): Record<string, unknown> {
         ? { prompt: input.prompt }
         : {}),
     ...(title ? { title } : {}),
-    ...(compare ? { agents: (input.engines ?? []).map((id) => `${id}:1`).join(",") } : {}),
+    ...(compare
+      ? {
+          agents: (input.engines ?? []).map((id) => `${id}:1`).join(","),
+          ...agentPins("agentModels", "model", input),
+          ...agentPins("agentEfforts", "effort", input),
+        }
+      : {}),
     ...(!compare && input.engine ? { engine: input.engine } : {}),
     ...(!compare && input.engine && input.commandFrom ? { commandFrom: input.commandFrom } : {}),
-    ...(!compare && input.model ? { model: input.model } : {}),
+    ...(!compare ? setPins(input) : {}),
   }
 }
 
@@ -172,14 +163,14 @@ export async function startUngrouped(
   request: Request,
   engine: string,
   message: string,
-  model = "",
+  pins: EnginePins = {},
   onOpening?: (taskId: string) => () => void,
 ): Promise<string> {
   const pick = engine ? { engine } : {}
   const title = message.trim() ? deriveTitleFromPrompt(message) : ""
   const { taskId } = await request<{ taskId: string }>("task.openScratch", {
     ...pick,
-    ...(model ? { model } : {}),
+    ...setPins(pins),
     ...(title ? { title } : {}),
   })
   const release = onOpening?.(taskId)
@@ -198,7 +189,7 @@ export async function startInCheckout(
   prompt: string,
   message: string = prompt.trim(),
   at?: Date,
-  model = "",
+  pins: EnginePins = {},
   onLaunch: (id: string) => void = () => {},
   onOpening?: (taskId: string) => () => void,
 ): Promise<string | undefined> {
@@ -209,7 +200,7 @@ export async function startInCheckout(
     ...(clone ? { clones: [clone], ...(at ? {} : { prompt: message }) } : { repo }),
     ...pick,
     ...(title ? { title } : {}),
-    ...(model ? { model } : {}),
+    ...setPins(pins),
     ...(at ? { scheduleAt: at.toISOString(), schedulePrompt: message } : {}),
   })
   if (pendingStartId && !at) onLaunch(pendingStartId)

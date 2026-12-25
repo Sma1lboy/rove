@@ -91,16 +91,16 @@ export function useRoutineActions(args: {
     const repos = mergeRepos(saved, taskRepos)
     dialog.set(
       <RoutineComposer
-        client={c}
+        model={model}
         repos={repos}
         tasks={(payload?.tasks ?? [])
           .filter((task) => !task.deleting)
           .map((task) => ({ id: task.id, title: task.label, repo: task.repo }))}
         defaultRepo={focusRepo}
-        onSubmit={async (draft) => {
+        onSubmit={async (draft, engine) => {
           setBusy("new")
           try {
-            await c.request("routine.create", routineCreateArgs(draft))
+            await c.request("routine.create", routineCreateArgs(draft, engine))
             reload()
           } catch (err) {
             throw new Error(fill(auto.createFailed, { error: errorMessage(err) }))
@@ -117,7 +117,7 @@ export function useRoutineActions(args: {
     const routine = selected
     dialog.set(
       <RoutineComposer
-        client={c}
+        model={model}
         startAt={startAt}
         repos={[]}
         tasks={[]}

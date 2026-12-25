@@ -1,6 +1,6 @@
 # Magpie as a bot engine
 
-A bot can run on **Magpie**: Claude Code stays the harness (tools, permissions, transcript, resume), and its model requests go to the Magpie gateway on this machine, which serves every model the person has turned on in Magpie (`provider/model` ids and routing groups). It is picked in the bot composer's Engine menu, next to Claude, Codex and Antigravity.
+A bot can run on **Magpie**: Claude Code stays the harness (tools, permissions, transcript, resume), and its model requests go to the Magpie gateway on this machine, which serves every model the person has turned on in Magpie (`provider/model` ids and routing groups). It is picked in the bot composer's engine panel, next to Claude, Codex and Antigravity.
 
 ## Mod or built in
 
@@ -19,8 +19,8 @@ Magpie is a **first-party mod** (`magpie`, beside Kanban and Issues): off by def
 
 ## Models
 
-- The Model submenu lists `GET /v1/models` (chat models only), live, each call: `display_name` with the full id under it, searchable, because a pool has a hundred entries.
-- Picking Magpie in the Engine menu goes straight to that list; the pick switches the engine and sets the model in one step. There is no hidden default: a Magpie bot with no model, or with a model no longer in the catalog, refuses the turn and says which; it never falls back to Claude's default or another model.
+- The panel's model list shows `GET /v1/models` (chat models only), live, each call: `display_name` with the full id under it, searchable, because a pool has a hundred entries.
+- Picking Magpie shows that list on the same panel, and nothing can be applied until a model is picked; one button switches the engine and sets the model. There is no hidden default: a Magpie bot with no model, or with a model no longer in the catalog, refuses the turn and says which; it never falls back to Claude's default or another model.
 - Claude Code's own background calls (small/fast model, `opus`/`sonnet`/`haiku` aliases) are pointed at the same id, so nothing in the session leaves the picked route. A model change restarts the session on the same conversation so those follow.
 
 ## Relation to existing settings

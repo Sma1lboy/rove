@@ -26,10 +26,16 @@ describe("startStory in the project", () => {
       repo: "/r",
       issue: { id: 7, title: "T" },
       engine: "codex",
+      pins: { model: "gpt-6-astra", effort: "high" },
       placement: "project",
     })
 
     expect(res).toEqual({ taskId: "S1", warnings: [] })
+    expect(calls.find((c) => c.op === "task.openCheckout")?.args).toMatchObject({
+      engine: "codex",
+      model: "gpt-6-astra",
+      effort: "high",
+    })
     expect(calls.find((c) => c.op === "tab.new")?.args).toEqual({
       taskId: "S1",
       kind: "engine",

@@ -24,6 +24,7 @@ import { zh as rewind } from "../chat/rewind.ts"
 import { zh as compare } from "../compare.ts"
 import { zh as context } from "../context.ts"
 import { zh as dialogs } from "../dialogs.ts"
+import { zh as enginePick } from "../engines/engine-pick.ts"
 import { zh as guest } from "../guest.ts"
 import { zh as land } from "../land.ts"
 import { zh as machines } from "../machines.ts"
@@ -55,6 +56,7 @@ export const zh: WebCatalog = Object.assign(
   panel,
   settings,
   compare,
+  enginePick,
   docNotes,
   docs,
   rich,

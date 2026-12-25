@@ -65,9 +65,7 @@ function Row(props: { label: string; disabled?: boolean; onClick: () => void }) 
       onClick={props.onClick}
     >
       <span className={CLIP}>{props.label}</span>
-      <span className={`${C.SUBMENU_DIM} text-muted-foreground`}>
-        <Chevron right />
-      </span>
+      <Chevron right className="text-muted-foreground" />
     </button>
   )
 }

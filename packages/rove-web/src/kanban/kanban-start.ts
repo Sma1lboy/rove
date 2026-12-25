@@ -1,4 +1,5 @@
 import type { BridgeClient } from "../bridge.ts"
+import type { EnginePins } from "../engine-pick/engine-set.ts"
 import { errorMessage } from "../mods/pages-kit.ts"
 import { startInCheckout } from "../new-session/new-session.ts"
 
@@ -14,6 +15,7 @@ export interface StartRequest {
   readonly repo: string
   readonly issue: StoryRef
   readonly engine: string
+  readonly pins: EnginePins
   readonly placement: Placement
 }
 
@@ -34,6 +36,7 @@ export async function startStory(client: BridgeClient, req: StartRequest): Promi
     const { taskId } = await client.request<{ taskId: string }>("task.create", {
       repo: req.repo,
       engine: req.engine,
+      ...req.pins,
       title,
       prompt,
     })
@@ -42,7 +45,15 @@ export async function startStory(client: BridgeClient, req: StartRequest): Promi
       .catch((err: unknown) => warnings.push({ kind: "link", error: errorMessage(err) }))
     return { taskId, warnings }
   }
-  const taskId = await startInCheckout((op, args) => client.request(op, args), req.repo, req.engine, title, prompt)
+  const taskId = await startInCheckout(
+    (op, args) => client.request(op, args),
+    req.repo,
+    req.engine,
+    title,
+    prompt,
+    undefined,
+    req.pins,
+  )
   if (!taskId) throw new Error("the session did not start")
   await client
     .request("issue.setStatus", { repo: req.repo, id: req.issue.id, status: "doing" })

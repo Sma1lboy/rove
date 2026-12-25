@@ -9,6 +9,8 @@ import type { TabsChangedPayload } from "./tabs-store.ts"
 
 export const UNSURE = "unsure"
 export const ASIDE = "aside"
+export const DRAFT = "draft"
+export const COMMANDS = "commands"
 export type QueueWait =
   | "turn"
   | "answer"
@@ -18,8 +20,15 @@ export type QueueWait =
   | "sending"
   | "rest"
   | "quiet"
+  | typeof DRAFT
+  | typeof COMMANDS
   | typeof UNSURE
   | typeof ASIDE
+
+export interface EngineRestart {
+  readonly model?: string
+  readonly effort?: string
+}
 
 export interface QueuedPrompt {
   readonly id: string
@@ -32,6 +41,7 @@ export interface QueuedPrompt {
   readonly lastError?: string
   readonly unsure?: true
   readonly aside?: true
+  readonly restart?: EngineRestart
 }
 
 export type QueueRow = QueuedPrompt & { readonly waits: QueueWait }
@@ -116,6 +126,7 @@ export class PromptQueue {
     expectReport?: boolean
     notice?: boolean
     atMenu?: boolean
+    restart?: EngineRestart
   }): QueueAddResult {
     const waiting = this.forTab(input.taskId, input.tabId)
     const ahead = waiting.length
@@ -128,6 +139,7 @@ export class PromptQueue {
       this.keep(this.items.map((i) => (i.id === tail.id ? item : i)))
       return { queued: true, item, position: ahead }
     }
+    const old = input.restart && waiting.find((i) => i.restart && !this.pasting.has(i.id))
     const item: QueuedPrompt = {
       id: `q-${this.seq++}`,
       taskId: input.taskId,
@@ -135,16 +147,19 @@ export class PromptQueue {
       text: input.text,
       expectReport: input.expectReport === true,
       ...(input.notice ? { notice: true as const } : {}),
+      ...(input.restart ? { restart: { ...old?.restart, ...input.restart } } : {}),
       at: this.now(),
     }
-    this.keep([...this.items, item])
+    const rest = this.items.filter((i) => i !== old)
+    const first = item.restart ? rest.findIndex((i) => waiting.includes(i) && !this.pasting.has(i.id)) : -1
+    this.keep(rest.toSpliced(first < 0 ? rest.length : first, 0, item))
     const unreported = input.atMenu && !this.menuReported(input.taskId, input.tabId)
     if (open || unreported) this.owed.add(keyOf(input.taskId, input.tabId))
     if (state !== undefined) {
       const key = keyOf(input.taskId, input.tabId)
       if (this.last.get(key)?.state !== state) this.last.set(key, { state, at: this.now(), unconfirmed: false })
     }
-    return { queued: true, item, position: ahead + 1 }
+    return { queued: true, item, position: this.forTab(input.taskId, input.tabId).indexOf(item) + 1 }
   }
 
   list(taskId?: string): readonly QueuedPrompt[] {
@@ -173,7 +188,7 @@ export class PromptQueue {
 
   setAside(taskId: string, tabId: string): readonly QueuedPrompt[] {
     const own = this.forTab(taskId, tabId).filter(
-      (item) => !item.notice && !this.pasting.has(item.id) && !item.text.startsWith("[ROVE"),
+      (item) => !item.notice && !item.restart && !this.pasting.has(item.id) && !item.text.startsWith("[ROVE"),
     )
     if (own.length > 0) this.keep(this.items.map((item) => (own.includes(item) ? { ...item, aside: true } : item)))
     return own
@@ -229,7 +244,7 @@ export class PromptQueue {
   edit(id: string, text: string): QueueEditResult {
     if (this.pasting.has(id)) return { edited: false, reason: "pasting" }
     const found = this.items.find((i) => i.id === id)
-    if (!found) return { edited: false, reason: "not-found" }
+    if (!found || found.restart) return { edited: false, reason: "not-found" }
     if (found.unsure) return { edited: false, reason: UNSURE }
     const item: QueuedPrompt = { ...found, text }
     this.keep(this.items.map((i) => (i.id === id ? item : i)))
@@ -314,7 +329,9 @@ export class PromptQueue {
   private recover(path: string): void {
     const saved = loadQueue(path)
     this.seq = saved.seq
-    this.items = saved.items.map((item) => (saved.pasting.includes(item.id) ? { ...item, unsure: true } : item))
+    this.items = saved.items.map((item) =>
+      saved.pasting.includes(item.id) && !item.restart ? { ...item, unsure: true } : item,
+    )
     for (const item of this.items) this.owed.add(keyOf(item.taskId, item.tabId))
     for (const key of saved.asking)
       this.last.set(key, { state: "permission_needed", at: this.now(), unconfirmed: false })
@@ -339,6 +356,7 @@ export class PromptQueue {
     if (this.gone.has(key)) return "engine"
     if (this.restUnconfirmed(item.taskId, item.tabId, this.answeredAt(item.taskId, item.tabId))) return "answer"
     if (item.lastError === "awaiting-permission") return "answer"
+    if (item.lastError === DRAFT || item.lastError === COMMANDS) return item.lastError
     if (state !== undefined && STOPPED.has(state)) return "engine"
     if (item.lastError !== undefined && item.lastError !== "busy") return "engine"
     return state !== undefined && this.unfinished(item.taskId, item.tabId) ? "quiet" : "rest"
@@ -405,7 +423,10 @@ export class PromptQueue {
       const error = await this.deliver(head)
         .catch((err: unknown) => (err instanceof Error ? err.message : String(err)))
         .finally(() => this.pasting.delete(head.id))
-      if (error === null) return this.settled(this.items.filter((i) => i.id !== head.id))
+      if (error === null) {
+        if (head.restart) this.endedMeanwhile.add(key)
+        return this.settled(this.items.filter((i) => i.id !== head.id))
+      }
       if (error === UNSURE) this.endedMeanwhile.add(key)
       else if (error !== "awaiting-permission" || !this.menuReported(taskId, tabId)) this.owed.add(key)
       const mark = error === UNSURE ? { unsure: true as const } : { lastError: error }

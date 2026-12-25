@@ -22,17 +22,11 @@ import { askForPush } from "../../relay/web-push.ts"
 import { useLinkBadges } from "../../review/link-badges.tsx"
 import { useStore } from "../../store.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "../../transcript/attachments.tsx"
-import {
-  EngineChips,
-  ModeChip,
-  QueueList,
-  reclaimQueued,
-  useChatPicker,
-  useQueue,
-} from "../../transcript/chat-tools.tsx"
+import { EngineChips, ModeChip, useChatPicker } from "../../transcript/chat-tools.tsx"
 import { headlessLive, liveKey, questionNow, useHeadlessLive } from "../../transcript/headless-live.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "../../transcript/outbox.tsx"
 import { usePromptField } from "../../transcript/prompt-field.ts"
+import { QueueList, reclaimQueued, useQueue } from "../../transcript/queue/queue-list.tsx"
 import { backInComposer } from "../../transcript/rewind/set-aside.ts"
 import { toast } from "../../ui.ts"
 import {

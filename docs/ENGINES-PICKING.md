@@ -32,7 +32,7 @@ Set effort in these places:
 - `rove api tab-new --kind engine --effort LEVEL` and `rove api send --replace --effort LEVEL`, for one conversation
 - `rove bot set ID --effort LEVEL`, for a Claude or Codex [bot](BOTS.md)
 
-A new conversation in the same worktree starts on its parent's model and effort. On another engine it takes the nearest level that engine has, and that engine's default model. An engine with no levels starts without one. A different command that writes its own model or effort (`codex -m gpt-x`, or a preset with `--effort high`) takes neither from the parent; a command of the same engine that writes neither takes both.
+A new conversation in the same worktree starts on its parent's model and effort. On another engine it takes the nearest level that engine has, and that engine's default model. An engine with no levels starts without one. A different command that writes its own model or effort (`codex -m gpt-x`, or a preset with `--effort high`) takes neither from the parent; a command of the same engine that writes neither takes both. Pick **Default**, or pass `--model ""` or `--effort ""`, to start on the engine's own default instead.
 
 When several engines run the same prompt (`rove api add --agents claude:1,codex:1`), `--effort` works the same way: each engine takes its nearest level. Set them apart with `--agent-models claude=opus,codex=gpt-6.3-astra` and `--agent-efforts claude=high,codex=ultra`.
 
@@ -43,6 +43,23 @@ Models pass verbatim in each engine's spelling (Claude alias or id, Codex slug, 
 Set a model with `rove api add --model MODEL`, **Change engine** / New session, or `rove api update --task-id ID --model MODEL`. Engines with no model flag reject `--model` up front (`BAD_MODEL`). Switching a session to a different engine clears its pinned model and effort.
 
 The TUI New session page remembers the model and effort you last started each engine with and opens on them, also when you switch engines on the page. Clear the model and pick no effort to go back to the engine defaults.
+
+## Change a running session
+
+On the web, click the engine button in the message box, or right-click the session and choose **Change engine**. Pick a model and an effort. The engine restarts and reopens the same conversation.
+
+If the engine is answering, choose when:
+
+| Button | What happens |
+|---|---|
+| **Restart after this answer** | Waits as the first message in the queue. Remove it there to cancel |
+| **Restart now** | Asks first, then stops the answer where it is |
+
+Queued messages go out after the engine is back. The restart also waits for commands the session is still running and, on engines whose input box Rove can read, for text you typed in the terminal but have not sent. On the others the panel says that text is lost.
+
+Picking another engine starts a new conversation with a handoff you can edit, because one engine cannot open another's conversation. Bots switch [in place](BOTS-ENGINES.md#switch-engine-model-or-reset-chat).
+
+From a shell, use [`rove api tab-engine`](API-DRIVE.md).
 
 ## Workspace trust
 

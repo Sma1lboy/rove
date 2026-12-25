@@ -1,16 +1,16 @@
 import { useEffect, useState } from "react"
+import type { PickerEngine } from "../engine-pick/engine-set.ts"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
-import { type ComposerEngine, defaultEngineId, offeredEngines } from "../new-session/new-session.ts"
+import { defaultEngineId, offeredEngines } from "../new-session/new-session.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { toast } from "../ui.ts"
 import { useEnginesVersion } from "./engine-icons.ts"
 
-export interface EngineRow extends ComposerEngine {
-  readonly name: string
+export interface EngineRow extends PickerEngine {
   readonly protocol?: string
 }
 
@@ -117,6 +117,7 @@ export async function openTab(
   args: {
     kind: "engine" | "shell" | "handoff"
     model?: string
+    effort?: string
     engine?: string
     prompt?: string
     latest?: boolean
@@ -128,7 +129,8 @@ export async function openTab(
     taskId,
     kind: args.kind,
     ...(args.engine ? { engine: args.engine } : {}),
-    ...(args.model ? { model: args.model } : {}),
+    ...(args.model === undefined ? {} : { model: args.model }),
+    ...(args.effort === undefined ? {} : { effort: args.effort }),
     ...(args.prompt ? { prompt: args.prompt } : {}),
     ...(args.latest ? { latest: true } : {}),
     ...(args.replaceTab ? { replaceTab: args.replaceTab } : {}),

@@ -1,10 +1,6 @@
 export const en = {
   engineBusy: "The bot is busy. Stop it first, then switch.",
   engineStop: "Stop what it is doing",
-  switchTitle: "Switch to {engine}?",
-  switchBody:
-    "This chat continues on {engine}, and its next message carries a handoff of the recent conversation. The {from} session is kept and resumes if you switch back. Timers or background jobs {from} started will stop.",
-  switchConfirm: "Switch",
   sessions: "Earlier conversations",
   sessionsEmpty: "No earlier conversations in this bot's home.",
   sessionsNote: "Resumes a conversation on the engine it ran on. The current chat stays in this list.",
@@ -22,10 +18,6 @@ export const en = {
 export const zh: typeof en = {
   engineBusy: "Bot 正在忙，先停止它再切换。",
   engineStop: "停止当前任务",
-  switchTitle: "换成 {engine}？",
-  switchBody:
-    "这段聊天会在 {engine} 上继续，下一条消息会带上最近对话的交接。{from} 的会话会保留，换回来时接着用。{from} 开的定时器和后台任务会停止。",
-  switchConfirm: "切换",
   sessions: "以前的会话",
   sessionsEmpty: "这个 Bot 的目录里还没有以前的会话。",
   sessionsNote: "在原来的引擎上接着这段会话。当前的聊天会留在这个列表里。",

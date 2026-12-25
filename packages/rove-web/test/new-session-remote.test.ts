@@ -94,6 +94,7 @@ describe("New session composer on another machine", () => {
       prompt: "fix it",
       engine: "claude",
       engineThere: true,
+      model: "opus",
     })
   })
 

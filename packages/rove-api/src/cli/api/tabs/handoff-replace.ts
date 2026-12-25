@@ -95,10 +95,10 @@ export function replaceDeadTab(
       unknown
     >
     const own = pick.command ? {} : (before as { model?: string; modelEffort?: string })
-    const model = pick.model ?? (pick.effort ? own.model : undefined)
-    const effort = pick.effort ?? (pick.model ? own.modelEffort : undefined)
+    const model = pick.model ?? (pick.effort !== undefined ? own.model : undefined)
+    const effort = pick.effort ?? (pick.model !== undefined ? own.modelEffort : undefined)
     const kept = before.engineCommand ?? before.vendor ?? task.command ?? task.vendor
-    const command = pick.command ?? (model || effort ? (kept as string | undefined) : undefined)
+    const command = pick.command ?? ((model ?? effort) !== undefined ? (kept as string | undefined) : undefined)
     const protocol = command ? resolveCommandProtocol(command) : undefined
     if (protocol && model) assertEngineAcceptsModel(protocol, model, ["api", "engine-list"])
     if (protocol && effort) assertEngineAcceptsEffort(protocol, effort, ["api", "engine-list"])
@@ -106,8 +106,8 @@ export function replaceDeadTab(
       ? {
           vendor: protocol,
           ...(command !== protocol ? { engineCommand: command } : {}),
-          ...(model ? { model } : {}),
-          ...(effort ? { modelEffort: effort } : {}),
+          ...(model === undefined ? {} : { model }),
+          ...(effort === undefined ? {} : { modelEffort: effort }),
         }
       : undefined
     const unset = [

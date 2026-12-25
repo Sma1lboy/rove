@@ -23,7 +23,7 @@ A run shown as **sent to a session** means the prompt reached a session, not tha
 
 Each new Git worktree resolves a local `--base-branch` at run time using the [same upstream check as session creation](./API-CREATE.md#create). A routine that reuses an existing worktree keeps its checkout.
 
-The web detail panel lets you edit name, prompt, and schedule via **Edit**, pause or resume via **Pause** / **Enable**, and change engine, model, effort, and backups via **Change** / **Add backup**. All other edits (`--precheck`, `--base-branch`, `--grace`, `--persistent-session`, `--new-conversation`, `--scrub-env`, `--env-allow`) use `rove api routine-update`.
+Pick the engine, model and effort on the web when you create the routine. The web detail panel lets you edit name, prompt, and schedule via **Edit**, pause or resume via **Pause** / **Enable**, and change engine, model, effort, and backups via **Change** / **Add backup**. All other edits (`--precheck`, `--base-branch`, `--grace`, `--persistent-session`, `--new-conversation`, `--scrub-env`, `--env-allow`) use `rove api routine-update`.
 
 ![Walking the routines, pausing one, and composing a new one as the cron preview follows each cell](assets/routines.gif)
 

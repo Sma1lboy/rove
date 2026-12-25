@@ -316,7 +316,7 @@ it("does not touch a session it cannot see, or the one it runs in", async () => 
   host.tree = null
   expect((await failure(run("rewind", "--message", "u2"))).code).toBe("ENGINE_STILL_RUNNING")
   host.tree = [7, process.pid]
-  expect((await failure(run("rewind", "--message", "u2"))).message).toContain("cannot take itself back")
+  expect((await failure(run("rewind", "--message", "u2"))).message).toContain("take itself back")
   expect(state()).toEqual(before)
   expect(host.asked).toEqual([])
 })

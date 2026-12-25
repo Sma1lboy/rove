@@ -278,6 +278,7 @@ describe("shared children", () => {
     expect(await spawn({ vendor: "claude" })).toEqual(["claude", undefined, "max"])
     expect(await spawn({ vendor: "gemini" })).toEqual(["gemini", undefined, undefined])
     expect(await spawn({ model: "gpt-5", modelEffort: "low" })).toEqual(["codex", "gpt-5", "low"])
+    expect(await spawn({ model: "", modelEffort: "" })).toEqual(["codex", undefined, undefined])
   })
 
   test("a command that names its own model launches with that model alone", async () => {

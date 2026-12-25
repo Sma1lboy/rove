@@ -1,5 +1,5 @@
 import type { TaskRow, TasksPayload } from "rove-bridge/protocol"
-import { formatModelLabel } from "./bot-model.ts"
+import { formatModelLabel } from "../engine-pick/model-name.ts"
 import { isBot } from "./bots.ts"
 
 export const botDetails = (task: TaskRow) =>

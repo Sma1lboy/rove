@@ -1,6 +1,6 @@
 import { SQUARE } from "@sma1lboy/rove-ui/glass.ts"
 import { GROW as GROWS } from "@sma1lboy/rove-ui/grow.ts"
-import { CLIP, DIM, MENU, popClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
+import { CLIP, MENU, popClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { COMPOSER_FRAME } from "../controls/text.ts"
 
 export const NEW_SESSION =
@@ -21,10 +21,12 @@ export const OPTIONS = "flex flex-none items-start gap-1.5 narrow:contents"
 export const OPTION_ITEMS =
   "flex min-w-0 flex-wrap items-center gap-1.5 narrow:w-full narrow:order-first narrow:gap-2 narrow:[&_button[data-field=more]]:w-11 narrow:[&_button[data-field=more]]:justify-center motion-safe:animate-options-in"
 export const ADVANCED = "narrow:order-[-1] narrow:size-11 narrow:justify-center narrow:self-end"
+const ENGINE_BY_BRANCH =
+  "narrow:has-[button[data-field=branch]]:[&_span:has(>button[data-field=engine])]:order-[-3] narrow:has-[button[data-field=branch]]:[&_span:has(>button[data-field=engine])]:basis-3/5"
 export const BAR =
-  "group/bar @container/bar flex items-center gap-1.5 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-1.5 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5"
+  `group/bar @container/bar flex items-center gap-1.5 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-1.5 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5 ${ENGINE_BY_BRANCH}`
 const PHONE_GROUP =
-  "narrow:contents narrow:[&>span]:order-[-2] narrow:[&>span]:flex-1 narrow:[&>span:has(>button[data-field=branch])]:order-[-3] narrow:[&>span:has(>button[data-field=branch])]:basis-full"
+  "narrow:contents narrow:[&>span]:order-[-2] narrow:[&>span]:flex-1 narrow:[&>span:has(>button[data-field=branch])]:order-[-3] narrow:[&>span:has(>button[data-field=branch])]:basis-[calc(40%-8px)]"
 export const ENGINE_MARKS = "flex min-h-[1lh] items-center gap-1.5"
 export const TIGHT_WORD = "wide:group-data-tight/bar:sr-only"
 export const TIGHT_MARK = "hidden wide:group-data-tight/bar:contents narrow:contents"
@@ -73,8 +75,6 @@ export const POP = popClass(false)
 
 export const WIDE_MENU = `${MENU} w-[52ch] max-w-full`
 export const MENU_NOTE = "max-w-[34ch] px-2 pb-1 text-meta text-muted-foreground w-narrow:max-w-none"
-
-export const SUBMENU_DIM = `${DIM} inline-flex items-center gap-1`
 export const CHIP_TEXT = `${CLIP} narrow:max-w-[13ch]`
 
 export const FIELD = "flex flex-col gap-0.5 px-2 py-0.5"
