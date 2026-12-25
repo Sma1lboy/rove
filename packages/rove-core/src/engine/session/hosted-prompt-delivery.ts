@@ -17,8 +17,7 @@ import { awaitEngineInput, inputBoxShown } from "./hosted-screen-readiness.ts"
 import { type HostedSessionRpc, listHostedSessionsOrNull, writeHosted } from "./hosted-session-host.ts"
 import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
 import { type EnginePresence, enginePresence, noEngineMessage } from "./session-engine-presence.ts"
-
-const SUBMIT_DELAY_MS = 150
+import { untilTypedTextSeen } from "./typed-text-seen.ts"
 
 export interface HostedPromptDeliveryOpts {
   readonly images?: readonly string[]
@@ -184,9 +183,11 @@ export async function writeHostedPrompt(
       bytes += await pasteImages(rpc, key, opts.images, capabilities.firstPromptImages.ready)
       await engine.requireUp(true)
     }
+    const plain = bracketed && !opts?.images?.length
+    const before = plain ? (await listHostedSessionsOrNull(rpc))?.find((row) => row.key === key)?.totalBytes : undefined
     const typed = prompt ? await typeInto(rpc, key, data, Boolean(opts?.images?.length)) : undefined
     if (typed === false) return null
-    await new Promise((resolve) => setTimeout(resolve, SUBMIT_DELAY_MS))
+    await untilTypedTextSeen(rpc, key, prompt, before)
     if (typed === undefined && (await rpc.request<PtyPeekResult>("pty.peek", { key })).alive === false) return null
     await engine.requireUp(true)
     const sent = await typeInto(rpc, key, `${capabilities?.beforePromptSubmit ?? ""}\r`, true)
