@@ -20,9 +20,9 @@ import {
   rowIndex,
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { tKeys } from "@sma1lboy/rove-core/i18n/index.ts"
+import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { charWidth, padEndCells } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
-import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
 import { userKeybindingsReport } from "../../../tui/context/keybindings-user"
 import { useKeymapVersion } from "../../context/keybindings"
 import { useTheme } from "../../context/theme"

@@ -1,12 +1,10 @@
 export const en = {
   dev: {
     reset: "Reset UI state",
-    resetHint:
-      "Clears saved settings and the session list, then quits Rove; worktrees stay.",
+    resetHint: "Clears saved settings and the session list, then quits Rove; worktrees stay.",
     resetButton: "[enter] Reset",
     restart: "Restart backend",
-    restartHint:
-      "Restarts the daemon and this window; running sessions keep going.",
+    restartHint: "Restarts the daemon and this window; running sessions keep going.",
     restartButton: "[enter] Restart",
     reload: "Reload settings",
     reloadHint:
@@ -27,12 +25,10 @@ export const en = {
 export const zh: typeof en = {
   dev: {
     reset: "重置 UI 状态",
-    resetHint:
-      "清空设置和会话列表并退出 Rove，worktree 会保留。",
+    resetHint: "清空设置和会话列表并退出 Rove，worktree 会保留。",
     resetButton: "[enter] 重置",
     restart: "重启后端",
-    restartHint:
-      "重启 daemon 和当前窗口，运行中的会话不会中断。",
+    restartHint: "重启 daemon 和当前窗口，运行中的会话不会中断。",
     restartButton: "[enter] 重启",
     reload: "重新加载设置",
     reloadHint: "把对 ~/.config/rove/state.json 的手动修改（来自 `rove config`）应用到当前窗口，无需重启。",
