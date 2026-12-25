@@ -253,8 +253,8 @@ export function ToolGroup({
           </span>
         )}
       </button>
-      <Fold open={open}>
-        <div id={body} className="flex flex-col pl-6.5">
+      <Fold open={open} className="-mx-2">
+        <div id={body} className="flex flex-col pr-2 pl-8.5">
           {children}
         </div>
       </Fold>

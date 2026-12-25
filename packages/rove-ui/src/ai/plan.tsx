@@ -148,8 +148,8 @@ export function Plan({
           />
         </div>
       )}
-      <Fold open={open}>
-        <div id={body} className="pt-2">
+      <Fold open={open} className="-mx-2">
+        <div id={body} className="px-2 pt-2">
           {items.length === 0 ? (
             <p className="m-0 py-2 font-sans text-body text-subtle-foreground">{emptyLabel}</p>
           ) : (
