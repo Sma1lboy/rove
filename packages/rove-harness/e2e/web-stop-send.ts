@@ -51,6 +51,7 @@ async function walk(browser: Browser, url: string, home: Home, phone: boolean, t
     await page.waitForFunction((el) => (el as HTMLTextAreaElement).value === "", await box.elementHandle())
     check(`${where}: the box is free as soon as the second message is sent`, await box.isEnabled())
     await box.pressSequentially(TYPED)
+    writeFileSync(join(home.home, `let-go-${where}`), "")
     await picture("waiting")
     const wanted = `${where}: ${FIRST}\n${TYPED}`
     await page

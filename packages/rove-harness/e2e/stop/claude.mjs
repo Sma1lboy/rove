@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process"
 import { randomUUID } from "node:crypto"
-import { appendFileSync, mkdirSync, realpathSync } from "node:fs"
+import { appendFileSync, existsSync, mkdirSync, realpathSync } from "node:fs"
 import { join } from "node:path"
 
 const args = process.argv.slice(2)
@@ -70,11 +70,17 @@ function escape() {
     draft = ""
     return
   }
+  if (turn.stopping) return
   const { text, before } = turn
-  turn = null
-  leaf = before
-  said.pop()
-  draft = text
+  turn.stopping = setInterval(() => {
+    if (!existsSync(join(home, `let-go-${text.split(":")[0]}`))) return
+    clearInterval(turn.stopping)
+    turn = null
+    leaf = before
+    said.pop()
+    draft = text
+    draw()
+  }, 20)
 }
 process.stdin.setRawMode(true)
 process.stdout.write("\x1b[?1049h\x1b[?1004h\x1b[?2004h\x1b[2J")
