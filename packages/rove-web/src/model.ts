@@ -212,7 +212,7 @@ export class AppModel {
     this.visits.set(addStoredVisit(VISITS_KEY, next))
     this.reportViewing()
     this.bootPersist.schedule()
-    if (!(taskId in this.tabs.get())) this.scheduleTabRefresh([taskId])
+    if (!(taskId in this.tabs.get())) void this.refreshTabs([taskId])
   }
 
   reportViewing(leaving = false): void {
