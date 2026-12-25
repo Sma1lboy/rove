@@ -47,10 +47,15 @@ export function Accordion<Id extends string>({
       defaultValue={defaultValue ? [...defaultValue] : undefined}
       onValueChange={(next) => onChange?.(next as Id[])}
       multiple={multiple}
-      className={cn("flex w-full min-w-0 flex-col gap-0.5", className)}
+      className={cn("flex w-full min-w-0 flex-col gap-1", className)}
     >
       {items.map((item) => (
-        <AccordionItem key={item.id} value={item.id} disabled={item.disabled} className="flex min-w-0 flex-col">
+        <AccordionItem
+          key={item.id}
+          value={item.id}
+          disabled={item.disabled}
+          className="relative flex min-w-0 flex-col not-first:before:absolute not-first:before:inset-x-2.5 not-first:before:-top-0.5 not-first:before:h-(--hairline) not-first:before:bg-border/60"
+        >
           <AccordionHeader className="m-0">
             <AccordionTrigger className={FOLD_TRIGGER}>
               {item.icon}

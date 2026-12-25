@@ -7,7 +7,8 @@ const DENSE = "[&_td]:h-8 [&_td]:py-1 [&_th]:h-8"
 const STICKY = "[&_th]:sticky [&_th]:top-0 [&_th]:z-1"
 
 export const TABLE_SCROLL = "w-full min-w-0 overflow-auto scrollbar-thin"
-export const TABLE = "w-full border-separate border-spacing-0 font-sans text-body text-foreground"
+export const TABLE =
+  "w-full border-separate border-spacing-0 font-sans text-body text-foreground [&_caption]:caption-bottom [&_caption]:pt-2 [&_caption]:text-meta [&_caption]:text-subtle-foreground [&_tfoot_td]:border-t-hairline [&_tfoot_td]:border-t-border/60 [&_tfoot_td]:font-medium"
 export const TABLE_HEAD_CELL =
   "h-9 border-b-hairline border-b-border/60 bg-(--table-surface,var(--panel)) px-3 text-left align-middle text-meta font-medium whitespace-nowrap text-subtle-foreground"
 export const TABLE_ROW =
