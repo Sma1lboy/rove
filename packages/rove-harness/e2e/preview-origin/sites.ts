@@ -26,6 +26,7 @@ export function plainSite(secret: string) {
       hits.push(`${req.headers.get("upgrade") ? "WS" : req.method} ${pathname}${search}`)
       if (srv.upgrade(req)) return undefined
       if (pathname === "/data.json") return Response.json({ secret })
+      if (pathname === "/go") return new Response(null, { status: 302, headers: { Location: "/next?x=2" } })
       return page(`<p id="secret">${secret}</p><button id="pop" onclick="window.pop=window.open('/popup')">open</button><a id="next" href="/next?x=1">next</a>${pathname === "/holder" ? '<iframe src="/inside"></iframe>' : ""}`)
     },
     websocket: { message: (ws, said) => void ws.send(`${secret}:${said}`) },

@@ -14,6 +14,7 @@ export interface PathGrant {
   readonly port: number
   readonly basePath: string
   readonly sealed?: boolean
+  readonly outer?: string
 }
 
 export interface PreviewGrant {
@@ -45,7 +46,7 @@ export function cachedProxyGrant(port: number): LocalProxyGrant | undefined {
 
 export function readyProxyGrant(port: number): LocalProxyGrant | undefined {
   const grant = grantsByPort.get(port)
-  return grant && ("origin" in grant || grant.sealed || workerReady) ? grant : undefined
+  return grant && ("origin" in grant || grant.sealed || grant.outer || workerReady) ? grant : undefined
 }
 
 export function resetProxyGrants(): void {
@@ -83,10 +84,12 @@ export function clearProxyTestState(): void {
   clearStoredPorts()
 }
 
-export function canUseLocalProxy(isRelayed = relayed): boolean {
-  return (
-    !isRelayed || (Boolean(Reflect.get(globalThis, "webkit")?.messageHandlers?.port) && "serviceWorker" in navigator)
-  )
+export const OUTER_PAGE = "/__rove/#"
+
+const inIosApp = (): boolean => Boolean(Reflect.get(globalThis, "webkit")?.messageHandlers?.port)
+
+export function canUseLocalProxy(isRelayed = relayed, ownAddresses = false): boolean {
+  return !isRelayed || ((ownAddresses || inIosApp()) && "serviceWorker" in navigator)
 }
 
 function addTraffic(bytes: number): void {
@@ -115,13 +118,14 @@ function postToWorker(worker: ServiceWorker, message: Record<string, unknown>): 
   })
 }
 
-async function handleSwProxyFetch(
+export async function handleSwProxyFetch(
   data: { path?: unknown; method?: unknown; headers?: unknown; body?: unknown },
   port: MessagePort,
   transport: RelayTransport,
+  portsOpen = canUseLocalProxy(true),
 ): Promise<void> {
   const path = typeof data.path === "string" ? data.path : ""
-  if (!canUseLocalProxy(true) || !path.startsWith("/__port/")) {
+  if (!portsOpen || !path.startsWith("/__port/")) {
     port.postMessage({ type: "error", message: "invalid proxy path" })
     port.close()
     return
@@ -176,7 +180,7 @@ async function handleSwProxyFetch(
   }
 }
 
-async function handleProxyWsOpen(
+export async function handleProxyWsOpen(
   data: { grant?: unknown; path?: unknown; protocols?: unknown },
   port: MessagePort,
   transport: RelayTransport,
@@ -354,13 +358,15 @@ export async function requestProxyGrant(
   isRelayed = relayed,
   opts?: { readonly refresh?: boolean },
 ): Promise<LocalProxyGrant> {
-  if (!canUseLocalProxy(isRelayed)) throw new Error("SW_UNAVAILABLE")
-  if (isRelayed && !(await ensureProxyWorker(true))) throw new Error("SW_UNAVAILABLE")
+  if (isRelayed && !canUseLocalProxy(true, true)) throw new Error("SW_UNAVAILABLE")
+  if (isRelayed && inIosApp() && !(await ensureProxyWorker(true))) throw new Error("SW_UNAVAILABLE")
   const known = opts?.refresh ? undefined : grantsByPort.get(port)
   const granted = known ?? (await askProxyGrant(client, port))
+  if (isRelayed && !inIosApp() && !("outer" in granted && granted.outer)) throw new Error("no preview address")
   grantsByPort.set(port, granted)
   if ("origin" in granted) return granted
   activeGrants.set(granted.grant, port)
+  if (granted.outer) return granted
   if (await ensureProxyWorker(isRelayed)) {
     const worker = navigator.serviceWorker.controller ?? (await navigator.serviceWorker.ready).active
     if (worker) await postToWorker(worker, { type: "rove.proxyRegisterGrant", grant: granted.grant, port })
@@ -369,14 +375,15 @@ export async function requestProxyGrant(
 }
 
 export const askProxyGrant = (client: BridgeClient, port: number): Promise<LocalProxyGrant> =>
-  client.request<LocalProxyGrant>("browser.proxyGrant", { port, own: true })
+  client.request<LocalProxyGrant>("browser.proxyGrant", { port, own: !(relayed && inIosApp()) })
 
 export function buildProxyFrameUrl(
-  at: Pick<PathGrant, "basePath"> | Pick<PreviewGrant, "origin">,
+  at: Pick<PathGrant, "basePath" | "outer"> | Pick<PreviewGrant, "origin">,
   targetUrl: string,
 ): string {
   const parsed = new URL(targetUrl)
   const path = parsed.pathname.startsWith("/") ? parsed.pathname : `/${parsed.pathname}`
+  if ("outer" in at && at.outer) return `${at.outer}${OUTER_PAGE}${path}${parsed.search}${parsed.hash}`
   const base = "origin" in at ? at.origin : at.basePath
   return `${base.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
 }

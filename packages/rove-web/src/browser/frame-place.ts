@@ -1,6 +1,6 @@
 import { type RefObject, useEffect, useLayoutEffect, useRef } from "react"
 import { type BrowserTab, type FrameMove, browserUrl } from "./browser-tabs.ts"
-import { buildProxyFrameUrl } from "./local-proxy-client.ts"
+import { OUTER_PAGE, buildProxyFrameUrl } from "./local-proxy-client.ts"
 import { type FrameLink, type PreviewWatch, linkFrame } from "./preview/frame-link.ts"
 import { places, tabPrefix } from "./tab-places.ts"
 
@@ -48,7 +48,14 @@ export function useFramePlace(opts: {
     const made = linkFrame(el, browserUrl(latest.current.tab), prefix, latest.current.preview, (from, next, how) => {
       const basePath = LOADED_BASE.exec(loaded)?.[0]
       if (!basePath || pin.current.src !== loaded || pin.current.n !== n || last.current.url !== from) return
-      pin.current = { ...pin.current, want: buildProxyFrameUrl({ basePath }, next), roamed: true }
+      pin.current = {
+        ...pin.current,
+        want: buildProxyFrameUrl(
+          { basePath, outer: loaded.startsWith(basePath + OUTER_PAGE) ? basePath : undefined },
+          next,
+        ),
+        roamed: true,
+      }
       last.current = { url: next, urls: tab.urls }
       latest.current.onMove(from, next, how)
     })

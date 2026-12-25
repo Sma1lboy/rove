@@ -104,6 +104,7 @@ if(OrigWS){
       },0);
       return ws;
     }
+    window.addEventListener("pagehide",function(){ch.port1.postMessage({type:"close",code:1001,reason:""})});
     window.parent.postMessage({type:"rove.proxyWsOpen",grant:G,path:m.path,protocols:protoList},"*",[ch.port2]);
     return ws;
   };
