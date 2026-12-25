@@ -25,6 +25,7 @@ let dir: string
 let socketPath: string
 let pidPath: string
 let savedHome: string | undefined
+let dumpLog = () => ""
 const hosts: ChildProcess[] = []
 const clients: RoveDaemonClient[] = []
 const pids: number[] = []
@@ -81,6 +82,7 @@ async function bootHost(env: Record<string, string> = {}): Promise<ChildProcess>
   })
   hosts.push(host)
   let log = ""
+  dumpLog = () => log
   host.stdout?.on("data", (d) => {
     log += d
   })
@@ -235,7 +237,7 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
     await until(() => !alive(victim), "killed child to end")
   }, 60_000)
 
-  it("keeps every session its own across repeated handoffs, with sessions closed and opened in between", async () => {
+  it.each(Array.from({ length: 25 }, (_, i) => i))("round trip %i keeps every session its own across repeated handoffs, with sessions closed and opened in between", async () => {
     await bootHost()
     const own = new Map<string, number>()
     const add = async (client: RoveDaemonClient, key: string) => {
@@ -245,6 +247,8 @@ describe.skipIf(process.platform === "win32")("pty host live handoff", () => {
     for (let i = 0; i < 6; i++) await add(first.client, `t6::first-${i}`)
     for (let round = 1; round <= 5; round++) {
       const handed = await handOffSessions(socketPath)
+      if (handed.lost.length > 0)
+        console.log(`DIAG lost ${handed.lost} own ${JSON.stringify([...own])} alive ${handed.lost.map((k) => alive(own.get(k) as number))}\n${dumpLog()}`)
       expect(handed).toMatchObject({ kept: own.size, lost: [] })
       const { client } = await connect()
       for (const [key, pid] of own) {
