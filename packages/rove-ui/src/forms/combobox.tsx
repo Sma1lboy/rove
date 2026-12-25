@@ -189,7 +189,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         )}
       >
         <ComboboxEmpty className={POPUP_EMPTY}>{props.empty ?? "Nothing matches."}</ComboboxEmpty>
-        <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto p-1.5 outline-none empty:hidden">
+        <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-1.5 outline-none empty:hidden">
           {props.options.map((entry, i) =>
             isGroup(entry) ? (
               <Fragment key={entry.heading}>
