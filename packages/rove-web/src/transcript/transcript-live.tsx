@@ -199,7 +199,7 @@ export function useLiveChat(o: {
     task.engine?.protocol,
     o.active && transcript !== null && !headless,
   )
-  const live = screen ? screenIsLive(screen) : kind === "running" || kind === "needs-input"
+  const live = screen ? screenIsLive(screen) || screen.settling === true : kind === "running" || kind === "needs-input"
   const tail = useMemo(
     () => (screen && live ? liveTail(entries, screen.blocks, task.engine?.protocol === "codex") : null),
     [screen, live, entries, task.engine?.protocol],

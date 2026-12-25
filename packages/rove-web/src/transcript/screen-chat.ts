@@ -17,13 +17,15 @@ import { streamHeld } from "../terminal/stream/stream-hold.ts"
 import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contract.ts"
 import { liveHandle } from "../terminal/term-pool.ts"
 import { liveKey } from "./headless-live.ts"
+import { HOLD_MS, createBusyHold } from "./live/busy-hold.ts"
+import { type Pace, nextPace } from "./live/typing-pace.ts"
 import { type WatchedScreen, watchScreen } from "./live/watched-screen.ts"
 import { outbox } from "./outbox-store.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
 
 export const CODEX_SHOW = { output: true, edits: true }
+const FRAME_MS = 16
 const READ_MS = 80
-const BUSY_MS = 1500
 const FIND_MS = 500
 const KEY_CHARS = 40
 const KEY_MIN = 8
@@ -245,20 +247,20 @@ export function freshBlocks(blocks: readonly ScreenBlock[], fresh: number): read
   return out
 }
 
-const TYPING_LAG_MS = 350
-const TYPING_MIN_CPS = 40
 const FRESH_MS = 220
 
 export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[] {
   const text = replyText(blocks)
   const seen = useRef<string | null>(null)
   const hidden = useRef(0)
+  const pace = useRef<Pace | null>(null)
   const steps = useRef<{ at: number; chars: number }[]>([])
   const [, redraw] = useState(0)
   if (seen.current !== text) {
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches
     hidden.current =
       seen.current === null || still ? 0 : Math.min(text.length, hidden.current + appended(seen.current, text))
+    pace.current = nextPace(pace.current, hidden.current, performance.now())
     seen.current = text
   }
   const moving = hidden.current > 0 || steps.current.length > 0
@@ -269,8 +271,7 @@ export function useTyped(blocks: readonly ScreenBlock[]): readonly ScreenBlock[]
       const ms = now - last
       last = now
       if (hidden.current > 0) {
-        const speed = Math.max(TYPING_MIN_CPS, (hidden.current * 1000) / TYPING_LAG_MS)
-        const chars = Math.min(hidden.current, Math.max(1, Math.round((speed * ms) / 1000)))
+        const chars = Math.min(hidden.current, Math.max(1, Math.round(((pace.current?.cps ?? 0) * ms) / 1000)))
         hidden.current -= chars
         steps.current.push({ at: now, chars })
       }
@@ -313,6 +314,8 @@ export function hasLiveScreen(model: AppModel, taskId: string, tabId: string): b
   return liveHandle(model.client, stream) !== null || liveGhosttyScreen(stream) !== null
 }
 
+export type LiveScreen = ScreenChat & { readonly settling?: true }
+
 type ScreenSource = TermHandle | NonNullable<TermHandle["screen"]>
 
 function isTermHandle(source: ScreenSource): source is TermHandle {
@@ -325,8 +328,8 @@ export function useScreenChat(
   tabId: string | undefined,
   protocol: string | undefined,
   on: boolean,
-): ScreenChat | null {
-  const [chat, setChat] = useState<ScreenChat | null>(null)
+): LiveScreen | null {
+  const [chat, setChat] = useState<LiveScreen | null>(null)
   const narrow = useNarrow()
   const alive = useSelector(
     model.tabs,
@@ -344,11 +347,14 @@ export function useScreenChat(
     let written: { dispose(): void } | null = null
     let timer: number | null = null
     let shown = ""
-    let said: string | null = null
-    let busyUntil = 0
+    let lastRead = 0
+    let replied: readonly ScreenBlock[] = []
     let settle: number | null = null
+    const hold = createBusyHold()
     const read = () => {
+      if (timer !== null) window.clearTimeout(timer)
       timer = null
+      lastRead = performance.now()
       const from = source
       if (!from) return
       const asyncScreen = isTermHandle(from) ? from.screen : from
@@ -367,14 +373,17 @@ export function useScreenChat(
       const now = { mode: parsed.mode ?? was?.mode, draft: parsed.draft ?? "", working: parsed.working }
       if (was?.mode !== now.mode || was?.draft !== now.draft || was?.working !== now.working)
         screenFacts.set({ ...screenFacts.get(), [at]: now })
-      const words = JSON.stringify(parsed.blocks)
-      if (said !== null && words !== said) {
-        busyUntil = performance.now() + BUSY_MS
-        if (settle !== null) window.clearTimeout(settle)
-        settle = window.setTimeout(read, BUSY_MS + READ_MS)
+      const held = hold.saw(parsed.working, JSON.stringify(parsed.blocks), performance.now())
+      const waiting = !parsed.working && (held.working || held.settling)
+      if (settle !== null) window.clearTimeout(settle)
+      settle = waiting ? window.setTimeout(read, HOLD_MS) : null
+      if (!waiting || parsed.blocks.length > 0) replied = parsed.blocks
+      const next: LiveScreen = {
+        ...parsed,
+        working: held.working,
+        blocks: replied,
+        ...(held.settling ? { settling: true as const } : {}),
       }
-      said = words
-      const next = parsed.working || performance.now() >= busyUntil ? parsed : { ...parsed, working: true }
       const json = JSON.stringify(next)
       if (json === shown) return
       shown = json
@@ -390,7 +399,7 @@ export function useScreenChat(
       written?.dispose()
       source = found
       const later = () => {
-        timer ??= window.setTimeout(read, READ_MS)
+        timer ??= window.setTimeout(read, Math.max(FRAME_MS, READ_MS - (performance.now() - lastRead)))
       }
       if (!found) written = null
       else if (isTermHandle(found))
@@ -400,9 +409,16 @@ export function useScreenChat(
     }
     find()
     const finder = window.setInterval(find, FIND_MS)
+    const offEvents = model.client.on("engine.event", (raw) => {
+      const event = raw as { taskId?: unknown; tabId?: unknown; kind?: unknown }
+      if (event.taskId !== taskId || (event.tabId !== undefined && event.tabId !== tabId)) return
+      hold.heard(String(event.kind), performance.now())
+      read()
+    })
     return () => {
       gone = true
       window.clearInterval(finder)
+      offEvents()
       if (timer !== null) window.clearTimeout(timer)
       if (settle !== null) window.clearTimeout(settle)
       written?.dispose()
