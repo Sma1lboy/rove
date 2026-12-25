@@ -1,5 +1,6 @@
 import { rm } from "node:fs/promises"
 import { join } from "node:path"
+import { withoutSkipNotes } from "@sma1lboy/rove-core/bots/quiet.ts"
 import { deferredGate } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { GATE_UNDO_MS } from "@sma1lboy/rove-daemon/daemon/contracts/gate-contracts.ts"
 import { tellSkippedLater } from "@sma1lboy/rove-daemon/daemon/handlers/work/handlers-gates.ts"
@@ -68,10 +69,12 @@ describe("a question the owner skips", () => {
 
   it("a bot is not woken; its next message tells it", async () => {
     const s = await setup("bot")
-    await s.call("gate.skip", { gateIds: ["g-1"] })
+    await s.call("gate.skip", { gateIds: ["g-1", "g-2"] })
     await wait(60_000)
     expect(s.delivered).toEqual([])
-    expect((await s.call("gate.takeUndelivered", AT)).text).toContain("[ROVE GATE g-1 skipped] Ship it?")
+    const { text } = await s.call("gate.takeUndelivered", AT)
+    expect(text).toContain("[ROVE GATE g-1 skipped] Ship it?")
+    expect(withoutSkipNotes(`${text}\n\nGood morning`)).toBe("Good morning")
   })
 
   it("a permission card and a message held for the owner cannot be skipped", async () => {

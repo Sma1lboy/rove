@@ -30,12 +30,12 @@ import {
   BOT_ASK_FACE,
   BOT_ASK_HEAD,
   BOT_ASK_LOOK,
+  BOT_ASK_SKIP,
   BOT_ASK_TITLE,
   BOT_AVATAR_START,
   askOptionClass,
 } from "../ui/chat/bot.ts"
 import { halfRowCut } from "../ui/chat/half-row.ts"
-import { LIVE_MENU_SKIP } from "../ui/chat/transcript.ts"
 import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
 import { skipGates, useUnskipped } from "./gates/gate-skip.ts"
 import { answerGate } from "./inbox-peek.ts"
@@ -164,7 +164,7 @@ export function GateHead({ steps, className }: { steps: GateSteps; className: st
       {steps.skip && (
         <Button
           variant="icon"
-          className={LIVE_MENU_SKIP}
+          className={BOT_ASK_SKIP}
           title={t("transcript.skipQuestion")}
           aria-label={t("transcript.skipQuestion")}
           data-ask-skip=""
