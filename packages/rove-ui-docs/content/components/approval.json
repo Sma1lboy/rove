@@ -1,0 +1,6 @@
+{
+  "use": "When an agent has to stop and ask before it runs a command or changes something.",
+  "avoid": "Not for a question about your own action, such as deleting a session; that is ConfirmInline or ConfirmDialog.",
+  "keys": [["Tab", "Move between Deny, Always allow and Allow"], ["Enter / Space", "Answer with the focused button"]],
+  "related": ["tool-call", "confirm-inline", "dialog"]
+}

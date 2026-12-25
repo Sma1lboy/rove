@@ -1,0 +1,177 @@
+import type { ReactNode } from "react"
+import { cn } from "../cn"
+import { Dots } from "../dots"
+import { Icon, type IconName } from "../icon"
+import { iconButton } from "../recipes"
+import { AI_FOCUS, AI_TINT, CopyButton } from "./copy-button"
+
+export const MESSAGE_TEXT = "font-sans text-title leading-[1.6] text-foreground wrap-anywhere"
+export const MESSAGE_BUBBLE =
+  "max-w-full rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] bg-control px-3.5 py-2 whitespace-pre-wrap"
+export const MESSAGE_META = "font-sans text-meta text-subtle-foreground tabular-nums"
+
+const AVATAR_TONE = {
+  agent: `bg-primary-soft ${AI_TINT.primary}`,
+  user: "bg-control text-muted-foreground",
+  ink: "bg-foreground text-background",
+} as const
+
+export function MessageAvatar({
+  name,
+  src,
+  tone = "agent",
+  className,
+  children,
+}: {
+  name: string
+  src?: string
+  tone?: keyof typeof AVATAR_TONE
+  className?: string
+  children?: ReactNode
+}) {
+  const initials = name
+    .split(/\s+/)
+    .map((word) => [...word][0] ?? "")
+    .slice(0, 2)
+    .join("")
+    .toUpperCase()
+  return (
+    <span
+      role="img"
+      aria-label={name}
+      className={cn(
+        "grid size-7 flex-none place-items-center overflow-hidden rounded-control font-sans text-[11px] leading-none font-semibold select-none [&_svg]:size-4",
+        AVATAR_TONE[tone],
+        className,
+      )}
+    >
+      {src ? <img src={src} alt="" draggable={false} className="size-full object-cover" /> : (children ?? initials)}
+    </span>
+  )
+}
+
+export function MessageAction({
+  icon,
+  label,
+  on = false,
+  disabled,
+  onClick,
+}: {
+  icon: IconName
+  label: string
+  on?: boolean
+  disabled?: boolean
+  onClick: () => void
+}) {
+  return (
+    <button
+      type="button"
+      title={label}
+      aria-label={label}
+      aria-pressed={on || undefined}
+      disabled={disabled}
+      className={cn(iconButton({ small: true, on }), AI_FOCUS)}
+      onClick={onClick}
+    >
+      <Icon name={icon} />
+    </button>
+  )
+}
+
+export function MessageActions({
+  shown = "hover",
+  className,
+  children,
+}: {
+  shown?: "hover" | "always"
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      className={cn(
+        "-mx-1.5 flex min-h-7 items-center gap-0.5 transition-opacity duration-120 ease-out motion-reduce:transition-none touch:gap-1",
+        shown === "hover" &&
+          "opacity-0 group-focus-within/message:opacity-100 group-hover/message:opacity-100 touch:opacity-100",
+        className,
+      )}
+    >
+      {children}
+    </div>
+  )
+}
+
+export function MessagePending({ label = "Waiting for the first words" }: { label?: string }) {
+  return (
+    <output className="flex min-h-[1.6em] items-center text-subtle-foreground" aria-label={label}>
+      <Dots />
+    </output>
+  )
+}
+
+export function Message({
+  from,
+  avatar,
+  name,
+  time,
+  dateTime,
+  actions,
+  attachments,
+  copyText,
+  fresh = false,
+  className,
+  children,
+}: {
+  from: "user" | "assistant"
+  avatar?: ReactNode
+  name?: ReactNode
+  time?: ReactNode
+  dateTime?: string
+  actions?: ReactNode
+  attachments?: ReactNode
+  copyText?: string
+  fresh?: boolean
+  className?: string
+  children: ReactNode
+}) {
+  const user = from === "user"
+  const stamp = time ? (
+    <time dateTime={dateTime} className={MESSAGE_META}>
+      {time}
+    </time>
+  ) : null
+  const tools =
+    actions || copyText ? (
+      <MessageActions className={user ? "justify-end" : undefined}>
+        {user && stamp ? <span className="px-1.5">{stamp}</span> : null}
+        {copyText && <CopyButton text={copyText} />}
+        {actions}
+      </MessageActions>
+    ) : user && stamp ? (
+      <span className="px-0.5">{stamp}</span>
+    ) : null
+  return (
+    <article
+      data-from={from}
+      className={cn(
+        "group/message flex min-w-0 gap-3",
+        user && "flex-row-reverse",
+        fresh && "motion-safe:animate-rise-in",
+        className,
+      )}
+    >
+      {avatar}
+      <div className={cn("flex min-w-0 flex-col gap-1", user ? "max-w-[min(85%,36rem)] items-end" : "flex-1")}>
+        {!user && (name || stamp) ? (
+          <header className="flex min-h-7 min-w-0 items-baseline gap-2 pt-1">
+            {name && <span className="min-w-0 truncate font-sans text-body font-semibold text-foreground">{name}</span>}
+            {stamp}
+          </header>
+        ) : null}
+        {attachments}
+        <div className={cn(MESSAGE_TEXT, "min-w-0", user ? MESSAGE_BUBBLE : "w-full")}>{children}</div>
+        {tools}
+      </div>
+    </article>
+  )
+}

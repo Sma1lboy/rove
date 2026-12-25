@@ -1,0 +1,9 @@
+{
+  "use": "To watch several agents at once and answer the ones that are waiting.",
+  "avoid": "Not for one session's detail; open the Chat page for that.",
+  "keys": [
+    ["Tab", "Move through the cards and their buttons"],
+    ["Enter / Space", "Open a card, or answer with the focused button"]
+  ],
+  "related": ["session-card", "chat-page"]
+}

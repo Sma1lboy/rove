@@ -1,0 +1,6 @@
+{
+  "use": "For each tool an agent runs in a turn, in the order it ran them.",
+  "avoid": "Not for a command's full output (TerminalOutput) or a request that needs an answer first (Approval).",
+  "keys": [["Enter / Space", "Open or close the input and output"]],
+  "related": ["chat-row", "reasoning", "approval", "terminal-output"]
+}
