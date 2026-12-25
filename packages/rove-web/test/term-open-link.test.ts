@@ -1,0 +1,59 @@
+import { afterAll, beforeEach, expect, test } from "bun:test"
+
+const before = (["localStorage", "window"] as const).map(
+  (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+)
+afterAll(() => {
+  for (const [key, descriptor] of before) {
+    if (descriptor) Object.defineProperty(globalThis, key, descriptor)
+    else Reflect.deleteProperty(globalThis, key)
+  }
+})
+let phone = true
+const left: string[] = []
+const give = (key: string, value: unknown) =>
+  Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+give("localStorage", { getItem: () => null, setItem() {}, removeItem() {} })
+give("window", {
+  innerWidth: 390,
+  setTimeout,
+  matchMedia: () => ({ matches: phone, addEventListener() {}, removeEventListener() {} }),
+  open: (url: string) => void left.push(url),
+})
+const { openTerminalLink } = await import("../src/terminal/term-open-link.ts")
+const { setActiveBrowserContext } = await import("../src/panels/panel-state.ts")
+const { panelOpen } = await import("../src/panels/panel-layout.ts")
+const { isLocalBrowserHref } = await import("../src/transcript/markdown/markdown-body.tsx")
+
+beforeEach(() => {
+  left.length = 0
+  panelOpen.set(false)
+  setActiveBrowserContext("T")
+})
+
+test("on a phone a link to the computer opens in Rove's Browser, other sites in the phone's browser", () => {
+  phone = true
+  for (const url of [
+    "http://localhost:5173/app",
+    "http://127.0.0.1:3000/",
+    "http://0.0.0.0:8000/",
+    "http://[::]:8000/",
+  ]) {
+    panelOpen.set(false)
+    openTerminalLink(url)
+    expect(panelOpen.get()).toBe(true)
+    expect(isLocalBrowserHref(url)).toBe(true)
+  }
+  expect(left).toEqual([])
+  openTerminalLink("https://example.com/")
+  expect(left).toEqual(["https://example.com/"])
+})
+
+test("on a desktop every link opens in a new tab as before", () => {
+  phone = false
+  openTerminalLink("http://localhost:5173/app")
+  openTerminalLink("http://0.0.0.0:8000/")
+  expect(left).toEqual(["http://localhost:5173/app", "http://0.0.0.0:8000/"])
+  expect(panelOpen.get()).toBe(false)
+  expect(isLocalBrowserHref("http://0.0.0.0:8000/")).toBe(false)
+})

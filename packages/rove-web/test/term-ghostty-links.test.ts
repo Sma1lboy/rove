@@ -43,6 +43,30 @@ function makeRow(
   }
 }
 
+function onScreen(text: string) {
+  const box = { left: 0, top: 0, width: 400, height: 20 }
+  const canvas = { getBoundingClientRect: () => box }
+  const element = {
+    style: { cursor: "" },
+    title: "",
+    removeAttribute: () => {},
+    querySelector: () => canvas,
+    getBoundingClientRect: () => box,
+  }
+  const snap = { rows: [makeRow(text, { underline: 1 })] }
+  const gterm = { element, geometry: { cols: 40, rows: 1 }, readBuffer: async () => snap }
+  const el = new EventTarget()
+  const opened: string[] = []
+  const links = attachGhosttyLinks(
+    el as unknown as HTMLElement,
+    gterm as unknown as Parameters<typeof attachGhosttyLinks>[1],
+    (uri) => opened.push(uri),
+    () => false,
+  )
+  const mouse = (type: string) => Object.assign(new Event(type), { clientX: 105, clientY: 10, button: 0, buttons: 0 })
+  return { el, links, opened, mouse }
+}
+
 describe("term-ghostty-links", () => {
   test("detects OSC 8 hyperlink spans directly from Ghostty buffer cell metadata", () => {
     const vp: LinkViewportLike = {
@@ -83,32 +107,29 @@ describe("term-ghostty-links", () => {
   })
 
   test("a link under a still pointer survives a repaint and opens on click", async () => {
-    const box = { left: 0, top: 0, width: 400, height: 20 }
-    const canvas = { getBoundingClientRect: () => box }
-    const element = {
-      style: { cursor: "" },
-      title: "",
-      removeAttribute: () => {},
-      querySelector: () => canvas,
-      getBoundingClientRect: () => box,
-    }
-    const snap = { rows: [makeRow("see https://example.com/pr now", { underline: 1 })] }
-    const gterm = { element, geometry: { cols: 40, rows: 1 }, readBuffer: async () => snap }
-    const el = new EventTarget()
-    const opened: string[] = []
-    const links = attachGhosttyLinks(
-      el as unknown as HTMLElement,
-      gterm as unknown as Parameters<typeof attachGhosttyLinks>[1],
-      (uri) => opened.push(uri),
-      () => false,
-    )
-    const mouse = (type: string) => Object.assign(new Event(type), { clientX: 105, clientY: 10, button: 0, buttons: 0 })
+    const { el, links, opened, mouse } = onScreen("see https://example.com/pr now")
 
     el.dispatchEvent(mouse("mousemove"))
     await Bun.sleep(0)
     links.invalidate()
     el.dispatchEvent(mouse("click"))
 
+    expect(opened).toEqual(["https://example.com/pr"])
+    links.dispose()
+  })
+
+  test("the first tap on a phone opens the link, and a tap beside one opens nothing", async () => {
+    const { el, links, opened, mouse } = onScreen("see https://example.com/pr now")
+    const tap = async (clientX: number) => {
+      el.dispatchEvent(Object.assign(mouse("pointerdown"), { pointerType: "touch", clientX }))
+      for (const type of ["mousemove", "click"]) el.dispatchEvent(Object.assign(mouse(type), { clientX }))
+      await Bun.sleep(0)
+    }
+
+    await tap(15)
+    expect(opened).toEqual([])
+    links.invalidate()
+    await tap(105)
     expect(opened).toEqual(["https://example.com/pr"])
     links.dispose()
   })

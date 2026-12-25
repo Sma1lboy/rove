@@ -58,6 +58,16 @@ export function isLoopbackHost(hostname: string): boolean {
   )
 }
 
+const EVERY_ADDRESS = new Set(["0.0.0.0", "[::]"])
+
+export function localAddress(url: string): string | null {
+  if (!URL.canParse(url)) return null
+  const parsed = new URL(url)
+  if (parsed.protocol !== "http:" && parsed.protocol !== "https:") return null
+  if (EVERY_ADDRESS.has(parsed.hostname)) parsed.hostname = "localhost"
+  return isLoopbackHost(parsed.hostname) ? parsed.href : null
+}
+
 const BARE_LOOPBACK = /^(localhost|127(\.\d{1,3}){3}|\[::1\])(:\d+)?([/?#]|$)/i
 const SCHEME = /^[a-z][a-z0-9+.-]*:(?!\d+([/?#]|$))/i
 

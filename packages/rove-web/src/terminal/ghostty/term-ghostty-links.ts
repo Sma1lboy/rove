@@ -144,6 +144,8 @@ class GhosttyLinkController {
   private hovered: GhosttyLinkHit | null = null
   private at: MouseEvent | null = null
   private downAt: { x: number; y: number } | null = null
+  private touched = false
+  private tapWaits = false
   private readonly bars: HTMLDivElement[] = []
 
   constructor(
@@ -204,10 +206,14 @@ class GhosttyLinkController {
         const viewport = toViewportLike(snap, this.gterm.geometry.cols)
         this.cached = this.stale ? null : viewport
         if (this.at) this.updateAt(viewport, this.at)
+        const tapped = this.tapWaits && this.hovered && !this.hasSelection() ? this.hovered.uri : null
+        this.tapWaits = false
+        if (tapped) this.openLink(tapped)
         if (this.stale && this.hovered) this.refresh()
       })
       .catch(() => {
         this.fetching = false
+        this.tapWaits = false
       })
   }
 
@@ -227,13 +233,19 @@ class GhosttyLinkController {
     this.clearHover()
   }
 
-  private onDown = (e: MouseEvent): void => {
+  private onDown = (e: PointerEvent): void => {
+    this.touched = e.pointerType === "touch"
+    this.tapWaits = false
     this.downAt = e.button === 0 ? { x: e.clientX, y: e.clientY } : null
   }
 
   private onClick = (e: MouseEvent): void => {
-    if (e.button !== 0 || !this.hovered || this.hasSelection()) return
+    if (e.button !== 0 || this.hasSelection()) return
     if (this.downAt && Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y) > 4) return
+    if (!this.hovered) {
+      this.tapWaits = this.touched && this.fetching
+      return
+    }
     const uri = this.hovered.uri
     e.preventDefault()
     this.openLink(uri)
