@@ -8,7 +8,7 @@ import { startTicker } from "../runtime/ticker.ts"
 import { type WorktreeFileWatch, createWorktreeFileWatch } from "./worktree-file-watch.ts"
 import { runGitStatus } from "./worktree-status-runner.ts"
 export { runGitStatus, parseAheadBehind, countPorcelain, type AheadBehind } from "./worktree-status-runner.ts"
-import { type SharedMtimes, outsideGit, worktreeFingerprint } from "./worktree-probe.ts"
+import { type SharedRefs, outsideGit, worktreeFingerprint } from "./worktree-probe.ts"
 
 const EMPTY_PATHS: ReadonlySet<string> = new Set<string>()
 
@@ -89,7 +89,7 @@ export class WorktreeChangesCollector {
   private drainHandle: ReturnType<typeof setImmediate> | undefined
   private publishTimer: ReturnType<typeof setTimeout> | undefined
   private readonly controllers = new Set<AbortController>()
-  private readonly sharedMtimes: SharedMtimes = new Map()
+  private readonly sharedRefs: SharedRefs = new Map()
 
   constructor(
     private readonly orch: TaskLister,
@@ -101,7 +101,7 @@ export class WorktreeChangesCollector {
     if (this.stopped) return
     if (this.options.hasSubscribers && !this.options.hasSubscribers()) return
     try {
-      this.sharedMtimes.clear()
+      this.sharedRefs.clear()
       const tasks = this.orch.listTasks()
       const tracked = trackedWorktreePaths(tasks)
       let pruned = false
@@ -183,7 +183,7 @@ export class WorktreeChangesCollector {
     const now = Date.now()
     const probe = this.options.probe
       ? this.options.probe(worktreePath, baseRef)
-      : worktreeFingerprint(worktreePath, baseRef, this.sharedMtimes)
+      : worktreeFingerprint(worktreePath, baseRef, this.sharedRefs)
     const quietIntervalMs = this.options.quietIntervalMs ?? WORKTREE_CHANGES_QUIET_INTERVAL_MS
     const moved = wasNoRepo || probe !== entry.probe || (entry.wasBusy === true && !busy)
     if (!moved) {
