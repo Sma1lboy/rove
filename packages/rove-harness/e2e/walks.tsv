@@ -48,6 +48,8 @@ late-terminal.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-la
 system-back-keys.chromium	chromium	web x	510		ROVE_WALK_HEADED=1 xvfb-run -a -s "-screen 0 500x900x24" bun e2e/web-system-back.ts
 align.chromium	chromium	site	103		ROVE_ALIGN_DIR=/tmp/shots bun e2e/web-align.ts
 align.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_ALIGN_DIR=/tmp/shots bun e2e/web-align.ts
+themes.chromium	chromium	site	60	56	ROVE_THEMES_DIR=/tmp/shots bun e2e/web-themes.ts
+themes.webkit	webkit	site webkit	90	56	ROVE_WALK_BROWSER=webkit ROVE_THEMES_DIR=/tmp/shots bun e2e/web-themes.ts
 chat-open.chromium	chromium	site	138		bun e2e/web-chat-open.ts
 chat-open.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-chat-open.ts
 bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
