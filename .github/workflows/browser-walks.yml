@@ -55,14 +55,14 @@ jobs:
           path: ${{ runner.temp }}/walks
           if-no-files-found: ignore
           retention-days: 7
-  checks:
+  before:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          ref: 8a647fd525cbc0bddb2a5c3fe01037f2c0acb575
+          ref: 2a26c525225fb4963870b7a39ab693d773fe1163
           persist-credentials: false
       - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
       - uses: oven-sh/setup-bun@v2
@@ -70,24 +70,27 @@ jobs:
           bun-version: 1.3.14
           no-cache: true
       - run: bun install --frozen-lockfile
-      - run: bun --filter @sma1lboy/rove-mod-sdk build
-      - name: Lint
-        if: always()
-        run: bun run lint
-      - name: Changeset
-        if: always()
-        run: bun scripts/check-changeset.mjs
-      - name: Types
-        if: always()
-        run: bun run typecheck
-      - name: Engine tests and folder size
-        if: always()
-        working-directory: packages/rove
-        run: bunx vitest run test/engine test/architecture
-      - name: The Chinese test must fail on the old delivery code
-        if: always()
-        working-directory: packages/rove
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ hashFiles('bun.lock') }}
+      - working-directory: packages/rove-harness
+        run: bunx playwright install --with-deps chromium
+      - name: The page as it is on main
         run: |
-          git checkout origin/main -- ../rove-core/src/engine/session/hosted-prompt-delivery.ts
-          if bunx vitest run test/engine/hosted-session.test.ts -t "Chinese" > /tmp/old.txt 2>&1; then echo "it passed on the old code"; exit 1; fi
-          grep -q "1 failed" /tmp/old.txt && echo "as expected, the test is red on the old code"
+          git checkout origin/main -- packages/rove-web/src
+          bun --filter @sma1lboy/rove-mod-sdk build
+          (cd packages/rove-web && bun run build)
+          echo "127.0.0.1 walk-machine" | sudo tee -a /etc/hosts > /dev/null
+          sudo hostname walk-machine
+      - name: Walk the old page
+        working-directory: packages/rove-harness
+        env:
+          ROVE_SHOTS: ${{ runner.temp }}/walks
+        run: bun e2e/web-stop-send.ts || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: before
+          path: ${{ runner.temp }}/walks
+          retention-days: 7
