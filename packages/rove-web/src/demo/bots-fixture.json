@@ -2092,8 +2092,11 @@
         "automations": []
       }
     },
+    "diff.files": {"$by": "taskId", "B-W1": {"base": "main", "files": [{"path": "src/webhook.ts", "status": "M", "added": 3, "deleted": 2, "scope": "branch"}, {"path": "test/webhook.test.ts", "status": "M", "added": 1, "deleted": 1, "scope": "branch"}]}, "*": {"base": "main", "files": []}},
+    "review.list": {"$by": "taskId", "B-W1": {"notes": [{"id": "n-1", "filePath": "src/webhook.ts", "line": 13, "body": "Return the stored result on the retry path too?"}]}, "*": {"notes": []}},
     "diff.file": {
       "$by": "path",
+      ".": {"kind": "diff", "text": "diff --git a/src/webhook.ts b/src/webhook.ts\nindex 1a2b3c4..5d6e7f8 100644\n--- a/src/webhook.ts\n+++ b/src/webhook.ts\n@@ -12,5 +12,6 @@ export async function handleRefund(event: RefundEvent) {\n   const seen = await store.get(event.id)\n-  if (seen) return\n+  if (seen) return seen.result\n   const result = await ledger.refund(event.charge, event.amount)\n-  await store.put(event.id, {})\n+  await store.put(event.id, { result })\n+  return result\n }\ndiff --git a/test/webhook.test.ts b/test/webhook.test.ts\nindex 9c8d7e6..2f3a4b5 100644\n--- a/test/webhook.test.ts\n+++ b/test/webhook.test.ts\n@@ -4,5 +4,5 @@ import { handleRefund } from \"../src/webhook\"\n test(\"refund webhook is idempotent\", async () => {\n   const first = await handleRefund(event)\n   const second = await handleRefund(event)\n-  expect(second).toBeDefined()\n+  expect(second).toEqual(first)\n })\n"},
       "test/webhook.test.ts": {
         "kind": "code",
         "text": "import { expect, test } from \"bun:test\"\nimport { handleRefund } from \"../src/webhook\"\n\ntest(\"refund webhook is idempotent\", async () => {\n  const first = await handleRefund(event)\n  const second = await handleRefund(event)\n  expect(second).toEqual(first)\n})\n"
