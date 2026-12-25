@@ -1,5 +1,5 @@
 import { mkdirSync, readFileSync, realpathSync, renameSync, writeFileSync } from "node:fs"
-import { dirname, join } from "node:path"
+import { dirname, isAbsolute, join, relative, sep } from "node:path"
 import { botsDir } from "../../bots/store.ts"
 import { HEADLESS_MODES, type HeadlessMode, type HeadlessSession, headlessBase } from "./live.ts"
 
@@ -14,6 +14,11 @@ const real = (path: string): string => {
   }
 }
 export const isBotHome = (cwd: string, bots = botsDir()): boolean => real(dirname(cwd)) === real(bots)
+
+export function isBotWork(path: string, bots = botsDir()): boolean {
+  const [bot, work, ...rest] = relative(real(bots), real(path)).split(sep)
+  return !!bot && bot !== ".." && !isAbsolute(bot) && work === "work" && rest.length > 0
+}
 
 export function keepMode(path: string, mode: HeadlessMode, unconfirmed = false): void {
   mkdirSync(dirname(path), { recursive: true })

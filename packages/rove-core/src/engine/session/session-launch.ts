@@ -4,6 +4,7 @@ import { worktreeInitMarkerPath } from "@sma1lboy/rove-core/env.ts"
 import { remoteKeyForRepo } from "@sma1lboy/rove-core/exec/resolve.ts"
 import { quoteShellArg, quoteShellArgv } from "@sma1lboy/rove-core/lib/pure/shell-command.ts"
 import { isRemoteWorkspace, remoteBinDir } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { canonicalize } from "@sma1lboy/rove-core/orchestrator/worktree/paths.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { AutomationEnvPolicy } from "@sma1lboy/rove-daemon/daemon/automations/automation-env.ts"
 import { sharedDocsDir } from "@sma1lboy/rove-daemon/daemon/docs/project-docs.ts"
@@ -19,6 +20,7 @@ import { roveCliShimExport } from "../core/rove-cli-shim.ts"
 import { tmuxShimEnabled, tmuxShimExports } from "../core/tmux-shim-env.ts"
 import { withWorktreeProtocol } from "../core/worktree-protocol.ts"
 import { launchesEngineItself, wrappedLaunchPrefix } from "../core/wrapped-launch-trust.ts"
+import { isBotWork } from "../headless/kept-mode.ts"
 import { NESTED_ENGINE_ENV_RESET } from "../hooks/hook-events.ts"
 import { prepareEngineProfileEnv } from "../routing/profiles.ts"
 import { type FirstPrompt, firstPromptImages } from "./first-prompt.ts"
@@ -269,9 +271,14 @@ export function buildEngineSessionLaunch(input: EngineSessionLaunchInput): Engin
     { repo: input.task.repo, path: input.worktreePath },
     ...(repos ?? []).filter((r) => !r.primary).map((r) => ({ repo: r.repo, path: r.worktreePath })),
   ]
-  const trusts = !remote && input.task.kind === "task"
+  const botWork = !remote && isBotWork(input.worktreePath)
+  const trusts = botWork || (!remote && input.task.kind === "task")
   const itself = trusts && launchesEngineItself(input.argv, protocol)
-  const trust = itself ? protocol.trustWorktreeArgv?.(worktrees.map((w) => w.path)) : undefined
+  const trust = !itself
+    ? undefined
+    : botWork
+      ? protocol.trustWorktreeArgv?.([canonicalize(input.worktreePath)], { exact: true })
+      : protocol.trustWorktreeArgv?.(worktrees.map((w) => w.path))
   const wrapped = trusts && !itself ? wrappedLaunchPrefix(input.argv, protocol, worktrees) : ""
   const script = engineLaunchLine(trust ? `${quoteShellArgv(trust)}\n${engine}` : wrapped + engine, {
     initScript: launchInit.initScript,
