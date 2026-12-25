@@ -8,10 +8,11 @@ import type {
   ScreenPart,
   ScreenRow,
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { createStore, useSelector, useStore } from "../store.ts"
+import { getDraft, subscribeDrafts } from "../terminal/composer/term-drafts.ts"
 import { liveGhosttyScreen } from "../terminal/desktop/desktop-ghostty-pool.ts"
 import { streamHeld } from "../terminal/stream/stream-hold.ts"
 import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contract.ts"
@@ -295,7 +296,12 @@ export function useChatReadable(model: AppModel, taskId: string | undefined): bo
   const key = liveKey(taskId ?? "", tab?.id ?? "")
   const unsent = useStore(outbox)[key]
   const starting = useEngineStarting(key, tab)
-  if (!tab || (tab.engineAlive === false && !starting && !unsent?.length)) return false
+  const typed = useSyncExternalStore(subscribeDrafts, () => getDraft(key).trim() !== "")
+  const kept = useRef("")
+  if (tab?.engineAlive !== false || !tab.exit?.failure) kept.current = ""
+  else if (typed) kept.current = key
+  const words = kept.current === key || !!unsent?.length
+  if (!tab || (tab.engineAlive === false && !starting && !words)) return false
   return screenChatParser(tab.engineProtocol ?? engine?.protocol ?? engine?.id ?? undefined) !== null
 }
 
