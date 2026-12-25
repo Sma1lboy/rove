@@ -8,7 +8,7 @@ import { PANEL_BANNER } from "../ui/shell/panel.ts"
 import { CompareDialog } from "./lazy-editor.ts"
 import { type TextDoc, unsaved, withKept } from "./text-doc.ts"
 
-export function useSaveNote(doc: TextDoc): { readonly text: string; readonly tone?: "error" | "held" } | null {
+export function SaveNote({ doc }: { doc: TextDoc }) {
   useLocale()
   const s = useStore(doc.state)
   const unstored = useStore(doc.unstored).has(doc.slot) && unsaved(s)
@@ -22,16 +22,15 @@ export function useSaveNote(doc: TextDoc): { readonly text: string; readonly ton
         : unsaved(s)
           ? t("editor.saving")
           : t("editor.saved")
-  return { text, tone: s.error || unstored ? "error" : s.held === true ? "held" : undefined }
-}
-
-export function SaveNote({ doc }: { doc: TextDoc }) {
-  const note = useSaveNote(doc)
-  return note ? (
-    <output className={SAVE_NOTE} data-tone={note.tone} title={note.text}>
-      {note.text}
+  return (
+    <output
+      className={SAVE_NOTE}
+      data-tone={s.error || unstored ? "error" : s.held === true ? "held" : undefined}
+      title={text}
+    >
+      {text}
     </output>
-  ) : null
+  )
 }
 
 export function ConflictBar({ doc }: { doc: TextDoc }) {

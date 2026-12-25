@@ -7,7 +7,6 @@ import { MediaLinks } from "../../rove-bridge/src/transport/media.ts"
 import { serveWebFile } from "../../rove-bridge/src/transport/web-static.ts"
 import { readFilePart } from "../../rove-client/src/worktree/file-part.ts"
 import { keepBlobs } from "./combined/blobs.ts"
-import { tone } from "./fixtures/tone.ts"
 import { checklist } from "./frame-strangers.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -19,6 +18,25 @@ const files = mkdtempSync(join(tmpdir(), "rove-media-"))
 await copyFile(join(import.meta.dirname, "fixtures/clip.webm"), join(files, "clip.webm"))
 writeFileSync(join(files, "broken.mp4"), "this is not a recording")
 writeFileSync(join(files, "tone.wav"), tone(12))
+
+function tone(seconds: number): Buffer {
+  const rate = 8_000
+  const data = Buffer.from(Array.from({ length: rate * seconds }, (_, i) => 128 + 40 * Math.sin(i / 3)))
+  const head = Buffer.alloc(44)
+  head.write("RIFF", 0)
+  head.writeUInt32LE(36 + data.length, 4)
+  head.write("WAVEfmt ", 8)
+  head.writeUInt32LE(16, 16)
+  head.writeUInt16LE(1, 20)
+  head.writeUInt16LE(1, 22)
+  head.writeUInt32LE(rate, 24)
+  head.writeUInt32LE(rate, 28)
+  head.writeUInt16LE(1, 32)
+  head.writeUInt16LE(8, 34)
+  head.write("data", 36)
+  head.writeUInt32LE(data.length, 40)
+  return Buffer.concat([head, data])
+}
 
 let biggest = 0
 const links = new MediaLinks()
@@ -50,7 +68,6 @@ const server = Bun.serve({
   hostname: "127.0.0.1",
   fetch: async (req) => {
     const url = new URL(req.url)
-    if (url.pathname === "/sw.js") return new Response("", { status: 404 })
     const media = real.get(url.pathname)
     if (media) {
       const reply = (await links.serve(new Request(new URL(media, url), req))) ?? new Response("", { status: 404 })

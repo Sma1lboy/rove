@@ -229,23 +229,18 @@ function CodeBlock({ node }: { node?: Element }) {
 
 const heading = (
   Tag: "h3" | "h4" | "h5" | "h6",
-  level: number,
   { children, className }: { children?: ReactNode; className?: string },
-) => (
-  <Tag className={cn(s.MD_H, className)} data-level={level}>
-    {useWords(children)}
-  </Tag>
-)
+) => <Tag className={cn(s.MD_H, className)}>{useWords(children)}</Tag>
 
 const isTask = (node?: Element) => (node?.properties.className as string[] | undefined)?.includes("task-list-item")
 
 const COMPONENTS: Components = {
-  h1: (p) => heading("h3", 1, p),
-  h2: (p) => heading("h3", 2, p),
-  h3: (p) => heading("h4", 3, p),
-  h4: (p) => heading("h5", 4, p),
-  h5: (p) => heading("h6", 5, p),
-  h6: (p) => heading("h6", 6, p),
+  h1: (p) => heading("h3", p),
+  h2: (p) => heading("h3", p),
+  h3: (p) => heading("h4", p),
+  h4: (p) => heading("h5", p),
+  h5: (p) => heading("h6", p),
+  h6: (p) => heading("h6", p),
   p: ({ children }) => <p className={s.MD_P}>{useWords(children)}</p>,
   strong: ({ children }) => <strong>{useWords(children)}</strong>,
   em: ({ children }) => <em>{useWords(children)}</em>,

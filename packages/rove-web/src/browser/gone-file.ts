@@ -11,7 +11,6 @@ import { fileReader } from "./file-home.ts"
 
 export async function goneFile(model: AppModel, taskId: string, url: string): Promise<boolean> {
   const task = rowOf(model, taskId)
-  await DRAFTS.look()
   const name = docOf(url)
   if (task && name !== null) {
     const source = docSource(model, task, name)

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import { basename } from "node:path"
-import type { Browser, BrowserContext, BrowserContextOptions, Dialog, Locator, Page } from "@playwright/test"
+import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } from "@playwright/test"
 
 export const WIDE: BrowserContextOptions = { viewport: { width: 1440, height: 900 } }
 export const PHONE: BrowserContextOptions = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
@@ -63,7 +63,7 @@ export interface EditorPage {
   readonly conflict: (ms?: number) => Promise<boolean>
   readonly cut: (off: boolean) => Promise<void>
   readonly loseSaveAnswers: (lose: boolean) => () => number
-  readonly reload: () => Promise<boolean>
+  readonly reload: () => Promise<void>
 }
 
 export interface Target {
@@ -146,16 +146,8 @@ export async function openEditor(context: BrowserContext, at: Target, path: stri
       return () => dropped
     },
     async reload() {
-      let asked = false
-      const leave = (dialog: Dialog) => {
-        asked ||= dialog.type() === "beforeunload"
-        void dialog.accept().catch(() => {})
-      }
-      page.on("dialog", leave)
       await page.reload()
-      page.off("dialog", leave)
       await ready()
-      return asked
     },
   }
 }

@@ -117,7 +117,7 @@ async function handleNonUpgradeHttp(
   if (req.method === "GET" && new URL(req.url).pathname === "/auth") {
     return Response.json({ open: local }, { headers: { "Cache-Control": "no-store" } })
   }
-  const media = await localProxy.media.serve(req, () => server.timeout(req, 0), deps.mediaBudget)
+  const media = await localProxy.media.serve(req, () => server.timeout(req, 0))
   if (media) return media
   const bundle = await serveThemeBundle(req)
   if (bundle) return bundle

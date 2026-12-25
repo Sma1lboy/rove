@@ -2,9 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { type ReactNode, type SyntheticEvent, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react"
-import { createPortal } from "react-dom"
 import { BridgeRequestError } from "../bridge.ts"
-import { relayMediaPage } from "../browser/local-proxy-client.ts"
 import { fileByHand } from "../files/cut-short.ts"
 import { useOpenedAgain } from "../files/open-again.ts"
 import { t, useLocale } from "../i18n/index.ts"
@@ -28,33 +26,26 @@ interface MediaReply {
   readonly url: string
   readonly size: number
   readonly version?: string
-  readonly relayShare?: number
-  readonly relaySpent?: boolean
-}
-
-interface Ready {
-  readonly kind: "ready"
-  readonly url: string
-  readonly size: number
-  readonly read?: number
-  readonly again?: number
-  readonly play?: boolean
-  readonly lost?: boolean
-  readonly away?: boolean
 }
 
 type Load =
   | { readonly kind: "asking" }
-  | { readonly kind: "tap"; readonly size: number; readonly url?: string }
+  | { readonly kind: "tap"; readonly size: number }
   | { readonly kind: "loading"; readonly size: number; readonly part: number }
-  | Ready
+  | {
+      readonly kind: "ready"
+      readonly url: string
+      readonly read?: number
+      readonly again?: boolean
+      readonly lost?: boolean
+      readonly away?: boolean
+    }
   | {
       readonly kind: "failed"
       readonly text: string
       readonly url?: string
       readonly lost?: boolean
       readonly away?: boolean
-      readonly stays?: boolean
     }
 
 const failure = (err: unknown): Extract<Load, { kind: "failed" }> => ({
@@ -62,15 +53,10 @@ const failure = (err: unknown): Extract<Load, { kind: "failed" }> => ({
   text: readFailure(err),
   lost: err instanceof BridgeRequestError && err.code === "NOT_CONNECTED",
   away: isMachineAway(err),
-  stays: err instanceof BridgeRequestError && err.code === "RELAY_MEDIA_SPENT",
 })
 
-const RELAY_MEDIA = "/relay-media/"
-const PAGE_WAIT_MS = 300
-const COSTLY = 0.1
 const RESUME_MS = 3_000
 const RENEW_EVERY_MS = 5_000
-const CUT_AGAIN_MS = 10_000
 interface Left {
   readonly time: number
   readonly playing: boolean
@@ -80,7 +66,7 @@ interface Left {
 }
 const left = new Map<string, Left>()
 
-interface PlayerProps {
+function Player(props: {
   place: string
   kind: MediaKind
   src: string
@@ -89,35 +75,12 @@ interface PlayerProps {
   preload: "metadata" | "none"
   play?: boolean
   onError: (event: SyntheticEvent<HTMLMediaElement>) => void
-}
-
-function Player(props: PlayerProps) {
-  const { src, name, kind, chat } = props
-  const [body, setBody] = useState<HTMLElement | null>(null)
-  if (!src.startsWith(RELAY_MEDIA)) return <MediaElement {...props} />
-  return (
-    <>
-      {body && createPortal(<MediaElement {...props} />, body)}
-      <iframe
-        src={`${RELAY_MEDIA}frame`}
-        title={name}
-        allow="autoplay; fullscreen; picture-in-picture"
-        className={kind === "audio" ? s.MEDIA_FRAME_AUDIO : chat ? s.MEDIA_VIDEO_CHAT : s.MEDIA_FRAME}
-        onLoad={({ currentTarget: { contentDocument: page } }) => {
-          if (page) page.documentElement.style.colorScheme = getComputedStyle(document.documentElement).colorScheme
-          setBody(page?.body ?? null)
-        }}
-      />
-    </>
-  )
-}
-
-function MediaElement(props: PlayerProps) {
+}) {
   const { place, kind, src, name, chat, preload, play, onError } = props
   const from = useRef<Left>(undefined)
-  const own = useRef<HTMLVideoElement>(null)
+  const box = useRef<HTMLSpanElement>(null)
   useLayoutEffect(() => {
-    const media = own.current
+    const media = box.current?.querySelector<HTMLMediaElement>("video, audio")
     if (!media) return
     const was = left.get(place)
     from.current = was
@@ -132,12 +95,10 @@ function MediaElement(props: PlayerProps) {
     }
   }, [place])
   const shared = {
-    ref: own,
     src,
     preload,
     controls: true,
     autoPlay: play,
-    controlsList: src.startsWith(RELAY_MEDIA) ? "nodownload" : undefined,
     "aria-label": name,
     onError,
     onLoadedMetadata: ({ currentTarget: media }: SyntheticEvent<HTMLMediaElement>) => {
@@ -145,34 +106,15 @@ function MediaElement(props: PlayerProps) {
       if (time > 0 && time < media.duration) media.currentTime = time
     },
   }
-  return kind === "audio" ? (
-    <audio {...shared} className={s.MEDIA_AUDIO} />
-  ) : (
-    <video {...shared} playsInline className={chat ? s.MEDIA_VIDEO_CHAT : s.MEDIA_VIDEO} />
+  return (
+    <span ref={box} className="contents">
+      {kind === "audio" ? (
+        <audio {...shared} className={s.MEDIA_AUDIO} />
+      ) : (
+        <video {...shared} playsInline className={chat ? s.MEDIA_VIDEO_CHAT : s.MEDIA_VIDEO} />
+      )}
+    </span>
   )
-}
-
-async function open(
-  client: MediaClient,
-  taskId: string,
-  path: string,
-  early?: (file: MediaReply) => void,
-): Promise<MediaReply> {
-  const file = await client.request<MediaReply>("media.open", { taskId, path })
-  if (file.relaySpent) throw new BridgeRequestError("RELAY_MEDIA_SPENT", "")
-  if (!relayed) return file
-  const wait = window.setTimeout(() => early?.(file), PAGE_WAIT_MS)
-  const page = await relayMediaPage()
-  window.clearTimeout(wait)
-  if (!page) return file
-  const [address, version = ""] = file.url.split("?")
-  return { ...file, url: `${RELAY_MEDIA}${page}/${address?.split("/")[2]}?${version}` }
-}
-
-const costText = (size: number, share: number, streams: boolean): string => {
-  const known = { size: sizeText(size), percent: Math.round(share * 100) }
-  if (share < COSTLY) return t("artifact.mediaLoad", known)
-  return t(streams ? "artifact.mediaPlayCost" : "artifact.mediaLoadCost", known)
 }
 
 export function LocalMedia({
@@ -185,13 +127,11 @@ export function LocalMedia({
   useLocale()
   const chat = fallback !== undefined
   const name = path.slice(path.lastIndexOf("/") + 1)
-  const place = `${taskId}\0${path}`
   const [load, setLoad] = useState<Load>({ kind: "asking" })
-  const [share, setShare] = useState(0)
   const turn = useRef(0)
   const stopped = useRef<AbortController | null>(null)
+  const cuts = useRef(0)
   const renewed = useRef(Number.NEGATIVE_INFINITY)
-  const cutAt = useRef(0)
   const seen = useRef(reloadAt)
   const held = load.kind === "failed" || load.kind === "ready" ? load : null
   const playable = load.kind === "ready"
@@ -202,18 +142,10 @@ export function LocalMedia({
       const mine = ++turn.current
       const show = (next: Load) => mine === turn.current && setLoad(next)
       if (quiet !== true) setLoad({ kind: "asking" })
-      const tap = ({ size, relayShare = 0 }: MediaReply, url?: string) => {
-        setShare(relayShare)
-        show({ kind: "tap", size, url })
-      }
-      open(client, taskId, path, (file) => file.size <= MAX_DOWNLOAD && tap(file)).then(
-        (file) => {
-          if (mine !== turn.current) return
-          if (!chat) fileShown(taskId, path, file.version)
-          const streams = file.url.startsWith(RELAY_MEDIA)
-          if (relayed && !streams) return tap(file)
-          if (streams && (file.relayShare ?? 0) >= COSTLY && !left.has(place)) return tap(file, file.url)
-          show({ kind: "ready", url: file.url, size: file.size, read: mine })
+      client.request<MediaReply>("media.open", { taskId, path }).then(
+        ({ url, size, version }) => {
+          if (mine === turn.current && !chat) fileShown(taskId, path, version)
+          show(relayed ? { kind: "tap", size } : { kind: "ready", url, read: mine })
         },
         (err) => {
           if (mine !== turn.current) return
@@ -224,7 +156,7 @@ export function LocalMedia({
         },
       )
     },
-    [client, taskId, path, place, chat],
+    [client, taskId, path, chat],
   )
   useEffect(() => {
     ask()
@@ -237,7 +169,7 @@ export function LocalMedia({
     if (seen.current === reloadAt) return
     seen.current = reloadAt
     stopped.current?.abort()
-    cutAt.current = 0
+    cuts.current = 0
     renewed.current = Number.NEGATIVE_INFINITY
     ask(true)
   }, [reloadAt, ask])
@@ -249,7 +181,6 @@ export function LocalMedia({
   useEffect(() => () => void (blob && URL.revokeObjectURL(blob)), [blob])
 
   const download = async (size: number) => {
-    turn.current++
     const stop = new AbortController()
     stopped.current = stop
     setLoad({ kind: "loading", size, part: 0 })
@@ -264,64 +195,50 @@ export function LocalMedia({
         },
       )
       if (!file.whole) throw new Error(t("artifact.mediaTooLarge", { size: sizeText(file.size) }))
-      setLoad({ kind: "ready", size, url: URL.createObjectURL(new Blob([file.bytes], { type: file.mime })) })
+      setLoad({ kind: "ready", url: URL.createObjectURL(new Blob([file.bytes], { type: file.mime })) })
     } catch (err) {
       if (!stop.signal.aborted) setLoad(failure(err))
     }
   }
 
-  const onError = async (
-    { currentTarget: media }: SyntheticEvent<HTMLMediaElement>,
-    { url, size, play: pressed }: Ready,
-  ) => {
-    const play = pressed && media.currentTime === 0
-    const cut = media.error?.code === MediaError.MEDIA_ERR_NETWORK
+  const onError = async (event: SyntheticEvent<HTMLMediaElement>, url: string) => {
+    const cut = event.currentTarget.error?.code === MediaError.MEDIA_ERR_NETWORK
     const mine = ++turn.current
     const show = (next: Load) => mine === turn.current && setLoad(next)
-    const streamed = relayed && !blob
-    const text = t(cut ? "artifact.mediaCut" : "artifact.mediaUnplayable")
-    const cannot: Load =
-      streamed && size <= MAX_DOWNLOAD
-        ? { kind: "tap", size }
-        : { kind: "failed", text, url: streamed ? undefined : url }
+    const cannot = { kind: "failed", text: t(cut ? "artifact.mediaCut" : "artifact.mediaUnplayable"), url } as const
     if (blob) return show(cannot)
     try {
-      const now = await open(client, taskId, path)
-      const again = Date.now()
-      if (now.url !== url) {
-        if (again - renewed.current < RENEW_EVERY_MS) return show(cannot)
-        renewed.current = again
-        return show({ kind: "ready", url: now.url, size: now.size, play })
-      }
-      if (!(cut || url.startsWith(RELAY_MEDIA)) || again - cutAt.current < CUT_AGAIN_MS) return show(cannot)
-      cutAt.current = again
-      show({ kind: "ready", url, size, play, again })
+      const { url: now } = await client.request<MediaReply>("media.open", { taskId, path })
+      if (now !== url && Date.now() - renewed.current > RENEW_EVERY_MS) {
+        renewed.current = Date.now()
+        show({ kind: "ready", url: now })
+      } else if (now === url && cut && cuts.current++ === 0) show({ kind: "ready", url, again: true })
+      else show(cannot)
     } catch (err) {
       show(failure(err))
     }
   }
 
-  const press =
-    ({ url, size }: { url?: string; size: number }) =>
-    () => {
-      fileByHand(path)
-      if (url) setLoad({ kind: "ready", url, size, play: true })
-      else void download(size)
-    }
-
-  if (chat && load.kind === "failed" && !load.url && !load.stays) return fallback
+  if (chat && load.kind === "failed" && !load.url) return fallback
   const box = kind === "video" ? (chat ? s.MEDIA_BOX_CHAT : s.MEDIA_BOX) : s.MEDIA_BOX_AUDIO
   const body = () => {
     switch (load.kind) {
       case "asking":
         return <span className={box} aria-busy="true" />
       case "tap":
-        return load.size > MAX_DOWNLOAD && !load.url ? (
+        return load.size > MAX_DOWNLOAD ? (
           <span className={box}>{t("artifact.mediaTooLarge", { size: sizeText(load.size) })}</span>
         ) : (
-          <Button variant="row" className={`${box} ${s.MEDIA_BOX_PRESS}`} onClick={press(load)}>
+          <Button
+            variant="row"
+            className={`${box} ${s.MEDIA_BOX_PRESS}`}
+            onClick={() => {
+              fileByHand(path)
+              void download(load.size)
+            }}
+          >
             <Icon name="play" size="md" />
-            <span className="min-w-0 text-balance whitespace-normal">{costText(load.size, share, !!load.url)}</span>
+            <span className="max-w-full truncate">{t("artifact.mediaLoad", { size: sizeText(load.size) })}</span>
           </Button>
         )
       case "loading":
@@ -343,14 +260,14 @@ export function LocalMedia({
         return (
           <Player
             key={`${load.url} ${load.again} ${load.read}`}
-            place={place}
+            place={`${taskId}\0${path}`}
             kind={kind}
             src={load.url}
             name={name}
             chat={chat}
-            preload={!blob && (isTouch() || (relayed && chat)) ? "none" : "metadata"}
-            play={blob !== null || load.play}
-            onError={(event) => void onError(event, load)}
+            preload={isTouch() && !blob ? "none" : "metadata"}
+            play={blob !== null}
+            onError={(event) => void onError(event, load.url)}
           />
         )
       case "failed":
