@@ -85,6 +85,10 @@
   overflow-wrap: anywhere;
 }
 
+.prose :where(td:first-child code):not(:where(.not-prose, .not-prose *)) {
+  white-space: nowrap;
+}
+
 .prose :where(table):not(:where(.not-prose, .not-prose *)) {
   border: 0;
   border-radius: var(--radius-panel);
@@ -104,6 +108,10 @@
     display: block;
     overflow-x: auto;
     scrollbar-width: none;
+
+    & td code {
+      overflow-wrap: normal;
+    }
   }
 }
 

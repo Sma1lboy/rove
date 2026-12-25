@@ -17,6 +17,7 @@ export function Viewer() {
   const [width, setWidth] = useState<"desktop" | "tablet" | "phone">("desktop")
   const [loaded, setLoaded] = useState("")
   const strip = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLIFrameElement>(null)
   const { t: { site: c }, to } = useLang()
   const [label = "", note = ""] = c.examples[id] ?? []
   const src = to(`/showcase/${id}`)
@@ -36,6 +37,11 @@ export function Viewer() {
     const tab = el?.querySelector<HTMLElement>("[data-selected]")
     if (el && tab) el.scrollTo({ left: tab.offsetLeft - (el.clientWidth - tab.offsetWidth) / 2, behavior: reducedMotion() ? "auto" : "smooth" })
   }, [id])
+  useEffect(() => {
+    const doc = frame.current?.contentDocument
+    const loadedBeforeHydration = doc?.readyState === "complete" && doc.URL !== "about:blank"
+    if (loadedBeforeHydration) setLoaded(src)
+  }, [src])
   const pick = (next: ExampleId) => {
     setId(next)
     history.replaceState(null, "", `#${next}`)
@@ -89,6 +95,7 @@ export function Viewer() {
           )}
           <iframe
             key={src}
+            ref={frame}
             src={src}
             title={c.exampleFrame(label)}
             onLoad={() => setLoaded(src)}
