@@ -253,15 +253,15 @@ try {
         },
         [status, gates] as const,
       )
-    const becomes = (want: string) =>
+    const becomes = (mood: string, pose = mood) =>
       page
         .waitForFunction(
-          (want) => {
+          ({ mood, pose }) => {
             const face = document.querySelector("[data-bot-head]")
             const drawn = face?.querySelector("[data-bot-pose]")?.getAttribute("data-bot-pose")
-            return face?.getAttribute("data-mood") === want && drawn === want
+            return face?.getAttribute("data-mood") === mood && drawn === pose
           },
-          want,
+          { mood, pose },
         )
         .then(
           () => true,
@@ -360,7 +360,7 @@ try {
     await back(page, "Sessions").click()
     await row(page, "Yuzu").click()
     check(((await head.textContent()) ?? "").includes("Yuzu"), "switching bots kept the last bot's face in the top bar")
-    check(await becomes("idle"), "a quiet bot's face is not at rest")
+    check(await becomes("idle", "asleep"), "the face of a bot that has been quiet for hours is not asleep")
     await back(page, "Sessions").click()
     await row(page, "Add retry backoff").click()
     await hidden(list(page))
