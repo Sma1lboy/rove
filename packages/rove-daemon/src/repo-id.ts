@@ -1,5 +1,6 @@
 import { execFile, spawnSync } from "node:child_process"
 import { existsSync, readFileSync, statSync } from "node:fs"
+import { stat } from "node:fs/promises"
 import { join, resolve } from "node:path"
 import { promisify } from "node:util"
 import { writeJsonAtomic } from "./daemon/infra/json-file.ts"
@@ -138,12 +139,27 @@ function readRepoIdCache(cachePath: string): Record<string, CachedRepoId> {
   }
 }
 
-export async function warmRepoIds(paths: Iterable<string>, cachePath?: string): Promise<void> {
+export async function warmRepoIds(
+  paths: Iterable<string>,
+  cachePath?: string,
+  waiting: Set<string> = new Set(),
+): Promise<void> {
   const cache = cachePath ? readRepoIdCache(cachePath) : {}
   const stamps = new Map<string, string | undefined>()
   const todo: string[] = []
-  for (const path of new Set(paths)) {
-    if (!path || memo.has(path) || !existsSync(path)) continue
+  const unknown = [...new Set(paths)].filter((path) => path && !memo.has(path))
+  const reachable = await Promise.all(
+    unknown.map(async (path) => {
+      waiting.add(path)
+      const there = await stat(path).then(
+        () => true,
+        () => false,
+      )
+      waiting.delete(path)
+      return there
+    }),
+  )
+  for (const path of unknown.filter((_, i) => reachable[i])) {
     const stamp = configuredOrigin(path)
     stamps.set(path, stamp)
     const hit = cache[path]

@@ -43,6 +43,7 @@ import {
   handleDaemonClientRequest,
   wireDaemonWatchers,
 } from "./server-wiring.ts"
+import { startStep } from "./start-step.ts"
 
 export {
   blockingRpcNames,
@@ -69,7 +70,7 @@ export async function startDaemonServer(
   resources.defer("home lease", () => lease.release())
   resources.defer("core and connectors", () => options.onStop?.())
   try {
-    const orch = await createOrchestrator()
+    const orch = await startStep(() => "loading the sessions", createOrchestrator)
     return await startOwnedServer(orch, options, resources)
   } catch (err) {
     await resources.close()
@@ -117,14 +118,18 @@ async function initServerRuntimeState(
   })
 
   const hookSpool = new HookSpool(homeDir)
-  const stores = await initDaemonStores(
-    orch,
-    options.runtime,
-    bus,
-    options.homeDir,
-    () => lifetime.reevaluateIdle(),
-    socketPath,
-    hookSpool,
+  const stores = await startStep(
+    () => "opening the stores",
+    () =>
+      initDaemonStores(
+        orch,
+        options.runtime,
+        bus,
+        options.homeDir,
+        () => lifetime.reevaluateIdle(),
+        socketPath,
+        hookSpool,
+      ),
   )
   resources.defer("provider gateway", () => stores.gateway.close())
   resources.defer("mcp server", () => stores.mcp.close())
@@ -241,9 +246,15 @@ async function startOwnedServer(
     onRequest: (req, client) =>
       handleDaemonClientRequest(req, client, { handlers, bus, stores, runtime, lifetime, clients, handlerContext }),
   })
-  await warmRepoIds(
-    orch.listTasks().map((task) => task.repo),
-    defaultRepoIdsPath(options.homeDir),
+  const waiting = new Set<string>()
+  await startStep(
+    () => ["reading the workspaces", ...(waiting.size > 0 ? [[...waiting].join(", ")] : [])].join(": "),
+    () =>
+      warmRepoIds(
+        orch.listTasks().map((task) => task.repo),
+        defaultRepoIdsPath(options.homeDir),
+        waiting,
+      ),
   )
 
   const { modRuntime, sessionFallback } = wireDaemonWatchers({
@@ -292,19 +303,23 @@ async function startOwnedServer(
   const workerStops = new WorkerStops(bus, () => handlerContext(0))
   resources.defer("worker stops", () => workerStops.close())
 
-  await bindAndArmDaemonSocket({
-    server,
-    socketPath,
-    pidPath,
-    socketWatchMs: options.socketWatchMs,
-    resident,
-    residentMarker,
-    clients,
-    currentVersion: runtime.currentVersion,
-    getStopReason: () => stopReason,
-    stopSoon,
-    resources,
-  })
+  await startStep(
+    () => "opening the socket",
+    () =>
+      bindAndArmDaemonSocket({
+        server,
+        socketPath,
+        pidPath,
+        socketWatchMs: options.socketWatchMs,
+        resident,
+        residentMarker,
+        clients,
+        currentVersion: runtime.currentVersion,
+        getStopReason: () => stopReason,
+        stopSoon,
+        resources,
+      }),
+  )
   resources.defer("hook spool", () => hookSpool.stop())
   await hookSpool.start(async (record, at) => {
     const report = runtime.hookReport?.(record)
