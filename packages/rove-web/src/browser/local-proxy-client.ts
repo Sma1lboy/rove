@@ -14,6 +14,7 @@ export interface PathGrant {
   readonly port: number
   readonly basePath: string
   readonly sealed?: boolean
+  readonly roveAt?: number
   readonly outer?: string
 }
 

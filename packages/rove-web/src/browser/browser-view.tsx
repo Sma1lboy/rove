@@ -132,7 +132,7 @@ export function BrowserView({
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
   const loopbackStatus = useLoopbackProbe(model.client, url, isLoopbackWeb, reloads)
   const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host)
-  const { preview, sealed, alone, trouble } = usePreview(model.client, proxy, reloads)
+  const { preview, sealed, roveAt, alone, trouble } = usePreview(model.client, proxy, reloads)
   const note = url && verdict ? frameNote(url, verdict, probe) : null
   const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
   const loopbackRefused = isLoopbackWeb && loopbackStatus === "refuses"
@@ -387,7 +387,11 @@ export function BrowserView({
       )}
       {sealed && framed && path === null && (
         <output className={PANEL_BANNER} data-browser-sealed="">
-          <span className="min-w-0 flex-1">{t("browser.previewSealed")}</span>
+          <span className="min-w-0 flex-1">
+            {t("browser.previewSealed")}
+            {roveAt &&
+              ` ${t("browser.previewSealedHere", { machine: machineLabel, address: `http://localhost:${roveAt}` })}`}
+          </span>
         </output>
       )}
       {path !== null ? (

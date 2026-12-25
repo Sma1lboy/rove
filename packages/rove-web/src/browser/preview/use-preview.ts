@@ -54,6 +54,7 @@ export function usePreview(client: BridgeClient, proxy: ProxyFrameState, reloads
   return {
     preview,
     sealed,
+    roveAt: got && "roveAt" in got ? got.roveAt : undefined,
     alone: outer === undefined,
     trouble:
       origin && now

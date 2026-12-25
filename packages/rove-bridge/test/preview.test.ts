@@ -310,12 +310,13 @@ describe("a preview that has to share Rove's address", () => {
     const { bridge, localProxy, call } = await rove({}, { publicHost: "rove.example.com" }, page)
     const http = bridge.url.replace("ws:", "http:").replace(/\/$/, "")
     const { result } = await call("browser.proxyGrant", { port: a.port, own: true })
-    const { basePath, sealed } = result as { basePath: string; sealed?: boolean }
-    return { a, b, http, localProxy, basePath, sealed }
+    const { basePath, sealed, roveAt } = result as { basePath: string; sealed?: boolean; roveAt?: number }
+    return { a, b, http, localProxy, basePath, sealed, roveAt }
   }
 
   test("every answer is sandboxed, sets no cookie, and is readable by the sandboxed page only", async () => {
-    const { a, http, basePath, sealed } = await shared()
+    const { a, http, basePath, sealed, roveAt } = await shared()
+    expect(roveAt).toBe(Number(new URL(http).port))
     expect(sealed).toBe(true)
     for (const path of ["", "login"]) {
       const res = await fetch(`${http}${basePath}${path}`, { headers: { Origin: "null", Cookie: "rove_session=x" } })
