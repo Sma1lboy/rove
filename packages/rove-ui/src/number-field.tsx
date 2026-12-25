@@ -10,7 +10,7 @@ import { Icon } from "./icon"
 import { EASE_COLORS, FIELD_EDGE, FORM_HEIGHT } from "./recipes"
 
 const STEP =
-  "grid size-6 flex-none cursor-pointer place-items-center rounded-control bg-raised text-muted-foreground shadow-knob transition-[color,background-color,opacity,scale] duration-120 ease-out hover:text-foreground not-data-disabled:active:scale-92 data-disabled:cursor-default data-disabled:opacity-45 data-disabled:hover:text-muted-foreground motion-reduce:transition-none motion-reduce:not-data-disabled:active:scale-none touch:size-9"
+  "grid size-6 flex-none cursor-pointer place-items-center rounded-control bg-raised text-muted-foreground shadow-knob transition-[color,background-color,opacity,scale] duration-120 ease-out hover:text-foreground not-data-disabled:active:scale-92 data-disabled:cursor-default data-disabled:opacity-45 data-disabled:hover:text-muted-foreground motion-reduce:transition-none motion-reduce:not-data-disabled:active:scale-none touch:size-9 w-narrow:size-9"
 
 const PLAIN = { useGrouping: false } as const
 const STEPPED = new Set(["increment-press", "decrement-press", "step-key", "wheel"])
@@ -68,7 +68,7 @@ export function NumberField(props: {
       onValueCommit={() => send(shown.current)}
     >
       <NumberInputGroup
-        className={`inline-flex w-28 flex-none items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} ${FORM_HEIGHT} touch:w-40`}
+        className={`inline-flex w-28 flex-none items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} ${FORM_HEIGHT} touch:w-40 w-narrow:w-40`}
       >
         <NumberInputControl
           ref={field}
