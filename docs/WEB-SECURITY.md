@@ -15,6 +15,7 @@
 | `--list-devices` / `--revoke-device phone` | List device tokens or revoke one |
 | `--rotate-token` | Revoke shared and device tokens (keeps password) |
 | `--frame-ancestors <origin>` | Let one site [embed Rove](WEB-EMBED.md) in an iframe (repeatable) |
+| `--preview-host <pattern>` | Give each previewed dev server [a name of its own](BROWSER-DEV-SERVERS.md#where-a-preview-runs) on your domain |
 
 ## Sign-in modes
 

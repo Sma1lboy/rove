@@ -356,7 +356,11 @@ export async function handleRequest(
     case "browser.proxyGrant": {
       const port = optInt(a, "port", 1, 65535)
       if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
-      return localProxy.grant(conn.credential, port)
+      return localProxy.openFor(conn.credential, port, {
+        origin: conn.pageOrigin,
+        own: a.own === true,
+        closed: conn.closed.signal,
+      })
     }
     case "media.open": {
       const [taskId, path] = [str(a, "taskId"), str(a, "path")]

@@ -16,8 +16,9 @@ import {
   SIDE_EMPTY_LIST,
 } from "../ui/shell/panel.ts"
 import { openBrowserImportWizard } from "./browser-import-wizard.tsx"
+import type { ProxyFrameState } from "./browser-proxy-frame.ts"
 import { hasDesktopBrowser } from "./desktop-browser.ts"
-import { approveProxyPort } from "./local-proxy-client.ts"
+import { approveProxyPort } from "./preview/approved-ports.ts"
 
 export function actionLabel(action: string): string {
   const key = action.toLowerCase()
@@ -75,6 +76,33 @@ export function BrowserProgressBar({ loading }: { loading: boolean }) {
       aria-hidden="true"
     >
       {loading && <div className={BROWSER_PROGRESS_BAR} />}
+    </div>
+  )
+}
+
+export function ProxyErrorCard({
+  proxy: { code, host, error },
+  onRetry,
+}: {
+  proxy: Extract<ProxyFrameState, { status: "error" }>
+  onRetry: () => void
+}) {
+  return (
+    <div className={BROWSER_ERROR_CARD}>
+      <p>
+        {code === "PORT_BLOCKED"
+          ? t("browser.proxyBlocked", { host })
+          : code === "SW_UNAVAILABLE"
+            ? t("browser.proxyNeedsSw", { host })
+            : code === "PREVIEW_ADDRESS"
+              ? t("browser.previewAddress", { host })
+              : t("browser.proxyFailed", { host, error })}
+      </p>
+      {code !== "PORT_BLOCKED" && code !== "SW_UNAVAILABLE" && (
+        <Button tone="primary" onClick={onRetry}>
+          {t("browser.proxyRetry")}
+        </Button>
+      )}
     </div>
   )
 }
