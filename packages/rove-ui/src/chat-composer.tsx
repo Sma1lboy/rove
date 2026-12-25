@@ -220,7 +220,7 @@ export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
 
 const QUEUE_ROW =
   "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-control py-0.5 pl-3 font-sans text-meta text-foreground touch:min-h-10"
-const QUEUE_TOOL = `grid size-7 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent p-0 text-muted-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
+const QUEUE_TOOL = `grid size-7 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent p-0 text-muted-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS}`
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]
@@ -245,7 +245,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
       {props.items.map((item) => (
         <li
           key={item.id}
-          className={`${QUEUE_ROW} ${onNow || item.pending ? "motion-safe:animate-rise-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "pr-0.5" : "pr-3"}`}
+          className={`${QUEUE_ROW} ${onNow || item.pending ? "motion-safe:animate-rise-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "pr-0.5 touch:pr-0" : "pr-3"}`}
         >
           <span className="mr-1 flex-none font-medium text-subtle-foreground">
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
@@ -263,7 +263,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
               data-tp-part="queue-send-now"
               onClick={() => onNow(item)}
             >
-              <Icon name="arrow-up" size="sm" />
+              <Icon name="arrow-up" size="md" />
             </button>
           )}
           {onRemove && !props.fixed?.(item) && (
@@ -276,7 +276,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                   aria-label={props.editLabel}
                   onClick={() => onEdit(item)}
                 >
-                  <Icon name="edit" size="sm" />
+                  <Icon name="edit" size="md" />
                 </button>
               )}
               <button
@@ -286,7 +286,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
                 aria-label={props.removeLabel}
                 onClick={() => onRemove(item)}
               >
-                <Icon name="close" size="sm" />
+                <Icon name="close" size="md" />
               </button>
             </>
           )}

@@ -34,7 +34,7 @@ export const settingsNavItemClass = (active: boolean): string =>
   `flex min-h-(--rail-row) items-center gap-2 rounded-item px-2 py-0.5 text-left font-sans text-body text-foreground touch:min-h-10 ${active ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_NAV_CHEVRON = "ml-auto block text-subtle-foreground"
 export const SETTINGS_NAV_ICON = "block text-muted-foreground"
-export const SETTINGS_USAGE_CARD = "rounded-panel border-hairline border-border/60 bg-panel px-4 py-1"
+export const SETTINGS_USAGE_CARD = "rounded-panel outline-hairline outline-border/60 bg-panel px-4 py-1"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"
 export const SETTINGS_COLUMN =
@@ -66,7 +66,7 @@ export const SETTINGS_ACTIONS =
 export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-item bg-secondary px-3 py-2 text-meta"
 
 export const ENG_LIST =
-  "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 rounded-panel border-hairline border-border/60 bg-panel px-4"
+  "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 rounded-panel outline-hairline outline-border/60 bg-panel px-4"
 export const engItemClass = (dragging: boolean, lifted: boolean): string =>
   `group/item col-span-full grid grid-cols-subgrid border-b-hairline border-b-border/60 last:border-b-0 ${dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1" : ""}`
 export const ENG_ROW = "group/eng relative col-span-full grid grid-cols-subgrid items-center py-1.5"
@@ -142,9 +142,9 @@ export const THEME_CARD_NAME = "flex min-w-0 items-baseline gap-1.5 font-sans te
 export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow:grid-cols-1"
 export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
-  `flex min-w-0 flex-col gap-2.5 rounded-panel border-hairline border-border/60 bg-panel p-4 ${wide ? BENTO_SPAN : ""}`
+  `flex min-w-0 flex-col gap-2.5 rounded-panel outline-hairline outline-border/60 bg-panel p-4 ${wide ? BENTO_SPAN : ""}`
 export const MACHINE_LIST =
-  "m-0 flex list-none flex-col rounded-panel border-hairline border-border/60 bg-panel px-4 py-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-border"
+  "m-0 flex list-none flex-col rounded-panel outline-hairline outline-border/60 bg-panel px-4 py-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-border"
 export const MACHINE_HEAD = "flex items-center justify-between gap-3 pb-1.5 [&>h2]:pb-0"
 export const MACHINE_ROW = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2"
 export const MACHINE_NAME = "w-32 flex-none truncate text-body text-foreground"

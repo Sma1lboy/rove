@@ -31,7 +31,7 @@ One look for every piece. A component picks from these and adds no radius, fill 
 | What | Radius | Fill |
 | --- | --- | --- |
 | The page | none | `bg-canvas` |
-| A card on the page | `rounded-panel` (20px) | `bg-panel`, no shadow, at most a hairline in `border-border/60` |
+| A card on the page | `rounded-panel` (20px) | `bg-panel`, no shadow, at most an edge in `outline-hairline outline-border/60` (it takes no width, so text in the card starts under the label above it) |
 | A menu, popover, dialog or toast | `rounded-overlay` (16px), a one-line toast is a pill | `bg-popover`, `shadow-popover` or `shadow-dialog`, hairline in `border-border/60` |
 | A row inside a list or a menu, a thumbnail | `rounded-item` (10px) | nothing at rest, `bg-accent` on hover, `bg-selected` when current |
 | A button, field, select, chip, switch, segment | `rounded-control` (a pill) | `bg-control` with no border (`CONTROL_FILL`, `FIELD_EDGE` in `recipes.ts`); `bg-panel` when it sits straight on the canvas |
@@ -56,4 +56,4 @@ Components read shadcn's colour names plus eleven of ours (`subtle-foreground`, 
 - `theme` is what every component depends on. It adds the eleven names with defaults worked out from the project's own shadcn colours, and never sets a name shadcn owns, so a project keeps the theme it has. It also carries the control, row, overlay and panel radii, the 12px and 13px text sizes, the hairline rule, the `touch`, `narrow`, `w-narrow`, `keyboard` and `short` variants, the 14px and 16px text sizes, the scrim colour behind a sheet (half-black unless the project sets `--scrim`) and the motion.
 - `theme-rove` is Rove's own colours as a shadcn theme: light on `:root`, dark under `.dark`. A project without a shadcn theme installs it; a project with one can skip it. `packages/rove-web/test/rove-ui-theme.test.ts` fails when these values drift from Rove's bundled `claude` theme.
 
-Rove's stylesheet does not take colours from here, a Rove theme sets them at run time. It does import `theme.css`, which `bun scripts/theme-css.ts` writes from the `theme` item: the motion, `border-hairline`, `touch`, `w-narrow`, `keyboard` and `short`. Run the script after editing that item; the same test fails when the file is out of date. `narrow` is left out of `theme.css` because Rove's follows its own layout class, not the viewport.
+Rove's stylesheet does not take colours from here, a Rove theme sets them at run time. It does import `theme.css`, which `bun scripts/theme-css.ts` writes from the `theme` item: the motion, `border-hairline`, `outline-hairline`, `touch`, `w-narrow`, `keyboard` and `short`. Run the script after editing that item; the same test fails when the file is out of date. `narrow` is left out of `theme.css` because Rove's follows its own layout class, not the viewport.

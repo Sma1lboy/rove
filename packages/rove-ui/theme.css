@@ -49,6 +49,11 @@
   border-width: var(--hairline);
   border-style: solid;
 }
+@utility outline-hairline {
+  outline-width: var(--hairline);
+  outline-style: solid;
+  outline-offset: calc(-1 * var(--hairline));
+}
 @utility border-t-hairline {
   border-top-width: var(--hairline);
   border-top-style: solid;

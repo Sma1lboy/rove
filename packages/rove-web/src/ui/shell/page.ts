@@ -17,7 +17,7 @@ export const PAGE_NOTE = "m-0 text-body text-muted-foreground"
 export const PG_SUB = "m-0 text-meta text-muted-foreground"
 export const PG_ACTIONS = "flex flex-wrap items-center gap-2"
 export const PG_CARD =
-  "narrow:flex-none narrow:overflow-hidden narrow:rounded-panel narrow:border-hairline narrow:border-border/60 narrow:bg-panel"
+  "narrow:flex-none narrow:overflow-hidden narrow:rounded-panel narrow:outline-hairline narrow:outline-border/60 narrow:bg-panel"
 export const PG_CARD_ROW =
   "narrow:not-first:before:pointer-events-none narrow:not-first:before:absolute narrow:not-first:before:top-0 narrow:not-first:before:right-0 narrow:not-first:before:border-t-hairline narrow:not-first:before:border-border narrow:relative narrow:rounded-none narrow:border-0"
 export const PG_LIST = `flex flex-col ${PG_CARD}`

@@ -183,7 +183,7 @@ export const TERM_SNAPSHOT =
 export const termNotice = (error: boolean): string =>
   `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-overlay border-hairline border-border/60 bg-popover px-3.5 py-1.5 font-sans text-meta shadow-popover ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
 
-export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:border-hairline narrow:border-border/60 narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item bg-secondary px-2 py-1.5 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
+export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:outline-hairline narrow:outline-border/60 narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item bg-secondary px-2 py-1.5 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
 
 export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
 export const connDot = (retrying: boolean): string =>
@@ -236,7 +236,7 @@ export const BRACKET = "text-primary"
 
 export const CONNECT = "grid h-full place-items-center bg-canvas p-6"
 export const CONNECT_CARD =
-  "flex w-[min(460px,100%)] flex-col gap-3 rounded-panel border-hairline border-border/60 bg-panel p-6 [&_p]:m-0"
+  "flex w-[min(460px,100%)] flex-col gap-3 rounded-panel outline-hairline outline-border/60 bg-panel p-6 [&_p]:m-0"
 
 export const REMOTE_NOTICE = `flex flex-col gap-2 p-3.5 text-left font-sans text-meta ${FONT_RESET} leading-[1.5]`
 export const CHAT_MAIN = "flex min-h-0 min-w-0 flex-1"

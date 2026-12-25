@@ -12,9 +12,9 @@ export const MODS_PAGE = "flex flex-col gap-3"
 export const MOD_PANE = "flex min-w-0 flex-col gap-2 font-sans text-body"
 export const MOD_PANE_TITLE = "text-meta font-medium text-muted-foreground"
 export const modBoxClass = (row: boolean, framed: boolean): string =>
-  `flex min-w-0 items-start ${row ? "[&>form]:flex-[1_1_12em] [&>form]:self-center" : ""} ${framed ? "rounded-item border-hairline border-border/60" : ""}`
+  `flex min-w-0 items-start ${row ? "[&>form]:flex-[1_1_12em] [&>form]:self-center" : ""} ${framed ? "rounded-item outline-hairline outline-border/60" : ""}`
 export const modPageBoxClass = (o: { row: boolean; framed: boolean; grow: boolean; tint: boolean }): string =>
-  `flex min-w-0 ${o.row ? "flex-wrap items-baseline [&>form]:flex-[1_1_12em] [&>form]:self-center" : "items-stretch [&>button]:self-start"} ${o.framed ? "rounded-panel border-hairline border-border/60 bg-panel" : o.tint ? "rounded-panel bg-secondary/50" : ""} ${o.grow ? "flex-1 basis-0" : ""}`
+  `flex min-w-0 ${o.row ? "flex-wrap items-baseline [&>form]:flex-[1_1_12em] [&>form]:self-center" : "items-stretch [&>button]:self-start"} ${o.framed ? "rounded-panel outline-hairline outline-border/60 bg-panel" : o.tint ? "rounded-panel bg-secondary/50" : ""} ${o.grow ? "flex-1 basis-0" : ""}`
 export const modPageTextClass = (o: { tone?: ModTone; bold: boolean; small: boolean; chip: boolean }): string =>
   `wrap-anywhere ${o.tone ? MOD_TONE[o.tone] : "text-foreground"} ${o.bold ? "font-semibold" : ""} ${o.chip ? "flex-none self-start rounded-control bg-secondary px-2 py-px text-meta whitespace-nowrap" : `whitespace-pre-wrap ${o.small ? "text-meta" : ""}`}`
 export const MOD_BUTTON_CURSOR = "outline-1 outline-offset-1 outline-ring"
@@ -29,10 +29,10 @@ export const MOD_GROUP_HEAD = "flex min-h-7 items-center justify-between gap-3"
 export const MOD_GROUP_LABEL = "m-0 font-sans text-meta font-medium normal-nums text-muted-foreground"
 export const MOD_GRID = "grid grid-cols-[repeat(auto-fill,minmax(17rem,1fr))] gap-3"
 export const MOD_FEATURE =
-  "grid items-start gap-4 rounded-panel border-hairline border-border/60 bg-panel p-4 @min-[44rem]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] @min-[44rem]:gap-6 @min-[44rem]:p-5 animate-blur-in motion-reduce:animate-none"
+  "grid items-start gap-4 rounded-panel outline-hairline outline-border/60 bg-panel p-4 @min-[44rem]:grid-cols-[minmax(0,17rem)_minmax(0,1fr)] @min-[44rem]:gap-6 @min-[44rem]:p-5 animate-blur-in motion-reduce:animate-none"
 export const MOD_FEATURE_TEXT = "flex min-w-0 flex-col gap-3"
 export const MOD_FEATURE_LINE = "m-0 font-sans text-title font-semibold text-foreground text-balance"
-export const MOD_CARD = "flex min-w-0 flex-col gap-2.5 rounded-panel border-hairline border-border/60 bg-panel p-4"
+export const MOD_CARD = "flex min-w-0 flex-col gap-2.5 rounded-panel outline-hairline outline-border/60 bg-panel p-4"
 export const MOD_CARD_HEAD = "flex min-w-0 items-center gap-2.5"
 export const MOD_CARD_MARK =
   "grid size-8 flex-none place-items-center rounded-item bg-secondary font-mono text-meta font-semibold text-muted-foreground"
