@@ -14,8 +14,6 @@ const en = {
   components: "Components",
   themeBuilder: "Theme builder",
   search: "Search",
-  searchHint: "Search the docs",
-  noResults: "Nothing matches. Try a component name.",
   mode: "Switch between light and dark",
   language: "中文",
   languageLabel: "切换到中文",
@@ -24,8 +22,6 @@ const en = {
   onThisPage: "On this page",
   documentation: "Documentation",
   turn: "Previous and next page",
-  previous: "Previous",
-  next: "Next",
   breadcrumb: "Breadcrumb",
   copyMarkdown: "Copy Markdown",
   copy: "Copy",
@@ -64,9 +60,6 @@ const en = {
   does: "What it does",
   use: "Use it",
   avoid: "Skip it",
-  untranslated: "",
-  guide: "Guide",
-  allComponents: "All components",
 }
 
 const zh: typeof en = {
@@ -74,8 +67,6 @@ const zh: typeof en = {
   components: "组件",
   themeBuilder: "主题生成器",
   search: "搜索",
-  searchHint: "搜索文档",
-  noResults: "没有匹配的结果，试试组件名。",
   mode: "切换浅色和深色",
   language: "EN",
   languageLabel: "Switch to English",
@@ -84,8 +75,6 @@ const zh: typeof en = {
   onThisPage: "本页目录",
   documentation: "文档导航",
   turn: "上一页和下一页",
-  previous: "上一页",
-  next: "下一页",
   breadcrumb: "所在位置",
   copyMarkdown: "复制为 Markdown",
   copy: "复制",
@@ -123,9 +112,6 @@ const zh: typeof en = {
   does: "作用",
   use: "适合用",
   avoid: "不适合用",
-  untranslated: "这一页还没有中文版，先显示英文。",
-  guide: "指南",
-  allComponents: "全部组件",
 }
 
 export const UI = { en, zh }
@@ -150,4 +136,25 @@ export function alternates(lang: Lang, url: string) {
     languages: { en: at("en"), "zh-CN": at("zh"), "x-default": at("en") },
     types: { "text/markdown": `${SITE}${lang === "zh" ? "/zh" : ""}${url === "/" ? "/llms.txt" : `${url}.md`}` },
   }
+}
+
+export const FRAMEWORK_WORDS: Record<Lang, Record<string, string>> = {
+  en: {},
+  zh: {
+    "Close Search(search dialog)(aria-label)": "关闭搜索",
+    "Copied Text(code block)(aria-label)": "已复制",
+    "Copy Anchor Link(heading anchor)(aria-label)": "复制这一节的链接",
+    "Copy Text(code block)(aria-label)": "复制",
+    "Default(type table)": "默认值",
+    "No Headings(table of contents)": "这一页没有小节",
+    "No results found(search dialog)": "没有匹配的结果，试试组件名。",
+    "On this page(table of contents)": "本页目录",
+    "Open Search(search trigger)(aria-label)": "打开搜索",
+    "Parameters(type table)": "参数",
+    "Prop(type table)": "属性",
+    "Returns(type table)": "返回值",
+    "Search(search dialog)": "搜索文档",
+    "Search(search trigger)": "搜索",
+    "Type(type table)": "类型",
+  },
 }

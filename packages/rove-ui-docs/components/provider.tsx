@@ -1,6 +1,6 @@
 "use client"
 import SearchDialog from "@/components/search"
-import { HTML_LANG, type Lang, bare, localHref } from "@/lib/i18n"
+import { FRAMEWORK_WORDS, HTML_LANG, type Lang, bare, localHref } from "@/lib/i18n"
 import { useLang } from "@/lib/use-lang"
 import type * as PageTree from "fumadocs-core/page-tree"
 import { TreeContextProvider } from "fumadocs-ui/contexts/tree"
@@ -30,11 +30,11 @@ function FollowLang() {
 }
 
 export function Provider({ trees, children }: { trees: Trees; children: ReactNode }) {
-  const { lang, t } = useLang()
+  const { lang } = useLang()
   return (
     <RootProvider
       search={{ SearchDialog }}
-      i18n={{ locale: lang, translations: { search: t.searchHint, searchNoResult: t.noResults, toc: t.onThisPage } }}
+      i18n={{ locale: lang, translations: FRAMEWORK_WORDS[lang] }}
       theme={{ defaultTheme: "light", enableSystem: false, disableTransitionOnChange: false }}
     >
       <FollowLang />
