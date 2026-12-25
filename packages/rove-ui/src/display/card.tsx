@@ -12,7 +12,7 @@ const BLEED = "mx-[calc(var(--card-inset)_-_var(--card-pad))]"
 const BLEED_ENDS =
   "first:mt-[calc(var(--card-inset)_-_var(--card-pad))] last:mb-[calc(var(--card-inset)_-_var(--card-pad))]"
 
-export const CARD_INNER_RADIUS = "rounded-[calc(var(--radius-panel)_-_var(--card-inset))]"
+export const CARD_INNER_RADIUS = "rounded-[max(var(--radius-item),calc(var(--radius-panel)_-_var(--card-inset)))]"
 
 export type CardPad = keyof typeof PAD
 export type CardRow = boolean | "start" | "stretch"
