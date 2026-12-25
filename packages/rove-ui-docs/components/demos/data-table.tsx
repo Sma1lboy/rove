@@ -76,7 +76,7 @@ export default function DataTableDemo() {
           {selected.size} of {SESSIONS.length} selected
         </p>
         {selected.size > 0 && (
-          <span className="flex items-center gap-1.5 motion-safe:animate-fade-in">
+          <span className="flex items-center gap-1 motion-safe:animate-fade-in">
             <Button size="sm" onClick={() => setSelected(new Set())}>
               Clear
             </Button>

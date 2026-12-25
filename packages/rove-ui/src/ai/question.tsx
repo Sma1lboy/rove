@@ -16,7 +16,7 @@ export interface QuestionOption {
 
 export const QUESTION_CARD = "flex min-w-0 flex-col gap-3 rounded-panel bg-panel p-4 outline-hairline outline-border/60"
 const OPTION =
-  "group/option flex min-h-9 min-w-0 cursor-pointer items-center gap-2.5 rounded-item px-2.5 py-1.5 font-sans text-body text-foreground transition-colors duration-120 ease-out hover:bg-accent has-[:checked]:bg-selected has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-50 motion-reduce:transition-none touch:min-h-11"
+  "group/option flex min-h-9 min-w-0 cursor-pointer items-center gap-2 rounded-item px-3 py-1 font-sans text-body text-foreground transition-colors duration-120 ease-out hover:bg-accent has-[:checked]:bg-selected has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-ring has-[:disabled]:cursor-default has-[:disabled]:opacity-50 motion-reduce:transition-none touch:min-h-11"
 const DIGIT =
   "grid size-5 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] bg-control font-mono text-[11px] leading-none text-subtle-foreground transition-colors duration-120 ease-out group-has-[:checked]/option:bg-primary group-has-[:checked]/option:text-primary-foreground motion-reduce:transition-none"
 const ANSWERED =
@@ -149,7 +149,7 @@ export function Question({
                   onChange={(e) => setOwn(e.target.value)}
                   className={cn(
                     FIELD_FRAME,
-                    "min-h-8 min-w-40 flex-1 px-3.5 font-sans text-body transition-[background-color,border-color] duration-120 ease-out focus:border-ring focus:bg-panel motion-reduce:transition-none touch:min-h-11 touch:text-display",
+                    "min-h-8 min-w-40 flex-1 px-3 font-sans text-body transition-[background-color,border-color] duration-120 ease-out focus:border-ring focus:bg-panel motion-reduce:transition-none touch:min-h-11 touch:text-display",
                   )}
                 />
               )}

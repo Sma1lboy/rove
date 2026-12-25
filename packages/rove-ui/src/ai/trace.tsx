@@ -106,7 +106,7 @@ export function Trace({
         </span>
       </div>
       {spans.length === 0 ? (
-        <p className="m-0 py-1.5 text-subtle-foreground">{emptyLabel}</p>
+        <p className="m-0 py-2 text-subtle-foreground">{emptyLabel}</p>
       ) : (
         <div className="relative min-w-0">
           <div className="pointer-events-none absolute inset-0 flex gap-3" aria-hidden="true">
@@ -174,7 +174,7 @@ export function Trace({
       {legend && legend.length > 0 && (
         <div className="flex min-w-0 flex-wrap gap-x-4 gap-y-1 pt-2 text-meta text-muted-foreground">
           {legend.map((item) => (
-            <span key={item.label} className="flex items-center gap-1.5">
+            <span key={item.label} className="flex items-center gap-1">
               <i className={cn("block size-2 flex-none rounded-full", FILL[item.tone])} />
               {item.label}
             </span>
