@@ -87,7 +87,7 @@ export function Related({ items }: { items: readonly { name: string; title: stri
       {items.map((item) => (
         <li
           key={item.name}
-          className="group relative flex flex-col gap-1 rounded-panel bg-panel p-5 transition-[background-color,scale] duration-120 ease-out hover:bg-[color-mix(in_oklab,var(--panel),var(--foreground)_2.5%)] active:scale-99 motion-reduce:transition-none motion-reduce:active:scale-none"
+          className="group relative flex flex-col gap-1 rounded-panel bg-panel p-5 sm:last:odd:col-span-2 transition-[background-color,scale] duration-120 ease-out hover:bg-[color-mix(in_oklab,var(--panel),var(--foreground)_2.5%)] active:scale-99 motion-reduce:transition-none motion-reduce:active:scale-none"
         >
           <Link
             href={to(`/components/${item.name}`)}
