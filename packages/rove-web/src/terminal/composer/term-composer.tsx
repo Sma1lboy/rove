@@ -27,7 +27,6 @@ import {
   ModeChip,
   QueueList,
   reclaimQueued,
-  reclaimStopped,
   useChatPicker,
   useQueue,
 } from "../../transcript/chat-tools.tsx"
@@ -60,6 +59,7 @@ import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
 import { tellQuestionMoved, useQuestionHold, wholeSelected, wroteUnder } from "./question-hold.ts"
 import { QuestionMovedNotice } from "./question-moved-notice.tsx"
+import { stopTurn, useStopping } from "./stop-turn.ts"
 import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
@@ -92,7 +92,9 @@ export function TermComposer({
   const readDraft = () => getDraft(key)
   const text = useSyncExternalStore(subscribeDrafts, readDraft, readDraft)
   const [busy, setBusy] = useState(false)
-  const [stopping, setStopping] = useState(false)
+  const stopping = useStopping(taskId, tabId)
+  const sent = useRef("")
+  const stop = () => void stopTurn(model, taskId, tabId, sent.current)
   const turn = task?.tabStatus?.[tabId]?.kind
   const bot = isBot(task)
   useHeadlessLive(model, taskId, tabId, !chat && bot)
@@ -146,7 +148,6 @@ export function TermComposer({
   if (rescued && text === "" && activeComposer !== key) setRescued(false)
   const prompt = usePromptField({ onChange: (next) => setDraft(key, next), onEnter: () => void send() })
   const heard = useRef<Heard | null>(null)
-  const sent = useRef("")
   const pendingCaret = useRef<{ readonly at: number; readonly focus: boolean } | null>(null)
   useLayoutEffect(() => {
     const to = pendingCaret.current
@@ -268,22 +269,6 @@ export function TermComposer({
     }
   }
   if (!local || !task) return null
-  const stop = async () => {
-    setStopping(true)
-    try {
-      await model.client.request("tab.interrupt", { taskId, tabId })
-      const left = await reclaimStopped(model, taskId, tabId)
-      if (left === null) return
-      const squash = (words: string) => words.replace(/\s+/g, "")
-      const back = squash(left) === squash(sent.current) ? sent.current : left
-      const typed = getDraft(key)
-      setDraft(key, typed.trim() ? `${back}\n${typed}` : back)
-    } catch (e) {
-      toast(e instanceof Error ? e.message : String(e), "error")
-    } finally {
-      setStopping(false)
-    }
-  }
   const editHeld = async (item: { id: string; text: string; waits?: string }) => {
     const aside = item.waits === "aside"
     if (aside) backInComposer(model, taskId, tabId, [item])
@@ -297,7 +282,7 @@ export function TermComposer({
   }
   interruptRef.current = () => {
     if (!running || stopping || !empty) return false
-    void stop()
+    stop()
     return true
   }
   const gates = chat ? (payload?.gates ?? []).filter((gate) => gate.status === "open" && gate.taskId === taskId) : []
@@ -395,16 +380,16 @@ export function TermComposer({
                       busy={stopping}
                       sendLabel=""
                       stopLabel={t("chatbar.stop")}
-                      onStop={() => void stop()}
+                      onStop={stop}
                     />
                   )}
                   <SendOrStop
                     stops={running && empty}
                     ready={!empty}
-                    busy={busy || stopping}
+                    busy={busy || (stopping && running && empty)}
                     sendLabel={running ? t("chatbar.sendOrQueue", { key: MOD_KEY }) : t("chatbar.send")}
                     stopLabel={t("chatbar.stop")}
-                    onStop={() => void stop()}
+                    onStop={stop}
                   />
                 </>
               ),
@@ -461,7 +446,7 @@ export function TermComposer({
           !overlayOpen()
         ) {
           e.preventDefault()
-          void stop()
+          stop()
           return
         }
         if (chat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && !composing(e)) {

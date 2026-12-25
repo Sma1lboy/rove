@@ -313,6 +313,7 @@ export interface ScreenFacts {
   readonly mode?: ScreenMode
   readonly draft: string
   readonly working: boolean
+  readonly queued: number
 }
 export const screenFacts = createStore<Readonly<Record<string, ScreenFacts>>>({})
 
@@ -377,8 +378,18 @@ export function useScreenChat(
       const parsed = parse(rows)
       const at = `${taskId}/${tabId}`
       const was = screenFacts.get()[at]
-      const now = { mode: parsed.mode ?? was?.mode, draft: parsed.draft ?? "", working: parsed.working }
-      if (was?.mode !== now.mode || was?.draft !== now.draft || was?.working !== now.working)
+      const now: ScreenFacts = {
+        mode: parsed.mode ?? was?.mode,
+        draft: parsed.draft ?? "",
+        working: parsed.working,
+        queued: parsed.blocks.filter((block) => block.kind === "user" && block.queued).length,
+      }
+      if (
+        was?.mode !== now.mode ||
+        was?.draft !== now.draft ||
+        was?.working !== now.working ||
+        was?.queued !== now.queued
+      )
         screenFacts.set({ ...screenFacts.get(), [at]: now })
       const held = hold.saw(parsed.working, JSON.stringify(parsed.blocks), performance.now())
       const waiting = !parsed.working && (held.working || held.settling)

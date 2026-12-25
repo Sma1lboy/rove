@@ -202,6 +202,8 @@ space-demo.chromium	chromium	-	60		bun e2e/web-space-demo.ts --out /tmp/shots
 space-demo.webkit	webkit	webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-space-demo.ts --out /tmp/shots
 rail-load.chromium	chromium	web	40		bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
+stop-send.chromium	chromium	web		12	ROVE_SHOTS=/tmp/shots bun e2e/web-stop-send.ts
+stop-send.webkit	webkit	web webkit		12	ROVE_WALK_BROWSER=webkit ROVE_SHOTS=/tmp/shots bun e2e/web-stop-send.ts
 chat-hold.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-chat-hold.ts
 chat-hold.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit ROVE_SHOTS=/tmp/shots bun e2e/web-chat-hold.ts
 message-copy.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-message-copy.ts
