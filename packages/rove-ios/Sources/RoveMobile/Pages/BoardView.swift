@@ -170,8 +170,8 @@ struct BoardView: View {
             if let e = board.error { ErrorLine(text: e) } else { loadingLine }
         } else if board.projects.isEmpty {
             if let e = board.error { ErrorLine(text: e) }
-            EmptyState(title: String(localized: "no projects"),
-                       detail: String(localized: "save a project or open a task and its stories appear here"))
+            EmptyState(title: String(localized: "no workspaces"),
+                       detail: String(localized: "save a workspace or open a session and its stories appear here"))
         } else {
             projectTabs
             if let notice = board.notice {

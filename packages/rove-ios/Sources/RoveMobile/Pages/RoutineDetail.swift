@@ -199,7 +199,7 @@ struct RoutineDetail: View {
                 .accessibilityIdentifier("routineRunResponse-\(run.id)")
             }
             if let taskId = run.taskId {
-                Button { openTask(taskId) } label: { TileLabel(text: String(localized: "open task"), size: 12) }
+                Button { openTask(taskId) } label: { TileLabel(text: String(localized: "open session"), size: 12) }
                     .buttonStyle(.pressable)
                     .accessibilityIdentifier("routineRunTask-\(run.id)")
             }
@@ -220,7 +220,7 @@ struct RoutineDetail: View {
                 ActionRow(title: String(localized: "run now"), detail: String(localized: "skips the precheck")) { confirmRun = true }
                     .accessibilityIdentifier("routineRunNow")
                 divider
-                ActionRow(title: String(localized: "open latest run's task"), tint: latestTaskId == nil ? Theme.muted : Theme.ink) {
+                ActionRow(title: String(localized: "open latest run's session"), tint: latestTaskId == nil ? Theme.muted : Theme.ink) {
                     if let id = latestTaskId { openTask(id) }
                 }
                 .disabled(latestTaskId == nil)

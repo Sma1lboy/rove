@@ -68,7 +68,7 @@ struct ActivityView: View {
                 ErrorLine(text: message)
             case .loaded(let d):
                 VStack(spacing: 0) {
-                    SettingsInfoRow(key: String(localized: "tasks touched"), value: "\(d.tasksTotal)")
+                    SettingsInfoRow(key: String(localized: "sessions touched"), value: "\(d.tasksTotal)")
                     SettingsDivider()
                     SettingsInfoRow(key: String(localized: "routine runs"), value: "\(d.routineRuns)")
                     ForEach(d.byStatus.keys.sorted(), id: \.self) { status in

@@ -137,15 +137,15 @@ struct TaskListView: View {
     private var filterMenu: some View {
         @Bindable var store = model.store
         return Menu {
-            Picker("Project", selection: $store.repoFilter) {
-                Text("all projects").tag(String?.none)
+            Picker("Workspace", selection: $store.repoFilter) {
+                Text("all workspaces").tag(String?.none)
                 ForEach(store.repos, id: \.self) { Text(URL(fileURLWithPath: $0).lastPathComponent).tag(String?.some($0)) }
             }
         } label: {
             HeaderIcon(systemName: "line.3.horizontal.decrease",
                        tint: store.repoFilter == nil ? Theme.muted : Theme.accent)
         }
-        .accessibilityLabel("Filter by project")
+        .accessibilityLabel("Filter by workspace")
     }
 
     private var searchButton: some View {
@@ -232,7 +232,7 @@ struct TaskListView: View {
                 }
                 .buttonStyle(.pressable)
             } else {
-                Theme.kicker(String(localized: "\(String(format: "%02d", shown)) tasks"))
+                Theme.kicker(String(localized: "\(String(format: "%02d", shown)) sessions"))
             }
         }
         .padding(.horizontal, 20)
@@ -251,7 +251,7 @@ struct TaskListView: View {
                     Text("···").font(Theme.mono(14, .bold)).foregroundStyle(Theme.muted)
                         .frame(width: 36, height: 28)
                 }
-                .accessibilityLabel("Project actions")
+                .accessibilityLabel("Workspace actions")
                 .accessibilityIdentifier("projectMenu-\(URL(fileURLWithPath: repo).lastPathComponent)")
             }
             .padding(.leading, 20)
@@ -300,7 +300,7 @@ struct TaskListView: View {
         case .noMatches:
             EmptyState(title: String(localized: "no matches"),
                        detail: trimmedQuery.isEmpty
-                           ? String(localized: "this project has no tasks — clear the filter above")
+                           ? String(localized: "this workspace has no sessions — clear the filter above")
                            : String(localized: "nothing matches “\(trimmedQuery)” — clear the search"))
                 .padding(.horizontal, 20).padding(.top, 28)
                 .accessibilityIdentifier("noMatches")
@@ -312,7 +312,7 @@ struct TaskListView: View {
         Button { showNew = true } label: {
             HStack(spacing: 12) {
                 Text("+").font(Theme.mono(20, .medium)).foregroundStyle(Theme.accent)
-                Text("new task").font(Theme.mono(16, .medium)).foregroundStyle(Theme.ink)
+                Text("new session").font(Theme.mono(16, .medium)).foregroundStyle(Theme.ink)
                 Spacer()
                 Theme.kicker(String(localized: "worktree"))
             }
@@ -326,7 +326,7 @@ struct TaskListView: View {
         .padding(.top, 8)
         .padding(.bottom, 8)
         .background(Theme.paper)
-        .accessibilityLabel("New task")
+        .accessibilityLabel("New session")
         .accessibilityIdentifier("newTaskButton")
     }
 }

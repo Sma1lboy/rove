@@ -55,7 +55,7 @@ struct NewTaskOptions: View {
     }
 
     private var branchName: some View {
-        FormSection(label: String(localized: "branch name"), trailing: fanOut ? String(localized: "single task only") : nil) {
+        FormSection(label: String(localized: "branch name"), trailing: fanOut ? String(localized: "single session only") : nil) {
             FieldBox {
                 TextField("", text: $draft.spawn.branch, prompt: Text("optional — derived from the title").foregroundStyle(Theme.muted))
                     .textInputAutocapitalization(.never).autocorrectionDisabled()

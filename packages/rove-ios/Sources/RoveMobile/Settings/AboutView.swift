@@ -19,7 +19,7 @@ struct AboutView: View {
                 SettingsDivider()
                 SettingsInfoRow(key: String(localized: "uptime"), value: uptime)
                 SettingsDivider()
-                SettingsInfoRow(key: String(localized: "tasks"), value: daemon.value?.taskCount.map(String.init) ?? "—")
+                SettingsInfoRow(key: String(localized: "sessions"), value: daemon.value?.taskCount.map(String.init) ?? "—")
                 SettingsDivider()
                 SettingsInfoRow(key: String(localized: "terminal font"), value: TerminalFont.family)
             }

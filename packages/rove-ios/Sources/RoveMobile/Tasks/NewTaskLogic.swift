@@ -8,7 +8,7 @@ enum NewTaskMode: String, CaseIterable, Hashable {
     var label: String {
         switch self {
         case .existing: String(localized: "existing")
-        case .openProject: String(localized: "open project")
+        case .openProject: String(localized: "open workspace")
         case .clone: String(localized: "clone")
         case .adopt: String(localized: "adopt")
         }
@@ -83,7 +83,7 @@ struct SpawnDraft: Equatable {
         if repo.isEmpty { return String(localized: "pick a repository") }
         if usesAgents && !AgentsPlan.isValid(agents) { return String(localized: "agents: at most \(AgentsPlan.maxTotal) in total") }
         // A task is an agent sent to do something: it never opens without its first message.
-        if promptText.isEmpty { return String(localized: "a task needs a first prompt") }
+        if promptText.isEmpty { return String(localized: "a session needs a first prompt") }
         return nil
     }
 
