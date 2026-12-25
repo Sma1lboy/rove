@@ -6,6 +6,8 @@ Rove finds the ports your session's processes listen on. The ones that serve HTM
 
 When you open Rove from another device over a tunnel, `http://localhost:<port>` still loads: Rove proxies it to the host computer, hot reload included.
 
+On a phone, tapping a `localhost` or `0.0.0.0` link in a terminal opens it in Rove's Browser. On a desktop the link opens in a new browser tab.
+
 Over Rove's relay these pages open too, each at an address of its own; with a relay of your own, [set that address first](#preview-names-over-the-relay). The browser needs service workers and must allow storage for the preview address. Not tested in the Android app.
 
 - Only loopback ports are proxied.

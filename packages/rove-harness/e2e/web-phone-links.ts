@@ -53,6 +53,7 @@ let browser: Browser | null = null
 let front: Awaited<ReturnType<typeof httpsFront>> | null = null
 
 const terminal = (page: Page) => page.locator("[data-stream]").filter({ visible: true }).first()
+const screen = (page: Page) => terminal(page).locator(".xterm-screen, .gespenst canvas").first()
 const inRove = (page: Page) => page.locator("[data-kind='browser']").filter({ visible: true }).first()
 
 async function enter(look: BrowserContextOptions, url: string, task: string) {
@@ -69,7 +70,7 @@ async function enter(look: BrowserContextOptions, url: string, task: string) {
   })
   await page.goto(url)
   await page.locator(`[data-row='${task}']`).filter({ visible: true }).first().click()
-  await terminal(page).locator("canvas").first().waitFor()
+  await screen(page).waitFor()
   await page.waitForTimeout(1500)
   return { context, page, left }
 }
@@ -85,8 +86,7 @@ async function print(page: Page): Promise<void> {
 
 async function press(page: Page, link: string, phone: boolean): Promise<void> {
   const rows = Number((await readFile(size, "utf8")).split(" ")[0])
-  const xterm = terminal(page).locator(".xterm-screen")
-  const box = await ((await xterm.count()) ? xterm : terminal(page).locator("canvas")).first().boundingBox()
+  const box = await screen(page).boundingBox()
   if (!box || !rows) throw new Error("the terminal is not on screen")
   const [x, y] = [box.x + 60, box.y + ((LINKS.indexOf(link) * 2 + 0.5) * box.height) / rows]
   if (phone) return page.touchscreen.tap(x, y)
@@ -151,7 +151,15 @@ async function wide(where: string, url: string, task: string): Promise<void> {
   await context.close()
 }
 
-const attempt = (what: string, run: () => Promise<void>) => run().catch((err: Error) => check(`${what}: finished`, false, err.message.split("\n").slice(0, 3)))
+async function attempt(what: string, run: () => Promise<void>): Promise<void> {
+  try {
+    await run()
+  } catch (err) {
+    check(`${what}: finished`, false, (err as Error).message.split("\n").slice(0, 3))
+    for (const page of browser?.contexts().flatMap((context) => context.pages()) ?? []) await shoot(page, `failed-${what.replace(/\W+/g, "-")}`).catch(() => {})
+  }
+  for (const context of browser?.contexts() ?? []) await context.close()
+}
 
 try {
   const roveDir = join(REPO, "packages/rove")
