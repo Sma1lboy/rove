@@ -1,6 +1,7 @@
 "use client"
 import { Button, type ButtonSize, type ButtonTone } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { useLang } from "@/lib/use-lang"
 import { useEffect, useState } from "react"
 
 const page = (url: string) =>
@@ -24,6 +25,7 @@ export function CopyButton({
   className?: string
 }) {
   const [state, setState] = useState<"idle" | "done" | "failed">("idle")
+  const { t } = useLang()
   useEffect(() => {
     if (state === "idle") return
     const timer = setTimeout(() => setState("idle"), 1600)
@@ -38,7 +40,7 @@ export function CopyButton({
       setState("failed")
     }
   }
-  const said = state === "done" ? "Copied" : state === "failed" ? "Could not copy" : label
+  const said = state === "done" ? t.copied : state === "failed" ? t.copyFailed : label
   return (
     <Button
       tone={tone}

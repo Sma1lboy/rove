@@ -1,7 +1,7 @@
 "use client"
 import { EXAMPLES, type ExampleId } from "@/components/showcase/ids"
 import { ModeSwitch } from "@/components/home/hero"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
@@ -14,7 +14,7 @@ export function Viewer() {
   const [id, setId] = useState<ExampleId>("chat")
   const [width, setWidth] = useState<"desktop" | "phone">("desktop")
   const [loaded, setLoaded] = useState("")
-  const { c, to } = useSite()
+  const { t: { site: c }, to } = useLang()
   const [label = "", note = ""] = c.examples[id] ?? []
   const src = to(`/showcase/${id}`)
   useEffect(() => {

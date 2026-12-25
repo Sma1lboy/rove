@@ -1,0 +1,84 @@
+---
+title: 安装
+description: 把 @rove registry 加进项目一次，之后按名字安装组件。
+---
+
+## 需要什么
+
+| | 版本 |
+| --- | --- |
+| React | 19 |
+| Tailwind CSS | 4 |
+| shadcn CLI | 3 或更新，从这一版开始支持具名 registry |
+
+组件用 [shadcn CLI](https://ui.shadcn.com/docs/cli) 安装，它读的是 `components.json`。项目里还没有的话，先建一个：
+
+<Command run="init" />
+
+## 加上 registry
+
+打开 `components.json`，在 `registries` 下面加上 `@rove`：
+
+```json title="components.json"
+{
+  "registries": {
+    "@rove": "https://ui.rove.run/r/{name}.json"
+  }
+}
+```
+
+## 安装一个组件
+
+<Command run="add @rove/button" />
+
+CLI 会把 `button.tsx` 和它引用的文件写进 `components/ui/rove`。第一次安装时，还会把 `theme` 条目加进你的样式表。之后像引用自己的文件一样引用它：
+
+```tsx
+import { Button } from "@/components/ui/rove/button"
+
+export function Save() {
+  return <Button tone="primary">Save</Button>
+}
+```
+
+可以一次写几个名字，它们依赖的东西 CLI 会一起装上：
+
+<Command run="add @rove/menu @rove/dialog @rove/toaster" />
+
+## 设置页面底色
+
+卡片和控件靠填充色和页面区分开，所以页面要用 `canvas` 这个颜色：
+
+```css title="app/globals.css"
+body {
+  background-color: var(--canvas);
+}
+```
+
+## 启动时调用两个函数
+
+有两个东西要监听整个页面，在应用挂载的地方各调用一次：
+
+```tsx
+import { followVisualViewport } from "@/components/ui/rove/follow-viewport"
+import { installTooltips } from "@/components/ui/rove/tooltip"
+
+followVisualViewport()
+installTooltips()
+```
+
+`followVisualViewport()` 随 Dialog 和 Sheet 一起装上。它让打开的对话框待在手机键盘上方。不调用的话对话框照样能开能关，只是可能被键盘挡住。
+
+`installTooltips()` 随 Tip 一起装上。它把页面上每个 `title` 属性变成带样式的提示。
+
+## 组件自带的文字
+
+少数组件自己会显示文字，比如对话框的 Cancel 按钮。默认是英文。每一处都有对应的属性可以替换，比如 `cancelLabel`、`closeLabel`，把你的翻译传进去就行。
+
+## 更新
+
+把同一条 `add` 命令再跑一遍。你改过的文件，CLI 会逐个给出 diff，覆盖之前先问你。改了什么看[更新日志](/zh/changelog)。
+
+## 不用 CLI
+
+每个组件页的安装命令下面都有「手动复制文件」：要装的依赖包、它依赖的组件、完整源码。文件要放在同一个目录，因为它们按同级文件互相引用。

@@ -7,12 +7,12 @@ import { Stage } from "@/components/home/stage"
 import { ThemeStrip } from "@/components/home/theme-strip"
 import { SiteLayout } from "@/components/site/site-layout"
 import { CATALOG, COMPONENTS } from "@/lib/catalog"
-import { SITE } from "@/lib/links"
+import { alternates } from "@/lib/i18n"
 import type { Metadata } from "next"
 
 export const metadata: Metadata = {
   title: { absolute: "Rove UI: your first ADE UI components" },
-  alternates: { canonical: SITE, types: { "text/plain": `${SITE}/llms.txt` } },
+  alternates: alternates("en", "/"),
 }
 
 export default function Home() {

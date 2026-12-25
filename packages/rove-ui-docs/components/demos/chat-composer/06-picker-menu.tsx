@@ -28,7 +28,7 @@ export default function ChatComposerPickerMenu() {
           onHover={setAt}
           onPick={(i) => setPicked(ROWS[i]?.name ?? "")}
         />
-        <p className="m-0 px-4 py-3.5 text-title">{picked ? `@${picked}` : "@"}</p>
+        <p className="m-0 px-edge-4 py-3 text-title">{picked ? `@${picked}` : "@"}</p>
       </div>
     </div>
   )

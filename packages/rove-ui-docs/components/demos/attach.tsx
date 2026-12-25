@@ -13,7 +13,7 @@ export default function AttachDemo() {
     },
   ])
   return (
-    <div className="rounded-panel border-hairline border-border/60 bg-panel p-3">
+    <div className="rounded-panel border-hairline border-border/60 bg-panel p-edge-2">
       <AttachThumbs items={items} onRemove={(id) => setItems(items.filter((item) => item.id !== id))} />
     </div>
   )

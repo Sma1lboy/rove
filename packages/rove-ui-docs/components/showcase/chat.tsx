@@ -2,7 +2,7 @@
 import { Composer, Transcript, useScript } from "@/components/home/live-chat"
 import { SESSIONS, type Session, lookOf } from "@/components/home/sessions"
 import { SHOWCASE_COPY } from "@/components/showcase/copy"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
@@ -30,7 +30,7 @@ function Rail({
   onOpen: (id: number) => void
   onNew: () => void
 }) {
-  const { lang, c } = useSite()
+  const { lang, t: { site: c } } = useLang()
   const t = SHOWCASE_COPY[lang]
   const [query, setQuery] = useState("")
   const [page, setPage] = useState(0)
@@ -96,7 +96,7 @@ function Thread({
   onState: (state: AgentState) => void
   onRail: () => void
 }) {
-  const { lang, c } = useSite()
+  const { lang, t: { site: c } } = useLang()
   const t = SHOWCASE_COPY[lang]
   const chat = useScript(session.script, session.ends, true)
   const [menu, setMenu] = useState<MenuState | null>(null)
@@ -157,7 +157,7 @@ function Thread({
 }
 
 export function ChatPage() {
-  const { lang, c } = useSite()
+  const { lang, t: { site: c } } = useLang()
   const [sessions, setSessions] = useState<readonly Session[]>(SESSIONS[lang])
   const [states, setStates] = useState<Record<number, AgentState>>({})
   const [open, setOpen] = useState(1)

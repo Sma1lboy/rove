@@ -1,0 +1,64 @@
+---
+title: Rove UI and Rove
+description: Rove's web client imports these same files. What that means for you.
+---
+
+[Rove](https://rove.run) is an app for running coding agents side by side. Its web client, rove-web, is where every component here was first built and is still used every day.
+
+## One copy of the source
+
+There is no fork. rove-web imports the files in this registry directly:
+
+```tsx
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+```
+
+and the registry serves the same files to the shadcn CLI. So:
+
+- A bug found in Rove is fixed in the file you install.
+- A component is here because Rove needed it, on a desktop and on a phone, in light and dark.
+- Nothing ships that Rove does not run.
+
+## What moved over, and what did not
+
+A piece moves into Rove UI when it works without Rove: no store, no translations, no app layout.
+
+| In Rove UI | Stays in rove-web |
+| --- | --- |
+| controls, fields, overlays, rows | the wrappers that fill in Rove's translated labels |
+| agent status, transcript rows, the composer pieces | the transcript itself, which reads Rove's session stream |
+| phone sheets, swipe rows, glass buttons | the app frame, sidebar and tab bar |
+| the motion wrappers and tokens | Rove's themes, which set colours at run time |
+
+## State comes in as props
+
+No component reads a store. A menu takes its open state, a dialog takes `onClose`, a composer takes the queue. You keep the state where your app keeps state.
+
+```tsx
+const [menu, setMenu] = useState<MenuState | null>(null)
+
+<Menu state={menu} onClose={() => setMenu(null)} />
+```
+
+## Words come in as props
+
+A component that shows words of its own has an English default and a prop to replace it. Rove passes its translation from a small wrapper, and you can do the same:
+
+```tsx
+<ConfirmDialog
+  title="Delete worktree?"
+  body="The branch stays."
+  confirmLabel="Delete"
+  cancelLabel="Keep it"
+  onConfirm={remove}
+  onClose={close}
+/>
+```
+
+## Releases
+
+Rove UI is released on its own, named by month (`2026.12`). A change to a component reaches Rove when it is merged and reaches the registry at the next release. The [changelog](/changelog) lists each one.
+
+## Reporting a problem
+
+Open an issue on [GitHub](https://github.com/Sma1lboy/rove/issues) and name the component. A fix lands in both places at once.

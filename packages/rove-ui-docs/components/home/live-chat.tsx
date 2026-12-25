@@ -1,6 +1,6 @@
 "use client"
 import { type Row, type Step, replyTo, settled } from "@/components/home/sessions"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { ChatBar, ChatChip, ContextRing, SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { ChatFoldRow, ChatRow } from "@sma1lboy/rove-ui/chat-row.tsx"
@@ -22,7 +22,7 @@ export function useScript(script: readonly Step[], ends: AgentState, playing: bo
   const [run, setRun] = useState(0)
   const [stopped, setStopped] = useState(false)
   const reply = useRef<readonly Step[] | null>(null)
-  const { lang } = useSite()
+  const { lang } = useLang()
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new run replays the script; the script itself is fixed per session
   useEffect(() => {
@@ -124,7 +124,7 @@ function Diff({ lines }: { lines: readonly string[] }) {
 
 export function Transcript({ chat, empty }: { chat: Script; empty: string }) {
   const box = useRef<HTMLDivElement>(null)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   // biome-ignore lint/correctness/useExhaustiveDependencies: new rows and new text both move the bottom
   useLayoutEffect(() => {
     const el = box.current
@@ -171,7 +171,7 @@ export function Transcript({ chat, empty }: { chat: Script; empty: string }) {
 
 export function Composer({ chat, branch, context = 42 }: { chat: Script; branch?: string; context?: number }) {
   const [draft, setDraft] = useState("")
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const said = c.contextUsed(context)
   return (
     <form

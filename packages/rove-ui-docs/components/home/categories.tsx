@@ -1,7 +1,8 @@
 "use client"
 import { Thumb } from "@/components/thumbs"
 import type { CatalogGroup } from "@/lib/catalog"
-import { useSite } from "@/lib/site-lang"
+import { GROUPS } from "@/lib/i18n"
+import { useLang } from "@/lib/use-lang"
 import { type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { type CelestialScene, CelestialPlate } from "@sma1lboy/rove-ui/celestial.tsx"
@@ -28,7 +29,7 @@ import { type ReactNode, useEffect, useState } from "react"
 function Controls() {
   const [tab, setTab] = useState("chat")
   const [on, setOn] = useState(true)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const tabs = [
     { id: "chat", label: c.chat },
     { id: "diff", label: c.diff },
@@ -49,7 +50,7 @@ function Controls() {
 export function Fields() {
   const [name, setName] = useState("fix/refund-rounding")
   const [size, setSize] = useState(13)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <div className="flex w-56 max-w-full flex-col gap-2.5">
       <TextField
@@ -78,7 +79,7 @@ export function Fields() {
 export function Overlays() {
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [asking, setAsking] = useState(false)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <div className="flex flex-wrap items-center justify-center gap-2">
       <Button
@@ -130,7 +131,7 @@ export function Overlays() {
 }
 
 function Rows() {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const pages = [
     [c.sessions, "message"],
     [c.kanban, "layout-kanban"],
@@ -155,7 +156,7 @@ function Agents() {
   const [step, setStep] = useState(TURN.length - 1)
   const state = TURN[step] ?? "done"
   const working = step < TURN.length - 1
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   useEffect(() => {
     if (!working) return
     const timer = setTimeout(() => setStep(step + 1), 1300)
@@ -188,7 +189,7 @@ function Agents() {
 }
 
 export function Feedback() {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const tones: readonly [ToastTone, string, string][] = [
     ["success", c.saved, c.branchPushed],
     ["warning", c.warn, c.contextFull],
@@ -214,7 +215,7 @@ export function Feedback() {
 
 function Phone() {
   const [linked, setLinked] = useState(false)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <div className="flex flex-col items-center gap-3">
       <PairDigits label={c.pairingCode} verify="482915" />
@@ -227,7 +228,7 @@ function Phone() {
 
 function Foundations() {
   const [scene, setScene] = useState<CelestialScene>("orbit")
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const scenes: readonly { value: CelestialScene; label: string }[] = [
     { value: "orbit", label: c.orbit },
     { value: "rings", label: c.rings },
@@ -253,7 +254,7 @@ const PREVIEWS: Record<string, () => ReactNode> = {
 }
 
 export function Categories({ groups, count }: { groups: readonly CatalogGroup[]; count: number }) {
-  const { c, to } = useSite()
+  const { t: { site: c }, to, lang } = useLang()
   return (
     <section aria-labelledby="groups" className="flex flex-col gap-6">
       <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-2">
@@ -286,7 +287,7 @@ export function Categories({ groups, count }: { groups: readonly CatalogGroup[];
                     href={to(`/components#${group.id}`)}
                     className="rounded-control hover:text-primary focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-ring"
                   >
-                    {group.title}
+                    {lang === "zh" ? (GROUPS[group.id] ?? group.title) : group.title}
                   </Link>
                   <span className="font-mono font-normal text-meta text-subtle-foreground">{group.items.length}</span>
                 </h3>

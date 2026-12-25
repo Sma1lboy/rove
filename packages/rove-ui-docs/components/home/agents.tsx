@@ -1,12 +1,12 @@
 "use client"
 import { CopyButton } from "@/components/site/copy-button"
 import { SITE } from "@/lib/links"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 
 const FILES = ["/llms.txt", "/llms-full.txt", "/r/registry.json"] as const
 
 export function Agents() {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const ask = c.agentsAsk(SITE)
   return (
     <section aria-labelledby="agents" className="grid gap-3 lg:grid-cols-2">

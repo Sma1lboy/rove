@@ -1,6 +1,6 @@
 "use client"
 import { SHOWCASE_COPY } from "@/components/showcase/copy"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ConfirmInline } from "@sma1lboy/rove-ui/confirm-inline.tsx"
 import type { IconName } from "@sma1lboy/rove-ui/icon.tsx"
@@ -31,7 +31,7 @@ const LANGUAGES = [
 ] as const
 
 function General() {
-  const { lang } = useSite()
+  const { lang } = useLang()
   const all = SHOWCASE_COPY[lang]
   const t = all.settings
   const [name, setName] = useState("rove")
@@ -69,7 +69,7 @@ function General() {
 }
 
 function Look() {
-  const { lang } = useSite()
+  const { lang } = useLang()
   const t = SHOWCASE_COPY[lang].settings
   const [theme, setTheme] = useState<string>("system")
   const [rows, setRows] = useState<string>("roomy")
@@ -100,7 +100,7 @@ function Look() {
 }
 
 function Agents() {
-  const { lang } = useSite()
+  const { lang } = useLang()
   const all = SHOWCASE_COPY[lang]
   const t = all.settings
   const [engine, setEngine] = useState<string>("claude")
@@ -138,7 +138,7 @@ function Agents() {
 }
 
 function Account() {
-  const { lang, c } = useSite()
+  const { lang, t: { site: c } } = useLang()
   const t = SHOWCASE_COPY[lang].settings
   const [asking, setAsking] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -181,7 +181,7 @@ function Account() {
 const PANES: Record<SectionId, () => ReactNode> = { general: General, look: Look, agents: Agents, account: Account }
 
 export function SettingsPage() {
-  const { lang, c } = useSite()
+  const { lang, t: { site: c } } = useLang()
   const t = SHOWCASE_COPY[lang].settings
   const [section, setSection] = useState<SectionId>("general")
   const sections = SECTIONS.map(([id, icon]) => ({ id, icon, label: t[id] }))

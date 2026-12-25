@@ -1,0 +1,6 @@
+{
+  "use": "As the starting point for an agent app's settings.",
+  "avoid": "Not for a single option inside a page; use the settings rows directly.",
+  "keys": [["Tab", "Move through the sections and their rows"]],
+  "related": ["settings-rows", "model-picker", "token-usage"]
+}

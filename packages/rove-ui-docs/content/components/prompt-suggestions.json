@@ -1,0 +1,6 @@
+{
+  "use": "To offer a few things to ask, on an empty chat or after an answer.",
+  "avoid": "Not for commands that act at once without sending a message; those are buttons.",
+  "keys": [["Tab", "Move through the suggestions"], ["Enter / Space", "Send the suggestion"]],
+  "related": ["chat-composer", "chip"]
+}

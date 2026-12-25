@@ -3,7 +3,7 @@ import { ModeSwitch } from "@/components/home/hero"
 import { PresetCards } from "@/components/themes/preset-cards"
 import { usePageTheme, withTransition } from "@/lib/page-theme"
 import { ROVE, type Theme, paletteOf } from "@/lib/presets"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import Link from "next/link"
@@ -12,7 +12,7 @@ import { useState } from "react"
 const SHOWN = ["background", "primary", "muted-foreground", "radius-control", "radius-panel"]
 
 export function ThemeStrip() {
-  const { c, to } = useSite()
+  const { t: { site: c }, to } = useLang()
   const [theme, setTheme] = useState<Theme>(ROVE)
   const dark = usePageTheme(theme)
   const palette = paletteOf(theme, dark ? "dark" : "light")

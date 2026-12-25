@@ -2,7 +2,7 @@
 import { Command } from "@/components/site/command"
 import { CopyButton } from "@/components/site/copy-button"
 import { SITE } from "@/lib/links"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import Link from "next/link"
@@ -12,7 +12,7 @@ const REGISTRY = `"registries": {
 }`
 
 export function Install() {
-  const { c, to } = useSite()
+  const { t: { site: c }, to } = useLang()
   return (
     <section
       aria-labelledby="install"
@@ -54,7 +54,7 @@ export function Install() {
 const ICONS = ["terminal", "palette", "folder", "code"] as const
 
 export function Compat() {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <section aria-labelledby="compat" className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">

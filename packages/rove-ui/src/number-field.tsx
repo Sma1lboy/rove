@@ -10,7 +10,7 @@ import { Icon } from "./icon"
 import { EASE_COLORS, FIELD_EDGE, FORM_HEIGHT } from "./recipes"
 
 const STEP =
-  "grid size-5.5 flex-none cursor-pointer place-items-center rounded-control bg-raised text-muted-foreground shadow-knob transition-[color,background-color,opacity,scale] duration-120 ease-out hover:text-foreground not-data-disabled:active:scale-92 data-disabled:cursor-default data-disabled:opacity-45 data-disabled:hover:text-muted-foreground motion-reduce:transition-none motion-reduce:not-data-disabled:active:scale-none touch:size-9.5"
+  "grid size-6 flex-none cursor-pointer place-items-center rounded-control bg-raised text-muted-foreground shadow-knob transition-[color,background-color,opacity,scale] duration-120 ease-out hover:text-foreground not-data-disabled:active:scale-92 data-disabled:cursor-default data-disabled:opacity-45 data-disabled:hover:text-muted-foreground motion-reduce:transition-none motion-reduce:not-data-disabled:active:scale-none touch:size-9"
 
 const PLAIN = { useGrouping: false } as const
 const STEPPED = new Set(["increment-press", "decrement-press", "step-key", "wheel"])
@@ -72,7 +72,7 @@ export function NumberField(props: {
       >
         <NumberInputControl
           ref={field}
-          className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-3.5 text-left font-sans text-meta text-foreground tabular-nums outline-none"
+          className="min-w-0 flex-1 border-0 bg-transparent py-1 pr-1 pl-3 text-left font-sans text-meta text-foreground tabular-nums outline-none"
           role="spinbutton"
           inputMode="numeric"
           aria-label={props.label}
@@ -83,7 +83,7 @@ export function NumberField(props: {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur()
           }}
         />
-        <div className="flex flex-none items-center gap-1 pr-1">
+        <div className="flex flex-none items-center gap-1 pr-edge-1">
           <NumberInputDecrement aria-hidden="true" className={STEP} onMouseDown={keepFocus}>
             <Icon name="minus" size="xs" />
           </NumberInputDecrement>

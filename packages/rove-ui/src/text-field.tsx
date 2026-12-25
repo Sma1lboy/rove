@@ -11,7 +11,7 @@ export function ClearButton(props: { label: string; className?: string; onClick:
     <button
       type="button"
       aria-label={props.label}
-      className={`${SIDE} w-6 animate-fade-in motion-reduce:animate-none touch:w-9 ${props.className ?? ""}`}
+      className={`${SIDE} w-5 animate-fade-in motion-reduce:animate-none touch:w-9 ${props.className ?? ""}`}
       onMouseDown={(e) => e.preventDefault()}
       onClick={props.onClick}
     >
@@ -44,7 +44,7 @@ export function TextField(props: {
       <input
         ref={props.inputRef}
         size={17}
-        className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-3.5 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
+        className="min-w-0 flex-1 border-0 bg-transparent py-1 pr-1 pl-3 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
         value={props.value}
         spellCheck={false}
         autoComplete="off"
@@ -56,14 +56,14 @@ export function TextField(props: {
         onKeyDown={props.onKeyDown}
       />
       {props.value.length > 0 && (
-        <ClearButton label={props.clearLabel} className="last:mr-1.5" onClick={props.onClear} />
+        <ClearButton label={props.clearLabel} className="last:mr-2" onClick={props.onClear} />
       )}
       {props.onOpen && (
         <button
           type="button"
           aria-label={props.label}
           aria-haspopup="menu"
-          className={`${SIDE} pr-3.5 pl-1.5 data-menu-open:text-foreground touch:pl-3`}
+          className={`${SIDE} pr-3 pl-2 data-menu-open:text-foreground touch:pl-3`}
           onMouseDown={(e) => e.preventDefault()}
           onClick={(e) => frame.current && props.onOpen?.(frame.current.getBoundingClientRect(), e.currentTarget)}
         >

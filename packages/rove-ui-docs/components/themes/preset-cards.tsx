@@ -1,7 +1,7 @@
 "use client"
 import { themeStyle } from "@/lib/look"
 import { PRESETS, type Theme, paletteOf, sameTheme } from "@/lib/presets"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 
 export function PresetCards({
   theme,
@@ -14,7 +14,7 @@ export function PresetCards({
   onPick: (theme: Theme) => void
   className?: string
 }) {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <div role="group" aria-label={c.themes} className={`grid gap-3 ${className}`}>
       {PRESETS.map((preset) => (

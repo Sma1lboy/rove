@@ -1,6 +1,6 @@
 "use client"
 import { SHOWCASE_COPY } from "@/components/showcase/copy"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ChatRow } from "@sma1lboy/rove-ui/chat-row.tsx"
@@ -71,7 +71,7 @@ function Panel({ title, aside, className = "", children }: { title: string; asid
 }
 
 export function DashboardPage() {
-  const { lang, c } = useSite()
+  const { lang, t: { site: c } } = useLang()
   const all = SHOWCASE_COPY[lang]
   const t = all.dashboard
   const [range, setRange] = useState<Range>("7d")

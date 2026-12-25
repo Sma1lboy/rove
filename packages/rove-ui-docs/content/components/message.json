@@ -1,0 +1,6 @@
+{
+  "use": "For each turn of a chat between a person and a model.",
+  "avoid": "Not for one step of an agent's work; that is a ToolCall or a ChatRow.",
+  "keys": [["Tab", "Reach the copy and retry buttons, which show as soon as one has focus"]],
+  "related": ["conversation", "markdown", "chat-row"]
+}

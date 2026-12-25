@@ -1,0 +1,10 @@
+{
+  "use": "When an answer draws on web pages or documents the reader may want to check.",
+  "avoid": "Not for links the model wrote in its own text; Markdown draws those.",
+  "keys": [
+    ["Tab", "Focus a citation, which shows its page"],
+    ["Enter", "Open the page in a new tab"],
+    ["Enter / Space", "On the sources row, open or close the list"]
+  ],
+  "related": ["markdown", "tool-call"]
+}

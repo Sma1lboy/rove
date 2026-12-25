@@ -8,7 +8,7 @@ export default function ChatComposerQueueSendNow() {
     { id: "3", text: "Open a pull request when it passes" },
   ])
   return (
-    <div className={`${CHAT_PANEL} w-full max-w-md pb-1.5`}>
+    <div className={`${CHAT_PANEL} w-full max-w-md pb-edge-2`}>
       <QueueRows
         items={items}
         tag={(item) => (item.id === "1" ? "Sending" : "Queued")}

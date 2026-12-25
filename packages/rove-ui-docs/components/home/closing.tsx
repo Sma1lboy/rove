@@ -1,12 +1,12 @@
 "use client"
 import { CommandPill } from "@/components/site/command"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { CelestialPlate } from "@sma1lboy/rove-ui/celestial.tsx"
 import Link from "next/link"
 
 export function Closing() {
-  const { c, to } = useSite()
+  const { t: { site: c }, to } = useLang()
   return (
     <section
       aria-labelledby="start"

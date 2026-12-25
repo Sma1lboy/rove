@@ -16,7 +16,7 @@ import { Command } from "@/components/site/command"
 import { CopyButton } from "@/components/site/copy-button"
 import { PresetCards } from "@/components/themes/preset-cards"
 import { ModeSwitch } from "@/components/home/hero"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { usePageTheme, withTransition } from "@/lib/page-theme"
 import {
   ACCENTS,
@@ -58,7 +58,7 @@ export function Playground() {
 }
 
 function PlaygroundHead() {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <header className="flex flex-col gap-3 pt-8 pb-8 sm:pt-12">
       <h1 className="font-semibold text-4xl tracking-[-0.03em] sm:text-6xl">{c.playgroundTitle}</h1>
@@ -70,7 +70,7 @@ function PlaygroundHead() {
 function PlaygroundBody() {
   const [theme, setTheme] = useState<Theme>(ROVE)
   const dark = usePageTheme(theme)
-  const { c, lang } = useSite()
+  const { t: { site: c }, lang } = useLang()
   const [board, seen] = useOnScreen<HTMLDivElement>()
   const mode = dark ? "dark" : "light"
   const change = (next: Partial<Theme>) => withTransition(() => setTheme({ ...theme, ...next }))

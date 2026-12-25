@@ -1,19 +1,18 @@
 "use client"
 import { DEMOS } from "@/components/demos.generated"
-import { LOOKS, useLook } from "@/lib/look"
+import { LOOKS, lookStyle, useLook } from "@/lib/look"
+import { useLang } from "@/lib/use-lang"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
+import { IconMoon, IconSun } from "@tabler/icons-react"
 import { type CSSProperties, type ReactNode, useState } from "react"
-
-const VIEWS = [
-  { value: "preview", label: "Preview" },
-  { value: "code", label: "Code" },
-] as const
 
 export function Stage({ style, tall, children }: { style?: CSSProperties; tall?: boolean; children: ReactNode }) {
   return (
     <div
       style={style}
-      className={`flex flex-wrap items-center justify-center gap-4 rounded-panel bg-panel px-4 py-10 text-body text-foreground sm:px-10 ${tall ? "min-h-56" : "min-h-36"} ${style ? "outline-6 outline-canvas" : ""}`}
+      className={`flex flex-wrap items-center justify-center gap-4 rounded-panel bg-panel px-4 py-10 text-body text-foreground transition-colors duration-180 motion-reduce:transition-none sm:px-10 ${tall ? "min-h-56" : "min-h-36"} ${style ? "outline-6 outline-canvas" : ""}`}
     >
       {children}
     </div>
@@ -22,26 +21,107 @@ export function Stage({ style, tall, children }: { style?: CSSProperties; tall?:
 
 function LookPicker() {
   const { look, pick } = useLook()
-  return <Segmented label="Colours" value={look} picks={LOOKS} onPick={pick} />
+  const { t } = useLang()
+  return <Segmented label={t.colours} value={look} picks={LOOKS} onPick={pick} />
+}
+
+function useStage() {
+  const { look, dark: pageDark } = useLook()
+  const [flipped, setFlipped] = useState(false)
+  const [phone, setPhone] = useState(false)
+  const dark = pageDark !== flipped
+  const style = flipped || look === "shadcn" ? lookStyle(look, dark) : undefined
+  return { look, dark, style, flipped, phone, flip: () => setFlipped((on) => !on), turn: () => setPhone((on) => !on) }
+}
+
+function Tools({ name, stage }: { name: string; stage: ReturnType<typeof useStage> }) {
+  const { t } = useLang()
+  return (
+    <div className="flex items-center gap-0.5 rounded-control bg-panel p-0.5">
+      <Button
+        variant={stage.flipped ? "iconOn" : "icon"}
+        aria-pressed={stage.flipped}
+        aria-label={stage.dark ? t.previewLight : t.previewDark}
+        title={stage.dark ? t.previewLight : t.previewDark}
+        onClick={stage.flip}
+      >
+        {stage.dark ? <IconSun aria-hidden="true" /> : <IconMoon aria-hidden="true" />}
+      </Button>
+      <Button
+        variant={stage.phone ? "iconOn" : "icon"}
+        aria-pressed={stage.phone}
+        aria-label={stage.phone ? t.previewWide : t.previewPhone}
+        title={stage.phone ? t.previewWide : t.previewPhone}
+        onClick={stage.turn}
+        className="max-sm:hidden"
+      >
+        <Icon name="device-mobile" />
+      </Button>
+      <a
+        href={frameUrl(name, stage)}
+        target="_blank"
+        rel="noreferrer"
+        aria-label={t.previewOpen}
+        title={t.previewOpen}
+        className="grid size-7 flex-none place-items-center rounded-control text-subtle-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none touch:size-10"
+      >
+        <Icon name="external" />
+      </a>
+    </div>
+  )
+}
+
+const frameUrl = (name: string, stage: { look: string; dark: boolean }) =>
+  `/preview/${name}?look=${stage.look}&mode=${stage.dark ? "dark" : "light"}`
+
+function Shown({ name, tall, stage }: { name: string; tall?: boolean; stage: ReturnType<typeof useStage> }) {
+  const Demo = DEMOS[name]
+  const { t } = useLang()
+  if (!Demo) return null
+  if (stage.phone)
+    return (
+      <div className="flex justify-center rounded-panel bg-panel p-4">
+        <iframe
+          key={frameUrl(name, stage)}
+          src={frameUrl(name, stage)}
+          title={t.previewFrame}
+          className="h-140 w-97.5 max-w-full rounded-[calc(var(--radius-panel)_-_1rem)] outline-hairline outline-border/60"
+        />
+      </div>
+    )
+  return (
+    <Stage style={stage.style} tall={tall}>
+      <Demo />
+    </Stage>
+  )
 }
 
 export function Example({ name, children }: { name: string; children: ReactNode }) {
-  const Demo = DEMOS[name]
-  const { style } = useLook()
+  const { t } = useLang()
+  const stage = useStage()
   const [view, setView] = useState<"preview" | "code">("preview")
-  if (!Demo) return null
+  if (!DEMOS[name]) return null
   const main = !name.includes("/")
   return (
     <div className="mt-4 mb-10 flex flex-col gap-3">
       <div className="not-prose flex flex-wrap items-center justify-between gap-2">
-        <Segmented label="Show" value={view} picks={VIEWS} onPick={setView} />
-        {main && <LookPicker />}
+        <Segmented
+          label={t.show}
+          value={view}
+          picks={[
+            { value: "preview", label: t.preview },
+            { value: "code", label: t.code },
+          ]}
+          onPick={setView}
+        />
+        <div className="flex flex-wrap items-center gap-2">
+          {main && <LookPicker />}
+          <Tools name={name} stage={stage} />
+        </div>
       </div>
       {view === "preview" ? (
         <div className="not-prose">
-          <Stage style={style} tall={main}>
-            <Demo />
-          </Stage>
+          <Shown name={name} tall={main} stage={stage} />
         </div>
       ) : (
         <div className="[&_figure]:my-0">{children}</div>
@@ -51,17 +131,15 @@ export function Example({ name, children }: { name: string; children: ReactNode 
 }
 
 export function Preview({ name }: { name: string }) {
-  const Demo = DEMOS[name]
-  const { style } = useLook()
-  if (!Demo) return null
+  const stage = useStage()
+  if (!DEMOS[name]) return null
   return (
     <div className="not-prose my-6 flex flex-col gap-3">
-      <div className="self-end">
+      <div className="flex flex-wrap items-center justify-end gap-2">
         <LookPicker />
+        <Tools name={name} stage={stage} />
       </div>
-      <Stage style={style}>
-        <Demo />
-      </Stage>
+      <Shown name={name} stage={stage} />
     </div>
   )
 }

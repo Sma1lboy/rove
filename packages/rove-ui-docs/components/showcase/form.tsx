@@ -1,6 +1,6 @@
 "use client"
 import { SHOWCASE_COPY } from "@/components/showcase/copy"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CheckRow } from "@sma1lboy/rove-ui/check-row.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
@@ -58,7 +58,7 @@ function Field({
 }
 
 export function FormPage() {
-  const { lang, c } = useSite()
+  const { lang, t: { site: c } } = useLang()
   const all = SHOWCASE_COPY[lang]
   const t = all.form
   const where = [

@@ -5,6 +5,7 @@ import { CopyButton } from "@/components/site/copy-button"
 import { themeStyle, useDark } from "@/lib/look"
 import themes from "@/lib/registry-themes.json"
 import { type Palette, SHADCN_NEUTRAL } from "@/lib/shadcn-neutral"
+import { useLang } from "@/lib/use-lang"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useState } from "react"
@@ -32,6 +33,7 @@ function hex(value: string) {
 export function ThemeBuilder() {
   const mode = useDark() ? "dark" : "light"
   const [start, setStart] = useState<Start>("rove")
+  const { t } = useLang()
   const [edits, setEdits] = useState<Record<string, Palette>>({})
   const slot = `${start}-${mode}`
   const palette = { ...PRESETS[start][mode], ...edits[slot] }
@@ -41,9 +43,9 @@ export function ThemeBuilder() {
   return (
     <div className="not-prose my-6 flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented label="Start from" value={start} picks={STARTS} onPick={setStart} />
+        <Segmented label={t.startFrom} value={start} picks={STARTS} onPick={setStart} />
         <Button tone="raised" size="lg" onClick={() => setEdits({ ...edits, [slot]: {} })}>
-          Reset
+          {t.reset}
         </Button>
       </div>
       <div className="grid grid-cols-2 gap-x-4 gap-y-1 rounded-panel bg-panel p-4 sm:grid-cols-3">
@@ -81,7 +83,7 @@ export function ThemeBuilder() {
       </div>
       <div className="dark relative rounded-panel bg-panel text-foreground">
         <pre className="max-h-80 overflow-auto p-5 font-mono text-body leading-relaxed">{css}</pre>
-        <CopyButton label={`Copy the ${mode} colours`} tone="neutral" text={css} className="absolute! top-3 right-3" />
+        <CopyButton label={mode === "dark" ? t.copyDark : t.copyLight} tone="neutral" text={css} className="absolute! top-3 right-3" />
       </div>
     </div>
   )

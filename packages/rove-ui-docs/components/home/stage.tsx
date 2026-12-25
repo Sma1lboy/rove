@@ -3,7 +3,7 @@ import { Card } from "@/components/home/card"
 import { Composer, Transcript, useOnScreen, useScript } from "@/components/home/live-chat"
 import { ControlsCard, MenuCard, SettingsCard, StatesCard } from "@/components/home/piece-cards"
 import { SESSIONS, type Session, lookOf } from "@/components/home/sessions"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import type { AgentState } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { ConfirmDialog } from "@sma1lboy/rove-ui/dialog.tsx"
@@ -31,7 +31,7 @@ export function ChatCard({
   className?: string
 }) {
   const chat = useScript(session.script, session.ends, playing)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   // biome-ignore lint/correctness/useExhaustiveDependencies: the list row follows the chat's state, not the callback
   useEffect(() => onState?.(chat.state), [chat.state])
   return (
@@ -60,7 +60,7 @@ export function ChatCard({
 }
 
 export function Stage() {
-  const { c, lang } = useSite()
+  const { t: { site: c }, lang } = useLang()
   const [sessions, setSessions] = useState(SESSIONS[lang])
   const [states, setStates] = useState<Record<number, AgentState>>({})
   const [open, setOpen] = useState(1)

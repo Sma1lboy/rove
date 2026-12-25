@@ -1,6 +1,6 @@
 "use client"
 import { SHOWCASE_COPY } from "@/components/showcase/copy"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chip, type ChipTone } from "@sma1lboy/rove-ui/chip.tsx"
@@ -44,7 +44,7 @@ function TicketCard({
   title,
   onMenu,
 }: { ticket: Ticket; title: string; onMenu: (e: MouseEvent<HTMLElement>) => void }) {
-  const { lang } = useSite()
+  const { lang } = useLang()
   const t = SHOWCASE_COPY[lang].kanban
   const running = ticket.column === "doing" && ticket.state
   return (
@@ -79,7 +79,7 @@ function TicketCard({
 }
 
 export function KanbanPage() {
-  const { lang, c } = useSite()
+  const { lang, t: { site: c } } = useLang()
   const t = SHOWCASE_COPY[lang].kanban
   const [tickets, setTickets] = useState(TICKETS)
   const columns = COLUMN_IDS.map((id) => ({ id, title: t.columns[id] }))

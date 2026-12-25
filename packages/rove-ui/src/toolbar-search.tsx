@@ -5,10 +5,10 @@ import { Icon } from "./icon"
 import { EASE_COLORS, FIELD_FRAME, FORM_HEIGHT, TOOLBAR_HEIGHT } from "./recipes"
 
 const SEARCH_WRAP = "relative flex items-center"
-const SEARCH_ICON = "pointer-events-none absolute left-3.5 block text-subtle-foreground"
-const SEARCH_FIELD = `${FIELD_FRAME} ${EASE_COLORS} w-full py-1.25 pl-8.5 font-sans w-narrow:py-2 w-narrow:pl-9`
+const SEARCH_ICON = "pointer-events-none absolute left-3 block text-subtle-foreground"
+const SEARCH_FIELD = `${FIELD_FRAME} ${EASE_COLORS} w-full py-1 pl-8 font-sans w-narrow:py-2 w-narrow:pl-9`
 const CLEAR =
-  "absolute inset-y-0 right-1.5 grid w-6 flex-none animate-fade-in cursor-pointer place-items-center text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground motion-reduce:animate-none motion-reduce:transition-none touch:w-9"
+  "absolute inset-y-0 right-2 grid w-5 flex-none animate-fade-in cursor-pointer place-items-center text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground motion-reduce:animate-none motion-reduce:transition-none touch:w-9"
 
 const NO_NATIVE_CLEAR = "[&::-webkit-search-cancel-button]:appearance-none"
 const SIZE = {

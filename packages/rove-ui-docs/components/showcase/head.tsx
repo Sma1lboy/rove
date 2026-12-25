@@ -1,10 +1,10 @@
 "use client"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import Link from "next/link"
 
 export function ShowcaseHead() {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <header className="flex flex-col gap-3 pt-8 pb-8 sm:pt-12">
       <h1 className="font-semibold text-4xl tracking-[-0.03em] sm:text-6xl">{c.showcaseTitle}</h1>
@@ -14,7 +14,7 @@ export function ShowcaseHead() {
 }
 
 export function BlocksNote() {
-  const { c, to } = useSite()
+  const { t: { site: c }, to } = useLang()
   return (
     <section
       aria-labelledby="next"

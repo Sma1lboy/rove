@@ -18,7 +18,7 @@ export default function OptionListBackAndFooter() {
         onPick={setBranch}
         onBack={() => {}}
         footer={
-          <p className="m-0 px-2.5 pt-1 pb-1.5 text-meta text-muted-foreground">
+          <p className="m-0 px-3 pt-1 pb-2 text-meta text-muted-foreground">
             New worktrees start from this branch.
           </p>
         }

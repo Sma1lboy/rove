@@ -1,14 +1,14 @@
 "use client"
 import icon from "@/app/icon.svg"
 import { REPO } from "@/lib/links"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import Link from "next/link"
 
 const LINK =
   "rounded-control transition-colors duration-120 hover:text-foreground focus-visible:outline-1 focus-visible:outline-offset-4 focus-visible:outline-ring motion-reduce:transition-none touch:py-2"
 
 export function SiteFooter() {
-  const { c, to } = useSite()
+  const { t: { site: c }, to } = useLang()
   const columns = [
     {
       title: c.footStart,

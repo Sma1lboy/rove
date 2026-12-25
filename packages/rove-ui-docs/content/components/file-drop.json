@@ -1,0 +1,11 @@
+{
+  "use": "Taking files in a form: drop them, paste them, or browse.",
+  "avoid": "Attaching to a chat message is the composer's attach button.",
+  "keys": [
+    ["Enter / Space", "Open the file picker"],
+    ["↑ ↓", "Move between the listed files"],
+    ["Backspace / Delete", "Remove the focused file"],
+    ["⌘ V / Ctrl V", "Paste a file while focus is in the box"]
+  ],
+  "related": ["attach", "field"]
+}

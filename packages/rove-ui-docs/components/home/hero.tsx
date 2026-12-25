@@ -1,14 +1,14 @@
 "use client"
 import { CommandPill } from "@/components/site/command"
 import { useDark, useSetMode } from "@/lib/look"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import Link from "next/link"
 
 export function ModeSwitch() {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const dark = useDark()
   const setMode = useSetMode()
   return (
@@ -25,7 +25,7 @@ export function ModeSwitch() {
 }
 
 export function Hero({ count }: { count: number }) {
-  const { c, to, lang } = useSite()
+  const { t: { site: c }, to, lang } = useLang()
   return (
     <section className="grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-6 pt-8 pb-10 sm:pt-14 sm:pb-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end">
       <div className="flex min-w-0 flex-col items-start gap-5">
@@ -60,7 +60,7 @@ export function Hero({ count }: { count: number }) {
 }
 
 export function StageCaption() {
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-4">
       <p className="flex items-center gap-2.5 text-muted-foreground">

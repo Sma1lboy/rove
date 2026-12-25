@@ -1,6 +1,6 @@
 "use client"
 import { Card } from "@/components/home/card"
-import { useSite } from "@/lib/site-lang"
+import { useLang } from "@/lib/use-lang"
 import { AGENT_STATES, AgentGlyph, type AgentState, AgentStatus } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
@@ -29,7 +29,7 @@ const ENGINES = [
 
 export function StatesCard({ className = "xl:col-span-2", named }: { className?: string; named?: boolean }) {
   const [state, setState] = useState<AgentState>("thinking")
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <Card title={c.agentStatus} className={className} aside={named && <AgentStatus state={state} />}>
       <div className="grid grid-cols-4 gap-1">
@@ -57,7 +57,7 @@ export function ControlsCard({ className = "xl:col-span-4" }: { className?: stri
   const [auto, setAuto] = useState(true)
   const [busy, setBusy] = useState(false)
   const autoId = useId()
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const run = () => {
     setBusy(true)
     setTimeout(() => {
@@ -121,7 +121,7 @@ export function MenuCard({ className = "xl:col-span-2" }: { className?: string }
   const [at, setAt] = useState(0)
   const [pinned, setPinned] = useState(false)
   const rows = useRef<(HTMLButtonElement | null)[]>([])
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const actions: readonly { label: string; key?: string; pins?: boolean; danger?: boolean }[] = [
     { label: c.rename, key: "r" },
     { label: c.openTerminal, key: "t" },
@@ -192,7 +192,7 @@ export function SettingsCard({
   const [engine, setEngine] = useState<string>("claude")
   const [rows, setRows] = useState<string>("roomy")
   const [size, setSize] = useState(13)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const density = [
     { value: "roomy", label: c.roomy },
     { value: "tight", label: c.tight },
@@ -215,7 +215,7 @@ export function WorktreeCard({ className = "xl:col-span-4" }: { className?: stri
   const [branch, setBranch] = useState("feat/session-search")
   const [draft, setDraft] = useState(branch)
   const [naming, setNaming] = useState(false)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   const save = () => {
     if (draft.trim()) setBranch(draft.trim())
     else setDraft(branch)
@@ -278,7 +278,7 @@ export function WorktreeCard({ className = "xl:col-span-4" }: { className?: stri
 
 export function PairCard({ className = "lg:col-span-2 xl:col-span-3" }: { className?: string }) {
   const [linked, setLinked] = useState(false)
-  const { c } = useSite()
+  const { t: { site: c } } = useLang()
   return (
     <Card title={c.phone} className={className} aside={linked && <Chip tone="success">{c.paired}</Chip>}>
       <CardHead
