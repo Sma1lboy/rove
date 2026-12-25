@@ -1,5 +1,5 @@
 {
-  "use": "The state of a thing, with a dot or an icon: running, failing, merged.",
+  "use": "The state of a thing, with a dot or an icon: running, failing, merged. Text too long for its place is cut and shows whole in a tip; pass tip when the badge holds more than plain text.",
   "avoid": "For a bare fact about a row, such as a branch name, use Chip. For a count on a button, use CountBadge.",
   "related": ["chip", "count-badge", "status-dots"]
 }

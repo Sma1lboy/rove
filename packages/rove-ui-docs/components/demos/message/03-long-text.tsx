@@ -9,6 +9,15 @@ export default function MessageLongText() {
       <Message from="user" avatar={<MessageAvatar name="Mei Chen" tone="user" />}>
         packages/billing/src/refunds/partial/refund-share-with-remainder-on-the-largest-line.test.ts
       </Message>
+      <Message
+        from="assistant"
+        name={
+          <span>Rove, working in the billing workspace on the fix/refund-rounding branch since yesterday evening</span>
+        }
+        nameTip="Rove, working in the billing workspace on the fix/refund-rounding branch since yesterday evening"
+      >
+        Put the missing cent on the largest line.
+      </Message>
     </div>
   )
 }

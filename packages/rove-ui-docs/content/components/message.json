@@ -1,5 +1,5 @@
 {
-  "use": "For each turn of a chat between a person and a model.",
+  "use": "For each turn of a chat between a person and a model. A name too long for its row is cut and shows whole in a tip; pass nameTip when the name is not plain text.",
   "avoid": "Not for one step of an agent's work; that is a ToolCall or a ChatRow.",
   "keys": [["Tab", "Reach the copy and retry buttons, which show as soon as one has focus"]],
   "related": ["conversation", "markdown", "chat-row"]

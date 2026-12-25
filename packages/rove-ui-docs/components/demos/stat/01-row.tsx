@@ -10,7 +10,15 @@ export default function StatRowDemo() {
         <Separator vertical className="w-narrow:hidden" />
         <Stat className="flex-1 basis-28" label="Median review" value="3.2" unit="h" delta={-18} good="down" />
         <Separator vertical className="w-narrow:hidden" />
-        <Stat className="flex-1 basis-28" label="Failed checks" value={7} delta={40} good="down" />
+        <Stat
+          className="flex-1 basis-28"
+          label="Failed checks"
+          value={7}
+          delta={40}
+          good="down"
+          hint={<span>against the seven days before this week</span>}
+          hintTip="against the seven days before this week"
+        />
       </Card>
     </div>
   )

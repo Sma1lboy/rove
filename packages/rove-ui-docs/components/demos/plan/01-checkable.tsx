@@ -13,7 +13,8 @@ export default function PlanCheckable() {
     <div className="w-full max-w-md rounded-panel bg-canvas p-4">
       <Plan
         card
-        title="Before you start"
+        title={<span>Before you start on the rounding fix for refunds split across several lines</span>}
+        titleTip="Before you start on the rounding fix for refunds split across several lines"
         items={items}
         onToggle={(id, done) =>
           setItems(items.map((item) => (item.id === id ? { ...item, state: done ? "done" : "todo" } : item)))
