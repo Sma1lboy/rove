@@ -294,6 +294,7 @@ export function AgentGlyph({ state, label, className }: { state: AgentState; lab
           })
         : undefined
     })
+    if (from === state) rest()
     seen.observe(el)
     return () => {
       seen.disconnect()
