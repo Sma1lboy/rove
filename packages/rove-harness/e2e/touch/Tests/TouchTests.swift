@@ -12,14 +12,14 @@ final class TouchTests: XCTestCase {
         var parts = URLComponents(string: "\(desk)/__desk/\(path)")!
         parts.queryItems = more.map { URLQueryItem(name: $0.key, value: $0.value) }
         var request = URLRequest(url: parts.url!)
-        request.timeoutInterval = 75
+        request.timeoutInterval = 150
         let done = DispatchSemaphore(value: 0)
         var answer = "no answer"
         URLSession.shared.dataTask(with: request) { data, _, error in
             answer = data.flatMap { String(data: $0, encoding: .utf8) } ?? "error \(String(describing: error))"
             done.signal()
         }.resume()
-        _ = done.wait(timeout: .now() + 80)
+        _ = done.wait(timeout: .now() + 155)
         print("DESK \(path) \(more) -> \(answer.prefix(200))")
         return answer
     }

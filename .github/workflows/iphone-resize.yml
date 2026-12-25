@@ -11,7 +11,7 @@ jobs:
   iphone:
     name: iphone terminal resize
     runs-on: macos-15
-    timeout-minutes: 45
+    timeout-minutes: 55
     steps:
       - uses: actions/checkout@v5
         with: { persist-credentials: false }
@@ -54,8 +54,8 @@ jobs:
           xcrun simctl bootstatus "$PHONE_ID" -b
           xcodebuild build-for-testing -project TermTouch.xcodeproj -scheme TermTouch -destination "id=$PHONE_ID" -derivedDataPath /tmp/touch-dd > /tmp/iphone-resize/build.txt 2>&1 || { tail -40 /tmp/iphone-resize/build.txt; exit 1; }
       - name: Walk
-        timeout-minutes: 21
-        env: { ENGINES: xterm }
+        timeout-minutes: 32
+        env: { ENGINES: "ghostty xterm" }
         working-directory: packages/rove-harness/e2e/touch
         run: bun run.ts
       - if: always()

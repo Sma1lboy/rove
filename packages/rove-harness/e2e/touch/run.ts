@@ -10,8 +10,10 @@ const REPO = resolve(import.meta.dirname, "../../../..")
 const OUT = "/tmp/iphone-resize"
 const ID = process.env.PHONE_ID as string
 const STEP_MS = 90_000
+const OPEN_MS = 160_000
+const WARM_MS = 7 * 60_000
 const LAUNCH_MS = 11 * 60_000
-const ENGINE_MS = 7 * 60_000
+const ENGINE_MS = 9 * 60_000
 const BLANK = 200
 const ROW_PX = 15
 const INK_PER_ROW = 2000
@@ -71,22 +73,45 @@ async function page<T>(name: string, arg?: string, ms = 12_000): Promise<T> {
   return got.value as T
 }
 
-async function open(): Promise<string> {
+async function load(): Promise<void> {
   walk++
   base = null
   queue.length = 0
   give = null
   await sim(20_000, "terminate", ID, "com.apple.mobilesafari")
-  await sim(30_000, "openurl", ID, `http://localhost:${server.port}/?term=${engine}&task=${task}&walk=${walk}${up.hash}`)
+  await sim(60_000, "openurl", ID, `http://localhost:${server.port}/?term=${engine}&task=${task}&walk=${walk}${up.hash}`)
+}
+
+async function warm(): Promise<void> {
+  engine = ENGINES[0] as string
+  const from = Date.now()
+  await load()
+  let quick = 0
+  let got: Look | null = null
+  while (quick < 3 && Date.now() - from < WARM_MS) {
+    const asked = Date.now()
+    got = await page<Look>("look", undefined, 10_000).catch(() => null)
+    quick = got?.terminal && Date.now() - asked < 1000 ? quick + 1 : 0
+    await Bun.sleep(1000)
+  }
+  await sim(60_000, "io", ID, "screenshot", join(OUT, "warm.png"))
+  log(`WARM ${quick < 3 ? "never got quick" : "ready"} after ${Date.now() - from} ms ${JSON.stringify(got)}`)
+}
+
+async function open(): Promise<string> {
+  await load()
   let last = ""
-  for (const end = Date.now() + 40_000; Date.now() < end; await Bun.sleep(1000)) {
+  for (const end = Date.now() + 60_000; Date.now() < end; await Bun.sleep(1000)) {
     try {
       const got = await page<Look>("look", undefined, 5000)
       last = JSON.stringify(got).slice(0, 200)
       if (!got.terminal) continue
       await Bun.sleep(3000)
-      await page("type", `bash ${lines} ${engine}\r`)
-      return "opened, 40 lines asked for"
+      for (let tries = 1; tries <= 2; tries++) {
+        await page("type", `bash ${lines} ${engine}\r`)
+        for (const late = Date.now() + 15_000; Date.now() < late; await Bun.sleep(200)) if (existsSync(join(root, `printed-${engine}`))) return `opened, 40 lines printed at try ${tries}`
+      }
+      return "opened, typed twice, the shell never ran it"
     } catch (err) {
       last = String(err)
     }
@@ -106,6 +131,7 @@ async function check(q: URLSearchParams): Promise<string> {
   const still = ended && !existsSync(ended)
   await Bun.sleep(3000)
   let got = await read("")
+  const firstOpen = typeof got !== "string" && got.terminal
   const first = typeof got === "string" ? 0 : (got.ink ?? 0)
   if (first < BLANK) {
     await Bun.sleep(3000)
@@ -122,7 +148,8 @@ async function check(q: URLSearchParams): Promise<string> {
     if (got.engine !== engine) wrong.push(`the engine is ${got.engine}`)
     const tall = Math.max(0, ...(got.canvases ?? []).map((one) => one.shown?.[1] ?? 0))
     const least = Math.floor(tall / ROW_PX) * INK_PER_ROW
-    if (first < BLANK) wrong.push(`BLANK text canvas, ink ${first}, 3 s later ${got.ink}`)
+    if (first < BLANK && !firstOpen) wrong.push("the terminal was not on the page at the first look")
+    else if (first < BLANK) wrong.push(`BLANK text canvas, ink ${first}, 3 s later ${got.ink}`)
     else if (first < least) wrong.push(`THIN, ink ${first} where a full screen has at least ${least}`)
     if (!existsSync(join(root, `printed-${engine}`))) wrong.push("the 40 lines never ran")
     if (/^[678]/.test(step) && !existsSync(`${ended}-began`)) wrong.push("the heavy output never began")
@@ -234,6 +261,7 @@ const server = Bun.serve<{ far: WebSocket; wait: (string | Uint8Array)[] }>({
   },
 })
 
+await warm()
 for (const name of ENGINES) {
   const test = name === "ghostty" ? "testGhostty" : "testXterm"
   engine = name
@@ -254,9 +282,10 @@ for (const name of ENGINES) {
   while (!over && !finished) {
     await Bun.sleep(500)
     const now = running as { step: string; from: number } | null
-    const late = now && Date.now() - now.from > STEP_MS
+    const most = now?.step.startsWith("1") ? OPEN_MS : STEP_MS
+    const late = now && Date.now() - now.from > most
     if (!late && (began ? Date.now() - began < ENGINE_MS : Date.now() - from < LAUNCH_MS)) continue
-    const why = late ? `RED no result within ${STEP_MS / 1000} s` : began ? `RED the whole walk of ${name} passed ${ENGINE_MS / 60_000} minutes` : `RED Xcode did not start the test in ${LAUNCH_MS / 60_000} minutes, the page was never opened`
+    const why = late ? `RED no result within ${most / 1000} s` : began ? `RED the whole walk of ${name} passed ${ENGINE_MS / 60_000} minutes` : `RED Xcode did not start the test in ${LAUNCH_MS / 60_000} minutes, the page was never opened`
     if (now) results.set(`${name}-${now.step}`, why)
     log(`STEP ${name}-${now?.step ?? "between steps"} ${why}`)
     await sim(30_000, "io", ID, "screenshot", join(OUT, `${name}-stopped.png`))

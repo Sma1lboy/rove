@@ -23,6 +23,20 @@
     for (let i = 0; i < data.length; i += 4) if (data[i] + data[i + 1] + data[i + 2] > 300 && data[i + 3] > 100) n++
     return n
   }
+  const times = {}
+  const mark = (name) => {
+    times[name] ??= Math.round(performance.now())
+  }
+  const watch = setInterval(() => {
+    if (document.body?.innerText.trim()) mark("anything")
+    const el = terminal()
+    if (!el) return
+    mark("terminal")
+    const canvases = [...el.querySelectorAll("canvas")].filter((one) => !/background|ruler/.test(one.className))
+    if (!canvases.some((one) => inkOf(one) > 200)) return
+    mark("text")
+    clearInterval(watch)
+  }, 100)
   const jobs = {
     look() {
       const el = terminal()
@@ -51,6 +65,7 @@
         seen: [Math.round(visualViewport.width), Math.round(visualViewport.height)],
         ratio: devicePixelRatio,
         focus: `${on?.tagName} ${on?.className}`.slice(0, 80),
+        times,
         errors: errors.splice(0),
       }
     },
