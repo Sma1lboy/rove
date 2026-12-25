@@ -2,11 +2,13 @@ import {
   CalendarDay,
   CalendarGrid,
   CalendarHeading,
+  CalendarMonthSelect,
   CalendarNext,
   CalendarPrevious,
   CalendarWeekday,
   CalendarWeekdays,
   CalendarWeeks,
+  CalendarYearSelect,
   Calendar as Root,
 } from "@ui-sdk/react/calendar"
 import { cn } from "../cn"
@@ -27,13 +29,31 @@ const MIDDLE =
 const TODAY =
   "group-data-today/day:font-semibold group-data-today/day:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] group-data-today/day:after:absolute group-data-today/day:after:bottom-1 group-data-today/day:after:size-0.75 group-data-today/day:after:rounded-control group-data-today/day:after:bg-current group-data-today/day:group-data-selected/day:text-primary-foreground"
 
+const JUMP =
+  "cursor-pointer appearance-none rounded-control bg-transparent py-1 pr-6 pl-2 font-sans text-body font-semibold text-foreground outline-none transition-colors duration-120 ease-out hover:bg-control focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-disabled:cursor-default motion-reduce:transition-none"
+const JUMP_MARK = "pointer-events-none absolute top-1/2 right-1.5 -translate-y-1/2 text-subtle-foreground"
+
 const OFFSETS = [0, 1, 2] as const
 
-export function Months({ months = 1 }: { months?: number }) {
+export function Months({ months = 1, jump }: { months?: number; jump?: boolean }) {
   return (
     <div className="flex flex-col gap-2 font-sans">
-      <div className="flex items-center gap-1 pl-2">
-        <CalendarHeading className="m-0 min-w-0 flex-1 truncate text-body font-semibold text-foreground" />
+      <div className={cn("flex items-center gap-1", !jump && "pl-2")}>
+        <CalendarHeading
+          className={jump ? "sr-only" : "m-0 min-w-0 flex-1 truncate text-body font-semibold text-foreground"}
+        />
+        {jump && (
+          <div className="flex min-w-0 flex-1 items-center">
+            <span className="relative flex">
+              <CalendarMonthSelect className={JUMP} />
+              <Icon name="chevron-down" size="xs" className={JUMP_MARK} />
+            </span>
+            <span className="relative flex">
+              <CalendarYearSelect className={`${JUMP} tabular-nums`} />
+              <Icon name="chevron-down" size="xs" className={JUMP_MARK} />
+            </span>
+          </div>
+        )}
         <CalendarPrevious className={STEP}>
           <Icon name="chevron-left" size="sm" />
         </CalendarPrevious>
@@ -75,6 +95,7 @@ type Limits = {
   max?: string
   unavailable?: readonly string[] | ((date: string) => boolean)
   months?: number
+  jump?: boolean
   today?: string
   locale?: string
   weekStartsOn?: number
@@ -85,15 +106,32 @@ type Limits = {
 export function Calendar(
   props: Limits &
     (
-      | { label: string; value: string | null; onPick: (next: string | null) => void; range?: false }
-      | { label: string; value: DateRange | null; onPick: (next: DateRange | null) => void; range: true }
+      | { label: string; value: string | null; onPick: (next: string | null) => void; range?: false; many?: false }
+      | {
+          label: string
+          value: readonly string[]
+          onPick: (next: readonly string[]) => void
+          many: true
+          range?: false
+        }
+      | {
+          label: string
+          value: DateRange | null
+          onPick: (next: DateRange | null) => void
+          range: true
+          many?: false
+          minDays?: number
+          maxDays?: number
+        }
     ),
 ) {
   return (
     <Root
       aria-label={props.label}
-      mode={props.range ? "range" : "single"}
+      mode={props.range ? "range" : props.many ? "multiple" : "single"}
       value={props.value as string | string[] | null}
+      minDays={props.range ? props.minDays : undefined}
+      maxDays={props.range ? props.maxDays : undefined}
       onValueChange={(next) => (props.onPick as (next: unknown) => void)(next)}
       min={props.min}
       max={props.max}
@@ -112,7 +150,7 @@ export function Calendar(
         props.className,
       )}
     >
-      <Months months={props.months} />
+      <Months months={props.months} jump={props.jump} />
     </Root>
   )
 }

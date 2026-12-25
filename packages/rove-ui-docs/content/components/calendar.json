@@ -32,8 +32,10 @@
     "field"
   ],
   "lines": {
-    "range": "`range` makes `value` a start and end pair chosen with two presses, and `months` shows two months side by side.",
-    "limits": "`min` and `max` close off days outside the window, `unavailable` blocks weekends, and `weekStartsOn` starts the week on Monday."
+    "range": "`range` makes `value` a start and end pair chosen with two presses, `months` shows two months side by side, and `maxDays` keeps the span to three weeks.",
+    "limits": "`min` and `max` close off days outside the window and `unavailable` blocks weekends.",
+    "pick-several": "`many` makes `value` a sorted list, and pressing a day adds it or takes it out.",
+    "jump-far": "`jump` swaps the heading for a month and a year select, so a date years away is two picks instead of dozens of presses."
   },
   "zh": {
     "description": "选一天或一段日期的月历，可并排两个月。",
@@ -67,11 +69,15 @@
     ],
     "examples": {
       "range": "范围",
-      "limits": "可选范围"
+      "limits": "可选范围",
+      "pick-several": "选多天",
+      "jump-far": "跳到很远的日期"
     },
     "lines": {
-      "range": "`range` 让 `value` 变成起止两个日期，点两次选定；`months` 让两个月并排显示。",
-      "limits": "`min` 和 `max` 之外的日子不能选，`unavailable` 排除周末，`weekStartsOn` 让一周从周一开始。"
+      "range": "`range` 让 `value` 变成起止两个日期，点两次选定；`months` 让两个月并排显示，`maxDays` 把跨度限制在三周内。",
+      "limits": "`min` 和 `max` 之外的日子不能选，`unavailable` 排除周末。",
+      "pick-several": "`many` 让 `value` 变成排好序的日期列表，点一天就加上或去掉。",
+      "jump-far": "`jump` 把标题换成月份和年份两个下拉，隔了好几年的日期选两下就到。"
     }
   }
 }

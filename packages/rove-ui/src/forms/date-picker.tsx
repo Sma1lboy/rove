@@ -31,6 +31,7 @@ type Shared = {
   min?: string
   max?: string
   unavailable?: readonly string[] | ((date: string) => boolean)
+  jump?: boolean
   today?: string
   locale?: string
   weekStartsOn?: number
@@ -115,7 +116,7 @@ export function DatePicker(props: Shared & (One | Span)) {
         <Icon name="calendar" size="sm" />
       </DatePickerTrigger>
       <DatePickerContent sideOffset={6} align="start" className={cn(POPUP, "max-w-[calc(100vw-16px)] gap-3 p-3")}>
-        <Months months={months} />
+        <Months months={months} jump={props.jump} />
         {props.presets && props.presets.length > 0 && (
           <div className="flex max-w-56 flex-wrap gap-1 border-t-hairline border-t-border pt-3">
             {props.presets.map((preset) => (

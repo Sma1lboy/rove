@@ -2418,7 +2418,7 @@
       "type": "registry:ui",
       "categories": ["fields"],
       "title": "Calendar",
-      "description": "A month of days for picking one date or a range, one month or two side by side, with days you can rule out.",
+      "description": "A month of days for picking one date, several, or a range, one month or two side by side, with days you can rule out and selects that jump to a far month.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
