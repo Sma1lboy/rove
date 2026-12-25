@@ -81,12 +81,14 @@ interface Notes {
   avoid?: string
   keys?: [string, string][]
   related?: string[]
+  lines?: Record<string, string>
   zh?: {
     description?: string
     use?: string
     avoid?: string
     keys?: (string | [string, string])[]
     examples?: Record<string, string>
+    lines?: Record<string, string>
   }
 }
 const notesOf = (name: string): Notes =>
@@ -233,6 +235,11 @@ const slugOf = (name: string) => (name.split("/")[1] ?? "").replace(/^\d+-/, "")
 const titled = (name: string, notes: Notes, lang: Lang) =>
   (lang === "zh" && notes.zh?.examples?.[slugOf(name)]) || heading(slugOf(name))
 
+function lined(name: string, notes: Notes, lang: Lang) {
+  const line = (lang === "zh" && notes.zh?.lines?.[slugOf(name)]) || notes.lines?.[slugOf(name)]
+  return line ? `${line}\n\n` : ""
+}
+
 function said(notes: Notes, lang: Lang) {
   const zh = lang === "zh" ? notes.zh : undefined
   const keys = (notes.keys ?? []).map(([key, does], i): [string, string] => {
@@ -258,7 +265,7 @@ function page(item: RegistryItem, usage: string, examples: readonly string[], la
     ...(usage ? [`## ${w.usage}\n\n${usage}`] : []),
     ...(examples.length
       ? [
-          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${example(name)}`).join("\n\n")}`,
+          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${lined(name, notes, lang)}${example(name)}`).join("\n\n")}`,
         ]
       : []),
     ...(keys.length ? [`## ${w.keyboard}\n\n<Keys rows={${JSON.stringify(keys)}} />`] : []),
@@ -288,7 +295,7 @@ function markdown(item: RegistryItem, usage: string, examples: readonly string[]
     ...(usage ? [`## ${w.usage}\n\n${usage}`] : []),
     ...(examples.length
       ? [
-          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${demoCode(name)}`).join("\n\n")}`,
+          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${lined(name, notes, lang)}${demoCode(name)}`).join("\n\n")}`,
         ]
       : []),
     ...(keys.length
