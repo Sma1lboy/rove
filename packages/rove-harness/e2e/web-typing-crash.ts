@@ -123,16 +123,50 @@ const longFile = async (context: BrowserContext, task: string) => {
 
 const TEXT = "# Plan\n\nFirst words.\n"
 const AGENT = "Plan of the agent"
+const ANSWERED_WITHIN_MS = 20_000
 
-async function bothKept(name: string, wanted: readonly string[], shown: string): Promise<void> {
+function hearDocument(context: BrowserContext): string[] {
+  const said: string[] = []
+  const asked = new Map<unknown, string>()
+  const parsed = (data: string | Buffer): Record<string, unknown> => {
+    try {
+      return JSON.parse(String(data))
+    } catch {
+      return {}
+    }
+  }
+  const say = (what: string) => void said.push(`${new Date().toISOString().slice(17, 23)} ${what}`)
+  context.on("page", (page) =>
+    page.on("websocket", (socket) => {
+      say("connected")
+      socket.on("close", () => say("connection closed"))
+      socket.on("framesent", ({ payload }) => {
+        const { id, op } = parsed(payload)
+        if (op !== "doc.read" && op !== "doc.write") return
+        asked.set(id, `${op} ${id}`)
+        say(`${op} ${id} asked`)
+      })
+      socket.on("framereceived", ({ payload }) => {
+        const got = parsed(payload)
+        const what = asked.get(got.id)
+        if (what && asked.delete(got.id)) say(`${what} answered ${JSON.stringify(got.result ?? got.error).slice(0, 90)}`)
+      })
+    }),
+  )
+  return said
+}
+
+async function bothKept(name: string, wanted: readonly string[], shown: string, said: readonly string[]): Promise<void> {
   const disk = await readFile(join(dir, name), "utf8")
   console.log(`· ${ENGINE}, ${name}: no conflict; on disk ${JSON.stringify(disk)}, in the editor ${JSON.stringify(shown)}`)
   const lost = wanted.flatMap((text) => [...(disk.includes(text) ? [] : [`"${text}" on disk`]), ...(shown.includes(text) ? [] : [`"${text}" in the editor`])])
+  if (lost.length) console.log(said.slice(-24).map((one) => `  ${one}`).join("\n"))
   if (lost.length) throw new Error(`no conflict was shown and text is gone: ${lost.join(", ")}`)
 }
 
 const formatted = (name: string, press: (page: Page) => Promise<(n: number) => Promise<string>>) => async (context: BrowserContext, task: string) => {
   await writeFile(join(dir, name), TEXT)
+  const said = hearDocument(context)
   const edit = async () => {
     const page = await visit(context, task, false, false)
     await open(page, name)
@@ -152,8 +186,14 @@ const formatted = (name: string, press: (page: Page) => Promise<(n: number) => P
     await Bun.sleep(i ? HANDED_IN_MS : 0)
     const wasSaved = (await readFile(join(dir, name), "utf8")).includes(mine)
     await writeFile(join(dir, name), theirs)
-    met = await until(async () => (await conflict(page).count()) > 0, 4000)
-    if (!met) await bothKept(name, wasSaved ? [AGENT] : [AGENT, mine], await rich(page).innerText())
+    const asked = async () => (await conflict(page).count()) > 0
+    const joined = async () => {
+      const [disk, shown] = [await readFile(join(dir, name), "utf8"), await rich(page).innerText()]
+      return [disk, shown].every((text) => text.includes(AGENT) && text.includes(mine) !== wasSaved)
+    }
+    await until(async () => (await asked()) || (await joined()), ANSWERED_WITHIN_MS)
+    met = await asked()
+    if (!met) await bothKept(name, wasSaved ? [AGENT] : [AGENT, mine], await rich(page).innerText(), said)
   }
   if (!met) await conflict(page).first().waitFor()
   const typed = await crashWhile(page, await press(page))
