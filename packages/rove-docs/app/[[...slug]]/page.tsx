@@ -1,7 +1,7 @@
 import { getMDXComponents } from '@/components/mdx';
 import { pageSchema } from '@/lib/page-schema';
 import { source } from '@/lib/source';
-import { DocsBody, DocsDescription, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/docs/page';
+import { DocsBody, DocsPage, DocsTitle } from 'fumadocs-ui/layouts/docs/page';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 
@@ -28,7 +28,6 @@ export default async function Page(props: PageProps<'/[[...slug]]'>) {
         dangerouslySetInnerHTML={{ __html: JSON.stringify(schema) }}
       />
       <DocsTitle>{page.data.title}</DocsTitle>
-      <DocsDescription>{page.data.description}</DocsDescription>
       <DocsBody>
         <MDX components={getMDXComponents()} />
       </DocsBody>

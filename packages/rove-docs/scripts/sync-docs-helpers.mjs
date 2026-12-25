@@ -81,7 +81,7 @@ export function pageDescription(body, max = 160) {
   const paragraph = body
     .split(/\r?\n\s*\r?\n/)
     .map((p) => p.trim())
-    .find((p) => p && !/^(?:[!<|#>`*-]|\d+\.|\[!)/.test(p))
+    .find((p) => p && !/^(?:[!<|#>]|\s*```|\s*~~~|[-*+]\s|\d+\.\s|\[!|---+$|\*\*\*+$)/.test(p))
   if (!paragraph) return null
   const text = paragraph
     .replace(/\[([^\]]*)\]\([^)]*\)/g, "$1")
