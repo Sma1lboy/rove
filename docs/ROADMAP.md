@@ -59,14 +59,15 @@ One retry-safe contract shared by humans, agents, CI, and issue trackers.
 
 **Shipped:**
 
-- Unified verb registry across CLI, daemon socket, and web bridge (`ROVE_API_VERSION`), with idempotency keys (`once`) over daemon socket.
+- Unified verb registry across CLI, daemon socket, and web bridge (`ROVE_API_VERSION`).
 - Delivery reports, prechecks, and decision gates for unattended runs ([Routines](ROUTINES.md), [API](API.md)).
-- Per-engine monetary cost estimates (`usd`) alongside token counts in `digest` and `agent-turns`.
 
 **Missing:**
 
 - Resumable, sequenced event stream beyond `watch`.
+- Idempotency keys for `add`, `send`, and `land`.
 - Machine-qualified `machine:taskId` addresses for cross-machine parent reporting.
+- Per-engine monetary cost tracking alongside token counts.
 
 ## 4. Cloud
 
@@ -84,9 +85,11 @@ Hosted Rove daemons and engines so individuals and teams can run sessions withou
 - Automated machine provisioning, lifecycle, and billing.
 - Outbound-dialing workers for ephemeral cloud machines behind NAT.
 - Team engine login and spend management.
+- Lightweight copy-on-write workspaces in place of full git worktrees.
 
 ## Not scheduled
 
+- Automatic per-turn checkpoints in UI (daemon verbs `checkpoint-save`, `checkpoint-rewind`, `checkpoint-list` exist).
 - Automatic judging for multi-engine races (`add --agents` and `collect --group` exist).
 - Replacing experimental `rove add --remote` with Machines.
 
