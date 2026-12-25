@@ -64,3 +64,14 @@ export async function touching(page: Page): Promise<Touch> {
       { type, down },
     )
 }
+
+export const flick = (page: Page, x: number, y: number): Promise<void> =>
+  page.evaluate(
+    ([clientX, clientY]) => {
+      for (const type of ["mousemove", "mouseup"]) {
+        const under = document.elementFromPoint(clientX, clientY) ?? document.body
+        under.dispatchEvent(new MouseEvent(type, { clientX, clientY, bubbles: true, cancelable: true }))
+      }
+    },
+    [x, y] as const,
+  )
