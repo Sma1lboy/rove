@@ -9,7 +9,18 @@ import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import Link from "next/link"
 
-const SHOWN = ["background", "primary", "muted-foreground", "radius-control", "radius-panel"]
+const SHOWN = [
+  "background",
+  "foreground",
+  "card",
+  "primary",
+  "border",
+  "muted-foreground",
+  "radius-control",
+  "radius-item",
+  "radius-overlay",
+  "radius-panel",
+]
 
 export function ThemeStrip() {
   const { t: { site: c }, to } = useLang()
@@ -29,8 +40,8 @@ export function ThemeStrip() {
       </div>
       <PresetCards theme={theme} dark={dark} onPick={(next) => withTransition(() => setHomeTheme(next))} />
       <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto]">
-        <pre className="fade-end overflow-x-auto rounded-panel bg-panel px-5 py-4 font-mono text-body leading-relaxed scrollbar-none">
-          {SHOWN.map((name) => (
+        <pre className="overflow-x-auto rounded-panel bg-panel px-5 py-4 font-mono text-body leading-relaxed scrollbar-none sm:columns-2 sm:gap-x-10">
+          {SHOWN.filter((name) => palette[name]).map((name) => (
             <span key={name} className="block whitespace-nowrap">
               <span className="text-muted-foreground">--{name}:</span> {palette[name]};
             </span>

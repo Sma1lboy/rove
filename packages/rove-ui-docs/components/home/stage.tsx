@@ -3,6 +3,9 @@ import { Card } from "@/components/home/card"
 import { Composer, Transcript, useOnScreen, useScript } from "@/components/home/live-chat"
 import { ControlsCard, MenuCard, SettingsCard, StatesCard } from "@/components/home/piece-cards"
 import { SESSIONS, type Session, lookOf } from "@/components/home/sessions"
+import { useHomeTheme } from "@/lib/home-theme"
+import { themeStyle } from "@/lib/look"
+import { paletteOf } from "@/lib/presets"
 import { useLang } from "@/lib/use-lang"
 import type { AgentState } from "@sma1lboy/rove-ui/agent-status.tsx"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
@@ -68,6 +71,7 @@ export function Stage() {
   const [menu, setMenu] = useState<MenuState | null>(null)
   const [asking, setAsking] = useState<Session>()
   const [ref, seen] = useOnScreen<HTMLDivElement>()
+  const theme = useHomeTheme()
   const current = sessions.find((s) => s.id === open) ?? sessions[0]
   const found = sessions.filter((s) => s.title.toLowerCase().includes(query.trim().toLowerCase()))
 
@@ -161,9 +165,12 @@ export function Stage() {
         </Card>
       )}
 
-      <ControlsCard />
+      <ControlsCard fill="bg-[color-mix(in_oklab,var(--primary)_8%,var(--panel))]" />
       <MenuCard />
-      <StatesCard />
+      <StatesCard
+        key={`${theme.base} ${theme.accent}`}
+        style={{ ...themeStyle(paletteOf(theme, "dark"), true), colorScheme: "dark" }}
+      />
       <SettingsCard short />
 
       <Menu state={menu} onClose={() => setMenu(null)} />

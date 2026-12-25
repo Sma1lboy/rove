@@ -17,7 +17,9 @@ const calm = (rows: readonly Row[]): Row[] =>
   )
 
 export function useScript(script: readonly Step[], ends: AgentState, playing: boolean) {
-  const [rows, setRows] = useState<readonly Row[]>(() => settled(script.slice(0, 1)))
+  const lead = script.length > 3 ? script.length - 2 : 1
+  const [rows, setRows] = useState<readonly Row[]>(() => settled(script.slice(0, lead)))
+  const first = useRef(true)
   const [state, setState] = useState<AgentState>(script.length ? "thinking" : "waiting")
   const [run, setRun] = useState(0)
   const [stopped, setStopped] = useState(false)
@@ -41,9 +43,11 @@ export function useScript(script: readonly Step[], ends: AgentState, playing: bo
     const sleep = (ms: number) => new Promise<void>((done) => timers.add(setTimeout(done, ms)))
     const push = (row: Row) => setRows((old) => [...old, row])
     const patch = (next: (row: Row) => Row) => setRows((old) => old.map((row, i) => (i === old.length - 1 ? next(row) : row)))
+    const skip = fresh && first.current ? lead : 0
+    first.current = false
     const play = async () => {
-      if (fresh) setRows([])
-      for (const step of steps) {
+      if (fresh && !skip) setRows([])
+      for (const step of steps.slice(skip)) {
         if ("you" in step) {
           push({ kind: "you", text: step.you })
           await sleep(600)

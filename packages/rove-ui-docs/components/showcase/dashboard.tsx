@@ -133,7 +133,7 @@ export function DashboardPage() {
               <ol aria-label={t.started} className="m-0 flex h-52 list-none items-end gap-2 p-0 px-1">
                 {bars.map((value, i) => (
                   <li key={t.bars[range][i]} title={t.barTitle(t.bars[range][i] ?? "", value)} className="group flex h-full min-w-0 flex-1 flex-col justify-end gap-2">
-                    <span className="text-center font-mono text-meta text-subtle-foreground tabular-nums opacity-0 transition-opacity duration-120 group-hover:opacity-100 motion-reduce:transition-none">
+                    <span className="text-center font-mono text-meta text-subtle-foreground tabular-nums">
                       {value}
                     </span>
                     <span className="flex min-h-0 flex-1 items-end">
