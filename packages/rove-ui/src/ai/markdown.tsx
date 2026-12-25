@@ -53,7 +53,8 @@ export function inline(text: string, depth = 0): ReactNode[] {
       break
     }
     if (hit.index > 0) out.push(rest.slice(0, hit.index))
-    const [all, , code, bold, bold2, strike, em, em2, image, label, href, bare, escaped, br] = hit
+    const all = hit[0]
+    const [, , code, bold, bold2, strike, em, em2, image, label, href, bare, escaped, br] = hit
     const k = key++
     if (code !== undefined)
       out.push(
