@@ -63,6 +63,8 @@ export class AppModel {
   private tabScope: Set<string> | null = new Set()
   private readonly tabSets = new Map<string, string>()
   private readonly tabReads = new Map<string, number>()
+  private readonly tabsReading = new Set<string>()
+  private firstReadAt = Number.NEGATIVE_INFINITY
   private readonly lastTabByTask = new Map<string, string>()
   private batchTabsSupported = true
   private syncing: Promise<void> | null = null
@@ -212,7 +214,7 @@ export class AppModel {
     this.visits.set(addStoredVisit(VISITS_KEY, next))
     this.reportViewing()
     this.bootPersist.schedule()
-    if (!(taskId in this.tabs.get())) void this.refreshTabs([taskId])
+    if (!(taskId in this.tabs.get())) this.readFirstTabs(taskId)
   }
 
   reportViewing(leaving = false): void {
@@ -409,7 +411,32 @@ export class AppModel {
     }, delay)
   }
 
+  private readFirstTabs(taskId: string): void {
+    if (this.tabsReading.has(taskId)) return
+    const soon = Date.now() - this.firstReadAt < TAB_READ_GAP_MS
+    if (soon) this.scheduleTabRefresh([taskId])
+    else {
+      this.firstReadAt = Date.now()
+      if (this.tasks.get()) this.tabScope ??= new Set(this.tabbedTasks().map((task) => task.id))
+      this.tabScope?.delete(taskId)
+      void this.refreshTabs([taskId])
+    }
+  }
+
   private async refreshTabs(taskIds: readonly string[]): Promise<void> {
+    for (const id of taskIds) this.tabsReading.add(id)
+    await this.readTabs(taskIds)
+    for (const id of taskIds) this.tabsReading.delete(id)
+  }
+
+  private applyTabs(rows: readonly (readonly [string, readonly TabRow[]])[]): void {
+    if (rows.length === 0) return
+    this.tabs.set({ ...this.tabs.get(), ...Object.fromEntries(rows) })
+    for (const [taskId] of rows) this.reselectIfClosed(taskId)
+    this.bootPersist.schedule()
+  }
+
+  private async readTabs(taskIds: readonly string[]): Promise<void> {
     if (taskIds.length > 1 && this.batchTabsSupported) {
       const reads = new Map<string, number>()
       for (const taskId of taskIds) {
@@ -420,18 +447,9 @@ export class AppModel {
       try {
         const res = await this.client.request<{ tabsByTask?: Record<string, TabRow[]> }>("tasks.tabs", { taskIds })
         if (res && typeof res.tabsByTask === "object" && res.tabsByTask !== null) {
-          const next = { ...this.tabs.get() }
-          const applied: string[] = []
-          for (const [taskId, tabs] of Object.entries(res.tabsByTask)) {
-            if (!Array.isArray(tabs) || this.tabReads.get(taskId) !== reads.get(taskId)) continue
-            next[taskId] = tabs
-            applied.push(taskId)
-          }
-          if (applied.length > 0) {
-            this.tabs.set(next)
-            for (const taskId of applied) this.reselectIfClosed(taskId)
-            this.bootPersist.schedule()
-          }
+          const current = ([id, tabs]: [string, unknown]) =>
+            Array.isArray(tabs) && this.tabReads.get(id) === reads.get(id)
+          this.applyTabs(Object.entries(res.tabsByTask).filter(current))
           if (!this.tabsSettled.get()) this.tabsSettled.set(true)
           return
         }
@@ -448,41 +466,23 @@ export class AppModel {
         }
       }
     }
-    const batched: [string, number, readonly TabRow[]][] = []
+    const batched: [string, readonly TabRow[], number][] = []
     await Promise.all(
       taskIds.map(async (taskId) => {
         const read = (this.tabReads.get(taskId) ?? 0) + 1
         this.tabReads.set(taskId, read)
-        let tabs: readonly TabRow[]
-        try {
-          tabs = (await this.client.request<{ tabs: TabRow[] }>("task.tabs", { taskId })).tabs
-        } catch {
-          return
-        }
-        if (this.tabReads.get(taskId) !== read) return
+        const reply = await this.client.request<{ tabs: TabRow[] }>("task.tabs", { taskId }).catch(() => null)
+        if (!reply || this.tabReads.get(taskId) !== read) return
         if (taskIds.length === 1 || this.selection.get().taskId === taskId) {
-          this.tabs.set({ ...this.tabs.get(), [taskId]: tabs })
-          this.reselectIfClosed(taskId)
-          this.bootPersist.schedule()
+          this.applyTabs([[taskId, reply.tabs]])
         } else {
-          batched.push([taskId, read, tabs])
+          batched.push([taskId, reply.tabs, read])
         }
       }),
     )
-    if (batched.length > 0) {
-      const next = { ...this.tabs.get() }
-      const applied: string[] = []
-      for (const [taskId, read, tabs] of batched) {
-        if (this.tabReads.get(taskId) !== read) continue
-        next[taskId] = tabs
-        applied.push(taskId)
-      }
-      if (applied.length > 0) {
-        this.tabs.set(next)
-        for (const taskId of applied) this.reselectIfClosed(taskId)
-        this.bootPersist.schedule()
-      }
-    }
+    this.applyTabs(
+      batched.filter(([id, , read]) => this.tabReads.get(id) === read).map(([id, tabs]) => [id, tabs] as const),
+    )
     if (!this.tabsSettled.get()) this.tabsSettled.set(true)
   }
 
