@@ -29,14 +29,16 @@ let browser: Browser | null = null
 let hop: ReturnType<typeof hopFrom> | null = null
 
 type Viewport = "desktop" | "phone"
-async function run(viewport: Viewport, worker: boolean, url: string, A: string, B: string, dir: string): Promise<void> {
-  const name = `${viewport}${worker ? "" : ", no service worker"}`
+type Lacks = "nothing" | "service worker" | "Navigation API"
+async function run(viewport: Viewport, lacks: Lacks, url: string, A: string, B: string, dir: string): Promise<void> {
+  const name = `${viewport}${lacks === "nothing" ? "" : `, no ${lacks}`}`
   const context = await (browser as Browser).newContext(
     viewport === "phone"
       ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }
       : { viewport: { width: 1600, height: 900 } },
   )
-  if (!worker) await context.addInitScript(() => Reflect.deleteProperty(Navigator.prototype, "serviceWorker"))
+  if (lacks === "service worker") await context.addInitScript(() => Reflect.deleteProperty(Navigator.prototype, "serviceWorker"))
+  if (lacks === "Navigation API") await context.addInitScript(() => Object.defineProperty(window, "navigation", { value: undefined }))
   const seedStorage = {
     "rove.web.panels": JSON.stringify({
       [A]: { columns: [browserColumn(at("/long"), at("/box"))], weights: {} },
@@ -139,7 +141,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
   const shoot = async (what: string) => {
     if (!SHOTS) return
     await mkdir(SHOTS, { recursive: true })
-    await page.screenshot({ path: join(SHOTS, `${viewport}${worker ? "" : "-nosw"}-${what}.png`) })
+    await page.screenshot({ path: join(SHOTS, `${name.replace(/\W+/g, "-")}-${what}.png`) })
   }
 
   const step = async (what: string, body: () => Promise<void>) => {
@@ -266,6 +268,18 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     await reload(A)
     await shows("/spa?step=2")
     same(`${name}: an address the page pushed itself`, before, await rests(before))
+    const bar = page.locator("input.browser-url").filter({ visible: true })
+    const says = async (path: string) => {
+      for (let i = 0; i < 60 && (await bar.inputValue()).replace(/#.*/, "") !== at(path); i++) await page.waitForTimeout(50)
+      return bar.inputValue()
+    }
+    await inFrame((win) => win.history.pushState(null, "", "/spa?step=3"))
+    check(`${name}: the address bar follows a page the app pushed`, (await says("/spa?step=3")) === at("/spa?step=3"), await bar.inputValue())
+    await inFrame((win) => win.history.back())
+    check(`${name}: and goes back with it`, (await says("/spa?step=2")).startsWith(at("/spa?step=2")), await bar.inputValue())
+    await reload(A)
+    await shows("/spa?step=2")
+    same(`${name}: the page the app went back to, after a reload`, before, await rests(before))
   })
   await step("inner container", async () => {
     if (viewport === "desktop") await page.locator("[data-kind='browser'] [role='tab']").nth(1).click()
@@ -462,11 +476,11 @@ try {
   const token = (await readFile(join(home.home, ".rove", "bridge", "token"), "utf8")).trim()
   const url = `http://localhost:${port}/#token=${token}`
   browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch()
-  const looks = [["desktop", true], ["phone", true], ["desktop", false]] as const
-  const chosen = matching(looks, only, ([viewport, worker], only) => `${viewport}${worker ? "" : "-nosw"}` === only)
+  const looks = [["desktop", "nothing"], ["phone", "nothing"], ["desktop", "service worker"], ["desktop", "Navigation API"]] as const
+  const chosen = matching(looks, only, ([viewport, lacks], only) => `${viewport}${lacks === "nothing" ? "" : lacks === "service worker" ? "-nosw" : "-nonav"}` === only)
   plan(chosen.length)
-  for (const [viewport, worker] of chosen) {
-    await run(viewport, worker, url, A, B, dir)
+  for (const [viewport, lacks] of chosen) {
+    await run(viewport, lacks, url, A, B, dir)
     done()
   }
 } catch (err) {
