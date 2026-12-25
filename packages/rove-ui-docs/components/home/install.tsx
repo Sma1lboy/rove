@@ -3,9 +3,11 @@ import { Command } from "@/components/site/command"
 import { CopyButton } from "@/components/site/copy-button"
 import { SITE } from "@/lib/links"
 import { useLang } from "@/lib/use-lang"
+import { DiffView } from "@sma1lboy/rove-ui/ai/diff-view.tsx"
+import { type FileNode, FileTree } from "@sma1lboy/rove-ui/ai/file-tree.tsx"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
-import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import Link from "next/link"
+import { useState } from "react"
 
 const REGISTRY = `"registries": {
   "@rove": "${SITE}/r/{name}.json"
@@ -51,10 +53,77 @@ export function Install() {
   )
 }
 
-const ICONS = ["terminal", "palette", "folder", "code"] as const
+const CSS_BEFORE = `@import "tailwindcss";
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+}`
+const CSS_AFTER = `@import "tailwindcss";
+
+:root {
+  --background: oklch(1 0 0);
+  --foreground: oklch(0.145 0 0);
+  --primary: oklch(0.205 0 0);
+  --canvas: color-mix(in oklab, var(--foreground) 3.5%, var(--background));
+  --control: color-mix(in oklab, var(--foreground) 8%, var(--background));
+  --selected: color-mix(in oklab, var(--foreground) 12%, var(--background));
+  --panel: #ffffff;
+  --raised: #ffffff;
+}`
+const JSON_BEFORE = `{
+  "style": "new-york",
+  "tailwind": { "css": "src/app/globals.css" },
+  "aliases": { "ui": "@/components/ui" }
+}`
+const JSON_AFTER = `{
+  "style": "new-york",
+  "tailwind": { "css": "src/app/globals.css" },
+  "aliases": { "ui": "@/components/ui" },
+  "registries": { "@rove": "${SITE}/r/{name}.json" }
+}`
+
+const CHANGED: Record<string, { language: string; before: string; after: string }> = {
+  "src/app/globals.css": { language: "css", before: CSS_BEFORE, after: CSS_AFTER },
+  "components.json": { language: "json", before: JSON_BEFORE, after: JSON_AFTER },
+}
+
+const TREE: readonly FileNode[] = [
+  {
+    name: "src",
+    children: [
+      { name: "app", children: [{ name: "globals.css", status: "modified" }] },
+      {
+        name: "components",
+        children: [
+          {
+            name: "ui",
+            children: [
+              {
+                name: "rove",
+                children: [
+                  { name: "button.tsx", status: "added" },
+                  { name: "recipes.ts", status: "added" },
+                  { name: "cn.ts", status: "added" },
+                  { name: "dots.tsx", status: "added" },
+                ],
+              },
+              { name: "button.tsx" },
+              { name: "dialog.tsx" },
+            ],
+          },
+        ],
+      },
+    ],
+  },
+  { name: "components.json", status: "modified" },
+]
 
 export function Compat() {
   const { t: { site: c } } = useLang()
+  const [file, setFile] = useState("src/app/globals.css")
+  const shown = CHANGED[file]
   return (
     <section aria-labelledby="compat" className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
@@ -63,17 +132,40 @@ export function Compat() {
         </h2>
         <p className="max-w-xl text-pretty text-muted-foreground leading-relaxed">{c.compatLead}</p>
       </div>
-      <ul className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {c.fits.map((fit, i) => (
-          <li key={fit.title} className="reveal flex flex-col gap-3 rounded-panel bg-panel p-5">
-            <span className="grid size-9 place-items-center rounded-control bg-control text-foreground">
-              <Icon name={ICONS[i] ?? "code"} size="md" />
-            </span>
-            <h3 className="font-semibold text-title">{fit.title}</h3>
-            <p className="text-pretty text-body text-muted-foreground leading-relaxed">{fit.text}</p>
-          </li>
-        ))}
-      </ul>
+      <div className="grid gap-3 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.6fr)]">
+        <ul className="reveal m-0 flex list-none flex-col rounded-panel bg-panel px-5 py-1">
+          {c.fits.map((fit) => (
+            <li key={fit.title} className="flex flex-col gap-1.5 border-border/60 border-t-hairline py-4 first:border-t-0">
+              <h3 className="font-semibold text-title">{fit.title}</h3>
+              <p className="text-pretty text-body text-muted-foreground leading-relaxed">{fit.text}</p>
+            </li>
+          ))}
+        </ul>
+        <div className="reveal grid min-w-0 content-start gap-3 rounded-panel bg-panel p-3 text-body md:grid-cols-[14rem_minmax(0,1fr)]">
+          <FileTree
+            nodes={TREE}
+            label={c.compatFiles}
+            selected={file}
+            statusLabel={(status) => c.fileStatus[status]}
+            onSelect={(path) => {
+              if (CHANGED[path]) setFile(path)
+            }}
+          />
+          {shown && (
+            <DiffView
+              key={file}
+              filename={file}
+              language={shown.language}
+              before={shown.before}
+              after={shown.after}
+              unifiedLabel={c.diffOne}
+              splitLabel={c.diffSplit}
+              copyLabel={c.diffCopy}
+              className="min-w-0 self-start"
+            />
+          )}
+        </div>
+      </div>
     </section>
   )
 }
