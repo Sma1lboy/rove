@@ -2,6 +2,7 @@ import { type CSSProperties, type ReactNode, useMemo, useState } from "react"
 import { Chevron } from "../chevron"
 import { cn } from "../cn"
 import { Icon } from "../icon"
+import { iconButton } from "../recipes"
 import { type Token, type TokenKind, languageLabel, tokenize } from "./code-tokens"
 import { AI_BLOCK, AI_FOCUS, AI_TINT, CopyButton } from "./copy-button"
 
@@ -46,11 +47,13 @@ export function CodeBlock({
   startLine = 1,
   highlight = true,
   wrap = false,
+  wrapToggle = false,
   maxLines = 16,
   header = true,
   actions,
   copyLabel,
   copiedLabel,
+  wrapLabel = "Wrap long lines",
   moreLabel = (lines) => `Show all ${lines} lines`,
   lessLabel = "Show less",
   className,
@@ -62,16 +65,20 @@ export function CodeBlock({
   startLine?: number
   highlight?: boolean
   wrap?: boolean
+  wrapToggle?: boolean
   maxLines?: number
   header?: boolean
   actions?: ReactNode
   copyLabel?: string
   copiedLabel?: string
+  wrapLabel?: string
   moreLabel?: (lines: number) => string
   lessLabel?: string
   className?: string
 }) {
   const [open, setOpen] = useState(false)
+  const [flipped, setFlipped] = useState(false)
+  const wrapped = wrap !== flipped
   const text = code.replace(/\n$/, "")
   const lines = useMemo(() => tokenize(text, highlight ? language : ""), [text, language, highlight])
   const long = maxLines > 0 && lines.length > maxLines + 2
@@ -89,6 +96,18 @@ export function CodeBlock({
           {filename && lang && <span className="flex-none font-mono text-meta text-subtle-foreground/70">{lang}</span>}
           <span className="ml-auto flex flex-none items-center gap-0.5">
             {actions}
+            {wrapToggle && (
+              <button
+                type="button"
+                title={wrapLabel}
+                aria-label={wrapLabel}
+                aria-pressed={wrapped}
+                className={cn(iconButton({ small: true, on: wrapped }), AI_FOCUS)}
+                onClick={() => setFlipped(!flipped)}
+              >
+                <Icon name="text-wrap" />
+              </button>
+            )}
             <CopyButton text={text} label={copyLabel} copiedLabel={copiedLabel} />
           </span>
         </figcaption>
@@ -98,28 +117,31 @@ export function CodeBlock({
         </span>
       )}
       <pre
-        tabIndex={wrap ? undefined : 0}
+        tabIndex={wrapped ? undefined : 0}
         className={cn(
           CODE_TEXT,
           "m-0 min-w-0 overflow-y-hidden px-4 transition-[max-height] duration-180 ease-snap motion-reduce:transition-none focus-visible:outline-none",
           header ? "pb-3" : "py-3",
-          wrap ? "whitespace-pre-wrap wrap-anywhere" : "overflow-x-auto scrollbar-thin",
+          wrapped ? "whitespace-pre-wrap wrap-anywhere" : "overflow-x-auto scrollbar-thin",
           long && !open && "mask-[linear-gradient(to_bottom,black_calc(100%-3.2em),transparent)]",
         )}
-        style={long && !wrap ? { maxHeight: `calc(${shown * LINE_EM}em + ${header ? 12 : 24}px)` } : undefined}
+        style={long && !wrapped ? { maxHeight: `calc(${shown * LINE_EM}em + ${header ? 12 : 24}px)` } : undefined}
       >
         <code>
-          {(long && !open && wrap ? lines.slice(0, maxLines) : lines).map((tokens, i) => (
+          {(long && !open && wrapped ? lines.slice(0, maxLines) : lines).map((tokens, i) => (
             <span
               // biome-ignore lint/suspicious/noArrayIndexKey: a line is its index
               key={i}
               data-n={lineNumbers ? startLine + i : undefined}
               style={lineNumbers ? ({ "--gutter": `${gutter}ch` } as CSSProperties) : undefined}
-              className={
-                lineNumbers
-                  ? "block before:mr-4 before:inline-block before:w-(--gutter) before:text-right before:text-subtle-foreground/70 before:tabular-nums before:content-[attr(data-n)] before:select-none"
-                  : "block"
-              }
+              className={cn(
+                "block",
+                lineNumbers &&
+                  "before:mr-4 before:inline-block before:w-(--gutter) before:text-right before:text-subtle-foreground/70 before:tabular-nums before:content-[attr(data-n)] before:select-none",
+                lineNumbers &&
+                  wrapped &&
+                  "pl-[calc(var(--gutter)+1rem)] -indent-[calc(var(--gutter)+1rem)] before:indent-0",
+              )}
             >
               <CodeLine tokens={tokens} />
             </span>

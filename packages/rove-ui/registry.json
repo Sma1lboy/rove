@@ -1557,7 +1557,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Message",
-      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction and MessagePending are the parts; MessageBranch pages between the versions of an answer, MessageQuote is the passage a reply is about, MessageQueued is a message waiting for the current turn to end, and MessageNotice is the line under a reply that stopped, failed or was held back.",
+      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction, MessageFeedback (thumbs up and down) and MessagePending are the parts; MessageBranch pages between the versions of an answer, MessageQuote is the passage a reply is about, MessageQueued is a message waiting for the current turn to end, and MessageNotice is the line under a reply that stopped, failed or was held back.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
       "files": [
         {
@@ -1602,7 +1602,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "CodeBlock",
-      "description": "A block of code with its language or file name, a copy button, optional line numbers and light syntax colours that follow the theme. Long code folds to a few lines with a button that shows the rest.",
+      "description": "A block of code with its language or file name, a copy button, optional line numbers and light syntax colours that follow the theme. Long code folds to a few lines with a button that shows the rest, and wrapToggle adds a button that wraps long lines.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
       "files": [
         {
