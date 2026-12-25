@@ -2,7 +2,7 @@ import { mkdir, rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
 import { type Chat, seedChat } from "./cross/chat.ts"
-import { PHONE, WIDE, address, check, home, list, pick, shoot, text, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, address, check, home, inDocMenu, list, pick, shoot, text, until, visit, walk } from "./docs/stand.ts"
 import { api } from "./tour/seed.ts"
 
 let chat: Chat
@@ -32,7 +32,7 @@ const inDocument = (phone: boolean) => async (context: BrowserContext) => {
   say("a document added meanwhile becomes a link by itself", await until(async () => (await link(page, "what comes later").count()) === 1))
   await link(page, "the checklist").click({ timeout: 4000 })
   await doc(page, "checklist.md").getByText("Watch the error rate").waitFor()
-  say("a relative link opens the other document, with its History", (await page.getByRole("radio", { name: "History" }).filter({ visible: true }).count()) === 1)
+  say("a relative link opens the other document, with its History", await inDocMenu(page, "History"))
   await page.close()
   const other = await fresh()
   await other.keyboard.press("Tab")

@@ -31,6 +31,7 @@
     "e2e:browser-place": "bun e2e/web-browser-place.ts",
     "e2e:docs": "bun e2e/web-docs.ts",
     "e2e:chat-open": "bun e2e/web-chat-open.ts",
+    "e2e:rich-blocks": "bun e2e/web-rich-blocks.ts",
     "e2e:rich-editor": "bun e2e/web-rich-editor.ts",
     "e2e:rich-long": "bun e2e/web-rich-long.ts",
     "e2e:bot-return": "bun e2e/web-bot-return.ts",

@@ -34,6 +34,7 @@ export const itemView: NodeViewRenderer = ({ node, getPos, editor }) => {
     made.type = "button"
     made.contentEditable = "false"
     made.setAttribute("role", "checkbox")
+    made.dataset.alignSkip = "the tick sits inside its box"
     made.addEventListener("mousedown", holdsFocus)
     made.addEventListener("click", () => {
       const pos = getPos()
@@ -47,6 +48,7 @@ export const itemView: NodeViewRenderer = ({ node, getPos, editor }) => {
   const draw = (one: PmNode) => {
     const task = typeof one.attrs.checked === "boolean"
     if (task || dom.className) dom.className = task ? look.RICH_TASK : ""
+    dom.toggleAttribute("data-task", task)
     if (!task) return box?.remove()
     box ??= checkbox()
     box.disabled = !editor.isEditable
