@@ -9,7 +9,7 @@ import { ROW, RULE, SURFACE } from "./popover-recipes"
 export * from "./menu-items"
 
 export const menuClass = (sub = false): string =>
-  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto p-1.5 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
+  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto p-edge-1 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 
 export const menuItemClass = (s: {
   selected?: boolean
@@ -34,7 +34,7 @@ export const MENU_SEP = RULE
 
 const SUB_OPEN_MS = 120
 const SUB_GAP = 4
-const SUB_RISE = 7
+const SUB_RISE = 4
 
 function flip(at: number, size: number, room: number, other = at - size): number {
   return at + size + 8 <= room ? at : Math.max(8, Math.min(other, room - size - 8))

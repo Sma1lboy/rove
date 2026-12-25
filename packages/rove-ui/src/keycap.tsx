@@ -3,7 +3,7 @@ import { cn } from "./cn"
 import { Mark } from "./glyph"
 
 const CAP =
-  "group/cap relative inline-flex flex-none items-stretch rounded-item border-hairline font-mono text-meta font-medium transition-[color,background-color,border-color] duration-120 ease-out motion-reduce:transition-none has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring"
+  "group/cap relative inline-flex min-h-7 flex-none items-stretch rounded-item touch:min-h-10 border-hairline font-mono text-meta font-medium transition-[color,background-color,border-color] duration-120 ease-out motion-reduce:transition-none has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring"
 const TONE = {
   idle: "border-transparent bg-control text-foreground hover:bg-selected",
   changed:
@@ -13,7 +13,7 @@ const TONE = {
 } as const
 
 const REMOVE =
-  "absolute -top-1.5 -right-1.5 flex size-4 cursor-pointer items-center justify-center rounded-control bg-raised p-0 leading-none text-subtle-foreground shadow-knob transition-[color,opacity,scale] duration-120 ease-out hover:text-destructive active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring focus-visible:opacity-100 group-hover/cap:opacity-100 touch:size-5 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
+  "absolute -top-2 -right-2 flex size-4 cursor-pointer items-center justify-center rounded-control bg-raised p-0 leading-none text-subtle-foreground shadow-knob transition-[color,opacity,scale] duration-120 ease-out hover:text-destructive active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-ring focus-visible:opacity-100 group-hover/cap:opacity-100 touch:size-5 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
 
 export function Keycap(props: {
   tone?: keyof typeof TONE
@@ -29,7 +29,7 @@ export function Keycap(props: {
       <button
         type="button"
         aria-label={props.label}
-        className="min-h-6.5 cursor-pointer px-2.5 outline-none touch:min-h-10"
+        className="cursor-pointer px-edge-3 outline-none"
         onClick={props.onPress}
       >
         {props.children}
