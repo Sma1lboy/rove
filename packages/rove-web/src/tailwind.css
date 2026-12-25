@@ -110,6 +110,10 @@
   --canvas: var(--paper);
   --panel: color-mix(in oklab, var(--ink) 6%, var(--paper));
   --raised: color-mix(in oklab, var(--ink) 24%, var(--paper));
+  --popover-control: color-mix(in oklab, var(--ink) 7%, var(--popover));
+  --popover-selected: color-mix(in oklab, var(--ink) 11%, var(--popover));
+  --popover-raised: color-mix(in oklab, var(--ink) 20%, var(--popover));
+  --popover-subtle-foreground: color-mix(in oklab, var(--ink) 16%, var(--subtle));
   --border-strong: var(--line-active);
   --ring: var(--focus);
   /* Elevation, one scale for every floating surface: the surface's own border plus ONE soft shadow.
@@ -169,6 +173,10 @@
   --panel: #ffffff;
   --popover: #ffffff;
   --raised: #ffffff;
+  --popover-control: var(--inset);
+  --popover-selected: var(--menu);
+  --popover-raised: var(--raised);
+  --popover-subtle-foreground: var(--subtle);
   --shadow-popover: 0 8px 28px rgb(0 0 0 / 12%);
   --shadow-dialog: 0 20px 56px rgb(0 0 0 / 18%);
   --shadow-knob: 0 1px 3px rgb(0 0 0 / 14%);
@@ -947,6 +955,12 @@ button:focus-visible {
 @utility border-t-hairline {
   border-top-width: var(--hairline);
   border-top-style: solid;
+}
+
+@utility bg-popover {
+  --inset: var(--popover-control);
+  --menu: var(--popover-selected);
+  --subtle: var(--popover-subtle-foreground);
 }
 
 @utility on-canvas {

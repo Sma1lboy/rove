@@ -67,6 +67,12 @@
     translate: 0 4px;
   }
 }
+@utility bg-popover {
+  --control: var(--popover-control);
+  --selected: var(--popover-selected);
+  --raised: var(--popover-raised);
+  --subtle-foreground: var(--popover-subtle-foreground);
+}
 @utility border-hairline {
   border-width: var(--hairline);
   border-style: solid;
