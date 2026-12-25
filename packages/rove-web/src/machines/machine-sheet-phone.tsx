@@ -7,17 +7,9 @@ import { type ReactNode, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import {
-  MCP_SHEET_HEAD,
-  MCP_SHEET_MAIN,
-  MCP_SHEET_MORE,
-  MCP_SHEET_NAME,
-  MCP_SHEET_SUB,
-  MC_GROUP,
-  MC_ITEM_META,
-} from "../ui/pages/machines.ts"
+import { MCP_SHEET_HEAD, MCP_SHEET_MAIN, MCP_SHEET_MORE, MCP_SHEET_NAME, MCP_SHEET_SUB } from "../ui/pages/machines.ts"
 import { RepoList } from "./machine-repos.tsx"
-import { groupByState } from "./machines-overview.ts"
+import { SessionList } from "./machine-sessions.tsx"
 import type { MachineRow } from "./machines-view.tsx"
 
 export interface MachineDoes {
@@ -102,17 +94,7 @@ export function MachineSheet(props: {
             )}
             {tasks.length > 0 && (
               <More label={t("machines.tasks")} count={tasks.length}>
-                {groupByState(tasks).map((group) => (
-                  <div key={group.state}>
-                    <p className={`${MC_GROUP} mx-0 px-2`}>{t(`rail.state.${group.state}`)}</p>
-                    {group.tasks.map((task) => (
-                      <SheetRow key={task.id} onClick={pick(() => does.open(task))}>
-                        <span className="min-w-0 flex-1 truncate">{task.label}</span>
-                        <span className={`${MC_ITEM_META} text-meta`}>{task.branch}</span>
-                      </SheetRow>
-                    ))}
-                  </div>
-                ))}
+                <SessionList phone tasks={tasks} onOpen={(task) => pick(() => does.open(task))()} />
               </More>
             )}
             {online && (

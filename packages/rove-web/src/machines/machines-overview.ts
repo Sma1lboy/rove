@@ -72,10 +72,11 @@ export function removalLines(tasks: readonly TaskRow[], alias: string): Readonly
   ]
 }
 
-export function tasksOfMachine(tasks: readonly TaskRow[], alias: string): TaskRow[] {
-  return tasks.filter(
-    (task) => (task.machine?.id === alias || task.workspaceOn === alias) && !task.routine && !task.deleting,
-  )
+export function tasksOfMachine(tasks: readonly TaskRow[], alias: string | null): TaskRow[] {
+  return tasks.filter((task) => {
+    if (task.routine || task.deleting || task.archived) return false
+    return alias === null ? !task.machine : task.machine?.id === alias || task.workspaceOn === alias
+  })
 }
 
 export function groupByState(

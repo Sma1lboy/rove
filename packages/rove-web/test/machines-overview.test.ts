@@ -7,6 +7,19 @@ const task = (id: string, over: Partial<TaskRow> = {}): TaskRow =>
   ({ id, label: id, machine: { id: "mac", label: "Mac" }, pr: null, status: "backlog", ...over }) as TaskRow
 
 describe("machines overview", () => {
+  test("the host lists its own sessions even when another computer started them", () => {
+    const rows = [
+      task("hosted", { machine: undefined }),
+      task("local-agent", { machine: undefined, workspaceOn: "mac" }),
+      task("elsewhere"),
+      task("archived", { machine: undefined, archived: true }),
+      task("routine", { machine: undefined, routine: true }),
+      task("deleting", { machine: undefined, deleting: true }),
+    ]
+    expect(tasksOfMachine(rows, null).map((r) => r.id)).toEqual(["hosted", "local-agent"])
+    expect(tasksOfMachine(rows, "mac").map((r) => r.id)).toEqual(["local-agent", "elsewhere"])
+  })
+
   test("a machine's tasks are the feed rows stamped with it, minus routine runs and tasks being deleted", () => {
     const rows = [
       task("a"),

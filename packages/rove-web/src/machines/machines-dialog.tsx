@@ -14,24 +14,14 @@ import { closeDialog, dialog } from "../ui.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
-import {
-  MC,
-  MC_ACTIONS,
-  MC_GROUP,
-  MC_HEAD,
-  MC_ITEM,
-  MC_ITEM_META,
-  MC_ITEM_TITLE,
-  MC_NAME,
-  MC_NOTE,
-  machineSection,
-} from "../ui/pages/machines.ts"
+import { MC, MC_ACTIONS, MC_HEAD, MC_NAME, MC_NOTE, machineSection } from "../ui/pages/machines.ts"
 import { TONE } from "../ui/status/tone.ts"
 import { AddMachine, ConnectSteps } from "./machine-connect.tsx"
 import { RemoveMachine, RenameMachine } from "./machine-manage.tsx"
 import { RepoList } from "./machine-repos.tsx"
+import { LocalSessions, SessionList, sessionCounts } from "./machine-sessions.tsx"
 import { useMachineWork, useSandbox } from "./machine-work.ts"
-import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
+import { reasonKey, tasksOfMachine } from "./machines-overview.ts"
 import { MachinesPhone } from "./machines-phone.tsx"
 import { type MachineRow, e2bReady, machineLabel, useMachines } from "./machines-view.tsx"
 
@@ -43,25 +33,6 @@ function openTask(model: AppModel, task: TaskRow): void {
   closeDialog()
   model.select(task.id)
   enterWorkspace()
-}
-
-function TaskList({ model, tasks }: { model: AppModel; tasks: readonly TaskRow[] }) {
-  return groupByState(tasks).map((group) => (
-    <div key={group.state}>
-      <p className={`${MC_GROUP} m-0`}>{t(`rail.state.${group.state}`)}</p>
-      {group.tasks.map((task) => (
-        <Button
-          key={task.id}
-          variant="row"
-          className={`${MC_ITEM} w-full rounded-sm py-0.5 hover:bg-hover`}
-          onClick={() => openTask(model, task)}
-        >
-          <span className={MC_ITEM_TITLE}>{task.label}</span>
-          <span className={MC_ITEM_META}>{task.branch}</span>
-        </Button>
-      ))}
-    </div>
-  ))
 }
 
 function Machine(props: {
@@ -81,16 +52,13 @@ function Machine(props: {
   const [shown, setShown] = useState<"tasks" | "repos" | null>(null)
   const online = row.state === "online"
   const key = reasonKey(row.reason)
-  const counts = groupByState(tasks).map((group) => `${group.tasks.length} ${t(`rail.state.${group.state}`)}`)
   const toggle = (view: "tasks" | "repos") => setShown(shown === view ? null : view)
   return (
     <Arrive fresh={fresh} leave={() => true}>
       <section className={machineSection(props.first)}>
         <div className={MC_HEAD}>
           <span className={`${MC_NAME} ${online ? "" : TONE.warning}`}>{machineLabel(row, words)}</span>
-          <span className="text-muted-foreground">
-            {counts.length > 0 ? counts.join(" · ") : t("machines.noTasks")}
-          </span>
+          <span className="text-muted-foreground">{sessionCounts(tasks)}</span>
           {row.address && row.address !== name && (
             <span className="text-subtle-foreground wrap-anywhere">{row.address}</span>
           )}
@@ -160,7 +128,7 @@ function Machine(props: {
             onConfirm={work.closeSandbox}
           />
         )}
-        {shown === "tasks" && <TaskList model={model} tasks={tasks} />}
+        {shown === "tasks" && <SessionList tasks={tasks} onOpen={(task) => openTask(model, task)} />}
         {shown === "repos" && <RepoList model={model} alias={row.alias} />}
       </section>
     </Arrive>
@@ -191,6 +159,8 @@ export function MachinesDialog({
   const known = recall(model, "machines.list")
   const remote = useStore(model.remote)
   const local = useStore(model.tasks)?.tasks ?? []
+  const hosted = tasksOfMachine(local, null)
+  const tasks = [...remote, ...local]
   const words = tuiCopy("tasks").machine
   const phone = useNarrow()
   const listed = known.value !== undefined
@@ -206,12 +176,13 @@ export function MachinesDialog({
     return (
       <DialogShell title={t("machines.title")} wide>
         <div className={DIALOG_BODY}>
+          {hosted.length > 0 && <LocalSessions phone tasks={hosted} onOpen={(task) => openTask(model, task)} />}
           {listed ? (
             <Stale stale={known.kept}>
               <MachinesPhone
                 model={model}
                 machines={machines}
-                tasks={[...remote, ...local]}
+                tasks={tasks}
                 words={words}
                 settled={settled.current}
                 onStart={start}
@@ -227,6 +198,7 @@ export function MachinesDialog({
   return (
     <DialogShell title={t("machines.title")} wide>
       <div className={`${DIALOG_BODY} ${MC}`}>
+        {hosted.length > 0 && <LocalSessions tasks={hosted} onOpen={(task) => openTask(model, task)} />}
         {!listed ? (
           <Pending rows={2} row="h-10" />
         ) : (
@@ -237,9 +209,9 @@ export function MachinesDialog({
                 key={row.alias}
                 model={model}
                 row={row}
-                tasks={tasksOfMachine([...remote, ...local], row.alias)}
+                tasks={tasksOfMachine(tasks, row.alias)}
                 words={words}
-                first={i === 0}
+                first={i === 0 && hosted.length === 0}
                 fresh={settled.current}
                 onStart={start}
               />
