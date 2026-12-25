@@ -1,6 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
-import { glass } from "@sma1lboy/rove-ui/glass.ts"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { PhoneGroup, PhoneListRow } from "@sma1lboy/rove-ui/phone.tsx"
 import { Sheet } from "@sma1lboy/rove-ui/sheet.tsx"
@@ -24,7 +23,7 @@ import { openNewSession } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { MOD_ABOUT, MOD_CARD_META } from "../ui/pages/mods.ts"
 import { Example, ExampleLine } from "../ui/pages/showcase.tsx"
-import { PhonePage } from "../ui/phone/phone.tsx"
+import { PHONE_FOOT_SWITCH, PhonePage } from "../ui/phone/phone.tsx"
 import { PageTabs } from "../ui/shell/page-frame.tsx"
 import { PG_SUB } from "../ui/shell/page.ts"
 import { about, modMeta, openWidgets, widgetCount } from "./mod-facts.tsx"
@@ -346,7 +345,7 @@ export function PhoneMods(props: {
       keep={`mods:${tab}`}
       sink
       foot={
-        <div className={`pointer-events-auto w-full overflow-hidden rounded-lg ${glass()}`} data-mods-switch>
+        <div className={PHONE_FOOT_SWITCH} data-mods-switch>
           <PageTabs
             label={props.title}
             tabs={[

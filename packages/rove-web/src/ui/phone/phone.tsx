@@ -181,6 +181,8 @@ export const PHONE_FLOAT_BUTTON =
 const PHONE_FOOT =
   "pointer-events-none absolute inset-x-3 bottom-[calc(var(--tabs-h,0px)+--spacing(3))] z-2 flex keyboard:hidden"
 
+export const PHONE_FOOT_SWITCH = `pointer-events-auto w-full overflow-hidden rounded-[min(var(--radius-control)_+_4px,var(--radius-panel)_+_6px)] ${glass()}`
+
 export function PhoneFootButton({ onClick, ...rest }: Omit<ComponentProps<"button">, "type" | "className">) {
   return (
     <button
