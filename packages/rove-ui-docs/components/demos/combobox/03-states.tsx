@@ -21,7 +21,14 @@ export default function ComboboxStates() {
         onPick={setValue}
       />
       <Combobox label="Region" options={REGIONS} value="sin" onPick={() => {}} className="w-full" disabled />
-      <Combobox label="Regions" options={REGIONS} values={["fra", "iad"]} onChange={() => {}} disabled />
+      <Combobox
+        label="Regions"
+        options={REGIONS}
+        values={["fra", "iad"]}
+        onChange={() => {}}
+        className="w-full"
+        disabled
+      />
     </div>
   )
 }

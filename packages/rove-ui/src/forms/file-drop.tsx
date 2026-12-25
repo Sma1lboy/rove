@@ -41,7 +41,7 @@ const ZONE =
 const BADGE =
   "grid size-9 place-items-center rounded-control bg-raised text-muted-foreground shadow-knob transition-[translate,color] duration-180 ease-snap group-data-drag-accept/zone:-translate-y-1 group-data-drag-accept/zone:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] group-data-drag-reject/zone:text-destructive motion-reduce:transition-none"
 const BROWSE =
-  "cursor-pointer rounded-control font-medium text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] underline-offset-2 hover:underline focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring data-disabled:cursor-default data-disabled:no-underline"
+  "cursor-pointer rounded-control font-medium text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] underline decoration-current/40 underline-offset-2 hover:decoration-current focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring data-disabled:cursor-default data-disabled:no-underline"
 const ROW =
   "flex min-w-0 items-center gap-2 rounded-item bg-control py-2 pr-2 pl-2 font-sans animate-fade-in outline-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:animate-none"
 const REMOVE =

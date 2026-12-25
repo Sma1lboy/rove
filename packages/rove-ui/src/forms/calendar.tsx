@@ -61,7 +61,7 @@ export function Months({ months = 1, jump }: { months?: number; jump?: boolean }
           <Icon name="chevron-right" size="sm" />
         </CalendarNext>
       </div>
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
+      <div className="flex flex-wrap gap-x-4 gap-y-2 w-narrow:flex-col">
         {OFFSETS.slice(0, months).map((offset) => (
           <CalendarGrid
             key={offset}

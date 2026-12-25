@@ -145,7 +145,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
           </ComboboxValue>
           <ComboboxInput
             data-opens=""
-            className={TAGS_INPUT}
+            className={cn(TAGS_INPUT, props.disabled && props.values.length > 0 && "hidden")}
             placeholder={props.values.length ? undefined : placeholder}
             aria-label={props.label}
             aria-invalid={props.invalid || undefined}

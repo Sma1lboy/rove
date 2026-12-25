@@ -7,7 +7,7 @@ import { EASE_COLORS } from "../recipes"
 import { PICK, TRACK } from "../segmented"
 
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
-const TOGGLE = `inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-control border-hairline border-transparent bg-control font-sans text-meta font-medium whitespace-nowrap text-foreground ${EASE_COLORS} ${FOCUS} hover:bg-selected active:scale-97 data-pressed:bg-[color-mix(in_oklab,var(--primary)_14%,var(--panel))] data-pressed:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] data-pressed:hover:bg-[color-mix(in_oklab,var(--primary)_20%,var(--panel))] data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-control data-disabled:active:scale-none motion-reduce:active:scale-none touch:min-h-10`
+const TOGGLE = `inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-control border-hairline border-transparent bg-control font-sans text-meta font-medium whitespace-nowrap text-foreground ${EASE_COLORS} ${FOCUS} hover:bg-selected active:scale-97 data-pressed:border-[color-mix(in_oklab,var(--primary)_35%,transparent)] data-pressed:bg-[color-mix(in_oklab,var(--primary)_14%,var(--panel))] data-pressed:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] data-pressed:hover:bg-[color-mix(in_oklab,var(--primary)_20%,var(--panel))] data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-control data-disabled:active:scale-none motion-reduce:active:scale-none touch:min-h-10`
 const SIZE = {
   sm: "min-h-6 px-2 py-0.5",
   md: "min-h-7 px-3 py-1",

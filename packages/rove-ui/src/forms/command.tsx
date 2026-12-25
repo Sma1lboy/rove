@@ -34,7 +34,7 @@ export interface CommandSection {
 }
 
 const KEY =
-  "grid h-5 min-w-5 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] bg-control font-sans text-[11px] in-data-highlighted:bg-raised in-data-highlighted:shadow-knob leading-none font-medium text-muted-foreground"
+  "grid h-5 min-w-5 flex-none place-items-center rounded-[calc(var(--radius-item)/2)] bg-[color-mix(in_oklab,var(--foreground)_9%,transparent)] font-sans text-[11px] in-data-highlighted:bg-raised in-data-highlighted:shadow-knob leading-none font-medium text-muted-foreground"
 const SCRIM =
   "fixed inset-0 z-20 grid justify-items-center [align-items:start] bg-(--scrim) px-4 pt-[14vh] motion-safe:animate-fade-in short:pt-3"
 const PANEL =

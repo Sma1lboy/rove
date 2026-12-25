@@ -17,7 +17,7 @@ export default function FieldSettingsRows() {
   return (
     <div className="flex w-full max-w-md flex-col gap-4">
       <Field row label="Default engine" hint="New sessions start with it.">
-        <Select label="Default engine" value={engine} picks={ENGINES} onPick={setEngine} />
+        <Select filled label="Default engine" value={engine} picks={ENGINES} onPick={setEngine} />
       </Field>
       <Field
         row

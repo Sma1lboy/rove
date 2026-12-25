@@ -73,7 +73,7 @@ export function TagsInput(props: {
           TAGS_FRAME,
           FIELD_EDGE,
           EASE_COLORS,
-          "min-h-8 has-data-disabled:opacity-50 has-data-disabled:hover:bg-control touch:min-h-11",
+          "has-data-disabled:opacity-50 has-data-disabled:hover:bg-control",
           props.invalid && "border-destructive!",
           props.className ?? "w-64 w-narrow:w-full",
         )}
@@ -93,7 +93,7 @@ export function TagsInput(props: {
           }
         </ComboboxValue>
         <ComboboxInput
-          className={TAGS_INPUT}
+          className={cn(TAGS_INPUT, props.disabled && props.value.length > 0 && "hidden")}
           placeholder={props.value.length ? undefined : (props.placeholder ?? "Add a tag")}
           aria-label={props.label}
           aria-invalid={props.invalid || undefined}
