@@ -19,7 +19,7 @@ export function Agents() {
           Paste this into Claude Code, Codex or whichever agent you use. The site has a Markdown copy of every page, so
           it can look up props without opening a browser.
         </p>
-        <p className="w-full rounded-overlay bg-secondary px-4 py-3 font-mono text-body leading-relaxed">{ASK}</p>
+        <p className="w-full rounded-overlay bg-control px-4 py-3 font-mono text-body leading-relaxed">{ASK}</p>
         <CopyButton label="Copy the prompt" text={ASK} tone="neutral" />
       </div>
       <ul className="flex flex-col gap-3">

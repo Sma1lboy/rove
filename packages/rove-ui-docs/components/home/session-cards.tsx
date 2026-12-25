@@ -151,7 +151,7 @@ export function SessionCards() {
                 key={`${i}-${l.text}`}
                 className={
                   l.who === "you"
-                    ? "max-w-[85%] self-end rounded-overlay bg-secondary px-3.5 py-2 leading-normal"
+                    ? "max-w-[85%] self-end rounded-overlay bg-control px-3.5 py-2 leading-normal"
                     : "max-w-[90%] py-1 leading-normal"
                 }
               >
@@ -162,7 +162,7 @@ export function SessionCards() {
           {current && <AgentStatus state={current.state} className="pt-1" />}
         </div>
         <form
-          className="flex flex-col rounded-overlay border-hairline border-transparent bg-secondary p-1.5 transition-colors duration-120 focus-within:border-ring focus-within:bg-panel"
+          className="flex flex-col rounded-overlay border-hairline border-transparent bg-control p-1.5 transition-colors duration-120 focus-within:border-ring focus-within:bg-panel"
           onSubmit={(e) => {
             e.preventDefault()
             send()
