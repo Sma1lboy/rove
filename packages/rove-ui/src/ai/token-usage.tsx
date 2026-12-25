@@ -64,7 +64,7 @@ export function TokenUsage({
         aria-label={title}
         title={`${title}: ${says}`}
         className={cn(
-          "inline-flex h-7 flex-none items-center gap-1.5 rounded-control bg-control pr-2.5 pl-1.5 font-sans text-meta font-medium tabular-nums transition-colors duration-120 ease-out motion-reduce:transition-none [&_svg]:size-4",
+          "inline-flex h-7 flex-none items-center gap-1 rounded-control bg-control pr-2 pl-2 font-sans text-meta font-medium tabular-nums transition-colors duration-120 ease-out motion-reduce:transition-none [&_svg]:size-4",
           at === "ok" ? "text-muted-foreground" : TONE[at],
           className,
         )}
@@ -124,7 +124,7 @@ export function TokenUsage({
       {!single && (
         <ul className="m-0 flex list-none flex-wrap gap-x-4 gap-y-1 p-0 text-meta text-muted-foreground">
           {shown.map((part, i) => (
-            <li key={part.label} className="flex items-center gap-1.5">
+            <li key={part.label} className="flex items-center gap-1">
               <i
                 className={cn("size-2 flex-none rounded-full", FILL[part.tone ?? ORDER[i % ORDER.length] ?? "quiet"])}
               />

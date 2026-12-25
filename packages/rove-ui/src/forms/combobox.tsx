@@ -162,7 +162,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
           )}
         >
           <ComboboxInput
-            className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-3.5 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
+            className="min-w-0 flex-1 border-0 bg-transparent py-1 pr-1 pl-3 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
             placeholder={placeholder}
             aria-label={props.label}
             aria-invalid={props.invalid || undefined}
@@ -176,7 +176,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
           </ComboboxClear>
           <ComboboxTrigger
             aria-label={props.openLabel ?? `Show ${props.label.toLowerCase()}`}
-            className={`${SIDE} pr-3.5 pl-1.5 data-open:text-foreground touch:pl-3`}
+            className={`${SIDE} pr-3 pl-2 data-open:text-foreground touch:pl-3`}
           >
             <Chevron className="in-data-open:rotate-180" />
           </ComboboxTrigger>
@@ -191,7 +191,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         )}
       >
         <ComboboxEmpty className={POPUP_EMPTY}>{props.empty ?? "Nothing matches."}</ComboboxEmpty>
-        <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-1.5 outline-none empty:hidden">
+        <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none empty:hidden">
           {props.options.map((entry, i) =>
             isGroup(entry) ? (
               <Fragment key={entry.heading}>

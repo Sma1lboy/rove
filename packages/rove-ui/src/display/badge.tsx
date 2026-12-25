@@ -20,7 +20,7 @@ const DOT: Record<ChipTone, string> = {
 }
 const SIZE = {
   sm: "h-5 gap-1 px-2",
-  md: "h-6 gap-1.5 px-2.5",
+  md: "h-6 gap-1 px-2",
 } as const
 
 export function Badge({

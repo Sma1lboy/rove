@@ -80,7 +80,7 @@ export function Reasoning({
           className={cn(
             RAIL,
             REASONING_TEXT,
-            "mt-1 mb-1.5 flex flex-col gap-2",
+            "mt-1 mb-2 flex flex-col gap-2",
             peek &&
               "max-h-[4.8em] overflow-hidden mask-[linear-gradient(to_bottom,transparent,black_1.6em)] [overflow-anchor:none]",
           )}

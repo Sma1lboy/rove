@@ -157,7 +157,7 @@ const COLUMNS: readonly Column<Session>[] = [
         <Avatar {...row.owner} size="xs" />
         <HoverCard
           card={
-            <span className="flex items-center gap-2.5">
+            <span className="flex items-center gap-2">
               <Avatar {...row.owner} size="lg" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-semibold">{row.owner.name}</span>

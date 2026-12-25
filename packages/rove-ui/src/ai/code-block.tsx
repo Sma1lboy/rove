@@ -17,11 +17,11 @@ export const CODE_TONE: Readonly<Record<TokenKind, string>> = {
   del: AI_TINT.danger,
   meta: "text-subtle-foreground",
 }
-export const CODE_HEAD = "flex min-h-9 min-w-0 items-center gap-2 pr-1 pl-3.5 touch:min-h-11"
+export const CODE_HEAD = "flex min-h-9 min-w-0 items-center gap-2 pr-1 pl-4 touch:min-h-11"
 export const CODE_LABEL = "min-w-0 truncate font-mono text-meta text-subtle-foreground"
 export const CODE_TEXT = "font-mono text-meta leading-[1.6] text-foreground [tab-size:2]"
 const LINE_EM = 1.6
-const MORE = `flex min-h-8 w-full cursor-pointer items-center justify-center gap-1.5 rounded-b-[inherit] font-sans text-meta font-medium text-subtle-foreground transition-colors duration-120 ease-out hover:bg-foreground/4 hover:text-foreground motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-2`
+const MORE = `flex min-h-8 w-full cursor-pointer items-center justify-center gap-1 rounded-b-[inherit] font-sans text-meta font-medium text-subtle-foreground transition-colors duration-120 ease-out hover:bg-foreground/4 hover:text-foreground motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-2`
 
 export function CodeLine({ tokens }: { tokens: readonly Token[] }) {
   return tokens.length
@@ -101,7 +101,7 @@ export function CodeBlock({
         tabIndex={wrap ? undefined : 0}
         className={cn(
           CODE_TEXT,
-          "m-0 min-w-0 overflow-y-hidden px-3.5 transition-[max-height] duration-180 ease-snap motion-reduce:transition-none focus-visible:outline-none",
+          "m-0 min-w-0 overflow-y-hidden px-4 transition-[max-height] duration-180 ease-snap motion-reduce:transition-none focus-visible:outline-none",
           header ? "pb-3" : "py-3",
           wrap ? "whitespace-pre-wrap wrap-anywhere" : "overflow-x-auto scrollbar-thin",
           long && !open && "mask-[linear-gradient(to_bottom,black_calc(100%-3.2em),transparent)]",

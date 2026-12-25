@@ -65,7 +65,7 @@ export function Alert({
     <div
       role={look.role}
       className={cn(
-        "flex min-w-0 items-start gap-2.5 rounded-overlay p-3 font-sans text-body leading-body text-foreground",
+        "flex min-w-0 items-start gap-2 rounded-overlay p-3 font-sans text-body leading-body text-foreground",
         look.box,
         className,
       )}
@@ -88,7 +88,7 @@ export function Alert({
           aria-label={dismissLabel}
           className={cn(
             iconButton({ small: true }),
-            "-m-1 focus-visible:outline-1 focus-visible:outline-ring touch:-m-2.5",
+            "-m-1 focus-visible:outline-1 focus-visible:outline-ring touch:-m-2",
           )}
           onClick={() => {
             setOpen(false)

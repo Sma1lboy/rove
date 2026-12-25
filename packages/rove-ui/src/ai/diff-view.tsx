@@ -23,9 +23,9 @@ const MARK_FILL = {
 } as const
 const SIGN = { same: "", add: "+", del: "−", hunk: "" } as const
 const SIGN_TONE = { same: "", add: AI_TINT.success, del: AI_TINT.danger, hunk: "" } as const
-const NUMBER = "w-(--gutter) flex-none pl-3.5 text-right text-subtle-foreground/70 tabular-nums select-none"
+const NUMBER = "w-(--gutter) flex-none pl-4 text-right text-subtle-foreground/70 tabular-nums select-none"
 const MARKER = "w-5 flex-none text-center select-none"
-const GAP_ROW = `flex min-h-7 w-full cursor-pointer items-center gap-2 border-none bg-foreground/4 px-3.5 text-left font-sans text-meta text-subtle-foreground transition-colors duration-120 ease-out hover:bg-foreground/8 hover:text-foreground motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-2`
+const GAP_ROW = `flex min-h-7 w-full cursor-pointer items-center gap-2 border-none bg-foreground/4 px-4 text-left font-sans text-meta text-subtle-foreground transition-colors duration-120 ease-out hover:bg-foreground/8 hover:text-foreground motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-2`
 
 export function DiffStat({
   added,
@@ -48,7 +48,7 @@ export function DiffStat({
     <span
       role="img"
       aria-label={label(added, removed)}
-      className={cn("inline-flex flex-none items-center gap-1.5 font-mono text-meta tabular-nums", className)}
+      className={cn("inline-flex flex-none items-center gap-1 font-mono text-meta tabular-nums", className)}
     >
       <span className={AI_TINT.success}>+{added}</span>
       <span className={AI_TINT.danger}>−{removed}</span>
@@ -110,7 +110,7 @@ function Line({ row, language, wrap }: { row: DiffRow; language: string; wrap: b
       <span className={cn(MARKER, SIGN_TONE[row.kind])} aria-hidden="true">
         {SIGN[row.kind]}
       </span>
-      <span className={cn("min-w-0 flex-1 pr-3.5", wrap ? "whitespace-pre-wrap wrap-anywhere" : "whitespace-pre")}>
+      <span className={cn("min-w-0 flex-1 pr-4", wrap ? "whitespace-pre-wrap wrap-anywhere" : "whitespace-pre")}>
         <LineCode row={row} language={language} />
       </span>
     </>
@@ -118,7 +118,7 @@ function Line({ row, language, wrap }: { row: DiffRow; language: string; wrap: b
 }
 
 function UnifiedRow({ row, language }: { row: DiffRow; language: string }) {
-  if (row.kind === "hunk") return <div className={cn("px-3.5 py-1", ROW_FILL.hunk)}>{row.text}</div>
+  if (row.kind === "hunk") return <div className={cn("px-4 py-1", ROW_FILL.hunk)}>{row.text}</div>
   return (
     <div className={cn("flex min-h-[1.6em]", ROW_FILL[row.kind])} data-diff={row.kind}>
       <span className={NUMBER}>{row.kind === "add" ? "" : row.old}</span>
@@ -150,7 +150,7 @@ function Rows({ rows, split, language }: { rows: readonly DiffRow[]; split: bool
   return splitPairs(rows).map(({ left, right }, i) =>
     left?.kind === "hunk" ? (
       // biome-ignore lint/suspicious/noArrayIndexKey: rows of one diff never reorder
-      <div key={i} className={cn("col-span-2 px-3.5 py-1", ROW_FILL.hunk)}>
+      <div key={i} className={cn("col-span-2 px-4 py-1", ROW_FILL.hunk)}>
         {left.text}
       </div>
     ) : (
@@ -278,7 +278,7 @@ export function DiffView({
         </figcaption>
       )}
       {empty ? (
-        <p className={cn("m-0 px-3.5 font-sans text-meta text-subtle-foreground", header ? "pb-3" : "py-3")}>
+        <p className={cn("m-0 px-4 font-sans text-meta text-subtle-foreground", header ? "pb-3" : "py-3")}>
           {emptyLabel}
         </p>
       ) : (

@@ -62,7 +62,7 @@ export function Delta({
   return (
     <span
       className={cn(
-        "inline-flex h-5 flex-none items-center gap-0.5 rounded-control pr-2 pl-1.5 font-sans text-meta leading-none font-medium tabular-nums transition-[color,background-color] duration-180 ease-out motion-reduce:transition-none",
+        "inline-flex h-5 flex-none items-center gap-0.5 rounded-control pr-2 pl-2 font-sans text-meta leading-none font-medium tabular-nums transition-[color,background-color] duration-180 ease-out motion-reduce:transition-none",
         chipTint(tone),
       )}
     >
@@ -158,7 +158,7 @@ export function Stat({
 }) {
   return (
     <div className={cn("flex min-w-0 flex-col gap-2 font-sans", className)}>
-      <div className="flex min-w-0 items-center gap-1.5 text-meta font-medium text-muted-foreground [&>svg]:flex-none">
+      <div className="flex min-w-0 items-center gap-1 text-meta font-medium text-muted-foreground [&>svg]:flex-none">
         {icon}
         <span className="min-w-0 truncate" data-tip={label} data-tip-cut="">
           {label}
@@ -170,7 +170,7 @@ export function Stat({
           {unit && <span className="text-title font-medium tracking-normal text-muted-foreground">{unit}</span>}
         </span>
         {delta !== undefined && (
-          <span className="mb-1.5 flex min-w-0 items-center gap-1.5">
+          <span className="mb-2 flex min-w-0 items-center gap-1">
             <Delta value={delta} good={good} />
             {hint && (
               <span

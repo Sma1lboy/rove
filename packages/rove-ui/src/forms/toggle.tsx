@@ -7,10 +7,10 @@ import { EASE_COLORS } from "../recipes"
 import { PICK, TRACK } from "../segmented"
 
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
-const TOGGLE = `inline-flex min-w-0 cursor-pointer items-center justify-center gap-1.5 rounded-control border-hairline border-transparent bg-control font-sans text-meta font-medium whitespace-nowrap text-foreground ${EASE_COLORS} ${FOCUS} hover:bg-selected active:scale-97 data-pressed:bg-[color-mix(in_oklab,var(--primary)_14%,var(--panel))] data-pressed:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] data-pressed:hover:bg-[color-mix(in_oklab,var(--primary)_20%,var(--panel))] data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-control data-disabled:active:scale-none motion-reduce:active:scale-none touch:min-h-10`
+const TOGGLE = `inline-flex min-w-0 cursor-pointer items-center justify-center gap-1 rounded-control border-hairline border-transparent bg-control font-sans text-meta font-medium whitespace-nowrap text-foreground ${EASE_COLORS} ${FOCUS} hover:bg-selected active:scale-97 data-pressed:bg-[color-mix(in_oklab,var(--primary)_14%,var(--panel))] data-pressed:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] data-pressed:hover:bg-[color-mix(in_oklab,var(--primary)_20%,var(--panel))] data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-control data-disabled:active:scale-none motion-reduce:active:scale-none touch:min-h-10`
 const SIZE = {
-  sm: "min-h-6 px-2.5 py-0.5",
-  md: "min-h-7 px-3.5 py-1",
+  sm: "min-h-6 px-2 py-0.5",
+  md: "min-h-7 px-3 py-1",
   lg: "min-h-8 px-4 py-1",
 } as const
 const SQUARE = { sm: "size-6 touch:size-10", md: "size-7 touch:size-10", lg: "size-8 touch:size-11" } as const
@@ -77,8 +77,8 @@ export function ToggleGroup<T extends string>(props: {
           {...PRESS}
           className={cn(
             PICK,
-            "inline-flex min-h-6.5 items-center justify-center gap-1.5 text-meta text-subtle-foreground hover:text-foreground touch:min-h-10 touch:min-w-10",
-            props.iconOnly ? "min-w-6.5 px-1.5" : "px-3 py-1",
+            "inline-flex min-h-6.5 items-center justify-center gap-1 text-meta text-subtle-foreground hover:text-foreground touch:min-h-10 touch:min-w-10",
+            props.iconOnly ? "min-w-6.5 px-2" : "px-3 py-1",
             "data-pressed:bg-raised data-pressed:text-foreground data-pressed:shadow-knob",
             "aria-disabled:cursor-default aria-disabled:opacity-50 aria-disabled:hover:text-subtle-foreground aria-disabled:active:scale-none",
           )}

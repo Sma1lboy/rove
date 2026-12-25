@@ -3,7 +3,7 @@ import { cn } from "../cn"
 
 const SIZE = {
   sm: {
-    box: "flex-row items-center gap-2.5 px-2.5 py-2 text-left",
+    box: "flex-row items-center gap-2 px-2 py-2 text-left",
     plate: "size-7 rounded-item [&>svg]:size-4",
     title: "text-body font-medium",
     note: "text-meta",

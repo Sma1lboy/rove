@@ -5,7 +5,7 @@ import { cn } from "../cn"
 import { Mark } from "../glyph"
 import { PRESS } from "../motion"
 
-export const CHOICE_ROW = "flex min-w-0 items-start gap-2.5 font-sans touch:gap-3"
+export const CHOICE_ROW = "flex min-w-0 items-start gap-2 font-sans touch:gap-3"
 export const CHOICE_TEXT = "flex min-w-0 flex-col gap-0.5"
 export const CHOICE_LABEL =
   "cursor-pointer text-body leading-[1.4] text-foreground select-none data-disabled:cursor-default data-disabled:text-subtle-foreground"
@@ -127,7 +127,7 @@ export function CheckboxGroup<T extends string>(props: {
       disabled={props.disabled}
       required={props.required}
       name={props.name}
-      className="flex min-w-0 flex-col gap-2.5 touch:gap-4"
+      className="flex min-w-0 flex-col gap-2 touch:gap-4"
     >
       {props.all && (
         <Row label={props.all} disabled={props.disabled}>
@@ -136,7 +136,7 @@ export function CheckboxGroup<T extends string>(props: {
       )}
       <div
         className={cn(
-          "min-w-0 gap-x-6 gap-y-2.5 touch:gap-y-4",
+          "min-w-0 gap-x-6 gap-y-2 touch:gap-y-4",
           props.columns ? "grid grid-cols-2 w-narrow:grid-cols-1" : "flex flex-col",
           props.all ? "pl-6.5 touch:pl-8" : "",
         )}

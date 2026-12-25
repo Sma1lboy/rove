@@ -115,7 +115,7 @@ export function Sidebar({
                 />
               </h3>
             ) : (
-              g > 0 && <span aria-hidden="true" className="mx-2 my-1.5 h-(--hairline) flex-none bg-border/60" />
+              g > 0 && <span aria-hidden="true" className="mx-2 my-2 h-(--hairline) flex-none bg-border/60" />
             )}
             {group.items.map((item) => {
               const kids = item.children

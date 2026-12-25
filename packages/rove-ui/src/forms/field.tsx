@@ -27,7 +27,7 @@ export function Label(props: {
   className?: string
 }) {
   return (
-    <FieldLabel htmlFor={props.htmlFor} className={cn(LABEL, "inline-flex items-baseline gap-1.5", props.className)}>
+    <FieldLabel htmlFor={props.htmlFor} className={cn(LABEL, "inline-flex items-baseline gap-1", props.className)}>
       <span className="min-w-0">
         {props.children}
         {props.required && (
@@ -46,7 +46,7 @@ function Problem({ error }: { error?: ReactNode }) {
   if (error) last.current = error
   return (
     <Fold open={Boolean(error)}>
-      <FieldError match className={`${ERROR} pt-1.5`}>
+      <FieldError match className={`${ERROR} pt-2`}>
         {error || last.current}
       </FieldError>
     </Fold>
@@ -67,7 +67,7 @@ export function Field(props: {
   className?: string
   children: ReactNode
 }) {
-  const pad = props.inset ? "px-3.5" : ""
+  const pad = props.inset ? "px-4" : ""
   const head = (
     <span className={cn("flex min-w-0 items-baseline justify-between gap-3", pad)}>
       <Label required={props.required} note={props.note}>
@@ -84,7 +84,7 @@ export function Field(props: {
         disabled={props.disabled}
         invalid={Boolean(props.error)}
         className={cn(
-          "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-1.5 w-narrow:grid-cols-1",
+          "grid min-w-0 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 gap-y-2 w-narrow:grid-cols-1",
           props.className,
         )}
       >
@@ -95,7 +95,7 @@ export function Field(props: {
         <span className="flex min-w-0 items-center justify-self-end w-narrow:justify-self-stretch">
           {props.children}
         </span>
-        <span className="col-span-full -mt-1.5 min-w-0">
+        <span className="col-span-full -mt-2 min-w-0">
           <Problem error={props.error} />
         </span>
       </Root>
@@ -108,8 +108,8 @@ export function Field(props: {
       className={cn("flex min-w-0 flex-col", FILL, props.className)}
     >
       {head}
-      <span className="flex min-w-0 flex-col pt-1.5">{props.children}</span>
-      {hint && <span className="pt-1.5">{hint}</span>}
+      <span className="flex min-w-0 flex-col pt-2">{props.children}</span>
+      {hint && <span className="pt-2">{hint}</span>}
       <span className={pad}>
         <Problem error={props.error} />
       </span>

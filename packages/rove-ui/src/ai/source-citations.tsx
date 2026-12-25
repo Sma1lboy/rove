@@ -57,7 +57,7 @@ export function Citation({ index, source }: { index: number; source: Source }) {
       cardClassName="w-64 gap-1"
       card={
         <>
-          <span className="flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground">
+          <span className="flex min-w-0 items-center gap-1 text-meta text-subtle-foreground">
             <SourceMark source={source} className="size-4" />
             <span className="min-w-0 truncate">{sourceHost(source.url)}</span>
           </span>
@@ -98,20 +98,20 @@ export function Sources({
       >
         <span className="flex flex-none items-center" aria-hidden="true">
           {sources.slice(0, STACK).map((source, i) => (
-            <SourceMark key={source.id} source={source} className={cn("outline-2 outline-panel", i > 0 && "-ml-1.5")} />
+            <SourceMark key={source.id} source={source} className={cn("outline-2 outline-panel", i > 0 && "-ml-2")} />
           ))}
         </span>
         <span className="min-w-0 truncate">{label(sources.length)}</span>
         <Chevron className={cn("text-subtle-foreground", open ? "" : "-rotate-90")} />
       </button>
       <Fold open={open}>
-        <ol id={body} className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1 pb-1.5">
+        <ol id={body} className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1 pb-2">
           {sources.map((source, i) => (
             <li key={source.id} className="flex min-w-0">
               <a
                 href={safe(source.url)}
                 {...OUT}
-                className={`group/source -mx-2 flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-item px-2 py-1.5 font-sans no-underline transition-colors duration-120 ease-out hover:bg-accent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`}
+                className={`group/source -mx-2 flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-item px-2 py-1 font-sans no-underline transition-colors duration-120 ease-out hover:bg-accent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`}
               >
                 <span className="w-4.5 flex-none text-center text-meta text-subtle-foreground tabular-nums">
                   {i + 1}

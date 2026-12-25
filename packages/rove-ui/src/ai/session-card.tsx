@@ -91,7 +91,7 @@ export function SessionCard({
         <span className="ml-auto flex flex-none items-center gap-2">
           {updated && <span className="text-meta text-subtle-foreground tabular-nums">{updated}</span>}
           {unread ? <CountPill count={unread} /> : null}
-          {actions && <span className="relative z-1 -my-1 -mr-1.5 flex items-center">{actions}</span>}
+          {actions && <span className="relative z-1 -my-1 -mr-2 flex items-center">{actions}</span>}
         </span>
       </div>
       <h3
@@ -130,7 +130,7 @@ export function SessionCard({
             </span>
           )}
           {changed && (
-            <span className="ml-auto flex flex-none items-center gap-1.5 font-mono text-meta tabular-nums">
+            <span className="ml-auto flex flex-none items-center gap-1 font-mono text-meta tabular-nums">
               <span className={AI_TINT.success}>+{added ?? 0}</span>
               <span className={AI_TINT.danger}>−{removed ?? 0}</span>
             </span>

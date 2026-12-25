@@ -45,7 +45,7 @@ function Keys({ children }: { children: string }) {
     <span className="flex items-center gap-0.5">
       {keys.map((key, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: the keys of one shortcut never reorder
-        <kbd key={i} className={key.length > 1 ? `${KEY} px-1.5` : KEY}>
+        <kbd key={i} className={key.length > 1 ? `${KEY} px-2` : KEY}>
           {key}
         </kbd>
       ))}
@@ -71,7 +71,7 @@ export function CommandMenu(props: {
       loop
       className={cn("flex min-h-0 w-full min-w-0 flex-col font-sans", props.className)}
     >
-      <div className="flex flex-none items-center gap-2.5 border-b-hairline border-b-border px-4">
+      <div className="flex flex-none items-center gap-2 border-b-hairline border-b-border px-4">
         <Icon name="search" size="md" className="flex-none text-subtle-foreground" />
         <CommandInput
           aria-label={props.label}
@@ -82,7 +82,7 @@ export function CommandMenu(props: {
         />
       </div>
       <CommandEmpty className={`${POPUP_EMPTY} py-8`}>{props.empty ?? "No command matches."}</CommandEmpty>
-      <CommandList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-1.5 outline-none empty:hidden">
+      <CommandList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none empty:hidden">
         {props.sections.map((section, i) => (
           <Fragment key={section.heading}>
             {i > 0 && <CommandSeparator className={POPUP_RULE} />}
@@ -99,7 +99,7 @@ export function CommandMenu(props: {
                   className={cn(
                     "group/cmd",
                     POPUP_ROW,
-                    "min-h-9 gap-2.5 data-pending:opacity-60",
+                    "min-h-9 gap-2 data-pending:opacity-60",
                     item.danger && "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]",
                   )}
                 >
@@ -137,19 +137,19 @@ export function CommandMenu(props: {
       <div className="flex flex-none items-center gap-3 border-t-hairline border-t-border px-4 py-2 text-meta text-subtle-foreground touch:hidden">
         {props.foot ?? (
           <>
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1">
               <span className="flex gap-0.5">
                 <kbd className={KEY}>↑</kbd>
                 <kbd className={KEY}>↓</kbd>
               </span>
               Move
             </span>
-            <span className="flex items-center gap-1.5">
+            <span className="flex items-center gap-1">
               <kbd className={KEY}>↵</kbd>
               Run
             </span>
-            <span className="ml-auto flex items-center gap-1.5">
-              <kbd className={`${KEY} px-1.5`}>esc</kbd>
+            <span className="ml-auto flex items-center gap-1">
+              <kbd className={`${KEY} px-2`}>esc</kbd>
               Close
             </span>
           </>

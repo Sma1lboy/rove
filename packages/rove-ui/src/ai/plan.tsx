@@ -18,7 +18,7 @@ export interface PlanItem {
 
 export const PLAN_CARD = "rounded-panel bg-panel p-4"
 const ROW =
-  "group/step -mx-2 flex min-h-8 min-w-0 items-start gap-2.5 rounded-item px-2 py-1.5 font-sans text-body leading-[1.4] touch:min-h-11 touch:py-3"
+  "group/step -mx-2 flex min-h-8 min-w-0 items-start gap-2 rounded-item px-2 py-1 font-sans text-body leading-[1.4] touch:min-h-11 touch:py-3"
 const PICKABLE =
   "cursor-pointer transition-colors duration-120 ease-out hover:bg-accent has-[:focus-visible]:outline-1 has-[:focus-visible]:-outline-offset-1 has-[:focus-visible]:outline-ring motion-reduce:transition-none"
 const STRIKE =
@@ -135,7 +135,7 @@ export function Plan({
       <Fold open={open}>
         <div id={body} className="pt-2">
           {items.length === 0 ? (
-            <p className="m-0 py-1.5 font-sans text-body text-subtle-foreground">{emptyLabel}</p>
+            <p className="m-0 py-2 font-sans text-body text-subtle-foreground">{emptyLabel}</p>
           ) : (
             <ul className="m-0 flex list-none flex-col p-0">
               {items.map((item) => {

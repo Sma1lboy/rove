@@ -11,10 +11,10 @@ import { Chevron } from "../chevron"
 import { cn } from "../cn"
 
 export const FOLD_TRIGGER =
-  "group/fold flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-item px-2.5 py-2 text-left font-sans text-body font-medium text-foreground transition-[color,background-color] duration-120 ease-out hover:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 [&>svg]:flex-none"
+  "group/fold flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-item px-3 py-2 text-left font-sans text-body font-medium text-foreground transition-[color,background-color] duration-120 ease-out hover:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 [&>svg]:flex-none"
 const PANEL =
   "overflow-hidden transition-[height,opacity] duration-220 ease-snap data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none"
-const BODY = "px-2.5 pt-0.5 pb-3 font-sans text-body leading-body wrap-anywhere text-muted-foreground"
+const BODY = "px-3 pt-0.5 pb-3 font-sans text-body leading-body wrap-anywhere text-muted-foreground"
 const TURN = "text-subtle-foreground group-hover/fold:text-foreground group-data-open/fold:rotate-0"
 
 export interface AccordionEntry<Id extends string = string> {
