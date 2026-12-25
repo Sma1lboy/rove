@@ -63,7 +63,11 @@ export function Reasoning({
         <span className="grid size-4.5 flex-none place-items-center" aria-hidden="true">
           {streaming ? <AgentGlyph state="thinking" className="text-primary" /> : <Icon name="sparkles" />}
         </span>
-        <span className={cn("min-w-0 truncate", streaming && `font-medium ${TOOL_RUNNING}`)}>
+        <span
+          className={cn("min-w-0 truncate", streaming && `font-medium ${TOOL_RUNNING}`)}
+          data-tip={streaming ? thinkingLabel : doneLabel(took)}
+          data-tip-cut=""
+        >
           {streaming ? thinkingLabel : doneLabel(took)}
         </span>
         {streaming && took && <span className="font-sans text-meta text-subtle-foreground tabular-nums">{took}</span>}
