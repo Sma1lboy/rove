@@ -3,6 +3,7 @@ import { join, resolve } from "node:path"
 import type { Page } from "@playwright/test"
 import { engine } from "../browser.ts"
 import { step } from "../steps.ts"
+import { rove } from "../tour/seed.ts"
 import { startBridge, stopBridge } from "../tour/shoot.ts"
 import { createScaleHome } from "../web-perf-scale-home.ts"
 import { type Seen, type Timing, settle, table, timed, watched } from "./timing.ts"
@@ -129,6 +130,77 @@ try {
   })
   console.log(`100 sessions: scroll the list, per frame: ${JSON.stringify(scrolled)}`)
   if (!scrolled) failed.push("the session list has no scrolling box")
+
+  for (const id of live.slice(40, 70)) rove({ env: scale.env, roveDir }, ["api", "tab-revive", "--task-id", id, "--tab", "tab-1"])
+  for (const [label, lag] of [["no delay", 0], ["150 ms round trip", 75]] as const) {
+    const far = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    await watched(far)
+    const chats = live.slice(55, 70)
+    await far.addInitScript((ids) => localStorage.setItem("rove.web.chatModeTasks", JSON.stringify(ids)), chats)
+    if (lag > 0) {
+      await far.routeWebSocket(/\/ws(\?|$)/, (ws) => {
+        const server = ws.connectToServer()
+        ws.onMessage((message) => void setTimeout(() => server.send(message), lag))
+        server.onMessage((message) => void setTimeout(() => ws.send(message), lag))
+      })
+    }
+    const page = await far.newPage()
+    page.setDefaultTimeout(20_000)
+    const row = (id: string) => page.locator(`[data-rail-body] [data-row="${id}"]`).first()
+    const drawn = (id: string): Seen => ({ sel: `[data-stream^="${id}::"] [data-term-painted="1"]` })
+    const said = (id: string): Seen => ({ sel: `[data-quote-to^="${id}/"] [data-tp-part="entry"]` })
+    const at = lag > 0 ? 0 : 7
+    await page.goto(bridge.url)
+    await row(live[0] as string).waitFor()
+    await settle(page, 4000)
+    await measure(page, `${label}: first open, until the terminal is drawn`, (i) => {
+      const id = live[40 + at + i] as string
+      return { before: () => row(id).scrollIntoViewIfNeeded(), act: () => row(id).click(), seen: drawn(id) }
+    })
+    await measure(page, `${label}: back to a terminal seen before, until drawn`, (i) => {
+      const id = live[40 + at + (i % 2)] as string
+      return { before: () => row(id).scrollIntoViewIfNeeded(), act: () => row(id).click(), seen: drawn(id) }
+    })
+    await measure(page, `${label}: first open of a chat, until its messages`, (i) => {
+      const id = chats[at + i] as string
+      return { before: () => row(id).scrollIntoViewIfNeeded(), act: () => row(id).click(), seen: said(id) }
+    })
+    await measure(page, `${label}: back to a chat seen before, until its messages`, (i) => {
+      const id = chats[at + (i % 2)] as string
+      return { before: () => row(id).scrollIntoViewIfNeeded(), act: () => row(id).click(), seen: said(id) }
+    })
+    const files: Seen = { sel: '[data-tp-region="panel"] section[data-kind="files"]', text: "README" }
+    const closeFiles = async () => {
+      const close = page.locator('[data-tp-region="panel"] button[aria-label="Close"]').first()
+      if (await close.count()) await close.click()
+      await settle(page, 300)
+    }
+    await measure(page, `${label}: Files panel, until the file list`, (i) => {
+      const id = chats[at + (i % 2)] as string
+      return {
+        before: async () => {
+          await row(id).click()
+          await closeFiles()
+        },
+        act: () => page.locator('button[aria-label="Files"]').first().click(),
+        seen: files,
+      }
+    })
+    await closeFiles()
+    await measure(page, `${label}: quick open, until a file is listed`, () => ({
+      before: async () => {
+        await page.keyboard.press("Escape")
+        await settle(page, 300)
+        await page.keyboard.press("Control+a")
+        await page.keyboard.press("g")
+        await page.locator('dialog[open] input[aria-label="Open a file"]').waitFor()
+      },
+      act: () => page.keyboard.type("read"),
+      seen: { sel: '.overlay:not(.is-leaving) [aria-busy="false"] button', text: "README" },
+    }))
+    await page.keyboard.press("Escape")
+    await far.close()
+  }
   await context.close()
 } finally {
   await browser.close()
