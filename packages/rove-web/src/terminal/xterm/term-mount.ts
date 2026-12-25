@@ -12,7 +12,6 @@ import { type Notice, type TermHandle, streamKey } from "../term-contract.ts"
 import { termScrollbackRows } from "../term-engine.ts"
 import { ctrlChord } from "../term-keys.ts"
 import { FONT_FAMILY, XTERM_THEME, followFontSize, syncTermColors, termFontSize, termLook } from "../term-look.ts"
-import { openTerminalLink } from "../term-open-link.ts"
 import {
   type AttachReply,
   bindTermStreamEvents,
@@ -133,8 +132,9 @@ function openXterm(o: MountOpts) {
   term.loadAddon(serialize)
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = "11"
-  term.options.linkHandler = { activate: (_e, uri) => openTerminalLink(uri) }
-  term.registerLinkProvider(linkProvider(term, openTerminalLink))
+  const openLink = (uri: string) => void window.open(uri, "_blank", "noopener")
+  term.options.linkHandler = { activate: (_e, uri) => openLink(uri) }
+  term.registerLinkProvider(linkProvider(term, openLink))
   term.open(o.el)
   return { term, fit, serialize }
 }
