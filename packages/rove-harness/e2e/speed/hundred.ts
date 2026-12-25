@@ -135,7 +135,7 @@ try {
   for (const [label, lag] of [["no delay", 0], ["150 ms round trip", 75]] as const) {
     const far = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     await watched(far)
-    const chats = live.slice(55, 70)
+    const chats = live.slice(55, 77)
     await far.addInitScript((ids) => localStorage.setItem("rove.web.chatModeTasks", JSON.stringify(ids)), chats)
     if (lag > 0) {
       await far.routeWebSocket(/\/ws(\?|$)/, (ws) => {
@@ -164,6 +164,38 @@ try {
     await measure(page, `${label}: first open of a chat, until its messages`, (i) => {
       const id = chats[at + i] as string
       return { before: () => row(id).scrollIntoViewIfNeeded(), act: () => row(id).click(), seen: said(id) }
+    })
+    const rest = chats.slice(ROUNDS - at, ROUNDS - at + ROUNDS)
+    await measure(page, `${label}: first open of a chat, pointer resting on it first`, (i) => {
+      const id = rest[i] as string
+      return {
+        before: async () => {
+          await row(id).scrollIntoViewIfNeeded()
+          await row(id).hover()
+        },
+        act: () => row(id).click(),
+        seen: said(id),
+      }
+    })
+    await measure(page, `${label}: first open of a chat with the arrow keys and Enter`, (i) => {
+      const id = chats[14 + i] as string
+      return {
+        before: async () => {
+          await row(id).scrollIntoViewIfNeeded()
+          const from = await page.evaluate((id) => {
+            const ids = [...document.querySelectorAll<HTMLElement>("[data-rail-body] [data-row]")].map((el) => el.dataset.row)
+            const at = ids.indexOf(id)
+            return { up: ids[at - 1], down: ids[at + 1] }
+          }, id)
+          const above = from.up !== undefined && live.includes(from.up)
+          const near = row((above ? from.up : from.down) as string)
+          await near.dispatchEvent("pointerdown")
+          await near.focus()
+          await page.keyboard.press(above ? "ArrowDown" : "ArrowUp")
+        },
+        act: () => page.keyboard.press("Enter"),
+        seen: said(id),
+      }
     })
     await measure(page, `${label}: back to a chat seen before, until its messages`, (i) => {
       const id = chats[at + (i % 2)] as string
