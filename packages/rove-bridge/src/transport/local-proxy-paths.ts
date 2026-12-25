@@ -28,6 +28,7 @@ export function rewriteReferer(referer: string, prefix: string, port: number): s
     let path = parsed.pathname || "/"
     if (path === prefix) path = "/"
     else if (path.startsWith(`${prefix}/`)) path = path.slice(prefix.length) || "/"
+    else return null
     return `http://localhost:${port}${path}${parsed.search}`
   } catch {
     return null
