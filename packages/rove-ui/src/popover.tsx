@@ -59,8 +59,10 @@ export function Popover(props: {
   const narrow = props.narrow ?? measured
   const onClose = useRef(props.onClose)
   onClose.current = props.onClose
+  const opened = useRef(false)
   useEffect(() => {
-    if (phase === "closed") onClose.current?.()
+    if (phase !== "closed") opened.current = true
+    else if (opened.current) onClose.current?.()
   }, [phase])
   useEffect(() => {
     if (!leaving) return
