@@ -1,4 +1,12 @@
 {
   "title": "Rove UI",
-  "pages": ["introduction", "installation", "theming", "theme-builder", "---Components---", "...components"]
+  "pages": [
+    "---Guide---",
+    "introduction",
+    "installation",
+    "theming",
+    "theme-builder",
+    "[All components](/components)",
+    "...components"
+  ]
 }

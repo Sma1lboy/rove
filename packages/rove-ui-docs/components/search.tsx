@@ -22,12 +22,12 @@ export default function DefaultSearchDialog(props: SharedProps) {
 
   return (
     <SearchDialog search={search} onSearchChange={setSearch} isLoading={query.isLoading} {...props}>
-      <SearchDialogOverlay />
-      <SearchDialogContent>
-        <SearchDialogHeader>
+      <SearchDialogOverlay className="bg-(--scrim) backdrop-blur-none" />
+      <SearchDialogContent className="rounded-panel! border-hairline border-border/60 shadow-dialog">
+        <SearchDialogHeader className="gap-3 px-4">
           <SearchDialogIcon />
           <SearchDialogInput />
-          <SearchDialogClose />
+          <SearchDialogClose className="rounded-control! border-none bg-secondary px-2.5" />
         </SearchDialogHeader>
         <SearchDialogList items={query.data !== "empty" ? query.data : null} />
       </SearchDialogContent>
