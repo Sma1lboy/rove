@@ -30,7 +30,9 @@ Press `ctrl+q`, then `x` to open the Worktrees page (`↑`/`↓` select, `l` lan
 | `in main` | Zero commits ahead of the default branch |
 | `stale` | No stronger signal and untouched for over 14 days |
 
-`dirty` reflects `git status --porcelain` only. Deletion also checks gitignored files under 64 MB (such as `HANDOFF.md` or `.scratch/`), so a clean-looking row can still require force-delete.
+`dirty` reflects `git status --porcelain` only. Deletion also checks gitignored files under 64 MB (such as `HANDOFF.md` or `.scratch/`), so a clean-looking row can still require force-delete. The check stops measuring a folder at 64 MB, so a huge one does not hold up the answer.
+
+On this computer a removal then moves the worktree aside as `.rove-checking-<name>`, checks it once more, renames it `.rove-deleted-<name>` and deletes that. Work found by the last check is refused and moved back. After a daemon restart, a deletion that was cut off checks a `.rove-checking-` folder again and finishes a `.rove-deleted-` one.
 
 Adopt an untracked worktree via **New session → Adopt Worktree** or `rove adopt` before landing it. Remote and PR badges never bypass the dirty check.
 
