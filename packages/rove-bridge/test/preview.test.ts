@@ -270,6 +270,24 @@ describe("a preview on its own host name", () => {
     expect(await (await at("/", { Host: "rove.example.com" })).text()).toBe("ROVE PAGE")
   })
 
+  test("a name beside Rove's that is neither Rove nor a preview gets nothing", async () => {
+    const root = mkdtempSync(join(tmpdir(), "rove-preview-stray-"))
+    await Bun.write(join(root, "index.html"), "ROVE PAGE")
+    const own = { publicHost: "rove.example.com", web: { root } }
+    const status = (url: string, host: string) =>
+      fetch(url.replace("ws:", "http:"), { headers: { Host: host } }).then((r) => r.status)
+    const { bridge } = await rove({ host: "preview-*.example.com" }, own, "https://rove.example.com")
+    for (const label of ["foo", "preview-abc", "preview-99999", "preview-0", "a.b"])
+      expect(await status(bridge.url, `${label}.example.com`)).toBe(404)
+    for (const host of ["rove.example.com", "localhost:7890", "127.0.0.1:7890", "192.168.1.5:7890"])
+      expect(await status(bridge.url, host)).toBe(200)
+    const unnamed = await rove({}, own, "https://rove.example.com")
+    expect(await status(unnamed.bridge.url, "foo.example.com")).toBe(200)
+    const localProxy = new LocalPortProxy({ preview: { host: "preview-*.example.com" } })
+    const relay = start({ localProxy, tokenInQuery: true, web: { root } })
+    expect(await status(relay.url, "127.0.0.1:7890")).toBe(200)
+  })
+
   test("the pattern has to sit next to or under Rove's own name", () => {
     expect(previewHostOf("Preview-*.example.com", "rove.example.com")).toBe("preview-*.example.com")
     expect(previewHostOf("*.rove.example.com", "rove.example.com")).toBe("*.rove.example.com")
@@ -292,12 +310,13 @@ describe("a preview that has to share Rove's address", () => {
     const { bridge, localProxy, call } = await rove({}, { publicHost: "rove.example.com" }, page)
     const http = bridge.url.replace("ws:", "http:").replace(/\/$/, "")
     const { result } = await call("browser.proxyGrant", { port: a.port, own: true })
-    const { basePath, sealed } = result as { basePath: string; sealed?: boolean }
-    return { a, b, http, localProxy, basePath, sealed }
+    const { basePath, sealed, roveAt } = result as { basePath: string; sealed?: boolean; roveAt?: number }
+    return { a, b, http, localProxy, basePath, sealed, roveAt }
   }
 
   test("every answer is sandboxed, sets no cookie, and is readable by the sandboxed page only", async () => {
-    const { a, http, basePath, sealed } = await shared()
+    const { a, http, basePath, sealed, roveAt } = await shared()
+    expect(roveAt).toBe(Number(new URL(http).port))
     expect(sealed).toBe(true)
     for (const path of ["", "login"]) {
       const res = await fetch(`${http}${basePath}${path}`, { headers: { Origin: "null", Cookie: "rove_session=x" } })

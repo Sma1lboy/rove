@@ -1,9 +1,11 @@
+import { isLoopbackHost } from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 import type { Server, ServerWebSocket } from "bun"
 import { admit, logDisconnect } from "../auth/admit.ts"
 import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "../auth/auth.ts"
 import { LOCAL_CREDENTIAL } from "../auth/local-access.ts"
 import { pairHello } from "../auth/pair-code.ts"
 import { computerName } from "../computer-name.ts"
+import { EVERY_INTERFACE } from "../feeds/spaces/space-presence.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
 import { inboxHook } from "./inbox-hook.ts"
@@ -150,6 +152,9 @@ async function handleFetch(
   if (previewed !== null) {
     return localProxy.previews.answer(req, server, previewed, `https://${req.headers.get("host")?.toLowerCase()}`)
   }
+  if (localProxy.previews.isStray(req.headers.get("host"), deps.publicHost ?? null)) {
+    return new Response("not found\n", { status: 404 })
+  }
   const upgrade = req.headers.get("upgrade")?.toLowerCase() === "websocket"
   const peer = server.requestIP(req)?.address
   const local = deps.signIn?.opens(req, peer) === true
@@ -280,6 +285,10 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
     },
   })
   localProxy.blockPort(srv.port)
-  if (deps.tokenInQuery !== true) localProxy.previews.serveOn(listen.hostname)
+  if (deps.tokenInQuery !== true) {
+    localProxy.previews.serveOn(listen.hostname)
+    if (isLoopbackHost(listen.hostname) || EVERY_INTERFACE.includes(listen.hostname))
+      localProxy.localhostPort = srv.port
+  }
   return srv
 }
