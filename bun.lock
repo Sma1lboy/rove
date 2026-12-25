@@ -63,10 +63,10 @@
         "@biomejs/biome": "1.9.4",
         "@opentui/core": "workspace:*",
         "@opentui/react": "workspace:*",
-        "@sma1lboy/rove-api": "0.0.36",
-        "@sma1lboy/rove-client": "0.0.36",
-        "@sma1lboy/rove-core": "0.0.36",
-        "@sma1lboy/rove-daemon": "0.7.25",
+        "@sma1lboy/rove-api": "0.0.40",
+        "@sma1lboy/rove-client": "0.0.40",
+        "@sma1lboy/rove-core": "0.0.40",
+        "@sma1lboy/rove-daemon": "0.7.26",
         "@tsconfig/bun": "1.0.11",
         "@types/bun": "1.3.14",
         "@types/node": "25.6.2",
@@ -80,9 +80,9 @@
         "knip": "^6.14.2",
         "react": "^19.2.8",
         "react-devtools-core": "^7.0.1",
-        "rove-bridge": "0.0.106",
-        "rove-lark": "0.0.41",
-        "rove-weixin": "0.0.106",
+        "rove-bridge": "0.0.110",
+        "rove-lark": "0.0.45",
+        "rove-weixin": "0.0.110",
         "smol-toml": "^1.9.1",
         "typescript": "5.8.2",
         "vitest": "2.1.9",
@@ -120,8 +120,8 @@
       "name": "rove-bridge",
       "version": "0.0.110",
       "dependencies": {
-        "@hsinsekai-nanami/agent": "0.2.4",
-        "@hsinsekai-nanami/core": "0.2.2",
+        "@hsinsekai-nanami/agent": "workspace:*",
+        "@hsinsekai-nanami/core": "workspace:*",
         "@sma1lboy/rove-api": "workspace:*",
         "@sma1lboy/rove-client": "workspace:*",
         "@sma1lboy/rove-core": "workspace:*",
@@ -132,7 +132,7 @@
         "uqr": "^0.1.3",
       },
       "devDependencies": {
-        "@hsinsekai-nanami/client": "0.2.4",
+        "@hsinsekai-nanami/client": "workspace:*",
         "@tsconfig/bun": "1.0.11",
         "@types/bun": "1.3.14",
         "@types/node": "25.6.2",
@@ -159,7 +159,7 @@
       "version": "0.0.40",
       "dependencies": {
         "@anthropic-ai/claude-agent-sdk": "0.3.337",
-        "@hsinsekai-nanami/core": "0.2.2",
+        "@hsinsekai-nanami/core": "workspace:*",
         "@sma1lboy/rove": "workspace:*",
         "@sma1lboy/rove-daemon": "workspace:*",
         "@xterm/headless": "^6.0.0",
@@ -418,7 +418,7 @@
         "yet-another-react-lightbox": "3.33.2",
       },
       "devDependencies": {
-        "@hsinsekai-nanami/client": "0.2.4",
+        "@hsinsekai-nanami/client": "workspace:*",
         "@sma1lboy/rove-api": "workspace:*",
         "@sma1lboy/rove-core": "workspace:*",
         "@sma1lboy/rove-mod-sdk": "workspace:*",
@@ -432,7 +432,7 @@
         "@types/react-dom": "^19.2.0",
         "@vitejs/plugin-react": "^6.0.4",
         "rove-branding": "workspace:*",
-        "rove-bridge": "0.0.106",
+        "rove-bridge": "0.0.110",
         "tailwindcss": "^4.3.3",
         "typescript": "5.8.2",
         "vite": "^8.2.2",
@@ -512,14 +512,37 @@
         "ws",
       ],
     },
+    "vendor/relay-kit/packages/agent": {
+      "name": "@hsinsekai-nanami/agent",
+      "version": "0.2.4",
+      "bin": {
+        "relay-agent": "dist/cli.js",
+      },
+      "dependencies": {
+        "@hsinsekai-nanami/core": "^0.2.2",
+        "https-proxy-agent": "^9.1.0",
+        "ws": "^8.18.0",
+      },
+      "devDependencies": {
+        "@types/ws": "8.18.2",
+      },
+    },
+    "vendor/relay-kit/packages/client": {
+      "name": "@hsinsekai-nanami/client",
+      "version": "0.2.4",
+      "dependencies": {
+        "@hsinsekai-nanami/core": "^0.2.2",
+      },
+    },
+    "vendor/relay-kit/packages/core": {
+      "name": "@hsinsekai-nanami/core",
+      "version": "0.2.2",
+    },
   },
   "trustedDependencies": [
     "electron",
     "node-pty",
   ],
-  "patchedDependencies": {
-    "@hsinsekai-nanami/agent@0.2.4": "patches/@hsinsekai-nanami%2Fagent@0.2.4.patch",
-  },
   "overrides": {
     "postcss": "^8.5.28",
   },
@@ -850,11 +873,11 @@
 
     "@hono/node-server": ["@hono/node-server@2.1.11", "", { "peerDependencies": { "hono": "^4 || ^5.0.0-0" } }, "sha512-KzKz9vl4vvr1vgLHamj+g5uonbrj5NwAdO3yzOS6cd2HjALVeOgTgeZOyAzNxejbkfOOPIcvuf/Tg8l1pEFLog=="],
 
-    "@hsinsekai-nanami/agent": ["@hsinsekai-nanami/agent@0.2.4", "", { "dependencies": { "@hsinsekai-nanami/core": "^0.2.2", "https-proxy-agent": "^9.1.0", "ws": "^8.18.0" }, "bin": { "relay-agent": "dist/cli.js" } }, "sha512-5O6VA+IWiOAie3iQPRBdjj7t+jHqYDpKTePXaKwmpVOZBJ30Ws3yq5FHY3S8UljSqZ5BJU2k2YyrWwf+Lb/0lg=="],
+    "@hsinsekai-nanami/agent": ["@hsinsekai-nanami/agent@workspace:vendor/relay-kit/packages/agent"],
 
-    "@hsinsekai-nanami/client": ["@hsinsekai-nanami/client@0.2.4", "", { "dependencies": { "@hsinsekai-nanami/core": "^0.2.2" } }, "sha512-259foQ14M8UYsS506T6/RTMYamhmVzWx/ce6njwvG9GzswmieKh5f3bVyNErO8cr7aVJ+LFG/niWfVI1jIw0OA=="],
+    "@hsinsekai-nanami/client": ["@hsinsekai-nanami/client@workspace:vendor/relay-kit/packages/client"],
 
-    "@hsinsekai-nanami/core": ["@hsinsekai-nanami/core@0.2.2", "", {}, "sha512-nNSwmzCmzMWJlXo4TuL3FVuDD6WfB8NRga71EwWGpep23RM32ddh6xS5zbD/VgG1yU0a+dw82yeo7s3/5JDcng=="],
+    "@hsinsekai-nanami/core": ["@hsinsekai-nanami/core@workspace:vendor/relay-kit/packages/core"],
 
     "@iconify/types": ["@iconify/types@2.0.0", "", {}, "sha512-+wluvCrRhXrhyOmRDJ3q8mux9JkKy5SJ/v8ol2tu4FVjyYvtEzkc/3pK15ET6RKg4b4w4BmTk1+gsCUhf21Ykg=="],
 

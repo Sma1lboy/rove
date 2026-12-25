@@ -83,7 +83,7 @@ const SDK_BUILD_PREFIXES = ["bun --filter @sma1lboy/rove-mod-sdk build && ", "no
 
 export function missingChangeset(changedFiles, addedFiles) {
   const userFacing = changedFiles.some(
-    (f) => /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f) || f === "vendor/opentui",
+    (f) => /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f) || f === "vendor/opentui" || f === "vendor/relay-kit",
   )
   const added = addedFiles.some((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
   return userFacing && !added

@@ -12,9 +12,9 @@ export function relayPatchProblem(dist: string): string | null {
     .filter((file) => /\.m?js$/.test(file))
     .map((file) => ({ file, code: readFileSync(join(dist, file), "utf8") }))
     .filter(({ code }) => code.includes(RELAY_AGENT))
-  if (files.length === 0) return `no file in ${dist} carries the relay agent, so its patch cannot be checked`
+  if (files.length === 0) return `no file in ${dist} carries the relay agent, so its fix cannot be checked`
   const bare = files.filter(({ code }) => !PATCHED.every((part) => part.test(code))).map(({ file }) => file)
-  return bare.length ? `built without patches/@hsinsekai-nanami%2Fagent: ${bare.join(", ")}` : null
+  return bare.length ? `built without the relay agent fix from vendor/relay-kit: ${bare.join(", ")}` : null
 }
 
 if (import.meta.main) {

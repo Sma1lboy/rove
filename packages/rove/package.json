@@ -56,7 +56,7 @@
     "dev:mock": "ROVE_DEV=1 bun ./src/tui-react/mock/host.tsx",
     "dev:sandbox": "bun run scripts/dev-sandbox.ts run",
     "dev:sandbox:reset": "bun run scripts/dev-sandbox.ts reset",
-    "build": "bun run scripts/build.ts",
+    "build": "node ../../scripts/ensure-submodules.mjs --present && bun run scripts/build.ts",
     "compile": "bun run scripts/compile.ts",
     "typecheck": "tsc --noEmit",
     "check-i18n": "bun run scripts/check-i18n.ts",
