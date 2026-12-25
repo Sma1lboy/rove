@@ -88,7 +88,8 @@ try {
     const before = await busy()
     const live = await over()
     const cpu = Math.round(((await busy()) - before) * (100 / SECONDS))
-    expect(`${pose} avatars in a list stay alive, no faster than the list frame rate`, live.commits > 0 && live.commits <= LIST_FPS * 1.25, { ...live, cpu: `${cpu}%` })
+    if (pose === "idle" || pose === "asleep") expect(`${pose} avatars in a list draw nothing once settled`, live.commits === 0, { ...live, cpu: `${cpu}%` })
+    else expect(`${pose} avatars in a list stay alive, no faster than the list frame rate`, live.commits > 0 && live.commits <= LIST_FPS * 1.25, { ...live, cpu: `${cpu}%` })
   }
   await page.evaluate(() => document.querySelector<HTMLElement>("[data-bot-list]")?.style.setProperty("display", "none"))
   await page.waitForTimeout(600)
