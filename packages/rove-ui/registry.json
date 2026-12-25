@@ -2372,7 +2372,7 @@
       "categories": ["fields"],
       "title": "Combobox",
       "description": "A field you type in to narrow a list, then pick one option or several. Options can sit under headings, carry an icon and a second line, and the part that matched is marked.",
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {

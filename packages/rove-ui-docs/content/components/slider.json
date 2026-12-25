@@ -23,7 +23,8 @@
   "lines": {
     "range": "A two-number `value` gives two thumbs; `thumbLabels` names each one for screen readers and `format` turns the numbers into hours.",
     "ticks": "`ticks` draws a dot at each stop and prints its `label` under the track; `format` shows the name instead of the number.",
-    "states": "`bare` drops the visible label and value row but keeps the label for screen readers; `disabled` dims the slider and stops dragging."
+    "states": "`bare` drops the visible label and value row but keeps the label for screen readers; `disabled` dims the slider and stops dragging.",
+    "live-preview": "`onChange` fires while the knob moves, so what the number controls can follow the drag; use `onCommit` for work that should wait until release."
   },
   "zh": {
     "description": "在填充的轨道里拖动滑块选一个数或一段范围。",
@@ -46,12 +47,14 @@
     "examples": {
       "range": "范围",
       "ticks": "刻度",
-      "states": "状态"
+      "states": "状态",
+      "live-preview": "实时预览"
     },
     "lines": {
       "range": "`value` 传两个数就有两个滑块；`thumbLabels` 给读屏软件分别命名，`format` 把数字显示成钟点。",
       "ticks": "`ticks` 在每个档位画一个点，并把 `label` 写在轨道下方；`format` 让右上角显示档位名而不是数字。",
-      "states": "`bare` 去掉可见的标签和数值那一行，读屏软件仍能读到标签；`disabled` 让滑块变淡且拖不动。"
+      "states": "`bare` 去掉可见的标签和数值那一行，读屏软件仍能读到标签；`disabled` 让滑块变淡且拖不动。",
+      "live-preview": "拖动过程中 `onChange` 一直触发，被控制的东西可以跟着动；要等松手再做的事放在 `onCommit`。"
     }
   }
 }

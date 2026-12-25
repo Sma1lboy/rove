@@ -20,6 +20,7 @@ import {
 import { Fragment, type ReactNode } from "react"
 import { Chevron } from "../chevron"
 import { cn } from "../cn"
+import { Dots } from "../dots"
 import { Mark } from "../glyph"
 import { Icon, type IconName } from "../icon"
 import { EASE_COLORS, FIELD_EDGE, FORM_HEIGHT } from "../recipes"
@@ -54,6 +55,7 @@ type Shared<T extends string> = {
   options: readonly (ComboOption<T> | ComboGroup<T>)[]
   placeholder?: string
   empty?: ReactNode
+  loading?: ReactNode
   clearLabel?: string
   openLabel?: string
   invalid?: boolean
@@ -192,7 +194,15 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
           "p-0 max-h-[min(var(--available-height),320px)] w-max min-w-[max(var(--anchor-width),14rem)] max-w-[min(22rem,calc(100vw-16px))]",
         )}
       >
-        <ComboboxEmpty className={POPUP_EMPTY}>{props.empty ?? "Nothing matches."}</ComboboxEmpty>
+        {props.loading && (
+          <output className={`${POPUP_EMPTY} flex items-center justify-center gap-2`}>
+            <Dots />
+            {props.loading === true ? "Loading" : props.loading}
+          </output>
+        )}
+        <ComboboxEmpty className={cn(POPUP_EMPTY, props.loading && "hidden!")}>
+          {props.empty ?? "Nothing matches."}
+        </ComboboxEmpty>
         <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none peer-data-empty/empty:hidden empty:hidden">
           {props.options.map((entry, i) =>
             isGroup(entry) ? (
