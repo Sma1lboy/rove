@@ -7,12 +7,12 @@ const SOLID: Record<ChipTone, string> = {
   primary: "bg-primary text-primary-foreground",
   muted: "bg-foreground text-background",
   danger:
-    "bg-[color-mix(in_oklab,var(--destructive)_30%,var(--panel))] font-semibold text-[color-mix(in_oklab,var(--destructive)_70%,var(--foreground))]",
+    "bg-[color-mix(in_oklab,var(--destructive)_30%,var(--panel))] text-[color-mix(in_oklab,var(--destructive)_70%,var(--foreground))]",
   warning:
-    "bg-[color-mix(in_oklab,var(--warning)_30%,var(--panel))] font-semibold text-[color-mix(in_oklab,var(--warning)_70%,var(--foreground))]",
-  info: "bg-[color-mix(in_oklab,var(--info)_30%,var(--panel))] font-semibold text-[color-mix(in_oklab,var(--info)_70%,var(--foreground))]",
+    "bg-[color-mix(in_oklab,var(--warning)_30%,var(--panel))] text-[color-mix(in_oklab,var(--warning)_70%,var(--foreground))]",
+  info: "bg-[color-mix(in_oklab,var(--info)_30%,var(--panel))] text-[color-mix(in_oklab,var(--info)_70%,var(--foreground))]",
   success:
-    "bg-[color-mix(in_oklab,var(--success)_30%,var(--panel))] font-semibold text-[color-mix(in_oklab,var(--success)_70%,var(--foreground))]",
+    "bg-[color-mix(in_oklab,var(--success)_30%,var(--panel))] text-[color-mix(in_oklab,var(--success)_70%,var(--foreground))]",
 }
 const DOT: Record<ChipTone, string> = {
   primary: "bg-primary",
