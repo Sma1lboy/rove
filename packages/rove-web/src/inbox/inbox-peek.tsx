@@ -200,7 +200,7 @@ export function InboxPeek(props: {
                   : lines.join("\n")}
           </pre>
         )}
-        {mode === "gate" && gate && <GateChoices steps={steps} className={PEEK_CHOICES} />}
+        {mode === "gate" && gate && <GateChoices steps={steps} />}
         {mode === "menu" && tabId && (
           <div className={PEEK_CHOICES}>
             {MENU_KEYS.map((key) => (
