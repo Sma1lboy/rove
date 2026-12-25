@@ -19,7 +19,7 @@ export function Frame({ name }: { name: string }) {
   if (!Demo) return null
   return (
     <main
-      className={`flex min-h-dvh flex-wrap items-center justify-center gap-4 p-4 text-body text-foreground ${dark === undefined ? "invisible" : dark ? "bg-canvas" : "bg-panel"}`}
+      className={`flex min-h-dvh flex-wrap content-center items-center justify-center gap-4 p-4 text-body text-foreground ${dark === undefined ? "invisible" : dark ? "bg-canvas" : "bg-panel"}`}
     >
       <Demo />
     </main>

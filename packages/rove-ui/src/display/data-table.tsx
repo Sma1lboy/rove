@@ -21,7 +21,7 @@ export interface Sort {
 }
 
 const SORT_BUTTON =
-  "-mx-1.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-item px-1.5 font-medium transition-[color,background-color] duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none touch:h-9"
+  "-mx-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-item px-2 font-medium transition-[color,background-color] duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none touch:h-9"
 
 export function DataTable<Row>({
   label,

@@ -13,7 +13,7 @@ export default function TooltipOnlyWhenCut() {
   return (
     <ul className="m-0 flex w-56 list-none flex-col gap-0.5 p-0">
       {NAMES.map((name) => (
-        <li key={name} className="flex min-h-8 items-center rounded-item px-2.5 hover:bg-accent">
+        <li key={name} className="flex min-h-8 items-center rounded-item px-3 hover:bg-accent">
           <span className="min-w-0 truncate font-medium" data-tip={name} data-tip-cut="">
             {name}
           </span>

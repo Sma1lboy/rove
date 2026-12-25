@@ -45,7 +45,7 @@ function Field({
   children,
 }: { label: string; hint?: string; error?: string; wide?: boolean; children: ReactNode }) {
   return (
-    <div className={`flex min-w-0 flex-col gap-1.5 ${wide ? "sm:col-span-2" : ""}`}>
+    <div className={`flex min-w-0 flex-col gap-2 ${wide ? "sm:col-span-2" : ""}`}>
       <span className="pl-1 font-medium wrap-anywhere">{label}</span>
       <div className="flex min-w-0 [&>[data-field-frame]]:w-full">{children}</div>
       {error ? (
@@ -124,7 +124,7 @@ export function FormPage() {
               value={form.task}
               onChange={(e) => set("task", e.target.value)}
               placeholder={t.taskPlaceholder}
-              className={`w-full resize-y rounded-overlay ${FIELD_EDGE} px-3.5 py-2.5 font-sans text-body text-foreground leading-normal outline-none transition-colors duration-120 placeholder:text-subtle-foreground motion-reduce:transition-none`}
+              className={`w-full resize-y rounded-overlay ${FIELD_EDGE} px-3 py-2 font-sans text-body text-foreground leading-normal outline-none transition-colors duration-120 placeholder:text-subtle-foreground motion-reduce:transition-none`}
             />
           </Field>
           <Field label={t.branch} error={tried ? missing.branch : undefined}>
@@ -137,7 +137,7 @@ export function FormPage() {
             <Segmented label={t.whereLabel} value={form.where} picks={where} onPick={(next) => set("where", next)} />
           </Field>
           <Field label={t.projects} error={tried ? missing.repos : undefined} wide>
-            <div className="-mx-1.5 flex min-w-0 flex-1 flex-col gap-0.5">
+            <div className="-mx-2 flex min-w-0 flex-1 flex-col gap-0.5">
               {REPOS.map((repo) => (
                 <CheckRow
                   key={repo.id}

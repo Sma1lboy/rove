@@ -5,7 +5,7 @@ export default function InputOtpVerify() {
   const [code, setCode] = useState("")
   const [state, setState] = useState<"idle" | "busy" | "valid" | "invalid">("idle")
   return (
-    <div className="flex flex-col items-center gap-2.5">
+    <div className="flex flex-col items-center gap-2">
       <InputOtp
         label="Verification code"
         value={code}

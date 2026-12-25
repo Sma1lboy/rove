@@ -32,6 +32,13 @@ export default function TableDemo() {
           </TableRow>
         ))}
       </tbody>
+      <tfoot>
+        <tr>
+          <TableCell colSpan={2}>3 branches</TableCell>
+          <TableCell end>20</TableCell>
+          <TableCell />
+        </tr>
+      </tfoot>
     </Table>
   )
 }

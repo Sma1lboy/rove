@@ -7,7 +7,7 @@ export default function SkeletonSwapDemo() {
   const [ready, setReady] = useState(false)
   return (
     <div className="flex w-full max-w-xs flex-col gap-4">
-      <div aria-busy={!ready} className="flex min-h-10 items-start gap-2.5">
+      <div aria-busy={!ready} className="flex min-h-10 items-start gap-2">
         {ready ? (
           <>
             <Avatar name="Ada Lovelace" tone="primary" />

@@ -5,15 +5,15 @@ export default function CheckRowCheckbox() {
   const [checked, setChecked] = useState(true)
   return (
     <div className="flex flex-col gap-3 text-body">
-      <label className="flex cursor-pointer items-center gap-2.5">
+      <label className="flex cursor-pointer items-center gap-2">
         <Checkbox checked={checked} onChange={() => setChecked(!checked)} />
         Delete the branch too
       </label>
-      <label className="flex items-center gap-2.5 text-muted-foreground">
+      <label className="flex items-center gap-2 text-muted-foreground">
         <Checkbox checked={false} disabled onChange={() => {}} />
         Delete the remote branch
       </label>
-      <label className="flex items-center gap-2.5 text-muted-foreground">
+      <label className="flex items-center gap-2 text-muted-foreground">
         <Checkbox checked disabled onChange={() => {}} />
         Keep the session history
       </label>

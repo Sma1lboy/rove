@@ -30,7 +30,7 @@ export function ReasoningStep({
 }) {
   return (
     <div
-      className={cn("relative flex min-w-0 flex-col gap-1.5 motion-safe:animate-rise-in", className)}
+      className={cn("relative flex min-w-0 flex-col gap-2 motion-safe:animate-rise-in", className)}
       data-step={state}
     >
       <span
@@ -45,7 +45,7 @@ export function ReasoningStep({
       >
         {label}
       </span>
-      {children && <div className="flex min-w-0 flex-wrap gap-1.5 text-meta">{children}</div>}
+      {children && <div className="flex min-w-0 flex-wrap gap-1 text-meta">{children}</div>}
     </div>
   )
 }
@@ -136,7 +136,7 @@ export function Reasoning({
           className={cn(
             RAIL,
             REASONING_TEXT,
-            "mt-1 mb-1.5 flex flex-col gap-2",
+            "mt-1 mb-2 flex flex-col gap-2",
             peek &&
               "max-h-[4.8em] overflow-hidden mask-[linear-gradient(to_bottom,transparent,black_1.6em)] [overflow-anchor:none]",
           )}

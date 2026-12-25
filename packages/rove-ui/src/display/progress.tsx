@@ -47,7 +47,7 @@ export function Progress({
   }, [waiting])
   const part = waiting ? 0 : share(value, max)
   return (
-    <div className={cn("flex w-full min-w-0 flex-col gap-1.5 font-sans text-meta", className)}>
+    <div className={cn("flex w-full min-w-0 flex-col gap-2 font-sans text-meta", className)}>
       {caption && (
         <div className="flex min-w-0 items-baseline justify-between gap-3">
           <span className="min-w-0 truncate font-medium text-foreground" data-tip={label} data-tip-cut="">

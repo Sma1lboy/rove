@@ -43,7 +43,7 @@ export const ROW_THUMBS: Record<string, ReactNode> = {
     </div>
   ),
   "task-box": (
-    <ul className="m-0 flex list-none flex-col gap-1.5 pl-5 text-body">
+    <ul className="m-0 flex list-none flex-col gap-2 pl-5 text-body">
       <li>
         <TaskBox done />
         Round half up
@@ -86,7 +86,7 @@ export const ROW_THUMBS: Record<string, ReactNode> = {
     </span>
   ),
   "agent-status": (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       <AgentStatus state="thinking" />
       <AgentStatus state="executing" label="Running tests" />
       <AgentStatus state="done" />
@@ -110,8 +110,8 @@ export const ROW_THUMBS: Record<string, ReactNode> = {
     </div>
   ),
   "chat-composer": (
-    <div className="flex w-full max-w-64 flex-col rounded-overlay bg-control p-1.5">
-      <span className="px-2 py-1.5 text-body text-subtle-foreground">Reply to the agent</span>
+    <div className="flex w-full max-w-64 flex-col rounded-overlay bg-control p-2">
+      <span className="px-2 py-2 text-body text-subtle-foreground">Reply to the agent</span>
       <ChatBar
         start={
           <ChatChip

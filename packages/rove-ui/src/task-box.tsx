@@ -8,7 +8,7 @@ export function TaskBox({ done, label }: { done: boolean; label?: string }) {
     <span
       role="img"
       aria-label={label ?? (done ? "done" : "not done")}
-      className={`mr-1.5 -ml-5 inline-grid! -translate-y-px align-middle ${tickBox(done)}`}
+      className={`mr-2 -ml-5 inline-grid! -translate-y-px align-middle ${tickBox(done)}`}
     >
       <Mark is="check" />
     </span>

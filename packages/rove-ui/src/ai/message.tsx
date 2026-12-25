@@ -7,7 +7,7 @@ import { AI_FOCUS, AI_TINT, CopyButton } from "./copy-button"
 
 export const MESSAGE_TEXT = "font-sans text-title leading-[1.6] text-foreground wrap-anywhere"
 export const MESSAGE_BUBBLE =
-  "max-w-full rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] bg-control px-3.5 py-2 whitespace-pre-wrap"
+  "max-w-full rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] bg-control px-4 py-2 whitespace-pre-wrap"
 export const MESSAGE_META = "font-sans text-meta text-subtle-foreground tabular-nums"
 
 const AVATAR_TONE = {
@@ -90,7 +90,7 @@ export function MessageActions({
   return (
     <div
       className={cn(
-        "-mx-1.5 flex min-h-7 items-center gap-0.5 transition-opacity duration-120 ease-out motion-reduce:transition-none touch:gap-1",
+        "-mx-2 flex min-h-7 items-center gap-0.5 transition-opacity duration-120 ease-out motion-reduce:transition-none touch:gap-1",
         shown === "hover" &&
           "opacity-0 group-focus-within/message:opacity-100 group-hover/message:opacity-100 touch:opacity-100",
         className,
@@ -186,7 +186,7 @@ export function Message({
   const tools =
     actions || copyText ? (
       <MessageActions className={user ? "-mb-6 justify-end touch:mb-0" : undefined}>
-        {user && stamp ? <span className="px-1.5">{stamp}</span> : null}
+        {user && stamp ? <span className="px-2">{stamp}</span> : null}
         {copyText && <CopyButton text={copyText} />}
         {actions}
       </MessageActions>

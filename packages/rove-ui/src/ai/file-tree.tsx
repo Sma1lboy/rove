@@ -24,7 +24,7 @@ export const FILE_TREE = "flex min-w-0 flex-col font-sans text-body text-muted-f
 const ITEM =
   "outline-none focus-visible:[&>[data-row]]:outline-1 focus-visible:[&>[data-row]]:-outline-offset-1 focus-visible:[&>[data-row]]:outline-ring"
 export const FILE_ROW =
-  "flex min-h-7 min-w-0 cursor-pointer items-center gap-1.5 rounded-item pr-2 pl-[calc((var(--tree-level,1)-1)*16px+6px)] transition-colors duration-120 ease-out select-none hover:bg-accent hover:text-foreground data-selected:bg-selected data-selected:text-foreground data-selected:hover:bg-selected data-disabled:cursor-default data-disabled:opacity-50 motion-reduce:transition-none touch:min-h-11"
+  "flex min-h-7 min-w-0 cursor-pointer items-center gap-1 rounded-item pr-2 pl-[calc((var(--tree-level,1)-1)*16px+6px)] transition-colors duration-120 ease-out select-none hover:bg-accent hover:text-foreground data-selected:bg-selected data-selected:text-foreground data-selected:hover:bg-selected data-disabled:cursor-default data-disabled:opacity-50 motion-reduce:transition-none touch:min-h-11"
 const GROUP =
   "relative h-(--tree-group-height) overflow-hidden transition-[height] duration-180 ease-snap data-ending-style:h-0 data-starting-style:h-0 motion-reduce:transition-none before:absolute before:inset-y-0 before:left-[calc((var(--tree-level,1)-1)*16px+13px)] before:z-1 before:w-(--hairline) before:bg-border/60 before:content-['']"
 const LEAD = "grid size-3.5 flex-none place-items-center"
@@ -130,7 +130,7 @@ export function FileTree({
 }) {
   const items = useMemo(() => place(nodes), [nodes])
   const data = useMemo(() => dataOf(items), [items])
-  if (!items.length) return <p className="m-0 px-1.5 font-sans text-meta text-subtle-foreground">{emptyLabel}</p>
+  if (!items.length) return <p className="m-0 px-2 font-sans text-meta text-subtle-foreground">{emptyLabel}</p>
   return (
     <Tree
       aria-label={label}

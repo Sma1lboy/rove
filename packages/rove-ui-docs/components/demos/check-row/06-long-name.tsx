@@ -6,7 +6,7 @@ import { useState } from "react"
 export default function CheckRowLongName() {
   const [checked, setChecked] = useState(true)
   return (
-    <div className="w-full max-w-sm rounded-panel border border-border/60 bg-panel p-2.5">
+    <div className="w-full max-w-sm rounded-panel border border-border/60 bg-panel p-2">
       <CheckRow
         icon={<IconGitBranch className="size-4 flex-none text-muted-foreground" aria-hidden="true" />}
         name="fix/refunds-round-half-up-and-keep-the-customer-currency"
