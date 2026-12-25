@@ -21,6 +21,8 @@ import { Sparkline, Stat } from "../display/stat"
 import { Stepper } from "../display/stepper"
 import { Timeline, TimelineItem } from "../display/timeline"
 import { Icon } from "../icon"
+import { iconButton } from "../recipes"
+import { Sheet } from "../sheet"
 import { Tabs } from "../tabs"
 
 interface Session {
@@ -223,6 +225,7 @@ export function Dashboard({ className }: { className?: string }) {
     }, 900)
     return () => window.clearTimeout(timer)
   }, [loading])
+  const [nav, setNav] = useState(false)
   const rows = shownFor(filter)
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE))
   const current = Math.min(at, pages)
@@ -249,9 +252,36 @@ export function Dashboard({ className }: { className?: string }) {
           </>
         }
       />
+      {nav && (
+        <Sheet label="Navigation" onClose={() => setNav(false)}>
+          {(close) => (
+            <Sidebar
+              label="Main"
+              fill
+              groups={NAV}
+              value={page}
+              onSelect={(id) => {
+                setPage(id)
+                close()
+              }}
+              header={<span className="truncate font-semibold">Rove</span>}
+            />
+          )}
+        </Sheet>
+      )}
       <main className="@container flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pl-1 w-narrow:pl-3">
         <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1">
-          <Breadcrumb items={[{ label: "rove", onSelect: () => setPage("rove-main") }, { label: "Overview" }]} />
+          <span className="flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label="Open the navigation"
+              className={`${iconButton({ small: true })} hidden! focus-visible:outline-1 focus-visible:outline-ring w-narrow:grid!`}
+              onClick={() => setNav(true)}
+            >
+              <Icon name="layout-sidebar" size="md" />
+            </button>
+            <Breadcrumb items={[{ label: "rove", onSelect: () => setPage("rove-main") }, { label: "Overview" }]} />
+          </span>
           <span className="flex items-center gap-2">
             <AvatarGroup label="People in this workspace" people={Object.values(PEOPLE)} size="sm" max={3} />
             <Button tone="raised" disabled={loading} onClick={() => setLoading(true)}>
