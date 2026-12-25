@@ -167,6 +167,7 @@ export type DaemonRequestName =
   | "gate.raise"
   | "gate.replace"
   | "gate.answer"
+  | "gate.resend"
   | "gate.withdraw"
   | "gate.list"
   | "gate.takeUndelivered"

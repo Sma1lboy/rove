@@ -30,6 +30,15 @@ describe("gate.answer", () => {
     expect(option.calls[0]).toEqual({ rpc: "gate.answer", payload: { gateId: "g-1", option: "a", by: "bridge" } })
   })
 
+  test("a surface that does not wait hears that the answer is on its way, not that it arrived", async () => {
+    const { run, calls } = answer(
+      { gateId: "g-1", option: "a", background: true },
+      { "gate.answer": { delivered: false, pending: true } },
+    )
+    expect(await run).toEqual({ delivered: false, pending: true })
+    expect(calls[0]).toMatchObject({ payload: { background: true } })
+  })
+
   test("an unknown gate keeps the daemon's stable code on the wire", async () => {
     const { api } = fakeApi({
       "gate.answer": () => {

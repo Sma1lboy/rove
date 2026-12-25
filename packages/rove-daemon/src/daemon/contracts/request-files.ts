@@ -102,6 +102,7 @@ export const REQUEST_FILES: Readonly<Record<DaemonRequestName, RequestFiles>> = 
   "gate.raise": "none",
   "gate.replace": "none",
   "gate.answer": "none",
+  "gate.resend": "none",
   "gate.withdraw": "none",
   "gate.list": "place",
   "gate.takeUndelivered": "none",

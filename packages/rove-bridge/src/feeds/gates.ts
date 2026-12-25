@@ -18,6 +18,8 @@ export function gateRows(gates: readonly ActiveGate[], tasks: readonly Serialize
       ...(g.look ? { look: g.look } : {}),
       status: g.status as GateRow["status"],
       ...(g.status === "answered" && g.handoff ? { handoff: g.handoff } : {}),
+      ...(g.unsure ? { unsure: true } : {}),
+      ...(g.answer ? { answer: { option: g.answer.option, text: g.answer.text } } : {}),
       createdAt: g.createdAt,
       label: titles.get(g.taskId) ?? g.taskId,
     }))

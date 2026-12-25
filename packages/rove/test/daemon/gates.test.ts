@@ -357,7 +357,7 @@ describe("decision gates", () => {
       s.call("gate.answer", { gateId: "g-1", option: "a" }),
       s.call("gate.answer", { gateId: "g-2", option: "b" }),
     ])
-    await vi.waitFor(() => expect(s.gates.undeliveredFor(TASK.id, "tab-2")).toHaveLength(2))
+    await vi.waitFor(() => expect(s.gates.list({ status: "answered" })).toHaveLength(2))
     release.resolve()
     await answers
     const pasted = s.delivered.map((d) => d.text).join("\n")

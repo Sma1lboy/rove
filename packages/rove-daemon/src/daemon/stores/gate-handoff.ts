@@ -23,20 +23,22 @@ export interface GateHandoff {
 }
 
 export function takeUndeliveredGateAnswers(
-  gates: Pick<GatesStore, "undeliveredFor">,
+  gates: Pick<GatesStore, "undeliveredFor" | "carryWithSend">,
   taskId: string,
   tabId: string | null | undefined,
 ): GateHandoff | null {
   const owed = gates.undeliveredFor(taskId, tabId)
   if (owed.length === 0) return null
-  return { text: owed.map(formatGateAnswer).join("\n\n"), gateIds: owed.map((g) => g.id) }
+  const gateIds = owed.map((g) => g.id)
+  gates.carryWithSend(gateIds)
+  return { text: owed.map(formatGateAnswer).join("\n\n"), gateIds }
 }
 
 export function withGateAnswers(prompt: string, handoff: GateHandoff | null): string {
   return handoff ? `${handoff.text}\n\n${prompt}` : prompt
 }
 
-export type GateLedger = Pick<GatesStore, "undeliveredFor" | "markDelivered">
+export type GateLedger = Pick<GatesStore, "undeliveredFor" | "carryWithSend" | "markDelivered">
 
 export function carryOwedGateAnswers(
   gates: GateLedger | undefined,

@@ -199,7 +199,7 @@ export function PickerMenu(props: {
   )
 }
 
-export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
+export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 py-1.5"
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]
