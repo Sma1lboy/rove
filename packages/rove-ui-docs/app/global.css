@@ -80,6 +80,10 @@
   box-decoration-break: clone;
 }
 
+.prose :where(td code):not(:where(.not-prose, .not-prose *)) {
+  box-decoration-break: slice;
+}
+
 .prose :where(table):not(:where(.not-prose, .not-prose *)) {
   border: 0;
   border-radius: var(--radius-panel);
@@ -92,6 +96,13 @@
   & th {
     background: transparent;
     color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 639px) {
+    display: block;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 }
 

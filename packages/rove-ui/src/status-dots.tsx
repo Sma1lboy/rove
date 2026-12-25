@@ -62,7 +62,12 @@ function track(el: HTMLElement, look: DotLook, since: number): () => void {
 
 export type { DotLook }
 
-export function StatusDots({ look, since = 0, className }: { look: DotLook; since?: number; className?: string }) {
+export function StatusDots({
+  look,
+  since = 0,
+  label,
+  className,
+}: { look: DotLook; since?: number; label?: string; className?: string }) {
   const ref = useRef<HTMLSpanElement>(null)
   const [began] = useState(since)
   useLayoutEffect(() => {
@@ -77,7 +82,9 @@ export function StatusDots({ look, since = 0, className }: { look: DotLook; sinc
         TONE[look],
         className,
       )}
-      aria-hidden="true"
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : "true"}
       data-dots={look}
     >
       {NINE.map((dot) => (

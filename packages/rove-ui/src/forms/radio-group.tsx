@@ -9,7 +9,7 @@ const PIP =
   "size-1.5 scale-0 rounded-control bg-primary-foreground opacity-0 transition-[scale,opacity] duration-180 ease-snap group-data-checked/dot:scale-100 group-data-checked/dot:opacity-100 motion-reduce:transition-none touch:size-2"
 const LABEL = "text-body leading-[1.4] text-foreground select-none"
 const PLAIN = `${CHOICE_ROW} cursor-pointer has-data-disabled:cursor-default has-data-disabled:[&_[data-text]]:opacity-60`
-const CARD = `${PLAIN} rounded-item border-hairline border-border bg-transparent p-3 transition-[background-color,border-color] duration-120 ease-out has-data-checked:border-[color-mix(in_oklab,var(--primary)_45%,transparent)] hover:not-has-data-disabled:not-has-data-checked:bg-control has-data-checked:bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] has-focus-visible:outline-1 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring motion-reduce:transition-none [&_[data-slot=radio]]:outline-none touch:p-3.5`
+const CARD = `${PLAIN} rounded-item border-hairline border-border bg-transparent p-3 transition-[background-color,border-color] duration-120 ease-out has-data-checked:border-[color-mix(in_oklab,var(--primary)_45%,transparent)] hover:not-has-data-disabled:not-has-data-checked:bg-control has-data-checked:bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] has-focus-visible:outline-1 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring motion-reduce:transition-none [&_[data-slot=radio]]:outline-none touch:p-4`
 
 export interface RadioPick<T extends string> {
   readonly value: T
@@ -76,7 +76,7 @@ export function RadioGroup<T extends string>(props: {
       className={cn(
         "min-w-0",
         props.columns ? "grid grid-cols-2 gap-x-6 w-narrow:grid-cols-1" : "flex flex-col",
-        cards ? "gap-2 gap-x-2" : "gap-y-2.5 touch:gap-y-4",
+        cards ? "gap-2 gap-x-2" : "gap-y-2 touch:gap-y-4",
       )}
     >
       {props.picks.map((pick) => (

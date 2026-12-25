@@ -9,7 +9,8 @@
     "keys": [],
     "examples": {
       "sticky-header": "固定表头",
-      "cards-on-a-phone": "手机上的卡片"
+      "cards-on-a-phone": "手机上的卡片",
+      "dense": "紧凑行"
     }
   }
 }

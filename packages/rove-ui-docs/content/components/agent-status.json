@@ -2,9 +2,13 @@
   "use": "For the one line that says what an agent is doing right now, with a word next to the glyph. Use AgentGlyph alone where there is no room for the word, and agentStateFor to get the state from a tool name.",
   "avoid": "For the state of a whole session in a list, use StatusDots. For a plain loading mark with no meaning, use Dots.",
   "keys": [],
-  "related": ["status-dots", "chat-row", "dots"],
+  "related": [
+    "status-dots",
+    "chat-row",
+    "dots"
+  ],
   "zh": {
-    "description": "用一行说明 agent 正在做什么：一个会动的点阵图形，加上一个有光扫过的文字和循环出现的省略号。一共十二种状态，从 thinking 到 done 和 error。",
+    "description": "用一行说明 agent 正在做什么：一个会动的点阵图形，加上一个有光扫过的文字和循环出现的省略号。一共十二种状态，从 thinking 到 done 和 error。状态变化时，前一个图形淡出、后一个淡入，done 和 error 的标记是一笔写出来的。",
     "use": "要用一行说明 agent 此刻在做什么、图形旁边还带文字时用。放不下文字的地方只用 AgentGlyph；agentStateFor 可以从工具名得到状态。",
     "avoid": "列表里表示整个会话的状态，用 StatusDots。只是一个没有含义的加载标记，用 Dots。",
     "keys": [],
@@ -14,7 +18,8 @@
       "label": "自定义文字",
       "glyph": "只有图形",
       "from-tool": "按工具名取状态",
-      "pill": "胶囊样式"
+      "pill": "胶囊样式",
+      "changing-state": "状态变化"
     }
   }
 }

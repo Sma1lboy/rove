@@ -85,8 +85,8 @@ export function Approval({
           {detail !== undefined &&
             (typeof detail === "string" ? <pre className={APPROVAL_DETAIL}>{detail}</pre> : detail)}
           {high && (
-            <p className={`m-0 flex items-start gap-1.5 font-sans text-meta ${AI_TINT.warning}`}>
-              <Mark is="alert" className="mt-0.5" />
+            <p className={`m-0 flex items-start gap-1 font-sans text-meta ${AI_TINT.warning}`}>
+              <Icon name="alert-triangle" className="mt-px flex-none" />
               {riskLabel}
             </p>
           )}

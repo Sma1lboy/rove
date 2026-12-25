@@ -2,12 +2,22 @@
   "use": "For short news about something that just happened and needs no answer: merged, pushed, failed. Mount one Toaster, then call showToast from anywhere. A toast can carry one action, such as Retry.",
   "avoid": "For an error about the field or row in front of the person use ErrorLine. For a question that must be answered use ConfirmInline or Dialog.",
   "keys": [
-    ["Enter / Space", "On a toast without an action: dismiss it. On a toast with an action: press the focused button, the action or Dismiss"],
-    ["Tab / Shift+Tab", "Move between the action and Dismiss"]
+    [
+      "Enter / Space",
+      "On a toast without an action: dismiss it. On a toast with an action: press the focused button, the action or Dismiss"
+    ],
+    [
+      "Tab / Shift+Tab",
+      "Move between the action and Dismiss"
+    ]
   ],
-  "related": ["error-line", "confirm-inline", "dialog"],
+  "related": [
+    "error-line",
+    "confirm-inline",
+    "dialog"
+  ],
   "zh": {
-    "description": "基于 sonner 的胶囊形轻提示：Toaster 是容器，showToast 弹出一条，可以带色调、一个可选的动作和你自己的图标，dismissToast 把它收起。ToastPill 是单独的胶囊。",
+    "description": "基于 sonner 的胶囊形轻提示：Toaster 是容器，showToast 弹出一条，可以带色调、一个可选的动作和你自己的图标，dismissToast 把它收起。ToastPill 是单独的胶囊。轻提示用来回应用户刚做的事，过一会儿自己消失；带动作的停留六秒。必须处理的问题写在出问题的那一项上，不放进轻提示。",
     "use": "刚发生、不需要回答的短消息：已合并、已推送、失败了。挂一个 Toaster，之后在任何地方调用 showToast。一条轻提示可以带一个动作，比如 Retry。",
     "avoid": "错误就出在用户眼前的输入框或行上时，用 ErrorLine。必须回答的问题用 ConfirmInline 或 Dialog。",
     "keys": [
@@ -20,7 +30,8 @@
       "duration": "停留时间",
       "icon": "自定义图标",
       "pill": "单独的胶囊",
-      "dismiss": "手动收起"
+      "dismiss": "手动收起",
+      "long-and-mixed-text": "长文字和中英混排"
     }
   }
 }

@@ -1,5 +1,6 @@
-import { Chip } from "@sma1lboy/rove-ui/chip.tsx"
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Avatar } from "@sma1lboy/rove-ui/display/avatar.tsx"
+import { Badge } from "@sma1lboy/rove-ui/display/badge.tsx"
 import { type Column, DataTable } from "@sma1lboy/rove-ui/display/data-table.tsx"
 import { useState } from "react"
 
@@ -38,7 +39,15 @@ const COLUMNS: Column<Session>[] = [
       </span>
     ),
   },
-  { id: "state", header: "State", cell: (row) => <Chip tone={TONE[row.state]}>{row.state}</Chip> },
+  {
+    id: "state",
+    header: "State",
+    cell: (row) => (
+      <Badge tone={TONE[row.state]} dot live={row.state === "Running"}>
+        {row.state}
+      </Badge>
+    ),
+  },
   { id: "cost", header: "Cost", end: true, sort: (a, b) => a.cost - b.cost, cell: (row) => `$${row.cost.toFixed(2)}` },
   {
     id: "minutes",
@@ -62,9 +71,21 @@ export default function DataTableDemo() {
         selected={selected}
         onSelect={setSelected}
       />
-      <p aria-live="polite" className="m-0 px-3 text-meta text-subtle-foreground">
-        {selected.size} of {SESSIONS.length} selected
-      </p>
+      <div className="flex min-h-8 items-center justify-between gap-3 px-3">
+        <p aria-live="polite" className="m-0 text-meta text-subtle-foreground">
+          {selected.size} of {SESSIONS.length} selected
+        </p>
+        {selected.size > 0 && (
+          <span className="flex items-center gap-1 motion-safe:animate-fade-in">
+            <Button size="sm" onClick={() => setSelected(new Set())}>
+              Clear
+            </Button>
+            <Button size="sm" tone="danger">
+              Archive
+            </Button>
+          </span>
+        )}
+      </div>
     </div>
   )
 }

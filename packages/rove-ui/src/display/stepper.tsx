@@ -11,25 +11,25 @@ export interface Step {
 const LAYOUT = {
   across: {
     list: "flex-row",
-    step: "flex-1 flex-col gap-2 last:flex-none",
+    step: "flex-1 flex-col gap-2 last:max-w-[40%] last:flex-none",
     head: "flex-row items-center gap-2",
-    line: "h-0.5 min-w-4 flex-1",
+    line: "mr-2 h-0.5 min-w-4 flex-1",
     fill: "bg-[length:0%_100%]",
     text: "pr-4",
   },
   down: {
     list: "flex-col",
     step: "flex-row gap-3",
-    head: "flex-col items-center gap-1.5",
-    line: "min-h-4 w-0.5 flex-1",
+    head: "flex-col items-center gap-2",
+    line: "mb-2 min-h-4 w-0.5 flex-1",
     fill: "bg-[length:100%_0%]",
     text: "min-h-6 pt-[0.1875rem] pb-5 group-last/step:pb-0",
   },
   fit: {
     list: "flex-row w-narrow:flex-col",
-    step: "flex-1 flex-col gap-2 last:flex-none w-narrow:flex-none w-narrow:flex-row w-narrow:gap-3",
-    head: "flex-row items-center gap-2 w-narrow:flex-col w-narrow:gap-1.5",
-    line: "h-0.5 min-w-4 flex-1 w-narrow:h-auto w-narrow:min-h-4 w-narrow:w-0.5 w-narrow:min-w-0",
+    step: "flex-1 flex-col gap-2 last:max-w-[40%] last:flex-none w-narrow:max-w-none w-narrow:flex-none w-narrow:flex-row w-narrow:gap-3",
+    head: "flex-row items-center gap-2 w-narrow:flex-col w-narrow:gap-2",
+    line: "mr-2 h-0.5 min-w-4 flex-1 w-narrow:mr-0 w-narrow:mb-2 w-narrow:h-auto w-narrow:min-h-4 w-narrow:w-0.5 w-narrow:min-w-0",
     fill: "bg-[length:0%_100%] w-narrow:bg-[length:100%_0%]",
     text: "pr-4 w-narrow:min-h-6 w-narrow:pt-[0.1875rem] w-narrow:pr-0 w-narrow:pb-5 w-narrow:group-last/step:pb-0",
   },
@@ -38,10 +38,11 @@ const LAYOUT = {
 const MARK =
   "grid size-6 flex-none place-items-center rounded-control font-sans text-meta leading-none font-semibold tabular-nums transition-[color,background-color] duration-180 ease-out motion-reduce:transition-none"
 const STATE = {
-  done: "bg-primary text-primary-foreground",
-  current: "bg-foreground text-background",
+  done: "bg-[color-mix(in_oklab,var(--primary)_16%,var(--panel))] text-primary",
+  current: "bg-primary text-primary-foreground",
   todo: "bg-control text-subtle-foreground",
-  error: "bg-destructive text-background",
+  error:
+    "bg-[color-mix(in_oklab,var(--destructive)_14%,var(--panel))] text-destructive outline-[1.5px] -outline-offset-[1.5px] outline-destructive",
 } as const
 
 export function Stepper({
@@ -73,7 +74,7 @@ export function Stepper({
             {state === "done" ? (
               <Mark is="check" className="motion-safe:animate-pop" />
             ) : state === "error" ? (
-              <Mark is="alert" />
+              <Mark is="x" />
             ) : (
               i + 1
             )}

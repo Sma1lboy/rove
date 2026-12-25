@@ -54,7 +54,7 @@ export function TimelineItem({
   children?: ReactNode
 }) {
   return (
-    <li className="group/step grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5">
+    <li className="group/step grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2">
       <span aria-hidden="true" className="flex flex-col items-center">
         <span className="grid size-6 flex-none place-items-center">
           {icon ? (
@@ -72,9 +72,9 @@ export function TimelineItem({
             />
           )}
         </span>
-        <span className={cn("w-(--hairline) flex-1 bg-border group-last/step:hidden", icon ? "my-1" : "-my-1.5")} />
+        <span className={cn("w-(--hairline) flex-1 bg-border group-last/step:hidden", icon ? "my-1" : "-my-1")} />
       </span>
-      <div className="flex min-w-0 flex-col gap-1 pb-5 group-last/step:pb-0">
+      <div className="flex min-w-0 flex-col gap-1 pb-6 group-last/step:pb-0">
         <div className="flex min-h-6 min-w-0 flex-wrap items-baseline gap-x-3 pt-[0.1875rem]">
           <span className="min-w-0 flex-1 font-medium wrap-anywhere text-foreground">{title}</span>
           {time && <span className="flex-none text-meta text-subtle-foreground tabular-nums">{time}</span>}

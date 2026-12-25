@@ -15,9 +15,9 @@ import { POPUP } from "./popup"
 const SIDE =
   "grid flex-none cursor-pointer place-items-center rounded-control text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground data-disabled:cursor-default motion-reduce:transition-none"
 const INPUT =
-  "min-w-0 flex-1 border-0 bg-transparent py-1.5 font-sans text-meta text-foreground tabular-nums outline-none placeholder:text-subtle-foreground data-invalid:text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]"
+  "min-w-0 flex-1 border-0 bg-transparent py-1 font-sans text-meta text-foreground tabular-nums outline-none placeholder:text-subtle-foreground data-invalid:text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]"
 const PRESET =
-  "cursor-pointer rounded-control bg-control px-2.5 py-1 font-sans text-meta font-medium whitespace-nowrap text-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected active:scale-97 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-selected:bg-[color-mix(in_oklab,var(--primary)_14%,var(--popover))] data-selected:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] motion-reduce:transition-none motion-reduce:active:scale-none touch:min-h-9"
+  "cursor-pointer rounded-control bg-control px-3 py-1 font-sans text-meta font-medium whitespace-nowrap text-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected active:scale-97 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-selected:bg-[color-mix(in_oklab,var(--primary)_14%,var(--popover))] data-selected:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] motion-reduce:transition-none motion-reduce:active:scale-none touch:min-h-9"
 
 export interface DatePreset<V> {
   readonly label: string
@@ -93,13 +93,13 @@ export function DatePicker(props: Shared & (One | Span)) {
         aria-invalid={props.invalid || undefined}
         placeholder={props.placeholder ?? (props.range ? "Start" : "Pick a date")}
         size={props.range ? 10 : undefined}
-        className={cn(INPUT, "pl-3.5", props.range && "grow-0 basis-auto field-sizing-content")}
+        className={cn(INPUT, "pl-3", props.range && "grow-0 basis-auto field-sizing-content")}
       />
       {props.range && (
         <>
           <span
             aria-hidden="true"
-            className="grid flex-none place-items-center px-1.5 text-meta text-subtle-foreground"
+            className="grid flex-none place-items-center px-2 text-meta text-subtle-foreground"
           >
             –
           </span>
@@ -115,13 +115,13 @@ export function DatePicker(props: Shared & (One | Span)) {
       <DatePickerClear aria-label={props.clearLabel ?? "Clear"} className={`${SIDE} w-6 data-empty:hidden touch:w-9`}>
         <Icon name="close" size="xs" />
       </DatePickerClear>
-      <DatePickerTrigger className={`${SIDE} pr-3 pl-1.5 data-open:text-foreground touch:pl-3`}>
+      <DatePickerTrigger className={`${SIDE} pr-3 pl-2 data-open:text-foreground touch:pl-3`}>
         <Icon name="calendar" size="sm" />
       </DatePickerTrigger>
       <DatePickerContent sideOffset={6} align="start" className={cn(POPUP, "max-w-[calc(100vw-16px)] gap-3 p-3")}>
         <Months months={months} />
         {props.presets && props.presets.length > 0 && (
-          <div className="flex max-w-56 flex-wrap gap-1.5 border-t-hairline border-t-border pt-3">
+          <div className="flex max-w-56 flex-wrap gap-1 border-t-hairline border-t-border pt-3">
             {props.presets.map((preset) => (
               <DatePickerPreset key={preset.label} value={preset.value as string | [string, string]} className={PRESET}>
                 {preset.label}

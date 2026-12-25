@@ -25,7 +25,7 @@ export default function CardDemo() {
               { name: "Sam Ortiz", tone: "success" },
             ]}
           />
-          <span className="flex items-center gap-1.5">
+          <span className="flex items-center gap-1">
             <Button size="sm" tone="raised">
               Open
             </Button>

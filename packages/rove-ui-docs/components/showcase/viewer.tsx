@@ -53,7 +53,7 @@ export function Viewer() {
             onPick={setWidth}
           />
           <ModeSwitch />
-          <a href={src} target="_blank" rel="noreferrer" className={`${buttonClass({ tone: "raised", size: "lg" })} gap-1.5`}>
+          <a href={src} target="_blank" rel="noreferrer" className={`${buttonClass({ tone: "raised", size: "lg" })} gap-1`}>
             {c.openAlone} <Icon name="external" />
           </a>
         </div>

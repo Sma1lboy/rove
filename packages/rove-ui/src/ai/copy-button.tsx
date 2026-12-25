@@ -55,7 +55,11 @@ export function CopyButton({
         onCopy?.()
       }}
     >
-      <Icon name={copied ? "check" : "copy"} />
+      <Icon
+        key={String(copied)}
+        name={copied ? "check" : "copy"}
+        className={copied ? "motion-safe:animate-pop" : undefined}
+      />
       <span className="sr-only" aria-live="polite">
         {copied ? copiedLabel : ""}
       </span>

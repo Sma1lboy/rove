@@ -151,7 +151,7 @@ export function TerminalOutput({
   useLayoutEffect(() => {
     const el = box.current
     if (!el) return
-    if (running && stuck.current) el.scrollTop = el.scrollHeight
+    if (stuck.current) el.scrollTop = el.scrollHeight
     settle(el)
   }, [lines, running])
   return (
@@ -177,7 +177,7 @@ export function TerminalOutput({
           </span>
           <span className="flex flex-none items-center gap-2">
             {running ? (
-              <output className="flex items-center gap-1.5 font-sans text-meta text-subtle-foreground tabular-nums">
+              <output className="flex items-center gap-1 font-sans text-meta text-subtle-foreground tabular-nums">
                 <AgentGlyph state="executing" className="text-primary" />
                 {took}
               </output>
@@ -199,7 +199,7 @@ export function TerminalOutput({
         </figcaption>
       )}
       {empty ? (
-        <p className={cn("m-0 px-3.5 font-sans text-meta text-subtle-foreground", header ? "pb-3" : "py-3")}>
+        <p className={cn("m-0 px-4 font-sans text-meta text-subtle-foreground", header ? "pb-3" : "py-3")}>
           {emptyLabel}
         </p>
       ) : (
@@ -212,7 +212,7 @@ export function TerminalOutput({
           tabIndex={0}
           className={cn(
             CODE_TEXT,
-            "min-w-0 overflow-y-auto scrollbar-thin overscroll-contain rounded-b-[inherit] px-3.5 whitespace-pre-wrap wrap-anywhere [overflow-anchor:none] focus-visible:outline-none",
+            "min-w-0 overflow-y-auto scrollbar-thin overscroll-contain rounded-b-[inherit] px-4 whitespace-pre-wrap wrap-anywhere [overflow-anchor:none] focus-visible:outline-none",
             header ? "pb-3" : "rounded-t-[inherit] py-3",
             FADE[fade],
           )}

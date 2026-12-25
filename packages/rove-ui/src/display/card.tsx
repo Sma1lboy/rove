@@ -52,7 +52,7 @@ export function CardTitle({
         <h3 className="m-0 text-title font-semibold text-balance wrap-anywhere text-foreground">{title}</h3>
         {note && <p className="m-0 text-meta leading-body text-pretty text-muted-foreground">{note}</p>}
       </div>
-      {children && <div className="-my-0.5 flex flex-none items-center gap-1.5">{children}</div>}
+      {children && <div className="-my-0.5 flex max-w-[50%] min-w-0 flex-none items-center gap-1">{children}</div>}
     </div>
   )
 }

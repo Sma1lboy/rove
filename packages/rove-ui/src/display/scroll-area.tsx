@@ -40,14 +40,17 @@ export function ScrollArea({
     <ScrollAreaRoot
       type={always ? "auto" : "hover"}
       stickToEnd={stickToEnd}
-      className={cn("relative min-h-0 min-w-0 overflow-hidden", fade && (across ? FADE_X : FADE_Y), className)}
+      className={cn("relative min-h-0 min-w-0 overflow-hidden", className)}
     >
       <ScrollAreaViewport
         // biome-ignore lint/a11y/useSemanticElements: the viewport is the SDK's scroller, a section cannot stand in for it
         role="region"
         aria-label={label}
         tabIndex={0}
-        className="size-full overscroll-contain rounded-[inherit] focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring"
+        className={cn(
+          "size-full overscroll-contain rounded-[inherit] focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring",
+          fade && (across ? FADE_X : FADE_Y),
+        )}
       >
         <ScrollAreaContent className={contentClassName}>{children}</ScrollAreaContent>
       </ScrollAreaViewport>

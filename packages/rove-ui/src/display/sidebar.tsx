@@ -46,6 +46,7 @@ export function Sidebar({
   onSelect,
   collapsed = false,
   onCollapse,
+  fill,
   header,
   footer,
   className,
@@ -56,6 +57,7 @@ export function Sidebar({
   onSelect: (id: string) => void
   collapsed?: boolean
   onCollapse?: (collapsed: boolean) => void
+  fill?: boolean
   header?: ReactNode
   footer?: ReactNode
   className?: string
@@ -75,7 +77,7 @@ export function Sidebar({
       data-collapsed={collapsed ? "" : undefined}
       className={cn(
         `group/side flex min-h-0 flex-none flex-col gap-1 overflow-hidden p-2 font-sans text-body transition-[width] ${EASE}`,
-        collapsed ? "w-12 touch:w-14" : "w-60",
+        collapsed ? "w-12 touch:w-14" : fill ? "w-full" : "w-60",
         className,
       )}
       onKeyDown={move}
@@ -105,23 +107,28 @@ export function Sidebar({
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin">
         {groups.map((group, g) => (
-          <div key={group.title ?? group.items[0]?.id} className="flex flex-col gap-0.5">
+          <div
+            key={group.title ?? group.items[0]?.id}
+            className={cn("flex flex-col gap-0.5", g > 0 && group.title && "mt-2")}
+          >
             {group.title ? (
-              <h3 className="relative m-0 flex h-7 flex-none items-center px-2 text-meta font-medium whitespace-nowrap text-subtle-foreground">
-                <span className={HIDE}>{group.title}</span>
+              <h3 className="relative m-0 flex h-7 flex-none items-center px-2 text-meta font-normal whitespace-nowrap text-subtle-foreground">
+                <span className={`${HIDE} truncate`} data-tip={group.title} data-tip-cut="">
+                  {group.title}
+                </span>
                 <span
                   aria-hidden="true"
                   className={`absolute inset-x-2 top-1/2 h-(--hairline) bg-border/60 opacity-0 transition-[opacity] ${EASE} group-data-collapsed/side:opacity-100`}
                 />
               </h3>
             ) : (
-              g > 0 && <span aria-hidden="true" className="mx-2 my-1.5 h-(--hairline) flex-none bg-border/60" />
+              g > 0 && <span aria-hidden="true" className="mx-2 my-2 h-(--hairline) flex-none bg-border/60" />
             )}
             {group.items.map((item) => {
               const kids = item.children
               const shown = Boolean(kids) && open.has(item.id) && !collapsed
               return (
-                <div key={item.id} className="flex flex-col gap-0.5">
+                <div key={item.id} className="flex flex-col">
                   <button
                     type="button"
                     data-side-row=""
@@ -147,7 +154,7 @@ export function Sidebar({
                   </button>
                   {kids && (
                     <Fold open={shown}>
-                      <div className="relative flex flex-col gap-0.5 pl-6 before:absolute before:inset-y-1 before:left-4 before:w-(--hairline) before:bg-border/60">
+                      <div className="relative flex flex-col gap-0.5 pt-0.5 pl-6 before:absolute before:top-1.5 before:bottom-1 before:left-4 before:w-(--hairline) before:bg-border/60">
                         {kids.map((kid) => (
                           <button
                             key={kid.id}

@@ -1,12 +1,12 @@
 {
-  "use": "For a list row on a touch screen with one or two quick actions, such as archive or pin. Drag past 120 px and let go to run the action.",
-  "avoid": "Do not make the swipe the only way to reach an action: it answers to touch only, not a mouse or the keyboard. Offer the same actions in a Menu or MenuSheet as well.",
+  "use": "For a list row on a touch screen with one or two quick actions, such as archive or pin. Drag past 120 px and let go to run the action. Pass keys and Shift with the left or right arrow runs the same action while focus is in the row.",
+  "avoid": "Do not make the swipe the only way to reach an action: it answers to touch only, not a mouse, and to the keyboard only with keys. Offer the same actions in a Menu or MenuSheet as well.",
   "keys": [],
   "related": ["phone", "menu-sheet", "sheet"],
   "zh": {
     "description": "触屏上可以横向拖动的列表行，每个方向触发一个动作。",
-    "use": "触屏列表里带一两个快捷动作的行，比如归档或置顶。拖过 120 px 再松手就执行。",
-    "avoid": "别让滑动成为触发动作的唯一办法：它只响应触摸，鼠标和键盘都用不了。同样的动作在 Menu 或 MenuSheet 里也放一份。",
+    "use": "触屏列表里带一两个快捷动作的行，比如归档或置顶。拖过 120 px 再松手就执行。传 keys 后，焦点在这一行里时按 Shift 加左右方向键执行同一个动作。",
+    "avoid": "别让滑动成为触发动作的唯一办法：它只响应触摸，鼠标用不了，键盘要传 keys 才行。同样的动作在 Menu 或 MenuSheet 里也放一份。",
     "keys": [],
     "examples": {
       "both-sides": "两个方向",

@@ -1,9 +1,10 @@
 "use client"
+import { inline } from "@/lib/inline"
 import { useLang } from "@/lib/use-lang"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import Link from "next/link"
-import type { ReactNode } from "react"
+import { Fragment, type ReactNode } from "react"
 
 export function WhenTo({ use, avoid }: { use: string; avoid: string }) {
   const { t } = useLang()
@@ -23,7 +24,7 @@ export function WhenTo({ use, avoid }: { use: string; avoid: string }) {
               </span>
               {side.label}
             </dt>
-            <dd className="m-0 text-pretty text-body text-muted-foreground leading-relaxed">{side.text}</dd>
+            <dd className="m-0 text-pretty text-body text-muted-foreground leading-relaxed">{inline(side.text)}</dd>
           </div>
         ))}
     </dl>
@@ -51,18 +52,22 @@ export function Keys({ rows }: { rows: readonly (readonly [string, string])[] })
         {rows.map(([keys, does]) => (
           <tr key={keys} className="group/row">
             <td className="rounded-l-item px-4 py-2 align-top group-hover/row:bg-accent">
-              <span className="flex flex-wrap items-center gap-1">
-                {(keys.match(/Page Up|Page Down|\S+/g) ?? []).map((part, i) =>
-                  part === "/" ? (
-                    <span key={`${i}-or`} className="text-subtle-foreground">
-                      /
-                    </span>
-                  ) : (
-                    <kbd key={`${i}-${part}`} className={KEY}>
-                      {part}
-                    </kbd>
-                  ),
-                )}
+              <span className="flex flex-wrap items-center gap-x-1 gap-y-1.5">
+                {keys.split(" / ").map((group, at) => (
+                  <span key={group} className="inline-flex items-center gap-1 whitespace-nowrap">
+                    {at > 0 && <span className="text-subtle-foreground">/</span>}
+                    {group.split("+").map((held, n) => (
+                      <Fragment key={held}>
+                        {n > 0 && <span className="text-subtle-foreground">+</span>}
+                        {(held.match(/Page Up|Page Down|\S+/g) ?? []).map((part) => (
+                          <kbd key={part} className={KEY}>
+                            {part}
+                          </kbd>
+                        ))}
+                      </Fragment>
+                    ))}
+                  </span>
+                ))}
               </span>
             </td>
             <td className="rounded-r-item px-4 py-2 text-muted-foreground leading-relaxed group-hover/row:bg-accent">
@@ -75,9 +80,7 @@ export function Keys({ rows }: { rows: readonly (readonly [string, string])[] })
   )
 }
 
-export function Related({
-  items,
-}: { items: readonly { name: string; title: string; description: string }[] }) {
+export function Related({ items }: { items: readonly { name: string; title: string; description: string }[] }) {
   const { to } = useLang()
   return (
     <ul className="not-prose my-4 grid list-none gap-3 p-0 sm:grid-cols-2">
@@ -97,7 +100,7 @@ export function Related({
             />
           </Link>
           <p className="m-0 line-clamp-2 text-pretty text-body text-muted-foreground leading-relaxed">
-            {item.description}
+            {inline(item.description)}
           </p>
         </li>
       ))}

@@ -8,7 +8,7 @@ export const dialogClass = (wide = false): string =>
   `dialog static m-0 flex max-h-[76vh] ${wide ? "w-[min(620px,calc(100vw-32px))]" : "w-[min(440px,calc(100vw-32px))]"} flex-col gap-4 rounded-overlay border-hairline border-border/60 bg-popover p-edge-6 text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-sheet-in w-narrow:[.is-leaving_&]:animate-sheet-out short:max-h-[calc(100dvh-24px)] short:gap-3 short:px-5 short:py-4 w-narrow:relative w-narrow:max-h-[calc(var(--vvh,100dvh)-env(safe-area-inset-top)-12px)] w-narrow:w-full w-narrow:max-w-none w-narrow:rounded-b-none w-narrow:rounded-t-overlay w-narrow:border-x-0 w-narrow:border-b-0 w-narrow:px-5 w-narrow:pt-6 w-narrow:pb-[calc(env(safe-area-inset-bottom)+12px)] keyboard:w-narrow:pb-3`
 export const DIALOG_GRAB =
   "w-narrow:before:absolute w-narrow:before:top-2 w-narrow:before:left-1/2 w-narrow:before:h-1 w-narrow:before:w-9 w-narrow:before:-translate-x-1/2 w-narrow:before:rounded-full w-narrow:before:bg-border-strong/50 w-narrow:before:content-['']"
-export const DIALOG_HEAD = "flex items-center justify-between gap-3"
+export const DIALOG_HEAD = "flex items-center justify-between gap-3 w-narrow:-mb-2"
 export const DIALOG_TITLE =
   "m-0 min-w-0 font-sans text-display leading-[1.4] font-semibold w-narrow:text-title normal-nums text-foreground text-balance wrap-anywhere [text-box:trim-both_cap_alphabetic]"
 export const DIALOG_CLOSE =

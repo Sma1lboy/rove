@@ -42,12 +42,12 @@ export function InputOtp(props: {
       disabled={props.disabled || props.state === "busy"}
       autoFocus={props.autoFocus}
       name={props.name}
-      className="relative inline-flex w-fit max-w-full items-center gap-2.5 data-disabled:opacity-50"
+      className="relative inline-flex w-fit max-w-full items-center gap-2 data-disabled:opacity-50"
     >
       {runs.map((run, i) => (
         <Fragment key={run[0]}>
           {i > 0 && <OTPInputSeparator className="h-0.5 w-2 flex-none rounded-control bg-border-strong/50" />}
-          <OTPInputGroup className="flex min-w-0 items-center gap-1.5">
+          <OTPInputGroup className="flex min-w-0 items-center gap-1">
             {run.map((index) => (
               <OTPInputSlot
                 key={index}

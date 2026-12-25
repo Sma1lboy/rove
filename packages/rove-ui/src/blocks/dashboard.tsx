@@ -21,6 +21,8 @@ import { Sparkline, Stat } from "../display/stat"
 import { Stepper } from "../display/stepper"
 import { Timeline, TimelineItem } from "../display/timeline"
 import { Icon } from "../icon"
+import { iconButton } from "../recipes"
+import { Sheet } from "../sheet"
 import { Tabs } from "../tabs"
 
 interface Session {
@@ -142,9 +144,13 @@ const COLUMNS: readonly Column<Session>[] = [
     header: "Session",
     sort: (a, b) => a.title.localeCompare(b.title),
     cell: (row) => (
-      <span className="flex min-w-0 flex-col">
-        <span className="font-medium wrap-anywhere">{row.title}</span>
-        <span className="font-mono text-meta text-subtle-foreground">{row.branch}</span>
+      <span className="grid max-w-44 min-w-0">
+        <span className="truncate font-medium" data-tip={row.title} data-tip-cut="">
+          {row.title}
+        </span>
+        <span className="truncate font-mono text-meta text-subtle-foreground" data-tip={row.branch} data-tip-cut="">
+          {row.branch}
+        </span>
       </span>
     ),
   },
@@ -157,7 +163,7 @@ const COLUMNS: readonly Column<Session>[] = [
         <Avatar {...row.owner} size="xs" />
         <HoverCard
           card={
-            <span className="flex items-center gap-2.5">
+            <span className="flex items-center gap-2">
               <Avatar {...row.owner} size="lg" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-semibold">{row.owner.name}</span>
@@ -219,6 +225,7 @@ export function Dashboard({ className }: { className?: string }) {
     }, 900)
     return () => window.clearTimeout(timer)
   }, [loading])
+  const [nav, setNav] = useState(false)
   const rows = shownFor(filter)
   const pages = Math.max(1, Math.ceil(rows.length / PER_PAGE))
   const current = Math.min(at, pages)
@@ -245,18 +252,45 @@ export function Dashboard({ className }: { className?: string }) {
           </>
         }
       />
+      {nav && (
+        <Sheet label="Navigation" onClose={() => setNav(false)}>
+          {(close) => (
+            <Sidebar
+              label="Main"
+              fill
+              groups={NAV}
+              value={page}
+              onSelect={(id) => {
+                setPage(id)
+                close()
+              }}
+              header={<span className="truncate font-semibold">Rove</span>}
+            />
+          )}
+        </Sheet>
+      )}
       <main className="@container flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-3 pl-1 w-narrow:pl-3">
         <header className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-2 px-1">
-          <Breadcrumb items={[{ label: "rove", onSelect: () => setPage("rove-main") }, { label: "Overview" }]} />
+          <span className="flex min-w-0 items-center gap-1">
+            <button
+              type="button"
+              aria-label="Open the navigation"
+              className={`${iconButton({ small: true })} hidden! focus-visible:outline-1 focus-visible:outline-ring w-narrow:grid!`}
+              onClick={() => setNav(true)}
+            >
+              <Icon name="layout-sidebar" size="md" />
+            </button>
+            <Breadcrumb items={[{ label: "rove", onSelect: () => setPage("rove-main") }, { label: "Overview" }]} />
+          </span>
           <span className="flex items-center gap-2">
             <AvatarGroup label="People in this workspace" people={Object.values(PEOPLE)} size="sm" max={3} />
-            <Button tone="raised" disabled={loading} onClick={() => setLoading(true)}>
+            <Button tone="raised" className="whitespace-nowrap" disabled={loading} onClick={() => setLoading(true)}>
               {loading ? <Spinner size="sm" label="Refreshing" /> : <Icon name="refresh" />}
               Refresh
             </Button>
-            <Button tone="primary">
+            <Button tone="primary" className="whitespace-nowrap">
               New session
-              <Keys combo="mod+n" tone="ghost" />
+              <Keys combo="mod+n" tone="ghost" className="touch:hidden w-narrow:hidden" />
             </Button>
           </span>
         </header>
@@ -284,25 +318,23 @@ export function Dashboard({ className }: { className?: string }) {
               good="down"
               hint="vs last week"
             >
-              <Sparkline label="Spend per day" tone="ink" points={[9, 8, 9, 7, 6, 7, 5 + tick]} />
+              <Sparkline label="Spend per day" tone="success" points={[9, 8, 9, 7, 6, 7, 5 + tick]} />
             </Stat>
           </Card>
           <Card>
             <Stat label="Median review" icon={<Icon name="clock" />} value="3.2" unit="h" delta={0} hint="no change">
-              <Sparkline label="Review time per day" tone="ink" points={[3, 3, 4, 3, 3, 3, 3]} />
+              <Sparkline label="Review time per day" tone="ink" points={[3.6, 3.1, 3.4, 2.9, 3.3, 3, 3.2]} />
             </Stat>
           </Card>
-          <Card row className="justify-between">
-            <Stat label="Context used" icon={<Icon name="cpu" />} value={used} unit="%" />
+          <Card row className="items-start justify-between">
+            <Stat label="Context used" icon={<Icon name="cpu" />} value={used} unit="%" hint="of 200k tokens" />
             <ProgressRing
               label="Context used"
               value={used}
               size={56}
               stroke={5}
               tone={used > 80 ? "warning" : "primary"}
-            >
-              {used}
-            </ProgressRing>
+            />
           </Card>
         </div>
         <div className="grid grid-cols-1 items-start gap-3 @3xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
@@ -347,7 +379,7 @@ export function Dashboard({ className }: { className?: string }) {
               <CardTitle title="Activity">
                 <Chip>today</Chip>
               </CardTitle>
-              <ScrollArea label="Activity" className="-mx-1 h-48" contentClassName="px-1">
+              <ScrollArea label="Activity" fade={false} className="-mx-1" contentClassName="px-1">
                 <Timeline>
                   <TimelineItem tone="success" live title="Running the tests" time="now">
                     184 of 240 passed so far.

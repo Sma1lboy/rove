@@ -44,7 +44,7 @@ export function TurnSteps({
             return (
               <ToolCall
                 key={step.id}
-                className="-my-1.5"
+                className="-my-1"
                 name={step.name}
                 summary={step.summary}
                 state={running ? "running" : step.error ? "failed" : "ok"}

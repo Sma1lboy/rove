@@ -16,7 +16,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
 
 const none = () => {}
-const PLATE = "w-full rounded-overlay bg-canvas p-2.5"
+const PLATE = "w-full rounded-overlay bg-canvas p-2"
 
 function StillTable({ ticks }: { ticks?: boolean }) {
   return (
@@ -108,14 +108,14 @@ export const DISPLAY_THUMBS: Record<string, ReactNode> = {
     </div>
   ),
   dashboard: (
-    <div className="flex h-full w-full gap-1.5 self-end rounded-t-overlay bg-canvas p-1.5 pb-0">
-      <div className="flex w-10 flex-col gap-1.5 pt-1">
+    <div className="flex h-full w-full gap-1 self-end rounded-t-overlay bg-canvas p-2 pb-0">
+      <div className="flex w-10 flex-col gap-2 pt-1">
         <Skeleton className="h-2 w-full rounded-control motion-safe:animate-none" />
         <Skeleton className="h-2 w-3/4 rounded-control motion-safe:animate-none" />
         <Skeleton className="h-2 w-full rounded-control motion-safe:animate-none" />
       </div>
-      <div className="flex min-w-0 flex-1 flex-col gap-1.5">
-        <div className="grid grid-cols-2 gap-1.5">
+      <div className="flex min-w-0 flex-1 flex-col gap-2">
+        <div className="grid grid-cols-2 gap-2">
           <div className="rounded-item bg-panel p-2">
             <Stat label="Merged" value={128} />
           </div>
@@ -133,7 +133,7 @@ export const DISPLAY_THUMBS: Record<string, ReactNode> = {
         <span className="min-w-0 flex-1 truncate">Where are the files?</span>
         <Chevron className="text-foreground" />
       </span>
-      <span className="px-2.5 pb-2 text-muted-foreground">In its own git worktree.</span>
+      <span className="px-2 pb-2 text-muted-foreground">In its own git worktree.</span>
       <span className={FOLD_TRIGGER}>
         <span className="min-w-0 flex-1 truncate">Which engines?</span>
         <Chevron right className="text-subtle-foreground" />
@@ -144,7 +144,7 @@ export const DISPLAY_THUMBS: Record<string, ReactNode> = {
     <div className="relative h-28 w-44 overflow-hidden rounded-overlay bg-canvas p-2 [mask-image:linear-gradient(to_bottom,#000_70%,transparent)]">
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0 font-mono text-meta">
         {["v1.4.40", "v1.4.39", "v1.4.38", "v1.4.37"].map((tag, i) => (
-          <li key={tag} className={`rounded-item px-2.5 py-1.5 ${i === 1 ? "bg-accent" : ""}`}>
+          <li key={tag} className={`rounded-item px-3 py-2 ${i === 1 ? "bg-accent" : ""}`}>
             {tag}
           </li>
         ))}
@@ -159,10 +159,10 @@ export const DISPLAY_THUMBS: Record<string, ReactNode> = {
   ),
   pagination: <Pagination page={2} pages={9} onPage={none} around={0} />,
   "context-menu": (
-    <div className="flex w-52 flex-col rounded-overlay border-hairline border-border/60 bg-popover p-1.5 shadow-popover">
-      <span className="flex min-h-8 items-center rounded-item bg-accent px-2.5 font-medium">Open</span>
-      <span className="flex min-h-8 items-center rounded-item px-2.5 font-medium">Rename</span>
-      <span className="flex min-h-8 items-center justify-between rounded-item px-2.5 font-medium">
+    <div className="flex w-52 flex-col rounded-overlay border-hairline border-border/60 bg-popover p-2 shadow-popover">
+      <span className="flex min-h-8 items-center rounded-item bg-accent px-3 font-medium">Open</span>
+      <span className="flex min-h-8 items-center rounded-item px-3 font-medium">Rename</span>
+      <span className="flex min-h-8 items-center justify-between rounded-item px-3 font-medium">
         Move to <Chevron right className="text-subtle-foreground" />
       </span>
     </div>

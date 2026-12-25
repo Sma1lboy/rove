@@ -20,10 +20,10 @@ export default function TableStickyDemo() {
         {FILES.map((file) => (
           <TableRow key={file.path}>
             <TableCell className="font-mono text-meta">{file.path}</TableCell>
-            <TableCell end className="text-success">
+            <TableCell end className={file.added ? "text-success" : "text-subtle-foreground"}>
               +{file.added}
             </TableCell>
-            <TableCell end className="text-destructive">
+            <TableCell end className={file.removed ? "text-destructive" : "text-subtle-foreground"}>
               −{file.removed}
             </TableCell>
           </TableRow>

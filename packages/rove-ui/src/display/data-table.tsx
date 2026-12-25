@@ -21,7 +21,7 @@ export interface Sort {
 }
 
 const SORT_BUTTON =
-  "-mx-1.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-item px-1.5 font-medium transition-[color,background-color] duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none touch:h-9"
+  "-mx-2 inline-flex h-6 cursor-pointer items-center gap-1 rounded-item px-2 font-medium transition-[color,background-color] duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none touch:h-9"
 
 export function DataTable<Row>({
   label,
@@ -36,6 +36,7 @@ export function DataTable<Row>({
   loading,
   empty,
   stack = true,
+  dense,
   className,
 }: {
   label: string
@@ -50,6 +51,7 @@ export function DataTable<Row>({
   loading?: boolean
   empty?: ReactNode
   stack?: boolean
+  dense?: boolean
   className?: string
 }) {
   const [own, setOwn] = useState<Sort | null>(null)
@@ -82,7 +84,7 @@ export function DataTable<Row>({
   const count = ids.filter((id) => selected?.has(id)).length
   const span = columns.length + (picks ? 1 : 0)
   return (
-    <Table label={label} sticky stack={stack} className={className} aria-busy={loading || undefined}>
+    <Table label={label} sticky stack={stack} dense={dense} className={className} aria-busy={loading || undefined}>
       <thead>
         <tr>
           {picks && (
@@ -138,7 +140,7 @@ export function DataTable<Row>({
         {loading
           ? [0, 1, 2].map((line) => (
               <tr key={line} className={TABLE_ROW}>
-                {picks && <td className={cn(TABLE_CELL, "w-10 pr-0")} />}
+                {picks && <td data-pick="" className={cn(TABLE_CELL, "w-10 pr-0")} />}
                 {columns.map((column, i) => (
                   <td key={column.id} data-label={column.header} className={TABLE_CELL}>
                     <span
@@ -159,7 +161,7 @@ export function DataTable<Row>({
               return (
                 <tr key={id} data-row={id} aria-selected={picks ? on : undefined} className={TABLE_ROW}>
                   {picks && (
-                    <td className={cn(TABLE_CELL, "w-10 pr-0")}>
+                    <td data-pick="" className={cn(TABLE_CELL, "w-10 pr-0")}>
                       <Checkbox
                         bare
                         label={selectLabel(row)}
@@ -173,10 +175,11 @@ export function DataTable<Row>({
                       />
                     </td>
                   )}
-                  {columns.map((column) => (
+                  {columns.map((column, i) => (
                     <td
                       key={column.id}
                       data-label={column.header}
+                      data-lead={i === 0 ? "" : undefined}
                       className={cn(TABLE_CELL, column.end && "text-right tabular-nums")}
                     >
                       {column.cell(row)}

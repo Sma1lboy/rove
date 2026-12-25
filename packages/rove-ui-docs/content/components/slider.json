@@ -2,19 +2,46 @@
   "use": "A number where the feel of more or less matters more than the exact figure, or a range with two ends.",
   "avoid": "An exact number someone will type is a number field. A few named steps read better as a segmented control.",
   "keys": [
-    ["← → ↑ ↓", "Move one step"],
-    ["Shift + arrow, Page Up / Page Down", "Move a large step"],
-    ["Home / End", "Jump to the lowest or highest value"]
+    [
+      "← → ↑ ↓",
+      "Move one step"
+    ],
+    [
+      "Shift + ← → / Page Up / Page Down",
+      "Move a large step"
+    ],
+    [
+      "Home / End",
+      "Jump to the lowest or highest value"
+    ]
   ],
-  "related": ["number-field", "segmented", "field"],
+  "related": [
+    "number-field",
+    "segmented",
+    "field"
+  ],
   "zh": {
     "description": "在填充的轨道里拖动滑块选一个数或一段范围。",
     "use": "多一点少一点比精确数字更重要的数，或者有两端的范围。",
     "avoid": "要输入精确数字用数字框；几个有名字的档位用分段控件。",
     "keys": [
-      ["← → ↑ ↓", "移动一步"],
-      ["Shift + arrow, Page Up / Page Down", "移动一大步"],
-      ["Home / End", "跳到最小或最大值"]
-    ]
+      [
+        "← → ↑ ↓",
+        "移动一步"
+      ],
+      [
+        "Shift + ← → / Page Up / Page Down",
+        "移动一大步"
+      ],
+      [
+        "Home / End",
+        "跳到最小或最大值"
+      ]
+    ],
+    "examples": {
+      "range": "范围",
+      "ticks": "刻度",
+      "states": "状态"
+    }
   }
 }

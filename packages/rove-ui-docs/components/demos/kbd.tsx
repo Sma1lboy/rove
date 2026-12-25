@@ -13,7 +13,7 @@ export default function KbdDemo() {
       {ROWS.map((row) => (
         <li
           key={row.name}
-          className="flex min-h-8 items-center justify-between gap-3 rounded-item px-2.5 hover:bg-accent"
+          className="flex min-h-8 items-center justify-between gap-3 rounded-item px-3 hover:bg-accent"
         >
           <span className="min-w-0 truncate">{row.name}</span>
           <Keys combo={row.combo} />

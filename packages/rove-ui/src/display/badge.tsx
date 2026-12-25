@@ -1,14 +1,18 @@
 import type { ReactNode } from "react"
 import { type ChipTone, chipTint } from "../chip"
 import { cn } from "../cn"
+import { Mark } from "../glyph"
 
 const SOLID: Record<ChipTone, string> = {
   primary: "bg-primary text-primary-foreground",
   muted: "bg-foreground text-background",
-  danger: "bg-destructive text-background",
-  warning: "bg-warning text-background",
-  info: "bg-info text-background",
-  success: "bg-success text-background",
+  danger:
+    "bg-[color-mix(in_oklab,var(--destructive)_30%,var(--panel))] text-[color-mix(in_oklab,var(--destructive)_70%,var(--foreground))]",
+  warning:
+    "bg-[color-mix(in_oklab,var(--warning)_30%,var(--panel))] text-[color-mix(in_oklab,var(--warning)_70%,var(--foreground))]",
+  info: "bg-[color-mix(in_oklab,var(--info)_30%,var(--panel))] text-[color-mix(in_oklab,var(--info)_70%,var(--foreground))]",
+  success:
+    "bg-[color-mix(in_oklab,var(--success)_30%,var(--panel))] text-[color-mix(in_oklab,var(--success)_70%,var(--foreground))]",
 }
 const DOT: Record<ChipTone, string> = {
   primary: "bg-primary",
@@ -20,7 +24,7 @@ const DOT: Record<ChipTone, string> = {
 }
 const SIZE = {
   sm: "h-5 gap-1 px-2",
-  md: "h-6 gap-1.5 px-2.5",
+  md: "h-6 gap-1 px-2",
 } as const
 
 export function Badge({
@@ -64,7 +68,7 @@ export function Badge({
           )}
         />
       )}
-      {icon}
+      {icon ?? (tone === "danger" && !dot && !live ? <Mark is="alert" /> : null)}
       <span
         className="min-w-0 truncate"
         data-tip={tip ?? (typeof children === "string" ? children : undefined)}

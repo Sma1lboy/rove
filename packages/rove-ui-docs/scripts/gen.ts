@@ -3,7 +3,7 @@ import { fileURLToPath } from "node:url"
 import registry from "@sma1lboy/rove-ui/registry.json"
 import { rules } from "@sma1lboy/rove-ui/scripts/theme-css.ts"
 import { CATALOG, COMPONENTS, type RegistryItem } from "../lib/catalog"
-import { GROUPS, LANGS, type Lang } from "../lib/i18n"
+import { GROUPS, LANGS, type Lang, titled as named } from "../lib/i18n"
 import { SITE, SOURCE } from "../lib/links"
 import { type Prop, apiOf, usageOf } from "./api"
 import { ADD, catalogText, guideText, llmsText } from "./text"
@@ -81,7 +81,15 @@ interface Notes {
   avoid?: string
   keys?: [string, string][]
   related?: string[]
-  zh?: { description?: string; use?: string; avoid?: string; keys?: string[]; examples?: Record<string, string> }
+  lines?: Record<string, string>
+  zh?: {
+    description?: string
+    use?: string
+    avoid?: string
+    keys?: (string | [string, string])[]
+    examples?: Record<string, string>
+    lines?: Record<string, string>
+  }
 }
 const notesOf = (name: string): Notes =>
   existsSync(here(`content/components/${name}.json`)) ? JSON.parse(read(here(`content/components/${name}.json`))) : {}
@@ -227,12 +235,20 @@ const slugOf = (name: string) => (name.split("/")[1] ?? "").replace(/^\d+-/, "")
 const titled = (name: string, notes: Notes, lang: Lang) =>
   (lang === "zh" && notes.zh?.examples?.[slugOf(name)]) || heading(slugOf(name))
 
+function lined(name: string, notes: Notes, lang: Lang) {
+  const line = (lang === "zh" && notes.zh?.lines?.[slugOf(name)]) || notes.lines?.[slugOf(name)]
+  return line ? `${line}\n\n` : ""
+}
+
 function said(notes: Notes, lang: Lang) {
   const zh = lang === "zh" ? notes.zh : undefined
-  const keys = (notes.keys ?? []).map(([key, does], i): [string, string] => [key, zh?.keys?.[i] ?? does])
+  const keys = (notes.keys ?? []).map(([key, does], i): [string, string] => {
+    const own = zh?.keys?.[i]
+    return [key, (Array.isArray(own) ? own[1] : own) ?? does]
+  })
   const related = (notes.related ?? [])
     .flatMap((name) => COMPONENTS.filter((item) => item.name === name))
-    .map((item) => ({ name: item.name, title: item.title, description: described(item, lang) }))
+    .map((item) => ({ name: item.name, title: named(lang, item.title), description: described(item, lang) }))
   return { use: zh?.use ?? notes.use, avoid: zh?.avoid ?? notes.avoid, keys, related }
 }
 
@@ -242,14 +258,14 @@ function page(item: RegistryItem, usage: string, examples: readonly string[], la
   const { use, avoid, keys, related } = said(notes, lang)
   const api = reference(item, propsTable, lang)
   return [
-    `---\ntitle: ${JSON.stringify(item.title)}\ndescription: ${JSON.stringify(described(item, lang))}\n---`,
+    `---\ntitle: ${JSON.stringify(named(lang, item.title))}\ndescription: ${JSON.stringify(described(item, lang))}\n---`,
     ...(existsSync(demoOf(item.name)) ? [example(item.name)] : []),
     ...(use || avoid ? [`<WhenTo use={${JSON.stringify(use ?? "")}} avoid={${JSON.stringify(avoid ?? "")}} />`] : []),
     `## ${w.installation}\n\n<Command run="add @rove/${item.name}" />\n\n<ByHand>\n\n${manual(item, lang)}\n\n</ByHand>`,
     ...(usage ? [`## ${w.usage}\n\n${usage}`] : []),
     ...(examples.length
       ? [
-          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${example(name)}`).join("\n\n")}`,
+          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${lined(name, notes, lang)}${example(name)}`).join("\n\n")}`,
         ]
       : []),
     ...(keys.length ? [`## ${w.keyboard}\n\n<Keys rows={${JSON.stringify(keys)}} />`] : []),
@@ -269,7 +285,7 @@ function markdown(item: RegistryItem, usage: string, examples: readonly string[]
     ...(item.dependencies?.length ? [`${w.needs} ${item.dependencies.join(w.list)}${w.end}`] : []),
   ]
   return [
-    `# ${item.title}`,
+    `# ${named(lang, item.title)}`,
     described(item, lang),
     ...(use ? [`**${w.use}**: ${use}`] : []),
     ...(avoid ? [`**${w.avoid}**: ${avoid}`] : []),
@@ -279,7 +295,7 @@ function markdown(item: RegistryItem, usage: string, examples: readonly string[]
     ...(usage ? [`## ${w.usage}\n\n${usage}`] : []),
     ...(examples.length
       ? [
-          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${demoCode(name)}`).join("\n\n")}`,
+          `## ${w.examples}\n\n${examples.map((name) => `### ${titled(name, notes, lang)}\n\n${lined(name, notes, lang)}${demoCode(name)}`).join("\n\n")}`,
         ]
       : []),
     ...(keys.length

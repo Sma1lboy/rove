@@ -53,6 +53,34 @@ export function useStickToBottom(): {
   return { viewport, content, pinned, toBottom }
 }
 
+export function ConversationDivider({
+  action,
+  className,
+  children,
+}: {
+  action?: ReactNode
+  className?: string
+  children: ReactNode
+}) {
+  const line = <span className="h-0 min-w-4 flex-1 border-0 border-t-hairline border-solid border-border" />
+  return (
+    <div
+      className={cn(
+        "flex min-w-0 items-center gap-3 font-sans text-meta text-subtle-foreground motion-safe:animate-fade-in",
+        className,
+      )}
+      data-divider=""
+    >
+      {line}
+      <span className="flex min-w-0 items-center gap-2">
+        <span className="min-w-0 truncate">{children}</span>
+        {action}
+      </span>
+      {line}
+    </div>
+  )
+}
+
 export function Conversation({
   label = "Conversation",
   jumpLabel = "Jump to latest",
@@ -77,7 +105,7 @@ export function Conversation({
         aria-label={label}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to take focus so the keyboard can scroll it
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto scrollbar-thin overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable_both-edges] focus-visible:outline-none"
+        className="min-h-0 flex-1 overflow-y-auto scrollbar-thin overscroll-contain [overflow-anchor:none] [mask-image:linear-gradient(to_bottom,transparent,#000_12px)] [scrollbar-gutter:stable_both-edges] focus-visible:outline-none"
       >
         <div
           ref={content}

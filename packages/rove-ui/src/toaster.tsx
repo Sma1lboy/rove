@@ -20,7 +20,7 @@ const PILL_LINE = "rounded-control py-edge-2 pr-edge-2 pl-edge-4"
 const PILL_BLOCK = "rounded-overlay py-edge-3 pr-edge-3 pl-edge-4"
 const PILL_BASE = `group relative ${PILL_SURFACE} gap-2 transition-opacity duration-120 motion-reduce:transition-none`
 const PILL_BUTTON =
-  "flex-none cursor-pointer rounded-control transition-[color,background-color,scale] duration-120 ease-out motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
+  "max-w-[45%] flex-none cursor-pointer truncate rounded-control transition-[color,background-color,scale] duration-120 ease-out motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PILL_ACTION_LOOK =
   "flex-none whitespace-nowrap rounded-control bg-control px-3 py-1 font-sans text-meta leading-4 font-medium text-foreground"
 const PILL_ACTION = `${PILL_BUTTON} ${PILL_ACTION_LOOK} -my-1 hover:bg-selected active:scale-97`
@@ -36,7 +36,7 @@ const TONE_DOT: Record<ToastTone, string | null> = {
   info: null,
   success: "bg-success",
   warning: "bg-warning",
-  question: "bg-warning",
+  question: "bg-info",
   error: "bg-destructive",
 }
 

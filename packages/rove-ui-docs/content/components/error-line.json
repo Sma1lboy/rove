@@ -4,7 +4,7 @@
   "keys": [],
   "related": ["toaster", "text-field", "stale", "dialog"],
   "zh": {
-    "description": "一行文字说明出了什么错，屏幕阅读器会读出来；没有错误时什么都不渲染。",
+    "description": "一行文字说明出了什么错，读屏软件会读出来；没有错误时什么都不渲染。",
     "use": "在出错的地方用一行字说明出了什么错：输入框下面、对话框里、某一行里。传 null 或空字符串时什么都不渲染。",
     "avoid": "错误不在用户正看着的地方时，用 Toaster 的轻提示。整块内容加载失败用 SectionPending，它带 Retry。",
     "keys": [],

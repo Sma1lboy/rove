@@ -1,4 +1,5 @@
 import { PageContainer, PageToc, PageTurn } from "@/components/site/docs-slots"
+import { inline } from "@/lib/inline"
 import { DocsPage } from "fumadocs-ui/layouts/docs/page"
 import { TOCPopover, TOCProvider } from "fumadocs-ui/layouts/docs/page/slots/toc"
 import type { ComponentProps, ReactNode } from "react"
@@ -52,7 +53,9 @@ export function SitePage({
           )}
         </div>
         {description && (
-          <p className="max-w-2xl text-pretty text-base text-muted-foreground leading-relaxed">{description}</p>
+          <p className="max-w-2xl text-pretty text-base text-muted-foreground leading-relaxed">
+            {typeof description === "string" ? inline(description) : description}
+          </p>
         )}
       </header>
       {children}

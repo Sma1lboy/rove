@@ -27,7 +27,7 @@ export function ModeSwitch() {
 export function Hero({ count }: { count: number }) {
   const { t: { site: c }, to, lang } = useLang()
   return (
-    <section className="grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-6 pt-8 pb-10 sm:pt-14 sm:pb-12 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end">
+    <section className="grid grid-cols-[minmax(0,1fr)] gap-x-16 gap-y-6 pt-8 pb-8 lg:grid-cols-[minmax(0,1.1fr)_minmax(0,1fr)] lg:items-end">
       <div className="flex min-w-0 flex-col items-start gap-5">
         <Link
           href={to("/components")}
@@ -63,8 +63,8 @@ export function StageCaption() {
   const { t: { site: c } } = useLang()
   return (
     <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 pb-4">
-      <p className="flex items-center gap-2.5 text-muted-foreground">
-        <span aria-hidden="true" className="size-1.5 flex-none rounded-full bg-success motion-safe:animate-mark-pulse" />
+      <p className="flex items-start gap-2.5 text-muted-foreground">
+        <span aria-hidden="true" className="mt-2.25 size-1.5 flex-none rounded-full bg-success motion-safe:animate-mark-pulse" />
         {c.stageCaption}
       </p>
       <ModeSwitch />

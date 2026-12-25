@@ -28,8 +28,8 @@ export function CommandPill({ run }: { run: string }) {
   const text = `${runner} shadcn@latest ${run}`
   const { t } = useLang()
   return (
-    <div className="dark flex min-h-10 max-w-full items-center rounded-control bg-panel py-1 pr-1 pl-5 text-foreground">
-      <code className="fade-end min-w-0 overflow-x-auto pr-4 whitespace-nowrap font-mono text-body scrollbar-none">
+    <div className="dark flex min-h-10 max-w-full items-center rounded-control bg-panel py-1 pr-1 pl-5 text-foreground max-sm:pl-4">
+      <code className="fade-end min-w-0 overflow-x-auto pr-4 whitespace-nowrap font-mono text-body scrollbar-none max-sm:pr-2 max-sm:text-meta">
         <span className="text-primary">{runner}</span> shadcn@latest {run}
       </code>
       <CopyButton label={t.copyCommand} bare tone="neutral" text={text} />

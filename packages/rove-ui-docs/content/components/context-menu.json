@@ -2,7 +2,7 @@
   "use": "Actions on one thing in a list or a canvas, for people who right-click.",
   "avoid": "Never make it the only way to reach an action. Give the same actions a visible button with Menu.",
   "keys": [
-    ["Shift F10 / Menu key", "Open the menu for the focused thing"],
+    ["Shift + F10 / Menu", "Open the menu for the focused thing"],
     ["↑ ↓", "Move through the items"],
     ["→ / ←", "Open or close a submenu"],
     ["Enter", "Run the item"],

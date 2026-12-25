@@ -3,11 +3,14 @@ import { useState } from "react"
 
 export default function SidebarCollapsedDemo() {
   const [page, setPage] = useState("inbox")
+  const [collapsed, setCollapsed] = useState(true)
   return (
     <div className="flex h-56 rounded-overlay bg-canvas">
       <Sidebar
         label="Main"
-        collapsed
+        collapsed={collapsed}
+        onCollapse={setCollapsed}
+        header={<span className="font-semibold">Rove</span>}
         value={page}
         onSelect={setPage}
         groups={[

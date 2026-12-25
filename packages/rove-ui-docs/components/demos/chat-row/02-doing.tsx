@@ -2,7 +2,7 @@ import { ChatRow } from "@sma1lboy/rove-ui/chat-row.tsx"
 
 export default function ChatRowDoing() {
   return (
-    <div className="w-full max-w-md rounded-panel border-hairline border-border/60 bg-panel px-4 py-3">
+    <div className="w-full max-w-md rounded-panel border-hairline border-border/60 bg-panel px-edge-4 py-edge-2">
       <ChatRow lead="running" doing="thinking">
         Thinking about the rounding bug
       </ChatRow>

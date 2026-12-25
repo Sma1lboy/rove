@@ -10,7 +10,7 @@ const FLOAT = "rounded-overlay border-hairline border-border/60 bg-popover shado
 
 export function StillMenu() {
   return (
-    <div className={`${FLOAT} flex w-52 flex-col p-1.5`}>
+    <div className={`${FLOAT} flex w-52 flex-col p-2`}>
       <span className={menuItemClass({ selected: true })}>
         Rename<span className={menuKeyClass({ selected: true })}>r</span>
       </span>
@@ -73,7 +73,7 @@ export const OVERLAY_THUMBS: Record<string, ReactNode> = {
   ),
   tooltip: (
     <div className="flex flex-col items-center gap-2">
-      <span className={`${FLOAT} px-2.5 py-1.5 text-meta`}>Starts in a new worktree</span>
+      <span className={`${FLOAT} px-2 py-2 text-meta`}>Starts in a new worktree</span>
       <Button>New session</Button>
     </div>
   ),

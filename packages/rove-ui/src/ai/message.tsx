@@ -7,7 +7,7 @@ import { AI_FOCUS, AI_TINT, CopyButton } from "./copy-button"
 
 export const MESSAGE_TEXT = "font-sans text-title leading-[1.6] text-foreground wrap-anywhere"
 export const MESSAGE_BUBBLE =
-  "max-w-full rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] bg-control px-3.5 py-2 whitespace-pre-wrap"
+  "max-w-full rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] bg-control px-4 py-2 whitespace-pre-wrap"
 export const MESSAGE_META = "font-sans text-meta text-subtle-foreground tabular-nums"
 
 const AVATAR_TONE = {
@@ -90,13 +90,98 @@ export function MessageActions({
   return (
     <div
       className={cn(
-        "-mx-1.5 flex min-h-7 items-center gap-0.5 transition-opacity duration-120 ease-out motion-reduce:transition-none touch:gap-1",
+        "-mx-2 flex min-h-7 items-center gap-0.5 transition-opacity duration-120 ease-out motion-reduce:transition-none touch:gap-1",
         shown === "hover" &&
           "opacity-0 group-focus-within/message:opacity-100 group-hover/message:opacity-100 touch:opacity-100",
         className,
       )}
     >
       {children}
+    </div>
+  )
+}
+
+export function MessageBranch({
+  index,
+  count,
+  onChange,
+  previousLabel = "Previous version",
+  nextLabel = "Next version",
+  label = (at, of) => `${at} / ${of}`,
+}: {
+  index: number
+  count: number
+  onChange: (index: number) => void
+  previousLabel?: string
+  nextLabel?: string
+  label?: (at: number, of: number) => string
+}) {
+  if (count < 2) return null
+  return (
+    <span className="flex flex-none items-center" data-branch="">
+      <MessageAction
+        icon="chevron-left"
+        label={previousLabel}
+        disabled={index <= 0}
+        onClick={() => onChange(index - 1)}
+      />
+      <output
+        key={index}
+        className={cn(MESSAGE_META, "min-w-8 px-0.5 text-center motion-safe:animate-fade-in")}
+        aria-live="polite"
+      >
+        {label(index + 1, count)}
+      </output>
+      <MessageAction
+        icon="chevron-right"
+        label={nextLabel}
+        disabled={index >= count - 1}
+        onClick={() => onChange(index + 1)}
+      />
+    </span>
+  )
+}
+
+export function MessageQuote({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <blockquote
+      className={cn(
+        "m-0 mb-1 line-clamp-2 max-w-full border-0 border-l-2 border-solid border-border-strong pl-2 font-sans text-body text-muted-foreground wrap-anywhere",
+        className,
+      )}
+    >
+      {children}
+    </blockquote>
+  )
+}
+
+export function MessageQueued({
+  label = "Queued",
+  onRemove,
+  removeLabel = "Remove from the queue",
+  className,
+  children,
+}: {
+  label?: string
+  onRemove?: () => void
+  removeLabel?: string
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div className={cn("flex min-w-0 flex-col items-end gap-1 motion-safe:animate-rise-in", className)} data-queued="">
+      <div
+        className={cn(
+          MESSAGE_TEXT,
+          "line-clamp-2 max-w-[min(85%,36rem)] rounded-overlay rounded-br-[calc(var(--radius-overlay)/3)] px-4 py-2 text-muted-foreground outline-hairline outline-border-strong/70 outline-dashed",
+        )}
+      >
+        {children}
+      </div>
+      <span className={cn(MESSAGE_META, "flex min-h-7 items-center gap-1 pl-2")}>
+        {label}
+        {onRemove && <MessageAction icon="close" label={removeLabel} onClick={onRemove} />}
+      </span>
     </div>
   )
 }
@@ -144,8 +229,8 @@ export function Message({
   ) : null
   const tools =
     actions || copyText ? (
-      <MessageActions className={user ? "justify-end" : undefined}>
-        {user && stamp ? <span className="px-1.5">{stamp}</span> : null}
+      <MessageActions className={user ? "-mb-6 justify-end touch:mb-0" : undefined}>
+        {user && stamp ? <span className="px-2">{stamp}</span> : null}
         {copyText && <CopyButton text={copyText} />}
         {actions}
       </MessageActions>

@@ -3,22 +3,22 @@ import { cn } from "../cn"
 
 const SIZE = {
   sm: {
-    box: "flex-row items-center gap-2.5 px-2.5 py-2 text-left",
-    plate: "size-7 rounded-item [&>svg]:size-4",
+    box: "flex-row items-center gap-2 px-2 py-2 text-left",
+    plate: "size-7 rounded-item [&>svg]:size-4!",
     title: "text-body font-medium",
     note: "text-meta",
-    actions: "ml-auto",
+    actions: "ml-auto max-w-[60%]",
   },
   md: {
     box: "flex-col items-center gap-3 px-4 py-8 text-center",
-    plate: "size-11 rounded-overlay [&>svg]:size-5.5",
+    plate: "size-11 rounded-overlay [&>svg]:size-5.5!",
     title: "text-title font-semibold",
     note: "text-body",
     actions: "mt-1 justify-center",
   },
   lg: {
     box: "flex-col items-center gap-4 px-6 py-14 text-center",
-    plate: "size-14 rounded-panel [&>svg]:size-7",
+    plate: "size-14 rounded-panel [&>svg]:size-7!",
     title: "text-display font-semibold",
     note: "text-title",
     actions: "mt-1 justify-center",
