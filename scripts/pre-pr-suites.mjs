@@ -192,6 +192,12 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web rail drag", "e2e/web-rail-drag.ts"))
   if (
     touched.some((f) =>
+      /rove-web\/(src\/(bot-avatar|bots\/bot-plush|gallery\/bots)|package\.json)|e2e\/web-bot-avatars/.test(f),
+    )
+  )
+    jobs.push(job("web bot avatars", [chromium, bun(["e2e/web-bot-avatars.ts"], harness)]))
+  if (
+    touched.some((f) =>
       /rove-web\/src\/(app\.tsx|panels\/(panel-(layout|model|state|storage)|side-panel)|browser\/use-native-browser)|rove-ui\/src\/resize-grip|e2e\/web-panel-width/.test(
         f,
       ),
