@@ -1,0 +1,6 @@
+{
+  "use": "For what a command printed, while it runs and after.",
+  "avoid": "Not for source code (CodeBlock) or a full interactive terminal; it only shows output.",
+  "keys": [["Tab", "Focus the output so the arrow keys scroll it"]],
+  "related": ["tool-call", "code-block", "approval"]
+}

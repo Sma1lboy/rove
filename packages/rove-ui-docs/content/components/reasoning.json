@@ -1,0 +1,6 @@
+{
+  "use": "For the thinking a model sends before or between its answers.",
+  "avoid": "Not for the answer itself (Markdown) or for a list of steps (Plan).",
+  "keys": [["Enter / Space", "Open or close the thinking"]],
+  "related": ["tool-call", "plan", "agent-status"]
+}

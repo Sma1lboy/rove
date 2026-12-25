@@ -1391,6 +1391,476 @@
           "target": "@ui/rove/ai/conversation.tsx"
         }
       ]
+    },
+    {
+      "name": "diff-view",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "DiffView",
+      "description": "What changed in a file, unified or side by side, from two texts or from a patch. It counts the added and removed lines, marks the changed words inside a line, and folds long runs of unchanged lines. DiffStat is the +12 −3 count alone.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/code-block"],
+      "files": [
+        {
+          "path": "src/ai/diff-view.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/diff-view.tsx"
+        },
+        {
+          "path": "src/ai/diff-lines.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/diff-lines.ts"
+        }
+      ]
+    },
+    {
+      "name": "terminal-output",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "TerminalOutput",
+      "description": "What a command printed, with its ANSI colours drawn in the theme's own. It shows the command, how long it has run and its exit code, scrolls inside its box and follows new lines while the command runs.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/agent-status",
+        "@rove/chip",
+        "@rove/code-block",
+        "@rove/tool-call"
+      ],
+      "files": [
+        {
+          "path": "src/ai/terminal-output.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/terminal-output.tsx"
+        },
+        {
+          "path": "src/ai/ansi.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/ansi.ts"
+        }
+      ]
+    },
+    {
+      "name": "file-tree",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "FileTree",
+      "description": "A tree of folders and files that opens with the arrow keys, marks added, changed and deleted files, and tells you which one was picked. treeFromPaths builds it from a flat list of paths.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/ai/file-tree.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/file-tree.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"]
+    },
+    {
+      "name": "plan",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Plan",
+      "description": "The agent's to-do list: what is done, what it is doing now and what is left, with a count and a bar that fills. Give it onToggle and the reader can tick steps too.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/agent-status",
+        "@rove/icons",
+        "@rove/motion",
+        "@rove/task-box",
+        "@rove/tool-call"
+      ],
+      "files": [
+        {
+          "path": "src/ai/plan.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/plan.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Approval",
+      "description": "The card an agent shows when it needs a yes before it runs a command or changes a file: what it wants to do, Allow, Always allow and Deny. Once answered it folds to one quiet line.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/button", "@rove/icons", "@rove/motion"],
+      "files": [
+        {
+          "path": "src/ai/approval.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/approval.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "prompt-suggestions",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "PromptSuggestions",
+      "description": "Things to ask, one click each: as chips under the input, as rows, or as a grid of cards on an empty chat.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/ai/prompt-suggestions.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/prompt-suggestions.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "model-picker",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "ModelPicker",
+      "description": "The pill that says which model answers and opens a list to change it. With more than eight models the list gets a search field.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/chat-composer",
+        "@rove/icons",
+        "@rove/option-list",
+        "@rove/popover"
+      ],
+      "files": [
+        {
+          "path": "src/ai/model-picker.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/model-picker.tsx"
+        }
+      ]
+    },
+    {
+      "name": "token-usage",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "TokenUsage",
+      "description": "How full the context is: a small ring with a percentage for a toolbar, or a bar split by what is using the tokens, with the cost. It turns amber at 70% and red at 90%.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/chat-composer"],
+      "files": [
+        {
+          "path": "src/ai/token-usage.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/token-usage.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "source-citations",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Sources",
+      "description": "Where an answer came from. Citation is the small number in the text that shows the page on hover or focus; Sources is the folded list of every page under the answer.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion", "@rove/tool-call"],
+      "files": [
+        {
+          "path": "src/ai/source-citations.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/source-citations.tsx"
+        }
+      ]
+    },
+    {
+      "name": "session-card",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "SessionCard",
+      "description": "One agent session at a glance: whether it is working, waiting or done, its title, the last thing it did, its branch, model, context and lines changed. SessionCardSkeleton stands in while sessions load.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/chat-composer",
+        "@rove/count-badge",
+        "@rove/icons",
+        "@rove/status-dots",
+        "@rove/tool-call"
+      ],
+      "files": [
+        {
+          "path": "src/ai/session-card.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/session-card.tsx"
+        }
+      ]
+    },
+    {
+      "name": "chat-page",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Chat page",
+      "description": "A whole agent chat: the list of sessions on the left, the conversation with thinking, tool calls, a plan, a diff, a permission request and a test run in the middle, and the input at the bottom. It plays a scripted session so you can see every state before you connect your own data.",
+      "registryDependencies": [
+        "@rove/message",
+        "@rove/markdown",
+        "@rove/reasoning",
+        "@rove/tool-call",
+        "@rove/plan",
+        "@rove/approval",
+        "@rove/diff-view",
+        "@rove/terminal-output",
+        "@rove/model-picker",
+        "@rove/chat-composer",
+        "@rove/icons",
+        "@rove/cn",
+        "@rove/theme",
+        "@rove/conversation",
+        "@rove/prompt-suggestions",
+        "@rove/token-usage",
+        "@rove/celestial",
+        "@rove/count-badge",
+        "@rove/status-dots"
+      ],
+      "files": [
+        {
+          "path": "src/blocks/chat-page.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/chat-page.tsx"
+        },
+        {
+          "path": "src/blocks/playback.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/playback.ts"
+        },
+        {
+          "path": "src/blocks/demo-data.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/demo-data.ts"
+        },
+        {
+          "path": "src/blocks/turn.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/turn.tsx"
+        },
+        {
+          "path": "src/blocks/agent-turn.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/agent-turn.tsx"
+        },
+        {
+          "path": "src/blocks/composer.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/composer.tsx"
+        },
+        {
+          "path": "src/grow.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/grow.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "sessions-board",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Sessions board",
+      "description": "Every session of a project in three columns: working, needs you and done. Cards move between columns as agents finish or ask for permission, and you can answer from the card.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/button",
+        "@rove/icons",
+        "@rove/motion",
+        "@rove/session-card"
+      ],
+      "files": [
+        {
+          "path": "src/blocks/sessions-board.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/sessions-board.tsx"
+        },
+        {
+          "path": "src/blocks/demo-data.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/demo-data.ts"
+        },
+        {
+          "path": "src/blocks/playback.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/playback.ts"
+        }
+      ]
+    },
+    {
+      "name": "settings-page",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Settings page",
+      "description": "Settings for an agent app: look, models, what agents may do without asking, and usage. A side list on a wide screen, a row of tabs on a narrow one.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/button",
+        "@rove/icons",
+        "@rove/nav-row",
+        "@rove/settings-rows",
+        "@rove/model-picker",
+        "@rove/token-usage"
+      ],
+      "files": [
+        {
+          "path": "src/blocks/settings-page.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/settings-page.tsx"
+        },
+        {
+          "path": "src/blocks/demo-data.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/demo-data.ts"
+        },
+        {
+          "path": "src/blocks/playback.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/playback.ts"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "permission-dialog",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Permission dialog",
+      "description": "The dialog that stops an agent until you answer: the command, why it wants to run it, how long to allow it, Allow and Deny. A risky command gets a warning and a red button, and can only be allowed once.",
+      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/dialog", "@rove/icons", "@rove/segmented"],
+      "files": [
+        {
+          "path": "src/blocks/permission-dialog.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/permission-dialog.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "phone-chat",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Phone chat",
+      "description": "The agent chat at phone width: a glass bar with the session's state, the conversation, suggestions for what to ask next and an input you can reach with a thumb.",
+      "registryDependencies": [
+        "@rove/message",
+        "@rove/markdown",
+        "@rove/reasoning",
+        "@rove/tool-call",
+        "@rove/plan",
+        "@rove/approval",
+        "@rove/diff-view",
+        "@rove/terminal-output",
+        "@rove/model-picker",
+        "@rove/chat-composer",
+        "@rove/icons",
+        "@rove/cn",
+        "@rove/theme",
+        "@rove/conversation",
+        "@rove/prompt-suggestions",
+        "@rove/phone",
+        "@rove/status-dots"
+      ],
+      "files": [
+        {
+          "path": "src/blocks/phone-chat.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/phone-chat.tsx"
+        },
+        {
+          "path": "src/blocks/playback.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/playback.ts"
+        },
+        {
+          "path": "src/blocks/demo-data.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/demo-data.ts"
+        },
+        {
+          "path": "src/blocks/turn.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/turn.tsx"
+        },
+        {
+          "path": "src/blocks/agent-turn.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/agent-turn.tsx"
+        },
+        {
+          "path": "src/blocks/composer.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/composer.tsx"
+        },
+        {
+          "path": "src/grow.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/grow.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
     }
   ]
 }

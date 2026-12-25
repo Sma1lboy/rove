@@ -1,0 +1,5 @@
+{
+  "use": "To show how much of the context or a monthly allowance is used.",
+  "avoid": "Not for progress of a task; that is a Plan or an AgentStatus.",
+  "related": ["chat-composer", "session-card"]
+}
