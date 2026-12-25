@@ -295,7 +295,7 @@ export function PhoneFoldRow(props: { label: string; a11y: string; expanded: boo
   return (
     <button
       type="button"
-      className={`-mt-2 flex min-h-11 w-full cursor-pointer items-center gap-1 rounded-none border-none bg-transparent py-0 pr-4 pl-15 text-left font-sans text-meta ${QUIET} select-none hover:bg-accent active:bg-accent`}
+      className={`flex min-h-11 w-full cursor-pointer items-center gap-1 rounded-none border-none bg-transparent py-0 pr-4 pl-15 text-left font-sans text-meta ${QUIET} select-none hover:bg-accent active:bg-accent`}
       aria-label={props.a11y}
       aria-expanded={props.expanded}
       data-phone-fold
