@@ -20,6 +20,14 @@ const SIZE = "min-h-7 touch:min-h-11"
 const TOOLS =
   "flex flex-none items-center touch:-mr-1.5 touch:[&>button]:after:absolute touch:[&>button]:after:-inset-0.5 touch:[&>button]:after:content-['']"
 
+export function PaneTools({ className = "", children }: { className?: string; children: ReactNode }) {
+  return (
+    <span className={`${TOOLS} ${className}`} data-align-right="pane-end">
+      {children}
+    </span>
+  )
+}
+
 export function PaneHead(props: {
   readonly title: ReactNode
   readonly hint?: string
@@ -56,11 +64,7 @@ export function PaneHead(props: {
           {inside}
         </div>
       )}
-      {props.tools && (
-        <span className={TOOLS} data-align-right="pane-end">
-          {props.tools}
-        </span>
-      )}
+      {props.tools && <PaneTools>{props.tools}</PaneTools>}
     </div>
   )
 }
@@ -123,11 +127,7 @@ export function PaneLine(props: {
           {inside}
         </div>
       )}
-      {props.tools && (
-        <span className={`${TOOLS} -my-1`} data-align-right="pane-end">
-          {props.tools}
-        </span>
-      )}
+      {props.tools && <PaneTools className="-my-1">{props.tools}</PaneTools>}
     </div>
   )
 }
