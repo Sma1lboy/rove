@@ -7,6 +7,7 @@ import {
   type EngineStatePayload,
   type PayloadSource,
   activityPayload,
+  changingTaskIds,
   ledgerTaskIds,
   liveSessions,
   replaySnapshot,
@@ -420,6 +421,10 @@ export class DaemonActivityRegistry {
 
   workingTaskIds(): string[] {
     return workingTaskIds(this.activity, this.tabActivity)
+  }
+
+  changingTaskIds(viewed: (taskId: string) => boolean): string[] {
+    return changingTaskIds(this.activity, this.tabActivity, this.now(), viewed)
   }
 
   liveSessions(): EngineStatePayload[] {
