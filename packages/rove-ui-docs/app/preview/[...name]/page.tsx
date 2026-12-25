@@ -1,4 +1,5 @@
-import { DEMOS } from "@/components/demos.generated"
+import { readdirSync } from "node:fs"
+import { join } from "node:path"
 import { Frame } from "@/components/site/frame"
 import type { Metadata } from "next"
 
@@ -9,5 +10,14 @@ export default async function Page(props: PageProps<"/preview/[...name]">) {
 }
 
 export function generateStaticParams() {
-  return Object.keys(DEMOS).map((name) => ({ name: name.split("/") }))
+  const root = join(process.cwd(), "components/demos")
+  return readdirSync(root, { withFileTypes: true }).flatMap((entry) =>
+    entry.isDirectory()
+      ? readdirSync(join(root, entry.name))
+          .filter((file) => file.endsWith(".tsx"))
+          .map((file) => ({ name: [entry.name, file.replace(".tsx", "")] }))
+      : entry.name.endsWith(".tsx")
+        ? [{ name: [entry.name.replace(".tsx", "")] }]
+        : [],
+  )
 }
