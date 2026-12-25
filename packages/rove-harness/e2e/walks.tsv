@@ -31,6 +31,8 @@ file-list.chromium	chromium	web	56		bun e2e/web-file-list.ts
 file-list.webkit	webkit	web webkit	58		ROVE_WALK_BROWSER=webkit bun e2e/web-file-list.ts
 system-back.chromium	chromium	web	476		bun e2e/web-system-back.ts
 system-back.webkit	webkit	web webkit	409		ROVE_WALK_BROWSER=webkit bun e2e/web-system-back.ts
+phone-return.chromium	chromium	web			bun e2e/web-phone-return.ts
+phone-return.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-return.ts
 files.chromium	chromium	web	141		bun e2e/web-files.ts
 files.webkit	webkit	web webkit	146		ROVE_WALK_BROWSER=webkit bun e2e/web-files.ts
 file-edges.chromium	chromium	web	300		bun e2e/web-file-edges.ts
@@ -94,6 +96,12 @@ data-files.webkit	webkit	web webkit			bun e2e/web-data-files.ts --engine webkit 
 previews.webkit	webkit	web webkit	209		bun e2e/web-previews.ts --engine webkit --out /tmp/shots/previews
 relay-ports.chromium	chromium	web			bun e2e/web-relay-ports.ts --engine chromium --out /tmp/shots/relay-ports
 relay-ports.webkit	webkit	web webkit			bun e2e/web-relay-ports.ts --engine webkit --out /tmp/shots/relay-ports
+preview-origin.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-origin.ts
+preview-origin.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-origin.ts
+preview-https.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-https.ts
+preview-https.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-https.ts
+preview-relay.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-relay.ts
+preview-relay.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-relay.ts
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
 browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop bun e2e/web-browser-place.ts
 browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts

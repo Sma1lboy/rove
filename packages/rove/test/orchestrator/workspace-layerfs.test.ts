@@ -365,18 +365,20 @@ describe("layerfs workspace backend", () => {
     expect(await orch.takeCheckpoint(id)).toMatchObject({ checkpoint: { n: 1 } })
   })
 
-  it("unmounts the folder a rewind just mounted when a forced delete arrives during it", async () => {
+  it("a forced delete that arrives during a rewind waits for it, then unmounts the folder it mounted", async () => {
     const { id } = await layerfsTask()
     await orch.takeCheckpoint(id)
     const hold = Promise.withResolvers<void>()
     fake.holds.set("workspace unmount", hold.promise)
-    const rewind = orch.rewindToCheckpoint(id, 1)
+    const done: string[] = []
+    const rewind = orch.rewindToCheckpoint(id, 1).then(() => done.push("rewind"))
     await vi.waitFor(() => expect(fake.forks.at(-1)).toContain("--at"))
-    const gone = orch.deleteTask(id, { force: true })
-    await vi.waitFor(() => expect(store.get(id)?.deletion?.phase).toBe("running"))
+    const gone = orch.deleteTask(id, { force: true }).then(() => done.push("delete"))
     hold.resolve()
     await Promise.all([rewind, gone])
+    expect(done).toEqual(["rewind", "delete"])
     expect(fake.mounts.size).toBe(0)
+    expect(store.get(id)).toBeUndefined()
   })
 
   it("exports the task's git branch into the host repo", async () => {

@@ -105,8 +105,10 @@ const openFromFiles = async (page: Page, who: Who, name = FILE) => {
 }
 
 const edit = async (page: Page) => {
-  await text(page, "Edit").tap()
-  await seen(page, '[contenteditable="true"] p').first().tap()
+  const words = seen(page, '[contenteditable="true"] p')
+  await words.or(text(page, "Edit")).first().waitFor()
+  if ((await words.count()) === 0) await text(page, "Edit").tap()
+  await words.first().tap()
   await rest(page)
 }
 
@@ -194,7 +196,6 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           await openFromFiles(page, who)
           await page.reload()
           await rest(page)
-          if ((await where(page, who)) === "list") await open(page, who)
           say((await reach(page, who, "file")) === "file", `the reload did not keep the file: ${await where(page, who)}`)
           await back(page, say, way, "chat", "list")
         })
@@ -202,7 +203,10 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           await openChat(page, who)
           await openLink(page, FILE)
           if (who === BOT) await seen(page, '[data-phone-tabs] [data-tab="sessions"]').tap()
-          else await page.reload()
+          else {
+            await page.evaluate(() => sessionStorage.clear())
+            await page.reload()
+          }
           await rest(page)
           await text(page, "Alfred").tap()
           await rest(page)

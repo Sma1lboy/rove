@@ -9,6 +9,7 @@ const NO_BODY = new Set([101, 204, 205, 304])
 const MAX_REDIRECTS = 5
 
 let proxyMode = "direct"
+let modeKnown = false
 let hostClientId = null
 let hydrated = false
 let hydrating = null
@@ -44,6 +45,7 @@ function parsePortPath(pathname) {
 const CLIENT_PRUNE_GRACE_MS = 30_000
 
 async function persistState() {
+  await hydrate()
   try {
     const liveClients = await self.clients.matchAll({ type: "window", includeUncontrolled: true })
     const liveIds = new Set(liveClients.map((c) => c.id))
@@ -75,7 +77,7 @@ function hydrate() {
       if (res) {
         const data = await res.json()
         if (data && typeof data === "object") {
-          if (data.mode === "relay" || data.mode === "direct") proxyMode = data.mode
+          if (!modeKnown && (data.mode === "relay" || data.mode === "direct")) proxyMode = data.mode
           if (typeof data.hostClientId === "string" && !hostClientId) hostClientId = data.hostClientId
           if (data.grants && typeof data.grants === "object") {
             for (const [g, p] of Object.entries(data.grants)) {
@@ -97,6 +99,7 @@ function hydrate() {
       }
     } catch {}
     hydrated = true
+    modeKnown = true
     hydrating = null
   })()
   return hydrating
@@ -319,13 +322,19 @@ async function dispatchProxy(request, proxyPath) {
   return proxyViaDirect(request, proxyPath)
 }
 
-async function handleDirectPortRequest(event, url) {
+function bindPortRequest(event, url) {
   const parsed = parsePortPath(url.pathname)
-  if (!parsed) return fetch(event.request)
+  if (!parsed) return null
   const port = grantPorts.get(parsed.grant) || 0
   if (event.resultingClientId) bindClient(event.resultingClientId, parsed.grant, port)
   if (event.clientId && event.request.mode !== "navigate") bindClient(event.clientId, parsed.grant, port)
+  return parsed
+}
+
+async function handlePortRequest(event, url) {
   await hydrate()
+  const parsed = bindPortRequest(event, url)
+  if (!parsed || proxyMode === "direct") return fetch(event.request)
   return dispatchProxy(event.request, `${PROXY_PREFIX}${parsed.grant}${parsed.rest}${url.search}`)
 }
 
@@ -370,7 +379,10 @@ self.addEventListener("message", (event) => {
   const data = event.data
   if (!data || typeof data !== "object") return
   if (data.type === "rove.proxyHost") {
-    if (data.mode === "relay" || data.mode === "direct") proxyMode = data.mode
+    if (data.mode === "relay" || data.mode === "direct") {
+      proxyMode = data.mode
+      modeKnown = true
+    }
     if (event.source && typeof event.source.id === "string") hostClientId = event.source.id
     void persistState()
     event.ports?.[0]?.postMessage({ ok: true, mode: proxyMode })
@@ -404,7 +416,8 @@ self.addEventListener("fetch", (event) => {
       return
     }
     if (url.pathname.startsWith(PROXY_PREFIX)) {
-      event.respondWith(handleDirectPortRequest(event, url))
+      if (!modeKnown || proxyMode === "relay") event.respondWith(handlePortRequest(event, url))
+      else bindPortRequest(event, url)
       return
     }
   }

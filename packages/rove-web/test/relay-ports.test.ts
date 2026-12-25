@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "bun:test"
 import type { BridgeClient } from "../src/bridge.ts"
 import {
+  cachedProxyGrant,
   canUseLocalProxy,
   clearProxyTestState,
   ensureProxyWorker,
@@ -36,15 +37,11 @@ function worker(): EventTarget {
   })
 }
 
-const asked: string[] = []
 const client = {
-  request: async (op: string) => {
-    asked.push(op)
-    return { grant: "g".repeat(32), port: 5173, basePath: `/__port/${"g".repeat(32)}/` }
-  },
+  request: async () => ({ grant: "g".repeat(32), port: 5173, basePath: `/__port/${"g".repeat(32)}/` }),
 } as unknown as BridgeClient
 
-test("over the relay a browser neither asks for a port nor carries one for an old address", async () => {
+test("over the relay a browser opens no port at Rove's own address and carries none for an old one", async () => {
   const fetched: string[] = []
   const workers = worker()
   put(navigator, "serviceWorker", workers)
@@ -55,9 +52,10 @@ test("over the relay a browser neither asks for a port nor carries one for an ol
   )
   put(globalThis, "__roveRelay", { fetch: async (path: string) => fetched.push(path) })
   expect(canUseLocalProxy(true)).toBe(false)
+  expect(canUseLocalProxy(true, true)).toBe(true)
   expect(canUseLocalProxy(false)).toBe(true)
-  await expect(requestProxyGrant(client, 5173, true)).rejects.toThrow()
-  expect(asked).toEqual([])
+  await expect(requestProxyGrant(client, 5173, true)).rejects.toThrow("no preview address")
+  expect(cachedProxyGrant(5173)).toBeUndefined()
 
   await ensureProxyWorker(true)
   const { port1, port2 } = new MessageChannel()
@@ -80,5 +78,4 @@ test("the iPhone app, which draws ports in a view of its own, still asks", async
   put(globalThis, "webkit", { messageHandlers: { port: { postMessage() {} } } })
   expect(canUseLocalProxy(true)).toBe(true)
   expect(await requestProxyGrant(client, 5173, true)).toMatchObject({ port: 5173 })
-  expect(asked).toEqual(["browser.proxyGrant"])
 })

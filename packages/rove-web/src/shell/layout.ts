@@ -1,7 +1,7 @@
 import { NARROW_BREAKPOINT, narrowSurface } from "@sma1lboy/rove-core/lib/pure/display/narrow-mode.ts"
 import { useSyncExternalStore } from "react"
 import { t } from "../i18n/index.ts"
-import { chatLeftOpen, resumesChat } from "../rail/phone-return.ts"
+import { chatLeftOpen, forgetOnceSteady, opensAgain, placeLeft, resumesChat } from "../rail/phone-return.ts"
 import { createStore } from "../store.ts"
 import {
   type PageId,
@@ -11,6 +11,7 @@ import {
   compareGroup,
   connectorFocus,
   dismissSessionAction,
+  newSession,
   page,
   sessionsRepo,
   sessionsSearch,
@@ -25,10 +26,17 @@ export const CELL_PX = 8
 export const MIN_WORKSPACE_WIDTH = 40
 const NARROW_QUERY = `(max-width: ${NARROW_BREAKPOINT * CELL_PX - 1}px)`
 
-const reopensChat =
+const LINKS = ["task", "prompt", "space"]
+const openedByLink = (): boolean => {
+  const asked = new URLSearchParams(window.location?.search)
+  return LINKS.some((name) => asked.has(name))
+}
+
+const leftAway =
   typeof window !== "undefined" &&
   typeof window.matchMedia === "function" &&
   window.matchMedia(NARROW_QUERY).matches &&
+  !openedByLink() &&
   (page.get() === "inbox" ||
     page.get() === "more" ||
     resumesChat(chatLeftOpen(), {
@@ -36,8 +44,22 @@ const reopensChat =
       group: botGroupFocus.get(),
       taskId: loadStoredSelection(SELECTION_KEY).taskId,
     }))
+const reopensChat = leftAway && opensAgain()
+if (reopensChat) forgetOnceSteady()
+else if (leftAway) page.set(null)
+let returning = reopensChat && page.get() === null ? loadStoredSelection(SELECTION_KEY).taskId : null
+const left = returning === null ? null : placeLeft()
+export const returnedPlace = left?.taskId === returning ? left : null
 
 export const narrowPane = createStore<"sidebar" | "workspace">(reopensChat ? "workspace" : "sidebar")
+
+export function settleReturn(live: readonly { readonly id: string; readonly deleting?: boolean }[]): void {
+  const taskId = returning
+  returning = null
+  if (taskId === null || page.get() !== null || newSession.get() !== null) return
+  if (loadStoredSelection(SELECTION_KEY).taskId !== taskId) return
+  if (!live.some((task) => task.id === taskId && !task.deleting)) narrowPane.set("sidebar")
+}
 
 export const listReturns = createStore(0)
 let lastPane = narrowPane.get()

@@ -1,6 +1,7 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Component, type ErrorInfo, type ReactNode } from "react"
 import { t } from "../i18n/index.ts"
+import { noteCrash } from "../rail/phone-return.ts"
 import { CopyButton } from "../ui/controls/copy-button.tsx"
 import { crashLog } from "./crash-log.ts"
 
@@ -14,6 +15,7 @@ export class CrashBoundary extends Component<{ children: ReactNode }, State> {
   }
 
   componentDidCatch(_error: Error, info: ErrorInfo): void {
+    noteCrash()
     this.setState({ componentStack: info.componentStack ?? "" })
   }
 
