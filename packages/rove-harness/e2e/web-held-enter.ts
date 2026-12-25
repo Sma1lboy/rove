@@ -78,7 +78,9 @@ async function files(scene: Scene): Promise<void> {
     await open("live", list)
     await input.fill("ts")
     await row.nth(2).waitFor()
-    await page.waitForFunction(() => Object.keys(localStorage).some((key) => key.includes("reply.v1.files.list")))
+    await page
+      .waitForFunction(() => Object.keys(localStorage).some((key) => key.includes("reply.v1.files.list")))
+      .catch(() => Promise.reject(new Error("the page never kept the file list")))
     await replies(page, "hold")
   }
   const cut = (files: string[]) => ({ files, truncated: true })
@@ -337,6 +339,7 @@ async function play(browser: Browser, engine: string, phone: boolean): Promise<v
       sessionStorage.clear()
     })
     const where = `${engine} ${phone ? "phone" : "desktop"}`
+    page.on("crash", () => console.log(`! ${where}, ${name}: the browser's page crashed`))
     const count = failures.length
     const check = (what: string, ok: boolean, detail: unknown = "") => {
       step()
