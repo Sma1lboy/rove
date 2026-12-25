@@ -64,7 +64,7 @@ When adding or changing anything in the chat transcript or composer, pick from t
 
 | Need | Use | File |
 | --- | --- | --- |
-| Expandable summary row (`N tool calls`, notices, tool details, thinking, live notes) | `<ChatFoldRow>` (`ToolRow`, `NoticeRow`, `Thinking`) + `CHAT_TOOL_FULL`, `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/chat/transcript-row.tsx`, `packages/rove-web/src/ui/chat/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx` |
+| Expandable summary row (`N tool calls`, notices, tool details, thinking, live notes) | `<ChatFoldRow>` (`ToolRow`, `NoticeRow`, `Thinking`) + `CHAT_TOOL_FULL`, `CHAT_FOLD_BODY` (`pl-6`) | `packages/rove-web/src/ui/chat/transcript-row.tsx`, `packages/rove-web/src/ui/chat/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx` |
 | Single tool / status / compacting line | `<ChatRow>` (`ToolRow`, compacting; `TurnStatus` for the line above the composer, which keeps its own clock and store so a tick never draws the thread), `CHAT_TOOL_NAME`, `CHAT_TOOL_TEXT`, `CHAT_TOOL_FAILED` | `packages/rove-web/src/ui/chat/transcript-row.tsx`, `packages/rove-web/src/ui/chat/transcript.ts`, `packages/rove-web/src/transcript/transcript-parts.tsx`, `packages/rove-web/src/transcript/live/turn-status.tsx` |
 | Text of a tool or status row: always one line, never a hover title. A file (`file`) gives up its folder first, then the middle of its name, so the extension stays | `<RowText text file>` | `packages/rove-web/src/ui/chat/transcript-row.tsx` |
 | What a tool call does, in words (never a command or script as written) | `stepBrief` | `packages/rove-web/src/transcript/live/step-brief.ts` |
@@ -72,7 +72,7 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Session / bot / worker status glyph | `<StatusGlyph status={…} />` (switches `StatusDots` / `StatusOrb`) | `packages/rove-web/src/ui/status/status-orb.tsx`, `packages/rove-web/src/ui/status/status-dots.tsx` |
 | Status text tones | `TONE` (`text-success`, `text-warning`, `text-destructive`, `text-subtle-foreground`), `chatNoticeStatus` | `packages/rove-web/src/ui/status/tone.ts`, `packages/rove-web/src/ui/chat/transcript.ts` |
 | Turn-level spacing (messages, notices, compaction, interrupted) | `mt-4` (`chatTurnClass`, `chatNoticeClass`, `chatCompactionClass`, `CHAT_INTERRUPTED`) | `packages/rove-web/src/ui/chat/transcript.ts` |
-| Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-1.5`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-5.5`) | `packages/rove-web/src/ui/chat/transcript.ts` |
+| Consecutive activity / in-turn row spacing (tools, folds, notices, thinking, unsent alert) | `CHAT_ROW_STEP` (`mt-0.5 first:mt-0`), `CHAT_ROW_AFTER_SAID` (`mt-2`), `CHAT_UNSENT`; body indent `CHAT_FOLD_BODY` (`pl-6`) | `packages/rove-web/src/ui/chat/transcript.ts` |
 | Buttons & composer controls | `Button`, `ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`, `TermComposerBar` | `packages/rove-ui/src/button.tsx`, `packages/rove-ui/src/chat-composer.tsx`, `packages/rove-web/src/ui/chat/term-composer.tsx` |
 
 ## Pages: one frame, one look per element
