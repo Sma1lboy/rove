@@ -23,7 +23,7 @@ import {
 } from "./checkpoint.ts"
 import { type CloneIgnoredDeps, cloneIgnoredDirs, defaultCloneDeps, regenerableDirNames } from "./clone-ignored.ts"
 import { type ExecCtx, type WorktreeExecDeps, defaultExecDeps } from "./exec-deps.ts"
-import { GitCommandError, type GitRunOpts, type GitRunResult } from "./git.ts"
+import { GitCommandError, type GitRunOpts, type GitRunResult, pastHalfMadeWorktree } from "./git.ts"
 import {
   type BranchDeleteOutcome,
   type BranchDeps,
@@ -76,13 +76,17 @@ export class GitWorktreeManager implements WorktreeManager {
       : { exec: this.execDeps.execForRepo(repoKey), dir: repoKey, remote: false }
   }
 
-  private async runGit(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult> {
+  private async runGitOnce(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult> {
     if (!opts.cwd) {
       throw new Error("runGit(): cwd is required; refusing to inherit from process.cwd()")
     }
     const env = opts.readOnly ? { ...opts.env, ...READ_ONLY_GIT_ENV } : opts.env
     const r = await exec.run(["git", ...args], { cwd: opts.cwd, env, onStderr: opts.onStderr })
-    const result: GitRunResult = { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode }
+    return { stdout: r.stdout, stderr: r.stderr, exitCode: r.exitCode }
+  }
+
+  private async runGit(exec: ExecHost, args: readonly string[], opts: GitRunOpts): Promise<GitRunResult> {
+    const result = await pastHalfMadeWorktree(() => this.runGitOnce(exec, args, opts))
     if (result.exitCode !== 0 && !opts.allowFail) {
       throw new GitCommandError(args, opts.cwd, result)
     }
@@ -115,17 +119,20 @@ export class GitWorktreeManager implements WorktreeManager {
 
     await ctx.exec.mkdirp(path.dirname(worktreePath))
 
-    const exists = await branchExists(this.branchDeps(), ctx, branch)
-    const args = exists
-      ? ["worktree", "add", worktreePath, branch]
-      : baseRef
-        ? ["worktree", "add", "-b", branch, worktreePath, await resolveWorktreeStart(ctx.exec, ctx.dir, baseRef)]
-        : ["worktree", "add", "-b", branch, worktreePath]
-
-    await this.runGit(ctx.exec, args, {
-      cwd: ctx.dir,
-      ...(onProgress ? { onStderr: checkoutProgressReader(onProgress) } : {}),
+    let args: readonly string[] = []
+    const added = await pastHalfMadeWorktree(async () => {
+      const exists = await branchExists(this.branchDeps(), ctx, branch)
+      args = exists
+        ? ["worktree", "add", worktreePath, branch]
+        : baseRef
+          ? ["worktree", "add", "-b", branch, worktreePath, await resolveWorktreeStart(ctx.exec, ctx.dir, baseRef)]
+          : ["worktree", "add", "-b", branch, worktreePath]
+      return this.runGitOnce(ctx.exec, args, {
+        cwd: ctx.dir,
+        ...(onProgress ? { onStderr: checkoutProgressReader(onProgress) } : {}),
+      })
     })
+    if (added.exitCode !== 0) throw new GitCommandError(args, ctx.dir, added)
 
     const info = await this.tryDescribe(ctx, worktreePath)
     if (!info) {
