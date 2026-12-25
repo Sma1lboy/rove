@@ -2,7 +2,9 @@
 
 Audit session deletions, inspect crash recovery files, and fix stale activity badges or API refusals.
 
-## Who deleted my task?
+<a id="who-deleted-my-task" />
+
+## Who deleted my session?
 
 Every deletion logs `requested` followed by `removed` or `failed` in `~/.rove/daemon.log`:
 
@@ -13,7 +15,7 @@ grep task-deletion-audit ~/.rove/daemon.log
 The `requested` line shows the session, branch, flags, and caller:
 
 - `by=<taskId>::<tabId>`: another Rove session ran `rove api delete`.
-- `spawnedBy=<taskId>::<tabId>`: which session originally created the task.
+- `spawnedBy=<taskId>::<tabId>`: which session originally created the session.
 - `client=<n>`: daemon connection ID (for TUI, web bridge, or external CLI).
 
 Web and mobile deletions also log to `rove --web` stderr with the device name and IP:
@@ -47,7 +49,7 @@ Rove installs global activity hooks on launch (`~/.claude/settings.json` for Cla
 
 `rove hook …` is read-only, exits 0, and ignores sessions outside tracked worktrees. (`rove hook setup` is deprecated and runs cleanup only.)
 
-## One task's badge never moves, and its title never auto-fills
+## One session's badge never moves, and its title never auto-fills
 
 If all other sessions update but one worktree with spaces, underscores, or non-ASCII characters in its path stays silent, you are running a pre-0.8.198 build whose Claude transcript path encoding did not match Claude's.
 

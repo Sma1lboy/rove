@@ -64,7 +64,7 @@ export async function deletedHere(taskId: string, home = homeDir()): Promise<boo
   }
 }
 
-function recheckInBackground(alias: string): void {
+export function recheckInBackground(alias: string): void {
   const [cmd = "", ...argv] = roveCliInvocation({ sameInstall: true })
   spawnDetached(cmd, [...argv, "api", "pty-list", "--machine", alias])
 }

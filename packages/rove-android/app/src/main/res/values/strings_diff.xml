@@ -12,7 +12,7 @@
     <string name="diff_base">base</string>
     <string name="diff_scope_branch">branch vs %1$s</string>
     <string name="diff_scope_working">uncommitted</string>
-    <string name="diff_working_caption">edits not committed yet in this task\'s worktree</string>
+    <string name="diff_working_caption">edits not committed yet in this session\'s worktree</string>
     <string name="diff_branch_caption">commits on this branch since it left %1$s; uncommitted edits are under the other tab</string>
     <string name="diff_read_only_preview">read-only preview</string>
     <string name="diff_renamed_from">renamed from %1$s</string>

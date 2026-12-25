@@ -375,6 +375,7 @@
         "@fontsource/maple-mono": "^5.3.0",
         "@gespenst/core": "0.2.0",
         "@lezer/highlight": "^1",
+        "@meowsora/bloub": "1.0.0",
         "@noble/hashes": "^2.4.0",
         "@sma1lboy/rove-client": "workspace:*",
         "@sma1lboy/rove-ui": "workspace:*",
@@ -1010,6 +1011,8 @@
     "@mediabunny/flac-encoder": ["@mediabunny/flac-encoder@1.56.1", "", { "peerDependencies": { "mediabunny": "^1.0.0" } }, "sha512-zbmorMVlF1izwtlz5mWnu7A1rJLM+V26I0pEFr9Td1EDTwE5uAGRSW+/UZlnjwj1t00Woe3Zonfh9kb7lRRBqg=="],
 
     "@mediabunny/mp3-encoder": ["@mediabunny/mp3-encoder@1.56.1", "", { "peerDependencies": { "mediabunny": "^1.0.0" } }, "sha512-p66ovEq6mZt3ejje45NOju84hIJI4v8rHfsmc1D2J34ziV0USE8AdJBzmiwqxl6nZkIAQLNB19HzbVRcQfc51g=="],
+
+    "@meowsora/bloub": ["@meowsora/bloub@1.0.0", "", { "peerDependencies": { "react": "^19.3.1" } }, "sha512-SLnchQHQy+EnCW7JV7fAbT+PV2nr29LMeQPOkyi1TLvk5PftUq2m/xz8Y4sDfFvZkOWLTeH0i3DOUWHcc+gbsg=="],
 
     "@mermaid-js/core": ["@mermaid-js/core@13.0.0", "", {}, "sha512-JRZ3X1hfxN/WOmtM+7eAAFoqOmnPWjti4i6O7csP7YVSVtwETZFMHdtj7uZ+sP1AqbOElO9cPCCPMdF6NZmjmQ=="],
 

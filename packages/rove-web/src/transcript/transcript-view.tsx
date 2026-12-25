@@ -1,3 +1,4 @@
+import { screenChatParser } from "@sma1lboy/rove-core/engine/screen/screen-chat.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { JumpToLatest } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
@@ -10,10 +11,14 @@ import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
 import { byHand } from "../files/cut-short.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { openingWords } from "../new-session/opening-session.ts"
 import { useSelector, useStore } from "../store.ts"
 import { draftKey } from "../terminal/composer/term-drafts.ts"
 import { toast } from "../ui.ts"
 import * as s from "../ui/chat/transcript.ts"
+import { liveKey } from "./headless-live.ts"
+import { firstSent } from "./outbox-store.ts"
+import { OpeningWords, outbox } from "./outbox.tsx"
 import { useForks } from "./rewind/use-forks.ts"
 import { BEFORE_ALL, useRewinds } from "./rewind/use-rewinds.tsx"
 import { CODEX_SHOW, useEngineTab } from "./screen-chat.ts"
@@ -83,7 +88,19 @@ export function TranscriptView({
   const wentBack = useSelector(model.tabs, (tabs) =>
     tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.rewinds?.length),
   )
-  const state = loader.state.kind === "terminal" && (isBot(task) || wentBack) ? NEW_CHAT : loader.state
+  const sending = useSelector(outbox, (all) => firstSent(all[liveKey(task.id, tab ?? engineTab ?? "")]))
+  const opened = useSelector(openingWords, (all) => all[task.id])
+  const engineGone = useSelector(model.tabs, (tabs) =>
+    tabs[task.id]?.some((row) => row.id === (tab ?? engineTab) && row.engineAlive === false),
+  )
+  const opening = task.rowStatus?.kind === "needs-input" || engineGone ? undefined : opened
+  const fresh = isBot(task) || wentBack
+  const first =
+    loader.state.kind === "terminal" &&
+    !fresh &&
+    (sending || opening !== undefined) &&
+    screenChatParser(task.engine?.protocol) !== null
+  const state = loader.state.kind === "terminal" && (fresh || first) ? NEW_CHAT : loader.state
   const startedOver = "startedOver" in loader.state && loader.state.startedOver === true
   const [flash, setFlash] = useState<number | null>(null)
   const thread = useRef<HTMLDivElement>(null)
@@ -120,7 +137,7 @@ export function TranscriptView({
     task,
     active: active && !session,
     entries,
-    transcript: ready?.transcript ?? null,
+    transcript: first ? null : (ready?.transcript ?? null),
     refresh: loader.refresh,
     tab,
   })
@@ -321,7 +338,7 @@ export function TranscriptView({
       <Button onClick={() => leaveEarlierChat()}>{t("transcript.earlierBack")}</Button>
     </div>
   )
-  const blank = entries.length === 0 && !screen
+  const blank = entries.length === 0 && !screen && !first
   const hello = blank && !live && startedOver
   return (
     <TaskTitlesFrom model={model} taskId={task.id}>
@@ -366,6 +383,9 @@ export function TranscriptView({
                 )}
                 {rewound.get(BEFORE_ALL)}
                 {historyOutlivesScreenRepaints}
+                {first && !sending && opening !== undefined && (
+                  <OpeningWords model={model} taskId={task.id} text={opening} />
+                )}
                 {liveThread}
               </div>
             </div>

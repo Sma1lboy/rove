@@ -5,7 +5,7 @@
 ![Trust boundaries for rove --web: local loopback, Tailscale or Cloudflare Access, and the E2E encrypted relay with match-code approval all pass through rove-bridge token, Origin, lockout, and audit gates before reaching daemon.sock or pty.sock](assets/clients/web-security-boundary.svg)
 
 - Tokens ride in the URL `#fragment` (never sent to servers), and cross-origin WebSocket upgrades are refused even with a valid token.
-- Destructive actions (delete, land, close tab, remove worktree, delete routine) log to stderr with timestamp and device name ([Troubleshooting](TROUBLESHOOTING-SESSIONS.md#who-deleted-my-task)).
+- Destructive actions (delete, land, close tab, remove worktree, delete routine) log to stderr with timestamp and device name ([Troubleshooting](TROUBLESHOOTING-SESSIONS.md#who-deleted-my-session)).
 
 | Flag | What it does |
 |---|---|
@@ -24,9 +24,9 @@ Pick a mode in **Settings → About → Sign-in** (applies to new connections im
 
 | Mode | Browser without a token | Available on |
 |---|---|---|
-| `open` | Enters directly from this computer; remote needs a token | Plain loopback runs only |
-| `password` | Signs in with your password | Every run |
-| `token` | Must open a token link; password sign-in is off | Every run |
+| **None** (`open`) | Enters directly from this computer; remote needs a token | Plain loopback runs only |
+| **Password** (`password`) | Signs in with your password | Every run |
+| **Token link** (`token`) | Must open a token link; password sign-in is off | Every run |
 
 Plain `rove --web` starts in `open`; remote presets start in `token`. Setting a password switches either to `password`.
 

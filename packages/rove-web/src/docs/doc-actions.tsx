@@ -23,6 +23,8 @@ export function newDoc(model: AppModel, task: TaskRow, changed: () => void): voi
   dialog.set(
     <TextDialog
       title={t("docs.new")}
+      fileName
+      placeholder={t("docs.nameHint")}
       submitLabel={t("docs.create")}
       onSubmit={async (typed) => {
         const asked = { taskId: task.id, name: withExtension(typed) }
@@ -52,6 +54,7 @@ export function renameDoc(model: AppModel, task: TaskRow, from: string, changed:
     <TextDialog
       title={t("docs.renameTitle")}
       initial={from}
+      fileName
       submitLabel={t("docs.renameSubmit")}
       onSubmit={async (typed) => {
         const asked = { taskId: task.id, name: from, to: withExtension(typed) }

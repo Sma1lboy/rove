@@ -75,10 +75,10 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
     }
     return el
   }
-  const add = (el: Element, kind: Mark["kind"], own: DOMRect) => {
+  const add = (el: Element, kind: Mark["kind"], own: DOMRect, art = false) => {
     const held = kind === "icon" ? slot(el) : el
     const r = held === el ? own : held.getBoundingClientRect()
-    if (!inView(r) || skip(el) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return
+    if (!inView(r) || (art ? skip(el.parentElement ?? el) : skip(el)) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return
     if (!onTop(el, r)) return
     marks.push({
       el,
@@ -102,6 +102,7 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
   for (const el of document.querySelectorAll("svg,img")) {
     if (!el.parentElement?.closest("svg")) add(el, "icon", el.getBoundingClientRect())
   }
+  for (const el of document.querySelectorAll("[data-bot-pose]")) add(el, "icon", el.getBoundingClientRect(), true)
   for (const el of document.querySelectorAll("span,i,div")) {
     if (el.childElementCount || el.textContent?.trim()) continue
     if (getComputedStyle(el).position === "absolute") continue

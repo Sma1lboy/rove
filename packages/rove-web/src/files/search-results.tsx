@@ -1,7 +1,16 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  Fragment,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { pathFrom } from "../browser/browser-url.ts"
 import { t } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
@@ -9,6 +18,7 @@ import type { AppModel } from "../model.ts"
 import { openFile } from "../panels/panel-state.ts"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { composing } from "../terminal/composer/ime.ts"
+import { type MenuItem, openMenu } from "../ui.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { rowClass } from "../ui/rail/row.ts"
 import { PANE_HINT, PANE_INSET, PANE_LEAD, PANE_NOTE } from "../ui/shell/pane.tsx"
@@ -28,12 +38,12 @@ export function useSearchResults(model: AppModel, taskId: string, root: string |
     if (!next.delete(path)) next.add(path)
     editSearch(taskId, { closed: next })
   }
+  const pathOf = ({ file }: ResultRow) => (dir ? pathFrom(`${dir}/${file.path}`, root ?? undefined) : file.path)
   const take = (row: ResultRow | undefined) => {
     if (!row) return
     if (row.kind === "file") return fold(row.file.path)
-    const path = dir ? pathFrom(`${dir}/${row.file.path}`, root ?? undefined) : row.file.path
     followLinkTo(model, taskId)
-    openFile(taskId, path, { line: row.hit.line, hit: row.hit })
+    openFile(taskId, pathOf(row), { line: row.hit.line, hit: row.hit })
   }
   const waiting = state === "running" && (stale || rows.length === 0)
   const typed = JSON.stringify([query, dir, matchCase, wholeWord, regex])
@@ -49,7 +59,7 @@ export function useSearchResults(model: AppModel, taskId: string, root: string |
     else return
     e.preventDefault()
   }
-  return { rows, at, take, onKeyDown }
+  return { rows, at, take, pathOf, onKeyDown }
 }
 
 export function SearchResults(props: {
@@ -57,9 +67,10 @@ export function SearchResults(props: {
   taskId: string
   narrow: boolean
   results: ReturnType<typeof useSearchResults>
+  menuFor: (file: { path: string; label: string; dir: boolean }) => MenuItem[]
 }) {
-  const { model, taskId, narrow, results } = props
-  const { rows, at, take } = results
+  const { model, taskId, narrow, results, menuFor } = props
+  const { rows, at, take, pathOf } = results
   const search = useTextSearch(taskId)
   const box = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -106,6 +117,10 @@ export function SearchResults(props: {
             take(row)
           }
           const { path, hits, more = 0 } = row.file
+          const showMenu = (e: MouseEvent<HTMLElement>) => {
+            editSearch(taskId, { cursor: i })
+            openMenu(e, menuFor({ path: pathOf(row), label: path.slice(path.lastIndexOf("/") + 1), dir: false }))
+          }
           if (row.kind === "file") {
             const cut = path.lastIndexOf("/") + 1
             return (
@@ -117,6 +132,7 @@ export function SearchResults(props: {
                 title={path}
                 aria-expanded={row.open}
                 onClick={pick}
+                onContextMenu={showMenu}
               >
                 <span className={PANE_LEAD} data-align-left="panel">
                   <Chevron right={!row.open} />
@@ -142,6 +158,7 @@ export function SearchResults(props: {
                 className={rowClass({ selected: i === at, size, pane: true })}
                 title={`${path}:${row.hit.line}`}
                 onClick={pick}
+                onContextMenu={showMenu}
               >
                 <span className={PANE_LEAD} data-align-left="panel" />
                 <span

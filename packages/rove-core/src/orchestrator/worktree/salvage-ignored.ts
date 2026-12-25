@@ -56,6 +56,41 @@ export async function duKb(
   return sizes
 }
 
+const OVER_LIMIT_SCRIPT = `find "$@" -type f -links 1 -print0 | xargs -0 -n 256 du -k /dev/null |
+awk '/^[0-9]+\\t/ { total += $1; if (total > ${MAX_IGNORED_ENTRY_KB}) { print "over"; exit } }'`
+
+async function dirsOverLimit(exec: ExecHost, worktreePath: string, dirs: readonly string[]): Promise<string[]> {
+  if (dirs.length === 0) return []
+  const tooLong = dirs.reduce((bytes, dir) => bytes + dir.length + 3, 0) > DU_ARGV_BUDGET_BYTES
+  if (!tooLong || dirs.length === 1) {
+    const argv = ["sh", "-c", OVER_LIMIT_SCRIPT, "rove-over-limit", ...dirs.map((dir) => `./${dir}`)]
+    const seen = await exec.run(argv, { cwd: worktreePath })
+    if (seen.stdout.trim() !== "over") return []
+    if (dirs.length === 1) return [...dirs]
+  }
+  const half = Math.ceil(dirs.length / 2)
+  return [
+    ...(await dirsOverLimit(exec, worktreePath, dirs.slice(0, half))),
+    ...(await dirsOverLimit(exec, worktreePath, dirs.slice(half))),
+  ]
+}
+
+export async function ignoredKb(
+  exec: ExecHost,
+  worktreePath: string,
+  paths: readonly string[],
+): Promise<Map<string, number>> {
+  const dirs = paths.filter((p) => p.endsWith("/"))
+  const over = new Set(await dirsOverLimit(exec, worktreePath, dirs))
+  const sizes = await duKb(
+    exec,
+    worktreePath,
+    paths.filter((p) => !over.has(p)),
+  )
+  for (const p of over) sizes.set(p, Number.POSITIVE_INFINITY)
+  return sizes
+}
+
 export type IgnoredWorkProbe = readonly string[] | "unknown"
 
 export interface PendingWork {
@@ -79,7 +114,7 @@ export async function smallIgnoredPaths(
     )
     if (paths.length === 0) return []
 
-    const sizes = await duKb(exec, worktreePath, paths)
+    const sizes = await ignoredKb(exec, worktreePath, paths)
     return paths.filter((p) => {
       const kb = sizes.get(p)
       return kb !== undefined && kb <= MAX_IGNORED_ENTRY_KB

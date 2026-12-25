@@ -188,15 +188,13 @@ export interface PromptDeliveryOps {
   deliverHosted(client: DaemonRpc, target: PromptTarget, worktree: string, prompt: string): Promise<DeliveredPrompt>
 }
 
-type TaskTabRowWithSession = TaskTabRow & { readonly sessionId?: string }
-
 export interface ApiRuntime {
   isTaskRunning(taskId: string, engineArgv?: readonly string[], scope?: PtyScope): Promise<boolean | null>
   taskTabs(
     taskId: string,
     engineArgv?: readonly string[],
     scope?: PtyScope,
-  ): Promise<{ tabs: readonly TaskTabRowWithSession[]; running: boolean | null }>
+  ): Promise<{ tabs: readonly TaskTabRow[]; running: boolean | null }>
   liveTaskIds(tasks: readonly AliasTask[]): Promise<ReadonlySet<string> | null>
   menuOption(task: Pick<SerializedTask, "id" | "vendor">, tabId: string): Promise<string | undefined>
   closeTerminalTab(
@@ -221,6 +219,7 @@ export interface ApiRuntime {
     opts?: {
       readonly replaceExited?: boolean
       readonly awaitEngine?: boolean
+      readonly confirmResume?: boolean
       readonly awaitInput?: boolean
       readonly heldBefore?: boolean
       readonly reopening?: true

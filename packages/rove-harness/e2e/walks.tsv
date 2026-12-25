@@ -106,11 +106,13 @@ browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
 browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop bun e2e/web-browser-place.ts
 browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts
 browser-place-no-worker.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop-nosw bun e2e/web-browser-place.ts
+browser-place-no-navigation.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop-nonav bun e2e/web-browser-place.ts
 preview-links.chromium	chromium	-	60		bun e2e/web-preview-links.ts
 preview-links.webkit	webkit	webkit	60		ROVE_WALK_BROWSER=webkit bun e2e/web-preview-links.ts
 away-desktop-baseline.both	both	web webkit	22		bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
 away-desktop-bot-asleep.both	both	web webkit	32		bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep
 away-desktop-bridge-restart.both	both	web webkit	24		bun e2e/web-away.ts --only '^desktop-bridge-restart$' --out /tmp/shots/away-desktop-bridge-restart
+away-desktop-typed-through-bridge-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-typed-through-bridge-restart$' --out /tmp/shots/away-desktop-typed-through-bridge-restart
 away-desktop-daemon-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-daemon-restart$' --out /tmp/shots/away-desktop-daemon-restart
 away-desktop-engine-found-late.both	both	web webkit	30		bun e2e/web-away.ts --only '^desktop-engine-found-late$' --out /tmp/shots/away-desktop-engine-found-late
 away-desktop-long-idle.both	both	web webkit	35		bun e2e/web-away.ts --only '^desktop-long-idle$' --out /tmp/shots/away-desktop-long-idle
@@ -164,6 +166,8 @@ crash-noticed.chromium	chromium	any	60		bun e2e/web-crash-noticed.ts
 crash-noticed.webkit	webkit	webkit	60		ROVE_WALK_BROWSER=webkit bun e2e/web-crash-noticed.ts
 space-board.chromium	chromium	-	10		bun e2e/web-space-board.ts
 space-board.webkit	webkit	webkit	20		ROVE_WALK_BROWSER=webkit bun e2e/web-space-board.ts
+space-demo.chromium	chromium	-	60		bun e2e/web-space-demo.ts --out /tmp/shots
+space-demo.webkit	webkit	webkit	90		ROVE_WALK_BROWSER=webkit bun e2e/web-space-demo.ts --out /tmp/shots
 rail-load.chromium	chromium	web	40		bun e2e/web-rail-load.ts
 rail-load.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-rail-load.ts
 chat-hold.chromium	chromium	site			ROVE_SHOTS=/tmp/shots bun e2e/web-chat-hold.ts
@@ -178,3 +182,5 @@ space-jobs.chromium	chromium	web	32		ROVE_WALK_BROWSER=chromium bun e2e/web-spac
 space-jobs.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
 ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
 ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts
+phone-links.chromium	chromium	web			bun e2e/web-phone-links.ts
+phone-links.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-links.ts

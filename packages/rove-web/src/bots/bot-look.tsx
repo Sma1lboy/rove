@@ -26,18 +26,20 @@ import {
 } from "../ui/chat/bot.ts"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
 import { NB_LOOK_BODY } from "../ui/phone/bot-new.ts"
-import { ACCS, type BotLook, HAIRS, HAIR_COLORS, visibleLook, warmBotParts } from "./bots.ts"
+import { BODY_COLORS, SHAPE_IDS, plushOf } from "./bot-plush.ts"
+import type { BotLook } from "./bots.ts"
 import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
 const NOBODY = { repo: "" }
 const SCROLL_EPS = 2
-export const FIRST_LOOK: BotLook = { hair: "short", color: HAIR_COLORS[0] }
+export const FIRST_LOOK: BotLook = { shape: "circle", color: "#f08a24" }
 
-export function BotLookPicker(props: { look: BotLook | null; onChange: (look: BotLook) => void }) {
-  const look = visibleLook(props.look ?? FIRST_LOOK)
-  const custom = look.color !== undefined && !HAIR_COLORS.includes(look.color)
+export function BotLookPicker(props: { look: BotLook | null; repo?: string; onChange: (look: BotLook) => void }) {
   const { onChange } = props
-  const acc = look.acc ?? []
+  const look = props.look ?? {}
+  const plush = plushOf(props.repo ?? "", look)
+  const own = { shape: plush.shape, color: plush.color }
+  const custom = !plush.character && !BODY_COLORS.includes(plush.color)
   const scrollRef = useRef<HTMLDivElement>(null)
   const flashedRef = useRef(false)
   const [edge, setEdge] = useState({ top: false, bottom: false })
@@ -61,63 +63,52 @@ export function BotLookPicker(props: { look: BotLook | null; onChange: (look: Bo
     if (el.firstElementChild) observer.observe(el.firstElementChild)
     return () => observer.disconnect()
   }, [syncScroll])
-  const part = (id: string, on: boolean, next: BotLook, show: BotLook) => (
+  const part = (label: string, on: boolean, next: BotLook) => (
     <Button
       variant="row"
-      key={id}
+      key={label}
       className={botLookPart(on)}
-      aria-label={t(`bots.part_${id}`)}
-      title={t(`bots.part_${id}`)}
+      aria-label={label}
+      title={label}
       aria-pressed={on}
       onClick={() => onChange(next)}
     >
-      <BotAvatar task={NOBODY} className="block size-full" face={{ images: {}, look: show }} />
+      <BotAvatar task={NOBODY} className="block size-full" face={{ images: {}, look: next }} still />
     </Button>
   )
   return (
     <div className={botLookWrap(edge.bottom)}>
       <div ref={scrollRef} className={BOT_LOOK_SCROLL} onScroll={syncScroll}>
         <div className={BOT_LOOK}>
-          <h4 className={SECTION_HEAD}>{t("bots.hair")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.lookShape")}</h4>
           <div className={BOT_LOOK_GRID}>
-            {part("none", !look.hair, { ...look, hair: undefined }, {})}
-            {part("helmet", look.hair === "helmet", { ...look, hair: "helmet" }, { hair: "helmet", color: look.color })}
-            {HAIRS.map((hair) => part(hair, look.hair === hair, { ...look, hair }, { hair, color: look.color }))}
+            {SHAPE_IDS.map((shape) =>
+              part(t(`bots.shape_${shape}`), !plush.character && plush.shape === shape, { ...own, shape }),
+            )}
           </div>
-          <h4 className={SECTION_HEAD}>{t("bots.hairColor")}</h4>
+          <h4 className={SECTION_HEAD}>{t("bots.lookColor")}</h4>
           <div className={BOT_LOOK_SWATCHES}>
-            {HAIR_COLORS.map((color) => (
+            {BODY_COLORS.map((color) => (
               <Button
                 variant="row"
                 key={color}
-                className={botLookSwatch(look.color === color)}
+                className={botLookSwatch(!plush.character && plush.color === color)}
                 style={{ backgroundColor: color }}
                 aria-label={color}
-                aria-pressed={look.color === color}
-                onClick={() => onChange({ ...look, color })}
+                aria-pressed={!plush.character && plush.color === color}
+                onClick={() => onChange({ ...own, color })}
               />
             ))}
-            <label className={botLookColor(custom)} style={{ backgroundColor: custom ? look.color : undefined }}>
+            <label className={botLookColor(custom)} style={{ backgroundColor: custom ? plush.color : undefined }}>
               <input
                 type="color"
                 aria-label={t("bots.customColor")}
                 title={t("bots.customColor")}
                 className="size-full cursor-pointer opacity-0"
-                value={look.color ?? "#5a3a30"}
-                onChange={(event) => onChange({ ...look, color: event.currentTarget.value })}
+                value={plush.color}
+                onChange={(event) => onChange({ ...own, color: event.currentTarget.value })}
               />
             </label>
-          </div>
-          <h4 className={SECTION_HEAD}>{t("bots.acc")}</h4>
-          <div className={BOT_LOOK_GRID}>
-            {ACCS.map((id) =>
-              part(
-                id,
-                acc.includes(id),
-                { ...look, acc: acc.includes(id) ? acc.filter((a) => a !== id) : [...acc, id] },
-                { acc: [id] },
-              ),
-            )}
           </div>
         </div>
       </div>
@@ -162,7 +153,10 @@ function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
         {face?.images.idle ? (
           <p className={BOT_EMPTY}>{t("bots.faceOwn")}</p>
         ) : (
-          <BotLookPicker look={face?.look ?? null} onChange={setLook} />
+          <>
+            <BotLookPicker look={face?.look ?? null} repo={task.repo} onChange={setLook} />
+            <p className={BOT_EMPTY}>{t("bots.faceBring")}</p>
+          </>
         )}
         <div className={ACTIONS}>
           <Button tone="primary" onClick={closeDialog}>
@@ -175,7 +169,6 @@ function BotLookDialog({ model, task }: { model: AppModel; task: TaskRow }) {
 }
 
 export function openBotLook(model: AppModel, task: TaskRow): void {
-  warmBotParts()
   void loadBotFace(model, task.id)
   dialog.set(<BotLookDialog model={model} task={task} />)
 }

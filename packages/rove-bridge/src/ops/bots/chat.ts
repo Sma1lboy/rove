@@ -417,7 +417,7 @@ export const chatOps: OpTable = {
     kind: "read",
     destructive: false,
     wraps:
-      "readBotAvatar + the bot record's look: the bot's own pictures from avatar/ in its home, as data: URLs by action, and the parts its built face is made of",
+      "readBotAvatar + the bot record's look: the bot's own pictures from avatar/ in its home, as data: URLs by action, and the look its plush face is drawn from",
     async run(args) {
       const id = botOf(args)
       const bot = getBot(id)
@@ -457,7 +457,7 @@ export const chatOps: OpTable = {
     kind: "write",
     destructive: false,
     wraps:
-      "updateBot: the hair, hair colour and accessories of the bot whose pinned session is the task; a null look brings the built-in face back",
+      "updateBot: the plush look (a ready-made character, or a shape, colour and face) of the bot whose pinned session is the task; a null look brings back the face drawn from its id",
     async run(args) {
       updateBot(botOf(args), { look: args.look === null ? null : lookOf(args) })
       return {}

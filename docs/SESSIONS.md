@@ -18,7 +18,7 @@ Quitting Rove only detaches: running engines keep working in the background whil
 | Press `F5` | Active PTY replaced | Old ring dropped | Survives | Survives |
 | `rove reset` | All sessions killed | All rings dropped | Kept unless `--hard` | Survives |
 
-![The TUI detaches while the engine process, scrollback ring, and task list stay lit below](assets/detach-survives.png)
+![The TUI detaches while the engine process, scrollback ring, and session list stay lit below](assets/detach-survives.png)
 
 - **Deleting a managed session** removes its worktree (all repos for multi-repo sessions) and keeps the git branch; force-delete salvages uncommitted work under `refs/rove/salvage/`. Directory sessions (`rove .`) never remove files on disk.
 - **`rove reset`** stops the daemon and PTY host and wipes frozen screens while keeping your session index, settings, worktrees, and transcripts.

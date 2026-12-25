@@ -21,7 +21,7 @@ lark-cli holds the Lark app and its credentials; Rove stores none of them.
 ```console
 $ rove lark connect
 Lark connected: bot "Sma1lAgent".
-Allowed: you (ou_…), 1 in all.
+Allowed: you (ou_…) and 0 more.
 Not connected to a Rove bot yet: pick one in a bot's panel in Rove, or rove lark bot <id>.
 ```
 

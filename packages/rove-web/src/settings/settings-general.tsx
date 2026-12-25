@@ -3,6 +3,7 @@ import type { BridgeClient } from "../bridge.ts"
 import { SnapshotGroup } from "../desktop/desktop-snapshot.tsx"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { phoneChatFirst, setPhoneChatFirst } from "../panels/phone-chat-first.ts"
 import { relayed } from "../relay/relay-transport.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
@@ -53,6 +54,7 @@ export function GeneralSection({ model }: { model: AppModel }) {
           }))}
           onPick={(next) => set("tabStrip", next)}
         />
+        <ChatFirstRow model={model} />
       </Group>
       <Group title={t("settings.general.groupFiles")}>
         <Choice
@@ -103,6 +105,20 @@ export function GeneralSection({ model }: { model: AppModel }) {
       </Group>
       <SnapshotGroup />
     </>
+  )
+}
+
+function ChatFirstRow({ model }: { model: AppModel }) {
+  const on = useStore(phoneChatFirst)
+  if (!useNarrow()) return null
+  return (
+    <Toggle
+      settingId="general.phoneChatFirst"
+      label={t("settings.general.phoneChatFirst")}
+      hint={t("settings.general.phoneChatFirstNote")}
+      checked={on}
+      onChange={(next) => setPhoneChatFirst(model, next)}
+    />
   )
 }
 

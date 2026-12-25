@@ -50,4 +50,4 @@ git restore --source=refs/rove/salvage/<branch>-<timestamp> -- path/to/file
 git update-ref -d refs/rove/salvage/<branch>-<timestamp>   # delete when no longer needed
 ```
 
-The exact ref and recovery commands are also logged in `~/.rove/daemon.log` ([Troubleshooting](TROUBLESHOOTING-SESSIONS.md#who-deleted-my-task)).
+The exact ref and recovery commands are also logged in `~/.rove/daemon.log` ([Troubleshooting](TROUBLESHOOTING-SESSIONS.md#who-deleted-my-session)).

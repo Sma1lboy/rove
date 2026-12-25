@@ -1,3 +1,6 @@
+import { BridgeRequestError, type ConnState, type ConnView, type Hello } from "./bridge/contract.ts"
+import { plainError } from "./bridge/plain-error.ts"
+import { COALESCED_OPS, READ_OPS } from "./bridge/read-ops.ts"
 import { type Asks, CutShort, asksFor } from "./files/cut-short.ts"
 import { t } from "./i18n/index.ts"
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
@@ -8,35 +11,7 @@ import { dropSilentTunnel, watchTunnel } from "./relay/silent-tunnel.ts"
 import { type Store, createStore } from "./store.ts"
 import { dropSend, logged, onceKey, recordSend } from "./unsent/log.ts"
 
-export type ConnState = "connecting" | "open" | "retrying"
-
-export interface Hello {
-  readonly protocol: number
-  readonly roveVersion: string
-  readonly host: string
-  readonly name?: string
-  readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
-  readonly localProxy?: boolean
-  readonly relayPreviews?: boolean
-  readonly relay?: string
-  readonly guest?: { readonly taskId: string; readonly title: string; readonly expiresAt: string }
-}
-
-export interface ConnView {
-  readonly state: ConnState
-  readonly hello: Hello | null
-  readonly failures: number
-}
-
-export class BridgeRequestError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly detail?: Readonly<Record<string, unknown>>,
-  ) {
-    super(message)
-  }
-}
+export { BridgeRequestError, type ConnState, type ConnView, type Hello }
 
 const OLD_FILE_GONE = /(?:ENOENT|Cannot find module)\b.*[\\/]rove[\\/]dist[\\/]cli[\\/][^\\/]+\.js/
 
@@ -57,6 +32,7 @@ interface Pending {
   arrived: number
   big: boolean
   readonly again?: () => void
+  readonly late?: number
 }
 
 interface Unsent {
@@ -75,6 +51,7 @@ const QUIET_BEFORE_PROBE_MS = 30_000
 const QUIET_BEFORE_REQUEST_PROBE_MS = 5000
 const WAKE_PROBE_GAP_MS = 3000
 const CONNECT_DEADLINE_MS = 10_000
+const READ_ANSWER_MS = 60_000
 const SEND_ON_RECONNECT = new Set([
   "task.spawn",
   "task.create",
@@ -87,20 +64,6 @@ const SEND_ON_RECONNECT = new Set([
 const SLOW_UPLINK_BYTES_PER_MS = 32
 const PIECE = /^~(\d+) (\d+) (\d+) /
 const BIG_ANSWER_CHARS = 1024 * 1024
-const COALESCED_OPS = new Set([
-  "pendingStart.list",
-  "theme.packages",
-  "prefs.get",
-  "engines.list",
-  "daemon.info",
-  "skill.missing",
-  "keybindings.get",
-  "builtinMods.list",
-  "machines.list",
-  "usage.get",
-  "worktree.legacyAdopted",
-])
-
 const NOISY_RPC_OPS = new Set(["term.ack", "term.input"])
 
 export class BridgeClient {
@@ -318,7 +281,7 @@ export class BridgeClient {
     if (op === "tab.send" && once !== null && !this.unsent.has(once)) return new Promise<T>(() => {})
     const tried = once === null ? undefined : this.tried.get(once)
     if (tried !== undefined && Date.now() - tried > DEDUPED_MS)
-      return Promise.reject(new BridgeRequestError("UNCONFIRMED", "no answer, and too late to send again safely"))
+      return Promise.reject(new BridgeRequestError("UNCONFIRMED", t("connect.unconfirmed")))
     const asks = asksFor(op, args)
     this.cutShort.asked(asks)
     const ws = this.ws
@@ -329,26 +292,39 @@ export class BridgeClient {
           this.queued.push({ send: () => this.write<T>(op, args, onProgress).then(resolve, reject), reject, keep })
         })
       }
-      return Promise.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
+      return Promise.reject(new BridgeRequestError("NOT_CONNECTED", t("connect.notConnected")))
     }
     if (this.cutShort.often(asks)) return Promise.reject(new BridgeRequestError("CUT_SHORT", t("connect.cutShort")))
     const id = this.nextId++
     const sent = new Promise<T>((resolve, reject) => {
+      const read = !onProgress && READ_OPS.has(op)
       const again =
-        once === null
+        once === null && !read
           ? undefined
           : () =>
               this.queued.push({
                 send: () => this.write<T>(op, args, onProgress).then(resolve, reject),
                 reject,
-                keep: true,
+                keep: once !== null,
               })
+      const late = read
+        ? window.setTimeout(() => {
+            if (this.pending.delete(id)) reject(new BridgeRequestError("NO_ANSWER", t("connect.noAnswer")))
+          }, READ_ANSWER_MS)
+        : undefined
       this.pending.set(id, {
         op,
         asks,
         startedAt: perfNow(),
-        resolve: (v) => resolve(v as T),
-        reject,
+        resolve: (v) => {
+          window.clearTimeout(late)
+          resolve(v as T)
+        },
+        reject: (err) => {
+          window.clearTimeout(late)
+          reject(err)
+        },
+        late,
         progress: onProgress,
         bytes: asks.key.length,
         pieces: [],
@@ -405,11 +381,13 @@ export class BridgeClient {
     ws.onmessage = null
     ws.close()
     this.cutShort.lost(this.pending.values())
-    for (const p of this.pending.values()) {
-      if (code !== 4401 && p.again) p.again()
-      else p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost"))
-    }
+    const cut = [...this.pending.values()]
     this.pending.clear()
+    for (const p of cut) {
+      window.clearTimeout(p.late)
+      if (code === 4401 || !p.again)
+        p.reject(new BridgeRequestError("NOT_CONNECTED", t("connect.lostMidway"), { sent: true }))
+    }
     this.inflight.clear()
     if (code === 4401) {
       void forgetToken()
@@ -418,8 +396,10 @@ export class BridgeClient {
       this.conn.set({ state: "retrying", hello: null, failures: 2 })
       return
     }
-    for (const q of this.queued) if (!q.keep) q.reject(new BridgeRequestError("NOT_CONNECTED", "not connected to rove"))
+    for (const q of this.queued)
+      if (!q.keep) q.reject(new BridgeRequestError("NOT_CONNECTED", t("connect.notConnected")))
     this.queued = this.queued.filter((q) => q.keep)
+    for (const p of cut) p.again?.()
     const failures = this.conn.get().failures + 1
     this.conn.set({ state: "retrying", hello: this.conn.get().hello, failures })
     const delay = BACKOFF_MS[Math.min(failures - 1, BACKOFF_MS.length - 1)]
@@ -484,7 +464,9 @@ export class BridgeClient {
     const message = "message" in error && typeof error.message === "string" ? error.message : code
     const detail = error as Readonly<Record<string, unknown>>
     const said = ANSWER_TEXT[code]
-    pending.reject(this.refusal(code, said ? t(said) : (machineErrorText(code, detail.machine) ?? message), detail))
+    pending.reject(
+      this.refusal(code, said ? t(said) : (machineErrorText(code, detail.machine) ?? plainError(message)), detail),
+    )
   }
 
   retryNow(): void {

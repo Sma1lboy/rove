@@ -7,14 +7,14 @@ enum StartPlacement: String, CaseIterable, Hashable {
     var label: String {
         switch self {
         case .worktree: String(localized: "worktree")
-        case .project: String(localized: "project")
+        case .project: String(localized: "workspace")
         }
     }
 
     var hint: String {
         switch self {
         case .worktree: String(localized: "the story's own worktree and branch")
-        case .project: String(localized: "a new tab on the project checkout, no worktree")
+        case .project: String(localized: "a new tab on the workspace checkout, no worktree")
         }
     }
 }
@@ -61,7 +61,7 @@ struct SessionStarter {
             if !engine.isEmpty { args["engine"] = engine }
             let created = try await client.request("task.create", args, as: TaskCreateResult.self)
             openTaskId = created.taskId
-            await attempt(String(localized: "could not link #\(id) to its task"), &warnings) {
+            await attempt(String(localized: "could not link #\(id) to its session"), &warnings) {
                 _ = try await client.request("issue.update", ["repo": repo, "id": id, "task": created.taskId],
                                              as: EmptyResult.self)
             }

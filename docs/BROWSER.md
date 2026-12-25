@@ -27,7 +27,7 @@ In Rove Desktop, you can copy signed-in cookies from your installed browsers int
 
 - Open **Settings → Browser** (or click the cookie button in the Browser toolbar / the prompt on a blank Browser tab).
 - Check one or more detected browsers (Chrome, Arc, Brave, Microsoft Edge, Firefox, Zen, Safari, Chromium, Vivaldi, Opera, Dia, Helium), pick a profile for any multi-profile browser, and choose **All sites** or **Specific domains** to import them all in one pass.
-- This is a one-time local copy — source browsers are never modified, cookie values are never written to logs or synced externally, and agents cannot trigger cookie imports over `rove api web`.
+- This is a one-time local copy: source browsers are never modified, cookie values are never written to logs or synced externally, and agents cannot trigger cookie imports over `rove api web`.
 - Clear saved logins any time under **Settings → Browser → Clear embedded browser cookies** before starting fresh or re-importing.
 
 **Platform notes:**

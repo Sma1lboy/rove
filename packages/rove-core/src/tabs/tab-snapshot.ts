@@ -41,6 +41,7 @@ export interface TaskTabRow {
   readonly engineAlive: boolean | null
   readonly exit: TabExit | null
   readonly unregistered?: true
+  readonly sessionId?: string
   readonly split?: WireSplit
   readonly viewOf?: string
   readonly rewinds?: readonly RewindRow[]
@@ -251,6 +252,7 @@ export function joinTaskTabs(
             }) as WireSplit,
           }
         : {}),
+      ...("sessionId" in t && t.sessionId ? { sessionId: t.sessionId } : {}),
       ...(t.kind === "engine" && t.ptyTask ? { viewOf: t.ptyTask.id } : {}),
       ...(t.kind === "engine" && t.rewinds?.length
         ? { rewinds: flippableRewinds(t.rewinds).map(({ back: _, ...row }) => row) }

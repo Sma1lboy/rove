@@ -1,5 +1,7 @@
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
 import { activeStream } from "../../ui.ts"
+import { createKeysOut } from "../input/keys-out.ts"
+import type { StreamHold } from "../stream/stream-hold.ts"
 import { syncTermColors, termFontSize, termLook } from "../term-look.ts"
 import {
   type AttachReply,
@@ -16,7 +18,7 @@ import type { MountOpts } from "../xterm/term-mount.ts"
 import { createReplyGate } from "../xterm/term-replies.ts"
 import type { createGhosttyCover } from "./term-ghostty-cover.ts"
 import type { createReveal } from "./term-ghostty-reveal.ts"
-import { type claimGhosttyStream, repaintGhostty, withReset } from "./term-ghostty-runtime.ts"
+import { repaintGhostty, withReset } from "./term-ghostty-runtime.ts"
 import type { GhosttyScrollHandle } from "./term-ghostty-scroll.ts"
 
 export interface EarlyGhosttyAttach {
@@ -64,7 +66,7 @@ export interface GhosttyStreamDeps {
   readonly expected: string
   readonly gterm: GhosttyTerminal
   readonly cover: ReturnType<typeof createGhosttyCover>
-  readonly ownership: ReturnType<typeof claimGhosttyStream>
+  readonly ownership: StreamHold
   readonly reveal: ReturnType<typeof createReveal>
   readonly smooth: GhosttyScrollHandle
   readonly sized: () => boolean
@@ -156,9 +158,14 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
   let early = d.early ?? null
   let held: Array<{ bytes: Uint8Array; chars: number }> | null = early ? early.queued : null
 
-  const replies = createReplyGate((data) => {
-    if (stream && alive) void client.request("term.input", { stream, data }).catch(() => {})
+  const keys = createKeysOut({
+    client,
+    name: expected,
+    getStream: () => (held ? null : stream),
+    isAlive: () => alive,
+    reattach: () => void attach(),
   })
+  const replies = createReplyGate(keys.send)
   const acks = createAcks((chars) => {
     if (stream) void client.request("term.ack", { stream, chars }).catch(() => {})
   })
@@ -191,6 +198,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     },
     onExit: (code) => {
       alive = false
+      keys.clear()
       o.setNotice({ kind: "exited", code })
       o.onExit(code)
     },
@@ -204,6 +212,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     const queue = pre?.queued ?? []
     held = queue
     stream = null
+    ownership.hold()
     try {
       if (sized()) gterm.fit()
       const { cols, rows } = gterm.geometry
@@ -231,12 +240,14 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
       finalizeAttachPaint(d, res, sizeMismatch, nudgeRepaint)
     } catch (err) {
       if (isDisposed() || thisAttach !== latestAttach) return
+      ownership.lapse()
       const notice = noticeForAttachError(err)
       if (notice) o.setNotice(notice)
     } finally {
       if (thisAttach === latestAttach) {
         held = null
-        if (!stream) {
+        if (stream) keys.flush()
+        else {
           cover.lower()
           reveal.painted(false)
         }
@@ -249,12 +260,14 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     isAlive: () => alive,
     replies,
     attach,
+    lapse: ownership.lapse,
     noteRendered: () => {},
     dispose() {
       early?.stopListening()
       early = null
       offEvents()
       acks.dispose()
+      keys.clear()
       if (stream && activeStream.get() === stream) activeStream.set(null)
     },
   }

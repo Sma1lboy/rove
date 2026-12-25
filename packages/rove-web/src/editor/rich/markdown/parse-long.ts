@@ -23,8 +23,8 @@ export class LongParse {
     readonly text: string,
     parts: readonly Part[] | null = text.length < LONG_CHARS ? null : piecesOf(text),
   ) {
-    this.refused = parts === null
-    if (!parts) return
+    this.refused = parts === null || text.includes("\uFEFF")
+    if (!parts || this.refused) return
     for (let i = text.indexOf("\n"); i >= 0; i = text.indexOf("\n", i + 1)) this.starts.push(i + 1)
     this.starts.push(text.length + 1)
     for (const part of parts) part.pieces.forEach((piece, i) => this.todo.push({ part, piece, first: i === 0 }))

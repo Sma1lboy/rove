@@ -30,4 +30,4 @@ Actions that only had a function key or a bare key also get a Mac key. The old k
 - Hold Command instead of Ctrl to open the direct-shortcut guide.
 - Unclaimed `ctrl` chords (including `ctrl+w` and `ctrl+e`, which is unbound on all platforms) pass to the embedded terminal.
 
-Shortcuts recorded with Command in **Settings → Keys** save as `ctrl+<key>` in `~/.rove/settings/keybindings.yaml` so one file works across macOS Desktop (`cmd`), Linux/Windows Desktop, web, and TUI (`ctrl`).
+Shortcuts recorded with Command in **Settings → Keybindings** save as `ctrl+<key>` in `~/.rove/settings/keybindings.yaml` so one file works across macOS Desktop (`cmd`), Linux/Windows Desktop, web, and TUI (`ctrl`).

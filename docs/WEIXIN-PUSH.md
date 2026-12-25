@@ -20,7 +20,7 @@ some-check | rove weixin send
 
 **24-hour reply window:** WeChat only accepts bot-initiated messages if the owner messaged the bot in the last 24 hours. Outside that window, `rove weixin send` logs the message to `~/.rove/weixin/undelivered.jsonl` and exits `1`. Send any message (such as `/s`) to reopen the window.
 
-To forward routine reports to your WeChat agent, create or update the routine with `--notify` ([Routines](ROUTINES-REPORTS.md#tell-me-on-wechat)). Reports are picked up every 20 seconds and delivered to your WeChat agent, which decides whether to message you.
+To forward routine reports to the bot WeChat is connected to, create or update the routine with `--notify` ([Routines](ROUTINES-REPORTS.md#tell-me-on-wechat)). Reports are picked up every 20 seconds and delivered to that bot, which decides whether to message you.
 
 ## Allow or deny other senders
 

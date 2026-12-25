@@ -11,6 +11,7 @@ import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./file
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
+import { createDemoPose } from "./poses.ts"
 import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
@@ -304,6 +305,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   return resolve(entry, now)
 }
 
+export const demoPose = createDemoPose(ops)
+
 export type DemoLoad = "live" | "slow" | "hold" | "fail"
 const LOAD_KEY = "rove.demo.load"
 const SLOW_MS = 1500
@@ -369,6 +372,7 @@ class DemoSocket {
       answer,
       reads,
       load: demoLoad,
+      pose: demoPose,
       put: (op: string, value: Json) => {
         ops[op] = value
         placed.add(op)
@@ -381,6 +385,9 @@ class DemoSocket {
         this.onmessage?.({ data: JSON.stringify({ event: "transcript.update", data }) })
       },
     })
+    demoPose.watch(() =>
+      this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) }),
+    )
     queueMicrotask(() => {
       this.readyState = 1
       this.onopen?.(new Event("open"))

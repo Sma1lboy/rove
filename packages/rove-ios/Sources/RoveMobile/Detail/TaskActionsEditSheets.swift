@@ -18,10 +18,10 @@ struct RenameTaskSheet: View {
     private var next: String? { TaskActionLogic.validTitle(title).flatMap { $0 == original ? nil : $0 } }
 
     var body: some View {
-        SheetScaffold(title: String(localized: "rename task"), kicker: String(localized: "title"), error: error,
+        SheetScaffold(title: String(localized: "rename session"), kicker: String(localized: "title"), error: error,
                       primary: PrimaryBar(label: String(localized: "rename"), enabled: next != nil, busy: busy, identifier: "renameConfirm") { Task { await save() } }) {
             FormSection(label: String(localized: "title"), trailing: "\(title.count)/200") {
-                FieldBox { TextField("task title", text: $title).submitLabel(.done) }
+                FieldBox { TextField("session title", text: $title).submitLabel(.done) }
                     .accessibilityIdentifier("renameField")
             }
             Hint(text: String(localized: "Changes the title only. The git branch keeps its name."))
@@ -61,7 +61,7 @@ struct BranchSheet: View {
     private var next: String? { TaskActionLogic.validBranch(branch).flatMap { $0 == row?.branch ? nil : $0 } }
 
     var body: some View {
-        SheetScaffold(title: String(localized: "task branch"), kicker: String(localized: "branch"), error: error,
+        SheetScaffold(title: String(localized: "session branch"), kicker: String(localized: "branch"), error: error,
                       primary: PrimaryBar(label: String(localized: "set branch"), enabled: next != nil, busy: busy, identifier: "branchConfirm") { Task { await save() } }) {
             FormSection(label: String(localized: "branch")) {
                 FieldBox { TextField("branch name", text: $branch).submitLabel(.done).textInputAutocapitalization(.never).autocorrectionDisabled() }
@@ -90,7 +90,7 @@ struct BranchSheet: View {
                 Text(name).font(Theme.mono(13, on ? .semibold : .regular)).foregroundStyle(on ? Theme.accent : Theme.ink)
                     .lineLimit(1).truncationMode(.middle)
                 Spacer(minLength: 4)
-                if name == row?.branch { Text("this task").font(Theme.mono(11)).foregroundStyle(Theme.muted) }
+                if name == row?.branch { Text("this session").font(Theme.mono(11)).foregroundStyle(Theme.muted) }
                 else if name == current { Text("checked out").font(Theme.mono(11)).foregroundStyle(Theme.muted) }
             }
             .padding(.horizontal, 12)
@@ -103,7 +103,7 @@ struct BranchSheet: View {
     private func load() async {
         if !seeded { branch = row?.branch ?? ""; seeded = true }
         defer { loading = false }
-        guard let repo = row?.repo, !repo.isEmpty else { listError = String(localized: "no project path for this task"); return }
+        guard let repo = row?.repo, !repo.isEmpty else { listError = String(localized: "no workspace path for this session"); return }
         do {
             let r = try await model.client.request("repo.branches", ["repo": repo], as: BranchesResult.self)
             branches = r.branches

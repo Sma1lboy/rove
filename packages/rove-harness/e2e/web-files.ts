@@ -36,6 +36,8 @@ async function seedFiles(dir: string, outside: string): Promise<void> {
     join(dir, "docs/guide.md"),
     `# Guide\n\n${"Some words.\n\n".repeat(60)}A Needle in the guide, not needles.\n`,
   )
+  for (let i = 10; i < 70; i++) await writeFile(join(dir, `docs/n${i}.txt`), "\n")
+  await writeFile(join(dir, "docs/zebra.txt"), "stripes\n")
   await writeFile(join(dir, ".gitignore"), "ignored.log\n")
   await writeFile(join(dir, "ignored.log"), "needle\n")
   await writeFile(join(outside, "notes.txt"), "one\ntwo\na needle elsewhere\n")
@@ -215,6 +217,37 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
     step,
     check: (what, ok, detail) => check(`${name}: ${what}`, ok, detail),
     shot,
+  })
+  await step("the tree follows the open file", async () => {
+    await files()
+    await field.fill("")
+    await (await quickOpen("zebra.txt")).press("Enter")
+    await field.waitFor({ state: phone ? "hidden" : "visible" })
+    await files()
+    const at = '[data-row]:is([title="docs/zebra.txt"], [data-tip="docs/zebra.txt"])'
+    const inTree = page.locator(`section[data-kind='files'] ${at}`).filter({ visible: true })
+    await inTree.waitFor()
+    await page.waitForTimeout(900)
+    const { y = -1, height = 0 } = (await inTree.boundingBox()) ?? {}
+    const tall = page.viewportSize()?.height ?? 0
+    check(`${name}: the tree opens and scrolls to the file on screen`, y > 0 && y + height <= tall, { y, tall })
+    await shot("tree-follows")
+    await page.locator("[data-fold-tree]").filter({ visible: true }).click()
+    await inTree.waitFor({ state: "detached" })
+    check(`${name}: one press folds the whole tree`, true)
+  })
+  await step("nothing by that name", async () => {
+    const words = "A Needle in the guide"
+    await quickOpen(words)
+    await page.getByRole("dialog").getByRole("button", { name: `Search the text of files for “${words}”` }).click()
+    await says("1 matching line in 1 file")
+    check(`${name}: quick open hands its words to the text search`, (await field.inputValue()) === words)
+    await shot("quick-open-to-search")
+    if (phone) return
+    await page.locator('[data-hit][title^="docs/guide.md:"]').first().click({ button: "right" })
+    await page.getByRole("menuitem", { name: "Attach as context" }).waitFor()
+    check(`${name}: a search result has the file's menu`, true)
+    await page.keyboard.press("Escape")
   })
   if (phone)
     await step("a bot's files", async () => {

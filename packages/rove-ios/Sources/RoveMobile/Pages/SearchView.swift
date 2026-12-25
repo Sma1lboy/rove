@@ -79,7 +79,7 @@ struct SearchView: View {
             } trailing: { EmptyView() }
             FieldBox {
                 HStack(spacing: 8) {
-                    TextField("find something said in any task", text: $query)
+                    TextField("find something said in any session", text: $query)
                         .focused($focused)
                         .autocorrectionDisabled()
                         .textInputAutocapitalization(.never)
@@ -110,7 +110,7 @@ struct SearchView: View {
     @ViewBuilder private var results: some View {
         switch phase {
         case .idle:
-            notice(Text("searches what you and the agents wrote, newest first; tool output is left out. a hit opens its task."))
+            notice(Text("searches what you and the agents wrote, newest first; tool output is left out. a hit opens its session."))
         case .searching:
             HStack(spacing: 8) {
                 BrailleSpinner(size: 13)
@@ -125,7 +125,7 @@ struct SearchView: View {
             ForEach(Array(reply.matches.enumerated()), id: \.offset) { _, hit in row(hit, needle: done) }
             if reply.truncated { notice(Text("stopped early to stay fast; add a word to narrow it.")) }
             if reply.skipped > 0 {
-                notice(Text("\(reply.skipped) task(s) not searched: another machine's, or an engine rove cannot read."))
+                notice(Text("\(reply.skipped) session(s) not searched: another machine's, or an engine rove cannot read."))
             }
         }
     }

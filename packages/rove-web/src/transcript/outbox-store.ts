@@ -106,6 +106,9 @@ outbox.subscribe(() => {
 
 export const unanswered = (item: Unsent): boolean => item.once !== undefined && item.failed !== undefined
 
+export const firstSent = (items: readonly Unsent[] | undefined): boolean =>
+  items?.some((item) => item.failed === undefined && !item.hold && (!item.waits || item.sending === true)) === true
+
 export const lost = new Set<number>(
   Object.values(kept.items).flatMap((list) => list.filter(unanswered).map((item) => item.id)),
 )

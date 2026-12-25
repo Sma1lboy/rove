@@ -16,8 +16,8 @@ const query = new URLSearchParams(globalThis.location?.search)
 const trouble = query.get("trouble")
 
 const PAGE = `<!doctype html><meta name="viewport" content="width=device-width">
-<style>body{margin:0;padding:20px;font:14px system-ui;color:var(--rove-ink)}h1{font-size:18px;margin:0 0 12px}
-ul{margin:0;padding:0;list-style:none}li{padding:10px 0;border-top:1px solid var(--rove-line)}</style>
+<style>body{margin:0;padding:20px;font:14px system-ui}h1{font-size:18px;margin:0 0 12px}
+ul{margin:0;padding:0;list-style:none}li{padding:10px 0;border-top:1px solid #8884}</style>
 <h1>Release board</h1><ul></ul>
 <script type="module">await rove.ready
 rove.data.on("item/", (rows) => document.querySelector("ul").replaceChildren(...rows.map(({ value }) =>

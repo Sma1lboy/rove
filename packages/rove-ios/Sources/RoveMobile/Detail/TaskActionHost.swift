@@ -180,7 +180,7 @@ final class TaskActionHost {
 
     func copyBranch(_ taskId: String) {
         let branch = model?.store.task(id: taskId)?.branch ?? details[taskId]?.branch ?? ""
-        guard !branch.isEmpty else { show(String(localized: "this task has no branch"), isError: true); return }
+        guard !branch.isEmpty else { show(String(localized: "this session has no branch"), isError: true); return }
         UIPasteboard.general.string = branch
         show(String(localized: "copied branch · \(branch)"))
     }
@@ -214,7 +214,7 @@ final class TaskActionHost {
             }
             let r = try await model.client.request("task.spawn", args, as: SpawnResult.self)
             await model.store.refresh()
-            if let id = r.taskIds.first { onOpenTask?(id) } else { show(String(localized: "spawned, but the bridge returned no task")) }
+            if let id = r.taskIds.first { onOpenTask?(id) } else { show(String(localized: "spawned, but the bridge returned no session")) }
         } catch { fail(error) }
     }
 }
@@ -340,9 +340,9 @@ struct ProjectActionItems: View {
     var body: some View {
         if let id = mainTaskId {
             Section("Order (default sort)") {
-                Button { Task { await host.move(id, "up") } } label: { Label("Move project up", systemImage: "arrow.up") }
-                Button { Task { await host.move(id, "down") } } label: { Label("Move project down", systemImage: "arrow.down") }
-                Button { Task { await host.move(id, "top") } } label: { Label("Move project to top", systemImage: "arrow.up.to.line") }
+                Button { Task { await host.move(id, "up") } } label: { Label("Move workspace up", systemImage: "arrow.up") }
+                Button { Task { await host.move(id, "down") } } label: { Label("Move workspace down", systemImage: "arrow.down") }
+                Button { Task { await host.move(id, "top") } } label: { Label("Move workspace to top", systemImage: "arrow.up.to.line") }
             }
         }
         Button { host.request = .notes(repo: repo) } label: { Label("Field notes", systemImage: "note.text") }
@@ -447,7 +447,7 @@ private struct TaskActionSheets: ViewModifier {
         case .confirmRemoveWorktree(let id):
             DestructiveConfirmSheet(plan: plan(for: request), taskId: id, repo: nil) {
                 Task { await host.didMutate(id) }
-                host.show(String(localized: "worktree removed · task and branch kept"))
+                host.show(String(localized: "worktree removed · session and branch kept"))
             }
         case .confirmForgetProject(let repo):
             DestructiveConfirmSheet(plan: plan(for: request), taskId: nil, repo: repo) { host.onRemoved?(nil) }

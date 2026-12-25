@@ -55,7 +55,7 @@ struct NewTaskExistingForm: View {
             }
         }
         FormSection(label: String(localized: "first prompt")) {
-            PromptEditor(text: $draft.spawn.prompt, placeholder: String(localized: "what should this task work on"))
+            PromptEditor(text: $draft.spawn.prompt, placeholder: String(localized: "what should this session work on"))
                 .accessibilityIdentifier("promptEditor")
         }
         NewTaskOptions(draft: draft)
@@ -69,6 +69,6 @@ struct NewTaskOpenForm: View {
 
     var body: some View {
         RepoTiles(repos: draft.repos, loading: !draft.loadedLists, selection: $draft.spawn.repo)
-        Hint(text: String(localized: "the project checkout itself, no new worktree."))
+        Hint(text: String(localized: "the workspace checkout itself, no new worktree."))
     }
 }

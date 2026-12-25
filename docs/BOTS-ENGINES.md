@@ -17,9 +17,9 @@ rove bot create "Scout" --engine antigravity
 
 | Engine | Flag | Protocol | Chat modes | Sign-in |
 | --- | --- | --- | --- | --- |
-| Claude Code (default) | `--engine claude` | Claude Agent SDK | Ask first, Accept edits, Plan, Auto | Claude Code sign-in or custom endpoint |
-| Codex | `--engine codex` | `codex app-server` | Ask first, Auto (sandbox) | Codex sign-in and `~/.codex/config.toml` |
-| Antigravity | `--engine antigravity` | `agy acp` | Ask first, Accept edits, Auto, Plan | `agy` sign-in |
+| Claude Code (default) | `--engine claude` | Claude Agent SDK | Ask first, Accept edits, Plan, Auto, Bypass permissions | Claude Code sign-in or custom endpoint |
+| Codex | `--engine codex` | `codex app-server` | Ask first, Auto (sandboxed), Bypass permissions | Codex sign-in and `~/.codex/config.toml` |
+| Antigravity | `--engine antigravity` | `agy acp` | Ask first, Accept edits, Auto, Plan, Bypass permissions | `agy` sign-in |
 
 With the **Magpie** mod on (**Mods**), an existing bot's Engine menu also offers **Magpie**: Claude Code on a model from [Magpie](https://usemagpie.ai) on this computer. It is picked in the menu, not with `--engine`, and leaves Claude's sign-in and endpoint as they are ([Bots on Magpie](BOTS-MAGPIE.md)).
 

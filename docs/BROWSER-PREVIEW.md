@@ -1,6 +1,6 @@
 # Preview files
 
-Open a file from **Files** to render it in the panel. `[ preview ]` / `[ source ]` switches between the rendered file and its text.
+Open a file from **Files** to render it in the panel. **Preview** / **Source** switches between the rendered file and its text.
 
 ![Files side panel rendering a Markdown file with the preview and source toggle beside the session](assets/clients/browser-preview.png)
 
