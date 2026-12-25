@@ -10,7 +10,7 @@ import { clock, useElapsed } from "./elapsed"
 
 export type ToolState = "waiting" | "running" | "ok" | "failed"
 
-export const TOOL_ROW = `group/tool -mx-2 flex min-h-8 min-w-0 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-2 text-left font-sans text-body text-muted-foreground transition-colors duration-120 ease-out select-none hover:bg-accent hover:text-foreground aria-expanded:text-foreground disabled:cursor-default disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`
+export const TOOL_ROW = `group/tool -mx-2 flex min-h-8 min-w-0 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-2 text-left font-sans text-body text-muted-foreground transition-colors duration-120 ease-out select-none hover:bg-accent hover:text-foreground aria-expanded:text-foreground disabled:cursor-default disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1!`
 export const TOOL_NAME = "flex-none font-medium text-foreground"
 export const TOOL_RUNNING =
   "bg-[linear-gradient(90deg,var(--muted-foreground)_0%,var(--muted-foreground)_35%,var(--foreground)_50%,var(--muted-foreground)_65%,var(--muted-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-foreground"

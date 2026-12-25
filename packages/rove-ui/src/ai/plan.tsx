@@ -101,7 +101,7 @@ export function Plan({
       <div className="flex min-w-0 items-center gap-2">
         <button
           type="button"
-          className={`group/plan -mx-2 flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-2 text-left font-sans text-body transition-colors duration-120 ease-out hover:bg-accent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`}
+          className={`group/plan -mx-2 flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-2 text-left font-sans text-body transition-colors duration-120 ease-out hover:bg-accent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1!`}
           aria-expanded={open}
           aria-controls={body}
           onClick={() => {

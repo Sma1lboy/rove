@@ -60,7 +60,7 @@ export function PhoneChat({
           </GlassButton>
         </PhoneBar>
       </div>
-      <Conversation contentClassName="px-3 pt-3 pb-4 gap-5">
+      <Conversation contentClassName="gap-5! px-3! pt-3! pb-4!">
         {turns.map((turn, i) => (
           <AgentTurn
             key={turn.id}

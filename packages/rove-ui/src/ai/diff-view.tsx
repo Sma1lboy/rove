@@ -26,7 +26,7 @@ const SIGN = { same: "", add: "+", del: "−", hunk: "" } as const
 const SIGN_TONE = { same: "", add: AI_TINT.success, del: AI_TINT.danger, hunk: "" } as const
 const NUMBER = "w-(--gutter) flex-none pl-4 text-right text-subtle-foreground/70 tabular-nums select-none"
 const MARKER = "w-5 flex-none text-center select-none"
-const GAP_ROW = `flex min-h-7 w-full cursor-pointer items-center gap-2 border-none bg-foreground/4 px-4 text-left font-sans text-meta text-subtle-foreground transition-colors duration-120 ease-out hover:bg-foreground/8 hover:text-foreground motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-2`
+const GAP_ROW = `flex min-h-7 w-full cursor-pointer items-center gap-2 border-none bg-foreground/4 px-4 text-left font-sans text-meta text-subtle-foreground transition-colors duration-120 ease-out hover:bg-foreground/8 hover:text-foreground motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-2!`
 
 export function DiffStat({
   added,

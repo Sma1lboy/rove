@@ -26,7 +26,7 @@ const TICKS = [0, 0.25, 0.5, 0.75, 1] as const
 const NAMES = "w-44 flex-none @max-[30rem]/trace:w-28"
 const ROW =
   "group/span -mx-2 flex min-h-8 min-w-0 items-center gap-3 rounded-item border-none bg-transparent px-2 text-left font-sans text-body text-muted-foreground transition-colors duration-120 ease-out motion-reduce:transition-none touch:min-h-11"
-const PICKABLE = `w-[calc(100%+1rem)] cursor-pointer hover:bg-accent hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground ${AI_FOCUS} focus-visible:-outline-offset-1`
+const PICKABLE = `w-[calc(100%+1rem)] cursor-pointer hover:bg-accent hover:text-foreground aria-pressed:bg-selected aria-pressed:text-foreground ${AI_FOCUS} focus-visible:-outline-offset-1!`
 const LANE = "relative mr-14 block min-w-0 flex-1"
 const STAGGER_MS = 28
 
