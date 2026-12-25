@@ -122,7 +122,7 @@ export function SessionCard({
             </span>
           )}
           {model && (
-            <span className={cn(FACT, "max-w-full shrink")}>
+            <span className={cn(FACT, "max-w-1/2 flex-none")}>
               <span className="min-w-0 truncate" data-tip={model} data-tip-cut="">
                 {model}
               </span>

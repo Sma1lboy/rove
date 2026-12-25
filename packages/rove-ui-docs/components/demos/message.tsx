@@ -19,6 +19,7 @@ export default function MessageDemo() {
             <Icon name="planet" />
           </MessageAvatar>
         }
+        actionsShown="always"
         copyText="refundShare rounds each line down, so three lines of 33.33 add up to 99.99."
         actions={
           <>

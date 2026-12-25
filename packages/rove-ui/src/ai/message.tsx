@@ -265,6 +265,7 @@ export function Message({
   time,
   dateTime,
   actions,
+  actionsShown,
   attachments,
   copyText,
   fresh = false,
@@ -279,6 +280,7 @@ export function Message({
   time?: ReactNode
   dateTime?: string
   actions?: ReactNode
+  actionsShown?: "hover" | "always"
   attachments?: ReactNode
   copyText?: string
   fresh?: boolean
@@ -293,7 +295,7 @@ export function Message({
   ) : null
   const tools =
     actions || copyText ? (
-      <MessageActions className={user ? "-mb-6 justify-end touch:mb-0" : undefined}>
+      <MessageActions shown={actionsShown} className={user ? "-mb-6 justify-end touch:mb-0" : undefined}>
         {user && stamp ? <span className="px-2">{stamp}</span> : null}
         {copyText && <CopyButton text={copyText} />}
         {actions}

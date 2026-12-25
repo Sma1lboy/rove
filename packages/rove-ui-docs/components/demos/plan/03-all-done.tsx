@@ -5,7 +5,7 @@ import { useState } from "react"
 const STEPS = ["Reproduce the rounding bug", "Give the last line the remainder", "Add a test for three equal lines"]
 
 export default function PlanAllDone() {
-  const [done, setDone] = useState(2)
+  const [done, setDone] = useState(STEPS.length)
   const items: PlanItem[] = STEPS.map((text, i) => ({ id: text, text, state: i < done ? "done" : "todo" }))
   return (
     <div className="flex w-full max-w-md flex-col gap-3">

@@ -27,7 +27,7 @@ const TICKS = [0, 0.25, 0.5, 0.75, 1] as const
 const NAMES = "w-44 flex-none @max-[30rem]/trace:w-28"
 const LANE = "relative block min-w-0 flex-1"
 const END =
-  "flex w-28 flex-none items-baseline justify-end gap-2 text-meta whitespace-nowrap tabular-nums @max-[30rem]/trace:w-12"
+  "flex w-28 flex-none items-baseline justify-end gap-2 text-meta whitespace-nowrap tabular-nums group-data-bare/trace:w-14 @max-[30rem]/trace:w-12!"
 const ROW_FRAME =
   "group/span -mx-2 flex min-h-8 min-w-0 items-center gap-3 rounded-item border-none px-2 text-left font-sans text-body transition-colors duration-120 ease-out motion-reduce:transition-none touch:min-h-11"
 const ROW_STILL = "bg-transparent text-muted-foreground"
@@ -147,7 +147,11 @@ export function Trace({
   const stateOf = (span: TraceSpan) =>
     span.state === "error" || span.state === "running" ? stateLabel[span.state] : undefined
   return (
-    <section className={cn("@container/trace flex min-w-0 flex-col font-sans text-body", className)} data-trace="">
+    <section
+      className={cn("group/trace @container/trace flex min-w-0 flex-col font-sans text-body", className)}
+      data-trace=""
+      data-bare={spans.some((span) => span.meta) ? undefined : ""}
+    >
       <div className="flex min-w-0 items-baseline gap-3 pb-2">
         <span className="min-w-0 truncate font-semibold text-foreground">{title}</span>
         {summary && <span className="ml-auto min-w-0 truncate text-meta text-subtle-foreground">{summary}</span>}

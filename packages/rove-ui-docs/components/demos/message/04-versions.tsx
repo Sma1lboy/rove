@@ -22,6 +22,7 @@ export default function MessageVersions() {
             <Icon name="planet" />
           </MessageAvatar>
         }
+        actionsShown="always"
         copyText={ANSWERS[at]}
         actions={
           <>

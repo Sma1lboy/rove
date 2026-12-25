@@ -57,7 +57,7 @@ export function Citation({ index, source }: { index: number; source: Source }) {
         side="top"
         align="center"
         delay={300}
-        className={`mr-px ml-0.5 inline-grid h-4.5 min-w-4.5 -translate-y-px place-items-center rounded-control! bg-control px-1 align-middle font-sans text-[11px] leading-none font-medium! text-muted-foreground! no-underline! tabular-nums transition-colors duration-120 ease-out hover:bg-selected hover:text-foreground! data-open:bg-selected data-open:text-foreground! motion-reduce:transition-none ${AI_FOCUS}`}
+        className={`relative -top-px mr-px ml-0.5 rounded-control! bg-control px-1.5 py-0.5 font-sans text-[11px] leading-none font-medium! text-muted-foreground! no-underline! tabular-nums transition-colors duration-120 ease-out hover:bg-selected hover:text-foreground! data-open:bg-selected data-open:text-foreground! motion-reduce:transition-none ${AI_FOCUS}`}
         cardClassName="w-64! gap-1!"
         card={
           <>
