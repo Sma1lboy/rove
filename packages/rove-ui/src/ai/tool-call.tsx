@@ -163,7 +163,7 @@ export function ToolCall({
           </span>
         )}
         {!told && <span className="sr-only">{says}</span>}
-        <span className={cn("flex flex-none items-center gap-2", !summary && "ml-auto")}>
+        <span className={cn("flex items-center gap-2", told ? "min-w-0" : "flex-none", !summary && "ml-auto")}>
           {took && (
             <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
               {took}
@@ -172,9 +172,11 @@ export function ToolCall({
           {told && (
             <span
               className={cn(
-                "inline-block font-sans text-meta whitespace-nowrap first-letter:uppercase",
+                "block min-w-0 truncate font-sans text-meta first-letter:uppercase",
                 state === "waiting" ? AI_TINT.warning : "text-subtle-foreground",
               )}
+              data-tip={says}
+              data-tip-cut=""
             >
               {says}
             </span>

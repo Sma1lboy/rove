@@ -108,7 +108,7 @@ export default function ChatComposerFull() {
                 onClick={() => setFiles([...files, { id: String(Date.now()), name: "refund.log", size: 20480 }])}
               />
               <button type="button" className={CHAT_CHIP}>
-                Claude Opus
+                <span className="min-w-0 truncate">Claude Opus</span>
               </button>
             </>
           }

@@ -23,7 +23,7 @@ export const chatMic = (recording: boolean): string =>
     ? `flex h-8 flex-none cursor-pointer items-center rounded-control border-none bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] px-3 font-medium text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] ${HIT} ${FOCUS} [&_svg]:size-4`
     : chatTool()
 const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1 overflow-hidden rounded-control border-none bg-control font-sans text-meta font-medium text-subtle-foreground whitespace-nowrap touch:overflow-visible hover:bg-selected hover:text-foreground active:scale-97 aria-expanded:bg-selected aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
-export const CHAT_CHIP = `${CHIP} px-3 has-[>.sr-only]:w-8 has-[>.sr-only]:justify-center has-[>.sr-only]:px-0`
+export const CHAT_CHIP = `${CHIP} px-3 has-[>.sr-only]:w-8 has-[>.sr-only]:flex-none has-[>.sr-only]:justify-center has-[>.sr-only]:px-0`
 export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
 export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
 export const CHAT_ENGINE_FULL = `${CHAT_ENGINE_TEXT} @max-[30rem]/chatbar:hidden`
@@ -267,7 +267,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
           key={item.id}
           className={`${QUEUE_ROW} ${onNow || item.pending ? "motion-safe:animate-rise-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "pr-1" : "pr-3"}`}
         >
-          <span className="mr-1 flex-none font-medium text-subtle-foreground">
+          <span className="mr-1 max-w-[40%] flex-none truncate font-medium text-subtle-foreground">
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
           </span>
           {props.before?.(item)}
