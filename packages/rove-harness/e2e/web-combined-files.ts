@@ -254,7 +254,6 @@ async function twice(context: BrowserContext, A: string): Promise<void> {
   check("a change made while the editor was open shows in the preview", await until(() => (notes as Sample).shows(page, 62)), await said(page))
 
   const listed = page.locator("section[data-kind='files']")
-  await listed.getByText("mix", { exact: true }).first().click()
   const row = listed.getByText("tree.json", { exact: true }).first()
   await row.waitFor()
   await offline(async () => {
