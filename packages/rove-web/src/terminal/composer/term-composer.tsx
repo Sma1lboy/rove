@@ -59,8 +59,8 @@ import { composing } from "./ime.ts"
 import { InterruptedNotice } from "./interrupted-notice.tsx"
 import { tellQuestionMoved, useQuestionHold, wholeSelected, wroteUnder } from "./question-hold.ts"
 import { QuestionMovedNotice } from "./question-moved-notice.tsx"
-import { boxAfterSend, useStop } from "./stop-turn.ts"
-import { draftKey, getDraft, insertDraft, setDraft, subscribeDrafts } from "./term-drafts.ts"
+import { stopTurn, useStopping } from "./stop-turn.ts"
+import { draftKey, getDraft, insertDraft, leftAfterSend, setDraft, subscribeDrafts } from "./term-drafts.ts"
 
 const MOD_KEY = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"
 
@@ -92,7 +92,9 @@ export function TermComposer({
   const readDraft = () => getDraft(key)
   const text = useSyncExternalStore(subscribeDrafts, readDraft, readDraft)
   const [busy, setBusy] = useState(false)
-  const { stopping, stop, sent, settled } = useStop(model, taskId, tabId, key)
+  const stopping = useStopping(taskId, tabId)
+  const sent = useRef("")
+  const stop = () => void stopTurn(model, taskId, tabId, sent.current)
   const turn = task?.tabStatus?.[tabId]?.kind
   const bot = isBot(task)
   useHeadlessLive(model, taskId, tabId, !chat && bot)
@@ -198,10 +200,9 @@ export function TermComposer({
     if (submitting.current || (draft.trim() === "" && attachments.length === 0)) return false
     if (questionHold.holds()) return false
     const wipe = (): void => {
-      setDraft(key, chat ? boxAfterSend(getDraft(key), draft, above) : "")
+      setDraft(key, chat ? leftAfterSend(getDraft(key), draft) : "")
       clear()
     }
-    let above = ""
     let released = false
     submitting.current = true
     setBusy(true)
@@ -212,7 +213,6 @@ export function TermComposer({
       uploading(),
     )
     try {
-      if (stopping) above = await settled.current
       const prompt = withRefs(badges.expand(draft).trim(), await ready()).trim()
       if (!prompt) return false
       askForPush(model.client)
@@ -386,7 +386,7 @@ export function TermComposer({
                   <SendOrStop
                     stops={running && empty}
                     ready={!empty}
-                    busy={busy || (stopping && running)}
+                    busy={busy || (stopping && running && empty)}
                     sendLabel={running ? t("chatbar.sendOrQueue", { key: MOD_KEY }) : t("chatbar.send")}
                     stopLabel={t("chatbar.stop")}
                     onStop={stop}

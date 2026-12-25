@@ -2,4 +2,4 @@
 "@sma1lboy/rove": patch
 ---
 
-[web] After you press Stop, Send works again as soon as the engine has stopped. A message sent right then waits for the stopped one to come back to the box, so the two no longer mix.
+[web] After you press Stop you can write and send the next message at once. It shows in the chat right away and goes out when the stopped message is back in the box, so the two no longer mix. If the engine has not stopped after a few seconds, the page says so and Stop can be pressed again.
