@@ -103,7 +103,7 @@ export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"
 export const BOT_FACE_HAIR = "absolute inset-0 isolate"
 export const BOT_FACE_SHADE = `${BOT_FACE_LAYER} mix-blend-multiply brightness-[1.75]`
 export const BOT_FACE_BADGE =
-  "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111]"
+  "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-[white] shadow-[0_0_0_1px_#111]"
 export const BOT_FACE_ICON = "size-[72%]"
 export const BOT_FACE_HANDS = "pointer-events-none absolute inset-0 size-full overflow-visible"
 export const BOT_FACE_EYE_TRACK = "transition-transform duration-120 ease-out motion-reduce:transition-none"
@@ -126,7 +126,7 @@ const FACE_BADGE = {
   idle: "",
   working: "bg-[#c9ccd3] text-[#111]",
   waiting: "bg-[#f5c400] text-[#111]",
-  done: "bg-[#19b24b] text-white",
+  done: "bg-[#19b24b] text-[white]",
 } as const
 export const botFaceMotion = (action: keyof typeof FACE_MOTION): string => FACE_MOTION[action]
 export const botFaceBadge = (action: keyof typeof FACE_BADGE): string => FACE_BADGE[action]

@@ -19,7 +19,7 @@ export const KB_CARDS = "flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto"
 export const KB_CARDS_NOTE = `m-0 ${MONO_META}`
 
 export const kbCardClass = (o: { readonly selected: boolean; readonly attention: boolean }): string =>
-  `flex flex-none cursor-pointer flex-col gap-1.5 rounded-[calc(var(--radius-panel)-8px)] border-hairline bg-panel px-3 py-2.5 ${o.selected ? "border-primary" : o.attention ? "border-warning" : "border-transparent hover:border-border"}`
+  `flex flex-none cursor-pointer flex-col gap-1.5 rounded-[calc(var(--radius-panel)-8px)] border-hairline bg-panel px-3 py-2.5 ${o.selected ? "border-primary" : o.attention ? "border-warning" : "border-border/60 hover:border-border"}`
 export const KB_CARD_HEAD = "flex items-start justify-between gap-2"
 export const kbCardTitleClass = (done: boolean): string =>
   `min-w-0 font-sans text-body font-medium leading-snug wrap-anywhere ${done ? "text-muted-foreground" : "text-foreground"}`

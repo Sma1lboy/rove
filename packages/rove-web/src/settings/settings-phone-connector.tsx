@@ -21,6 +21,7 @@ import { toast } from "../ui.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { CopiedLabel, CopiedNote, CopyButton, useCopied, writeClipboard } from "../ui/controls/copy-button.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
+import { ON_WHITE } from "../ui/media.ts"
 import {
   PairCodeButton,
   PhoneConnectorActionRow,
@@ -213,7 +214,7 @@ export function PhoneConnector({ model, example }: { model: AppModel; example?: 
               <div className="flex flex-col items-center gap-3 px-3 py-3 text-center">
                 {pairing ? (
                   <img
-                    className="size-48 flex-none rounded-overlay bg-white p-2 motion-safe:animate-qr-in"
+                    className={`size-48 flex-none rounded-overlay p-2 motion-safe:animate-qr-in ${ON_WHITE}`}
                     alt={c("phoneQrAlt")}
                     src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
                   />
@@ -283,7 +284,7 @@ export function PhoneConnector({ model, example }: { model: AppModel; example?: 
             <div className="flex flex-wrap items-start gap-4 pt-1">
               {pairing ? (
                 <img
-                  className="size-48 flex-none rounded-overlay bg-white p-2 motion-safe:animate-qr-in"
+                  className={`size-48 flex-none rounded-overlay p-2 motion-safe:animate-qr-in ${ON_WHITE}`}
                   alt={c("phoneQrAlt")}
                   src={`data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(pairing.link, { blackColor: "#000", whiteColor: "#fff" }))}`}
                 />
