@@ -138,7 +138,7 @@ export function SearchResults(props: {
                   <Chevron right={!row.open} />
                 </span>
                 <span className="flex min-w-0 flex-1 items-baseline gap-2" data-align-left="pane-text">
-                  <span className="max-w-full flex-none truncate">{path.slice(cut)}</span>
+                  <span className="max-w-full flex-none truncate font-medium">{path.slice(cut)}</span>
                   <span className="min-w-0 truncate text-meta text-subtle-foreground">
                     {path.slice(0, Math.max(0, cut - 1))}
                   </span>

@@ -11,14 +11,12 @@ const make = <K extends keyof HTMLElementTagNameMap>(tag: K, className: string):
   return el
 }
 
-const TICK = "M3.5 8.5l3 3 6-7"
-
 function tick(): SVGSVGElement {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
   const path = document.createElementNS("http://www.w3.org/2000/svg", "path")
   svg.setAttribute("viewBox", "0 0 16 16")
-  svg.setAttribute("class", "size-3 fill-none stroke-current [stroke-width:1.8]")
-  path.setAttribute("d", TICK)
+  svg.setAttribute("class", look.RICH_TICK)
+  path.setAttribute("d", look.RICH_TICK_PATH)
   svg.append(path)
   return svg
 }
@@ -52,7 +50,9 @@ export const itemView: NodeViewRenderer = ({ node, getPos, editor }) => {
     if (!task) return box?.remove()
     box ??= checkbox()
     box.disabled = !editor.isEditable
-    box.setAttribute("aria-checked", String(one.attrs.checked === true))
+    const done = one.attrs.checked === true
+    box.className = `${look.RICH_BOX} ${done ? look.RICH_BOX_DONE : look.RICH_BOX_OPEN}`
+    box.setAttribute("aria-checked", String(done))
     box.setAttribute("aria-label", one.firstChild?.textContent || t("rich.tasks"))
     if (!box.parentNode) dom.prepend(box)
   }

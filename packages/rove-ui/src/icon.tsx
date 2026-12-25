@@ -13,6 +13,7 @@ import {
   IconArrowsDiagonal,
   IconArrowsDiagonalMinimize2,
   IconArrowsExchange,
+  IconArrowsMoveVertical,
   IconArrowsSplit,
   IconAspectRatio,
   IconAt,
@@ -307,6 +308,7 @@ const ICONS = {
   "users-group": IconUsersGroup,
   "users-plus": IconUsersPlus,
   trophy: IconTrophy,
+  unfold: IconArrowsMoveVertical,
   world: IconWorld,
   zzz: IconZzz,
 } as const

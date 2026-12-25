@@ -54,7 +54,7 @@ async function importing(context: BrowserContext, A: string): Promise<void> {
   await dialogOf(page).getByLabel("File", { exact: true }).fill("docs/plan.md")
   await button(page, "Import").click()
   await dialogOf(page).getByText("already exists").waitFor()
-  await dialogOf(page).getByLabel("Name here").fill("copy.md")
+  await dialogOf(page).getByLabel("Save as").fill("copy.md")
   await button(page, "Import").click()
   check("a taken name asks for another", await until(async () => (await read(join(dir, "copy.md"))) === PLAN))
 }

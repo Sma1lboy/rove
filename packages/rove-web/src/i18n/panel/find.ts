@@ -1,6 +1,6 @@
 export const en = {
   openTitle: "Open a file",
-  openHint: "Name, path:line, or ~/ for elsewhere",
+  openHint: "File name, name:42, or ~/path",
   noRecent: "Files you open or change show up here.",
   noFiles: "No file matches.",
   inText: "Search the text of files for “{text}”",
@@ -38,7 +38,7 @@ export const en = {
 
 export const zh: typeof en = {
   openTitle: "打开文件",
-  openHint: "文件名、路径:行号，或 ~/ 打开别处",
+  openHint: "文件名、文件名:42，或 ~/路径",
   noRecent: "打开过和改过的文件会列在这里。",
   noFiles: "没有匹配的文件。",
   inText: "在文件内容里搜索“{text}”",
