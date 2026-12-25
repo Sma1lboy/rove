@@ -134,7 +134,7 @@ function ShareRow(props: {
       {link && !fresh && <p className="text-meta text-muted-foreground">{t("guest.remakeHint")}</p>}
       <div className={ACTIONS}>
         {link && (
-          <Button disabled={busy} onClick={stop}>
+          <Button variant="link" disabled={busy} onClick={stop}>
             {t("guest.stop")}
           </Button>
         )}
@@ -143,7 +143,7 @@ function ShareRow(props: {
             {t("guest.copy")}
           </CopyButton>
         ) : (
-          <Button tone={link ? undefined : "primary"} disabled={busy} onClick={make}>
+          <Button disabled={busy} onClick={make}>
             {t(link ? "guest.remake" : "guest.make")}
           </Button>
         )}

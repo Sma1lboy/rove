@@ -34,6 +34,7 @@ import {
   pgRowClass,
   pgRowNameClass,
 } from "../ui/shell/page.ts"
+import { ProjectPick } from "../ui/shell/project-pick.tsx"
 import { IssueSheet } from "./issue-sheet.tsx"
 
 const LIMIT = 30
@@ -315,10 +316,17 @@ function IssueList({ model }: { model: AppModel }) {
   return (
     <Page
       title={nav.issues}
-      note={[repo ? projectLabel(repo, repos) : copy.noRepo, mine ? copy.assignedFilter : ""]
+      note={[repo ? (repos.length > 1 ? "" : projectLabel(repo, repos)) : copy.noRepo, mine ? copy.assignedFilter : ""]
         .filter(Boolean)
         .join(" · ")}
-      tools={<SourceSwitch />}
+      tools={
+        <>
+          {repo && repos.length > 1 && (
+            <ProjectPick repos={repos} value={repo} onPick={(next) => setRepoIndex(repos.indexOf(next))} />
+          )}
+          <SourceSwitch />
+        </>
+      }
       rootRef={root}
     >
       {body}

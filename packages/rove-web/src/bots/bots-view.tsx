@@ -233,7 +233,7 @@ export function BotsView({ model }: { model: AppModel }) {
         roles ? (
           <div className={PG_ACTIONS}>
             {!empty && (
-              <Button size="lg" onClick={() => setBrowsing(false)}>
+              <Button variant="link" onClick={() => setBrowsing(false)}>
                 {t("bots.mine")}
               </Button>
             )}
