@@ -8,7 +8,7 @@
     "pressable": "`cardClass` with `press` puts the card look on a `button`, with hover, pressed and focus states."
   },
   "zh": {
-    "description": "大圆角的白色盒子，装页面上的一样东西：一行标题，下面放任意内容，底部一条操作栏。嵌在里面的区块用卡片的圆角减去间距，两条弧线保持平行。",
+    "description": "白色盒子，装页面上的一样东西：一行标题，下面放任意内容，底部一条操作栏。嵌在里面的区块圆角比卡片小一级。",
     "use": "页面上和旁边内容分开的一样东西：一个会话、一组设置、一个数字。",
     "avoid": "列表里的一行不是卡片，用圆角行。要连接或配置的卡片，头部用 CardHead。",
     "keys": [],

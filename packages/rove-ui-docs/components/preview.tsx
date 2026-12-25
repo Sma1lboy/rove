@@ -138,7 +138,7 @@ function Shown({
           key={`${frameUrl(name, stage)}#${stage.run}`}
           src={frameUrl(name, stage)}
           title={t.previewFrame}
-          className="h-140 w-97.5 max-w-full rounded-[calc(var(--radius-panel)_-_1rem)] outline-hairline outline-border/60"
+          className="h-140 w-97.5 max-w-full rounded-item outline-hairline outline-border/60"
         />
       </div>
     )
@@ -158,7 +158,7 @@ function Shown({
           loading="lazy"
           className={
             narrow
-              ? "mx-auto my-4 block h-128 w-97.5 max-w-[calc(100%-2rem)] rounded-[calc(var(--radius-panel)_-_1rem)] outline-hairline outline-border"
+              ? "mx-auto my-4 block h-128 w-97.5 max-w-[calc(100%-2rem)] rounded-item outline-hairline outline-border"
               : `block w-full ${ROOM[room]}`
           }
         />

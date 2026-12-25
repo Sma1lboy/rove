@@ -31,7 +31,7 @@ export function PresetCards({
           >
             <span
               aria-hidden="true"
-              className="flex items-center gap-1.5 rounded-[calc(var(--radius-panel)-8px)] bg-panel p-2.5"
+              className="flex items-center gap-1.5 rounded-[max(var(--radius-item),calc(var(--radius-panel)-8px))] bg-panel p-2.5"
             >
               <span className="h-5 w-10 rounded-control bg-primary" />
               <span className="h-5 w-7 rounded-control bg-control" />
