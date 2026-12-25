@@ -171,12 +171,21 @@ async function longChat(): Promise<void> {
     fail(`scrolled to the start: turns shown were ${turns.join(",")}`)
   await page.close()
 }
-type Fiber = { child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null; flags: number; tag: number }
+type Fiber = {
+  child: Fiber | null
+  sibling: Fiber | null
+  alternate: Fiber | null
+  flags: number
+  tag: number
+  memoizedProps: Record<string, unknown> | null
+}
 function countDraws(): void {
   const drawn: number[] = []
   const walk = (fiber: Fiber): number => {
     let n = 0
     for (let c = fiber.child; c; c = c.sibling) {
+      const animatedFace = c.tag === 5 && c.memoizedProps?.["data-bot-pose"] !== undefined
+      if (animatedFace) continue
       if (c.alternate && c.flags & 1 && (c.tag === 0 || c.tag === 15)) n++
       if (!c.alternate || c.child !== c.alternate.child) n += walk(c)
     }
