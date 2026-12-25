@@ -45,6 +45,7 @@ export function Popover(props: {
   wrapClassName?: string
   button?: ButtonExtras
   refocusOnAway?: boolean
+  popup?: "menu" | "listbox" | "dialog" | "true"
   onOpen?: () => void
   onClose?: () => void
   children: (close: () => void) => ReactNode
@@ -167,7 +168,7 @@ export function Popover(props: {
         type="button"
         className={props.className ?? `${buttonClass()} min-w-0 gap-1 aria-expanded:bg-selected`}
         title={props.title}
-        aria-haspopup="menu"
+        aria-haspopup={props.popup ?? "menu"}
         aria-expanded={open}
         disabled={props.disabled}
         onClick={() => {
