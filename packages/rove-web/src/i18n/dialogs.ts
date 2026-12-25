@@ -23,6 +23,7 @@ export const en = {
     title: "What's new",
     continue: "Continue",
     openRelease: "Open release notes",
+    releaseNotes: "Release notes",
     keys: "q / esc",
   },
   menu: {
@@ -274,6 +275,7 @@ export const zh: typeof en = {
     title: "更新内容",
     continue: "继续",
     openRelease: "打开发布说明",
+    releaseNotes: "发布说明",
     keys: "q / esc",
   },
   menu: {
