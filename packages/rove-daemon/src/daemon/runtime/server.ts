@@ -243,7 +243,7 @@ async function startOwnedServer(
 
   const { modRuntime, sessionFallback } = wireDaemonWatchers({
     core,
-    options,
+    options: { ...options, isViewed: (taskId) => rowStatus.viewers(taskId).length > 0 },
     resources,
     stopSoon,
     getSelfLink: () => selfLink,
