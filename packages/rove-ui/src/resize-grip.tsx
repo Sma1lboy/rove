@@ -3,6 +3,10 @@ import { type HTMLAttributes, useEffect, useRef } from "react"
 import { cn } from "./cn"
 
 const NUDGE_PX = 16
+const LINE =
+  "after:absolute after:inset-y-0 after:w-px after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-120 hover:after:opacity-60 hover:after:delay-250 active:after:bg-primary active:after:opacity-100 active:after:delay-0 focus-visible:after:bg-ring focus-visible:after:opacity-100 focus-visible:after:delay-0 motion-reduce:after:transition-none"
+const KNOB =
+  "before:absolute before:top-1/2 before:h-9 before:w-1 before:-translate-y-1/2 before:rounded-control before:bg-border-strong before:opacity-0 before:transition-[opacity,height,background-color] before:duration-120 before:ease-snap hover:before:opacity-100 hover:before:delay-250 active:before:h-14 active:before:bg-primary active:before:opacity-100 active:before:delay-0 focus-visible:before:bg-ring focus-visible:before:opacity-100 focus-visible:before:delay-0 motion-reduce:before:transition-none"
 
 export function ResizeGrip({
   edge,
@@ -35,10 +39,9 @@ export function ResizeGrip({
       title={title}
       className={cn(
         "absolute inset-y-0 z-5 w-1.5 cursor-col-resize touch-none outline-none",
-        "after:absolute after:inset-y-0 after:w-0.5 after:bg-border-strong after:opacity-0 after:transition-opacity after:duration-120",
-        "hover:after:opacity-100 hover:after:delay-250 active:after:bg-primary active:after:opacity-100 active:after:delay-0",
-        "focus-visible:after:bg-ring focus-visible:after:opacity-100 focus-visible:after:delay-0",
-        edge === "right" ? "right-0 after:right-0" : "left-0 after:left-0",
+        LINE,
+        KNOB,
+        edge === "right" ? "right-0 before:right-0.5 after:right-0" : "left-0 before:left-0.5 after:left-0",
         className,
       )}
       onPointerDown={(e) => {

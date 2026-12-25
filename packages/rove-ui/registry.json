@@ -675,7 +675,7 @@
       "name": "settings-rows",
       "type": "registry:ui",
       "title": "Settings rows",
-      "description": "The rows a settings page is built from: Group, Row, Toggle, Choice (segments when the picks fit, a Select when they do not), TextRow, IntRow and ReadOnlyRow. On a phone a group becomes a rounded card.",
+      "description": "The rows a settings page is built from: Group, Row, Toggle, Choice (segments when the picks fit, a Select when they do not), TextRow, IntRow and ReadOnlyRow. A group is a rounded card, with a thin line between its rows.",
       "registryDependencies": [
         "@rove/theme",
         "@rove/menu",
@@ -941,7 +941,7 @@
       "name": "chat-composer",
       "type": "registry:ui",
       "title": "Chat composer",
-      "description": "The pieces of a chat input bar: ChatBar lays them out, SendOrStop is the round send button that turns into stop, ContextRing shows how full the context is, PickerMenu is the list for @ and / completions, QueueRows are messages waiting their turn, JumpToLatest scrolls back down.",
+      "description": "The pieces of a chat input: CHAT_PANEL is the rounded panel they sit in, ChatBar lays out the buttons, SendOrStop is the round send button that turns into stop, ContextRing shows how full the context is, PickerMenu is the list for @ and / completions, QueueRows are messages waiting their turn, JumpToLatest scrolls back down.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
       "files": [
         {
@@ -986,7 +986,7 @@
       "name": "resize-grip",
       "type": "registry:ui",
       "title": "ResizeGrip",
-      "description": "The strip on a panel's edge that you drag to change its width. It shows a line on hover and takes your pointer handlers.",
+      "description": "The strip on a panel's edge that you drag to change its width. It shows a line and a small knob on hover, and takes your pointer handlers.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
