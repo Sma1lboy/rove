@@ -56,8 +56,8 @@ export function PermissionDialog({
           </pre>
           {reason && <p className="m-0 font-sans text-body leading-[1.5] text-muted-foreground">{reason}</p>}
           {high && (
-            <p className={`m-0 flex items-start gap-2 font-sans text-body leading-[1.5] ${AI_TINT.warning}`}>
-              <Icon name="shield-off" className="mt-0.5" />
+            <p className={`m-0 flex items-start gap-2 font-sans text-body leading-[1.5] ${AI_TINT.danger}`}>
+              <Icon name="alert-triangle" className="mt-0.5" />
               This can change or delete things outside the project.
             </p>
           )}
