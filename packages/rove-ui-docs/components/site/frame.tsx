@@ -14,6 +14,7 @@ export function Frame({ name }: { name: string }) {
   const Demo = DEMOS[name]
   const [dark, setDark] = useState<boolean>()
   const [opened, setOpened] = useState(false)
+  const [run, setRun] = useState(0)
   useEffect(() => {
     const asked = new URLSearchParams(location.search)
     const look: Look = asked.get("look") === "shadcn" ? "shadcn" : "rove"
@@ -56,10 +57,19 @@ export function Frame({ name }: { name: string }) {
     }
     root.dataset.opened = ""
     setOpened(true)
-    const first = window.setTimeout(act, 60)
+    let next = window.setTimeout(act, 60)
+    const reopen = () => {
+      window.clearTimeout(next)
+      next = window.setTimeout(() => {
+        setRun((n) => n + 1)
+        next = window.setTimeout(act, 60)
+      }, 200)
+    }
+    if (how !== "repeat") window.addEventListener("resize", reopen)
     const again = how === "repeat" ? window.setInterval(act, 3500) : undefined
     return () => {
-      window.clearTimeout(first)
+      window.clearTimeout(next)
+      window.removeEventListener("resize", reopen)
       window.clearInterval(again)
     }
   }, [])
@@ -68,7 +78,7 @@ export function Frame({ name }: { name: string }) {
     <main
       className={`flex min-h-dvh flex-wrap justify-center gap-4 p-4 text-body text-foreground ${opened ? "content-start items-start pt-14" : "content-center items-center"} ${dark === undefined ? "invisible" : dark ? "bg-canvas" : "bg-panel"}`}
     >
-      <Demo />
+      <Demo key={run} />
     </main>
   )
 }
