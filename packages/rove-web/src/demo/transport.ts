@@ -297,7 +297,7 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     entry = {
       runs: nextCronRuns(String(args.schedule), now, 3).map((at) => new Date(at).toISOString()),
       timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-      computer: "MacBook Pro",
+      computer: "Demo Mac",
     }
   if (isObj(entry) && entry.$by !== undefined) {
     const fields = Array.isArray(entry.$by) ? entry.$by : [entry.$by]
