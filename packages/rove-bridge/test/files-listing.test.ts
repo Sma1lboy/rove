@@ -123,3 +123,12 @@ test("on another computer the ignored files are read again, not answered from an
   far = ["new.log"]
   expect((await list("t1", api, "current")).files).toEqual(["new.log"])
 })
+
+test("a worktree deleted from disk is named as gone, listed before or not", async () => {
+  const list = lister()
+  await list()
+  rmSync(root, { recursive: true })
+  await expect(list()).rejects.toMatchObject({ code: "WORKTREE_GONE" })
+  await expect(lister()()).rejects.toMatchObject({ code: "WORKTREE_GONE" })
+  await expect(listFiles(root)).rejects.toThrow(`the folder ${root} does not exist`)
+})

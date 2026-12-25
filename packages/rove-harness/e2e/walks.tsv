@@ -117,6 +117,15 @@ away-desktop-bot-asleep.both	both	web webkit	32		bun e2e/web-away.ts --only '^de
 away-desktop-bridge-restart.both	both	web webkit	24		bun e2e/web-away.ts --only '^desktop-bridge-restart$' --out /tmp/shots/away-desktop-bridge-restart
 away-desktop-typed-through-bridge-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-typed-through-bridge-restart$' --out /tmp/shots/away-desktop-typed-through-bridge-restart
 away-desktop-typed-before-terminal.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-typed-before-terminal$' --out /tmp/shots/away-desktop-typed-before-terminal
+away-desktop-draft-through-bridge-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-draft-through-bridge-restart$' --out /tmp/shots/away-desktop-draft-through-bridge-restart
+away-desktop-worktree-deleted.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-worktree-deleted$' --out /tmp/shots/away-desktop-worktree-deleted
+away-desktop-edit-through-bridge-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-edit-through-bridge-restart$' --out /tmp/shots/away-desktop-edit-through-bridge-restart
+away-desktop-edit-through-sleep.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-edit-through-sleep$' --out /tmp/shots/away-desktop-edit-through-sleep
+away-desktop-edit-no-permission.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-edit-no-permission$' --out /tmp/shots/away-desktop-edit-no-permission
+away-desktop-edit-disk-full.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-edit-disk-full$' --out /tmp/shots/away-desktop-edit-disk-full
+away-desktop-engine-not-installed.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-engine-not-installed$' --out /tmp/shots/away-desktop-engine-not-installed
+away-desktop-engine-signed-out.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-engine-signed-out$' --out /tmp/shots/away-desktop-engine-signed-out
+away-desktop-engine-out-of-quota.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-engine-out-of-quota$' --out /tmp/shots/away-desktop-engine-out-of-quota
 away-desktop-daemon-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-daemon-restart$' --out /tmp/shots/away-desktop-daemon-restart
 away-desktop-engine-found-late.both	both	web webkit	30		bun e2e/web-away.ts --only '^desktop-engine-found-late$' --out /tmp/shots/away-desktop-engine-found-late
 away-desktop-long-idle.both	both	web webkit	35		bun e2e/web-away.ts --only '^desktop-long-idle$' --out /tmp/shots/away-desktop-long-idle
