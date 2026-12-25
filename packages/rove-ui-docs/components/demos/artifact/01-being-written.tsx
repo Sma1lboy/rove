@@ -16,10 +16,11 @@ test("keeps every cent on three equal lines", () => {
 `
 
 export default function ArtifactBeingWritten() {
-  const [shown, setShown] = useState(0)
+  const [shown, setShown] = useState(CODE.length)
   useEffect(() => {
-    if (shown >= CODE.length) return
-    const id = window.setTimeout(() => setShown((n) => Math.min(CODE.length, n + 4)), 30)
+    const done = shown >= CODE.length
+    if (done && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = window.setTimeout(() => setShown(done ? 0 : Math.min(CODE.length, shown + 4)), done ? 4000 : 30)
     return () => window.clearTimeout(id)
   }, [shown])
   const live = shown < CODE.length

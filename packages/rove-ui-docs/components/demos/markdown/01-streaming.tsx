@@ -22,10 +22,11 @@ export function refundShare(lines: Line[], refund: number): number[] {
 Then I run [the billing tests](https://example.com/tests) and report back.`
 
 export default function MarkdownStreaming() {
-  const [shown, setShown] = useState(0)
+  const [shown, setShown] = useState(TEXT.length)
   useEffect(() => {
-    if (shown >= TEXT.length) return
-    const id = window.setTimeout(() => setShown((n) => Math.min(TEXT.length, n + 3)), 24)
+    const done = shown >= TEXT.length
+    if (done && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = window.setTimeout(() => setShown(done ? 0 : Math.min(TEXT.length, shown + 3)), done ? 4000 : 24)
     return () => window.clearTimeout(id)
   }, [shown])
   return (

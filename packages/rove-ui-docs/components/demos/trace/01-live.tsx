@@ -13,10 +13,11 @@ const END = 7000
 const STEP = 100
 
 export default function TraceLive() {
-  const [now, setNow] = useState(0)
+  const [now, setNow] = useState(END)
   useEffect(() => {
-    if (now >= END) return
-    const id = window.setTimeout(() => setNow((ms) => Math.min(END, ms + STEP)), STEP)
+    const done = now >= END
+    if (done && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = window.setTimeout(() => setNow(done ? 0 : Math.min(END, now + STEP)), done ? 4000 : STEP)
     return () => window.clearTimeout(id)
   }, [now])
   const started = PLAN.filter((span) => span.start <= now)
