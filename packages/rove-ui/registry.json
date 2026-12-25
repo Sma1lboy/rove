@@ -2452,13 +2452,13 @@
       "categories": ["display"],
       "title": "DataTable",
       "description": "A table from a list of rows and a list of columns. Click a heading to sort and the rows slide to their new places, tick rows to select them, and it shows grey lines while loading and your empty state when there is nothing.",
-      "dependencies": ["@tabler/icons-react"],
+      "dependencies": ["@tabler/icons-react", "@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "registryDependencies": [
         "@rove/theme",
         "@rove/cn",
         "@rove/icons",
         "@rove/motion",
-        "@rove/task-box",
+        "@rove/checkbox",
         "@rove/table",
         "@rove/skeleton"
       ],
