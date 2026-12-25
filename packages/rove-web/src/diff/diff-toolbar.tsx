@@ -2,10 +2,18 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
+import { useNarrow } from "../shell/layout.ts"
 
 const FACT = "relative pl-4.5 before:absolute before:left-0 before:w-4.5 before:text-center before:content-['·']"
 
 function Tool(props: { icon: IconName; label: string; onPress: () => void }) {
+  if (useNarrow())
+    return (
+      <Button variant="pill" hit="none" className="min-h-11 text-foreground!" onClick={props.onPress}>
+        <Icon name={props.icon} />
+        {props.label}
+      </Button>
+    )
   return (
     <Button
       variant="icon"
@@ -51,7 +59,7 @@ export function DiffToolbar(props: {
       </Button>
       {props.search}
       {(props.files > 0 || props.onNextComment) && (
-        <span className="flex min-w-0 basis-full items-center gap-x-2">
+        <span className="flex min-w-0 basis-full items-center gap-x-2 narrow:flex-col narrow:items-stretch narrow:pt-1.5">
           {props.files > 0 && (
             <span className="min-w-0 flex-1 overflow-hidden text-muted-foreground">
               <span className="-ml-4.5 flex flex-wrap">
@@ -67,7 +75,7 @@ export function DiffToolbar(props: {
               </span>
             </span>
           )}
-          <span className="ml-auto flex flex-none items-center">
+          <span className="ml-auto flex flex-none items-center narrow:ml-0 narrow:gap-x-5">
             {props.files > 1 && <Tool icon="file-next" label={t("review.nextFile")} onPress={props.onNextFile} />}
             {props.onNextComment && (
               <Tool icon="message-next" label={t("review.nextComment")} onPress={props.onNextComment} />

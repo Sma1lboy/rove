@@ -252,7 +252,13 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
             }}
           >
             <span className={ASK_OPTION_LEAD}>
-              {best ? <Mark is="star" className="text-primary" /> : <span className={ASK_OPTION_DOT} />}
+              {option.key === steps.chosen ? (
+                <Mark is="check" className="text-success" />
+              ) : best ? (
+                <Mark is="star" className="text-primary" />
+              ) : (
+                <span className={ASK_OPTION_DOT} />
+              )}
             </span>
             <span className={ASK_OPTION_TEXT}>
               <span className={best ? "font-semibold" : undefined}>{text}</span>
@@ -261,12 +267,7 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
             <span className={ASK_OPTION_END}>
               <Chevron right />
             </span>
-            {option.key === steps.chosen && (
-              <span className={ASK_OPTION_PICKED}>
-                <Mark is="check" />
-                {t("inbox.gateSelected")}
-              </span>
-            )}
+            {option.key === steps.chosen && <span className={ASK_OPTION_PICKED}>{t("inbox.gateSelected")}</span>}
           </Button>
         )
       })}
