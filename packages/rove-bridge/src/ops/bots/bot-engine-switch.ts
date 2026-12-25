@@ -64,8 +64,8 @@ export const switchDeps = {
 
 const switching = new Map<string, Promise<void>>()
 
-export const switchSettled = (task: string, tab: string): Promise<void> =>
-  switching.get(threadKey(task, tab)) ?? Promise.resolve()
+export const switchSettled = (task: string, tab: string): Promise<void> | undefined =>
+  switching.get(threadKey(task, tab))
 
 export const isBusy = (live: HeadlessLive | null): boolean =>
   !!live &&

@@ -326,7 +326,8 @@ async function sendByVerb(a: Args, prompt: string, api: BridgeApi) {
 export async function runTabSend(a: Args, ctx: OpContext) {
   const id = taskId(a)
   const typed = text(a, "prompt", PROMPT_MAX)
-  if (a.tabId != null) await switchSettled(id, tabId(a))
+  const switching = a.tabId != null ? switchSettled(id, tabId(a)) : undefined
+  if (switching) await switching
   const once = typeof a.once === "string" && a.once !== "" ? a.once : undefined
   const before = once === undefined ? null : claimSend("bridge", once)
   const tab = once !== undefined && a.tabId != null && !ctx.api.machineOf?.(id) ? tabId(a) : null

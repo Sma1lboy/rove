@@ -247,7 +247,7 @@ test("a new engine that takes a minute to start is waited for, and a message sen
   })
   const order: string[] = []
   switchDeps.sleep = async (ms) => {
-    if (slept === 0) void switchSettled("T-BOT", "tab-1").then(() => order.push("message"))
+    if (slept === 0) void switchSettled("T-BOT", "tab-1")?.then(() => order.push("message"))
     slept += ms
     if (slept >= 60_000 && order.length === 0) {
       order.push("started")
