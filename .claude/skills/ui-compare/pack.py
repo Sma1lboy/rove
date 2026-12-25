@@ -18,7 +18,7 @@ css = re.sub(r"@font-face\{[^}]*\}", font, css)
 js_files = sorted(assets.glob("*.js"))
 main = max(js_files, key=lambda p: p.stat().st_size)
 blobs = {}  # asset name -> (mime, gz b64)
-MIME = {".js": "text/javascript", ".wasm": "application/wasm", ".wav": "audio/wav"}
+MIME = {".js": "text/javascript", ".wasm": "application/wasm", ".wav": "audio/wav", ".png": "image/png", ".webp": "image/webp"}
 ref = re.compile(r"new URL\(`([\w.-]+)`,\s*import\.meta\.url\)")
 def rewrite(text):
     def sub(m):
