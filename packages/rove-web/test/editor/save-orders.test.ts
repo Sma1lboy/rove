@@ -112,7 +112,8 @@ async function open() {
 
 type Stand = Awaited<ReturnType<typeof open>>
 
-const oldest = (it: Stand, kind: Call["kind"], step: "land" | "answer") => it.calls.find((one) => one.kind === kind)?.[step]?.()
+const oldest = (it: Stand, kind: Call["kind"], step: "land" | "answer") =>
+  it.calls.find((one) => one.kind === kind)?.[step]?.()
 
 const ACTS: readonly (readonly [weight: number, name: string, run: (it: Stand) => void])[] = [
   [3, "type", (it) => it.typed().length < LETTERS.length && it.type()],
@@ -135,7 +136,9 @@ function wrong(it: Stand): string | null {
   if (!conflict && (text !== it.disk.text || shown !== text))
     return `no conflict, but disk ${JSON.stringify(it.disk.text)}, document ${JSON.stringify(text)}, editor ${JSON.stringify(shown)}`
   if (conflict && conflict.disk?.text !== it.disk.text) return "the conflict shows another version than the one on disk"
-  const lost = [...it.typed()].filter((letter) => !shown.includes(letter) && !it.disk.history.some((one) => one.includes(letter)))
+  const lost = [...it.typed()].filter(
+    (letter) => !shown.includes(letter) && !it.disk.history.some((one) => one.includes(letter)),
+  )
   return lost.length ? `typed and gone: ${lost.join("")}` : null
 }
 
@@ -156,14 +159,20 @@ test("whatever the order of typing, saving, looking and an agent's writes, both 
     if (said) {
       const key = said.replace(/[A-K]/g, "").slice(0, 60)
       const before = kinds.get(key)
-      kinds.set(key, before ? { ...before, seen: before.seen + 1 } : { order: `${seed}: ${order.join(", ")}`, said, seen: 1 })
+      kinds.set(
+        key,
+        before ? { ...before, seen: before.seen + 1 } : { order: `${seed}: ${order.join(", ")}`, said, seen: 1 },
+      )
     }
     it.end()
   }
   expect([...kinds.values()]).toEqual([])
 }, 20_000)
 
-for (const [what, theirs] of [["another text", AGENT], ["the text it had before", START]] as const)
+for (const [what, theirs] of [
+  ["another text", AGENT],
+  ["the text it had before", START],
+] as const)
   test(`a save that landed, then ${what} written before its answer came`, async () => {
     const it = await open()
     it.type()
