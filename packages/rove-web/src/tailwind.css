@@ -283,6 +283,7 @@ body {
   select {
     font: inherit;
     color: inherit;
+    border: 0;
   }
 
   textarea {
