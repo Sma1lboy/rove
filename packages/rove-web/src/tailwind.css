@@ -11,6 +11,7 @@
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css";
 @source "../../rove-ui/src";
+@source "../../rove-ui-docs/components/demos";
 /* What Rove UI's components need besides colours, written once in packages/rove-ui/registry.json.
    - `touch`: phones and tablets, where a control grows an invisible hit area.
    - `w-narrow`: NARROW_QUERY of layout.ts as a media query, for what sits outside `.app`.
@@ -946,6 +947,12 @@ button:focus-visible {
 }
 
 /* Keyboard-only text (key legends, chord columns): a touch screen has no keys to press. */
+@utility on-canvas {
+  & :is(button, input, textarea):not([role="tab"], [role="radio"], [role="switch"], .bg-panel, .bg-panel *, [class~="narrow:bg-panel"] *) {
+    --inset: var(--panel);
+  }
+}
+
 @utility keys-only {
   @variant touch {
     display: none !important;

@@ -1,10 +1,10 @@
 import { OVERLAY_BASE } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 
-export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100dvh) w-narrow:pt-0 w-narrow:[--paper:var(--canvas)]`
+export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100dvh) w-narrow:pt-0 w-narrow:on-canvas w-narrow:[--paper:var(--canvas)]`
 export const SETTINGS_DIALOG =
   "dialog relative m-0 flex h-[min(640px,80vh)] w-[min(880px,calc(100vw-32px))] overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover text-inherit shadow-dialog focus:outline-none motion-safe:animate-rise-in [.is-leaving_&]:animate-sink-out w-narrow:motion-safe:animate-push-in w-narrow:[.is-leaving_&]:animate-push-out w-narrow:bg-background w-narrow:h-(--vvh,100dvh) w-narrow:w-screen w-narrow:flex-col w-narrow:rounded-none w-narrow:border-0 w-narrow:pt-0 w-narrow:translate-x-[var(--back-x,0px)] w-narrow:px-0 w-narrow:pb-0 short:h-[calc(100dvh-24px)]"
 export const SETTINGS_CLOSE =
-  "absolute top-3 right-3 z-1 grid size-7 place-items-center rounded-control text-display leading-none text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:bg-secondary focus-visible:text-foreground touch:size-10"
+  "absolute top-3 right-3 z-1 grid size-7 place-items-center rounded-control bg-control text-display leading-none text-muted-foreground hover:bg-selected hover:text-foreground focus-visible:bg-selected focus-visible:text-foreground touch:size-10"
 export const settingsPageClass = (swiping: boolean): string =>
   `flex min-h-0 min-w-0 flex-1 flex-col w-narrow:motion-safe:animate-push-in ${
     swiping
@@ -22,10 +22,9 @@ export const SETTINGS_RAIL_BACK =
 export const SETTINGS_PAGE_PANE = "flex min-h-0 flex-1 flex-col overflow-hidden"
 export const SETTINGS_NAV_TITLE = "m-0 px-2 pb-0.5 font-sans text-title font-semibold normal-nums text-foreground"
 export const SETTINGS_NAV_TOP = "flex flex-col gap-2.5"
-export const SETTINGS_RESULTS =
-  "flex flex-col border-t-hairline border-t-border [&>*]:border-b-hairline [&>*]:border-b-border"
+export const SETTINGS_RESULTS = "-mx-2.5 flex flex-col gap-0.5"
 export const settingsResultClass = (selected: boolean): string =>
-  `flex w-full flex-col gap-0.5 px-2.5 py-2.5 text-left transition-none focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-ring ${selected ? "bg-selected" : "hover:bg-accent"}`
+  `flex w-full flex-col gap-0.5 rounded-item px-2.5 py-2 text-left transition-none focus-visible:outline-1 focus-visible:outline-offset-[-1px] focus-visible:outline-ring ${selected ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_RESULT_HEAD = "flex w-full min-w-0 items-baseline justify-between gap-3"
 export const SETTINGS_RESULT_PATH = "flex-none whitespace-nowrap font-mono text-meta text-subtle-foreground"
 export const SETTINGS_NAV_GROUP = "flex flex-col gap-0.5"
@@ -35,7 +34,7 @@ export const settingsNavItemClass = (active: boolean): string =>
   `flex min-h-(--rail-row) items-center gap-2 rounded-item px-2 py-0.5 text-left font-sans text-body text-foreground touch:min-h-10 ${active ? "bg-selected" : "hover:bg-accent"}`
 export const SETTINGS_NAV_CHEVRON = "ml-auto block text-subtle-foreground"
 export const SETTINGS_NAV_ICON = "block text-muted-foreground"
-export const SETTINGS_USAGE_CARD = "rounded-panel bg-panel px-4 py-1"
+export const SETTINGS_USAGE_CARD = "rounded-panel border-hairline border-border/60 bg-panel px-4 py-1"
 
 export const SETTINGS_SCROLL = "min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-none"
 export const SETTINGS_COLUMN =
@@ -66,14 +65,15 @@ export const SETTINGS_ACTIONS =
 
 export const SETTINGS_PANEL = "flex items-center gap-2.5 rounded-item bg-secondary px-3 py-2 text-meta"
 
-export const ENG_LIST = "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 border-t-hairline border-t-border"
+export const ENG_LIST =
+  "grid grid-cols-[minmax(0,1fr)_auto_auto_auto] gap-x-3 rounded-panel border-hairline border-border/60 bg-panel px-4"
 export const engItemClass = (dragging: boolean, lifted: boolean): string =>
-  `group/item col-span-full grid grid-cols-subgrid border-b-hairline border-b-border ${dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1" : ""}`
-export const ENG_ROW = "group/eng relative col-span-full grid grid-cols-subgrid items-center py-1.5 pr-1"
+  `group/item col-span-full grid grid-cols-subgrid border-b-hairline border-b-border/60 last:border-b-0 ${dragging ? "transition-transform duration-120 ease-out motion-reduce:transition-none" : ""} ${lifted ? "relative z-1" : ""}`
+export const ENG_ROW = "group/eng relative col-span-full grid grid-cols-subgrid items-center py-1.5"
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
-export const ENG_SUMMARY = `flex min-w-0 items-center gap-3 rounded-item py-1.5 text-left after:absolute after:inset-y-0 after:-inset-x-6 after:rounded-item after:content-[''] group-hover/eng:after:bg-accent group-data-lifted/item:after:bg-primary-soft ${FOCUS}`
+export const ENG_SUMMARY = `flex min-w-0 items-center gap-3 rounded-item py-1.5 text-left after:absolute after:inset-y-1 after:-inset-x-2.5 after:rounded-item after:content-[''] group-hover/eng:after:bg-accent group-data-lifted/item:after:bg-primary-soft ${FOCUS}`
 export const ENG_GRIP =
-  "absolute top-1/2 -left-5 z-1 -translate-y-1/2 cursor-grab text-subtle-foreground opacity-0 group-hover/eng:opacity-100 group-data-lifted/item:opacity-100 touch:hidden"
+  "absolute top-1/2 -left-3.5 z-1 -translate-y-1/2 cursor-grab text-subtle-foreground opacity-0 group-hover/eng:opacity-100 group-data-lifted/item:opacity-100 touch:hidden"
 export const ENG_ABOVE = "relative z-1 flex justify-center"
 export const engChevronClass = (open: boolean): string => (open ? "text-muted-foreground" : "text-subtle-foreground")
 export const ENG_TITLE = "flex min-w-0 flex-col gap-0.5"
@@ -95,7 +95,7 @@ export const engDotClass = (tone: EngTone): string => `size-1.75 flex-none round
 export const ENG_PILL =
   "rounded-control bg-primary-soft px-3 py-0.5 font-sans text-meta font-medium normal-nums capitalize text-primary"
 export const ENG_MAKE_DEFAULT =
-  "rounded-control bg-secondary px-3 py-0.5 text-meta leading-[inherit] font-medium whitespace-nowrap text-foreground opacity-0 transition-[opacity,background-color] duration-120 ease-[ease] group-hover/eng:opacity-100 group-focus-within/eng:opacity-100 hover:bg-selected motion-reduce:transition-none touch:opacity-100"
+  "rounded-control bg-control px-3 py-0.5 text-meta leading-[inherit] font-medium whitespace-nowrap text-foreground opacity-0 transition-[opacity,background-color] duration-120 ease-[ease] group-hover/eng:opacity-100 group-focus-within/eng:opacity-100 hover:bg-selected motion-reduce:transition-none touch:opacity-100"
 
 export const ENG_PHONE_ROW = "relative flex min-h-13 items-center gap-3 px-4 py-2 [--rule-x:--spacing(14)]"
 export const ENG_PHONE_OPEN =
@@ -142,9 +142,9 @@ export const THEME_CARD_NAME = "flex min-w-0 items-baseline gap-1.5 font-sans te
 export const BENTO = "grid grid-cols-2 gap-2.5 @max-[40rem]:grid-cols-1 w-narrow:grid-cols-1"
 export const BENTO_SPAN = "col-span-2 @max-[40rem]:col-span-1 w-narrow:col-span-1"
 export const bentoCardClass = (wide = false): string =>
-  `flex min-w-0 flex-col gap-2.5 rounded-panel bg-panel p-4 ${wide ? BENTO_SPAN : ""}`
+  `flex min-w-0 flex-col gap-2.5 rounded-panel border-hairline border-border/60 bg-panel p-4 ${wide ? BENTO_SPAN : ""}`
 export const MACHINE_LIST =
-  "m-0 flex list-none flex-col rounded-panel bg-panel px-4 py-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-border"
+  "m-0 flex list-none flex-col rounded-panel border-hairline border-border/60 bg-panel px-4 py-0 [&>li+li]:border-t-hairline [&>li+li]:border-t-border"
 export const MACHINE_HEAD = "flex items-center justify-between gap-3 pb-1.5 [&>h2]:pb-0"
 export const MACHINE_ROW = "flex min-h-11 min-w-0 flex-wrap items-center gap-x-3 gap-y-2 py-2"
 export const MACHINE_NAME = "w-32 flex-none truncate text-body text-foreground"

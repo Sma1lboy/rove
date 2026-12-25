@@ -3,8 +3,9 @@ import { useState } from "react"
 import { t } from "../../i18n/index.ts"
 import { openGalleryFrom } from "../../transcript/transcript-image.tsx"
 import * as s from "../../ui/chat/transcript.ts"
+import { ON_BLACK, ON_WHITE } from "../../ui/media.ts"
 
-const BACKDROPS = { light: "bg-white", dark: "bg-black" } as const
+const BACKDROPS = { light: ON_WHITE, dark: ON_BLACK } as const
 
 export function PictureButton(props: {
   src: string

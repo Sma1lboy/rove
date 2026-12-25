@@ -19,6 +19,6 @@ export const suggestRowClass = (o: { readonly cursor: boolean; readonly accent: 
 export const KICKER = "m-0 font-sans text-meta font-medium normal-nums"
 
 export const COMPOSER_FRAME =
-  "rounded-overlay border-hairline border-transparent bg-secondary focus-within:border-ring focus-within:bg-panel"
+  "rounded-overlay border-hairline border-transparent bg-control focus-within:border-ring focus-within:bg-panel"
 
 export const EMPTY = "px-2.5 py-4 font-sans text-size-meta [&_p]:mx-0 [&_p]:mt-0 [&_p]:mb-1"
