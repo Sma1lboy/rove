@@ -40,6 +40,8 @@ async function importing(context: BrowserContext, A: string): Promise<void> {
   await dialogOf(page).getByLabel("File", { exact: true }).fill("plan")
   await files.getByRole("button", { name: "docs/plan.md" }).click()
   await page.waitForTimeout(300)
+  const picked = files.getByRole("button", { name: "docs/plan.md", pressed: true })
+  check("the file picked stays in the list, marked", (await picked.count()) === 1)
   await shoot(page, "import-desktop")
   await button(page, "Import").click()
   await page.locator("[data-doc='plan.md']").waitFor()

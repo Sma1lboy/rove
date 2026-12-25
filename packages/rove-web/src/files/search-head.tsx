@@ -18,6 +18,7 @@ import { searchAsked } from "./search-asked.ts"
 import {
   askSearch,
   countHits,
+  editSearch,
   refreshSearch,
   resumeSearch,
   retrySearch,
@@ -81,6 +82,7 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
   const input = useRef<HTMLInputElement>(null)
   const { client } = model
   const active = search.query !== ""
+  const folded = search.files.length > 0 && search.files.every(({ path }) => search.closed.has(path))
 
   const row = useRow(model, taskId)
   const far = row !== undefined && (codeHost(row) !== undefined || row.repo.startsWith("ssh://"))
@@ -163,6 +165,22 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
           </p>
           {active && (
             <PaneTools>
+              {search.files.length > 1 && (
+                <Button
+                  variant="icon"
+                  title={t(folded ? "find.unfoldAll" : "find.foldAll")}
+                  aria-label={t(folded ? "find.unfoldAll" : "find.foldAll")}
+                  data-fold-results=""
+                  onClick={() =>
+                    editSearch(taskId, {
+                      closed: new Set(folded ? [] : search.files.map(({ path }) => path)),
+                      cursor: 0,
+                    })
+                  }
+                >
+                  <Icon name={folded ? "list-tree" : "fold"} />
+                </Button>
+              )}
               <QuickOpenButton model={model} taskId={taskId} />
             </PaneTools>
           )}

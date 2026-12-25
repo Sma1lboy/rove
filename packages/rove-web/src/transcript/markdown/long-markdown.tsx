@@ -1,4 +1,14 @@
-import { Component, type ReactNode, type RefObject, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  Component,
+  type ReactNode,
+  type RefObject,
+  startTransition,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { flushSync } from "react-dom"
 import { type NotePlace, follow, placeOf } from "../../docs/notes/doc-notes.ts"
 import { FIRST_CHARS, LONG_CHARS, afterFirstPaint, beginning } from "../../editor/beginning.ts"
@@ -210,7 +220,7 @@ function Begun({
   const whole = drawn !== "beginning"
   if (now && !whole) setDrawn("whole")
   useWholeOnUse(own, whole, () => setDrawn("whole"))
-  useEffect(() => (whole ? undefined : afterFirstPaint(() => setDrawn("anew"))), [whole])
+  useEffect(() => (whole ? undefined : afterFirstPaint(() => startTransition(() => setDrawn("anew")))), [whole])
   const told = useTold(onReady)
   useLayoutEffect(() => told.current(whole, null), [told, whole])
   return <MarkdownBody key={drawn === "anew" ? drawn : "same"} source={whole ? source : first} lines />
@@ -269,8 +279,12 @@ export function LongMarkdown({
     const go = () => {
       if (box.clientHeight === 0) return
       seen.disconnect()
-      if (drawn.size > 0) stop = afterFirstPaint(() => setDrawn(nearest(box, pieces, drawn)))
-      else if (scrolled && !reading) setDrawn(null)
+      if (drawn.size > 0) {
+        stop = afterFirstPaint(() => {
+          const next = nearest(box, pieces, drawn)
+          startTransition(() => setDrawn(next))
+        })
+      } else if (scrolled && !reading) setDrawn(null)
       else {
         if (reading) charPx(reading.height / source.length)
         setDrawn(around(pieces, line))
