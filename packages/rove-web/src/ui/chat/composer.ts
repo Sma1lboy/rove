@@ -1,4 +1,3 @@
-import { SQUARE } from "@sma1lboy/rove-ui/glass.ts"
 import { GROW as GROWS } from "@sma1lboy/rove-ui/grow.ts"
 import { CLIP, DIM, MENU, popClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { COMPOSER_FRAME } from "../controls/text.ts"
@@ -44,10 +43,10 @@ const CHIP_PRESS =
   "transition-[scale,background-color,color] duration-120 ease-snap active:scale-97 active:bg-accent active:text-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export const chipClass = (on = false): string =>
-  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-control narrow:${SQUARE} ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 touch:min-h-11 narrow:min-h-11 narrow:text-meta hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground ${
+  `inline-flex min-w-0 max-w-[28ch] narrow:max-w-full ${CHIP_FLOOR} items-center gap-1.5 overflow-hidden rounded-control ${CHIP_PRESS} border-hairline px-2.5 py-0.75 text-ellipsis whitespace-nowrap touch:py-1.75 touch:min-h-11 narrow:min-h-11 narrow:text-meta hover:bg-accent hover:text-foreground aria-expanded:bg-accent aria-expanded:text-foreground ${
     on
       ? "border-transparent bg-primary-soft text-primary"
-      : "border-transparent text-muted-foreground narrow:border-border"
+      : "border-transparent text-muted-foreground narrow:bg-secondary"
   }`
 export const TOGGLE_DISABLED = "disabled:cursor-default disabled:opacity-60"
 export const dictateChip = (recording: boolean): string =>
