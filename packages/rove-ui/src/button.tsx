@@ -1,7 +1,7 @@
 import { Children, type ComponentProps, type ReactNode } from "react"
 import { cn } from "./cn"
 import { Dots } from "./dots"
-import { CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
+import { CLEAR_FILL, CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const ICON_ONLY = "has-[>svg:only-child]:aspect-square has-[>svg:only-child]:rounded-icon has-[>svg:only-child]:px-0"
@@ -15,6 +15,7 @@ const TONE = {
   neutral: `${CONTROL_FILL} text-foreground disabled:hover:bg-control`,
   ink: "border-transparent bg-foreground text-background not-disabled:hover:bg-foreground/88",
   raised: `${CONTROL_FILL} text-foreground disabled:hover:bg-control`,
+  clear: `border-transparent ${CLEAR_FILL} aria-expanded:bg-accent aria-expanded:text-foreground`,
   dangerQuiet: `${CONTROL_FILL} text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))] disabled:hover:bg-control`,
 } as const
 const SIZE = {
