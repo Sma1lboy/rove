@@ -61,6 +61,10 @@ async function step(page: Page | null, what: string, run: () => Promise<unknown>
     const why = err instanceof Error ? err.message.split("\n").slice(0, 3).join(" ") : String(err)
     failures.push(what)
     console.log(`FAIL ${what}: ${why}`)
+    if (page) {
+      const alive = await Promise.race([page.evaluate(() => true).catch(() => false), Bun.sleep(5000).then(() => null)])
+      console.log(`info the page ${alive === null ? "does not respond: it hangs" : alive ? "still responds" : "is gone"}`)
+    }
     await page?.screenshot({ path: join(out, `${what.replace(/\W+/g, "-")}.png`), timeout: 5000 }).catch(() => {})
     throw new Stop(what)
   } finally {
@@ -249,6 +253,8 @@ async function walk(browser: Browser, { name, phone, title }: (typeof RUNS)[numb
   const look: Look = { browser, name, phone, url: `${relay}/`, task: chat.taskId, dir: chat.cwd, long: "" }
   const { page } = await visit(look, "chat")
   const sockets: string[] = []
+  page.on("crash", () => console.log(`info ${name}: the page crashed, during: ${now}`))
+  page.on("pageerror", (err) => console.log(`info ${name}: page error: ${err.message.slice(0, 300)}`))
   const answered: string[] = []
   const blocked = new Set<string>()
   page.on("response", (res) => /^https?:/.test(res.url()) && answered.push(new URL(res.url()).host))
