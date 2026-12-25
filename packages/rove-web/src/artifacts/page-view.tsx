@@ -1,7 +1,14 @@
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
-import { SANDBOX_FRAME, framePage, tellFrame, useFrameMessages, useFrameMissing, useKeepFocus } from "../lib/sandbox-frame.ts"
+import {
+  SANDBOX_FRAME,
+  framePage,
+  tellFrame,
+  useFrameMessages,
+  useFrameMissing,
+  useKeepFocus,
+} from "../lib/sandbox-frame.ts"
 import type { AppModel } from "../model.ts"
 import { fill } from "../mods/pages-kit.ts"
 import { useMode } from "../sessions/task-colors.ts"

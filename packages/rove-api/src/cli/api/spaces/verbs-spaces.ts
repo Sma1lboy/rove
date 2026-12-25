@@ -233,7 +233,14 @@ export const SPACE_VERBS: VerbSpec[] = [
       "Write one key of a space's data, or take it out with --remove. Open pages show it at once. Keys that start with `ext/` hold outside data: an agent and the space's own process can write them, a page and your own terminal cannot (SPACE_FORBIDDEN). Fails with SPACE_CONFLICT when --if-rev no longer matches; the reply holds the row as it is now.",
     flags: [
       spaceFlag,
-      { name: "key", type: "string", required: true, placeholder: "KEY", description: "The key, e.g. card/1: up to 128 letters, digits and . _ : / -, starting with a letter or digit. `ext/` in front is for outside data." },
+      {
+        name: "key",
+        type: "string",
+        required: true,
+        placeholder: "KEY",
+        description:
+          "The key, e.g. card/1: up to 128 letters, digits and . _ : / -, starting with a letter or digit. `ext/` in front is for outside data.",
+      },
       { name: "value", type: "string", placeholder: "JSON", description: "The value as JSON, at most 32 KB." },
       { name: "remove", type: "bool", description: "Take the key out instead." },
       {
