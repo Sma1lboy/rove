@@ -138,16 +138,34 @@ async function files(scene: Scene): Promise<void> {
   await page.waitForTimeout(400)
   check("open a file: changing the text calls the earlier Enter off", await untouched())
 
-  await listed((files) => ({ files: [gone, ...files] }))
-  await input.press("Escape")
-  await input.waitFor({ state: "hidden" })
-  await answers(page, "files.list", { files: (await listing()).files.filter((path) => path !== gone) })
-  await page.evaluate(() => {
-    const now = Date.now
-    Date.now = () => now() + 60_000
-  })
-  await opener.click()
-  await input.fill("retry.ts")
+  const aged = async (extra: string[], deleted: string) => {
+    await listed((files) => ({ files: [...extra, ...files] }))
+    await input.press("Escape")
+    await input.waitFor({ state: "hidden" })
+    await answers(page, "files.list", { files: (await listing()).files.filter((path) => path !== deleted) })
+    await page.evaluate(() => {
+      const now = Date.now
+      Date.now = () => now() + 60_000
+    })
+    await opener.click()
+    await input.fill("retry.ts")
+  }
+  const second = "test/charges/retry.test.ts"
+  for (const [what, deleted, right] of [
+    ["opens the row that was selected", gone, () => opens(second)],
+    ["opens nothing when the selected file is gone", second, untouched],
+  ] as const) {
+    await aged([], deleted)
+    await page.locator(`.palette [title="${second}"]`).waitFor()
+    await input.press("ArrowDown")
+    check("open a file: with an old list, an arrow key selects the second match", (await picked()) === second, await picked())
+    await input.press("Enter")
+    await replies(page, "live")
+    await page.waitForTimeout(600)
+    check(`open a file: with an old list, an arrow key and Enter ${what}`, await right())
+  }
+
+  await aged([gone], gone)
   await page.locator(`.palette [title="${gone}"]`).waitFor()
   await input.press("Enter")
   await page.waitForTimeout(300)
