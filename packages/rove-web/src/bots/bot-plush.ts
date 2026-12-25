@@ -31,6 +31,7 @@ export const HAIR_SHAPE: Readonly<Record<string, PlushShapeId>> = {
 
 export { BODY_COLORS, SHAPE_IDS }
 export const DEALT_FACES: readonly ExpressionId[] = ["attentive", "surprised", "excited", "curious"]
+const NARROW_FACES: readonly ExpressionId[] = ["attentive", "curious"]
 
 export interface Plush {
   readonly character?: PlushCharacterId
@@ -44,7 +45,7 @@ export interface PlushFit {
   readonly y?: number
   readonly eyes?: number
 }
-export const DONE_EYES = 0.84
+export const POSE_EYES: Partial<Readonly<Record<BotPose, number>>> = { done: 0.78, waiting: 0.88 }
 export const PLUSH_FIT: Readonly<Record<PlushShapeId, PlushFit>> = {
   circle: { scale: 1 },
   pebble: { scale: 1.08 },
@@ -88,5 +89,6 @@ export function plushOf(repo: string, look?: BotLook): Plush {
   const color = hex ?? (BODY_COLORS[(h >>> 8) % BODY_COLORS.length] as string)
   const character = one(CHARACTER_IDS, look?.character) ?? (look || botSeed(repo) !== "rove" ? undefined : "nexo")
   if (character) return { character, shape, color, face }
-  return { shape, color, face: face ?? DEALT_FACES[hash(shape + color) % DEALT_FACES.length] }
+  const dealt = shape === "droplet" ? NARROW_FACES : DEALT_FACES
+  return { shape, color, face: face ?? dealt[hash(shape + color) % dealt.length] }
 }
