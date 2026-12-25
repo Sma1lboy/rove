@@ -133,7 +133,7 @@ export function BotEngine(props: {
       onDone={props.onDone}
       more={
         <>
-          {current === "claude" && (
+          {at === "claude" && !other && (
             <div className="flex items-center justify-between px-2 py-1 w-narrow:min-h-11">
               <span id={maxId}>{t("chatbar.maxMode")}</span>
               <Switch

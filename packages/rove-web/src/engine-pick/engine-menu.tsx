@@ -34,8 +34,8 @@ export function MenuRow(props: { field: string; title: ReactNode; value?: string
       onClick={props.onOpen}
     >
       <span className="flex-none">{props.title}</span>
-      <span className={`${SUBMENU_DIM} min-w-0 text-muted-foreground`}>
-        <span className={CLIP}>{props.value}</span>
+      <span className={`${SUBMENU_DIM} min-w-0 text-muted-foreground ${props.value ? "" : "self-center"}`}>
+        {props.value && <span className={CLIP}>{props.value}</span>}
         <Chevron right />
       </span>
     </Button>
