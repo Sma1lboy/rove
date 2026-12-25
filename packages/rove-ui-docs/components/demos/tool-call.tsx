@@ -9,7 +9,9 @@ export default function ToolCallDemo() {
         state="ok"
         duration="0.2s"
         input={{ path: "src/billing/refund.ts" }}
-        output={"export function refundShare(lines: Line[], refund: number): number[] {\n  return lines.map((line) => Math.floor(refund * line.share))\n}"}
+        output={
+          "export function refundShare(lines: Line[], refund: number): number[] {\n  return lines.map((line) => Math.floor(refund * line.share))\n}"
+        }
       />
       <ToolCall
         name="Edit"
@@ -27,9 +29,12 @@ export default function ToolCallDemo() {
         state="failed"
         duration="2.1s"
         input={{ command: "bun run lint" }}
-        error={"src/billing/refund.ts:4:3 lint/style/useConst\nThis let declares a variable that is only assigned once."}
+        error={
+          "src/billing/refund.ts:4:3 lint/style/useConst\nThis let declares a variable that is only assigned once."
+        }
       />
       <ToolCall name="Write" summary="test/refund.test.ts" state="waiting" />
+      <ToolCall name="Bash" summary="git push origin main" state="denied" output="You said no to this command." />
     </div>
   )
 }
