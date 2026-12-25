@@ -4,7 +4,6 @@ export interface Seen {
   readonly sel: string
   readonly text?: string
   readonly gone?: true
-  readonly under?: number
 }
 
 export interface Timing {
@@ -43,10 +42,7 @@ function watch(): void {
   } catch {}
   const there = (want: Seen): boolean => {
     const found = [...document.querySelectorAll<HTMLElement>(want.sel)].some(
-      (el) =>
-        el.checkVisibility({ visibilityProperty: true }) &&
-        (!want.text || (el.textContent ?? "").includes(want.text)) &&
-        (want.under === undefined || el.getBoundingClientRect().width < want.under),
+      (el) => el.checkVisibility({ visibilityProperty: true }) && (!want.text || (el.textContent ?? "").includes(want.text)),
     )
     return want.gone ? !found : found
   }
