@@ -10,7 +10,8 @@
     "keys": ["在各条建议之间移动", "发送这条建议"],
     "examples": {
       "rows": "行",
-      "grid": "网格"
+      "grid": "网格",
+      "one-row-that-scrolls": "单行横向滚动"
     }
   }
 }

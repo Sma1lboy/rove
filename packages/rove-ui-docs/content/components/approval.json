@@ -10,7 +10,8 @@
     "keys": ["在 Deny、Always allow（传了 onAllowAlways 才有）和 Allow 之间移动", "用焦点所在的按钮回答"],
     "examples": {
       "high-risk": "高风险",
-      "decided": "已回答"
+      "decided": "已回答",
+      "sending-the-answer": "正在发送答复"
     }
   }
 }
