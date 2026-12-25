@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
+import { Dots } from "./dots"
 import { Icon } from "./icon"
 
 const BAR_INSET = "px-edge-2"
@@ -74,7 +75,7 @@ export function SendOrStop(props: {
       aria-label={props.sendLabel}
       disabled={!props.ready || props.busy}
     >
-      <Icon key="send" name="arrow-up" size="md" className={SEND_ICON} />
+      {props.ready && props.busy ? <Dots /> : <Icon key="send" name="arrow-up" size="md" className={SEND_ICON} />}
     </button>
   )
 }
