@@ -140,11 +140,13 @@ printf 'version https://git-lfs.github.com/spec/v1\\noid sha256:%s\\nsize %s\\n'
 
   test("a link that cannot be stored leaves every other name its own hash", async () => {
     const blob = (text: string) => createHash("sha1").update(`blob ${text.length}\0${text}`).digest("hex")
-    fs.symlinkSync("nowhere", f.at("first"))
+    const folder = (text: string) => path.join(f.repo, ".git/objects", blob(text).slice(0, 2))
+    const target = ["nowhere", "elsewhere", "gone"].find((name) => !fs.existsSync(folder(name))) ?? ""
+    fs.symlinkSync(target, f.at("first"))
     fs.symlinkSync("a.txt", f.at("second"))
     f.put("x", "x\n")
     f.put("y", "yy\n")
-    fs.writeFileSync(path.join(f.repo, ".git/objects", blob("nowhere").slice(0, 2)), "")
+    fs.writeFileSync(folder(target), "")
     const found = await hashFiles({ deps: f.deps(), exec, cwd: f.wt }, ["first", "x", "second", "y"])
     expect(found).toEqual(["?", blob("x\n"), blob("a.txt"), blob("yy\n")])
   })
