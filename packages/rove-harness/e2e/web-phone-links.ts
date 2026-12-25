@@ -124,13 +124,13 @@ async function phone(where: string, url: string, task: string, opens: boolean): 
     await comesBack(what)
   }
   if (opens) {
-    for (const [link, path] of [[APP, "/app"], [EVERY, "/every"]] as const) {
+    for (const [link, path, what] of [[APP, "/app", "localhost"], [APP, "/app", "the same link again"], [EVERY, "/every", "0.0.0.0"]] as const) {
       left.length = 0
       await press(page, link, true)
       const shown = await until(() => anywhere(page, new RegExp(`the dev server ${path}`)))
-      check(`${where}: ${new URL(link).hostname} opens the computer's page in Rove's Browser`, shown && left.length === 0, { left, shown: (await inRove(page).innerText().catch(() => "nothing")).slice(0, 200) })
+      check(`${where}: ${what} opens the computer's page in Rove's Browser`, shown && left.length === 0, { left, shown: (await inRove(page).innerText().catch(() => "nothing")).slice(0, 200) })
       await shoot(page, `${where}-390-${path.slice(1)}`)
-      await comesBack(`the page from ${new URL(link).hostname}`)
+      await comesBack(`the page from ${what}`)
     }
     await says("a server that is not running is named", GONE, /Could not reach localhost:\d+/, "gone")
     await says("an https address says why it does not open", SAFE, /runs on the Rove machine/, "https")

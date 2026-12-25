@@ -89,6 +89,12 @@ export function linksAt(rows: Rows, cols: number, y: number): { text: string; ra
   return links
 }
 
+export function forgetHover(term: Terminal): void {
+  const { linkifier } =
+    (term as unknown as { _core?: { linkifier?: { _lastBufferCell?: unknown; _activeLine?: number } } })._core ?? {}
+  if (linkifier) Object.assign(linkifier, { _lastBufferCell: undefined, _activeLine: -1 })
+}
+
 export function linkProvider(term: Terminal, open: (uri: string) => void): ILinkProvider {
   return {
     provideLinks(y, done) {
