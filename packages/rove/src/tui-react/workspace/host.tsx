@@ -53,7 +53,7 @@ import { runningPaneTitle } from "./panes/running-pane-chrome"
 import { WorkspacePaneFrame } from "./panes/workspace-frame"
 import { ShowWorkspace } from "./show-workspace"
 import { HostSidebarMount } from "./sidebar/host-sidebar-mount"
-import { useRowStatusSync } from "./sidebar/row-status-sync"
+import { useOwnerActivity, useRowStatusSync } from "./sidebar/row-status-sync"
 import { useSidebarResizeGesture } from "./sidebar/sidebar-resize-gesture"
 import { SidebarResizeGrip } from "./sidebar/sidebar-resize-grip"
 import { useSidebarCollapsed, useSidebarWidth } from "./sidebar/use-sidebar-layout"
@@ -198,6 +198,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
   }, [orch])
   useTabsSync(orch.tabs, orch.connectionStateSignal())
   useRowStatusSync(orch.rowStatus, orch.connectionStateSignal())
+  useOwnerActivity(orch.rowStatus)
 
   const pages = useHostPagesState(focus, props)
   const newTaskPage = useNewTaskPage(pages, () => focus.setFocused("workspace"))

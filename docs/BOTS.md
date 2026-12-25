@@ -68,6 +68,7 @@ rove bot show ID [--json]
 rove bot open ID [--json]
 rove bot set ID [--model MODEL] [--effort LEVEL] [--json]
 rove bot pause ID | resume ID
+rove bot due ID [--json]
 ```
 
 - `ID` defaults to a lowercase ASCII slug of `NAME`. `--engine` takes `claude`, `codex`, or `antigravity`.
@@ -76,6 +77,7 @@ rove bot pause ID | resume ID
 - `set --model` is not checked against a list. A model the engine cannot use fails on the bot's next turn.
 - `set --effort` takes one of the engine's [levels](ENGINES-PICKING.md#reasoning-effort). A running Codex bot uses it from its next turn, a Claude bot from its next start. Antigravity bots have no effort setting.
 - `pause` marks the bot paused in `list`; messages you send directly still go through.
+- `due` says whether to bring up [unfinished things](BOTS-CHECKINS.md#things-you-left-unfinished) now, and exits 3 when not. Rove runs it before it wakes the bot.
 - Scripts can use `rove api bot-create` ([Create](API-CREATE.md)) or a [Webhooks channel bound to the bot](ROUTINES-INBOX-BOTS.md).
 
 ## In this section

@@ -6,6 +6,7 @@ export interface RowStatusTransport {
   list(): Promise<RowStatusPayload>
   viewing(taskId: string | null, tabId?: string | null): Promise<unknown>
   answered(taskId: string, tabId: string): Promise<unknown>
+  ownerActive(): Promise<unknown>
   onChanged(listener: (payload: RowStatusPayload) => void): Unsubscribe
 }
 
@@ -30,4 +31,6 @@ export class RowStatusChannel implements RowStatusTransport {
 
   readonly answered = (taskId: string, tabId: string): Promise<unknown> =>
     this.client.request("activity.answered", { taskId, tabId })
+
+  readonly ownerActive = (): Promise<unknown> => this.client.request("owner.active")
 }

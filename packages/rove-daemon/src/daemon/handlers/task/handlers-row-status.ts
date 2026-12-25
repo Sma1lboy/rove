@@ -1,7 +1,10 @@
+import { chatMovedAt, dispatchOwnerBack, markOwnerActive, ownerActiveAt } from "../../automations/owner-activity.ts"
+import { logDaemonError } from "../../infra/crash-log.ts"
 import type { RowStatusStore } from "../../stores/row-status-store.ts"
 import { parseViewerInfo } from "../../stores/viewers.ts"
 import { objectPayload, optionalString, requireString } from "../handler-validators.ts"
 import type { DaemonHandlerContext, DaemonRequestHandler } from "../handlers.ts"
+import { runnerDepsOf } from "../work/handlers-automations.ts"
 
 function storeOf(ctx: DaemonHandlerContext): RowStatusStore {
   if (!ctx.rowStatus) throw new Error("row status unavailable")
@@ -28,7 +31,22 @@ export const ROW_STATUS_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "ui.viewers",
     handle(payload, ctx) {
-      return { viewers: storeOf(ctx).viewers(optionalString(objectPayload(payload), "taskId")) }
+      const at = ownerActiveAt(ctx.daemon.homeDir)
+      return {
+        viewers: storeOf(ctx).viewers(optionalString(objectPayload(payload), "taskId")),
+        ...(at === null ? {} : { ownerActiveAt: new Date(at).toISOString() }),
+      }
+    },
+  },
+  {
+    name: "owner.active",
+    handle(_payload, ctx) {
+      const { back } = markOwnerActive(ctx.daemon.homeDir, Date.now())
+      if (back)
+        void dispatchOwnerBack(runnerDepsOf(ctx), (taskId, tabId) =>
+          chatMovedAt(taskId, tabId, ctx.daemon.homeDir),
+        ).catch((err) => logDaemonError("owner-back", err))
+      return { ok: true }
     },
   },
   {
