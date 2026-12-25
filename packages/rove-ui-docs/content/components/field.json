@@ -12,7 +12,8 @@
     "settings-rows": "`row` puts the label and hint on the left and the control on the right, with the error across the full width below.",
     "field-set": "`Fieldset` groups fields under a `legend` and a `hint`; `note` marks a field optional and `side` holds the character count.",
     "long-text": "A long label, a hint with no spaces and a long error all wrap inside the field's width; `required` adds the star, and `inset` lines the label up with the text inside the input.",
-    "the-whole-set": "Every form control in one form, each inside a `Field`; clear the title or leave the brief empty and submit to see the errors."
+    "the-whole-set": "Every form control in one form, each inside a `Field`; clear the title or leave the brief empty and submit to see the errors.",
+    "disabled-and-invalid": "`disabled` on the field dims its label and `disabled` on the input locks it; `error` shows at once and goes away when the value is fixed."
   },
   "zh": {
     "description": "一个控件外面的标签、说明和错误信息，竖排或设置行。",
@@ -23,14 +24,16 @@
       "settings-rows": "设置行",
       "field-set": "字段组",
       "long-text": "长文字",
-      "the-whole-set": "全套控件"
+      "the-whole-set": "全套控件",
+      "disabled-and-invalid": "禁用和报错"
     },
     "lines": {
       "sign-in-card": "`side` 在标签右边放一句说明；提交没通过时，报错显示在各自的字段下面。",
       "settings-rows": "`row` 把标签和提示放左边、控件放右边，报错在下面占满整行。",
       "field-set": "`Fieldset` 用 `legend` 和 `hint` 把几个字段归成一组；`note` 标出选填，`side` 放字数统计。",
       "long-text": "很长的标签、没有空格的提示和很长的报错都在字段宽度内换行；`required` 加上星号，`inset` 让标签和输入框里的文字对齐。",
-      "the-whole-set": "所有表单控件放进一个表单，每个都包在 `Field` 里；清空标题或不填 Brief 再提交可以看到报错。"
+      "the-whole-set": "所有表单控件放进一个表单，每个都包在 `Field` 里；清空标题或不填 Brief 再提交可以看到报错。",
+      "disabled-and-invalid": "字段上的 `disabled` 让标签变淡，输入框上的 `disabled` 锁住输入；`error` 立刻显示，值改对后消失。"
     }
   }
 }

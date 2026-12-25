@@ -111,7 +111,7 @@ export function FileDrop(props: {
             {props.browseLabel ?? "browse"}
           </FileInputTrigger>
         </span>
-        {props.hint && <span className="text-meta text-pretty text-subtle-foreground">{props.hint}</span>}
+        {props.hint && <span className="text-meta text-balance text-subtle-foreground">{props.hint}</span>}
       </FileInputDropzone>
       <Fold open={refused.length > 0}>
         <ul role="alert" className="m-0 flex list-none flex-col gap-0.5 p-0 px-1">
