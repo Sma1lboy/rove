@@ -18,6 +18,7 @@ import { type AttachResult, TerminalForwarder } from "../feeds/terminal.ts"
 import { subscription } from "../feeds/transcript-subs.ts"
 import { oneOf } from "../ops/args.ts"
 import { AREA_OPS, servedOp } from "../ops/index.ts"
+import { claimInput } from "../ops/session/input-once.ts"
 import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
 import { listBuiltinMods } from "../ops/settings/settings.ts"
 import { taskOpDeps } from "../ops/tasks/tasks-shared.ts"
@@ -177,7 +178,14 @@ async function handleTermOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
     case "term.input": {
       const data = a.data
       if (typeof data !== "string") throw new BridgeError("BAD_ARGS", "data must be a string")
-      await owner(str(a, "stream")).input(str(a, "stream"), data)
+      const undo = claimInput(optStr(a, "from"), optInt(a, "seq", 1, 1e12), a.again === true)
+      if (undo === "done") return {}
+      await owner(str(a, "stream"))
+        .input(str(a, "stream"), data)
+        .catch((err: unknown) => {
+          undo()
+          throw err
+        })
       deps.rowStatus?.noteInput(str(a, "stream"), data)
       return {}
     }
@@ -350,6 +358,7 @@ export async function handleRequest(
         name: await warmComputerName(),
         peer: conn.peer,
         localProxy: true,
+        inputOnce: true,
         relayPreviews: deps.tokenInQuery === true && localProxy.relayPreviews.offered(),
         ...(deps.relayOrigin ? { relay: deps.relayOrigin() } : {}),
       }

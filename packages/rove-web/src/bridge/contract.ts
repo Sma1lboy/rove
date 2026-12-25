@@ -1,0 +1,30 @@
+export type ConnState = "connecting" | "open" | "retrying"
+
+export interface Hello {
+  readonly protocol: number
+  readonly roveVersion: string
+  readonly host: string
+  readonly name?: string
+  readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
+  readonly localProxy?: boolean
+  readonly inputOnce?: boolean
+  readonly relayPreviews?: boolean
+  readonly relay?: string
+  readonly guest?: { readonly taskId: string; readonly title: string; readonly expiresAt: string }
+}
+
+export interface ConnView {
+  readonly state: ConnState
+  readonly hello: Hello | null
+  readonly failures: number
+}
+
+export class BridgeRequestError extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+    readonly detail?: Readonly<Record<string, unknown>>,
+  ) {
+    super(message)
+  }
+}

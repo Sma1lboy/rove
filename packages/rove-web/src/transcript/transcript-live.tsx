@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { botTab, isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
+import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { useSelector, useStore } from "../store.ts"
 import { streamKey } from "../terminal/term-contract.ts"
@@ -156,7 +157,7 @@ function buildHeadlessResult(o: {
           onAnswer={(key) =>
             void model.client
               .request("live.control", { taskId: task.id, tabId: engineTab, op: "answer", id: headless.ask?.id, key })
-              .catch((e) => toast(String(e), "error"))
+              .catch((e) => toast(requestErrorText(e), "error"))
           }
         />
       </>
@@ -303,7 +304,7 @@ export function useLiveChat(o: {
               engineTab &&
               void model.client
                 .request("term.input", { stream: streamKey(task.id, engineTab), data: keys })
-                .catch((e) => toast(String(e), "error"))
+                .catch((e) => toast(requestErrorText(e), "error"))
             }
           />
         )}

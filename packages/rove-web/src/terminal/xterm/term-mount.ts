@@ -8,6 +8,7 @@ import { prefsStore } from "../../settings/prefs.ts"
 import { activeStream, layoutMoving } from "../../ui.ts"
 import { attachDictationGuard } from "../composer/term-dictation.ts"
 import { createTyping } from "../composer/term-typing.ts"
+import { createKeysOut } from "../input/keys-out.ts"
 import { type Notice, type TermHandle, streamKey } from "../term-contract.ts"
 import { termScrollbackRows } from "../term-engine.ts"
 import { ctrlChord } from "../term-keys.ts"
@@ -175,9 +176,14 @@ function createXtermStream(d: XtermStreamDeps) {
   let held: Array<{ bytes: Uint8Array; chars: number }> | null = null
   let latestAttach = 0
 
-  const replies = createReplyGate((data) => {
-    if (stream && alive) void client.request("term.input", { stream, data }).catch(() => {})
+  const keys = createKeysOut({
+    client,
+    name: expected,
+    getStream: () => (held ? null : stream),
+    isAlive: () => alive,
+    reattach: () => void attach(),
   })
+  const replies = createReplyGate(keys.send)
   const acks = createAcks((chars) => {
     if (stream) void client.request("term.ack", { stream, chars }).catch(() => {})
   })
@@ -206,6 +212,7 @@ function createXtermStream(d: XtermStreamDeps) {
     },
     onExit: (code) => {
       alive = false
+      keys.clear()
       o.setNotice({ kind: "exited", code })
       images.resetCursorImages()
       o.onExit(code)
@@ -259,7 +266,8 @@ function createXtermStream(d: XtermStreamDeps) {
     } finally {
       if (thisAttach === latestAttach) {
         held = null
-        if (!stream) {
+        if (stream) keys.flush()
+        else {
           cover.lower()
           painted(false)
         }
@@ -275,6 +283,7 @@ function createXtermStream(d: XtermStreamDeps) {
     dispose() {
       offEvents()
       acks.dispose()
+      keys.clear()
       if (stream && activeStream.get() === stream) activeStream.set(null)
     },
   }

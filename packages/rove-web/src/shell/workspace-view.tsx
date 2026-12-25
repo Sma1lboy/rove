@@ -5,6 +5,7 @@ import { botTab, isBot } from "../bots/bots.ts"
 import { PhoneBrowserMore, tabName, useLeaveGoneFile, usePhoneBrowserTab } from "../browser/phone-browser-more.tsx"
 import { t } from "../i18n/index.ts"
 import { worktreeGone } from "../lib/optimistic.ts"
+import { requestErrorText } from "../lib/request-error.ts"
 import { openMachines } from "../machines/machines-dialog.tsx"
 import { RemoteNotice } from "../machines/machines-view.tsx"
 import { type AppModel, selectedRow } from "../model.ts"
@@ -289,7 +290,9 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
       <p>{t("workspace.noTabs")}</p>
       <Button
         tone="primary"
-        onClick={() => void openTab(model, task.id, { kind: "engine" }).catch((e) => toast(String(e), "error"))}
+        onClick={() =>
+          void openTab(model, task.id, { kind: "engine" }).catch((e) => toast(requestErrorText(e), "error"))
+        }
       >
         {task.engine ? t("workspace.startEngine", { engine: task.engine.name }) : t("workspace.startSession")}
       </Button>{" "}
@@ -401,7 +404,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                       to={(data) =>
                         void model.client
                           .request("term.input", { stream: streamKey(task.id, selectedTab.id), data })
-                          .catch((e) => toast(String(e), "error"))
+                          .catch((e) => toast(requestErrorText(e), "error"))
                       }
                       atMenu
                     />

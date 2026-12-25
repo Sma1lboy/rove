@@ -269,6 +269,7 @@ export function DesktopGhosttyTerminal(props: TerminalViewProps) {
           model={props.model}
           taskId={taskId}
           tabId={tabId}
+          leafId={leafId}
           revive={revive}
           onReopen={ownSession ? (restartExited) => void reopen(restartExited) : undefined}
           onRetryAttach={() => void bridge?.reattach(activeSurfaceId())}

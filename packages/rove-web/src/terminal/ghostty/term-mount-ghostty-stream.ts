@@ -1,5 +1,6 @@
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
 import { activeStream } from "../../ui.ts"
+import { createKeysOut } from "../input/keys-out.ts"
 import { syncTermColors, termFontSize, termLook } from "../term-look.ts"
 import {
   type AttachReply,
@@ -156,9 +157,14 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
   let early = d.early ?? null
   let held: Array<{ bytes: Uint8Array; chars: number }> | null = early ? early.queued : null
 
-  const replies = createReplyGate((data) => {
-    if (stream && alive) void client.request("term.input", { stream, data }).catch(() => {})
+  const keys = createKeysOut({
+    client,
+    name: expected,
+    getStream: () => (held ? null : stream),
+    isAlive: () => alive,
+    reattach: () => void attach(),
   })
+  const replies = createReplyGate(keys.send)
   const acks = createAcks((chars) => {
     if (stream) void client.request("term.ack", { stream, chars }).catch(() => {})
   })
@@ -191,6 +197,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     },
     onExit: (code) => {
       alive = false
+      keys.clear()
       o.setNotice({ kind: "exited", code })
       o.onExit(code)
     },
@@ -236,7 +243,8 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
     } finally {
       if (thisAttach === latestAttach) {
         held = null
-        if (!stream) {
+        if (stream) keys.flush()
+        else {
           cover.lower()
           reveal.painted(false)
         }
@@ -255,6 +263,7 @@ export function createGhosttyStream(d: GhosttyStreamDeps) {
       early = null
       offEvents()
       acks.dispose()
+      keys.clear()
       if (stream && activeStream.get() === stream) activeStream.set(null)
     },
   }
