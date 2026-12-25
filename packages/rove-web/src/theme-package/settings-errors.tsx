@@ -32,7 +32,7 @@ export function ThemePackageNotes({ model }: { readonly model: AppModel }) {
       )}
 
       {state.loadErrors.length > 0 && (
-        <div className="flex flex-col gap-1.5" data-theme-package-load-errors>
+        <div className="flex flex-col gap-2" data-theme-package-load-errors>
           <span className={SETTINGS_NOTE}>{t("settings.appearance.themeInvalidHeading")}</span>
           {state.loadErrors.map((err) => (
             <div key={err.id} className={TP_ERROR_BOX}>

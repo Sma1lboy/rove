@@ -14,10 +14,7 @@ export function Tile(props: { name: string; from: string; wide?: boolean; childr
   const href = sourceOf(props.from)
   const size = wall ? (props.wide ? "w-300 max-w-full" : "w-fit max-w-150") : props.wide ? "sm:col-span-2" : ""
   return (
-    <section
-      data-tile={props.name}
-      className={`flex min-w-0 flex-col gap-2.5 rounded-panel bg-panel px-4 py-3.5 ${size}`}
-    >
+    <section data-tile={props.name} className={`flex min-w-0 flex-col gap-2 rounded-panel bg-panel px-4 py-4 ${size}`}>
       <header className="flex items-baseline justify-between gap-3">
         <h2 className="m-0 font-mono text-body font-medium">
           {href ? (
@@ -30,7 +27,7 @@ export function Tile(props: { name: string; from: string; wide?: boolean; childr
         </h2>
         <span className="truncate font-mono text-meta text-subtle">{props.from}</span>
       </header>
-      <div className="flex min-w-0 flex-wrap items-center gap-2.5">{props.children}</div>
+      <div className="flex min-w-0 flex-wrap items-center gap-2">{props.children}</div>
     </section>
   )
 }

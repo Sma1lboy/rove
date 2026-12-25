@@ -1,7 +1,7 @@
 import { FIELD_FRAME, FORM_HEIGHT } from "./recipes"
 
 export const SURFACE = "rounded-overlay border-hairline border-border/60 bg-popover shadow-popover"
-export const RULE = "mx-2.5 my-1 h-(--hairline) flex-none border-none bg-border"
+export const RULE = "mx-3 my-1 h-(--hairline) flex-none border-none bg-border"
 
 export const popClass = (
   leaving = false,
@@ -21,13 +21,13 @@ export const popClass = (
         : "origin-bottom-left"
   } ${leaving ? "pointer-events-none motion-safe:animate-pop-out" : "motion-safe:animate-pop-in"}`
 export const MENU =
-  "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto p-1.5 [outline:0] w-narrow:px-3 w-narrow:pt-1 w-narrow:pb-1"
-export const ROWS = "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto"
-export const MENU_INPUT = `${FIELD_FRAME} ${FORM_HEIGHT} mb-1 w-full flex-none px-2.5 py-1.5 w-narrow:px-3.5 font-sans text-body font-normal normal-nums`
+  "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 [outline:0] w-narrow:px-3 w-narrow:pt-1 w-narrow:pb-1"
+export const ROWS = "flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin"
+export const MENU_INPUT = `${FIELD_FRAME} ${FORM_HEIGHT} mb-1 w-full flex-none px-edge-3 py-1 font-sans text-body font-normal normal-nums`
 export const HEADING =
-  "sticky top-0 z-1 m-0 bg-popover px-2.5 pt-1.5 pb-1 text-left font-sans text-meta leading-[1.4] font-medium normal-nums text-muted-foreground w-narrow:px-2 w-narrow:pt-1 w-narrow:pb-1.5 w-narrow:text-body w-narrow:font-semibold w-narrow:text-foreground"
+  "sticky top-0 z-1 m-0 bg-popover px-3 pt-2 pb-1 text-left font-sans text-meta leading-[1.4] font-medium normal-nums text-muted-foreground w-narrow:px-2 w-narrow:pt-1 w-narrow:pb-2 w-narrow:text-body w-narrow:font-semibold w-narrow:text-foreground"
 export const ROW =
-  "flex min-h-8 w-full flex-none items-center gap-2 rounded-item px-2.5 py-1.5 text-left font-sans text-body leading-[1.4] font-medium normal-nums touch:min-h-10 w-narrow:min-h-11 w-narrow:px-2 w-narrow:py-2"
+  "flex min-h-8 w-full flex-none items-center gap-2 rounded-item px-3 py-1 text-left font-sans text-body leading-[1.4] font-medium normal-nums touch:min-h-10 w-narrow:min-h-11 w-narrow:px-2 w-narrow:py-2"
 export const rowClass = (o: { readonly cursor: boolean; readonly dim?: boolean; readonly on?: boolean }): string =>
   `${ROW} transition-colors duration-120 motion-reduce:transition-none w-narrow:active:bg-accent disabled:cursor-default disabled:opacity-50 ${
     o.dim ? "text-subtle-foreground" : "text-foreground"
@@ -40,6 +40,6 @@ export const CLIP_HEAD = `${CLIP} [direction:rtl]`
 export const OPTION_TEXT = "flex min-w-0 flex-col"
 export const OPTION_DETAIL = "max-w-[34ch] whitespace-normal text-meta font-normal text-subtle-foreground"
 export const NAME = "flex-none whitespace-nowrap"
-export const EMPTY_NOTE = "mx-2.5 my-1.5"
-export const GROUP = "mx-2.5 mt-2 mb-1 font-medium"
-export const HINT = "m-0 flex-none border-t-hairline border-t-border px-2.5 pt-2 pb-1"
+export const EMPTY_NOTE = "mx-3 my-2"
+export const GROUP = "mx-3 mt-2 mb-1 font-medium"
+export const HINT = "m-0 flex-none border-t-hairline border-t-border px-3 pt-2 pb-1"

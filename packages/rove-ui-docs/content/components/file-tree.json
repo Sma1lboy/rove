@@ -1,0 +1,13 @@
+{
+  "use": "For the files of a project or the files a session changed.",
+  "avoid": "Not for a flat list of a few files; plain rows are enough.",
+  "keys": [
+    ["↑ ↓", "Move through the rows"],
+    ["→", "Open a folder, or go to its first file"],
+    ["←", "Close a folder, or go to its parent"],
+    ["Home / End", "Go to the first or last row"],
+    ["Enter / Space", "Pick the file, or open and close the folder"],
+    ["A letter", "Jump to the next row that starts with it"]
+  ],
+  "related": ["diff-view", "nav-row"]
+}

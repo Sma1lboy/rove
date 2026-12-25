@@ -119,7 +119,7 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
     )
   }
   return (
-    <li className="flex flex-col gap-2 py-2.5">
+    <li className="flex flex-col gap-2 py-2">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <span className="flex min-w-0 flex-col gap-0.5">
           <span className={SETTINGS_NAME}>{deviceLabel(phone.userAgent) ?? c("phoneUnknown")}</span>

@@ -1,0 +1,5 @@
+{
+  "use": "A short wait with no estimate, inside a button or next to a line of text.",
+  "avoid": "For an agent thinking in a line of chat, use Dots. For a loading page, use Skeleton.",
+  "related": ["dots", "progress", "skeleton"]
+}

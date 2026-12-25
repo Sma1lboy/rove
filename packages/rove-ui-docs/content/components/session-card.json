@@ -1,0 +1,6 @@
+{
+  "use": "For one session in a board, a grid or an inbox.",
+  "avoid": "Not for a row in a narrow sidebar; use a NavRow with StatusDots.",
+  "keys": [["Enter / Space", "Open the session"], ["Tab", "Reach the card's own buttons"]],
+  "related": ["status-dots", "token-usage", "agent-status"]
+}

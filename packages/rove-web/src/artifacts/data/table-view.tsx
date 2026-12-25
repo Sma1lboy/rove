@@ -88,7 +88,7 @@ export function TableView({ file, viewKey, path, notice }: DataProps) {
     [table, header, locale, narrow],
   )
 
-  if (opened.error) return <ErrorLine className="mx-2.5 my-3">{opened.error}</ErrorLine>
+  if (opened.error) return <ErrorLine className="mx-2 my-3">{opened.error}</ErrorLine>
   if (!table || !columns) return <Pending rows={8} className="px-3 py-2" />
   const first = header ? 1 : 0
   const total = Math.max(table.rows - first, 0)
@@ -172,7 +172,7 @@ export function TableView({ file, viewKey, path, notice }: DataProps) {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex flex-none items-center gap-2 px-3 py-1.5" data-align-controls>
+      <div className="flex flex-none items-center gap-2 px-3 py-2" data-align-controls>
         <ToolbarSearch
           className="min-w-0 flex-1"
           label={t("dataView.search")}

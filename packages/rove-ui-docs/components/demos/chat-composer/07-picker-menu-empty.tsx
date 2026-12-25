@@ -5,7 +5,7 @@ export default function ChatComposerPickerMenuEmpty() {
     <div className="w-full max-w-md pt-16">
       <div className={CHAT_PANEL}>
         <PickerMenu rows={[]} at={0} empty="No session matches zzz" onHover={() => {}} onPick={() => {}} />
-        <p className="m-0 px-4 py-3.5 text-title">@zzz</p>
+        <p className="m-0 px-edge-4 py-3 text-title">@zzz</p>
       </div>
     </div>
   )

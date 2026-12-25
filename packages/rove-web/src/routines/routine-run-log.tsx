@@ -83,7 +83,7 @@ export function RunLog(props: {
       {props.pending ? (
         <Pending rows={3} row="h-5" />
       ) : (
-        <Stale key={props.of} stale={props.stale === true} className="flex flex-col gap-1.5">
+        <Stale key={props.of} stale={props.stale === true} className="flex flex-col gap-2">
           {shown.length === 0 ? (
             <p className="text-muted-foreground">
               {props.notice ?? (props.runs.length === 0 ? auto.noRuns : t("runLog.empty"))}

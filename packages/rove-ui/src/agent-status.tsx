@@ -145,11 +145,13 @@ const SHADE: Record<AgentState, Shade> = {
   },
   verifying: (x, y, t) =>
     reach(x, y, VERIFY, Math.max(0.02, clamp(frac(Math.floor(t * 10) / 15) * 1.2))) < 0.7 ? 1 : 0,
-  done: (x, y) => (reach(x, y, CHECK) < BOLD ? 1 : 0),
-  error: (x, y) =>
-    Math.min(Math.abs(x - y), Math.abs(x + y - 2 * MID)) < 1.35 && Math.max(Math.abs(x - MID), Math.abs(y - MID)) < 3.4
-      ? 1
-      : 0,
+  done: (x, y, drawn) => (reach(x, y, CHECK, drawn) < BOLD ? 1 : 0),
+  error: (x, y, drawn) => {
+    if (Math.max(Math.abs(x - MID), Math.abs(y - MID)) >= 3.4) return 0
+    const first = Math.abs(x - y) < 1.35 && x + y <= 4 * MID * clamp(drawn * 2)
+    const second = Math.abs(x + y - 2 * MID) < 1.35 && y <= 2 * MID * clamp(drawn * 2 - 1)
+    return first || second ? 1 : 0
+  },
 }
 
 const FINE: ReadonlySet<AgentState> = new Set([
@@ -163,6 +165,9 @@ const FINE: ReadonlySet<AgentState> = new Set([
 ])
 
 const RESTING = 0.9
+const SWAP_S = 0.24
+const WRITE_S = 0.42
+const SHAKE: Keyframe[] = [{ translate: "0" }, { translate: "-1.5px" }, { translate: "1.5px" }, { translate: "-1px" }, {}]
 const STEPS: Partial<Record<AgentState, number>> = { waiting: 1 / 0.27, verifying: 10 }
 const SETTLED = (state: AgentState): boolean => state === "done" || state === "error"
 
@@ -241,33 +246,54 @@ const COLOUR_CHANGED = "transitionend"
 
 export function AgentGlyph({ state, className }: { state: AgentState; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const was = useRef(state)
   useEffect(() => {
     const el = canvas.current
     if (!el) return
-    if (!SETTLED(state) && !still()) {
-      let stop: (() => void) | undefined
-      const seen = new IntersectionObserver(([entry]) => {
-        stop?.()
-        let drawn = -1
-        stop = entry?.isIntersecting
-          ? everyFrame((t) => {
-              const step = STEPS[state] ? Math.floor(t * (STEPS[state] as number)) : t
-              if (step === drawn) return
-              drawn = step
-              paint(el, state, t)
-            })
-          : undefined
-      })
-      seen.observe(el)
-      return () => {
-        seen.disconnect()
-        stop?.()
-      }
+    const from = was.current
+    was.current = state
+    const settled = SETTLED(state)
+    const rest = () => paint(el, state, settled ? 1 : RESTING, true)
+    if (settled) el.addEventListener(COLOUR_CHANGED, rest)
+    const unlisten = () => el.removeEventListener(COLOUR_CHANGED, rest)
+    if (still()) {
+      rest()
+      return unlisten
     }
-    const repaint = () => paint(el, state, RESTING, true)
-    repaint()
-    el.addEventListener(COLOUR_CHANGED, repaint)
-    return () => el.removeEventListener(COLOUR_CHANGED, repaint)
+    const swapAt = from === state ? 0 : performance.now() / 1000 + SWAP_S / 2
+    let stop: (() => void) | undefined
+    const seen = new IntersectionObserver(([entry]) => {
+      stop?.()
+      let drawn = -1
+      stop = entry?.isIntersecting
+        ? everyFrame((t) => {
+            const before = t < swapAt
+            const shown = before ? from : state
+            el.style.opacity = swapAt && Math.abs(t - swapAt) < SWAP_S / 2 ? `${Math.abs(t - swapAt) / (SWAP_S / 2)}` : ""
+            if (SETTLED(shown)) {
+              const written = before || !swapAt ? 1 : clamp((t - swapAt) / WRITE_S)
+              paint(el, shown, written)
+              if (before || written < 1) return
+              stop?.()
+              stop = undefined
+              if (swapAt && state === "error" && t - swapAt < WRITE_S + 0.1)
+                el.animate?.(SHAKE, { duration: 260, easing: "ease-out" })
+              return
+            }
+            const step = STEPS[shown] ? Math.floor(t * (STEPS[shown] as number)) : t
+            if (step === drawn) return
+            drawn = step
+            paint(el, shown, t)
+          })
+        : undefined
+    })
+    seen.observe(el)
+    return () => {
+      seen.disconnect()
+      stop?.()
+      el.style.opacity = ""
+      unlisten()
+    }
   }, [state])
   return (
     <span aria-hidden="true" data-agent-state={state} className={cn("size-4 flex-none", className)}>

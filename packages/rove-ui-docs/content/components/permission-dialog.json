@@ -1,0 +1,6 @@
+{
+  "use": "When an agent must not continue until someone answers, and the request deserves the whole screen.",
+  "avoid": "Not when the agent can keep the request in the transcript; use Approval there.",
+  "keys": [["Enter", "Allow"], ["Esc", "Close without answering"], ["← →", "Change how long to allow it"]],
+  "related": ["approval", "dialog"]
+}

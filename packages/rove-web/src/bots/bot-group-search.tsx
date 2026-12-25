@@ -124,7 +124,7 @@ export function SearchPane(props: {
   const { q, hits, state } = found
   const day = found.reachedAt ? dayLine(found.reachedAt, props.locale) : ""
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 px-3.5 pt-3" data-group-search={state}>
+    <div className="flex min-h-0 flex-1 flex-col gap-2 px-4 pt-3" data-group-search={state}>
       <ToolbarSearch
         size="form"
         autoFocus
@@ -137,7 +137,7 @@ export function SearchPane(props: {
           void scan(q, [])
         }}
       />
-      <div className="-mx-1.5 min-h-0 overflow-y-auto" aria-live="polite">
+      <div className="-mx-2 min-h-0 overflow-y-auto" aria-live="polite">
         {state === "idle" && <p className={SEARCH_NOTE}>{t("bots.searchScope", { name: group.name })}</p>}
         {state === "gone" && <p className={SEARCH_NOTE}>{t("bots.groupGone")}</p>}
         {state === "done" && !hits.length && !found.next && !found.unread && (
@@ -187,7 +187,7 @@ export function SearchPane(props: {
         )}
         {state === "busy" && !hits.length && <Pending rows={3} />}
       </div>
-      <div className="-mx-1.5 flex-none pb-3" aria-live="polite">
+      <div className="-mx-2 flex-none pb-3" aria-live="polite">
         {state !== "idle" && state !== "gone" && (hits.length > 0 || found.next || state === "failed") && (
           <p
             className={SEARCH_NOTE}
@@ -201,14 +201,14 @@ export function SearchPane(props: {
           </p>
         )}
         {!!found.unread && state !== "idle" && (
-          <div className="mx-1.5">
+          <div className="mx-2">
             <ErrorLine>
               <span data-search-unread={found.unread}>{t("bots.searchUnread", { count: found.unread })}</span>
             </ErrorLine>
           </div>
         )}
         {state === "failed" && (
-          <div className="mx-1.5">
+          <div className="mx-2">
             <ErrorLine>
               <span data-search-failed="">{t("bots.searchFailed")}</span>
             </ErrorLine>
@@ -220,7 +220,7 @@ export function SearchPane(props: {
           </p>
         )}
         {(state === "failed" || (state === "done" && found.next)) && (
-          <Button size="sm" className="mx-1.5 mt-1" data-search-more="" onClick={() => void scan(q, hits, found.next)}>
+          <Button size="sm" className="mx-2 mt-1" data-search-more="" onClick={() => void scan(q, hits, found.next)}>
             {t(state === "failed" ? "bots.searchRetry" : "bots.searchMore")}
           </Button>
         )}

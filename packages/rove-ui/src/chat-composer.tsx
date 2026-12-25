@@ -1,7 +1,7 @@
 import { type ReactNode, useEffect, useId, useLayoutEffect, useRef, useState } from "react"
 import { Icon } from "./icon"
 
-const BAR_INSET = "px-1.5"
+const BAR_INSET = "px-edge-2"
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PRESS_IN =
   "transition-[scale,background-color,color] duration-120 ease-snap active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none"
@@ -10,7 +10,7 @@ const FILL =
   "bg-control text-subtle-foreground enabled:hover:bg-selected enabled:hover:text-foreground has-[:enabled]:hover:bg-selected has-[:enabled]:hover:text-foreground"
 export const CHAT_PANEL =
   "relative flex min-w-0 flex-col rounded-panel border-hairline border-border/60 bg-panel transition-[border-color] duration-120 has-[:is(input,textarea):focus]:border-ring motion-reduce:transition-none"
-export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-1 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-1.5`
+export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-1 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-edge-2`
 export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-1 touch:gap-5 empty:min-w-0"
 export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-1 touch:ml-auto touch:gap-5"
 const CIRCLE = `grid size-8 flex-none cursor-pointer place-items-center rounded-control border-none p-0 ${HIT} ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
@@ -21,7 +21,7 @@ export const chatMic = (recording: boolean): string =>
   recording
     ? `flex h-8 flex-none cursor-pointer items-center rounded-control border-none bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] px-3 font-medium text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] ${HIT} ${FOCUS} [&_svg]:size-4`
     : chatTool()
-const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border-none bg-control font-sans text-meta font-medium text-subtle-foreground whitespace-nowrap touch:overflow-visible hover:bg-selected hover:text-foreground active:scale-97 aria-expanded:bg-selected aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
+const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1 overflow-hidden rounded-control border-none bg-control font-sans text-meta font-medium text-subtle-foreground whitespace-nowrap touch:overflow-visible hover:bg-selected hover:text-foreground active:scale-97 aria-expanded:bg-selected aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
 export const CHAT_CHIP = `${CHIP} px-3 has-[>.sr-only]:w-8 has-[>.sr-only]:justify-center has-[>.sr-only]:px-0`
 export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
 export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
@@ -87,7 +87,13 @@ export function ContextWedge(props: { percent: number }) {
   const share = Math.max(0, Math.min(100, props.percent))
   const tone = share >= 90 ? "text-destructive" : share >= 70 ? "text-warning" : ""
   return (
-    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 ${tone}`} fill="none" stroke="currentColor">
+    <svg
+      viewBox="0 0 18 18"
+      aria-hidden="true"
+      className={`-rotate-90 transition-colors duration-180 ease-out motion-reduce:transition-none ${tone}`}
+      fill="none"
+      stroke="currentColor"
+    >
       <circle cx="9" cy="9" r={RING_R} strokeWidth={RING_W} opacity="0.25" />
       {share > 0 && (
         <circle
@@ -114,13 +120,13 @@ export function ContextRing(props: { percent: number; label: string; onClick: ()
 }
 
 const PICKER_BOX =
-  "absolute z-20 flex flex-col overflow-y-auto overscroll-contain rounded-overlay border-hairline border-border/60 bg-popover p-1.5 font-sans text-body shadow-popover motion-safe:animate-rise-in"
+  "absolute z-20 flex flex-col overflow-y-auto scrollbar-thin overscroll-contain rounded-overlay border-hairline border-border/60 bg-popover p-edge-1 font-sans text-body shadow-popover motion-safe:animate-rise-in"
 const PICKER = `${PICKER_BOX} inset-x-0 bottom-[calc(100%+8px)] max-h-72`
 const PICKER_AT = `${PICKER_BOX} max-h-60 w-72 max-w-full`
-const PICKER_HEAD = "px-2.5 pt-2 pb-1 font-sans text-meta font-medium text-subtle-foreground"
+const PICKER_HEAD = "px-3 pt-2 pb-1 font-sans text-meta font-medium text-subtle-foreground"
 const PICKER_LEAD = "grid min-w-5 flex-none place-items-center"
 const pickerRow = (on: boolean): string =>
-  `flex min-h-8 w-full min-w-0 flex-none cursor-pointer items-center gap-2 rounded-item border-none px-2.5 py-1 text-left touch:min-h-11 ${on ? "bg-accent text-foreground" : "bg-transparent text-muted-foreground"}`
+  `flex min-h-8 w-full min-w-0 flex-none cursor-pointer items-center gap-2 rounded-item border-none px-3 py-1 text-left touch:min-h-11 ${on ? "bg-accent text-foreground" : "bg-transparent text-muted-foreground"}`
 
 export interface PickerRow {
   readonly key: string
@@ -188,7 +194,7 @@ export function PickerMenu(props: {
       style={props.anchor === undefined ? undefined : spot}
       data-tp-part="composer-picker"
     >
-      {props.rows.length === 0 && <p className="m-0 px-2.5 py-2 text-meta text-subtle-foreground">{props.empty}</p>}
+      {props.rows.length === 0 && <p className="m-0 px-3 py-2 text-meta text-subtle-foreground">{props.empty}</p>}
       {props.rows.map((row, i) => (
         <div key={row.key} className="contents">
           {row.head && <div className={PICKER_HEAD}>{row.head}</div>}
@@ -207,8 +213,20 @@ export function PickerMenu(props: {
             onClick={() => props.onPick(i)}
           >
             {(row.lead || row.session) && <span className={PICKER_LEAD}>{row.lead ?? <Icon name="at" />}</span>}
-            <span className="min-w-0 max-w-[60%] flex-none truncate font-medium text-foreground">{row.name}</span>
-            <span className="min-w-0 flex-auto truncate text-meta text-subtle-foreground">{row.note}</span>
+            <span
+              className="min-w-0 max-w-[60%] flex-none truncate font-medium text-foreground"
+              data-tip={row.name}
+              data-tip-cut=""
+            >
+              {row.name}
+            </span>
+            <span
+              className="min-w-0 flex-auto truncate text-meta text-subtle-foreground"
+              data-tip={row.note}
+              data-tip-cut=""
+            >
+              {row.note}
+            </span>
             {row.trail}
           </button>
         </div>
@@ -217,11 +235,11 @@ export function PickerMenu(props: {
   )
 }
 
-export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
+export const GATE_STACK = "flex flex-col gap-2 px-0.5 pb-2"
 
 const QUEUE_ROW =
-  "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-control py-0.5 pl-3 font-sans text-meta text-foreground touch:min-h-10"
-const QUEUE_TOOL = `grid size-7 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent p-0 text-subtle-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS}`
+  "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-control py-1 pl-3 font-sans text-meta text-foreground touch:min-h-10"
+const QUEUE_TOOL = `grid size-6 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent p-0 text-subtle-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]
@@ -240,19 +258,23 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   if (props.items.length === 0) return null
   return (
     <ul
-      className={`m-0 flex min-w-0 max-w-full basis-full list-none flex-col gap-1 ${BAR_INSET} pt-1.5 pb-0`}
+      className={`m-0 flex min-w-0 max-w-full basis-full list-none flex-col gap-1 ${BAR_INSET} pt-edge-2 pb-0`}
       data-tp-part="composer-queue"
     >
       {props.items.map((item) => (
         <li
           key={item.id}
-          className={`${QUEUE_ROW} ${onNow || item.pending ? "motion-safe:animate-rise-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "pr-0.5 touch:pr-0" : "pr-3"}`}
+          className={`${QUEUE_ROW} ${onNow || item.pending ? "motion-safe:animate-rise-in" : ""} ${(onNow || onRemove) && !props.fixed?.(item) ? "pr-1" : "pr-3"}`}
         >
           <span className="mr-1 flex-none font-medium text-subtle-foreground">
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
           </span>
           {props.before?.(item)}
-          <span className={`min-w-0 flex-auto truncate ${item.pending ? "text-subtle-foreground" : ""}`}>
+          <span
+            className={`min-w-0 flex-auto truncate ${item.pending ? "text-subtle-foreground" : ""}`}
+            data-tip={item.text}
+            data-tip-cut=""
+          >
             {item.text}
           </span>
           {onNow && (props.canNow ? props.canNow(item) : !props.fixed?.(item)) && (
@@ -297,7 +319,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   )
 }
 
-const JUMP = `mx-auto mb-2 flex h-8 cursor-pointer items-center gap-1.5 rounded-control border-hairline border-border/60 bg-popover pr-3.5 pl-3 font-sans text-meta font-medium text-foreground shadow-popover hover:bg-control ${HIT} transition-[scale,background-color] duration-120 ease-snap active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none motion-safe:animate-rise-in ${FOCUS} [&_svg]:size-3.5 [&_svg]:text-muted-foreground`
+const JUMP = `mx-auto mb-2 flex h-8 cursor-pointer items-center gap-1 rounded-control border-hairline border-border/60 bg-popover pr-4 pl-3 font-sans text-meta font-medium text-foreground shadow-popover hover:bg-control ${HIT} transition-[scale,background-color] duration-120 ease-snap active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none motion-safe:animate-rise-in ${FOCUS} [&_svg]:size-3.5 [&_svg]:text-muted-foreground`
 
 export function JumpToLatest(props: { label: string; onClick: () => void }) {
   return (

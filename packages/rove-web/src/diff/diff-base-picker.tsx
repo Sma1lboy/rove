@@ -171,7 +171,7 @@ export function DiffScopeMenu(props: {
         <Mark is="down" />
       </Button>
       {open && (
-        <div className="absolute top-full left-0 z-3 mt-1 w-64 max-w-full rounded-overlay border-hairline border-line/60 bg-popover p-1.5 shadow-popover">
+        <div className="absolute top-full left-0 z-3 mt-1 w-64 max-w-full rounded-overlay border-hairline border-line/60 bg-popover p-2 shadow-popover">
           <SuggestField
             field="diff-base"
             autoFocus

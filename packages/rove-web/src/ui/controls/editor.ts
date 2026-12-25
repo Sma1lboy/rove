@@ -21,14 +21,14 @@ export const DOC_CHANGE = "flex flex-col"
 export const DOC_CHANGES =
   "@container/preview mx-2 my-1 max-h-[50vh] min-h-0 overflow-y-auto rounded-sm border-hairline border-border py-1 font-mono text-meta leading-[1.5]"
 
-export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1.5 px-2 py-1"
+export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1 px-2 py-1"
 
-export const DOC_FILES = "flex h-44 flex-none flex-col overflow-y-auto rounded-overlay bg-secondary p-1.5"
+export const DOC_FILES = "flex h-44 flex-none flex-col overflow-y-auto rounded-overlay bg-secondary p-1"
 
 export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-item border-hairline border-border/60 bg-[white]"
 
 export const SOURCE_BAR =
-  "flex flex-none items-center gap-x-3 px-2.5 py-1 w-narrow:order-last w-narrow:gap-x-1 w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
+  "flex flex-none items-center gap-x-3 px-2 py-1 w-narrow:order-last w-narrow:gap-x-1 w-narrow:border-t-hairline w-narrow:border-border w-narrow:bg-background"
 
 export const DOC_BAR = `${BROWSER_BAR} px-2 has-[output[data-tone]]:flex-wrap`
 
@@ -36,7 +36,7 @@ export const DOC_NOTE =
   "flex min-w-0 flex-1 has-[output[data-tone]]:order-last has-[output[data-tone]]:basis-full has-[output[data-tone]]:pt-1"
 
 export const DOC_TOOLS =
-  "hidden flex-none items-center border-t-hairline border-border bg-background px-2.5 py-1 w-narrow:flex touch:flex"
+  "hidden flex-none items-center border-t-hairline border-border bg-background px-2 py-1 w-narrow:flex touch:flex"
 
 export const SOURCE_FIND = "flex flex-col gap-0.5 px-2 py-1 font-sans"
 export const FIND_ROW = "flex min-w-0 items-center gap-0.5"

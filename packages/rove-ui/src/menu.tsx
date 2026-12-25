@@ -1,5 +1,5 @@
 import { bindLayer, createTypeahead, isTypeaheadKey, keepFocus } from "@ui-sdk/core"
-import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { type CSSProperties, Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { Chevron } from "./chevron"
 import { Mark } from "./glyph"
 import { type MenuItem, type MenuState, menuKeyHit } from "./menu-items"
@@ -9,7 +9,7 @@ import { ROW, RULE, SURFACE } from "./popover-recipes"
 export * from "./menu-items"
 
 export const menuClass = (sub = false): string =>
-  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto p-1.5 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
+  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto scrollbar-thin p-edge-1 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 
 export const menuItemClass = (s: {
   selected?: boolean
@@ -32,9 +32,27 @@ export const MENU_WHY = "block text-meta font-normal text-subtle-foreground"
 
 export const MENU_SEP = RULE
 
-const SUB_OPEN_MS = 120
+const SUB_OPEN_MS = 220
+const AIM_CHECK_MS = 80
+const AIM_MAX_MS = 1200
 const SUB_GAP = 4
-const SUB_RISE = 7
+const SUB_RISE = 4
+const SUB_FROM = { "--menu-from": "0.96 0.99" } as CSSProperties
+
+type Spot = { readonly x: number; readonly y: number }
+type Box = { readonly left: number; readonly right: number; readonly top: number; readonly bottom: number }
+
+export function aimsAt(apex: Spot, at: Spot, parent: Box, sub: Box): boolean {
+  const right = sub.left + sub.right > parent.left + parent.right
+  const strip = Math.min(90, Math.max(56, (parent.right - parent.left) * 0.43))
+  if (right ? at.x < parent.right - strip : at.x > parent.left + strip) return false
+  const edge = right ? sub.left : sub.right
+  const top = { x: edge, y: sub.top }
+  const bottom = { x: edge, y: sub.bottom }
+  const side = (a: Spot, b: Spot) => (at.x - b.x) * (a.y - b.y) - (a.x - b.x) * (at.y - b.y)
+  const turns = [side(apex, top), side(top, bottom), side(bottom, apex)]
+  return !(turns.some((v) => v < 0) && turns.some((v) => v > 0))
+}
 
 function flip(at: number, size: number, room: number, other = at - size): number {
   return at + size + 8 <= room ? at : Math.max(8, Math.min(other, room - size - 8))
@@ -72,11 +90,15 @@ function MenuRow(props: {
     >
       {item.unavailable ? (
         <span className="min-w-0">
-          <span className="block truncate">{item.label}</span>
+          <span className="block truncate" data-tip={item.label} data-tip-cut="">
+            {item.label}
+          </span>
           <span className={MENU_WHY}>{item.unavailable}</span>
         </span>
       ) : (
-        <span className="min-w-0 truncate">{item.label}</span>
+        <span className="min-w-0 truncate" data-tip={item.label} data-tip-cut="">
+          {item.label}
+        </span>
       )}
       {item.children ? (
         <Chevron right className={menuChevronClass(Boolean(props.selected || props.open))} />
@@ -107,6 +129,7 @@ function Level({
   active,
   beside,
   onTake,
+  boxRef,
 }: {
   state: MenuState | null
   onClose: () => void
@@ -114,6 +137,7 @@ function Level({
   active: boolean
   beside?: Beside
   onTake?: () => void
+  boxRef?: { current: HTMLDivElement | null }
 }) {
   const [index, setIndex] = useState(0)
   const [sub, setSub] = useState<number | null>(null)
@@ -127,6 +151,11 @@ function Level({
   const onCloseRef = useRef(onClose)
   onCloseRef.current = onClose
   const timer = useRef<number | undefined>(undefined)
+  const aim = useRef<number | undefined>(undefined)
+  const trail = useRef<readonly [Spot, Spot] | null>(null)
+  const subBox = useRef<HTMLDivElement | null>(null)
+  const subNow = useRef(sub)
+  subNow.current = sub
   const [pos, setPos] = useState({ x: 0, y: 0, from: "top left" })
 
   useLayoutEffect(() => {
@@ -160,6 +189,13 @@ function Level({
     tookFocus.current = false
     typeahead.reset()
     const opener = document.activeElement
+    const moved = (e: Event) => {
+      if (e.type === "resize" || (target && e.target instanceof Node && e.target.contains(target))) onCloseRef.current()
+    }
+    if (!beside) {
+      window.addEventListener("scroll", moved, true)
+      window.addEventListener("resize", moved)
+    }
     const unbind = beside
       ? undefined
       : bindLayer(ref.current, {
@@ -171,6 +207,8 @@ function Level({
         })
     return () => {
       unbind?.()
+      window.removeEventListener("scroll", moved, true)
+      window.removeEventListener("resize", moved)
       target?.removeAttribute("data-menu-open")
       if (tookFocus.current && opener instanceof HTMLElement) keepFocus(() => opener)
     }
@@ -184,7 +222,13 @@ function Level({
     row.focus()
   }, [state, index, inSub, active])
 
-  useEffect(() => () => window.clearTimeout(timer.current), [])
+  useEffect(
+    () => () => {
+      window.clearTimeout(timer.current)
+      window.clearInterval(aim.current)
+    },
+    [],
+  )
 
   const empty = state?.items.length === 0
   useEffect(() => {
@@ -286,13 +330,42 @@ function Level({
     setSubByKey(false)
     setInSub(false)
   }
+  const aiming = () => {
+    const own = ref.current
+    const box = subBox.current
+    return Boolean(
+      subNow.current !== null &&
+        trail.current &&
+        own &&
+        box?.isConnected &&
+        aimsAt(trail.current[0], trail.current[1], own.getBoundingClientRect(), box.getBoundingClientRect()),
+    )
+  }
+  const settle = (i: number) => {
+    setIndex(i)
+    if (i === subNow.current) return
+    timer.current = window.setTimeout(() => (state.items[i]?.children ? openSub(i) : setSub(null)), SUB_OPEN_MS)
+  }
   return (
     <>
       <div
-        ref={ref}
+        ref={(el) => {
+          ref.current = el
+          if (boxRef) boxRef.current = el
+        }}
         className={menuClass(Boolean(beside))}
         role="menu"
-        style={{ left: pos.x, top: pos.y, minWidth: state.minWidth, transformOrigin: pos.from }}
+        style={{
+          left: pos.x,
+          top: pos.y,
+          minWidth: state.minWidth,
+          transformOrigin: pos.from,
+          ...(beside && SUB_FROM),
+        }}
+        onPointerMove={(e) => {
+          const at = { x: e.clientX, y: e.clientY }
+          trail.current = [trail.current?.[1] ?? at, at]
+        }}
       >
         {state.items.map((item, i) => (
           <Fragment key={item.label}>
@@ -307,13 +380,19 @@ function Level({
               onEnter={() => {
                 byKey.current = false
                 onTake?.()
-                setIndex(i)
                 window.clearTimeout(timer.current)
-                if (item.children) timer.current = window.setTimeout(() => openSub(i), SUB_OPEN_MS)
-                else setSub(null)
+                window.clearInterval(aim.current)
+                if (i === sub || !aiming()) return settle(i)
+                const since = performance.now()
+                aim.current = window.setInterval(() => {
+                  if (aiming() && performance.now() - since < AIM_MAX_MS) return
+                  window.clearInterval(aim.current)
+                  settle(i)
+                }, AIM_CHECK_MS)
               }}
               onLeave={() => {
                 window.clearTimeout(timer.current)
+                window.clearInterval(aim.current)
                 if (i !== sub) setIndex(-1)
               }}
               onPick={() => {
@@ -328,7 +407,15 @@ function Level({
         ))}
       </div>
       {subState && (
-        <Level state={subState} onClose={closeSub} onDone={onDone} active={inSub} beside={subBeside} onTake={takeSub} />
+        <Level
+          state={subState}
+          onClose={closeSub}
+          onDone={onDone}
+          active={inSub}
+          beside={subBeside}
+          onTake={takeSub}
+          boxRef={subBox}
+        />
       )}
     </>
   )

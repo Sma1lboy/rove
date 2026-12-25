@@ -1,0 +1,5 @@
+{
+  "use": "Telling people which keys to press, in a menu, a tooltip, a button or help text.",
+  "avoid": "To let people change a shortcut, use Keycap. For a row of hints at the bottom of a panel, use Legend.",
+  "related": ["keycap", "legend", "tooltip"]
+}

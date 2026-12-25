@@ -5,6 +5,8 @@ const LEADS = {
   fields: "text-field",
   overlays: "menu",
   "lists-and-rows": "settings-rows",
+  display: "card",
+  navigation: "sidebar",
   "chat-and-agents": "agent-status",
   feedback: "toaster",
   phone: "phone",

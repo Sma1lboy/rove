@@ -181,9 +181,9 @@ export function WelcomePane({ model }: { model: AppModel }) {
               ))}
             </ul>
             {connectors && (
-              <div className="flex flex-col gap-1.5 text-left" data-field="first-run-connectors">
+              <div className="flex flex-col gap-2 text-left" data-field="first-run-connectors">
                 <p className="m-0 text-subtle">{t("firstRun.optional")}</p>
-                <div className="grid grid-cols-2 gap-1.5 narrow:grid-cols-1">
+                <div className="grid grid-cols-2 gap-2 narrow:grid-cols-1">
                   {CONNECTORS.filter((id) => connectors[id] !== null).map((id) => {
                     return (
                       <Button

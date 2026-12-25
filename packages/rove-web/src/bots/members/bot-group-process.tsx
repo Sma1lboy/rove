@@ -13,7 +13,7 @@ export function ProcessPane(props: SideProps & { member: string }) {
   if (!member || !task) return <p className="m-0 p-4 text-muted-foreground">{t("bots.memberUnavailable")}</p>
   return (
     <div className="flex min-h-0 flex-1 flex-col" data-group-process={member.handle}>
-      <div className="flex min-h-10 flex-none items-center gap-2 border-b-hairline border-border px-3.5">
+      <div className="flex min-h-10 flex-none items-center gap-2 border-b-hairline border-border px-4">
         <span className="min-w-0 flex-1 truncate font-medium">{member.name}</span>
         {run?.working && (
           <>

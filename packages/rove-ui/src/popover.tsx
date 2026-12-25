@@ -1,4 +1,4 @@
-import { type Placement, autoUpdate, computePosition, flip, offset, shift } from "@floating-ui/dom"
+import { type Placement, autoUpdate, computePosition, flip, offset, shift, size } from "@floating-ui/dom"
 import { bindLayer, keepFocus } from "@ui-sdk/core"
 import { type ComponentProps, type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import { createPortal } from "react-dom"
@@ -13,7 +13,7 @@ type ButtonExtras = Omit<ComponentProps<"button">, "children" | "className" | "o
 
 const POP_LEAVE_MS = 140
 const POP_PAD = 8
-const POP_GAP = 6
+const POP_GAP = 4
 
 function clipRightEdge(el: HTMLElement): number {
   let edge = window.innerWidth - POP_PAD
@@ -91,7 +91,17 @@ export function Popover(props: {
       void computePosition(anchor, el, {
         strategy: "fixed",
         placement,
-        middleware: [offset(POP_GAP), flip({ fallbackPlacements, padding: POP_PAD }), shift({ padding: POP_PAD })],
+        middleware: [
+          offset(POP_GAP),
+          flip({ fallbackPlacements, padding: POP_PAD }),
+          shift({ padding: POP_PAD }),
+          size({
+            padding: POP_PAD,
+            apply: ({ availableHeight }) => {
+              el.style.maxHeight = `min(${Math.floor(availableHeight)}px, 50vh, 420px)`
+            },
+          }),
+        ],
       }).then((pos) => {
         if (!live) return
         el.style.left = `${Math.round(pos.x)}px`

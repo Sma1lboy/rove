@@ -12,7 +12,7 @@ const PANEL =
 const HEAD = "flex flex-none touch-none flex-col"
 const HANDLE = "mx-auto my-2 h-1 w-9 rounded-full bg-border-strong/50"
 const TITLE = "m-0 px-5 pt-1 pb-2 font-sans text-title font-semibold text-foreground"
-export const SHEET_LIST = "flex min-h-0 flex-col overflow-y-auto px-3 pb-1"
+export const SHEET_LIST = "flex min-h-0 flex-col overflow-y-auto scrollbar-thin px-3 pb-1"
 const ROW =
   "flex min-h-11 w-full flex-none items-center gap-3 rounded-item px-2 text-left font-sans text-body font-medium transition-[background-color,scale] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-none disabled:opacity-50"
 const ROW_WASH =

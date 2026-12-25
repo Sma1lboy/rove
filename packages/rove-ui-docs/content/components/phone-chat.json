@@ -1,0 +1,6 @@
+{
+  "use": "As the starting point for an agent chat on a phone.",
+  "avoid": "Not for a wide screen; start from Chat page.",
+  "keys": [["Enter", "Send the message"]],
+  "related": ["chat-page", "phone", "conversation"]
+}

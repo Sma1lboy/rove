@@ -1,0 +1,24 @@
+{
+  "use": "A date in a form, or a start and an end. It can be typed or picked from the calendar.",
+  "avoid": "A calendar that should stay on screen is a calendar. A rough period like 'last 30 days' alone is a select.",
+  "keys": [
+    ["Enter", "Read the typed date"],
+    ["Alt ↓", "Open the calendar from the field"],
+    ["Enter / Space", "Open or close it from the calendar button"],
+    ["Escape", "Close the calendar"],
+    ["← → ↑ ↓", "Move between days in the calendar"]
+  ],
+  "related": ["calendar", "text-field", "field"],
+  "zh": {
+    "description": "可以输入也可以从日历里选的日期，单日或起止。",
+    "use": "表单里的日期，或一个开始和一个结束。",
+    "avoid": "要一直显示的日历用日历组件；只要「最近 30 天」这种粗略时段用下拉。",
+    "keys": [
+      ["Enter", "读取输入的日期"],
+      ["Alt ↓", "从输入框打开日历"],
+      ["Enter / Space", "用日历按钮打开或关闭"],
+      ["Escape", "关闭日历"],
+      ["← → ↑ ↓", "在日历里按天移动"]
+    ]
+  }
+}

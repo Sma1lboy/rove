@@ -1,0 +1,9 @@
+{
+  "use": "For showing what an agent changed in a file, before or after it is applied.",
+  "avoid": "Not for a new file with nothing to compare against when plain code reads better (CodeBlock).",
+  "keys": [
+    ["Tab", "Reach the view buttons, copy and each folded run"],
+    ["Enter / Space", "Switch the view, or show a folded run of unchanged lines"]
+  ],
+  "related": ["code-block", "file-tree"]
+}

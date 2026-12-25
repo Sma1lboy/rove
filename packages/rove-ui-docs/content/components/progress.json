@@ -1,0 +1,5 @@
+{
+  "use": "A wait with a known length, or a share of a limit: an upload, tests run, context used.",
+  "avoid": "For a wait of a second or two, use Spinner. For a loading page, use Skeleton.",
+  "related": ["spinner", "skeleton", "stat"]
+}

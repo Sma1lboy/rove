@@ -1,0 +1,5 @@
+{
+  "use": "A person or a bot next to their name, a comment or a row they own.",
+  "avoid": "Do not use it for a file, a repo or a status. Use an Icon or a Badge.",
+  "related": ["hover-card", "badge", "chip"]
+}

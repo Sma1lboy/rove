@@ -27,6 +27,7 @@ The guides in `content/docs/*.mdx` are written by hand. `sitemap.xml`, `robots.t
 
 ## Adding a component
 
+1. Add it to `packages/rove-ui/registry.json` with a `categories` entry: `controls`, `fields`, `overlays`, `lists-and-rows`, `display`, `navigation`, `chat-and-agents`, `feedback`, `phone`, `foundations` or `blocks` (a `registry:block` item: a whole page built from the pieces). The build stops if it has none of these. The sidebar, `/components`, the home page counts and `llms.txt` all follow from it.
 1. Add it to `packages/rove-ui/registry.json` with a `categories` entry: `controls`, `fields`, `overlays`, `lists-and-rows`, `chat-and-agents`, `feedback`, `phone`, `foundations` or `blocks` (a `registry:block` item: a whole page built from the pieces). The build stops if it has none of these. The sidebar, `/components`, the home page counts and `llms.txt` all follow from it.
 2. Add `components/demos/<name>.tsx`, the smallest working use. It is the top example, and Usage prints its imports and the JSX its last `return` gives back.
 3. Add `components/demos/<name>/NN-slug.tsx` for each further example, in file order. `02-with-icon.tsx` gets the heading "With icon".
@@ -70,7 +71,10 @@ Each example has a moon button (that example alone in the other mode), a phone b
 ## How the pages are put together
 
 - `components/site/` has the header, sidebar, contents list and footer. They are passed to Fumadocs through its `slots`, so its search, page tree and scroll tracking stay in use.
-- `components/home/` is the home page. Its cards are the real components with state, not pictures.
+- `components/home/` is the home page. Its cards are the real components with state, not pictures. `stage.tsx` is the block under the headline; the conversation in it plays a script from `sessions.ts` (`live-chat.tsx`) while it is on screen, and shows the finished conversation when the system asks for less motion.
+- `/themes` (`components/themes/`) puts a theme on the whole page while you are on it (`lib/page-theme.ts`). A theme is a page colour, an accent and a corner size from `lib/presets.ts`, which also writes the CSS to copy.
+- `/showcase` (`components/showcase/`) shows whole pages. Each one is its own route, `/showcase/<name>`, and the viewer loads it in an iframe, so the phone width gets the phone layout. A new page is a file there, an id in `ids.ts`, a line in `index.tsx` and its name in `lib/site-copy.ts`.
+- The words on these three pages are in `lib/site-copy.ts` (`t.site` from `useLang()`) and, for the showcase pages, `components/showcase/copy.ts`.
 - `components/mdx.tsx` lists what an `.mdx` page can use: `<Command run="add @rove/button" />`, `<Example>`, `<Preview>`, `<ByHand>`, `<PropsTable>`, `<WhenTo>`, `<Keys>`, `<Related>`.
 - The Rove / shadcn default switch puts shadcn's neutral colours (`lib/shadcn-neutral.ts`) on that box only. One choice covers every preview, and the browser remembers it. The package manager choice works the same way.
 

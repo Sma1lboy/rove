@@ -1,0 +1,5 @@
+{
+  "use": "Rows or groups that share one surface and need a line between them.",
+  "avoid": "Do not draw a line around a control or a card. Fill tells those apart.",
+  "related": ["section", "card"]
+}

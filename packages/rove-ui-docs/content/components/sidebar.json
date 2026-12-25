@@ -1,0 +1,10 @@
+{
+  "use": "The main places in an app, down the left side.",
+  "avoid": "For a few views of one page, use Tabs. On a phone, use the tab bar.",
+  "keys": [
+    ["↑ ↓", "Move between rows"],
+    ["Home / End", "Jump to the first or last row"],
+    ["Enter / Space", "Open the page, or fold a section"]
+  ],
+  "related": ["nav-row", "breadcrumb", "tabs"]
+}

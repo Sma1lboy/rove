@@ -1,0 +1,5 @@
+{
+  "use": "A number people check often, with how much it moved.",
+  "avoid": "A number that changes several times a second should not roll. Show it as plain text.",
+  "related": ["card", "progress", "facts"]
+}

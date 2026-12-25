@@ -50,7 +50,7 @@ export function FaceStack({
       {members.slice(0, 3).map((m, i) => (
         <span
           key={m.taskId}
-          className={`${size} ${i ? "-ml-1.5" : ""} flex-none rounded-full bg-background ring-2 ring-background motion-safe:animate-fade-in`}
+          className={`${size} ${i ? "-ml-2" : ""} flex-none rounded-full bg-background ring-2 ring-background motion-safe:animate-fade-in`}
         >
           <BotAvatar task={task(m.taskId) ?? { repo: m.id }} className={`${BOT_AVATAR} ${size}`} />
         </span>
@@ -70,7 +70,7 @@ export function groupLine(group: BotGroup): string {
 export function GroupSub({ group, className }: { group: BotGroup; className: string }) {
   return (
     <span
-      className={`flex min-w-0 items-center gap-1.5 ${className}`}
+      className={`flex min-w-0 items-center gap-1 ${className}`}
       data-group-writing={group.writing ? "" : undefined}
     >
       <span className="truncate">{groupLine(group)}</span>

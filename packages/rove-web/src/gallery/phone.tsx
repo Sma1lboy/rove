@@ -66,7 +66,7 @@ function Composer() {
         wide
       >
         <form
-          className="flex w-full flex-col gap-1 rounded-overlay border-hairline border-line/60 bg-popover p-1.5"
+          className="flex w-full flex-col gap-1 rounded-overlay border-hairline border-line/60 bg-popover p-2"
           onSubmit={(e) => {
             e.preventDefault()
             setSent(text)
@@ -187,7 +187,7 @@ function PhonePieces() {
   return (
     <>
       <Tile name="PhoneBar, PhoneTitle, PhoneActions, PhoneFact" from="ui/phone/phone.tsx">
-        <div className="flex w-full max-w-90 flex-col gap-2.5">
+        <div className="flex w-full max-w-90 flex-col gap-2">
           <PhoneBar back={{ label: "Back", onClick: () => setSaid("Back") }} title="Refund flow" />
           <PhoneTitle>Routines</PhoneTitle>
           <PhoneGroup label="About">
@@ -264,7 +264,7 @@ function PhonePieces() {
         <PairDigits verify="482913" label="Pairing code" />
       </Tile>
       <Tile name="PhoneConnector pieces, ConfirmInline" from="ui/pages/connectors-phone.tsx">
-        <div className="flex w-full max-w-90 flex-col gap-2.5">
+        <div className="flex w-full max-w-90 flex-col gap-2">
           <PhoneConnectorSection label="GitHub" hint="Issues and pull requests come from this account.">
             <PhoneConnectorHeader
               icon={<Icon name="brand-github" size="lg" />}

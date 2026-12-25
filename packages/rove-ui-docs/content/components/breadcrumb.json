@@ -1,0 +1,11 @@
+{
+  "use": "A page that sits inside others, so people can see where it is and go up.",
+  "avoid": "For pages side by side, use Tabs or a Sidebar.",
+  "keys": [
+    ["Tab", "Move between the links"],
+    ["Enter", "Follow a link, or open the folded middle"],
+    ["↑ ↓", "Move through the folded links"],
+    ["Esc", "Close the folded links"]
+  ],
+  "related": ["sidebar", "tabs", "menu"]
+}

@@ -1,0 +1,9 @@
+{
+  "use": "For the scrolling list of a chat's messages.",
+  "avoid": "Not for a list that does not grow at the bottom, such as search results.",
+  "keys": [
+    ["Tab", "Focus the list so the arrow keys and Page Up / Down scroll it"],
+    ["Enter / Space", "On the jump button, go back to the latest message"]
+  ],
+  "related": ["message", "chat-composer"]
+}

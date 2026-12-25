@@ -332,7 +332,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
 
   return (
     <div
-      className={`group/pane flex min-h-0 min-w-0 flex-1 flex-col outline-none ${narrow ? "px-1.5 pt-2.5 pb-2" : "p-1.5"}`}
+      className={`group/pane flex min-h-0 min-w-0 flex-1 flex-col outline-none ${narrow ? "px-2 pt-2 pb-2" : "p-2"}`}
       // biome-ignore lint/a11y/noNoninteractiveTabindex: the pane takes focus so its keys stay scoped to it, as in the TUI
       tabIndex={0}
       ref={pane}
@@ -387,7 +387,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
           )}
         </div>
         {narrow && (
-          <div className="-mx-1.5 -mb-2 flex-none">
+          <div className="-mx-2 -mb-2 flex-none">
             <PrStrip model={model} task={task} narrow />
           </div>
         )}

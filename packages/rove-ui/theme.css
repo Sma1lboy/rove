@@ -1,9 +1,10 @@
 /* Generated from registry.json by scripts/theme-css.ts. Edit registry.json, then run the script. */
 @theme inline {
-  --animate-shimmer: shimmer 2.4s linear infinite;
+  --animate-shimmer: shimmer 2.2s linear infinite;
   --animate-sink-out: sink-out 140ms ease-in forwards;
-  --animate-menu-in: menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-menu-in: menu-in 160ms var(--ease-arrive);
   --ease-snap: cubic-bezier(0.2, 0, 0, 1);
+  --ease-arrive: cubic-bezier(0.22, 1, 0.36, 1);
   --animate-dot: dot 1s ease-in-out infinite;
   --animate-blur-in: blur-in 260ms ease-out;
   --animate-row-in: row-in 320ms var(--ease-snap) both;
@@ -13,18 +14,39 @@
   --animate-fold-out: fold-out 140ms ease-in forwards;
   --animate-mark-pulse: mark-pulse 1.6s ease-in-out infinite;
   --animate-fade-in: fade-in 140ms ease-out;
+  --animate-wait-in: fade-in 140ms ease-out 300ms backwards;
   --animate-fade-out: fade-out 140ms ease-in forwards;
-  --animate-sheet-in: sheet-in 260ms cubic-bezier(0.2, 0, 0, 1);
+  --animate-sheet-in: sheet-in 260ms var(--ease-snap);
   --animate-sheet-out: sheet-out 180ms ease-in forwards;
-  --animate-rise-in: rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-pop-in: pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-pop-out: pop-out 110ms ease-in forwards;
-  --animate-pop: pop 260ms cubic-bezier(0.16, 1, 0.3, 1);
+  --animate-rise-in: rise-in 180ms var(--ease-arrive);
+  --animate-pop-in: pop-in 170ms var(--ease-arrive);
+  --animate-pop-out: pop-out 120ms ease-in forwards;
+  --animate-pop: pop 260ms var(--ease-arrive);
+  --spacing-edge-1: calc(var(--spacing) * 1 - var(--hairline));
+  --spacing-edge-2: calc(var(--spacing) * 2 - var(--hairline));
+  --spacing-edge-3: calc(var(--spacing) * 3 - var(--hairline));
+  --spacing-edge-4: calc(var(--spacing) * 4 - var(--hairline));
+  --spacing-edge-5: calc(var(--spacing) * 5 - var(--hairline));
+  --spacing-edge-6: calc(var(--spacing) * 6 - var(--hairline));
 }
 @custom-variant touch (@media (hover: none) and (pointer: coarse));
 @custom-variant w-narrow (@media (max-width: 559px));
 @custom-variant keyboard (html[data-keyboard] &);
 @custom-variant short (@media (max-height: 500px));
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+  :lang(zh),
+  :lang(ja),
+  :lang(ko) {
+    text-autospace: normal;
+    text-spacing-trim: trim-start;
+  }
+  :is(code,pre,kbd,samp,input,textarea,.font-mono) {
+    text-autospace: no-autospace;
+  }
+}
 @keyframes pop-in {
   from {
     opacity: 0;
@@ -65,6 +87,37 @@
 @utility scrollbar-none {
   scrollbar-width: none;
 }
+@utility scrollbar-thin {
+  @supports not selector(::-webkit-scrollbar) {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--border-strong) 45%, transparent) transparent;
+  }
+  &::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  &::-webkit-scrollbar-track,
+  &::-webkit-scrollbar-corner {
+    background: transparent;
+  }
+  &::-webkit-scrollbar-thumb {
+    min-height: 32px;
+    min-width: 32px;
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background: var(--scroll-thumb-now, color-mix(in oklab, var(--border-strong) 45%, transparent)) padding-box;
+  }
+  &::-webkit-scrollbar-thumb:hover {
+    background-color: color-mix(in oklab, var(--border-strong) 70%, transparent);
+  }
+}
+@supports (corner-shape: squircle) {
+  [class*="rounded-item"],
+  [class*="rounded-overlay"],
+  [class*="rounded-panel"] {
+    corner-shape: var(--corner-shape);
+  }
+}
 @keyframes shimmer {
   from {
     background-position: 100% 0;
@@ -82,7 +135,10 @@
 @keyframes menu-in {
   from {
     opacity: 0;
-    transform: scale(0.96);
+    scale: var(--menu-from, 0.99 0.96);
+  }
+  60% {
+    opacity: 1;
   }
 }
 @keyframes dot {

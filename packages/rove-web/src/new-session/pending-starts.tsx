@@ -56,7 +56,7 @@ export function PendingStarts(props: { client: BridgeClient; tick: number; reloa
     }
   }
   return (
-    <section data-field="later" className={`mt-2.5 ${staleClass(stale)}`} aria-busy={stale || undefined}>
+    <section data-field="later" className={`mt-2 ${staleClass(stale)}`} aria-busy={stale || undefined}>
       <h2 className={PG_GROUP_LABEL}>{t("pages.laterStarts")}</h2>
       <div className={PG_LIST}>
         {later.map((start) => (

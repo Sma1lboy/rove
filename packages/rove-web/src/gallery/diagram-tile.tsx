@@ -28,8 +28,8 @@ export function DiagramTile() {
   }, [shown, reply.length])
   return (
     <Tile name="MermaidBlock" from="transcript/mermaid/mermaid-block.tsx" wide>
-      <div className="flex w-full flex-col gap-2.5">
-        <div className="flex flex-wrap items-center gap-2.5">
+      <div className="flex w-full flex-col gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Segmented
             label="Diagram"
             value={pick}

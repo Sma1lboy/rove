@@ -47,9 +47,11 @@ There are four radii. Change one and everything that uses it follows.
 | Variable | Default | Used by |
 | --- | --- | --- |
 | `--radius-control` | `999px` | buttons, one-line fields, selects, switches |
-| `--radius-item` | `10px` | rows in a list or a menu |
+| `--radius-item` | the overlay radius minus `4px` (`12px`) | rows in a list or a menu |
 | `--radius-overlay` | `16px` | menus, dialogs, text areas |
 | `--radius-panel` | `20px` | cards on the page |
+
+Rows, overlays and cards get continuous corners in a browser that draws them (`corner-shape`). Set `--corner-shape: round` to keep plain arcs everywhere.
 
 If you prefer square controls to pills, set the first one to 6px after the theme's variables:
 
