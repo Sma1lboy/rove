@@ -9,7 +9,7 @@ import {
   validateGitUrl,
 } from "@sma1lboy/rove-core/worktree/clone.ts"
 import { DEFAULT_BASE_REF } from "@sma1lboy/rove-core/worktree/git-snapshot.ts"
-import { useEffect, useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { completeRepoInput } from "../../../tui/component/new-task-dialog/repo-field"
 import {
   type Field,
@@ -42,8 +42,9 @@ async function runCloneCommit(ctx: {
   args: CloneStateArgs
   setCloneInFlight: (v: boolean) => void
   setCloneProgress: (v: string) => void
+  signal: AbortSignal
 }): Promise<void> {
-  const { cloneUrl, cloneParent, cloneFolder, cloneBaseRef, args, setCloneInFlight, setCloneProgress } = ctx
+  const { cloneUrl, cloneParent, cloneFolder, cloneBaseRef, args, setCloneInFlight, setCloneProgress, signal } = ctx
   const urlReason = validateGitUrl(cloneUrl)
   if (urlReason) {
     args.setSubmitError(urlReason)
@@ -62,7 +63,8 @@ async function runCloneCommit(ctx: {
   const target = resolveCloneTarget(cloneParent, cloneFolder)
   setCloneInFlight(true)
   setCloneProgress(t("newTask.clone.progressInto", { target }))
-  const result = await cloneRepo(cloneUrl.trim(), target, (line) => setCloneProgress(line))
+  const result = await cloneRepo(cloneUrl.trim(), target, (line) => setCloneProgress(line), signal)
+  if (signal.aborted) return
   setCloneInFlight(false)
   if (!result.ok) {
     args.setSubmitError(t("newTask.error.cloneFailed", { error: result.error }))
@@ -91,6 +93,10 @@ export function useCloneState(args: CloneStateArgs) {
   const [cloneParentCursor, setCloneParentCursor] = useState(0)
   const [cloneParentPicked, setCloneParentPicked] = useState(false)
 
+  const filled = useRef("")
+  const leaving = useRef<AbortController | null>(null)
+  useEffect(() => () => leaving.current?.abort(), [])
+
   const { split: cloneParentSplit, filtered: cloneParentFiltered } = useDerivedDir(cloneParent)
   const cloneParentWindow: PickerWindow = windowAround(
     cloneParentFiltered,
@@ -100,7 +106,8 @@ export function useCloneState(args: CloneStateArgs) {
 
   useEffect(() => {
     if (cloneFolderTouched) return
-    setCloneFolder(findAvailableFolderName(cloneParent, deriveFolderName(cloneUrl)))
+    filled.current = findAvailableFolderName(cloneParent, deriveFolderName(cloneUrl))
+    setCloneFolder(filled.current)
   }, [cloneUrl, cloneParent, cloneFolderTouched])
 
   function onCloneParentSubmit(): void {
@@ -156,6 +163,7 @@ export function useCloneState(args: CloneStateArgs) {
       setCloneParentCursor(0)
     },
     setCloneFolderText: (v: string) => {
+      if (v === filled.current && !cloneFolderTouched) return
       setCloneFolderTouched(true)
       setCloneFolder(stripNewlines(v))
     },
@@ -166,17 +174,19 @@ export function useCloneState(args: CloneStateArgs) {
       if (cloneParentFiltered.length === 0) return
       setCloneParentCursor((c) => clampCursor(c + delta, cloneParentFiltered.length))
     },
-    commitClone: () =>
-      cloneInFlight
-        ? Promise.resolve()
-        : runCloneCommit({
-            cloneUrl,
-            cloneParent,
-            cloneFolder,
-            cloneBaseRef,
-            args,
-            setCloneInFlight,
-            setCloneProgress,
-          }),
+    commitClone: () => {
+      if (cloneInFlight) return Promise.resolve()
+      leaving.current = new AbortController()
+      return runCloneCommit({
+        cloneUrl,
+        cloneParent,
+        cloneFolder,
+        cloneBaseRef,
+        args,
+        setCloneInFlight,
+        setCloneProgress,
+        signal: leaving.current.signal,
+      })
+    },
   }
 }
