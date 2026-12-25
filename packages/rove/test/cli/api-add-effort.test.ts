@@ -69,19 +69,47 @@ describe("add --effort", () => {
     expect(creates.map((create) => (create.payload as { effort?: string }).effort)).toEqual(["high", "high"])
   })
 
-  it("refuses a level no engine in an --agents plan declares", async () => {
+  const round = async (...flags: string[]) => {
     const client = createClient()
     const runtime: ApiRuntime = { ...stubRuntime(), deliverPrompt: recordingDelivery().deliver }
+    await invokeVerb("add", ["--repo", "/repo/x", "--prompt", "go", ...flags], { client, runtime })
+    return client.requests
+      .filter((r) => r.name === "task.create")
+      .map((r) => r.payload as { vendor?: string; model?: string; effort?: string })
+      .map(({ vendor, model, effort }) => [vendor, model, effort])
+  }
+
+  it("gives each engine of a mixed round its nearest level, and none to one that has no levels", async () => {
+    expect(await round("--agents", "codex:1,claude:1,gemini:1", "--effort", "ultra")).toEqual([
+      ["codex", undefined, "ultra"],
+      ["claude", undefined, "max"],
+      ["gemini", undefined, undefined],
+    ])
+  })
+
+  it("takes a model and a level per engine, a bracketed model included", async () => {
+    expect(
+      await round(
+        "--agents",
+        "claude:2,cursor:1",
+        "--agent-models",
+        "claude=opus,cursor=claude-opus-4-8[context=1m,effort=high]",
+        "--agent-efforts",
+        "claude=low",
+      ),
+    ).toEqual([
+      ["claude", "opus", "low"],
+      ["claude", "opus", "low"],
+      ["cursor", "claude-opus-4-8[context=1m,effort=high]", undefined],
+    ])
+  })
+
+  it("refuses a per-engine value for an engine outside the round or a level it does not declare", async () => {
+    await expectApiError(() => round("--agents", "claude:1", "--agent-efforts", "codex=high"), "BAD_FLAG")
     await expectApiError(
-      () =>
-        invokeVerb(
-          "add",
-          ["--repo", "/repo/x", "--agents", "codex:1,gemini:1", "--effort", "xhigh", "--prompt", "go"],
-          { client, runtime },
-        ),
+      () => round("--agents", "claude:1,codex:1", "--agent-efforts", "claude=ultra"),
       "BAD_EFFORT",
-      /engine gemini declares no reasoning effort levels/,
+      /declares low, medium, high, xhigh, max$/,
     )
-    expect(client.requests).toEqual([])
   })
 })

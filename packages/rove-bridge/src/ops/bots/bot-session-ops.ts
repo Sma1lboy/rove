@@ -1,11 +1,15 @@
-import { botEngine } from "@sma1lboy/rove-core/bots/session.ts"
+import { botEngine, setBotEffort } from "@sma1lboy/rove-core/bots/session.ts"
 import { botHome, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { MAGPIE_ENGINE, magpieStatus } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
+import { headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
 import { BridgeError } from "../../transport/protocol.ts"
 import { tabId, taskId, text } from "../args.ts"
+import { optEffort } from "../tasks/tasks-shared.ts"
 import type { Args, OpTable } from "../types.ts"
-import { freshBot, moveBotEngine } from "./bot-engine-switch.ts"
+import { checkBotEffort, restartKeepingConversation } from "./bot-engine-restart.ts"
+import { freshBot, isBusy, moveBotEngine } from "./bot-engine-switch.ts"
 import { type MagpieModelOf, pastSessions, resumePlan } from "./bot-sessions.ts"
 
 export const sessionDeps = { magpie: magpieStatus }
@@ -39,6 +43,26 @@ function magpieModelOf(home: string): MagpieModelOf {
 }
 
 export const sessionOps: OpTable = {
+  "bots.setEffort": {
+    kind: "write",
+    destructive: false,
+    wraps:
+      "setBotEffort: keep the bot's reasoning effort for every later start (no effort = the engine's default) and apply it now when it can be: an engine that takes it per turn uses it from the next turn, another one is restarted into the same conversation while idle. `applied: next-start` means the bot was working or not running, so nothing was interrupted",
+    async run(args, { api }) {
+      const task = taskId(args)
+      const tab = typeof args.tabId === "string" ? tabId(args) : "tab-1"
+      const bot = botOfTask(args)
+      const effort = optEffort(args) ?? null
+      checkBotEffort(botEngine(bot), effort ?? undefined)
+      const { live } = await setBotEffort({ request: api.rpc.bind(api) }, bot, effort, tab)
+      invalidateBotsCache()
+      if (live) return { effort, applied: "now" }
+      const idle = !isBusy(readHeadlessLive(headlessLivePath(task, tab)))
+      const restarted = idle && (await restartKeepingConversation(api, task, tab))
+      return { effort, applied: restarted ? "now" : "next-start" }
+    },
+  },
+
   "bots.sessions": {
     kind: "read",
     destructive: false,

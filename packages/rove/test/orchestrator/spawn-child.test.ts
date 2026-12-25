@@ -3,6 +3,7 @@ import fs from "node:fs"
 import os from "node:os"
 import path from "node:path"
 import { errorBody, toApiError } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
+import { engineLaunchArgv } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { Orchestrator } from "@sma1lboy/rove-core/orchestrator/core.ts"
 import { TaskIndexStore } from "@sma1lboy/rove-core/orchestrator/index/store.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
@@ -258,6 +259,50 @@ describe("shared children", () => {
     expect(task.worktreePath).toBe(parentDir)
     expect(task.branch).toBe(orch.getTask(parent.id)?.branch)
     expect(task.sharesWorkspaceOf).toBe(parent.id)
+  })
+
+  test("a new conversation keeps its parent's model and effort; another engine takes the nearest level", async () => {
+    const parent = await orch.createTask({
+      repo,
+      title: "parent",
+      vendor: "codex",
+      model: "gpt-6",
+      modelEffort: "ultra",
+    })
+    await orch.ensureWorktree(parent.id)
+    const spawn = async (input: { vendor?: "claude" | "gemini"; model?: string; modelEffort?: string }) => {
+      const { task } = await orch.spawnChildTask({ parentTaskId: parent.id, worktree: false, ...input })
+      return [task.vendor, task.model, task.modelEffort]
+    }
+    expect(await spawn({})).toEqual(["codex", "gpt-6", "ultra"])
+    expect(await spawn({ vendor: "claude" })).toEqual(["claude", undefined, "max"])
+    expect(await spawn({ vendor: "gemini" })).toEqual(["gemini", undefined, undefined])
+    expect(await spawn({ model: "gpt-5", modelEffort: "low" })).toEqual(["codex", "gpt-5", "low"])
+  })
+
+  test("a command that names its own model launches with that model alone", async () => {
+    const parent = await orch.createTask({
+      repo,
+      title: "parent",
+      vendor: "codex",
+      model: "gpt-6",
+      modelEffort: "ultra",
+    })
+    await orch.ensureWorktree(parent.id)
+    const command = "codex -m gpt-x -c model_reasoning_effort=low"
+    const { task: child } = await orch.spawnChildTask({
+      parentTaskId: parent.id,
+      worktree: false,
+      vendor: "codex",
+      command,
+    })
+    await orch.setCommand(parent.id, command, "codex")
+    for (const task of [child, orch.getTask(parent.id) as Task]) {
+      const { command, vendor, model, modelEffort: effort } = task
+      const argv = engineLaunchArgv({ command, vendor, model, effort })
+      expect(argv.filter((arg) => arg === "-m" || arg === "--model")).toEqual(["-m"])
+      expect(argv.filter((arg) => arg.startsWith("model_reasoning_effort="))).toEqual(["model_reasoning_effort=low"])
+    }
   })
 
   test("a conversation started from a child is its sibling, sharing the directory's owner", async () => {
