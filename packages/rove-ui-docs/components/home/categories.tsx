@@ -140,7 +140,6 @@ function Rows() {
     [c.sessions, "message"],
     [c.kanban, "layout-kanban"],
     [c.routines, "clock"],
-    [c.machines, "device-laptop"],
   ] as const
   const [page, setPage] = useState<string>(pages[0][0])
   return (
@@ -239,7 +238,7 @@ function Foundations() {
     { value: "comet", label: c.comet },
   ]
   return (
-    <div className="flex items-center gap-4">
+    <div className="flex items-center gap-4 max-sm:flex-col max-sm:gap-3">
       <CelestialPlate key={scene} scene={scene} className="w-32!" />
       <Segmented label={c.scene} value={scene} picks={scenes} onPick={setScene} />
     </div>
