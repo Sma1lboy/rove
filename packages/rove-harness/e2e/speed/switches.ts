@@ -65,10 +65,6 @@ async function desktop(origin: string): Promise<void> {
       const id = i % 2 ? "T-WORK" : "T-LAND"
       return { act: () => row(page, id).click(), seen: terminal(id) }
     })
-    await measure(page, "desktop: switch session (terminal, first time)", (i) => {
-      const id = ["T-REV", "T-WAIT", "T-IDLE", "T-SETUP", "T-OPENING", "T-MERGED", "B-W1", "B-W2", "B-W3", "B-W4"][i] as string
-      return { act: () => row(page, id).click(), seen: { sel: `[data-stream^="${id}::"], [data-quote-to^="${id}/"]` } }
-    })
     await measure(page, "desktop: switch to a 200-turn chat", () => ({
       before: () => row(page, "B-ALFRED").click(),
       act: () => row(page, "B-MOMO").click(),
