@@ -13,6 +13,7 @@ import { FONT_FAMILY, XTERM_THEME, syncTermColors, termFontSize, termLook } from
 import { createResizeSender } from "../term-wire.ts"
 import { reclaimTerminalSize } from "../xterm/term-focus.ts"
 import type { MountOpts } from "../xterm/term-mount.ts"
+import { openTerminalLink } from "../xterm/term-open-link.ts"
 import { attachGhosttyCopy } from "./term-ghostty-copy.ts"
 import { createGhosttyCover } from "./term-ghostty-cover.ts"
 import { attachGhosttyImages } from "./term-ghostty-images.ts"
@@ -415,12 +416,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   forwardReply = io.replies.forward
   const resizer = createResizeSender(client, io.getStream, io.isAlive)
   const selection = bindGhosttySelection(el, gterm, () => disposed)
-  const links = attachGhosttyLinks(
-    el,
-    gterm,
-    (uri) => void window.open(uri, "_blank", "noopener"),
-    () => selection.get().length > 0,
-  )
+  const links = attachGhosttyLinks(el, gterm, openTerminalLink, () => selection.get().length > 0)
   const layout = bindGhosttyLayout({
     o,
     el,

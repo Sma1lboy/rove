@@ -166,6 +166,32 @@ async function link(context: BrowserContext, A: string): Promise<void> {
   await leaves(page, "then")
 }
 
+async function anchors(context: BrowserContext, A: string): Promise<void> {
+  await put("a.ts", long("alpha"))
+  const page = await visit(context, A, true)
+  await openFile(page, "a.ts")
+  const { origin } = new URL(address())
+  const go = async (hash: string) => {
+    await page.goto(`${origin}/${hash}`)
+    await rest(page)
+  }
+  for (const [hash, what] of [["#one", "an address that differs only after the #"], ["#one", "the same address again"], ["#two", "another one"]] as const) {
+    await go(hash)
+    say(`${what} keeps the open file`, (await panel(page).count()) === 1 && !(await onList(page)), await place(page))
+  }
+  await back(page)
+  say("Back then closes the file", inRove(page) && (await panel(page).count()) === 0, await place(page))
+  await toList(page)
+  await staysOnList(page, "Back after those addresses")
+  await go("#three")
+  await staysOnList(page, "such an address opened on the list")
+  await pick(page, A, true)
+  await rest(page)
+  say("a session still opens from there", !(await onList(page)), await place(page))
+  await toList(page)
+  await leaves(page, "after all of them")
+}
+
 async function dialogs(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
   await page.getByRole("button", { name: "Fix login redirect loop" }).filter({ visible: true }).last().click()
@@ -368,6 +394,7 @@ const steps: Step[] = [
   ["fast", PHONE, fast],
   ["reload", PHONE, reload],
   ["link", PHONE, link],
+  ["anchors", PHONE, anchors],
   ["dialogs", PHONE, dialogs],
   ["frames", PHONE, frames],
   ["apps", PHONE, apps],

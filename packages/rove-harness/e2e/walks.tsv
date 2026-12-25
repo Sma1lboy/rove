@@ -182,3 +182,5 @@ space-jobs.chromium	chromium	web	32		ROVE_WALK_BROWSER=chromium bun e2e/web-spac
 space-jobs.webkit	webkit	web webkit	50		ROVE_WALK_BROWSER=webkit bun e2e/web-space-jobs.ts --out /tmp/shots
 ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
 ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts
+phone-links.chromium	chromium	web			bun e2e/web-phone-links.ts
+phone-links.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-links.ts
