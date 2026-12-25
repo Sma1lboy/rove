@@ -1245,3 +1245,10 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - **The usual text keys work in the document**: `ctrl+b`, `ctrl+i`, `ctrl+e`, `ctrl+shift+s`, `ctrl+alt+0`…`6`, `ctrl+shift+7` / `8` / `b`, `ctrl+alt+c`, undo and redo, with `cmd` on macOS. They are the editor library's defaults and work only while the document has focus. `ctrl+f` finds, `ctrl+s` saves.
 - **`enter` in a table goes to the cell below and adds a row at the end**, and `ctrl+enter` leaves a code block.
 - Waiting on owner sign-off.
+
+## Model and effort fields in the terminal's engine pickers (2026-12-24, PROPOSED)
+
+- **`tab` / `shift+tab` also stop at Model and Effort** in Fork, Continue in another engine and the Kanban issue dialog, right after the engine. `↑` / `↓` or typing picks a model, `←` / `→` (or `h` / `l`) the effort, as New session already does.
+- In Continue, `tab` used to switch between the engine row and the handoff text only. The text is still the first stop after the engine.
+- No new global key: `v` and `ctrl+e` are unchanged.
+- Waiting on owner sign-off.

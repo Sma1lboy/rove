@@ -62,7 +62,9 @@ function stream() {
 }
 
 function tty() {
-  process.stdout.write("A stand-in for Claude Code.\r\n\x1b[?2004h> ")
+  const rule = "─".repeat(40)
+  const prompt = process.env.ROVE_STAND_IN_BOX ? `${rule}\r\n❯ \r\n${rule}\x1b[1A\r\x1b[2C` : "> "
+  process.stdout.write(`A stand-in for Claude Code.\r\n\x1b[?2004h${prompt}`)
   if (process.stdin.isTTY) process.stdin.setRawMode(true)
   let line = ""
   let pending = ""
@@ -81,7 +83,7 @@ function tty() {
           process.stdout.write("\r\n")
           submit(line.trim())
           line = ""
-          process.stdout.write("> ")
+          process.stdout.write(prompt)
         } else if (ch === "\x03") process.exit(0)
         else if (ch === "\x7f") line = line.slice(0, -1)
         else if (ch >= " ") {

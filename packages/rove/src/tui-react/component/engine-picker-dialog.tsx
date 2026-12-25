@@ -1,37 +1,24 @@
 /** @jsxImportSource @opentui/react */
 
 import { TextAttributes } from "@opentui/core"
-import { engineEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
 import { engineDisplayName } from "@sma1lboy/rove-core/engine/session/interactive-command.ts"
+import { getLastEnginePick, setLastEnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { useState } from "react"
 import type { PickerWindow } from "../../tui/component/new-task-dialog/state"
-import { clampCursor, pickerVisibleRows } from "../../tui/component/new-task-dialog/state"
-import { effortLabel } from "../../tui/lib/effort-glyph"
+import { clampCursor } from "../../tui/component/new-task-dialog/state"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
 import { useBindings } from "../lib/keymap"
-import { useTerminalSize } from "../lib/use-terminal-size"
 import { type DialogContext, showDialog, useDialog, useDialogPaddingX } from "../ui/dialog"
-import { ChipRow, DialogSection } from "../ui/dialog-parts"
-import { ModelSection, engineAcceptsModel, useModelField } from "./model-field"
+import { EffortSection, useEnginePins } from "./engine-pick/engine-pins"
+import { ModelSection } from "./model-field"
 import { PickerList } from "./new-task-dialog/picker-list"
 
 export type EnginePickResult = {
   readonly vendor: VendorId
   readonly effort?: string
   readonly model?: string
-}
-
-const NO_EFFORT = ""
-
-function effortLevelsOf(vendor: VendorId): readonly string[] {
-  return engineEntry(vendor).effortLevels ?? []
-}
-
-function seedEffort(vendor: VendorId, current: string | undefined): string {
-  const trimmed = current?.trim()
-  return trimmed && effortLevelsOf(vendor).includes(trimmed) ? trimmed : NO_EFFORT
 }
 
 export function EnginePickerDialogView(props: {
@@ -49,43 +36,28 @@ export function EnginePickerDialogView(props: {
   const { engines } = props
 
   const [cursor, setCursor] = useState(() => Math.max(0, engines.indexOf(props.current)))
-  const [effort, setEffort] = useState(() => seedEffort(props.current, props.currentEffort))
   const [field, setField] = useState<"engine" | "model">("engine")
 
   const window: PickerWindow = { items: [...engines], start: 0, total: engines.length }
 
   const cursorEngine = engines[cursor] ?? props.current
-  const levels = effortLevelsOf(cursorEngine)
-  const effortChoices = levels.length > 0 ? [NO_EFFORT, ...levels] : []
-  const modelRow = engineAcceptsModel(cursorEngine)
-  const model = useModelField({
-    vendor: cursorEngine,
-    pickerRows: pickerVisibleRows(useTerminalSize().height),
-    initial: props.currentModel,
-    initialVendor: props.current,
-  })
+  const pins = useEnginePins(cursorEngine, (of) =>
+    of === props.current ? { model: props.currentModel, modelEffort: props.currentEffort } : getLastEnginePick(of),
+  )
+  const { model } = pins
+  const modelRow = pins.fields.includes("model")
+  const effortRow = pins.fields.includes("effort")
   const modelFocused = modelRow && field === "model"
 
   function move(delta: 1 | -1): void {
-    setCursor((c) => {
-      const next = clampCursor(c + delta, engines.length)
-      setEffort((e) => seedEffort(engines[next] ?? props.current, e))
-      return next
-    })
+    setCursor((c) => clampCursor(c + delta, engines.length))
   }
 
-  function stepEffort(delta: 1 | -1): void {
-    if (effortChoices.length === 0) return
-    const i = effortChoices.indexOf(effort)
-    setEffort(effortChoices[clampCursor((i < 0 ? 0 : i) + delta, effortChoices.length)] ?? NO_EFFORT)
-  }
-
-  function commit(engine: VendorId): void {
-    const applicable = effortLevelsOf(engine)
+  function commit(): void {
     props.onSubmit({
-      vendor: engine,
-      ...(applicable.length > 0 ? { effort: seedEffort(engine, effort) } : {}),
-      ...(engineAcceptsModel(engine) ? { model: model.value.trim() } : {}),
+      vendor: cursorEngine,
+      ...(effortRow ? { effort: pins.effort } : {}),
+      ...(modelRow ? { model: model.value.trim() } : {}),
     })
     dialog.clear()
   }
@@ -104,11 +76,11 @@ export function EnginePickerDialogView(props: {
       ...(modelFocused
         ? []
         : [
-            { key: "left", cmd: () => stepEffort(-1) },
-            { key: "right", cmd: () => stepEffort(1) },
-            { key: "h", cmd: () => stepEffort(-1) },
-            { key: "l", cmd: () => stepEffort(1) },
-            { key: "return", cmd: () => commit(engines[cursor] ?? props.current) },
+            { key: "left", cmd: () => pins.stepEffort(-1) },
+            { key: "right", cmd: () => pins.stepEffort(1) },
+            { key: "h", cmd: () => pins.stepEffort(-1) },
+            { key: "l", cmd: () => pins.stepEffort(1) },
+            { key: "return", cmd: commit },
           ]),
       ...(modelRow ? [{ key: "tab", cmd: () => setField((f) => (f === "engine" ? "model" : "engine")) }] : []),
     ],
@@ -117,7 +89,7 @@ export function EnginePickerDialogView(props: {
   const footer = [
     t("tasks.changeEngine.footer.engine"),
     ...(modelRow ? [t("tasks.changeEngine.footer.model")] : []),
-    ...(effortChoices.length > 0 ? [t("tasks.changeEngine.footer.effort")] : []),
+    ...(effortRow ? [t("tasks.changeEngine.footer.effort")] : []),
     t("tasks.changeEngine.footer.set"),
     t("tasks.changeEngine.footer.cancel"),
   ].join(" · ")
@@ -136,8 +108,8 @@ export function EnginePickerDialogView(props: {
         window={window}
         cursor={cursor}
         rows={rows}
-        onPick={(absoluteIndex) => commit(engines[absoluteIndex] ?? props.current)}
-        paddingBottom={effortChoices.length > 0 || modelRow ? 0 : 1}
+        onPick={(at) => (at === cursor ? commit() : setCursor(at))}
+        paddingBottom={0}
         focused={!modelFocused}
       />
       {modelRow ? (
@@ -146,21 +118,10 @@ export function EnginePickerDialogView(props: {
           focused={modelFocused}
           hint="tab"
           onFocus={() => setField("model")}
-          onSubmit={() => commit(cursorEngine)}
+          onSubmit={commit}
         />
       ) : null}
-      {effortChoices.length > 0 ? (
-        <DialogSection label={t("tasks.changeEngine.effortLabel")} focused={false} hint="←/→">
-          <ChipRow
-            choices={effortChoices}
-            selected={effort}
-            display={(choice) =>
-              choice === NO_EFFORT ? t("tasks.changeEngine.noEffort") : effortLabel(levels, choice)
-            }
-            onPick={(choice) => setEffort(choice)}
-          />
-        </DialogSection>
-      ) : null}
+      <EffortSection choices={pins.choices} effort={pins.effort} focused={false} onPick={pins.setEffort} />
       <box paddingBottom={1}>
         <text fg={theme.textMuted}>{footer}</text>
       </box>
@@ -178,7 +139,10 @@ function show(
       current={opts.current}
       currentEffort={opts.currentEffort}
       currentModel={opts.currentModel}
-      onSubmit={(v) => resolve(v)}
+      onSubmit={(v) => {
+        setLastEnginePick(v.vendor, { model: v.model, modelEffort: v.effort })
+        resolve(v)
+      }}
       onCancel={() => resolve(undefined)}
     />
   ))

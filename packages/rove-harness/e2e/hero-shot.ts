@@ -1,6 +1,7 @@
 
 import { resolve } from "node:path"
 import { chromium } from "@playwright/test"
+import { clickText, look } from "./hero-capture.ts"
 import { fixtureAuthHeaders, HERO_PTY_PORT, HERO_WEB_PORT } from "./hero-env.ts"
 
 const KEY_NAMES: Record<string, string> = {
@@ -55,11 +56,27 @@ try {
     timeout: 60_000,
   })
   await page.getByTestId("opentui-terminal").click({ position: { x: 24, y: Math.min(400, height - 80) } })
-  for (const token of tokens) {
-    if (token.startsWith("text:")) await page.keyboard.type(token.slice(5), { delay: 25 })
-    else if (token.startsWith("wait:")) await page.waitForTimeout(Number(token.slice(5)))
-    else await page.keyboard.press(chord(token))
-    await page.waitForTimeout(300)
+  try {
+    for (const token of tokens) {
+      if (token.startsWith("text:")) await page.keyboard.type(token.slice(5), { delay: 25 })
+      else if (token.startsWith("wait:")) await page.waitForTimeout(Number(token.slice(5)))
+      else if (token.startsWith("click:")) await clickText(page, token.slice(6))
+      else if (token.startsWith("menu:")) await clickText(page, token.slice(5), 0, { button: "right" })
+      else if (token.startsWith("see:")) {
+        const until = Date.now() + 40_000
+        for (let i = 1; ; i++) {
+          const seen = await look(page, token.slice(4), 1_000)
+          await page.screenshot({ path: out.replace(/\.png$/, `-wait-${String(i).padStart(2, "0")}.png`) })
+          if (seen) break
+          if (Date.now() > until) throw new Error(`not on screen: ${token.slice(4)}`)
+        }
+      } else if (token.startsWith("shot:")) await page.screenshot({ path: resolve(token.slice(5)) })
+      else await page.keyboard.press(chord(token))
+      await page.waitForTimeout(300)
+    }
+  } catch (err) {
+    await page.screenshot({ path: out })
+    throw err
   }
   await page.waitForTimeout(1_200)
   await page.screenshot({ path: out })

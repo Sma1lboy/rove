@@ -29,8 +29,8 @@ export async function press(page: Page, ...tokens: string[]): Promise<void> {
   }
 }
 
-export async function click(page: Page, x: number, y: number): Promise<void> {
-  await page.getByTestId("opentui-terminal").click({ position: { x, y } })
+export async function click(page: Page, x: number, y: number, button: "left" | "right" = "left"): Promise<void> {
+  await page.getByTestId("opentui-terminal").click({ position: { x, y }, button })
   await page.waitForTimeout(800)
 }
 
@@ -40,7 +40,12 @@ export async function clickText(
   page: Page,
   needle: string,
   minCol = 0,
-  { nth = 0, below = 0, maxCol = Number.POSITIVE_INFINITY }: { nth?: number; below?: number; maxCol?: number } = {},
+  {
+    nth = 0,
+    below = 0,
+    maxCol = Number.POSITIVE_INFINITY,
+    button,
+  }: { nth?: number; below?: number; maxCol?: number; button?: "left" | "right" } = {},
 ): Promise<void> {
   const hit = await page.getByTestId("opentui-buffer").evaluate(
     (el, [text, min, skip, max]) => {
@@ -57,7 +62,7 @@ export async function clickText(
     [needle, minCol, nth, maxCol] as const,
   )
   if (!hit) throw new Error(`no ${JSON.stringify(needle)} (match ${nth}) on screen between columns ${minCol} and ${maxCol}`)
-  await click(page, (hit.col + 1) * CELL.width, (hit.row + below) * CELL.height + CELL.height / 2)
+  await click(page, (hit.col + 1) * CELL.width, (hit.row + below) * CELL.height + CELL.height / 2, button)
 }
 
 export async function type(page: Page, text: string, clear = "ctrl+u"): Promise<void> {

@@ -177,6 +177,7 @@ away-desktop-short-away.both	both	web webkit			bun e2e/web-away.ts --only '^desk
 away-desktop-short-away-relay.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-short-away-relay$' --out /tmp/shots/away-desktop-short-away-relay
 away-phone-short-away.both	both	web webkit			bun e2e/web-away.ts --only '^phone-short-away$' --out /tmp/shots/away-phone-short-away
 away-phone-short-away-relay.both	both	web webkit	32		bun e2e/web-away.ts --only '^phone-short-away-relay$' --out /tmp/shots/away-phone-short-away-relay
+tui-engine-pick.chromium	chromium	built			bun e2e/tui-engine-pick.ts
 terminal-spec.chromium	chromium	built			bun x playwright test --reporter=list,./e2e/steps-reporter.ts || { (cd ../rove; timeout 15 script -qec "bun run dev:mock" /dev/null | tail -c 3000); false; }
 visual.chromium	chromium	built	26		bun run visual
 far.chromium	chromium	web far webkit	483		ROVE_WALK_BRIDGE=$PWD/e2e/far/bridge.sh ROVE_WALK_BROWSER=chromium bun e2e/web-far.ts

@@ -7,7 +7,12 @@ import { userFacingErrorMessage } from "@sma1lboy/rove-core/lib/pure/error-messa
 import { FORK_UNSUPPORTED_CODE } from "@sma1lboy/rove-core/orchestrator/errors.ts"
 import type { SpawnChildInput } from "@sma1lboy/rove-core/orchestrator/spawn-child.ts"
 import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts"
-import { resolvePreferredVendor, setLastActiveVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
+import {
+  type EnginePick,
+  resolvePreferredVendor,
+  setLastActiveVendor,
+  setLastEnginePick,
+} from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { addSavedRepo } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import type { TabsState } from "@sma1lboy/rove-core/tabs/terminal-tabs-core.ts"
 import { DEFAULT_TASK_VENDOR, type Task, type VendorId } from "@sma1lboy/rove-core/types/task.ts"
@@ -143,7 +148,12 @@ export async function runAgainTask(
   if (prompt === undefined) return undefined
   const baseRef = runAgainBase(task)
   const vendor = task.vendor ?? DEFAULT_TASK_VENDOR
-  const taskId = await runQuickFork(orch, task.repo, { baseRef, vendor }, hooks)
+  const taskId = await runQuickFork(
+    orch,
+    task.repo,
+    { baseRef, vendor, model: task.model, modelEffort: task.modelEffort },
+    hooks,
+  )
   if (taskId === undefined) return undefined
   await orch.setPrompt(taskId, prompt).catch(() => undefined)
   return taskId
@@ -165,6 +175,7 @@ export async function runSpawnChild(
       worktree: false,
       vendor: request.vendor,
       ...(request.title ? { title: request.title } : {}),
+      ...request.pins,
     })
     if (hooks.signal?.aborted) return undefined
     if (request.tabs) setTaskTabs(task.id, request.tabs)
@@ -191,6 +202,7 @@ export interface ChildSpawnRequest {
   readonly prompt?: string
   readonly tabs?: TabsState
   readonly title?: string
+  readonly pins?: EnginePick
 }
 
 export interface UseQuickForkResult {
@@ -222,6 +234,7 @@ export function useQuickFork(
   }, [hooks.selectedId])
 
   async function onQuickFork(repo: string, result: QuickTaskResult, source?: QuickForkSource): Promise<void> {
+    setLastEnginePick(result.vendor, result)
     const prompt = appendAttachmentRefs(
       result.prompt,
       protocolSpec(result.vendor).capabilities?.firstPromptImages

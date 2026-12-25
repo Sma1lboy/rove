@@ -249,7 +249,10 @@ export function createTaskWithChatTab(
   const command = task.command ?? "claude"
   const added = runRoveApiWithExecArgs(
     cliPath,
-    ["add", "--repo", task.repo, "--title", task.title, "--command", command, "--start"],
+    [
+      ...["add", "--repo", task.repo, "--title", task.title, "--command", command],
+      ...["--no-dispatcher", "--prompt", task.prompt],
+    ],
     cwd,
     env,
     execArgs,
@@ -257,13 +260,6 @@ export function createTaskWithChatTab(
     taskId?: string
   }
   if (!added.taskId) throw new Error(`fixture task not created: ${task.title}`)
-  runRoveApiWithExecArgs(
-    cliPath,
-    ["send", "--task-id", added.taskId, "--plain", "--prompt", task.prompt],
-    cwd,
-    env,
-    execArgs,
-  )
   return added.taskId
 }
 

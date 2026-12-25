@@ -4,7 +4,10 @@ import { describe, expect, it } from "bun:test"
 import { useEffect, useRef } from "react"
 import { ToastOverlay } from "../../src/tui-react/component/toast-overlay"
 import { useNotifications } from "../../src/tui-react/context/notifications"
-import { act, renderComponent } from "./harness"
+import { useT } from "../../src/tui-react/i18n"
+import { changeEngineAction } from "../../src/tui-react/workspace/actions/change-engine-action"
+import { useHostNotifiers } from "../../src/tui-react/workspace/hooks/use-host-notifiers"
+import { act, renderComponent, waitForFrameText } from "./harness"
 
 const LONG_TITLE = "Fix the sidebar unread lamp across every repository group"
 const LONG_BODY = "fixture-repo › second opinion: root-cause the stale badge before the sweep"
@@ -42,4 +45,33 @@ it("keeps an error's next step visible even when its title is truncated", async 
   await act(async () => {})
   const out = await frame()
   expect(out.replace(/\s+/g, "")).toContain("Next:runrovedoctor")
+})
+
+function EngineChanged() {
+  const t = useT()
+  const { notifyInfo, notifyError } = useHostNotifiers({ notif: useNotifications(), t })
+  const asked = useRef(false)
+  useEffect(() => {
+    if (asked.current) return
+    asked.current = true
+    void changeEngineAction({
+      call: async () => "now",
+      askWhen: async () => undefined,
+      pick: "OpenCode · openrouter/openai/gpt-6-astra-pro · high",
+      notifyInfo,
+      notifyError,
+      t,
+    })
+  }, [notifyInfo, notifyError, t])
+  return <ToastOverlay />
+}
+
+it("says the conversation stays after an engine change, however long the model's name is", async () => {
+  const { frame } = await renderComponent(<EngineChanged />, {
+    width: 80,
+    height: 12,
+    providers: { notifications: true },
+  })
+  await act(async () => {})
+  expect(await waitForFrameText(frame, "OpenCode")).toContain("The conversation stays.")
 })

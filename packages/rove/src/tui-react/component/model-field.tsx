@@ -93,7 +93,7 @@ export function useModelField(opts: {
   }
   function moveCursor(delta: 1 | -1): void {
     if (suggestions.length === 0) return
-    setCursor((c) => clampCursor(c + delta, suggestions.length))
+    setCursor((c) => (c + delta < 0 ? -1 : clampCursor(c + delta, suggestions.length)))
   }
   function pickAt(absoluteIndex: number): void {
     if (suggestions[absoluteIndex]) setCursor(absoluteIndex)
@@ -152,7 +152,7 @@ export function ModelSection(props: {
       {props.focused && field.window.total > 0 ? (
         <PickerList
           window={field.window}
-          cursor={Math.max(0, field.cursor)}
+          cursor={field.cursor}
           rows={rows}
           onPick={field.pickAt}
           paddingBottom={1}

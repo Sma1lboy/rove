@@ -69,6 +69,17 @@ describe("runQuickForkRound", () => {
     expect(orch.prompts).toEqual(["add subtract", "add subtract", "add subtract"])
   })
 
+  it("every attempt starts on the picked model and effort", async () => {
+    const seen: unknown[] = []
+    const orch = orchestrator(async ({ model, modelEffort }) => {
+      seen.push({ model, modelEffort })
+      return task(`t${seen.length}`)
+    })
+    const pick = { vendor: "claude", model: "opus", modelEffort: "high" } as const
+    await runQuickForkRound(orch, "/repo", { baseRef: "main", prompt: "p", attempts: 2, ...pick }, async () => true)
+    expect(seen).toEqual(Array(2).fill({ model: "opus", modelEffort: "high" }))
+  })
+
   it("a create failure at i=2 keeps the first sibling and never returns nothing", async () => {
     const orch = orchestrator(
       vi

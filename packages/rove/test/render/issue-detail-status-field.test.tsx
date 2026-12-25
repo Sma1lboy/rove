@@ -58,6 +58,21 @@ test("tab reaches STATUS and ←/→ steps it, and esc carries the choice out", 
   expect(outcomes[0]).toMatchObject({ kind: "close", status: "hold" })
 })
 
+test("the engine's effort is picked on the same screen and leaves with the start", async () => {
+  const outcomes: IssueDetailOutcome[] = []
+  const { frame, mockInput } = await renderComponent(
+    drawer(OPEN_ISSUE, (o) => outcomes.push(o)),
+    { width: 120, height: 60, providers: { dialog: true } },
+  )
+  expect(await frame()).toContain("EFFORT")
+
+  act(() => mockInput.pressTab({ shift: true }))
+  act(() => mockInput.pressArrow("right"))
+  act(() => mockInput.pressEnter())
+  await settle()
+  expect(outcomes[0]).toMatchObject({ kind: "start", vendor: "claude", pins: { modelEffort: "low" } })
+})
+
 test("a DONE story can be sent back — the one card the drawer could not act on", async () => {
   const outcomes: IssueDetailOutcome[] = []
   const { mockInput } = await renderComponent(

@@ -14,6 +14,7 @@ import {
   moveBoardSelection,
 } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
 import { ISSUE_CHAT_PLACEMENTS, withImagePlaceholders } from "@sma1lboy/rove-core/state/issues/issue-chat.ts"
+import { getLastEnginePick } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/remote-repos.ts"
 import { getSavedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { ISSUE_STATUSES } from "@sma1lboy/rove-daemon/daemon/stores/issues-store.ts"
@@ -21,7 +22,9 @@ import { pathIdentity, samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { sentDraft } from "../../state/drafts"
 import { clampCursor, stripNewlines } from "../../tui/component/new-task-dialog/state"
 import { taskGroupIn, taskGroupLabel, taskGroupTone } from "../../tui/panes/sidebar/task-group-view"
+import { EffortSection, useEnginePins } from "../component/engine-pick/engine-pins"
 import { FailureHint } from "../component/failure-hint"
+import { ModelSection } from "../component/model-field"
 import { useNotifications } from "../context/notifications"
 import { useTheme } from "../context/theme"
 import { useT } from "../i18n"
@@ -78,7 +81,15 @@ export const pageHost = {
   paths: { samePath, pathIdentity },
   projects: { getSavedRepos, isRemoteRepoKey, sidebarProjectLabel },
   tasks: { taskGroupIn, taskGroupLabel, taskGroupTone },
-  engines: { availableEngineIds, engineDisplayName, quickForkDefaultVendor },
+  engines: {
+    availableEngineIds,
+    engineDisplayName,
+    quickForkDefaultVendor,
+    getLastEnginePick,
+    useEnginePins,
+    ModelSection,
+    EffortSection,
+  },
   drafts: { useFormDraft, sentDraft },
   attachments: { asAttachmentPaths, captureClipboardAttachment, usePromptPaste },
   issues: {

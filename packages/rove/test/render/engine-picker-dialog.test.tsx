@@ -107,6 +107,22 @@ describe("EnginePickerDialogView", () => {
     expect(p.picked).toEqual([{ vendor: "claude", effort: "", model: "opus" }])
   })
 
+  test("stepping back up past the first model returns to the engine's default", async () => {
+    const p = mount("claude")
+    const { frame, mockInput } = await p
+    await settle()
+    act(() => mockInput.pressTab())
+    await settle()
+    act(() => mockInput.pressArrow("down"))
+    await settle()
+    act(() => mockInput.pressArrow("up"))
+    await settle()
+    expect(await frame()).toContain("engine default")
+    act(() => mockInput.pressEnter())
+    await settle()
+    expect(p.picked).toEqual([{ vendor: "claude", effort: "", model: "" }])
+  })
+
   test("a pinned model never follows the cursor to another engine", async () => {
     const p = mount("claude", undefined, "sonnet")
     const { mockInput } = await p

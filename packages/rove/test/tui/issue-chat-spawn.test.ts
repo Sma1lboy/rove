@@ -62,6 +62,21 @@ describe("buildIssueChatBackgroundSpawn", () => {
     expect(spawn.command[2]).toContain(`--session-id ${tab.sessionId}`)
   })
 
+  it("the picked model and effort are on the command the engine starts with", () => {
+    const spawn = buildIssueChatBackgroundSpawn({
+      issue: story,
+      taskId: "task-9",
+      repoRoot: "/repo",
+      worktreePath: "/repo/.wt/task-9",
+      vendor: "claude",
+      pins: { model: "opus", modelEffort: "high" },
+      api: "rove api",
+      shell: "/bin/zsh",
+    })
+    expect(spawn.command[2]).toContain("--model opus")
+    expect(spawn.command[2]).toContain("--effort high")
+  })
+
   it("a child of the main task launches with the project prompt, not the worktree one", () => {
     const spawn = buildIssueChatBackgroundSpawn({
       issue: story,

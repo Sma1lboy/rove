@@ -40,5 +40,5 @@ It works the same for a session on another machine. If Rove can't reach that mac
 
 ## Continuing and forking a conversation
 
-- `ctrl+a` `c` (**Continue**): pick an engine to continue the conversation in a child session sharing the same directory. Same-engine continues fork natively on Claude, Codex, Pi, Droid, Qoder, and CodeBuddy; Copilot, Kimi, OMP, and cross-engine continues pass the transcript to a new session.
-- `ctrl+a` `f` (**Fork**): opens the quick composer branching from the session's current branch (committed work only). Set **Attempts** (1–5) to fan one prompt out into parallel siblings without leaving your current session.
+- `ctrl+a` `c` (**Continue**): pick an engine, model and effort to continue the conversation in a child session sharing the same directory. Same-engine continues fork natively on Claude, Codex, Pi, Droid, Qoder, and CodeBuddy; Copilot, Kimi, OMP, and cross-engine continues pass the transcript to a new session.
+- `ctrl+a` `f` (**Fork**): opens the quick composer branching from the session's current branch (committed work only). It opens on the session's own model and effort; change either there. Set **Attempts** (1–5) to fan one prompt out into parallel siblings without leaving your current session.

@@ -85,6 +85,16 @@ describe("pickVendorFlow", () => {
     expect(c.setVendor).not.toHaveBeenCalled()
   })
 
+  test("a running session's own tab changes, and the task's record is left alone", async () => {
+    const change = vi.fn(async () => {})
+    const c = flowCtx({ vendor: "claude", model: "opus", effort: "high" })
+    const running = { ...c, runningEngine: () => ({ vendor: "claude", model: "haiku", modelEffort: "low", change }) }
+    await pickVendorFlow(running, "t1")
+    expect(c.pickEngine).toHaveBeenCalledWith(expect.objectContaining({ currentModel: "haiku", currentEffort: "low" }))
+    expect(change).toHaveBeenCalledWith({ vendor: "claude", model: "opus", effort: "high" })
+    expect(c.setVendor).not.toHaveBeenCalled()
+  })
+
   test("a model-only change is a real change and persists with its tri-state", async () => {
     const c = flowCtx({ vendor: "claude", model: "" })
     await pickVendorFlow(c, "t1")

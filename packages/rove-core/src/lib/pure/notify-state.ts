@@ -30,7 +30,7 @@ export interface NotifyInput {
   readonly action?: ToastAction
 }
 
-export type ToastOptions = Pick<NotifyInput, "key" | "hint" | "action">
+export type ToastOptions = Pick<NotifyInput, "body" | "key" | "hint" | "action" | "silent">
 
 export const TOAST_DURATION_MS = 4500
 

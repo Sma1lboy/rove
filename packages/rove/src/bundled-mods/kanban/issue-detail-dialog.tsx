@@ -28,10 +28,24 @@ const DialogField = hostFn((h) => h.dialog.DialogField)
 const DialogFooter = hostFn((h) => h.dialog.DialogFooter)
 const DialogHeader = hostFn((h) => h.dialog.DialogHeader)
 const DialogSection = hostFn((h) => h.dialog.DialogSection)
+const getLastEnginePick = hostFn((h) => h.engines.getLastEnginePick)
+const useEnginePins = hostFn((h) => h.engines.useEnginePins)
+const ModelSection = hostFn((h) => h.engines.ModelSection)
+const EffortSection = hostFn((h) => h.engines.EffortSection)
 
 export type { IssueDetailOptions, IssueDetailOutcome } from "./issue-detail-contract"
 
-type Field = "title" | "description" | "status" | "engine" | "workspace" | "jump" | "open" | "unlink"
+type Field =
+  | "title"
+  | "description"
+  | "status"
+  | "engine"
+  | "model"
+  | "effort"
+  | "workspace"
+  | "jump"
+  | "open"
+  | "unlink"
 
 const DESCRIPTION_ROWS = 8
 
@@ -53,6 +67,7 @@ export function IssueDetailDialogView(
   const startable = create || (!linkedTaskId && issue.status !== "done")
 
   const [vendor, setVendor] = useState<VendorId>(props.defaultVendor)
+  const pins = useEnginePins(vendor, getLastEnginePick)
   const [placement, setPlacement] = useState<IssueChatPlacement>(ISSUE_CHAT_PLACEMENTS[0] ?? "worktree")
   const [jump, setJump] = useState(false)
   const form = host().drafts.useFormDraft(props.draftKey, { title: issue.title, body: issue.body })
@@ -67,9 +82,9 @@ export function IssueDetailDialogView(
   const bodyEl = useRef<TextareaRenderable | null>(null)
 
   const fields: readonly Field[] = create
-    ? ["title", "description", "engine", "workspace", "jump"]
+    ? ["title", "description", "engine", ...pins.fields, "workspace", "jump"]
     : startable
-      ? ["title", "description", "status", "engine", "workspace", "jump"]
+      ? ["title", "description", "status", "engine", ...pins.fields, "workspace", "jump"]
       : linkedTaskId
         ? ["title", "description", "status", "open", "unlink"]
         : ["title", "description", "status"]
@@ -142,9 +157,9 @@ export function IssueDetailDialogView(
     if (create) {
       if (!requireTitle()) return
       const { title, body } = draft()
-      props.onSubmit({ kind: "create", start: { vendor, placement, jump }, title, body })
+      props.onSubmit({ kind: "create", start: { vendor, pins: pins.picked(), placement, jump }, title, body })
     } else if (startable) {
-      props.onSubmit({ kind: "start", vendor, placement, jump, ...draft() })
+      props.onSubmit({ kind: "start", vendor, pins: pins.picked(), placement, jump, ...draft() })
     } else if (linkedTaskId) {
       props.onSubmit({ kind: "open", taskId: linkedTaskId, ...draft() })
     } else {
@@ -193,6 +208,21 @@ export function IssueDetailDialogView(
             { key: "right", cmd: () => stepEngine(1) },
             { key: "h", cmd: () => stepEngine(-1) },
             { key: "l", cmd: () => stepEngine(1) },
+            { key: "return", cmd: () => commit() },
+          ]
+        : []),
+      ...(field === "model"
+        ? [
+            { key: "up", cmd: () => pins.model.moveCursor(-1) },
+            { key: "down", cmd: () => pins.model.moveCursor(1) },
+          ]
+        : []),
+      ...(field === "effort"
+        ? [
+            { key: "left", cmd: () => pins.stepEffort(-1) },
+            { key: "right", cmd: () => pins.stepEffort(1) },
+            { key: "h", cmd: () => pins.stepEffort(-1) },
+            { key: "l", cmd: () => pins.stepEffort(1) },
             { key: "return", cmd: () => commit() },
           ]
         : []),
@@ -281,7 +311,7 @@ export function IssueDetailDialogView(
               initialValue={form.opened.body}
               placeholder={t("kanban.detail.noDescription")}
               focused={field === "description"}
-              height={Math.max(3, Math.min(DESCRIPTION_ROWS, rows - 26))}
+              height={Math.max(3, Math.min(DESCRIPTION_ROWS, rows - 35))}
               wrapMode="word"
               onMouseUp={() => setField("description")}
               onContentChange={() => setDraftBody(bodyEl.current?.plainText ?? "")}
@@ -323,6 +353,25 @@ export function IssueDetailDialogView(
                 }}
               />
             </DialogSection>
+
+            {pins.fields.includes("model") ? (
+              <ModelSection
+                field={pins.model}
+                focused={field === "model"}
+                hint="↑/↓"
+                onFocus={() => setField("model")}
+                onSubmit={commit}
+              />
+            ) : null}
+            <box paddingBottom={1}>
+              <EffortSection
+                choices={pins.choices}
+                effort={pins.effort}
+                focused={field === "effort"}
+                onPick={pins.setEffort}
+                onFocus={() => setField("effort")}
+              />
+            </box>
 
             <DialogSection
               label={t("kanban.detail.workspace")}
