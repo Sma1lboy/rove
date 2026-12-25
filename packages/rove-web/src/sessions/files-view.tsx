@@ -122,6 +122,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const [error, setError] = useState<string | null>(null)
   const [expanded, setExpandedState] = useState<ReadonlySet<string>>(() => readFilesMemory(task.id).expanded)
   const [cursor, setCursorState] = useState(() => readFilesMemory(task.id).cursor)
+  const [steeredPast, setSteeredPast] = useState<string | null>(null)
   const [nonce, setNonce] = useState(0)
   const pane = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -151,6 +152,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const setCursor = (next: number) => {
     writeFilesMemory(task.id, { cursor: next })
     setCursorState(next)
+    setSteeredPast(shownDoc)
   }
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: changeKey and nonce are refetch triggers.
@@ -226,7 +228,8 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
   const row = rows[at]
 
-  const { file: shownFile } = useShownFile(task.id)
+  const { file: shownFile, doc: shownDoc } = useShownFile(task.id)
+  const steersHere = shownDoc === null || steeredPast === shownDoc
   const view = useStore(narrowView)
   // biome-ignore lint/correctness/useExhaustiveDependencies: a phone shows the list again only when its view changes
   useEffect(() => {
@@ -431,7 +434,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
                   type="button"
                   key={r.path}
                   data-row={i}
-                  className={rowClass({ selected: i === at, size: narrow ? "file-narrow" : "file", pane: true })}
+                  className={rowClass({ selected: i === at && steersHere, size: narrow ? "file-narrow" : "file", pane: true })}
                   style={{ paddingLeft: 6 + r.depth * 14 }}
                   title={r.path}
                   onContextMenu={(e) => {

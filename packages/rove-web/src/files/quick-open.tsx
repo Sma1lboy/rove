@@ -163,7 +163,7 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
           <ErrorLine>{found.error}</ErrorLine>
           {rows.length === 0 && found.waiting && <Pending rows={5} />}
           {nothing && !rows.some(({ kind }) => kind === "session" || kind === "use") && (
-            <p className="px-1.5 text-muted-foreground">{t(query === "" ? "find.noRecent" : "find.noFiles")}</p>
+            <p className="px-1.5 pb-2 text-muted-foreground">{t(query === "" ? "find.noRecent" : "find.noFiles")}</p>
           )}
           {rows.map((row, i) => (
             <Button
