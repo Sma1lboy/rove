@@ -104,7 +104,7 @@ export function ReviewTray(props: {
             {sent.length > 0 && (
               <li className="flex items-center justify-between px-3 pt-2 text-muted-foreground narrow:px-2">
                 <span>{t("review.sentTitle")}</span>
-                <Button hit="tight" onClick={() => props.onDrop(sent)}>
+                <Button variant="link" onClick={() => props.onDrop(sent)}>
                   {t("review.clearSent")}
                 </Button>
               </li>

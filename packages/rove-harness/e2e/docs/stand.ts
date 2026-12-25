@@ -201,10 +201,11 @@ export type Step = readonly [
 
 interface Around {
   readonly prepare?: (root: string, A: string, B: string) => Promise<void>
+  readonly ready?: (A: string, B: string) => Promise<void>
   readonly after?: (A: string, B: string) => void
 }
 
-export async function walk(steps: readonly Step[], { prepare, after }: Around = {}): Promise<never> {
+export async function walk(steps: readonly Step[], { prepare, ready, after }: Around = {}): Promise<never> {
   const root = await mkdtemp(join(tmpdir(), PREFIX))
   await sweepStale(tmpdir(), console.log)
   claim(root)
@@ -219,6 +220,7 @@ export async function walk(steps: readonly Step[], { prepare, after }: Around = 
     await prepare?.(root, A, B)
     await mkdir(dir, { recursive: true })
     bridge = await startBridge(home)
+    await ready?.(A, B)
     browser = await (process.env.ROVE_WALK_BROWSER === "webkit" ? webkit : chromium).launch({ headless: !process.env.ROVE_WALK_HEADED })
     const chosen = matching(steps, process.argv[2], ([name], only) => name === only)
     plan(chosen.length)

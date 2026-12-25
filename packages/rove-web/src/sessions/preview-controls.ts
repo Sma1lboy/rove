@@ -139,6 +139,7 @@ export function usePreviewControls(args: {
     if (at) {
       setFold([note.filePath], false)
       setCursor(at.first)
+      setReveal({ to: "center" })
     } else if (view.path === "." && header >= 0) setCursor(header)
     else if (view.path !== note.filePath && view.path !== ".")
       openDiff({ taskId: view.taskId, path: note.filePath, scope: view.scope })
@@ -204,13 +205,15 @@ export function usePreviewControls(args: {
     goto(nextFile(host.current, [...stats.keys()], cursor))
     setReveal({ to: "start" })
   }
-  const jumpComment = () =>
+  const jumpComment = () => {
     goto(
       nextAfter(
         placed.flatMap(({ at }) => (at ? [at.first] : [])).sort((a, b) => a - b),
         cursor,
       ),
     )
+    setReveal({ to: "center" })
+  }
 
   const search = useDiffSearch(rows, cursor, goto)
   const syntax = useSyntax(rows)
