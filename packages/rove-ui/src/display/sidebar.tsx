@@ -121,7 +121,7 @@ export function Sidebar({
               const kids = item.children
               const shown = Boolean(kids) && open.has(item.id) && !collapsed
               return (
-                <div key={item.id} className="flex flex-col gap-0.5">
+                <div key={item.id} className="flex flex-col">
                   <button
                     type="button"
                     data-side-row=""
@@ -147,7 +147,7 @@ export function Sidebar({
                   </button>
                   {kids && (
                     <Fold open={shown}>
-                      <div className="relative flex flex-col gap-0.5 pl-6 before:absolute before:inset-y-1 before:left-4 before:w-(--hairline) before:bg-border/60">
+                      <div className="relative flex flex-col gap-0.5 pt-0.5 pl-6 before:absolute before:top-1.5 before:bottom-1 before:left-4 before:w-(--hairline) before:bg-border/60">
                         {kids.map((kid) => (
                           <button
                             key={kid.id}

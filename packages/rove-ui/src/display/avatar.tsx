@@ -75,6 +75,9 @@ export function Avatar({
       >
         {src && failed !== src ? (
           <img
+            ref={(img) => {
+              if (img?.complete && img.naturalWidth === 0) setFailed(src)
+            }}
             src={src}
             alt=""
             draggable={false}
