@@ -13,7 +13,8 @@ rove machine inbound allow land   # allow it again
 | Deny | Other machines can no longer |
 |---|---|
 | `land` | Merge or publish a session's work |
-| `terminals` | Open terminals, or read files outside a worktree |
+| `terminals` | Open terminals, or write files outside a worktree |
+| `read` | Read files, sessions and their output |
 | `credentials` | Change this machine's GitHub sign-in |
 | `create`, `drive`, `edit`, `lifecycle` and others | Run that [group of commands](API.md) |
 
@@ -38,10 +39,12 @@ For a computer [paired through the relay](MACHINES-RELAY-ACCESS.md), which has n
 ## What `terminals` closes
 
 - Terminals and `rove machine exec`, for computers paired through the relay.
-- Files and folders outside a session's worktree, for every other machine, and Git folders inside it.
+- Writing files outside a session's worktree, and reading or writing Git folders, for every other machine.
 - Files sent by path, such as `--prompt-file`, unless they are in the session's worktree.
 - `integrate --check`, because it runs a command.
 - Adopting or removing worktrees of projects that are not in your sidebar.
+
+**Reading stays open.** Other machines can still read any file your account can read, keys and passwords in your home folder included. Deny `read` to stop that.
 
 ## After an update
 

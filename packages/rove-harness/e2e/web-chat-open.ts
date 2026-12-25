@@ -1,7 +1,9 @@
-import { type Page, chromium } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { FRESH_WARM_MS } from "../../rove-web/src/lib/transcript-cache.ts"
 import { botClear } from "./web-bot-clear.ts"
 import { botQuiet } from "./web-bot-quiet.ts"
+import { chatEnd } from "./web-chat-end.ts"
 import { chatFold, placeOnLeaving } from "./web-chat-fold.ts"
 import { chatHold } from "./web-chat-hold.ts"
 import { chatLines } from "./web-chat-lines.ts"
@@ -302,7 +304,7 @@ async function readingPlace(width: number): Promise<void> {
   if ((await below()) > 1) fail(`another bot opened ${await below()}px above its newest message`)
   await context.close()
 }
-const browser = await chromium.launch()
+const browser = await engine.launch()
 try {
   for (const chat of CHATS) {
     const other = CHATS.find((c) => c !== chat) as (typeof CHATS)[number]
@@ -404,6 +406,7 @@ try {
       failures.push(`reading earlier in a single bot at ${width}: stopped at ${String(err).split("\n")[0]}`),
     )
   await part(chatFold(browser, origin))
+  await part(chatEnd(browser, origin, process.env.ROVE_END_SHOTS))
   await part(groupFind(browser, origin, process.env.ROVE_FIND_SHOTS))
   await part(groupFollow(browser, origin, process.env.ROVE_FOLLOW_SHOTS))
   await part(groupOutbox(browser, origin, process.env.ROVE_OUTBOX_SHOTS))

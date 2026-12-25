@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process"
 import { t } from "@sma1lboy/rove-core/i18n/index.ts"
-import { updaterShell, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
+import { updatePlan, updaterShellFailureHint } from "@sma1lboy/rove-core/lib/node/process/updater-shell.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { DEFAULT_RELEASE_CHANNEL, RELEASE_CHANNELS, type ReleaseChannel } from "@sma1lboy/rove-core/release-channels.ts"
 import { preferredReleaseChannel, rememberReleaseChannel } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
@@ -14,16 +14,9 @@ import {
   checkLatestVersion,
   fetchReleaseSummaries,
   recommendedGlobalInstallCommand,
-  updateCommandFor,
 } from "@sma1lboy/rove-core/version.ts"
 
 const CLI_NAME = ROVE_PRODUCT_NAME
-
-export type UpdatePlan = {
-  command: string
-  args: string[]
-  display: string
-}
 
 type RunDeps = {
   spawn: typeof spawnSync
@@ -31,15 +24,6 @@ type RunDeps = {
   stderr: Pick<typeof process.stderr, "write">
   exit: (code: number) => never
   channel: { get: () => ReleaseChannel; remember: (channel: ReleaseChannel) => void }
-}
-
-export function updatePlan(target?: string): UpdatePlan {
-  const shell = updateCommandFor(target)
-  return {
-    command: updaterShell(),
-    args: ["-c", shell],
-    display: shell,
-  }
 }
 
 type ParsedArgs = {

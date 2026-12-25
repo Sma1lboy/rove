@@ -1,12 +1,11 @@
 import { chmod, stat, unlink, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, browser, check, dir, editor, mode, onDisk, open, pick, rich, shoot, toFiles, until, visit, walk } from "./docs/stand.ts"
+import type { BrowserContext, Locator, Page } from "@playwright/test"
+import { PHONE, WIDE, browser, check, dir, editor, mode, onDisk, open, pick, rich, shoot, text, toFiles, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
 
 const TEXT = "---\nowner: web\n---\n\nPlan\n====\n\nFirst words.\n\n*   one\n*   two\n\nSecond words.\n\n<!-- kept -->\n"
 const bar = (page: Page) => page.locator("[data-text-conflict]").filter({ visible: true })
 const readOnly = (page: Page) => page.locator("[data-pill-toast]", { hasText: "read-only" }).filter({ visible: true })
-const toggle = (page: Page) => page.getByRole("button", { name: "Edit Markdown" }).filter({ visible: true })
 
 async function start(context: BrowserContext, task: string, name: string, phone = false): Promise<Page> {
   const page = await visit(context, task, phone, false)
@@ -47,7 +46,7 @@ async function together(context: BrowserContext, A: string, B: string): Promise<
   const level = async () => (await bar(one).count()) + (await bar(two).count()) === 0 && (await rich(one).innerText()) === (await rich(two).innerText())
   check("after the choice both show the same text", await until(level))
 
-  await toggle(two).click()
+  await toggleMarkdown(two)
   await editor(two).getByText("First words.").click()
   await two.keyboard.press("End")
   await two.keyboard.type(" **Loud** from Markdown.")
@@ -62,7 +61,7 @@ async function choice(context: BrowserContext, A: string): Promise<void> {
   check("Edit starts formatted", (await rich(page).count()) === 1)
   await caret(page, "First words.")
   await page.keyboard.type(" Typed, then switched.")
-  await toggle(page).click()
+  await toggleMarkdown(page)
   await editor(page).waitFor()
   check("one press goes to the Markdown source, with the words just typed", (await editor(page).innerText()).includes("Typed, then switched."), await editor(page).innerText())
   await shoot(page, "rich-source-desktop")
@@ -73,7 +72,7 @@ async function choice(context: BrowserContext, A: string): Promise<void> {
   await mode(page, "Edit")
   await editor(page).waitFor()
   check("and for other documents", (await rich(page).count()) === 0)
-  await toggle(page).click()
+  await toggleMarkdown(page)
   await rich(page).waitFor()
   check("one press goes back", true)
 }
@@ -109,7 +108,7 @@ async function keyboard(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true, false)
   await open(page, "keyboard.md")
   await mode(page, "Edit")
-  await rich(page).getByText("Line 19 of the plan.").tap()
+  await rich(page).getByText("Line 12 of the plan.").tap()
   const caret = () => page.evaluate(() => {
     const box = (el: Element | null | undefined) => el?.getBoundingClientRect() ?? new DOMRect()
     const bar = [...document.querySelectorAll("[data-rich-editor] [role=toolbar]")].find((el) => el.getClientRects().length)
@@ -162,7 +161,8 @@ const links = (phone: boolean) => async (context: BrowserContext, A: string): Pr
     await rich(page).getByText(words, { exact: true }).click()
     const tools = page.locator("[data-rich-editor] [role=toolbar]").filter({ visible: true })
     if (phone) await tools.getByRole("button", { name: "More", exact: true }).tap()
-    await (phone ? page.getByRole("menuitemradio", { name: "Link", exact: true }).or(page.getByRole("menuitem", { name: "Link", exact: true })) : tools.getByRole("button", { name: "Link", exact: true })).click()
+    else await tools.getByRole("button", { name: "Insert", exact: true }).click()
+    await page.getByRole("menuitemradio", { name: "Link", exact: true }).or(page.getByRole("menuitem", { name: "Link", exact: true })).click()
     await page.getByRole("menuitem", { name: "Remove link", exact: true }).waitFor()
     return page.getByRole("menuitem", { name: "Open link", exact: true })
   }
@@ -281,7 +281,7 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   check("phone: Undo is one tap away", await until(async () => (await onDisk("phone.md")) === TEXT), await onDisk("phone.md"))
   await tools.getByRole("button", { name: "Redo", exact: true }).tap()
   check("phone: and so is Redo", await until(async () => (await onDisk("phone.md")) === typed), await onDisk("phone.md"))
-  await toggle(page).tap()
+  await toggleMarkdown(page)
   await editor(page).waitFor()
   await Bun.sleep(400)
   const source = page.locator("[data-doc='phone.md'] [role=toolbar]").filter({ visible: true })
@@ -305,9 +305,32 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   await shoot(page, "rich-source-find-phone")
   await find.locator("input[name='search']").press("Escape")
   await find.waitFor({ state: "detached" })
-  await toggle(page).tap()
+  await toggleMarkdown(page)
   await rich(page).getByText("From the phone.").waitFor()
   check("phone: one press to Markdown and one back", true)
+}
+
+const BLOCKS = "# Plan\n\nFirst words.\n\n- one\n- two\n\n## Next\n\nSecond words.\n"
+const level = (phone: boolean) => async (context: BrowserContext, A: string) => {
+  await writeFile(join(dir, "level.md"), BLOCKS)
+  const page = await visit(context, A, phone, false)
+  await open(page, "level.md")
+  const tops = (root: Locator) =>
+    root.evaluate((el) =>
+      ["Plan", "First words.", "one", "two", "Next", "Second words."].map((words) => {
+        const row = [...el.querySelectorAll("h1,h2,h3,p,li")].findLast((one) => one.textContent?.trim() === words)
+        const range = document.createRange()
+        if (row) range.selectNodeContents(row)
+        return row ? Math.round(range.getBoundingClientRect().top) : null
+      }),
+    )
+  await text(page).getByText("Second words.").waitFor()
+  const read = await tops(text(page))
+  await mode(page, "Edit")
+  await rich(page).getByText("Second words.").waitFor()
+  const edit = await tops(rich(page))
+  const off = read.map((top, i) => (top === null || edit[i] == null ? null : (edit[i] as number) - top))
+  check(`${phone ? "phone: " : ""}going from View to Edit leaves every line where it was`, off.every((by) => by !== null && Math.abs(by) <= 1), { read, edit })
 }
 
 await walk([
@@ -319,6 +342,8 @@ await walk([
   ["removed", WIDE, removed],
   ["links", WIDE, links(false)],
   ["links-phone", PHONE, links(true)],
+  ["level", WIDE, level(false)],
+  ["level-phone", PHONE, level(true)],
   ["states", WIDE, (context, A) => states(context, A)],
   ["states-phone", PHONE, (context, A) => states(context, A, true)],
 ])

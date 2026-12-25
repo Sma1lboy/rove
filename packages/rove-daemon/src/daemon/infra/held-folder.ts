@@ -41,7 +41,7 @@ function idAt(path: string): string | null {
 
 const folderId = (path: string): string => idOf(statSync(path, { bigint: true }))
 
-const isGitFolder = (at: string): boolean =>
+export const isGitFolder = (at: string): boolean =>
   idAt(`${at}/HEAD`) !== null &&
   (existsSync(`${at}/commondir`) || (existsSync(`${at}/objects`) && existsSync(`${at}/refs`)))
 
@@ -86,7 +86,7 @@ function refuseOutside(at: string, root: string, shown: string): void {
   }
 }
 
-export function enterFolder(root: string, folder: string, shown = folder): Held {
+function enterFolder(root: string, folder: string, shown = folder): Held {
   if (!isAbsolute(folder) || folder.includes("\0") || folder.split(/[\\/]/).includes(".."))
     throw new OutsideError(`${shown} must be an absolute path without ..`)
   const held = holdFolder(realpathSync(folder))

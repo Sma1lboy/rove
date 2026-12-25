@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs"
-import { type Locator, type Page, chromium } from "@playwright/test"
+import type { Locator, Page } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -10,7 +11,7 @@ const origin = site.origin
 
 const failures: string[] = []
 const shots = process.env.ROVE_BOT_ASKS_SHOTS
-const browser = await chromium.launch()
+const browser = await engine.launch()
 
 type Gate = { id: string; question: string; options: { key: string; label: string }[]; group?: string; taskId?: string }
 

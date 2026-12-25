@@ -1,0 +1,9 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: same-origin
+  X-Robots-Tag: noindex
+  Cache-Control: no-cache
+/__rove/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; worker-src 'self'; frame-src 'self' https:; style-src 'unsafe-inline'; frame-ancestors https: http://localhost:* http://127.0.0.1:*; base-uri 'none'; form-action 'none'
+/__rove/sw.js
+  Service-Worker-Allowed: /

@@ -294,6 +294,10 @@
         "vitest": "2.1.9",
       },
     },
+    "packages/rove-preview": {
+      "name": "rove-preview",
+      "version": "0.0.0",
+    },
     "packages/rove-pty-win32": {
       "name": "@sma1lboy/rove-pty-win32",
       "version": "1.1.0",
@@ -378,6 +382,7 @@
         "@streamdown/math": "^1.1.0",
         "@tabler/icons-react": "^3.55.0",
         "@tiptap/core": "3.31.3",
+        "@tiptap/extension-bubble-menu": "3.31.3",
         "@tiptap/extension-list": "3.31.3",
         "@tiptap/extension-placeholder": "3.31.3",
         "@tiptap/extension-table": "3.31.3",
@@ -1582,6 +1587,8 @@
     "@tiptap/extension-blockquote": ["@tiptap/extension-blockquote@3.31.3", "", { "peerDependencies": { "@tiptap/core": "3.31.3", "@tiptap/pm": "3.31.3" } }, "sha512-fyY2XMbyDDDfOTQ1Qdrnqa1qwC9DWE4n7AfE0EKQI0G8MfLV8RaDlLDcOZDJ9JbMPY7/Gx7EjyK4NKxSW9n2hQ=="],
 
     "@tiptap/extension-bold": ["@tiptap/extension-bold@3.31.3", "", { "peerDependencies": { "@tiptap/core": "3.31.3" } }, "sha512-dIuYhKk8TitKU/FeDpoTeWZhU42YgDN5npgWNjAmMmRktPdoxnH3/wGSiwXlqZgJWjehN7kPWDePWpJeAImGpQ=="],
+
+    "@tiptap/extension-bubble-menu": ["@tiptap/extension-bubble-menu@3.31.3", "", { "dependencies": { "@floating-ui/dom": "^1.0.0" }, "peerDependencies": { "@tiptap/core": "3.31.3", "@tiptap/pm": "3.31.3" } }, "sha512-EV6ZnwKc++2OM/OcD54n8s1B7C9LP7GKAtdEPwu0t3BYJf3sG8Ueoinf7SgGPO9oMPg96GneOkDNm1urMV167g=="],
 
     "@tiptap/extension-bullet-list": ["@tiptap/extension-bullet-list@3.31.3", "", { "peerDependencies": { "@tiptap/extension-list": "3.31.3" } }, "sha512-qEyyoPapPef4LO8XKaN83bxtaNzkJ4kFn/IxLnEKd4BJ3Mvi4MH2yJYlyDqwFnMoev4pMA1zBHRAt/C0THRmZw=="],
 
@@ -3196,6 +3203,8 @@
     "rove-harness": ["rove-harness@workspace:packages/rove-harness"],
 
     "rove-lark": ["rove-lark@workspace:packages/rove-lark"],
+
+    "rove-preview": ["rove-preview@workspace:packages/rove-preview"],
 
     "rove-relay": ["rove-relay@workspace:packages/rove-relay"],
 

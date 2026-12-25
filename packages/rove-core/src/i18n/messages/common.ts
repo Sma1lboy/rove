@@ -7,6 +7,7 @@ export const en = {
   loading: "Loading…",
   create: "create",
   confirm: "Confirm",
+  previewClosed: "This preview is closed. Open it again from the Browser panel in Rove.",
   paneCrash: {
     title: "This pane crashed",
     hint: "The error was logged to client.log. Retry, or restart Rove if it keeps happening.",
@@ -42,6 +43,7 @@ export const zh: typeof en = {
   loading: "加载中…",
   create: "创建",
   confirm: "确认",
+  previewClosed: "这个预览已经关闭。请在 Rove 的浏览器面板里重新打开。",
   paneCrash: {
     title: "此面板已崩溃",
     hint: "错误已记录到 client.log。可重试；若反复出现请重启 Rove。",

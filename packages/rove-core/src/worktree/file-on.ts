@@ -1,38 +1,8 @@
 import { realpath, stat } from "node:fs/promises"
-import { basename, dirname, join, posix } from "node:path"
-import { OutsideError } from "@sma1lboy/rove-daemon/daemon/infra/held-folder.ts"
+import { basename, dirname, join } from "node:path"
 import { isMissing, realFile } from "@sma1lboy/rove-daemon/daemon/infra/real-file.ts"
 import type { ExecHost } from "../exec/exec-host.ts"
 import { ApiError } from "../lib/pure/api-error.ts"
-
-export const ENTER_FOLDER = [
-  'cd -P "$dir" || exit 3',
-  "d=.",
-  'while :; do if { [ -e "$d/HEAD" ] || [ -L "$d/HEAD" ]; } && { [ -e "$d/commondir" ] || { [ -e "$d/objects" ] && [ -e "$d/refs" ]; }; }; then exit 7; fi',
-  '[ "$d" -ef "$d/../.git" ] && exit 7',
-  '[ "$d" -ef "$root" ] && break',
-  '[ "$d" -ef "$d/.." ] && exit 7',
-  '[ -e "$d/.." ] || exit 7',
-  "d=$d/..; done",
-].join("; ")
-
-const statOpen = (gnu: string, bsd: string) => `stat -L -c "${gnu}" /dev/fd/3 2>/dev/null || stat -f "${bsd}" <&3`
-const OPEN_INSIDE = [
-  "root=$5; dir=$6; f=./$7",
-  ENTER_FOLDER,
-  '[ "$f" -ef ./.git ] && exit 7',
-  '[ -L "$f" ] && exit 7',
-  '[ -e "$f" ] || exit 3',
-  '[ -f "$f" ] || exit 4',
-  '[ -r "$f" ] || exit 5',
-  'exec 3<"$f"',
-  `opened=$(${statOpen("%d:%i", "%d:%i")}); named=$(stat -c "%d:%i" "$f" 2>/dev/null || stat -f "%d:%i" "$f")`,
-  '[ -n "$opened" ] && [ "$opened" = "$named" ] || exit 7',
-  `s=$(${statOpen("%s %.Y %i", "%z %Fm %i")}) || exit 6`,
-  'echo "$s"',
-  '[ -n "$4" ] && [ "${s%% *}" -gt "$4" ] && exit 0',
-  'dd bs=65536 skip="$((($2 - 1) / 65536))" <&3 2>/dev/null | tail -c "+$((($2 - 1) % 65536 + 1))" | head -c "$3" | base64',
-].join("; ")
 
 const READ_PART = [
   "f=$1",
@@ -72,23 +42,17 @@ export interface FarPart {
   readonly bytes: Buffer
 }
 
-export type FarRange = { readonly offset: number; readonly length: number } | { readonly wholeUpTo: number }
-
 export async function readPartOver(
   exec: ExecHost,
   path: string,
   named: string,
-  range: FarRange,
-  root?: string,
+  range: { readonly offset: number; readonly length: number } | { readonly wholeUpTo: number },
 ): Promise<FarPart> {
   const { offset, length } = "wholeUpTo" in range ? { offset: 0, length: range.wholeUpTo } : range
   const limit = "wholeUpTo" in range ? String(range.wholeUpTo) : ""
-  const script = root === undefined ? READ_PART : OPEN_INSIDE
-  const from = root === undefined ? [] : [root, posix.dirname(path), posix.basename(path)]
-  const argv = ["sh", "-c", script, "sh", path, String(offset + 1), String(Math.max(1, length)), limit, ...from]
+  const argv = ["sh", "-c", READ_PART, "sh", path, String(offset + 1), String(Math.max(1, length)), limit]
   const { exitCode, stdout, stderr } = await exec.run(argv)
   if (exitCode === 3) throw new ApiError(`${named} does not exist`, "NOT_FOUND")
-  if (exitCode === 7) throw new OutsideError(`${named} leads outside its folder`)
   if (exitCode === 4) throw new ApiError(`${named} is not a regular file`, "NOT_PREVIEWABLE")
   const [head = "", ...body] = stdout.split("\n")
   const stamp = /^(\d+) (\S+ \d+)$/.exec(head)

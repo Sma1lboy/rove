@@ -1,7 +1,7 @@
 import { mkdtempSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
-import { refuseFilesOutside } from "@sma1lboy/rove-api/cli/api/runtime/file-limit.ts"
+import { refuseFilesOutside, refuseGitFolders } from "@sma1lboy/rove-api/cli/api/runtime/file-limit.ts"
 import type { VerbContext } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import { worktreeDiffFile } from "@sma1lboy/rove-client/worktree/review-read.ts"
 import type { ExecOpts } from "@sma1lboy/rove-core/exec/exec-host.ts"
@@ -24,8 +24,13 @@ vi.mock("@sma1lboy/rove-core/exec/resolve.ts", async (original) => {
           [`${WT}/in.md`]: "/data/wt/in.md",
           [`${WT}/~`]: "/data/wt/~",
           [`${WT}/out`]: "/etc",
+          [`${WT}/to-git`]: "/data/wt/.git/config",
         }[argv[1] ?? ""]
         return { stdout: `${real ?? argv[1]}\n`, stderr: "", exitCode: 0 }
+      }
+      if (argv[0] === "sh") {
+        const at = argv.slice(4).indexOf("/srv/bare")
+        return { stdout: at < 0 ? "" : `${at + 1}\n`, stderr: "", exitCode: 0 }
       }
       const said = { printenv: "/home/dev\n", ls: "far.md\nsub/\n" }[argv[0] ?? ""] ?? ""
       if (argv[0] === "git") opts.onStdout?.(`far.md\0${1}\0${1}\0in ${opts.cwd}\n`)
@@ -55,18 +60,19 @@ test("a session over ssh lists, searches and opens files outside its project on 
   })
 })
 
-test("a limited caller's paths are checked against the links of the computer the session is on", async () => {
-  const refuse = (file: string, kind: true | "folder" = true) =>
-    refuseFilesOutside(
-      {
-        args: { files: (from: unknown) => (from === kind ? [file] : []) },
-        caller: { insideWorktree: "mcp:readonly" },
-      } as unknown as VerbContext,
-      WT,
-    )
-  await refuse("in.md")
-  await refuse("~")
-  for (const file of ["out", "../other", "/etc/hosts"]) await expect(refuse(file), file).rejects.toThrow("outside")
-  await expect(refuse("~", "folder")).rejects.toThrow("outside")
-  await expect(refuse("cut"), "the connection dropped").rejects.toThrow("outside")
+test("a limited caller's paths are checked against the links and folders of the computer the session is on", async () => {
+  const asked = (file: string, kind: true | "folder" = true) =>
+    ({
+      args: { files: (from: unknown) => (from === kind ? [file] : []) },
+      caller: { insideWorktree: "mcp:readonly" },
+    }) as unknown as VerbContext
+  await refuseFilesOutside(asked("in.md"), WT)
+  for (const file of ["out", "../other", "/etc/hosts", "cut"])
+    await expect(refuseFilesOutside(asked(file), WT), file).rejects.toThrow("outside")
+
+  for (const file of ["in.md", "out", "../other", "/etc/hosts"]) await refuseGitFolders(asked(file), WT)
+  await refuseGitFolders(asked("~", "folder"), WT)
+  await expect(refuseGitFolders(asked("to-git"), WT)).rejects.toThrow("off limits")
+  await expect(refuseGitFolders(asked("/srv/bare/hooks", "folder"), WT)).rejects.toThrow("off limits")
+  await expect(refuseGitFolders(asked("cut"), WT), "the connection dropped").rejects.toThrow("cannot be read")
 })

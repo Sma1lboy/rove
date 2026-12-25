@@ -33,3 +33,8 @@ function quoteWindowsArg(value: string): string {
 export function quoteShellArgv(argv: readonly string[], opts: QuoteShellArgvOptions = {}): string {
   return argv.map((arg) => quoteShellArg(arg, opts)).join(" ")
 }
+
+export function downloadThenRun(url: string, args: readonly string[], failed: string): string {
+  const pass = args.length > 0 ? ` -s -- ${args.map((arg) => quoteShellArg(arg, { bareSafe: true })).join(" ")}` : ""
+  return `script=$(curl -fsSL ${url}) && [ -n "$script" ] || { printf '%s\\n' ${quoteShellArg(failed)} >&2; exit 1; }; printf '%s\\n' "$script" | sh${pass}`
+}
