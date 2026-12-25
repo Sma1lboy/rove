@@ -8,7 +8,7 @@ import { CodeBlock } from "./code-block"
 import { AI_FOCUS, AI_NESTED, AI_TINT } from "./copy-button"
 import { clock, useElapsed } from "./elapsed"
 
-export type ToolState = "waiting" | "running" | "ok" | "failed"
+export type ToolState = "waiting" | "running" | "ok" | "failed" | "denied"
 
 export const TOOL_ROW = `group/tool -mx-2 flex min-h-8 min-w-0 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-2 text-left font-sans text-body text-muted-foreground transition-colors duration-120 ease-out select-none hover:bg-accent hover:text-foreground aria-expanded:text-foreground disabled:cursor-default disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1!`
 export const TOOL_NAME = "flex-none font-medium text-foreground"
@@ -30,12 +30,12 @@ export function ToolMark({ state, doing = "executing" }: { state: ToolState; doi
           key={state}
           className={cn(
             "grid size-4 place-items-center rounded-full text-[10px] motion-safe:animate-pop",
-            state === "ok"
-              ? "bg-foreground/8 text-muted-foreground"
-              : `bg-[color-mix(in_oklab,var(--destructive)_14%,var(--panel))] ${AI_TINT.danger}`,
+            state === "failed"
+              ? `bg-[color-mix(in_oklab,var(--destructive)_14%,var(--panel))] ${AI_TINT.danger}`
+              : "bg-foreground/8 text-muted-foreground",
           )}
         >
-          <Mark is={state === "ok" ? "check" : "x"} />
+          <Mark is={state === "ok" ? "check" : state === "denied" ? "minus" : "x"} />
         </span>
       )}
     </span>
@@ -118,7 +118,8 @@ export function ToolCall({
   const live = useElapsed(since, state === "running")
   const took = duration ?? (state === "running" && live !== undefined ? clock(live) : undefined)
   const folds = input !== undefined || output !== undefined || !!error || !!children
-  const says = stateLabel ?? { waiting: "waiting", running: "running", ok: "done", failed: "failed" }[state]
+  const says =
+    stateLabel ?? { waiting: "waiting", running: "running", ok: "done", failed: "failed", denied: "not allowed" }[state]
   return (
     <div className={cn("flex min-w-0 flex-col", className)} data-tool={name} data-state={state}>
       <button
@@ -136,7 +137,13 @@ export function ToolCall({
         <span
           className={cn(
             "flex-none font-medium",
-            state === "running" ? TOOL_RUNNING : state === "failed" ? AI_TINT.danger : "text-foreground",
+            state === "running"
+              ? TOOL_RUNNING
+              : state === "failed"
+                ? AI_TINT.danger
+                : state === "denied"
+                  ? "text-subtle-foreground line-through"
+                  : "text-foreground",
           )}
         >
           {name}
