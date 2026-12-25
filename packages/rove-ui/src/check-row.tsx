@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react"
+import { type ComponentProps, type ReactNode, useId } from "react"
 import { cn } from "./cn"
 import { Mark } from "./glyph"
 import { tickBox } from "./task-box"
@@ -44,6 +44,7 @@ export function CheckRow({
   onToggle,
   right,
 }: PickProps & { icon: ReactNode }) {
+  const box = useId()
   return (
     <div
       className={cn(
@@ -52,12 +53,13 @@ export function CheckRow({
       )}
     >
       <label
+        htmlFor={box}
         className={cn(
           "flex min-w-0 flex-1 items-center gap-2 text-left",
           disabled ? "cursor-default *:not-first:opacity-60" : "cursor-pointer",
         )}
       >
-        <Checkbox checked={checked} disabled={disabled} onChange={onToggle} />
+        <Checkbox id={box} checked={checked} disabled={disabled} onChange={onToggle} />
         {icon}
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-sans text-body font-medium text-foreground" data-tip={name} data-tip-cut="">
