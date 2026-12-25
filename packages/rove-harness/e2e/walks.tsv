@@ -120,6 +120,7 @@ away-desktop-typed-before-terminal.both	both	web webkit			bun e2e/web-away.ts --
 away-desktop-daemon-restart.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-daemon-restart$' --out /tmp/shots/away-desktop-daemon-restart
 away-desktop-engine-found-late.both	both	web webkit	30		bun e2e/web-away.ts --only '^desktop-engine-found-late$' --out /tmp/shots/away-desktop-engine-found-late
 away-desktop-long-idle.both	both	web webkit	35		bun e2e/web-away.ts --only '^desktop-long-idle$' --out /tmp/shots/away-desktop-long-idle
+away-desktop-plain-folder.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-plain-folder$' --out /tmp/shots/away-desktop-plain-folder
 away-desktop-prompt-while-away.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-prompt-while-away$' --out /tmp/shots/away-desktop-prompt-while-away
 away-desktop-rebuilt.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-rebuilt$' --out /tmp/shots/away-desktop-rebuilt
 away-desktop-sleep.both	both	web webkit			bun e2e/web-away.ts --only '^desktop-sleep$' --out /tmp/shots/away-desktop-sleep
@@ -132,6 +133,7 @@ away-phone-group-return.both	both	web webkit			bun e2e/web-away.ts --only '^phon
 away-phone-group-send-reconnecting.both	both	web webkit			bun e2e/web-away.ts --only '^phone-group-send-reconnecting$' --out /tmp/shots/away-phone-group-send-reconnecting
 away-phone-long-background.both	both	web webkit			bun e2e/web-away.ts --only '^phone-long-background$' --out /tmp/shots/away-phone-long-background
 away-phone-network-change.both	both	web webkit			bun e2e/web-away.ts --only '^phone-network-change$' --out /tmp/shots/away-phone-network-change
+away-phone-plain-folder.both	both	web webkit			bun e2e/web-away.ts --only '^phone-plain-folder$' --out /tmp/shots/away-phone-plain-folder
 away-phone-reply-while-away.both	both	web webkit			bun e2e/web-away.ts --only '^phone-reply-while-away$' --out /tmp/shots/away-phone-reply-while-away
 away-phone-send-then-background.both	both	web webkit			bun e2e/web-away.ts --only '^phone-send-then-background$' --out /tmp/shots/away-phone-send-then-background
 away-phone-send-then-bridge-restart.both	both	web webkit			bun e2e/web-away.ts --only '^phone-send-then-bridge-restart$' --out /tmp/shots/away-phone-send-then-bridge-restart
