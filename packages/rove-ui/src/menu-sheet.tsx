@@ -44,7 +44,26 @@ export function MenuSheet({
           item.run?.()
         }
         return (
-          <div ref={list} className={SHEET_LIST} role="menu">
+          <div
+            ref={list}
+            className={SHEET_LIST}
+            role="menu"
+            onKeyDown={(e) => {
+              const rows = [...e.currentTarget.querySelectorAll<HTMLElement>("button")]
+              const at = rows.indexOf(document.activeElement as HTMLElement)
+              const last = rows.length - 1
+              const to: Record<string, number> = {
+                ArrowDown: at >= last ? 0 : at + 1,
+                ArrowUp: at <= 0 ? last : at - 1,
+                Home: 0,
+                End: last,
+              }
+              const next = to[e.key]
+              if (next === undefined) return
+              e.preventDefault()
+              rows[next]?.focus()
+            }}
+          >
             {sub && (
               <SheetRow tone="muted" onClick={() => setSub(null)}>
                 <Chevron className="rotate-90" />
