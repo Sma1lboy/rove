@@ -7,6 +7,10 @@
     ["Space", "Tick or untick the focused row"]
   ],
   "related": ["table", "pagination", "empty-state"],
+  "lines": {
+    "empty": "With no rows, whatever you pass to `empty` fills one cell across every column, and the header row stays.",
+    "loading": "`loading` swaps the rows for three skeleton lines and sets `aria-busy`; press the button to see the real rows."
+  },
   "zh": {
     "description": "用一份行数据和一份列定义生成的表格。点表头排序，行会滑到新位置；勾选行就是选中；加载时显示灰色线条，没有数据时显示你给的空状态。",
     "use": "同一类的多行数据，要排序、勾选、再对它们执行操作时用。",
@@ -16,6 +20,10 @@
       "empty": "空状态",
       "loading": "加载中",
       "search-and-pages": "搜索和分页"
+    },
+    "lines": {
+      "empty": "`rows` 为空时，`empty` 里的内容占满一整行，表头照常显示。",
+      "loading": "`loading` 把数据行换成三行骨架并标上 `aria-busy`，点按钮可以看到真实数据。"
     }
   }
 }

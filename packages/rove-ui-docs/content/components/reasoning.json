@@ -3,6 +3,9 @@
   "avoid": "Not for the answer itself (Markdown) or for a list of steps (Plan).",
   "keys": [["Enter / Space", "Open or close the thinking"]],
   "related": ["tool-call", "plan", "agent-status"],
+  "lines": {
+    "live": "While `streaming`, the last few lines peek out under a timer counted from `since`; when it ends the text folds to one line."
+  },
   "zh": {
     "description": "模型的思考过程。流式输出时这一行计秒，并显示刚到的最后三行；结束后折成“Thought for 12s”，点击展开。",
     "use": "模型在回答之前或两次回答之间发来的思考过程。",
@@ -11,6 +14,9 @@
     "examples": {
       "live": "思考中",
       "steps": "分步思考"
+    },
+    "lines": {
+      "live": "`streaming` 期间露出最后几行文字，并从 `since` 开始计时；结束后文字收成一行。"
     }
   }
 }

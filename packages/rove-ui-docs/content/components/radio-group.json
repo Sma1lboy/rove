@@ -21,6 +21,10 @@
     "checkbox",
     "field"
   ],
+  "lines": {
+    "cards": "`look=\"cards\"` gives each pick a filled card that is clickable all over; `hint` goes under the label and `trail` to the right.",
+    "short-labels": "`columns` lays the picks out in two columns, one on a narrow window; a pick's own `disabled` dims just that one."
+  },
   "zh": {
     "description": "从几个各带一行说明的选项里选一个：普通列表，或右侧带价格的卡片。",
     "use": "两到五个选项，每个都需要一行说明，而且要一直能看到。",
@@ -42,6 +46,10 @@
     "examples": {
       "cards": "卡片",
       "short-labels": "短标签"
+    },
+    "lines": {
+      "cards": "`look=\"cards\"` 让每个选项成为一张整块可点的卡片；`hint` 在标签下面，`trail` 在右侧。",
+      "short-labels": "`columns` 把选项排成两列，窄窗口下回到一列；选项自己的 `disabled` 只让那一项变淡。"
     }
   }
 }

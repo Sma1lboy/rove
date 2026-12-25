@@ -7,6 +7,9 @@
     ["Enter / Space", "Open the page, or fold a section"]
   ],
   "related": ["nav-row", "breadcrumb", "tabs"],
+  "lines": {
+    "collapsed": "`collapsed` narrows the sidebar to a rail of icons whose labels move into tooltips; the header button calls `onCollapse` to open it again."
+  },
   "zh": {
     "description": "应用的主导航，竖在一侧：带图标和计数的页面分组、可折叠的分区，还有一个把它收窄成一列图标的按钮。方向键在各行之间移动。",
     "use": "应用里的主要去处，竖在左侧。",
@@ -18,6 +21,9 @@
     ],
     "examples": {
       "collapsed": "收起"
+    },
+    "lines": {
+      "collapsed": "`collapsed` 把侧栏收成一列图标，标签改用悬浮提示显示；头部的按钮调用 `onCollapse` 把它重新展开。"
     }
   }
 }

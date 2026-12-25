@@ -31,6 +31,10 @@
     "date-picker",
     "field"
   ],
+  "lines": {
+    "range": "`range` makes `value` a start and end pair chosen with two presses, and `months` shows two months side by side.",
+    "limits": "`min` and `max` close off days outside the window, `unavailable` blocks weekends, and `weekStartsOn` starts the week on Monday."
+  },
   "zh": {
     "description": "选一天或一段日期的月历，可并排两个月。",
     "use": "看着月份选更方便的日期：发版日、封版期。",
@@ -64,6 +68,10 @@
     "examples": {
       "range": "范围",
       "limits": "可选范围"
+    },
+    "lines": {
+      "range": "`range` 让 `value` 变成起止两个日期，点两次选定；`months` 让两个月并排显示。",
+      "limits": "`min` 和 `max` 之外的日子不能选，`unavailable` 排除周末，`weekStartsOn` 让一周从周一开始。"
     }
   }
 }

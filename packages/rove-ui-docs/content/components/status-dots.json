@@ -3,6 +3,11 @@
   "avoid": "It has no text and is hidden from screen readers, so put the state in words next to it. For a line that says what the agent is doing, use AgentStatus.",
   "keys": [],
   "related": ["agent-status", "dots", "nav-row"],
+  "lines": {
+    "look": "`look` picks both the colour and the pattern: `working` ripples, `waiting` blinks, and the other four draw a fixed shape dot by dot.",
+    "settled": "Leave out `since` and the four settled looks appear as their finished shape, with no draw-in animation.",
+    "in-a-row": "Press the row to flip `look` from `working` to `done`; passing the finish time as `since` makes the tick draw in from that moment."
+  },
   "zh": {
     "description": "3×3 排列的九个点，表示一个会话在做什么：工作时是一圈圈扩散的波纹，等你回复时闪烁，暂停、失败、完成或空闲后画成一个固定的图形。",
     "use": "列表里会话名字前面的小标记用它。传入 since（状态开始的时间），标记从那一刻开始播；不传就直接画成静止后的样子。",
@@ -12,6 +17,11 @@
       "look": "六种状态",
       "settled": "静止的图形",
       "in-a-row": "放在行里"
+    },
+    "lines": {
+      "look": "`look` 同时决定颜色和图案：`working` 是波纹，`waiting` 是闪烁，其余四种逐点画出一个固定图形。",
+      "settled": "不传 `since` 时，四种静止状态直接显示画完的图形，没有逐点出现的动画。",
+      "in-a-row": "点一下这一行，`look` 从 `working` 变成 `done`；把完成时刻传给 `since`，对勾就从那一刻开始画出来。"
     }
   }
 }

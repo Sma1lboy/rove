@@ -9,6 +9,17 @@
     ["Esc", "Drop what you typed in a TextRow and put the saved value back"]
   ],
   "related": ["switch", "select", "segmented", "text-field"],
+  "lines": {
+    "group": "`title` and `hint` sit above the rows; text between backticks in `hint` renders as code, like the folder name here.",
+    "toggle": "`Toggle` is a row with a switch at the end; `hint` adds a line under the label and `disabled` locks the switch.",
+    "choice": "`Choice` draws segments for up to four picks with 36 characters of labels in total, and a select menu for anything longer.",
+    "int-row": "`IntRow` wraps `NumberField`: it commits on blur or Enter, and with `live` on every change.",
+    "text-row": "`sample` previews the draft as you type and `suggest` adds a menu of values; Enter or blur commits, Escape puts the old value back.",
+    "read-only-row": "`ReadOnlyRow` shows `value` as plain text where a control would be; `note` adds a line under the label.",
+    "row": "`Row` takes any control as children: `inline` keeps it on the label's line, `stack` puts it underneath, and `sample` shows an example value.",
+    "page": "Three `Group` blocks stacked with a gap make a whole settings page; each row keeps its own state through `value` and a callback.",
+    "long-label": "Labels and hints wrap onto as many lines as they need; nothing is cut and the control keeps its size."
+  },
   "zh": {
     "description": "搭设置页用的几种行：Group、Row、Toggle、Choice（选项放得下就用分段控件，放不下就用 Select）、TextRow、IntRow 和 ReadOnlyRow。一个 Group 是一张圆角卡片，行与行之间有一条细线。",
     "use": "做设置页时用。相关的设置放进同一个 Group，再按值的类型选行：开或关用 Toggle，几个里选一个用 Choice，文字用 TextRow，整数用 IntRow，只展示不能改的值用 ReadOnlyRow。",
@@ -30,6 +41,17 @@
       "row": "自定义行",
       "page": "整页",
       "long-label": "长标题"
+    },
+    "lines": {
+      "group": "`title` 和 `hint` 显示在行的上方；`hint` 里用反引号包住的文字会渲染成代码，比如这里的文件夹名。",
+      "toggle": "`Toggle` 是末尾带开关的一行；`hint` 在标签下加一行说明，`disabled` 锁住开关。",
+      "choice": "选项不超过四个且标签总长在 36 个字符以内时，`Choice` 画成分段控件，否则换成下拉菜单。",
+      "int-row": "`IntRow` 包了一层 `NumberField`：失焦或按 Enter 时提交，加上 `live` 则每次变化都提交。",
+      "text-row": "`sample` 随输入预览结果，`suggest` 加出一个候选值菜单；按 Enter 或失焦提交，按 Escape 恢复原值。",
+      "read-only-row": "`ReadOnlyRow` 在控件的位置用纯文字显示 `value`；`note` 在标签下加一行说明。",
+      "row": "`Row` 的子元素可以是任意控件：`inline` 让它和标签同一行，`stack` 放到标签下面，`sample` 显示一个示例值。",
+      "page": "三个 `Group` 上下排开就是一整页设置；每一行都通过 `value` 和回调自己管状态。",
+      "long-label": "标签和说明需要几行就换几行，不会截断，控件大小不变。"
     }
   }
 }

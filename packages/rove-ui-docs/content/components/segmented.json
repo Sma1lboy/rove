@@ -6,6 +6,12 @@
     ["← → / ↑ ↓", "Move the pick to the next or previous choice"]
   ],
   "related": ["tabs", "select", "switch"],
+  "lines": {
+    "three-picks": "`value` marks the picked segment and the thumb slides to it; `onPick` is not called for the segment that is already picked.",
+    "number-values": "Pick values can be numbers; `onPick` hands back the number itself, not a string.",
+    "long-labels": "Segments that do not fit on one line wrap onto the next; a label that is still cut shows in full in a tooltip.",
+    "nothing-picked": "A `value` that matches no pick leaves the track without a thumb until the first press."
+  },
   "zh": {
     "description": "一小排选项，只选中一个；高亮块会滑到新的选中项上。适合两到五个固定的短选项；六个以上、名字长或者会变多的列表用 Select。整个控件只占一个 Tab 停靠点，方向键移动选中项。键盘和 ARIA 来自 @ui-sdk/react。",
     "use": "在两到五个短选项里选一个、选完马上生效时用，比如 diff 布局或数量。所有选项一直看得见。",
@@ -16,6 +22,12 @@
       "number-values": "数字值",
       "long-labels": "长标签",
       "nothing-picked": "未选中"
+    },
+    "lines": {
+      "three-picks": "`value` 决定选中哪一段，滑块会滑过去；点已经选中的那一段不会调用 `onPick`。",
+      "number-values": "选项的值可以是数字；`onPick` 返回的就是数字本身，不是字符串。",
+      "long-labels": "一行放不下的段会换到下一行；仍被截断的标签在悬浮提示里显示全文。",
+      "nothing-picked": "`value` 对不上任何选项时轨道上没有滑块，直到第一次点击。"
     }
   }
 }

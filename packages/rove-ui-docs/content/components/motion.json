@@ -3,6 +3,12 @@
   "avoid": "Dialog, Sheet, Popover, Menu and the Toaster already animate themselves, so do not wrap them. The sliding highlight in Segmented and Tabs is built in too.",
   "keys": [],
   "related": ["segmented", "tabs", "dialog", "toaster"],
+  "lines": {
+    "fold": "`open` animates the height between zero and the content's own, so what follows slides along; closed content cannot be focused.",
+    "swap": "Each time the value passed to `on` changes, the children remount and blur in; press the button to change the count.",
+    "arrive": "`fresh` makes a new row unfold with a brief highlight; when `leave` returns true a removed row folds away. Click a row to remove it.",
+    "arrive-plain": "`plain` drops the highlight and the row radius and folds the parent's row gap with the item, for lines of text, not list rows."
+  },
   "zh": {
     "description": "三个包裹组件，让变化被看见而不是直接跳过去：Fold 按内容自身的高度展开和收起一块内容，Swap 让新文字从模糊变清晰，Arrive 让一行在列表里展开出现、离开时再折回去。",
     "use": "展开和收起一块内容、让下面的内容跟着滑动，用 Fold。一小段文字原地变化（比如数量）用 Swap。列表的每一行包一层 Arrive，新行展开进来，删掉的行折叠出去。",
@@ -13,6 +19,12 @@
       "swap": "Swap 换字",
       "arrive": "Arrive 入场",
       "arrive-plain": "Arrive 无底色"
+    },
+    "lines": {
+      "fold": "`open` 让高度在 0 和内容自身高度之间过渡，下面的内容跟着移动；收起后里面的内容无法获得焦点。",
+      "swap": "传给 `on` 的值每变一次，children 就重新挂载并从模糊变清晰；点按钮改变数字。",
+      "arrive": "`fresh` 让新行展开并闪一下底色；`leave` 返回 true 时，被移除的行会收起后再消失。点某一行可以移除它。",
+      "arrive-plain": "`plain` 去掉底色高亮和行圆角，并把父容器的行间距一起收放，适合纯文字行而不是列表行。"
     }
   }
 }

@@ -21,6 +21,11 @@
     "button",
     "checkbox"
   ],
+  "lines": {
+    "single-toggle": "`pressed` is controlled; `iconOnly` hides the text and uses `label` as the accessible name and tooltip. The two Watch toggles share one state.",
+    "filters": "`ToggleGroup` lets any number of picks be on at once by default; `value` is the array of the ones that are pressed.",
+    "pick-one": "`single` keeps at most one pick on; pressing the selected one again clears it, so `value` can be empty."
+  },
   "zh": {
     "description": "按下后保持按下的按钮，以及可多选或单选的一排。",
     "use": "像加粗、筛选这样保持开启的按钮，单个或一排。",
@@ -43,6 +48,11 @@
       "single-toggle": "单个开关按钮",
       "filters": "筛选",
       "pick-one": "单选"
+    },
+    "lines": {
+      "single-toggle": "`pressed` 是受控的；`iconOnly` 隐藏文字，把 `label` 用作无障碍名称和悬浮提示。两个 Watch 按钮共用同一个状态。",
+      "filters": "`ToggleGroup` 默认可以同时按下任意多个；`value` 是当前按下的那些值组成的数组。",
+      "pick-one": "`single` 让同一时间最多选中一个；再点一次已选中的会取消，所以 `value` 可能为空。"
     }
   }
 }

@@ -6,6 +6,10 @@
     ["Tab", "Move to the next control"]
   ],
   "related": ["check-row", "segmented", "settings-rows"],
+  "lines": {
+    "states": "`on` is controlled, so flip it in `onClick`; the switch has no text of its own and needs an `aria-label`.",
+    "disabled": "`disabled` dims the switch and drops the hover change, while the knob still shows whether it is on or off."
+  },
   "zh": {
     "description": "开关，只有开和关两种状态。",
     "use": "设置项只有开和关、拨一下立刻生效时用。它自己不画文字，所以要传 aria-label，或者放进带标签的行里。",
@@ -14,6 +18,10 @@
     "examples": {
       "states": "开和关",
       "disabled": "禁用"
+    },
+    "lines": {
+      "states": "`on` 是受控的，在 `onClick` 里自己取反；开关本身没有文字，要配 `aria-label`。",
+      "disabled": "`disabled` 让开关变淡、悬停不再变色，滑块仍然停在开或关的位置。"
     }
   }
 }

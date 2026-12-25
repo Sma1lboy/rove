@@ -16,6 +16,11 @@
     "field",
     "chat-composer"
   ],
+  "lines": {
+    "character-count": "`max` adds the counter but does not block typing: the count darkens at 90% and going over turns the border red.",
+    "long-text": "The box grows with its text up to `maxRows` (10 by default, 6 here) and scrolls after that; long URLs wrap instead of widening it.",
+    "states": "`invalid` turns the border red, here while the field is empty; `disabled` dims the whole box and blocks editing."
+  },
   "zh": {
     "description": "多行文本框，跟着内容变高，到上限后滚动，可以计字数。",
     "use": "可能超过一行的文字：任务说明、提交信息、备注。",
@@ -34,6 +39,11 @@
       "character-count": "字数统计",
       "long-text": "长文字",
       "states": "状态"
+    },
+    "lines": {
+      "character-count": "`max` 加上字数统计，但不拦输入：到 90% 时数字变深，超出后边框变红。",
+      "long-text": "输入框随文字长高，到 `maxRows`（默认 10，这里是 6）后改为滚动；很长的 URL 会折行，不会把框撑宽。",
+      "states": "`invalid` 让边框变红，这里在内容为空时生效；`disabled` 让整个框变淡且不能编辑。"
     }
   }
 }

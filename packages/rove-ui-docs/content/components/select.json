@@ -11,6 +11,12 @@
     ["Esc", "Close the menu or the sheet without changing the pick"]
   ],
   "related": ["segmented", "menu", "sheet", "text-field"],
+  "lines": {
+    "number-values": "Pick values can be numbers; `onPick` hands back the number itself, so the state needs no parsing.",
+    "phone-sheet": "`narrow` is a function; when it returns true the picks open in a bottom sheet instead of a menu, as on viewports under 560px.",
+    "long-label": "The button never grows past its container; the chosen label is cut with an ellipsis and shown in full in a tooltip.",
+    "shared-menu": "`openMenu` sends the menu state to a `Menu` you render yourself, so several selects share one menu element."
+  },
   "zh": {
     "description": "单选控件，用我们自己的外观：桌面上是按钮下方的菜单，手机上是底部面板。它自己画菜单，除非用 openMenu 把菜单交给应用。",
     "use": "从一个列表里选一个值、而选项太多或太长排不成一行时用：引擎、分支、数量。在手机上列表以底部面板打开。",
@@ -29,6 +35,12 @@
       "phone-sheet": "手机底部面板",
       "long-label": "长标签",
       "shared-menu": "共用菜单"
+    },
+    "lines": {
+      "number-values": "选项的值可以是数字；`onPick` 返回的就是数字，状态不用再转换。",
+      "phone-sheet": "`narrow` 是一个函数，返回 true 时选项从底部面板弹出而不是菜单，视口窄于 560px 时默认就是这样。",
+      "long-label": "按钮不会超出容器；选中的标签用省略号截断，全文在悬浮提示里。",
+      "shared-menu": "`openMenu` 把菜单状态交给你自己渲染的 `Menu`，多个 Select 就能共用一个菜单。"
     }
   }
 }

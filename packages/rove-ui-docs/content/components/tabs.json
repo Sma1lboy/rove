@@ -8,6 +8,12 @@
     ["End", "Move to the last tab"]
   ],
   "related": ["segmented", "nav-row", "select"],
+  "lines": {
+    "boxed": "`boxed` sets the tabs in a track only as wide as its labels, with a raised thumb that slides to the selected tab.",
+    "full": "`full` stretches the track to its container and gives every tab an equal share of the width.",
+    "with-panels": "Pass children and `Tabs` renders them in the panel of the current tab, wired to it for screen readers; `panelClassName` styles that panel.",
+    "long-labels": "In `full` tabs a label that does not fit is cut with an ellipsis, and hovering it shows the whole label in a tooltip."
+  },
   "zh": {
     "description": "标签页列表，三种外观：朴素、带轨道的盒装、给手机用的整宽。当前标签页下面的标记会滑到新的标签页上。方向键、Home 和 End 在标签页之间移动，整个列表只占一个 Tab 停靠点；传入 children，它们就放在选中标签页的面板里。键盘和 ARIA 来自 @ui-sdk/react。",
     "use": "在同一样东西的几个视图间切换时用，比如一个会话的对话、diff 和终端。面板里用 boxed，手机上横跨整屏用 full。",
@@ -18,6 +24,12 @@
       "full": "整宽",
       "with-panels": "带面板",
       "long-labels": "长标签"
+    },
+    "lines": {
+      "boxed": "`boxed` 把标签放进一条轨道，宽度随文字，选中的标签下有一块浮起的滑块滑过去。",
+      "full": "`full` 让轨道撑满容器，每个标签平分宽度。",
+      "with-panels": "传入 children 后，`Tabs` 会把它渲染进当前标签的面板，并和标签关联好给读屏软件用；`panelClassName` 用来给面板加样式。",
+      "long-labels": "`full` 模式下放不下的标签会用省略号截断，悬停时用悬浮提示显示完整文字。"
     }
   }
 }

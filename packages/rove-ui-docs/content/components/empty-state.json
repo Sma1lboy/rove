@@ -2,6 +2,10 @@
   "use": "A list, a table or a page with nothing in it yet, or nothing that matches.",
   "avoid": "While content is loading, show a Skeleton. For an error with a retry inside a form, use ErrorLine.",
   "related": ["skeleton", "data-table", "alert"],
+  "lines": {
+    "sizes": "`size=\"sm\"` is one row with the action on the right, for inside a list; `lg` stacks larger, for a whole empty page.",
+    "error": "`art` replaces the grey icon plate with your own node, here a red-tinted one for a failed load."
+  },
   "zh": {
     "description": "列表、表格或页面什么都没有时显示的内容：图标、标题、一句话和下一步做什么。三种尺寸，小到菜单里的一行，大到整页。",
     "use": "列表、表格或页面里还没有内容，或没有匹配项。",
@@ -10,6 +14,10 @@
     "examples": {
       "sizes": "尺寸",
       "error": "出错"
+    },
+    "lines": {
+      "sizes": "`size=\"sm\"` 是一行，动作按钮靠右，适合放在列表里；`lg` 上下堆叠、字更大，适合整页为空。",
+      "error": "`art` 用你自己的节点换掉灰色图标底板，这里换成红色调，表示加载失败。"
     }
   }
 }

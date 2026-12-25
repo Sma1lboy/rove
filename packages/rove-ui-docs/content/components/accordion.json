@@ -7,6 +7,10 @@
     ["Home / End", "Jump to the first or last heading"]
   ],
   "related": ["tabs", "section", "motion"],
+  "lines": {
+    "many-open": "`multiple` lets several sections stay open, `defaultValue` opens two at the start, and an item with `disabled` cannot be opened.",
+    "collapsible": "`Collapsible` is one fold on its own: the chevron sits before the title and `trailing` puts a value at the right end."
+  },
   "zh": {
     "description": "点标题就展开或收起它下面的分区，可以一次只开一个，也可以同时开几个。Collapsible 是同样的折叠，只管一个分区，比如工具调用的详情。",
     "use": "一次打开一个的分区：问答、一项检查的各个部分、详情。",
@@ -19,6 +23,10 @@
     "examples": {
       "many-open": "同时展开",
       "collapsible": "单个折叠"
+    },
+    "lines": {
+      "many-open": "`multiple` 允许几项同时展开，`defaultValue` 决定一开始展开哪两项，带 `disabled` 的那项点不开。",
+      "collapsible": "`Collapsible` 是单独的一个折叠块：箭头在标题前面，`trailing` 把一个数值放在行尾。"
     }
   }
 }

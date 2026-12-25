@@ -10,6 +10,11 @@
     ["Tab", "Leave the field; the number is clamped to its range"]
   ],
   "related": ["text-field", "segmented", "select", "toolbar-search"],
+  "lines": {
+    "step": "`step` sets how far the plus and minus buttons, arrow keys and wheel move; a typed whole number is kept as typed.",
+    "live": "With `live`, `onCommit` runs on every change; without it, only on blur or Enter.",
+    "at-the-limit": "The value starts at `max`, so stepping up is clamped and only stepping down changes it."
+  },
   "zh": {
     "description": "整数输入框，带减号和加号按钮；方向键、滚轮和按住按钮都能步进，Page 键一次走十倍，Home 和 End 跳到两端，离开时会把值收回范围内。键盘和 ARIA 来自 @ui-sdk/react。",
     "use": "填一个已知范围内的整数时用，比如字号或分钟数。加上 live 会每走一步就发出一次；不加的话，离开输入框时才发出。",
@@ -19,6 +24,11 @@
       "step": "步长",
       "live": "实时提交",
       "at-the-limit": "到达上限"
+    },
+    "lines": {
+      "step": "`step` 决定加减按钮、方向键和滚轮每次走多少；直接输入的整数原样保留。",
+      "live": "加上 `live` 后每次变化都会调用 `onCommit`；不加则只在失焦或按 Enter 时调用。",
+      "at-the-limit": "初始值就是 `max`，再往上加会被截住，只有往下减才会变。"
     }
   }
 }

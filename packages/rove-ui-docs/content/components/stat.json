@@ -2,6 +2,10 @@
   "use": "A number people check often, with how much it moved. A hint too long for its row is cut and shows whole in a tip; pass hintTip when the hint is not plain text.",
   "avoid": "A number that changes several times a second should not roll. Show it as plain text.",
   "related": ["card", "progress", "facts"],
+  "lines": {
+    "row": "`delta` adds the percent chip; with `good=\"down\"` a drop turns green and a rise red, and `hint` adds a short note beside it.",
+    "rolling-number": "When `value` changes, each digit of `RollingNumber` rolls to its new figure while other characters fade in; screen readers get the plain text."
+  },
   "zh": {
     "description": "一个数字，带名称、变化幅度和一张小图表。数字变化时每一位滚到新值，个位先动。",
     "use": "大家常看的一个数字，以及它变了多少。说明太长时会截断，悬停显示全文；说明不是纯文本时传 hintTip。",
@@ -10,6 +14,10 @@
     "examples": {
       "row": "一排",
       "rolling-number": "数字滚动"
+    },
+    "lines": {
+      "row": "`delta` 加上百分比小块；设了 `good=\"down\"` 后下降显示绿色、上升显示红色，`hint` 在旁边补一句说明。",
+      "rolling-number": "`value` 变化时，`RollingNumber` 的每一位数字各自滚到新值，其他字符淡入；读屏软件读到的是纯文本。"
     }
   }
 }

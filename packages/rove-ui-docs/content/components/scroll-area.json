@@ -3,6 +3,10 @@
   "avoid": "Let the page scroll when it can. Do not nest one inside another on the same axis.",
   "keys": [["Tab", "Focus the box"], ["↑ ↓ / Space / Page Up / Page Down", "Scroll it"]],
   "related": ["table", "card"],
+  "lines": {
+    "across": "`across` scrolls sideways; the edges fade where more content is hidden and the scrollbar shows on hover.",
+    "follow-the-end": "`stickToEnd` keeps the view on the last line as content grows; press the button to add lines."
+  },
   "zh": {
     "description": "按浏览器原生方式滚动的盒子，细滚动条悬停时才出现，边缘只在还有内容的那一侧渐隐。内容增长时可以一直跟着末尾，像日志那样。",
     "use": "有自己的滚动、又要和应用风格一致的盒子：日志、卡片里的列表。",
@@ -11,6 +15,10 @@
     "examples": {
       "across": "横向",
       "follow-the-end": "跟随末尾"
+    },
+    "lines": {
+      "across": "`across` 改成横向滚动；哪一侧还有内容，哪一侧的边缘就渐隐，滚动条在悬停时出现。",
+      "follow-the-end": "`stickToEnd` 让视图在内容变多时停在最后一行；点按钮加几行试试。"
     }
   }
 }

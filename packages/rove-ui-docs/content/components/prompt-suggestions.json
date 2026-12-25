@@ -3,6 +3,10 @@
   "avoid": "Not for commands that act at once without sending a message; those are buttons.",
   "keys": [["Tab", "Move through the suggestions"], ["Enter / Space", "Send the suggestion"]],
   "related": ["chat-composer", "chip"],
+  "lines": {
+    "rows": "`layout=\"rows\"` stacks full-width rows whose text wraps to two lines; an arrow appears on hover or keyboard focus.",
+    "grid": "`layout=\"grid\"` makes two columns of cards and is the only layout that shows `note`; a narrow window drops to one column."
+  },
   "zh": {
     "description": "可以问的问题，点一下就发出：可以是输入框下面的标签、一行一条的列表，或空聊天里的一组卡片。",
     "use": "在空聊天里或一条回答之后，给出几个可以问的问题。",
@@ -12,6 +16,10 @@
       "rows": "行",
       "grid": "网格",
       "one-row-that-scrolls": "单行横向滚动"
+    },
+    "lines": {
+      "rows": "`layout=\"rows\"` 把建议排成整行，文字最多两行；悬停或键盘聚焦时出现箭头。",
+      "grid": "`layout=\"grid\"` 排成两列卡片，只有这种布局会显示 `note`；窄窗口下变成一列。"
     }
   }
 }

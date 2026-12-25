@@ -7,6 +7,15 @@
     "chat-row",
     "dots"
   ],
+  "lines": {
+    "working": "Every `state` that means work is going on has its own moving glyph, a shimmering label and trailing dots.",
+    "settled": "`done` and `error` draw once and stop: no dots, a green check for `done`, red text for `error`.",
+    "label": "`label` replaces the capitalised state name, so the line can say what the agent is doing right now.",
+    "glyph": "`AgentGlyph` is the drawing without the text; it is hidden from screen readers and takes its size and colour from `className`.",
+    "from-tool": "`agentStateFor` maps a tool name to a state by keyword, so Read gives `reading` and Bash gives `executing`; unknown names give `thinking`.",
+    "pill": "The component has no frame of its own; the border, fill and padding here all come from `className`.",
+    "changing-state": "Press the button to change `state`: the glyph cross-fades, `done` writes itself in and `error` shakes once."
+  },
   "zh": {
     "description": "用一行说明 agent 正在做什么：一个会动的点阵图形，加上一个有光扫过的文字和循环出现的省略号。一共十二种状态，从 thinking 到 done 和 error。状态变化时，前一个图形淡出、后一个淡入，done 和 error 的标记是一笔写出来的。",
     "use": "要用一行说明 agent 此刻在做什么、图形旁边还带文字时用。放不下文字的地方只用 AgentGlyph；agentStateFor 可以从工具名得到状态。",
@@ -20,6 +29,15 @@
       "from-tool": "按工具名取状态",
       "pill": "胶囊样式",
       "changing-state": "状态变化"
+    },
+    "lines": {
+      "working": "每个表示还在干活的 `state` 都有自己的动态图形，文字带流光，后面跟着跳动的点。",
+      "settled": "`done` 和 `error` 画完就停，不带跳动的点；`done` 是绿色对勾，`error` 的文字是红色。",
+      "label": "`label` 换掉默认显示的状态名，这一行就能写出 agent 此刻在做的事。",
+      "glyph": "`AgentGlyph` 只有图形没有文字，读屏软件读不到它，大小和颜色由 `className` 决定。",
+      "from-tool": "`agentStateFor` 按关键词把工具名换成状态：Read 得到 `reading`，Bash 得到 `executing`，认不出的名字得到 `thinking`。",
+      "pill": "组件自己不带外框，这里的边框、底色和内边距都是 `className` 加上去的。",
+      "changing-state": "点按钮切换 `state`：图形淡出再淡入，`done` 的对勾一笔画出来，`error` 会抖一下。"
     }
   }
 }

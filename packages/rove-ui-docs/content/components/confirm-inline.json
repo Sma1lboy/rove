@@ -6,6 +6,12 @@
     ["Enter / Space", "Press the focused button"]
   ],
   "related": ["dialog", "button", "toaster"],
+  "lines": {
+    "tone": "`tone` colours the confirm button with any Button tone; the default is `danger`.",
+    "busy": "`busy` disables both buttons while the action runs; you change the `action` text yourself.",
+    "without-title": "`title` is optional; a short question can go in `body` alone.",
+    "decision": "`onCancel` and `onConfirm` report the answer, and `cancelLabel` renames the Cancel button."
+  },
   "zh": {
     "description": "在对象下方原地展开的确认：一句话、Cancel 和动作按钮。",
     "use": "在对象正下方确认一个动作，不遮住页面：一句话、Cancel 和动作按钮。展开时会自己滚动到可见位置。",
@@ -16,6 +22,12 @@
       "busy": "执行中",
       "without-title": "不带标题",
       "decision": "两种结果"
+    },
+    "lines": {
+      "tone": "`tone` 决定确认按钮的颜色，Button 的色调都能用，默认是 `danger`。",
+      "busy": "`busy` 在操作进行时禁用两个按钮；`action` 的文字要自己改。",
+      "without-title": "`title` 可以不传，简短的问题只写在 `body` 里就够了。",
+      "decision": "`onCancel` 和 `onConfirm` 分别回报两种答案，`cancelLabel` 可以改掉取消按钮的文字。"
     }
   }
 }

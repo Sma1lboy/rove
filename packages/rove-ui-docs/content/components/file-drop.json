@@ -23,6 +23,10 @@
     "attach",
     "field"
   ],
+  "lines": {
+    "with-files": "`stateOf` returns a state per file: `progress` below 1 draws a bar, `error` replaces the file size with red text.",
+    "one-image": "`single` keeps one file, `accept` and `maxSize` refuse the rest and say why below the zone; `disabled` turns the whole zone off."
+  },
   "zh": {
     "description": "拖文件进来或点击浏览的区域，下面列出已选文件的大小、进度或错误。",
     "use": "表单里收文件：拖进来、粘贴或浏览。",
@@ -48,6 +52,10 @@
     "examples": {
       "with-files": "已有文件",
       "one-image": "单张图片"
+    },
+    "lines": {
+      "with-files": "`stateOf` 为每个文件返回状态：`progress` 小于 1 画进度条，`error` 用红字替换文件大小。",
+      "one-image": "`single` 只留一个文件，`accept` 和 `maxSize` 挡掉不合格的并在下方说明原因；`disabled` 关掉整个拖放区。"
     }
   }
 }

@@ -2,6 +2,11 @@
   "use": "A few columns of facts you lay out yourself.",
   "avoid": "When rows sort, select or load, use DataTable. For two columns of names and values, use Facts.",
   "related": ["data-table", "facts", "scroll-area"],
+  "lines": {
+    "sticky-header": "`sticky` keeps the header cells in view while the rows scroll inside the height-limited wrapper; `end` right-aligns the number columns.",
+    "cards-on-a-phone": "`stack` turns each row into a card on a narrow window; a cell's `label` replaces the hidden header and `lead` marks the card's heading cell.",
+    "dense": "`dense` drops rows from 40px to 32px and the header from 36px to 32px, for short values such as ports and process ids."
+  },
   "zh": {
     "description": "不带框线的朴素表格：低调的表头，行与行之间一条细线，指针所在的那一行细线会让开；表头可以在行滚动时固定不动，手机上每一行变成卡片。",
     "use": "几列数据，由你自己排版。",
@@ -11,6 +16,11 @@
       "sticky-header": "固定表头",
       "cards-on-a-phone": "手机上的卡片",
       "dense": "紧凑行"
+    },
+    "lines": {
+      "sticky-header": "`sticky` 让表头在限高容器里滚动时一直可见；`end` 把数字列靠右对齐。",
+      "cards-on-a-phone": "`stack` 在窄窗口下把每一行变成卡片；单元格的 `label` 代替隐藏的表头，`lead` 标出作为卡片标题的那一格。",
+      "dense": "`dense` 把行高从 40px 降到 32px、表头从 36px 降到 32px，适合端口、进程号这类短内容。"
     }
   }
 }

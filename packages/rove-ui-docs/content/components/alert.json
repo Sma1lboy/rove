@@ -3,6 +3,11 @@
   "avoid": "For news about something that just happened, use a toast. For an error under one field, use ErrorLine.",
   "keys": [["Tab", "Move to the buttons and the close button"], ["Enter / Space", "Press the focused button"]],
   "related": ["toaster", "error-line", "stale"],
+  "lines": {
+    "tone": "`tone` sets the fill, the icon and the role: `warning` and `danger` are announced at once, the others are not.",
+    "dismiss": "Passing `onDismiss` adds the close button; the alert folds shut first and calls `onDismiss` when the fold ends.",
+    "long-text": "A long title and an unbroken error line wrap inside the box instead of widening it."
+  },
   "zh": {
     "description": "带底色的盒子，告诉读者关于这个页面的一件事：说明、好消息、警告或错误。可以放标题、一句话、按钮，以及一个把它收起的关闭按钮。",
     "use": "关于页面的一条消息，处理掉之前一直留着：警告、错误、提示。",
@@ -15,6 +20,11 @@
       "tone": "色调",
       "dismiss": "可关闭",
       "long-text": "长文本"
+    },
+    "lines": {
+      "tone": "`tone` 同时决定底色、图标和 role：`warning` 和 `danger` 会被读屏软件立刻读出，其余的不会。",
+      "dismiss": "传了 `onDismiss` 才有关闭按钮；点击后先收起，收起动画结束才调用 `onDismiss`。",
+      "long-text": "很长的标题和没有空格的报错会在框内折行，不会把框撑宽。"
     }
   }
 }

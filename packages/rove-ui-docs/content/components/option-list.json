@@ -10,6 +10,17 @@
     ["Esc / ←", "OptionList with onBack: go back"]
   ],
   "related": ["popover", "select", "menu", "check-row"],
+  "lines": {
+    "single": "`value` puts the check on one row; `onPick` gets the row id, also when the checked row is pressed again.",
+    "multi-with-digits": "Passing `values` makes rows toggle independently; `digits` numbers the first nine rows so keys 1 to 9 pick them.",
+    "detail-note-disabled": "`detail` adds a second line under the label, `note` a warning-coloured word on the right, and `disabled` stops the row being picked.",
+    "back-and-footer": "`onBack` turns the heading into a back row that Escape and the left arrow also trigger; `footer` renders under the rows.",
+    "search-list": "`SearchList` does no filtering: you filter `rows` from `query` yourself, and `checked` on a row draws the check.",
+    "menu-back-row": "`MenuBackRow` and `OptionRow` used on their own to build a custom submenu; you track the highlighted row through `onHover` and `cursor`.",
+    "empty-search": "When `rows` is empty the `empty` text takes the list's place; the query here starts as a word no repo matches.",
+    "pinned-and-dim": "`pinned` moves an option below a rule at the end of the list; `dim` mutes a row that can still be picked.",
+    "search-groups": "`more` with `moreLabel` adds a second group under its own heading, `pinned` keeps one row below a rule, and `hint` shows a keyboard tip."
+  },
   "zh": {
     "description": "放在 Popover 里的内容。OptionList 用方向键、输入名字、Enter 和数字键选一个或多个，还可以带一个返回入口。SearchList 让输入一直留在搜索框里，方向键在行之间移动，到头后绕回。OptionRow 和 MenuBackRow 是它们的行。键盘和 ARIA 来自 @ui-sdk/react。",
     "use": "放在 Popover 里的列表。OptionList 从一小列里选一个或多个；列表长到需要搜索框时用 SearchList。",
@@ -32,6 +43,17 @@
       "empty-search": "搜不到",
       "pinned-and-dim": "固定项和弱化项",
       "search-groups": "分组搜索"
+    },
+    "lines": {
+      "single": "`value` 决定勾在哪一行；`onPick` 收到该行的 id，再点一次已选中的行也会触发。",
+      "multi-with-digits": "传入 `values` 后每行各自开关；`digits` 给前九行编号，按 1 到 9 即可选中对应行。",
+      "detail-note-disabled": "`detail` 在标签下加一行说明，`note` 在右侧放一个警示色的词，`disabled` 让这一行选不了。",
+      "back-and-footer": "`onBack` 把标题换成返回行，按 Escape 或左方向键也会触发；`footer` 渲染在列表下方。",
+      "search-list": "`SearchList` 自己不过滤：你按 `query` 筛好 `rows` 再传入，行上的 `checked` 负责画勾。",
+      "menu-back-row": "单独使用 `MenuBackRow` 和 `OptionRow` 拼一个自定义子菜单；高亮行由你通过 `onHover` 和 `cursor` 自己记。",
+      "empty-search": "`rows` 为空时列表位置显示 `empty` 的文字；这里的初始搜索词本来就匹配不到任何仓库。",
+      "pinned-and-dim": "`pinned` 把选项放到列表末尾的分隔线下面；`dim` 让一行变淡，但仍然可以选。",
+      "search-groups": "`more` 配 `moreLabel` 加出带标题的第二组，`pinned` 在分隔线下固定一行，`hint` 显示一句键盘提示。"
     }
   }
 }

@@ -7,6 +7,9 @@
     ["Enter / Space", "On the sources row, open or close the list"]
   ],
   "related": ["markdown", "tool-call"],
+  "lines": {
+    "inline": "`Citation` is a numbered chip in the sentence; hover it for a card with the site, title and `snippet`, or click to open the source."
+  },
   "zh": {
     "description": "回答的出处。Citation 是正文里的小数字，悬停或获得焦点时显示对应的页面；Sources 是回答下方折叠起来的列表，列出每一个页面。",
     "use": "回答用到了网页或文档，读者可能想去核对时用。",
@@ -18,6 +21,9 @@
     ],
     "examples": {
       "inline": "行内"
+    },
+    "lines": {
+      "inline": "`Citation` 是句子里的编号小块；悬停会弹出带站点、标题和 `snippet` 的卡片，点击打开来源。"
     }
   }
 }

@@ -2,6 +2,11 @@
   "use": "A person or a bot next to their name, a comment or a row they own.",
   "avoid": "Do not use it for a file, a repo or a status. Use an Icon or a Badge.",
   "related": ["hover-card", "badge", "chip"],
+  "lines": {
+    "sizes": "`size` runs from `xs` to `xl`; `square` gives the rounded square used for bots, and the `status` dot scales with it.",
+    "group": "When there are more people than `max`, the last place becomes a count, and hovering it lists the hidden names.",
+    "no-picture": "A missing or broken `src` falls back to initials: two letters for Latin names, one character for Chinese names."
+  },
   "zh": {
     "description": "用圆形或方形图片表示一个人或 bot，没有图片或图片加载失败时显示姓名首字母。状态点落在图片上切出的缺口里，头像组也这样重叠，所以放在任何背景上都行。",
     "use": "放在名字、评论或某人名下的行旁边，表示一个人或 bot。",
@@ -11,6 +16,11 @@
       "sizes": "尺寸",
       "group": "头像组",
       "no-picture": "没有图片"
+    },
+    "lines": {
+      "sizes": "`size` 从 `xs` 到 `xl`；`square` 是给机器人用的圆角方形，`status` 圆点跟着一起缩放。",
+      "group": "人数超过 `max` 时，最后一个位置换成数字，悬停可以看到没显示的名字。",
+      "no-picture": "没给 `src` 或图片加载失败时显示首字母：英文名取两个字母，中文名取第一个字。"
     }
   }
 }

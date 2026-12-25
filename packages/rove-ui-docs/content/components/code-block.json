@@ -6,6 +6,11 @@
     ["Enter / Space", "Copy, or show the rest of long code"]
   ],
   "related": ["diff-view", "terminal-output", "markdown"],
+  "lines": {
+    "long": "Code longer than `maxLines` is cut off behind a button that shows all lines; `lineNumbers` adds the gutter and `filename` the header label.",
+    "languages": "`language` chooses how the code is coloured and, when there is no `filename`, is the label in the header.",
+    "bare-and-wrapped": "`header=false` removes the header and shows the copy button on hover; `wrap` breaks a long line instead of scrolling sideways."
+  },
   "zh": {
     "description": "一块代码，带语言或文件名、复制按钮、可选的行号，以及跟随主题的浅色语法高亮。代码太长时折成几行，按钮可以展开剩下的部分。",
     "use": "读者可能想复制的代码：回答里的片段、工具读到的文件。",
@@ -18,6 +23,11 @@
       "long": "长代码",
       "languages": "语言",
       "bare-and-wrapped": "无头部与换行"
+    },
+    "lines": {
+      "long": "超过 `maxLines` 的代码先收起，点按钮显示全部；`lineNumbers` 加行号，`filename` 显示在头部。",
+      "languages": "`language` 决定怎么着色；没有 `filename` 时，头部显示的就是它。",
+      "bare-and-wrapped": "`header=false` 去掉头部，复制按钮悬停时才出现；`wrap` 让长行折行，不再横向滚动。"
     }
   }
 }
