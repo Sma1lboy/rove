@@ -132,10 +132,14 @@ export function foregroundEngineIn(rows: readonly ProcRow[], rootPid: number): F
     )
     if (matched) return matched
   }
-  return walkDescendants(rows, rootPid, (args) => (MAGPIE_HOST.test(args) ? "claude" : null))
+  return walkDescendants(rows, rootPid, (args) => {
+    const engine = SHELL.test(args) ? undefined : HEADLESS_HOST.exec(args)?.[1]
+    return engine === MAGPIE_ENGINE ? "claude" : (engine ?? null)
+  })
 }
 
-const MAGPIE_HOST = new RegExp(`\\s${HEADLESS_SUBCOMMAND}\\s+${MAGPIE_ENGINE.replace(".", "\\.")}(\\s|$)`)
+const SHELL = /^-?(?:\S*\/)?(?:ba|da|fi|k|z)?sh(?:\s|$)/
+const HEADLESS_HOST = new RegExp(`\\s${HEADLESS_SUBCOMMAND}\\s+(\\S+)`)
 
 export function engineProcessIn(
   rows: readonly ProcRow[],

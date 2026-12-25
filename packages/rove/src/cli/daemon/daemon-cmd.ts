@@ -1,4 +1,5 @@
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { alignBots } from "@sma1lboy/rove-core/bots/home/running-engine.ts"
 import { refreshBots } from "@sma1lboy/rove-core/bots/session.ts"
 import type { ChatConnector } from "@sma1lboy/rove-core/connectors/chat-connector.ts"
 import { keepSharedRoveCliShim } from "@sma1lboy/rove-core/engine/core/rove-cli-shim.ts"
@@ -184,6 +185,7 @@ async function runDaemonStart(socketPath: string, pidPath: string, resident: boo
   }
   const bots = new RoveDaemonClient(server.socketPath)
   await refreshBots(bots)
+    .then(() => alignBots(bots))
     .catch((err) => logDaemonError("bot-refresh", err))
     .finally(() => bots.close())
   connectors = await startChatConnectors(

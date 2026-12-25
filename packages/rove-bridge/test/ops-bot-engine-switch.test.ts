@@ -3,12 +3,13 @@ import { appendFileSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFile
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { readThread, threadKey, updateThread } from "@sma1lboy/rove-core/bots/chat-chain.ts"
+import { alignBots } from "@sma1lboy/rove-core/bots/home/running-engine.ts"
 import { botHome, createBot, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { encodeCwd } from "@sma1lboy/rove-core/engine/adapters/claude-code-local/history.ts"
 import { headlessLivePath } from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { patchStateFile } from "@sma1lboy/rove-core/state/store.ts"
 import { terminalTabsKey } from "@sma1lboy/rove-core/state/tabs-persistence.ts"
-import { confirmStarted, switchDeps } from "../src/ops/bots/bot-engine-switch.ts"
+import { switchDeps, switchSettled } from "../src/ops/bots/bot-engine-switch.ts"
 import { sessionDeps, sessionOps } from "../src/ops/bots/bot-session-ops.ts"
 import { chatDeps, chatOps } from "../src/ops/bots/chat.ts"
 import { fakeApi } from "./task-ops-harness.ts"
@@ -209,10 +210,10 @@ function host(reports: readonly (string | null)[]) {
 }
 
 test("going back resumes only when the engine reports that very session, else the old chat comes back", async () => {
-  switchDeps.confirm = confirmStarted
+  switchDeps.confirm = saved.confirm
   await rig({ "tab-revive": host([S2]) }).op("bots.setEngine", { engine: "codex" })
   tab(S2)
-  live({ working: false, sessionId: S2 })
+  live({ working: false, engine: "codex", sessionId: S2 })
   const back = rig({ "tab-revive": host(["99999999-9999-4999-8999-999999999999", S2]) })
   const err = (await back.op("bots.setEngine", { engine: "claude" }).catch((e: unknown) => e)) as Error
   expect(err).toMatchObject({ code: "SWITCH_FAILED" })
@@ -223,14 +224,88 @@ test("going back resumes only when the engine reports that very session, else th
 })
 
 test("an engine that exits at once fails the switch, and a restore that doesn't come back says so", async () => {
-  switchDeps.confirm = confirmStarted
+  switchDeps.confirm = saved.confirm
   const exits = rig({ "tab-revive": host([null, S1]) })
   await expect(exits.op("bots.setEngine", { engine: "codex" })).rejects.toMatchObject({ code: "SWITCH_FAILED" })
   expect(getBot("cody")?.engine).toBe("claude")
   const both = rig({ "tab-revive": host([null, null]) })
   const err = (await both.op("bots.setEngine", { engine: "codex" }).catch((e: unknown) => e)) as Error
   expect(err).toMatchObject({ code: "RESTORE_FAILED" })
-  expect(String(err.message)).toContain("did not confirm it resumed")
+  expect(String(err.message)).toContain("did not start")
+})
+
+const RUNNING = { "get-task": { tabs: [{ id: "tab-1", alive: true, engineAlive: true }] } }
+
+test("a new engine that takes a minute to start is waited for, and a message sent meanwhile waits too", async () => {
+  switchDeps.confirm = saved.confirm
+  let slept = 0
+  const { op } = rig({
+    "tab-revive": () => {
+      live({ starting: true, working: false })
+      return {}
+    },
+  })
+  const order: string[] = []
+  switchDeps.sleep = async (ms) => {
+    if (slept === 0) void switchSettled("T-BOT", "tab-1").then(() => order.push("message"))
+    slept += ms
+    if (slept >= 60_000 && order.length === 0) {
+      order.push("started")
+      live({ working: false, engine: "codex", sessionId: S2 })
+    }
+  }
+  expect(await op("bots.setEngine", { engine: "codex" })).toEqual({ resumed: false })
+  expect(order).toEqual(["started", "message"])
+  expect(getBot("cody")?.engine).toBe("codex")
+  expect(signals).toEqual([])
+})
+
+test("a tab still counted as running right after its engine stopped is reopened again", async () => {
+  let asked = 0
+  const { op } = rig({ "tab-revive": () => ({ revived: ++asked === 3 }) })
+  await op("bots.setEngine", { engine: "codex" })
+  expect(asked).toBe(3)
+})
+
+test("an engine that dies while starting is confirmed gone before the old one comes back", async () => {
+  switchDeps.confirm = saved.confirm
+  let launched = 0
+  const { op } = rig({
+    "tab-revive": () => {
+      if (++launched === 1) live({ starting: true, working: false })
+      else live({ working: false, sessionId: S1 })
+      return {}
+    },
+  })
+  switchDeps.sleep = async () => {
+    if (launched === 1) live({ starting: true, working: false }, 2 ** 22 + 7)
+  }
+  await expect(op("bots.setEngine", { engine: "codex" })).rejects.toMatchObject({ code: "SWITCH_FAILED" })
+  expect(getBot("cody")?.engine).toBe("claude")
+
+  const stuck = rig({
+    ...RUNNING,
+    "tab-revive": () => {
+      throw new Error("no answer")
+    },
+  })
+  switchDeps.sleep = async () => {}
+  rmSync(headlessLivePath("T-BOT", "tab-1"))
+  await expect(stuck.op("bots.setEngine", { engine: "codex" })).rejects.toMatchObject({ code: "RESTORE_FAILED" })
+})
+
+test("records left on another engine follow the one that is running, and both conversations stay", async () => {
+  live({ working: false, engine: "codex", sessionId: S2 })
+  const { api, tabs } = fakeApi({ "task.list": () => ({ tasks: [{ id: "T-BOT", vendor: "claude" }] }) })
+  await alignBots({ request: api.rpc.bind(api) as never })
+  expect(tabs("T-BOT")?.tabs[0]).toMatchObject({ sessionId: S2, spawned: true })
+  expect(getBot("cody")?.engine).toBe("codex")
+  const chain = readThread("cody", key)?.chain
+  expect(chain?.map((s) => [s.engine, s.sessionId])).toEqual([
+    ["claude", S1],
+    ["codex", S2],
+  ])
+  expect(chain?.[0]?.to).toBeDefined()
 })
 
 test("a session whose transcript is gone isn't resumed: going back starts fresh, a manual resume is refused untouched", async () => {

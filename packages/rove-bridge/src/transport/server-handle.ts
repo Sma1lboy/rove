@@ -17,6 +17,7 @@ import { packRows } from "../feeds/packed/pack.ts"
 import { type AttachResult, TerminalForwarder } from "../feeds/terminal.ts"
 import { subscription } from "../feeds/transcript-subs.ts"
 import { oneOf } from "../ops/args.ts"
+import { switchSettled } from "../ops/bots/bot-engine-switch.ts"
 import { AREA_OPS, servedOp } from "../ops/index.ts"
 import { claimInput } from "../ops/session/input-once.ts"
 import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
@@ -211,6 +212,7 @@ async function handleTermOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
     case "term.revive": {
       const taskId = str(a, "taskId")
       const tabId = str(a, "tabId")
+      await switchSettled(taskId, tabId)
       const shown = ops.machineOf?.(taskId) !== undefined ? null : ops.viewedSession(taskId, tabId)
       return ops.reviveTab(shown?.taskId ?? taskId, shown?.tabId ?? tabId, optBool(a, "restartExited"))
     }
