@@ -22,7 +22,8 @@ function project(name: string) {
     async fetch(req) {
       const url = new URL(req.url)
       const said = [`${name} ${req.method} ${url.pathname}${url.search}`]
-      if (req.method === "POST")
+      if (req.headers.get("content-type")?.startsWith("text/plain")) said.push((await req.text()).trim())
+      else if (req.method === "POST")
         for (const [key, value] of await req.formData())
           said.push(`${key}=${typeof value === "string" ? value : `${value.name}:${value.type}:${await value.text()}`}`)
       return html(`${url.pathname === "/private" ? '<meta name="referrer" content="no-referrer">' : ""}
@@ -135,9 +136,9 @@ async function walk(browser: Browser, like: "as it is" | "as Safari"): Promise<v
     await lands("a form with a file", frame(1), "two POST /upload|file=a.txt:text/plain")
     check(`${name}: the file and field arrive whole`, /héllo\|t=é$/.test(await heading(frame(1)() as Frame)), await heading(frame(1)() as Frame))
     await frame(0)()?.evaluate(() => location.assign("/holder"))
-    await lands("a page with a frame of its own", () => frame(0)()?.childFrames()[0], "one GET /inside")
-    await frame(0)()?.childFrames()[0]?.locator("#root").evaluate((el) => (el as HTMLElement).click())
-    await lands("a link inside that frame", () => frame(0)()?.childFrames()[0], "one GET /next?a=1")
+    await lands("a page with a frame of its own", frame(0), "one GET /holder")
+    const inner = await frame(0)()?.childFrames()[0]?.locator("h1").count().catch(() => 0)
+    check(`${name}: the sandbox keeps that inner frame empty`, inner === 0, String(inner))
     const opened = context.waitForEvent("page")
     await frame(0)()?.locator("#tab").click()
     const tab = await opened
@@ -152,7 +153,7 @@ async function walk(browser: Browser, like: "as it is" | "as Safari"): Promise<v
     await lands("a frame Rove opens itself", frame(2), ROVE)
     if (like === "as Safari") {
       await send(0, "#plain")
-      await lands("a form of a kind that cannot be passed on", frame(0), "Rove cannot send this kind of form")
+      await lands("a plain-text form", frame(0), "one POST /plain|t=1")
       await page.evaluate(() => {
         const el = document.querySelectorAll("iframe")[2] as HTMLIFrameElement
         ;(el.contentWindow as Window).location.href = "/lost"

@@ -385,7 +385,7 @@ export async function requestProxyGrant(
   const known = opts?.refresh ? undefined : grantsByPort.get(port)
   const granted = known ?? (await askProxyGrant(client, port))
   grantsByPort.set(port, granted)
-  if ("origin" in granted || granted.sealed) return granted
+  if ("origin" in granted) return granted
   activeGrants.set(granted.grant, port)
   if (await ensureProxyWorker(isRelayed)) {
     const worker = navigator.serviceWorker.controller ?? (await navigator.serviceWorker.ready).active

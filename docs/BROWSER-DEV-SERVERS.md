@@ -21,7 +21,7 @@ Where Rove can, it opens each preview at an address of its own, apart from Rove 
 | --- | --- |
 | `http://<name or IPv4 address>:<port>` | The same host on a port from 27800 to 28799. A dev port keeps the port it got |
 | `https://rove.example.com` with `--preview-host 'preview-*.example.com'` | `https://preview-5173.example.com` |
-| `https://rove.example.com` alone | Rove's address, in a sandbox. Browser storage doesn't work there and some pages show only in part; the panel says so. Add a preview name to lift that |
+| `https://rove.example.com` alone | Rove's address, in a sandbox. Browser storage doesn't work there, a local page embedded in another local page stays empty, and other parts may be missing; the panel says so. Add a preview name to lift that |
 | The relay | Rove's address. Preview only pages you trust |
 
 - **Firewall:** allow incoming connections to 27800–28799 on the computer that runs Rove. Rove listens there only while a preview is open, on the addresses Rove itself listens on, and answers only a browser that Rove let in. It stops a minute after the last Rove page leaves, and at once when you sign that device out.

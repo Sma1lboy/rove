@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { networkInterfaces } from "node:os"
 import { join, resolve } from "node:path"
+import type { Frame, Page } from "@playwright/test"
 import { freePort } from "../tour/shoot.ts"
 
 const VITE = resolve(import.meta.dirname, "../../../rove-web/node_modules/.bin/vite")
@@ -25,11 +26,23 @@ export function plainSite(secret: string) {
       hits.push(`${req.headers.get("upgrade") ? "WS" : req.method} ${pathname}${search}`)
       if (srv.upgrade(req)) return undefined
       if (pathname === "/data.json") return Response.json({ secret })
-      return page(`<p id="secret">${secret}</p><button id="pop" onclick="window.pop=window.open('/popup')">open</button><a id="next" href="/next?x=1">next</a>`)
+      return page(`<p id="secret">${secret}</p><button id="pop" onclick="window.pop=window.open('/popup')">open</button><a id="next" href="/next?x=1">next</a>${pathname === "/holder" ? '<iframe src="/inside"></iframe>' : ""}`)
     },
     websocket: { message: (ws, said) => void ws.send(`${secret}:${said}`) },
   })
   return { port: server.port as number, hits, stop: () => server.stop(true) }
+}
+
+export async function innerPage(page: Page, frame: Frame, hits: readonly string[]): Promise<{ asked: boolean; text: string }> {
+  await frame.evaluate(() => void location.assign("/holder"))
+  let [asked, text] = [false, ""]
+  for (const end = Date.now() + 15_000; Date.now() < end && !text; await Bun.sleep(100)) {
+    if (asked && Date.now() > end - 10_000) break
+    asked = hits.includes("GET /inside")
+    const holder = page.frames().find((f) => f.url().endsWith("/holder"))
+    text = (await holder?.childFrames()[0]?.locator("#secret").textContent({ timeout: 500 }).catch(() => "")) ?? ""
+  }
+  return { asked, text }
 }
 
 export function strangerSite() {
