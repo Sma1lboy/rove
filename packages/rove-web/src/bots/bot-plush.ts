@@ -30,13 +30,37 @@ export const HAIR_SHAPE: Readonly<Record<string, PlushShapeId>> = {
 }
 
 export { BODY_COLORS, SHAPE_IDS }
-export const DEALT_FACES: readonly ExpressionId[] = ["attentive", "surprised", "excited", "curious", "shy"]
+export const DEALT_FACES: readonly ExpressionId[] = ["attentive", "surprised", "excited", "curious"]
+const NARROW_FACES: readonly ExpressionId[] = ["attentive", "curious"]
 
 export interface Plush {
   readonly character?: PlushCharacterId
   readonly shape: PlushShapeId
   readonly color: string
   readonly face?: ExpressionId
+}
+
+export interface PlushFit {
+  readonly scale: number
+  readonly y?: number
+  readonly eyes?: number
+}
+export const POSE_EYES: Partial<Readonly<Record<BotPose, number>>> = { done: 0.78, waiting: 0.88 }
+export const PLUSH_FIT: Readonly<Record<PlushShapeId, PlushFit>> = {
+  circle: { scale: 1 },
+  pebble: { scale: 1.08 },
+  squircle: { scale: 1 },
+  capsule: { scale: 1.1 },
+  triangle: { scale: 1.06, y: 5 },
+  hexagon: { scale: 1 },
+  cloud: { scale: 1.11, y: -2 },
+  droplet: { scale: 1.22, y: -1, eyes: 0.8 },
+  square: { scale: 1 },
+  diamond: { scale: 1 },
+  pentagon: { scale: 1 },
+  ghost: { scale: 1.14 },
+  jellyfish: { scale: 1.12, y: 3 },
+  octopus: { scale: 1.15, y: 3 },
 }
 
 export const botSeed = (repo: string): string =>
@@ -53,6 +77,9 @@ function hash(seed: string): number {
 
 const one = <T extends string>(all: readonly T[], value: unknown): T | undefined => all.find((id) => id === value)
 
+const PHASES = 12
+export const plushPhase = (repo: string): number => (hash(botSeed(repo)) % (PHASES * 100)) / 100
+
 export function plushOf(repo: string, look?: BotLook): Plush {
   const h = hash(botSeed(repo))
   const hex = typeof look?.color === "string" && /^#[0-9a-f]{6}$/i.test(look.color) ? look.color.toLowerCase() : null
@@ -62,5 +89,6 @@ export function plushOf(repo: string, look?: BotLook): Plush {
   const color = hex ?? (BODY_COLORS[(h >>> 8) % BODY_COLORS.length] as string)
   const character = one(CHARACTER_IDS, look?.character) ?? (look || botSeed(repo) !== "rove" ? undefined : "nexo")
   if (character) return { character, shape, color, face }
-  return { shape, color, face: face ?? DEALT_FACES[hash(shape + color) % DEALT_FACES.length] }
+  const dealt = shape === "droplet" ? NARROW_FACES : DEALT_FACES
+  return { shape, color, face: face ?? dealt[hash(shape + color) % dealt.length] }
 }

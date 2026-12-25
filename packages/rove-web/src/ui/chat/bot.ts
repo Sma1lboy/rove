@@ -111,10 +111,13 @@ export const botFace = (animated: boolean): string =>
     : "relative inline-block [&_*]:animate-none [&_*]:transition-none"
 export const BOT_FACE_BODY =
   "absolute inset-0 origin-[50%_85%] transition-transform duration-180 ease-out motion-reduce:transition-none"
-export const BOT_PLUSH = "absolute -inset-[18%] block size-[136%] max-w-none"
+export const BOT_PLUSH =
+  "pointer-events-none absolute -inset-[18%] block size-[136%] max-w-none transition-[scale,translate] duration-450 ease-out motion-reduce:transition-none [&_path[stroke-linejoin]]:stroke-muted-foreground [&_path[stroke-linejoin]]:[stroke-width:7px]"
+export const BOT_PLUSH_BALL =
+  "[&_g+image:last-child]:origin-center [&_g+image:last-child]:scale-170 [&_g+image:last-child]:[transform-box:fill-box] [&_g+image:last-child]:[filter:drop-shadow(0_0_3px_var(--background))_drop-shadow(0_0_2px_var(--background))]"
 export const BOT_FACE_LAYER = "absolute inset-0 size-full object-contain"
 export const BOT_FACE_BADGE =
-  "absolute right-0 top-0 grid size-[38%] place-items-center rounded-full border-[1.5px] border-white shadow-[0_0_0_1px_#111] [&>svg]:size-[72%]!"
+  "absolute -right-[4%] -top-[4%] grid size-[36%] place-items-center rounded-full ring-[1.5px] ring-background motion-safe:animate-bubble-in [&>svg]:size-[76%]!"
 const FACE_MOTION = {
   idle: "",
   working: "motion-safe:translate-y-[2%] motion-safe:rotate-[-2deg]",
