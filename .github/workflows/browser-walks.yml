@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          ref: 31658d3a9fed53933ce24c24551e34cdc47c4423
+          ref: 8a647fd525cbc0bddb2a5c3fe01037f2c0acb575
           persist-credentials: false
       - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
       - uses: oven-sh/setup-bun@v2
@@ -89,4 +89,5 @@ jobs:
         working-directory: packages/rove
         run: |
           git checkout origin/main -- ../rove-core/src/engine/session/hosted-prompt-delivery.ts
-          if bunx vitest run test/engine/hosted-session.test.ts -t "Chinese"; then exit 1; fi
+          if bunx vitest run test/engine/hosted-session.test.ts -t "Chinese" > /tmp/old.txt 2>&1; then echo "it passed on the old code"; exit 1; fi
+          grep -q "1 failed" /tmp/old.txt && echo "as expected, the test is red on the old code"
