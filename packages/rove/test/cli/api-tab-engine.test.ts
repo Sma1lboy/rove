@@ -167,6 +167,16 @@ it("a running turn is not cut off: the change waits in the queue, or is refused"
   expect(host.launches).toEqual([])
 })
 
+it("the waiting restart names only what was changed", async () => {
+  activity = "running"
+  await run("--effort", "medium")
+  await run("--model", "", "--effort", "high")
+  expect(queued.map((item) => item.text)).toEqual([
+    "Restart with medium effort",
+    "Restart with the default model and high effort",
+  ])
+})
+
 it("commands the session left running hold the restart back", async () => {
   host.commands = true
   expect((await failure(run("--effort", "high"))).code).toBe("COMMANDS_RUNNING")

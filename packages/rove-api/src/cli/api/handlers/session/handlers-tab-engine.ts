@@ -195,10 +195,13 @@ async function tabEngine(ctx: VerbContext): Promise<unknown> {
     }
     const busy = isBusy(await tabState(daemon, tab))
     if (when === "after-turn") {
-      const text = ["Restart with", model || "the default model", effort ? `at ${effort} effort` : ""]
+      const changes = [
+        ...(model === undefined ? [] : [model || "the default model"]),
+        ...(effort === undefined ? [] : [`${effort || "default"} effort`]),
+      ]
       const added = await daemon.request<{ queued: boolean; item?: { id: string } }>("queue.add", {
         ...place,
-        text: text.filter(Boolean).join(" "),
+        text: `Restart with ${changes.join(" and ")}`,
         restart: picked,
       })
       if (added.queued) return { ...place, applied: "after-turn", restarted: false, queueId: added.item?.id }
