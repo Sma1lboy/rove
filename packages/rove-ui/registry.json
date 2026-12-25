@@ -367,7 +367,7 @@
       "name": "button",
       "type": "registry:ui",
       "title": "Button",
-      "description": "A boxed button in three heights (24, 28, 32) and four tones, plus the link, icon and pill kinds.",
+      "description": "A pill button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -469,19 +469,14 @@
       "name": "tabs",
       "type": "registry:ui",
       "title": "Tabs",
-      "description": "A tab list in three looks: plain, boxed, and full width for a phone. The arrow keys, Home and End move between tabs and the list is one Tab stop; give it children and they sit in the selected tab's panel. Keyboard and ARIA from @ui-sdk/react.",
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "description": "A tab list in three looks: plain, boxed in a track, and full width for a phone. The mark under the current tab slides to the new one. The arrow keys, Home and End move between tabs and the list is one Tab stop; give it children and they sit in the selected tab's panel. Keyboard and ARIA from @ui-sdk/react.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion", "@rove/segmented"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
           "path": "src/tabs.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/tabs.tsx"
-        },
-        {
-          "path": "src/recipes.ts",
-          "type": "registry:ui",
-          "target": "@ui/rove/recipes.ts"
         }
       ]
     },
@@ -593,7 +588,7 @@
       "name": "number-field",
       "type": "registry:ui",
       "title": "NumberField",
-      "description": "A whole-number field with step arrows; arrow keys, the wheel and a held button step it, Page keys step ten times as far, Home and End jump to the ends, and it clamps to its range when you leave. Keyboard and ARIA from @ui-sdk/react.",
+      "description": "A whole-number field with minus and plus buttons; arrow keys, the wheel and a held button step it, Page keys step ten times as far, Home and End jump to the ends, and it clamps to its range when you leave. Keyboard and ARIA from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -818,7 +813,7 @@
       "name": "chip",
       "type": "registry:ui",
       "title": "Chip",
-      "description": "A short label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title. className takes a colour of your own.",
+      "description": "A short label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title: a tinted pill, or coloured text alone with plain. className takes a colour of your own.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -973,7 +968,7 @@
       "title": "CheckRow",
       "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label.",
       "dependencies": ["@tabler/icons-react"],
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/task-box"],
       "files": [
         {
           "path": "src/check-row.tsx",

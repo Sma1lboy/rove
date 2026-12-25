@@ -11,7 +11,7 @@ const REPOS = [
 export default function CheckRowList() {
   const [picked, setPicked] = useState<readonly string[]>(["rove"])
   return (
-    <div className="w-full max-w-sm overflow-hidden rounded-md border border-border bg-card">
+    <div className="w-full max-w-sm rounded-panel border border-border/60 bg-panel p-2.5">
       {REPOS.map((repo) => (
         <CheckRow
           key={repo.name}

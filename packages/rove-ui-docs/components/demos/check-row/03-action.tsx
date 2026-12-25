@@ -4,7 +4,7 @@ import { IconFolder } from "@tabler/icons-react"
 
 export default function CheckRowAction() {
   return (
-    <div className="w-full max-w-sm overflow-hidden rounded-md border border-border bg-card">
+    <div className="w-full max-w-sm rounded-panel border border-border/60 bg-panel p-2.5">
       <CheckRow
         icon={<IconFolder className="size-4 flex-none text-muted-foreground" aria-hidden="true" />}
         name="billing"

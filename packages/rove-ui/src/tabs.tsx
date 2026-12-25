@@ -1,7 +1,28 @@
-import { TabsList, TabsPanel, Tabs as TabsRoot, TabsTab } from "@ui-sdk/react/tabs"
+import { TabsIndicator, TabsList, TabsPanel, Tabs as TabsRoot, TabsTab } from "@ui-sdk/react/tabs"
 import type { ReactNode } from "react"
 import { cn } from "./cn"
-import { EASE_COLORS } from "./recipes"
+import { PRESS } from "./motion"
+import { PICK, RAISED, THUMB, TRACK } from "./segmented"
+
+const AT = "top-(--active-tab-top) left-(--active-tab-left) h-(--active-tab-height) w-(--active-tab-width)"
+
+const LOOK = {
+  plain: {
+    list: "group/seg relative flex max-w-full flex-wrap gap-1 touch:gap-2",
+    thumb: "bg-selected",
+    tab: "min-h-7 px-3 py-1 text-meta touch:min-h-11 touch:min-w-11 data-selected:bg-selected not-data-selected:hover:bg-accent",
+  },
+  boxed: {
+    list: `${TRACK} flex w-fit max-w-full flex-wrap gap-0.5 touch:gap-2`,
+    thumb: RAISED,
+    tab: "min-h-6.5 px-3 py-1 text-meta touch:min-h-11 touch:min-w-11 data-selected:bg-raised",
+  },
+  full: {
+    list: `${TRACK} flex w-full gap-0.5`,
+    thumb: RAISED,
+    tab: "min-h-8.5 min-w-0 flex-1 truncate px-2 py-1.5 text-body touch:min-h-11 data-selected:bg-raised",
+  },
+} as const
 
 export function Tabs<Id extends string>({
   tabs,
@@ -24,6 +45,7 @@ export function Tabs<Id extends string>({
   children?: ReactNode
   panelClassName?: string
 }) {
+  const look = LOOK[full ? "full" : boxed ? "boxed" : "plain"]
   return (
     <TabsRoot
       value={value}
@@ -32,27 +54,15 @@ export function Tabs<Id extends string>({
     >
       <TabsList
         aria-label={label}
-        className={cn(
-          full
-            ? "flex w-full gap-1 rounded-lg bg-card p-1"
-            : boxed
-              ? "flex w-fit max-w-full flex-wrap gap-0.5 touch:gap-2 rounded-md border-hairline border-border bg-card p-0.5"
-              : "flex max-w-full flex-wrap gap-1 touch:gap-2",
-          className,
-        )}
+        className={cn(look.list, "[&:has(>[data-visible])>[data-selected]]:bg-transparent", className)}
       >
+        <TabsIndicator className={cn(THUMB, look.thumb, AT)} />
         {tabs.map((tab) => (
           <TabsTab
             key={tab.id}
             value={tab.id}
-            className={cn(
-              EASE_COLORS,
-              full
-                ? "min-h-8 min-w-0 flex-1 truncate rounded-sm px-2 py-1.5 font-sans text-body font-medium touch:min-h-10"
-                : "relative rounded-sm px-2.5 py-0.75 font-sans text-meta font-medium whitespace-nowrap touch:min-h-11 touch:min-w-11",
-              "text-muted-foreground hover:text-foreground data-selected:text-foreground",
-              "data-selected:bg-selected",
-            )}
+            {...PRESS}
+            className={cn(PICK, look.tab, "text-muted-foreground hover:text-foreground data-selected:text-foreground")}
           >
             {tab.label}
           </TabsTab>
@@ -63,7 +73,10 @@ export function Tabs<Id extends string>({
           <TabsPanel
             key={tab.id}
             value={tab.id}
-            className={cn("focus-visible:outline-1 focus-visible:outline-ring", panelClassName)}
+            className={cn(
+              "animate-fade-in motion-reduce:animate-none focus-visible:outline-1 focus-visible:outline-ring",
+              panelClassName,
+            )}
           >
             {tab.id === value && children}
           </TabsPanel>

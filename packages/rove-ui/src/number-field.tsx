@@ -6,11 +6,11 @@ import {
   NumberInputIncrement,
 } from "@ui-sdk/react/number-input"
 import { useEffect, useRef, useState } from "react"
-import { Chevron } from "./chevron"
-import { FIELD_EDGE, FORM_HEIGHT } from "./recipes"
+import { Icon } from "./icon"
+import { EASE_COLORS, FIELD_EDGE, FORM_HEIGHT } from "./recipes"
 
 const STEP =
-  "grid flex-1 place-items-center pr-2.5 pl-1.5 text-subtle-foreground hover:bg-accent hover:text-foreground data-disabled:opacity-40 data-disabled:hover:bg-transparent data-disabled:hover:text-subtle-foreground touch:w-10 touch:px-0"
+  "grid size-5.5 flex-none cursor-pointer place-items-center rounded-control bg-raised text-muted-foreground shadow-knob transition-[color,background-color,opacity,scale] duration-120 ease-out hover:text-foreground not-data-disabled:active:scale-92 data-disabled:cursor-default data-disabled:opacity-45 data-disabled:hover:text-muted-foreground motion-reduce:transition-none motion-reduce:not-data-disabled:active:scale-none touch:size-9.5"
 
 const PLAIN = { useGrouping: false } as const
 const STEPPED = new Set(["increment-press", "decrement-press", "step-key", "wheel"])
@@ -68,11 +68,11 @@ export function NumberField(props: {
       onValueCommit={() => send(shown.current)}
     >
       <NumberInputGroup
-        className={`inline-flex w-24 flex-none items-stretch overflow-hidden rounded-sm ${FIELD_EDGE} ${FORM_HEIGHT} touch:w-36`}
+        className={`inline-flex w-28 flex-none items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} ${FORM_HEIGHT} touch:w-40`}
       >
         <NumberInputControl
           ref={field}
-          className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-2.5 text-right font-sans text-meta text-foreground tabular-nums outline-none"
+          className="min-w-0 flex-1 border-0 bg-transparent py-1.5 pr-1 pl-3.5 text-left font-sans text-meta text-foreground tabular-nums outline-none"
           role="spinbutton"
           inputMode="numeric"
           aria-label={props.label}
@@ -83,13 +83,13 @@ export function NumberField(props: {
             if (e.key === "Enter" && !e.nativeEvent.isComposing) e.currentTarget.blur()
           }}
         />
-        <div className="flex flex-col touch:flex-row-reverse">
-          <NumberInputIncrement aria-hidden="true" className={STEP} onMouseDown={keepFocus}>
-            <Chevron className="rotate-180" />
-          </NumberInputIncrement>
+        <div className="flex flex-none items-center gap-1 pr-1">
           <NumberInputDecrement aria-hidden="true" className={STEP} onMouseDown={keepFocus}>
-            <Chevron />
+            <Icon name="minus" size="xs" />
           </NumberInputDecrement>
+          <NumberInputIncrement aria-hidden="true" className={STEP} onMouseDown={keepFocus}>
+            <Icon name="add" size="xs" />
+          </NumberInputIncrement>
         </div>
       </NumberInputGroup>
     </NumberInput>
