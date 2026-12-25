@@ -196,7 +196,6 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           await openFromFiles(page, who)
           await page.reload()
           await rest(page)
-          if ((await where(page, who)) === "list") await open(page, who)
           say((await reach(page, who, "file")) === "file", `the reload did not keep the file: ${await where(page, who)}`)
           await back(page, say, way, "chat", "list")
         })
@@ -204,7 +203,10 @@ export async function fileBack(browser: Browser, origin: string, looks: readonly
           await openChat(page, who)
           await openLink(page, FILE)
           if (who === BOT) await seen(page, '[data-phone-tabs] [data-tab="sessions"]').tap()
-          else await page.reload()
+          else {
+            await page.evaluate(() => sessionStorage.clear())
+            await page.reload()
+          }
           await rest(page)
           await text(page, "Alfred").tap()
           await rest(page)
