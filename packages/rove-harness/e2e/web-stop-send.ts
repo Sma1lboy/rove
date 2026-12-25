@@ -80,8 +80,8 @@ const roveDir = resolve(import.meta.dirname, "../../rove")
 const version = JSON.parse(readFileSync(join(roveDir, "package.json"), "utf8")).version
 const root = realpathSync(mkdtempSync(join(tmpdir(), "stop-")))
 const home = await seedHome("empty", root, roveDir, version)
-const bin = join(home.home, ".stand-ins/codex")
-writeFileSync(bin, `#!/bin/bash\nexec -a codex node "${join(import.meta.dirname, "stop/codex.mjs")}" "$@"\n`, { mode: 0o755 })
+const bin = join(home.home, ".stand-ins/claude")
+writeFileSync(bin, `#!/bin/bash\nexec -a claude node "${join(import.meta.dirname, "stop/claude.mjs")}" "$@"\n`, { mode: 0o755 })
 writeFileSync(join(home.home, ".config/rove/state.json"), JSON.stringify({ "app.lastRunVersion": version, welcomed: true, skillHintSeen: "1" }))
 const repo = join(root, "demo")
 mkdirSync(repo)
@@ -90,7 +90,7 @@ const bridge = await startBridge(home)
 const browser = await engine.launch()
 try {
   for (const phone of [false, true]) {
-    const { taskId } = api(home, ["add", "--repo", repo, "--no-parent", "--title", `Rivers on ${phone ? "phone" : "desktop"}`, "--command", "codex", "--start"]) as { taskId: string }
+    const { taskId } = api(home, ["add", "--repo", repo, "--no-parent", "--title", `Rivers on ${phone ? "phone" : "desktop"}`, "--command", "claude", "--start"]) as { taskId: string }
     await walk(browser, bridge.url, home, phone, taskId)
   }
 } finally {
