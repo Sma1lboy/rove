@@ -69,6 +69,11 @@ jobs:
           git checkout -q "$REF"
           mkdir -p "$RUNNER_TEMP/walks"
           cd packages/rove-web && bun test $ONLY 2>&1 | cut -c1-1500 | tee "$RUNNER_TEMP/walks/test.txt"
+          DOC=src/editor/text-doc.ts
+          try() { echo "== broken on purpose: $1"; git diff --quiet -- $DOC && echo "NOT CHANGED"; bun test $ONLY 2>&1 | grep -E "^\(|said|pass|fail" | cut -c1-400; git checkout -q -- $DOC; }
+          set +e
+          sed -i 's|  private saved(text: string, rev: string): void {|  echo = false\n  private saved(text: string, rev: string): void {\n    this.echo = true|; s|  private arrive(disk: DiskText . null): void {|  private arrive(disk: DiskText \| null): void {\n    if (this.echo) {\n      this.echo = false\n      if (disk) this.put({ disk })\n      return\n    }|' $DOC; try "the first change after a save is taken for its echo"
+          sed -i 's|else if (!this.pending(s) \&\& !isSent(disk?.text, this.sent)) this.adopt(disk)|else if (!isSent(disk?.text, this.sent)) this.adopt(disk)|' $DOC; try "a change replaces what is not saved"
       - name: Browsers
         if: matrix.what != 'check' && matrix.what != 'test'
         working-directory: packages/rove-harness
