@@ -212,7 +212,7 @@ export function TerminalOutput({
           tabIndex={0}
           className={cn(
             CODE_TEXT,
-            "min-w-0 overflow-y-auto overscroll-contain rounded-b-[inherit] px-3.5 whitespace-pre-wrap wrap-anywhere [overflow-anchor:none] focus-visible:outline-none",
+            "min-w-0 overflow-y-auto scrollbar-thin overscroll-contain rounded-b-[inherit] px-3.5 whitespace-pre-wrap wrap-anywhere [overflow-anchor:none] focus-visible:outline-none",
             header ? "pb-3" : "rounded-t-[inherit] py-3",
             FADE[fade],
           )}

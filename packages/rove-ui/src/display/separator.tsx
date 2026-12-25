@@ -5,10 +5,12 @@ export function Separator({
   vertical,
   className,
   children,
+  tip,
 }: {
   vertical?: boolean
   className?: string
   children?: ReactNode
+  tip?: string
 }) {
   if (children !== undefined && !vertical)
     return (
@@ -18,7 +20,13 @@ export function Separator({
           className,
         )}
       >
-        <span className="min-w-0 truncate">{children}</span>
+        <span
+          className="min-w-0 truncate"
+          data-tip={tip ?? (typeof children === "string" ? children : undefined)}
+          data-tip-cut=""
+        >
+          {children}
+        </span>
       </div>
     )
   return (

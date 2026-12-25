@@ -132,7 +132,9 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
             {(state) =>
               (state.value as T[]).map((value, i) => (
                 <ComboboxChip key={value} value={value} className={TAG}>
-                  <span className="truncate">{state.labels[i]}</span>
+                  <span className="truncate" data-tip={state.labels[i]} data-tip-cut="">
+                    {state.labels[i]}
+                  </span>
                   <ComboboxChipRemove aria-label={`Remove ${state.labels[i]}`} className={TAG_REMOVE}>
                     <Icon name="close" size="xs" />
                   </ComboboxChipRemove>
@@ -189,7 +191,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         )}
       >
         <ComboboxEmpty className={POPUP_EMPTY}>{props.empty ?? "Nothing matches."}</ComboboxEmpty>
-        <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto p-1.5 outline-none empty:hidden">
+        <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-1.5 outline-none empty:hidden">
           {props.options.map((entry, i) =>
             isGroup(entry) ? (
               <Fragment key={entry.heading}>

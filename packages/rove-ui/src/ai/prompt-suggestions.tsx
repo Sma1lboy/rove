@@ -73,7 +73,9 @@ export function PromptSuggestions({
               CHIP,
               <>
                 {item.icon && <Icon name={item.icon} />}
-                <span className={scroll ? "whitespace-nowrap" : TWO_LINES}>{item.text}</span>
+                <span className={scroll ? "whitespace-nowrap" : TWO_LINES} data-tip={item.text} data-tip-cut="">
+                  {item.text}
+                </span>
               </>,
             )
           : layout === "rows"
@@ -83,7 +85,9 @@ export function PromptSuggestions({
                 ROW,
                 <>
                   {item.icon && <Icon name={item.icon} className="text-subtle-foreground" />}
-                  <span className={cn(TWO_LINES, "flex-1")}>{item.text}</span>
+                  <span className={cn(TWO_LINES, "flex-1")} data-tip={item.text} data-tip-cut="">
+                    {item.text}
+                  </span>
                   <Icon
                     name="arrow-right"
                     className="-translate-x-1 opacity-0 transition-[translate,opacity] duration-120 ease-out group-hover/pick:translate-x-0 group-hover/pick:opacity-100 group-focus-visible/pick:translate-x-0 group-focus-visible/pick:opacity-100 motion-reduce:translate-x-0 motion-reduce:transition-none touch:hidden"
@@ -97,9 +101,21 @@ export function PromptSuggestions({
                 <>
                   {item.icon && <Icon name={item.icon} size="md" className="text-subtle-foreground" />}
                   <span className="flex min-w-0 flex-col gap-0.5">
-                    <span className={cn(TWO_LINES, "text-body font-medium text-foreground")}>{item.text}</span>
+                    <span
+                      className={cn(TWO_LINES, "text-body font-medium text-foreground")}
+                      data-tip={item.text}
+                      data-tip-cut=""
+                    >
+                      {item.text}
+                    </span>
                     {item.note && (
-                      <span className={cn(TWO_LINES, "text-meta text-subtle-foreground")}>{item.note}</span>
+                      <span
+                        className={cn(TWO_LINES, "text-meta text-subtle-foreground")}
+                        data-tip={item.note}
+                        data-tip-cut=""
+                      >
+                        {item.note}
+                      </span>
                     )}
                   </span>
                 </>,

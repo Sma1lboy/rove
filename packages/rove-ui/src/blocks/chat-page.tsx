@@ -113,7 +113,7 @@ export function ChatPage({
             <Icon name="edit-box" />
           </button>
         </div>
-        <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto p-0">
+        <ul className="m-0 flex min-h-0 flex-1 list-none flex-col gap-0.5 overflow-y-auto scrollbar-thin p-0">
           {sessions.map((s) => {
             const on = s.id === session.id
             const at = states[s.id] ?? s.state
@@ -176,7 +176,9 @@ export function ChatPage({
           </h2>
           <span className="flex min-w-0 flex-initial items-center gap-1 font-mono text-meta text-subtle-foreground @max-[34rem]/chat:hidden">
             <Icon name="git-branch" />
-            <span className="truncate">{session.branch}</span>
+            <span className="truncate" data-tip={session.branch} data-tip-cut="">
+              {session.branch}
+            </span>
           </span>
           <span className="ml-auto flex flex-none items-center gap-2 text-meta text-muted-foreground">
             <StatusDots look={state} />

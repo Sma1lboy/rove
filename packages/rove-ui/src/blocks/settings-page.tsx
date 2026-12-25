@@ -69,7 +69,7 @@ export function SettingsPage({ className }: { className?: string }) {
           </NavRow>
         ))}
       </nav>
-      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto rounded-panel bg-panel">
+      <main className="min-h-0 min-w-0 flex-1 overflow-y-auto scrollbar-thin rounded-panel bg-panel">
         <div
           key={page}
           className="mx-auto flex max-w-2xl flex-col gap-7 p-6 motion-safe:animate-rise-in @max-[40rem]/settings:p-4"

@@ -63,6 +63,7 @@ function Words({ item }: { item: PlanItem }) {
 
 export function Plan({
   title = "Plan",
+  titleTip,
   items,
   onToggle,
   open: held,
@@ -76,6 +77,7 @@ export function Plan({
   className,
 }: {
   title?: ReactNode
+  titleTip?: string
   items: readonly PlanItem[]
   onToggle?: (id: string, done: boolean) => void
   open?: boolean
@@ -107,7 +109,13 @@ export function Plan({
             onOpenChange?.(!open)
           }}
         >
-          <span className="min-w-0 truncate font-semibold text-foreground">{title}</span>
+          <span
+            className="min-w-0 truncate font-semibold text-foreground"
+            data-tip={titleTip ?? (typeof title === "string" ? title : undefined)}
+            data-tip-cut=""
+          >
+            {title}
+          </span>
           <span className="flex-none text-meta text-subtle-foreground tabular-nums">
             {countLabel(done, counted.length)}
           </span>

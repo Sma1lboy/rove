@@ -77,7 +77,7 @@ export function Conversation({
         aria-label={label}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: a scrolling region has to take focus so the keyboard can scroll it
         tabIndex={0}
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable_both-edges] focus-visible:outline-none"
+        className="min-h-0 flex-1 overflow-y-auto scrollbar-thin overscroll-contain [overflow-anchor:none] [scrollbar-gutter:stable_both-edges] focus-visible:outline-none"
       >
         <div
           ref={content}

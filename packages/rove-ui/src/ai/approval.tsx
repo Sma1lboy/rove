@@ -9,7 +9,7 @@ import { AI_BLOCK, AI_NESTED, AI_TINT } from "./copy-button"
 export type ApprovalState = "asking" | "allowed" | "denied"
 
 export const APPROVAL_CARD = "flex min-w-0 flex-col gap-3 rounded-panel bg-panel p-4 outline-hairline outline-border/60"
-export const APPROVAL_DETAIL = `${AI_BLOCK} ${AI_NESTED} m-0 max-h-48 min-w-0 overflow-auto px-3 py-2 font-mono text-meta leading-[1.6] text-foreground wrap-anywhere whitespace-pre-wrap`
+export const APPROVAL_DETAIL = `${AI_BLOCK} ${AI_NESTED} m-0 max-h-48 min-w-0 overflow-auto scrollbar-thin px-3 py-2 font-mono text-meta leading-[1.6] text-foreground wrap-anywhere whitespace-pre-wrap`
 const DECIDED =
   "flex min-h-8 min-w-0 items-center gap-2 font-sans text-body text-muted-foreground motion-safe:animate-fade-in"
 

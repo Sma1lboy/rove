@@ -9,7 +9,7 @@ import { ROW, RULE, SURFACE } from "./popover-recipes"
 export * from "./menu-items"
 
 export const menuClass = (sub = false): string =>
-  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto p-edge-1 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
+  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto scrollbar-thin p-edge-1 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 
 export const menuItemClass = (s: {
   selected?: boolean
@@ -355,7 +355,13 @@ function Level({
         }}
         className={menuClass(Boolean(beside))}
         role="menu"
-        style={{ left: pos.x, top: pos.y, minWidth: state.minWidth, transformOrigin: pos.from, ...(beside && SUB_FROM) }}
+        style={{
+          left: pos.x,
+          top: pos.y,
+          minWidth: state.minWidth,
+          transformOrigin: pos.from,
+          ...(beside && SUB_FROM),
+        }}
         onPointerMove={(e) => {
           const at = { x: e.clientX, y: e.clientY }
           trail.current = [trail.current?.[1] ?? at, at]

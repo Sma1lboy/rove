@@ -121,10 +121,12 @@ export function Message({
   fresh = false,
   className,
   children,
+  nameTip,
 }: {
   from: "user" | "assistant"
   avatar?: ReactNode
   name?: ReactNode
+  nameTip?: string
   time?: ReactNode
   dateTime?: string
   actions?: ReactNode
@@ -164,7 +166,15 @@ export function Message({
       <div className={cn("flex min-w-0 flex-col gap-1", user ? "max-w-[min(85%,36rem)] items-end" : "flex-1")}>
         {!user && (name || stamp) ? (
           <header className="flex min-h-7 min-w-0 items-baseline gap-2 pt-1">
-            {name && <span className="min-w-0 truncate font-sans text-body font-semibold text-foreground">{name}</span>}
+            {name && (
+              <span
+                className="min-w-0 truncate font-sans text-body font-semibold text-foreground"
+                data-tip={nameTip ?? (typeof name === "string" ? name : undefined)}
+                data-tip-cut=""
+              >
+                {name}
+              </span>
+            )}
             {stamp}
           </header>
         ) : null}

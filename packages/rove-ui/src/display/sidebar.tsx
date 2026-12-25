@@ -103,7 +103,7 @@ export function Sidebar({
           )}
         </div>
       )}
-      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto [scrollbar-width:none]">
+      <div className="flex min-h-0 flex-1 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin">
         {groups.map((group, g) => (
           <div key={group.title ?? group.items[0]?.id} className="flex flex-col gap-0.5">
             {group.title ? (
@@ -139,7 +139,9 @@ export function Sidebar({
                     }}
                   >
                     <Icon name={item.icon} size="md" className="mr-2" />
-                    <span className={cn("flex-1 truncate", HIDE)}>{item.label}</span>
+                    <span className={cn("flex-1 truncate", HIDE)} data-tip={item.label} data-tip-cut="">
+                      {item.label}
+                    </span>
                     {item.count !== undefined && <span className={cn(COUNT, HIDE)}>{item.count}</span>}
                     {kids && <Chevron right={!shown} className={cn("mr-1 ml-2 text-subtle-foreground", HIDE)} />}
                   </button>

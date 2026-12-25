@@ -287,7 +287,7 @@ export function DiffView({
           className={cn(
             CODE_TEXT,
             "min-w-0 overflow-hidden rounded-b-[inherit] focus-visible:outline-none",
-            !split && "overflow-x-auto",
+            !split && "overflow-x-auto scrollbar-thin",
             !header && "rounded-t-[inherit]",
           )}
           style={{ ["--gutter" as string]: `calc(${String(widest).length}ch + 14px)` }}

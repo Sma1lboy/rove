@@ -50,7 +50,7 @@ export function PermissionDialog({
             )}
           </div>
           <pre
-            className={`${AI_BLOCK} m-0 max-h-40 overflow-auto px-3.5 py-3 font-mono text-meta leading-[1.6] wrap-anywhere whitespace-pre-wrap text-foreground`}
+            className={`${AI_BLOCK} m-0 max-h-40 overflow-auto scrollbar-thin px-3.5 py-3 font-mono text-meta leading-[1.6] wrap-anywhere whitespace-pre-wrap text-foreground`}
           >
             {command}
           </pre>

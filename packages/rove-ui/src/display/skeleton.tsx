@@ -1,7 +1,7 @@
 import { cn } from "../cn"
 
 export const SKELETON =
-  "block flex-none bg-control bg-[linear-gradient(100deg,transparent_38%,color-mix(in_oklab,var(--raised)_55%,transparent)_50%,transparent_62%)] bg-fixed bg-[length:200%_100%] bg-no-repeat motion-safe:animate-shimmer motion-reduce:bg-none"
+  "block flex-none bg-control bg-[linear-gradient(100deg,transparent_38%,color-mix(in_oklab,var(--raised)_55%,transparent)_50%,transparent_62%)] bg-fixed bg-[length:200%_100%] bg-no-repeat animate-wait-in motion-safe:[animation:var(--animate-shimmer),var(--animate-wait-in)] motion-reduce:bg-none"
 
 export function Skeleton({ circle, className }: { circle?: boolean; className?: string }) {
   return <span aria-hidden="true" className={cn(SKELETON, circle ? "rounded-control" : "rounded-item", className)} />

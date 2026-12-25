@@ -81,7 +81,11 @@ export function SessionCard({
       )}
       <div className="flex min-h-5 min-w-0 items-center gap-2">
         <StatusDots look={state} />
-        <span className={cn("min-w-0 truncate text-meta font-medium", STATE_TONE[state])}>
+        <span
+          className={cn("min-w-0 truncate text-meta font-medium", STATE_TONE[state])}
+          data-tip={stateLabel ?? STATE_NAME[state]}
+          data-tip-cut=""
+        >
           {stateLabel ?? STATE_NAME[state]}
         </span>
         <span className="ml-auto flex flex-none items-center gap-2">
@@ -102,6 +106,8 @@ export function SessionCard({
             "m-0 truncate font-mono text-meta",
             state === "working" ? TOOL_RUNNING : "text-muted-foreground",
           )}
+          data-tip={typeof preview === "string" ? preview : undefined}
+          data-tip-cut=""
         >
           {preview}
         </p>

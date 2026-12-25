@@ -32,6 +32,7 @@ export function Badge({
   size = "md",
   className,
   children,
+  tip,
 }: {
   tone?: ChipTone
   solid?: boolean
@@ -41,6 +42,7 @@ export function Badge({
   size?: keyof typeof SIZE
   className?: string
   children: ReactNode
+  tip?: string
 }) {
   return (
     <span
@@ -63,7 +65,13 @@ export function Badge({
         />
       )}
       {icon}
-      <span className="min-w-0 truncate">{children}</span>
+      <span
+        className="min-w-0 truncate"
+        data-tip={tip ?? (typeof children === "string" ? children : undefined)}
+        data-tip-cut=""
+      >
+        {children}
+      </span>
     </span>
   )
 }

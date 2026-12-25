@@ -119,7 +119,7 @@ export function TagsInput(props: {
             "max-h-[min(var(--available-height),260px)] w-(--anchor-width) min-w-48 max-w-[calc(100vw-16px)]",
           )}
         >
-          <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto p-1.5 outline-none empty:hidden">
+          <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-1.5 outline-none empty:hidden">
             {left.map((tag) => (
               <ComboboxItem key={tag} value={tag} label={tag} className={POPUP_ROW}>
                 <ComboboxItemText className={cn("truncate", MATCH)} />
