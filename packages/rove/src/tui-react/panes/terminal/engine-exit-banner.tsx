@@ -66,7 +66,7 @@ export function EngineExitBanner(props: EngineExit & { onRequestFocus?: () => vo
       onMouseDown={(event) => event.stopPropagation()}
       onMouseUp={(event) => event.stopPropagation()}
     >
-      <text fg={theme.error} wrapMode="none">
+      <text fg={theme.error} wrapMode="word">
         {stopped
           ? t("terminal.engineExit.stopped")
           : props.code === null
