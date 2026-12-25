@@ -4,7 +4,7 @@
 
 ![Failing PR checks wait for the agent to finish its turn, send logs up to 3 attempts on new commits, reset when checks pass, or stop with an Inbox alert after 3 tries](assets/clients/auto-fix-ci.svg)
 
-Turn it on with `[ auto-fix CI ]` under Checks, or:
+Turn it on with **Auto-fix CI** under Checks, or:
 
 ```bash
 rove api update --auto-fix-ci on

@@ -16,6 +16,9 @@ Settings → Engines lists the engines installed on this machine. Your default e
 | `codex` | `low`, `medium`, `high`, `xhigh`, `max`, `ultra`, `persistent` | `-c model_reasoning_effort=<level>` |
 | `pi`, `omp` | `off`, `minimal`, `low`, `medium`, `high`, `xhigh`, `max` (`omp` adds `auto`) | `--thinking <level>` |
 | `antigravity` | `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
+| `qodercli` | `low`, `medium`, `high`, `xhigh`, `max` | `--reasoning-effort <level>` |
+| `codebuddy` | `minimal`, `low`, `medium`, `high`, `xhigh`, `max` | `--effort <level>` |
+| `vibe` | `off`, `low`, `medium`, `high`, `xhigh`, `max` | `--thinking <level>` |
 
 For Antigravity, model ids with a tier suffix (such as `gemini-4-neon-high`) override `--effort`. Pin the bare id (such as `gemini-4-neon`) to control tier with effort.
 
@@ -84,6 +87,14 @@ Rove launches Codex with `-c check_for_update_on_startup=false` so startup updat
 | `codex` | `--dangerously-bypass-approvals-and-sandbox` |
 | `antigravity` | `--dangerously-skip-permissions` |
 | `cursor` | `--force` |
+| `droid` | `--auto high` |
+| `devin` | `--permission-mode dangerous` |
+| `qodercli` | `--yolo` |
+| `qwen` | `--yolo` |
+| `codebuddy` | `--dangerously-skip-permissions` |
+| `vibe` | `--auto-approve` |
+| `crush` | `--yolo` |
+| `dcode` | `--yolo` |
 
 If your custom launch command already specifies a permission flag (`--permission-mode`, `--yolo`, `--full-auto`, `-a`, `-s`, `-f`), Rove adds nothing. Mod engines can opt in via `permission_bypass_flag`.
 

@@ -14,12 +14,12 @@ rove config --path   # print the path to state.json
 | Path | Purpose | Edited by |
 |---|---|---|
 | `~/.config/rove/state.json` | Flat JSON preferences | Rove or you |
-| `~/.rove/secrets.json` | Stored API keys (never printed) | Connectors → Bot endpoint |
+| `~/.rove/secrets.json` | Stored API keys (never printed) | Settings → Engines → Claude bots |
 | `~/.rove/themes/` | User themes and [theme packages](./THEME-PACKAGES.md) | `rove theme add` or you |
 | `~/.rove/profiles/<vendor>/<name>/` | Isolated per-profile engine config directories ([Engine profiles](./ENGINES-PROFILES.md)) | Rove |
 | `~/.rove/attachments/` | Prompt and transcript attachments | Rove |
 | `~/.rove/sending/` | Temporary copies of large recordings being saved from another machine; removed by themselves | Rove |
-| `~/.rove/settings/keybindings.yaml` | Keybinding overrides | You or Settings → Keys |
+| `~/.rove/settings/keybindings.yaml` | Keybinding overrides | You or Settings → Keybindings |
 | `<repo>/.rove/init.sh` | Per-workspace worktree setup script | Committed in repo |
 | `<repo>/.rove/init-prompt.md` | Per-workspace initial prompt | Committed in repo |
 | `<repo>/.rove/teardown.sh` | Cleanup before worktree removal | Committed in repo |
@@ -36,9 +36,9 @@ Ask a coding agent to edit themes or keybindings in plain language. Rove reloads
 | File | Format | Verification |
 |---|---|---|
 | `~/.rove/themes/<name>.json` | [Themes](./themes.md#json-shape) | `rove theme list`, `rove theme use <name>` |
-| `~/.rove/settings/keybindings.yaml` | [Keybindings](./KEYBINDINGS-CUSTOM.md) | Settings → Keys lists overrides and warnings |
+| `~/.rove/settings/keybindings.yaml` | [Keybindings](./KEYBINDINGS-CUSTOM.md) | Settings → Keybindings lists overrides and warnings |
 
-In the web and desktop apps, **Make one with an agent** (Appearance) and **Change them with an agent** (Keys) open a Scratch session pre-briefed on the format. Edit `state.json` yourself or through Settings rather than through an agent.
+In the web and desktop apps, **Make one with an agent** (Appearance) and **Change them with an agent** (Keybindings) open an Ungrouped session pre-briefed on the format. Edit `state.json` yourself or through Settings rather than through an agent.
 
 ### Runtime path overrides
 
@@ -85,7 +85,7 @@ All running TUI and web windows redraw live without a reload. See [Themes](./the
 
 ## Keybindings
 
-Edit `~/.rove/settings/keybindings.yaml` (or record bindings in **Settings → Keys**). Changes reload live with warnings shown in Settings. Direct overrides replace a binding's chord list (`null` or `[]` unbinds it); platform blocks (`darwin:`, etc.) override per chord; `mods:` binds chords to mod actions and panes. Full reference: [Keybindings](./KEYBINDINGS.md).
+Edit `~/.rove/settings/keybindings.yaml` (or record bindings in **Settings → Keybindings**). Changes reload live with warnings shown in Settings. Direct overrides replace a binding's chord list (`null` or `[]` unbinds it); platform blocks (`darwin:`, etc.) override per chord; `mods:` binds chords to mod actions and panes. Full reference: [Keybindings](./KEYBINDINGS.md).
 
 ## In this section
 

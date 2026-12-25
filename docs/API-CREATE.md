@@ -4,7 +4,7 @@ Verbs for spawning new sessions with `rove api add` and updating their metadata,
 
 ## create
 
-- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--model M] [--effort LEVEL] [--count N | --agents claude:2,codex:1] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).
+- `add --repo PATH|REPO [--repo PATH|REPO …] [--clone] [--allow-fork] [--fork TASK_ID] [--workspace layerfs] [--workspace-on MACHINE] [--sandbox e2b] [--engine-there] [--parent ID | --no-parent] [--no-worktree [--handoff-from TAB] | --isolate-in LINK] [--title T] [--branch B] [--base-branch B] [--base-for REPO=REF …] [--worktree-name NAME] [--command CMD] [--profile NAME] [--model M] [--effort LEVEL] [--count N | --agents claude:2,codex:1] [--status S] [--pin] [--activate] [--no-dispatcher] [--require-report] [--expect-report] [--prompt TEXT | --prompt-file PATH | --start | --worktree-only]`: creates one or more sessions (alias `spawn-task`).
 
 Must include one of `--prompt`, `--prompt-file`, `--start`, `--count`, `--agents`, or `--worktree-only` (bare `add` returns `EMPTY_SESSION`).
 
@@ -17,7 +17,7 @@ Key modes and flags:
 - `--repo`: accepts local path, subdirectory, or repo id (`owner/name`, `host/owner/name`, URL; `--clone` clones to `~/.rove/repos/`).
 - `--fork TASK_ID`: copy-on-write clone of an existing worktree including uncommitted work ([Worktrees](./WORKTREES-FORK.md)).
 - `--workspace-on MACHINE` / `--sandbox e2b` / `--workspace layerfs`: runs agent locally with workspace on another machine (SSH or relay-paired), shared E2B cloud sandbox ([Machines](./MACHINES-SANDBOX.md)), or a LayerFS mount on Linux or macOS 26 or later ([Worktrees](./WORKTREES-LAYERFS.md)).
-- `--parent ID` / `--no-parent`: controls nesting (inside a verified Rove session, `add` nests under the caller's top-level task and cuts from its branch tip unless overridden; `--no-dispatcher` omits reply address).
+- `--parent ID` / `--no-parent`: controls nesting (inside a verified Rove session, `add` nests under the caller's top-level session and cuts from its branch tip unless overridden; `--no-dispatcher` omits reply address).
 - `--no-worktree`: shares parent's directory; add `--handoff-from tab-N` to pass an ~8 KB transcript handoff brief into the new engine.
 - `--isolate-in LINK`: cuts worktree inside a top-level symlinked git repo.
 - `--worktree-name NAME`: explicit worktree directory segment (refuses collisions with `WORKTREE_NAME_TAKEN`).
@@ -38,5 +38,5 @@ Key modes and flags:
   - `--progress TEXT`: passive ≤300-char status line shown in `context` (`''` clears).
 - `pr-attach --url URL|N [--task-id ID]`: attaches a GitHub PR URL or number to a session (keeps newest 20).
 - `todo [--task-id ID] [--add TEXT] [--check ID] [--uncheck ID] [--edit ID --text T] [--remove ID] [--notes TEXT | --clear-notes]`: reads or updates session checklist (`≤100` items, `≤500` chars) and notes (`≤20,000` chars).
-- `bot-create --name NAME [--from URL|PATH] [--id ID] [--engine ENGINE] [--look JSON] [--prompt TEXT] [--template rove] [--hello TEXT] [--no-hello]`: makes a bot, opens its pinned session and sends its first message, so it greets the owner without a `send`; returns `{ bot, home, taskId, created, greeted }` ([Bots](./BOTS.md)). `bots` *(offline)* lists them. Without `--look` the bot gets a face the others do not wear. `bot-look` *(offline)* lists the parts a face is made of and what each bot wears; `bot-look --id BOT --look JSON` changes one.
+- `bot-create --name NAME [--from URL|PATH] [--id ID] [--engine ENGINE] [--model M] [--look JSON] [--prompt TEXT | --soul-file PATH] [--gate g-N] [--template rove] [--hello TEXT] [--no-hello]`: makes a bot, opens its pinned session and sends its first message, so it greets the owner without a `send`; returns `{ bot, home, taskId, created, greeted }` ([Bots](./BOTS.md)). `bots` *(offline)* lists them. `bot-rename --name NAME [--id ID]` renames a bot across its sidebar row, check-in routine, and `SOUL.md`. Without `--look` the bot gets a face the others do not wear. `bot-look` *(offline)* lists the parts a face is made of and what each bot wears; `bot-look --id BOT --look JSON` changes one.
 - `theme-import [--list] [--terminal ghostty|kitty|alacritty|wezterm] [--name NAME] [--force] [--no-switch]` *(offline)*: imports a local terminal color scheme into `~/.rove/themes/` and switches to it unless `--no-switch` ([Themes](./themes.md)).

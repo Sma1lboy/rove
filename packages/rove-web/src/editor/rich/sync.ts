@@ -5,7 +5,8 @@ import { Mapping, ReplaceAroundStep, ReplaceStep, type Step } from "@tiptap/pm/t
 import { beginning } from "../beginning.ts"
 import type { TextDoc } from "../text-doc.ts"
 import { plainText } from "./blocks.ts"
-import { MarkdownDocument, childrenOf } from "./markdown/document.ts"
+import { MarkdownDocument, childrenOf, readAhead } from "./markdown/document.ts"
+import type { LongParse } from "./markdown/parse-long.ts"
 import { replaceText, sizeOf } from "./patch.ts"
 import { beforeUpdate } from "./plugins/offscreen.ts"
 
@@ -114,6 +115,7 @@ function rehome(tr: Transaction, base: PmNode, { block, slice }: Homeless, gap: 
 }
 
 const REMOTE = "rich-remote"
+const READ_FOR_MS = 12
 const SEND_AFTER_MS = 150
 const SEND_WITHIN_MS = 300
 
@@ -121,6 +123,7 @@ export class RichSync {
   markdown!: MarkdownDocument
   whole: boolean
   private sent = ""
+  private ahead: LongParse | undefined
   private local: Local[] = []
   private waiting = false
   private timer: ReturnType<typeof setTimeout> | undefined
@@ -152,7 +155,8 @@ export class RichSync {
   private show(text: string): void {
     this.markdown = new MarkdownDocument(this.editor.schema)
     this.sent = text
-    const opened = this.markdown.open(text)
+    const opened = this.markdown.open(text, this.ahead)
+    this.ahead = undefined
     this.put("nodes" in opened ? opened.nodes : [])
   }
 
@@ -166,6 +170,14 @@ export class RichSync {
     const state = EditorState.create({ doc: start, selection, plugins: this.plugins })
     beforeUpdate(view, state)
     view.updateState(state)
+  }
+
+  readOn(): boolean {
+    if (this.whole) return true
+    this.ahead ??= readAhead(this.doc.state.get().text)
+    for (const until = performance.now() + READ_FOR_MS; !this.ahead.done && performance.now() < until; )
+      this.ahead.step()
+    return this.ahead.done
   }
 
   finish(inUse = false): void {

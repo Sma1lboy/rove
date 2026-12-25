@@ -4,8 +4,8 @@ Once the session's branch has an open pull request, **Files** shows a **Checks**
 
 ![Files reads PR checks and review status, surfaces matching action buttons, and writes the agent prompt; only fix failing checks sends without Enter](assets/clients/pr-checks-actions.svg)
 
-- `[ log ]` beside a failed check shows its log.
-- `[ refresh ]` re-reads the status now.
+- **Log** beside a failed check shows its log.
+- **Refresh** re-reads the status now.
 
 The buttons above the file list, which **Diff** also shows when Files is closed, are the next steps for the branch. On a phone they are at the bottom of the screen: the first one is the large button, and the rest are beside it or behind **⋯**.
 
@@ -23,7 +23,7 @@ The buttons above the file list, which **Diff** also shows when Files is closed,
 
 When an open PR has none of these problems and still cannot merge, **Diff** in the web client says why above the buttons: checks are running, a review is missing, it is a draft, no checks ran, or the repository's rules block it. If the next step is on GitHub, the line links there.
 
-**Merge PR** names the pull request and its target branch, and merges the way the repository merges by default. Rove reads the PR again first. If it has new commits, or a check is no longer passing, nothing is merged and the dialog says so. The button does not show for a PR without checks, or for a session on another machine. Rove never turns on auto-merge, and it keeps the branch.
+**Merge PR** names the pull request and its target branch, and merges the way the repository merges by default. Rove reads the PR again first. If it has new commits, or a check is no longer passing, nothing is merged and the dialog says so. The button does not show for a PR without checks, or when the session's machine is stale or does not own the branch. On another online machine that owns the branch, it merges from that host with its GitHub sign-in. Rove never turns on auto-merge, and it keeps the branch.
 
 While a session without a PR has **Files** or **Diff** open, Rove asks GitHub again every 30 seconds, so a PR the agent just opened shows up. If GitHub cannot be reached, **Create PR** and **Land** still show, and the land confirmation says a PR may exist.
 

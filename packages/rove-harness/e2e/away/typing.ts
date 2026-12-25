@@ -21,8 +21,16 @@ export const TYPING: Scenario = {
       await row(page, "Typing shell").click()
       await term.waitFor()
     })
+    await run.step("the terminal takes the keyboard", async () => {
+      const focused = () => page.evaluate(() => document.activeElement?.closest("[data-term-engine]") != null)
+      const ready = await until(async () => {
+        if (await focused()) return true
+        await term.click()
+        return focused()
+      })
+      must(ready, "the terminal never took focus")
+    })
     await run.step("a command typed before the restart runs", async () => {
-      await term.click()
       await page.keyboard.type(`echo before >> ${log}`)
       await page.keyboard.press("Enter")
       must(await until(async () => (await ran(log)) === 1), "the shell never ran it")

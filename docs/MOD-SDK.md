@@ -90,7 +90,7 @@ function connect(): void {
 }
 ```
 
-`DAEMON_CHANNELS`: `task.snapshot`, `issue.snapshot`, `tabs.changed`, `active-task`, `update`, `engine-state`, `row.status`, `attention.inbox`, `dispatch.snapshot`, `gates`, `task.tokens`, `ui-prefs`, `keybindings`, `state`, `machines`, `connectors`, `task.jobs`, `worktree.changes`, `transcript.activity`, `session.deliver`, `tab.open`, `tab.close`, `tab.add`, `tab.rename`, `engine.lifecycle`, `engine.event`, `notice.event`, `panel.show`, `usage.snapshot`, `usage.context`, `ui.prompt`, `graphics.write`, `mod.ui`.
+`DAEMON_CHANNELS`: `task.snapshot`, `issue.snapshot`, `tabs.changed`, `active-task`, `update`, `engine-state`, `row.status`, `attention.inbox`, `dispatch.snapshot`, `gates`, `task.tokens`, `ui-prefs`, `keybindings`, `state`, `machines`, `connectors`, `task.jobs`, `worktree.changes`, `transcript.activity`, `session.deliver`, `tab.open`, `tab.close`, `tab.add`, `tab.rename`, `engine.lifecycle`, `engine.event`, `notice.event`, `panel.show`, `usage.snapshot`, `usage.context`, `ui.prompt`, `graphics.write`, `mod.ui`, `spaces`, `space.data`, `space.sessions`, `space.runs`, `space.check`, `space.ask`.
 
 ## Pane kit
 
@@ -149,7 +149,8 @@ Re-exported from `@sma1lboy/rove-mod-sdk/contract` (shared directly with the dae
 | `DaemonChannelName` | type | Union of broadcast channel names |
 | `DaemonFrame` | type | Newline-delimited JSON socket frame |
 | `ApiEnvelope` / `ApiErrorBody` / `ApiParams` | types | Shared `rove api` verb response and params |
-| `RowTokenOptions` / `RowTokenTone` | types | Options and tones for `setRowToken` |
+
+`RowTokenOptions` and `RowTokenTone` are exported from the root `@sma1lboy/rove-mod-sdk` package alongside `setRowToken`.
 
 ## See also
 

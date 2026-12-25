@@ -12,7 +12,7 @@
     <string name="diff_base">基础分支</string>
     <string name="diff_scope_branch">分支对比 %1$s</string>
     <string name="diff_scope_working">未提交</string>
-    <string name="diff_working_caption">此任务 worktree 中尚未提交的改动</string>
+    <string name="diff_working_caption">此会话 worktree 中尚未提交的改动</string>
     <string name="diff_branch_caption">此分支自 %1$s 分出以来的提交；未提交的改动在另一个标签页</string>
     <string name="diff_read_only_preview">只读预览</string>
     <string name="diff_renamed_from">重命名自 %1$s</string>

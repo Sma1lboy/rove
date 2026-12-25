@@ -12,7 +12,7 @@ Every engine Rove knows, and what it can do with each. Rove uses the CLI on your
 | OMP | `omp` | — | Hooks | Yes | `off`–`max`, `auto` | Yes |
 | IBM Bob | `bob` | Signed in/out | Screen | Yes | — | — |
 | Cursor Agent | `cursor` | Binary only | Screen + hook | — | — | Yes |
-| Antigravity | `antigravity` | Binary only | Screen | — | `low`–`max` | Yes |
+| Antigravity | `antigravity` | Binary only | Screen | Yes | `low`–`max` | Yes |
 | OpenCode | `opencode` | Binary only | Screen + plugin | — | — | Yes |
 | Gemini CLI | `gemini` | Binary only | Hooks + screen | — | — | Yes |
 | Qoder CLI | `qodercli` | Binary only | Hooks + screen | — | `low`–`max` | Yes |

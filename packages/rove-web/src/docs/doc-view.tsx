@@ -25,7 +25,7 @@ import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { addToMessage, docMenu, findRenamed, followRename, shareSaved } from "./doc-actions.tsx"
 import { DocBelow, DocLead, type DocMode, DocTrail, DocWindow, SaveAlert } from "./doc-head.tsx"
-import { DocHistory } from "./doc-history.tsx"
+import { DocHistory, GoneDoc } from "./doc-history.tsx"
 import { DocLinks } from "./doc-links.tsx"
 import { docSource } from "./doc-source.ts"
 import { docEditing, docMarkdown, docScroll } from "./doc-views.ts"
@@ -204,7 +204,7 @@ export function DocView({
     return (
       <div className={DOC_PAPER}>
         <DocBelow trail={<DocWindow taskId={task.id} />}>
-          <p className={SIDE_EMPTY}>{t("docs.gone")}</p>
+          <GoneDoc model={model} task={task} name={name} onRestored={() => void doc.refresh()} />
         </DocBelow>
         {notesBar}
       </div>

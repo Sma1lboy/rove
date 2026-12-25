@@ -46,7 +46,7 @@ enum TaskActionLogic {
     static func deletePlan(kind: String) -> ConfirmPlan {
         switch kind {
         case "main":
-            return forgetProjectPlan(menuTitle: String(localized: "Forget project"), dialogTitle: String(localized: "Forget this project?"))
+            return forgetProjectPlan(menuTitle: String(localized: "Forget workspace"), dialogTitle: String(localized: "Forget this workspace?"))
         case "dir":
             return ConfirmPlan(
                 flow: .removeEntry, menuTitle: String(localized: "Remove entry"), menuSymbol: "trash",
@@ -59,26 +59,26 @@ enum TaskActionLogic {
                 forceTitle: "", forceBody: "", forceLabel: "")
         default:
             return ConfirmPlan(
-                flow: .deleteTask, menuTitle: String(localized: "Delete task"), menuSymbol: "trash",
-                dialogTitle: String(localized: "Delete this task?"), dialogMessage: String(localized: "Removes the task and its worktree."),
+                flow: .deleteTask, menuTitle: String(localized: "Delete session"), menuSymbol: "trash",
+                dialogTitle: String(localized: "Delete this session?"), dialogMessage: String(localized: "Removes the session and its worktree."),
                 dialogButton: String(localized: "Delete…"),
-                sheetTitle: String(localized: "delete this task?"), kicker: String(localized: "delete"),
-                body: String(localized: "Removes the task and its worktree. The git branch stays, so committed work is not lost."),
-                hint: String(localized: "Without this, a worktree with uncommitted changes is refused."), confirmLabel: String(localized: "delete task"),
+                sheetTitle: String(localized: "delete this session?"), kicker: String(localized: "delete"),
+                body: String(localized: "Removes the session and its worktree. The git branch stays, so committed work is not lost."),
+                hint: String(localized: "Without this, a worktree with uncommitted changes is refused."), confirmLabel: String(localized: "delete session"),
                 forceToggleLabel: String(localized: "Also discard uncommitted changes"), retriesWithForce: true,
                 forceTitle: String(localized: "uncommitted changes"), forceBody: dirtyForceBody, forceLabel: String(localized: "discard changes and delete"))
         }
     }
 
     /// Forgetting a project (from its header, or from its main row).
-    static func forgetProjectPlan(menuTitle: String = String(localized: "Remove project"), dialogTitle: String = String(localized: "Remove this project?")) -> ConfirmPlan {
+    static func forgetProjectPlan(menuTitle: String = String(localized: "Remove workspace"), dialogTitle: String = String(localized: "Remove this workspace?")) -> ConfirmPlan {
         ConfirmPlan(
             flow: .forgetProject, menuTitle: menuTitle, menuSymbol: "trash",
-            dialogTitle: dialogTitle, dialogMessage: String(localized: "Rove stops listing it. The repo and its tasks stay on disk."),
+            dialogTitle: dialogTitle, dialogMessage: String(localized: "Rove stops listing it. The repo and its sessions stay on disk."),
             dialogButton: String(localized: "Forget…"),
-            sheetTitle: String(localized: "forget this project?"), kicker: String(localized: "forget project"),
-            body: String(localized: "Rove stops tracking this project. The repo and its tasks stay on disk, and adding the folder again brings it back."),
-            hint: nil, confirmLabel: String(localized: "forget project"),
+            sheetTitle: String(localized: "forget this workspace?"), kicker: String(localized: "forget workspace"),
+            body: String(localized: "Rove stops tracking this workspace. The repo and its sessions stay on disk, and adding the folder again brings it back."),
+            hint: nil, confirmLabel: String(localized: "forget workspace"),
             forceToggleLabel: nil, retriesWithForce: false,
             forceTitle: "", forceBody: "", forceLabel: "")
     }
@@ -86,10 +86,10 @@ enum TaskActionLogic {
     static func removeWorktreePlan() -> ConfirmPlan {
         ConfirmPlan(
             flow: .removeWorktree, menuTitle: String(localized: "Remove worktree"), menuSymbol: "folder.badge.minus",
-            dialogTitle: String(localized: "Remove this worktree?"), dialogMessage: String(localized: "Keeps the task and its branch."),
+            dialogTitle: String(localized: "Remove this worktree?"), dialogMessage: String(localized: "Keeps the session and its branch."),
             dialogButton: String(localized: "Remove…"),
             sheetTitle: String(localized: "remove this worktree?"), kicker: String(localized: "remove worktree"),
-            body: String(localized: "Removes the worktree directory only. The task and its git branch stay, and creating the worktree again brings the files back."),
+            body: String(localized: "Removes the worktree directory only. The session and its git branch stay, and creating the worktree again brings the files back."),
             hint: String(localized: "A worktree with uncommitted changes is refused until you confirm again."), confirmLabel: String(localized: "remove worktree"),
             forceToggleLabel: nil, retriesWithForce: true,
             forceTitle: String(localized: "uncommitted changes"), forceBody: dirtyForceBody, forceLabel: String(localized: "discard changes and remove"))
@@ -239,7 +239,7 @@ enum TaskActionLogic {
     static func landRefusal(_ probe: LandPreflight) -> String? {
         guard let refusal = probe.refusal else { return nil }
         if refusal == "MAIN_CHECKOUT_DIRTY" {
-            return String(localized: "The base checkout has uncommitted changes — commit them, then land. Never `git stash` here: the stash stack lives in the repo's common dir and is shared by every linked worktree, so a stash can entangle other tasks' work.")
+            return String(localized: "The base checkout has uncommitted changes — commit them, then land. Never `git stash` here: the stash stack lives in the repo's common dir and is shared by every linked worktree, so a stash can entangle other sessions' work.")
         }
         return String(localized: "Land failed: \(probe.message ?? refusal)")
     }

@@ -1,5 +1,5 @@
 import { type BrowserColumn, activateTab, blankBrowser, closeTab } from "../browser/browser-tabs.ts"
-import { loopbackPort } from "../browser/browser-url.ts"
+import { localAddress, loopbackPort } from "../browser/browser-url.ts"
 import {
   browserPanelKey,
   clearNativeTabTitle,
@@ -253,9 +253,10 @@ export function openActiveBrowser(url: string): boolean {
   } catch {
     return false
   }
-  const port = loopbackPort(url)
+  const address = localAddress(url) ?? url
+  const port = loopbackPort(address)
   if (port !== null) approveProxyPort(port, activeHostKey)
-  openBrowser(activeTaskId, url)
+  openBrowser(activeTaskId, address)
   return true
 }
 

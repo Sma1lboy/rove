@@ -20,9 +20,9 @@ rove api worktree-diff --task-id "$ROVE_TASK_ID"
 |---|---|
 | Scope menu | All, uncommitted, or committed changes; or compare against another branch, tag, or commit |
 | `[ ws ]` | Hide whitespace-only changes |
-| `[ viewed ]` | Mark a file as read. The mark clears if the file changes again, and the web client then shows **Changed again** on it |
+| **Viewed** | Mark a file as read (`[x] viewed` when checked). The mark clears if the file changes again, and the web client then shows **Changed again** on it |
 | `Fold all` / `Unfold all` | Collapse or expand every file |
-| `[ next file ]` / `[ next comment ]` | Jump ahead. In the web client the next file is the one after the file you are reading, whose name stays at the top |
+| **Next file** / **Next comment** | Jump ahead. In the web client the next file is the one after the file you are reading, whose name stays at the top |
 | Search field | Find text in every file, folded ones too. `/` puts the cursor in it; `enter` and `shift+enter` step through matches and open the file each one is in (web) |
 
 In the web client, code is colored by its language, and when a line was edited rather than added or removed, the words that changed are marked. A line longer than 2,000 characters is cut short; click the note at its end to show the rest.
@@ -31,7 +31,7 @@ In the web client the scope starts on uncommitted changes. When there are none a
 
 ## Spot edits that overlap
 
-**Changes in other sessions** lists sessions of the same repository that touched the same files, twelve at a time. Click one to open that session's file. It shows overlap only and cannot tell whether a merge will conflict.
+**Files in common** (shown as **Other sessions** while checking) lists sessions of the same repository that touched the same files, scanning four sessions at a time and showing up to twelve file matches per page. Click one to open that session's file. It shows overlap only and cannot tell whether a merge will conflict.
 
 ## Leave notes for the agent
 

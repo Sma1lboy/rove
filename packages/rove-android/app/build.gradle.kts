@@ -98,11 +98,11 @@ tasks.named("preBuild") { dependsOn(copyTerminalLicenses) }
 
 val prepareSearchSnapshot by tasks.registering {
     val baseline = layout.projectDirectory.file("src/test/snapshots/images/run.rove.mobile_ScreenshotsTest_searchHits.png")
-    val checksum = "9edddbb8f1a4cc47072d1c58c8f84ea1c925b1a86d3ee7d6b467692460f05e83"
+    val checksum = "af2e57cf633d6ccd7c17f79364bb18369bc0068104b5f0d84c583a401a0ec6e2"
     inputs.property("sha256", checksum)
     outputs.file(baseline)
     doLast {
-        val bytes = URI("https://raw.githubusercontent.com/Sma1lboy/rove/7d5e833912636ffe08d0b95ef4098d6957d6aa90/packages/rove-android/app/src/test/snapshots/images/run.rove.mobile_ScreenshotsTest_searchHits.png").toURL().openConnection().apply {
+        val bytes = URI("https://raw.githubusercontent.com/Sma1lboy/rove/3f31f716cf73a46cfe0f25e8880978377ab68829/run.rove.mobile_ScreenshotsTest_searchHits.png").toURL().openConnection().apply {
             connectTimeout = 30_000
             readTimeout = 30_000
         }.getInputStream().use { it.readBytes() }

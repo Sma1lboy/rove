@@ -19,7 +19,7 @@ All events are **async observers** (exit codes never block or alter host actions
 
 Optional fields are omitted rather than `null`. Engine support marks: **C** Claude Code · **X** Codex · **K** Kimi Code · **P** Pi · **O** OMP. Product-layer events work with every engine.
 
-## Task lifecycle
+## Session lifecycle
 
 Emitted from snapshot diffs after daemon startup (pre-existing sessions never re-fire on boot).
 
@@ -32,7 +32,7 @@ Emitted from snapshot diffs after daemon startup (pre-existing sessions never re
 | `task.pr-changed` | PR lifecycle, checks, or review changed | `from?`, `to?` (`TaskPRStatus`) |
 | `worktree.created` | Worktree materialized (ensure or adopt, once per session) | — |
 
-`task.changed` watches `title`, `branch`, `worktreePath`, `status`, `pinned`, `vendor`, `command`, `modelEffort`, `linkedWorkItem`, and `noProject` (ignoring `position`, `updatedAt`, `createdAt`, `quotaResume`, `deletion`, and `prStatus`). Adopting a session with an existing worktree emits `task.created` then `worktree.created`.
+`task.changed` watches `title`, `branch`, `worktreePath`, `status`, `pinned`, `vendor`, `command`, `model`, `profile`, `modelEffort`, `linkedWorkItem`, and `noProject` (ignoring `position`, `updatedAt`, `createdAt`, `quotaResume`, `deletion`, and `prStatus`). Adopting a session with an existing worktree emits `task.created` then `worktree.created`.
 
 ## Issues, notes, delivery, attention
 

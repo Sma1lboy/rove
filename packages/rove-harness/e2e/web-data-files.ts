@@ -225,7 +225,7 @@ async function walk(view: "desktop" | "phone"): Promise<void> {
   await page.waitForTimeout(500)
   check(`${view}: JSON search shows the path`, (await text()).includes("$.regions[2].name"), (await text()).slice(-400))
   await shot("json-search")
-  await page.getByRole("button", { name: "Collapse all" }).click()
+  await page.locator("section[data-kind='browser']").getByRole("button", { name: "Collapse all" }).click()
   await page.waitForTimeout(300)
   check(`${view}: collapse all`, (await seen('[role="treeitem"]').count()) === 8)
   await open("tsconfig.json", '[role="treeitem"]')

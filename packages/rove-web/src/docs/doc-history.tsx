@@ -14,12 +14,14 @@ import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { copy } from "../rail/row-actions.tsx"
 import { toast } from "../ui.ts"
+import { Chip } from "../ui/controls/chip.tsx"
 import { DOC_CHANGE, DOC_VERSIONS, DOC_VERSION_ACTIONS } from "../ui/controls/editor.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { CK_AGE } from "../ui/review/checks.ts"
 import { PANE_INSET, PaneHead, PaneLine } from "../ui/shell/pane.tsx"
+import { SIDE_EMPTY } from "../ui/shell/panel.ts"
 import { docErrorText } from "./doc-source.ts"
 import { PatchLines } from "./patch-lines.tsx"
 
@@ -117,6 +119,7 @@ function Version(props: {
         <span className={ROW_TITLE}>
           {authorName(by)} <span className="text-subtle-foreground">{versionNote(version)}</span>
         </span>
+        {latest && <Chip tone="muted">{t("docs.current")}</Chip>}
         <span className={CK_AGE}>{compactAge(now - Date.parse(version.at))}</span>
       </Button>
       <Fold open={open}>
@@ -214,12 +217,7 @@ export function DocHistory({
   )
 }
 
-export function DeletedDocs({
-  model,
-  task,
-  onRestored,
-}: { model: AppModel; task: TaskRow; onRestored: (name: string) => void }) {
-  const [open, setOpen] = useState(false)
+function useDeletedDocs(model: AppModel, task: TaskRow, onRestored: (name: string) => void) {
   const [error, setError] = useState<string | null>(null)
   const list = useRemembered<{ docs: readonly ListedHistory[] }>(
     model,
@@ -228,8 +226,6 @@ export function DeletedDocs({
     { poll: POLL_MS },
   )
   const gone = (list.value?.docs ?? []).filter((doc) => doc.deleted && doc.text !== null)
-  if (gone.length === 0) return null
-  const now = Date.now()
   const restore = async ({ name, text }: ListedHistory) => {
     setError(null)
     try {
@@ -240,6 +236,34 @@ export function DeletedDocs({
       setError(docErrorText(err))
     }
   }
+  return { gone, restore, error }
+}
+
+export function GoneDoc(props: { model: AppModel; task: TaskRow; name: string; onRestored: () => void }) {
+  const { gone, restore, error } = useDeletedDocs(props.model, props.task, props.onRestored)
+  const doc = gone.find(({ name }) => name === props.name)
+  return (
+    <div className={SIDE_EMPTY} data-gone-doc="">
+      <p className="m-0">{t("docs.gone")}</p>
+      {doc && (
+        <Button size="sm" onClick={() => void restore(doc)}>
+          {t("docs.restoreDeleted")}
+        </Button>
+      )}
+      <ErrorLine>{error}</ErrorLine>
+    </div>
+  )
+}
+
+export function DeletedDocs({
+  model,
+  task,
+  onRestored,
+}: { model: AppModel; task: TaskRow; onRestored: (name: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const { gone, restore, error } = useDeletedDocs(model, task, onRestored)
+  if (gone.length === 0) return null
+  const now = Date.now()
   return (
     <div data-deleted-docs="">
       <PaneHead title={t("docs.deletedCount", { count: gone.length })} open={open} onPress={() => setOpen(!open)} />

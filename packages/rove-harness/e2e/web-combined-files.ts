@@ -193,7 +193,7 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
         check(`${on}: ${sample.name} can be played before the connection is cut`, await until(() => panel(page).locator("audio").first().evaluate((el: HTMLAudioElement) => el.readyState > 0)))
       await offline(async () => {
         await page.waitForTimeout(1500)
-        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0 || (safari && sample.ready === "audio" && /not connected|connection lost/.test(await said(page))), await said(page))
+        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0 || (safari && sample.ready === "audio" && /not connected|connection dropped/i.test(await said(page))), await said(page))
         await put(work, sample, ++n)
       })
       const now = await until(() => sample.shows(page, n), 25_000)
@@ -254,7 +254,6 @@ async function twice(context: BrowserContext, A: string): Promise<void> {
   check("a change made while the editor was open shows in the preview", await until(() => (notes as Sample).shows(page, 62)), await said(page))
 
   const listed = page.locator("section[data-kind='files']")
-  await listed.getByText("mix", { exact: true }).first().click()
   const row = listed.getByText("tree.json", { exact: true }).first()
   await row.waitFor()
   await offline(async () => {

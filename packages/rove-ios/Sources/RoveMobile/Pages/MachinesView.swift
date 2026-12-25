@@ -101,7 +101,7 @@ struct MachinesView: View {
                 Text(reason).font(Theme.face(14)).foregroundStyle(Theme.muted)
             }
             if tasks.isEmpty {
-                Text("no tasks").font(Theme.mono(12)).foregroundStyle(Theme.muted)
+                Text("no sessions").font(Theme.mono(12)).foregroundStyle(Theme.muted)
             }
             ForEach(tasks) { task in
                 Button { model.path.append(.task(task.id)) } label: {
