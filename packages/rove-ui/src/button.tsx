@@ -18,7 +18,7 @@ const SIZE = {
   sm: "min-h-6 px-2.5 py-0.5",
   md: "min-h-7 px-3.5 py-1",
   lg: `${TOOLBAR_HEIGHT} px-4 py-1`,
-  xl: "min-h-10 px-5 py-1.5 text-title",
+  xl: "min-h-10 px-5 py-1.5 text-title touch:min-h-11 narrow:min-h-11",
 } as const
 
 export type ButtonTone = keyof typeof TONE
