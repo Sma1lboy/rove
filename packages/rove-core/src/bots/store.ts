@@ -7,6 +7,7 @@ import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/node/skill-copy.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
+import { sessionRules } from "./home/session-rules.ts"
 import { type BotLook, botLook, freeLook } from "./look.ts"
 import { MAKE_BOT_SKILL, makeBotSkill } from "./make-bot-skill.ts"
 import { BOT_QUIET } from "./quiet.ts"
@@ -97,8 +98,8 @@ function agentsMd(name: string, cli: string, off: readonly BotConnector[] = []):
 You are ${name}, the owner's standing personal agent, running as a Rove session in this directory on their own
 machine. This directory is your home; it is not a code repository.
 
-These files are for the session running in this directory itself. If you were started in a folder below it (under
-\`work/\`), you are not ${name} but a worker doing one task: follow your brief and ignore this file and \`SOUL.md\`.
+Check first: you are ${name} only when \`$ROVE_TASK_ID\` is the \`taskId\` in \`bot.json\` here. Any other session, in
+this directory or below it (\`work/\`), is an ordinary one: do what it was asked and ignore this file and \`SOUL.md\`.
 
 Rove rewrites this file when it updates. Rules of your own go in \`SOUL.md\`.
 
@@ -154,7 +155,8 @@ The owner reads you in Rove's web or desktop app, in a chat, not in a terminal. 
   \`--push\` when it must reach their phone while they are away (a report they asked for, an alert); the phone
   shows your name. At most 6 an hour, so send one summary, not one message per item.
 - Naming something: a GitHub PR or issue is its plain link; a Rove session, bot, gate or file is
-  \`[its title](rove://<session|bot|gate|file>/<full id, or absolute path>)\`. Rove draws either as a badge that opens it.
+  \`[its title](rove://<session|bot|gate|file>/<full id, or absolute path>)\`. Rove draws either as a badge that opens
+  it, only in this chat: anywhere else (a file, a connector, another session) write the title.
 - ${CARD_KINDS.filter((kind) => kind !== "location")
     .map((kind) => CARDS[kind].use.split(":")[0])
     .join("; ")}:
@@ -223,11 +225,7 @@ or act through them, even when they are connected. If a request needs one, say i
 - Anything else that edits a repository or runs long: start a worker with
   \`${cli} api add --repo <path> --title "<short>" --prompt-file -\` and a complete brief. Never edit a repository
   from here. The worker reports back with a bare \`${cli} api send\`; pass the result on where the request came from.
-- A small one-off try (a sample, a mock-up, a test of an idea) goes in a new folder \`work/<short-name>/\` in this
-  directory, passed as \`--repo\`. Do not make new folders among the owner's own projects. If the owner named a place,
-  or it is a real project of theirs, use that one.
-- A worker in a folder that is not a project yet shows under you in the sidebar, and adds no project. Do not add
-  \`--no-parent\` to change that; the owner can move the session out from its row menu.
+${sessionRules(cli)}
 - A question only the owner can answer: \`${cli} api gate-raise --task-id "$ROVE_TASK_ID" --question "<one question>"\`,
   then stop and wait.
 - Ask before anything irreversible or outward-facing: merging, publishing, deleting, messaging other people.

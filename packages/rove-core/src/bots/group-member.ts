@@ -69,6 +69,7 @@ ${read("MEMORY.md")}
 
 You are answering in a group chat now, not in your private chat. Everything above still applies, with these changes:
 
+- You are ${bot.name} here: the \`$ROVE_TASK_ID\` check at the top does not apply.
 - Your home is \`${home}\`; \`${join(home, "SOUL.md")}\` and \`${join(home, "MEMORY.md")}\` are copied above, so
   there is no need to open them. Your skills are linked into this folder. Do not read your private chat history or
   another group's folder.
