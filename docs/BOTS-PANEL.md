@@ -10,11 +10,13 @@ Bots keep the order you give them: drag a bot up or down on a computer and it st
 
 ## Faces and custom avatars
 
-A bot's face reacts to live state: idle, working, waiting on you, or done with unseen replies.
+A bot's face is a plush character that acts out what the bot is doing: idle, working (dots over its head), waiting on you (wide eyes and a question mark), done with a reply you have not read (a blue dot), failed (a red warning mark) or paused until its usage limit resets (asleep).
 
-- The **Rove** bot always uses the orange-haired character.
-- Every other bot gets a face when it is made, one your other bots do not wear where possible. The New bot dialog starts with one picked, and you can choose another hairstyle, hair color and extras there. When a bot makes a bot for you, it picks a face that fits the name and job; the card that asks for your approval shows it, and **Change look** on the card changes it before you approve. Change a face later by right-clicking the bot in the sidebar and choosing **Change look**. Select the rainbow swatch to choose a custom color. You can combine up to 22 extras.
-- For example, `rove api bot-create --name Fern --look '{"hair":"bun","color":"#13a4bc","acc":["sprout"]}'` gives Fern a teal bun with a sprout. `rove api bot-look` lists every part and what each bot wears; `rove api bot-look --id fern --look JSON` changes a face, and an open Rove page shows it after a reload. A part that does not exist is refused with the list of the ones that do. A face saved earlier keeps working even if one of its parts is no longer offered.
+- The **Rove** bot is always the orange character Nexo.
+- Every other bot gets a face when it is made, one your other bots do not wear where possible. The New bot dialog starts with one picked; there you can choose one of six ready-made characters, or a shape, a color and a face. When a bot makes a bot for you, it picks a face that fits the name and job; the card that asks for your approval shows it, and **Change look** on the card changes it before you approve. Change a face later by right-clicking the bot in the sidebar and choosing **Change look**. Select the rainbow swatch to choose a custom color.
+- For example, `rove api bot-create --name Fern --look '{"shape":"droplet","color":"#2fbfa0","face":"curious"}'` gives Fern a teal droplet, and `--look '{"character":"vita"}'` one of the characters. `rove api bot-look` lists every part and what each bot wears; `rove api bot-look --id fern --look JSON` changes a face, and an open Rove page shows it after a reload. A part that does not exist is refused with the list of the ones that do.
+- A look saved before the plush faces (`hair`, `color`, `acc`) still works: the color stays, each hairstyle became one shape, and extras are no longer drawn.
+- The plush faces are [Bloub](https://github.com/meowsora/bloub) (MIT).
 - To use your own image, put `avatar/idle.svg` (or `.png`, `.webp`, `.gif`, `.jpg`, under 512 KB) in `~/.rove/bots/<id>/`. Rove animates it subtly across states, or uses `avatar/working.*`, `avatar/waiting.*`, and `avatar/done.*` when present. SVGs can carry their own CSS animations.
 
 ## Bot panel
