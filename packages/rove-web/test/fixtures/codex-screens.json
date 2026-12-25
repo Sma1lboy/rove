@@ -1,0 +1,415 @@
+{
+  "thinking": [
+    [],
+    [
+      { "text": "  " },
+      { "text": ">_ ", "fg": "#63a8f8" },
+      { "text": "OpenAI Codex", "bold": true },
+      { "text": " (v0.177.1)", "dim": true }
+    ],
+    [{ "text": "     " }, { "text": "/work/acme", "dim": true }],
+    [],
+    [{ "text": "                                          ", "fg": "#eeeeee", "bg": "#444444" }],
+    [
+      { "text": "› ", "bold": true, "dim": true, "fg": "#eeeeee", "bg": "#444444" },
+      { "text": "Explain in three short paragraphs how a ", "fg": "#eeeeee", "bg": "#444444" }
+    ],
+    [{ "text": "  terminal shows that a program is busy.  ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "  In the second paragraph quote the words ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "  esc to interrupt. Then give a list of   ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "  three bullet points, then a three line  ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "  shell code block. Do not use tools.     ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "                                          ", "fg": "#eeeeee", "bg": "#444444" }],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      { "text": "•", "bold": true, "fg": "#f2f2f2" },
+      { "text": " " },
+      { "text": "Working", "dim": true },
+      { "text": " " },
+      { "text": "(0s • ", "dim": true },
+      { "text": "esc", "bold": true },
+      { "text": " to interrupt)", "dim": true }
+    ],
+    [],
+    [{ "text": "──────────────────────────────────────────", "fg": "#808080" }],
+    [{ "text": "›", "bold": true }, { "text": " " }, { "text": "Ask Codex to do anything", "dim": true }],
+    [{ "text": "──────────────────────────────────────────", "fg": "#808080" }],
+    [
+      { "text": "  " },
+      { "text": "codex/gpt-6.2-sol low", "fg": "#f6e2b7" },
+      { "text": " · " },
+      { "text": "/work/", "fg": "#abdfa7" }
+    ],
+    [
+      { "text": "  " },
+      { "text": "acme", "fg": "#abdfa7" },
+      { "text": " · " },
+      { "text": "Explain in three short", "fg": "#a6e3a1" }
+    ],
+    [{ "text": "  " }, { "text": "paragraphs how a terminal shows that…", "fg": "#a6e3a1" }],
+    [
+      { "text": "  " },
+      { "text": "←", "bold": true },
+      { "text": " for agents  ⚠ " },
+      { "text": "2 warnings", "fg": "#c4a767" },
+      { "text": " · " },
+      { "text": "f2", "bold": true },
+      { "text": " to view" }
+    ]
+  ],
+  "phone": [
+    [],
+    [
+      { "text": "  " },
+      { "text": ">_ ", "fg": "#63a8f8" },
+      { "text": "OpenAI Codex", "bold": true },
+      { "text": " (v0.177.1)", "dim": true }
+    ],
+    [{ "text": "     " }, { "text": "/work/acme", "dim": true }],
+    [],
+    [{ "text": "                                          ", "fg": "#eeeeee", "bg": "#444444" }],
+    [
+      { "text": "› ", "bold": true, "dim": true, "fg": "#eeeeee", "bg": "#444444" },
+      { "text": "Explain in three short paragraphs how a ", "fg": "#eeeeee", "bg": "#444444" }
+    ],
+    [{ "text": "  terminal shows that a program is busy.  ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "  In the second paragraph quote the words ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "  esc to interrupt. Then give a list of   ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "  three bullet points, then a three line  ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "  shell code block. Do not use tools.     ", "fg": "#eeeeee", "bg": "#444444" }],
+    [{ "text": "                                          ", "fg": "#eeeeee", "bg": "#444444" }],
+    [],
+    [{ "text": "• ", "dim": true }, { "text": "A busy program may show a spinner, a" }],
+    [{ "text": "  progress bar, or a running count of" }],
+    [{ "text": "  completed tasks." }],
+    [],
+    [{ "text": "  Some programs display “esc to interrupt”" }],
+    [{ "text": "  while they work. Pressing Esc asks the" }],
+    [{ "text": "  program to stop." }],
+    [],
+    [{ "text": "  Other programs run silently. If the" }],
+    [{ "text": "  shell prompt hasn’t returned, the" }],
+    [{ "text": "  program may still be working." }],
+    [],
+    [{ "text": "  " }, { "text": "• ", "fg": "#94e2d5" }, { "text": "A spinner shows that the display is" }],
+    [{ "text": "    updating." }],
+    [{ "text": "  " }, { "text": "• ", "fg": "#94e2d5" }, { "text": "A progress bar estimates how much work" }],
+    [{ "text": "    remains." }],
+    [{ "text": "  " }, { "text": "• ", "fg": "#94e2d5" }, { "text": "The shell prompt signals that you" }],
+    [],
+    [],
+    [],
+    [{ "text": "──────────────────────────────────────────", "fg": "#808080" }],
+    [{ "text": "›", "bold": true }, { "text": " " }, { "text": "Ask Codex to do anything", "dim": true }],
+    [{ "text": "──────────────────────────────────────────", "fg": "#808080" }],
+    [
+      { "text": "  " },
+      { "text": "codex/gpt-6.2-sol low", "fg": "#f6e2b7" },
+      { "text": " · " },
+      { "text": "/work/", "fg": "#abdfa7" }
+    ],
+    [
+      { "text": "  " },
+      { "text": "acme", "fg": "#abdfa7" },
+      { "text": " · " },
+      { "text": "Explain terminal activity", "fg": "#a6e3a1" }
+    ],
+    [{ "text": "  " }, { "text": "indicators", "fg": "#a6e3a1" }],
+    [
+      { "text": "  " },
+      { "text": "←", "bold": true },
+      { "text": " for agents · " },
+      { "text": "esc", "bold": true },
+      { "text": " to interrupt     ⚠ " },
+      { "text": "2", "fg": "#c4a767" }
+    ]
+  ],
+  "scrolled": [
+    [
+      {
+        "text": "  list of three bullet points, then a three line shell code block. Do not use   ",
+        "fg": "#eeeeee",
+        "bg": "#444444"
+      }
+    ],
+    [
+      {
+        "text": "  tools.                                                                        ",
+        "fg": "#eeeeee",
+        "bg": "#444444"
+      }
+    ],
+    [
+      {
+        "text": "                                                                                ",
+        "fg": "#eeeeee",
+        "bg": "#444444"
+      }
+    ],
+    [],
+    [
+      { "text": "• ", "dim": true },
+      { "text": "A terminal may show a spinner, a progress bar, or a stream of messages while a" }
+    ],
+    [{ "text": "  program runs." }],
+    [],
+    [{ "text": "  Some programs display “esc to interrupt” while they work. Pressing Esc asks" }],
+    [{ "text": "  the program to stop." }],
+    [],
+    [{ "text": "  A busy program can also be silent. If the shell prompt hasn’t returned, the" }],
+    [{ "text": "  program may still be working or waiting for input." }],
+    [],
+    [{ "text": "  " }, { "text": "• ", "fg": "#94e2d5" }, { "text": "A spinner signals activity." }],
+    [
+      { "text": "  " },
+      { "text": "• ", "fg": "#94e2d5" },
+      { "text": "A progress bar estimates how much work is done." }
+    ],
+    [
+      { "text": "  " },
+      { "text": "• ", "fg": "#94e2d5" },
+      { "text": "A new shell prompt means the shell is ready for another command." }
+    ],
+    [],
+    [],
+    [{ "text": "────────────────────────────────────────────────────────────────────────────────", "fg": "#808080" }],
+    [{ "text": "›", "bold": true }, { "text": " " }, { "text": "Ask Codex to do anything", "dim": true }],
+    [{ "text": "────────────────────────────────────────────────────────────────────────────────", "fg": "#808080" }],
+    [
+      { "text": "  " },
+      { "text": "codex/gpt-6.2-sol low", "fg": "#f6e2b7" },
+      { "text": " · " },
+      { "text": "/work/acme", "fg": "#abdfa7" },
+      { "text": " · " },
+      { "text": "Explain terminal busy", "fg": "#f5e0dc" }
+    ],
+    [{ "text": "  " }, { "text": "indicators", "fg": "#f5e0dc" }],
+    [
+      { "text": "  " },
+      { "text": "←", "bold": true },
+      { "text": " for agents · " },
+      { "text": "esc", "bold": true },
+      { "text": " to interrupt                     ⚠ " },
+      { "text": "2 warnings", "fg": "#c4a767" },
+      { "text": " · " },
+      { "text": "f2", "bold": true },
+      { "text": " to view" }
+    ]
+  ],
+  "done": [
+    [
+      { "text": "› ", "bold": true, "dim": true, "fg": "#eeeeee", "bg": "#444444" },
+      {
+        "text": "Explain in three short paragraphs how a terminal shows that a program is bus… ",
+        "fg": "#eeeeee",
+        "bg": "#444444"
+      }
+    ],
+    [],
+    [{ "text": "  Some programs display “esc to interrupt” while they work. Pressing Esc asks" }],
+    [{ "text": "  the program to stop." }],
+    [],
+    [{ "text": "  A busy program can also be silent. If the shell prompt hasn’t returned, the" }],
+    [{ "text": "  program may still be working or waiting for input." }],
+    [],
+    [{ "text": "  " }, { "text": "• ", "fg": "#94e2d5" }, { "text": "A spinner signals activity." }],
+    [
+      { "text": "  " },
+      { "text": "• ", "fg": "#94e2d5" },
+      { "text": "A progress bar estimates how much work is done." }
+    ],
+    [
+      { "text": "  " },
+      { "text": "• ", "fg": "#94e2d5" },
+      { "text": "A new shell prompt means the shell is ready for another command." }
+    ],
+    [],
+    [
+      { "text": "  " },
+      { "text": "echo", "fg": "#89b4fa" },
+      { "text": " ", "fg": "#cdd6f4" },
+      { "text": "\"Working…\"", "fg": "#a6e3a1" }
+    ],
+    [{ "text": "  " }, { "text": "sleep", "fg": "#89b4fa" }, { "text": " 3", "fg": "#cdd6f4" }],
+    [
+      { "text": "  " },
+      { "text": "echo", "fg": "#89b4fa" },
+      { "text": " ", "fg": "#cdd6f4" },
+      { "text": "\"Done\"", "fg": "#a6e3a1" }
+    ],
+    [],
+    [{ "text": "  Worked for 4s • 6:57 PM", "dim": true }],
+    [],
+    [{ "text": "────────────────────────────────────────────────────────────────────────────────", "fg": "#808080" }],
+    [{ "text": "›", "bold": true }, { "text": " " }, { "text": "Ask Codex to do anything", "dim": true }],
+    [{ "text": "────────────────────────────────────────────────────────────────────────────────", "fg": "#808080" }],
+    [
+      { "text": "  " },
+      { "text": "codex/gpt-6.2-sol low", "fg": "#f6e2b7" },
+      { "text": " · " },
+      { "text": "/work/acme", "fg": "#abdfa7" },
+      { "text": " · " },
+      { "text": "Explain terminal busy", "fg": "#f5e0dc" }
+    ],
+    [{ "text": "  " }, { "text": "indicators", "fg": "#f5e0dc" }],
+    [
+      { "text": "  " },
+      { "text": "←", "bold": true },
+      { "text": " for agents · " },
+      { "text": "?", "bold": true },
+      { "text": " for shortcuts                      ⚠ " },
+      { "text": "2 warnings", "fg": "#c4a767" },
+      { "text": " · " },
+      { "text": "f2", "bold": true },
+      { "text": " to view" }
+    ]
+  ],
+  "desktop": [
+    [],
+    [
+      { "text": "  " },
+      { "text": ">_ ", "fg": "#63a8f8" },
+      { "text": "OpenAI Codex", "bold": true },
+      { "text": " (v0.177.1)", "dim": true }
+    ],
+    [{ "text": "     " }, { "text": "/work/acme", "dim": true }],
+    [],
+    [
+      {
+        "text": "                                                                                                                               ",
+        "fg": "#eeeeee",
+        "bg": "#444444"
+      }
+    ],
+    [
+      { "text": "› ", "bold": true, "dim": true, "fg": "#eeeeee", "bg": "#444444" },
+      {
+        "text": "Explain in three short paragraphs how a terminal shows that a program is busy. In the second paragraph quote the words esc   ",
+        "fg": "#eeeeee",
+        "bg": "#444444"
+      }
+    ],
+    [
+      {
+        "text": "  to interrupt. Then give a list of three bullet points, then a three line shell code block. Do not use tools.                 ",
+        "fg": "#eeeeee",
+        "bg": "#444444"
+      }
+    ],
+    [
+      {
+        "text": "                                                                                                                               ",
+        "fg": "#eeeeee",
+        "bg": "#444444"
+      }
+    ],
+    [],
+    [
+      { "text": "• ", "dim": true },
+      {
+        "text": "A busy program may show a spinning symbol, a progress bar, or a count of how many items it has processed."
+      }
+    ],
+    [],
+    [
+      {
+        "text": "  Some programs display “esc to interrupt” while they work. Pressing Escape asks the program to stop."
+      }
+    ],
+    [],
+    [
+      {
+        "text": "  Other programs run quietly. If the shell prompt hasn’t returned, the program may still be working or waiting for input."
+      }
+    ],
+    [],
+    [{ "text": "  " }, { "text": "• ", "fg": "#94e2d5" }, { "text": "A spinner shows ongoing activity." }],
+    [
+      { "text": "  " },
+      { "text": "• ", "fg": "#94e2d5" },
+      { "text": "A progress bar estimates how much work remains." }
+    ],
+    [
+      { "text": "  " },
+      { "text": "• ", "fg": "#94e2d5" },
+      { "text": "A new shell prompt means you can enter another command." }
+    ],
+    [],
+    [
+      { "text": "  " },
+      { "text": "echo", "fg": "#89b4fa" },
+      { "text": " ", "fg": "#cdd6f4" },
+      { "text": "\"Working...\"", "fg": "#a6e3a1" }
+    ],
+    [{ "text": "  " }, { "text": "sleep", "fg": "#89b4fa" }, { "text": " 3", "fg": "#cdd6f4" }],
+    [
+      { "text": "  " },
+      { "text": "echo", "fg": "#89b4fa" },
+      { "text": " ", "fg": "#cdd6f4" },
+      { "text": "\"Done\"", "fg": "#a6e3a1" }
+    ],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [
+      {
+        "text": "───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+        "fg": "#808080"
+      }
+    ],
+    [{ "text": "›", "bold": true }, { "text": " " }, { "text": "Ask Codex to do anything", "dim": true }],
+    [
+      {
+        "text": "───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────",
+        "fg": "#808080"
+      }
+    ],
+    [
+      { "text": "  " },
+      { "text": "codex/gpt-6.2-sol low", "fg": "#f6e2b7" },
+      { "text": " · " },
+      { "text": "/work/acme", "fg": "#abdfa7" },
+      { "text": " · " },
+      { "text": "Explain terminal activity indicators", "fg": "#a6e3a1" }
+    ],
+    [
+      { "text": "  " },
+      { "text": "←", "bold": true },
+      { "text": " for agents · " },
+      { "text": "esc", "bold": true },
+      { "text": " to interrupt                                                                    ⚠ " },
+      { "text": "2 warnings", "fg": "#c4a767" },
+      { "text": " · " },
+      { "text": "f2", "bold": true },
+      { "text": " to view" }
+    ]
+  ]
+}

@@ -2,7 +2,6 @@ import callbacksWasmUrl from "@gespenst/core/ghostty-callbacks.wasm?url"
 import ghosttyWasmUrl from "@gespenst/core/ghostty-vt.wasm?url"
 import { type TerminalBufferState, type TerminalTheme, preloadGhostty } from "@gespenst/core/headless"
 import type { Terminal } from "@xterm/xterm"
-import type { BridgeClient } from "../../bridge.ts"
 import type { GhosttyTerminal } from "../../ghostty/terminal.ts"
 import { whenBundledFontReady } from "../../lib/bundled-fonts.ts"
 import { terminalFontFamily, terminalFontSize, terminalTheme } from "../../settings/prefs-theme.ts"
@@ -130,34 +129,6 @@ export function createGhosttyFacade(d: GhosttyFacadeDeps): Terminal {
     scrollToBottom: () => d.gterm.scrollToBottom(),
     dispose: () => d.gterm.dispose(),
   } as unknown as Terminal
-}
-
-const attachments = new WeakMap<BridgeClient, Map<string, { owners: number; attached: boolean }>>()
-
-export function claimGhosttyStream(client: BridgeClient, stream: string) {
-  let owned = attachments.get(client)
-  if (!owned) {
-    owned = new Map()
-    attachments.set(client, owned)
-  }
-  const entry = owned.get(stream) ?? { owners: 0, attached: false }
-  entry.owners++
-  owned.set(stream, entry)
-  const detach = () => void client.request("term.detach", { stream }).catch(() => {})
-  return {
-    markAttached() {
-      const current = owned.get(stream)
-      if (current) current.attached = true
-      else detach()
-    },
-    release() {
-      entry.owners--
-      if (entry.owners === 0) {
-        owned.delete(stream)
-        if (entry.attached) detach()
-      }
-    },
-  }
 }
 
 export function bindGhosttyAppearance(
