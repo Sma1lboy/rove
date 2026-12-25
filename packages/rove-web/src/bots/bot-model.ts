@@ -104,7 +104,7 @@ export function resolveBotRuntime(o: {
   const modelOptions = entries.map(({ id, label }) => ({ id, label }))
   const displayEngine = engineName || o.fallbackEngineLabel || ""
   const isDefault = !modelLabel
-  const summary = displayEngine ? `${displayEngine} · ${modelLabel || t("bots.modelEngineDefault")}` : modelLabel
+  const summary = displayEngine ? `${displayEngine} · ${modelLabel || t("enginePick.default")}` : modelLabel
   const compactSummary = modelLabel || displayEngine
   const title =
     modelId && modelLabel && modelLabel !== modelId && displayEngine

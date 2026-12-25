@@ -4,7 +4,7 @@ export const en = {
     engine: "Engine",
     model: "Model",
     effort: "Effort",
-    default: "Default",
+    default: "default",
     search: "Search or type a model ID",
     type: "Type a model ID",
     other: "Type a model ID…",

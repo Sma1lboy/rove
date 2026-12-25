@@ -190,8 +190,6 @@ export const en = {
     engineSwitch: "Switch to {engine}",
     engineSwitchNote:
       "This chat goes on in {engine} with a handoff, and any timers or background jobs {from} started stop.",
-    modelDefault: "Default",
-    modelEngineDefault: "Engine default",
     add: "Add bot",
     name: "Name",
     use: "Add",
@@ -406,8 +404,6 @@ export const zh: typeof en = {
     engine: "引擎",
     engineSwitch: "换成 {engine}",
     engineSwitchNote: "这段聊天会带着交接在 {engine} 上继续，{from} 开的定时器和后台任务会停。",
-    modelDefault: "默认",
-    modelEngineDefault: "引擎默认",
     add: "添加 Bot",
     name: "名字",
     use: "添加",
