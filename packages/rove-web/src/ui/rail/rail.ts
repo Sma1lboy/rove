@@ -55,7 +55,7 @@ export const RAIL_CURSOR =
   "group-[:is(:focus-visible,:has(:focus-visible))]/rail:[box-shadow:inset_0_0_0_1px_var(--focus)]"
 
 export const projectHead = (o: { moving: boolean; dragging: boolean; grab: boolean; section?: boolean }): string =>
-  `group/head mx-2 narrow:mx-4 mb-1 flex items-center gap-1 font-sans text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-primary-soft after:font-mono after:text-meta after:font-medium after:normal-nums after:text-primary after:content-['move']" : ""}`
+  `group/head mx-2 narrow:mx-4 mb-1 flex items-center gap-1 font-sans text-meta normal-nums ${o.section ? "mt-2 pl-2 font-medium" : "mt-1.5 font-semibold not-first:mt-4.5"} ${o.dragging ? "origin-left scale-[1.03] cursor-grabbing text-foreground motion-reduce:scale-none" : "text-subtle-foreground"} ${o.grab && !o.dragging ? "cursor-grab [&>button:first-child]:cursor-grab" : ""} ${o.moving ? "bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] after:font-mono after:text-meta after:font-medium after:normal-nums after:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] after:content-['move']" : ""}`
 const PROJECT_BUTTON =
   "inline-flex min-w-0 cursor-pointer items-center gap-1 rounded-control border-none bg-transparent px-1 py-0.5 text-inherit [font:inherit] hover:text-foreground touch:min-h-11"
 export const PROJECT_NAME = `-ml-1 ${PROJECT_BUTTON}`

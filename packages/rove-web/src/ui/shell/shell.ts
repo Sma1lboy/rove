@@ -1,3 +1,4 @@
+import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 import { PRESS, SQUARE, glass } from "@sma1lboy/rove-ui/glass.ts"
 
 export const PANE_HAIRLINE = {
@@ -123,7 +124,7 @@ export const TERM_QUOTE = "absolute top-2.5 right-2.5 z-4"
 export const TERM_KEY_ROW = `term-keys mx-0.5 mb-1.5 keyboard:mb-0 hidden gap-2 narrow:gap-0 keyboard:gap-0 overflow-x-auto scrollbar-none rounded-[min(var(--radius-control),1.5rem)] px-0.5 py-0.5 touch:flex ${glass()} narrow:[form[data-composer]:not([data-voice])+&]:shadow-none narrow:[form[data-composer]:not([data-voice])+&]:rounded-t-none narrow:[form[data-composer]:not([data-voice])+&]:border-t-0`
 const KEY_LOOK = {
   off: "bg-transparent text-foreground",
-  on: "bg-primary-soft text-primary",
+  on: chipTint("primary"),
   hint: "relative bg-transparent text-primary after:absolute after:top-2 after:right-2 after:size-1.5 after:rounded-full after:bg-primary after:content-['']",
 } as const
 export const termKey = (look: keyof typeof KEY_LOOK): string =>

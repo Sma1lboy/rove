@@ -1,3 +1,4 @@
+import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 import { OVERLAY_BASE } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 
 export const SETTINGS_OVERLAY = `${OVERLAY_BASE} w-narrow:top-(--vvt,0px) w-narrow:bottom-auto w-narrow:h-(--vvh,100dvh) w-narrow:pt-0 w-narrow:on-canvas w-narrow:[--paper:var(--canvas)]`
@@ -92,8 +93,7 @@ export const engStatusClass = (tone: EngTone): string =>
   `inline-flex items-center gap-1.5 text-meta leading-[inherit] ${tone === "error" ? "text-destructive" : "text-muted-foreground"}`
 export const engDotClass = (tone: EngTone): string => `size-1.75 flex-none rounded-full ${DOT[tone]}`
 
-export const ENG_PILL =
-  "rounded-control bg-primary-soft px-3 py-0.5 font-sans text-meta font-medium normal-nums capitalize text-primary"
+export const ENG_PILL = `rounded-control px-3 py-0.5 font-sans text-meta font-medium normal-nums capitalize ${chipTint("primary")}`
 export const ENG_MAKE_DEFAULT =
   "rounded-control bg-control px-3 py-0.5 text-meta leading-[inherit] font-medium whitespace-nowrap text-foreground opacity-0 transition-[opacity,background-color] duration-120 ease-[ease] group-hover/eng:opacity-100 group-focus-within/eng:opacity-100 hover:bg-selected motion-reduce:transition-none touch:opacity-100"
 

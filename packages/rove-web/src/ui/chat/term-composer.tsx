@@ -1,4 +1,5 @@
 import { ChatBar } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { PRESS, SQUARE, glassSurface } from "@sma1lboy/rove-ui/glass.ts"
 import { GROW, useGrow } from "@sma1lboy/rove-ui/grow.ts"
@@ -55,7 +56,7 @@ export const composerMic = (recording: boolean): string =>
 const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control px-3.5 font-sans touch-manipulation disabled:text-muted-foreground ${PRESS_WIDE}`
 
 export const composerHold = (recording: boolean): string =>
-  `${HOLD} ${recording ? "bg-primary-soft text-primary" : "bg-transparent text-muted-foreground"}`
+  `${HOLD} ${recording ? chipTint("primary") : "bg-transparent text-muted-foreground"}`
 
 export const composerHoldInBar = (recording: boolean): string =>
   `${HOLD} ${recording ? "text-primary" : "text-muted-foreground"}`

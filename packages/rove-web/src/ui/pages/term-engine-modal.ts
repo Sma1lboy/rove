@@ -1,3 +1,4 @@
+import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 export const TERM_MODAL_GRID = "grid grid-cols-2 gap-3 narrow:grid-cols-1"
 export const TERM_MODAL_CARD =
   "flex flex-col gap-2 rounded-overlay border-hairline border-transparent bg-secondary p-3 text-left"
@@ -6,7 +7,7 @@ export const TERM_MODAL_CARD_NEW =
 export const TERM_MODAL_HEAD = "flex items-center justify-between gap-2"
 export const TERM_MODAL_LABEL = "font-sans text-meta font-medium text-foreground"
 export const TERM_MODAL_TAG = "rounded-control bg-panel px-2 py-0.5 font-sans text-meta text-muted-foreground"
-export const TERM_MODAL_TAG_NEW = "rounded-control bg-primary-soft px-2 py-0.5 font-sans text-meta text-primary"
+export const TERM_MODAL_TAG_NEW = `rounded-control px-2 py-0.5 font-sans text-meta ${chipTint("primary")}`
 export const TERM_MODAL_SCREEN =
   "flex flex-col gap-1 rounded-xs border-hairline border-border bg-background px-2.5 py-2 font-sans text-meta leading-tight"
 export const TERM_MODAL_LINE = "truncate text-foreground"
