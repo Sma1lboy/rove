@@ -121,8 +121,10 @@ The waits, in one place:
 | A submenu opens after the pointer rests on its row | 220 ms |
 | A submenu stays while the pointer slides toward it, checked every 80 ms | 1200 ms at most |
 | The first tip | 500 ms; the next within 400 ms shows at once; keyboard focus never waits |
-| A busy button's dots, and `Pending` bars | 300 ms, so a quick answer never flashes them |
+| A busy button's dots, `Pending` bars and a `Skeleton` | 300 ms, so a quick answer never flashes them; the theme names it `animate-wait-in` |
 | A toast | 4 s; 6 s when it has an action |
 | An agent glyph changing state | 240 ms fade, then 420 ms to write a tick or a cross |
 
-The theme also sets three things on the page itself: no grey box on a tap, a little air between Chinese and Latin text under `:lang(zh)`, `:lang(ja)` and `:lang(ko)`, and none of that air inside code and inputs. Mark a cut-off label with `data-tip` and `data-tip-cut` and its full text shows in a tip only while it is cut.
+The theme also sets three things on the page itself: no grey box on a tap, a little air between Chinese and Latin text under `:lang(zh)`, `:lang(ja)` and `:lang(ko)`, and none of that air inside code and inputs. Mark a cut-off label with `data-tip` and `data-tip-cut` and its full text shows in a tip only while it is cut. A label that can hold more than plain text takes the tip as a prop: `nameTip` on Message, `titleTip` on Plan, `summaryTip` on ToolCall, `labelTip` on ToolGroup, `tip` on Badge and Separator, `hintTip` on Stat.
+
+Anything that scrolls takes `scrollbar-thin`: a 10px lane with no track and a rounded thumb. Inside Rove the thumb follows Rove's own rule and shows only while the box scrolls; anywhere else it is always there.
