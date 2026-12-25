@@ -59,6 +59,8 @@ chat-start.chromium	chromium	site	60	6	ROVE_START_SHOTS=/tmp/shots bun e2e/web-c
 chat-start.webkit	webkit	site webkit	70	6	ROVE_WALK_BROWSER=webkit ROVE_START_SHOTS=/tmp/shots bun e2e/web-chat-start.ts
 bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
 bot-return.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-return.ts
+bot-faces.chromium	chromium	site	90	16	ROVE_BOT_FACES_SHOTS=/tmp/shots bun e2e/web-bot-faces.ts
+bot-faces.webkit	webkit	site webkit	120	16	ROVE_WALK_BROWSER=webkit ROVE_BOT_FACES_SHOTS=/tmp/shots bun e2e/web-bot-faces.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
 phone-tabs.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-tabs.ts
 bot-asks.chromium	chromium	site	8		ROVE_BOT_ASKS_SHOTS=/tmp/shots bun e2e/web-bot-asks.ts
