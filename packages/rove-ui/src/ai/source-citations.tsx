@@ -49,6 +49,7 @@ export function Citation({ index, source }: { index: number; source: Source }) {
   return (
     <HoverCard
       href={safe(source.url)}
+      {...OUT}
       side="top"
       align="center"
       delay={300}
