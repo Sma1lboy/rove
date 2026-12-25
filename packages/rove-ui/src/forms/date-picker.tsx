@@ -115,7 +115,11 @@ export function DatePicker(props: Shared & (One | Span)) {
       <DatePickerTrigger data-opens="" className={`${SIDE} pr-3 pl-2 data-open:text-foreground touch:pl-3`}>
         <Icon name="calendar" size="sm" />
       </DatePickerTrigger>
-      <DatePickerContent sideOffset={6} align="start" className={cn(POPUP, "max-w-[calc(100vw-16px)] gap-3 p-3")}>
+      <DatePickerContent
+        sideOffset={6}
+        align="start"
+        className={cn(POPUP, "max-h-(--available-height) max-w-[calc(100vw-16px)] gap-3 overflow-y-auto! p-3")}
+      >
         <Months months={months} jump={props.jump} />
         {props.presets && props.presets.length > 0 && (
           <div className="flex max-w-56 flex-wrap gap-1 border-t-hairline border-t-border pt-3">
