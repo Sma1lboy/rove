@@ -10,8 +10,9 @@ import type { ReactNode } from "react"
 import { Chevron } from "../chevron"
 import { cn } from "../cn"
 
-export const FOLD_TRIGGER =
-  "group/fold flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-item px-3 py-2 text-left font-sans text-body font-medium text-foreground transition-[color,background-color] duration-120 ease-out hover:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 [&>svg]:flex-none"
+const FOLD_ROW =
+  "group/fold flex w-full cursor-pointer items-center rounded-item px-3 text-left font-sans text-body font-medium text-foreground transition-[color,background-color] duration-120 ease-out hover:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 [&>svg]:flex-none"
+export const FOLD_TRIGGER = `${FOLD_ROW} min-h-10 gap-2 py-2`
 const PANEL =
   "overflow-hidden transition-[height,opacity] duration-220 ease-snap data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none"
 const BODY = "px-3 pt-0.5 pb-3 font-sans text-body leading-body wrap-anywhere text-muted-foreground"
@@ -102,7 +103,7 @@ export function Collapsible({
       disabled={disabled}
       className={cn("flex w-full min-w-0 flex-col", className)}
     >
-      <CollapsibleTrigger className={cn(FOLD_TRIGGER, "min-h-8 gap-2 py-1")}>
+      <CollapsibleTrigger className={cn(FOLD_ROW, "min-h-8 gap-2 py-1")}>
         <Chevron right className={TURN} />
         <span className="min-w-0 flex-1 wrap-anywhere">{title}</span>
         {trailing}

@@ -15,13 +15,15 @@ const BLEED_ENDS =
 export const CARD_INNER_RADIUS = "rounded-[calc(var(--radius-panel)_-_var(--card-inset))]"
 
 export type CardPad = keyof typeof PAD
+export type CardRow = boolean | "start" | "stretch"
+const ROW = { start: "items-start", stretch: "items-stretch" } as const
 
 export const cardClass = ({
   pad = "md",
   press = false,
   row = false,
-}: { pad?: CardPad; press?: boolean; row?: boolean } = {}): string =>
-  `relative flex min-w-0 ${row ? "flex-row flex-wrap items-center" : "flex-col"} gap-3 rounded-panel bg-panel p-(--card-pad) font-sans text-body text-foreground outline-hairline outline-border/60 ${PAD[pad]} ${press ? PRESS : ""}`
+}: { pad?: CardPad; press?: boolean; row?: CardRow } = {}): string =>
+  `relative flex min-w-0 ${row ? `flex-row flex-wrap ${row === true ? "items-center" : ROW[row]}` : "flex-col"} gap-3 rounded-panel bg-panel p-(--card-pad) font-sans text-body text-foreground outline-hairline outline-border/60 ${PAD[pad]} ${press ? PRESS : ""}`
 
 export function Card({
   pad,
@@ -29,7 +31,7 @@ export function Card({
   className,
   children,
   ...rest
-}: { pad?: CardPad; row?: boolean } & ComponentProps<"div">) {
+}: { pad?: CardPad; row?: CardRow } & ComponentProps<"div">) {
   return (
     <div className={cn(cardClass({ pad, row }), className)} {...rest}>
       {children}
