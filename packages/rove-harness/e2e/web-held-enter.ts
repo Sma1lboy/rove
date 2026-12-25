@@ -1,6 +1,7 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import { type Browser, type Page, chromium, webkit } from "@playwright/test"
+import { dumpingNow, whyStuck } from "./crash/why-stuck.ts"
 import { matching, step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -339,7 +340,8 @@ async function play(browser: Browser, engine: string, phone: boolean): Promise<v
       sessionStorage.clear()
     })
     const where = `${engine} ${phone ? "phone" : "desktop"}`
-    page.on("crash", () => console.log(`! ${where}, ${name}: the browser's page crashed`))
+    const dumping = dumpingNow()
+    let stuck: string | null = null
     const count = failures.length
     const check = (what: string, ok: boolean, detail: unknown = "") => {
       step()
@@ -350,9 +352,10 @@ async function play(browser: Browser, engine: string, phone: boolean): Promise<v
       await visit(page)
       await run({ page, phone, check })
     } catch (err) {
-      check(`${name} ran to its end`, false, String(err).split("\n").slice(0, 4).join(" "))
+      stuck = await whyStuck([page], dumping)
+      check(`${name} ran to its end`, false, [stuck ?? "the page still answers", ...String(err).split("\n").slice(0, 4)].join(" "))
     }
-    if (SHOTS && failures.length > count) {
+    if (SHOTS && !stuck && failures.length > count) {
       await mkdir(SHOTS, { recursive: true })
       await page.screenshot({ path: join(SHOTS, `${where.replace(" ", "-")}-${name}.png`) })
     }
