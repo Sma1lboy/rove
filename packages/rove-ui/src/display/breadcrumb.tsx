@@ -52,7 +52,7 @@ export function Breadcrumb({
 }) {
   const [menu, setMenu] = useState<MenuState | null>(null)
   const fold = items.length > max && max >= 2
-  const tail = fold ? items.slice(items.length - (max - 1)) : items.slice(1)
+  const tail = fold ? items.slice(items.length - (max - 1)) : items.slice(items.length > 1 ? 1 : 0)
   const hidden = fold ? items.slice(1, items.length - (max - 1)) : []
   const first = items[0]
   const here = items.at(-1)
