@@ -231,7 +231,8 @@ describe("finding a file to open", () => {
 
   test("a held list answers a typed name with changed files first, unless it was cut short", () => {
     const files = ["docs/read.md", "src/read.ts", "src/other.ts"]
-    const open = (truncated: boolean) => heldRows({ files, truncated }, "read", [], ["src/read.ts"]).map((row) => row.open)
+    const open = (truncated: boolean) =>
+      heldRows({ files, truncated }, "read", [], ["src/read.ts"]).map((row) => row.open)
     expect(open(false)).toEqual(["src/read.ts", "docs/read.md"])
     expect(open(true)).toEqual([])
   })
