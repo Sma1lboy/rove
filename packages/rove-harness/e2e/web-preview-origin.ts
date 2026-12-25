@@ -4,6 +4,7 @@ import { join, resolve } from "node:path"
 import { type Browser, type Frame, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
 import { lanAddress, plainSite, strangerSite, viteSite } from "./preview-origin/sites.ts"
+import { step } from "./steps.ts"
 import { type Home, api, seedHome, stopHome } from "./tour/seed.ts"
 import { type Bridge, freePort, startBridge, stopBridge } from "./tour/shoot.ts"
 
@@ -11,6 +12,7 @@ const REPO = resolve(import.meta.dirname, "../../..")
 const SHOTS = process.env.ROVE_PREVIEW_SHOTS
 const failures: string[] = []
 const check = (what: string, ok: boolean, detail: unknown = "") => {
+  step()
   const more = typeof detail === "string" ? detail : JSON.stringify(detail)
   console.log(`${ok ? "✓" : "✗"} ${what}${more === "" ? "" : `: ${more}`}`)
   if (!ok) failures.push(what)
@@ -219,7 +221,7 @@ async function walk(name: string, open: Browser, url: string, task: string, port
   await openTask()
   const again = await framed("#who:text('owner')")
   check(`${name}: storage and login survive a reload of Rove`, (await again.evaluate(() => localStorage.getItem("kept"))) === "yes")
-  await again.evaluate(() => Promise.all([fetch("/api/login", { method: "POST" })]))
+  await again.evaluate(() => fetch("/api/logout", { method: "POST" }))
   await again.evaluate(() => {
     for (const c of ["theme", "note"]) document.cookie = `${c}=; Max-Age=0; path=/`
   })
