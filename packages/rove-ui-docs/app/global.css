@@ -7,15 +7,15 @@
 
 :root,
 .dark {
-  --color-fd-background: var(--background);
+  --color-fd-background: var(--canvas);
   --color-fd-foreground: var(--foreground);
   --color-fd-muted: var(--muted);
   --color-fd-muted-foreground: var(--muted-foreground);
   --color-fd-popover: var(--popover);
   --color-fd-popover-foreground: var(--popover-foreground);
-  --color-fd-card: var(--card);
-  --color-fd-card-foreground: var(--card-foreground);
-  --color-fd-border: var(--border);
+  --color-fd-card: var(--panel);
+  --color-fd-card-foreground: var(--foreground);
+  --color-fd-border: color-mix(in srgb, var(--border) 60%, transparent);
   --color-fd-primary: var(--primary);
   --color-fd-primary-foreground: var(--primary-foreground);
   --color-fd-secondary: var(--secondary);
@@ -23,4 +23,44 @@
   --color-fd-accent: var(--accent);
   --color-fd-accent-foreground: var(--accent-foreground);
   --color-fd-ring: var(--ring);
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  body {
+    background-color: var(--canvas);
+  }
+}
+
+.prose :where(code):not(:where(.not-prose, .not-prose *, pre *)) {
+  padding: 0.15em 0.4em;
+  border: 0;
+  border-radius: 6px;
+  background: var(--secondary);
+  box-decoration-break: clone;
+}
+
+.prose :where(table):not(:where(.not-prose, .not-prose *)) {
+  border: 0;
+  border-radius: var(--radius-panel);
+
+  & :is(th, td) {
+    padding: 0.7rem 1.25rem;
+    border-inline: 0;
+  }
+
+  & th {
+    background: transparent;
+    color: var(--muted-foreground);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 180ms;
+  }
 }

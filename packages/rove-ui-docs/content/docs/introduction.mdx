@@ -3,22 +3,21 @@ title: Introduction
 description: Your first ADE UI components.
 ---
 
-Rove UI is the set of components [Rove](https://rove.run)'s web client is built from: buttons, menus, sheets, dialogs, settings rows, and the pieces an agentic development environment needs, such as a status line that shows what an agent is doing right now.
+Rove UI is the set of React components [Rove](https://rove.run)'s web client is built from. An ADE is an app where you run coding agents and watch what they do. It needs the usual buttons, menus and dialogs, and it needs pieces most libraries do not have: a line that says what an agent is doing right now, a chat transcript with tool calls in it, a message box with a queue.
 
 <Preview name="agent-status" />
 
-You do not install a package. The shadcn CLI copies the source of each component into your project, one file per component, and from then on the file is yours to change.
+There is no package to install. The shadcn CLI copies the source of a component into your project, and from then on the file is yours to change.
 
-```bash
-npx shadcn@latest add @rove/button
-```
+<Command run="add @rove/button" />
 
-Rove itself imports the same files, so what you install is what runs in Rove every day.
+Rove imports the same files, so a bug fixed there is fixed here. To pick up a newer version of a component, run the command again and look at the diff.
 
 ## Where to start
 
 - [Installation](/installation) adds the `@rove` registry to your project.
-- [Theming](/theming) lists the colour names the components read and how to give them values.
-- Every component has its own page in the sidebar with the command that installs it.
+- [Theming](/theming) covers colours, surfaces and corner radii.
+- [All components](/components) shows every component with a preview.
+- If a coding agent does the installing, give it [llms.txt](https://ui.rove.run/llms.txt). Every page here also has a Markdown copy: add `.md` to its address.
 
 Rove UI is MIT licensed.
