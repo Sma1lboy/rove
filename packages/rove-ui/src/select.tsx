@@ -6,6 +6,9 @@ import { isPhoneWide } from "./phone-wide"
 import { CONTROL_FILL, EASE_COLORS, FORM_HEIGHT } from "./recipes"
 import { PickSheet } from "./sheet"
 
+const PLAIN_WHEN_NARROW =
+  "w-narrow:border-0 w-narrow:bg-transparent w-narrow:pr-5 w-narrow:pl-0 w-narrow:text-body w-narrow:text-muted-foreground w-narrow:hover:bg-transparent w-narrow:data-menu-open:bg-transparent"
+
 export function Select<T extends string | number>({
   label,
   value,
@@ -14,6 +17,7 @@ export function Select<T extends string | number>({
   buttonRef,
   openMenu,
   narrow = isPhoneWide,
+  filled,
 }: {
   label: string
   value: T
@@ -22,6 +26,7 @@ export function Select<T extends string | number>({
   buttonRef?: Ref<HTMLButtonElement>
   openMenu?: (state: MenuState) => void
   narrow?: () => boolean
+  filled?: boolean
 }) {
   const [sheet, setSheet] = useState(false)
   const [own, setOwn] = useState<MenuState | null>(null)
@@ -60,7 +65,7 @@ export function Select<T extends string | number>({
         aria-label={`${label}: ${shown}`}
         aria-haspopup="menu"
         data-field-frame=""
-        className={`${FORM_HEIGHT} ${CONTROL_FILL} ${EASE_COLORS} relative inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-control py-1 pr-8 pl-3 text-left font-sans text-meta text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-menu-open:bg-selected w-narrow:border-0 w-narrow:bg-transparent w-narrow:pr-5 w-narrow:pl-0 w-narrow:text-body w-narrow:text-muted-foreground w-narrow:hover:bg-transparent w-narrow:data-menu-open:bg-transparent`}
+        className={`${FORM_HEIGHT} ${CONTROL_FILL} ${EASE_COLORS} relative inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-control py-1 pr-8 pl-3 text-left font-sans text-meta text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-menu-open:bg-selected ${filled ? "" : PLAIN_WHEN_NARROW}`}
         onClick={(e) => open(e.currentTarget)}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
@@ -71,7 +76,9 @@ export function Select<T extends string | number>({
         <span className="min-w-0 truncate" data-tip={String(shown)} data-tip-cut="">
           {shown}
         </span>
-        <Chevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-subtle-foreground w-narrow:right-0" />
+        <Chevron
+          className={`pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-subtle-foreground ${filled ? "" : "w-narrow:right-0"}`}
+        />
       </button>
     </>
   )

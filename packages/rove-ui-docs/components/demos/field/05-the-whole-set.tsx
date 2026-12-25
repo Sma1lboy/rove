@@ -127,7 +127,7 @@ export default function FieldTheWholeSet() {
             <DatePicker label="First run" value={date} onPick={setDate} today="2026-12-18" className="w-full" />
           </Field>
           <Field label="Repeat">
-            <Select label="Repeat" value={repeat} picks={REPEAT} onPick={setRepeat} />
+            <Select label="Repeat" value={repeat} picks={REPEAT} onPick={setRepeat} filled />
           </Field>
         </div>
         <Field label="On these days">
@@ -188,7 +188,7 @@ export default function FieldTheWholeSet() {
           invalid={tried && !agree}
           label="It may spend from my usage limit"
         />
-        <div className="flex gap-2">
+        <div className="flex gap-2 w-narrow:w-full w-narrow:*:flex-1">
           <Button size="lg">Cancel</Button>
           <Button size="lg" tone="primary" type="submit">
             Create routine
