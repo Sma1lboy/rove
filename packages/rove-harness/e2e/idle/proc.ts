@@ -6,6 +6,7 @@ export type Group = "daemon" | "bridge" | "pty-host" | "engine hosts" | "fake en
 export interface Row {
   readonly group: Group
   readonly cpuMs: number
+  readonly childMs: number
   readonly rssKb: number
   readonly reads: number
   readonly writes: number
@@ -40,18 +41,21 @@ function under(pid: number, ancestor: number): boolean {
 }
 
 export interface Roots {
+  readonly repo: string
   readonly self: number
   readonly bridge: number
   readonly tui: number | null
   readonly host: number | null
 }
 
-export const ptyHost = (): number | null => pids().find((p) => / pty-host/.test(cmdOf(p))) ?? null
+const runs = (cmd: string, repo: string, what: string): boolean => cmd.includes(`${repo}/packages/`) && cmd.includes(` ${what}`)
+
+export const ptyHost = (repo: string): number | null => pids().find((p) => runs(cmdOf(p), repo, "pty-host")) ?? null
 
 export function groupOf(pid: number, cmd: string, roots: Roots): Group | null {
   if (pid === roots.self) return null
-  if (/ daemon start/.test(cmd)) return "daemon"
-  if (/ pty-host/.test(cmd)) return "pty-host"
+  if (runs(cmd, roots.repo, "daemon start")) return "daemon"
+  if (runs(cmd, roots.repo, "pty-host")) return "pty-host"
   if (under(pid, roots.bridge)) return "bridge"
   if (roots.tui && under(pid, roots.tui)) return /rove\.ts$/.test(cmd) ? "tui" : null
   if (/chrom|headless_shell/i.test(cmd) && under(pid, roots.self)) return "browser"
@@ -75,6 +79,7 @@ export function sample(group: (pid: number, cmd: string) => Group | null): Sampl
     rows.set(pid, {
       group: g,
       cpuMs: (Number(rest[11]) + Number(rest[12])) * TICK_MS,
+      childMs: (Number(rest[13]) + Number(rest[14])) * TICK_MS,
       rssKb: field(status, "VmRSS"),
       reads: field(io, "syscr"),
       writes: field(io, "syscw"),

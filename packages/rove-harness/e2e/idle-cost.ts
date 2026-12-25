@@ -9,12 +9,13 @@ import { done, plan } from "./steps.ts"
 import { type Home, seedHome, stopHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
 
-const REPO = resolve(import.meta.dirname, "../../..")
+const REPO = resolve(process.env.ROVE_IDLE_REPO ?? join(import.meta.dirname, "../../.."))
 const ROVE_DIR = join(REPO, "packages/rove")
 const SESSIONS = Number(process.env.ROVE_IDLE_SESSIONS ?? 100)
 const SECONDS = Number(process.env.ROVE_IDLE_SECONDS ?? 300)
 const TRACE_SECONDS = Number(process.env.ROVE_IDLE_TRACE_SECONDS ?? 20)
 const CALLS_SECONDS = 10
+const SETTLE_SECONDS = Number(process.env.ROVE_IDLE_SETTLE_SECONDS ?? 30)
 const BUDGET_SECONDS = 840
 const RUNNING = 5
 const ARCHIVED = Math.floor(SESSIONS * 0.6)
@@ -143,19 +144,20 @@ function report(before: Sample, after: Sample, seconds: number): string {
   const rows = groups.map((group) => {
     const pids = [...after.keys()].filter((pid) => after.get(pid)!.group === group && before.has(pid))
     const sum = (pick: (pid: number) => number) => pids.reduce((n, pid) => n + pick(pid), 0)
-    const delta = (key: "cpuMs" | "reads" | "writes" | "wakes") => sum((pid) => after.get(pid)![key] - before.get(pid)![key])
+    const delta = (key: "cpuMs" | "childMs" | "reads" | "writes" | "wakes") => sum((pid) => after.get(pid)![key] - before.get(pid)![key])
     return [
       group,
       pids.length,
       ((delta("cpuMs") / (seconds * 1000)) * 100).toFixed(2),
       (delta("cpuMs") / 1000).toFixed(1),
+      (delta("childMs") / 1000).toFixed(1),
       Math.round(sum((pid) => after.get(pid)!.rssKb) / 1024),
       perMinute(delta("wakes"), seconds),
       perMinute(delta("reads"), seconds),
       perMinute(delta("writes"), seconds),
     ]
   })
-  return table(["process", "count", "CPU %", "CPU s", "RSS MB", "wakeups/min", "read calls/min", "write calls/min"], rows)
+  return table(["process", "count", "CPU %", "CPU s", "CPU s of the commands it ran", "RSS MB", "wakeups/min", "read calls/min", "write calls/min"], rows)
 }
 
 await mkdir(out, { recursive: true })
@@ -189,11 +191,11 @@ try {
   }
   done()
 
-  await sleep(30_000)
+  await sleep(SETTLE_SECONDS * 1000)
   const left = BUDGET_SECONDS - (Date.now() - began) / 1000 - (TRACE_SECONDS + CALLS_SECONDS * 2 + 6) * (watched ? 4 : 3) - 40
   const seconds = Math.max(30, Math.min(SECONDS, Math.floor(left)))
   if (seconds < SECONDS) log(`window cut to ${seconds} s: seeding left too little of the walk's time`)
-  const roots = { self: process.pid, bridge: bridge.proc.pid ?? 0, tui: tui?.pid ?? null, host: ptyHost() }
+  const roots = { self: process.pid, bridge: bridge.proc.pid ?? 0, tui: tui?.pid ?? null, host: ptyHost(REPO), repo: REPO }
   const group = (pid: number, cmd: string): Group | null => groupOf(pid, cmd, roots)
   const before = sample(group)
   const webBefore = await web?.read()
@@ -208,6 +210,8 @@ try {
   const webAfter = await web?.read()
   done()
 
+  for (const name of ["daemon", "bridge", "pty-host"] as const)
+    if (![...after.values()].some((row) => row.group === name)) throw new Error(`no ${name} was measured`)
   const parts = [
     `## Idle cost, ${watched ? "one web page and one TUI open" : "nobody watching"}, ${SESSIONS} sessions, ${Math.round(took)} s`,
     report(before, after, took),
@@ -235,7 +239,7 @@ try {
       ),
     )
   }
-  for (const name of ["daemon", "bridge", "pty-host", "tui"] as const) {
+  for (const name of TRACE_SECONDS > 0 ? (["daemon", "bridge", "pty-host", "tui"] as const) : []) {
     const pid = [...after.keys()].find((p) => after.get(p)!.group === name)
     if (!pid) continue
     const rows = traceFiles(pid, TRACE_SECONDS, join(out, `${name}.strace`), root)
