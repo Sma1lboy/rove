@@ -34,7 +34,7 @@ test("overlapping attaches: the latest one paints, with the output that arrived 
       whenEarlierWritesParsed: async () => {},
     },
     cover: { raised: true, raise() {}, lower() {}, snapshot: () => null },
-    ownership: { markAttached() {} },
+    ownership: { hold() {}, markAttached() {} },
     reveal: { painted() {} },
     smooth: { reset() {} },
     sized: () => true,

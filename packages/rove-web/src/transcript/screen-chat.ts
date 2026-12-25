@@ -10,11 +10,14 @@ import type {
 } from "@sma1lboy/rove-core/types/screen-chat.ts"
 import { useEffect, useRef, useState } from "react"
 import type { AppModel } from "../model.ts"
-import { createStore, useStore } from "../store.ts"
+import { useNarrow } from "../shell/layout.ts"
+import { createStore, useSelector, useStore } from "../store.ts"
 import { liveGhosttyScreen } from "../terminal/desktop/desktop-ghostty-pool.ts"
+import { streamHeld } from "../terminal/stream/stream-hold.ts"
 import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contract.ts"
 import { liveHandle } from "../terminal/term-pool.ts"
 import { liveKey } from "./headless-live.ts"
+import { type WatchedScreen, watchScreen } from "./live/watched-screen.ts"
 import { outbox } from "./outbox-store.ts"
 import type { Entry, ToolLine } from "./transcript-data.ts"
 
@@ -109,8 +112,9 @@ export function liveTail(
   appendOnly = false,
 ): { from: number | null; blocks: readonly ScreenBlock[] } {
   const whole = (block: ScreenBlock) => block.kind === "user" || (block.kind === "text" && !block.partial)
+  const saved = appendOnly ? entries.slice(entries.map((entry) => entry.role).lastIndexOf("user") + 1) : entries
   for (const [i, block] of blocks.entries()) {
-    const same = whole(block) ? entryOf(entries, block) : undefined
+    const same = whole(block) ? entryOf(saved, block) : undefined
     if (appendOnly && same) return { from: null, blocks: [] }
     if (same) return { from: same.index, blocks: blocks.slice(i) }
   }
@@ -323,6 +327,11 @@ export function useScreenChat(
   on: boolean,
 ): ScreenChat | null {
   const [chat, setChat] = useState<ScreenChat | null>(null)
+  const narrow = useNarrow()
+  const alive = useSelector(
+    model.tabs,
+    (tabs) => tabs[taskId]?.some((tab) => tab.id === tabId && tab.engineAlive === true) === true,
+  )
   useEffect(() => {
     const parse = screenChatParser(protocol)
     if (!on || !parse || !tabId) {
@@ -330,6 +339,7 @@ export function useScreenChat(
       return
     }
     let source: ScreenSource | null = null
+    let watched: WatchedScreen | null = null
     let gone = false
     let written: { dispose(): void } | null = null
     let timer: number | null = null
@@ -372,7 +382,10 @@ export function useScreenChat(
     }
     const find = () => {
       const stream = streamKey(taskId, tabId)
-      const found: ScreenSource | null = liveHandle(model.client, stream) ?? liveGhosttyScreen(stream)
+      const shut = narrow && !streamHeld(model.client, stream)
+      if (shut && alive) watched ??= watchScreen(model.client, taskId, tabId)
+      const found: ScreenSource | null =
+        watched ?? (shut ? null : liveHandle(model.client, stream)) ?? liveGhosttyScreen(stream)
       if (found === source) return
       written?.dispose()
       source = found
@@ -393,7 +406,8 @@ export function useScreenChat(
       if (timer !== null) window.clearTimeout(timer)
       if (settle !== null) window.clearTimeout(settle)
       written?.dispose()
+      watched?.dispose()
     }
-  }, [model, taskId, tabId, protocol, on])
+  }, [model, taskId, tabId, protocol, on, narrow, alive])
   return chat
 }

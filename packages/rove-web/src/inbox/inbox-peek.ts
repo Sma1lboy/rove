@@ -3,6 +3,7 @@ import { type BridgeClient, BridgeRequestError } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { draftKey } from "../terminal/composer/term-drafts.ts"
+import { streamHeld } from "../terminal/stream/stream-hold.ts"
 import { streamKey } from "../terminal/term-contract.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { hasParked } from "../terminal/term-pool.ts"
@@ -71,7 +72,7 @@ export async function sendReply(
 export async function pressKeys(model: AppModel, taskId: string, tabId: string, data: string): Promise<boolean> {
   const { client } = model
   const stream = streamKey(taskId, tabId)
-  const borrowed = termFor(stream) !== undefined || hasParked(client, taskId, tabId)
+  const borrowed = termFor(stream) !== undefined || hasParked(client, taskId, tabId) || streamHeld(client, stream)
   try {
     if (!borrowed) await client.request("term.attach", { taskId, tabId })
     await client.request("term.input", { stream, data })
