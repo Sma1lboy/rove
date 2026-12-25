@@ -166,14 +166,24 @@ async function pairing(name: string, page: Page, task: string): Promise<void> {
   })
 }
 
+async function another(page: Page): Promise<Page> {
+  const next = await page.context().newPage()
+  next.setDefaultTimeout(20_000)
+  return next
+}
+
+async function openChat(look: Look, page: Page, chat: Chat): Promise<void> {
+  await pick(look, page, chat.taskId)
+  const shown = page.locator('[data-tp-part="transcript"]').filter({ visible: true }).first()
+  if (!(await seen(() => shown.waitFor({ timeout: 5000 }))))
+    await page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().click()
+  await chatShows(page, `First answer in ${chat.title}`)
+}
+
 async function talking(name: string, look: Look, page: Page, chat: Chat): Promise<void> {
   const words = `Hello over the relay from ${name}`
   await step(page, `${name}: 5 session: it opens with what was said before`, async () => {
-    await pick(look, page, chat.taskId)
-    const shown = page.locator('[data-tp-part="transcript"]').filter({ visible: true }).first()
-    if (!(await seen(() => shown.waitFor({ timeout: 5000 }))))
-      await page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().click()
-    await chatShows(page, `First answer in ${chat.title}`)
+    await openChat(look, page, chat)
   })
   await step(page, `${name}: 6 session: a message reaches the engine once`, async () => {
     await send(page, words)
@@ -187,14 +197,16 @@ async function talking(name: string, look: Look, page: Page, chat: Chat): Promis
   })
 }
 
-async function recording(name: string, page: Page, chat: Chat): Promise<void> {
+async function recording(name: string, look: Look, page: Page, chat: Chat): Promise<void> {
   const chatBox = page.locator('[data-tp-part="transcript"]').filter({ visible: true })
   const load = chatBox.locator('[data-media="tap"] button', { hasText: "Load and play" })
-  await step(page, `${name}: 8 recording: it is offered in the chat`, async () => {
+  await step(page, `${name}: 8 recording: a page of its own offers it in the chat`, async () => {
     mkdirSync(join(chat.cwd, "out"), { recursive: true })
     const clip = join(chat.cwd, "out", "clip.webm")
     copyFileSync(join(import.meta.dirname, "fixtures/clip.webm"), clip)
     await say(chat, "assistant", `Here is the recording: [clip.webm](${clip})`)
+    await page.goto(look.url)
+    await openChat(look, page, chat)
     await load.waitFor()
   })
   await step(page, `${name}: 9 recording: it is downloaded over the relay and plays`, async () => {
@@ -217,6 +229,8 @@ async function recording(name: string, page: Page, chat: Chat): Promise<void> {
 async function visiting(name: string, look: Look, owner: Page, chat: Chat): Promise<void> {
   const file = { taskId: chat.taskId, path: secretFile }
   await step(owner, `${name}: 10 guest: the owner's page can read the test file, so the check means something`, async () => {
+    await owner.goto(look.url)
+    await owner.locator(`[data-row="${chat.taskId}"]`).filter({ visible: true }).first().waitFor()
     const own = await overRelay(owner, "file.part", file)
     must(own.ok && holdsSecret(own.text), `the owner did not get it: ${own.code}`)
   })
@@ -262,8 +276,8 @@ async function walk(browser: Browser, { name, phone, title }: (typeof RUNS)[numb
   page.on("websocket", (ws) => sockets.push(new URL(ws.url()).host))
   await pairing(name, page, chat.taskId)
   await part(() => talking(name, look, page, chat))
-  await part(() => recording(name, page, chat))
-  await part(() => visiting(name, look, page, chat))
+  await part(async () => recording(name, look, await another(page), chat))
+  await part(async () => visiting(name, look, await another(page), chat))
   await part(() =>
     step(page, `${name}: 13 the page talked to the relay only`, async () => {
       if (blocked.size) console.log(`info asked for but never loaded: ${[...blocked].join(", ")}`)
