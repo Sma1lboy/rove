@@ -8,7 +8,7 @@ import { wroteUnder } from "../terminal/composer/question-hold.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
 import { liveKey } from "../transcript/headless-live.ts"
 import { type Unsent, deliver, edit, lost, outbox, unanswered } from "../transcript/outbox-store.ts"
-import { INTERRUPTED_NOTICE } from "../ui/shell/shell.ts"
+import { UNSENT_NOTICE } from "../ui/shell/shell.ts"
 import { settleChat, wordsOf } from "./claim.ts"
 import { type Send, dropSend, onceKey, recordSend, sends } from "./log.ts"
 
@@ -77,7 +77,7 @@ export function LeftActions(props: {
 function LeftRow({ text, ...actions }: { text: string } & Parameters<typeof LeftActions>[0]) {
   return (
     <Arrive fresh plain leave={() => true}>
-      <div className={`m-1 ${INTERRUPTED_NOTICE}`} role="alert" data-tp-part="left-unsent">
+      <div className={`m-1 ${UNSENT_NOTICE}`} role="alert" data-tp-part="left-unsent">
         {text && <span className="line-clamp-3 min-w-0 basis-full wrap-anywhere text-foreground">{text}</span>}
         <LeftActions {...actions} />
       </div>

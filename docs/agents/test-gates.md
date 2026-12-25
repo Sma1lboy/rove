@@ -1,9 +1,14 @@
 # Which tests run where
 
-The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` check. A suite that is in neither is found broken only on `main` or at release. Add a new suite to this table and to one of those two.
+A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, `bun run pre-pr` runs here. A suite that is in neither is found broken only on `main` or at release. Add a new suite to this table and to one of those two.
+
+- Open a draft while you still push: a draft runs no `unit-gate`, and marking it ready starts it. Push finished work once. Do not start `unit-gate` by hand on a branch that has a PR.
+- Do not run `ci.yml` per PR or per group of PRs, and do not make temporary `ci/` branches for it. It runs on `main` every two hours and before a release. A red scheduled run is fixed, or the PR behind it reverted, at once.
+- One exception: a PR that changes stored files, upgrades, a protocol or how an engine starts gets one full run by hand before it merges (`gh workflow run ci.yml --ref <branch>`).
+- Browser walks: see [below](#browser-walks-on-github).
 
 - **pre-pr**: `bun run pre-pr` (fast tier). **--full**: `bun run pre-pr -- --full`.
-- **unit-gate**: `unit-gate.yml`, every PR to `main`. "rove" means only when `scripts/pre-pr-rove-tests.mjs` finds rove or harness inputs changed.
+- **unit-gate**: `unit-gate.yml`, every PR to `main` that is not a draft. "rove" means only when `scripts/pre-pr-rove-tests.mjs` finds rove or harness inputs changed.
 - **Next**: `next.yml`, a push to `main` that changes the package.
 - **ci.yml**: `main`'s scheduled batch, the dispatch before a release, and other people's PRs.
 
@@ -25,12 +30,14 @@ The owner's PRs get two gates: local `bun run pre-pr` and the cloud `unit-gate` 
 | chat open (`e2e:chat-open`) | if a chat's loading code, the demo or the check changed | same | no | no | no |
 | bot return on a phone (`e2e:bot-return`) | if the phone list, a group chat, drafts, the demo or the check changed | same | no | no | no |
 | bot questions in one card (`e2e:bot-asks`) | if the question cards, the chat message box, the bot panel, the Inbox peek, the demo or the check changed | same | no | no | no |
+| question over a running session (`e2e:ask-running`) | if the question cards, the chat's floating status line, the demo or the check changed | same | no | no | no |
+| slow or failed question answers (`e2e:ask-delivery`) | if the question cards, `gate.answer`, the gate store or the check changed | same | no | no | no |
 | side panel width per session (`e2e:panel-width`) | if the side panel's layout or storage, `app.tsx`, the native Browser's placement or the check changed | same | no | no | no |
 | Diff toolbar (`e2e:diff-tools`) | if the Diff toolbar, its jumps or the check changed | same | no | no | no |
 | Browser tab drag (`e2e:tab-drag`) | if the Browser tab strip, the shared drag helpers or the check changed | same | no | no | no |
 | script tests (`scripts/*.test.mjs`) | yes | yes | no | no | 3 files |
-| typecheck | tsgo | tsgo | no | tsc and tsgo | tsc and tsgo |
-| lint | yes | yes | no | yes | yes |
+| typecheck | tsgo | tsgo | tsc and tsgo | tsc and tsgo | tsc and tsgo |
+| lint | yes | yes | yes | yes | yes |
 | clean Linux install | no | no | no | no | yes |
 | Windows harness PTY lifetime | on Windows | on Windows | no | no | yes |
 
@@ -40,11 +47,18 @@ The browser walks (`web:align` and the `e2e:*` ones) open a production build of 
 
 The minifier rewrites colours, so a theme can break in the published build alone. Every rove-web build fails when a colour picked with `light-dark()` is left in the finished CSS (`vite.config.ts`). `bun e2e/web-themes.ts` in `packages/rove-harness` then opens the main pages at 1440 and 390 px in both themes, and fails on a colour variable that is the same in both, a large area painted for the other theme, or text with a contrast below 3. Not a `pre-pr` gate.
 
-To run walks on GitHub instead of this machine, start `browser-walks.yml` by hand; nothing else starts it:
+### Browser walks on GitHub
+
+Start `browser-walks.yml` by hand; nothing else starts it:
 
 ```bash
-gh workflow run browser-walks.yml -f ref=<full commit> -f only='^docs' -f browser=webkit -f repeat=5
+gh workflow run browser-walks.yml -f ref=<full commit> -f only='^docs' -f browser=chromium
 ```
+
+- A PR gets at most one run: only the walks it touches, in Chromium, once. Do not run the old code to show it red.
+- WebKit and the whole list run once, on the commit frozen for a release.
+- `repeat` is only for studying a failure that comes and goes.
+- A red walk: find out first whether the product or the script is broken. Fix a broken script at once. If you cannot, take its row out of `walks.tsv` and note it in `TODO.md`. Do not rerun it until it is green.
 
 All inputs are optional; with none, every walk runs once, two machines at a time, on the branch you start it from. `machines` raises that up to 8: the account runs 20 jobs at once, and CI and releases need the rest. `ref` picks the commit under test and takes only its full 40-character hash, no branch or tag: only a commit of this repository, never one from an outside pull request, because its code runs on the machine with sudo. The workflow reads CI's browser cache and never writes one. Walks the commit does not have are counted in the summary, and a run where none could start is red. The list of walks comes from the branch the workflow starts on. The list is `packages/rove-harness/e2e/walks.tsv`: a new walk needs a row there, and one row per browser, because a walk that closes one browser and opens another in the same process can lose the second one. Each machine uploads its logs, pictures and the commit it tested. Those are public, so walks use fake data and fake engines only, and the runner's own paths are taken out of the uploaded logs.
 

@@ -231,7 +231,11 @@ export function SettingsDialog(props: SettingsDialogProps) {
           ? t("settings.nav.search")
           : editingFeedback
             ? t("settings.nav.feedback")
-            : t(section === "keys" ? "settings.nav.keys" : "settings.nav.default")}
+            : keyEditor.recording
+              ? t("settings.nav.recording")
+              : section === "keys"
+                ? t("settings.nav.keys")
+                : t(rows.length === 0 ? "settings.nav.readOnly" : "settings.nav.default")}
       </text>
     </box>
   )

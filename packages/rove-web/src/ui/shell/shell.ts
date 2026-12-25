@@ -145,7 +145,7 @@ export const PREFIX_GUIDE_ROW =
 export const PALETTE_LIST = "mx-0 my-2 overflow-x-hidden overflow-y-auto scrollbar-none"
 export const FILE_LIST = `${PALETTE_LIST} max-h-[52vh] min-h-40`
 export const paletteRow = (selected: boolean): string =>
-  `flex w-full min-w-0 justify-between gap-4 rounded-item px-2 py-2 text-left font-sans text-body ${FONT_RESET} text-foreground touch:py-3 ${selected ? "is-selected bg-accent" : ""}`
+  `flex w-full min-w-0 justify-between gap-4 rounded-item px-2 py-2 text-left font-sans text-body ${FONT_RESET} text-foreground touch:min-h-11 touch:items-center touch:py-3 ${selected ? "is-selected bg-accent" : ""}`
 export const PALETTE_NAME = "min-w-0 truncate"
 export const PALETTE_INPUT =
   "w-full rounded-none border-0 [border-bottom:var(--hairline)_solid_var(--line)] bg-transparent px-2 py-2 font-sans text-body font-normal normal-nums text-foreground focus-visible:outline-none"
@@ -185,6 +185,8 @@ export const termNotice = (error: boolean): string =>
   `absolute right-2.5 bottom-2.5 z-5 flex max-w-[calc(100%-20px)] flex-wrap items-center gap-x-3 gap-y-1 rounded-overlay border-hairline border-border/60 bg-popover px-4 py-2 font-sans text-meta shadow-popover ${FONT_RESET} ${error ? "text-destructive" : "text-muted-foreground"} [&_.link:disabled]:pointer-events-none [&_.link:disabled]:opacity-60 [&_button]:whitespace-nowrap`
 
 export const INTERRUPTED_NOTICE = `narrow:min-h-13 narrow:rounded-panel narrow:outline-hairline narrow:outline-border/60 narrow:bg-panel narrow:px-4 narrow:text-body narrow:text-foreground narrow:[&_button]:min-h-11 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-item bg-secondary px-2 py-2 font-sans text-meta ${FONT_RESET} text-muted-foreground [&_button]:whitespace-nowrap`
+
+export const UNSENT_NOTICE = `${INTERRUPTED_NOTICE} narrow:pt-3`
 
 export const STATUS_BAR = `col-span-full touch:[&_.link]:after:inset-[-2px_-6px_-4px] flex min-w-0 items-center gap-2 [border-top:var(--hairline)_solid_var(--line)] bg-card px-3 py-1 font-sans text-meta ${FONT_RESET} whitespace-nowrap text-muted-foreground`
 export const connDot = (retrying: boolean): string =>

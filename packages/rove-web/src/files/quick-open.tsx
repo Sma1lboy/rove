@@ -124,8 +124,11 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
       openFile(taskId, row.file.open, found.place)
     } else onPick?.(row.kind === "use" ? row.dir : null)
   }
-  const enter = useHeldEnter(query, found.waiting, (_, held) => {
-    const row = rows[held ? 0 : index]
+  const enter = useHeldEnter<string | undefined>(query, found.waiting, (picked, held) => {
+    const row =
+      held && picked !== undefined
+        ? rows.find((one) => one.kind === "file" && one.file.open === picked)
+        : rows[held ? 0 : index]
     if ((folders || query.trim() || !held) && !(held && row?.kind === "text")) take(row)
   })
   const onKeyDown = (e: KeyboardEvent) => {
@@ -134,7 +137,7 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
     const n = rows.length
     if (e.key === "ArrowDown") setSelected(n === 0 ? 0 : (index + 1) % n)
     else if (e.key === "ArrowUp") setSelected(n === 0 ? 0 : (index - 1 + n) % n)
-    else if (e.key === "Enter") enter()
+    else if (e.key === "Enter") enter(found.early && index > 0 && row?.kind === "file" ? row.file.open : undefined)
     else if (e.key === "Tab" && !e.shiftKey && !found.waiting && row?.kind === "file" && row.file.folder) take(row)
     else return
     e.preventDefault()

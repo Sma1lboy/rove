@@ -236,7 +236,7 @@ export function PickerMenu(props: {
   )
 }
 
-export const GATE_STACK = "flex flex-col gap-2 px-0.5 pb-2"
+export const GATE_STACK = "flex flex-col gap-2 px-0.5 py-2"
 
 const QUEUE_ROW =
   "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-control py-1 pl-3 font-sans text-meta text-foreground touch:min-h-10"

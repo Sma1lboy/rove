@@ -9,7 +9,7 @@ export const COMPARE_TEXT =
   "@container/preview max-h-[60vh] min-h-0 overflow-y-auto rounded-sm border-hairline border-border py-1 font-mono text-meta leading-[1.5]"
 
 export const DOC_TEXT =
-  "min-h-0 flex-1 overflow-y-auto scroll-pt-[50px] px-7 pt-[50px] pb-24 font-sans text-body leading-[round(1.7em,1px)] tracking-[0.008em] select-text @min-[560px]/doc:px-[max(50.5px,calc((100%-720px)/2))] touch:px-4 touch:pt-16 [&_::selection]:bg-(--doc-selection) [&_*::highlight(doc-note)]:bg-primary-soft [&_:is(p,ul,ol,blockquote,table)]:my-[14px]! [&_li_:is(p,ul,ol)]:my-0! [&_:is(ul,ol)]:gap-2! [&_:is(h1,h2,h3,h4,h5,h6)]:mt-7! [&_:is(h1,h2,h3,h4,h5,h6)]:mb-3! [&_:is(h1,h2,h3,h4,h5,h6)]:leading-[1.3]! [&_[data-level='1']]:text-[2em] [&_[data-level='2']]:text-[1.5em] [&_[data-level='3']]:text-[1.25em] w-narrow:[&_[data-level='1']]:text-[1.6em] w-narrow:[&_[data-level='2']]:text-[1.35em] [&>div>div]:leading-[round(1.7em,1px)] [&>div>div:first-child>div>:first-child]:mt-0! [&_hr]:my-6! [&_img]:rounded-[5px]"
+  "min-h-0 flex-1 overflow-y-auto scroll-pt-[50px] px-7 pt-[50px] pb-24 font-sans text-body leading-[round(1.7em,1px)] tracking-[0.008em] select-text @min-[560px]/doc:px-[max(50.5px,calc((100%-720px)/2))] touch:px-4 touch:pt-16 [&_::selection]:bg-(--doc-selection) [&_*::highlight(doc-note)]:bg-primary-soft [&_:is(p,ul,ol,blockquote,table)]:my-[14px]! [&_li_:is(p,ul,ol)]:my-0! [&_:is(ul,ol)]:gap-2! [&_:is(ul,ol)]:pl-[1.58em]! [&_:is(h1,h2,h3,h4,h5,h6)]:mt-7! [&_:is(h1,h2,h3,h4,h5,h6)]:mb-3! [&_:is(h1,h2,h3,h4,h5,h6)]:leading-[1.3]! [&_[data-level='1']]:text-[2em] [&_[data-level='2']]:text-[1.5em] [&_[data-level='3']]:text-[1.25em] w-narrow:[&_[data-level='1']]:text-[1.6em] w-narrow:[&_[data-level='2']]:text-[1.35em] [&>div>div]:leading-[round(1.7em,1px)] [&>div>div:first-child>div>:first-child]:mt-0! [&_hr]:my-6! [&_img]:rounded-[5px]"
 
 export const DOC_LIST = "flex max-h-44 flex-col overflow-y-auto"
 
@@ -22,7 +22,8 @@ export const DOC_CHANGES =
 
 export const DOC_VERSION_ACTIONS = "flex flex-wrap gap-1 px-2 py-1"
 
-export const DOC_FILES = "flex h-44 flex-none flex-col overflow-y-auto rounded-overlay bg-secondary p-1"
+export const DOC_FILES =
+  "flex h-44 flex-none flex-col overflow-y-auto rounded-overlay bg-secondary p-1 [&>p]:px-2 [&>p]:py-1"
 
 export const DOC_PAGE_FRAME = "h-[44vh] min-h-40 w-full shrink rounded-item border-hairline border-border/60 bg-[white]"
 

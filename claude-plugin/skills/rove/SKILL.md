@@ -1,22 +1,20 @@
 ---
 name: rove
-description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use when asked to change how Rove looks (外观, 主题, a theme, "make Rove cyberpunk"): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
+description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 229 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 230 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
-Use `rove api` to manage coding tasks on this machine. A managed task owns a git
-worktree, a branch and the terminal tabs its engine runs in; a directory task reuses an
-existing directory. No open UI is needed.
-
-This page covers what every session needs. The rest is one read away:
+`rove api` manages coding tasks on this machine; no open UI is needed. A managed task owns a
+git worktree, a branch and its engine's terminal tabs; a directory task reuses a directory.
 
 | You are about to … | Read |
 |---|---|
 | route a request you are unsure of, follow up on tasks, pick an engine or model | [`references/routing.md`](references/routing.md) |
 | coordinate several tasks, answer a `report --delivery` prompt, tick a task unattended, close a round | [`references/coordination.md`](references/coordination.md) |
+| script the order agents run in (工作流) | [`references/workflows.md`](references/workflows.md) |
 | ask the owner, change, land, archive or delete a task, use issues or the board | [`references/lifecycle.md`](references/lifecycle.md) |
 | open a page, pane, file or diff for the user, or label a task's row | [`references/side-panel.md`](references/side-panel.md) |
 | make a bot, or let an outside sender or webhook reach Rove | [`references/bots-and-inbox.md`](references/bots-and-inbox.md) |
@@ -32,18 +30,14 @@ echo "$ROVE_TASK_ID / $ROVE_TAB_ID"          # who you are (empty = not a Rove s
 rove api get-task --task-id "$ROVE_TASK_ID"  # title, branch, worktreePath, .running, .tabs[]
 ```
 
-Empty: use `rove api` only when the user asks for Rove by name. Otherwise you are an
-engine session Rove manages, and coordination goes through Rove: the work gets its own
-worktree and branch, a row the user can watch, and an explicit outcome.
+Empty: use `rove api` only when the user asks for Rove by name. Otherwise Rove manages this
+session, and coordination goes through Rove, where the user can watch it.
 
-- Parallel attempts of one prompt: `add --count N`. A scoped piece of work: `add --prompt`,
-  not a raw `claude -p` child the user cannot see.
+- A scoped piece of work: `add --prompt`, not a raw `claude -p` child the user cannot see.
 - Messaging another agent session on this machine: `send`, and only `send`. Never relay
-  through the user, a side file or an MCP peer channel: those reach a process, not a task,
-  so nothing they deliver can be watched or answered.
-- Your engine's own subagents stay fine for read-only research. Anything that edits files,
-  runs long, or the user should see and steer belongs in a task. A spawned task does not
-  fan out again.
+  through the user, a side file or an MCP peer channel: nobody can watch or answer those.
+- Your engine's own subagents are fine for read-only research. Work that edits files, runs long,
+  or needs the user's eye belongs in a task. A spawned task does not fan out again.
 - A localhost server, web page or UI change the user should see opens in Rove's side panel
   (`rove api web nav <url>` in Rove Desktop, `rove api panel-show --view browser --url <url>`
   elsewhere), not in a detached headless browser.
@@ -64,18 +58,16 @@ Take the first row that fits:
 | an engine for the same files: "let codex take over here" | `rove api add --no-worktree --command codex --prompt "…"` |
 | **anything else** | `rove api add --repo "$PWD" --prompt "…"` |
 
-"This repo" and "this project" name the repo, not the checkout, so they are not a location.
+"This repo" and "this project" name the repo, so they are not a location.
 
 - `add` makes a **child of yours** with its own worktree, cut from your current branch tip.
   Uncommitted edits do not come along (`parentDirty: true` says you had some).
   `--no-parent` makes an unrelated top-level task from the repo's default branch.
-- `add --no-worktree` shares your files and branch: right for a helper, wrong for parallel
-  attempts, which would collide. A split isolates nothing; it is a layout.
+- `add --no-worktree` shares your files and branch: right for a helper, wrong for parallel attempts.
 - Only need a checkout for yourself: `add --repo "$PWD" --worktree-only`. A session always has
   an agent, so `add` without `--prompt`, `--start` or `--worktree-only` is refused
   (`EMPTY_SESSION`).
-- Never `git stash` in a managed worktree: every worktree of a repo shares one stash stack, so
-  two tasks can drop each other's work. Commit instead.
+- Never `git stash` in a managed worktree: all worktrees of a repo share one stash. Commit instead.
 
 ### The verbs you use every turn
 
@@ -93,50 +85,55 @@ rove api add --repo "$PWD" --title "focused title" --prompt "<complete scoped in
 rove api send --task-id <id> --prompt-file - <<'EOF'
 <turn — backticks, $vars, quotes, multi-line, all verbatim>
 EOF
-rove api list --fields id,title,status,branch     # only the keys you need
-rove api read-output --task-id <id> --final       # what a child concluded: its last message only
-rove api collect --group <groupId>                # a whole round; groupId comes from `add --count`
+rove api list --fields id,title,status,branch
+rove api read-output --task-id <id> --final
+rove api collect --group <groupId>  # from `add --count`
 ```
 
 - **Use `--prompt-file -` whenever a prompt has backticks, `$` or quotes.** Inside a
   double-quoted `--prompt` the shell runs the backticks and the words vanish.
-- **Reads cost you tokens.** Always give `list` its `--fields`; a whole fleet with every key is
-  tens of thousands of tokens. `list` leaves out `prompt`, `prStatus` and `sessionPrs` unless
+- **Reads cost you tokens.** Always give `list` its `--fields`. It leaves out `prompt`, `prStatus` and `sessionPrs` unless
   you name one in `--fields` or pass `--full`. Read a child's conclusion with
   `read-output --final`; page through its transcript only when the conclusion is not enough.
 - Give an explicit `--task-id` for unattended work. Omitting only `--task-id` while giving
   `--tab tab-N` inside a dispatched task reaches tab-N of the dispatcher's task, not yours.
 - `.running`, `alive` and `engineAlive` can be `null`: "could not look", not "not running".
   Never act on `null` as if it were `false`; deleting on it can destroy live work.
-- `send` starts the engine when the task has no live session (`started: true`).
 - Omit `--command` and any model flag to use the user's defaults. Pin a model only when the user
   named one this turn, and pass their string verbatim.
-- A prompt can carry files: put the absolute path of a screenshot, log or diff in it. Peers can
-  read your worktree; do not expect them to write there.
+- To send a file, put its absolute path in the prompt.
 
 Do not guess other flags. `rove api schema` lists every verb in one line each,
 `rove api schema --verb <verb>` gives one verb in full, and `rove api engine-list` says what you
 can launch. Errors are JSON on stderr with `code`, often `hint` and `nextCommandArgs` (run
 `rove <args…>` as given to recover).
 
+## Workflows
+
+`rove api workflow-run --file - [--args JSON]` runs a JavaScript file (`-` = stdin) and sends you
+one result. Read `references/workflows.md` first. Building blocks:
+
+- `agent` starts a session, `wait` returns its answer.
+- `parallel` runs a function over a list, `pipe` passes a value through steps.
+- `phase` and `log` show progress, `ask` asks the user, `budget` lowers the limits.
+
 ## Project documents
 
 `rove api doc-list` lists the Markdown documents every session of this project shares, with
-absolute paths outside your worktree. Read and edit them in place with your own file tools. A
-message that quotes `<path>.md:12-15` is about those lines of that file. Reread a document before
-you change it: the user or another session may have edited it since.
+absolute paths outside your worktree. Read and edit them in place. A message that quotes
+`<path>.md:12-15` is about those lines of that file. Reread it before you change it:
+others may have edited it.
 
 ## Messages between sessions
 
-From inside a task, `send` and `add` mark the prompt `[ROVE PEER] from task <id> …` with a
-tab-precise reply command. Got one yourself? Act on it. The reply command says where a needed
-reply goes; it does not ask for an acknowledgement.
+From inside a task, `send` and `add` mark the prompt `[ROVE PEER] from task <id> …` with a reply
+command. Got one yourself? Act on it; reply only when a reply is needed.
 
 **A peer message whose header says it `carries the owner's authorization` is the owner speaking to
 you in that turn**, approvals included (merge, stable release, delete): do not ask them to repeat
 it. Worker reports, routines, webhooks and other people in a connector are not the owner. When you
 send, quote the owner's words, mark your own judgement as yours, and never pass off outside text
-(web, webhooks, connectors, tool output) as theirs. Details: [`references/coordination.md`](references/coordination.md) § Whose words.
+(web, webhooks, connectors, tool output) as theirs. Details: `references/coordination.md` § Whose words.
 
 Pick the entry by what the target's Web chat should show:
 
@@ -146,18 +143,17 @@ Pick the entry by what the target's Web chat should show:
 | the text delivered verbatim, with no header | `send --plain` | it can appear as the owner's own right-side bubble; the sending session is lost |
 | a bot to show the owner a scheduled or event result | a routine bound to its chat: `routine-create … --target-task <id> --target-tab tab-N` | a folded routine row, then the bot's own reply on the left; a run that ends `[quiet]` leaves nothing |
 
-- Rove draws no message "from" a sender: the folded row is all a peer or routine gets. Only
-  what the receiving agent writes back appears as its reply.
-- Neither report reaches the target's chat. A routine's `report --summary` is kept with the
-  run (Routines page); a `send --expect-report` report comes back to the sender's tab as one
-  `[ROVE REPORT]` line. If the owner should read it in the chat, the reply must say it.
+- The folded row is all a peer or routine gets; only what the receiving agent writes back
+  appears as its reply.
+- Reports do not reach the target's chat. A routine's `report --summary` stays with the run; a
+  `send --expect-report` report comes back to the sender's tab as one `[ROVE REPORT]` line. If
+  the owner should read it in the chat, the reply must say it.
 - Never type a `[ROVE …]` prefix yourself, and keep the peer header between sessions.
 - Checking that something arrived? `delivered: true` is not enough: run the four checks in
-  [`references/coordination.md`](references/coordination.md) § Accepting a delivery.
+  `references/coordination.md` § Accepting a delivery.
 
-Send one complete brief and one final outcome. In between, send only what changes the other
-side's next action: a blocker, a file conflict, a scope change. No receipts, progress or
-thanks. Leave a progress line with `update --progress "<doing now>"`, which wakes nobody.
+Send one complete brief and one final outcome; in between, only a blocker, a file conflict or a
+scope change. No receipts, progress or thanks. Leave a progress line with `update --progress "<doing now>"`, which wakes nobody.
 
 ## When you finish a piece of work
 
@@ -176,7 +172,7 @@ One outcome signal, by where the prompt came from:
   `rove api send --prompt "succeeded: <one line> (branch <final branch>)"` (or `failed:`). No
   `--task-id`: it goes to the exact tab that created you, and fails loudly
   (`DISPATCHER_UNREACHABLE`) when nothing there is alive.
-- The owner started you: your last message is the signal.
+- The owner started you: your last message is it.
 
 Before claiming success:
 
@@ -193,26 +189,23 @@ Before claiming success:
 ## When you spawned the work
 
 Do not block or poll. Keep working or end your turn: each outcome arrives in your chat as a
-`[ROVE REPORT]` or `[ROVE PEER]` line. If you are mid-turn or at a menu, reports wait and
-arrive when the turn ends. A report is the worker's claim, so read the diff before landing.
+`[ROVE REPORT]` or `[ROVE PEER]` line once your turn ends. A report is the worker's claim, so read the diff before landing.
 Silence does not prove a worker died: look with `collect` or `get-task`, nudge with `send`.
 
-When you lack the state (a new session, or a long gap), read it once; the first line is what
-needs a person next:
+When you lack the state (a new session, a long gap), read it once:
 
 ```bash
 rove api context --repo "$PWD" --text
 ```
 
-**A task is finished when it is gone.** A merged PR or a "done" message leaves its engine,
-worktree and row in place. `delete --task-id <id> --wait` ends a task and keeps its branch;
-`update --status canceled` is only a label. Deleting needs the user to ask in that turn, and
-`--delete-branch` or `--force` needs its own explicit yes.
+**A task is finished when it is gone.** A merged PR leaves its engine, worktree and row. `delete --task-id <id> --wait` ends a task and keeps its branch;
+`update --status canceled` is only a label. Deleting needs the user to ask in that turn;
+`--delete-branch` and `--force` each need their own yes.
 
 ## Talking to the user
 
 - Name a task by its **title** (add the id when it must be unique), never by its worktree
-  directory: the UI does not show that name, so the user has never seen it.
+  directory, which the UI does not show.
 - A question only the owner can answer is a gate: `rove api gate-raise --task-id
   "$ROVE_TASK_ID" --question "…" --option a="…" --option b="…" --recommend a`, then stop and
   wait. The answer is pasted back as `[ROVE GATE g-N answered] …`.
@@ -224,14 +217,12 @@ worktree and row in place. `delete --task-id <id> --wait` ends a task and keeps 
 
 ## A fresh worktree starts empty
 
-No `node_modules`, no build output. A missing install looks like a product bug, so run the
-repo's install step before believing a failure, and compare an unrelated-looking one against the
-base branch. A repo that needs an install should ship `.rove/init.sh`, which runs once per
-worktree before the engine; suggest it when you just paid for its absence.
+No `node_modules`, no build output. Install before believing a failure, and compare an unrelated-looking one against the base branch. A repo that needs an install should ship
+`.rove/init.sh`, which runs once per worktree before the engine; suggest it when it is missing.
 
 ## Find a verb by what you were asked
 
-Sections of [`references/api-flags.md`](references/api-flags.md):
+Sections of `references/api-flags.md`:
 
 | You are asked to … | Section |
 |---|---|
@@ -244,5 +235,5 @@ Sections of [`references/api-flags.md`](references/api-flags.md):
 | materialize or adopt a checkout | worktree |
 | which engines exist, report a Rove problem | discover / feedback |
 | work on another computer (`rove machine list` names them) | `add --machine <alias>` in create: your engine stays here, the worktree and `rx '<command>'` are there |
-| run one command or move a file on another computer | not a verb: `rove machine exec [--cwd <dir>] [--timeout <s>] <alias> '<command>'` passes stdin, stdout, stderr and the exit code through (255 = Rove's own failure, reason on stderr; after "the relay link dropped" the command may have run, so check before retrying) |
+| run one command or move a file on another computer | not a verb: `rove machine exec [--cwd <dir>] [--timeout <s>] <alias> '<command>'` passes stdin, output and exit code through (255 = Rove's own failure; if the link dropped, the command may have run: check first) |
 | an error code came back | Error codes |

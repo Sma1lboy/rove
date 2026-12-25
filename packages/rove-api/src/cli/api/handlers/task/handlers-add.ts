@@ -68,6 +68,13 @@ export async function add(ctx: VerbContext): Promise<unknown> {
       helpStep("add"),
     )
   }
+  if (parallel && args.str("group-id") !== undefined) {
+    throw new ApiError(
+      "--count/--agents make a group of their own: they conflict with --group-id",
+      "CONFLICTING_FLAGS",
+      helpStep("add"),
+    )
+  }
   const worktreeOnly = args.bool("worktree-only") === true
   if (worktreeOnly && (parallel || args.promptText() || args.bool("start") || args.bool("no-worktree"))) {
     throw new ApiError(
@@ -194,6 +201,8 @@ async function buildAddPayload(
   if (payload.worktreeOnly && ctx.caller.forwarded && ctx.caller.from?.startsWith("relay:")) {
     payload.worktreeRoot = "projects"
   }
+  const groupId = args.str("group-id")
+  if (groupId) payload.groupId = groupId
   const branch = args.str("branch")
   if (branch) payload.branch = branch
   const baseRef = args.str("base-branch") ?? repoSet.primaryBaseRef

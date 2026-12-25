@@ -42,6 +42,13 @@ export const DYNAMIC_COMMANDS = new Map<string, CommandHandler>([
     },
   ],
   [
+    "_workflow-worker",
+    async () => {
+      const { runWorkflowWorker } = await import("@sma1lboy/rove-daemon/daemon/workflow/worker.ts")
+      runWorkflowWorker()
+    },
+  ],
+  [
     "_trust-claude-worktree",
     async (args) => {
       const { trustClaudeWorktree } = await import("../engine/claude-code-local/trust.ts")

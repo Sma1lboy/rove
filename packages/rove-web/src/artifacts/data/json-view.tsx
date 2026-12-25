@@ -161,7 +161,7 @@ export function JsonView({ file, viewKey, path, notice }: DataProps) {
             title={t("dataView.openAll")}
             onClick={() => setAll(true)}
           >
-            <Icon name="expand" />
+            <Icon name="unfold" />
           </Button>
           <Button
             variant="icon"
@@ -170,7 +170,7 @@ export function JsonView({ file, viewKey, path, notice }: DataProps) {
             title={t("dataView.closeAll")}
             onClick={() => setAll(false)}
           >
-            <Icon name="collapse" />
+            <Icon name="fold" />
           </Button>
         </span>
       </div>

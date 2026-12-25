@@ -178,7 +178,7 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
                     })
                   }
                 >
-                  <Icon name={folded ? "list-tree" : "fold"} />
+                  <Icon name={folded ? "unfold" : "fold"} />
                 </Button>
               )}
               <QuickOpenButton model={model} taskId={taskId} />

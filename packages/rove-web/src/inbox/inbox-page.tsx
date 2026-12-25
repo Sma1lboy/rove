@@ -39,11 +39,12 @@ export function InboxBotFilter({ bot, onClear }: { bot: TaskRow; onClear: () => 
 
 function InboxLine({ card, inReview, twin }: { card: Card; inReview: boolean; twin: boolean }) {
   const { attention, task } = card
-  const badge = attention && inboxBadge(attention.state, !!attention.interrupted)
-  if (badge && attention?.gateId && card.subtitle)
+  const badge = attention && inboxBadge(attention.state, !!attention.interrupted, card.owed)
+  if (badge && attention?.gateId && card.subtitle && !card.owed)
     return <span className={TONE_CLASS[badge.tone]}>{card.subtitle}</span>
   const line = task && isBot(task) ? botLine(task) : null
-  const detail = task?.report?.summary?.trim().split("\n")[0] || (line?.kind === "said" ? line.text : "")
+  const said = task?.report?.summary?.trim().split("\n")[0] || (line?.kind === "said" ? line.text : "")
+  const detail = card.owed ? card.subtitle : said
   const project = line && detail ? "" : card.project
   const showState = !!badge && !inReview
   return (

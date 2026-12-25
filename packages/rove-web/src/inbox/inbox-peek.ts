@@ -91,11 +91,23 @@ export async function answerGate(
   answer: ({ readonly option: string } | { readonly text: string }) & { readonly look?: BotLook },
 ): Promise<boolean> {
   try {
-    const res = await model.client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer })
-    if (!res.delivered) toast(t("inbox.gateKept"))
+    const res = await model.client.request<{ delivered: boolean; pending?: boolean }>("gate.answer", {
+      gateId,
+      ...answer,
+      background: true,
+    })
+    if (!res.delivered && !res.pending) toast(t("inbox.gateKept"))
     return true
   } catch (err) {
     toast(err instanceof Error ? err.message : String(err), "error")
     return false
+  }
+}
+
+export async function resendGate(model: AppModel, gateId: string): Promise<void> {
+  try {
+    await model.client.request("gate.resend", { gateId })
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err), "error")
   }
 }

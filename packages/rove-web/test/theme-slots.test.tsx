@@ -160,7 +160,7 @@ describe("theme package slots", () => {
       },
     )
     expect(draw("session.footer", app)).toBe("<i>ship it?</i>")
-    expect(asked).toEqual([["gate.answer", { gateId: "g-1", option: "y" }]])
+    expect(asked).toEqual([["gate.answer", { gateId: "g-1", option: "y", background: true }]])
   })
 
   test("a panel.section component still gets commits and sessions without asking", () => {

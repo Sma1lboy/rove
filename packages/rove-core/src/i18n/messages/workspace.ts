@@ -110,7 +110,7 @@ export const zh: typeof en = {
     docsHint: "文档：https://docs.rove.run",
   },
   attention: {
-    none: "收件箱中没有可打开的项目",
+    none: "收件箱里没有可打开的条目",
   },
   inbox: {
     title: "收件箱",

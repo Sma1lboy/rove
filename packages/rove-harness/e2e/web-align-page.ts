@@ -243,6 +243,7 @@ export function measureAlignment({ min, max, wide, touch = false }: { min: numbe
     }
     for (let i = headed ? 2 : 1; i < kids.length; i++) {
       if (rects[i]!.height > 72 || rects[i - 1]!.height > 72) continue
+      if (kids[i]!.getAttribute("data-align-level") !== kids[i - 1]!.getAttribute("data-align-level")) continue
       const ds = ([undefined, "text"] as const).map((kind) => {
         const [p, q] = [lead(lists[i - 1]!, kind), lead(lists[i]!, kind)]
         return p && q ? { d: apart(p, q, parent), p, q } : null

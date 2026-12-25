@@ -168,7 +168,7 @@ function InboxDesk({ model, botId, onClearBot }: { model: AppModel; botId?: stri
   }, [])
 
   const renderCard = (card: Card) => {
-    const badge = card.attention ? inboxBadge(card.attention.state, !!card.attention.interrupted) : null
+    const badge = card.attention ? inboxBadge(card.attention.state, !!card.attention.interrupted, card.owed) : null
     const done = badge?.tone === "success"
     const active = card === current
     const peek = peekOf(card)
