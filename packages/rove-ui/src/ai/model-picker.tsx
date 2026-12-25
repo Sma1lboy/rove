@@ -54,7 +54,9 @@ export function ModelPicker({
       label={
         <>
           {current?.mark}
-          <span className="min-w-0 truncate">{current?.name ?? pickLabel}</span>
+          <span className="min-w-0 truncate" data-tip={current?.name ?? pickLabel} data-tip-cut="">
+            {current?.name ?? pickLabel}
+          </span>
           <Chevron className="text-subtle-foreground group-aria-expanded/model:rotate-180" />
         </>
       }
