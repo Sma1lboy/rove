@@ -1363,6 +1363,79 @@
           "target": "@ui/rove/forms/field.tsx"
         }
       ]
+    },
+    {
+      "name": "combobox",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Combobox",
+      "description": "A field you type in to narrow a list, then pick one option or several. Options can sit under headings, carry an icon and a second line, and the part that matched is marked.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/combobox.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/combobox.tsx"
+        },
+        {
+          "path": "src/forms/popup.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/popup.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "command",
+      "type": "registry:ui",
+      "categories": ["overlays"],
+      "title": "CommandMenu and CommandPalette",
+      "description": "A searchable list of commands with headings, icons and shortcut keys: inline in a card, or as the palette that opens over the page on ⌘K.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/command.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/command.tsx"
+        },
+        {
+          "path": "src/forms/popup.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/popup.ts"
+        }
+      ]
+    },
+    {
+      "name": "tags-input",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "TagsInput",
+      "description": "A field that turns what you type into tags on Enter or a comma, takes a pasted list, and can suggest known tags.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/tags-input.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/tags-input.tsx"
+        },
+        {
+          "path": "src/forms/popup.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/popup.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
     }
   ]
 }
