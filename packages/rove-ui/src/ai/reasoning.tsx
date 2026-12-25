@@ -19,11 +19,15 @@ const STEP_DOT = {
 
 export function ReasoningStep({
   label,
+  note,
+  duration,
   state = "done",
   className,
   children,
 }: {
   label: ReactNode
+  note?: ReactNode
+  duration?: string
   state?: keyof typeof STEP_DOT
   className?: string
   children?: ReactNode
@@ -37,14 +41,20 @@ export function ReasoningStep({
         className={cn("absolute top-[0.55em] -left-[21.5px] block size-2 rounded-full", STEP_DOT[state])}
         aria-hidden="true"
       />
-      <span
-        className={cn(
-          "min-w-0",
-          state === "active" ? `w-fit font-medium ${TOOL_RUNNING}` : state === "todo" ? "text-subtle-foreground" : "",
+      <span className="flex min-w-0 items-baseline gap-3">
+        <span
+          className={cn(
+            "min-w-0",
+            state === "active" ? `w-fit font-medium ${TOOL_RUNNING}` : state === "todo" ? "text-subtle-foreground" : "",
+          )}
+        >
+          {label}
+        </span>
+        {duration && (
+          <span className="ml-auto flex-none text-meta text-subtle-foreground tabular-nums">{duration}</span>
         )}
-      >
-        {label}
       </span>
+      {note && <span className="-mt-1 min-w-0 text-meta text-subtle-foreground">{note}</span>}
       {children && <div className="flex min-w-0 flex-wrap gap-1 text-meta">{children}</div>}
     </div>
   )
