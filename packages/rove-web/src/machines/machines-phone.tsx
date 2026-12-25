@@ -16,9 +16,10 @@ import { BusyDots } from "../ui/status/status-dots.tsx"
 import { TONE } from "../ui/status/tone.ts"
 import { useAddMachine } from "./machine-connect.tsx"
 import { ActionRow, ConnectPhone, Grow, RenameRow, RowNote } from "./machine-rows-phone.tsx"
+import { sessionCounts } from "./machine-sessions.tsx"
 import { type MachineDoes, MachineSheet } from "./machine-sheet-phone.tsx"
 import { useMachineWork, useRemoval, useSandbox } from "./machine-work.ts"
-import { groupByState, reasonKey, tasksOfMachine } from "./machines-overview.ts"
+import { reasonKey, tasksOfMachine } from "./machines-overview.ts"
 import { type MachineRow, e2bReady, machineStatus } from "./machines-view.tsx"
 
 type Words = ReturnType<typeof tuiCopy<"tasks">>["machine"]
@@ -48,10 +49,7 @@ function MachinePhone(props: {
   const checking = !online && !connected && connect.state !== null
   const busy = update.busy || removal.busy || work.closing === "busy"
   const status = machineStatus(row, props.words)
-  const counts = groupByState(tasks).map((group) => `${group.tasks.length} ${t(`rail.state.${group.state}`)}`)
-  const sub = [counts.length > 0 ? counts.join(" · ") : t("machines.noTasks"), row.address !== name && row.address]
-    .filter(Boolean)
-    .join(" · ")
+  const sub = [sessionCounts(tasks), row.address !== name && row.address].filter(Boolean).join(" · ")
   const reason = checking ? null : reasonKey(row.reason)
   const does: MachineDoes = {
     start: () => props.onStart(row.alias),

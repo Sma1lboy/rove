@@ -1,6 +1,20 @@
 import { type Page } from "@playwright/test"
 import { expect } from "./steps.ts"
 
+export async function hostedSession(page: Page, origin: string) {
+  await page.goto(`${origin}/demo.html?bots`)
+  await page.getByText("Retry failed charges").first().waitFor()
+  await page.keyboard.press("ControlOrMeta+k")
+  await page.locator(".palette input").fill("Add or manage machines")
+  await page.getByRole("button", { name: /Add or manage machines/ }).click()
+  const dialog = page.getByRole("dialog", { name: "Machines", exact: true })
+  await dialog.getByRole("button", { name: /Sessions on this machine/ }).click()
+  await dialog.getByRole("button", { name: /Document idempotency keys/ }).click()
+  await expect(dialog).toHaveCount(0)
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("rove.web.selection"))).toContain("T-REV")
+  return "Machines: the host can open an existing session without registering another machine"
+}
+
 export async function sessionTitle(page: Page, origin: string) {
   await page.goto(`${origin}/demo.html?bots`)
   await page.getByText("Retry failed charges").first().tap()

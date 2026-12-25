@@ -3,7 +3,7 @@ import { engine, touching } from "./browser.ts"
 import { expect } from "./steps.ts"
 import { noticeClearsUntouchedComposer, restoreStaysClear, restoreStaysClearOnPhone, typedLineShows, unsaved } from "./web-overlays-typing.ts"
 import { openWebSite } from "./web-site.ts"
-import { archivedPick, kanbanCard, sessionTitle } from "./web-session-open.ts"
+import { archivedPick, hostedSession, kanbanCard, sessionTitle } from "./web-session-open.ts"
 
 const site = await openWebSite(process.env.ROVE_OVERLAYS_URL)
 const origin = site.origin
@@ -456,6 +456,8 @@ try {
     [(page: Page) => sessionTitle(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => kanbanCard(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [(page: Page) => archivedPick(page, origin).then(step), { viewport: { width: 1280, height: 800 } }],
+    [(page: Page) => hostedSession(page, origin).then(step), { viewport: { width: 1440, height: 900 } }],
+    [(page: Page) => hostedSession(page, origin).then(step), { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [gateLook, { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }],
     [newBotFoot, { viewport: { width: 390, height: 600 }, hasTouch: true, isMobile: true }],
   ] as const) {
