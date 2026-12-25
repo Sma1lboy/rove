@@ -24,7 +24,6 @@ export function InboxInterrupted({
         </span>
         <Button
           variant="link"
-          hit="tight"
           disabled={resuming}
           onClick={() => void resume(filtered ? rows.map(({ taskId, tabId }) => ({ taskId, tabId })) : undefined)}
         >

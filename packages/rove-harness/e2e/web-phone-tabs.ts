@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test"
-import { engine, touching } from "./browser.ts"
+import { engine, touching, whereStopped } from "./browser.ts"
 import { step } from "./steps.ts"
 import { backSwipe } from "./web-back-swipe.ts"
 import { fileBack } from "./web-file-back.ts"
@@ -256,7 +256,7 @@ try {
       const pad = document.createElement("div")
       pad.style.cssText = "flex:none;height:1200px"
       box?.append(pad)
-      if (box) box.scrollTop = 200
+      if (box) box.scrollTop = box.dataset.phoneList === "up" ? -200 : 200
     })
     await page.locator('[data-phone-head="small"]').waitFor()
     await review.evaluate((el) => {
@@ -287,13 +287,19 @@ try {
     })
     check(moved > 40, `an Inbox row moved ${moved}px under a 210px swipe to the right`)
     check((await current(page)) === "inbox", "swiping an Inbox row right to put it off also left the Inbox")
-    check(unread > 0, "the demo Inbox has nothing unread, so cancelling Handle all proves nothing")
-    await page.getByRole("button", { name: "Handle all" }).click()
-    const sheet = page.getByRole("dialog", { name: /^Handle all \d+\?$/ })
-    await sheet.waitFor()
-    await sheet.getByRole("button", { name: "Cancel" }).click()
-    await sheet.waitFor({ state: "hidden" })
-    check((await page.locator("main [data-unread]").count()) === unread, "cancelling Handle all changed the Inbox")
+    check(unread > 0, "the demo Inbox has nothing unread, so undoing Handle all proves nothing")
+    const rows = await page.locator("main [data-inbox-row]").count()
+    const handleAll = page.locator("[data-inbox-handle-all]")
+    const bar = await handleAll.boundingBox()
+    check(!!bar && bar.height >= 44 && bar.y > 844 * 0.6, "Handle all is not a 44px control in the lower part of the screen")
+    check(!!bar && bar.x + bar.width / 2 > 195 && bar.width < 240, "Handle all is not a small control on the right")
+    const lowest = await page.locator("main [data-inbox-row]").evaluateAll((rows) => Math.max(...rows.map((row) => row.getBoundingClientRect().bottom)))
+    check(!!bar && bar.y - lowest >= 16, `Handle all sits ${bar ? bar.y - lowest : 0}px under the last row, under 16`)
+    await handleAll.click()
+    await page.waitForFunction((n) => document.querySelectorAll("main [data-inbox-row]").length < n, rows)
+    await page.getByRole("button", { name: "Undo" }).click()
+    await page.waitForFunction((n) => document.querySelectorAll("main [data-inbox-row]").length === n, rows)
+    check((await page.locator("main [data-unread]").count()) === unread, "undoing Handle all changed the Inbox")
     await review.click()
     await inbox.waitFor({ state: "hidden" })
     await page.locator("[data-nav=back]").filter({ visible: true }).click()
@@ -323,7 +329,7 @@ try {
     check(!(await keys(page).count()), "a running chat shows the key row")
     check(await tabs(page).isVisible(), "a running chat lost the tab bar")
   } catch (err) {
-    failures.push(`phone: ${err instanceof Error ? err.message.split("\n")[0] : String(err)}`)
+    failures.push(`phone: ${whereStopped(err)}`)
   }
   await context.close()
 
