@@ -90,6 +90,75 @@ async function terminal(context: BrowserContext, _: string, B: string): Promise<
   }))
   say("a reload stays in a session's terminal", await until(() => stream.isVisible()), await seen(page))
   say("the terminal does not take the keyboard by itself", focus.drawn > 0 && !focus.typing && !focus.took.length, focus)
+  console.log(`lab fixed ${ENGINE} ${JSON.stringify(focus)}`)
+  say("no dialog about the terminal opens", (await page.locator("dialog[open]").filter({ visible: true }).count()) === 0)
+  await shoot(page, `${ENGINE}-return-terminal`)
+}
+
+async function orig(context: BrowserContext, _: string, B: string): Promise<void> {
+  const page = await context.newPage()
+  page.setDefaultTimeout(15_000)
+  await page.addInitScript(() => {
+    const took: string[] = []
+    Object.assign(window, { walkTook: took })
+    addEventListener(
+      "focusin",
+      ({ target }) => took.push(`${(target as Element).className}, touched ${navigator.userActivation?.hasBeenActive}`),
+      true,
+    )
+  })
+  await page.goto(address())
+  await pick(page, B, true)
+  const stream = page.locator("[data-stream]").filter({ visible: true }).first()
+  await stream.waitFor()
+  await rest(page)
+  await reload(page)
+  say("a reload stays in a session's terminal", await until(() => stream.isVisible()), await seen(page))
+  await page.waitForTimeout(2_000)
+  const focus = await page.evaluate(() => ({
+    typing: document.activeElement?.matches("input, textarea") ?? false,
+    on: document.activeElement?.outerHTML.slice(0, 120),
+    coarse: matchMedia("(pointer: coarse)").matches,
+    took: Reflect.get(window, "walkTook") as string[],
+    touched: navigator.userActivation?.hasBeenActive,
+  }))
+  say("the terminal does not take the keyboard by itself", !focus.typing, focus)
+  console.log(`lab orig ${ENGINE} ${JSON.stringify(focus)}`)
+  say("no dialog about the terminal opens", (await page.locator("dialog[open]").filter({ visible: true }).count()) === 0)
+  await shoot(page, `${ENGINE}-return-terminal`)
+}
+
+async function early(context: BrowserContext, _: string, B: string): Promise<void> {
+  const page = await context.newPage()
+  page.setDefaultTimeout(15_000)
+  await page.addInitScript(() => {
+    const took: string[] = []
+    Object.assign(window, { walkTook: took })
+    addEventListener(
+      "focusin",
+      ({ target }) => took.push(`${(target as Element).className}, touched ${navigator.userActivation?.hasBeenActive}`),
+      true,
+    )
+  })
+  await page.goto(address())
+  await pick(page, B, true)
+  const stream = page.locator("[data-stream]").filter({ visible: true }).first()
+  await stream.waitFor()
+  await rest(page)
+  await page.reload()
+  await page.evaluate(() => 0)
+  await rest(page)
+  say("a reload stays in a session's terminal", await until(() => stream.isVisible()), await seen(page))
+  await page.waitForTimeout(2_000)
+  const focus = await page.evaluate(() => ({
+    typing: document.activeElement?.matches("input, textarea") ?? false,
+    on: document.activeElement?.outerHTML.slice(0, 120),
+    coarse: matchMedia("(pointer: coarse)").matches,
+    took: Reflect.get(window, "walkTook") as string[],
+    touched: navigator.userActivation?.hasBeenActive,
+  }))
+  say("the terminal does not take the keyboard by itself", !focus.typing, focus)
+  console.log(`lab early ${ENGINE} ${JSON.stringify(focus)}`)
   say("no dialog about the terminal opens", (await page.locator("dialog[open]").filter({ visible: true }).count()) === 0)
   await shoot(page, `${ENGINE}-return-terminal`)
 }
@@ -234,6 +303,8 @@ async function away(context: BrowserContext, A: string, B: string): Promise<void
 const steps: Step[] = [
   ["ways", PHONE, ways],
   ["terminal", PHONE, terminal],
+  ["orig", PHONE, orig],
+  ["early", PHONE, early],
   ["lost", PHONE, lost],
   ["previews", PHONE, previews],
   ["unsaved", PHONE, unsaved],
