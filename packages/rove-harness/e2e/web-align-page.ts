@@ -58,7 +58,7 @@ export function measureAlignment({ min, max, wide, touch = false }: { min: numbe
   }
   const inView = (r: { left: number; right: number; top: number; bottom: number }) =>
     r.right - r.left > 1 && r.bottom - r.top > 1 && r.left >= 0 && r.right <= vw && r.top >= 0 && r.bottom <= vh
-  const skip = (el: Element) => !!el.closest("[data-align-skip],.xterm,canvas,pre,code,[aria-hidden=true]:not(svg)")
+  const skip = (el: Element) => !!el.closest("[data-align-skip],.xterm,canvas,pre,code,.cm-content,[aria-hidden=true]:not(svg)")
 
   const nudged = (el: Element) => {
     const s = getComputedStyle(el)
