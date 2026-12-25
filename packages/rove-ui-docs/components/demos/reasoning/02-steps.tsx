@@ -6,10 +6,11 @@ import { useEffect, useState } from "react"
 const LAST = 4
 
 export default function ReasoningSteps() {
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState(LAST)
   useEffect(() => {
-    if (at >= LAST) return
-    const id = window.setTimeout(() => setAt(at + 1), 1400)
+    const done = at >= LAST
+    if (done && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = window.setTimeout(() => setAt(done ? 0 : at + 1), done ? 4000 : 1400)
     return () => window.clearTimeout(id)
   }, [at])
   const state = (step: number) => (at > step ? "done" : at === step ? "active" : "todo")

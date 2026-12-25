@@ -26,15 +26,16 @@ const join = (lines: readonly string[]) =>
   lines.reduce((out, line) => (line.startsWith("\r") || !out ? out + line : `${out}\n${line}`), "")
 
 export default function TerminalOutputRunning() {
-  const [run, setRun] = useState({ since: Date.now(), shown: 1 })
+  const [run, setRun] = useState({ since: Date.now(), shown: LINES.length })
   const done = run.shown >= LINES.length
   useEffect(() => {
-    const id = window.setInterval(
-      () => setRun((was) => (was.shown >= LINES.length ? was : { ...was, shown: was.shown + 1 })),
-      380,
+    if (done && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = window.setTimeout(
+      () => setRun(done ? { since: Date.now(), shown: 1 } : { since: run.since, shown: run.shown + 1 }),
+      done ? 4000 : 380,
     )
-    return () => window.clearInterval(id)
-  }, [])
+    return () => window.clearTimeout(id)
+  }, [done, run])
   return (
     <div className="flex w-full max-w-xl flex-col items-start gap-3">
       <TerminalOutput

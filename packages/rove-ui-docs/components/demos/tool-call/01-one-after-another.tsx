@@ -10,15 +10,18 @@ const STEPS = [
 ] as const
 
 export default function ToolCallsInTurn() {
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState<number>(STEPS.length)
   const [began, setBegan] = useState(() => Date.now())
   useEffect(() => {
     const step = STEPS[at]
-    if (!step) return
-    const id = window.setTimeout(() => {
-      setAt(at + 1)
-      setBegan(Date.now())
-    }, step.ms)
+    if (!step && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const id = window.setTimeout(
+      () => {
+        setAt(step ? at + 1 : 0)
+        setBegan(Date.now())
+      },
+      step ? step.ms : 4000,
+    )
     return () => window.clearTimeout(id)
   }, [at])
   const state = (i: number): ToolState => (i < at ? "ok" : i === at ? "running" : "waiting")

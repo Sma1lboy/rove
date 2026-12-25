@@ -113,7 +113,7 @@ export function SessionsBoard({
           New session
         </Button>
       </header>
-      <div className="grid min-h-0 flex-1 auto-cols-[minmax(17rem,1fr)] grid-flow-col gap-4 overflow-x-auto scrollbar-thin @max-[36rem]/board:grid-flow-row @max-[36rem]/board:auto-rows-max @max-[36rem]/board:overflow-x-hidden @max-[36rem]/board:overflow-y-auto">
+      <div className="grid min-h-0 flex-1 auto-cols-[minmax(13rem,1fr)] grid-flow-col gap-4 overflow-x-auto scrollbar-thin @max-[42rem]/board:grid-flow-row @max-[42rem]/board:auto-rows-max @max-[42rem]/board:overflow-x-hidden @max-[42rem]/board:overflow-y-auto">
         {LANES.map((lane) => {
           const mine = cards.filter((card) => laneOf(card.state) === lane.id)
           return (
@@ -126,10 +126,7 @@ export function SessionsBoard({
               </h3>
               <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin pb-1">
                 {loading ? (
-                  <>
-                    <SessionCardSkeleton />
-                    {lane.id === "working" && <SessionCardSkeleton />}
-                  </>
+                  <SessionCardSkeleton />
                 ) : mine.length ? (
                   mine.map((card) => (
                     <Arrive key={card.id} fresh={card.fresh}>

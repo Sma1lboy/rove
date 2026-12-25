@@ -13,7 +13,7 @@ export type ToolState = "waiting" | "running" | "ok" | "failed"
 export const TOOL_ROW = `group/tool -mx-2 flex min-h-8 min-w-0 cursor-pointer items-center gap-2 rounded-item border-none bg-transparent px-2 text-left font-sans text-body text-muted-foreground transition-colors duration-120 ease-out select-none hover:bg-accent hover:text-foreground aria-expanded:text-foreground disabled:cursor-default disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`
 export const TOOL_NAME = "flex-none font-medium text-foreground"
 export const TOOL_RUNNING =
-  "bg-[linear-gradient(90deg,var(--subtle-foreground)_0%,var(--subtle-foreground)_35%,var(--foreground)_50%,var(--subtle-foreground)_65%,var(--subtle-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-foreground"
+  "bg-[linear-gradient(90deg,var(--muted-foreground)_0%,var(--muted-foreground)_35%,var(--foreground)_50%,var(--muted-foreground)_65%,var(--muted-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-foreground"
 export const TOOL_BODY = `${AI_NESTED} flex flex-col gap-2 pt-1 pb-2 pl-6.5`
 export const TOOL_PART = "font-sans text-meta font-medium text-subtle-foreground"
 const LEAD = "grid size-4.5 flex-none place-items-center"

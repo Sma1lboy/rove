@@ -14,6 +14,7 @@ interface Turn {
   readonly id: number
   readonly ask: string
   readonly steps: readonly Step[]
+  readonly start: "begin" | "end"
 }
 
 export function PhoneChat({
@@ -25,11 +26,14 @@ export function PhoneChat({
   ask?: string
   className?: string
 }) {
-  const [turns, setTurns] = useState<readonly Turn[]>([{ id: 0, ask, steps: FIX_TURN }])
-  const [state, setState] = useState<"working" | "paused" | "done">("working")
+  const [turns, setTurns] = useState<readonly Turn[]>([{ id: 0, ask, steps: FIX_TURN, start: "end" }])
+  const [state, setState] = useState<"working" | "paused" | "done">("done")
   const [draft, setDraft] = useState("")
   const send = (text: string) => {
-    setTurns([...turns, { id: turns.length, ask: text, steps: turns.length % 2 ? SHORT_TURN : FIX_TURN }])
+    setTurns([
+      ...turns.map((turn): Turn => ({ ...turn, start: "end" })),
+      { id: turns.length, ask: text, steps: turns.length % 2 ? SHORT_TURN : FIX_TURN, start: "begin" },
+    ])
     setState("working")
   }
   return (
@@ -62,6 +66,7 @@ export function PhoneChat({
             key={turn.id}
             ask={turn.ask}
             steps={turn.steps}
+            start={turn.start}
             avatars={false}
             playing={i < turns.length - 1 || state !== "paused"}
             onDone={() => setState("done")}

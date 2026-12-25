@@ -10,10 +10,11 @@ const TEXTS = [
 ]
 
 export default function PlanLive() {
-  const [at, setAt] = useState(0)
+  const [at, setAt] = useState(TEXTS.length)
   useEffect(() => {
-    if (at >= TEXTS.length) return
-    const timer = window.setTimeout(() => setAt(at + 1), 1400)
+    const done = at >= TEXTS.length
+    if (done && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return
+    const timer = window.setTimeout(() => setAt(done ? 0 : at + 1), done ? 4000 : 1400)
     return () => window.clearTimeout(timer)
   }, [at])
   const items: PlanItem[] = TEXTS.map((text, i) => ({
