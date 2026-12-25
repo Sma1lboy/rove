@@ -14,7 +14,7 @@ export const BOT_ROLE_MAX = 12
 
 const rolesPath = (homeDir?: string): string => join(botsDir(homeDir), ".roles.json")
 
-const PURPOSE_HEAD = /^##[ \t]+(What I am for|What I'm for|我是做什么的|我是干什么的|我负责什么|我的用途|用途)[ \t]*$/im
+const PURPOSE_HEAD = /^##[ \t]+(What I am for|What I'm for|我是做什么的|我是干什么的|我负责什么|我的用途|用途|我管什么|我的职责|职责)[ \t]*$/im
 
 export function soulPurpose(soul: string): { heading: string; text: string } | null {
   const head = PURPOSE_HEAD.exec(soul)
