@@ -221,9 +221,9 @@ describe("deliverToHostedKey", () => {
     let drawn = ""
     const rpc: HostedSessionRpc = {
       request: async <T>(name: string, payload?: unknown): Promise<T> => {
-        if (name === "pty.write")
-          for (const char of (payload as { data: string }).data.replace(/\x1b\[20[01]~|\r/g, ""))
-            drawn += `\x1b[3;${drawn.length}H${char}`
+        const typed = name === "pty.write" ? (payload as { data: string }).data : ""
+        for (const char of typed.replace("\x1b[200~", "").replace("\x1b[201~", "").replace("\r", ""))
+          drawn += `\x1b[3;${drawn.length}H${char}`
         const data = Buffer.from(`\x1b[?2004h\u276f ${drawn}`, "utf8").toString("base64")
         return { exists: true, alive: true, pid: 42, offset: 0, data, sinceValid: false, exit: null } as T
       },
