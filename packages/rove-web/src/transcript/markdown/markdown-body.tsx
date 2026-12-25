@@ -52,7 +52,7 @@ export function handleLocalBrowserClick(
   e.preventDefault()
   return true
 }
-const RISE_MS = 420
+const RISE_MS = 160
 
 export function settleRiseByClock(el: HTMLElement | null): (() => void) | undefined {
   if (!el) return

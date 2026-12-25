@@ -120,7 +120,7 @@ describe("what an agent writes renders as Markdown", () => {
 
   test("search marks hits in prose and code; rising text splits into words", () => {
     expect(html("find **me** and `me`", { needle: "me" }).match(/data-hit/g)?.length).toBe(2)
-    expect(html("one two", { rise: true }).match(/animate-char-in/g)?.length).toBe(2)
+    expect(html("one two", { rise: true }).match(/animate-stream-fade/g)?.length).toBe(2)
   })
 })
 
