@@ -1,7 +1,6 @@
 import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mods.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
-import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
@@ -9,7 +8,8 @@ import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { type ModRow, askRemove, setModEnabled, useBuiltinMods } from "../settings/settings-mods.tsx"
 import { useNarrow } from "../shell/layout.ts"
-import { openMenu, page } from "../ui.ts"
+import { page } from "../ui.ts"
+import { MoreButton } from "../ui/controls/more-button.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/pages/mods.ts"
 import { bentoCardClass } from "../ui/pages/settings.ts"
@@ -48,26 +48,15 @@ function Installed({ model, mods, stale, builtin, reload }: InstalledProps) {
                   on={p.enabled}
                   onFlip={() => setModEnabled(model, p, reload)}
                   action={
-                    <Button
-                      variant="icon"
-                      aria-label={t("mods.manage.more", { name })}
-                      title={t("mods.manage.more", { name })}
-                      aria-haspopup="menu"
-                      onClick={(e) =>
-                        openMenu(e, [
-                          ...(widgetCount(p) > 0
-                            ? [{ label: t("settings.widgets.dialog"), run: () => openWidgets(model, p) }]
-                            : []),
-                          {
-                            label: t("mods.manage.remove"),
-                            danger: true,
-                            run: () => askRemove(model, p, reload),
-                          },
-                        ])
-                      }
-                    >
-                      <Icon name="more" />
-                    </Button>
+                    <MoreButton
+                      label={t("mods.manage.more", { name })}
+                      items={[
+                        ...(widgetCount(p) > 0
+                          ? [{ label: t("settings.widgets.dialog"), run: () => openWidgets(model, p) }]
+                          : []),
+                        { label: t("mods.manage.remove"), danger: true, run: () => askRemove(model, p, reload) },
+                      ]}
+                    />
                   }
                 />
               )

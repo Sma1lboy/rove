@@ -16,6 +16,7 @@ import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { MoreButton } from "../ui/controls/more-button.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { PhoneConnectorActionRow, PhoneConnectorHeader } from "../ui/pages/connectors-phone.tsx"
 import { SETTINGS_ACTIONS, bentoCardClass } from "../ui/pages/settings.ts"
@@ -182,18 +183,18 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
         note={c("e2bHint")}
       >
         {status?.key && (
-          <span className="flex flex-none items-center gap-2.5">
-            {toggle && (
-              <Button disabled={busy} onClick={() => github(!status.github)}>
-                {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
-              </Button>
-            )}
-            {status.key === "saved" && (
-              <Button disabled={busy} onClick={() => setConfirming(true)}>
-                {c("disconnect")}
-              </Button>
-            )}
-          </span>
+          <MoreButton
+            label={t("settings.connectors.moreFor", { name: c("e2bTitle") })}
+            disabled={busy}
+            items={[
+              ...(toggle
+                ? [{ label: c(status.github ? "e2bGithubStop" : "e2bGithubAllow"), run: () => github(!status.github) }]
+                : []),
+              ...(status.key === "saved"
+                ? [{ label: c("disconnect"), danger: true, run: () => setConfirming(true) }]
+                : []),
+            ]}
+          />
         )}
       </CardHead>
       {example && <CardFold open={!status?.key}>{example}</CardFold>}

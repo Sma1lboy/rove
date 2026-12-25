@@ -1,9 +1,13 @@
 export const MC = "flex flex-col font-sans text-meta"
-export const machineSection = (first: boolean): string =>
-  `flex flex-col gap-1 ${first ? "pb-2.5" : "border-t-hairline border-border py-2.5"}`
+export const MC_SECTION = "flex flex-col gap-1"
+export const MC_ROW = "flex min-h-9 items-center gap-2"
+export const MC_ADDS = "mt-1.5 flex flex-col border-t-hairline border-border pt-1.5"
+export const MC_ADD =
+  "flex min-h-9 w-full items-center gap-2 rounded-sm text-left text-primary hover:underline focus-visible:outline-1 focus-visible:outline-ring disabled:opacity-50"
 export const MC_HEAD = "flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5"
 export const MC_NAME = "min-w-0 text-foreground wrap-anywhere"
 export const MC_NOTE = "m-0 text-muted-foreground wrap-anywhere"
+export const MC_UNDER = "-mt-1.5 flex flex-col gap-1 pb-1.5 pl-5.5 empty:hidden"
 export const MC_ACTIONS = "flex flex-wrap gap-x-3.5 gap-y-1 pt-0.5 whitespace-nowrap"
 export const MC_GROUP = "mt-1.5 mb-0.5 text-subtle-foreground"
 export const MC_ITEM = "flex min-w-0 items-baseline gap-2 pl-2"

@@ -5,7 +5,7 @@ import { afterEach, expect, test, vi } from "vitest"
 import { BridgeClient } from "rove-web/src/bridge.ts"
 import { MachinesDialog } from "rove-web/src/machines/machines-dialog.tsx"
 import { AppModel } from "rove-web/src/model.ts"
-import { newSession } from "rove-web/src/ui.ts"
+import { menu, newSession } from "rove-web/src/ui.ts"
 
 vi.hoisted(() => {
   for (const name of ["localStorage", "sessionStorage"]) {
@@ -69,7 +69,9 @@ async function show(model: AppModel) {
 }
 
 async function press(name: string) {
-  const hit = [...document.querySelectorAll<HTMLButtonElement>("button")].find((el) => el.textContent === name)
+  const hit = [...document.querySelectorAll<HTMLButtonElement>("button")].find(
+    (el) => el.textContent === name || el.getAttribute("aria-label") === name,
+  )
   if (!hit) throw new Error(`no button "${name}" in: ${document.body.textContent}`)
   await act(async () => hit.click())
   await settle()
@@ -132,7 +134,8 @@ test("removing a machine waits for the second button", async () => {
     },
   })
   await show(model)
-  await press("Remove")
+  await press("More for studio")
+  await act(async () => menu.get()?.items.find((item) => item.label === "Remove")?.run?.())
   expect(calls).toEqual([])
   expect(document.body.textContent).toContain("Nothing on studio is deleted")
   const buttons = [...document.querySelectorAll<HTMLButtonElement>("button")].filter((el) => el.textContent === "Remove")

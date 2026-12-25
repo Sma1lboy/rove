@@ -130,7 +130,11 @@ function PhoneRow({ phone, model, onForgot }: { phone: PairedPhone; model: AppMo
             <span className="font-mono">{roveAppOf(phone.userAgent)?.deviceId ?? phone.device}</span>
           </span>
         </span>
-        {!confirming && <Button onClick={() => setConfirming(true)}>{c("phoneForget")}</Button>}
+        {!confirming && (
+          <Button variant="linkDanger" className="flex-none" onClick={() => setConfirming(true)}>
+            {c("phoneForget")}
+          </Button>
+        )}
       </div>
       {confirming && (
         <ConfirmInline

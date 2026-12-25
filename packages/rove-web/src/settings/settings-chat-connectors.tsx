@@ -19,6 +19,7 @@ import { useStore } from "../store.ts"
 import { inlineEditKeyDown } from "../terminal/composer/ime.ts"
 import { page, toast } from "../ui.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
+import { MoreButton } from "../ui/controls/more-button.tsx"
 import { Select } from "../ui/controls/select.tsx"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import {
@@ -298,9 +299,11 @@ function ChatCard({
     <div className={bentoCardClass()}>
       <CardHead mark={<ChatMark id={row.id} />} name={c(`${meta.copy}Name`)} note={c(`${meta.copy}Description`)}>
         {row.connected && (
-          <Button disabled={busy} onClick={() => setConfirming(true)}>
-            {c("disconnect")}
-          </Button>
+          <MoreButton
+            label={c("moreFor", { name: c(`${meta.copy}Name`) })}
+            disabled={busy}
+            items={[{ label: c("disconnect"), danger: true, run: () => setConfirming(true) }]}
+          />
         )}
       </CardHead>
       {example && <CardFold open={!row.connected}>{example}</CardFold>}
@@ -333,7 +336,9 @@ function ChatCard({
           <Fact term={c("chatAnswers")}>
             <BotPick model={model} row={row} onPick={setBot} />
             {row.botTaskId ? (
-              <Button onClick={() => openAgent(row.botTaskId as string)}>{c("chatOpen")}</Button>
+              <Button variant="link" onClick={() => openAgent(row.botTaskId as string)}>
+                {c("chatOpen")}
+              </Button>
             ) : (
               <span className={TONE.warning}>{c("chatNoBotNote")}</span>
             )}
@@ -346,7 +351,8 @@ function ChatCard({
                   {id}
                 </span>
                 <Button
-                  hit="tight"
+                  variant="icon"
+                  className="-my-1.5 self-center"
                   disabled={busy}
                   aria-label={c("chatRemove", { id })}
                   title={c("chatRemove", { id })}
@@ -364,7 +370,7 @@ function ChatCard({
                 onDone={() => setEditing(null)}
               />
             ) : (
-              <Button disabled={busy} onClick={() => setEditing("allow")}>
+              <Button variant="link" disabled={busy} onClick={() => setEditing("allow")}>
                 {c("chatAdd")}
               </Button>
             )}
@@ -380,7 +386,7 @@ function ChatCard({
               ) : (
                 <>
                   <span className="min-w-0">{row.tone}</span>
-                  <Button disabled={busy} onClick={() => setEditing("tone")}>
+                  <Button variant="link" disabled={busy} onClick={() => setEditing("tone")}>
                     {c("chatEdit")}
                   </Button>
                 </>

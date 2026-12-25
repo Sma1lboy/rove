@@ -14,6 +14,7 @@ import { type MenuItem, type ToastTone, closeDialog, dialog, menu, toast } from 
 import { ChipRow } from "../ui/controls/chip-row.tsx"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { ChoiceDialog, ConfirmDialog, DialogActions, DialogShell, TextDialog } from "../ui/controls/dialogs.tsx"
+import { MoreButton } from "../ui/controls/more-button.tsx"
 import { DialogClose } from "../ui/controls/nav-button.tsx"
 import { Tile } from "./tile.tsx"
 
@@ -186,6 +187,9 @@ function Menus() {
           Session actions
         </Button>
         <Echo text={`picked: ${said}${pinned ? ", pinned" : ""}`} />
+      </Tile>
+      <Tile name="MoreButton" from="ui/controls/more-button.tsx">
+        <MoreButton label="More for Demo Mac" items={items} />
       </Tile>
       <Tile name="toast" from="ui.ts, ui/controls/toaster.tsx">
         {TONES.map((tone) => (

@@ -110,6 +110,7 @@ export const connectorsEn = {
   larkName: "Lark",
   larkDescription: "Choose which bot answers your team.",
   disconnect: "Disconnect",
+  moreFor: "More for {name}",
   disconnectBody:
     "Signs this machine's gh out of GitHub, for every tool that uses gh and not only Rove. Other machines keep their own sign-ins.",
   machines: "Machines",
@@ -354,6 +355,7 @@ export const connectorsZh: typeof connectorsEn = {
   larkName: "飞书 Lark",
   larkDescription: "选一个 Bot，在飞书里回答你的团队。",
   disconnect: "断开",
+  moreFor: "{name} 的更多操作",
   disconnectBody:
     "把这台机器的 gh 从 GitHub 退出登录，所有用 gh 的工具都会受影响，不只是 Rove。其他机器保持各自的登录。",
   machines: "机器",

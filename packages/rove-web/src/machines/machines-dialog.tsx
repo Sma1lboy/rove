@@ -1,5 +1,6 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { Stale } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useRef, useState } from "react"
@@ -9,14 +10,15 @@ import { recall } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { enterWorkspace, useNarrow } from "../shell/layout.ts"
 import { useStore } from "../store.ts"
-import { startNewTask } from "../ui.ts"
-import { closeDialog, dialog } from "../ui.ts"
+import { type MenuItem, closeDialog, dialog, startNewTask } from "../ui.ts"
 import { ConfirmInline } from "../ui/controls/confirm-inline.tsx"
 import { DialogShell } from "../ui/controls/dialogs.tsx"
+import { MoreButton } from "../ui/controls/more-button.tsx"
 import { Pending } from "../ui/controls/stale.tsx"
 import {
   MC,
-  MC_ACTIONS,
+  MC_ADD,
+  MC_ADDS,
   MC_GROUP,
   MC_HEAD,
   MC_ITEM,
@@ -24,7 +26,9 @@ import {
   MC_ITEM_TITLE,
   MC_NAME,
   MC_NOTE,
-  machineSection,
+  MC_ROW,
+  MC_SECTION,
+  MC_UNDER,
 } from "../ui/pages/machines.ts"
 import { TONE } from "../ui/status/tone.ts"
 import { AddMachine, ConnectSteps } from "./machine-connect.tsx"
@@ -69,7 +73,6 @@ function Machine(props: {
   row: MachineRow
   tasks: readonly TaskRow[]
   words: ReturnType<typeof tuiCopy<"tasks">>["machine"]
-  first: boolean
   fresh: boolean
   onStart: (alias: string) => void
 }) {
@@ -83,85 +86,92 @@ function Machine(props: {
   const key = reasonKey(row.reason)
   const counts = groupByState(tasks).map((group) => `${group.tasks.length} ${t(`rail.state.${group.state}`)}`)
   const toggle = (view: "tasks" | "repos") => setShown(shown === view ? null : view)
+  const more: MenuItem[] = [
+    ...(online
+      ? [{ label: shown === "repos" ? t("machines.hideRepos") : t("machines.repos"), run: () => toggle("repos") }]
+      : []),
+    ...(row.sandbox
+      ? closing
+        ? []
+        : [{ label: t("machines.closeSandbox"), danger: true, run: () => setClosing("ask") }]
+      : [
+          { label: t("machines.rename"), run: () => setManaging("rename") },
+          { label: t("machines.remove"), danger: true, run: () => setManaging("remove") },
+        ]),
+  ]
   return (
     <Arrive fresh={fresh} leave={() => true}>
-      <section className={machineSection(props.first)}>
-        <div className={MC_HEAD}>
-          <span className={`${MC_NAME} ${online ? "" : TONE.warning}`}>{machineLabel(row, words)}</span>
-          <span className="text-muted-foreground">
-            {counts.length > 0 ? counts.join(" · ") : t("machines.noTasks")}
+      <section className={MC_SECTION}>
+        <div className={MC_ROW} data-machine-row={row.alias}>
+          <Icon name={row.sandbox ? "cloud" : "device-desktop"} className="flex-none text-subtle-foreground" />
+          <span className={`${MC_HEAD} min-w-0 flex-1`}>
+            <span className={`${MC_NAME} ${online ? "" : TONE.warning}`}>{machineLabel(row, words)}</span>
+            {tasks.length > 0 ? (
+              <Button variant="link" aria-expanded={shown === "tasks"} onClick={() => toggle("tasks")}>
+                {counts.join(" · ")}
+              </Button>
+            ) : (
+              <span className="text-muted-foreground">{t("machines.noTasks")}</span>
+            )}
+            {row.address && row.address !== name && (
+              <span className="text-subtle-foreground wrap-anywhere">{row.address}</span>
+            )}
           </span>
-          {row.address && row.address !== name && (
-            <span className="text-subtle-foreground wrap-anywhere">{row.address}</span>
-          )}
-        </div>
-        {key && <p className={MC_NOTE}>{t(key)}</p>}
-        {row.state === "mismatch" && row.version && !row.behind && (
-          <p className={MC_NOTE}>{t("machines.hubOlder", { machine: name })}</p>
-        )}
-        {row.closeFailed && (
-          <p className={`${MC_NOTE} ${TONE.warning}`}>{t("machines.closeStuck", { message: row.closeFailed })}</p>
-        )}
-        {(update.busy || update.note) && (
-          <p className={MC_NOTE}>{update.busy ? t("machines.updating", { machine: name }) : update.note}</p>
-        )}
-        <div className={MC_ACTIONS}>
           {row.behind && !row.sandbox && (
-            <Button hit="tight" disabled={update.busy} onClick={work.runUpdate}>
-              {t("machines.update", { machine: name })}
+            <Button
+              variant="link"
+              className="flex-none"
+              disabled={update.busy}
+              title={t("machines.update", { machine: name })}
+              onClick={work.runUpdate}
+            >
+              {t("machines.updateShort")}
             </Button>
           )}
           {work.checkable && (
-            <Button hit="tight" onClick={work.check}>
+            <Button variant="link" className="flex-none" onClick={work.check}>
               {t("machines.checkAgain")}
             </Button>
           )}
           {online && (
-            <Button hit="tight" onClick={() => props.onStart(row.alias)}>
-              {t("machines.newHere")}
+            <Button
+              variant="icon"
+              title={t("machines.newHere")}
+              aria-label={t("machines.newHere")}
+              onClick={() => props.onStart(row.alias)}
+            >
+              <Icon name="edit-box" />
             </Button>
           )}
-          {tasks.length > 0 && (
-            <Button hit="tight" aria-expanded={shown === "tasks"} onClick={() => toggle("tasks")}>
-              {shown === "tasks" ? t("machines.hide") : t("machines.tasks")}
-            </Button>
-          )}
-          {online && (
-            <Button hit="tight" aria-expanded={shown === "repos"} onClick={() => toggle("repos")}>
-              {shown === "repos" ? t("machines.hide") : t("machines.repos")}
-            </Button>
-          )}
-          {row.sandbox && closing !== "ask" && (
-            <Button hit="tight" disabled={closing === "busy"} onClick={() => setClosing("ask")}>
-              {t("machines.closeSandbox")}
-            </Button>
-          )}
-          {!row.sandbox && (
-            <>
-              <Button hit="tight" aria-expanded={managing === "rename"} onClick={() => setManaging("rename")}>
-                {t("machines.rename")}
-              </Button>
-              <Button hit="tight" aria-expanded={managing === "remove"} onClick={() => setManaging("remove")}>
-                {t("machines.remove")}
-              </Button>
-            </>
-          )}
+          <MoreButton label={t("machines.more", { machine: name })} items={more} data-machine-more={row.alias} />
         </div>
-        {!online && !connected && <ConnectSteps connect={connect} onStart={props.onStart} />}
-        {managing === "rename" && <RenameMachine model={model} row={row} onClose={() => setManaging(null)} />}
-        {managing === "remove" && (
-          <RemoveMachine model={model} row={row} tasks={tasks} onClose={() => setManaging(null)} />
-        )}
-        {closing === "ask" && (
-          <ConfirmInline
-            body={t("machines.closeSandboxBody")}
-            action={t("machines.closeSandboxYes")}
-            onCancel={() => setClosing(null)}
-            onConfirm={work.closeSandbox}
-          />
-        )}
-        {shown === "tasks" && <TaskList model={model} tasks={tasks} />}
-        {shown === "repos" && <RepoList model={model} alias={row.alias} />}
+        <div className={MC_UNDER}>
+          {key && <p className={MC_NOTE}>{t(key)}</p>}
+          {row.state === "mismatch" && row.version && !row.behind && (
+            <p className={MC_NOTE}>{t("machines.hubOlder", { machine: name })}</p>
+          )}
+          {row.closeFailed && (
+            <p className={`${MC_NOTE} ${TONE.warning}`}>{t("machines.closeStuck", { message: row.closeFailed })}</p>
+          )}
+          {(update.busy || update.note) && (
+            <p className={MC_NOTE}>{update.busy ? t("machines.updating", { machine: name }) : update.note}</p>
+          )}
+          {!online && !connected && <ConnectSteps connect={connect} onStart={props.onStart} />}
+          {managing === "rename" && <RenameMachine model={model} row={row} onClose={() => setManaging(null)} />}
+          {managing === "remove" && (
+            <RemoveMachine model={model} row={row} tasks={tasks} onClose={() => setManaging(null)} />
+          )}
+          {closing === "ask" && (
+            <ConfirmInline
+              body={t("machines.closeSandboxBody")}
+              action={t("machines.closeSandboxYes")}
+              onCancel={() => setClosing(null)}
+              onConfirm={work.closeSandbox}
+            />
+          )}
+          {shown === "tasks" && <TaskList model={model} tasks={tasks} />}
+          {shown === "repos" && <RepoList model={model} alias={row.alias} />}
+        </div>
       </section>
     </Arrive>
   )
@@ -171,12 +181,11 @@ function NewSandbox({ model }: { model: AppModel }) {
   const sandbox = useSandbox(model)
   if (!e2bReady(model)) return null
   return (
-    <section className={machineSection(false)}>
-      <div className={MC_ACTIONS}>
-        <Button hit="tight" disabled={sandbox.busy} onClick={sandbox.open}>
-          {t("machines.newSandbox")}
-        </Button>
-      </div>
+    <section className={MC_SECTION}>
+      <Button variant="row" className={MC_ADD} disabled={sandbox.busy} onClick={sandbox.open}>
+        <Icon name="cloud" />
+        {t("machines.newSandbox")}
+      </Button>
       {sandbox.note && <p className={MC_NOTE}>{sandbox.note}</p>}
     </section>
   )
@@ -232,22 +241,23 @@ export function MachinesDialog({
         ) : (
           <Stale stale={known.kept} className="flex flex-col">
             {machines.length === 0 && <p className={`${MC_NOTE} pb-2.5`}>{t("machines.none")}</p>}
-            {machines.map((row, i) => (
+            {machines.map((row) => (
               <Machine
                 key={row.alias}
                 model={model}
                 row={row}
                 tasks={tasksOfMachine([...remote, ...local], row.alias)}
                 words={words}
-                first={i === 0}
                 fresh={settled.current}
                 onStart={start}
               />
             ))}
           </Stale>
         )}
-        {listed && <AddMachine model={model} first={machines.length === 0} onStart={start} />}
-        <NewSandbox model={model} />
+        <div className={machines.length > 0 ? MC_ADDS : "flex flex-col"}>
+          {listed && <AddMachine model={model} first={machines.length === 0} onStart={start} />}
+          <NewSandbox model={model} />
+        </div>
       </div>
     </DialogShell>
   )
