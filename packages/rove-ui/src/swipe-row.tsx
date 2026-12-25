@@ -24,6 +24,7 @@ export function SwipeRow(props: {
   left?: SwipeAction
   right?: SwipeAction
   ground?: keyof typeof GROUND
+  keys?: boolean
   children: ReactNode
 }) {
   const [dx, setDx] = useState(0)
@@ -36,6 +37,17 @@ export function SwipeRow(props: {
     <div
       className="relative overflow-hidden touch-pan-y"
       data-swipes-right={props.right ? "" : undefined}
+      onKeyDown={
+        props.keys
+          ? (e) => {
+              if (!e.shiftKey || e.altKey || e.ctrlKey || e.metaKey) return
+              const run = e.key === "ArrowLeft" ? props.left : e.key === "ArrowRight" ? props.right : undefined
+              if (!run) return
+              e.preventDefault()
+              run.run()
+            }
+          : undefined
+      }
       onPointerDown={(e) => {
         if (e.pointerType !== "touch" || !e.isPrimary || e.clientX <= EDGE_PX) return
         const from = { x: e.clientX, y: e.clientY }
