@@ -380,7 +380,7 @@
       "categories": ["controls"],
       "title": "Button",
       "description": "A pill button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle.",
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/dots"],
       "files": [
         {
           "path": "src/button.tsx",
