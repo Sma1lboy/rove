@@ -26,15 +26,6 @@ export const hitOf = (e: { readonly collisions: Collision[] | null }): PointerHi
   return at ? pointAt(at.x, at.y) : null
 }
 
-let letGo: { readonly x: number; readonly y: number } | null = null
-
-export const releaseOf = (e: { readonly collisions: Collision[] | null }): PointerHit | null =>
-  letGo ? pointAt(letGo.x, letGo.y) : hitOf(e)
-
-const noteRelease = (e: MouseEvent) => {
-  letGo = { x: e.clientX, y: e.clientY }
-}
-
 const silent = () => undefined
 
 export const POINTER_DRAG = {
@@ -65,11 +56,7 @@ const claimEscape = (e: KeyboardEvent) => {
 
 class HeldMouseSensor extends MouseSensor {
   constructor(props: ConstructorParameters<typeof MouseSensor>[0]) {
-    const release = () => {
-      window.removeEventListener("keydown", claimEscape, true)
-      window.removeEventListener("mouseup", noteRelease, true)
-    }
-    letGo = null
+    const release = () => window.removeEventListener("keydown", claimEscape, true)
     super({
       ...props,
       onEnd: () => {
@@ -82,7 +69,6 @@ class HeldMouseSensor extends MouseSensor {
       },
     })
     window.addEventListener("keydown", claimEscape, true)
-    window.addEventListener("mouseup", noteRelease, true)
   }
 }
 

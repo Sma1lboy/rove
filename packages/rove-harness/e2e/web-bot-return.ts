@@ -253,15 +253,17 @@ try {
         },
         [status, gates] as const,
       )
+    const DRAWN: Record<string, string | null> = { working: "bot-working", waiting: "bot-waiting", idle: null }
     const becomes = (want: string) =>
       page
         .waitForFunction(
-          (want) => {
+          ([want, drawn]) => {
             const face = document.querySelector("[data-bot-head]")
-            const drawn = face?.querySelector("[data-bot-pose]")?.getAttribute("data-bot-pose")
-            return face?.getAttribute("data-mood") === want && drawn === want
+            const parts = [...(face?.querySelectorAll("[data-tp-part]") ?? [])].map((el) => el.getAttribute("data-tp-part"))
+            const acts = parts.filter((part) => part === "bot-working" || part === "bot-waiting")
+            return face?.getAttribute("data-mood") === want && (drawn ? acts.join() === drawn : acts.length === 0)
           },
-          want,
+          [want, DRAWN[want]] as const,
         )
         .then(
           () => true,

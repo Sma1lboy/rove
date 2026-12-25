@@ -32,7 +32,7 @@ import { RoleBrowser, RoleFace } from "./bot-role-browser.tsx"
 import { ROLES, roleName, roleToTry } from "./bot-start.ts"
 import { workerErrorBadge } from "./bot-working.tsx"
 import { openNewBot } from "./bots-dialog.tsx"
-import { botNeedsCount, botPose, botStateLabel, isBot } from "./bots.ts"
+import { botMood, botNeedsCount, botStateLabel, isBot, warmBotParts } from "./bots.ts"
 import { loadBotFace } from "./face/face-cache.ts"
 
 function DirectoryRow({ children, open, action }: { children: ReactNode; open?: () => void; action?: ReactNode }) {
@@ -58,7 +58,7 @@ function DirectoryRow({ children, open, action }: { children: ReactNode; open?: 
 }
 
 function BotRow({ model, task, asks }: { model: AppModel; task: TaskRow; asks: number }) {
-  const action = botPose(task, asks)
+  const action = botMood(task, asks)
   const error = workerErrorBadge(task)
   const state = botStateLabel(task, asks)
   const manage = t("bots.actions", { name: task.label })
@@ -196,6 +196,7 @@ export function BotsView({ model }: { model: AppModel }) {
   const [tab, setTab] = useState<"visible" | "hidden" | "groups">(() => (group ? "groups" : "visible"))
   const [query, setQuery] = useState("")
   const [browsing, setBrowsing] = useState(false)
+  useEffect(warmBotParts, [])
   const narrow = useNarrow()
   const { visible, hidden, empty, term, rows } = botDirectory(payload, tab === "hidden" ? tab : "visible", query)
   const openGroup = (id: string) => {

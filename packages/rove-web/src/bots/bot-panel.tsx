@@ -59,7 +59,7 @@ import { connectorBotName } from "./bot-directory.ts"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
 import { BotWorkerRow, BotWorkingSection, WhenTime } from "./bot-working.tsx"
-import { BOT_ROUTINE_TAG, botAction, botPanelWorkers, botStateLabel, botTab, openAsks, poseOf } from "./bots.ts"
+import { BOT_ROUTINE_TAG, botAction, botPanelWorkers, botStateLabel, botTab, openAsks } from "./bots.ts"
 import { botFaces, loadBotFace } from "./face/face-cache.ts"
 
 const NO_SELECTION = createStore({ taskId: null, tabId: null })
@@ -264,7 +264,7 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
     <div className={BOT_PANEL} data-bot-panel="">
       <header className={BOT_HERO}>
         <BotPat>
-          <BotAvatar task={task} action={poseOf(task, state)} className={BOT_AVATAR_HERO} followEyes />
+          <BotAvatar task={task} action={state} className={BOT_AVATAR_HERO} followEyes />
         </BotPat>
         <div className="min-w-0">
           <h2 className={BOT_NAME}>{task.label}</h2>

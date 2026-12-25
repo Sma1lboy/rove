@@ -1,10 +1,30 @@
-import { PlushBot } from "@meowsora/bloub/plush"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { type ReactNode, memo, useRef, useState, useSyncExternalStore } from "react"
+import { IconCheck, IconDeviceLaptop, IconQuestionMark } from "@tabler/icons-react"
+import { type ReactNode, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { PLUSH_STATE, plushOf } from "./bots/bot-plush.ts"
-import type { BotFace, BotLook, BotPose } from "./bots/bots.ts"
+import {
+  BUILTIN_EYE_SPECS,
+  BUILT_EYE_SPEC,
+  BuiltFaceDone,
+  BuiltFaceEyes,
+  BuiltFaceWaiting,
+  BuiltFaceWorking,
+  BuiltinEyeOverlay,
+  BuiltinLaptopMark,
+} from "./bot-avatar-art.tsx"
+import { type EyePairGaze, useEyeGaze } from "./bots/bot-eye-gaze.ts"
+import { BotHelmet, BotMittens } from "./bots/bot-helmet.tsx"
+import {
+  type BotAction,
+  type BotFace,
+  type BotLook,
+  botAvatar,
+  botBuiltinIndex,
+  botLaptop,
+  botPart,
+  visibleLook,
+} from "./bots/bots.ts"
 import { botFaces } from "./bots/face/face-cache.ts"
 import { t } from "./i18n/index.ts"
 import { useSelector } from "./store.ts"
@@ -12,11 +32,13 @@ import { reducedMotion } from "./ui.ts"
 import {
   BOT_FACE_BADGE,
   BOT_FACE_BODY,
+  BOT_FACE_HAIR,
+  BOT_FACE_ICON,
   BOT_FACE_LAYER,
+  BOT_FACE_SHADE,
   BOT_PAT,
   BOT_PAT_BODY,
   BOT_PAT_HEART,
-  BOT_PLUSH,
   botFace,
   botFaceBadge,
   botFaceMotion,
@@ -43,111 +65,102 @@ export function BotPat({ children }: { children: ReactNode }) {
   )
 }
 
-const BADGE = {
-  working: "device-laptop",
-  waiting: "question-mark",
-  done: "check",
-  failed: "alert-triangle",
-  asleep: "zzz",
-} as const
-
-const MARKED: ReadonlySet<BotPose> = new Set(["waiting", "failed"])
-export const LIST_FPS = 24
-
-function watchMotion(changed: () => void): () => void {
-  const query = matchMedia("(prefers-reduced-motion: reduce)")
-  query.addEventListener("change", changed)
-  return () => query.removeEventListener("change", changed)
-}
-const noWatch = (): (() => void) => () => {}
-
-const REST_MS = 2000
-let moving = false
-let rest: ReturnType<typeof setTimeout> | undefined
-const movers = new Set<() => void>()
-function moved(event: PointerEvent): void {
-  if (event.pointerType === "touch") return
-  clearTimeout(rest)
-  rest = setTimeout(() => {
-    moving = false
-    for (const tell of movers) tell()
-  }, REST_MS)
-  if (moving) return
-  moving = true
-  for (const tell of movers) tell()
-}
-function watchPointer(changed: () => void): () => void {
-  if (!movers.size) addEventListener("pointermove", moved, { passive: true })
-  movers.add(changed)
-  return () => {
-    movers.delete(changed)
-    if (!movers.size) removeEventListener("pointermove", moved)
-  }
-}
-const isMoving = (): boolean => moving
-const never = (): boolean => false
-
-const PlushFace = memo(function PlushFace(props: {
-  repo: string
-  look: BotLook | undefined
-  pose: BotPose
-  lively: boolean
-  still: boolean
-}) {
-  const { pose, lively } = props
-  const plush = plushOf(props.repo, props.look)
-  const follow =
-    useSyncExternalStore(lively ? watchPointer : noWatch, lively ? isMoving : never, never) && lively && pose === "idle"
-  const reduced = useSyncExternalStore(typeof matchMedia === "function" ? watchMotion : noWatch, reducedMotion, never)
-  return (
-    <PlushBot
-      className={BOT_PLUSH}
-      character={plush.character}
-      shape={plush.shape}
-      color={plush.color}
-      expression={plush.face}
-      state={PLUSH_STATE[pose]}
-      follow={follow}
-      paused={!follow && pose !== "working"}
-      fps={follow ? undefined : LIST_FPS}
-      frozenAt={props.still || reduced ? 1 : undefined}
-      transition={lively ? undefined : "cut"}
-    />
-  )
-})
+const BADGE = { working: IconDeviceLaptop, waiting: IconQuestionMark, done: IconCheck } as const
 
 export function BotAvatar(props: {
   task: Pick<TaskRow, "repo"> & { id?: string }
-  action?: BotPose
+  action?: BotAction
   className: string
   face?: BotFace
   followEyes?: boolean
-  still?: boolean
   photoClass?: string
 }) {
   const { task, className, followEyes = false, photoClass = "" } = props
-  const pose = props.action ?? "idle"
+  const action = props.action ?? "idle"
   const kept = useSelector(botFaces, (faces) => (task.id ? faces[task.id] : undefined))
   const face = props.face ?? kept
-  const action = pose === "failed" || pose === "asleep" ? "idle" : pose
   const own = face?.images[action]
   const one = face?.images.idle
-  if (own && pose === action) return <img className={`${className} ${photoClass}`} src={own} alt="" />
-  const badge = pose !== "idle" && (one || MARKED.has(pose)) ? BADGE[pose] : null
+  const look = face?.look && visibleLook(face.look)
+  const generated = !own && !one
+  const builtin = generated && !look
+  const built = generated && Boolean(look)
+  const helmet = built && look?.hair === "helmet"
+  const trackBuiltin = followEyes && builtin && action === "idle" && !reducedMotion()
+  const trackBuilt = followEyes && built && (action === "idle" || action === "working")
+  const builtinIndex = botBuiltinIndex(task)
+  const { hostRef, gaze } = useEyeGaze(
+    trackBuiltin || trackBuilt,
+    builtin ? BUILTIN_EYE_SPECS[builtinIndex] : BUILT_EYE_SPEC,
+  )
+  if (own) return <img className={`${className} ${photoClass}`} src={own} alt="" />
+  const still = action === "working" ? "workingStill" : action
+  if (builtin && !followEyes && action !== "working")
+    return <img className={className} src={botAvatar(task, still)} alt="" />
+  const Badge = action !== "idle" && one ? BADGE[action] : null
+  const motion = followEyes && !(builtin && action === "working") ? botFaceMotion(action) : ""
   return (
-    <span className={`${botFace(followEyes)} ${className}`} aria-hidden="true" data-bot-pose={pose}>
-      {one ? (
-        <span className={`${BOT_FACE_BODY} ${followEyes ? botFaceMotion(action) : ""}`}>
+    <span ref={hostRef} className={`${botFace(followEyes)} ${className}`} aria-hidden="true">
+      <span className={`${BOT_FACE_BODY} ${motion}`}>
+        {builtin ? (
+          <>
+            <picture>
+              {followEyes && action === "working" && (
+                <source media="(prefers-reduced-motion: no-preference)" srcSet={botAvatar(task, "working")} />
+              )}
+              <img className={BOT_FACE_LAYER} src={botAvatar(task, still)} alt="" />
+            </picture>
+            {action === "working" && <BuiltinLaptopMark laptop={botLaptop(task)} />}
+            {trackBuiltin && <BuiltinEyeOverlay index={builtinIndex} gaze={gaze} />}
+          </>
+        ) : one ? (
           <img className={`${BOT_FACE_LAYER} ${photoClass}`} src={one} alt="" />
-        </span>
-      ) : (
-        <PlushFace repo={task.repo} look={face?.look} pose={pose} lively={followEyes} still={props.still ?? false} />
-      )}
-      {badge && (
-        <span className={`${BOT_FACE_BADGE} ${botFaceBadge(pose)}`}>
-          <Icon name={badge} />
+        ) : (
+          <>
+            {helmet ? (
+              <BotHelmet action={action} gaze={gaze} color={look.color} />
+            ) : (
+              <HumanFace look={look} action={action} gaze={gaze} />
+            )}
+            {look?.acc?.map((acc) => (
+              <img key={acc} className={BOT_FACE_LAYER} src={botPart(`acc-${acc}`)} alt="" />
+            ))}
+          </>
+        )}
+      </span>
+      {helmet && <BotMittens action={action} />}
+      {built && action === "working" && <BuiltFaceWorking ticks={!helmet} laptop={botLaptop(task)} />}
+      {built && action === "waiting" && <BuiltFaceWaiting />}
+      {built && action === "done" && <BuiltFaceDone thumb={!helmet} />}
+      {Badge && (
+        <span className={`${BOT_FACE_BADGE} ${botFaceBadge(action)}`}>
+          <Badge className={BOT_FACE_ICON} stroke={3} />
         </span>
       )}
     </span>
+  )
+}
+
+function HumanFace({ look, action, gaze }: { look?: BotLook; action: BotAction; gaze: EyePairGaze }) {
+  return (
+    <>
+      <img className={BOT_FACE_LAYER} src={botPart(look?.hair ? "base-under" : "base")} alt="" />
+      <BuiltFaceEyes action={action} gaze={gaze} />
+      {look?.hair && (
+        <span className={BOT_FACE_HAIR}>
+          <span
+            className={BOT_FACE_LAYER}
+            style={{
+              backgroundColor: look.color ?? "#5a3a30",
+              maskImage: `url(${botPart(`hair-${look.hair}`)})`,
+              maskSize: "contain",
+              WebkitMaskImage: `url(${botPart(`hair-${look.hair}`)})`,
+              WebkitMaskSize: "contain",
+            }}
+          />
+          <img className={BOT_FACE_SHADE} src={botPart(`hair-${look.hair}`)} alt="" />
+        </span>
+      )}
+    </>
   )
 }
