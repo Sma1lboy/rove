@@ -62,12 +62,12 @@ export interface Bridge {
   readonly proc: ChildProcess
 }
 
-export async function startBridge(home: Home, port?: number, relay?: string): Promise<Bridge> {
+export async function startBridge(home: Home, port?: number, relay?: string, host?: string): Promise<Bridge> {
   port ??= await freePort()
   const far = process.env.ROVE_WALK_BRIDGE
   const [cmd, args] = far
     ? ["bash", [far, String(port)]]
-    : ["bun", ["--conditions=browser", join(home.roveDir, "src/cli/rove.ts"), "--web", "--port", String(port), "--no-qr", ...(relay ? ["--preset", "relay", "--relay-server", relay] : [])]]
+    : ["bun", ["--conditions=browser", join(home.roveDir, "src/cli/rove.ts"), "--web", "--port", String(port), "--no-qr", ...(relay ? ["--preset", "relay", "--relay-server", relay] : []), ...(host ? ["--host", host] : [])]]
   const proc = spawn(cmd as string, args as string[], {
     cwd: home.root,
     env: home.env,
