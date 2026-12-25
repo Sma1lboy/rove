@@ -2,20 +2,20 @@ import type { ReactNode } from "react"
 import { cn } from "./cn"
 
 const TONE = {
-  primary: "text-primary",
-  muted: "text-subtle-foreground",
-  danger: "text-destructive",
-  warning: "text-warning",
-  info: "text-info",
-  success: "text-success",
+  primary: "text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
+  muted: "text-[color-mix(in_oklab,var(--subtle-foreground)_75%,var(--foreground))]",
+  danger: "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]",
+  warning: "text-[color-mix(in_oklab,var(--warning)_85%,var(--foreground))]",
+  info: "text-[color-mix(in_oklab,var(--info)_85%,var(--foreground))]",
+  success: "text-[color-mix(in_oklab,var(--success)_85%,var(--foreground))]",
 } as const
 const FILL = {
-  primary: "bg-primary/12",
+  primary: "bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))]",
   muted: "bg-foreground/5",
-  danger: "bg-destructive/12",
-  warning: "bg-warning/14",
-  info: "bg-info/12",
-  success: "bg-success/12",
+  danger: "bg-[color-mix(in_oklab,var(--destructive)_12%,var(--panel))]",
+  warning: "bg-[color-mix(in_oklab,var(--warning)_14%,var(--panel))]",
+  info: "bg-[color-mix(in_oklab,var(--info)_12%,var(--panel))]",
+  success: "bg-[color-mix(in_oklab,var(--success)_12%,var(--panel))]",
 } as const
 const PILL =
   "inline-block max-w-full truncate rounded-control px-2 align-middle leading-5 font-medium transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none"

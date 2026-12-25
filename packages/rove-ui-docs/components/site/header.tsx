@@ -14,7 +14,7 @@ import { usePathname } from "next/navigation"
 import { useLayoutEffect, useRef, useState } from "react"
 
 const PILL = buttonClass({ tone: "raised", size: "xl" })
-const ROUND = "size-10 flex-none p-0!"
+const ROUND = "aspect-square flex-none p-0!"
 const STROKE = "size-4.5 *:stroke-[1.6]"
 
 export function SiteMark() {
@@ -77,7 +77,7 @@ function SearchPill() {
       size="xl"
       aria-label="Search"
       onClick={() => setOpenSearch(true)}
-      className="gap-2 text-muted-foreground! max-lg:size-10 max-lg:flex-none max-lg:p-0! lg:pr-2! lg:pl-4!"
+      className="gap-2 text-muted-foreground! max-lg:aspect-square max-lg:flex-none max-lg:p-0! lg:pr-2! lg:pl-4!"
     >
       <Icon name="search" size="md" />
       <span className="max-lg:hidden">Search</span>

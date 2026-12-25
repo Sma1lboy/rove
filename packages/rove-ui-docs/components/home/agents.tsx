@@ -34,13 +34,7 @@ export function Agents() {
               </a>
               <span className="text-body text-muted-foreground leading-normal">{file.note}</span>
             </span>
-            <CopyButton
-              label={`Copy the address of ${file.path}`}
-              bare
-              tone="neutral"
-              text={`${SITE}${file.path}`}
-              className="size-9 p-0! touch:size-10 narrow:size-10"
-            />
+            <CopyButton label={`Copy the address of ${file.path}`} bare tone="neutral" text={`${SITE}${file.path}`} />
           </li>
         ))}
       </ul>

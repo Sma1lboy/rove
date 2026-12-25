@@ -25,6 +25,10 @@
   --color-fd-ring: var(--ring);
 }
 
+@utility fade-end {
+  mask-image: linear-gradient(to left, transparent, black 1rem);
+}
+
 @layer base {
   html {
     scrollbar-gutter: stable;

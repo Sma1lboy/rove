@@ -5,7 +5,7 @@ import { Icon } from "@/components/site/icon"
 import { CATALOG, COMPONENTS } from "@/lib/catalog"
 import { SITE, SOURCE } from "@/lib/links"
 import { source } from "@/lib/source"
-import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
+import { ROOMY_HIT, buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { DocsBody } from "fumadocs-ui/layouts/docs/page"
 import type { Metadata } from "next"
 import Link from "next/link"
@@ -29,11 +29,11 @@ export default async function Page(props: PageProps<"/[...slug]">) {
       crumbs={
         group && (
           <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-body text-muted-foreground">
-            <Link href="/components" className="hover:text-foreground">
+            <Link href="/components" className={`${ROOMY_HIT} hover:text-foreground`}>
               Components
             </Link>
             <Icon name="chevron-right" size="xs" className="text-subtle-foreground" />
-            <Link href={`/components#${group.id}`} className="hover:text-foreground">
+            <Link href={`/components#${group.id}`} className={`${ROOMY_HIT} hover:text-foreground`}>
               {group.title}
             </Link>
           </nav>

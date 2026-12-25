@@ -10,6 +10,7 @@ export function Code({ children, className = "", ...props }: ComponentProps<type
       {...props}
       ref={box}
       className={`rounded-panel! border-none bg-panel shadow-none ${className}`}
+      viewportProps={props.title ? undefined : { className: "fade-end mr-11 touch:mr-12" }}
       Actions={() => (
         <CopyButton
           label="Copy"
@@ -17,7 +18,7 @@ export function Code({ children, className = "", ...props }: ComponentProps<type
           tone="neutral"
           size="md"
           text={() => box.current?.querySelector("pre")?.textContent ?? ""}
-          className={`size-7 p-0! touch:size-9 ${props.title ? "-me-2.5" : "absolute! top-2.5 right-2.5 z-2"}`}
+          className={`size-7 min-h-0! p-0! touch:size-9 ${props.title ? "-me-2.5" : "absolute! top-2.5 right-2.5 z-2 touch:top-1.5 touch:right-1.5"}`}
         />
       )}
     >
