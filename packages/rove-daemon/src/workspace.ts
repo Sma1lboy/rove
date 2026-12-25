@@ -22,6 +22,10 @@ export interface WireWorkspace extends TaskWorkspace {
   readonly path?: string
 }
 
+export interface WorkspaceRemount {
+  readonly checkpoint?: number
+}
+
 export interface WorkspaceCapabilities {
   readonly fork: "committed" | "with-uncommitted"
   readonly checkpoint: boolean
@@ -29,6 +33,7 @@ export interface WorkspaceCapabilities {
   readonly ownsBranch: boolean
   readonly ownsDirectory: boolean
   readonly interactive: boolean
+  readonly mounted: boolean
 }
 
 const GIT_WORKTREE: WorkspaceCapabilities = {
@@ -38,6 +43,7 @@ const GIT_WORKTREE: WorkspaceCapabilities = {
   ownsBranch: true,
   ownsDirectory: true,
   interactive: true,
+  mounted: false,
 }
 
 export const WORKSPACE_CAPABILITIES: Readonly<Record<WorkspaceBackendId, WorkspaceCapabilities>> = {
@@ -49,9 +55,10 @@ export const WORKSPACE_CAPABILITIES: Readonly<Record<WorkspaceBackendId, Workspa
     ownsBranch: false,
     ownsDirectory: false,
     interactive: true,
+    mounted: false,
   },
   "cow-clone": { ...GIT_WORKTREE, fork: "with-uncommitted", cheapClone: true },
-  layerfs: { ...GIT_WORKTREE, cheapClone: true, ownsBranch: false, interactive: false },
+  layerfs: { ...GIT_WORKTREE, cheapClone: true, ownsBranch: false, interactive: false, mounted: true },
   remote: {
     fork: "committed",
     checkpoint: false,
@@ -59,6 +66,7 @@ export const WORKSPACE_CAPABILITIES: Readonly<Record<WorkspaceBackendId, Workspa
     ownsBranch: false,
     ownsDirectory: true,
     interactive: false,
+    mounted: false,
   },
 }
 

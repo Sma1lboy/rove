@@ -23,7 +23,8 @@ import {
   type StreamdownProps,
   defaultRemarkPlugins,
 } from "streamdown/core"
-import { mediaKind } from "../../artifacts/artifact.ts"
+import { mediaKind, mediaUrlKind } from "../../artifacts/artifact.ts"
+import { ExternalMedia } from "../../artifacts/media.tsx"
 import { linkedPath } from "../../editor/rich/links.ts"
 import { t } from "../../i18n/index.ts"
 import * as s from "../../ui/chat/transcript.ts"
@@ -166,6 +167,8 @@ const shownInline = (href: string) => IMAGE_FILE_HREF.test(href) || (isFile(href
 function LinkOrImage({ href, children }: { href: string; children?: ReactNode }) {
   const image = useContext(ImagesContext)
   const link = <LinkView href={href}>{children}</LinkView>
+  const media = mediaUrlKind(href)
+  if (media) return <ExternalMedia key={href} src={href} kind={media} fallback={link} />
   if (!shownInline(href)) return link
   if (href.startsWith(PATH) && mediaKind(href) === null)
     return (
@@ -182,6 +185,8 @@ function MdImage({ src, alt }: { src: string; alt: string }) {
   if (!src && streaming) return null
   const name = src.startsWith(PATH) ? decodeURIComponent(src.slice(PATH.length)).split("/").pop() : src
   const link = <LinkView href={src}>{alt || name}</LinkView>
+  const media = mediaUrlKind(src)
+  if (media) return <ExternalMedia key={src} src={src} kind={media} fallback={link} />
   if (/^https?:\/\//i.test(src)) return <ExternalImage src={src} alt={alt} fallback={link} />
   return (isFile(src) && image?.(src, link)) || link
 }

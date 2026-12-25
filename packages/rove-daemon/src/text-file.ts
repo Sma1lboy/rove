@@ -329,9 +329,6 @@ export const writingFile = (
 
 export const writeTextFile = (...args: Parameters<typeof writingFile>): TextWrite => atOnce(writingFile(...args))
 
-export const readingInside = (root: string, real: string, maxBytes: number, how?: ReadHow): Steps<DiskText | null> =>
-  reading(() => ({ ...enter(root, real), pinned: true }), real, maxBytes, how)
-
 export const readingAt = (path: string, maxBytes = TEXT_FILE_MAX_BYTES, how?: ReadHow): Steps<DiskText | null> =>
   reading(() => anywhere(path), path, maxBytes, how)
 

@@ -218,17 +218,17 @@ async function desktop(browser: Browser, engine: string) {
     `${engine}: a file it cannot play can be downloaded`,
   )
   expect(
-    (await page.locator("[data-media]").count()) === 3 && (await page.getByText("gone.mp4").count()) === 1,
+    (await page.locator("[data-media]").count()) === 4 && (await page.getByText("gone.mp4").count()) === 1,
     `${engine}: a file that is gone stays a link`,
   )
-  expect(
-    outside.length === 0 && (await page.locator('a[href="https://media.test/intro.webm"]').count()) === 1,
-    `${engine}: an outside recording stays a link`,
-  )
+  expect(outside.length === 0, `${engine}: an outside recording is not fetched before you play it`)
   if (SHOTS && engine === "chromium") {
     await page.mouse.move(800, 20)
     await shoot(page, "media-desktop-dark")
   }
+  await playFrom(page, '[data-media="external"] video', 1)
+  expect(outside.length > 0, `${engine}: an outside recording plays in place`)
+  if (SHOTS && engine === "chromium") await shoot(page, "media-desktop-link")
   expect(blocked.length === 0, `${engine}: the page policy allows all of it (${blocked[0] ?? ""})`)
   await page.context().close()
 }
@@ -252,6 +252,8 @@ async function phone(browser: Browser, engine: string) {
   if (SHOTS && engine === "chromium") {
     await page.locator('[data-media="ready"] video').first().scrollIntoViewIfNeeded()
     await shoot(page, "media-phone-light")
+    await page.getByText("From the docs:").evaluate((el) => el.scrollIntoView({ block: "center" }))
+    await shoot(page, "media-phone-link")
   }
   await page.context().close()
 }
@@ -262,6 +264,10 @@ async function relay(browser: Browser, engine: string) {
   await load.waitFor()
   await page.waitForTimeout(500)
   expect(media.length === 0, `${engine}, relay: nothing is loaded before you ask`)
+  expect(
+    (await page.locator('[data-media="external"]').count()) === 0,
+    `${engine}, relay: an outside recording stays a link`,
+  )
   if (SHOTS && engine === "chromium") await shoot(page, "media-relay-phone")
   const whole = await Bun.file(join(files, "clip.webm")).bytes()
   await page.evaluate((base64) => {

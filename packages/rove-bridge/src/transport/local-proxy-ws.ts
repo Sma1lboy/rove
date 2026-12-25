@@ -8,7 +8,6 @@ const WS_PROTO_PARAM = "_rove_wsp"
 export interface ProxyWsConn {
   readonly kind: "proxy"
   readonly credential: string
-  readonly grant: string
   readonly port: number
   readonly targetPath: string
   readonly protocols: readonly string[]
@@ -64,14 +63,13 @@ export class LocalProxySockets {
 
   prepare(
     req: Request,
-    target: { readonly credential: string; readonly grant: string; readonly port: number; readonly targetPath: string },
+    target: { readonly credential: string; readonly port: number; readonly targetPath: string },
     opts: { readonly relayed: boolean },
   ): { readonly data: ProxyWsConn; readonly headers?: Record<string, string> } {
     const { targetPath, protocols } = extractWsProtocols(req, target.targetPath)
     const data: ProxyWsConn = {
       kind: "proxy",
       credential: target.credential,
-      grant: target.grant,
       port: target.port,
       targetPath,
       protocols,
@@ -130,6 +128,12 @@ export class LocalProxySockets {
   revokeCredential(credential: string): void {
     for (const ws of [...this.sockets]) {
       if (ws.data.credential === credential) this.close(ws, 4401, "revoked")
+    }
+  }
+
+  closePreview(credential: string, port: number): void {
+    for (const ws of [...this.sockets]) {
+      if (ws.data.credential === credential && ws.data.port === port) this.close(ws, 4401, "closed")
     }
   }
 

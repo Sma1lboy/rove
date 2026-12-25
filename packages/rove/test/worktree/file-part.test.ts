@@ -1,8 +1,11 @@
+import { randomBytes } from "node:crypto"
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { FILE_PART_MAX_BYTES, readFilePart } from "@sma1lboy/rove-client/worktree/file-part.ts"
+import { readPartOver } from "@sma1lboy/rove-core/worktree/file-on.ts"
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
+import { overShell } from "./limited/over-shell.ts"
 
 let base: string
 let tree: string
@@ -33,6 +36,22 @@ describe("readFilePart", () => {
     const part = await readFilePart(tree, "big.csv", 0, 1e9)
     expect(Buffer.from(part.base64, "base64").length).toBe(FILE_PART_MAX_BYTES)
     expect(part.size).toBe(FILE_PART_MAX_BYTES + 9)
+  })
+
+  it.skipIf(process.platform === "win32")("reads any part of a file over a shell", async () => {
+    const all = randomBytes(140_000)
+    const file = join(tree, "big")
+    writeFileSync(file, all)
+    for (const [offset, length] of [
+      [0, 10],
+      [65_535, 2],
+      [65_536, 1],
+      [65_537, 70_000],
+      [139_990, 50],
+    ] as const) {
+      const { bytes } = await readPartOver(overShell, file, "it", { offset, length })
+      expect(bytes.equals(all.subarray(offset, offset + length)), `${offset}+${length}`).toBe(true)
+    }
   })
 
   it("says when the file changed between two parts", async () => {

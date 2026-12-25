@@ -7,6 +7,7 @@ import type { TaskRow } from "rove-bridge/protocol"
 import { BotHello } from "../bots/bot-hello.tsx"
 import { isBot, quietTurns } from "../bots/bots.ts"
 import { CardHostFor, CardOpen } from "../cards/card-host.tsx"
+import { byHand } from "../files/cut-short.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
 import { useSelector, useStore } from "../store.ts"
@@ -294,7 +295,7 @@ export function TranscriptView({
           </ErrorLine>
         </div>
         <p className={s.CHAT_NOTE}>
-          <Button onClick={loader.reload}>{t("transcript.retry")}</Button>
+          <Button onClick={() => byHand(loader.reload)}>{t("transcript.retry")}</Button>
         </p>
       </div>
     ) : state.kind === "terminal" ? (

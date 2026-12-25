@@ -12,6 +12,7 @@ import {
   useState,
   useSyncExternalStore,
 } from "react"
+import { fileByHand } from "../files/cut-short.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
 import { isMachineAway, useMachineRetry } from "../machines/machine-away.ts"
@@ -98,7 +99,13 @@ export function ImageRef({
           <Icon name="photo-off" />
           <span>{t("transcript.imageFailed")}</span>
         </span>
-        <Button variant="link" onClick={() => loader.retry(key)}>
+        <Button
+          variant="link"
+          onClick={() => {
+            fileByHand(path)
+            loader.retry(key)
+          }}
+        >
           {t("transcript.retry")}
         </Button>
       </span>

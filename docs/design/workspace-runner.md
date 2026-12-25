@@ -395,11 +395,13 @@ flowchart LR
 - [x] Upstream (route C): a Docker-free daemon mode mounting at a
       caller-chosen host path. LayerFS 2.0 ships it as `workspace mount
       --host --path`; the backend uses it since 2026-12-20.
-- [ ] macOS: LayerFS 2.0 host mounts are loopback NFS (no macFUSE). On
-      macOS 15.1 (2026-12-20) every `open()` in such a mount hung before any
-      READ or READDIR was sent, and the same happened against an unrelated
-      NFS server (`nfsserve` mirrorfs), so it is the OS client. Upstream says
-      parallel builds fail in a macOS host mount anyway.
+- [x] macOS: LayerFS 2.0 host mounts are loopback NFS (no macFUSE). On macOS
+      15.1 every `open()` in such a mount hung, also against an unrelated NFS
+      server. On 26.6.2 (2026-12-21) it works, so the backend takes macOS 26
+      and later. Against a worktree on APFS: `git status` and `tsc` the same,
+      30 commits with a rebase 6.2 s against 1.6 s, a cold cargo build 31 s
+      against 27 s, `bun install` 54 s against 14 s. The parallel rustc
+      failure upstream warns of (E0463) did not appear in ten builds.
 - [x] Spike on Linux + Docker (2026-10-29 pilot on `wsl`, LayerFS 1.x):
       FUSE costs 1.1–1.3× on tests and 25–35× on directory scans; Store
       +0.5–5 MB per commit. Not re-measured on 2.0 host mounts.
@@ -410,8 +412,8 @@ flowchart LR
 - [ ] Checkpoints at turn boundaries: with host mounts the engine runs on
       the host, so its turn-complete report should reach the daemon and
       trigger `workspace commit`. Not yet run end to end with an engine.
-- [ ] `ensureMounted`: after a machine restart the task does not remount
-      its last Commit.
+- [x] Remount after LayerFS stops or the machine restarts, at the last
+      Commit, with a notice.
 - [ ] Runner capability probe in `machine doctor`: `fusermount3`,
       `/dev/fuse`, local ext4/xfs/btrfs; the hub places `layerfs` tasks only
       there.
@@ -429,12 +431,13 @@ layerfs` when `experimental.layerfs` names an env file (user guide:
 
 - **Path.** One Branch per task, `<slug>-<time>`, mounted with `workspace
   mount <store>/<project> <branch> --host --path <worktreePath>` as FUSE
-  owned by the user. The engine and its terminals start in that directory
+  (Linux) or loopback NFS (macOS) owned by the user. The engine and its terminals start in that directory
   on the host like any worktree session; no launch prefix.
 - **State.** The mount is the task directory, so the backend's state is
   `.<slug>.rove-layerfs.json` beside it, outside LayerFS.
 - **Import.** The first task of a repo `git clone`s it to a temp folder and
-  runs `project init` on the clone (LayerFS takes every file it finds).
+  runs `project init` on the clone (LayerFS takes every file it finds),
+  after copying the checkout's `node_modules` and `.venv` into it.
   `materialize` then `git fetch`es the base commit from the host repo into
   the mount and checks out the task's branch there.
 - **Calls.** `<LAYERFS_BIN> … --caller rove --json`, with the env file's
@@ -467,6 +470,20 @@ printf 'LAYERFS_BIN=%s\n' "$HOME/layerfs/target/debug/layerfs" > ~/layerfs.env
 
 Then set `"experimental.layerfs": "<home>/layerfs.env"` in
 `~/.config/rove/state.json`.
+
+### Building it on macOS
+
+Verified on macOS 26.6.2 (Apple silicon) at LayerFS `12a3e2cc7`, with the
+Xcode command-line tools and Rust 1.89. No Docker and no sudo:
+
+```sh
+git clone https://github.com/Ephemeral-AI-Lab/layerfs ~/layerfs && cd ~/layerfs
+cargo build --release --locked -p layerfs-cli -p layerfs-daemon --bin layerfs --bin layerfs-daemon
+printf 'LAYERFS_BIN=%s\n' "$HOME/layerfs/target/release/layerfs" > ~/layerfs.env
+```
+
+`layerfs` starts the `layerfs-daemon` beside it. Set `experimental.layerfs`
+as on Linux.
 
 ## Bugs found while surveying (independent of this design)
 

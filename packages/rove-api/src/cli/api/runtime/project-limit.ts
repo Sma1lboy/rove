@@ -55,7 +55,7 @@ export async function refuseUnknownProject(
   if (await isKnown(tasks, path, use)) return
   const what = use === "removes" ? "a worktree of a project" : "a project"
   const allow = "ask about any folder, switch the server to standard mode: rove mcp enable --mode standard"
-  throw refused(`${path} is not ${what} on this machine`, limit, ONLY[use], allow)
+  throw refused(`${path} is not ${what} on this machine`, limit, `can only ${ONLY[use]}`, allow)
 }
 
 export async function refuseProject(ctx: VerbContext, path: string, use: ProjectUse): Promise<void> {
