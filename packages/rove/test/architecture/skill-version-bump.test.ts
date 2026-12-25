@@ -11,7 +11,7 @@ const SKILL_DIR = join(ROOT, ".agents", "skills", "rove")
 const FINGERPRINT = {
   version: 229,
   sha256: {
-    "SKILL.md": "32ebf4fa7d573bd35b02666deb2657a5a6ccca8010e1917d1d1bbcb4a62a78e4",
+    "SKILL.md": "4dc42ff25c0c64a400f06fb8653c490cadac0aa66fa56c98e313797ee55c74a6",
     "references/api-flags.md": "ca3986687d82a4a318dcd3778ea76cdbf0377e2722a45fdff7db0e34c6fe3201",
     "references/bots-and-inbox.md": "4493f0a56eedea73c341d534c1276486420a28d40659381c683097d045b0a05d",
     "references/coordination.md": "34430b7ef008a08bfaa7d2ffd6a30b193016f569a1f2c0f816e3121a1f5b231e",

@@ -87,7 +87,7 @@ rove api send --task-id <id> --prompt-file - <<'EOF'
 EOF
 rove api list --fields id,title,status,branch
 rove api read-output --task-id <id> --final
-rove api collect --group <groupId>  # groupId: from `add --count`
+rove api collect --group <groupId>  # from `add --count`
 ```
 
 - **Use `--prompt-file -` whenever a prompt has backticks, `$` or quotes.** Inside a
@@ -101,7 +101,7 @@ rove api collect --group <groupId>  # groupId: from `add --count`
   Never act on `null` as if it were `false`; deleting on it can destroy live work.
 - Omit `--command` and any model flag to use the user's defaults. Pin a model only when the user
   named one this turn, and pass their string verbatim.
-- A prompt can carry files: put their absolute paths in it.
+- To send a file, put its absolute path in the prompt.
 
 Do not guess other flags. `rove api schema` lists every verb in one line each,
 `rove api schema --verb <verb>` gives one verb in full, and `rove api engine-list` says what you
@@ -111,7 +111,7 @@ can launch. Errors are JSON on stderr with `code`, often `hint` and `nextCommand
 ## Workflows
 
 `rove api workflow-run --file - [--args JSON]` runs a JavaScript file (`-` = stdin) and sends you
-one result. Read `references/workflows.md` before you write one. Building blocks:
+one result. Read `references/workflows.md` first. Building blocks:
 
 - `agent` starts a session, `wait` returns its answer.
 - `parallel` runs a function over a list, `pipe` passes a value through steps.
@@ -121,7 +121,7 @@ one result. Read `references/workflows.md` before you write one. Building blocks
 
 `rove api doc-list` lists the Markdown documents every session of this project shares, with
 absolute paths outside your worktree. Read and edit them in place. A message that quotes
-`<path>.md:12-15` is about those lines of that file. Reread a document before you change it:
+`<path>.md:12-15` is about those lines of that file. Reread it before you change it:
 others may have edited it.
 
 ## Messages between sessions
