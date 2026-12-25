@@ -1,0 +1,81 @@
+import { createHash } from "node:crypto"
+import { CATALOGS } from "@sma1lboy/rove-core/i18n/catalog.ts"
+import { lookup } from "@sma1lboy/rove-core/i18n/lookup.ts"
+import { buildLocalProxyShim, injectHtmlShim } from "../local-proxy-shim.ts"
+import { COOKIE_PATH, HERE_PATH, OPEN_PATH, type PreviewSite, TO_PATH, revisionName } from "./preview-gate.ts"
+
+const ENTRY_SCRIPT = `(async function(){
+  var here=function(){return fetch("${HERE_PATH}",{cache:"no-store"}).then(function(r){return r.ok},function(){return false})};
+  var go=function(){location.replace("${TO_PATH}#"+location.pathname+location.search+location.hash)};
+  if(location.pathname==="${TO_PATH}"){
+    var to=location.hash.slice(1);
+    return location.replace(/^\\/(?!\\/)/.test(to)?location.origin+to:"/");
+  }
+  if(await here())return go();
+  if(parent===window){document.getElementById("closed").hidden=false;return}
+  addEventListener("message",async function(e){
+    if(e.source!==parent||!e.data||e.data.type!=="rove.preview.ticket")return;
+    await fetch("${OPEN_PATH}",{method:"POST",body:String(e.data.ticket)}).catch(function(){});
+    if(await here())go();
+    else parent.postMessage({type:"rove.preview.refused"},e.origin);
+  });
+  parent.postMessage({type:"rove.preview.open"},"*");
+})();`
+
+const ENTRY_CSP = `default-src 'none'; connect-src 'self'; script-src 'sha256-${createHash("sha256").update(ENTRY_SCRIPT).digest("base64")}'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'`
+
+export const framedBy = (roves: readonly string[]): string => `frame-ancestors 'self' ${roves.join(" ")}`.trim()
+
+export function entryPage(req: Request, roves: readonly string[]): Response {
+  const lang = /^zh\b/i.test(req.headers.get("accept-language") ?? "") ? "zh" : "en"
+  const closed = lookup(CATALOGS[lang], "common.previewClosed") ?? ""
+  return new Response(
+    `<!doctype html><html lang="${lang}"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Rove</title><style>:root{color-scheme:light dark}body{font:14px/1.5 system-ui;margin:24px}</style><p id="closed" hidden>${closed}</p><script>${ENTRY_SCRIPT}</script></html>`,
+    {
+      status: 401,
+      headers: {
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+        "Referrer-Policy": "same-origin",
+        "Content-Security-Policy": `${ENTRY_CSP}; ${framedBy(roves)}`,
+      },
+    },
+  )
+}
+
+const pageScript = ({ own, rove }: PreviewSite, port: number): string => `(function(){
+var OWN=${JSON.stringify(own)},ROVE=${JSON.stringify(rove)},LOOP=/^https?:\\/\\/(localhost|127\\.0\\.0\\.1|\\[::1\\]):${port}(?=[\\/?#]|$)/i;
+[["HTMLScriptElement","src"],["HTMLLinkElement","href"],["HTMLImageElement","src"],["HTMLAnchorElement","href"],["HTMLFormElement","action"],["HTMLIFrameElement","src"]].forEach(function(p){
+  var proto=window[p[0]]&&window[p[0]].prototype,was=proto&&Object.getOwnPropertyDescriptor(proto,p[1]);
+  if(was&&was.set)Object.defineProperty(proto,p[1],{configurable:true,enumerable:was.enumerable,get:was.get,set:function(v){was.set.call(this,typeof v==="string"?v.replace(LOOP,OWN):v)}});
+});
+var kept=Object.getOwnPropertyDescriptor(Document.prototype,"cookie"),open=XMLHttpRequest.prototype.open,send=XMLHttpRequest.prototype.send,seen=null,text="";
+var at=function(){var m=kept.get.call(document).match(/(?:^|; )${revisionName(own)}=([^;]*)/);return(m?m[1]:"")+" "+location.pathname};
+var ask=function(method,body){try{var x=new XMLHttpRequest();open.call(x,method,"${COOKIE_PATH}?path="+encodeURIComponent(location.pathname),false);send.call(x,body);if(x.status===200){text=x.responseText;seen=at()}}catch(_){}};
+Object.defineProperty(document,"cookie",{configurable:true,get:function(){if(at()!==seen)ask("GET");return text},set:function(v){ask("POST",String(v))}});
+if("cookieStore" in window)Object.defineProperty(window,"cookieStore",{configurable:true,value:undefined});
+if(parent===window)return;
+try{if(parent.document)return}catch(_){}
+var ch=new MessageChannel();
+ch.port1.onmessage=function(e){
+  var d=e.data||{};
+  if(typeof d.ticket==="string")fetch("${OPEN_PATH}",{method:"POST",body:d.ticket}).catch(function(){});
+  if(typeof d.run==="string")new Function("rovePort",d.run)(ch.port1);
+};
+parent.postMessage({type:"rove.preview.page"},ROVE,[ch.port2]);
+})();`
+
+const POLICY_META =
+  /<meta\b[^>]*(?:\bhttp-equiv\s*=\s*["']?content-security-policy|\bname\s*=\s*["']?referrer\b)[^>]*>/gi
+
+export function previewHtml(html: string, site: PreviewSite, port: number): string {
+  const local = new RegExp(
+    `(\\s(?:src|href|action|formaction|poster)\\s*=\\s*["']?)https?://(?:localhost|127\\.0\\.0\\.1|\\[::1\\]):${port}(?=[/?#"'\\s>])`,
+    "gi",
+  )
+  const text = html.replace(POLICY_META, "").replace(local, `$1${site.own}`)
+  return injectHtmlShim(
+    text,
+    `${buildLocalProxyShim({ port, relayed: false })}<script>${pageScript(site, port)}</script>`,
+  )
+}

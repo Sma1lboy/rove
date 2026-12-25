@@ -1,0 +1,214 @@
+import type { Place } from "../../lib/kept/scroll-hold.ts"
+import type { PickedElement } from "../browser-pick-page.ts"
+import type { FrameMove } from "../browser-tabs.ts"
+import type { PreviewGrant } from "../local-proxy-client.ts"
+import { type ToPage, runPageAgent } from "./page-agent.ts"
+import { keepPage, pickedOf } from "./page-keeper.ts"
+
+const LOOK_MS = 50
+const SILENT_MS = 8000
+
+export type PreviewTrouble = "port" | "cookies"
+
+export interface PreviewWatch {
+  readonly grant: PreviewGrant
+  readonly renew: () => Promise<PreviewGrant>
+  readonly onTrouble: (what: PreviewTrouble) => void
+}
+
+export interface FrameLink {
+  readonly canPick: () => boolean
+  readonly pick: () => Promise<PickedElement | null>
+  readonly cancelPick: () => void
+  readonly renewed: (ticket: string) => void
+  readonly stop: () => void
+}
+
+type Send = (asked: ToPage | { readonly ticket: string } | { readonly run: string }) => void
+
+const links = new WeakMap<HTMLIFrameElement, FrameLink>()
+
+export const linkOf = (frame: HTMLIFrameElement | null): FrameLink | undefined => (frame ? links.get(frame) : undefined)
+
+function pageDocument(frame: HTMLIFrameElement): Document | null {
+  try {
+    const win = frame.contentWindow
+    const doc = win?.document
+    if (!win || !doc?.documentElement) return null
+    return "__rovePortProxy" in win || /^\/__port\/[^/]+(\/|$)/.test(win.location.pathname) ? doc : null
+  } catch {
+    return null
+  }
+}
+
+interface Page {
+  readonly connected: (send: Send) => void
+  readonly said: (raw: unknown, send: Send) => void
+  readonly left: () => void
+}
+
+function watchOwn(frame: HTMLIFrameElement, page: Page): () => void {
+  let old = frame.contentDocument
+  let doc: Document | null = null
+  let looking: ReturnType<typeof setInterval> | undefined
+  let letGo = () => {}
+  const adopt = () => {
+    const next = pageDocument(frame)
+    const win = next?.defaultView
+    if (!next || !win || next === doc || next === old) return
+    clearInterval(looking)
+    doc = next
+    const send: Send = (asked) => queueMicrotask(() => "ticket" in asked || "run" in asked || agent.hear(asked))
+    page.connected(send)
+    const agent = runPageAgent(win, (said) => page.said(said, send))
+    const onLeave = () => {
+      letGo()
+      old = doc
+      doc = null
+      look()
+    }
+    win.addEventListener("pagehide", onLeave)
+    letGo = () => {
+      page.left()
+      agent.stop()
+      win.removeEventListener("pagehide", onLeave)
+      letGo = () => {}
+    }
+  }
+  const look = () => {
+    clearInterval(looking)
+    looking = setInterval(adopt, LOOK_MS)
+  }
+  const onLoad = () => {
+    adopt()
+    clearInterval(looking)
+  }
+  look()
+  frame.addEventListener("load", onLoad)
+  return () => {
+    clearInterval(looking)
+    letGo()
+    frame.removeEventListener("load", onLoad)
+  }
+}
+
+function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page): () => void {
+  const { origin, asked } = preview.grant
+  let heard = false
+  let over = false
+  let loading = false
+  let port: MessagePort | null = null
+  const drop = () => {
+    page.left()
+    port?.close()
+    port = null
+  }
+  const checkPort = () => {
+    clearTimeout(silent)
+    if (!loading) drop()
+    loading = false
+    if (heard || over) return
+    void preview.renew().then(
+      (now) => !heard && !over && now.asked === asked && preview.onTrouble("port"),
+      () => {},
+    )
+  }
+  const silent = setTimeout(checkPort, SILENT_MS)
+  const connect = (to: MessagePort) => {
+    drop()
+    loading = true
+    port = to
+    const send: Send = (said) => to.postMessage(said)
+    to.onmessage = (e) => page.said(e.data, send)
+    page.connected(send)
+    const load = async () => {
+      const { pageAgentSource } = await import("./page-agent-source.ts")
+      return pageAgentSource
+    }
+    void load()
+      .then((source) => source())
+      .then((run) => send({ run }))
+      .catch(() => {})
+  }
+  const onMessage = (e: MessageEvent<{ readonly type?: unknown } | null>) => {
+    if (e.source === null || e.source !== frame.contentWindow || e.origin !== origin) return
+    heard = true
+    const type = e.data?.type
+    if (type === "rove.preview.page" && e.ports[0]) connect(e.ports[0])
+    else if (type === "rove.preview.refused") preview.onTrouble("cookies")
+    else if (type === "rove.preview.open") {
+      drop()
+      void preview.renew().then(
+        ({ ticket }) => frame.contentWindow?.postMessage({ type: "rove.preview.ticket", ticket }, origin),
+        () => {},
+      )
+    }
+  }
+  window.addEventListener("message", onMessage)
+  frame.addEventListener("load", checkPort)
+  return () => {
+    over = true
+    clearTimeout(silent)
+    drop()
+    window.removeEventListener("message", onMessage)
+    frame.removeEventListener("load", checkPort)
+  }
+}
+
+export function linkFrame(
+  frame: HTMLIFrameElement,
+  tabUrl: string,
+  prefix: string,
+  preview: PreviewWatch | null,
+  onMove: (from: string, url: string, how: FrameMove) => void,
+): FrameLink {
+  const keeper = keepPage(tabUrl, prefix, onMove)
+  let send: Send | null = null
+  let picking: ((picked: PickedElement | null) => void) | null = null
+  const settle = (picked: PickedElement | null) => {
+    picking?.(picked)
+    picking = null
+  }
+  const page: Page = {
+    connected: (to) => {
+      settle(null)
+      send = to
+    },
+    left: () => {
+      settle(null)
+      send = null
+    },
+    said: (raw, to) => {
+      if (raw && typeof raw === "object" && "picked" in raw)
+        return settle(pickedOf(raw.picked, { width: frame.clientWidth, height: frame.clientHeight }))
+      keeper.hear(raw, frame.clientHeight > 0, (hold: Place) => to({ hold }))
+    },
+  }
+  const unwatch = preview ? watchOther(frame, preview, page) : watchOwn(frame, page)
+  window.addEventListener("pagehide", keeper.flush)
+  const link: FrameLink = {
+    canPick: () => send !== null,
+    pick: () => {
+      settle(null)
+      if (!send) return Promise.resolve(null)
+      const picked = new Promise<PickedElement | null>((resolve) => {
+        picking = resolve
+      })
+      send({ pick: true })
+      return picked
+    },
+    cancelPick: () => {
+      send?.({ pick: false })
+      settle(null)
+    },
+    renewed: (ticket) => send?.({ ticket }),
+    stop: () => {
+      if (links.get(frame) === link) links.delete(frame)
+      unwatch()
+      keeper.flush()
+      window.removeEventListener("pagehide", keeper.flush)
+    },
+  }
+  links.set(frame, link)
+  return link
+}

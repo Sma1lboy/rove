@@ -56,7 +56,6 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 
 `bun run build`, then `bun --filter rove-harness web:shots` shoots rove-web's pages (desktop 1440 and phone 390) on the isolated visual fixture and compares them with the last run's. It prints `{ dir, from, to, changed, added }`: `changed` lists the shots that differ by more than rounding noise, between commits `from` and `to`. The new shots are in `<dir>/current`, the ones they were compared with in `<dir>/previous`; `ROVE_WEB_SHOTS_DIR` moves `<dir>` (default `.scratch/web-shots`). A failed run leaves both as they were and writes `failed-<scene>-<viewport>.png`. It is not a `pre-pr` gate: a daily routine runs it against `main`. Known noise: the terminal prompt in `workspace-desktop` sometimes draws at another weight (about 300 pixels, over the 50-pixel noise threshold, so it can land in `changed`). Shots of a page that no longer exists stay in `current`.
 
-
 ## Terminal flicker on GPU loss
 
 `bun run build`, then `bun --filter rove-harness web:gpu-flicker` opens rove-web on the visual fixture in headless Chromium with the real GPU, fills a terminal, leaves for Routines past the 500 ms that a parked terminal keeps its WebGL renderer and comes back, kills the browser's GPU process, and records every frame. It exits 1 when a frame's terminal differs from the steady one by more than 10% of its lit pixels (blank or white), apart from the time spent on Routines, and prints `{ dir, gpu, away, bad, log }`: `bad` lists those frames, `log` is the page's crash log, frames are in `dir` (default `.scratch/gpu-flicker`). `ROVE_GPU_FLICKER_CRASHES=2` kills it twice: Chromium then refuses WebGL, and the switch to the Canvas renderer still shows one blank frame. The page records `[webgl] context lost`, `renderer back` and `gave up, canvas renderer` in `localStorage["rove.crashLog"]`; Rove Desktop writes a `gone:` line to `desktop.log`.
@@ -93,6 +92,8 @@ The owner's machine only. The owner's live web is the test build: rove-web.sma1l
 `bun run build` in `packages/rove-web`, then `bun --filter rove-harness e2e:relay-ports` opens Rove through a local relay in Chromium and WebKit, at 1440 and 390 px, and checks that the panel shows its note in place of a `localhost` page. HTML files, notebooks, recordings and other sites still open. Not a `pre-pr` gate.
 
 `bun --filter rove-harness e2e:relay-open` (after the same build; `ROVE_WALK_BROWSER=webkit` for WebKit) opens Rove over a local relay and checks how much the first and second open take, that a changed or wrong file is refused, and that the terminal lines up before and after its font arrives. Not a `pre-pr` gate.
+
+`bun --filter rove-harness e2e:preview-origin` (same build) opens Rove at this computer's network address in Chromium and WebKit and checks that previews are isolated from each other. It also runs a real Vite server with hot reload and a cookie login, across a bridge restart. `ROVE_PREVIEW_ONLY=chromium|webkit`, `ROVE_PREVIEW_SHOTS=<dir>`. Not a `pre-pr` gate.
 
 ## Finding files and searching text
 
