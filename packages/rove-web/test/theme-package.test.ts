@@ -73,6 +73,8 @@ describe("theme package layout & runtime", () => {
     applyThemePackage(el, { id: "card-pack", manifest }, vars)
     expect(Object.fromEntries(styleMap)).toEqual({
       "--radius": "14px",
+      "--radius-overlay": "14px",
+      "--radius-panel": "14px",
       "--tp-pane-gap": "12px",
       "--tp-shell-pad": "10px",
       "--hairline": "0px",
