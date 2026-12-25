@@ -29,32 +29,18 @@ import {
   RAIL_DEFAULT_PX,
   RAIL_MIN_PX,
   clampRailWidth,
+  foldFromEdge,
   peekRail,
   railFolded,
   railPeek,
   railWidth,
 } from "./rail-layout.ts"
 
-const DOUBLE_CLICK_MS = 400
-
 export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }) {
   useLocale()
   const from = useRef<{ width: number; kept: number | null }>({ width: 0, kept: null })
-  const lastUp = useRef(0)
-  const fold = useRef<number | null>(null)
+  const pressedAt = useRef(0)
   const width = useStore(railWidth)
-  const press = () => {
-    const now = Date.now()
-    if (fold.current !== null) window.clearTimeout(fold.current)
-    fold.current = null
-    if (now - lastUp.current < DOUBLE_CLICK_MS) {
-      lastUp.current = 0
-      railWidth.set(null)
-    } else {
-      lastUp.current = now
-      fold.current = window.setTimeout(() => railFolded.set(true), DOUBLE_CLICK_MS)
-    }
-  }
   const measured = () =>
     rail.current?.getBoundingClientRect().width ?? clampRailWidth(railWidth.get() ?? RAIL_DEFAULT_PX)
   return (
@@ -69,12 +55,14 @@ export function RailGrip({ rail }: { rail: React.RefObject<HTMLElement | null> }
       }}
       onResize={(dx) => railWidth.set(clampRailWidth(from.current.width + dx))}
       onResizeEnd={(how) => {
-        if (how === "press") return press()
-        lastUp.current = 0
+        if (how === "press") return foldFromEdge(pressedAt.current)
         if (how === "cancel") railWidth.set(from.current.kept)
         dragLayout(false)
       }}
       onNudge={(dx) => railWidth.set(clampRailWidth((railWidth.get() ?? measured()) + dx))}
+      onPointerDown={(e) => {
+        pressedAt.current = e.clientX
+      }}
     />
   )
 }
