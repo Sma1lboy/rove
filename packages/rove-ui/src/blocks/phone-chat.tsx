@@ -45,7 +45,9 @@ export function PhoneChat({
           center={
             <span className="flex min-w-0 items-center gap-2 rounded-control bg-panel px-3.5 py-2 text-body font-medium">
               <StatusDots look={state} />
-              <span className="min-w-0 truncate">{title}</span>
+              <span className="min-w-0 truncate" data-tip={title} data-tip-cut="">
+                {title}
+              </span>
             </span>
           }
         >
