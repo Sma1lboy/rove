@@ -10,7 +10,7 @@ export default function ApprovalDemo() {
         title="Run this command?"
         reason="The agent wants to check its fix."
         tool="bun test billing"
-        detail="bun test billing"
+        detail="cd packages/billing && bun test billing --bail"
         state={state}
         onAllow={() => setState("allowed")}
         onAllowAlways={() => setState("allowed")}
