@@ -57,6 +57,22 @@ describe("workflows inside the daemon", () => {
     })
   })
 
+  it.each([
+    ["the engine of the calling tab", { engineCommand: "claude --model x", vendor: "codex" }, "codex"],
+    ["the session's own engine when the tab names none", {}, "omp"],
+  ])("remembers %s as the default for a run", async (_what, tab, engine) => {
+    const runs: unknown[] = []
+    const state = { tabs: [{ id: "tab-2", ordinal: 2, kind: "engine", ...tab }], nextOrdinal: 3 }
+    const ctx = {
+      ...fakeCtx({ getTask: () => ({ ...TASK, vendor: "omp" }) }).ctx,
+      tabs: { get: () => ({ state }) },
+      workflows: { run: async (input: unknown) => runs.push(input) },
+    } as unknown as DaemonHandlerContext
+    const origin = { taskId: "t1", tabId: "tab-2" }
+    await dispatch("workflow.run", { script: "return 1", repo: "/r", cwd: "/r", origin }, ctx)
+    expect(runs).toMatchObject([{ origin: { ...origin, engine } }])
+  })
+
   it("refuses workflow requests that another computer sends", async () => {
     const ctx: DaemonHandlerContext = { ...fakeCtx().ctx, from: "relay:someone" }
     for (const name of ["workflow.run", "workflow.status", "workflow.stop", "workflow.resume"]) {

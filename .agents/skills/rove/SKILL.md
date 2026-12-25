@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 231 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 232 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -14,7 +14,7 @@ git worktree, a branch and its engine's terminal tabs; a directory task reuses a
 |---|---|
 | route a request you are unsure of, follow up on tasks, pick an engine or model | [`references/routing.md`](references/routing.md) |
 | coordinate several tasks, answer a `report --delivery` prompt, tick a task unattended, close a round | [`references/coordination.md`](references/coordination.md) |
-| script the order agents run in (工作流) | [`references/workflows.md`](references/workflows.md) |
+| write a script that runs several agents (工作流), then run it | [`references/workflow-authoring.md`](references/workflow-authoring.md), [`references/workflows.md`](references/workflows.md) |
 | ask the owner, change, land, archive or delete a task, use issues or the board | [`references/lifecycle.md`](references/lifecycle.md) |
 | open a page, pane, file or diff for the user, or label a task's row | [`references/side-panel.md`](references/side-panel.md) |
 | make a bot, or let an outside sender or webhook reach Rove | [`references/bots-and-inbox.md`](references/bots-and-inbox.md) |
@@ -111,12 +111,10 @@ can launch. Errors are JSON on stderr with `code`, often `hint` and `nextCommand
 
 ## Workflows
 
-`rove api workflow-run --file - [--args JSON]` runs a JavaScript file (`-` = stdin) and sends you
-one result. Read `references/workflows.md` first. Building blocks:
+`rove api workflow-run --file - [--args JSON]` runs a JavaScript file and sends you one result.
+Read `references/workflow-authoring.md` before you write one:
 
-- `agent` starts a session, `wait` returns its answer.
-- `parallel` runs a function over a list, `pipe` passes a value through steps.
-- `phase` and `log` show progress, `ask` asks the user, `budget` lowers the limits.
+`await agent(prompt)` returns an answer, `parallel` runs jobs together, `pipeline` takes items through steps.
 
 ## Project documents
 

@@ -15,6 +15,7 @@ import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized, writeTextAtomic } from "../infra/json-file.ts"
 import { OWNER_ONLY_FILE_MODE } from "../infra/owner-only.ts"
 import type { PrUrlRunner } from "../pr/pr-status-collector.ts"
+import { type SessionPr, prsOfTask } from "../pr/session-prs.ts"
 import type { DaemonRuntimeAdapter } from "../runtime/runtime.ts"
 import { salvageUnreadable } from "./store-salvage.ts"
 
@@ -30,24 +31,6 @@ export interface TaskOutcomeDeps {
   readonly turnsOf: (taskId: string) => readonly AgentTurnRecord[]
   readonly runtime: Pick<DaemonRuntimeAdapter, "prStatus" | "turnsUsd">
   readonly viewPr: PrUrlRunner
-}
-
-interface SessionPr {
-  readonly url?: string
-  readonly status?: TaskPRStatus
-}
-
-function prsOf(task: DaemonTask): SessionPr[] {
-  const own = [task.prStatus, ...(task.extraRepos ?? []).map((repo) => repo.prStatus)]
-  const byUrl = new Map<string, SessionPr>()
-  for (const { url, status } of task.sessionPrs ?? []) byUrl.set(url.toLowerCase(), { url, status })
-  for (const status of own)
-    if (status)
-      byUrl.set(
-        (status.url ?? `#${status.number}`).toLowerCase(),
-        status.url ? { url: status.url, status } : { status },
-      )
-  return [...byUrl.values()]
 }
 
 function prResult(prs: readonly SessionPr[]): TaskOutcomeResult | null {
@@ -145,7 +128,7 @@ export class TaskOutcomesStore {
       return result.kind === "pr" ? this.deps.runtime.prStatus.mapView(result.view, at) : null
     }
     const at = new Date().toISOString()
-    const known = prsOf(task)
+    const known = prsOfTask(task)
     const sessionPrs = await Promise.all(
       known.flatMap(({ url, status }) =>
         url ? [ask(url).then((fresh) => ({ url, addedAt: at, status: fresh ?? status }))] : [],
@@ -186,7 +169,7 @@ export class TaskOutcomesStore {
     at: number | undefined,
     prior: TaskOutcome | undefined,
   ): TaskOutcome | null {
-    const prs = prsOf(task)
+    const prs = prsOfTask(task)
     const [result] = [prior?.result, prResult(prs), fallback]
       .filter((r): r is TaskOutcomeResult => !!r)
       .sort((a, b) => RANK[b] - RANK[a])

@@ -8,7 +8,7 @@ export interface WorkerLink {
   kill(): void
 }
 
-function killGroup(pid: number): void {
+export function killGroup(pid: number): void {
   try {
     process.kill(process.platform === "win32" ? pid : -pid, "SIGKILL")
   } catch {}

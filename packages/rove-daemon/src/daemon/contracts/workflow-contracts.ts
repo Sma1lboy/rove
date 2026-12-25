@@ -17,6 +17,7 @@ export type WorkflowStepStatus =
   | "blocked"
   | "stopping"
   | "stopped"
+  | "failed"
   | "done"
 
 export type WorkflowShape = string | readonly [WorkflowShape] | { readonly [key: string]: WorkflowShape }
@@ -29,7 +30,7 @@ export interface WorkflowLimits {
 }
 
 export interface WorkflowAgent {
-  readonly engine: string
+  readonly engine?: string
   readonly model?: string
   readonly effort?: string
   readonly profile?: string
@@ -39,6 +40,14 @@ export interface WorkflowAgent {
   readonly prompt: string
   readonly input?: unknown
   readonly schema?: WorkflowShape
+  readonly jsonSchema?: Readonly<Record<string, unknown>>
+  readonly direct?: true
+}
+
+export interface WorkflowMeta {
+  readonly name: string
+  readonly description?: string
+  readonly phases?: readonly { readonly title: string; readonly detail?: string }[]
 }
 
 export interface WorkflowQuestion {
@@ -63,8 +72,9 @@ export interface WorkflowStep {
   readonly key: string
   readonly print: string
   readonly call: WorkflowCall
-  readonly phase?: string
   readonly startedAt: string
+  phase?: string
+  label?: string
   status: WorkflowStepStatus
   rev: number
   turn: number
@@ -96,6 +106,7 @@ export interface WorkflowStep {
 export interface WorkflowOrigin {
   readonly taskId: string
   readonly tabId: string
+  readonly engine?: string
 }
 
 export interface WorkflowRun {
@@ -114,8 +125,10 @@ export interface WorkflowRun {
   steps: WorkflowStep[]
   clock: Record<string, number>
   logs: string[]
+  meta?: WorkflowMeta
   phase?: string
   reason?: string
+  failedStep?: string
   result?: unknown
   output?: string
   workerPid?: number
@@ -127,6 +140,7 @@ export interface WorkflowStepView {
   readonly step: string
   readonly kind: WorkflowCall["kind"]
   readonly status: WorkflowStepStatus
+  readonly label?: string
   readonly phase?: string
   readonly engine?: string
   readonly model?: string
@@ -147,6 +161,9 @@ export interface WorkflowRunView {
   readonly runId: string
   readonly status: WorkflowRunStatus
   readonly repo: string
+  readonly name?: string
+  readonly description?: string
+  readonly phases?: WorkflowMeta["phases"]
   readonly phase?: string
   readonly reason?: string
   readonly result?: unknown
@@ -167,15 +184,17 @@ export type WorkerMessage =
       readonly print: string
       readonly over?: true
       readonly phase?: string
+      readonly label?: string
       readonly call: WorkflowCall
     }
+  | { readonly t: "meta"; readonly meta: WorkflowMeta }
   | { readonly t: "budget"; readonly limits: WorkflowLimits }
   | { readonly t: "phase"; readonly title: string }
   | { readonly t: "log"; readonly text: string }
   | { readonly t: "clock"; readonly key: string; readonly value: number }
   | { readonly t: "unclock"; readonly keys: readonly string[] }
   | { readonly t: "done"; readonly result: unknown }
-  | { readonly t: "failed"; readonly error: string }
+  | { readonly t: "failed"; readonly error: string; readonly step?: string }
 
 export type WorkerOrder =
   | {
@@ -186,4 +205,4 @@ export type WorkerOrder =
       readonly limits: WorkflowLimits
     }
   | { readonly t: "fresh"; readonly key: string }
-  | { readonly t: "settled"; readonly key: string; readonly value: unknown }
+  | { readonly t: "settled"; readonly key: string; readonly value: unknown; readonly error?: string }

@@ -1,5 +1,5 @@
 import type { Delivery } from "../contracts/delivery-contracts.ts"
-import type { WorkflowLimits } from "../contracts/workflow-contracts.ts"
+import type { WorkflowLimits, WorkflowRun } from "../contracts/workflow-contracts.ts"
 import type { GatesStore } from "../stores/gates-store.ts"
 
 export type ApiParam = string | boolean
@@ -48,6 +48,19 @@ export interface WorkflowHost {
   engineBusy(taskId: string): boolean
   limits(): WorkflowLimits
   workerArgv(runId: string): readonly string[]
+}
+
+export interface WorkflowContext {
+  readonly run: WorkflowRun
+  readonly host: WorkflowHost
+  save(): Promise<void>
+}
+
+export const messageOf = (err: unknown): string => (err instanceof Error ? err.message : String(err))
+
+export function startFailureOf(err: unknown): string {
+  const cause = (err as { failure?: { cause?: unknown } } | null)?.failure?.cause
+  return typeof cause === "string" ? cause : ""
 }
 
 export function codeOf(err: unknown): string {

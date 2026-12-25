@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest"
-import { WorkflowWorld } from "./workflow-fixtures.ts"
+import { WorkflowWorld, nameOf } from "./workflow-fixtures.ts"
 
 const PR = "https://github.com/o/r/pull/12"
 const FAIL = `throw new Error("stop here")`
@@ -69,7 +69,7 @@ describe("an edited step whose earlier version opened a pull request", { timeout
     expect((await world.reaches(id, "paused")).reason).toContain(PR)
     await world.workflows.resume(id, {})
     expect((await world.reaches(id, "done")).result).toEqual(["ok", "ok"])
-    expect(world.turns.map((turn) => turn.prompt.split("\n", 1)[0])).toEqual(["Publish", "Prepare"])
+    expect(world.turns.map(nameOf)).toEqual(["Publish", "Prepare"])
   })
 
   it("goes on without asking when the earlier version only made local commits", async () => {
