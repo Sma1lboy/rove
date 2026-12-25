@@ -14,7 +14,7 @@ export default function FieldLongText() {
         error={value.length === 0 && "前缀不能为空，否则 Rove 不知道该把分支推到哪里。"}
       >
         <TextField
-          label="Branch prefix"
+          label="每个会话结束后自动推送到远端仓库的分支名前缀"
           value={value}
           invalid={value.length === 0}
           placeholder="rove/"
