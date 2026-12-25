@@ -61,7 +61,9 @@ export function Slider<V extends number | readonly [number, number]>(props: {
     >
       {!props.bare && (
         <div className="flex items-baseline justify-between gap-3 text-meta">
-          <span className="min-w-0 truncate font-medium text-foreground">{props.label}</span>
+          <span className="min-w-0 truncate font-medium text-foreground" data-tip={props.label} data-tip-cut="">
+            {props.label}
+          </span>
           <SliderValue className="flex-none text-muted-foreground tabular-nums" />
         </div>
       )}
