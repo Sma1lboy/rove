@@ -105,17 +105,17 @@
   --selected: var(--menu);
   --destructive: var(--error);
   --border: var(--line);
-  --canvas: light-dark(color-mix(in oklab, var(--ink) 3.5%, var(--paper)), var(--paper));
-  --panel: light-dark(#ffffff, color-mix(in oklab, var(--ink) 6%, var(--paper)));
-  --raised: light-dark(#ffffff, color-mix(in oklab, var(--ink) 24%, var(--paper)));
+  --canvas: var(--paper);
+  --panel: color-mix(in oklab, var(--ink) 6%, var(--paper));
+  --raised: color-mix(in oklab, var(--ink) 24%, var(--paper));
   --border-strong: var(--line-active);
   --ring: var(--focus);
   /* Elevation, one scale for every floating surface: the surface's own border plus ONE soft shadow.
      A ring or a second offset shadow on top of the border reads as stacked edges. */
-  --shadow-popover: 0 8px 28px light-dark(rgb(0 0 0 / 12%), rgb(0 0 0 / 50%));
+  --shadow-popover: 0 8px 28px rgb(0 0 0 / 50%);
   /* Tight: a wide blur over the scrim darkens the text around a dialog into a second box. */
-  --shadow-dialog: 0 20px 56px light-dark(rgb(0 0 0 / 18%), rgb(0 0 0 / 60%));
-  --shadow-knob: 0 1px 3px light-dark(rgb(0 0 0 / 14%), rgb(0 0 0 / 45%));
+  --shadow-dialog: 0 20px 56px rgb(0 0 0 / 60%);
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 45%);
   --scrim: rgb(10 10 9 / 62%);
   /* A merged PR, as GitHub and Claude draw it. */
   --merged: #9b87f5;
@@ -158,6 +158,16 @@
   /* A growing text field stops here and scrolls: ten lines of the phone composer, never past half of what the keyboard leaves. */
   --field-max: min(242px, calc(var(--vvh, 100dvh) * 0.5));
   color-scheme: dark;
+}
+
+/* prefs-apply.ts sets data-mode; light-dark() is rewritten by the build to follow the stylesheet's color-scheme only. */
+:root[data-mode="light"] {
+  --canvas: color-mix(in oklab, var(--ink) 3.5%, var(--paper));
+  --panel: #ffffff;
+  --raised: #ffffff;
+  --shadow-popover: 0 8px 28px rgb(0 0 0 / 12%);
+  --shadow-dialog: 0 20px 56px rgb(0 0 0 / 18%);
+  --shadow-knob: 0 1px 3px rgb(0 0 0 / 14%);
 }
 
 @media (min-resolution: 2dppx) {
