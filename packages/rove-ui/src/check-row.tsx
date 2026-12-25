@@ -60,8 +60,14 @@ export function CheckRow({
         <Checkbox checked={checked && !disabled} disabled={disabled} onChange={onToggle} />
         {icon}
         <span className="flex min-w-0 flex-col">
-          <span className="truncate font-sans text-body font-medium text-foreground">{name}</span>
-          {subtitle && <span className="truncate font-sans text-meta text-subtle-foreground">{subtitle}</span>}
+          <span className="truncate font-sans text-body font-medium text-foreground" data-tip={name} data-tip-cut="">
+            {name}
+          </span>
+          {subtitle && (
+            <span className="truncate font-sans text-meta text-subtle-foreground" data-tip={subtitle} data-tip-cut="">
+              {subtitle}
+            </span>
+          )}
         </span>
       </label>
       {right && <div className="flex flex-none items-center gap-1">{right}</div>}

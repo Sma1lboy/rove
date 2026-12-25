@@ -87,7 +87,7 @@ export function ContextWedge(props: { percent: number }) {
   const share = Math.max(0, Math.min(100, props.percent))
   const tone = share >= 90 ? "text-destructive" : share >= 70 ? "text-warning" : ""
   return (
-    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 ${tone}`} fill="none" stroke="currentColor">
+    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 transition-colors duration-180 ease-out motion-reduce:transition-none ${tone}`} fill="none" stroke="currentColor">
       <circle cx="9" cy="9" r={RING_R} strokeWidth={RING_W} opacity="0.25" />
       {share > 0 && (
         <circle
@@ -207,8 +207,20 @@ export function PickerMenu(props: {
             onClick={() => props.onPick(i)}
           >
             {(row.lead || row.session) && <span className={PICKER_LEAD}>{row.lead ?? <Icon name="at" />}</span>}
-            <span className="min-w-0 max-w-[60%] flex-none truncate font-medium text-foreground">{row.name}</span>
-            <span className="min-w-0 flex-auto truncate text-meta text-subtle-foreground">{row.note}</span>
+            <span
+              className="min-w-0 max-w-[60%] flex-none truncate font-medium text-foreground"
+              data-tip={row.name}
+              data-tip-cut=""
+            >
+              {row.name}
+            </span>
+            <span
+              className="min-w-0 flex-auto truncate text-meta text-subtle-foreground"
+              data-tip={row.note}
+              data-tip-cut=""
+            >
+              {row.note}
+            </span>
             {row.trail}
           </button>
         </div>
@@ -252,7 +264,11 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
             {typeof props.tag === "function" ? props.tag(item) : props.tag}
           </span>
           {props.before?.(item)}
-          <span className={`min-w-0 flex-auto truncate ${item.pending ? "text-subtle-foreground" : ""}`}>
+          <span
+            className={`min-w-0 flex-auto truncate ${item.pending ? "text-subtle-foreground" : ""}`}
+            data-tip={item.text}
+            data-tip-cut=""
+          >
             {item.text}
           </span>
           {onNow && (props.canNow ? props.canNow(item) : !props.fixed?.(item)) && (

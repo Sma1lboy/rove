@@ -1,5 +1,6 @@
 import { Children, type ComponentProps, type ReactNode } from "react"
 import { cn } from "./cn"
+import { Dots } from "./dots"
 import { CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
@@ -55,6 +56,10 @@ const HIT = {
 
 export const ROOMY_HIT = HIT.roomy
 
+const BUSY =
+  "relative cursor-default not-disabled:active:scale-100! [&>:not([data-busy])]:[animation:fade-out_120ms_ease-in_300ms_forwards]"
+const BUSY_MARK = "absolute inset-0 grid place-items-center [animation:fade-in_140ms_ease-out_300ms_backwards]"
+
 export const CAP_CENTRED = "[text-box:trim-both_cap_alphabetic]"
 
 function capCentred(children: ReactNode): ReactNode[] {
@@ -85,21 +90,35 @@ export function Button({
   tone,
   size,
   hit: h,
+  busy = false,
   className,
   type = "button",
   children,
+  onClick,
   ...rest
 }: {
   variant?: keyof typeof VARIANT
   tone?: ButtonTone
   size?: ButtonSize
   hit?: keyof typeof HIT
+  busy?: boolean
 } & ComponentProps<"button">) {
   const look = variant ? VARIANT[variant] : buttonClass({ tone, size: size ?? (h === "tight" ? "sm" : "md") })
   const hit = h ?? (variant === "link" || variant === "pill" ? "roomy" : "none")
   return (
-    <button type={type} className={cn(look, !variant && ICON_ONLY, HIT[hit], className)} {...rest}>
+    <button
+      type={type}
+      aria-busy={busy || undefined}
+      className={cn(look, !variant && ICON_ONLY, HIT[hit], busy && !variant && BUSY, className)}
+      onClick={(e) => (busy ? e.preventDefault() : onClick?.(e))}
+      {...rest}
+    >
       {variant ? children : capCentred(children)}
+      {busy && !variant && (
+        <span data-busy="" className={BUSY_MARK}>
+          <Dots />
+        </span>
+      )}
     </button>
   )
 }

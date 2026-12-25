@@ -21,12 +21,13 @@
           "text-meta": "var(--fs-meta)",
           "text-meta--line-height": "normal",
           "shadow-popover": "var(--shadow-popover)",
-          "animate-shimmer": "shimmer 2.4s linear infinite",
+          "animate-shimmer": "shimmer 2.2s linear infinite",
           "text-body": "var(--fs-body)",
           "text-body--line-height": "normal",
           "animate-sink-out": "sink-out 140ms ease-in forwards",
-          "animate-menu-in": "menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1)",
+          "animate-menu-in": "menu-in 160ms var(--ease-arrive)",
           "ease-snap": "cubic-bezier(0.2, 0, 0, 1)",
+          "ease-arrive": "cubic-bezier(0.22, 1, 0.36, 1)",
           "animate-dot": "dot 1s ease-in-out infinite",
           "animate-blur-in": "blur-in 260ms ease-out",
           "animate-row-in": "row-in 320ms var(--ease-snap) both",
@@ -37,18 +38,18 @@
           "animate-mark-pulse": "mark-pulse 1.6s ease-in-out infinite",
           "animate-fade-in": "fade-in 140ms ease-out",
           "animate-fade-out": "fade-out 140ms ease-in forwards",
-          "animate-sheet-in": "sheet-in 260ms cubic-bezier(0.2, 0, 0, 1)",
+          "animate-sheet-in": "sheet-in 260ms var(--ease-snap)",
           "animate-sheet-out": "sheet-out 180ms ease-in forwards",
           "shadow-dialog": "var(--shadow-dialog)",
           "text-title": "var(--fs-title)",
           "text-title--line-height": "normal",
           "text-display": "var(--fs-display)",
           "text-display--line-height": "normal",
-          "animate-rise-in": "rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1)",
-          "animate-pop-in": "pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1)",
-          "animate-pop-out": "pop-out 110ms ease-in forwards",
+          "animate-rise-in": "rise-in 180ms var(--ease-arrive)",
+          "animate-pop-in": "pop-in 170ms var(--ease-arrive)",
+          "animate-pop-out": "pop-out 120ms ease-in forwards",
           "leading-body": "1.4",
-          "animate-pop": "pop 260ms cubic-bezier(0.16, 1, 0.3, 1)",
+          "animate-pop": "pop 260ms var(--ease-arrive)",
           "color-canvas": "var(--canvas)",
           "color-control": "var(--control)",
           "color-panel": "var(--panel)",
@@ -113,6 +114,18 @@
         "@custom-variant w-narrow (@media (max-width: 559px))": {},
         "@custom-variant keyboard (html[data-keyboard] &)": {},
         "@custom-variant short (@media (max-height: 500px))": {},
+        "@layer base": {
+          "html": {
+            "-webkit-tap-highlight-color": "transparent"
+          },
+          ":lang(zh), :lang(ja), :lang(ko)": {
+            "text-autospace": "normal",
+            "text-spacing-trim": "trim-start"
+          },
+          ":is(code,pre,kbd,samp,input,textarea,.font-mono)": {
+            "text-autospace": "no-autospace"
+          }
+        },
         "@keyframes pop-in": {
           "from": {
             "opacity": "0",
@@ -175,7 +188,10 @@
         "@keyframes menu-in": {
           "from": {
             "opacity": "0",
-            "transform": "scale(0.96)"
+            "scale": "var(--menu-from, 0.99 0.96)"
+          },
+          "60%": {
+            "opacity": "1"
           }
         },
         "@keyframes dot": {
@@ -392,8 +408,8 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Button",
-      "description": "A pill button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle.",
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "description": "A pill button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle. Pass busy while its action runs: it keeps its width, stops taking presses, and after 300 ms dots take the place of the label.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/dots"],
       "files": [
         {
           "path": "src/button.tsx",
@@ -412,7 +428,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Agent status",
-      "description": "One line that says what an agent is doing: a moving dot-matrix glyph, a label with a sweep of light and cycling dots. Twelve states from thinking to done and error.",
+      "description": "One line that says what an agent is doing: a moving dot-matrix glyph, a label with a sweep of light and cycling dots. Twelve states from thinking to done and error. A change of state fades one glyph into the next, and done and error write their mark in.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -452,7 +468,7 @@
       "type": "registry:ui",
       "categories": ["overlays"],
       "title": "Menu",
-      "description": "A context or dropdown menu at a point on screen: sections, submenus inside submenus, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. You hold the open state and pass it in.",
+      "description": "A context or dropdown menu at a point on screen: sections, submenus inside submenus, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. A submenu opens after 220 ms on its row and stays while the pointer slides toward it, so the rows crossed on the way do nothing. You hold the open state and pass it in.",
       "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/motion"],
       "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -483,7 +499,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Segmented",
-      "description": "A short row of choices where one is picked; the highlight slides to the new pick. It is one Tab stop and the arrow keys move the pick. Keyboard and ARIA from @ui-sdk/react.",
+      "description": "A short row of choices where one is picked; the highlight slides to the new pick. Use it for two to five short, fixed choices; six or more, long names or a list that can grow belong in a Select. It is one Tab stop and the arrow keys move the pick. Keyboard and ARIA from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -515,7 +531,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Switch",
-      "description": "An on/off switch.",
+      "description": "An on/off switch for a setting that takes effect the moment it is flipped, with no Save button near it. For an answer that waits for a form to be submitted, use the checkbox in Check row.",
       "registryDependencies": ["@rove/theme", "@rove/motion"],
       "files": [
         {
@@ -668,7 +684,7 @@
       "type": "registry:ui",
       "categories": ["feedback"],
       "title": "Pending and Stale",
-      "description": "The two looks of content that is still loading: Pending is pulsing bars where it will be; Stale shows the last known value dimmed and slightly blurred, and brings it into focus when the fresh one lands. SectionPending adds the failed state with a Retry.",
+      "description": "The two looks of content that is still loading: Pending is pulsing bars where it will be, held back 300 ms so a quick answer never flashes them; Stale shows the last known value dimmed and slightly blurred, and brings it into focus when the fresh one lands. SectionPending adds the failed state with a Retry.",
       "registryDependencies": ["@rove/theme", "@rove/button", "@rove/error-line"],
       "files": [
         {
@@ -698,7 +714,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Select",
-      "description": "A pick-one control in our own look: a menu under the button on a desktop, a bottom sheet on a phone. It draws its own menu unless openMenu hands the menu to the app.",
+      "description": "A pick-one control in our own look: a menu under the button on a desktop, a bottom sheet on a phone. It holds a value: the button shows the pick and the list ticks it. Use it for six or more choices, long names or a list that can grow; a list of actions is a Menu. It draws its own menu unless openMenu hands the menu to the app.",
       "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/menu", "@rove/sheet"],
       "files": [
         {
@@ -823,7 +839,7 @@
       "type": "registry:ui",
       "categories": ["feedback"],
       "title": "Toaster",
-      "description": "Pill toasts on sonner: Toaster is the host, showToast puts one up with a tone, an optional action and your own icon, dismissToast takes it down. ToastPill is the pill alone.",
+      "description": "Pill toasts on sonner: Toaster is the host, showToast puts one up with a tone, an optional action and your own icon, dismissToast takes it down. ToastPill is the pill alone. A toast answers something the person just did and leaves by itself; one with an action stays six seconds. Something that must be fixed belongs on the item, not in a toast.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
       "dependencies": ["sonner", "@tabler/icons-react"],
       "files": [
@@ -844,7 +860,7 @@
       "type": "registry:ui",
       "categories": ["overlays"],
       "title": "Tip",
-      "description": "One tooltip for the whole page. Call installTooltips() once and every title or data-tip attribute shows as a tip on hover or keyboard focus; showTip and hideTip place one by hand.",
+      "description": "One tooltip for the whole page. Call installTooltips() once and every title or data-tip attribute shows as a tip on hover or keyboard focus; showTip and hideTip place one by hand. The first tip waits 500 ms, the next one within 400 ms shows at once in the same place, keyboard focus never waits, and a pressed button keeps quiet until the pointer leaves it. Add data-tip-cut and the tip shows only while that text is cut short.",
       "registryDependencies": ["@rove/theme"],
       "dependencies": ["@floating-ui/dom", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -875,7 +891,7 @@
       "type": "registry:ui",
       "categories": ["overlays"],
       "title": "Popover",
-      "description": "A button with a floating panel that holds anything: it opens above the button, flips and shifts to stay on screen, closes on Escape or a press outside, and becomes a bottom sheet on a phone.",
+      "description": "A button with a floating panel that holds anything: it opens above the button, flips and shifts to stay on screen, scrolls inside when the window is too short for it, closes on Escape or a press outside, and becomes a bottom sheet on a phone.",
       "registryDependencies": ["@rove/theme", "@rove/button", "@rove/sheet", "@rove/motion"],
       "dependencies": ["@floating-ui/dom", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -1020,7 +1036,7 @@
       "type": "registry:ui",
       "categories": ["lists-and-rows"],
       "title": "CheckRow",
-      "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label.",
+      "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label. Use it for answers that are sent with a form, or to pick any number from a list; a setting that saves by itself is a Switch. A name too long for its row is cut and shows whole in a tip.",
       "dependencies": ["@tabler/icons-react"],
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/task-box"],
       "files": [
@@ -1204,7 +1220,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Attachments",
-      "description": "A row of attached files as thumbnails you can remove, and the bottom sheet a phone opens to add photos, take a picture or choose files.",
+      "description": "A row of attached files as thumbnails you can remove, and the bottom sheet a phone opens to add photos, take a picture or choose files. A picture fades into its square once loaded, and one that fails to load shows as a file.",
       "dependencies": ["@tabler/icons-react"],
       "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/phone", "@rove/sheet"],
       "files": [

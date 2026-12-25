@@ -63,6 +63,8 @@ export function Tabs<Id extends string>({
             value={tab.id}
             {...PRESS}
             className={cn(PICK, look.tab, "text-subtle-foreground hover:text-foreground data-selected:text-foreground")}
+            data-tip={full ? tab.label : undefined}
+            data-tip-cut={full ? "" : undefined}
           >
             {tab.label}
           </TabsTab>

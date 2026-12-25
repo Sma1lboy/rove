@@ -142,7 +142,9 @@ export function SearchList(props: {
     >
       {item.detail ? (
         <span className={OPTION_TEXT}>
-          <span className={CLIP}>{item.text}</span>
+          <span className={CLIP} data-tip={item.text} data-tip-cut="">
+            {item.text}
+          </span>
           <span className={OPTION_DETAIL}>{item.detail}</span>
         </span>
       ) : (
@@ -204,11 +206,15 @@ function OptionBody(props: { option: Option; checked: boolean; digit?: number })
       {props.option.mark && <span className="flex-none">{props.option.mark}</span>}
       {props.option.detail ? (
         <span className={OPTION_TEXT}>
-          <span className={CLIP}>{props.option.label}</span>
+          <span className={CLIP} data-tip={props.option.label} data-tip-cut="">
+            {props.option.label}
+          </span>
           <span className={OPTION_DETAIL}>{props.option.detail}</span>
         </span>
       ) : (
-        <span className={CLIP}>{props.option.label}</span>
+        <span className={CLIP} data-tip={props.option.label} data-tip-cut="">
+          {props.option.label}
+        </span>
       )}
       {props.option.note && (
         <span
