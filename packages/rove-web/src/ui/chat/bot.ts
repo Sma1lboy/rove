@@ -61,7 +61,7 @@ export const BOT_ASK_ANSWERED = "m-0 flex items-baseline gap-1.5 pt-0.5 text-bod
 export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
 export const ASK_OPTIONS = "flex flex-col gap-1 pt-0.5 touch:gap-2"
 export const ASK_OPTIONS_CAP =
-  "narrow:[&_[data-ask-options]]:max-h-[min(calc(var(--vvh,100dvh)*0.4),17.5rem)] narrow:[&_[data-ask-options]]:overflow-y-auto narrow:[&_[data-ask-options]]:overscroll-contain narrow:[&_[data-ask-options]]:[mask-image:linear-gradient(#000_calc(100%-min(var(--below,0px),1.5rem)),transparent)]"
+  "narrow:[&_[data-ask-options]]:max-h-[min(calc(var(--vvh,100dvh)*0.4),17.5rem)] narrow:[&_[data-ask-options]]:overflow-y-auto narrow:[&_[data-ask-options]]:overscroll-contain narrow:[&_[data-ask-options]]:scrollbar-none narrow:[&_[data-ask-options]]:[mask-image:linear-gradient(transparent,#000_min(var(--above,0px),1.5rem),#000_calc(100%-min(var(--below,0px),1.5rem)),transparent)]"
 export const askOptionClass = (picked: boolean): string =>
   `relative flex min-h-9 w-full flex-none items-start gap-2 rounded-md px-2.5 py-2 text-left text-body ${EASE_COLORS} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring narrow:focus-visible:-outline-offset-2 disabled:cursor-default touch:min-h-11 touch:py-3 narrow:min-h-11 ${picked ? "bg-primary-soft" : "bg-secondary hover:bg-accent active:bg-selected disabled:opacity-50"}`
 export const ASK_OPTION_LEAD = "grid h-[1lh] w-3.5 flex-none place-items-center"

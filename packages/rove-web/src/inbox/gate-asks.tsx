@@ -175,12 +175,13 @@ export function GateFace({ steps }: { steps: GateSteps }) {
   )
 }
 
+const markHidden = (el: HTMLElement): void => {
+  el.style.setProperty("--above", `${Math.max(0, el.scrollTop)}px`)
+  el.style.setProperty("--below", `${Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop)}px`)
+}
+
 function AskOptions({ children }: { children: ReactNode }) {
   const list = useRef<HTMLDivElement>(null)
-  const measure = () => {
-    const el = list.current
-    el?.style.setProperty("--below", `${Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop)}px`)
-  }
   useLayoutEffect(() => {
     const el = list.current
     if (!el) return
@@ -194,7 +195,7 @@ function AskOptions({ children }: { children: ReactNode }) {
       )
       if (cut !== null && el.scrollHeight > el.clientHeight) el.style.maxHeight = `${cut}px`
       el.scrollTop = top
-      measure()
+      markHidden(el)
     }
     const later = () => requestAnimationFrame(fit)
     const sizes = new ResizeObserver(fit)
@@ -207,7 +208,7 @@ function AskOptions({ children }: { children: ReactNode }) {
     }
   }, [])
   return (
-    <div ref={list} className={ASK_OPTIONS} data-ask-options="" onScroll={measure}>
+    <div ref={list} className={ASK_OPTIONS} data-ask-options="" onScroll={(e) => markHidden(e.currentTarget)}>
       {children}
     </div>
   )

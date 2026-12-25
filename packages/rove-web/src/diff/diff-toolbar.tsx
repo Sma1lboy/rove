@@ -3,7 +3,7 @@ import { Icon, type IconName } from "@sma1lboy/rove-ui/icon.tsx"
 import type { ReactNode } from "react"
 import { t } from "../i18n/index.ts"
 
-const FACT = "relative pl-3 before:absolute before:left-1 before:content-['·']"
+const FACT = "relative pl-4.5 before:absolute before:left-0 before:w-4.5 before:text-center before:content-['·']"
 
 function Tool(props: { icon: IconName; label: string; onPress: () => void }) {
   return (
@@ -54,7 +54,7 @@ export function DiffToolbar(props: {
         <span className="flex min-w-0 basis-full items-center gap-x-2">
           {props.files > 0 && (
             <span className="min-w-0 flex-1 overflow-hidden text-muted-foreground">
-              <span className="-ml-3 flex flex-wrap">
+              <span className="-ml-4.5 flex flex-wrap">
                 <span className={FACT}>
                   {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
                     files: props.files,
