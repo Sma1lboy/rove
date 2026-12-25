@@ -49,6 +49,28 @@ export function workingTaskIds(tabless: TablessLedger, tabs: TabLedger): string[
   return out
 }
 
+export const WAITING_FAST_MS = 2 * 60_000
+
+export function changingTaskIds(
+  tabless: TablessLedger,
+  tabs: TabLedger,
+  now: number,
+  viewed: (taskId: string) => boolean,
+): string[] {
+  const out: string[] = []
+  for (const taskId of ledgerTaskIds(tabless, tabs)) {
+    const candidates = rollupCandidates(tabless.get(taskId), tabs.get(taskId))
+    if (candidates.some((one) => one.state === "running")) {
+      out.push(taskId)
+      continue
+    }
+    const derived = deriveTaskActivity(candidates)
+    if (!derived || derived.state === "idle") continue
+    if (now - derived.at < WAITING_FAST_MS || viewed(taskId)) out.push(taskId)
+  }
+  return out
+}
+
 export function liveSessions(tabs: TabLedger): EngineStatePayload[] {
   const out: EngineStatePayload[] = []
   for (const [taskId, entries] of tabs) {
