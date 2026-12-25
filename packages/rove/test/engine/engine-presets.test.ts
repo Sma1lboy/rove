@@ -5,6 +5,7 @@ import {
   engineCanFork,
   engineForkArgv,
   engineLaunchArgv,
+  inheritedPins,
   listEnginePresets,
   resolveCommandProtocol,
 } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
@@ -89,6 +90,28 @@ describe("engineLaunchArgv", () => {
 
   it("falls back rather than returning an empty argv for a blank command", () => {
     expect(engineLaunchArgv({ command: "   ", vendor: "codex" })[0]).toBe("codex")
+  })
+})
+
+describe("what a conversation takes from the one it came from", () => {
+  const codex = { vendor: "codex", model: "gpt-6", modelEffort: "ultra" }
+
+  it.each([
+    ["codex -m gpt-x -c service_tier=fast", "codex"],
+    ["codex --config=model=gpt-x", "codex"],
+    ["codex -c model_reasoning_effort=low", "codex"],
+    ["claude --effort=low", "claude"],
+    ["claude --model opus", "claude"],
+  ])("takes nothing when %s already writes a model or an effort", (command, vendor) => {
+    writeState({ customEngineIds: ["mine"], "engineCommand.mine": command, "engineProtocol.mine": vendor })
+    const parent = { ...codex, vendor }
+    expect(inheritedPins(parent, { command })).toEqual({})
+    expect(inheritedPins(parent, { command: "mine" })).toEqual({})
+    expect(inheritedPins({ ...parent, command: "mine" }, { command: "mine" }).model).toBe("gpt-6")
+  })
+
+  it("keeps both on a command of the same engine that writes neither", () => {
+    expect(inheritedPins(codex, { command: "codex --search" })).toEqual({ model: "gpt-6", modelEffort: "ultra" })
   })
 })
 

@@ -5,7 +5,9 @@ import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { applyTabOps, fieldsBack, readDaemonTabs, taskEngineArgv } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import { type SerializedTask, refusedAtMenu } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { hostedKeyFor } from "@sma1lboy/rove-daemon/daemon/pty/pty-alias.ts"
+import type { EnginePins } from "../add/add-engine-fields.ts"
 import { promptTargetOf } from "../handlers/handler-helpers.ts"
+import { assertEngineAcceptsEffort, assertEngineAcceptsModel } from "../handlers/session/handlers-engines.ts"
 import { ApiError, type ApiRuntime, helpStep } from "../verbs/types.ts"
 import { ptyScopeOf } from "./pty-scope.ts"
 import { ensureHostFor } from "./session-failed.ts"
@@ -60,7 +62,7 @@ export function withUnsentPrompt(err: unknown, taskId: string, tabId: string, pr
   })
 }
 
-const REWRITTEN = [...OLD_CONVERSATION, "vendor", "engineCommand"] as const
+const REWRITTEN = [...OLD_CONVERSATION, "vendor", "engineCommand", "model", "modelEffort"] as const
 
 async function undoReplace(
   daemon: DaemonRpc,
@@ -81,7 +83,7 @@ export function replaceDeadTab(
   ctx: { readonly runtime: ApiRuntime; readonly daemon: DaemonRpc },
   task: SerializedTask,
   tabId: string,
-  command: string | undefined,
+  pick: { readonly command?: string } & EnginePins,
 ): Promise<() => Promise<void>> {
   const { runtime, daemon } = ctx
   return withDeliveryLock(`${task.id}::${tabId}::replace`, async () => {
@@ -92,9 +94,26 @@ export function replaceDeadTab(
       string,
       unknown
     >
+    const own = pick.command ? {} : (before as { model?: string; modelEffort?: string })
+    const model = pick.model ?? (pick.effort ? own.model : undefined)
+    const effort = pick.effort ?? (pick.model ? own.modelEffort : undefined)
+    const kept = before.engineCommand ?? before.vendor ?? task.command ?? task.vendor
+    const command = pick.command ?? (model || effort ? (kept as string | undefined) : undefined)
     const protocol = command ? resolveCommandProtocol(command) : undefined
-    const set = protocol ? { vendor: protocol, ...(command !== protocol ? { engineCommand: command } : {}) } : undefined
-    const unset = protocol && command === protocol ? [...OLD_CONVERSATION, "engineCommand"] : OLD_CONVERSATION
+    if (protocol && model) assertEngineAcceptsModel(protocol, model, ["api", "engine-list"])
+    if (protocol && effort) assertEngineAcceptsEffort(protocol, effort, ["api", "engine-list"])
+    const set = protocol
+      ? {
+          vendor: protocol,
+          ...(command !== protocol ? { engineCommand: command } : {}),
+          ...(model ? { model } : {}),
+          ...(effort ? { modelEffort: effort } : {}),
+        }
+      : undefined
+    const unset = [
+      ...OLD_CONVERSATION,
+      ...(set ? (["engineCommand", "model", "modelEffort"] as const).filter((field) => !(field in set)) : []),
+    ]
     const undo = () => undoReplace(daemon, task.id, tabId, before)
     await applyTabOps(daemon, task.id, [{ op: "patch", id: tabId, ...(set ? { set } : {}), unset }])
     const target = promptTargetOf(task, { worktreePath: worktree })

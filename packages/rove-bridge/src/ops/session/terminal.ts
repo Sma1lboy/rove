@@ -56,7 +56,7 @@ import {
   text,
 } from "../args.ts"
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"
-import { promptOn, remoteRepoRef, taskOpDeps } from "../tasks/tasks-shared.ts"
+import { optEffort, optModel, promptOn, remoteRepoRef, taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
 import { QUEUE_OPS } from "./queue-ops.ts"
 
@@ -140,7 +140,14 @@ async function runTabForkTask(a: Args, api: BridgeApi) {
   }
   const title = optText(a, "title", 200)
   type Added = { taskId?: string; groupId?: string; tasks?: ReadonlyArray<{ taskId: string }> }
-  const tail = [flag("prompt", prompt), ...(engine ? [flag("command", engine)] : [])]
+  const mdl = optModel(a)
+  const effort = optEffort(a)
+  const tail = [
+    flag("prompt", prompt),
+    ...(engine ? [flag("command", engine)] : []),
+    ...(mdl ? [flag("model", mdl)] : []),
+    ...(effort ? [flag("effort", effort)] : []),
+  ]
   const forkFrom = count === 1 && a.forkFrom !== undefined && a.forkFrom !== null ? taskId(a, "forkFrom") : undefined
   let forkRefused: string | undefined
   if (forkFrom) {

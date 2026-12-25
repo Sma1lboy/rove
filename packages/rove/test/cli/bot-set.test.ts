@@ -70,6 +70,12 @@ test("bot set --model switches a running conversation at once", async () => {
   expect(out.at(-1)).toContain("switched now")
 })
 
+test("bot set --effort keeps the level for the bot's next launches", async () => {
+  await runBotSubcommand(["set", "cody", "--effort", "high"])
+  expect(getBot("cody")?.effort).toBe("high")
+  expect(rpc.calls).toContainEqual(["task.setVendor", { taskId: "T-BOT", vendor: "claude", model: "", effort: "high" }])
+})
+
 test("bot set without --model changes nothing and says what it needs", async () => {
   const exit = vi.spyOn(process, "exit").mockImplementation(((code: number) => {
     throw new Error(`exit ${code}`)

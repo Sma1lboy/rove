@@ -106,6 +106,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     identity: claudeIdentity,
     headless: {
       modes: HEADLESS_MODES,
+      effort: "restart",
       load: () => import("../adapters/claude-code-local/headless.ts").then((m) => m.runClaudeHeadless),
     },
     trustWorktreeArgv: (paths, opts) => [
@@ -148,6 +149,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     effortArgv: (base, level) => [...base, "-c", `model_reasoning_effort=${level}`],
     listModels: listCodexModels,
     modelArgv: (base, model) => [...base, "--model", model],
+    ownPinArg: /^(-m|(-c=?|--config=)?model(_reasoning_effort)?\s*=)/,
     addDirArgv: (base, dirs) => [...base, ...dirs.map((dir) => `--add-dir=${dir}`)],
     permissionBypass: bypassFlag(
       "--dangerously-bypass-approvals-and-sandbox",
@@ -202,6 +204,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     },
     headless: {
       modes: ["default", "auto", "bypassPermissions"],
+      effort: "live",
       load: () => import("../adapters/codex-local/headless.ts").then((m) => m.runCodexHeadless),
     },
   },
@@ -241,6 +244,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     processNames: ["kimi-co", "kimi-code"],
     trustWorktree: trustKimiWorktree,
     modelArgv: (base, model) => [...base, "--model", model],
+    ownPinArg: /^-m/,
     profileConfig: {
       configDirEnvVar: "KIMI_CODE_HOME",
       defaultSourceDir: (deps) => vendorConfigHome("kimi", deps),
@@ -287,7 +291,7 @@ export const BUILTIN_ENGINE_SPECS: Record<BuiltinVendorId, EngineSpec> = {
     displayName: ompIdentity.shortName,
     defaultCommand: ["omp"],
     installCommand: "npm install -g @oh-my-pi/pi-coding-agent",
-    effortLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max", "auto"],
+    effortLevels: ["off", "minimal", "low", "medium", "high", "xhigh", "max", "persistent", "auto"],
     effortArgv: (base, level) => [...base, "--thinking", level],
     listModels: listOmpModels,
     modelArgv: (base, model) => [...base, `--model=${model}`],
@@ -349,7 +353,33 @@ export function getCapabilities(vendor: VendorId): EngineCapabilities | undefine
 }
 
 export function vendorsWithEffortLevels(): readonly VendorId[] {
-  return Object.values(BUILTIN_ENGINE_SPECS)
-    .filter((spec) => (spec.effortLevels?.length ?? 0) > 0)
-    .map((spec) => spec.vendor)
+  return identifiableEngineIds().filter((id) => (engineSpec(id).effortLevels?.length ?? 0) > 0)
+}
+
+const EFFORT_RANK: Readonly<Record<string, number>> = {
+  off: 0,
+  none: 0,
+  minimal: 1,
+  low: 2,
+  medium: 3,
+  high: 4,
+  xhigh: 5,
+  max: 6,
+  ultra: 7,
+}
+
+export function nearestEffort(vendor: VendorId, level: string | undefined): string | undefined {
+  const want = level?.trim()
+  const levels = engineSpec(vendor).effortLevels ?? []
+  if (!want || levels.length === 0) return undefined
+  if (levels.includes(want)) return want
+  const rank = EFFORT_RANK[want]
+  if (rank === undefined) return undefined
+  let best: string | undefined
+  for (const candidate of levels) {
+    const at = EFFORT_RANK[candidate]
+    if (at === undefined) continue
+    if (best === undefined || Math.abs(at - rank) < Math.abs((EFFORT_RANK[best] ?? 0) - rank)) best = candidate
+  }
+  return best
 }

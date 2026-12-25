@@ -194,6 +194,30 @@ describe("a group reply runs with the bot's own private-chat permissions", () =>
   })
 })
 
+it("Codex: a bot's effort goes with every turn, and a change made while it runs with the next one", async () => {
+  const engine = fake("codex")
+  let ended = Promise.withResolvers<string | undefined>()
+  const session = await runCodexHeadless(
+    ["-c", "model_reasoning_effort=high"],
+    host([], (error) => ended.resolve(error)),
+  )
+  const turn = async () => {
+    session.send("hello")
+    await ended.promise
+    ended = Promise.withResolvers()
+  }
+  await turn()
+  session.setEffort?.("low")
+  await turn()
+  session.close()
+  expect(
+    engine
+      .sent()
+      .filter((m) => m.method === "turn/start")
+      .map((m) => m.params.effort),
+  ).toEqual(["high", "low"])
+})
+
 describe("a group judge call is limited by the engine adapter, whatever the model or flags", () => {
   it("Codex: read-only sandbox on the thread and every turn, never asks, no shell, MCP servers off", async () => {
     for (const argv of groupCalls("codex")) {

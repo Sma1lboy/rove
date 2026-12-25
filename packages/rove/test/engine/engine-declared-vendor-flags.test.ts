@@ -106,6 +106,26 @@ describe("declared effort reaches the launch argv", () => {
   })
 })
 
+describe("every engine's model and effort reach its launch argv", () => {
+  it.each([
+    ["claude", "max", ["--model", "m1"], ["--effort", "max"]],
+    ["codex", "persistent", ["--model", "m1"], ["-c", "model_reasoning_effort=persistent"]],
+    ["pi", "minimal", ["--model", "m1"], ["--thinking", "minimal"]],
+    ["omp", "persistent", ["--model=m1"], ["--thinking", "persistent"]],
+    ["antigravity", "none", ["--model", "m1"], ["--effort", "none"]],
+    ["qodercli", "xhigh", ["--model", "m1"], ["--reasoning-effort", "xhigh"]],
+    ["codebuddy", "minimal", ["--model", "m1"], ["--effort", "minimal"]],
+    ["vibe", "off", ["--model", "m1"], ["--thinking", "off"]],
+    ...["kimi", "opencode", "cursor", "devin", "gemini", "qwen", "dcode"].map(
+      (id) => [id, undefined, ["--model", "m1"], []] as const,
+    ),
+  ] as const)("%s", (vendor, effort, model, level) => {
+    const argv = engineLaunchArgv({ vendor, model: "m1", effort: effort ?? "high" }).join(" ")
+    expect(argv).toContain([...level, ...model].join(" "))
+    if (!effort) expect(argv).not.toContain("high")
+  })
+})
+
 describe("declared model reaches the launch argv", () => {
   it("applies a NON-BUILT-IN engine's own modelArgv, verbatim", () => {
     expect(withEngineModel(["fake-cli"], "fakeengine", "x/y-2")).toEqual(["fake-cli", "--llm", "x/y-2"])

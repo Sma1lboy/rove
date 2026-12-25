@@ -31,6 +31,7 @@ export function chooseEngine(
   queue: EngineChoice[],
   now: number,
   quota?: (vendor: string) => string | undefined,
+  effortOn?: (vendor: string) => string | undefined,
 ) {
   const holds: EngineRoute["holds"] = {}
   for (const e of queue) {
@@ -47,7 +48,7 @@ export function chooseEngine(
     ...a,
     vendor: choice.vendor,
     model: choice.model,
-    modelEffort: choice.vendor === a.vendor ? a.modelEffort : undefined,
+    modelEffort: choice.vendor === a.vendor ? a.modelEffort : effortOn?.(choice.vendor),
   }
   return {
     selected,

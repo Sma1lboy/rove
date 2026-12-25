@@ -47,6 +47,19 @@ export const SEND_VERB: VerbSpec = {
         "With --replace: the engine that takes over the tab — an engine id from `engine-list` or a full command line. Another engine in a new conversation is `add --no-worktree --command`.",
     },
     {
+      name: "model",
+      type: "string",
+      placeholder: "MODEL",
+      description: "With --replace: the model for the tab's new conversation. Omitted = that engine's default.",
+    },
+    {
+      name: "effort",
+      type: "string",
+      placeholder: "LEVEL",
+      description:
+        "With --replace: the reasoning effort for the tab's new conversation, one of the engine's levels (`engine-list`). Omitted = the task's own level, or the nearest one that engine declares.",
+    },
+    {
       name: "respawn",
       type: "bool",
       required: false,
