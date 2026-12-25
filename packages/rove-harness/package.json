@@ -33,6 +33,7 @@
     "e2e:preview-origin": "bun e2e/web-preview-origin.ts",
     "e2e:preview-links": "bun e2e/web-preview-links.ts",
     "e2e:preview-https": "bun e2e/web-preview-https.ts",
+    "e2e:preview-relay": "bun e2e/web-preview-relay.ts",
     "e2e:docs": "bun e2e/web-docs.ts",
     "e2e:chat-open": "bun e2e/web-chat-open.ts",
     "e2e:rich-blocks": "bun e2e/web-rich-blocks.ts",

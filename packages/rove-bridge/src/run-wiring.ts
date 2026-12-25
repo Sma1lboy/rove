@@ -318,7 +318,7 @@ export interface BuildBridgeDepsInput {
 }
 
 function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSockets) {
-  const { args, web, bridgeDir, devicesPath, sharedToken, runtime } = input
+  const { args, web, bridgeDir, devicesPath, sharedToken, runtime, relayRef } = input
   const credentialValid = (credential: string) =>
     stillAdmitted(credential, {
       token: sharedToken,
@@ -351,7 +351,7 @@ function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSock
       })
     : null
   const localProxy = new LocalPortProxy({
-    ...proxyFiles(bridgeDir, args.previewHost),
+    ...proxyFiles(bridgeDir, args, () => relayRef.current?.server),
     credentialValid,
     log: (line) => console.error(line),
   })

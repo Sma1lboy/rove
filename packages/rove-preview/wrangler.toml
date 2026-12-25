@@ -1,0 +1,10 @@
+# Serves the same few static files for every name under the preview domain; it holds no data and sees no traffic.
+# Needs a proxied wildcard DNS record, "*", in the zone below.
+name = "rove-preview"
+compatibility_date = "2025-09-01"
+workers_dev = false
+routes = [{ pattern = "*.shenyuanmc.com/*", zone_name = "shenyuanmc.com" }]
+
+[assets]
+directory = "public"
+not_found_handling = "404-page"
