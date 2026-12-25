@@ -152,6 +152,7 @@ function VersionRow(props: {
           </div>
           {ways.length > 0 && (
             <Button
+              variant="link"
               ref={opener}
               aria-expanded={picked}
               aria-label={t(props.newest ? "spaces.versions.dataTo" : "spaces.versions.backTo", { n: one.version })}
@@ -283,7 +284,7 @@ function SharedData({ client, space }: { client: BridgeClient; space: string }) 
         </p>
         <Button
           ref={opener}
-          tone="dangerQuiet"
+          variant="linkDanger"
           disabled={busy}
           aria-expanded={asking}
           onClick={() => {
