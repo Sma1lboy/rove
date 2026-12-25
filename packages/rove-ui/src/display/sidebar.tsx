@@ -46,6 +46,7 @@ export function Sidebar({
   onSelect,
   collapsed = false,
   onCollapse,
+  fill,
   header,
   footer,
   className,
@@ -56,6 +57,7 @@ export function Sidebar({
   onSelect: (id: string) => void
   collapsed?: boolean
   onCollapse?: (collapsed: boolean) => void
+  fill?: boolean
   header?: ReactNode
   footer?: ReactNode
   className?: string
@@ -75,7 +77,7 @@ export function Sidebar({
       data-collapsed={collapsed ? "" : undefined}
       className={cn(
         `group/side flex min-h-0 flex-none flex-col gap-1 overflow-hidden p-2 font-sans text-body transition-[width] ${EASE}`,
-        collapsed ? "w-12 touch:w-14" : "w-60",
+        collapsed ? "w-12 touch:w-14" : fill ? "w-full" : "w-60",
         className,
       )}
       onKeyDown={move}

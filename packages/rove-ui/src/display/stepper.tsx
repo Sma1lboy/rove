@@ -41,7 +41,8 @@ const STATE = {
   done: "bg-[color-mix(in_oklab,var(--primary)_16%,var(--panel))] text-primary",
   current: "bg-primary text-primary-foreground",
   todo: "bg-control text-subtle-foreground",
-  error: "bg-destructive text-background",
+  error:
+    "bg-[color-mix(in_oklab,var(--destructive)_14%,var(--panel))] text-destructive outline-[1.5px] -outline-offset-[1.5px] outline-destructive",
 } as const
 
 export function Stepper({
@@ -73,7 +74,7 @@ export function Stepper({
             {state === "done" ? (
               <Mark is="check" className="motion-safe:animate-pop" />
             ) : state === "error" ? (
-              <Mark is="alert" />
+              <Mark is="x" />
             ) : (
               i + 1
             )}

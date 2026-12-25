@@ -2638,6 +2638,7 @@
         "@rove/hover-card",
         "@rove/kbd",
         "@rove/pagination",
+        "@rove/sheet",
         "@rove/progress",
         "@rove/scroll-area",
         "@rove/separator",
