@@ -1,5 +1,5 @@
 import { copyFile, mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises"
-import { dirname, join, resolve } from "node:path"
+import { dirname, join, posix, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { checkHistoryUnavailable, createMdxConverter, loadLastModifiedMap } from "./sync-docs-helpers.mjs"
 
@@ -140,6 +140,23 @@ const MODULES = [
             ],
           },
           {
+            title: "Bots",
+            pages: [
+              ["BOTS.md", "rove/bots"],
+              ["BOTS-GROUPS.md", "rove/bots/groups"],
+              ["BOTS-GROUPS-REPLIES.md", "rove/bots/group-replies"],
+              ["BOTS-GROUPS-TOOLS.md", "rove/bots/group-tools"],
+              ["BOTS-GROUPS-BOARD.md", "rove/bots/group-board"],
+              ["BOTS-CARDS.md", "rove/bots/cards"],
+              ["BOTS-PACKAGES.md", "rove/bots/packages"],
+              ["BOTS-ENGINES.md", "rove/bots/engines"],
+              ["BOTS-MAGPIE.md", "rove/bots/magpie"],
+              ["BOTS-PANEL.md", "rove/bots/panel"],
+              ["BOTS-CHECKINS.md", "rove/bots/check-ins"],
+              ["BOTS-MANAGE.md", "rove/bots/manage"],
+            ],
+          },
+          {
             title: "Orchestrating agents",
             pages: [
               ["ORCHESTRATION.md", "rove/orchestration"],
@@ -163,14 +180,19 @@ const MODULES = [
               ["WEB-NEW-SESSION.md", "rove/web/new-session"],
               ["WEB-CHAT.md", "rove/web/chat"],
               ["WEB-SEARCH.md", "rove/web/search"],
-              ["WEB-FILES.md", "rove/web/files"],
-              ["WEB-FILES-SEARCH.md", "rove/web/files-search"],
-              ["WEB-FILES-EDIT.md", "rove/web/files-edit"],
               ["WEB-DICTATION.md", "rove/web/dictation"],
               ["WEB-PHONE-LAYOUT.md", "rove/web/phone-layout"],
               ["WEB-PHONE.md", "rove/web/phone"],
               ["WEB-SECURITY.md", "rove/web/security"],
               ["WEB-EMBED.md", "rove/web/embed"],
+            ],
+          },
+          {
+            title: "Files",
+            pages: [
+              ["WEB-FILES.md", "rove/web/files"],
+              ["WEB-FILES-SEARCH.md", "rove/web/files-search"],
+              ["WEB-FILES-EDIT.md", "rove/web/files-edit"],
             ],
           },
           {
@@ -223,23 +245,6 @@ const MODULES = [
           },
           ["LARK.md", "rove/lark"],
           ["MCP.md", "rove/mcp"],
-          {
-            title: "Bots",
-            pages: [
-              ["BOTS.md", "rove/bots"],
-              ["BOTS-GROUPS.md", "rove/bots/groups"],
-              ["BOTS-GROUPS-REPLIES.md", "rove/bots/group-replies"],
-              ["BOTS-GROUPS-TOOLS.md", "rove/bots/group-tools"],
-              ["BOTS-GROUPS-BOARD.md", "rove/bots/group-board"],
-              ["BOTS-CARDS.md", "rove/bots/cards"],
-              ["BOTS-PACKAGES.md", "rove/bots/packages"],
-              ["BOTS-ENGINES.md", "rove/bots/engines"],
-              ["BOTS-MAGPIE.md", "rove/bots/magpie"],
-              ["BOTS-PANEL.md", "rove/bots/panel"],
-              ["BOTS-CHECKINS.md", "rove/bots/check-ins"],
-              ["BOTS-MANAGE.md", "rove/bots/manage"],
-            ],
-          },
         ],
       },
       {
@@ -418,7 +423,7 @@ for (const module of MODULES) {
   }
   for (const folder of module.sections.flatMap((s) => s.pages.filter(isFolder))) {
     const [[, indexSlug], ...children] = folder.pages
-    const folderMeta = { title: folder.title, pages: children.map(([, slug]) => slug.slice(indexSlug.length + 1)) }
+    const folderMeta = { title: folder.title, pages: children.map(([, slug]) => posix.relative(indexSlug, slug)) }
     await mkdir(join(docsOutDir, indexSlug), { recursive: true })
     await writeFile(join(docsOutDir, indexSlug, "meta.json"), `${JSON.stringify(folderMeta, null, 2)}\n`, "utf8")
   }
