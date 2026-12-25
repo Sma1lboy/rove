@@ -1557,7 +1557,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Message",
-      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction and MessagePending are the parts; MessageBranch pages between the versions of an answer, MessageQuote is the passage a reply is about, and MessageQueued is a message waiting for the current turn to end.",
+      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction and MessagePending are the parts; MessageBranch pages between the versions of an answer, MessageQuote is the passage a reply is about, MessageQueued is a message waiting for the current turn to end, and MessageNotice is the line under a reply that stopped, failed or was held back.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
       "files": [
         {

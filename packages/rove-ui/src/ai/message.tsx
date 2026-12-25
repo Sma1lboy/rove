@@ -186,6 +186,39 @@ export function MessageQueued({
   )
 }
 
+const NOTICE = {
+  stopped: { icon: "hand-stop", tint: "text-muted-foreground" },
+  failed: { icon: "alert-triangle", tint: AI_TINT.danger },
+  blocked: { icon: "shield-off", tint: AI_TINT.warning },
+} as const satisfies Record<string, { icon: IconName; tint: string }>
+
+export function MessageNotice({
+  tone = "stopped",
+  action,
+  className,
+  children,
+}: {
+  tone?: keyof typeof NOTICE
+  action?: ReactNode
+  className?: string
+  children: ReactNode
+}) {
+  return (
+    <div
+      role={tone === "failed" ? "alert" : "status"}
+      data-tone={tone}
+      className={cn(
+        "flex min-h-8 min-w-0 flex-wrap items-center gap-x-2 gap-y-1 font-sans text-body text-muted-foreground motion-safe:animate-rise-in",
+        className,
+      )}
+    >
+      <Icon name={NOTICE[tone].icon} className={cn("flex-none", NOTICE[tone].tint)} />
+      <span className="min-w-0 flex-1 basis-40 wrap-anywhere">{children}</span>
+      {action}
+    </div>
+  )
+}
+
 export function MessagePending({ label = "Waiting for the first words" }: { label?: string }) {
   return (
     <output className="flex min-h-[1.6em] items-center text-subtle-foreground" aria-label={label}>
