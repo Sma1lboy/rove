@@ -11,7 +11,7 @@ export default function SliderDemo() {
         onChange={setValue}
         min={1}
         max={8}
-        format={(n) => `${n} sessions`}
+        format={(n) => `${n} ${n === 1 ? "session" : "sessions"}`}
       />
     </div>
   )
