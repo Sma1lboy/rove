@@ -4,7 +4,7 @@ import { CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes
 
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const ICON_ONLY = "has-[>svg:only-child]:aspect-square has-[>svg:only-child]:px-0"
-const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} not-disabled:active:scale-97 motion-reduce:not-disabled:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 ${FOCUS}`
+const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} not-disabled:active:scale-97 motion-reduce:not-disabled:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 ${FOCUS}`
 
 const TONE = {
   primary:
@@ -18,10 +18,10 @@ const TONE = {
     "border-transparent bg-[color-mix(in_oklab,var(--destructive)_10%,var(--panel))] text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))] not-disabled:hover:bg-[color-mix(in_oklab,var(--destructive)_16%,var(--panel))]",
 } as const
 const SIZE = {
-  sm: "min-h-6 px-2.5 py-0.5",
-  md: "min-h-7 px-3.5 py-1",
-  lg: `${TOOLBAR_HEIGHT} px-4 py-1`,
-  xl: "min-h-10 px-5 py-1.5 text-title touch:min-h-11 narrow:min-h-11",
+  sm: "min-h-6 gap-1 px-2 py-0",
+  md: "min-h-7 gap-1 px-3 py-1",
+  lg: `${TOOLBAR_HEIGHT} gap-1 px-4 py-1`,
+  xl: "min-h-10 gap-2 px-5 py-1 text-title touch:min-h-11 narrow:min-h-11",
 } as const
 
 export type ButtonTone = keyof typeof TONE
@@ -36,15 +36,15 @@ const VARIANT = {
   floating:
     "whitespace-nowrap rounded-control border-hairline border-border/60 bg-popover px-3 py-1 font-sans text-meta font-medium text-foreground shadow-popover",
   row: "",
-  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
+  pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
   mention:
-    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-control bg-control px-2 align-bottom text-foreground hover:bg-accent hover:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
+    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1 rounded-control bg-control px-2 align-bottom text-foreground hover:bg-accent hover:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
   icon: `${iconButton({ small: true })} ${FOCUS}`,
   iconOn: `${iconButton({ small: true, on: true })} ${FOCUS}`,
   pillDrop:
     "transition-colors duration-120 motion-reduce:transition-none grid size-5 place-items-center rounded-control bg-accent text-muted-foreground hover:text-foreground",
   pillSend: "grid size-5 place-items-center rounded-control bg-foreground text-background",
-  card: `flex min-w-0 flex-col gap-1.5 rounded-item border-hairline p-1.5 text-left ${FOCUS}`,
+  card: `flex min-w-0 flex-col gap-1 rounded-item border-hairline p-edge-1 text-left ${FOCUS}`,
 } as const
 
 const HIT = {

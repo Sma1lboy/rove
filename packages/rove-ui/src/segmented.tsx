@@ -3,7 +3,7 @@ import { cn } from "./cn"
 import { PRESS } from "./motion"
 
 export const TRACK =
-  "group/seg relative rounded-[min(var(--radius-control)_+_3px,var(--radius-panel))] bg-control p-0.75 touch:rounded-[min(var(--radius-control)_+_3px,var(--radius-panel)_+_5px)] w-narrow:rounded-[min(var(--radius-control)_+_3px,var(--radius-panel)_+_5px)]"
+  "group/seg relative rounded-[min(var(--radius-control)_+_4px,var(--radius-panel))] bg-control p-1 touch:rounded-[min(var(--radius-control)_+_4px,var(--radius-panel)_+_6px)] w-narrow:rounded-[min(var(--radius-control)_+_4px,var(--radius-panel)_+_6px)]"
 export const THUMB =
   "pointer-events-none absolute rounded-control transition-[left,top,width,height] duration-180 ease-snap not-data-visible:hidden data-[activation-direction=none]:transition-none motion-reduce:transition-none after:absolute after:inset-0 after:rounded-[inherit] after:bg-inherit after:transition-transform after:duration-150 after:ease-out motion-safe:group-has-[:is([data-checked],[data-selected])~[data-press]]/seg:after:translate-x-1.5 motion-safe:group-has-[[data-press]~:is([data-checked],[data-selected])]/seg:after:-translate-x-1.5 motion-reduce:after:transition-none"
 export const RAISED = "bg-raised shadow-knob"
@@ -45,7 +45,7 @@ export function Segmented<T extends string | number>({
           {...PRESS}
           className={cn(
             PICK,
-            "min-h-6.5 flex-auto px-3 py-1 text-meta tabular-nums w-narrow:min-h-10 touch:min-h-11 w-narrow:touch:min-h-11 touch:min-w-11",
+            "min-h-6 flex-auto px-3 py-1 text-meta tabular-nums w-narrow:min-h-10 touch:min-h-11 w-narrow:touch:min-h-11 touch:min-w-11",
             "data-checked:bg-raised data-checked:text-foreground data-unchecked:text-subtle-foreground data-unchecked:hover:text-foreground",
           )}
         >
