@@ -25,9 +25,11 @@ export function SwipeRow(props: {
   right?: SwipeAction
   ground?: keyof typeof GROUND
   keys?: boolean
+  peek?: number
   children: ReactNode
 }) {
-  const [dx, setDx] = useState(0)
+  const rest = props.peek ?? 0
+  const [dx, setDx] = useState(rest)
   const stop = useRef<(() => void) | undefined>(undefined)
   useEffect(() => () => stop.current?.(), [])
   const action = dx < 0 ? props.left : dx > 0 ? props.right : undefined
@@ -70,7 +72,7 @@ export function SwipeRow(props: {
               haptic("medium")
               run.run()
             }
-            setDx(0)
+            setDx(rest)
           },
         })
       }}
