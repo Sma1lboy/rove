@@ -136,10 +136,12 @@ export function DashboardPage() {
                     <span className="text-center font-mono text-meta text-subtle-foreground tabular-nums opacity-0 transition-opacity duration-120 group-hover:opacity-100 motion-reduce:transition-none">
                       {value}
                     </span>
-                    <span
-                      style={{ height: `${(value / top) * 100}%` }}
-                      className={`min-h-1 origin-bottom rounded-item transition-colors duration-120 motion-safe:animate-rise-in motion-reduce:transition-none ${value === top ? "bg-primary" : "bg-control group-hover:bg-selected"}`}
-                    />
+                    <span className="flex min-h-0 flex-1 items-end">
+                      <span
+                        style={{ height: `${(value / top) * 100}%` }}
+                        className={`min-h-1 w-full rounded-item transition-colors duration-120 motion-safe:animate-rise-in motion-reduce:transition-none ${value === top ? "bg-primary" : "bg-control group-hover:bg-selected"}`}
+                      />
+                    </span>
                     <span className="truncate text-center text-meta text-muted-foreground">{t.bars[range][i]}</span>
                   </li>
                 ))}
