@@ -65,11 +65,12 @@ async function visit(dist: string, phone: boolean, round: number) {
     const send = page.getByRole("button", { name: /^Send/ }).filter({ visible: true }).first()
     const sent = Date.now()
     await (phone ? send.tap() : send.click())
-    await page.waitForTimeout(5000)
-    if (round === 1) await page.screenshot({ path: join(out, `${name}.png`) })
+    await page.waitForTimeout(3000)
     const start = () => times().findLast((e) => e.k === "start" && e.text?.includes(ping))
     const end = () => times().find((e) => e.k === "end" && e.t > (start()?.t ?? Infinity))
-    for (let i = 0; i < 120 && !end(); i++) await page.waitForTimeout(250)
+    for (let i = 0; i < 400 && !end(); i++) await page.waitForTimeout(75)
+    await page.waitForTimeout(500)
+    if (round === 1) await page.screenshot({ path: join(out, `${name}.png`) })
     await page.waitForTimeout(4000)
     const c1 = await cpu()
     const { log, zero } = await page.evaluate(() => ({ log: Reflect.get(window, "__log") as any[], zero: performance.timeOrigin }))
@@ -111,7 +112,7 @@ async function visit(dist: string, phone: boolean, round: number) {
 }
 try {
   for (let round = 1; round <= rounds; round++)
-    for (const phone of [true, false]) for (const dist of round % 2 ? ["base", "new", "next"] : ["next", "new", "base"]) await visit(dist, phone, round)
+    for (const phone of [true, false]) for (const dist of round % 2 ? ["prev", "next"] : ["next", "prev"]) await visit(dist, phone, round)
 } finally {
   writeFileSync(join(out, "rows.json"), JSON.stringify(rows, null, 1))
   await b.close()

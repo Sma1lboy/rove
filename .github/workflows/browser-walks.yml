@@ -38,6 +38,8 @@ jobs:
           }
           page base 1880d87976499d0b46a5946a741c7875de3ea1cc
           page new 5e108dc221c2d28a6a7261aaac2b20e40e7dd334
+          page prev c87534c6df7ad586ebd1ae357921cc74c91e95d6
+          page next 8a34675e9d549e3505158e1c4ee5a549978a0157
           git checkout HEAD -- packages/rove-web/src packages/rove-core/src
       - name: Made-up machine name and engine
         run: |
@@ -52,7 +54,10 @@ jobs:
         env:
           WALK_OUT: ${{ runner.temp }}/walks
           DISTS: ${{ runner.temp }}/dists
-        run: bun lab/first.ts
+        run: |
+          ROUNDS=1 bun lab/first.ts
+          mkdir -p "$WALK_OUT/first" && mv "$WALK_OUT"/*.* "$WALK_OUT/first/"
+          ROUNDS=3 bun lab/chat.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -68,8 +73,8 @@ jobs:
       max-parallel: 2
       matrix:
         include:
-          - ref: 5e108dc221c2d28a6a7261aaac2b20e40e7dd334
-            web: compaction-view.test.tsx opening-session.test.ts new-session.test.ts new-session-reload.test.ts outbox.test.ts outbox-direct.test.ts
+          - ref: 8a34675e9d549e3505158e1c4ee5a549978a0157
+            web: live-pace.test.ts codex-chat.test.ts screen-chat.test.ts screen-chat-history.test.ts watched-screen.test.ts term-attach-overlap.test.ts
     steps:
       - uses: actions/checkout@v5
         with:

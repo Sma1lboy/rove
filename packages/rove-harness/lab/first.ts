@@ -30,7 +30,7 @@ const rows: object[] = []
 const b = await chromium.launch({ args: ["--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessChecks"] })
 let n = 0
 async function visit(dist: string, phone: boolean, round: number) {
-  const ctx = await b.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 } })
+  const ctx = await b.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 } : { viewport: { width: 1440, height: 900 }, reducedMotion: "reduce" })
   const dir = join(process.env.DISTS as string, dist)
   await ctx.route((u) => u.origin === new URL(bridge.url).origin, async (r) => {
     const q = new URL(r.request().url()).pathname
