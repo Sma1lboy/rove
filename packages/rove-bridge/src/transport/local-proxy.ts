@@ -11,11 +11,13 @@ import {
   rewriteReferer,
 } from "./local-proxy-paths.ts"
 import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim, injectHtmlShim } from "./local-proxy-shim.ts"
+import { sseStream } from "./local-proxy-sse.ts"
 import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
 import { MediaLinks } from "./media.ts"
-import { revisionCookie } from "./preview/preview-gate.ts"
+import { type PreviewSite, revisionCookie } from "./preview/preview-gate.ts"
 import { framedBy, previewHtml, sealedHtml } from "./preview/preview-page.ts"
 import { type PreviewOptions, type PreviewTarget, Previews } from "./preview/previews.ts"
+import { type RelayPreviewOptions, RelayPreviews, pageWroteCookie, tellPageCookies } from "./preview/relay-previews.ts"
 import { seal, sealedPreflight, sealedRedirect } from "./preview/sealed.ts"
 import { BridgeError } from "./protocol.ts"
 
@@ -66,9 +68,6 @@ const ROVE_OWN_PREFIXES = [
   "/assets/",
 ]
 
-const encoder = new TextEncoder()
-const KEEPALIVE_BYTES = encoder.encode(": keepalive\n\n")
-
 interface ProxyGrant {
   readonly grant: string
   readonly port: number
@@ -91,6 +90,7 @@ interface GrantRecord {
   readonly grant: string
   readonly port: number
   readonly credential: string
+  readonly site?: PreviewSite
   expiresAt: number
 }
 
@@ -99,21 +99,28 @@ interface LocalPortProxyOptions {
   readonly credentialValid?: (credential: string) => boolean
   readonly cookieJarPath?: string
   readonly preview?: PreviewOptions
+  readonly relayPreview?: RelayPreviewOptions
   readonly ttlMs?: number
   readonly keepaliveMs?: number
   readonly now?: () => number
   readonly log?: (line: string) => void
 }
 
-export const proxyFiles = (dir: string, previewHost: string | null): LocalPortProxyOptions => ({
+export const proxyFiles = (
+  dir: string,
+  hosts: { readonly previewHost: string | null; readonly relayPreviewHost: string | null },
+  relay: () => string | undefined,
+): LocalPortProxyOptions => ({
   cookieJarPath: join(dir, "local-proxy-cookies.json"),
-  preview: { host: previewHost, portsPath: join(dir, "preview-ports.json") },
+  preview: { host: hosts.previewHost, portsPath: join(dir, "preview-ports.json") },
+  relayPreview: { host: hosts.relayPreviewHost, keyPath: join(dir, "preview-key.json"), relay },
 })
 
 export class LocalPortProxy {
   readonly cookies: LocalCookieJar
   readonly media: MediaLinks
   readonly previews: Previews
+  readonly relayPreviews: RelayPreviews
   private readonly grants = new Map<string, GrantRecord>()
   private readonly byOwnerPort = new Map<string, string>()
   private readonly extraBlockedPorts = new Set<number>()
@@ -129,6 +136,7 @@ export class LocalPortProxy {
     this.media = new MediaLinks(opts.credentialValid, this.now)
     this.cookies = new LocalCookieJar(opts.cookieJarPath, this.now)
     this.wsProxy = new LocalProxySockets(this.cookies, this.now, opts.log)
+    this.relayPreviews = new RelayPreviews(opts.relayPreview)
     this.previews = new Previews({
       ...opts.preview,
       cookies: this.cookies,
@@ -161,8 +169,16 @@ export class LocalPortProxy {
     }
   }
 
-  openFor(credential: string, port: number, page: { origin: string | null; own: boolean; closed: AbortSignal }) {
+  openFor(
+    credential: string,
+    port: number,
+    page: { origin: string | null; own: boolean; relayed: boolean; closed: AbortSignal },
+  ) {
     this.checkPort(port)
+    if (page.relayed && page.own) {
+      const site = this.relayPreviews.siteFor(port)
+      return { ...this.grant(credential, port, site), outer: site.own }
+    }
     if (page.origin === null || !this.previews.offers(page.origin)) {
       return { ...this.grant(credential, port), sealed: page.origin !== null }
     }
@@ -170,14 +186,14 @@ export class LocalPortProxy {
     return this.previews.grant(credential, port, page.origin, page.closed)
   }
 
-  grant(credential: string, port: number): ProxyGrant {
+  grant(credential: string, port: number, site?: PreviewSite): ProxyGrant {
     this.checkPort(port)
     this.pruneExpired()
     const ownerKey = `${credential}\0${port}`
     const existingId = this.byOwnerPort.get(ownerKey)
     if (existingId) {
       const existing = this.grants.get(existingId)
-      if (existing) {
+      if (existing && existing.site?.own === site?.own && existing.site?.rove === site?.rove) {
         existing.expiresAt = this.now() + this.ttlMs
         return { grant: existing.grant, port, basePath: `${PROXY_PATH_PREFIX}${existing.grant}/` }
       }
@@ -191,7 +207,7 @@ export class LocalPortProxy {
       if (rec) this.byOwnerPort.delete(`${rec.credential}\0${rec.port}`)
     }
     const grant = randomBytes(24).toString("base64url")
-    this.grants.set(grant, { grant, port, credential, expiresAt: this.now() + this.ttlMs })
+    this.grants.set(grant, { grant, port, credential, site, expiresAt: this.now() + this.ttlMs })
     this.byOwnerPort.set(ownerKey, grant)
     return { grant, port, basePath: `${PROXY_PATH_PREFIX}${grant}/` }
   }
@@ -211,7 +227,7 @@ export class LocalPortProxy {
   resolveRequest(
     req: Request,
     opts: { readonly publicHost?: string | null; readonly allowRefererFallback?: boolean; readonly relayed?: boolean },
-  ): ResolvedProxyTarget | Response | null {
+  ): HttpTarget | Response | null {
     const url = new URL(req.url)
     const direct = parseProxyPath(url.pathname)
     if (direct) {
@@ -254,7 +270,7 @@ export class LocalPortProxy {
     targetPath: string,
     publicHost: string | null,
     relayed: boolean,
-  ): ResolvedProxyTarget | Response {
+  ): HttpTarget | Response {
     const origin = req.headers.get("origin")
     if (
       !relayed &&
@@ -275,13 +291,18 @@ export class LocalPortProxy {
       return new Response("port blocked\n", { status: 403 })
     }
     rec.expiresAt = this.now() + this.ttlMs
-    return { grant: rec.grant, port: rec.port, credential: rec.credential, targetPath }
+    const { port, credential, site } = rec
+    if (site) return relayed ? { port, credential, targetPath, site } : new Response("forbidden\n", { status: 403 })
+    return { grant, port, credential, targetPath }
   }
 
   async handleHttp(req: Request, target: HttpTarget, opts: { readonly relayed: boolean }): Promise<Response> {
     const sealed = "grant" in target && !opts.relayed
     const preflight = sealed ? sealedPreflight(req) : null
     if (preflight) return preflight
+    const ownRelayed = opts.relayed && "site" in target
+    const written = ownRelayed ? await pageWroteCookie(req, this.cookies, target) : null
+    if (written) return written
     const method = req.method.toUpperCase()
     const maxBody = opts.relayed ? PROXY_MAX_RELAY_FRAME_BYTES : MAX_DIRECT_BODY_BYTES
     const contentLength = Number(req.headers.get("content-length") ?? "0")
@@ -331,7 +352,8 @@ export class LocalPortProxy {
     const site = siteOf(target)
     if (site) {
       resHeaders.set("content-security-policy", framedBy([site.rove]))
-      if (setCookies.length > 0) resHeaders.append("set-cookie", revisionCookie(site.own, this.cookies.revision()))
+      if (setCookies.length > 0 && !ownRelayed)
+        resHeaders.append("set-cookie", revisionCookie(site.own, this.cookies.revision()))
     }
     if (sealed) seal(resHeaders)
     for (const raw of site || sealed ? [] : setCookies) {
@@ -341,6 +363,10 @@ export class LocalPortProxy {
     resHeaders.set("referrer-policy", "same-origin")
 
     const contentType = (upstream.headers.get("content-type") ?? "").toLowerCase()
+    if (ownRelayed) {
+      const from = contentType.includes("text/html") ? null : URL.parse(req.headers.get("referer") ?? "")
+      tellPageCookies(resHeaders, this.cookies, target, from?.pathname ?? pathname)
+    }
     if (method === "HEAD" || upstream.status === 204 || upstream.status === 304) {
       void upstream.body?.cancel()
       return new Response(null, { status: upstream.status, headers: resHeaders })
@@ -349,7 +375,7 @@ export class LocalPortProxy {
       const html = await upstream.text()
       const rewritten =
         "site" in target
-          ? previewHtml(html, target.site, target.port)
+          ? previewHtml(html, target.site, target.port, opts.relayed)
           : sealed
             ? sealedHtml(html, target.grant, prefixOf(target), target.port)
             : injectHtmlShim(html, buildLocalProxyShim({ ...target, relayed: true }))
@@ -361,14 +387,17 @@ export class LocalPortProxy {
       resHeaders.set("cache-control", "no-cache, no-transform")
       resHeaders.set("x-accel-buffering", "no")
       resHeaders.delete("content-length")
-      return new Response(this.sseStream(upstream.body, req.signal), { status: upstream.status, headers: resHeaders })
+      return new Response(sseStream(upstream.body, req.signal, this.keepaliveMs), {
+        status: upstream.status,
+        headers: resHeaders,
+      })
     }
     return new Response(upstream.body, { status: upstream.status, headers: resHeaders })
   }
 
   prepareWebSocket(
     req: Request,
-    target: ResolvedProxyTarget,
+    target: HttpTarget,
     opts: { readonly relayed: boolean },
   ): { readonly data: ProxyWsConn; readonly headers?: Record<string, string> } {
     return this.wsProxy.prepare(req, target, opts)
@@ -430,61 +459,6 @@ export class LocalPortProxy {
       if (!isConnectionRefused(err)) throw err
       return fetch(`http://[::1]:${port}${targetPath}`, init)
     }
-  }
-
-  private sseStream(body: ReadableStream<Uint8Array>, signal: AbortSignal): ReadableStream<Uint8Array> {
-    const reader = body.getReader()
-    const keepaliveMs = this.keepaliveMs
-    let timer: ReturnType<typeof setInterval> | null = null
-    let done = false
-    const stop = () => {
-      if (done) return
-      done = true
-      if (timer) {
-        clearInterval(timer)
-        timer = null
-      }
-    }
-    return new ReadableStream<Uint8Array>({
-      start(controller) {
-        const onAbort = () => {
-          stop()
-          void reader.cancel().catch(() => undefined)
-          try {
-            controller.close()
-          } catch {}
-        }
-        signal.addEventListener("abort", onAbort, { once: true })
-        timer = setInterval(() => {
-          if (done) return
-          try {
-            controller.enqueue(KEEPALIVE_BYTES)
-          } catch {
-            stop()
-          }
-        }, keepaliveMs)
-        void (async () => {
-          try {
-            while (!done) {
-              const chunk = await reader.read()
-              if (chunk.done) break
-              if (!done) controller.enqueue(chunk.value)
-            }
-          } catch {
-          } finally {
-            signal.removeEventListener("abort", onAbort)
-            stop()
-            try {
-              controller.close()
-            } catch {}
-          }
-        })()
-      },
-      cancel() {
-        stop()
-        return reader.cancel()
-      },
-    })
   }
 
   private pruneExpired(): void {

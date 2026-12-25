@@ -234,7 +234,7 @@ describe("a preview on its own port", () => {
     expect((await call("browser.proxyGrant", { port: dev.port })).error?.code).toBe("CLIENT_OUTDATED")
     const proxy = new LocalPortProxy()
     proxy.previews.serveOn("127.0.0.1")
-    const page = { origin: "http://[fe80::1]:7878", own: true, closed: new AbortController().signal }
+    const page = { origin: "http://[fe80::1]:7878", own: true, relayed: false, closed: new AbortController().signal }
     expect(() => proxy.openFor("shared", dev.port, page)).toThrow("IPv6")
   })
 })

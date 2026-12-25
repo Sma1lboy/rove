@@ -4,11 +4,12 @@ import type { FrameMove } from "../browser-tabs.ts"
 import type { PreviewGrant } from "../local-proxy-client.ts"
 import { type ToPage, runPageAgent } from "./page-agent.ts"
 import { keepPage, pickedOf } from "./page-keeper.ts"
+import type { ServedPreview } from "./relay-serve.ts"
 
 const LOOK_MS = 50
 const SILENT_MS = 8000
 
-export type PreviewTrouble = "port" | "cookies"
+export type PreviewTrouble = "port" | "cookies" | "away"
 
 export interface PreviewWatch {
   readonly origin: string
@@ -17,6 +18,7 @@ export interface PreviewWatch {
     readonly asked: number
     readonly renew: () => Promise<PreviewGrant>
   }
+  readonly admit?: (nonce: unknown) => Promise<ServedPreview & { readonly proof: object }>
   readonly onTrouble: (what: PreviewTrouble) => void
 }
 
@@ -97,11 +99,12 @@ function watchOwn(frame: HTMLIFrameElement, page: Page): () => void {
 }
 
 function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page): () => void {
-  const { origin, own } = preview
+  const { origin, own, admit } = preview
   let heard = false
   let over = false
   let loading = false
   let port: MessagePort | null = null
+  let served: ServedPreview | null = null
   const drop = () => {
     page.left()
     port?.close()
@@ -111,7 +114,9 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
     clearTimeout(silent)
     if (!loading) drop()
     loading = false
-    if (heard || over || !own) return
+    if (heard || over) return
+    if (admit) preview.onTrouble("away")
+    if (!own) return
     void own.renew().then(
       (now) => !heard && !over && now.asked === own.asked && preview.onTrouble("port"),
       () => {},
@@ -134,13 +139,26 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
       .then((run) => send({ run }))
       .catch(() => {})
   }
-  const onMessage = (e: MessageEvent<{ readonly type?: unknown } | null>) => {
+  const onMessage = (e: MessageEvent<{ readonly type?: unknown; readonly nonce?: unknown } | null>) => {
     if (e.source === null || e.source !== frame.contentWindow || e.origin !== origin) return
     heard = true
     const type = e.data?.type
     if (type === "rove.preview.page" && e.ports[0]) connect(e.ports[0])
-    else if (type === "rove.preview.refused") preview.onTrouble("cookies")
-    else if (type === "rove.preview.open" && own) {
+    else if (type === "rove.preview.refused" || type === "rove.preview.noworker") preview.onTrouble("cookies")
+    else if (type === "rove.preview.unproven") preview.onTrouble("away")
+    else if (type === "rove.preview.outer" && admit) {
+      drop()
+      served?.stop()
+      void admit(e.data?.nonce).then(
+        ({ proof, ...next }) => {
+          if (over) return next.stop()
+          served?.stop()
+          served = next
+          frame.contentWindow?.postMessage({ type: "rove.preview.accept", ...proof }, origin, [next.port])
+        },
+        () => over || preview.onTrouble("away"),
+      )
+    } else if (type === "rove.preview.open" && own) {
       drop()
       void own.renew().then(
         ({ ticket }) => frame.contentWindow?.postMessage({ type: "rove.preview.ticket", ticket }, origin),
@@ -149,9 +167,10 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
     }
   }
   window.addEventListener("message", onMessage)
-  frame.addEventListener("load", checkPort)
+  if (!admit) frame.addEventListener("load", checkPort)
   return () => {
     over = true
+    served?.stop()
     clearTimeout(silent)
     drop()
     window.removeEventListener("message", onMessage)
