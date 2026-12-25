@@ -22,7 +22,12 @@ import { importDoc } from "./doc-transfer.tsx"
 const LIST_MS = 5000
 const NOT_HERE: ReadonlySet<string | undefined> = new Set(["DOC_NO_PROJECT", "DOC_UNSUPPORTED", UNKNOWN_OP])
 
-export function DocsSection({ model, task, narrow }: { model: AppModel; task: TaskRow; narrow: boolean }) {
+export function DocsSection({
+  model,
+  task,
+  narrow,
+  marked,
+}: { model: AppModel; task: TaskRow; narrow: boolean; marked: boolean }) {
   useLocale()
   const params = task.noProject ? null : { taskId: task.id }
   const list = useRemembered<DocList>(model, "doc.list", params, { poll: LIST_MS })
@@ -74,7 +79,11 @@ export function DocsSection({ model, task, narrow }: { model: AppModel; task: Ta
               variant="row"
               title={doc.path}
               aria-current={doc.name === shown || undefined}
-              className={rowClass({ selected: doc.name === shown, size: narrow ? "file-narrow" : "file", pane: true })}
+              className={rowClass({
+                selected: marked && doc.name === shown,
+                size: narrow ? "file-narrow" : "file",
+                pane: true,
+              })}
               onClick={() => openDoc(task.id, doc.name)}
               onContextMenu={(e) => openMenu(e, docMenu(model, task, doc, list.reload))}
             >

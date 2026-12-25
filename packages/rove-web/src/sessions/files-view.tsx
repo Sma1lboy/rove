@@ -92,6 +92,9 @@ function rememberChange(taskId: string, key: string): void {
   if (oldest !== undefined) lastSeenChange.delete(oldest)
 }
 
+const bringUp = (box: HTMLElement | null, i: number) =>
+  box?.querySelector(`[data-row="${i}"]`)?.scrollIntoView({ block: "nearest" })
+
 interface Row {
   readonly path: string
   readonly label: string
@@ -226,35 +229,45 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     [visible, states],
   )
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
-  const row = rows[at]
 
   const { file: shownFile, doc: shownDoc } = useShownFile(task.id)
   const steersHere = shownDoc === null || steeredPast === shownDoc
+  const row = steersHere ? rows[at] : undefined
   const view = useStore(narrowView)
+  const upNext = useRef<string | null>(null)
+  const unseen = shownFile !== null && !searching && readFilesMemory(task.id).revealed !== shownFile
+  const toReveal = unseen && files?.includes(shownFile) ? shownFile : null
   // biome-ignore lint/correctness/useExhaustiveDependencies: a phone shows the list again only when its view changes
   useEffect(() => {
-    if (!shownFile || !files || searching || !pane.current?.offsetParent) return
-    if (readFilesMemory(task.id).revealed === shownFile) return
-    writeFilesMemory(task.id, { revealed: shownFile })
-    if (!files.includes(shownFile)) return
-    const next = new Set([...expanded, ...foldersAbove(shownFile)])
+    if (!toReveal || !pane.current?.offsetParent) return
+    writeFilesMemory(task.id, { revealed: toReveal })
+    const next = new Set([...expanded, ...foldersAbove(toReveal)])
     if (next.size > expanded.size) setExpanded(() => next)
-    keyNav.current = true
-    setCursor(flattenFileTree(tree, next).findIndex(({ path }) => path === shownFile))
-  }, [shownFile, files, searching, task.id, view])
+    setCursor(flattenFileTree(tree, next).findIndex(({ path }) => path === toReveal))
+    const there = rows.findIndex(({ path }) => path === toReveal)
+    if (there >= 0) bringUp(scroller.current, there)
+    else upNext.current = toReveal
+  }, [toReveal, task.id, view])
+
+  useEffect(() => {
+    const there = upNext.current ? rows.findIndex(({ path }) => path === upNext.current) : -1
+    if (there < 0) return
+    upNext.current = null
+    bringUp(scroller.current, there)
+  }, [rows])
 
   const onScroll = useKeptScroll(
     scroller,
     task.id,
     loaded,
-    (id) => readFilesMemory(id).scrollTop,
+    (id) => (toReveal ? 0 : readFilesMemory(id).scrollTop),
     (id, scrollTop) => writeFilesMemory(id, { scrollTop }),
   )
 
   useEffect(() => {
     if (!keyNav.current) return
     keyNav.current = false
-    scroller.current?.querySelector(`[data-row="${at}"]`)?.scrollIntoView({ block: "nearest" })
+    bringUp(scroller.current, at)
   }, [at])
 
   const toggle = (path: string, open?: boolean) =>
@@ -265,9 +278,10 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       return next
     })
   const collapseAll = () => {
-    const top = tree.children.findIndex(({ name }) => name === row?.path.split("/")[0])
+    const top = tree.children.findIndex(({ name }) => name === rows[at]?.path.split("/")[0])
     setExpanded(() => new Set())
     setCursor(Math.max(0, top))
+    setSteeredPast(steeredPast)
   }
   const open = (path: string) => {
     followLinkTo(model, task.id)
@@ -392,7 +406,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
         <ChecksSection model={model} task={task} />
         <PortsStrip model={model} task={task} />
         <BackgroundSection model={model} task={task} />
-        <DocsSection model={model} task={task} narrow={narrow} />
+        <DocsSection model={model} task={task} narrow={narrow} marked={!steersHere} />
         <PaneHead
           title={t("files.all")}
           open={listed}
@@ -434,7 +448,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
                   type="button"
                   key={r.path}
                   data-row={i}
-                  className={rowClass({ selected: i === at && steersHere, size: narrow ? "file-narrow" : "file", pane: true })}
+                  className={rowClass({ selected: r === row, size: narrow ? "file-narrow" : "file", pane: true })}
                   style={{ paddingLeft: 6 + r.depth * 14 }}
                   title={r.path}
                   onContextMenu={(e) => {

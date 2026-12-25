@@ -67,6 +67,13 @@ const LONG = {
   "windows line ends": many(900, (i) => `- row ${i}\r\n`),
 }
 
+test("a byte order mark inside a long text does not shift what comes after it", () => {
+  const source = many(900, (i) => `${i % 7 ? "" : "\uFEFF"}Paragraph ${i} with **bold** words.\n\n`)
+  const parts = piecesOf(source)
+  expect(parts).not.toBeNull()
+  expect(new LongParse(source, parts).finish()).toEqual(parseAst(source))
+})
+
 const BITS = [
   "[C] [a b][A]",
   "- a\n<b>x</b> lazy\n- b",

@@ -36,6 +36,8 @@ async function seedFiles(dir: string, outside: string): Promise<void> {
     join(dir, "docs/guide.md"),
     `# Guide\n\n${"Some words.\n\n".repeat(60)}A Needle in the guide, not needles.\n`,
   )
+  for (let i = 10; i < 70; i++) await writeFile(join(dir, `docs/n${i}.txt`), "\n")
+  await writeFile(join(dir, "docs/zebra.txt"), "stripes\n")
   await writeFile(join(dir, ".gitignore"), "ignored.log\n")
   await writeFile(join(dir, "ignored.log"), "needle\n")
   await writeFile(join(outside, "notes.txt"), "one\ntwo\na needle elsewhere\n")
@@ -219,13 +221,16 @@ async function walk(phone: boolean, url: string, task: string, dir: string, outs
   await step("the tree follows the open file", async () => {
     await files()
     await field.fill("")
-    await (await quickOpen("guide.md")).press("Enter")
+    await (await quickOpen("zebra.txt")).press("Enter")
     await field.waitFor({ state: phone ? "hidden" : "visible" })
     await files()
-    const guide = page.locator(`section[data-kind='files'] [data-row]:is([title="docs/guide.md"], [data-tip="docs/guide.md"])`)
-    const inTree = guide.filter({ visible: true })
+    const at = '[data-row]:is([title="docs/zebra.txt"], [data-tip="docs/zebra.txt"])'
+    const inTree = page.locator(`section[data-kind='files'] ${at}`).filter({ visible: true })
     await inTree.waitFor()
-    check(`${name}: the tree opens to the file on screen`, true)
+    await page.waitForTimeout(900)
+    const { y = -1, height = 0 } = (await inTree.boundingBox()) ?? {}
+    const tall = page.viewportSize()?.height ?? 0
+    check(`${name}: the tree opens and scrolls to the file on screen`, y > 0 && y + height <= tall, { y, tall })
     await shot("tree-follows")
     await page.locator("[data-fold-tree]").filter({ visible: true }).click()
     await inTree.waitFor({ state: "detached" })

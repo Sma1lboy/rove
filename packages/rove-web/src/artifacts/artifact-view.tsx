@@ -4,6 +4,7 @@ import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type RefObject, Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { fileLinks } from "../docs/doc-links.tsx"
+import { fileByHand } from "../files/cut-short.ts"
 import { useOpenedAgain } from "../files/open-again.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { requireChunk } from "../lib/chunk-load.ts"
@@ -39,7 +40,7 @@ function useFile(
   taskId: string,
   path: string,
   asked: string,
-): Load & { readonly readAgain: () => void } {
+): Load & { readonly retry: () => void } {
   const { again, failed, readAgain } = useReadAgain(model.client)
   const reloadAt = `${asked}|${again}`
   const key = `${taskId}\0${path}`
@@ -94,7 +95,11 @@ function useFile(
       live = false
     }
   }, [model, taskId, path, key, reloadAt, failed])
-  return { ...load, readAgain }
+  const retry = () => {
+    fileByHand(path)
+    readAgain()
+  }
+  return { ...load, retry }
 }
 
 export function useBlobUrl(base64: string | null, type: string): string | null {
@@ -201,7 +206,7 @@ function ArtifactBody({
     return (
       <ErrorLine className="mx-2.5 my-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="min-w-0">{load.text}</span>
-        <Button onClick={load.readAgain}>{t("settings.retry")}</Button>
+        <Button onClick={load.retry}>{t("settings.retry")}</Button>
       </ErrorLine>
     )
   if (kind === "md" || kind === "mermaid") {
