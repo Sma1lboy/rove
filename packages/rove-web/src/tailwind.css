@@ -95,7 +95,7 @@
   --background: var(--paper);
   --foreground: var(--ink);
   --card: var(--surface);
-  --popover: var(--sidebar);
+  --popover: var(--panel);
   --primary: var(--accent);
   --primary-foreground: var(--paper);
   --primary-soft: var(--accent-soft);
@@ -462,7 +462,7 @@ button:focus-visible {
   --color-background: var(--paper);
   --color-foreground: var(--ink);
   --color-card: var(--surface);
-  --color-popover: var(--sidebar);
+  --color-popover: var(--panel);
   --color-primary: var(--accent);
   --color-primary-foreground: var(--paper);
   --color-primary-soft: var(--accent-soft);
