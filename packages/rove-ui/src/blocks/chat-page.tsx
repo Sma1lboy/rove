@@ -176,7 +176,9 @@ export function ChatPage({
           </h2>
           <span className="flex min-w-0 flex-initial items-center gap-1 font-mono text-meta text-subtle-foreground @max-[34rem]/chat:hidden">
             <Icon name="git-branch" />
-            <span className="truncate">{session.branch}</span>
+            <span className="truncate" data-tip={session.branch} data-tip-cut="">
+              {session.branch}
+            </span>
           </span>
           <span className="ml-auto flex flex-none items-center gap-2 text-meta text-muted-foreground">
             <StatusDots look={state} />
