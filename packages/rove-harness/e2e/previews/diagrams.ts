@@ -3,7 +3,7 @@ import { dirname, join } from "node:path"
 import type { Locator, Page } from "@playwright/test"
 import { type Chat, say } from "../away/fixture.ts"
 import { type World, bridgeCall } from "../away/harness.ts"
-import { type Look, pick, seen, showsChat, stuck, visit } from "./look.ts"
+import { type Look, pick, seen, visit } from "./look.ts"
 
 type Check = (what: string, ok: boolean, saw?: unknown) => void
 interface Cast {
@@ -37,7 +37,8 @@ function chatPlace(name: string, chat: Chat, w: World, live: boolean, look: Look
     scope: '[data-tp-part="transcript"]',
     open: async (page) => {
       await pick(look, page, chat.taskId)
-      await showsChat(page)
+      const shown = page.locator('[data-tp-part="transcript"]').filter({ visible: true }).first()
+      if (!(await seen(() => shown.waitFor({ timeout: 5000 })))) await page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().click()
     },
     write: async (text, done) => {
       if (done) await say(chat, "assistant", text)
@@ -165,9 +166,9 @@ export async function diagrams(look: Look, w: World, cast: Cast, check: Check, o
     try {
       await walkPlace(look, w, place, place.name !== "session", check, out)
     } catch (err) {
+      check(`${look.name}, diagrams in a ${place.name}`, false, String(err))
       const page = look.browser.contexts().at(-1)?.pages().at(-1)
-      const at = await stuck(page, join(out, `${look.name.replace(/\W+/g, "-")}-diagrams-${place.name.replace(" ", "-")}-stuck.png`))
-      check(`${look.name}, diagrams in a ${place.name}`, false, String(err) + at)
+      await page?.screenshot({ path: join(out, `${look.name.replace(/\W+/g, "-")}-diagrams-${place.name.replace(" ", "-")}-stuck.png`) }).catch(() => {})
       for (const context of look.browser.contexts()) await context.close()
     }
   }

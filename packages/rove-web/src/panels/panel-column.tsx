@@ -100,11 +100,6 @@ function ChatComposer({ model, taskId }: { model: AppModel; taskId: string }) {
   ) : null
 }
 
-const docShown = ({ tabs, active }: BrowserColumn): boolean => {
-  const tab = tabs.find((one) => one.id === active)
-  return tab !== undefined && docOf(browserUrl(tab)) !== null
-}
-
 export function ColumnHead({ taskId, column, narrow }: { taskId: string; column: Column; narrow: boolean }) {
   useLocale()
   const expanded = useStore(panelExpanded)
@@ -113,7 +108,7 @@ export function ColumnHead({ taskId, column, narrow }: { taskId: string; column:
     const head = (
       <div className={sideHeadClass(narrow)}>
         <BrowserTabStrip taskId={taskId} column={column} />
-        {!docShown(column) && <WindowButtons taskId={taskId} kind="browser" expand />}
+        <WindowButtons taskId={taskId} kind="browser" expand />
       </div>
     )
     return (

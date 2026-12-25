@@ -17,7 +17,6 @@ const COVERS = '[role="menu"], dialog[open], .overlay, [aria-haspopup][aria-expa
 
 export interface PassageHost {
   readonly ownsSelection?: boolean
-  floats?(): boolean
   pick(range: Range, text: string): (() => void) | null
   note?(range: Range, text: string): (() => void) | null
 }
@@ -47,7 +46,6 @@ function picked(): Picked | null {
   const key = host?.dataset.quoteTo
   if (!host || !key || hostOf(sel.focusNode) !== host) return null
   const passages = passageHosts.get(host)
-  if (passages?.floats?.() === false) return null
   if (!passages && !composerFor(key)?.getClientRects().length) return null
   const text = sel.toString()
   if (!text.trim()) return null

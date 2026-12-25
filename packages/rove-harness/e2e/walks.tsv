@@ -37,8 +37,6 @@ file-edges.chromium	chromium	web	300		bun e2e/web-file-edges.ts
 file-edges.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts
 large-open.chromium	chromium	web	60		bun e2e/web-file-edges.ts large-open
 large-open.webkit	webkit	web webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts large-open
-long-drafts.chromium	chromium	web	150		bun e2e/web-file-edges.ts "long text"
-long-drafts.webkit	webkit	web webkit	120		ROVE_WALK_BROWSER=webkit bun e2e/web-file-edges.ts "long text"
 language.chromium	chromium	web	66		bun e2e/web-language.ts
 language.webkit	webkit	web webkit	69		ROVE_WALK_BROWSER=webkit bun e2e/web-language.ts
 late-terminal.chromium	chromium	web			bun e2e/web-late-terminal.ts
@@ -70,8 +68,6 @@ queue-rows.chromium	chromium	site	7		bun e2e/web-queue-rows.ts
 queue-rows.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-queue-rows.ts
 held-enter.chromium	chromium	site	53		bun e2e/web-held-enter.ts
 held-enter.webkit	webkit	site webkit	100		ROVE_WALK_BROWSER=webkit bun e2e/web-held-enter.ts
-rich-blocks.chromium	chromium	site	60		ROVE_RICH_EDITOR_SHOTS=/tmp/shots bun e2e/web-rich-blocks.ts
-rich-blocks.webkit	webkit	site webkit	60		ROVE_RICH_EDITOR_SHOTS=/tmp/shots ROVE_WALK_BROWSER=webkit bun e2e/web-rich-blocks.ts
 rich-editor.chromium	chromium	site	87		bun e2e/web-rich-editor.ts
 rich-editor.webkit	webkit	site webkit	106		bun e2e/web-rich-editor.ts webkit
 rich-long.chromium	chromium	site			bun e2e/web-rich-long.ts
@@ -80,8 +76,6 @@ mermaid.chromium	chromium	site web			bun e2e/web-mermaid.ts
 mermaid.webkit	webkit	site web webkit			bun e2e/web-mermaid.ts webkit
 media.chromium	chromium	site web			bun e2e/web-media.ts
 media.webkit	webkit	site web webkit			bun e2e/web-media.ts webkit
-media-relay.chromium	chromium	web			bun e2e/web-media-relay.ts --out /tmp/shots/media-relay
-media-relay.webkit	webkit	web webkit			bun e2e/web-media-relay.ts --engine webkit --out /tmp/shots/media-relay
 artifact-sandbox.chromium	chromium	web			bun e2e/artifact-sandbox.ts
 artifact-sandbox-old.chromium	chromium	web			bun e2e/artifact-sandbox.ts no-trusted-types
 artifact-sandbox.webkit	webkit	web webkit			bun e2e/artifact-sandbox.ts webkit
@@ -101,11 +95,6 @@ preview-https.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-pr
 preview-relay.chromium	chromium	web			ROVE_PREVIEW_ONLY=chromium bun e2e/web-preview-relay.ts
 preview-relay.webkit	webkit	web webkit			ROVE_PREVIEW_ONLY=webkit bun e2e/web-preview-relay.ts
 browser-place.chromium	chromium	web	167		bun e2e/web-browser-place.ts
-browser-place-desktop.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop bun e2e/web-browser-place.ts
-browser-place-phone.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=phone bun e2e/web-browser-place.ts
-browser-place-no-worker.webkit	webkit	web webkit	110		ROVE_WALK_BROWSER=webkit ROVE_BROWSER_PLACE_ONLY=desktop-nosw bun e2e/web-browser-place.ts
-preview-links.chromium	chromium	-	60		bun e2e/web-preview-links.ts
-preview-links.webkit	webkit	webkit	60		ROVE_WALK_BROWSER=webkit bun e2e/web-preview-links.ts
 away-desktop-baseline.both	both	web webkit	22		bun e2e/web-away.ts --only '^desktop-baseline$' --out /tmp/shots/away-desktop-baseline
 away-desktop-bot-asleep.both	both	web webkit	32		bun e2e/web-away.ts --only '^desktop-bot-asleep$' --out /tmp/shots/away-desktop-bot-asleep
 away-desktop-bridge-restart.both	both	web webkit	24		bun e2e/web-away.ts --only '^desktop-bridge-restart$' --out /tmp/shots/away-desktop-bridge-restart

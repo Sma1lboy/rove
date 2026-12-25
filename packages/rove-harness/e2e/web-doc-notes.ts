@@ -1,7 +1,7 @@
 import { rename, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, check, dir, docMenu, editor, home, inDocMenu, mode, noteButton, onDisk, open, pick, quoteButton, rich, select, shoot, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
+import { PHONE, WIDE, check, dir, editor, home, mode, onDisk, open, pick, rich, select, shoot, until, visit, walk } from "./docs/stand.ts"
 import { api, rove } from "./tour/seed.ts"
 
 const PLAN = "# Release plan\n\n## Order\n\nShip the login fix first.\n\n## Owners\n\nNobody yet.\n"
@@ -34,7 +34,7 @@ const heard = (taskId: string): string => {
 
 async function note(page: Page, words: string, body: string): Promise<void> {
   await select(page, words)
-  await noteButton(page).click()
+  await page.locator("[data-note-selection]").click()
   await form(page).locator("textarea").fill(body)
   await form(page).getByRole("button", { name: "Add note" }).click()
 }
@@ -53,7 +53,7 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   await note(page, "Ship the login fix", "Limiter first, please.")
   check("the noted passage is marked", await until(async () => (await marked(page)).includes("Ship the login fix first.")), await marked(page))
   await select(page, "Nobody yet")
-  await noteButton(page).click()
+  await page.locator("[data-note-selection]").click()
   check("a note starts with the cursor in its box", await form(page).locator("textarea").evaluate((el) => el === document.activeElement))
   await page.keyboard.type("Name two people.")
   await page.reload()
@@ -98,7 +98,7 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   check("with the document's path, the lines and the words", arrived().includes("plan.md") && arrived().includes(">Shiptheloginfixfirst."), arrived().slice(-900))
   check("and they leave the list once sent", await until(async () => (await bar(page).count()) === 0))
 
-  await docMenu(page, "1 following")
+  await press(page, "1 following")
   const follower = page.locator(`[data-follower='${B}::tab-1']`)
   await follower.getByText("Got notes on it").waitFor()
   check("the session that got the notes follows the document", true)
@@ -111,7 +111,7 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   await page.keyboard.type(" And Bo.")
   await until(async () => (await onDisk("plan.md"))?.includes("And Bo.") === true)
   const before = arrived()
-  await docMenu(page, "1 following")
+  await press(page, "1 following")
   await follower.getByText("has not heard about the latest changes").waitFor()
   await Bun.sleep(500)
   await shoot(page, "followers-desktop")
@@ -126,7 +126,7 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
   await page.keyboard.press("ControlOrMeta+End")
   await page.keyboard.type("\n\n## Rollback\n\nKeep the old build.")
   await until(async () => (await onDisk("plan.md"))?.includes("old build.") === true)
-  await docMenu(page, "1 following")
+  await press(page, "1 following")
   await follower.getByRole("button", { name: "Tell it now" }).click()
   check("Tell it now sends the same note at once", await until(async () => arrived().includes("ROVEDOCS") && arrived().includes("Rollback")), arrived().slice(-600))
   check("and the next turn does not repeat it", heard(B) === "")
@@ -140,8 +140,8 @@ async function desktop(context: BrowserContext, A: string): Promise<void> {
 
   await mode(page, "View")
   await select(page, "Ship the login fix")
-  await quoteButton(page).click()
-  check("quoting makes this session a follower", await until(() => inDocMenu(page, "1 following")))
+  await page.locator("[data-quote-selection][data-open='true']").click()
+  check("quoting makes this session a follower", await until(async () => (await page.getByRole("button", { name: "1 following" }).count()) === 1))
 
   await note(page, "Nobody yet", "Still open.")
   await rename(join(dir, "plan.md"), join(dir, "design.md"))
@@ -164,7 +164,7 @@ async function formatted(context: BrowserContext, A: string, small: boolean): Pr
   await field.getByText("Ship the login fix first.").waitFor()
   const add = async (words: string, body: string) => {
     await field.getByText(words, { exact: true }).click({ clickCount: 3 })
-    await noteButton(page).click()
+    await page.locator("[data-note-selection]").click()
     await form(page).locator("textarea").fill(body)
     await form(page).getByRole("button", { name: "Add note" }).click()
   }
@@ -195,13 +195,14 @@ async function formatted(context: BrowserContext, A: string, small: boolean): Pr
   check(`${where}: opening a note scrolls back to its passage`, await until(seen))
   check(`${where}: noting changes nothing in the file`, (await onDisk(file)) === second)
 
-  await toggleMarkdown(page)
+  const toggle = page.getByRole("button", { name: "Edit Markdown" }).filter({ visible: true })
+  await toggle.click()
   check(`${where}: the Markdown view marks the same passages`, await until(async () => (await page.locator(".cm-passage").count()) >= 2), await page.locator(".cm-passage").allInnerTexts())
   await writeFile(join(dir, file), second.replace("An agent wrote this.", "An agent wrote that.").replace("Rule 1 stays.", "Rule 1 goes."))
   await page.locator(".cm-line", { hasText: "An agent wrote that." }).waitFor()
   await Bun.sleep(1000)
   check(`${where}: marks survive a change on both sides of them that moves no line`, (await page.locator(".cm-passage").count()) >= 2, await page.locator(".cm-passage").allInnerTexts())
-  await toggleMarkdown(page)
+  await toggle.click()
   check(`${where}: and back again`, await until(async () => (await noted()) === "Ship the login fix first.|Ship the |limiter"), await noted())
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)
   check(`${where}: nothing is wider than the screen`, wide <= 0, wide)
@@ -230,7 +231,7 @@ async function phone(context: BrowserContext, A: string): Promise<void> {
   await Bun.sleep(400)
   await bar(page).getByRole("button", { name: "Send", exact: true }).click()
   check("phone: the notes arrive in the picked session", await until(async () => typedIn(B).includes("phone.md") && typedIn(B).includes("Nametwopeople.")), typedIn(B).slice(-600))
-  await docMenu(page, "1 following")
+  await press(page, "1 following")
   await page.locator(`[data-follower='${B}::tab-1']`).waitFor()
   await Bun.sleep(500)
   await shoot(page, "followers-phone")
