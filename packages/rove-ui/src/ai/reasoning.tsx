@@ -70,7 +70,11 @@ export function Reasoning({
         >
           {streaming ? thinkingLabel : doneLabel(took)}
         </span>
-        {streaming && took && <span className="font-sans text-meta text-subtle-foreground tabular-nums">{took}</span>}
+        {streaming && took && (
+          <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
+            {took}
+          </span>
+        )}
         <Chevron className={cn("text-subtle-foreground", open ? "" : "-rotate-90")} />
       </button>
       <Fold open={open || peek}>
