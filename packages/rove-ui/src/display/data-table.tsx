@@ -1,9 +1,8 @@
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react"
 import { cn } from "../cn"
-import { Mark } from "../glyph"
+import { Checkbox } from "../forms/checkbox"
 import { Icon } from "../icon"
 import { reducedMotion } from "../motion"
-import { tickBox } from "../task-box"
 import { SKELETON } from "./skeleton"
 import { TABLE_CELL, TABLE_HEAD_CELL, TABLE_ROW, Table } from "./table"
 
@@ -23,40 +22,6 @@ export interface Sort {
 
 const SORT_BUTTON =
   "-mx-1.5 inline-flex h-6 cursor-pointer items-center gap-1 rounded-item px-1.5 font-medium transition-[color,background-color] duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none touch:h-9"
-
-function Tick({
-  state,
-  label,
-  onToggle,
-}: {
-  state: "on" | "off" | "mixed"
-  label: string
-  onToggle: () => void
-}) {
-  return (
-    <span className="relative grid w-fit flex-none touch:after:absolute touch:after:-inset-3 touch:after:content-['']">
-      <input
-        type="checkbox"
-        aria-label={label}
-        className="peer absolute inset-0 z-1 m-0 size-full cursor-pointer opacity-0 touch:-inset-3 touch:size-[calc(100%_+_1.5rem)]"
-        checked={state === "on"}
-        ref={(el) => {
-          if (el) el.indeterminate = state === "mixed"
-        }}
-        onChange={onToggle}
-      />
-      <span
-        aria-hidden="true"
-        className={cn(
-          "pointer-events-none peer-focus-visible:outline-1 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-ring",
-          tickBox(state !== "off"),
-        )}
-      >
-        <Mark is={state === "mixed" ? "minus" : "check"} />
-      </span>
-    </span>
-  )
-}
 
 export function DataTable<Row>({
   label,
@@ -122,10 +87,11 @@ export function DataTable<Row>({
         <tr>
           {picks && (
             <th scope="col" className={cn(TABLE_HEAD_CELL, "w-10 pr-0")}>
-              <Tick
+              <Checkbox
+                bare
                 label="Select every row"
-                state={count === 0 ? "off" : count === ids.length ? "on" : "mixed"}
-                onToggle={() => onSelect?.(new Set(count === ids.length ? [] : ids))}
+                checked={count === 0 ? false : count === ids.length ? true : "mixed"}
+                onChange={() => onSelect?.(new Set(count === ids.length ? [] : ids))}
               />
             </th>
           )}
@@ -194,10 +160,11 @@ export function DataTable<Row>({
                 <tr key={id} data-row={id} aria-selected={picks ? on : undefined} className={TABLE_ROW}>
                   {picks && (
                     <td className={cn(TABLE_CELL, "w-10 pr-0")}>
-                      <Tick
+                      <Checkbox
+                        bare
                         label={selectLabel(row)}
-                        state={on ? "on" : "off"}
-                        onToggle={() => {
+                        checked={on}
+                        onChange={() => {
                           const next = new Set(selected)
                           if (on) next.delete(id)
                           else next.add(id)

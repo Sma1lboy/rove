@@ -292,7 +292,7 @@ export function Dashboard({ className }: { className?: string }) {
               <Sparkline label="Review time per day" tone="ink" points={[3, 3, 4, 3, 3, 3, 3]} />
             </Stat>
           </Card>
-          <Card className="flex-row! items-center justify-between">
+          <Card row className="justify-between">
             <Stat label="Context used" icon={<Icon name="cpu" />} value={used} unit="%" />
             <ProgressRing
               label="Context used"

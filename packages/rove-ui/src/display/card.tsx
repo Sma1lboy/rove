@@ -16,12 +16,22 @@ export const CARD_INNER_RADIUS = "rounded-[calc(var(--radius-panel)_-_var(--card
 
 export type CardPad = keyof typeof PAD
 
-export const cardClass = ({ pad = "md", press = false }: { pad?: CardPad; press?: boolean } = {}): string =>
-  `relative flex min-w-0 flex-col gap-3 rounded-panel bg-panel p-(--card-pad) font-sans text-body text-foreground outline-hairline outline-border/60 ${PAD[pad]} ${press ? PRESS : ""}`
+export const cardClass = ({
+  pad = "md",
+  press = false,
+  row = false,
+}: { pad?: CardPad; press?: boolean; row?: boolean } = {}): string =>
+  `relative flex min-w-0 ${row ? "flex-row flex-wrap items-center" : "flex-col"} gap-3 rounded-panel bg-panel p-(--card-pad) font-sans text-body text-foreground outline-hairline outline-border/60 ${PAD[pad]} ${press ? PRESS : ""}`
 
-export function Card({ pad, className, children, ...rest }: { pad?: CardPad } & ComponentProps<"div">) {
+export function Card({
+  pad,
+  row,
+  className,
+  children,
+  ...rest
+}: { pad?: CardPad; row?: boolean } & ComponentProps<"div">) {
   return (
-    <div className={cn(cardClass({ pad }), className)} {...rest}>
+    <div className={cn(cardClass({ pad, row }), className)} {...rest}>
       {children}
     </div>
   )
