@@ -275,6 +275,7 @@ export function Dashboard({ className }: { className?: string }) {
             <button
               type="button"
               aria-label="Open the navigation"
+              data-opens=""
               className={`${iconButton({ small: true })} hidden! focus-visible:outline-1 focus-visible:outline-ring w-narrow:grid!`}
               onClick={() => setNav(true)}
             >
