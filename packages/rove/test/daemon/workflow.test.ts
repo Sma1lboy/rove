@@ -211,6 +211,8 @@ describe("workflow runs", { timeout: 60_000 }, () => {
     await world.workflows.resume(id, {})
     const second = await world.turn(2)
     expect([second.verb, second.taskId]).toEqual(["send", first.taskId])
+    expect(second.prompt).toContain("(stopped on request")
+    expect(second.prompt).toContain("Long work")
     await world.reply(second, { summary: "finished" })
     expect((await world.reaches(id, "done")).result).toBe("finished")
   })

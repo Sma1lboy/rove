@@ -55,8 +55,8 @@ export function firstPrompt(run: WorkflowRun, step: WorkflowStep): string {
   ].join("\n")
 }
 
-export function continuePrompt(run: WorkflowRun, why: string | undefined): string {
-  return `[ROVE WORKFLOW] Continue your step of workflow ${run.id} from where it stopped${why ? ` (${why})` : ""}. First check git log, git status and anything already published, and do not repeat finished work. Then report as the first message asked.`
+export function continuePrompt(run: WorkflowRun, step: WorkflowStep): string {
+  return `[ROVE WORKFLOW] Continue your step of workflow ${run.id} from where it stopped${step.note ? ` (${step.note})` : ""}. First check git log, git status and anything already published, and do not repeat finished work. The whole step, in case its first message never reached you:\n\n${firstPrompt(run, step)}`
 }
 
 export function fixPrompt(run: WorkflowRun, problem: string): string {

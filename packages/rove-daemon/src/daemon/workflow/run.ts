@@ -141,7 +141,7 @@ export class WorkflowRunner {
     const now = Date.now()
     for (const step of run.steps) {
       if (this.busy.has(step.id) || (this.waitUntil.get(step.id) ?? 0) > now) continue
-      if (run.status === "stopping" && step.status === "running") step.status = "stopping"
+      if (run.status === "stopping" && step.status === "running") this.halt(step)
       if (step.status === "stopping") this.work(step, () => this.haltNow(step))
       else if (step.status === "asking" && this.seen.has(step.id)) this.work(step, () => this.checkAsk(step))
       else if (step.status === "running" || (step.status === "blocked" && this.seen.has(step.id)))

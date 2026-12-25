@@ -128,7 +128,7 @@ export async function openSession(ctx: SessionContext, step: WorkflowStep, tried
   }
   if (step.deliveryId && step.say === undefined && !again) throw new Error(lost(found.delivery))
   if (step.taskId && again && !(await sameAsShown(ctx, step))) return
-  if (step.deliveryId && step.say === undefined) speak(step, continuePrompt(run, step.note))
+  if (step.deliveryId && step.say === undefined) speak(step, continuePrompt(run, step))
   if (tried && !step.taskId && step.machine && !again)
     throw new Error(`the start on ${step.machine} was cut off and no session was found there; check it, then resume`)
   step.again = undefined
