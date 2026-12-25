@@ -1,7 +1,9 @@
-# PR test gate (runs on ALL PRs, including the owner's, whose PRs get no other
-# cloud tests). Which suite runs where: docs/agents/test-gates.md.
+# The one gate a PR needs (ALL PRs, including the owner's, whose PRs get no
+# other cloud tests): green merges. Which suite runs where: docs/agents/test-gates.md.
 #
-#   - `package-tests`: every workspace's tests except @sma1lboy/rove, on every PR.
+#   - a draft runs nothing; marking it ready starts the gate.
+#   - `package-tests`: lint, typecheck and every workspace's tests except
+#     @sma1lboy/rove, on every PR.
 #   - the rest: @sma1lboy/rove's unit, socket, render (Linux), behavior and visual suites,
 #     only when the PR touches their inputs (decided by
 #     `scripts/pre-pr-rove-tests.mjs`, shared with `pre-pr`).
@@ -25,6 +27,7 @@ permissions:
 
 jobs:
   changes:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     outputs:
       run_tests: ${{ steps.filter.outputs.run_tests }}
@@ -111,6 +114,7 @@ jobs:
         run: bun x vitest run test/daemon --pool forks --minWorkers=1 --maxWorkers=4 --passWithNoTests --shard=${{ matrix.shard }}/2
 
   package-tests:
+    if: github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -126,6 +130,16 @@ jobs:
 
       - name: Install dependencies
         run: bun install --frozen-lockfile
+
+      - name: Lint and repo text gates
+        run: |
+          bun run lint
+          node scripts/no-silent-catch.mjs
+          node scripts/comment-gate.mjs
+          node scripts/agent-text-gate.mjs
+
+      - name: Typecheck (tsc and tsgo; red on any difference)
+        run: node scripts/ensure-sdk.mjs && node scripts/pre-pr-typecheck.mjs --compare
 
       - name: Package tests (every workspace but rove)
         run: timeout 240 bun run test:packages
@@ -215,7 +229,7 @@ jobs:
   unit-gate:
     name: unit-gate
     needs: [changes, package-tests, unit-tests, daemon-tests, render-tests, built-cli]
-    if: always()
+    if: always() && github.event.pull_request.draft != true
     runs-on: ubuntu-latest
     steps:
       - name: Evaluate gate
