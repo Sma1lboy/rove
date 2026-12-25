@@ -189,13 +189,6 @@ function Level({
     tookFocus.current = false
     typeahead.reset()
     const opener = document.activeElement
-    const moved = (e: Event) => {
-      if (e.type === "resize" || (target && e.target instanceof Node && e.target.contains(target))) onCloseRef.current()
-    }
-    if (!beside) {
-      window.addEventListener("scroll", moved, true)
-      window.addEventListener("resize", moved)
-    }
     const unbind = beside
       ? undefined
       : bindLayer(ref.current, {
@@ -207,8 +200,6 @@ function Level({
         })
     return () => {
       unbind?.()
-      window.removeEventListener("scroll", moved, true)
-      window.removeEventListener("resize", moved)
       target?.removeAttribute("data-menu-open")
       if (tookFocus.current && opener instanceof HTMLElement) keepFocus(() => opener)
     }
