@@ -6,9 +6,12 @@ import {
 } from "@sma1lboy/rove-core/automations/automation-run-core.ts"
 import { describeCronWith } from "@sma1lboy/rove-core/automations/cron-core.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
+import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { capitalOr, fill, useCopy, useCronTranslate } from "../mods/pages-kit.ts"
+import { openMenu } from "../ui.ts"
 import { KICKER } from "../ui/controls/text.ts"
 import { RT_HEAD, RT_META, RT_NAME, RT_PROMPT_CLAMP, rtPromptClass } from "../ui/pages/routines.ts"
 import { PG_ACTIONS } from "../ui/shell/page.ts"
@@ -56,19 +59,43 @@ export function RoutineDetail(props: {
       <div className={RT_HEAD}>
         <h2 className={RT_NAME}>{routine.name}</h2>
         <span className={PG_ACTIONS}>
-          <Button tone="primary" disabled={busy} onClick={props.onRunNow}>
+          <span
+            className={`text-meta ${routine.enabled ? "text-muted-foreground" : "text-warning"}`}
+            data-routine-state={routine.enabled ? "active" : "paused"}
+          >
+            {t(routine.enabled ? "pages.routinesActive" : "pages.routinesPaused")}
+          </span>
+          <Switch
+            on={routine.enabled}
+            disabled={busy}
+            title={t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
+            aria-label={t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
+            onClick={props.onToggle}
+          />
+          <Button disabled={busy} onClick={props.onRunNow}>
             {t("pages.routineRunNow")}
           </Button>
-          <Button disabled={busy} onClick={props.onToggle}>
-            {t(routine.enabled ? "pages.routinePause" : "pages.routineEnable")}
-          </Button>
           {props.onEdit && (
-            <Button disabled={busy} onClick={() => props.onEdit?.()}>
-              {t("pages.routineEdit")}
+            <Button
+              variant="icon"
+              disabled={busy}
+              title={t("pages.routineEdit")}
+              aria-label={t("pages.routineEdit")}
+              onClick={() => props.onEdit?.()}
+            >
+              <Icon name="edit" />
             </Button>
           )}
-          <Button tone="dangerQuiet" disabled={busy} onClick={props.onDelete}>
-            {t("pages.routineDelete")}
+          <Button
+            variant="icon"
+            disabled={busy}
+            title={t("pages.phone.more")}
+            aria-label={t("pages.phone.more")}
+            aria-haspopup="menu"
+            data-routine-more
+            onClick={(e) => openMenu(e, [{ label: t("pages.routineDelete"), danger: true, run: props.onDelete }])}
+          >
+            <Icon name="more" />
           </Button>
         </span>
       </div>
@@ -140,7 +167,7 @@ export function RoutineDetail(props: {
             <span className={promptOpen || !promptLong ? undefined : RT_PROMPT_CLAMP}>{routine.prompt}</span>
           </p>
           {promptLong && (
-            <Button className="self-start" onClick={() => setOpenFor(promptOpen ? null : routine.id)}>
+            <Button variant="link" className="self-start" onClick={() => setOpenFor(promptOpen ? null : routine.id)}>
               {t(promptOpen ? "pages.routineShowLess" : "pages.routineShowAll")}
             </Button>
           )}
