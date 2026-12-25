@@ -71,14 +71,8 @@ const taskTabs: ApiRuntime["taskTabs"] = async (taskId, engineArgv, scope) => {
   try {
     exits = (await import("@sma1lboy/rove-daemon/daemon/pty/pty-exit-store.ts")).readPtyExitRecords()
   } catch {}
-  const sessionIds = new Map(
-    (snapshot?.tabs ?? []).map((t) => [t.id, (t as { sessionId?: string | null }).sessionId ?? undefined]),
-  )
   return {
-    tabs: joinTaskTabs(snapshot, taskId, visible, exits, liveVendors, engineAlive).map((row) => {
-      const sessionId = sessionIds.get(row.id)
-      return sessionId ? { ...row, sessionId } : row
-    }),
+    tabs: joinTaskTabs(snapshot, taskId, visible, exits, liveVendors, engineAlive),
     running: hostReachable
       ? hasLiveEngineTab(
           snapshot,

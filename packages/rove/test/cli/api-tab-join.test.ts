@@ -51,7 +51,15 @@ describe("joinTaskTabs", () => {
   it("maps snapshot fields and joins per-tab liveness on the tab's own key", () => {
     const snap = {
       tabs: [
-        { kind: "engine", id: "tab-1", title: "renamed", ordinal: 1, lastTitle: "building", autoTitle: "first prompt" },
+        {
+          kind: "engine",
+          id: "tab-1",
+          title: "renamed",
+          ordinal: 1,
+          lastTitle: "building",
+          autoTitle: "first prompt",
+          sessionId: "s1",
+        },
         { kind: "engine", id: "tab-2", title: null, ordinal: 2, vendor: "codex", liveVendor: "codex" },
       ],
       activeId: "tab-2",
@@ -74,6 +82,7 @@ describe("joinTaskTabs", () => {
         alive: false,
         engineAlive: false,
         exit: null,
+        sessionId: "s1",
       },
       {
         id: "tab-2",
