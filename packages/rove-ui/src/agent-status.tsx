@@ -277,7 +277,7 @@ export function AgentGlyph({ state, className }: { state: AgentState; className?
 }
 
 const LABEL = "font-sans text-meta font-medium"
-const WORKING = `${LABEL} bg-[linear-gradient(90deg,var(--muted-foreground)_0%,var(--muted-foreground)_35%,var(--foreground)_50%,var(--muted-foreground)_65%,var(--muted-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-muted-foreground`
+const WORKING = `${LABEL} bg-[linear-gradient(90deg,var(--subtle-foreground)_0%,var(--subtle-foreground)_35%,var(--foreground)_50%,var(--subtle-foreground)_65%,var(--subtle-foreground)_100%)] bg-size-[300%_100%] bg-clip-text text-transparent motion-safe:animate-shimmer motion-reduce:text-subtle-foreground`
 
 export function AgentStatus({
   state,
@@ -303,7 +303,7 @@ export function AgentStatus({
     <output
       className={cn(
         "inline-flex items-center gap-2",
-        state === "error" ? "text-destructive" : "text-foreground",
+        state === "error" ? "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]" : "text-foreground",
         className,
       )}
     >
@@ -313,7 +313,7 @@ export function AgentStatus({
       ) : (
         <span className="inline-flex">
           <span className={WORKING}>{text}</span>
-          <span ref={dots} aria-hidden="true" className={`${LABEL} inline-block w-[3ch] text-muted-foreground`}>
+          <span ref={dots} aria-hidden="true" className={`${LABEL} inline-block w-[3ch] text-subtle-foreground`}>
             ...
           </span>
         </span>

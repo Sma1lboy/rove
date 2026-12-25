@@ -75,13 +75,14 @@ export function PhoneTitle({ children, trailing }: { children: ReactNode; traili
   )
 }
 
+const QUIET = "text-[color-mix(in_oklab,var(--muted-foreground)_85%,var(--foreground))]"
 const GROUP_RULES =
   "[&>*+*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:right-0 [&>*+*]:before:left-[var(--rule-x,--spacing(4))] [&>*+*]:before:border-t-hairline [&>*+*]:before:border-t-border/60 [&>*:has([data-rule])]:before:hidden [&>*+*_[data-rule]]:border-t-hairline [&_[data-rule]]:border-t-border/60"
 
 export function PhoneGroup({ label, inset, children }: { label?: string; inset?: boolean; children: ReactNode }) {
   return (
     <section className="flex flex-col gap-2">
-      {label && <h2 className="m-0 px-4 font-sans text-meta font-medium text-muted-foreground">{label}</h2>}
+      {label && <h2 className="m-0 px-4 font-sans text-meta font-medium text-subtle-foreground">{label}</h2>}
       <div
         className={`flex flex-col overflow-hidden ${GROUP_RULES} ${inset ? "rounded-overlay bg-control" : "rounded-panel outline-hairline outline-border/60 bg-panel"}`}
       >
@@ -155,7 +156,7 @@ const FACT = "flex min-h-13 items-center gap-4 px-4 py-2 font-sans text-body"
 export function PhoneFact(props: { label: string; children: ReactNode; onClick?: () => void }) {
   const fact = (
     <>
-      <span className="flex-none text-muted-foreground">{props.label}</span>
+      <span className={`flex-none ${QUIET}`}>{props.label}</span>
       <span className="ml-auto line-clamp-2 min-w-0 text-right wrap-anywhere text-foreground">{props.children}</span>
     </>
   )
@@ -210,9 +211,7 @@ export function PhoneListRow(props: {
           </span>
           {props.trailing}
         </span>
-        {props.subtitle && (
-          <span className="truncate text-meta leading-[1.3] text-muted-foreground">{props.subtitle}</span>
-        )}
+        {props.subtitle && <span className={`truncate text-meta leading-[1.3] ${QUIET}`}>{props.subtitle}</span>}
       </span>
     </button>
   )
@@ -246,7 +245,7 @@ const ROW =
   "relative flex min-h-16 w-full items-stretch gap-3 rounded-none px-4 text-left active:not-has-[[data-pr-chip]:active]:bg-accent focus-visible:bg-accent focus-visible:outline-none [&>svg]:translate-y-0"
 const FLASH =
   "pointer-events-none absolute inset-0 rounded-[inherit] bg-accent animate-[fade-out_560ms_ease-in_forwards] motion-reduce:hidden"
-const LINE2 = "flex min-w-0 items-center gap-1.5 font-sans text-meta leading-[1.3] text-muted-foreground empty:hidden"
+const LINE2 = `flex min-w-0 items-center gap-1.5 font-sans text-meta leading-[1.3] ${QUIET} empty:hidden`
 
 export function PhoneStatusRow(
   props: Omit<ComponentProps<"button">, "className" | "type" | "title"> & {
@@ -268,11 +267,7 @@ export function PhoneStatusRow(
       <span className="grid w-8 flex-none items-center justify-items-start self-center">{mark}</span>
       <span className="-mr-4 flex min-w-0 flex-1 items-stretch gap-3 pr-4" data-rule>
         <span className="flex min-w-0 flex-1 flex-col justify-center gap-0.5 py-2.5">
-          <span
-            className={`row-title truncate font-sans text-title ${dim ? "text-muted-foreground" : "text-foreground"}`}
-          >
-            {title}
-          </span>
+          <span className={`row-title truncate font-sans text-title ${dim ? QUIET : "text-foreground"}`}>{title}</span>
           <span className={LINE2}>{line2}</span>
         </span>
         {(trail || status) && (
@@ -290,7 +285,7 @@ export function PhoneFoldRow(props: { label: string; a11y: string; expanded: boo
   return (
     <button
       type="button"
-      className="-mt-2 flex min-h-11 w-full cursor-pointer items-center gap-1 rounded-none border-none bg-transparent py-0 pr-4 pl-15 text-left font-sans text-meta text-muted-foreground select-none hover:bg-accent active:bg-accent"
+      className={`-mt-2 flex min-h-11 w-full cursor-pointer items-center gap-1 rounded-none border-none bg-transparent py-0 pr-4 pl-15 text-left font-sans text-meta ${QUIET} select-none hover:bg-accent active:bg-accent`}
       aria-label={props.a11y}
       aria-expanded={props.expanded}
       data-phone-fold

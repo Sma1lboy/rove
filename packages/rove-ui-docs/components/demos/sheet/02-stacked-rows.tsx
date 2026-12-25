@@ -16,11 +16,11 @@ export default function SheetStackedRows() {
                   Squash and merge
                   <SheetCheck />
                 </span>
-                <span className="text-meta text-muted-foreground">One commit on main</span>
+                <span className="text-meta text-subtle-foreground">One commit on main</span>
               </SheetRow>
               <SheetRow stacked onClick={close}>
                 <span>Rebase and merge</span>
-                <span className="text-meta text-muted-foreground">Keeps every commit, no merge commit</span>
+                <span className="text-meta text-subtle-foreground">Keeps every commit, no merge commit</span>
               </SheetRow>
             </div>
           )}

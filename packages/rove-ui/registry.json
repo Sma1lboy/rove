@@ -60,7 +60,7 @@
           "shadow-knob": "var(--shadow-knob)"
         },
         "light": {
-          "subtle-foreground": "var(--muted-foreground)",
+          "subtle-foreground": "color-mix(in oklab, var(--muted-foreground) 85%, var(--foreground))",
           "border-strong": "color-mix(in oklab, var(--foreground) 45%, var(--background))",
           "primary-soft": "color-mix(in srgb, var(--primary) 14%, transparent)",
           "selected": "color-mix(in oklab, var(--foreground) 12%, var(--background))",

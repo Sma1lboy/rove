@@ -9,7 +9,7 @@ export default function ResizeGripDemo() {
   return (
     <div className="flex h-44 w-full max-w-md overflow-hidden rounded-panel border-hairline border-border/60 bg-panel text-meta">
       <div className="relative flex flex-none flex-col gap-0.5 bg-canvas p-2 font-medium" style={{ width }}>
-        <span className="px-2.5 py-1.5 text-muted-foreground">Sessions</span>
+        <span className="px-2.5 py-1.5 text-subtle-foreground">Sessions</span>
         <span className="truncate rounded-item bg-selected px-2.5 py-2">Fix the login redirect</span>
         <span className="truncate px-2.5 py-2">Rounding in refunds</span>
         <ResizeGrip

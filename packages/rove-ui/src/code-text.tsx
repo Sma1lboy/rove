@@ -7,7 +7,10 @@ export function codeText(text: ReactNode): ReactNode {
     const start = at
     at += part.length
     return i % 2 ? (
-      <code key={start} className="rounded-control bg-foreground/6 box-decoration-clone px-1.25 py-px font-mono">
+      <code
+        key={start}
+        className="rounded-control bg-foreground/6 text-[color-mix(in_oklab,currentColor_85%,var(--foreground))] box-decoration-clone px-1.25 py-px font-mono"
+      >
         {part}
       </code>
     ) : (

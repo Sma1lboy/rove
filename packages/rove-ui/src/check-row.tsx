@@ -61,7 +61,7 @@ export function CheckRow({
         {icon}
         <span className="flex min-w-0 flex-col">
           <span className="truncate font-sans text-body font-medium text-foreground">{name}</span>
-          {subtitle && <span className="truncate font-sans text-meta text-muted-foreground">{subtitle}</span>}
+          {subtitle && <span className="truncate font-sans text-meta text-subtle-foreground">{subtitle}</span>}
         </span>
       </label>
       {right && <div className="flex flex-none items-center gap-1.5">{right}</div>}

@@ -21,13 +21,14 @@ const ROW_PILL =
   "mt-2 justify-center rounded-control! active:scale-97 motion-reduce:active:scale-none focus-visible:outline-1! focus-visible:outline-offset-1 focus-visible:outline-ring"
 const ROW_TONE = {
   ink: `${ROW_WASH} text-foreground`,
-  danger: "text-destructive hover:bg-destructive/10 active:bg-destructive/10 focus-visible:bg-destructive/10",
-  muted: `${ROW_WASH} text-muted-foreground`,
+  danger:
+    "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))] hover:bg-destructive/10 active:bg-destructive/10 focus-visible:bg-destructive/10",
+  muted: `${ROW_WASH} text-subtle-foreground`,
   cancel: `${ROW_PILL} bg-control text-foreground hover:bg-selected`,
-  action: `${ROW_PILL} bg-primary text-primary-foreground hover:bg-primary/88`,
+  action: `${ROW_PILL} bg-primary text-primary-foreground hover:bg-[color-mix(in_oklab,var(--primary)_88%,var(--foreground))]`,
 } as const
 const STACK =
-  "flex min-h-11 w-full flex-none flex-col justify-center gap-0.5 rounded-item px-2 py-2 text-left font-sans text-body text-foreground transition-[background-color] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-none disabled:opacity-50 [&>:first-child]:font-medium [&:is([aria-checked=true],[aria-pressed=true])_.text-muted-foreground]:text-[color-mix(in_oklab,var(--muted-foreground)_85%,var(--foreground))]"
+  "flex min-h-11 w-full flex-none flex-col justify-center gap-0.5 rounded-item px-2 py-2 text-left font-sans text-body text-foreground transition-[background-color] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-none disabled:opacity-50 [&>:first-child]:font-medium"
 export const SHEET_SEP = "mx-2 my-1 h-(--hairline) flex-none border-none bg-border has-[+[data-sheet-pill]]:hidden"
 
 export function Sheet(props: {

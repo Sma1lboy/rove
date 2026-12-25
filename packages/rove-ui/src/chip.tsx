@@ -39,7 +39,8 @@ export function Chip({
     <span
       className={cn(
         "flex-none font-sans text-meta tabular-nums",
-        !plain && `${PILL} ${tone ? FILL[tone] : "bg-foreground/8"}`,
+        !plain &&
+          `${PILL} ${tone ? FILL[tone] : "bg-foreground/8 text-[color-mix(in_oklab,currentColor_85%,var(--foreground))]"}`,
         tone && TONE[tone],
         className,
       )}
