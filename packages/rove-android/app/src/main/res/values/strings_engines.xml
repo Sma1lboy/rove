@@ -45,11 +45,11 @@
     <string name="engines_clear_name">clear name override</string>
     <string name="engines_hint_blank_clears">blank clears the override and brings back the built-in name</string>
     <string name="engines_confirm_title">%1$s?</string>
-    <string name="engines_prose_on">Switches %1$s on: the TUI offers it again and new tasks can default to it.</string>
-    <string name="engines_prose_off">Switches %1$s off: the TUI stops offering it and new tasks stop defaulting to it. Its settings stay.</string>
-    <string name="engines_prose_off_default">Switches %1$s off: the TUI stops offering it and new tasks stop defaulting to it. Its settings stay. It is the default, so another enabled engine takes over as default.</string>
-    <string name="engines_prose_default">Makes %1$s the engine new tasks start with.</string>
-    <string name="engines_prose_default_off">Makes %1$s the engine new tasks start with. It is switched off, so this switches it back on.</string>
+    <string name="engines_prose_on">Switches %1$s on: the TUI offers it again and new sessions can default to it.</string>
+    <string name="engines_prose_off">Switches %1$s off: the TUI stops offering it and new sessions stop defaulting to it. Its settings stay.</string>
+    <string name="engines_prose_off_default">Switches %1$s off: the TUI stops offering it and new sessions stop defaulting to it. Its settings stay. It is the default, so another enabled engine takes over as default.</string>
+    <string name="engines_prose_default">Makes %1$s the engine new sessions start with.</string>
+    <string name="engines_prose_default_off">Makes %1$s the engine new sessions start with. It is switched off, so this switches it back on.</string>
     <string name="engines_prose_rename_clear">Clears the name override: %1$s goes back to its built-in name. The launch command stays.</string>
     <string name="engines_prose_rename">Renames %1$s to “%2$s” on the mac and in this app. The launch command stays.</string>
     <string name="engines_prose_remove">Removes the custom engine %1$s: its launch command, name and protocol are deleted from the mac.</string>
@@ -99,12 +99,12 @@
 
     <!-- Task engine history sheet -->
     <string name="history_title">engine history</string>
-    <string name="history_kicker">task</string>
+    <string name="history_kicker">session</string>
     <string name="history_session_live">session live</string>
     <string name="history_you">you</string>
     <string name="history_agent">agent</string>
     <string name="history_empty_title">no messages yet</string>
-    <string name="history_empty_detail">the engine has not written a transcript for this task</string>
+    <string name="history_empty_detail">the engine has not written a transcript for this session</string>
     <string name="history_counts_total">%1$d of %2$d messages</string>
     <string name="history_counts">%1$d messages</string>
     <string name="history_limited">limited</string>

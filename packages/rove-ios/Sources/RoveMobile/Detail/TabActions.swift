@@ -83,7 +83,7 @@ struct TabActionItems: View {
         Button { route = .newSession(SessionPreset()) } label: { Label("New session…", systemImage: "plus") }
         if tab != nil {
             Button { route = .newSession(SessionPreset(context: .continued)) } label: { Label("Continue in a new tab…", systemImage: "arrow.turn.down.right") }
-            Button { route = .newSession(SessionPreset(destination: .fork)) } label: { Label("Fork a child task…", systemImage: "arrow.triangle.branch") }
+            Button { route = .newSession(SessionPreset(destination: .fork)) } label: { Label("Fork a child session…", systemImage: "arrow.triangle.branch") }
             Button { if let tab { route = .rename(tab) } } label: { Label("Rename tab", systemImage: "pencil") }
             Button { Task { await session?.interrupt() } } label: { Label("Interrupt turn", systemImage: "stop.circle") }
                 .disabled(session == nil)
@@ -170,7 +170,7 @@ struct NewSessionSheet: View {
             if !preset.reopen {
                 FormSection(label: String(localized: "where")) {
                     ChoiceTiles(options: canFork ? SessionDestination.allCases : [.tab], selection: $destination,
-                                label: { $0 == .tab ? String(localized: "new tab here") : String(localized: "fork child task") })
+                                label: { $0 == .tab ? String(localized: "new tab here") : String(localized: "fork child session") })
                 }
             }
             FormSection(label: String(localized: "engine")) {
@@ -201,7 +201,7 @@ struct NewSessionSheet: View {
     private var primaryLabel: String {
         switch (destination, attempts) {
         case (.tab, _): preset.reopen ? String(localized: "reopen") : String(localized: "open tab")
-        case (.fork, 1): String(localized: "fork task")
+        case (.fork, 1): String(localized: "fork session")
         case (.fork, let n): String(localized: "start \(n) attempts")
         }
     }
@@ -211,7 +211,7 @@ struct NewSessionSheet: View {
         switch destination {
         case .tab: lines.append(String(localized: "Tabs share the worktree but keep their own process, scrollback and conversation."))
         case .fork:
-            let branch = row?.branch ?? String(localized: "this task's branch")
+            let branch = row?.branch ?? String(localized: "this session's branch")
             lines.append(String(localized: "The child branches from \(branch): committed work carries over, uncommitted changes stay behind."))
         }
         if context == .continued {

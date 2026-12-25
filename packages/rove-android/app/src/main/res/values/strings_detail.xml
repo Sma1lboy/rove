@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="detail_loading">loading task</string>
+    <string name="detail_loading">loading session</string>
     <string name="detail_more">More</string>
-    <string name="detail_menu_delete">delete task</string>
+    <string name="detail_menu_delete">delete session</string>
     <string name="detail_menu_history">Engine history</string>
     <string name="detail_menu_refresh">refresh tabs</string>
     <string name="detail_fit">fit</string>
@@ -10,13 +10,13 @@
     <string name="detail_tab_new" translatable="false">+</string>
     <string name="detail_tab_close">close tab</string>
     <string name="detail_tab_close_title">Close “%1$s”?</string>
-    <string name="detail_tab_close_body">Stops the session in this tab. The task and its worktree stay.</string>
+    <string name="detail_tab_close_body">Stops the agent in this tab. The session and its worktree stay.</string>
     <string name="detail_diff">diff</string>
     <string name="detail_land">land</string>
     <string name="detail_tabs_error">Could not load terminal tabs</string>
     <string name="detail_no_tabs">no terminal tabs</string>
     <string name="detail_pick_tab">pick a tab</string>
-    <string name="detail_no_tabs_hint">open an engine tab to give this task its next message</string>
+    <string name="detail_no_tabs_hint">open an engine tab to give this session its next message</string>
     <string name="detail_reopen">reopen session</string>
     <string name="detail_reopening">reopening…</string>
     <string name="detail_reopen_failed">Could not reopen this session: %1$s</string>
@@ -47,12 +47,12 @@
     <string name="detail_status_disconnected">disconnected · input paused</string>
     <string name="detail_status_unavailable">terminal unavailable · reopen to retry</string>
 
-    <string name="detail_delete_title">Delete this task?</string>
-    <string name="detail_land_title">Land this task</string>
+    <string name="detail_delete_title">Delete this session?</string>
+    <string name="detail_land_title">Land this session</string>
     <string name="detail_delete_confirm_title">Confirm delete</string>
     <string name="detail_land_confirm_title">Confirm land</string>
-    <string name="detail_delete_body">Remove this task and its managed worktree. The branch is kept. Dirty work is refused.</string>
-    <string name="detail_land_body">Merge this task\'s branch into its base on the Mac. This changes the repository.</string>
+    <string name="detail_delete_body">Remove this session and its managed worktree. The branch is kept. Dirty work is refused.</string>
+    <string name="detail_land_body">Merge this session\'s branch into its base on the Mac. This changes the repository.</string>
     <string name="detail_continue">continue</string>
     <string name="detail_delete_confirm">confirm delete</string>
     <string name="detail_land_confirm">confirm land</string>

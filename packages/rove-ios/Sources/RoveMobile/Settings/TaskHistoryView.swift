@@ -17,7 +17,7 @@ struct TaskHistorySheet: View {
     private static let pageSize = 30
 
     var body: some View {
-        SheetScaffold(title: String(localized: "engine history"), kicker: String(localized: "task")) {
+        SheetScaffold(title: String(localized: "engine history"), kicker: String(localized: "session")) {
             switch state {
             case .loading:
                 BrailleSpinner(size: 14)
@@ -61,7 +61,7 @@ struct TaskHistorySheet: View {
     @ViewBuilder
     private func transcript(_ envelope: OutputEnvelope) -> some View {
         if messages.isEmpty {
-            EmptyState(title: String(localized: "no messages yet"), detail: String(localized: "the engine has not written a transcript for this task"))
+            EmptyState(title: String(localized: "no messages yet"), detail: String(localized: "the engine has not written a transcript for this session"))
         } else {
             VStack(alignment: .leading, spacing: 18) {
                 ForEach(messages) { message in

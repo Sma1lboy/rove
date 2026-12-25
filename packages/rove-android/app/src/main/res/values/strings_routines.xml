@@ -20,7 +20,7 @@
     <string name="routines_status_revived">revived</string>
     <string name="routines_status_skipped_cancelled">skipped cancelled</string>
     <string name="routines_status_skipped_precheck">skipped precheck</string>
-    <string name="routines_status_skipped_blocked">skipped (task can\'t use it)</string>
+    <string name="routines_status_skipped_blocked">skipped (session can\'t use it)</string>
     <string name="routines_status_skipped_missed">skipped missed</string>
     <string name="routines_status_skipped_unavailable">skipped unavailable</string>
     <string name="routines_status_dispatch_failed">dispatch failed</string>
@@ -41,12 +41,12 @@
     <string name="routines_last_runs">last runs</string>
     <string name="routines_no_runs">no runs yet</string>
     <string name="routines_no_runs_hint">run now fires one without waiting for the schedule</string>
-    <string name="routines_open_task">open task</string>
+    <string name="routines_open_task">open session</string>
     <string name="routines_actions">actions</string>
     <string name="routines_pause">pause</string>
     <string name="routines_resume">resume</string>
     <string name="routines_skips_precheck">skips the precheck</string>
-    <string name="routines_open_latest">open latest run\'s task</string>
+    <string name="routines_open_latest">open latest run\'s session</string>
     <string name="routines_edit">edit</string>
     <string name="routines_edit_detail">name, prompt, schedule</string>
     <string name="routines_delete">delete</string>
@@ -72,5 +72,5 @@
 
     <string name="routines_delete_title">delete this routine?</string>
     <string name="routines_delete_confirm">delete routine</string>
-    <string name="routines_delete_body">Deletes the routine and its run history. Tasks it already created stay.</string>
+    <string name="routines_delete_body">Deletes the routine and its run history. Sessions it already created stay.</string>
 </resources>

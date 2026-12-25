@@ -42,7 +42,7 @@
     <string name="settings_usage_no_quota_detail">none of your engines report a quota</string>
 
     <string name="settings_banners">banners</string>
-    <string name="settings_banners_hint">banners when a task needs you or finishes. only on this phone.</string>
+    <string name="settings_banners_hint">banners when a session needs you or finishes. only on this phone.</string>
     <string name="settings_permission_denied">android notifications are off for rove</string>
     <string name="settings_permission_prompt">android has not asked about notifications yet</string>
     <string name="settings_open_settings">open android settings</string>
@@ -53,7 +53,7 @@
     <string name="settings_repo">repo</string>
     <string name="settings_window">window</string>
     <string name="settings_digest">digest</string>
-    <string name="settings_tasks_touched">tasks touched</string>
+    <string name="settings_tasks_touched">sessions touched</string>
     <string name="settings_routine_runs">routine runs</string>
     <string name="settings_turns">turns</string>
     <string name="settings_turns_none">no turns recorded</string>
@@ -80,7 +80,7 @@
     <string name="settings_app">app</string>
     <string name="settings_host">host</string>
     <string name="settings_uptime">uptime</string>
-    <string name="settings_tasks">tasks</string>
+    <string name="settings_tasks">sessions</string>
     <string name="settings_about_language">language follows android settings</string>
     <string name="settings_about_mac_side">restarting the daemon on its own (Restart Rove above only follows an update), resetting ui state and mod installs are mac-side actions — the phone talks to the daemon through the bridge and has no way back if it goes down</string>
     <string name="settings_privacy">privacy policy</string>

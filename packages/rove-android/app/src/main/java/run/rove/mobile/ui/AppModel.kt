@@ -29,7 +29,7 @@ class AppModel(application: Application) : AndroidViewModel(application) {
             bridge.events.collect { event ->
                 if (event.name == "request.error") error.value = "Terminal request refused. Reopen the tab before typing again."
                 runCatching { repository.tasksPush(event)?.let(::snapshot) }
-                    .onFailure { error.value = "Could not read the task update" }
+                    .onFailure { error.value = "Could not read the session update" }
             }
         }
         viewModelScope.launch {

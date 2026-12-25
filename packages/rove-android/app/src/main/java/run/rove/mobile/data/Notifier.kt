@@ -15,7 +15,7 @@ import run.rove.mobile.domain.TaskNotice
 
 class Notifier(private val context: Context) {
     private val manager = context.getSystemService(NotificationManager::class.java)
-    init { manager.createNotificationChannel(NotificationChannel("tasks", "Task updates", NotificationManager.IMPORTANCE_DEFAULT)) }
+    init { manager.createNotificationChannel(NotificationChannel("tasks", "Session updates", NotificationManager.IMPORTANCE_DEFAULT)) }
     fun post(notice: TaskNotice) {
         if (!NotificationPrefs.enabled(context)) return
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return

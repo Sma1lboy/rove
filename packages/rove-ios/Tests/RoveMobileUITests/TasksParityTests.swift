@@ -113,7 +113,7 @@ final class TasksParityTests: XCTestCase {
         shot("08-new-existing")
         element("optionsToggle").tap()
         shot("09-new-options")
-        app.buttons["open project"].firstMatch.tap(); shot("10-new-open")
+        app.buttons["open workspace"].firstMatch.tap(); shot("10-new-open")
         app.buttons["clone"].firstMatch.tap(); shot("11-new-clone")
         app.buttons["adopt"].firstMatch.tap(); Thread.sleep(forTimeInterval: 1.5); shot("12-new-adopt")
         app.buttons["existing"].firstMatch.tap()
