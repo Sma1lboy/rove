@@ -1,0 +1,35 @@
+name: TermTouch
+options:
+  bundleIdPrefix: run.rove.lab
+  deploymentTarget:
+    iOS: "18.0"
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    CODE_SIGN_IDENTITY: "-"
+    GENERATE_INFOPLIST_FILE: YES
+targets:
+  TouchHost:
+    type: application
+    platform: iOS
+    sources: [Host]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: run.rove.lab.host
+  TouchTests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [Tests]
+    dependencies:
+      - target: TouchHost
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: run.rove.lab.tests
+schemes:
+  TermTouch:
+    build:
+      targets:
+        TouchHost: all
+        TouchTests: [test]
+    test:
+      targets: [TouchTests]

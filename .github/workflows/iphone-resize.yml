@@ -1,0 +1,62 @@
+name: iPhone terminal resize
+on:
+  push:
+    branches: [ci/iphone-resize]
+permissions:
+  contents: read
+concurrency:
+  group: iphone-walks
+  cancel-in-progress: false
+jobs:
+  iphone:
+    name: iphone terminal resize
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v5
+        with: { persist-credentials: false }
+      - uses: oven-sh/setup-bun@v2
+        with: { bun-version: 1.3.14 }
+      - name: Boot the phone once, so its settings exist
+        timeout-minutes: 8
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.2.app
+          id=$(xcrun simctl list devices available --json | jq -r '.devices["com.apple.CoreSimulator.SimRuntime.iOS-26-2"][] | select(.name == "iPhone 17") | .udid' | head -1)
+          test -n "$id"
+          echo "PHONE_ID=$id" >> "$GITHUB_ENV"
+          xcrun simctl bootstatus "$id" -b
+          xcrun simctl shutdown "$id"
+      - name: Ask for the on-screen keyboard and start the phone again
+        run: |
+          defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool false
+          prefs="$HOME/Library/Developer/CoreSimulator/Devices/$PHONE_ID/data/Library/Preferences/com.apple.keyboard.preferences.plist"
+          [ -f "$prefs" ] || plutil -create xml1 "$prefs"
+          plutil -replace HardwareKeyboardLastSeen -bool NO "$prefs"
+          plutil -replace DidShowContinuousPathIntroduction -bool YES "$prefs"
+          nohup xcrun simctl bootstatus "$PHONE_ID" -b > /tmp/boot.txt 2>&1 &
+      - name: Build Rove
+        timeout-minutes: 10
+        run: |
+          sudo scutil --set ComputerName walk-machine
+          sudo scutil --set LocalHostName walk-machine
+          sudo hostname walk-machine
+          git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+          bun install --frozen-lockfile || bun install --frozen-lockfile
+          bun --filter @sma1lboy/rove-mod-sdk build
+          cd packages/rove-web && bun run build
+      - name: Build the test that touches Safari
+        timeout-minutes: 10
+        working-directory: packages/rove-harness/e2e/touch
+        run: |
+          mkdir -p /tmp/iphone-resize
+          brew install xcodegen
+          xcodegen generate
+          xcrun simctl bootstatus "$PHONE_ID" -b
+          xcodebuild build-for-testing -project TermTouch.xcodeproj -scheme TermTouch -destination "id=$PHONE_ID" -derivedDataPath /tmp/touch-dd > /tmp/iphone-resize/build.txt 2>&1 || { tail -40 /tmp/iphone-resize/build.txt; exit 1; }
+      - name: Walk
+        timeout-minutes: 18
+        working-directory: packages/rove-harness/e2e/touch
+        run: bun run.ts
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: iphone-resize, path: /tmp/iphone-resize, retention-days: 7 }
