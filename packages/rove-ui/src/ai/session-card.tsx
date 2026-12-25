@@ -122,7 +122,13 @@ export function SessionCard({
               </span>
             </span>
           )}
-          {model && <span className={cn(FACT, "flex-none")}>{model}</span>}
+          {model && (
+            <span className={cn(FACT, "max-w-full shrink")}>
+              <span className="min-w-0 truncate" data-tip={model} data-tip-cut="">
+                {model}
+              </span>
+            </span>
+          )}
           {usage && (
             <span className={cn(FACT, "flex-none tabular-nums [&_svg]:size-3.5")}>
               <ContextWedge percent={usage.percent} />
