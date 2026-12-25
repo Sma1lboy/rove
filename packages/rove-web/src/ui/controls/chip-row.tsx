@@ -67,7 +67,6 @@ export function ChipRow<T extends string>(props: {
         return (
           <button
             type="button"
-            // biome-ignore lint/a11y/useSemanticElements: a radio input cannot be the chip and keep its focus ring
             role={values ? "checkbox" : "radio"}
             key={chip.id}
             ref={stop ? props.chosenRef : undefined}

@@ -228,6 +228,7 @@ export function EnginePanel(props: {
 export function PanelFrame({ foot, children }: { foot?: ReactNode; children: ReactNode }) {
   const label = useId()
   return (
+    // biome-ignore lint/a11y/useSemanticElements: a fieldset does not lay out as a flex column in every browser
     <div
       role="group"
       aria-labelledby={label}

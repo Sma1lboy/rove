@@ -236,7 +236,7 @@ export const TAB_ENGINE_VERB: VerbSpec = {
   brief: "Change the model or reasoning effort of a running session, keeping its conversation.",
   group: "drive",
   summary:
-    'Change the model, the reasoning effort or both of one tab\'s engine. The engine is restarted and reopens the same conversation; an engine that is not running gets them at its next start (`applied: "next-start"`). Only this tab changes: the engine\'s own saved default is left alone. With --when after-turn (the default) a running turn ends first: the restart is held at the head of the tab\'s queue (`applied: "after-turn"`, `queueId`; `queue-cancel` takes it back, and it survives a daemon restart), and prompts held behind it go in once the engine is back. --when idle refuses while a turn runs (TASK_BUSY); --when now interrupts the turn. Text typed into the engine\'s own message box and not sent is never dropped: ENGINE_DRAFT, or the held restart waits. Commands the session left running in the background hold it back as well (COMMANDS_RUNNING), except with --when now. Returns { taskId, tabId, applied, restarted, queueId? }.',
+    "Change the model, the reasoning effort or both of one tab's engine. The engine is restarted and reopens the same conversation; an engine that is not running gets them at its next start (`applied: \"next-start\"`). Only this tab changes: the engine's own saved default is left alone. With --when after-turn (the default) a running turn ends first: the restart is held at the head of the tab's queue (`applied: \"after-turn\"`, `queueId`; `queue-cancel` takes it back, and it survives a daemon restart), and prompts held behind it go in once the engine is back. --when idle refuses while a turn runs (TASK_BUSY); --when now interrupts the turn. Text typed into the engine's own message box and not sent is never dropped: ENGINE_DRAFT, or the held restart waits. Commands the session left running in the background hold it back as well (COMMANDS_RUNNING), except with --when now. Returns { taskId, tabId, applied, restarted, queueId? }.",
   flags: [
     F.taskId(true),
     {
@@ -259,7 +259,7 @@ export const TAB_ENGINE_VERB: VerbSpec = {
       placeholder: "LEVEL",
       emptyOk: true,
       description:
-        'The reasoning effort, one of the engine\'s `effortLevels` (`engine-list`); "" goes back to the engine\'s default. Omitted = unchanged.',
+        "The reasoning effort, one of the engine's `effortLevels` (`engine-list`); \"\" goes back to the engine's default. Omitted = unchanged.",
     },
     {
       name: "when",

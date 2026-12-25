@@ -23,8 +23,7 @@ export const OPTION_ITEMS =
 export const ADVANCED = "narrow:order-[-1] narrow:size-11 narrow:justify-center narrow:self-end"
 const ENGINE_BY_BRANCH =
   "narrow:has-[button[data-field=branch]]:[&_span:has(>button[data-field=engine])]:order-[-3] narrow:has-[button[data-field=branch]]:[&_span:has(>button[data-field=engine])]:basis-3/5"
-export const BAR =
-  `group/bar @container/bar flex items-center gap-1.5 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-1.5 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5 ${ENGINE_BY_BRANCH}`
+export const BAR = `group/bar @container/bar flex items-center gap-1.5 narrow:contents narrow:[&_button[aria-pressed]]:order-[-2] narrow:[&_button]:h-11 narrow:[&_button]:justify-center narrow:[&_button]:px-1.5 narrow:[&_button[aria-pressed]]:w-11 narrow:[&_button[data-field]]:w-full narrow:[&_button_svg]:size-5 ${ENGINE_BY_BRANCH}`
 const PHONE_GROUP =
   "narrow:contents narrow:[&>span]:order-[-2] narrow:[&>span]:flex-1 narrow:[&>span:has(>button[data-field=branch])]:order-[-3] narrow:[&>span:has(>button[data-field=branch])]:basis-[calc(40%-8px)]"
 export const ENGINE_MARKS = "flex min-h-[1lh] items-center gap-1.5"

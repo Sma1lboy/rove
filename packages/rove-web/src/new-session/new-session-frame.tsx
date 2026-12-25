@@ -195,9 +195,7 @@ export function HandoffComposer({
           loading={loading}
           blocked={blocked}
           submitLabel={t("chatbar.send")}
-          picker={
-            <EngineSetChip look="chat" engines={panelRows(engines)} sets={sets} onEngine={pick} />
-          }
+          picker={<EngineSetChip look="chat" engines={panelRows(engines)} sets={sets} onEngine={pick} />}
         />
       </form>
     </NewSessionFrame>

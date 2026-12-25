@@ -16,12 +16,12 @@ import { HINT } from "../../ui/controls/text.ts"
 import {
   MAGPIE_ENGINE,
   type MagpieOffer,
-  type useBotEngines,
-  type useBotRuntime,
   loadSessionModel,
   pickBotModel,
   setObservedCompactWindow,
   setOptimisticBotModel,
+  type useBotEngines,
+  type useBotRuntime,
 } from "../bot-model.ts"
 
 const MAX_MODE_WINDOW = 1_000_000
@@ -80,8 +80,7 @@ export function BotEngine(props: {
   const key = liveKey(target.taskId, target.tabId)
   const newModel = set.model !== selectedModelId
   const newEffort = set.effort !== effort
-  const blocked =
-    busy || !!row?.why || (row?.needsModel && !set.model) || (other ? working : !newModel && !newEffort)
+  const blocked = busy || !!row?.why || (row?.needsModel && !set.model) || (other ? working : !newModel && !newEffort)
 
   const send = async (): Promise<string> => {
     const pick = setLabel(row, set, name)
