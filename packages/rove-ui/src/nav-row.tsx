@@ -36,7 +36,13 @@ export function NavRow({
       ) : icon ? (
         <Icon name={icon} size="md" className="mr-2" />
       ) : null}
-      {children}
+      {typeof children === "string" ? (
+        <span className="min-w-0 truncate" data-tip={children} data-tip-cut="">
+          {children}
+        </span>
+      ) : (
+        children
+      )}
       {plus ? (
         <span className="ml-auto -mr-1 grid size-5 flex-none place-items-center text-primary" aria-hidden="true">
           <Icon name="add" />
