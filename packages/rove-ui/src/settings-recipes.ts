@@ -12,7 +12,7 @@ export const SETTINGS_ROW_INLINE = `flex min-h-12 items-center justify-between g
 export const ROW_NAME =
   "w-narrow:col-start-1 w-narrow:row-start-1 w-narrow:line-clamp-2 w-narrow:has-data-full:line-clamp-none"
 export const ROW_UNDER = "w-narrow:col-span-2"
-export const SETTINGS_ROW_STACK = 
+export const SETTINGS_ROW_STACK =
   "flex flex-col gap-3 py-3 [&>button:not([role])]:min-h-8 touch:[&>button:not([role])]:min-h-11"
 export const SETTINGS_TEXT = "flex min-w-48 flex-1 flex-col gap-1 w-narrow:contents"
 export const SETTINGS_NAME = "text-body font-medium text-foreground w-narrow:text-title"
