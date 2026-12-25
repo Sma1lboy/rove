@@ -15,7 +15,7 @@ export function Tabs<Id extends string>({
   panelClassName,
 }: {
   tabs: readonly { id: Id; label: string }[]
-  value: Id
+  value: Id | null
   onChange: (id: Id) => void
   boxed?: boolean
   full?: boolean
@@ -48,7 +48,7 @@ export function Tabs<Id extends string>({
             className={cn(
               EASE_COLORS,
               full
-                ? "min-h-8 min-w-0 flex-1 truncate rounded-sm px-2 py-1.5 font-sans text-body font-medium touch:min-h-10"
+                ? "min-h-8 min-w-0 flex-1 truncate rounded-sm px-2 py-1.5 font-sans text-body font-medium touch:min-h-11"
                 : "relative rounded-sm px-2.5 py-0.75 font-sans text-meta font-medium whitespace-nowrap touch:min-h-11 touch:min-w-11",
               "text-muted-foreground hover:text-foreground data-selected:text-foreground",
               "data-selected:bg-selected",

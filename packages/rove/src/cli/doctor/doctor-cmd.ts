@@ -7,7 +7,11 @@ import { homeDir, kvStatePath, roveStateDir } from "@sma1lboy/rove-core/env.ts"
 import { skillOverview } from "@sma1lboy/rove-core/lib/node/skill-install.ts"
 import { formatBytes } from "@sma1lboy/rove-core/lib/pure/display/format-bytes.ts"
 import { readableLegacyIndexPath } from "@sma1lboy/rove-core/orchestrator/index/store-codec.ts"
-import { isStaleInstallError, resolveRoveSpawn } from "@sma1lboy/rove-daemon/client/daemon-process.ts"
+import {
+  isStaleInstallError,
+  resolveRoveSpawn,
+  unavailableDaemonMessage,
+} from "@sma1lboy/rove-daemon/client/daemon-process.ts"
 import { RoveDaemonClient } from "@sma1lboy/rove-daemon/client/index.ts"
 import { resolveNodeBinary } from "@sma1lboy/rove-daemon/client/pty-process.ts"
 import { isForeignDaemonHome } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
@@ -120,20 +124,11 @@ function describeInstall(): { line: string; ok: boolean } {
   }
 }
 
-async function appendUnavailableProcess(
-  out: string[],
-  label: string,
-  pidPath: string,
-  socketPath: string,
-): Promise<"wedged" | "down"> {
+async function appendStoppedProcess(out: string[], label: string, pidPath: string, socketPath: string): Promise<void> {
   const pid = await readPidFile(pidPath)
-  const alive = await runningDaemonPid(socketPath, pidPath)
-  const wedged = alive !== null
-  if (wedged) out.push(`${label}: ✗ WEDGED — process alive (pid ${alive}) but socket is unreachable`)
-  else if (pid) out.push(`${label}: ✗ not running (stale pidfile → pid ${pid} is not Rove)`)
+  if (pid) out.push(`${label}: ✗ not running (stale pidfile → pid ${pid} could not be verified)`)
   else out.push(`${label}: ✗ not running (no pidfile)`)
   if (existsSync(socketPath)) out.push(`          orphan socket file present: ${socketPath}`)
-  return wedged ? "wedged" : "down"
 }
 
 async function appendDaemonDoctor(
@@ -171,10 +166,13 @@ async function appendDaemonDoctor(
       fixes.push(daemonRestartFix(CLI_NAME, "inspectStale"))
     }
   } else {
-    const state = await appendUnavailableProcess(out, "daemon ", defaultDaemonPidPath(), daemonSocket)
-    fixes.push(
-      state === "wedged" ? resetManualFix(CLI_NAME, "resetDaemonWedged") : daemonRestartFix(CLI_NAME, "daemonDown"),
-    )
+    const pidPath = defaultDaemonPidPath()
+    const issue = await unavailableDaemonMessage(daemonSocket, pidPath)
+    if (issue) out.push(`daemon : ✗ WEDGED — ${issue}`)
+    else {
+      await appendStoppedProcess(out, "daemon ", pidPath, daemonSocket)
+      fixes.push(daemonRestartFix(CLI_NAME, "daemonDown"))
+    }
     const tail = tailNonEmptyLines(daemonLog, 8)
     if (tail) {
       out.push("         last lines of daemon.log:")
@@ -218,9 +216,15 @@ async function appendPtyHostDoctor(out: string[], fixes: DoctorFix[], ptySocket:
       )
     }
   } else {
-    const ptyState = await appendUnavailableProcess(out, "pty host", defaultPtyHostPidPath(), ptySocket)
-    if (ptyState === "wedged") fixes.push(resetManualFix(CLI_NAME, "resetPty"))
-    else out.push("         starts on demand — the first task tab launches it; nothing to fix")
+    const pidPath = defaultPtyHostPidPath()
+    const alive = await runningDaemonPid(ptySocket, pidPath)
+    if (alive !== null) {
+      out.push(`pty host: ✗ WEDGED — process alive (pid ${alive}) but socket is unreachable`)
+      fixes.push(resetManualFix(CLI_NAME, "resetPty"))
+    } else {
+      await appendStoppedProcess(out, "pty host", pidPath, ptySocket)
+      out.push("         starts on demand — the first task tab launches it; nothing to fix")
+    }
   }
   if (process.platform === "win32") {
     const node = resolveNodeBinary()

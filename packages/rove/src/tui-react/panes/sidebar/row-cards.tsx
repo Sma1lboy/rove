@@ -2,7 +2,11 @@
 
 import type { TaskEngineState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SidebarRow } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import { type WorktreeChanges, pickPushedChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
+import {
+  type PushedChanges,
+  type WorktreeChanges,
+  pickPushedChanges,
+} from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import { useEffect, useRef, useState, useSyncExternalStore } from "react"
 import { sidebarPollClockSnapshot, subscribeSidebarPollClock } from "../../../tui/lib/sidebar-poll-clock"
 import { DONE_PULSE_MS } from "../../../tui/panes/sidebar/row-view"
@@ -33,7 +37,7 @@ const NO_CHANGES: WorktreeChanges = { added: 0, deleted: 0 }
 
 export function useChanges(
   sources: {
-    readonly worktreeChanges?: ReadonlyMap<string, WorktreeChanges | null> | null
+    readonly worktreeChanges?: ReadonlyMap<string, PushedChanges> | null
   },
   task: SidebarRow["task"],
 ): WorktreeChanges | null {

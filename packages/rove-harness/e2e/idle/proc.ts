@@ -171,3 +171,16 @@ export function traceWrites(pid: number, seconds: number, file: string): [string
   spawnSync("sudo", ["rm", "-f", file])
   return top(counts)
 }
+
+export function gitStarts(file: string, verb: string, from: number, to: number): number {
+  let count = 0
+  for (const line of read(file).split("\n")) {
+    if (!line.includes('"event":"start"')) continue
+    try {
+      const row = JSON.parse(line) as { time: string; argv: string[] }
+      const at = Date.parse(row.time)
+      if (at >= from && at <= to && row.argv[1] === verb) count++
+    } catch {}
+  }
+  return count
+}

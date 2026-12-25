@@ -36,6 +36,7 @@ export interface PasteFirstMessageOptions extends HostedPromptDeliveryOpts {
   readonly sleep?: (ms: number) => Promise<void>
   readonly initMarkerPath?: string
   readonly initTimeoutMs?: number
+  readonly whileLaunching?: boolean
 }
 
 export async function awaitEngineProcess(
@@ -67,6 +68,7 @@ export async function awaitEngineProcess(
       const presence = await enginePresence(session.pid, engineBin, snapshot)
       if (presence.kind === "engine") return { pid: session.pid, vendor: presence.vendor }
     }
+    if (opts.whileLaunching && !session.launchRunning) return null
     await sleep(opts.intervalMs ?? FIRST_MESSAGE_POLL_INTERVAL_MS)
   }
   return null

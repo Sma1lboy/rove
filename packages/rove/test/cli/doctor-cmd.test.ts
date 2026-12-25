@@ -1,5 +1,6 @@
 import { spawn } from "node:child_process"
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { createServer } from "node:net"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
@@ -92,6 +93,24 @@ function output(): string {
 }
 
 describe("runDoctorSubcommand", () => {
+  it("does not call an occupied socket orphaned when the daemon PID cannot be verified", async () => {
+    const path = process.platform === "win32" ? `\\\\.\\pipe\\rove-doctor-${process.pid}` : join(home, "d.sock")
+    const server = createServer()
+    await new Promise<void>((resolve, reject) => server.once("error", reject).listen(path, resolve))
+    vi.stubEnv("ROVE_DAEMON_SOCKET_PATH", path)
+    mocks.request.mockRejectedValue(new Error("timeout"))
+    writeFileSync(join(home, ".rove", "daemon.pid"), "2147483647")
+    try {
+      await runDoctorSubcommand(["--fix"])
+      expect(output()).toContain("cannot verify its PID")
+      expect(output()).toContain("rove daemon restart")
+      expect(output()).not.toMatch(/orphan socket|is not Rove|rove reset/)
+    } finally {
+      vi.unstubAllEnvs()
+      server.close()
+    }
+  })
+
   it("reports daemon, Hosted PTY, and installed tmux health", async () => {
     mocks.request.mockImplementation(async (name: string) => {
       if (name === "daemon.status") {

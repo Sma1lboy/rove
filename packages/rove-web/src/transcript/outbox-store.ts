@@ -146,6 +146,7 @@ export function forgetUnsent(taskId: string): void {
 }
 
 export const pending = new Map<number, Promise<SendReply>>()
+export const stops = createStore<Readonly<Record<string, Promise<void>>>>({})
 
 export const flies = (entry: Entry): boolean =>
   entry.role === "user" && Date.now() - Date.parse(entry.at) < 6000 && !shown.has(squash(entry.text))
@@ -416,7 +417,8 @@ export async function deliver(
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, wakes: false } : item)))
       return ask(true)
     }
-    const request = (wake ? wake.then(awake) : ask(true)).catch((err) => (cold(err) ? askCold() : Promise.reject(err)))
+    const first = wake ? wake.then(awake) : stops.get()[key]?.then(() => ask(true))
+    const request = (first ?? ask(true)).catch((err) => (cold(err) ? askCold() : Promise.reject(err)))
     pending.set(id, request)
     const res = await request
     answered()

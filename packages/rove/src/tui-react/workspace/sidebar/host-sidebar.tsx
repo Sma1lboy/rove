@@ -2,7 +2,7 @@
 
 import type { RowTokenMap, TaskEngineState, TaskJobState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TaskSortMode } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import type { WorktreeChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
+import type { PushedChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import { type MutableRefObject, useCallback } from "react"
 import type { SidebarNav } from "../../../tui/panes/sidebar/nav-core"
@@ -37,7 +37,7 @@ export interface HostSidebarProps
   readonly engineLifecycle?: ReadonlyMap<string, { readonly subagents: number }>
   readonly taskJobs?: ReadonlyMap<string, TaskJobState>
   readonly rowTokens?: RowTokenMap
-  readonly worktreeChanges?: ReadonlyMap<string, WorktreeChanges | null> | null
+  readonly worktreeChanges?: ReadonlyMap<string, PushedChanges> | null
   readonly onAddTask: (repo?: string) => void
   readonly onSearchActiveChange: (active: boolean) => void
   readonly headerStatus: { label: string; emphasize: boolean }

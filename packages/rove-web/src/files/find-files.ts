@@ -32,6 +32,7 @@ export interface FoundFiles {
   readonly place?: FilePlace
   readonly dir?: string
   readonly waiting: boolean
+  readonly early?: boolean
   readonly error: string | null
 }
 
@@ -166,5 +167,6 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
     ...asking,
     rows: error ? [] : early.length > 0 ? early : (hits?.rows ?? []),
     waiting: !answered && !error && (early.length === 0 || held.stale),
+    early: early.length > 0,
   }
 }

@@ -6,6 +6,7 @@ import { openMachines } from "../machines/machines-dialog.tsx"
 import { RemoteNotice } from "../machines/machines-view.tsx"
 import type { AppModel } from "../model.ts"
 import { RAIL_DEFAULT_PX, clampRailWidth, railFolded, railWidth } from "../rail/rail-layout.ts"
+import { showsView } from "../review/code-home.ts"
 import { useMode } from "../sessions/task-colors.ts"
 import { useStore } from "../store.ts"
 import { engineColorForPack } from "../theme-package/apply.ts"
@@ -252,7 +253,11 @@ function TaskPanel({
             pr: task.pr?.number
               ? { number: task.pr.number, state: task.pr.lifecycle, url: task.pr.url, checkState: task.pr.checkState }
               : undefined,
-            views: PANEL_KINDS.map((k) => ({ kind: k, title: t(`panel.${k}`), open: kinds.includes(k) })),
+            views: PANEL_KINDS.filter((k) => showsView(task, k)).map((k) => ({
+              kind: k,
+              title: t(`panel.${k}`),
+              open: kinds.includes(k),
+            })),
             activeView: kinds.length === 1 ? kinds[0] : undefined,
             onShowView: (k) =>
               editPanel(task.id, (p) =>

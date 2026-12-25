@@ -8,6 +8,7 @@ import { t } from "../i18n/index.ts"
 import { type NarrowView, narrowView } from "../panels/panel-layout.ts"
 import { closeBrowserTab, editBrowserColumn } from "../panels/panel-state.ts"
 import { narrowViewsFor, showNarrowView, viewName } from "../rail/rail-chrome.tsx"
+import { hasNoRepo } from "../review/code-home.ts"
 import type { MenuItem } from "../ui.ts"
 import {
   type BrowserColumn,
@@ -91,7 +92,7 @@ export function phoneBrowserItems(
   items.push({
     label: t("layout.narrowViews"),
     section: "views",
-    children: narrowViewsFor(bot).map((id: NarrowView) => ({
+    children: narrowViewsFor(bot, hasNoRepo(tasks.find((row) => row.id === taskId))).map((id: NarrowView) => ({
       label: viewName(id),
       checked: id === view,
       run: () => showNarrowView(taskId, tabId, id),

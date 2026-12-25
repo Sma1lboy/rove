@@ -93,6 +93,7 @@ export interface ChannelPayloads extends SpaceChannels {
   "worktree.changes": {
     changes: Record<string, { added: number; deleted: number }>
     unreadable?: string[]
+    noRepo?: string[]
   }
   "transcript.activity": {
     activity: Record<string, { mtimeMs: number; completionId: string | null; completionAt: number }>

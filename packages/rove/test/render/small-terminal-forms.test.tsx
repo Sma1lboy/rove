@@ -38,7 +38,7 @@ const forms: [string, (dialog: DialogContext) => void, string[], string][] = [
   [
     "new routine",
     (dialog) => void AutomationComposer.show(dialog, { repos: Array.from({ length: 3 }, (_, i) => `/r/repo-${i}`) }),
-    ["NAME", "REPO", "DELIVER TO", "PROMPT", "TRIGGER", "SCHEDULE (FIVE-FIELD CRON)"],
+    ["NAME", "WORKSPACE", "DELIVER TO", "PROMPT", "TRIGGER", "SCHEDULE (FIVE-FIELD CRON)"],
     "[ create ]",
   ],
   ["new story", story("create"), ["TITLE", "DESCRIPTION", "ENGINE", "WORKSPACE", "AFTER START"], "esc "],

@@ -69,6 +69,19 @@ test("the initials fold keeps two letters of the title beside the state", async 
   expect(text).toContain("fc")
 })
 
+test("a title in wide characters keeps to the fold's two cells", async () => {
+  const tasks = [task("w1", "修复登录"), task("w2", "sidebar collapse")]
+  const { frame } = await renderComponent(<Rail {...railProps({ style: "initials", groups: groupsOf(tasks) })} />, {
+    width: 12,
+    height: 10,
+  })
+  const text = await frame()
+
+  expect(text).toContain("修")
+  expect(text).not.toContain("复")
+  expect(text).toContain("sc")
+})
+
 function repoTask(id: string, title: string, repo: string): Task {
   return { ...task(id, title), repo } as Task
 }

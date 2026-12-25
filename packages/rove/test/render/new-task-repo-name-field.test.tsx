@@ -87,7 +87,7 @@ test("a resolved repo shows its clean NAME with ✓ in Recent, and submits the f
   expect(await h.frame()).toContain("quokka")
   await pressTab(h, TO_REPO)
   const f = await h.frame()
-  expect(f).toContain("REPO")
+  expect(f).toContain("WORKSPACE")
   expect(f).toContain("Search folders...")
   expect(f).toContain("quokka")
   expect(f).toContain("✓")

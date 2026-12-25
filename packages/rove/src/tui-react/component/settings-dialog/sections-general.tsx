@@ -13,7 +13,7 @@ import {
   rowIndex,
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { LOCALES, type LocaleId } from "@sma1lboy/rove-core/i18n/catalog.ts"
-import { displayWidth } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { padEndCells } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
 import { useMemo } from "react"
 import { keyHintsToggleOn, toggleKeyHints } from "../../../tui/lib/keyboard-hints"
 import { useKV } from "../../context/kv"
@@ -94,7 +94,7 @@ export function GeneralSettingsSection(
   }
   const { labelColumn, showHint } = generalLabelLayout(useTerminalSize().width, useDialogPaddingX())
   const hint = (key: string): string | undefined => (showHint ? t(key) : undefined)
-  const pad = (label: string) => label + " ".repeat(Math.max(0, labelColumn - displayWidth(label)))
+  const pad = (label: string) => padEndCells(label, labelColumn)
   const check = (on: boolean) => (on ? "[x]" : "[ ]")
   const radio = (on: boolean) => (on ? "(●)" : "( )")
 
@@ -265,7 +265,7 @@ export function GeneralSettingsSection(
             bold={true}
             hint={hint("settings.general.editorRowHint")}
           >
-            {pad(t("settings.general.editorRow", { kind: prefs.editorKind() }))}
+            {pad(t("settings.general.editorRow", { kind: prefs.editorKindLabel() }))}
           </Row>
           <Row
             cursor={isBodyCursor(editorCustomRow)}

@@ -401,11 +401,29 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
+      # The version a `next` build of this commit would carry, so the package
+      # sorts above the last stable release, plus the commit it was built from.
+      - name: Stamp the version (working tree only — never committed)
+        if: github.event_name != 'pull_request'
+        run: |
+          version=$(node scripts/next-version.mjs "$GITHUB_RUN_NUMBER")
+          cd packages/rove && npm pkg set version="$version" gitHead="$GITHUB_SHA"
+
       - name: Build and pack (rove package)
         run: |
           bun run build
           mkdir -p "$RUNNER_TEMP/pkg"
           (cd packages/rove && npm pack --pack-destination "$RUNNER_TEMP/pkg")
+
+      - name: Keep the package for the upgrade check (docs/RELEASING.md)
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: rove-package
+          path: ${{ runner.temp }}/pkg/*.tgz
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
       - name: Install in a bare ubuntu:24.04 and open a PTY
         run: |

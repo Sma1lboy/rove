@@ -1,11 +1,11 @@
-import { type WorktreeChanges, sameWorktreeChanges } from "../worktree/worktree-changes.ts"
+import { type PushedChanges, sameWorktreeChanges } from "../worktree/worktree-changes.ts"
 
-export type WorktreeChangesMap = ReadonlyMap<string, WorktreeChanges | null>
+export type WorktreeChangesMap = ReadonlyMap<string, PushedChanges>
 
-export function parseWorktreeChangesPayload(payload: unknown): Map<string, WorktreeChanges | null> | null {
+export function parseWorktreeChangesPayload(payload: unknown): Map<string, PushedChanges> | null {
   const changes = (payload as { changes?: unknown } | undefined)?.changes
   if (!changes || typeof changes !== "object" || Array.isArray(changes)) return null
-  const map = new Map<string, WorktreeChanges | null>()
+  const map = new Map<string, PushedChanges>()
   for (const [path, value] of Object.entries(changes as Record<string, unknown>)) {
     const counts = value as
       | { added?: unknown; deleted?: unknown; behind?: unknown; ahead?: unknown; head?: unknown }
@@ -19,10 +19,13 @@ export function parseWorktreeChangesPayload(payload: unknown): Map<string, Workt
       ...(typeof counts.head === "string" ? { head: counts.head } : {}),
     })
   }
-  const unreadable = (payload as { unreadable?: unknown } | undefined)?.unreadable
-  if (Array.isArray(unreadable)) {
-    for (const path of unreadable) if (typeof path === "string" && path.length > 0) map.set(path, null)
+  const { unreadable, noRepo } = payload as { unreadable?: unknown; noRepo?: unknown }
+  const mark = (paths: unknown, as: null | "no-repo") => {
+    if (!Array.isArray(paths)) return
+    for (const path of paths) if (typeof path === "string" && path.length > 0) map.set(path, as)
   }
+  mark(unreadable, null)
+  mark(noRepo, "no-repo")
   return map
 }
 

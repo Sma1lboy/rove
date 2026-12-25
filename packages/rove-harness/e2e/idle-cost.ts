@@ -1,10 +1,11 @@
-import { spawn, type ChildProcess } from "node:child_process"
+import { execFile, spawn, type ChildProcess } from "node:child_process"
 import { chmod, mkdir, mkdtemp, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
 import { claim, release } from "./away/cleanup.ts"
-import { type Group, type Sample, groupOf, newPids, perMinute, ptyHost, sample, spawnsBySite, traceCalls, traceFiles, traceWrites } from "./idle/proc.ts"
+import { hotIn, longChats, profileOf } from "./idle/profile.ts"
+import { type Group, type Sample, gitStarts, groupOf, newPids, perMinute, ptyHost, sample, spawnsBySite, traceCalls, traceFiles, traceWrites } from "./idle/proc.ts"
 import { done, plan } from "./steps.ts"
 import { type Home, seedHome, stopHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
@@ -20,9 +21,14 @@ const BUDGET_SECONDS = 840
 const RUNNING = 5
 const ARCHIVED = Math.floor(SESSIONS * 0.6)
 const watched = process.argv.includes("watched")
+const profiled = process.argv.includes("profile")
+const fetching = process.argv.includes("fetching")
 const outFlag = process.argv.indexOf("--out")
 const out = resolve(outFlag >= 0 ? process.argv[outFlag + 1]! : join(REPO, ".scratch", "idle-cost"))
+const gitLog = join(out, "git.jsonl")
 const began = Date.now()
+const profiles = join(out, "profiles")
+const PROFILE = `--cpu-prof --cpu-prof-dir=${profiles}`
 const log = (line: string) => console.log(line)
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
@@ -67,6 +73,7 @@ async function seedSessions(h: Home, repo: string): Promise<{ idle: string[]; ru
   stopHome(h)
   h.env.PATH = `${stand}:${h.env.PATH ?? ""}`
   h.env.ROVE_SPAWN_PROFILE = join(out, "spawn.jsonl")
+  if (fetching) h.env.GIT_TRACE2_EVENT = gitLog
   await writeFile(h.env.ROVE_SPAWN_PROFILE, "")
   const state = join(h.home, ".config", "rove", "state.json")
   const json = JSON.parse(await Bun.file(state).text())
@@ -76,12 +83,14 @@ async function seedSessions(h: Home, repo: string): Promise<{ idle: string[]; ru
   const running: string[] = []
   const add = async (i: number): Promise<void> => {
     const busy = i < RUNNING
-    const made = await call(h, ["add", "--repo", repo, "--no-parent", "--title", `${busy ? "Running" : "Session"} ${i + 1}`, "--command", busy ? "busy" : "claude", "--start"])
+    const made = await call(h, ["add", "--repo", repo, "--no-parent", "--title", `${busy ? "Running" : "Session"} ${i + 1}`, "--command", busy && !profiled ? "busy" : "claude", "--start"])
     const id = made.taskId as string
     await call(h, ["engine-report", "--task-id", id, "--tab", "tab-1", "--kind", busy ? "turn-start" : "turn-complete"])
     ;(busy ? running : ids).push(id)
   }
+  if (profiled) h.env.BUN_OPTIONS = PROFILE
   await add(0)
+  delete h.env.BUN_OPTIONS
   await each(Array.from({ length: SESSIONS - 1 }, (_, i) => i + 1), 4, add)
   const archived = ids.slice(0, ARCHIVED)
   for (let i = 0; i < archived.length; i += 20) await call(h, ["archive", "--task-ids", archived.slice(i, i + 20).join(",")])
@@ -169,6 +178,8 @@ let bridge: Awaited<ReturnType<typeof startBridge>> | null = null
 let browser: Awaited<ReturnType<typeof chromium.launch>> | null = null
 let tui: ChildProcess | null = null
 let web: Awaited<ReturnType<typeof watchPage>> | null = null
+let stopChats: (() => void) | null = null
+let fetchTimer: ReturnType<typeof setInterval> | undefined
 let code = 1
 try {
   const version = (await Bun.file(join(ROVE_DIR, "package.json")).json()).version as string
@@ -179,7 +190,11 @@ try {
   if (made.idle.length + made.running.length + made.archived.length !== SESSIONS) throw new Error("not every session was made")
   done()
 
+  const seeded = home
+  if (profiled) stopChats = await longChats((args) => call(seeded, args), home.home, made.running, made.idle.slice(0, 20))
+  if (profiled) home.env.BUN_OPTIONS = PROFILE
   bridge = await startBridge(home)
+  delete home.env.BUN_OPTIONS
   if (watched) {
     browser = await chromium.launch()
     const page = await browser.newPage({ viewport: { width: 1440, height: 900 } })
@@ -191,6 +206,7 @@ try {
   }
   done()
 
+  if (fetching) fetchTimer = setInterval(() => execFile("git", ["-C", join(root, "acme-api"), "fetch", "-q", ".", "HEAD"], () => {}), 10_000)
   await sleep(SETTLE_SECONDS * 1000)
   const left = BUDGET_SECONDS - (Date.now() - began) / 1000 - (TRACE_SECONDS + CALLS_SECONDS * 2 + 6) * (watched ? 4 : 3) - 40
   const seconds = Math.max(30, Math.min(SECONDS, Math.floor(left)))
@@ -215,6 +231,7 @@ try {
   const parts = [
     `## Idle cost, ${watched ? "one web page and one TUI open" : "nobody watching"}, ${SESSIONS} sessions, ${Math.round(took)} s`,
     report(before, after, took),
+    ...(fetching ? [`git status per minute, with one git fetch every 10 s: ${perMinute(gitStarts(gitLog, "status", t0, t0 + took * 1000), took)}`] : []),
     "### Processes started per minute (seen by polling /proc each second)",
     table(["command", "per minute"], [...countBy([...seen.values()])].slice(0, 15).map(([cmd, n]) => [cmd, perMinute(n, took)])),
     "### Spawns Rove recorded per minute",
@@ -249,6 +266,29 @@ try {
     const writes = traceWrites(pid, CALLS_SECONDS, join(out, `${name}.writes`))
     if (writes) parts.push(`### ${name}: what it wrote per minute, by message (strace, ${CALLS_SECONDS} s)`, table(["message", "per minute"], writes.slice(0, 15).map(([what, n]) => [what, perMinute(n, CALLS_SECONDS)])))
   }
+  if (profiled) {
+    stopChats?.()
+    const from = Date.now() - t0
+    const to = from - took * 1000
+    const asked = Date.now()
+    await stopBridge(bridge)
+    const bridgeLate = Date.now() - asked
+    bridge = null
+    stopHome(home)
+    const homeLate = Date.now() - asked
+    for (const name of ["daemon", "bridge", "pty-host"] as const) {
+      const pid = [...after.keys()].find((p) => after.get(p)!.group === name)!
+      const profile = profileOf(profiles, pid)
+      if (!profile) {
+        parts.push(`### ${name}: no profile was written`)
+        continue
+      }
+      const late = name === "bridge" ? bridgeLate : homeLate
+      const hot = hotIn(profile, from + late, to)
+      const rows = (key: "selfMs" | "totalMs") => hot.sort((a, b) => b[key] - a[key]).slice(0, 45).map((one) => [one.name, Math.round(one.selfMs), Math.round(one.totalMs)])
+      for (const key of ["totalMs", "selfMs"] as const) parts.push(`### ${name}: where its time went, by ${key}`, table(["function", "own ms", "with callees ms"], rows(key)))
+    }
+  }
   const text = `${parts.join("\n\n")}\n`
   await writeFile(join(out, `idle-cost-${watched ? "watched" : "quiet"}.md`), text)
   log(text)
@@ -257,6 +297,8 @@ try {
 } catch (err) {
   log(`stopped: ${err instanceof Error ? err.stack : err}`)
 } finally {
+  clearInterval(fetchTimer)
+  stopChats?.()
   tui?.kill("SIGTERM")
   await browser?.close().catch(() => {})
   if (bridge) await stopBridge(bridge).catch(() => {})

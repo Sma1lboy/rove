@@ -9,9 +9,12 @@ export async function updateEpisode(
 ): Promise<void> {
   if (action === "read" && !row.unread) return
   if ((row.gateId || row.state === "decision_needed") && action !== "read") return
-  await model.client
-    .request("attention.update", { key: row.episodeKey, gateId: row.gateId, taskId: row.taskId, at: row.at, action })
-    .catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
+  await sendEpisode(model, row, action).catch((err) => toast(err instanceof Error ? err.message : String(err), "error"))
+}
+
+export function sendEpisode(model: AppModel, row: AttentionRow, action: string, once?: string): Promise<unknown> {
+  const { episodeKey: key, gateId, taskId, at } = row
+  return model.client.request("attention.update", { key, gateId, taskId, at, action, ...(once ? { once } : {}) })
 }
 
 export function openRoutineEpisode(model: AppModel, row: AttentionRow): void {

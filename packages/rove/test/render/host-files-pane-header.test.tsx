@@ -7,7 +7,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { FocusProvider } from "../../src/tui-react/context/focus"
 import { HostFilesPane } from "../../src/tui-react/workspace/panes/host-files-pane"
-import { renderComponent, waitForFrameText } from "./harness"
+import { act, renderComponent, waitForFrameText } from "./harness"
 
 const NOOP = (): void => {}
 
@@ -40,4 +40,27 @@ async function headerLines(): Promise<string[]> {
 test("the header opens on the All / Changes tabs, with no action chips", async () => {
   const lines = await headerLines()
   expect(lines.findIndex((line) => line.includes("Changes"))).toBe(1)
+})
+
+test("Changes offers the whole diff in a repository, and not in a folder outside git", async () => {
+  const changesTab = async (noRepo: boolean) => {
+    const h = await renderComponent(
+      <FocusProvider initial="files">
+        <HostFilesPane
+          sidebarWidth={24}
+          worktree={repoWithFile()}
+          prBaseRef={undefined}
+          focused={true}
+          noRepo={noRepo}
+          actions={{ onOpenFile: NOOP, onOpenDiff: NOOP, onMention: NOOP }}
+        />
+      </FocusProvider>,
+      { width: 160, height: 40 },
+    )
+    await waitForFrameText(h.frame, "alpha.ts")
+    await act(async () => h.mockInput.typeText("]"))
+    return waitForFrameText(h.frame, "[t] tree view")
+  }
+  expect(await changesTab(false)).toContain("[D] diff everything")
+  expect(await changesTab(true)).not.toContain("[D] diff everything")
 })

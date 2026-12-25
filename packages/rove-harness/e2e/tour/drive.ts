@@ -60,6 +60,9 @@ async function locate(page: Page, target: Target, locale: Locale): Promise<[numb
     }
     if (!found) return null
     found.scrollIntoView({ block: "nearest" })
+    const near = found.getBoundingClientRect()
+    const hit = document.elementFromPoint(near.x + near.width / 2, near.y + near.height / 2)
+    if (hit && !found.contains(hit) && !hit.contains(found)) found.scrollIntoView({ block: "center" })
     const r = found.getBoundingClientRect()
     return [r.x + r.width / 2, r.y + r.height / 2] as [number, number]
   }, spec)

@@ -50,7 +50,7 @@ const PACKED = new Set<string>([
 const PACKED_PARTS: Readonly<Record<string, ReadonlySet<string>>> = {
   activity: new Set(["state", "forMs", "since"] satisfies (keyof NonNullable<TaskRow["activity"]>)[]),
   engine: new Set(["id", "protocol"] satisfies (keyof NonNullable<TaskRow["engine"]>)[]),
-  changes: new Set(["added", "deleted", "ahead", "behind", "unreadable"]),
+  changes: new Set(["added", "deleted", "ahead", "behind", "unreadable", "noRepo"]),
   autoFixCi: new Set(["attempts", "stopped"] satisfies (keyof NonNullable<TaskRow["autoFixCi"]>)[]),
   pr: new Set([
     "number",

@@ -8,6 +8,7 @@ import { isBot } from "../bots/bots.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRow } from "../lib/every-row.ts"
 import type { AppModel } from "../model.ts"
+import { showsView } from "../review/code-home.ts"
 import { useStore } from "../store.ts"
 import { chatSidebar, setChatMode, useChatMode } from "../transcript/chat-mode.ts"
 import { useContextPercent } from "../transcript/context/context-percent.ts"
@@ -36,8 +37,10 @@ export function PanelLauncher({ model, taskId }: { model: AppModel; taskId: stri
   const percent = useContextPercent(model, taskId, engineTab, engineTab && task?.tabStatus?.[engineTab]?.kind)
   return (
     <div className={PANEL_LAUNCH}>
-      {LAUNCHED_KINDS.filter((kind) =>
-        bot ? kind !== "chat" && kind !== "quota" : kind !== "bot" && (kind !== "chat" || readable),
+      {LAUNCHED_KINDS.filter(
+        (kind) =>
+          showsView(task, kind) &&
+          (bot ? kind !== "chat" && kind !== "quota" : kind !== "bot" && (kind !== "chat" || readable)),
       ).map((kind) => {
         const inMain = kind === "chat" && !sidebar
         const on = inMain ? mode : shown && !!columnOf(panel, kind)
