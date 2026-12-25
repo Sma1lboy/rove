@@ -314,6 +314,7 @@ function WebTerminal(props: TerminalViewProps) {
           model={props.model}
           taskId={taskId}
           tabId={tabId}
+          leafId={leafId}
           revive={revive}
           onReopen={ownSession && handle ? (restartExited) => void reopen(handle, restartExited) : undefined}
           onRetryAttach={() => {

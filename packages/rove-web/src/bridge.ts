@@ -1,3 +1,4 @@
+import { BridgeRequestError, type ConnState, type ConnView, type Hello } from "./bridge/contract.ts"
 import { type Asks, CutShort, asksFor } from "./files/cut-short.ts"
 import { t } from "./i18n/index.ts"
 import { markPerf, perfNow, recordPerf } from "./lib/perf-marks.ts"
@@ -8,35 +9,7 @@ import { dropSilentTunnel, watchTunnel } from "./relay/silent-tunnel.ts"
 import { type Store, createStore } from "./store.ts"
 import { dropSend, logged, onceKey, recordSend } from "./unsent/log.ts"
 
-export type ConnState = "connecting" | "open" | "retrying"
-
-export interface Hello {
-  readonly protocol: number
-  readonly roveVersion: string
-  readonly host: string
-  readonly name?: string
-  readonly peer?: { readonly surface: "web" | "phone"; readonly local: boolean }
-  readonly localProxy?: boolean
-  readonly relayPreviews?: boolean
-  readonly relay?: string
-  readonly guest?: { readonly taskId: string; readonly title: string; readonly expiresAt: string }
-}
-
-export interface ConnView {
-  readonly state: ConnState
-  readonly hello: Hello | null
-  readonly failures: number
-}
-
-export class BridgeRequestError extends Error {
-  constructor(
-    readonly code: string,
-    message: string,
-    readonly detail?: Readonly<Record<string, unknown>>,
-  ) {
-    super(message)
-  }
-}
+export { BridgeRequestError, type ConnState, type ConnView, type Hello }
 
 const OLD_FILE_GONE = /(?:ENOENT|Cannot find module)\b.*[\\/]rove[\\/]dist[\\/]cli[\\/][^\\/]+\.js/
 
@@ -407,7 +380,7 @@ export class BridgeClient {
     this.cutShort.lost(this.pending.values())
     for (const p of this.pending.values()) {
       if (code !== 4401 && p.again) p.again()
-      else p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost"))
+      else p.reject(new BridgeRequestError("NOT_CONNECTED", "connection lost", { sent: true }))
     }
     this.pending.clear()
     this.inflight.clear()

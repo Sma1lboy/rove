@@ -6,6 +6,7 @@ import { terminalTheme } from "../../settings/prefs-theme.ts"
 import { prefsStore } from "../../settings/prefs.ts"
 import { TERM_BODY, TERM_HOST, TERM_PANE } from "../../ui/shell/shell.ts"
 import { startFailureOf } from "../failure/engine-failure.tsx"
+import { createKeysOut } from "../input/keys-out.ts"
 import { type Notice, streamKey } from "../term-contract.ts"
 import { focusedTerm, registerTerm, termFor } from "../term-control.ts"
 import { XTERM_THEME, syncTermColors } from "../term-look.ts"
@@ -80,6 +81,7 @@ export function MacTerminal(props: TerminalViewProps) {
     let open = false
     let generation = 0
     let live = false
+    let attached = false
     let cols = 0
     let rows = 0
     let held: string[] | null = null
@@ -91,6 +93,7 @@ export function MacTerminal(props: TerminalViewProps) {
       const size = { cols, rows }
       const n = ++generation
       live = false
+      attached = false
       held = []
       try {
         const r = await client.request<{ alive: boolean; restored?: boolean; replay: string }>("term.attach", {
@@ -107,6 +110,8 @@ export function MacTerminal(props: TerminalViewProps) {
         post("replay", { data: r.replay })
         for (const data of held ?? []) post("data", { data })
         held = null
+        attached = true
+        keys.flush()
         setNotice(r.alive ? { kind: "none" } : { kind: r.restored ? "restored" : "notLive" })
       } catch (err) {
         if (generation === n) {
@@ -116,9 +121,14 @@ export function MacTerminal(props: TerminalViewProps) {
       }
     }
     let selected = false
-    const input = (data: string) => {
-      if (live) request("term.input", { stream: expected, data })
-    }
+    const keys = createKeysOut({
+      client,
+      name: expected,
+      getStream: () => (attached ? expected : null),
+      isAlive: () => live,
+      reattach: () => void attach(),
+    })
+    const input = keys.send
     const replies = createReplyGate(input)
     const control = {
       stream: expected,
@@ -175,6 +185,7 @@ export function MacTerminal(props: TerminalViewProps) {
         live = false
         ++generation
         held = null
+        keys.clear()
         setNotice({ kind: "exited", code: p.code ?? null })
         if (!exitIsReset(expected)) latest.current.onExit?.()
       }),
@@ -182,6 +193,7 @@ export function MacTerminal(props: TerminalViewProps) {
         if (client.conn.get().state !== "open") {
           open = false
           live = false
+          attached = false
           held = null
           ++generation
         }
@@ -229,6 +241,7 @@ export function MacTerminal(props: TerminalViewProps) {
       unregister()
       offNative()
       acks.dispose()
+      keys.clear()
       untrack()
       post("remove")
       if (open && cols) request("term.detach", { stream: expected })
@@ -257,6 +270,7 @@ export function MacTerminal(props: TerminalViewProps) {
           model={props.model}
           taskId={taskId}
           tabId={tabId}
+          leafId={leafId}
           notice={notice}
           engineExit={props.engineExit ?? null}
           revive={{ busy: reopening, error: null }}

@@ -4,6 +4,7 @@ import { t } from "../i18n/index.ts"
 import { openRoutineEpisode, updateEpisode } from "../inbox/inbox-open.ts"
 import { availableAttention, isRoutineState, nextAttention } from "../inbox/inbox.ts"
 import { everyRow } from "../lib/every-row.ts"
+import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { tabLabel } from "../rail/rail.ts"
 import { openTab } from "../sessions/task-dialogs.tsx"
@@ -159,7 +160,7 @@ export function useWorkspaceKeys(model: AppModel): void {
       ) {
         e.preventDefault()
         e.stopPropagation()
-        void openTab(model, taskNow, { kind: "engine" }).catch((err) => toast(String(err), "error"))
+        void openTab(model, taskNow, { kind: "engine" }).catch((err) => toast(requestErrorText(err), "error"))
         return
       }
       const candidates = chordCandidates(e)

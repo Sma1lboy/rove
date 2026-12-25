@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react"
 import { leaveField } from "../keys/esc-interrupt.ts"
 import { lastReply, remember, requestRemembered } from "../lib/remembered.ts"
+import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { type ComposerEngine, defaultEngineId, offeredEngines } from "../new-session/new-session.ts"
 import { streamKey } from "../terminal/term-contract.ts"
@@ -107,7 +108,7 @@ function pickEngine(offered: readonly EngineRow[], preferred?: string, avoidProt
 }
 
 export function newChatHere(model: AppModel, taskId: string): Promise<void> {
-  return openTab(model, taskId, { kind: "engine", latest: true }).catch((e) => toast(String(e), "error"))
+  return openTab(model, taskId, { kind: "engine", latest: true }).catch((e) => toast(requestErrorText(e), "error"))
 }
 
 export async function openTab(
