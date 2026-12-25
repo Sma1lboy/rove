@@ -1,5 +1,5 @@
 import { HoverCardContent, HoverCard as HoverCardRoot, HoverCardTrigger } from "@ui-sdk/react/hover-card"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { cn } from "../cn"
 import { SURFACE } from "../popover-recipes"
 
@@ -18,6 +18,7 @@ export function HoverCard({
   className,
   cardClassName,
   children,
+  ...rest
 }: {
   href?: string
   card: ReactNode
@@ -28,10 +29,10 @@ export function HoverCard({
   className?: string
   cardClassName?: string
   children: ReactNode
-}) {
+} & Omit<ComponentProps<"a">, "href" | "className" | "children" | "ref" | "style">) {
   return (
     <HoverCardRoot delay={delay} closeDelay={closeDelay}>
-      <HoverCardTrigger href={href} tabIndex={href ? undefined : 0} className={cn(HOVER_LINK, className)}>
+      <HoverCardTrigger tabIndex={href ? undefined : 0} {...rest} href={href} className={cn(HOVER_LINK, className)}>
         {children}
       </HoverCardTrigger>
       <HoverCardContent
