@@ -1,6 +1,8 @@
 "use client"
 import { Thumb } from "@/components/thumbs"
 import type { CatalogGroup } from "@/lib/catalog"
+import { GROUPS } from "@/lib/i18n"
+import { useLang } from "@/lib/use-lang"
 import { ToolbarSearch } from "@sma1lboy/rove-ui/toolbar-search.tsx"
 import Link from "next/link"
 import { useState } from "react"
@@ -12,6 +14,7 @@ const CARD =
 
 export function Catalog({ groups }: { groups: readonly CatalogGroup[] }) {
   const [query, setQuery] = useState("")
+  const { lang, t, to } = useLang()
   const wanted = query.trim().toLowerCase()
   const shown = groups
     .map((group) => ({
@@ -24,8 +27,8 @@ export function Catalog({ groups }: { groups: readonly CatalogGroup[] }) {
   return (
     <div className="flex flex-col gap-12">
       <ToolbarSearch
-        label="Search components"
-        placeholder="Search by name or by what it does"
+        label={t.catalogSearch}
+        placeholder={t.catalogHint}
         value={query}
         onChange={setQuery}
         size="form"
@@ -34,7 +37,7 @@ export function Catalog({ groups }: { groups: readonly CatalogGroup[] }) {
       {shown.map((group) => (
         <section key={group.id} aria-labelledby={group.id} className="flex flex-col gap-4">
           <h2 id={group.id} className="flex scroll-mt-24 items-baseline gap-2.5 font-semibold text-xl">
-            {group.title}
+            {lang === "zh" ? (GROUPS[group.id] ?? group.title) : group.title}
             <span className="font-mono font-normal text-body text-subtle-foreground">{group.items.length}</span>
           </h2>
           <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3">
@@ -42,7 +45,7 @@ export function Catalog({ groups }: { groups: readonly CatalogGroup[] }) {
               <li key={item.name} className={CARD}>
                 <Thumb name={item.name} className="h-40 px-4 pt-3" />
                 <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3 pb-4">
-                  <Link href={`/components/${item.name}`} className={`truncate font-medium text-title ${CARD_LINK}`}>
+                  <Link href={to(`/components/${item.name}`)} className={`truncate font-medium text-title ${CARD_LINK}`}>
                     {item.title}
                   </Link>
                   <code className="truncate font-mono text-meta text-subtle-foreground">@rove/{item.name}</code>
@@ -53,7 +56,7 @@ export function Catalog({ groups }: { groups: readonly CatalogGroup[] }) {
         </section>
       ))}
       <output className="text-muted-foreground empty:hidden">
-        {shown.length === 0 ? `Nothing here matches "${query.trim()}".` : ""}
+        {shown.length === 0 ? t.catalogEmpty(query.trim()) : ""}
       </output>
     </div>
   )

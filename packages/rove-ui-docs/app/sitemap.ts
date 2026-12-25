@@ -1,9 +1,15 @@
-import { SITE } from "@/lib/links"
+import { LANGS, alternates } from "@/lib/i18n"
 import { source } from "@/lib/source"
 import type { MetadataRoute } from "next"
 
 export const dynamic = "force-static"
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["", "/components", ...source.getPages().map((page) => page.url)].map((url) => ({ url: `${SITE}${url}` }))
+  const urls = ["/", "/components", ...source.getPages("en").map((page) => page.url)]
+  return urls.flatMap((url) =>
+    LANGS.map((lang) => {
+      const { canonical, languages } = alternates(lang, url)
+      return { url: canonical, alternates: { languages } }
+    }),
+  )
 }

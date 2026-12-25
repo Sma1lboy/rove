@@ -1,0 +1,69 @@
+---
+title: 深色模式
+description: 深色的值放在 .dark 类下面。可以切整个页面，也可以只切其中一块。
+---
+
+Rove UI 跟 shadcn 的做法一致：浅色的值在 `:root` 上，深色的在 `.dark` 下面。组件自己没有 `dark:` 类名，它们只读变量，所以谁设置了变量，谁就决定了模式。
+
+## 切换整个页面
+
+在 `<html>` 上加 `class="dark"`。用 [next-themes](https://github.com/pacocoursey/next-themes) 的话是这样：
+
+```tsx title="app/layout.tsx"
+import { ThemeProvider } from "next-themes"
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="zh-CN" suppressHydrationWarning>
+      <body>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          {children}
+        </ThemeProvider>
+      </body>
+    </html>
+  )
+}
+```
+
+不用库的话，在页面绘制之前用三行脚本跟随系统设置：
+
+```html
+<script>
+  const dark = matchMedia("(prefers-color-scheme: dark)")
+  const follow = () => document.documentElement.classList.toggle("dark", dark.matches)
+  follow()
+  dark.addEventListener("change", follow)
+</script>
+```
+
+## 只让一块变深色
+
+`.dark` 可以加在任何元素上。这个站点的安装命令框就是这样在浅色页面上保持深色的：
+
+```tsx
+<div className="dark rounded-panel bg-panel p-4 text-foreground">
+  <Button tone="primary">Create session</Button>
+</div>
+```
+
+同一个元素上要加 `text-foreground`，不然文字颜色是从框外面继承来的。菜单、对话框和轻提示画在 `<body>` 的末尾，所以它们跟着页面走，不跟着这个框。
+
+## 深色下变了什么
+
+层级反过来。浅色模式下，卡片是带底色页面上的白色。深色模式下，页面最深，往上每一层更亮：
+
+| 名字 | 浅色 | 深色 |
+| --- | --- | --- |
+| `canvas` | 背景上叠 3.5% 的文字色 | 背景色 |
+| `panel` | 白色 | 比背景亮 6% |
+| `control` | 8% | 14% |
+| `selected` | 12% | 20% |
+| `raised` | 白色 | 24% |
+
+`success`、`warning`、`info` 在深色下用更亮的值，三种阴影也更重，因为柔和的阴影在深色页面上看不出来。
+
+## 怎么检查
+
+这个站点的每个示例都有一个月亮按钮，只把这一个示例切成深色；顶栏的太阳月亮按钮切换整个站点。[主题生成器](/zh/theme-builder)里浅色和深色两组颜色分开编辑。
+
+两种模式下，所有文字和它所在的填充色之间的对比度都检查过，不低于 4.5。
