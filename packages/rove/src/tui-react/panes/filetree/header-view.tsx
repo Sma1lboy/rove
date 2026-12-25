@@ -94,9 +94,15 @@ export function FileTreeHeaderView(props: FileTreeHeaderProps) {
               : t("files.scope.working")}
             {props.base != null ? `  ${t("files.scope.toggleHint")}` : `  ${t("files.scope.noBase")}`}
           </text>
-          <text fg={theme.textMuted} wrapMode="word">
-            {t("files.legend.changes")}
-          </text>
+          <box flexDirection="row" flexWrap="wrap" columnGap={2}>
+            {t("files.legend.changes")
+              .split(" · ")
+              .map((entry) => (
+                <text key={entry} fg={theme.textMuted} wrapMode="none" flexShrink={0}>
+                  {entry}
+                </text>
+              ))}
+          </box>
           <box flexDirection="row" flexWrap="wrap" columnGap={2}>
             {props.onDiffAll ? <HeaderChip label={t("files.actions.diffAll")} onPress={props.onDiffAll} /> : null}
             <HeaderChip
