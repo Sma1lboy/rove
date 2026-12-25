@@ -1,6 +1,6 @@
 import { describeBot } from "@sma1lboy/rove-core/bots/home/describe.ts"
 import { type BotState, botState } from "@sma1lboy/rove-core/bots/home/description.ts"
-import { type FamilyGate, type FamilyRow, botNeedsCount } from "@sma1lboy/rove-core/bots/home/family.ts"
+import { type FamilyGate, type FamilyRow, botNeedsCount, familyRow } from "@sma1lboy/rove-core/bots/home/family.ts"
 import { botTab } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
 import { type BotRecord, botHome, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { type DaemonRpc, openDaemonSession, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
@@ -20,18 +20,7 @@ async function statesOf(daemon: Pick<DaemonRpc, "request">): Promise<(taskId: st
     taskRows(daemon, ["id", "status", "archived", "deletion", "parentTaskId", "dispatcher"]),
   ])
   const rows = new Map(
-    tasks.map((task): [string, FamilyRow] => [
-      task.id,
-      {
-        id: task.id,
-        status: task.status,
-        rowStatus: status.tasks[task.id]?.task,
-        archived: task.archived === true,
-        deleting: task.deletion?.phase === "queued" || task.deletion?.phase === "running",
-        ...(task.parentTaskId ? { parentTaskId: task.parentTaskId } : {}),
-        ...(task.dispatcher?.taskId ? { dispatcherTaskId: task.dispatcher.taskId } : {}),
-      },
-    ]),
+    tasks.map((task): [string, FamilyRow] => [task.id, familyRow(task, status.tasks[task.id]?.task)]),
   )
   const all = [...rows.values()]
   return (taskId) => {

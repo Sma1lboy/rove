@@ -13,6 +13,25 @@ export interface FamilyGate {
   readonly status: string
 }
 
+interface FamilyTask {
+  readonly id: string
+  readonly status?: string
+  readonly archived?: boolean
+  readonly deletion?: { readonly phase: string }
+  readonly parentTaskId?: string
+  readonly dispatcher?: { readonly taskId?: string }
+}
+
+export const familyRow = (task: FamilyTask, rowStatus: FamilyRow["rowStatus"]): FamilyRow => ({
+  id: task.id,
+  status: task.status,
+  rowStatus,
+  archived: task.archived === true,
+  deleting: task.deletion?.phase === "queued" || task.deletion?.phase === "running",
+  ...(task.parentTaskId ? { parentTaskId: task.parentTaskId } : {}),
+  ...(task.dispatcher?.taskId ? { dispatcherTaskId: task.dispatcher.taskId } : {}),
+})
+
 export function botFamily<T extends FamilyRow>(bot: FamilyRow, tasks: readonly T[]): T[] {
   const ids = new Set([bot.id])
   const out: T[] = []

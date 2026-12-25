@@ -39,6 +39,7 @@ import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
 import { ShimmerLabel } from "../../lib/shimmer-label"
 import { useGlyphs } from "../../lib/use-glyphs"
+import { useBotWaiting } from "../../workspace/sidebar/bot-waiting"
 import { useTabRowStatus, useTaskRowStatus } from "../../workspace/sidebar/row-status-sync"
 import { CHEVRON_FOLDED, CHEVRON_OPEN } from "./chrome"
 import { moreUrgent, useMostUrgentStatus } from "./fold-summary"
@@ -78,6 +79,11 @@ function conversationActivity(
   return latest
 }
 
+const TOLD_BY_GLYPH: readonly DotLook[] = ["idle", "done", "working"]
+
+const botCaption = (look: DotLook, description: string, t: ReturnType<typeof useT>): string =>
+  TOLD_BY_GLYPH.includes(look) ? description : `${t(`tasks.look.${look}`)} · ${description}`
+
 function rowCaption(look: DotLook, age: string, engineName: string | null, t: ReturnType<typeof useT>): string {
   return [engineName, t(`tasks.look.${look}`), age].filter((part) => part).join(" · ")
 }
@@ -107,6 +113,8 @@ function useStateCell(args: {
   return { rowView, fg, pulsing, frame }
 }
 
+const WAITING = { kind: "needs-input", since: 0 } as const
+
 function useTaskStateCell(
   task: Task,
   fold: TreeFold | undefined,
@@ -118,7 +126,8 @@ function useTaskStateCell(
   const aliased = useTabRowStatus(alias?.taskId ?? task.id, alias?.tabId ?? "")
   const own = alias && rollup?.kind !== "busy" ? aliased : rollup
   const hidden = useMostUrgentStatus(fold?.descendantIds ?? NO_IDS, fold?.collapsed === true)
-  const status = useMemo(() => moreUrgent(own, hidden), [own, hidden])
+  const asks = useBotWaiting(task.id)
+  const status = useMemo(() => (asks ? WAITING : moreUrgent(own, hidden)), [asks, own, hidden])
   const cell = useStateCell({ task, status, lifecycle, completionAt })
   return { status, ...cell }
 }
@@ -216,7 +225,7 @@ export const WorktreeTreeRow = memo(function WorktreeTreeRow(props: {
   const botAge = about?.description && about.activeAt ? age : null
   const caption = twoLine
     ? truncateEndCells(
-        about?.description || rowCaption(look, age, engineName, t),
+        about?.description ? botCaption(look, about.description, t) : rowCaption(look, age, engineName, t),
         treeLabelBudget(shared, 2 * ((props.depth ?? 1) - 1) + 1),
         charWidth,
       )
