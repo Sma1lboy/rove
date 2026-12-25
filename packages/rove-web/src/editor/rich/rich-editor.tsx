@@ -152,12 +152,18 @@ function Rich(props: RichEditorProps) {
       show()
     }
     const early = new AbortController()
-    const notPainted = afterFirstPaint(() => finish(false))
+    let reading: ReturnType<typeof setTimeout> | undefined
+    const read = () => {
+      if (sync.readOn()) finish(false)
+      else reading = setTimeout(read)
+    }
+    const notPainted = afterFirstPaint(read)
     for (const act of ["pointerdown", "keydown", "beforeinput"])
       element.parentElement?.addEventListener(act, () => finish(true), { capture: true, signal: early.signal })
     show()
     return () => {
       notPainted()
+      clearTimeout(reading)
       early.abort()
       window.removeEventListener("pagehide", flush)
       document.removeEventListener("visibilitychange", hide)

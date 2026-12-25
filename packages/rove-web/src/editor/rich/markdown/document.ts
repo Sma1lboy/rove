@@ -5,6 +5,7 @@ import { mixedLineEndings } from "../../mixed-endings.ts"
 import { isDefinition, islandKind, meanings, parseAst } from "./ast.ts"
 import { type Origins, sourceIsland, topBlock } from "./from-ast.ts"
 import { type Part, type Range, linesAt } from "./lines.ts"
+import { LongParse } from "./parse-long.ts"
 import { type Style, delimiterRow, printBlock, withoutNeedlessEscapes } from "./print.ts"
 import { columnsOf, styleOf } from "./style.ts"
 import { blockAst, isBlank } from "./to-ast.ts"
@@ -19,6 +20,17 @@ export type OpenResult = { readonly nodes: readonly PmNode[] } | { readonly refu
 
 const LONG_LIST = 40
 const FRONTMATTER = /^---[ \t]*\n(?=[ \t]*\S)(?:[\s\S]*?\n)?---[ \t]*(?=\n|$)/
+
+function readable(full: string) {
+  const bom = full.startsWith("\uFEFF") ? "\uFEFF" : ""
+  const text = full.slice(bom.length)
+  const crlf = text.includes("\r\n")
+  const src = crlf ? text.replaceAll("\r\n", "\n") : text
+  const front = FRONTMATTER.exec(src)?.[0] ?? ""
+  return { bom, crlf, src, front, body: front ? " ".repeat(front.length).concat(src.slice(front.length)) : src }
+}
+
+export const readAhead = (full: string): LongParse => new LongParse(readable(full).body)
 
 const isIsland = (node: PmNode): boolean => node.type.name === "sourceBlock"
 export const childrenOf = (doc: PmNode): PmNode[] => Array.from({ length: doc.childCount }, (_, i) => doc.child(i))
@@ -41,16 +53,13 @@ export class MarkdownDocument {
 
   constructor(private readonly schema: Schema) {}
 
-  open(full: string): OpenResult {
+  open(full: string, ahead?: LongParse): OpenResult {
     if (mixedLineEndings(full)) return { refused: "lineEndings" }
-    this.bom = full.startsWith("\uFEFF") ? "\uFEFF" : ""
-    const text = full.slice(this.bom.length)
-    const crlf = text.includes("\r\n")
-    const src = crlf ? text.replaceAll("\r\n", "\n") : text
+    const { bom, crlf, src, front, body } = readable(full)
+    this.bom = bom
     const held = new Map<string, PmNode[]>()
     for (const { raw, node } of this.pieces) held.set(raw, [...(held.get(raw) ?? []), node])
-    const front = FRONTMATTER.exec(src)?.[0] ?? ""
-    const root = parseAst(front ? " ".repeat(front.length).concat(src.slice(front.length)) : src)
+    const root = (ahead?.text === body ? ahead : new LongParse(body)).finish()
     const reader = { schema: this.schema, src, origins: this.origins }
     const marks: { from: number; to: number; make: () => PmNode }[] = []
     if (front) marks.push({ from: 0, to: front.length, make: () => sourceIsland(reader, "frontmatter", front) })
