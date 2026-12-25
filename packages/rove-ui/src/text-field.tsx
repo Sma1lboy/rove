@@ -27,6 +27,7 @@ export function TextField(props: {
   value: string
   placeholder?: string
   clearLabel: string
+  openLabel?: string
   className?: string
   onChange: (next: string) => void
   onBlur?: () => void
@@ -66,7 +67,7 @@ export function TextField(props: {
       {props.onOpen && (
         <button
           type="button"
-          aria-label={props.label}
+          aria-label={props.openLabel ?? props.label}
           aria-haspopup="menu"
           className={`${SIDE} pr-3 pl-2 data-menu-open:text-foreground touch:pl-3`}
           onMouseDown={(e) => e.preventDefault()}

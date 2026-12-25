@@ -135,7 +135,7 @@ export function SessionCard({
             </span>
           )}
           {changed && (
-            <span className="ml-auto flex flex-none items-center gap-1.5 pl-1 font-mono text-meta tabular-nums">
+            <span className="ml-auto flex flex-none items-center gap-1 pl-1 font-mono text-meta tabular-nums">
               {(added ?? 0) > 0 && <span className={AI_TINT.success}>+{added}</span>}
               {(removed ?? 0) > 0 && <span className={AI_TINT.danger}>−{removed}</span>}
             </span>

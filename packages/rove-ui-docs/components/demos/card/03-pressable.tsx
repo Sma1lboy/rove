@@ -12,7 +12,7 @@ export default function CardPressableDemo() {
     <div className="grid w-full max-w-md grid-cols-1 gap-3 rounded-overlay bg-canvas p-4 sm:grid-cols-2">
       {ENGINES.map((engine) => (
         <button key={engine.name} type="button" className={cardClass({ pad: "sm", press: true })}>
-          <span className="flex w-full items-center gap-2.5">
+          <span className="flex w-full items-center gap-2">
             <Avatar name={engine.name} tone={engine.tone} square />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="truncate font-medium">{engine.name}</span>

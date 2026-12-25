@@ -14,7 +14,8 @@
     "keys": ["在各条建议之间移动", "发送这条建议"],
     "examples": {
       "rows": "行",
-      "grid": "网格"
+      "grid": "网格",
+      "one-row-that-scrolls": "单行横向滚动"
     },
     "lines": {
       "rows": "`layout=\"rows\"` 把建议排成整行，文字最多两行；悬停或键盘聚焦时出现箭头。",

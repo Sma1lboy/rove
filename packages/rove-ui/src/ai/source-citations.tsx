@@ -45,29 +45,34 @@ export function SourceMark({ source, className }: { source: Source; className?: 
   )
 }
 
+const WORD_JOINER = "\u2060"
+
 export function Citation({ index, source }: { index: number; source: Source }) {
   return (
-    <HoverCard
-      href={safe(source.url)}
-      {...OUT}
-      side="top"
-      align="center"
-      delay={300}
-      className={`mx-0.5 inline-grid h-4.5 min-w-4.5 -translate-y-px place-items-center rounded-control! bg-control px-1 align-middle font-sans text-[11px] leading-none font-medium! text-muted-foreground! no-underline! tabular-nums transition-colors duration-120 ease-out hover:bg-selected hover:text-foreground! data-open:bg-selected data-open:text-foreground! motion-reduce:transition-none ${AI_FOCUS}`}
-      cardClassName="w-64 gap-1"
-      card={
-        <>
-          <span className="flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground">
-            <SourceMark source={source} className="size-4" />
-            <span className="min-w-0 truncate">{sourceHost(source.url)}</span>
-          </span>
-          <span className="line-clamp-2 text-body font-medium text-foreground wrap-anywhere">{source.title}</span>
-          {source.snippet && <span className="line-clamp-2 text-meta text-muted-foreground">{source.snippet}</span>}
-        </>
-      }
-    >
-      {index}
-    </HoverCard>
+    <>
+      {WORD_JOINER}
+      <HoverCard
+        href={safe(source.url)}
+        {...OUT}
+        side="top"
+        align="center"
+        delay={300}
+        className={`mr-px ml-0.5 inline-grid h-4.5 min-w-4.5 -translate-y-px place-items-center rounded-control! bg-control px-1 align-middle font-sans text-[11px] leading-none font-medium! text-muted-foreground! no-underline! tabular-nums transition-colors duration-120 ease-out hover:bg-selected hover:text-foreground! data-open:bg-selected data-open:text-foreground! motion-reduce:transition-none ${AI_FOCUS}`}
+        cardClassName="w-64 gap-1"
+        card={
+          <>
+            <span className="flex min-w-0 items-center gap-1 text-meta text-subtle-foreground">
+              <SourceMark source={source} className="size-4" />
+              <span className="min-w-0 truncate">{sourceHost(source.url)}</span>
+            </span>
+            <span className="line-clamp-2 text-body font-medium text-foreground wrap-anywhere">{source.title}</span>
+            {source.snippet && <span className="line-clamp-2 text-meta text-muted-foreground">{source.snippet}</span>}
+          </>
+        }
+      >
+        {index}
+      </HoverCard>
+    </>
   )
 }
 
@@ -105,13 +110,13 @@ export function Sources({
         <Chevron className={cn("text-subtle-foreground", open ? "" : "-rotate-90")} />
       </button>
       <Fold open={open}>
-        <ol id={body} className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1 pb-1.5">
+        <ol id={body} className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1 pb-2">
           {sources.map((source, i) => (
             <li key={source.id} className="flex min-w-0">
               <a
                 href={safe(source.url)}
                 {...OUT}
-                className={`group/source -mx-2 flex min-h-10 min-w-0 flex-1 items-center gap-2.5 rounded-item px-2 py-1.5 font-sans no-underline transition-colors duration-120 ease-out hover:bg-accent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`}
+                className={`group/source -mx-2 flex min-h-10 min-w-0 flex-1 items-center gap-2 rounded-item px-2 py-1 font-sans no-underline transition-colors duration-120 ease-out hover:bg-accent motion-reduce:transition-none touch:min-h-11 ${AI_FOCUS} focus-visible:-outline-offset-1`}
               >
                 <span className="w-4.5 flex-none text-center text-meta text-subtle-foreground tabular-nums">
                   {i + 1}

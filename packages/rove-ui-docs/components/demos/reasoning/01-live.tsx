@@ -25,7 +25,16 @@ export default function ReasoningLive() {
       >
         Replay
       </Button>
-      <Reasoning key={since} streaming={streaming} since={since}>
+      <Reasoning
+        key={since}
+        streaming={streaming}
+        since={since}
+        action={
+          <Button size="sm" onClick={() => setShown(THOUGHT.length)}>
+            Answer now
+          </Button>
+        }
+      >
         {THOUGHT.slice(0, shown)}
       </Reasoning>
     </div>

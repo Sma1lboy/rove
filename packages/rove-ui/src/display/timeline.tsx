@@ -54,7 +54,7 @@ export function TimelineItem({
   children?: ReactNode
 }) {
   return (
-    <li className="group/step grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2.5">
+    <li className="group/step grid min-w-0 grid-cols-[1.5rem_minmax(0,1fr)] gap-x-2">
       <span aria-hidden="true" className="flex flex-col items-center">
         <span className="grid size-6 flex-none place-items-center">
           {icon ? (

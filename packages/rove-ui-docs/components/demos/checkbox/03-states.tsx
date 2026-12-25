@@ -4,7 +4,7 @@ import { useState } from "react"
 export default function CheckboxStates() {
   const [terms, setTerms] = useState(false)
   return (
-    <div className="flex flex-col gap-2.5">
+    <div className="flex flex-col gap-2">
       <Checkbox checked={terms} invalid={!terms} onChange={setTerms} label="I have read the release notes" />
       <Checkbox checked="mixed" onChange={() => {}} label="Some sessions selected" />
       <Checkbox checked disabled onChange={() => {}} label="Managed by your team" />

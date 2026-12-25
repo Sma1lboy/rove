@@ -12,7 +12,7 @@ export interface Crumb {
 }
 
 const LINK =
-  "inline-flex min-h-6 max-w-[24ch] min-w-0 cursor-pointer items-center gap-1.5 rounded-item px-1.5 text-muted-foreground no-underline transition-[color,background-color] duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none touch:min-h-10 [&>svg]:flex-none"
+  "inline-flex min-h-6 max-w-[24ch] min-w-0 cursor-pointer items-center gap-1 rounded-item px-2 text-muted-foreground no-underline transition-[color,background-color] duration-120 ease-out hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring motion-reduce:transition-none touch:min-h-10 [&>svg]:flex-none"
 
 const go = (crumb: Crumb) => () => {
   if (crumb.onSelect) crumb.onSelect()
@@ -97,7 +97,7 @@ export function Breadcrumb({
               {crumb === here ? (
                 <span
                   aria-current="page"
-                  className="inline-flex min-h-6 max-w-[32ch] min-w-0 items-center gap-1.5 px-1.5 font-medium text-foreground [&>svg]:flex-none"
+                  className="inline-flex min-h-6 max-w-[32ch] min-w-0 items-center gap-1 px-2 font-medium text-foreground [&>svg]:flex-none"
                 >
                   {crumb.icon}
                   <span className="min-w-0 truncate" data-tip={crumb.label} data-tip-cut="">

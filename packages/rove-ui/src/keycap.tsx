@@ -37,7 +37,7 @@ export function Keycap(props: {
       {props.onRemove && (
         <button
           type="button"
-          aria-label={props.removeLabel}
+          aria-label={props.removeLabel ?? `Remove ${props.label}`}
           className={cn(REMOVE, !props.removeShown && "opacity-0")}
           onClick={props.onRemove}
         >

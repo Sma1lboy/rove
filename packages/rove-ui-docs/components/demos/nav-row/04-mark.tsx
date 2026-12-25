@@ -5,7 +5,7 @@ import { useState } from "react"
 export default function NavRowMark() {
   const [at, setAt] = useState("login")
   return (
-    <nav className="flex w-56 flex-col gap-0.5 rounded-panel border border-border/60 bg-panel p-2.5">
+    <nav className="flex w-56 flex-col gap-0.5 rounded-panel border border-border/60 bg-panel p-2">
       <NavRow
         mark={<StatusDots look="working" since={Date.now()} />}
         active={at === "login"}

@@ -11,10 +11,10 @@ import { Chevron } from "../chevron"
 import { cn } from "../cn"
 
 export const FOLD_TRIGGER =
-  "group/fold flex min-h-10 w-full cursor-pointer items-center gap-2.5 rounded-item px-2.5 py-2 text-left font-sans text-body font-medium text-foreground transition-[color,background-color] duration-120 ease-out hover:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 [&>svg]:flex-none"
+  "group/fold flex min-h-10 w-full cursor-pointer items-center gap-2 rounded-item px-3 py-2 text-left font-sans text-body font-medium text-foreground transition-[color,background-color] duration-120 ease-out hover:bg-accent focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring data-disabled:cursor-default data-disabled:opacity-50 data-disabled:hover:bg-transparent motion-reduce:transition-none touch:min-h-11 [&>svg]:flex-none"
 const PANEL =
   "overflow-hidden transition-[height,opacity] duration-220 ease-snap data-ending-style:h-0 data-ending-style:opacity-0 data-starting-style:h-0 data-starting-style:opacity-0 motion-reduce:transition-none"
-const BODY = "px-2.5 pt-0.5 pb-3 font-sans text-body leading-body wrap-anywhere text-muted-foreground"
+const BODY = "px-3 pt-0.5 pb-3 font-sans text-body leading-body wrap-anywhere text-muted-foreground"
 const TURN = "text-subtle-foreground group-hover/fold:text-foreground group-data-open/fold:rotate-0"
 
 export interface AccordionEntry<Id extends string = string> {
@@ -47,10 +47,15 @@ export function Accordion<Id extends string>({
       defaultValue={defaultValue ? [...defaultValue] : undefined}
       onValueChange={(next) => onChange?.(next as Id[])}
       multiple={multiple}
-      className={cn("flex w-full min-w-0 flex-col gap-0.5", className)}
+      className={cn("flex w-full min-w-0 flex-col gap-1", className)}
     >
       {items.map((item) => (
-        <AccordionItem key={item.id} value={item.id} disabled={item.disabled} className="flex min-w-0 flex-col">
+        <AccordionItem
+          key={item.id}
+          value={item.id}
+          disabled={item.disabled}
+          className="relative flex min-w-0 flex-col not-first:before:absolute not-first:before:inset-x-2.5 not-first:before:-top-0.5 not-first:before:h-(--hairline) not-first:before:bg-border/60"
+        >
           <AccordionHeader className="m-0">
             <AccordionTrigger className={FOLD_TRIGGER}>
               {item.icon}

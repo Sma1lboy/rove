@@ -5,8 +5,8 @@ import { GROW, useGrow } from "../grow"
 import { EASE_COLORS, FIELD_EDGE } from "../recipes"
 
 const FRAME = `flex w-full min-w-0 flex-col rounded-overlay ${FIELD_EDGE} ${EASE_COLORS} has-disabled:opacity-50 has-disabled:hover:bg-control`
-const AREA = `${GROW} block w-full min-w-0 resize-none border-0 bg-transparent px-3.5 py-0 font-sans text-body leading-[1.45] text-foreground outline-none placeholder:text-subtle-foreground disabled:cursor-default`
-const FOOT = "flex min-h-7 items-center gap-2 pr-3.5 pb-2 pl-3.5 font-sans text-meta text-subtle-foreground"
+const AREA = `${GROW} block w-full min-w-0 resize-none border-0 bg-transparent px-3 py-0 font-sans text-body leading-[1.45] text-foreground outline-none placeholder:text-subtle-foreground disabled:cursor-default`
+const FOOT = "flex min-h-7 items-center gap-2 pr-3 pb-2 pl-3 font-sans text-meta text-subtle-foreground"
 
 export function TextArea(props: {
   label: string
@@ -32,7 +32,7 @@ export function TextArea(props: {
   return (
     <div
       data-field-frame=""
-      className={cn(FRAME, "pt-2.5 pb-2.5 has-data-foot:pb-0", (props.invalid || over) && "border-destructive!")}
+      className={cn(FRAME, "pt-2 pb-2 has-data-foot:pb-0", (props.invalid || over) && "border-destructive!")}
       style={{ "--field-max": `calc(${props.maxRows ?? 10} * 1.45em)` } as CSSProperties}
     >
       <Textarea

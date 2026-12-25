@@ -167,7 +167,13 @@ const FINE: ReadonlySet<AgentState> = new Set([
 const RESTING = 0.9
 const SWAP_S = 0.24
 const WRITE_S = 0.42
-const SHAKE: Keyframe[] = [{ translate: "0" }, { translate: "-1.5px" }, { translate: "1.5px" }, { translate: "-1px" }, {}]
+const SHAKE: Keyframe[] = [
+  { translate: "0" },
+  { translate: "-1.5px" },
+  { translate: "1.5px" },
+  { translate: "-1px" },
+  {},
+]
 const STEPS: Partial<Record<AgentState, number>> = { waiting: 1 / 0.27, verifying: 10 }
 const SETTLED = (state: AgentState): boolean => state === "done" || state === "error"
 
@@ -244,7 +250,7 @@ const still = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matc
 const REPORTS_COLOUR_CHANGE = "transition-colors duration-1"
 const COLOUR_CHANGED = "transitionend"
 
-export function AgentGlyph({ state, className }: { state: AgentState; className?: string }) {
+export function AgentGlyph({ state, label, className }: { state: AgentState; label?: string; className?: string }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const was = useRef(state)
   useEffect(() => {
@@ -269,7 +275,8 @@ export function AgentGlyph({ state, className }: { state: AgentState; className?
         ? everyFrame((t) => {
             const before = t < swapAt
             const shown = before ? from : state
-            el.style.opacity = swapAt && Math.abs(t - swapAt) < SWAP_S / 2 ? `${Math.abs(t - swapAt) / (SWAP_S / 2)}` : ""
+            el.style.opacity =
+              swapAt && Math.abs(t - swapAt) < SWAP_S / 2 ? `${Math.abs(t - swapAt) / (SWAP_S / 2)}` : ""
             if (SETTLED(shown)) {
               const written = before || !swapAt ? 1 : clamp((t - swapAt) / WRITE_S)
               paint(el, shown, written)
@@ -287,6 +294,7 @@ export function AgentGlyph({ state, className }: { state: AgentState; className?
           })
         : undefined
     })
+    if (from === state) rest()
     seen.observe(el)
     return () => {
       seen.disconnect()
@@ -296,7 +304,13 @@ export function AgentGlyph({ state, className }: { state: AgentState; className?
     }
   }, [state])
   return (
-    <span aria-hidden="true" data-agent-state={state} className={cn("size-4 flex-none", className)}>
+    <span
+      role={label ? "img" : undefined}
+      aria-label={label}
+      aria-hidden={label ? undefined : "true"}
+      data-agent-state={state}
+      className={cn("size-4 flex-none", className)}
+    >
       <canvas ref={canvas} className={cn("block size-full", REPORTS_COLOUR_CHANGE)} />
     </span>
   )

@@ -50,7 +50,7 @@ function TicketCard({
   return (
     <li
       onContextMenu={onMenu}
-      className="flex flex-col gap-2.5 rounded-[calc(var(--radius-panel)-8px)] bg-panel p-3 motion-safe:animate-rise-in"
+      className="flex flex-col gap-2 rounded-[calc(var(--radius-panel)-8px)] bg-panel p-3 motion-safe:animate-rise-in"
     >
       <div className="flex items-start gap-2">
         <p className="min-w-0 flex-1 font-medium leading-normal wrap-anywhere">{title}</p>
@@ -58,11 +58,11 @@ function TicketCard({
           <Icon name="more" size="md" />
         </Button>
       </div>
-      <p className="flex min-w-0 items-center gap-1.5 font-mono text-meta text-muted-foreground">
+      <p className="flex min-w-0 items-center gap-1 font-mono text-meta text-muted-foreground">
         <Icon name="git-branch" size="xs" />
         <span className="truncate">{ticket.branch}</span>
       </p>
-      <div className="flex min-h-5 flex-wrap items-center gap-1.5">
+      <div className="flex min-h-5 flex-wrap items-center gap-1">
         {ticket.labels.map(([tone, label]) => (
           <Chip key={label} tone={tone}>
             {t.labels[label]}

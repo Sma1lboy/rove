@@ -1,0 +1,15 @@
+{
+  "use": "For something the agent made that stands on its own beside the chat: a file, a page, a document, with a switch between how it looks and its source.",
+  "avoid": "Not for a few lines of code inside an answer (CodeBlock) or for a change to an existing file (DiffView).",
+  "keys": [["← →", "Move between the views"]],
+  "related": ["code-block", "diff-view", "markdown"],
+  "zh": {
+    "description": "agent 做出来的一样东西，放在聊天旁边的一块面板里：标题、版本、在预览和源码之间切换的开关、操作按钮和关闭按钮。正在写的时候标题会流光。",
+    "use": "agent 做出来、能单独拿出来看的东西：一个文件、一个页面、一份文档，可以在效果和源码之间切换。",
+    "avoid": "回答里的几行代码用 CodeBlock，对已有文件的改动用 DiffView。",
+    "keys": ["在视图之间移动"],
+    "examples": {
+      "being-written": "正在写"
+    }
+  }
+}

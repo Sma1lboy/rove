@@ -90,7 +90,7 @@ export function Slider<V extends number | readonly [number, number]>(props: {
       </SliderControl>
       {named && (
         <div
-          className="relative mx-2.5 h-4 text-meta text-subtle-foreground tabular-nums touch:mx-3.5"
+          className="relative mx-2 h-4 text-meta text-subtle-foreground tabular-nums touch:mx-4"
           aria-hidden="true"
         >
           {props.ticks?.map(

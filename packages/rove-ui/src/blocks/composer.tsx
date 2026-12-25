@@ -65,7 +65,7 @@ export function Composer({
         }}
         className={cn(
           GROW,
-          "block w-full resize-none border-none bg-transparent px-4 pt-3.5 pb-3 font-sans text-title leading-[1.5] text-foreground outline-none placeholder:text-subtle-foreground touch:text-display",
+          "block w-full resize-none border-none bg-transparent px-4 pt-4 pb-3 font-sans text-title leading-[1.5] text-foreground outline-none placeholder:text-subtle-foreground touch:text-display",
         )}
       />
       <ChatBar

@@ -82,6 +82,7 @@ export function CelestialPlate({ scene = "orbit", className }: { scene?: Celesti
       visible = !!entry?.isIntersecting
       sync()
     })
+    draw()
     seen.observe(canvas)
     const theme = new MutationObserver(() => {
       colors = readColors(canvas)
