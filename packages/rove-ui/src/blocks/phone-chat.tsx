@@ -1,0 +1,85 @@
+import { useState } from "react"
+import { Conversation } from "../ai/conversation"
+import { PromptSuggestions } from "../ai/prompt-suggestions"
+import { cn } from "../cn"
+import { Icon } from "../icon"
+import { GlassButton, PhoneBar } from "../phone"
+import { StatusDots } from "../status-dots"
+import { AgentTurn } from "./agent-turn"
+import { Composer } from "./composer"
+import { DEMO_PROMPTS, FIX_TURN, SHORT_TURN } from "./demo-data"
+import type { Step } from "./playback"
+
+interface Turn {
+  readonly id: number
+  readonly ask: string
+  readonly steps: readonly Step[]
+}
+
+export function PhoneChat({
+  title = "Partial refunds lose a cent",
+  ask = "A partial refund on three equal lines pays back 99.99. Fix it.",
+  className,
+}: {
+  title?: string
+  ask?: string
+  className?: string
+}) {
+  const [turns, setTurns] = useState<readonly Turn[]>([{ id: 0, ask, steps: FIX_TURN }])
+  const [state, setState] = useState<"working" | "paused" | "done">("working")
+  const [draft, setDraft] = useState("")
+  const send = (text: string) => {
+    setTurns([...turns, { id: turns.length, ask: text, steps: turns.length % 2 ? SHORT_TURN : FIX_TURN }])
+    setState("working")
+  }
+  return (
+    <div
+      className={cn(
+        "relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[calc(var(--radius-panel)*2)] bg-canvas text-left font-sans text-body text-foreground outline-hairline outline-border/60 [--conversation-width:100%]",
+        className,
+      )}
+    >
+      <div className="px-2 pt-3">
+        <PhoneBar
+          back={{ label: "Back to sessions", onClick: () => {} }}
+          center={
+            <span className="flex min-w-0 items-center gap-2 rounded-control bg-panel px-3.5 py-2 text-body font-medium">
+              <StatusDots look={state} />
+              <span className="min-w-0 truncate">{title}</span>
+            </span>
+          }
+        >
+          <GlassButton label="More" onClick={() => {}}>
+            <Icon name="more" size="md" />
+          </GlassButton>
+        </PhoneBar>
+      </div>
+      <Conversation contentClassName="px-3 pt-3 pb-4 gap-5">
+        {turns.map((turn, i) => (
+          <AgentTurn
+            key={turn.id}
+            ask={turn.ask}
+            steps={turn.steps}
+            avatars={false}
+            playing={i < turns.length - 1 || state !== "paused"}
+            onDone={() => setState("done")}
+          />
+        ))}
+      </Conversation>
+      <div className="flex flex-col gap-2 px-2 pb-2">
+        {state === "done" && (
+          <PromptSuggestions items={DEMO_PROMPTS.slice(2)} scroll onPick={(item) => send(item.text)} />
+        )}
+        <Composer
+          value={draft}
+          onChange={setDraft}
+          onSend={send}
+          onStop={() => setState("paused")}
+          busy={state === "working"}
+          percent={42}
+          placeholder="Reply"
+        />
+      </div>
+    </div>
+  )
+}

@@ -14,7 +14,7 @@ export default function ButtonTone() {
     <ul className="m-0 flex max-w-md list-none flex-wrap justify-center gap-y-6 p-0">
       {TONES.map(([tone, label]) => (
         <li key={tone} className="flex w-36 flex-col items-center gap-2">
-          <span className={`rounded-control p-1.5 ${tone === "raised" ? "bg-canvas" : ""}`}>
+          <span className={`rounded-control p-2 ${tone === "raised" ? "bg-canvas" : ""}`}>
             <Button tone={tone}>{label}</Button>
           </span>
           <span className="font-mono text-meta text-subtle-foreground">{tone}</span>

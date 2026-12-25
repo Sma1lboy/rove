@@ -1,0 +1,31 @@
+---
+title: 简介
+description: 你的第一套 ADE 界面组件。
+---
+
+Rove UI 是 [Rove](https://rove.run) 网页端在用的那套 React 组件。ADE 是让你跑编程 agent、看它们干活的应用。它要有常见的按钮、菜单和对话框，也要有多数组件库没有的东西：一行字说清 agent 此刻在做什么，带工具调用的对话记录，带队列的输入区。
+
+<Preview name="agent-status" />
+
+不用装任何包。shadcn CLI 把组件源码复制进你的项目，之后这个文件就是你的，想怎么改都行。
+
+<Command run="add @rove/button" />
+
+Rove 引用的是同一份文件，那边修掉的 bug 这边也就修掉了。想拿到组件的新版本，把命令再跑一遍，看一眼 diff。
+
+## 里面有什么
+
+- **常用的那一套。** 按钮、输入框、选择器、菜单、对话框、浮层、轻提示、标签页和设置行，键盘和读屏支持来自 [UI SDK](https://ui-sdk.dev)。
+- **给 agent 用的。** agent 状态、状态点阵、能折叠的对话记录行、带队列的输入区、附件。
+- **给手机用的。** 底部面板、可滑动的行、玻璃按钮，还有到了手机上会变成底部面板的菜单。每种浮层都有手机形态。
+- **一种样子。** 带底色的页面上放白色卡片，卡片里是填充的胶囊控件，浅色深色都有。它叠在你的 shadcn 主题上，读的是你的颜色。
+
+## 从哪开始
+
+- [安装](/zh/installation)：把 `@rove` registry 加进项目。
+- [在 shadcn 项目里用](/zh/shadcn)：已经在用 shadcn/ui 的话，哪些会变，哪些不会。
+- [主题和 token](/zh/theming)：颜色、层级、圆角和动效。
+- [全部组件](/zh/components)：每个组件带一个预览。
+- 如果是编程 agent 来装，把 [llms.txt](https://ui.rove.run/zh/llms.txt) 给它。这里每一页都有 Markdown 版：在地址后面加 `.md`，或者点页面顶部的「复制为 Markdown」。
+
+Rove UI 用 MIT 许可。

@@ -4,7 +4,7 @@ import { cn } from "./cn"
 import { Mark } from "./glyph"
 
 export const CHAT_ROW =
-  "m-0 flex min-h-7 min-w-0 items-center gap-1.5 font-mono text-meta leading-body text-subtle-foreground"
+  "m-0 flex min-h-7 min-w-0 items-center gap-2 font-mono text-meta leading-body text-subtle-foreground"
 export const CHAT_ROW_LEAD = "inline-flex w-4 flex-none items-center justify-center"
 export const CHAT_ROW_CHEVRON =
   "inline-flex items-center justify-center transition-transform duration-120 ease-snap motion-reduce:transition-none"
@@ -14,8 +14,8 @@ export const CHAT_ROW_FOLD =
 export const chatRowSummary = (fit: boolean): string =>
   `${CHAT_ROW} -ml-2 ${fit ? "w-fit max-w-full" : "-mr-2"} cursor-pointer list-none rounded-item px-2 transition-colors duration-120 select-none hover:bg-accent hover:text-foreground active:bg-selected focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none [&::-webkit-details-marker]:hidden`
 export const toolDot = (state: "running" | "ok" | "failed"): string =>
-  `inline-block size-1.5 flex-none self-center rounded-full ${state === "ok" ? "bg-border-strong" : state === "failed" ? "bg-destructive" : "bg-primary motion-safe:animate-mark-pulse"}`
-export const CHAT_FOLD_BODY = "pl-5.5"
+  `inline-block size-1.5 flex-none self-center rounded-full transition-colors duration-180 ease-out motion-reduce:transition-none ${state === "ok" ? "bg-border-strong" : state === "failed" ? "bg-destructive" : "bg-primary motion-safe:animate-mark-pulse"}`
+export const CHAT_FOLD_BODY = "pl-6"
 
 export type ChatRowLead = "fold" | "running" | "ok" | "failed"
 

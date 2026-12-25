@@ -15,12 +15,12 @@ const LOOK = {
   boxed: {
     list: `${TRACK} flex w-fit max-w-full flex-wrap gap-0.5 touch:gap-2`,
     thumb: RAISED,
-    tab: "min-h-6.5 px-3 py-1 text-meta touch:min-h-11 touch:min-w-11 data-selected:bg-raised",
+    tab: "min-h-6 px-3 py-1 text-meta touch:min-h-11 touch:min-w-11 data-selected:bg-raised",
   },
   full: {
     list: `${TRACK} flex w-full gap-0.5`,
     thumb: RAISED,
-    tab: "min-h-8.5 min-w-0 flex-1 truncate px-2 py-1.5 text-body touch:min-h-11 data-selected:bg-raised",
+    tab: "min-h-8 min-w-0 flex-1 truncate px-2 py-1 text-body touch:min-h-11 data-selected:bg-raised",
   },
 } as const
 
@@ -63,6 +63,8 @@ export function Tabs<Id extends string>({
             value={tab.id}
             {...PRESS}
             className={cn(PICK, look.tab, "text-subtle-foreground hover:text-foreground data-selected:text-foreground")}
+            data-tip={full ? tab.label : undefined}
+            data-tip-cut={full ? "" : undefined}
           >
             {tab.label}
           </TabsTab>

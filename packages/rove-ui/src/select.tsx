@@ -26,6 +26,7 @@ export function Select<T extends string | number>({
   const [sheet, setSheet] = useState(false)
   const [own, setOwn] = useState<MenuState | null>(null)
   const show = openMenu ?? setOwn
+  const shown = picks.find((pick) => pick.value === value)?.label ?? value
   const open = (button: HTMLButtonElement) => {
     if (narrow()) return setSheet(true)
     const box = button.getBoundingClientRect()
@@ -56,9 +57,9 @@ export function Select<T extends string | number>({
       <button
         ref={buttonRef}
         type="button"
-        aria-label={`${label}: ${picks.find((pick) => pick.value === value)?.label ?? value}`}
+        aria-label={`${label}: ${shown}`}
         aria-haspopup="menu"
-        className={`${FORM_HEIGHT} ${CONTROL_FILL} ${EASE_COLORS} relative inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-control py-1.5 pr-8.5 pl-3.5 text-left font-sans text-meta text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-menu-open:bg-selected w-narrow:border-0 w-narrow:bg-transparent w-narrow:pr-5 w-narrow:pl-0 w-narrow:text-body w-narrow:text-muted-foreground w-narrow:hover:bg-transparent w-narrow:data-menu-open:bg-transparent`}
+        className={`${FORM_HEIGHT} ${CONTROL_FILL} ${EASE_COLORS} relative inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-control py-1 pr-8 pl-3 text-left font-sans text-meta text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-menu-open:bg-selected w-narrow:border-0 w-narrow:bg-transparent w-narrow:pr-5 w-narrow:pl-0 w-narrow:text-body w-narrow:text-muted-foreground w-narrow:hover:bg-transparent w-narrow:data-menu-open:bg-transparent`}
         onClick={(e) => open(e.currentTarget)}
         onKeyDown={(e) => {
           if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return
@@ -66,8 +67,10 @@ export function Select<T extends string | number>({
           open(e.currentTarget)
         }}
       >
-        <span className="min-w-0 truncate">{picks.find((pick) => pick.value === value)?.label ?? value}</span>
-        <Chevron className="pointer-events-none absolute top-1/2 right-3.5 -translate-y-1/2 text-subtle-foreground w-narrow:right-0" />
+        <span className="min-w-0 truncate" data-tip={String(shown)} data-tip-cut="">
+          {shown}
+        </span>
+        <Chevron className="pointer-events-none absolute top-1/2 right-3 -translate-y-1/2 text-subtle-foreground w-narrow:right-0" />
       </button>
     </>
   )

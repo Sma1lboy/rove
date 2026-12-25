@@ -5,6 +5,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useActiveAnchor, useTOCItems } from "fumadocs-ui/components/toc"
 import { useFooterItems } from "fumadocs-ui/utils/use-footer-items"
 import Link from "next/link"
+import { useLang } from "@/lib/use-lang"
 import { usePathname } from "next/navigation"
 import { type ComponentProps, useEffect, useRef } from "react"
 
@@ -31,9 +32,10 @@ export function DocsSidebar() {
     const on = el?.querySelector<HTMLElement>("[aria-current]")
     if (el && on && on.offsetTop > el.clientHeight - 80) el.scrollTop = on.offsetTop - el.clientHeight / 2
   }, [])
+  const { t } = useLang()
   return (
     <aside ref={box} id="nd-sidebar" className={`${BESIDE} pr-2 pl-3 [grid-area:sidebar] max-md:hidden`}>
-      <nav aria-label="Documentation" className="relative flex flex-col gap-6">
+      <nav aria-label={t.documentation} className="relative flex flex-col gap-6">
         <DocsNav />
       </nav>
     </aside>
@@ -57,12 +59,13 @@ export function PageContainer({ children, className: _, ...props }: ComponentPro
 export function PageToc() {
   const items = useTOCItems()
   const active = useActiveAnchor()
+  const { t } = useLang()
   if (items.length === 0) return null
   return (
     <aside id="nd-toc" className={`${BESIDE} w-55 pr-6 pl-2 [grid-area:toc] max-xl:hidden`}>
       <nav aria-labelledby="toc-title" className="flex flex-col gap-0.5">
         <h2 id="toc-title" className="pb-1.5 font-medium text-meta text-subtle-foreground">
-          On this page
+          {t.onThisPage}
         </h2>
         {items.map((item) => (
           <a
@@ -82,12 +85,13 @@ export function PageToc() {
 export function PageTurn() {
   const items = useFooterItems()
   const path = usePathname()
+  const { t } = useLang()
   const at = items.findIndex((item) => item.url === path)
   const before = items[at - 1]
   const after = at < 0 ? undefined : items[at + 1]
   const link = `${buttonClass({ tone: "raised", size: "xl" })} gap-2`
   return (
-    <nav aria-label="Previous and next page" className="mt-16 flex flex-wrap items-center justify-between gap-3">
+    <nav aria-label={t.turn} className="mt-16 flex flex-wrap items-center justify-between gap-3">
       {before && (
         <Link href={before.url} className={link}>
           <Icon name="arrow-left" size="md" className="text-subtle-foreground" />

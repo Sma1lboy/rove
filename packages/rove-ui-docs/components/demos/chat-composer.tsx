@@ -17,7 +17,7 @@ export default function ChatComposerDemo() {
         value={text}
         onChange={(e) => setText(e.target.value)}
         placeholder="Reply to the agent"
-        className="bg-transparent px-4 pt-3.5 pb-3 text-title outline-none placeholder:text-subtle-foreground touch:text-display"
+        className="bg-transparent px-edge-4 pt-edge-3 pb-3 text-title outline-none placeholder:text-subtle-foreground touch:text-display"
       />
       <ChatBar
         start={

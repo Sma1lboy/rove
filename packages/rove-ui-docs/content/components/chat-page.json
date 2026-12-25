@@ -1,0 +1,6 @@
+{
+  "use": "As the starting point for an agent chat screen with a session list.",
+  "avoid": "Not for a phone; start from Phone chat.",
+  "keys": [["Enter", "Send the message"], ["Shift + Enter", "Add a line"]],
+  "related": ["conversation", "message", "chat-composer", "phone-chat"]
+}

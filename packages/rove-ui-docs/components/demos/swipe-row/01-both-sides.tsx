@@ -4,7 +4,7 @@ import { useState } from "react"
 export default function SwipeRowBothSides() {
   const [last, setLast] = useState("Drag the row sideways on a touch screen")
   return (
-    <div className="flex w-full max-w-sm flex-col gap-2.5">
+    <div className="flex w-full max-w-sm flex-col gap-2">
       <div className="overflow-hidden rounded-panel border-hairline border-border/60 bg-panel">
         <SwipeRow
           left={{ label: "Archive", tone: "danger", run: () => setLast("Archived") }}

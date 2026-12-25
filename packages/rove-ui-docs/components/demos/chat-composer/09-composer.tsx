@@ -77,7 +77,7 @@ export default function ChatComposerFull() {
           onRemove={(item) => drop(item.id)}
         />
         {files.length > 0 && (
-          <div className="px-3 pt-3">
+          <div className="px-edge-2 pt-edge-2">
             <AttachThumbs items={files} onRemove={(id) => setFiles(files.filter((file) => file.id !== id))} />
           </div>
         )}
@@ -88,7 +88,7 @@ export default function ChatComposerFull() {
           onChange={(e) => setText(e.target.value)}
           onKeyDown={onKeyDown}
           placeholder="Reply to the agent, or type @ or /"
-          className="field-sizing-content max-h-40 resize-none bg-transparent px-4 pt-3.5 pb-3 text-title leading-[1.4] outline-none placeholder:text-subtle-foreground touch:text-display"
+          className="field-sizing-content max-h-40 resize-none bg-transparent px-edge-4 pt-edge-3 pb-3 text-title leading-[1.4] outline-none placeholder:text-subtle-foreground touch:text-display"
         />
         <ChatBar
           start={

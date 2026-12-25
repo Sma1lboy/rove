@@ -1,7 +1,9 @@
+export const GUIDES = ["introduction", "installation", "theming", "dark-mode", "shadcn", "rove-web", "changelog"]
+
 export const PAGES = [
-  { text: "Docs", url: "/introduction", under: ["/introduction", "/installation", "/theming"] },
-  { text: "Components", url: "/components", under: ["/components"] },
-  { text: "Theme builder", url: "/theme-builder", under: ["/theme-builder"] },
+  { text: "docs", url: "/introduction", under: GUIDES.map((slug) => `/${slug}`) },
+  { text: "components", url: "/components", under: ["/components"] },
+  { text: "themeBuilder", url: "/theme-builder", under: ["/theme-builder"] },
 ] as const
 
 export const pageAt = (path: string) =>

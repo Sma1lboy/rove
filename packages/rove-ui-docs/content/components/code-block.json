@@ -1,0 +1,9 @@
+{
+  "use": "For code the reader may want to copy: a snippet in an answer, a file a tool read.",
+  "avoid": "Not for a change to a file (DiffView) or for what a command printed (TerminalOutput).",
+  "keys": [
+    ["Tab", "Focus the code so the arrow keys scroll it sideways"],
+    ["Enter / Space", "Copy, or show the rest of long code"]
+  ],
+  "related": ["diff-view", "terminal-output", "markdown"]
+}
