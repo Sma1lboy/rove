@@ -1,7 +1,7 @@
 import { mkdir } from "node:fs/promises"
 import { join } from "node:path"
 import type { Page } from "@playwright/test"
-import { engine } from "./browser.ts"
+import { engine, whereStopped } from "./browser.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -73,6 +73,7 @@ try {
   page.setDefaultTimeout(10_000)
   await page.goto(`${site.origin}/demo.html?bots`)
   await page.getByText("payments-api").first().waitFor()
+  await page.addStyleTag({ content: "[data-demo-load] { display: none }" })
   await waiting(page, 2)
   await tab(page, "inbox").tap()
   await counted(page, 2)
@@ -138,7 +139,7 @@ try {
   await counted(page, 2)
   check(await served(page, 2), "rows that could not be handled are gone from the server")
 } catch (err) {
-  failures.push(err instanceof Error ? (err.message.split("\n")[0] ?? "") : String(err))
+  failures.push(whereStopped(err))
 } finally {
   await browser.close()
   site.close()
