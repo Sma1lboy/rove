@@ -49,6 +49,30 @@ railFolded.subscribe(() => railPeek.set(false))
 
 railFolded.subscribe(slideLayout)
 
+const SECOND_PRESS_MS = 400
+const SAME_SPOT_PX = 8
+let secondPress: (() => void) | null = null
+
+export function foldFromEdge(x: number, on: Pick<Window, "addEventListener" | "removeEventListener"> = window): void {
+  secondPress?.()
+  railFolded.set(true)
+  const again = (e: Event) => {
+    if (Math.abs((e as PointerEvent).clientX - x) > SAME_SPOT_PX) return
+    e.preventDefault()
+    e.stopPropagation()
+    secondPress?.()
+    railWidth.set(null)
+    railFolded.set(false)
+  }
+  const timer = setTimeout(() => secondPress?.(), SECOND_PRESS_MS)
+  secondPress = () => {
+    clearTimeout(timer)
+    on.removeEventListener("pointerdown", again, true)
+    secondPress = null
+  }
+  on.addEventListener("pointerdown", again, true)
+}
+
 export function clampRailWidth(px: number, viewport = window.innerWidth): number {
   const max = Math.max(RAIL_MIN_PX, viewport - MIN_WORKSPACE_WIDTH * CELL_PX)
   return Math.max(RAIL_MIN_PX, Math.min(max, Math.round(px)))
