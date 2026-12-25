@@ -200,7 +200,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
             {props.loading === true ? "Loading" : props.loading}
           </output>
         )}
-        <ComboboxEmpty className={cn(POPUP_EMPTY, props.loading && "hidden!")}>
+        <ComboboxEmpty className={cn(POPUP_EMPTY, props.loading ? "hidden!" : null)}>
           {props.empty ?? "Nothing matches."}
         </ComboboxEmpty>
         <ComboboxList className="flex min-h-0 flex-col gap-0.5 overflow-x-hidden overflow-y-auto scrollbar-thin p-edge-1 outline-none peer-data-empty/empty:hidden empty:hidden">
