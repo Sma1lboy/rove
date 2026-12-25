@@ -8,7 +8,7 @@ The apps have no Rove accounts, analytics, advertising, crash reporting or track
 
 ## What the app sends, and where
 
-The app talks only to `rove-bridge`, a server you start on your own computer. You choose its address when you pair, by scanning the QR code the bridge prints or by pasting its link. Over that connection the app sends what you type, the files you attach, and the task actions you take, and it receives your tasks, terminal output and diffs. The pairing token and any Cloudflare Access headers authenticate this connection. None of this traffic passes through a server run by Rove. If you use Cloudflare, traffic passes through its infrastructure. Agents on your computer may send input and attachments to providers you configure; those providers have their own policies.
+The app talks only to `rove-bridge`, a server you start on your own computer. You choose its address when you pair, by scanning the QR code the bridge prints or by pasting its link. Over that connection the app sends what you type, the files you attach, and the session actions you take, and it receives your sessions, terminal output and diffs. The pairing token and any Cloudflare Access headers authenticate this connection. None of this traffic passes through a server run by Rove. If you use Cloudflare, traffic passes through its infrastructure. Agents on your computer may send input and attachments to providers you configure; those providers have their own policies.
 
 The connection is as private as the network path you pick. Cloudflare pairing uses encrypted `wss://`. Direct pairing over the same Wi-Fi or Tailscale can use plain `ws://`; Tailscale encrypts that traffic itself, and a local Wi-Fi network does not.
 
@@ -19,12 +19,12 @@ The connection is as private as the network path you pick. Cloudflare pairing us
 
 Settings → bridge → **forget pairing** deletes saved pairing data. On Android, uninstalling also removes the app's local data. On iOS, use **forget pairing** before uninstalling: Keychain credentials can survive uninstall and be loaded again after reinstall. [Apple does not guarantee Keychain deletion on uninstall](https://developer.apple.com/forums/thread/36442).
 
-Forgetting pairing or uninstalling does not delete files, task history or data held on your computer or by providers you configured. Manage that data on your computer and with those providers.
+Forgetting pairing or uninstalling does not delete files, session history or data held on your computer or by providers you configured. Manage that data on your computer and with those providers.
 
 ## Permissions
 
 - **Camera**: only to scan the pairing QR code. Nothing is recorded or stored. Pasting the link works without it.
-- **Notifications**: local notifications when one of your tasks changes state while the app is running. There is no push service.
+- **Notifications**: local notifications when one of your sessions changes state while the app is running. There is no push service.
 - **Network**: only to reach your own bridge.
 
 ## Demo mode

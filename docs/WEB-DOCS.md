@@ -1,6 +1,6 @@
 # Project docs
 
-Project docs are Markdown files that every session of a project shares, whatever worktree or engine it runs in. Keep a plan or a decision there, and point any agent at it.
+Project docs are Markdown files that every session of a workspace shares, whatever worktree or engine it runs in. Keep a plan or a decision there, and point any agent at it.
 
 ![A project document in Edit, shown formatted with a table and a checklist, beside the Project docs list in Files](assets/clients/web-docs-edit.png)
 
@@ -30,7 +30,7 @@ Click a link in **View** to open it beside the document. `[plan](plan.md)` opens
 
 Agents find the documents with `rove api doc-list` and edit them as ordinary files. You see the new text without reloading. If you have unsaved text at that moment, [a bar asks what to do](WEB-FILES-EDIT.md#when-an-agent-changes-it-too).
 
-An engine that was already running when you made the project's first document may ask before writing there. Restart it to stop that.
+An engine that was already running when you made the workspace's first document may ask before writing there. Restart it to stop that.
 
 ## Where they are kept
 

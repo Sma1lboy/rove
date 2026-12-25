@@ -28,12 +28,12 @@ CLI flags and on-disk files predate the Session and Workspace rename:
 | Concept | Still appears as |
 |---|---|
 | Session | `task` (`--task-id`, `get-task`), `$ROVE_TASK_ID`, `~/.rove/tasks.json` |
-| Workspace | `--repo` in `rove api` |
+| Workspace | `--repo` in `rove api` (and `--project` on `rove api update`) |
 | Session directory | `workspace` (`--workspace-on`, `.task.workspace`) |
 
 ### Ungrouped sessions and status
 
-Pick **No folder** on the New session page (`ctrl+t`) to open a session in `$HOME` under **Ungrouped**. It stays there until you move it with **Move session to…** or `rove api update --project <repo>`.
+Pick **No folder** on the New session page (`n` in the sidebar, `ctrl+t` in the workspace pane, or `ctrl+a` `n` / `ctrl+a` `t` anywhere) to open a session in `$HOME` under **Ungrouped**. It stays there until you move it with **Move session to…** or `rove api update --project <repo>`.
 
 Each Session has a label `status` (`backlog`, `in_progress`, `in_review`, `done`, `canceled`, `error`). Rove sets `in_progress` when the engine starts a turn; anything else is set with `rove api update --status`. Changing status does not stop engines or delete files.
 

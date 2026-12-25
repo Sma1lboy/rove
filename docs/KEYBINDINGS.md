@@ -85,7 +85,7 @@ When dictation is set up (Settings → Voice), a focused session pane in the bro
 | `F4` | Cycle focus forward |
 | `F5` | Confirm and reset active terminal; on another machine's session, reconnect without ending anything |
 | `F7` | Jump to next active Inbox item |
-| `s` in Inbox | **PROPOSED** — Move to Later or restore |
+| `s` in Inbox | **PROPOSED:** Move to Later or restore |
 
 In a browser where `ctrl+w` closes the browser tab, use `ctrl+a` `w` instead. `ctrl+n` stays unbound so embedded terminals keep readline history navigation. Run `rove doctor` if kitty-protocol chords (`ctrl+[`, `ctrl+\`, `ctrl+=`, `ctrl+1`–`9`) do not respond.
 

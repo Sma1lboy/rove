@@ -1,6 +1,6 @@
 # Dev servers
 
-Rove finds the ports your session's processes listen on. The ones that serve HTML show up as `[ open :PORT ]` in **Files** and as rows on a blank Browser tab.
+Rove finds the ports your session's processes listen on. The ones that serve HTML show up as **Open :PORT** in **Files** and as rows on a blank Browser tab.
 
 ![A remote browser requests localhost, traffic crosses the tunnel, or the relay with a 512 KB cap, the host bridge checks loopback and confirmation, and proxies HTTP and HMR to the local dev server](assets/clients/localhost-proxy.svg)
 

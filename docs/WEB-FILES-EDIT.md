@@ -44,11 +44,11 @@ In a private window, unsaved text lasts only while the browser is open.
 
 Line endings, permissions and a missing last newline stay as they were. Another hard link to the file keeps the old text, and Finder tags on macOS are lost.
 
-A file that is not UTF-8 asks for its encoding first: GBK, Big5, Shift JIS, EUC-KR, Windows-1252 or UTF-16. It is saved in the same one.
+A file that is not UTF-8 asks for its encoding first: GBK / GB18030, Big5, Shift JIS, EUC-KR, Windows-1252, UTF-16 LE or UTF-16 BE. It is saved in the same one.
 
 ## Limits
 
-- Files over 50 MB, and files of an `ssh://` project, cannot be edited here.
+- Files over 50 MB, and files of an `ssh://` workspace, cannot be edited here.
 - On another computer with an older Rove, the limit is 4 MB in UTF-8.
 - If the browser has no room for unsaved text, **Not stored yet** shows until it is saved.
 - Safari on an iPhone does not ask before it reloads a page. Safari may also close a busy page without asking.

@@ -12,7 +12,7 @@ Session rows show worktree status:
 | `+N` / `−N` | Changed and deleted files in the worktree |
 | `↑N` / `↓N` | Commits ahead of or behind the base branch |
 
-By default each session row takes two lines, with a blank line between sessions. The second line reads `engine · activity · age`, for example `Claude · working · 12s`: the engine that runs the session, what it is doing now (`working`, `needs you`, `error`, `turn done`, `idle`), and how long ago that last changed. Settings → General → Sidebar switches back to one line per session.
+By default each session row takes two lines, with a blank line between sessions. The second line reads `engine · activity · age`, for example `Claude · working · 12s`: the engine that runs the session, what it is doing now (`working`, `needs you`, `paused`, `error`, `turn done`, `idle`), and how long ago that last changed. Settings → General → Sidebar switches back to one line per session.
 
 Tab rows show live engine state (drawn as one braille cell in the default glyph preset: two dots circling while working, all six blinking when it needs you, `⠭` on error, `⠞` for a finished turn, and nothing when idle; other presets draw a single symbol; remote sessions add a cloud mark). The row under the mouse, the cursor row and the open session get a filled background:
 

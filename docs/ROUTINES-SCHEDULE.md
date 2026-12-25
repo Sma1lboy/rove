@@ -19,7 +19,7 @@ When both day-of-month and weekday are set, either match triggers (Vixie cron).
 
 ## Start a session later
 
-In the web client's **New session**, open `⋯` → **Start later…**, enter a time (`22:30`, `9pm`, `tomorrow 9:00`, `+30m`, `+2h`), and click **Start later**. Nothing is created until that time. Pending starts appear under **LATER** on the Routines page with a **cancel** button.
+In the web client's **New session**, open `⋯` → **Start later…**, enter a time (`22:30`, `9pm`, `tomorrow 9:00`, `+30m`, `+2h`), and click **Start later**. Nothing is created until that time. Pending starts appear under **Later** on the Routines page with a **Cancel** button.
 
 ## Missed runs and limits
 

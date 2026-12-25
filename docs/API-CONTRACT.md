@@ -27,7 +27,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `UNKNOWN_MACHINE` | `--machine` names no registered machine |
 | `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay. Also returned for a `--task-id` that no computer that answered holds, while another did not answer: the session may be there, so connect it and retry |
 | `MACHINE_NO_ANSWER` | The link dropped, or that Rove stopped responding, after the request was sent, so it may or may not have happened; check before retrying |
-| `MACHINE_UNSUPPORTED` | The web client asked for something that only works on a session on this computer, not on another machine or an `ssh://` project |
+| `MACHINE_UNSUPPORTED` | The web client asked for something that only works on a session on this computer, not on another machine or an `ssh://` workspace |
 | `MACHINE_RELAY_NO_SSH` | Needs SSH, and the machine is paired through the relay |
 | `MACHINE_INBOUND_DENIED` | A relay-paired machine's inbound policy refused the request |
 | `NO_REMOTE_CHECKOUT` | Remote machine has no checkout (pass `--clone`) |
@@ -40,22 +40,22 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `PUSH_FAILED` | Branch push failed during `publish` or `land` |
 | `MACHINE_VERSION_SKEW` | Remote Rove is too old for the request |
 | `SESSION_MOVE_FORWARDED` | `session-move` run through another machine instead of the one that registered both ends |
-| `MISSING_TARGET` | No `--task-id`, calling session, or active task |
+| `MISSING_TARGET` | No `--task-id`, calling session, or active session |
 | `NO_REPLY_ADDRESS` | Bare `send` with no recorded `dispatcher` |
 | `BAD_REF` | `verify` got an empty or unknown `--base`, or found no base ref to diff against |
-| `REMOTE_WORKTREE_UNSUPPORTED` | Review needs a direct managed workspace link to a single repository. Also `verify`, `publish`, `integrate`, `sync` and `delete --delete-remote` on a session of an `ssh://` project: the message names the computer to do it on, and nothing was done here |
+| `REMOTE_WORKTREE_UNSUPPORTED` | Review needs a direct managed workspace link to a single repository. Also `verify`, `publish`, `integrate`, `sync`, and `delete --delete-remote` on a session whose worktree is on another machine (run `verify` with `--machine`) or in an `ssh://` workspace: the message names the computer to do it on, and nothing was done here |
 | `MIXED_MACHINES` | Explicit integration targets must live on one machine |
-| `REMOTE_CHECK_REQUIRES_MACHINE` | Use explicit machine selection and remote task IDs to run a remote integration check |
+| `REMOTE_CHECK_REQUIRES_MACHINE` | Use explicit machine selection and remote session IDs to run a remote integration check |
 | `VERIFIER_UNAVAILABLE` | `verify` found no verifier engine to run |
-| `VERIFIER_FAILED` | The `verify` engine run failed |
+| `VERIFIER_FAILED` | The `verify` engine run failed or returned no usable verdict |
 | `VERIFY_BLOCKED` | The reviewer blocked the merge. Check the findings and repair status in `verification` |
 | `VERIFY_STALE` | The branch or destination changed during review. Run `land --verify` again |
-| `VERIFY_UNSUPPORTED` | `land --verify` requires a single local worktree without a repo selector; for a worktree on another machine, `nextCommandArgs` reviews it there. For a session of an `ssh://` project the message names the computer |
-| `VERIFY_WORKTREE_MISMATCH` | Check out the task branch at its current tip and commit all changes before review |
-| `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited task |
-| `NOT_INTERRUPTED` | `interrupted-resume` or `interrupted-dismiss` on a task with no interrupted turn |
+| `VERIFY_UNSUPPORTED` | `land --verify` requires a single local worktree without a repo selector; for a worktree on another machine, `nextCommandArgs` reviews it there. For a session of an `ssh://` workspace the message names the computer |
+| `VERIFY_WORKTREE_MISMATCH` | Check out the session branch at its current tip and commit all changes before review |
+| `NOT_RATE_LIMITED` | `resume-quota` on non-rate-limited session |
+| `NOT_INTERRUPTED` | `interrupted-resume` or `interrupted-dismiss` on a session with no interrupted turn |
 | `MISSING_TEXT` | `row-token` without `--text` or `--clear` |
-| `TASK_NOT_FOUND` | Named task id not found on this computer or any registered machine, all of which answered |
+| `TASK_NOT_FOUND` | Named session ID not found on this computer or any registered machine, all of which answered |
 | `TAB_NOT_FOUND` | Named `--tab` missing or dead |
 | `TAB_COLLISION` | Newly allocated tab id already running |
 | `FILE_NOT_FOUND` | `tab-new --kind editor --file` missing |
@@ -70,30 +70,26 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `DELIVERY_NOT_FOUND` | Delivery id unknown or pruned |
 | `GATE_NOT_FOUND` | Named gate id not found |
 | `GATE_NOT_OPEN` | Gate already answered or withdrawn |
-| `GATE_NOT_REPLACEABLE` | `gate-raise --replaces` named another task's or tab's gate, or one holding a message; nothing changed |
+| `GATE_NOT_REPLACEABLE` | `gate-raise --replaces` named another session's or tab's gate, or one holding a message; nothing changed |
 | `BAD_OPTION` | `gate-answer --option` not in gate options, or `--text` on a page-note or guest-question decision |
 | `PAGES_NOT_CONFIGURED` | `page-publish` with no `pages.server` set |
 | `PAGES_UNAUTHORIZED` | Page server refused `pages.token` |
 | `PAGES_SERVER` | Page server answered with an error status |
 | `PAGE_EMPTY` / `PAGE_TOO_LARGE` | `page-publish --file` is empty or over 4 MB |
 | `PAGE_IS_DOC` | `page-publish --file` names a project document the owner shares; edit the document, the owner publishes it |
-| `NO_ENGINE_TAB` | Task has live tabs, none is an engine |
+| `NO_ENGINE_TAB` | Session has live tabs, none is an engine |
 | `NOT_A_REPO` | `--repo` invalid or non-repo with git-only flag |
 | `NOT_A_GIT_REPO` | Target path or extra repo is not a git repo |
 | `REPO_DUPLICATE` | Same repo root listed twice in `add` |
 | `TOO_MANY_REPOS` | More than 8 repos passed to `add` |
-| `REMOTE_EXTRA_UNSUPPORTED` | Multi-repo `add` includes a remote project |
-| `REMOTE_WORKTREE_UNSUPPORTED` | `verify` on a task whose worktree is on another machine, or of an `ssh://` project |
-| `BAD_REF` | `verify --base` is empty or not a commit, or no base ref could be found |
-| `VERIFIER_UNAVAILABLE` | `verify` could not start the verifier engine |
-| `VERIFIER_FAILED` | The verifier engine ran but returned no usable verdict |
+| `REMOTE_EXTRA_UNSUPPORTED` | Multi-repo `add` includes a remote workspace |
 | `INVALID_BRANCH` | `--branch` failed `git check-ref-format` |
 | `REPO_UNRESOLVABLE` | Repository path gone or unreadable |
-| `NO_WORKTREE` | Task has no materialized worktree |
+| `NO_WORKTREE` | Session has no materialized worktree |
 | `NOT_FOUND` | `worktree-files` / `worktree-search`: `--dir` is not a folder. `worktree-write`: the folder of `--path` does not exist |
 | `NOT_READABLE` | A `worktree-*` verb: `--path` or `--dir` cannot be opened, or the computer it is on did not answer |
 | `NOT_ALLOWED` | Rove may not read `--dir` (`worktree-files`, `worktree-search`), or read or write `--path` (`worktree-text`, `worktree-write`) |
-| `EDIT_UNSUPPORTED` | `worktree-text` / `worktree-write` on a session of an `ssh://` project |
+| `EDIT_UNSUPPORTED` | `worktree-text` / `worktree-write` on a session of an `ssh://` workspace |
 | `TOO_LARGE` | `worktree-write`: the text is over 50 MB |
 | `FILE_NOT_TEXT` | `worktree-write`: the file on disk is binary, over 50 MB, or not text in `--encoding` (UTF-8 without it), so text does not replace it |
 | `NOT_IN_ENCODING` | `worktree-write`: `--encoding` has no such character; the message lists them and nothing was written |
@@ -114,7 +110,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `HISTORY_REQUIRED` | `--source history` on engine without history reader |
 | `HISTORY_UNREADABLE` | Engine history file could not be parsed |
 | `CURSOR_INVALID` | Malformed `--cursor` token |
-| `CURSOR_TASK_MISMATCH` | Cursor belongs to a different task |
+| `CURSOR_TASK_MISMATCH` | Cursor belongs to a different session |
 | `SOURCE_CHANGED` | Cursor source, session, or tab changed |
 | `TAB_RESTORED` | Frozen tab requires `--respawn` (idle-evicted tabs revive without it) |
 | `NO_CONVERSATION` | Source tab holds no conversation yet |
@@ -123,11 +119,11 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine), also when the engine exits while the message waits or is being typed; Enter is not pressed then. `interrupt` answers this too, and presses no key. Carries `failure` like `SESSION_FAILED` |
 | `AWAITING_PERMISSION` | Target tab is showing a permission, question, login, trust or update menu, is in Claude's `!` shell mode, or its engine has just started and is not ready for a message yet. Nothing was typed |
 | `ENGINE_PROBE_FAILED` | Process probe failed or timed out, or it cannot tell and the engine's input box is not on screen |
-| `DISPATCHER_UNREACHABLE` | Dispatcher tab and task have no live engine |
+| `DISPATCHER_UNREACHABLE` | Dispatcher tab and session have no live engine |
 | `QUESTION_CHANGED` | `send --ask` named a question that is not the open one; nothing was sent |
 | `UNCONFIRMED` | The message may or may not have arrived: the session never confirmed it, or Rove restarted meanwhile |
 | `TYPED_NOT_SENT` | The message is in the session's input box but Enter failed. Press Enter there; sending again types it twice |
-| `NOT_DELIVERED` | Task created but prompt never reached engine |
+| `NOT_DELIVERED` | Session created but prompt never reached engine |
 | `EMPTY_SUCCESS_REPORT` | Success report with 0 commits (pass `--allow-empty`) |
 | `SESSION_FAILED` | Engine session failed to start or write; `failure` says why when the engine exited: `{ cause, engine, output?, fix? }`, `cause` one of `notInstalled`, `signIn`, `outdated`, `usageLimit`, `badCommand`, `stopped`, `unknown` |
 | `ENGINE_LIMIT` | Launch would exceed `engine.maxLiveSessions` |
@@ -140,18 +136,18 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `CONFLICTING_FLAGS` | Mutually exclusive flags passed together |
 | `EMPTY_SESSION` | `add` without prompt, `--start`, or `--worktree-only` |
 | `REPO_HAS_NO_COMMITS` | Worktree/fork requested on unborn repo |
-| `SAME_PROJECT` | `update --project` names current project |
-| `CHILD_NOT_MOVABLE` | `update --project` on a child task |
+| `SAME_PROJECT` | `update --project` names current workspace |
+| `CHILD_NOT_MOVABLE` | `update --project` on a child session |
 | `REMOTE_MOVE_UNSUPPORTED` | `update --project` across remote machine |
 | `HOME_NOT_A_PROJECT` | Home directory passed as `--repo` or `--project` |
 | `NOT_A_LINKED_REPO` | `--isolate-in` is not a top-level git symlink |
-| `REMOTE_PARENT_UNSUPPORTED` | Nesting across remote projects |
+| `REMOTE_PARENT_UNSUPPORTED` | Nesting across remote workspaces |
 | `PARENT_NOT_FOUND` | `--parent` id not found on this machine |
-| `PARENT_IS_SELF` | `--parent` names the task itself |
-| `PARENT_CYCLE` | `--parent` names a descendant task |
+| `PARENT_IS_SELF` | `--parent` names the session itself |
+| `PARENT_CYCLE` | `--parent` names a descendant session |
 | `PARENT_ARCHIVED` | `--parent` is archived (or its top-level ancestor is); unarchive it first |
 | `PARENT_IN_GROUP` | `update --group` parent is inside that group |
-| `TASK_NOT_MOVABLE` | Cannot reparent or move a routine session, or `session-move` on a task that does not own a local managed worktree, such as one of an `ssh://` project |
+| `TASK_NOT_MOVABLE` | Cannot reparent or move a routine session, or `session-move` on a session that does not own a local managed worktree, such as one of an `ssh://` workspace |
 | `PARTIAL_FANOUT` | Parallel round had at least one failure (exit 3) |
 | `SKIPPED` | `should-run` or `send --if-runnable` skipped (exit 3) |
 | `UNSUPPORTED` | `interrupt` on engine without interrupt sequence |
@@ -178,10 +174,6 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `BAD_BOT_PACKAGE` | `bot-create --from` / `bot install`: the package is not https or a local path, is too large, or is not valid bot JSON |
 | `BOT_REQUIREMENTS_MISSING` | `bot-create --from` / `bot install`: the package's `requires` names a connector, mod or CLI this machine lacks; the message lists each with its fix, and nothing was created |
 | `ENGINE_NOT_INSTALLED` | `bot-create`: the bot's engine is not installed on this machine |
-| `BAD_REF` | `verify`: `--base` is empty or not a commit, or no base ref could be found |
-| `REMOTE_WORKTREE_UNSUPPORTED` | `verify`: the task's worktree is on another machine; run it with `--machine` |
-| `VERIFIER_UNAVAILABLE` | `verify`: no other engine is available to check the work |
-| `VERIFIER_FAILED` | `verify`: the checking engine failed or timed out |
 | `NOT_IN_GROUP` | `group-*`: not run from a bot's group session, or the bot is no longer a member of that group |
 | `GROUP_GONE` | `group-*` / `memory*` from a group session: the group was dissolved or deleted |
 | `NOT_A_BOT` | `memory*`: not run from a bot's own session |

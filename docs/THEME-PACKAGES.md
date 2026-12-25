@@ -47,7 +47,7 @@ Dragged column widths always take precedence over `railWidth` and `panelWidth`. 
 Each entry under `slots.<id>` uses one of:
 
 - **Field layout:** `fields`, `secondaryFields`, `surface` (`"paper"`, `"sidebar"`, `"surface"`, `"inset"`, `"accentSoft"`, `"engineTint"`), and `variant` (`"default"`, `"card"`, `"compact"`, `"pill"`, `"minimal"`).
-- **Element tree:** `tree` using the [Mod process](MOD-PROCESS.md) vocabulary (`box`, `text`, `button`, `input`) with `{{field}}` placeholders.
+- **Element tree:** `tree` using the [Mod process](MOD-PROCESS.md) vocabulary (`box`, `text`, `button`, `input`, `menu`) with `{{field}}` placeholders.
 - **Component:** `component` (path under `components/`, `.tsx`/`.ts`/`.jsx`/`.js`) and optional `export` (default `"default"`).
 - **Hidden:** `hidden: true`.
 

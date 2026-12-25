@@ -8,9 +8,9 @@ Right-click a bot in the sidebar (long-press on a phone) to rename it, put it aw
 
 ## The row menu
 
-The menu has **Change look**, **Save as role…** (keeps the bot's purpose text for [starting other bots](BOTS.md#reuse-a-purpose-as-your-own-role); not on Rove), **Rename**, **Pin**, **Copy session ID**, **Hide from sidebar**, and **Delete bot…**. In the terminal UI the menu is the same without **Change look** and **Save as role…**, and `d` on a bot's row asks to delete it.
+The menu has **Change look** (not on Rove), **Add to group**, **Save as role…** (keeps the bot's purpose text for [starting other bots](BOTS.md#reuse-a-purpose-as-your-own-role); not on Rove), **Rename**, **Pin**, **Copy session ID**, **Hide from sidebar**, and **Delete bot…**. In the terminal UI the menu is the same without **Change look**, **Add to group**, and **Save as role…**, and `d` on a bot's row asks to delete it.
 
-A bot has no session actions: no new session or shell in its home, no engine hand-off, no editor. Change its engine and model in the [Bot panel](BOTS-PANEL.md).
+A bot has no session actions: no new session or shell in its home, no engine hand-off, no editor. Change its engine and model from the **Engine and model** chip in Chat ([Headless engines and endpoints](BOTS-ENGINES.md#switch-engine-model-or-reset-chat)).
 
 ## Rename
 
