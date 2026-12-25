@@ -147,7 +147,11 @@ export function ToolCall({
         )}
         <span className="sr-only">{says}</span>
         <span className={cn("flex flex-none items-center gap-2", !summary && "ml-auto")}>
-          {took && <span className="font-sans text-meta text-subtle-foreground tabular-nums">{took}</span>}
+          {took && (
+            <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
+              {took}
+            </span>
+          )}
           {folds && (
             <Chevron
               className={cn(
@@ -215,7 +219,9 @@ export function ToolGroup({
           {label}
         </span>
         {count !== undefined && (
-          <span className="font-sans text-meta text-subtle-foreground tabular-nums">{count}</span>
+          <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
+            {count}
+          </span>
         )}
       </button>
       <Fold open={open}>
