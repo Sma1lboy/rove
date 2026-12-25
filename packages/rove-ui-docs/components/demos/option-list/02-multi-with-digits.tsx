@@ -10,7 +10,7 @@ const ENGINES = [
 export default function OptionListMultiWithDigits() {
   const [picked, setPicked] = useState<readonly string[]>(["claude"])
   return (
-    <div className="w-64">
+    <div className="w-64 rounded-overlay border-hairline border-border/60 bg-popover shadow-popover">
       <OptionList
         autoFocus={false}
         heading="Engines"

@@ -15,7 +15,7 @@ export default function OptionListSearchList() {
     checked: repo.key === picked,
   }))
   return (
-    <div className="w-72">
+    <div className="w-72 rounded-overlay border-hairline border-border/60 bg-popover shadow-popover">
       <SearchList
         autoFocus={false}
         placeholder="Find a repo"
