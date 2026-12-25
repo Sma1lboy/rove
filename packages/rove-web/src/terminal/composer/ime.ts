@@ -1,15 +1,27 @@
 const COMPOSITION_GRACE_MS = 30
 let compositionEndedAt = Number.NEGATIVE_INFINITY
+let choosingIn: Pick<Element, "isConnected" | "ownerDocument"> | null = null
+
+export function noteCompositionStart(field: typeof choosingIn): void {
+  choosingIn = field
+}
 
 export function noteCompositionEnd(now = performance.now()): void {
   compositionEndedAt = now
+  choosingIn = null
 }
+
+export const choosingWords = (now = performance.now()): boolean =>
+  (choosingIn?.isConnected === true && choosingIn.ownerDocument.activeElement === choosingIn) ||
+  now - compositionEndedAt <= COMPOSITION_GRACE_MS
 
 export function resetCompositionEnd(): void {
   compositionEndedAt = Number.NEGATIVE_INFINITY
+  choosingIn = null
 }
 
 if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
+  window.addEventListener("compositionstart", (e) => noteCompositionStart(e.target as Element), true)
   window.addEventListener("compositionend", () => noteCompositionEnd(), true)
 }
 

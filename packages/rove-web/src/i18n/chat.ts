@@ -72,6 +72,7 @@ export const en = {
     modeLocked: "Only when started with permissions skipped",
     modeFailed: "Still on {mode}: {reason}",
     modeNoReply: "Still on {mode}: the engine did not confirm the change",
+    stillWorking: "The engine has not stopped yet. You can press Stop again",
     pick: {
       command: "Commands",
       file: "Files",
@@ -164,6 +165,7 @@ export const zh: typeof en = {
     modeLocked: "只有以跳过权限方式启动的会话才能用",
     modeFailed: "仍是{mode}：{reason}",
     modeNoReply: "仍是{mode}：引擎没有确认这次切换",
+    stillWorking: "引擎还没停下，可以再按一次停止",
     pick: {
       command: "命令",
       file: "文件",

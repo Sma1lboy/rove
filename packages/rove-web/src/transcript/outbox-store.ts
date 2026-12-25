@@ -7,11 +7,12 @@ import { forgetNoteDrafts } from "../review/note-drafts.ts"
 import { createStore, useSelector } from "../store.ts"
 import { tellQuestionMoved } from "../terminal/composer/question-hold.ts"
 import { draftKey, getDraft, setDraft } from "../terminal/composer/term-drafts.ts"
-import { startFailureOf } from "../terminal/failure/engine-failure.tsx"
+import { failureLine, startFailureOf } from "../terminal/failure/engine-failure.tsx"
 import { toast } from "../ui.ts"
 import { dropSends, keepChat, onceKey, recordSend } from "../unsent/log.ts"
 import { OUTBOX, signedOut } from "../unsent/pages.ts"
 import { liveKey } from "./headless-live.ts"
+import { engineStarting } from "./live/engine-start.ts"
 import type { Entry } from "./transcript-data.ts"
 import { leaveEarlierChat, showChat } from "./transcript-focus.ts"
 
@@ -145,6 +146,7 @@ export function forgetUnsent(taskId: string): void {
 }
 
 export const pending = new Map<number, Promise<SendReply>>()
+export const stops = createStore<Readonly<Record<string, Promise<void>>>>({})
 
 export const flies = (entry: Entry): boolean =>
   entry.role === "user" && Date.now() - Date.parse(entry.at) < 6000 && !shown.has(squash(entry.text))
@@ -287,11 +289,14 @@ const asleep = new Set<string>(
   Object.entries(kept.items).flatMap(([key, items]) => (items.some((item) => item.wakes) ? [key] : [])),
 )
 const waking = createStore<Readonly<Record<string, Promise<void>>>>({})
+const startingKeys = new Set<string>()
 
 export const useWaking = (taskId: string | undefined): boolean =>
   useSelector(
     waking,
-    (all) => taskId !== undefined && Object.keys(all).some((key) => key.startsWith(liveKey(taskId, ""))),
+    (all) =>
+      taskId !== undefined &&
+      Object.keys(all).some((key) => !startingKeys.has(key) && key.startsWith(liveKey(taskId, ""))),
   )
 
 function wakeSession(model: AppModel, taskId: string, tabId: string): Promise<void> | undefined {
@@ -304,7 +309,10 @@ function wakeSession(model: AppModel, taskId: string, tabId: string): Promise<vo
   const row = listed ?? archived
   const gone = row !== undefined && worktreeGone(row)
   if (archived || gone) asleep.add(key)
-  if (!asleep.has(key)) return undefined
+  const tabNow = () => model.tabs.get()[taskId]?.find((tab) => tab.id === tabId)
+  const starting = !asleep.has(key) && engineStarting(key, tabNow())
+  if (!asleep.has(key) && !starting) return undefined
+  if (starting) startingKeys.add(key)
   const wake = async () => {
     if (row && (archived || gone)) {
       const open = model.selection.get()
@@ -313,12 +321,18 @@ function wakeSession(model: AppModel, taskId: string, tabId: string): Promise<vo
       if (archived) await model.act("task.archive", { taskId, archived: false })
       if (gone) await model.client.request("task.ensureWorktree", { taskId })
     }
-    await model.client.request("term.revive", { taskId, tabId, restartExited: true })
+    await model.client.request("term.revive", { taskId, tabId, ...(starting ? {} : { restartExited: true }) })
     const until = Date.now() + ENGINE_UP_MS
     while (true) {
       await model.refreshTabsNow(taskId)
-      if (model.tabs.get()[taskId]?.find((tab) => tab.id === tabId)?.engineAlive) {
+      const tab = tabNow()
+      if (tab?.engineAlive) {
         asleep.delete(key)
+        return
+      }
+      if (starting && !engineStarting(key, tab)) {
+        const failure = tab?.exit?.failure
+        if (failure) throw new BridgeRequestError("ENGINE_NOT_RUNNING", failureLine(failure), { failure })
         return
       }
       if (Date.now() > until) return
@@ -328,6 +342,7 @@ function wakeSession(model: AppModel, taskId: string, tabId: string): Promise<vo
   const run = Promise.resolve()
     .then(wake)
     .finally(() => {
+      startingKeys.delete(key)
       const { [key]: _done, ...rest } = waking.get()
       waking.set(rest)
     })
@@ -402,7 +417,8 @@ export async function deliver(
       edit(key, (items) => items.map((item) => (item.id === id ? { ...item, wakes: false } : item)))
       return ask(true)
     }
-    const request = (wake ? wake.then(awake) : ask(true)).catch((err) => (cold(err) ? askCold() : Promise.reject(err)))
+    const first = wake ? wake.then(awake) : stops.get()[key]?.then(() => ask(true))
+    const request = (first ?? ask(true)).catch((err) => (cold(err) ? askCold() : Promise.reject(err)))
     pending.set(id, request)
     const res = await request
     answered()

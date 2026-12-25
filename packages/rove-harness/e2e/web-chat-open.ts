@@ -171,12 +171,21 @@ async function longChat(): Promise<void> {
     fail(`scrolled to the start: turns shown were ${turns.join(",")}`)
   await page.close()
 }
-type Fiber = { child: Fiber | null; sibling: Fiber | null; alternate: Fiber | null; flags: number; tag: number }
+type Fiber = {
+  child: Fiber | null
+  sibling: Fiber | null
+  alternate: Fiber | null
+  flags: number
+  tag: number
+  memoizedProps: Record<string, unknown> | null
+}
 function countDraws(): void {
   const drawn: number[] = []
   const walk = (fiber: Fiber): number => {
     let n = 0
     for (let c = fiber.child; c; c = c.sibling) {
+      const animatedFace = c.tag === 5 && c.memoizedProps?.["data-bot-pose"] !== undefined
+      if (animatedFace) continue
       if (c.alternate && c.flags & 1 && (c.tag === 0 || c.tag === 15)) n++
       if (!c.alternate || c.child !== c.alternate.child) n += walk(c)
     }
@@ -267,7 +276,10 @@ async function readingPlace(width: number): Promise<void> {
   await held("a reply arrived", row)
   const drew = await page.evaluate(() => Math.max(0, ...(Reflect.get(window, "__drawn") as number[])))
   console.log(`reading earlier at ${width}: one new reply among ${shown} messages drew ${drew} components again`)
-  if (drew > MOST_REDRAWN) fail(`a reply arrived: ${drew} components were drawn again for one new message among ${shown}`)
+  if (drew > MOST_REDRAWN)
+    fail(
+      `a reply arrived: ${drew} components were drawn again for one new message among ${shown}, limit ${MOST_REDRAWN}`,
+    )
   if (!(await jump("New messages").count())) fail("a reply arrived: nothing said there were new messages below")
 
   await away(() =>
@@ -424,7 +436,7 @@ try {
   site.close()
 }
 if (failures.length) {
-  console.error(failures.join("\n"))
+  console.error(failures.map((failure) => `FAILED: ${failure}`).join("\n"))
   process.exit(1)
 }
 console.log(

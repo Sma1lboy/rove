@@ -102,7 +102,7 @@ export async function send(ctx: VerbContext): Promise<unknown> {
 interface SendOptions {
   readonly tab: string | undefined
   readonly replace: boolean
-  readonly tabCommand: string | undefined
+  readonly pick: { readonly command?: string; readonly model?: string; readonly effort?: string }
   readonly prompt: string
   readonly reviewed: boolean | undefined
   readonly respawn: boolean | undefined
@@ -138,10 +138,14 @@ function parseSendOptions(ctx: VerbContext): SendOptions {
   if (replace && !tab) {
     throw new ApiError("--replace takes over one dead tab; pass --tab tab-N", "BAD_FLAG", helpStep("send"))
   }
-  const tabCommand = ctx.args.str("command")
-  if (tabCommand && !replace) {
+  const pick = {
+    command: ctx.args.str("command"),
+    model: ctx.args.str("model")?.trim() || undefined,
+    effort: ctx.args.str("effort")?.trim() || undefined,
+  }
+  if ((pick.command || pick.model || pick.effort) && !replace) {
     throw new ApiError(
-      "--command names the engine that takes over a dead tab; pass --tab tab-N --replace (another engine in a new conversation is `add --no-worktree --command`)",
+      "--command, --model and --effort set the engine that takes over a dead tab; pass --tab tab-N --replace (another engine in a new conversation is `add --no-worktree --command`)",
       "BAD_FLAG",
       helpStep("send"),
     )
@@ -169,7 +173,7 @@ function parseSendOptions(ctx: VerbContext): SendOptions {
       helpStep("send"),
     )
   }
-  return { tab, replace, tabCommand, prompt, reviewed, respawn, viaProject }
+  return { tab, replace, pick, prompt, reviewed, respawn, viaProject }
 }
 
 const quotesTranscript = (opts: SendOptions): boolean => opts.replace && !opts.reviewed
@@ -285,11 +289,9 @@ async function sendNow(ctx: VerbContext, rollback: ReplaceRollback): Promise<unk
   let replacedTab: string | undefined
   if (opts.replace && tab) {
     const swapped = tab
-    rollback.undo = await replaceDeadTab({ runtime: ctx.runtime, daemon }, task, swapped, opts.tabCommand).catch(
-      (err) => {
-        throw withUnsentPrompt(err, taskId, swapped, prompt)
-      },
-    )
+    rollback.undo = await replaceDeadTab({ runtime: ctx.runtime, daemon }, task, swapped, opts.pick).catch((err) => {
+      throw withUnsentPrompt(err, taskId, swapped, prompt)
+    })
     replacedTab = tab
   }
   const alias = task.ptyAlias

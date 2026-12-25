@@ -140,7 +140,7 @@ export type RowChanges =
       readonly behind?: number
       readonly head?: string
     }
-  | { readonly unreadable: true }
+  | { readonly unreadable: true; readonly noRepo?: true }
 
 export interface RowTokenChip {
   readonly text: string
@@ -268,6 +268,8 @@ export interface GateRow {
   readonly look?: Readonly<Record<string, unknown>>
   readonly status: "open" | "answered"
   readonly handoff?: "delivered" | "undelivered"
+  readonly unsure?: boolean
+  readonly answer?: { readonly option?: string; readonly text?: string }
   readonly createdAt: string
   readonly label: string
 }

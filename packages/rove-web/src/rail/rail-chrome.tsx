@@ -125,8 +125,8 @@ export const RailBar = memo(function RailBar({ model, hidden = false }: { model:
 })
 
 export const VIEWS = ["terminal", ...LAUNCHED_KINDS] as const
-export const narrowViewsFor = (bot = false): readonly NarrowView[] =>
-  VIEWS.filter((id) => (bot ? id !== "chat" && id !== "quota" : id !== "bot"))
+export const narrowViewsFor = (bot = false, noRepo = false): readonly NarrowView[] =>
+  VIEWS.filter((id) => !(noRepo && id === "diff") && (bot ? id !== "chat" && id !== "quota" : id !== "bot"))
 export const viewName = (id: NarrowView): string => (id === "terminal" ? t("layout.narrowTerminal") : t(`panel.${id}`))
 
 export function showNarrowView(taskId: string, tabId: string | null, view: NarrowView): void {
@@ -139,6 +139,7 @@ export function NarrowBackBar({
   taskId,
   tabId = null,
   isBot = false,
+  noRepo = false,
   title,
   onTitle,
   action,
@@ -151,6 +152,7 @@ export function NarrowBackBar({
   taskId?: string
   tabId?: string | null
   isBot?: boolean
+  noRepo?: boolean
   title?: string
   onTitle?: (e: MouseEvent) => void
   action?: ReactNode
@@ -195,7 +197,7 @@ export function NarrowBackBar({
         <PickSheet
           title={t("layout.narrowViews")}
           value={view}
-          picks={narrowViewsFor(isBot).map((id) => ({ value: id, label: viewName(id) }))}
+          picks={narrowViewsFor(isBot, noRepo).map((id) => ({ value: id, label: viewName(id) }))}
           onPick={(id) => showNarrowView(taskId, tabId, id)}
           onClose={() => setPicking(false)}
         />

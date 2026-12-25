@@ -226,8 +226,20 @@ export const LABEL_COLUMN_MAX = 30
 const LABEL_NATURAL_MAX = 24
 const HINT_MIN_CELLS = 18
 
+export function settingsRowCells(width: number, dialogPadX: number): number {
+  return width - dialogPadX * 2 - SECTIONS_SIDEBAR_WIDTH - SECTIONS_COLUMN_GAP - ROW_PADDING_X
+}
+
+const KEY_LABEL_MAX = 52
+const KEY_LABEL_MIN = 16
+const KEY_CHORD_CELLS = 22
+
+export function keybindingLabelCells(width: number, dialogPadX: number): number {
+  return Math.max(KEY_LABEL_MIN, Math.min(KEY_LABEL_MAX, settingsRowCells(width, dialogPadX) - KEY_CHORD_CELLS))
+}
+
 export function generalLabelLayout(width: number, dialogPadX: number): { labelColumn: number; showHint: boolean } {
-  const rowCells = width - dialogPadX * 2 - SECTIONS_SIDEBAR_WIDTH - SECTIONS_COLUMN_GAP - ROW_PADDING_X
+  const rowCells = settingsRowCells(width, dialogPadX)
   if (rowCells >= LABEL_COLUMN_MAX + HINT_MIN_CELLS) return { labelColumn: LABEL_COLUMN_MAX, showHint: true }
   if (rowCells >= LABEL_NATURAL_MAX + HINT_MIN_CELLS) return { labelColumn: rowCells - HINT_MIN_CELLS, showHint: true }
   return { labelColumn: 0, showHint: false }

@@ -29,7 +29,7 @@ import type { RunAsk } from "./run-table.ts"
 import type { SpaceStore } from "./space-store.ts"
 
 export interface SpaceWork extends DispatchDeps {
-  readonly gates: Pick<GatesStore, "undeliveredFor" | "markDelivered" | "raise">
+  readonly gates: Pick<GatesStore, "undeliveredFor" | "carryWithSend" | "markDelivered" | "raise">
   readonly runtime: DispatchDeps["runtime"] & Pick<DaemonRuntimeAdapter, "spacePressText">
 }
 

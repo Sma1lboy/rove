@@ -2,7 +2,7 @@ import { Children, type ComponentProps, type ReactNode } from "react"
 import { cn } from "./cn"
 import { EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
-const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`
+const BUTTON_FRAME = `inline-flex items-center justify-center rounded-sm border-hairline text-center font-sans text-meta not-italic normal-nums no-underline ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-11 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring`
 
 const SURFACE = "border-border bg-secondary hover:border-border-strong hover:bg-selected"
 const TONE = {

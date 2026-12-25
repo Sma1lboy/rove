@@ -8,6 +8,7 @@ import { rereadEvery } from "../artifacts/live-reload.ts"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
 import { DocsSection } from "../docs/docs-section.tsx"
+import { FilesUnread, isFolderGone } from "../files/folder-gone.tsx"
 import { QuickOpenButton } from "../files/quick-open.tsx"
 import { searchAsked } from "../files/search-asked.ts"
 import { SearchHead } from "../files/search-head.tsx"
@@ -19,18 +20,18 @@ import { everyVisible } from "../lib/every-visible.ts"
 import { keptMap } from "../lib/kept/kept-map.ts"
 import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
-import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { narrowView } from "../panels/panel-layout.ts"
-import { openDiff, openFile } from "../panels/panel-state.ts"
+import { openFile } from "../panels/panel-state.ts"
 import { copy } from "../rail/row-actions.tsx"
 import { ChecksSection } from "../review/checks-section.tsx"
+import { changesItem, openChanges } from "../review/open-changes.ts"
 import { PrStrip } from "../review/pr-strip.tsx"
 import { BackgroundSection } from "../settings/background-section.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, openMenu, toast } from "../ui.ts"
-import { Pending, SectionPending } from "../ui/controls/stale.tsx"
+import { Pending } from "../ui/controls/stale.tsx"
 import { GLYPH, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { PANE, PANE_HINT, PANE_INSET, PANE_LEAD, PANE_REST, PaneHead } from "../ui/shell/pane.tsx"
 import { TONE } from "../ui/status/tone.ts"
@@ -122,7 +123,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   })
   const [root, setRoot] = useState<string | null>(null)
   const [truncated, setTruncated] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useState<unknown>(null)
   const [expanded, setExpandedState] = useState<ReadonlySet<string>>(() => readFilesMemory(task.id).expanded)
   const [cursor, setCursorState] = useState(() => readFilesMemory(task.id).cursor)
   const [steeredPast, setSteeredPast] = useState<string | null>(null)
@@ -166,7 +167,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     const failed = (err: unknown) => {
       if (!live) return
       setStale(false)
-      setError(requestErrorText(err))
+      setError(err)
     }
     const read = () =>
       requestRemembered<FileList>(model, "files.list", { taskId: task.id }).then((r) => {
@@ -185,7 +186,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
         setStale(false)
         stop()
         stop = everyVisible(listEvery(r), () => {
-          if (pane.current?.offsetParent) void read().catch(() => {})
+          if (pane.current?.offsetParent) void read().catch((err) => isFolderGone(err) && failed(err))
         })
       })
     read().catch(failed)
@@ -287,7 +288,6 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     followLinkTo(model, task.id)
     openFile(task.id, path)
   }
-  const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" }, true)
   const mention = (path: string) => {
     void deliverToSession(model, task.id, { text: `@${path} `, inline: true }).then(
       (delivered) => {
@@ -340,7 +340,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
             },
           ]
         : []),
-      { label: t("files.menu.diff"), key: "d", section: "open", run: () => openChanges(r.path) },
+      ...changesItem(task, r.path),
       ...(r.dir
         ? []
         : [{ label: t("files.menu.openExternal"), key: "o", section: "open", run: () => openExternal(r.path) }]),
@@ -378,8 +378,8 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       }
     } else if (key === "/") searchAsked.set(task.id)
     else if (key === "r") setNonce((n) => n + 1)
-    else if (key === "D" && e.shiftKey) openChanges(".")
-    else if (key === "d" && row) openChanges(row.path)
+    else if (key === "D" && e.shiftKey) openChanges(task, ".")
+    else if (key === "d" && row) openChanges(task, row.path)
     else if (key === "Enter" && row) {
       if (row.dir) toggle(row.path)
       else open(row.path)
@@ -434,14 +434,10 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
           inert={!listed}
           onScroll={onScroll}
         >
-          {error && (
-            <div className={PANE_INSET}>
-              <SectionPending failed error={error} onRetry={() => setNonce((n) => n + 1)} />
-            </div>
-          )}
+          <FilesUnread model={model} task={task} error={error} onRetry={() => setNonce((n) => n + 1)} />
           {!error && loaded && rows.length === 0 && <p className={PANE_HINT}>{t("files.emptyAll")}</p>}
           {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className={PANE_INSET} />}
-          {loaded && (
+          {loaded && !isFolderGone(error) && (
             <div key={task.id} className={staleClass(stale)} aria-busy={stale || undefined}>
               {rows.map((r, i) => (
                 <button
@@ -450,6 +446,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
                   data-row={i}
                   className={rowClass({ selected: r === row, size: narrow ? "file-narrow" : "file", pane: true })}
                   style={{ paddingLeft: 6 + r.depth * 14 }}
+                  data-align-level={r.depth}
                   title={r.path}
                   onContextMenu={(e) => {
                     setCursor(i)

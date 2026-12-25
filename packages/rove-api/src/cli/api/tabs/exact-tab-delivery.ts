@@ -15,7 +15,7 @@ import {
   ENGINE_START_POLL_MS,
   ENGINE_START_PROBE_MS,
   type PtyHostRpc,
-  deliverOnceInitDone,
+  deliverOnceStarted,
   deliverToKey,
   engineProbeFailedError,
   outcomeFields,
@@ -112,7 +112,7 @@ export async function deliverToExactTab(
     throw engineProbeFailedError(`tab ${tabId} on task ${taskId}`)
   }
   if (presence.kind !== "engine") {
-    const waited = await deliverOnceInitDone(rpc, key, opts?.engineBin, cwd, prompt, {
+    const waited = await deliverOnceStarted(rpc, session, opts?.engineBin, cwd, prompt, {
       snapshot: opts?.snapshot,
       vendor: await opts?.vendor?.(),
     })

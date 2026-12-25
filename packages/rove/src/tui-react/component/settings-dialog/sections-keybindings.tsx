@@ -13,6 +13,7 @@ import {
 import { recordSlotLabels } from "@sma1lboy/rove-client/keys/keymap-overrides.ts"
 import { PREFIX_TAP_PRESENTATIONS } from "@sma1lboy/rove-client/keys/prefix-tap-presentation.ts"
 import {
+  keybindingLabelCells,
   keybindingRowId,
   keybindingRows,
   prefixTapPresentationRowId,
@@ -20,17 +21,17 @@ import {
 } from "@sma1lboy/rove-client/settings/model.ts"
 import { tKeys } from "@sma1lboy/rove-core/i18n/index.ts"
 import { tildify } from "@sma1lboy/rove-core/lib/node/path-home.ts"
+import { charWidth, padEndCells } from "@sma1lboy/rove-core/lib/pure/display/display-width.ts"
+import { truncateEndCells } from "@sma1lboy/rove-core/lib/pure/display/truncate.ts"
 import { userKeybindingsReport } from "../../../tui/context/keybindings-user"
 import { useKeymapVersion } from "../../context/keybindings"
 import { useTheme } from "../../context/theme"
 import { useT } from "../../i18n"
+import { useTerminalSize } from "../../lib/use-terminal-size"
+import { useDialogPaddingX } from "../../ui/dialog"
 import { Row, type SectionCursorProps } from "./rows"
 import type { KeybindingEditor } from "./use-keybinding-editor"
 import type { SettingsPrefs } from "./use-settings-prefs"
-
-const DESCRIPTION_WIDTH = 52
-const clip = (text: string): string =>
-  text.length > DESCRIPTION_WIDTH ? `${text.slice(0, DESCRIPTION_WIDTH - 1)}…` : text
 
 export function KeybindingsSettingsSection(
   props: SectionCursorProps & {
@@ -41,6 +42,7 @@ export function KeybindingsSettingsSection(
   const { theme } = useTheme()
   const t = useT()
   useKeymapVersion()
+  const labelCells = keybindingLabelCells(useTerminalSize().width, useDialogPaddingX())
   const report = userKeybindingsReport()
   const rows = keybindingRows()
   const prefix = currentPrefixConfiguration()
@@ -75,7 +77,7 @@ export function KeybindingsSettingsSection(
               : undefined
           }
         >
-          {`${clip(label).padEnd(DESCRIPTION_WIDTH)}  ${
+          {`${padEndCells(truncateEndCells(label, labelCells, charWidth), labelCells)}  ${
             isRecording ? recordingText(id) : chords.length > 0 ? chords.join(" / ") : t("settings.keybindings.unbound")
           }`}
         </Row>

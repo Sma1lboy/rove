@@ -14,21 +14,9 @@ export function gateId(args: Args): { readonly id: string; readonly machine?: st
   return { id, ...(machine ? { machine } : {}) }
 }
 
-async function answer(args: Args, ctx: OpContext): Promise<unknown> {
-  const { id, machine } = gateId(args)
-  const option = args.option
-  if (option !== undefined && option !== null && (typeof option !== "string" || !OPTION_KEY.test(option)))
-    throw new BridgeError("BAD_ARGS", "option is not an option key")
-  const text = optText(args, "text", TEXT_MAX)
-  if (!option && !text) throw new BridgeError("BAD_ARGS", "answer needs an option or text")
-  const look = args.look === undefined ? {} : { look: lookOf(args) }
+async function asked<T>(reply: Promise<T>): Promise<T> {
   try {
-    const res = await ctx.api.rpc<{ delivered?: boolean }>(
-      "gate.answer",
-      { gateId: id, ...(option ? { option } : {}), ...(text ? { text } : {}), ...look, by: "bridge" },
-      machine,
-    )
-    return { delivered: res.delivered === true }
+    return await reply
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
     const code = DAEMON_CODE.exec(message)?.[1]
@@ -37,6 +25,39 @@ async function answer(args: Args, ctx: OpContext): Promise<unknown> {
   }
 }
 
+async function answer(args: Args, ctx: OpContext): Promise<unknown> {
+  const { id, machine } = gateId(args)
+  const option = args.option
+  if (option !== undefined && option !== null && (typeof option !== "string" || !OPTION_KEY.test(option)))
+    throw new BridgeError("BAD_ARGS", "option is not an option key")
+  const text = optText(args, "text", TEXT_MAX)
+  if (!option && !text) throw new BridgeError("BAD_ARGS", "answer needs an option or text")
+  const look = args.look === undefined ? {} : { look: lookOf(args) }
+  const res = await asked(
+    ctx.api.rpc<{ delivered?: boolean; pending?: boolean }>(
+      "gate.answer",
+      {
+        gateId: id,
+        ...(option ? { option } : {}),
+        ...(text ? { text } : {}),
+        ...look,
+        ...(args.background === true ? { background: true } : {}),
+        by: "bridge",
+      },
+      machine,
+    ),
+  )
+  return { delivered: res.delivered === true, ...(res.pending === true ? { pending: true } : {}) }
+}
+
+async function resend(args: Args, ctx: OpContext): Promise<unknown> {
+  const { id, machine } = gateId(args)
+  await asked(ctx.api.rpc("gate.resend", { gateId: id }, machine))
+  return { pending: true }
+}
+
 const gateAnswer: OpSpec = { kind: "write", destructive: false, wraps: "rpc gate.answer (by: bridge)", run: answer }
 
-export const GATE_OPS: OpTable = { "gate.answer": gateAnswer }
+const gateResend: OpSpec = { kind: "write", destructive: false, wraps: "rpc gate.resend", run: resend }
+
+export const GATE_OPS: OpTable = { "gate.answer": gateAnswer, "gate.resend": gateResend }

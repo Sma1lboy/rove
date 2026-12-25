@@ -29,5 +29,5 @@ Remove sensitive text before sending. The destination shares the working directo
 - **Dead engine:** replaces the tab in place with a fresh conversation seeded with the handoff brief, keeping the old transcript untouched on disk. Headless equivalent:
 
 ```bash
-rove api send --tab tab-1 --replace --command codex
+rove api send --tab tab-1 --replace --command codex --effort high
 ```

@@ -130,13 +130,21 @@ describe("tab.forkTask", () => {
   const base = { repo: "/repos/api", baseBranch: "feat/x", prompt: "try it" }
 
   test("one `add` branched from the task's branch; attempts add --count", async () => {
-    const single = await run("tab.forkTask", { ...base, engine: "claude" }, {}, { add: { taskId: "T9" } })
+    const pick = { engine: "claude", model: "opus", effort: "max" }
+    const single = await run("tab.forkTask", { ...base, ...pick }, {}, { add: { taskId: "T9" } })
     expect(single.result).toEqual({ taskIds: ["T9"] })
     expect(single.calls).toEqual([
       {
         kind: "verb",
         name: "add",
-        argv: ["--repo=/repos/api", "--base-branch=feat/x", "--prompt=try it", "--command=claude"],
+        argv: [
+          "--repo=/repos/api",
+          "--base-branch=feat/x",
+          "--prompt=try it",
+          "--command=claude",
+          "--model=opus",
+          "--effort=max",
+        ],
       },
     ])
     const fan = await run(

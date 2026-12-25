@@ -1,7 +1,7 @@
 export const en = {
   mods: {
     title: "Mods",
-    hint: "Rove's first-party mods first: enter (or click) installs or uninstalls one, and uninstalling keeps its data on disk. Then the mods registered in ~/.rove/mods.json: enter toggles one on or off — the daemon watches the file, so the change applies live. Rows indented under a mod are the settings it declares; enter edits one, and the value reaches the mod on its next run. Install and remove them from the shell: `rove mod install <owner/repo>`, `rove mod link <dir>`.",
+    hint: "Enter turns a mod on or off, or edits the setting under it.",
     empty:
       "Kanban and Issues are first-party mods: enter (or click) installs one. No other mods registered; add one with `rove mod install <owner/repo>` — browse the `rove-mod` topic on GitHub.",
     sourceLink: "linked {path}",
@@ -28,7 +28,7 @@ export const en = {
   },
   marketplace: {
     title: "Marketplace",
-    hint: "Mods published under the `rove-mod` topic on GitHub, most-starred first. enter (or click) shows what the install would run and asks before running any of it. The listing is re-queried each time you open this section.",
+    hint: "Enter shows what a mod would run, then asks before installing.",
     loading: "Searching GitHub…",
     empty: "No mods listed.",
     offline: "GitHub is unreachable — showing first-party mods only. Re-open this section to retry.",
@@ -54,7 +54,7 @@ export const en = {
 export const zh: typeof en = {
   mods: {
     title: "模组",
-    hint: "先列 Rove 官方模组：enter（或点击）安装或卸载，卸载后数据仍留在磁盘上。再列在 ~/.rove/mods.json 里注册的模组：enter 切换启用/禁用——daemon 监听该文件，改动实时生效。模组下方缩进的行是它声明的设置项，enter 编辑，新值在模组下次运行时生效。安装与移除在 shell 里做：`rove mod install <owner/repo>`、`rove mod link <dir>`。",
+    hint: "enter 开关模组，或编辑它下面的设置。",
     empty:
       "Kanban 和 Issues 是官方模组：enter（或点击）安装。尚未注册其他模组；用 `rove mod install <owner/repo>` 安装一个——可在 GitHub 的 `rove-mod` 话题下浏览。",
     sourceLink: "本地链接 {path}",
@@ -66,7 +66,7 @@ export const zh: typeof en = {
     declaresWithEngines: "{actions} 个动作 · {events} 个事件 · {panes} 个面板 · {engines} 个引擎",
     declaresPages: "· {pages} 个页面",
     pageFailed: "页面 {detail}",
-    manifestUnreadable: "manifest 无法解析；请检查rove-mod.toml 的路径和 TOML 语法",
+    manifestUnreadable: "manifest 无法解析；请检查 rove-mod.toml 的路径和 TOML 语法",
     unsupportedPlatform: "· 不支持当前平台",
     noHooks: "· 未声明钩子",
     lastRun: "· 上次运行 {label} {status} {ago}",
@@ -81,12 +81,12 @@ export const zh: typeof en = {
   },
   marketplace: {
     title: "模组市场",
-    hint: "GitHub 上 `rove-mod` 话题下发布的模组，按 star 数排序。enter（或点击）会先列出安装会执行的命令，确认后才真正执行。每次进入本区块都会重新查询列表。",
+    hint: "enter 先列出模组会运行的命令，确认后才安装。",
     loading: "正在搜索 GitHub…",
     empty: "列表为空。",
-    offline: "GitHub 不可达——只显示首方模组。重新进入本区块可再试一次。",
+    offline: "连不上 GitHub，只列出官方模组；重新进入可再试。",
     installedTag: "已安装",
-    firstParty: "首方",
+    firstParty: "官方",
     preparing: "正在克隆 {ref}…",
     installing: "正在构建并注册 {name}…",
     installed: "已安装 {id} v{version}——已启用，可在「模组」区块管理。",

@@ -160,10 +160,26 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     walks.push(walk("web phone tabs", "e2e/web-phone-tabs.ts"))
   if (
     touched.some((f) =>
-      /rove-web\/src\/(gate-asks|term-composer|inbox-peek|bot-panel|demo\/)|e2e\/web-bot-asks/.test(f),
+      /rove-web\/src\/(inbox\/(gate-asks|inbox-peek)|terminal\/composer\/term-composer|bots\/bot-panel|demo\/)|e2e\/web-bot-asks/.test(
+        f,
+      ),
     )
   )
     walks.push(walk("web bot asks", "e2e/web-bot-asks.ts"))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/(inbox\/gate-asks|ui\/chat\/(bot|transcript)\.|demo\/)|e2e\/web-ask-running/.test(f),
+    )
+  )
+    walks.push(walk("web ask running", "e2e/web-ask-running.ts"))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/inbox\/(gate-asks|inbox-peek)|handlers-gates\.ts|gates-store\.ts|ops\/tasks\/gates\.ts|e2e\/web-ask-delivery/.test(
+        f,
+      ),
+    )
+  )
+    walks.push(walk("web ask delivery", "e2e/web-ask-delivery.ts"))
   if (
     touched.some((f) =>
       /rove-ui\/src\/(dialog|pull-down|sheet|menu|select|popover|confirm-inline)|rove-web\/src\/(ui\/(dialogs|overlay|controls\/(dialogs|confirm-inline))|bots-dialog|bots\/(bot-engine-picker|bot-look|new\/)|inbox\/gate-asks|ui\/phone\/(bot-new|phone)|kanban\/|rail\/rail-chrome|new-session\/new-session-menus)|e2e\/web-overlays/.test(
@@ -204,6 +220,16 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     )
   )
     walks.push(walk("web panel width", "e2e/web-panel-width.ts"))
+  if (
+    touched.some((f) =>
+      /rove-web\/src\/(diff\/diff-toolbar|sessions\/preview-(view|controls))|e2e\/web-diff-tools/.test(f),
+    )
+  )
+    walks.push(walk("web diff tools", "e2e/web-diff-tools.ts"))
+  if (
+    touched.some((f) => /rove-web\/src\/(panels\/panel-tabs|lib\/(drag-pointer|slide-order))|e2e\/web-tab-drag/.test(f))
+  )
+    walks.push(walk("web tab drag", "e2e/web-tab-drag.ts"))
   if (
     touched.some((f) =>
       /widget-(frame|sandbox|card)|frame-strangers|lib\/sandbox-frame|rove-bridge\/src\/transport\/web-static/.test(f),

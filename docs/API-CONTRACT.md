@@ -116,7 +116,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `NO_CONVERSATION` | Source tab holds no conversation yet |
 | `TAB_ALIVE` | `send --replace` on a still-running engine |
 | `NO_TRANSCRIPT` | Source engine keeps no readable transcript |
-| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine), also when the engine exits while the message waits or is being typed; Enter is not pressed then. `interrupt` answers this too, and presses no key. Carries `failure` like `SESSION_FAILED` |
+| `ENGINE_NOT_RUNNING` | Tab dropped to shell (no live engine), also when the engine exits while the message waits or is being typed; Enter is not pressed then. `send` to a session whose launch command is still running waits up to 20 s for its engine first, and answers this when none appears or the engine fails to start. `interrupt` answers this too, and presses no key. Carries `failure` like `SESSION_FAILED` |
 | `AWAITING_PERMISSION` | Target tab is showing a permission, question, login, trust or update menu, is in Claude's `!` shell mode, or its engine has just started and is not ready for a message yet. Nothing was typed |
 | `ENGINE_PROBE_FAILED` | Process probe failed or timed out, or it cannot tell and the engine's input box is not on screen |
 | `DISPATCHER_UNREACHABLE` | Dispatcher tab and session have no live engine |
@@ -129,7 +129,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `ENGINE_LIMIT` | Launch would exceed `engine.maxLiveSessions` |
 | `ENGINE_ADMISSION_UNAVAILABLE` | PTY host predates atomic session admission |
 | `ENGINE_ADMISSION_BUSY` | Admission race; retry returned command |
-| `BAD_EFFORT` | Effort level unsupported by engine |
+| `BAD_EFFORT` | Effort level unsupported by engine, or by that engine's bots (`bot-create`) |
 | `BAD_MODEL` | Engine declares no model flag |
 | `PROFILE_NOT_FOUND` | `--profile` names no entry under `engineProfiles` in `state.json` |
 | `PROFILE_VENDOR_MISMATCH` | `--profile` belongs to a different engine than the resolved one |

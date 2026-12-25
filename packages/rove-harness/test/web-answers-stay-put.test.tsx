@@ -91,7 +91,7 @@ test("a half-written answer stays with its question when that question is answer
   await show(gate(2))
   expect(field().value).toBe("answer to two")
   await send()
-  expect(answers()).toEqual([{ gateId: "g-2", text: "answer to two" }])
+  expect(answers()).toEqual([{ gateId: "g-2", text: "answer to two", background: true }])
   expect(field().value).toBe("")
 })
 

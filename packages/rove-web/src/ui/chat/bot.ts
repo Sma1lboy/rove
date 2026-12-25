@@ -59,6 +59,18 @@ export const BOT_ASK_FACE = "flex items-center gap-3"
 export const BOT_ASK_LOOK = `${BOT_LOOK_BOX} [--sidebar:var(--card)]`
 export const BOT_ASK_ANSWERED = "m-0 flex items-baseline gap-1.5 pt-0.5 text-body text-foreground wrap-anywhere"
 export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
+export const ASK_OPTIONS = "flex flex-col gap-1 pt-0.5 touch:gap-2"
+export const ASK_OPTIONS_CAP =
+  "narrow:[&_[data-ask-options]]:max-h-[min(calc(var(--vvh,100dvh)*0.4),17.5rem)] narrow:[&_[data-ask-options]]:overflow-y-auto narrow:[&_[data-ask-options]]:overscroll-contain narrow:[&_[data-ask-options]]:scrollbar-none narrow:[&_[data-ask-options]]:[mask-image:linear-gradient(transparent,#000_min(var(--above,0px),1.5rem),#000_calc(100%-min(var(--below,0px),1.5rem)),transparent)]"
+export const askOptionClass = (picked: boolean): string =>
+  `relative flex min-h-9 w-full flex-none items-start gap-2 rounded-md p-2.5 text-left text-body ${EASE_COLORS} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring narrow:focus-visible:-outline-offset-2 disabled:cursor-default touch:min-h-11 touch:py-3 narrow:min-h-11 ${picked ? "bg-primary-soft" : "bg-secondary hover:bg-accent active:bg-selected disabled:opacity-70"}`
+export const ASK_OPTION_LEAD = "grid h-[1lh] w-3.5 flex-none place-items-center"
+export const ASK_OPTION_DOT = "size-1 rounded-full bg-border-strong"
+export const ASK_OPTION_TEXT = "min-w-0 flex-1 wrap-anywhere"
+export const ASK_OPTION_DETAIL = "mt-0.5 block text-meta text-muted-foreground"
+export const ASK_OPTION_PICKED =
+  "absolute top-2 right-1.5 rounded-sm bg-card px-1.5 py-0.5 text-meta text-success narrow:sr-only motion-safe:animate-fade-in"
+export const ASK_OPTION_END = "flex flex-none items-center self-center text-subtle-foreground"
 export const BOT_PENDING_ROW = "h-6 touch:h-7"
 export const BOT_LINE = "flex min-h-6 touch:min-h-7 min-w-0 items-center justify-start gap-2 text-left leading-body"
 export const BOT_LINE_ROW = `${BOT_LINE} ${EASE_COLORS} hover:text-foreground`

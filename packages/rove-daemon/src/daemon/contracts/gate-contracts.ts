@@ -50,6 +50,8 @@ export interface Gate {
   readonly status: GateStatus
   readonly answer?: GateAnswer
   readonly handoff?: "delivered" | "undelivered"
+  readonly sending?: boolean
+  readonly unsure?: boolean
   readonly createdAt: string
 }
 

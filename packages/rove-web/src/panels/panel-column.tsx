@@ -16,6 +16,7 @@ import { docOf } from "../browser/browser-url.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { todoCount } from "../kanban/task-todos.ts"
 import type { AppModel } from "../model.ts"
+import { hasNoRepo } from "../review/code-home.ts"
 import { PrStrip } from "../review/pr-strip.tsx"
 import { useMode } from "../sessions/task-colors.ts"
 import {
@@ -33,6 +34,7 @@ import { engineColorForPack } from "../theme-package/apply.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
 import { useEngineTab } from "../transcript/screen-chat.ts"
+import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
 import { COLUMN_TITLE, SIDE_DIVIDER, SIDE_VIEW, sideHeadClass } from "../ui/shell/panel.ts"
 import { panelExpanded } from "./panel-layout.ts"
 import {
@@ -249,7 +251,8 @@ export function ColumnView({
           {column.kind === "quota" && <ContextView model={model} task={task} active />}
           {column.kind === "bot" && <BotPanel model={model} task={task} />}
           {withStrip && !narrow && <PrStrip model={model} task={task} why />}
-          {column.kind === "diff" && (
+          {column.kind === "diff" && hasNoRepo(task) && <p className={PLACEHOLDER_LINE}>{t("panel.noRepo")}</p>}
+          {column.kind === "diff" && !hasNoRepo(task) && (
             <PreviewHost
               key={task.id}
               model={model}
@@ -315,7 +318,7 @@ export function ColumnDivider({
     const from = drag.current
     if (!from) return
     const widths = moveDivider(from.widths, index, e.clientX - from.x, COLUMN_MIN_PX)
-    editPanel(taskId, (p) => setWidths(p, widths), { persist: false })
+    editPanel(taskId, (p) => setWidths(p, widths, kinds), { persist: false })
   }
   return (
     <div

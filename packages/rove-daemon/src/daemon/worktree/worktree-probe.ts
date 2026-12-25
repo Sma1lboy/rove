@@ -1,6 +1,6 @@
 
-import { readFileSync, statSync } from "node:fs"
-import { isAbsolute, join, resolve } from "node:path"
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { dirname, isAbsolute, join, resolve } from "node:path"
 
 export const DEFAULT_BASE_REF_CANDIDATES = ["origin/main", "origin/master", "main", "master"] as const
 
@@ -19,6 +19,20 @@ function readText(path: string): string | null {
     return readFileSync(path, "utf8")
   } catch {
     return null
+  }
+}
+
+export function outsideGit(path: string): boolean {
+  try {
+    let dir = realpathSync(path)
+    while (!lstatSync(join(dir, ".git"), { throwIfNoEntry: false })) {
+      const up = dirname(dir)
+      if (up === dir) return true
+      dir = up
+    }
+    return false
+  } catch {
+    return false
   }
 }
 
@@ -56,13 +70,37 @@ function refNameCandidates(ref: string): string[] {
   return [`refs/remotes/${ref}`, `refs/heads/${ref}`]
 }
 
+const OWN_REFS = /^refs\/(bisect|worktree|rewritten)\//
+
 function looseRefPaths(dirs: GitDirs, ref: string): string[] {
   const out: string[] = []
+  const linked = dirs.commonDir !== dirs.gitDir
   for (const name of refNameCandidates(ref)) {
-    out.push(join(dirs.gitDir, name))
-    if (dirs.commonDir !== dirs.gitDir) out.push(join(dirs.commonDir, name))
+    if (!linked || OWN_REFS.test(name)) out.push(join(dirs.gitDir, name))
+    if (linked) out.push(join(dirs.commonDir, name))
   }
   return out
+}
+
+const packedCache = new Map<string, { stamp: string; refs: ReadonlyMap<string, string> }>()
+const NO_REFS: ReadonlyMap<string, string> = new Map()
+
+function packedRefs(commonDir: string): ReadonlyMap<string, string> {
+  const path = join(commonDir, "packed-refs")
+  const st = statSync(path, { throwIfNoEntry: false })
+  if (!st) return NO_REFS
+  const stamp = `${st.ino}:${st.mtimeMs}:${st.size}`
+  const hit = packedCache.get(commonDir)
+  if (hit?.stamp === stamp) return hit.refs
+  const refs = new Map<string, string>()
+  for (const line of readText(path)?.split("\n") ?? []) {
+    if (!line || line.startsWith("#") || line.startsWith("^")) continue
+    const [sha, name] = line.split(" ", 2)
+    if (sha && name) refs.set(name.trim(), sha)
+  }
+  if (packedCache.size >= 256) packedCache.clear()
+  packedCache.set(commonDir, { stamp, refs })
+  return refs
 }
 
 export function readRefSha(dirs: GitDirs, ref: string): string | null {
@@ -70,13 +108,10 @@ export function readRefSha(dirs: GitDirs, ref: string): string | null {
     const raw = readText(path)?.trim()
     if (raw && /^[0-9a-f]{40,64}$/.test(raw)) return raw
   }
-  const packed = readText(join(dirs.commonDir, "packed-refs"))
-  if (!packed) return null
-  const wanted = new Set(refNameCandidates(ref))
-  for (const line of packed.split("\n")) {
-    if (!line || line.startsWith("#") || line.startsWith("^")) continue
-    const [sha, name] = line.split(" ", 2)
-    if (sha && name && wanted.has(name.trim())) return sha
+  const packed = packedRefs(dirs.commonDir)
+  for (const name of refNameCandidates(ref)) {
+    const sha = packed.get(name)
+    if (sha) return sha
   }
   return null
 }
@@ -89,26 +124,38 @@ export function readHeadSha(dirs: GitDirs): string | null {
   return ref ? readRefSha(dirs, ref) : null
 }
 
-export function worktreeFingerprint(worktreePath: string, baseRef?: string): string | null {
+export type SharedRefs = Map<string, string | null>
+
+export function worktreeFingerprint(
+  worktreePath: string,
+  baseRef?: string,
+  seen: SharedRefs = new Map(),
+): string | null {
   try {
     const dirs = resolveGitDirs(worktreePath)
     if (!dirs) return null
     const head = readText(join(dirs.gitDir, "HEAD"))?.trim()
     if (!head) return null
+    const once = (name: string, read: () => string | null): string | null => {
+      const key = `${dirs.commonDir}\0${name}`
+      let value = seen.get(key)
+      if (value === undefined) {
+        value = read()
+        seen.set(key, value)
+      }
+      return value
+    }
+    const headRef = head.match(/^ref:\s*(.+)$/)?.[1]?.trim()
     const parts: (number | string | null)[] = [
       head,
+      headRef ? readRefSha(dirs, headRef) : null,
       mtime(worktreePath),
       mtime(join(dirs.gitDir, "index")),
-      mtime(join(dirs.gitDir, "HEAD")),
-      mtime(join(dirs.gitDir, "FETCH_HEAD")),
-      mtime(join(dirs.commonDir, "FETCH_HEAD")),
-      mtime(join(dirs.commonDir, "packed-refs")),
+      once("reftable", () => String(mtime(join(dirs.commonDir, "reftable/tables.list")))),
+      once("origin/HEAD", () => readText(join(dirs.commonDir, "refs/remotes/origin/HEAD"))),
     ]
-    const headRef = head.match(/^ref:\s*(.+)$/)?.[1]?.trim()
-    if (headRef) for (const path of looseRefPaths(dirs, headRef)) parts.push(mtime(path))
-    parts.push(mtime(join(dirs.commonDir, "refs/remotes/origin/HEAD")))
     for (const ref of baseRef ? [baseRef] : DEFAULT_BASE_REF_CANDIDATES) {
-      for (const path of looseRefPaths(dirs, ref)) parts.push(mtime(path))
+      parts.push(once(`ref ${ref}`, () => readRefSha(dirs, ref)))
     }
     return parts.join("|")
   } catch {

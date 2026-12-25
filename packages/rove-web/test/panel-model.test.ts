@@ -195,6 +195,12 @@ describe("sharing the width", () => {
     expect(moveDivider([100, 100], 0, 80, 220)).toEqual([100, 100])
   })
 
+  test("a divider still moves while a column that is open is not drawn", () => {
+    const panel = setWidths(three(), [300, 100], ["files", "diff"])
+    const [files, diff] = columnWeights({ ...panel, columns: panel.columns.filter((c) => c.kind !== "quota") })
+    expect((files as number) / (diff as number)).toBeCloseTo(3)
+  })
+
   test("widths for other columns than the open ones are ignored", () => {
     const panel = three()
     expect(setWidths(panel, [1, 2])).toBe(panel)

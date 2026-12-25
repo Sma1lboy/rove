@@ -4,22 +4,25 @@ import type { WorktreeChanges } from "@sma1lboy/rove-daemon/daemon/contracts/con
 
 export type { WorktreeChanges }
 
+export type PushedChanges = WorktreeChanges | "no-repo" | null
+
 const ZERO: WorktreeChanges = { added: 0, deleted: 0 }
 
-export function sameWorktreeChanges(a: WorktreeChanges | null, b: WorktreeChanges | null): boolean {
-  if (a === null || b === null) return a === b
+export function sameWorktreeChanges(a: PushedChanges, b: PushedChanges): boolean {
+  if (a === null || b === null || a === "no-repo" || b === "no-repo") return a === b
   return (
     a.added === b.added && a.deleted === b.deleted && a.behind === b.behind && a.ahead === b.ahead && a.head === b.head
   )
 }
 
 export function pickPushedChanges(
-  pushed: ReadonlyMap<string, WorktreeChanges | null> | null | undefined,
+  pushed: ReadonlyMap<string, PushedChanges> | null | undefined,
   worktreePath: string,
 ): WorktreeChanges | "unknown" | null {
   if (!pushed) return null
-  if (pushed.has(worktreePath)) return pushed.get(worktreePath) ?? "unknown"
-  return ZERO
+  if (!pushed.has(worktreePath)) return ZERO
+  const changes = pushed.get(worktreePath)
+  return !changes || changes === "no-repo" ? "unknown" : changes
 }
 
 export async function readWorktreeChanges(worktreePath: string): Promise<WorktreeChanges | null> {

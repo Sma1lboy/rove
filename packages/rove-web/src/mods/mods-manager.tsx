@@ -1,93 +1,25 @@
 import { en as modsEn, zh as modsZh } from "@sma1lboy/rove-core/i18n/messages/mods.ts"
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
-import { codeText } from "@sma1lboy/rove-ui/code-text.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { PHONE_ROW, PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
-import { SHEET_LIST, SHEET_SEP, Sheet, SheetRow } from "@sma1lboy/rove-ui/sheet.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Switch } from "@sma1lboy/rove-ui/switch.tsx"
 import { useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { type ModRow, askRemove, setModEnabled, useBuiltinMods } from "../settings/settings-mods.tsx"
 import { useNarrow } from "../shell/layout.ts"
-import { openSettings } from "../shell/lazy-views.tsx"
-import { dialog, openMenu, page } from "../ui.ts"
+import { openMenu, page } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { MOD_CARD_META, MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/pages/mods.ts"
+import { MOD_GRID, MOD_GROUP, MOD_GROUP_LABEL } from "../ui/pages/mods.ts"
 import { bentoCardClass } from "../ui/pages/settings.ts"
 
 import { Page, PageTabs } from "../ui/shell/page-frame.tsx"
 import { PG_SUB } from "../ui/shell/page.ts"
-import { hasIosWidgets } from "../widgets/widget-feed.ts"
-import { WidgetsDialog } from "../widgets/widgets-section.tsx"
-import {
-  BUILTIN_GLYPH,
-  type Featured,
-  InstallFromGithub,
-  ModCard,
-  type ModGlyph,
-  ModMark,
-  ModMarket,
-  hasFlow,
-} from "./mod-market.tsx"
+import { about, modMeta, openWidgets, widgetCount } from "./mod-facts.tsx"
+import { BUILTIN_GLYPH, type Featured, InstallFromGithub, ModCard, ModMark, ModMarket, hasFlow } from "./mod-market.tsx"
+import { PhoneMods } from "./mods-phone.tsx"
 import { usePageFocus, usePageKeys } from "./pages-kit.ts"
-
-function modMeta(p: ModRow): string {
-  return [
-    p.version ? `v${p.version}` : null,
-    p.linked ? t("settings.mods.linked") : null,
-    p.platformOk === false ? t("settings.mods.unsupportedPlatform") : null,
-  ]
-    .filter(Boolean)
-    .join(" · ")
-}
-
-const widgetCount = (p: ModRow): number => (p.enabled && p.declares?.widgets) || 0
-
-function openWidgets(model: AppModel, p: ModRow): void {
-  if (hasIosWidgets()) openSettings(model, "widgets")
-  else dialog.set(<WidgetsDialog client={model.client} modId={p.id} />)
-}
-
-const about = (p: ModRow): string => (p.declares === null ? t("mods.manage.unreadable") : (p.description ?? ""))
-
-function PhoneModRow(props: {
-  name: string
-  meta: string
-  icon?: string
-  glyph?: ModGlyph
-  on: boolean
-  onFlip: () => void
-  onOpen?: () => void
-}) {
-  const text = (
-    <>
-      <span className="w-full truncate font-sans text-title text-foreground">{props.name}</span>
-      <span className="w-full truncate font-sans text-meta text-muted-foreground">{props.meta}</span>
-    </>
-  )
-  const TEXT = "flex min-h-11 min-w-0 flex-1 flex-col justify-center text-left"
-  return (
-    <div className={`${PHONE_ROW} [--rule-x:--spacing(15)]`}>
-      <ModMark name={props.name} icon={props.icon} glyph={props.glyph} />
-      {props.onOpen ? (
-        <Button
-          variant="row"
-          className={`${TEXT} cursor-pointer border-none bg-transparent p-0`}
-          onClick={props.onOpen}
-        >
-          {text}
-        </Button>
-      ) : (
-        <span className={TEXT}>{text}</span>
-      )}
-      <Switch on={props.on} aria-label={props.name} onClick={props.onFlip} />
-    </div>
-  )
-}
 
 interface InstalledProps {
   readonly model: AppModel
@@ -95,75 +27,6 @@ interface InstalledProps {
   readonly stale: boolean
   readonly builtin: ReturnType<typeof useBuiltinMods>
   readonly reload: () => void
-}
-
-function PhoneInstalled({ model, mods, stale, builtin, reload }: InstalledProps) {
-  const [shown, setShown] = useState<ModRow | null>(null)
-  return (
-    <div className={`flex flex-col gap-4 ${staleClass(stale)}`}>
-      {mods.length > 0 && (
-        <PhoneGroup label={t("mods.manage.installed")}>
-          {mods.map((p) => (
-            <PhoneModRow
-              key={p.id}
-              name={p.name ?? p.id}
-              meta={[modMeta(p), about(p)].filter(Boolean).join(" · ")}
-              icon={p.icon}
-              on={p.enabled}
-              onFlip={() => setModEnabled(model, p, reload)}
-              onOpen={() => setShown(p)}
-            />
-          ))}
-        </PhoneGroup>
-      )}
-      {builtin.mods && builtin.mods.length > 0 && (
-        <PhoneGroup label={t("settings.mods.builtIn")}>
-          {builtin.mods.map((mod) => (
-            <PhoneModRow
-              key={mod.id}
-              name={mod.name}
-              meta={mod.description}
-              glyph={BUILTIN_GLYPH[mod.id]}
-              on={builtin.installed.has(mod.id)}
-              onFlip={() => builtin.flip(mod)}
-            />
-          ))}
-        </PhoneGroup>
-      )}
-      {shown && (
-        <Sheet label={shown.name ?? shown.id} title={shown.name ?? shown.id} onClose={() => setShown(null)}>
-          {(close) => (
-            <div className={SHEET_LIST}>
-              <p className="m-0 px-2 pb-1 font-sans text-body text-muted-foreground">{codeText(about(shown))}</p>
-              <p className={`m-0 px-2 pb-2 ${MOD_CARD_META}`}>
-                {[shown.id, modMeta(shown)].filter(Boolean).join(" · ")}
-              </p>
-              <hr className={SHEET_SEP} />
-              {widgetCount(shown) > 0 && (
-                <SheetRow
-                  onClick={() => {
-                    close()
-                    openWidgets(model, shown)
-                  }}
-                >
-                  {t("settings.widgets.dialog")}
-                </SheetRow>
-              )}
-              <SheetRow
-                tone="danger"
-                onClick={() => {
-                  close()
-                  askRemove(model, shown, reload)
-                }}
-              >
-                {t("mods.manage.remove")}
-              </SheetRow>
-            </div>
-          )}
-        </Sheet>
-      )}
-    </div>
-  )
 }
 
 function Installed({ model, mods, stale, builtin, reload }: InstalledProps) {
@@ -252,6 +115,7 @@ export function ModsManager({ model }: { model: AppModel }) {
   )
   const mods = value?.plugins
   const tab = chosen ?? (mods?.length === 0 ? "market" : "installed")
+  const lit = chosen ?? (mods || failed ? tab : null)
   const phone = useNarrow()
   const feature = (id: Featured) => {
     setTab("market")
@@ -265,11 +129,27 @@ export function ModsManager({ model }: { model: AppModel }) {
         { id: "market", label: t("mods.manage.tabMarket") },
         { id: "installed", label: t("mods.manage.tabInstalled") },
       ]}
-      value={tab}
+      value={lit}
       onChange={setTab}
     />
   )
-  const List = phone ? PhoneInstalled : Installed
+  if (phone)
+    return (
+      <PhoneMods
+        model={model}
+        title={copy.title}
+        tab={tab}
+        lit={lit}
+        onTab={setTab}
+        mods={mods}
+        stale={stale}
+        failed={failed}
+        error={error}
+        reload={reload}
+        builtin={builtin}
+        rootRef={root}
+      />
+    )
   const body =
     tab === "market" ? (
       <ModMarket model={model} mods={mods} builtin={builtin} featured={featured} onFeature={feature} onDone={reload} />
@@ -278,7 +158,7 @@ export function ModsManager({ model }: { model: AppModel }) {
     ) : (
       <>
         {mods.length === 0 && <p className={PG_SUB}>{t("mods.manage.none")}</p>}
-        <List model={model} mods={mods} stale={stale} builtin={builtin} reload={reload} />
+        <Installed model={model} mods={mods} stale={stale} builtin={builtin} reload={reload} />
         {!hasFlow(mods) && (
           <div className={bentoCardClass()} data-try-mod="flow">
             <CardHead

@@ -8,7 +8,7 @@ import { startTicker } from "../runtime/ticker.ts"
 import { type WorktreeFileWatch, createWorktreeFileWatch } from "./worktree-file-watch.ts"
 import { runGitStatus } from "./worktree-status-runner.ts"
 export { runGitStatus, parseAheadBehind, countPorcelain, type AheadBehind } from "./worktree-status-runner.ts"
-import { worktreeFingerprint } from "./worktree-probe.ts"
+import { type SharedRefs, outsideGit, worktreeFingerprint } from "./worktree-probe.ts"
 
 const EMPTY_PATHS: ReadonlySet<string> = new Set<string>()
 
@@ -55,10 +55,11 @@ export function trackedWorktreePaths(tasks: readonly Task[]): Map<string, string
 }
 
 const UNREADABLE = Symbol("worktree-changes-unreadable")
+const NO_REPO = Symbol("worktree-changes-no-repo")
 export const WORKTREE_CHANGES_PUBLISH_DELAY_MS = 250
 
 interface CollectorEntry extends PollScheduleState {
-  value?: WorktreeChanges | typeof UNREADABLE
+  value?: WorktreeChanges | typeof UNREADABLE | typeof NO_REPO
   probe?: string | null
   quietUntil?: number
   quietMs?: number
@@ -88,6 +89,7 @@ export class WorktreeChangesCollector {
   private drainHandle: ReturnType<typeof setImmediate> | undefined
   private publishTimer: ReturnType<typeof setTimeout> | undefined
   private readonly controllers = new Set<AbortController>()
+  private readonly sharedRefs: SharedRefs = new Map()
 
   constructor(
     private readonly orch: TaskLister,
@@ -99,6 +101,7 @@ export class WorktreeChangesCollector {
     if (this.stopped) return
     if (this.options.hasSubscribers && !this.options.hasSubscribers()) return
     try {
+      this.sharedRefs.clear()
       const tasks = this.orch.listTasks()
       const tracked = trackedWorktreePaths(tasks)
       let pruned = false
@@ -175,10 +178,14 @@ export class WorktreeChangesCollector {
       entry = { inFlight: false, nextAllowedAt: 0 }
       this.entries.set(worktreePath, entry)
     }
+    const wasNoRepo = entry.value === NO_REPO
+    if (wasNoRepo && outsideGit(worktreePath)) return
     const now = Date.now()
-    const probe = (this.options.probe ?? worktreeFingerprint)(worktreePath, baseRef)
+    const probe = this.options.probe
+      ? this.options.probe(worktreePath, baseRef)
+      : worktreeFingerprint(worktreePath, baseRef, this.sharedRefs)
     const quietIntervalMs = this.options.quietIntervalMs ?? WORKTREE_CHANGES_QUIET_INTERVAL_MS
-    const moved = probe !== entry.probe || (entry.wasBusy === true && !busy)
+    const moved = wasNoRepo || probe !== entry.probe || (entry.wasBusy === true && !busy)
     if (!moved) {
       const busyMs = this.options.busyIntervalMs ?? WORKTREE_CHANGES_BUSY_INTERVAL_MS
       const unchanged = busy && probe !== null && this.options.files?.unchanged(worktreePath) === true
@@ -210,7 +217,7 @@ export class WorktreeChangesCollector {
           try {
             return await run(worktreePath, controller.signal, baseRef)
           } catch {
-            return UNREADABLE
+            return outsideGit(worktreePath) ? NO_REPO : UNREADABLE
           } finally {
             signal.removeEventListener("abort", abort)
             this.controllers.delete(controller)
@@ -223,11 +230,8 @@ export class WorktreeChangesCollector {
         if (this.entries.get(worktreePath) !== entry) return
         const unchanged =
           entry.value === value ||
-          (value === UNREADABLE && entry.value !== undefined) ||
-          (entry.value !== undefined &&
-            entry.value !== UNREADABLE &&
-            value !== UNREADABLE &&
-            sameWorktreeChanges(entry.value, value))
+          (value === UNREADABLE && entry.value !== undefined && entry.value !== NO_REPO) ||
+          (typeof entry.value === "object" && typeof value === "object" && sameWorktreeChanges(entry.value, value))
         const maxMs = this.options.quietMaxMs ?? WORKTREE_CHANGES_QUIET_MAX_MS
         entry.quietMs = unchanged ? Math.min((entry.quietMs ?? quietIntervalMs) * 2, maxMs) : quietIntervalMs
         if (unchanged) return
@@ -248,11 +252,17 @@ export class WorktreeChangesCollector {
   private publishNow(): void {
     const changes: WorktreeChangesPayload["changes"] = {}
     const unreadable: string[] = []
+    const noRepo: string[] = []
     for (const [path, entry] of this.entries) {
-      if (entry.value === UNREADABLE) unreadable.push(path)
+      if (entry.value === NO_REPO) noRepo.push(path)
+      if (typeof entry.value === "symbol") unreadable.push(path)
       else if (entry.value) changes[path] = entry.value
     }
-    this.bus.publish("worktree.changes", unreadable.length > 0 ? { changes, unreadable } : { changes })
+    this.bus.publish("worktree.changes", {
+      changes,
+      ...(unreadable.length > 0 ? { unreadable } : {}),
+      ...(noRepo.length > 0 ? { noRepo } : {}),
+    })
   }
 }
 

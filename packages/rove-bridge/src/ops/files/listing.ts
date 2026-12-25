@@ -1,6 +1,8 @@
 import { readdir, stat } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { isRemoteWorkspace } from "@sma1lboy/rove-core/machines/remote-workspace.ts"
+import { folderIsGone } from "@sma1lboy/rove-core/worktree/content.ts"
+import { BridgeError } from "../../transport/protocol.ts"
 import { flag, taskWorktree } from "../args.ts"
 import { SwrCache } from "../session/swr-cache.ts"
 import type { BridgeApi } from "../types.ts"
@@ -117,7 +119,12 @@ export function createListing(deps: {
       if (await isCurrent(root, held)) return { files: held.files, key: held.key, root }
       if (near.getFresh(root) === held) near.delete(root)
     }
-    const { files, key } = await near.get(root, () => readHeld(root, deps.listFiles, beside, held), { fresh })
+    const { files, key } = await near
+      .get(root, () => readHeld(root, deps.listFiles, beside, held), { fresh })
+      .catch(async (err) => {
+        if (await folderIsGone(root)) throw new BridgeError("WORKTREE_GONE", `the folder ${root} does not exist`)
+        throw err
+      })
     return { files, key, root }
   }
 }

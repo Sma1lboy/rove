@@ -9,5 +9,11 @@ export const codeAway = (task: Pick<TaskRow, "machine" | "workspaceOn" | "ownsBr
 export const codeHost = (task: Pick<TaskRow, "machine" | "workspaceOn">): string | undefined =>
   task.machine?.label ?? task.workspaceOn
 
+export const hasNoRepo = (task: Pick<TaskRow, "changes"> | null | undefined): boolean =>
+  !!task?.changes && "noRepo" in task.changes
+
+export const showsView = (task: Pick<TaskRow, "changes"> | null | undefined, kind: string): boolean =>
+  kind !== "diff" || !hasNoRepo(task)
+
 export const canFork = (task: TaskRow): boolean =>
   ownsCode(task) && !codeAway(task) && !task.noProject && !task.noWorktree

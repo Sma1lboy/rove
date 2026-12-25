@@ -15,7 +15,7 @@ export const CHAT_THREAD_ROWS = "mt-auto min-w-0"
 export const CHAT_FLOAT =
   "pointer-events-none absolute inset-x-0 bottom-0 z-5 mx-auto flex w-full max-w-[calc(var(--container-3xl)+--spacing(7))] flex-col bg-[linear-gradient(transparent,var(--paper)_45%)] px-1 pt-6 pb-2 [&>*]:pointer-events-auto"
 export const CHAT_FLOAT_STATUS =
-  "group/status relative -mx-1 -mb-1.5 bg-paper pb-1.5 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
+  "group/status relative -z-1 -mx-1 -mb-1.5 bg-paper pb-1.5 px-[max(--spacing(3),calc((100%-var(--container-3xl))/2+--spacing(1)))] before:pointer-events-none before:absolute before:inset-x-0 before:bottom-full before:h-6 before:bg-[linear-gradient(transparent,var(--paper))]"
 export const CHAT_BAR_STATUS = "px-3"
 export const CHAT_JUMP = "pointer-events-none relative z-5 flex h-0 flex-none items-end [&>*]:pointer-events-auto"
 export const QUOTE_FLOAT =
@@ -223,10 +223,11 @@ export const LIVE_MENU_HEAD = "flex items-start gap-1"
 export const LIVE_MENU_SKIP = "ml-auto flex-none"
 export const LIVE_MENU_TITLE = "m-0 min-w-0 flex-1 px-2 pt-1 pb-0.5 font-semibold group-data-bot/chat:pb-2.5"
 export const LIVE_MENU_OPTION =
-  "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-accent active:scale-99 touch:min-h-11 touch:items-center group-data-bot/chat:rounded-lg"
+  "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-sm px-2 py-1.5 text-left hover:bg-accent active:bg-selected active:scale-99 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring touch:min-h-11 touch:items-center group-data-bot/chat:rounded-lg"
 export const LIVE_MENU_BADGE =
   "hidden size-6 flex-none place-items-center rounded-md bg-accent font-sans text-meta font-semibold text-muted-foreground group-data-bot/chat:grid"
-export const LIVE_MENU_TEXT = "flex min-w-0 flex-col items-start gap-0.5 group-data-bot/chat:pt-0.5"
+export const LIVE_MENU_GO = "ml-auto flex h-[1lh] flex-none items-center text-subtle-foreground touch:h-auto"
+export const LIVE_MENU_TEXT = "flex min-w-0 flex-1 flex-col items-start gap-0.5 group-data-bot/chat:pt-0.5"
 export const LIVE_MENU_DETAIL = "text-meta text-muted-foreground"
 export const LIVE_MENU_BODY =
   "m-0 max-h-40 overflow-y-auto px-2 pb-1 font-mono text-meta whitespace-pre-wrap text-muted-foreground wrap-anywhere"

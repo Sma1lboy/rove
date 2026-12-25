@@ -6,6 +6,7 @@ import { ROVE_PRODUCT_NAME } from "../compat-env.ts"
 import { DAEMON_PROTOCOL_VERSION } from "../daemon/contracts/protocol.ts"
 import { defaultDaemonLogPath, defaultDaemonPidPath, defaultDaemonSocketPath } from "../daemon/infra/paths.ts"
 import { isProcessAlive, runningDaemonPid, stopDaemonProcess } from "../daemon/runtime/lifecycle.ts"
+import { probeUnixSocket } from "../daemon/runtime/socket-guard.ts"
 import { spawnDetachedDaemon } from "./detached-spawn.ts"
 import { RoveDaemonClient } from "./index.ts"
 
@@ -109,36 +110,37 @@ export async function ensureDaemonReachable(
   if (!tryAcquireSpawnLock(lockPath)) {
     const deadline = Date.now() + lockWaitMs
     while (Date.now() < deadline) {
-      if (await testDaemonResponds(socketPath, helloMs)) return socketPath
+      state = await probeDaemonSocket(socketPath, helloMs)
+      if (state === "alive") return socketPath
       await new Promise((resolveTimer) => setTimeout(resolveTimer, 50))
     }
     const waitedOn = await runningDaemonPid(socketPath, defaultDaemonPidPath())
     if (waitedOn !== null && waitedOn !== process.pid) {
       throw unresponsiveDaemonError(waitedOn, socketPath)
     }
+    if (state === "wedged") throw unresponsiveDaemonError(null, socketPath)
     throw new Error(
       `rove: another process is starting the daemon but it never became reachable at ${socketPath}; check ${defaultDaemonLogPath()} or run \`rove doctor\``,
     )
   }
   try {
-    if ((await probeDaemonSocket(socketPath, helloMs)) === "alive") return socketPath
+    state = await probeDaemonSocket(socketPath, helloMs)
+    if (state === "alive") return socketPath
 
     const livePid = await runningDaemonPid(socketPath, defaultDaemonPidPath())
-    if (livePid !== null && livePid !== process.pid && isProcessAlive(livePid)) {
-      const deadline = Date.now() + busyGraceMs
-      while (Date.now() < deadline) {
-        await new Promise((resolveTimer) => setTimeout(resolveTimer, 250))
-        if (await testDaemonResponds(socketPath, helloMs)) return socketPath
-        if (!isProcessAlive(livePid)) break
-      }
+    const stillRunning = () => livePid !== null && livePid !== process.pid && isProcessAlive(livePid)
+    const graceDeadline = Date.now() + busyGraceMs
+    while ((state === "wedged" || stillRunning()) && Date.now() < graceDeadline) {
+      await new Promise((resolveTimer) => setTimeout(resolveTimer, 250))
+      state = await probeDaemonSocket(socketPath, helloMs)
+      if (state === "alive") return socketPath
     }
 
     const [command, ...args] = resolveSpawn(DAEMON_START_ARGS)
 
-    if (livePid !== null && livePid !== process.pid && isProcessAlive(livePid)) {
-      throw unresponsiveDaemonError(livePid, socketPath)
-    }
-    await stopDaemonProcess(socketPath, defaultDaemonPidPath()).catch(() => {})
+    if (stillRunning()) throw unresponsiveDaemonError(livePid, socketPath)
+    if (state === "wedged") throw unresponsiveDaemonError(null, socketPath)
+    await stopBeforeSpawn(socketPath, defaultDaemonPidPath(), "stop")
     spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, spawnReason), defaultDaemonLogPath())
 
     const deadline = Date.now() + SPAWNED_BOOT_WAIT_MS
@@ -190,15 +192,28 @@ export interface RestartDeps {
   readonly waitMs: number
 }
 
+async function stopBeforeSpawn(socketPath: string, pidPath: string, reason: "stop" | "restart"): Promise<void> {
+  const { pid, method } = await stopDaemonProcess(socketPath, pidPath, { reason })
+  if (method === "refused") throw new Error(`rove: daemon at ${socketPath} refused to stop; not starting another`)
+  if (method === "survived") throw survivingDaemonError(pid)
+  if (method !== "absent") return
+
+  const deadline = Date.now() + 6_000
+  for (;;) {
+    const probe = await probeUnixSocket(socketPath)
+    if (probe.state === "stale" || probe.state === "absent") return
+    if (probe.state === "busy") throw new Error(`rove: cannot verify that ${socketPath} is free: ${probe.reason}`)
+    if (Date.now() >= deadline) throw unresponsiveDaemonError(null, socketPath)
+    await new Promise((resolveTimer) => setTimeout(resolveTimer, 100))
+  }
+}
+
 export async function restartDaemon(overrides: Partial<RestartDeps> = {}): Promise<void> {
   const socketPath = defaultDaemonSocketPath()
   const pidPath = defaultDaemonPidPath()
   const deps: RestartDeps = {
     resolveSpawn: resolveRoveSpawn,
-    stop: async () => {
-      const { pid, method } = await stopDaemonProcess(socketPath, pidPath, { reason: "restart" })
-      if (method === "survived") throw survivingDaemonError(pid)
-    },
+    stop: () => stopBeforeSpawn(socketPath, pidPath, "restart"),
     spawn: (command, args) =>
       spawnDetachedDaemon(command, args, autospawnDaemonEnv(process.env, "explicit-restart"), defaultDaemonLogPath()),
     responds: () => testDaemonResponds(socketPath),
@@ -217,9 +232,7 @@ export async function restartDaemon(overrides: Partial<RestartDeps> = {}): Promi
   try {
     const [command, ...args] = deps.resolveSpawn(DAEMON_START_ARGS)
     const unit = await deps.supervisor().catch(() => null)
-    await deps.stop().catch((err: unknown) => {
-      if (err instanceof Error && err.name === SURVIVING_DAEMON) throw err
-    })
+    await deps.stop()
     const answersWithin = async (ms: number): Promise<boolean> => {
       const by = Date.now() + ms
       while (Date.now() < by) {
@@ -305,23 +318,34 @@ export class StaleInstallError extends Error {
   }
 }
 
-const SURVIVING_DAEMON = "SurvivingDaemonError"
-
 function survivingDaemonError(pid: number | null): Error {
+  const hint = process.platform === "win32" ? "; retry from the account and privilege level that started it" : ""
   return Object.assign(
-    new Error(`rove: the old daemon (pid ${pid}) is still running after SIGKILL; not starting another`),
+    new Error(`rove: the old daemon (pid ${pid}) is still running after SIGKILL; not starting another${hint}`),
     {
-      name: SURVIVING_DAEMON,
+      name: "SurvivingDaemonError",
     },
   )
 }
 
 const UNRESPONSIVE_DAEMON = "UnresponsiveDaemonError"
 
-function unresponsiveDaemonError(pid: number, socketPath: string): Error {
+export async function unavailableDaemonMessage(socketPath: string, pidPath: string): Promise<string | null> {
+  const pid = await runningDaemonPid(socketPath, pidPath)
+  if (pid === null) {
+    const probe = await probeUnixSocket(socketPath)
+    if (probe.state === "busy") return `rove: cannot verify that ${socketPath} is free: ${probe.reason}`
+    if (probe.state !== "alive") return null
+  }
+  return unresponsiveDaemonError(pid, socketPath).message
+}
+
+function unresponsiveDaemonError(pid: number | null, socketPath: string): Error {
   return Object.assign(
     new Error(
-      `rove: the daemon (pid ${pid}) is running but not answering at ${socketPath}; not replacing a live daemon — retry, or run \`rove daemon restart\``,
+      pid === null
+        ? `rove: a process still accepts connections at ${socketPath}, but Rove cannot verify its PID; retry \`rove daemon restart\` from the account and privilege level that started it`
+        : `rove: the daemon (pid ${pid}) is running but not answering at ${socketPath}; not replacing a live daemon — retry, or run \`rove daemon restart\``,
     ),
     { name: UNRESPONSIVE_DAEMON },
   )

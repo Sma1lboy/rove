@@ -81,7 +81,7 @@ function builtInMods(): BuiltInModInfo[] {
 }
 
 export function useModSettings(section: SectionId, dialog: DialogContext): ModSettings {
-  const [rows, setRows] = useState<readonly ModRowView[]>([])
+  const [rows, setRows] = useState<readonly ModRowView[]>(() => readModRows(builtInMods()))
   const t = useT()
   useEffect(() => {
     if (section !== "mods") return

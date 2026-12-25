@@ -72,6 +72,7 @@ export interface RowExtras {
 function rowChanges(map: WorktreeChangesMap | null, worktreePath: string): RowChanges | undefined {
   if (!map || !map.has(worktreePath)) return undefined
   const c = map.get(worktreePath)
+  if (c === "no-repo") return { unreadable: true, noRepo: true }
   if (!c) return { unreadable: true }
   return {
     added: c.added,
