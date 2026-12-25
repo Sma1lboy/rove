@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from "node:fs/promises"
 import { join, resolve } from "node:path"
-import { type Page, chromium } from "@playwright/test"
+import type { Page } from "@playwright/test"
+import { engine } from "./browser.ts"
 import { matching, step } from "./steps.ts"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
 import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
@@ -41,6 +42,11 @@ async function click(page: Page, label: string): Promise<void> {
     await form.getByRole("button", { name: "Add note" }).click({ timeout: STEP_MS })
     return
   }
+  if (label.startsWith("doc:")) {
+    await page.locator("[data-doc]").getByRole("button", { name: label.slice(4), exact: true }).filter({ visible: true }).click({ timeout: STEP_MS })
+    await page.waitForTimeout(350)
+    return
+  }
   if (label.startsWith("pick:")) {
     const id = label.slice(5)
     await page.locator(`[data-pick="${id}"]`).click({ timeout: STEP_MS })
@@ -76,6 +82,7 @@ async function click(page: Page, label: string): Promise<void> {
   const exact = { name: label, exact: true }
   const tries = [
     page.getByRole("menuitem", exact),
+    page.getByRole("menuitemradio", exact),
     page.getByRole("radio", exact),
     page.getByRole("button", exact),
     page.getByRole("tab", exact),
@@ -149,7 +156,7 @@ const schemes = AUDIT ? (["light", "dark"] as const) : (["light"] as const)
 const report: { scene: string; size: Size; scheme: string; shot: string; findings: AlignFinding[] }[] = []
 const unreached: string[] = []
 await mkdir(OUT, { recursive: true })
-const browser = await chromium.launch()
+const browser = await engine.launch()
 const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => matching(SCENES, ONLY, (scene, only) => scene.name === only).map((scene) => ({ size, scheme, scene }))))
 
 async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void> {
@@ -396,8 +403,16 @@ async function runRowInk(scheme: (typeof schemes)[number]): Promise<void> {
     await row.waitFor()
     await settle(page)
     const shot = join(OUT, `row-ink-${scheme}.png`)
-    const png = (await row.screenshot({ path: shot })).toString("base64")
-    report.push({ scene: "row-ink", size: 1440, scheme, shot, findings: await row.evaluate(measureRowInk, png) })
+    const where = async () => JSON.stringify(await row.boundingBox())
+    for (let left = 5; ; left--) {
+      const before = await where()
+      const png = (await row.screenshot({ path: shot })).toString("base64")
+      if ((await where()) === before) {
+        report.push({ scene: "row-ink", size: 1440, scheme, shot, findings: await row.evaluate(measureRowInk, png) })
+        return
+      }
+      if (left === 0) throw new Error("the sidebar row kept moving while it was photographed")
+    }
   } finally {
     await context.close()
   }

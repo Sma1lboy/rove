@@ -93,7 +93,7 @@ export function UpdatePage(props: { onClose: () => void }) {
   async function runUpdater(): Promise<void> {
     setStatus(t("update.statusRunningUpdater"))
     await new Promise((resolve) => setTimeout(resolve, 30))
-    await runShellUpdater({ renderer, t, targetLabel: latest, command })
+    await runShellUpdater({ renderer, t, targetLabel: latest, target: channel })
   }
 
   useBindings(() => ({

@@ -5,6 +5,7 @@ import { dirname, join } from "node:path"
 import { roveStateDir } from "../env.ts"
 import { roveCliInvocation } from "../lib/node/process/invocation.ts"
 import { quoteShellArgv } from "../lib/pure/shell-command.ts"
+import { installRoveCommand } from "./add/setup.ts"
 import { discoverMachine, learnedFrom } from "./discover.ts"
 import {
   type MachineConfig,
@@ -22,7 +23,6 @@ export type SandboxProvider = (typeof SANDBOX_PROVIDERS)[number]
 
 export const SANDBOX_TIMEOUT_MS = 60 * 60_000
 const INSTALL_TIMEOUT_MS = 5 * 60_000
-const INSTALL_ROVE = "curl -fsSL https://rove.run/install.sh | sh -s -- --next"
 
 export type E2bKeySource = "env" | "saved" | "dotenv"
 
@@ -127,7 +127,8 @@ export async function createSandboxMachine(opts: {
   const alias = `e2b-${sandbox.sandboxId.slice(0, 8)}`
   try {
     opts.onProgress?.(`installing Rove in sandbox ${alias}`)
-    const setup = token ? `${INSTALL_ROVE} && gh auth setup-git` : INSTALL_ROVE
+    const install = installRoveCommand(["--next"])
+    const setup = token ? `${install} && gh auth setup-git` : install
     await sandbox.commands.run(setup, { timeoutMs: INSTALL_TIMEOUT_MS })
     const shim = sandboxExecShim(alias, opts.home)
     mkdirSync(dirname(shim), { recursive: true, mode: 0o700 })

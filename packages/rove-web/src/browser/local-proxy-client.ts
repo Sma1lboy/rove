@@ -7,21 +7,28 @@ import {
   relayed,
 } from "../relay/relay-transport.ts"
 import { createStore } from "../store.ts"
+import { clearStoredPorts, forgetApprovedPorts } from "./preview/approved-ports.ts"
 
-export interface LocalProxyGrant {
+export interface PathGrant {
   readonly grant: string
   readonly port: number
   readonly basePath: string
+  readonly sealed?: boolean
+  readonly outer?: string
 }
+
+export interface PreviewGrant {
+  readonly port: number
+  readonly origin: string
+  readonly ticket: string
+  readonly asked: number
+}
+
+export type LocalProxyGrant = PathGrant | PreviewGrant
 
 const SW_READY_TIMEOUT_MS = 4000
 const WS_PROTO_PARAM = "_rove_wsp"
-const APPROVED_PORTS_KEY = "rove.proxyPorts.v1"
-const DEFAULT_HOST_SCOPE = "default"
-const MAX_PORTS_PER_HOST = 64
 
-const approvedByHost = new Map<string, Set<number>>()
-let approvedLoaded = false
 const grantsByPort = new Map<number, LocalProxyGrant>()
 const activeGrants = new Map<string, number>()
 const watchedClients = new WeakSet<BridgeClient>()
@@ -33,99 +40,13 @@ let listenersInstalled = false
 let workerReady = false
 let workerReadyPromise: Promise<boolean> | null = null
 
-function hostScope(hostKey?: string): string {
-  const trimmed = hostKey?.trim()
-  if (trimmed) return trimmed
-  if (typeof location !== "undefined" && location.origin && location.origin !== "null") return location.origin
-  return DEFAULT_HOST_SCOPE
-}
-
-function hydrateApprovedPorts(): void {
-  if (approvedLoaded) return
-  approvedLoaded = true
-  try {
-    const raw = typeof localStorage !== "undefined" ? localStorage.getItem(APPROVED_PORTS_KEY) : null
-    if (!raw) return
-    const parsed: unknown = JSON.parse(raw)
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return
-    for (const [scope, list] of Object.entries(parsed as Record<string, unknown>)) {
-      if (!Array.isArray(list)) continue
-      const set = new Set<number>()
-      for (const item of list) {
-        if (typeof item === "number" && Number.isInteger(item) && item >= 1 && item <= 65535) {
-          set.add(item)
-          if (set.size >= MAX_PORTS_PER_HOST) break
-        }
-      }
-      if (set.size > 0) approvedByHost.set(scope, set)
-    }
-  } catch {}
-}
-
-function persistApprovedPorts(): void {
-  try {
-    if (typeof localStorage === "undefined") return
-    const out: Record<string, number[]> = {}
-    for (const [scope, set] of approvedByHost) {
-      if (set.size > 0) out[scope] = [...set]
-    }
-    if (Object.keys(out).length === 0) localStorage.removeItem(APPROVED_PORTS_KEY)
-    else localStorage.setItem(APPROVED_PORTS_KEY, JSON.stringify(out))
-  } catch {}
-}
-
-export function approveProxyPort(port: number, hostKey?: string): void {
-  if (!Number.isInteger(port) || port < 1 || port > 65535) return
-  hydrateApprovedPorts()
-  const scope = hostScope(hostKey)
-  let set = approvedByHost.get(scope)
-  if (!set) {
-    set = new Set<number>()
-    approvedByHost.set(scope, set)
-  }
-  if (set.has(port)) return
-  set.add(port)
-  while (set.size > MAX_PORTS_PER_HOST) {
-    const oldest = set.values().next().value
-    if (oldest === undefined) break
-    set.delete(oldest)
-  }
-  persistApprovedPorts()
-}
-
-export function isProxyPortApproved(port: number, hostKey?: string): boolean {
-  hydrateApprovedPorts()
-  const scope = hostScope(hostKey)
-  if (approvedByHost.get(scope)?.has(port)) return true
-  if (hostKey && approvedByHost.get(hostScope(undefined))?.has(port)) return true
-  return approvedByHost.get(DEFAULT_HOST_SCOPE)?.has(port) === true
-}
-
-export function revokeApprovedProxyPort(port: number, hostKey?: string): void {
-  hydrateApprovedPorts()
-  let changed = false
-  const scopes = hostKey ? [hostScope(hostKey), hostScope(undefined), DEFAULT_HOST_SCOPE] : [hostScope(undefined)]
-  for (const scope of scopes) {
-    const set = approvedByHost.get(scope)
-    if (set?.delete(port)) {
-      changed = true
-      if (set.size === 0) approvedByHost.delete(scope)
-    }
-  }
-  if (changed) persistApprovedPorts()
-}
-
-export function listApprovedProxyPorts(hostKey?: string): number[] {
-  hydrateApprovedPorts()
-  return [...(approvedByHost.get(hostScope(hostKey)) ?? [])].sort((a, b) => a - b)
-}
-
 export function cachedProxyGrant(port: number): LocalProxyGrant | undefined {
   return grantsByPort.get(port)
 }
 
-export function isProxyWorkerReady(): boolean {
-  return workerReady
+export function readyProxyGrant(port: number): LocalProxyGrant | undefined {
+  const grant = grantsByPort.get(port)
+  return grant && ("origin" in grant || grant.sealed || grant.outer || workerReady) ? grant : undefined
 }
 
 export function resetProxyGrants(): void {
@@ -149,8 +70,7 @@ export function watchProxyReconnect(client: BridgeClient): void {
 }
 
 export function resetProxyMemoryForTest(): void {
-  approvedByHost.clear()
-  approvedLoaded = false
+  forgetApprovedPorts()
   grantsByPort.clear()
   activeGrants.clear()
   workerReady = false
@@ -161,32 +81,32 @@ export function clearProxyTestState(): void {
   resetProxyMemoryForTest()
   proxyTrafficBytes.set(0)
   proxyGrantEpoch.set(0)
-  try {
-    if (typeof localStorage !== "undefined") localStorage.removeItem(APPROVED_PORTS_KEY)
-  } catch {}
+  clearStoredPorts()
 }
 
-export function canUseLocalProxy(isRelayed = relayed): boolean {
-  return (
-    !isRelayed || (Boolean(Reflect.get(globalThis, "webkit")?.messageHandlers?.port) && "serviceWorker" in navigator)
-  )
+export const OUTER_PAGE = "/__rove/#"
+
+const inIosApp = (): boolean => Boolean(Reflect.get(globalThis, "webkit")?.messageHandlers?.port)
+
+export function canUseLocalProxy(isRelayed = relayed, ownAddresses = false): boolean {
+  return !isRelayed || ((ownAddresses || inIosApp()) && "serviceWorker" in navigator)
 }
 
 function addTraffic(bytes: number): void {
   if (bytes > 0) proxyTrafficBytes.set(proxyTrafficBytes.get() + bytes)
 }
 
-function postToWorker(worker: ServiceWorker, message: Record<string, unknown>): Promise<boolean> {
+function postToWorker(worker: ServiceWorker, message: Record<string, unknown>): Promise<unknown> {
   return new Promise((resolve) => {
     const ch = new MessageChannel()
     const timer = window.setTimeout(() => {
       ch.port1.close()
       resolve(false)
     }, SW_READY_TIMEOUT_MS)
-    ch.port1.onmessage = () => {
+    ch.port1.onmessage = (ev) => {
       window.clearTimeout(timer)
       ch.port1.close()
-      resolve(true)
+      resolve(ev.data)
     }
     try {
       worker.postMessage(message, [ch.port2])
@@ -198,13 +118,15 @@ function postToWorker(worker: ServiceWorker, message: Record<string, unknown>): 
   })
 }
 
-async function handleSwProxyFetch(
+export async function handleSwProxyFetch(
   data: { path?: unknown; method?: unknown; headers?: unknown; body?: unknown },
   port: MessagePort,
   transport: RelayTransport,
+  portsOpen = canUseLocalProxy(true),
 ): Promise<void> {
   const path = typeof data.path === "string" ? data.path : ""
-  if (!canUseLocalProxy(true) || !path.startsWith("/__port/")) {
+  const recording = /^\/media\/[\w-]{32}$/.test(path)
+  if (!recording && !(portsOpen && path.startsWith("/__port/"))) {
     port.postMessage({ type: "error", message: "invalid proxy path" })
     port.close()
     return
@@ -259,7 +181,7 @@ async function handleSwProxyFetch(
   }
 }
 
-async function handleProxyWsOpen(
+export async function handleProxyWsOpen(
   data: { grant?: unknown; path?: unknown; protocols?: unknown },
   port: MessagePort,
   transport: RelayTransport,
@@ -407,21 +329,25 @@ async function waitForController(): Promise<ServiceWorker | null> {
   })
 }
 
+async function registeredWorker(): Promise<ServiceWorker | null> {
+  const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
+  await navigator.serviceWorker.ready
+  return reg.active ?? (await waitForController())
+}
+
 export function ensureProxyWorker(isRelayed = relayed): Promise<boolean> {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return Promise.resolve(false)
   installHostListeners(isRelayed)
   if (workerReadyPromise) return workerReadyPromise
   workerReadyPromise = (async () => {
     try {
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" })
-      await navigator.serviceWorker.ready
-      const worker = reg.active ?? (await waitForController())
+      const worker = await registeredWorker()
       if (!worker) return false
       const acked = await postToWorker(worker, { type: "rove.proxyHost", mode: isRelayed ? "relay" : "direct" })
       if (!acked) return false
       if (!navigator.serviceWorker.controller) await waitForController()
-      workerReady = navigator.serviceWorker.controller !== null || reg.active !== null
-      return workerReady
+      workerReady = true
+      return true
     } catch {
       workerReadyPromise = null
       workerReady = false
@@ -431,38 +357,59 @@ export function ensureProxyWorker(isRelayed = relayed): Promise<boolean> {
   return workerReadyPromise
 }
 
+let mediaPage: Promise<string | null> | null = null
+
+export function relayMediaPage(): Promise<string | null> {
+  if (mediaPage || !("serviceWorker" in navigator)) return mediaPage ?? Promise.resolve(null)
+  installHostListeners(true)
+  mediaPage = (async () => {
+    const worker = (await registeredWorker()) && (await waitForController())
+    if (!worker) return null
+    navigator.serviceWorker.addEventListener(
+      "controllerchange",
+      () => {
+        mediaPage = null
+      },
+      { once: true },
+    )
+    const reply = await postToWorker(worker, { type: "rove.mediaPing" })
+    return (reply as { media?: string } | null)?.media ?? null
+  })().catch(() => null)
+  return mediaPage
+}
+
 export async function requestProxyGrant(
   client: BridgeClient,
   port: number,
   isRelayed = relayed,
   opts?: { readonly refresh?: boolean },
 ): Promise<LocalProxyGrant> {
-  if (!canUseLocalProxy(isRelayed)) throw new Error("SW_UNAVAILABLE")
-  const swReady = await ensureProxyWorker(isRelayed)
-  if (isRelayed && !swReady) {
-    throw new Error("SW_UNAVAILABLE")
-  }
-  const existing = opts?.refresh ? undefined : grantsByPort.get(port)
-  if (existing) {
-    const worker = "serviceWorker" in navigator ? navigator.serviceWorker.controller : null
-    if (worker) await postToWorker(worker, { type: "rove.proxyRegisterGrant", grant: existing.grant, port })
-    return existing
-  }
-  const granted = await client.request<LocalProxyGrant>("browser.proxyGrant", { port })
+  if (isRelayed && !canUseLocalProxy(true, true)) throw new Error("SW_UNAVAILABLE")
+  if (isRelayed && inIosApp() && !(await ensureProxyWorker(true))) throw new Error("SW_UNAVAILABLE")
+  const known = opts?.refresh ? undefined : grantsByPort.get(port)
+  const granted = known ?? (await askProxyGrant(client, port))
+  if (isRelayed && !inIosApp() && !("outer" in granted && granted.outer)) throw new Error("no preview address")
   grantsByPort.set(port, granted)
+  if ("origin" in granted) return granted
   activeGrants.set(granted.grant, port)
-  if ("serviceWorker" in navigator) {
+  if (granted.outer) return granted
+  if (await ensureProxyWorker(isRelayed)) {
     const worker = navigator.serviceWorker.controller ?? (await navigator.serviceWorker.ready).active
     if (worker) await postToWorker(worker, { type: "rove.proxyRegisterGrant", grant: granted.grant, port })
   }
   return granted
 }
 
+export const askProxyGrant = (client: BridgeClient, port: number): Promise<LocalProxyGrant> =>
+  client.request<LocalProxyGrant>("browser.proxyGrant", { port, own: !(relayed && inIosApp()) })
+
 export function buildProxyFrameUrl(
-  { basePath }: Pick<LocalProxyGrant, "basePath"> & Partial<LocalProxyGrant>,
+  at: Pick<PathGrant, "basePath" | "outer"> | Pick<PreviewGrant, "origin">,
   targetUrl: string,
 ): string {
   const parsed = new URL(targetUrl)
   const path = parsed.pathname.startsWith("/") ? parsed.pathname : `/${parsed.pathname}`
-  return `${basePath.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
+  if ("outer" in at && at.outer) return `${at.outer}${OUTER_PAGE}${path}${parsed.search}${parsed.hash}`
+  const base = "origin" in at ? at.origin : at.basePath
+  return `${base.replace(/\/$/, "")}${path}${parsed.search}${parsed.hash}`
 }

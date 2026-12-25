@@ -152,16 +152,19 @@ export async function cutOffIn(folder: string): Promise<boolean> {
   return names.flat().some((name) => name.startsWith(NAME) || name.startsWith(`.${NAME}`))
 }
 
-export async function settleFolders(g: RewindGit, gitDir: string, asked?: number): Promise<string[]> {
-  const namesIn = (dir: string) =>
-    g.exec.isRemote
-      ? shell(g, "looking for unfinished work", 'ls -1A -- "$1"', [dir]).then((names) => names.split("\n"))
-      : g.exec.readdir(dir)
-  const [inGit, inTree] = await Promise.all([namesIn(gitDir), namesIn(g.cwd)])
-  const left = [
+export interface Looked {
+  readonly gitDir: string
+  readonly inGit: readonly string[]
+  readonly inTree: readonly string[]
+}
+
+export const leftIn = (g: RewindGit, { gitDir, inGit, inTree }: Looked): string[] =>
+  [
     ...inGit.filter((name) => name.startsWith(NAME)).map((name) => `${gitDir}/${name}`),
     ...inTree.filter((name) => name.startsWith(`.${NAME}`)).map((name) => `${g.cwd}/${name}`),
   ].filter((dir) => !inUse(nameOf(dir)))
+
+export async function settleFolders(g: RewindGit, left: readonly string[], asked?: number): Promise<string[]> {
   const kept: string[] = []
   for (const dir of left) {
     const { done, manifest } = await readLeft(g, dir)

@@ -1,7 +1,8 @@
 import { writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import type { BrowserContext, Page } from "@playwright/test"
-import { PHONE, WIDE, browser, check, dir, editor, home, list, mode, onDisk, open, pick, rich, select, shoot, text, until, visit, walk } from "./docs/stand.ts"
+import { isChromium, skipped } from "./browser.ts"
+import { PHONE, WIDE, browser, check, dir, docMenu, editor, home, list, mode, noteButton, onDisk, open, pick, quoteButton, rich, select, shoot, text, toggleMarkdown, until, visit, walk } from "./docs/stand.ts"
 import { hold } from "./files/late-code.ts"
 import { cutNotes } from "./files/note-fit.ts"
 import { api } from "./tour/seed.ts"
@@ -24,7 +25,7 @@ const end = async (page: Page) => {
 }
 const quoteBlock = async (page: Page, words: string) => {
   await select(page, words)
-  await page.locator("[data-quote-selection][data-open='true']").click()
+  await quoteButton(page).click()
 }
 
 async function clash(page: Page, mine: string, theirs: string): Promise<void> {
@@ -44,10 +45,12 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   await editor(one).waitFor()
   await editor(one).click()
   await one.keyboard.type("# Plan\n\nShip the limiter first.\n\n")
-  const cdp = await context.newCDPSession(one)
-  await cdp.send("Input.imeSetComposition", { text: "xian", selectionStart: 4, selectionEnd: 4 })
-  await Bun.sleep(1200)
-  await cdp.send("Input.insertText", { text: "先做限流，再改登录。" })
+  if (isChromium(one)) {
+    const cdp = await context.newCDPSession(one)
+    await cdp.send("Input.imeSetComposition", { text: "xian", selectionStart: 4, selectionEnd: 4 })
+    await Bun.sleep(1200)
+  } else skipped("a pause half-way through Chinese input", "only Chromium lets a walk compose text")
+  await one.keyboard.insertText("先做限流，再改登录。")
   const first = "# Plan\n\nShip the limiter first.\n\n先做限流，再改登录。"
   check("typing saves by itself, Chinese input included", await until(async () => (await onDisk("plan.md")) === first), await onDisk("plan.md"))
 
@@ -117,7 +120,7 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   await shoot(one, "docs-view-desktop")
   await mode(one, "Edit")
   await editor(one).getByText("Ship the limiter").click({ clickCount: 3 })
-  await one.locator("[data-quote-selection][data-open='true']").click()
+  await quoteButton(one).click()
   check("Quote in the editor adds a second passage", await until(async () => quoted(A, "plan.md") >= 2), { count: quoted(A, "plan.md"), typed: typedIn(A).slice(-900) })
   await editor(one).click()
   await one.keyboard.press("ControlOrMeta+f")
@@ -136,14 +139,12 @@ async function desktop(context: BrowserContext, A: string, B: string): Promise<v
   await editor(one).getByText("先做限流").waitFor()
   check("a reload opens the same document again", true)
 
-  await one.locator("[data-doc]").getByRole("button", { name: "More" }).click()
-  await one.getByRole("menuitem", { name: "Rename…" }).click()
+  await docMenu(one, "Rename…")
   await one.getByRole("dialog").locator("input").fill("roadmap")
   await one.getByRole("dialog").getByRole("button", { name: "Rename" }).click()
   await one.locator("[data-doc='roadmap.md']").waitFor()
   check("a renamed document stays open", (await onDisk("roadmap.md")) === first && (await onDisk("plan.md")) === null)
-  await one.locator("[data-doc]").getByRole("button", { name: "More" }).click()
-  await one.getByRole("menuitem", { name: "Delete" }).click()
+  await docMenu(one, "Delete")
   check("Delete takes it out of the folder", await until(async () => (await onDisk("roadmap.md")) === null))
   await one.getByRole("button", { name: "Undo", exact: true }).click()
   check("Undo brings it back", await until(async () => (await onDisk("roadmap.md")) === first))
@@ -257,14 +258,14 @@ async function formatted(context: BrowserContext, A: string, small: boolean): Pr
   check(`${where}: nothing is wider than the screen`, wide <= 0, wide)
   if (!small) {
     await rich(page).getByText("Ship the limiter").click({ clickCount: 3 })
-    await page.locator("[data-quote-selection][data-open='true']").click()
+    await quoteButton(page).click()
     check("a quote from formatted text names its line in the file", await until(async () => typedIn(A).includes("formatted.md:8>")), typedIn(A).slice(-300))
     await rich(page).getByText("next", { exact: true }).click({ modifiers: ["ControlOrMeta"] })
     await page.locator("[data-doc='next.md']").waitFor()
     check("a link to another document opens it", true)
     await open(page, "formatted.md").catch(() => page.goBack())
   }
-  await page.getByRole("button", { name: "Edit Markdown" }).filter({ visible: true }).first().click()
+  await toggleMarkdown(page)
   await editor(page).waitFor()
   check(`${where}: the Markdown button shows the source`, true)
 }
@@ -305,7 +306,8 @@ async function large(context: BrowserContext, A: string): Promise<void> {
       await page.locator(`[data-doc='${name}'] :is([data-lines], .cm-line)`).first().waitFor({ timeout: 120_000 })
       const shown = Date.now() - from
       const edit = Date.now()
-      if (await page.locator("[data-doc-text]").filter({ visible: true }).count()) await mode(page, "Edit")
+      if (await page.locator("[data-doc-text]").filter({ visible: true }).count())
+        await page.locator(`[data-doc='${name}']`).getByRole("button", { name: "Edit", exact: true }).click()
       await field.waitFor({ timeout: 120_000 })
       const opened = Date.now() - edit
       if (markdown) await field.click({ position: { x: 40, y: 10 } })
@@ -323,7 +325,7 @@ async function large(context: BrowserContext, A: string): Promise<void> {
       if (!markdown) {
         await page.keyboard.press("Shift+ArrowLeft")
         const picking = longestFrame(page, 1500)
-        await page.locator("[data-note-selection]").click()
+        await noteButton(page).click()
         await page.locator("[data-doc-note-form] textarea").filter({ visible: true }).waitFor()
         const noting = await picking
         check(`${name}: noting a selection does not freeze the page`, noting < 500, noting)

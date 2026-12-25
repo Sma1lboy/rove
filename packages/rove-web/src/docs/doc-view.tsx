@@ -1,6 +1,3 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
-import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
-import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
 import { resolveTaskTabId } from "../browser/browser-deliver.ts"
@@ -10,7 +7,7 @@ import { EditorTools, type SourceTools } from "../editor/editor-tools.tsx"
 import { RichEditor, SourceEditor } from "../editor/lazy-editor.ts"
 import { mixedLineEndings } from "../editor/mixed-endings.ts"
 import { type Passage, passageQuote, renderedPassage } from "../editor/passage.ts"
-import { ConflictBar, SaveNote } from "../editor/save-bar.tsx"
+import { ConflictBar } from "../editor/save-bar.tsx"
 import { useTextDoc } from "../editor/text-doc.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { requestRemembered } from "../lib/remembered.ts"
@@ -18,17 +15,21 @@ import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { LongMarkdown, useLongScroll } from "../transcript/markdown/long-markdown.tsx"
 import { passageHosts } from "../transcript/quote-selection.tsx"
-import { openMenu } from "../ui.ts"
-import { DOC_BAR, DOC_NOTE, DOC_TEXT, DOC_TOOLS } from "../ui/controls/editor.ts"
+import { type MenuItem, toast } from "../ui.ts"
+import { DocTop } from "../ui/controls/doc-bar.tsx"
+import { DOC_PAPER } from "../ui/controls/doc-paper.ts"
+import { DOC_TEXT, DOC_TOOLS } from "../ui/controls/editor.ts"
+import { RICH } from "../ui/controls/rich-text.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { PLACEHOLDER_LINE } from "../ui/controls/text.ts"
-import { BROWSER, SIDE_EMPTY } from "../ui/shell/panel.ts"
-import { addToMessage, docMenu, findRenamed, followRename } from "./doc-actions.tsx"
+import { SIDE_EMPTY } from "../ui/shell/panel.ts"
+import { addToMessage, docMenu, findRenamed, followRename, shareSaved } from "./doc-actions.tsx"
+import { DocBelow, DocLead, type DocMode, DocTrail, DocWindow, SaveAlert } from "./doc-head.tsx"
 import { DocHistory } from "./doc-history.tsx"
 import { DocLinks } from "./doc-links.tsx"
 import { docSource } from "./doc-source.ts"
 import { docEditing, docMarkdown, docScroll } from "./doc-views.ts"
-import { FollowersButton, followDoc, useDocSessions } from "./notes/doc-followers.tsx"
+import { FollowersButton, followDoc, followersItem, useDocSessions } from "./notes/doc-followers.tsx"
 import { rangeOf, useMarks } from "./notes/doc-marks.ts"
 import { DocNotesBar } from "./notes/doc-notes-bar.tsx"
 import { type NotePlace, placeOf } from "./notes/doc-notes.ts"
@@ -172,14 +173,16 @@ export function DocView({
 
   if (state.phase === "loading" || state.phase === "failed")
     return (
-      <div className={BROWSER}>
-        <SectionPending
-          failed={state.phase === "failed"}
-          error={state.error}
-          rows={8}
-          className="px-3"
-          onRetry={() => void doc.refresh()}
-        />
+      <div className={DOC_PAPER}>
+        <DocBelow trail={<DocWindow taskId={task.id} />}>
+          <SectionPending
+            failed={state.phase === "failed"}
+            error={state.error}
+            rows={8}
+            className="px-3"
+            onRetry={() => void doc.refresh()}
+          />
+        </DocBelow>
       </div>
     )
   const notesBar = (
@@ -199,99 +202,105 @@ export function DocView({
   )
   if (state.phase === "gone")
     return (
-      <div className={BROWSER}>
-        <p className={SIDE_EMPTY}>{t("docs.gone")}</p>
+      <div className={DOC_PAPER}>
+        <DocBelow trail={<DocWindow taskId={task.id} />}>
+          <p className={SIDE_EMPTY}>{t("docs.gone")}</p>
+        </DocBelow>
         {notesBar}
       </div>
     )
+  const mode: DocMode = history ? "history" : !readOnly && (editing || long) ? "edit" : "read"
+  const pickMode = (to: DocMode) => {
+    setHistory(to === "history")
+    show(null)
+    if (to === "history" || long || readOnly) return
+    docEditing.set(source.key, to === "edit")
+    setEditing(to === "edit")
+  }
+  const following = { model, taskId: task.id, name, sessions }
+  const lead = (tools: () => MenuItem[]) => (
+    <DocLead
+      mode={mode}
+      picks={[...(long ? [] : ["read" as const]), ...(readOnly ? [] : ["edit" as const]), "history"]}
+      onPick={pickMode}
+      back={history ? (!readOnly && (editing || long) ? "edit" : "read") : mode === "read" && !readOnly ? "edit" : null}
+      items={() => [
+        ...(formattable
+          ? [
+              {
+                label: t("rich.asMarkdown"),
+                section: "markdown",
+                checked: markdown,
+                run: () => {
+                  docMarkdown.set("on", !markdown)
+                  setMarkdown(!markdown)
+                  show(null)
+                },
+              },
+            ]
+          : []),
+        ...tools(),
+        ...followersItem(following),
+        ...(narrow ? [] : menu()),
+      ]}
+    />
+  )
+  const chosen = (what: "pick" | "note") => {
+    const host = root.current?.querySelector<HTMLElement>("[data-quote-to]")
+    const selection = document.getSelection()
+    if (!host || !selection || selection.isCollapsed || !host.contains(selection.anchorNode)) return null
+    return passageHosts.get(host)?.[what]?.(selection.getRangeAt(0), selection.toString()) ?? null
+  }
+  const trail = (
+    <DocTrail
+      doc={doc}
+      taskId={task.id}
+      writing={mode === "edit"}
+      followers={<FollowersButton {...following} />}
+      onNote={history || readOnly ? undefined : () => (chosen("note") ?? (() => toast(t("docNotes.selectFirst"))))()}
+      onSend={() => (chosen("pick") ?? (() => void addToMessage(model, latest.current, `${source.path()} `, true)))()}
+      onShare={shareSaved(model, latest.current, name)}
+    />
+  )
+  const aside = lead(() => [])
+  const text = { doc, label: name, quoteKey: source.key, onQuote: quote, onNote: annotate, marks, goTo }
   return (
-    <div ref={root} className={BROWSER} data-doc={name}>
-      <div className={DOC_BAR}>
-        <div className="mr-auto min-w-0">
-          <Segmented
-            label={t("docs.mode")}
-            value={history ? "history" : !readOnly && (editing || long) ? "edit" : "read"}
-            picks={[
-              ...(long ? [] : [{ value: "read" as const, label: t("docs.read") }]),
-              ...(readOnly ? [] : [{ value: "edit" as const, label: t("docs.edit") }]),
-              { value: "history", label: t("docs.history") },
-            ]}
-            onPick={(mode) => {
-              setHistory(mode === "history")
-              show(null)
-              if (mode === "history" || long || readOnly) return
-              docEditing.set(source.key, mode === "edit")
-              setEditing(mode === "edit")
-            }}
-          />
-        </div>
-        <div className={DOC_NOTE}>
-          <SaveNote doc={doc} />
-        </div>
-        {formattable && (
-          <Button
-            variant={markdown ? "iconOn" : "icon"}
-            aria-label={t("rich.asMarkdown")}
-            title={t("rich.asMarkdown")}
-            aria-pressed={markdown}
-            onClick={() => {
-              docMarkdown.set("on", !markdown)
-              setMarkdown(!markdown)
-              show(null)
-            }}
-          >
-            <Icon name="markdown" />
-          </Button>
-        )}
-        <FollowersButton model={model} taskId={task.id} name={name} sessions={sessions} />
-        {!narrow && (
-          <Button
-            variant="icon"
-            aria-label={t("docs.more")}
-            title={t("docs.more")}
-            onClick={(e) => openMenu(e, menu())}
-          >
-            <Icon name="more" />
-          </Button>
-        )}
-      </div>
+    <div ref={root} className={DOC_PAPER} data-doc={name}>
+      <SaveAlert doc={doc} />
       <ConflictBar doc={doc} />
       {history ? (
-        <DocHistory model={model} task={task} doc={doc} shown={shown} />
+        <DocBelow lead={aside} trail={trail}>
+          <DocHistory model={model} task={task} doc={doc} shown={shown} />
+        </DocBelow>
       ) : readOnly ? (
-        <p className={SIDE_EMPTY}>{t(readOnly === "too-large" ? "docs.tooLarge" : "docs.notText")}</p>
+        <DocBelow lead={aside} trail={trail}>
+          <p className={SIDE_EMPTY}>{t(readOnly === "too-large" ? "docs.tooLarge" : "docs.notText")}</p>
+        </DocBelow>
       ) : editing && !long && !markdown ? (
         <DocLinks model={model} taskId={task.id} shown={shown}>
-          <RichEditor
-            doc={doc}
-            label={name}
-            quoteKey={source.key}
-            onQuote={quote}
-            onNote={annotate}
-            marks={marks}
-            goTo={goTo}
-          />
+          <RichEditor {...text} lead={lead} trail={trail} />
         </DocLinks>
       ) : editing || long ? (
-        <>
-          <SourceEditor
-            doc={doc}
-            label={name}
-            quoteKey={source.key}
-            onQuote={quote}
-            onNote={annotate}
-            marks={marks}
-            goTo={goTo}
-            onTools={setTools}
-          />
+        <DocBelow lead={aside} trail={trail}>
+          <SourceEditor {...text} onTools={setTools} />
           <div className={DOC_TOOLS}>
             <EditorTools tools={tools} />
           </div>
-        </>
+        </DocBelow>
       ) : (
-        <DocLinks model={model} taskId={task.id} shown={shown}>
-          <Rendered text={state.text} docKey={source.key} onQuote={quote} onNote={annotate} marks={marks} goTo={goTo} />
-        </DocLinks>
+        <div className={RICH}>
+          <DocTop trail={trail}>{aside}</DocTop>
+          <DocLinks model={model} taskId={task.id} shown={shown}>
+            <Rendered
+              text={state.text}
+              docKey={source.key}
+              onQuote={quote}
+              onNote={annotate}
+              marks={marks}
+              goTo={goTo}
+            />
+          </DocLinks>
+        </div>
       )}
       {notesBar}
     </div>

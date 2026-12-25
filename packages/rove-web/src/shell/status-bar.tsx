@@ -5,6 +5,7 @@ import { memo, useEffect, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { t } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
+import { relayResetsAt, relaySpent } from "../relay/relay-spent.ts"
 import { useStore } from "../store.ts"
 import { ThemeSlot } from "../theme-package/declarative.tsx"
 import { useActiveThemePackage } from "../theme-package/runtime.ts"
@@ -52,7 +53,13 @@ function StatusBarBody({ model, late }: { model: AppModel; late: boolean }) {
   const defaultBar = late ? (
     <footer className={STATUS_BAR}>
       <span className={connDot(conn.state === "retrying")} />
-      <span>{conn.state === "retrying" ? t("status.retrying", { count: conn.failures }) : t("status.connecting")}</span>
+      <span className="narrow:whitespace-normal">
+        {relaySpent()
+          ? t("relay.spent", { time: relayResetsAt() })
+          : conn.state === "retrying"
+            ? t("status.retrying", { count: conn.failures })
+            : t("status.connecting")}
+      </span>
       {conn.state === "retrying" && (
         <Button variant="link" hit="tight" onClick={() => client.retryNow()}>
           {t("status.retry")}

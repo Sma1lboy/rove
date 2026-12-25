@@ -1,4 +1,4 @@
-import { mkdirSync, symlinkSync } from "node:fs"
+import { mkdirSync, readFileSync, symlinkSync } from "node:fs"
 import { type Server, createServer } from "node:http"
 import { dirname, join } from "node:path"
 import { forwardParams } from "@sma1lboy/rove-api/cli/api/runtime/forward-cli.ts"
@@ -30,8 +30,10 @@ const FOLDER_READS: [string, ApiParams][] = [
   ["worktree-files", {}],
   ["worktree-search", { query: "fake text" }],
 ]
-const outwardFolders = (): string[] => [dirname(secret), "../outside", "linkdir", "~", "~/"]
+const outwardFolders = (): string[] => [dirname(secret), "../outside", "linkdir"]
 const leaks = (text: string) => holds(text, OUTSIDE) || text.includes("secret.md")
+const gitConfig = (): string => join(worktree, ".git", "config")
+const showsGit = (text: string) => holds(text, readFileSync(gitConfig(), "utf8")) || text.includes("[core]")
 
 describe("where a caller may read files", () => {
   it("lets the owner open any file on this computer, by path or through a link", async () => {
@@ -44,29 +46,30 @@ describe("where a caller may read files", () => {
     }
   })
 
-  it.each(["readonly", "standard"] as const)("keeps a %s MCP client inside the worktree", async (mode) => {
+  it.each(["readonly", "standard"] as const)("lets a %s MCP client open any file, git folders aside", async (mode) => {
     for (const verb of READS) {
-      for (const path of [...outward(), join(dirname(secret), "missing.md")]) {
+      for (const path of outward())
+        expect(holds(await mcp(mode, verb, { "task-id": HERE, path }), OUTSIDE), `${verb} ${path}`).toBe(true)
+      for (const path of [".git/config", gitConfig()]) {
         const text = await mcp(mode, verb, { "task-id": HERE, path })
-        expect(holds(text, OUTSIDE), `${verb} ${path}`).toBe(false)
+        expect(showsGit(text), `${verb} ${path}`).toBe(false)
         expect(text, `${verb} ${path}`).toContain("MCP_FORBIDDEN")
         expect(text).toContain("--mode full")
       }
-      for (const path of ["docs/note.md", join(worktree, "docs", "note.md"), "docs/../docs/note.md"]) {
-        expect(holds(await mcp(mode, verb, { "task-id": HERE, path }), INSIDE), `${verb} ${path}`).toBe(true)
-      }
     }
+    const missing = await mcp(mode, "worktree-file-part", { "task-id": HERE, path: `${secret}.missing` })
+    expect(missing).toContain("NOT_FOUND")
   })
 
-  it("keeps a limited MCP client from reading a linked file through the diff view, and still diffs a deleted one", async () => {
-    for (const path of ["link.md", "linkdir/secret.md"]) {
-      const text = await mcp("readonly", "worktree-diff-file", { "task-id": HERE, path, scope: "working" })
-      expect(holds(text, OUTSIDE), path).toBe(false)
-      expect(text, path).toContain("MCP_FORBIDDEN")
+  it("shows a limited MCP client the same diff view as the owner, for linked, outside and deleted files", async () => {
+    for (const path of ["link.md", "linkdir/secret.md", secret, "gone.md"]) {
+      const params = { "task-id": HERE, path, scope: "working" }
+      expect(await mcp("readonly", "worktree-diff-file", params), path).toBe(
+        await mcp("full", "worktree-diff-file", params),
+      )
     }
-    expect(
-      await mcp("readonly", "worktree-diff-file", { "task-id": HERE, path: "gone.md", scope: "working" }),
-    ).toContain(INSIDE)
+    const shown = await mcp("readonly", "worktree-diff-file", { "task-id": HERE, path: secret, scope: "working" })
+    expect(holds(shown, OUTSIDE)).toBe(true)
   })
 
   it("applies to a direct MCP tool, and a client cannot lift it by naming the limit itself", async () => {
@@ -77,13 +80,13 @@ describe("where a caller may read files", () => {
         method: "tools/call",
         params: {
           name: "rove_worktree_diff_file",
-          arguments: { "task-id": HERE, path: "link.md", scope: "working" },
+          arguments: { "task-id": HERE, path: gitConfig(), scope: "working" },
         },
       },
       { mode: "standard", invoke: (verb, params) => invoke({ verb, params }) },
     )
     expect(JSON.stringify(reply)).toContain("MCP_FORBIDDEN")
-    const text = await mcp("readonly", "worktree-file", { "task-id": HERE, path: secret, "inside-worktree": "" })
+    const text = await mcp("readonly", "worktree-file", { "task-id": HERE, path: gitConfig(), "inside-worktree": "" })
     expect(text).toContain("MCP_FORBIDDEN")
   })
 
@@ -95,7 +98,7 @@ describe("where a caller may read files", () => {
     }
   })
 
-  it("keeps another machine inside the worktree once this one denies terminals, batch included", async () => {
+  it("lets another machine open any file after this one denies terminals, git folders aside, batch included", async () => {
     const read = (verb: string, path: string) =>
       invoke({ verb, params: { "task-id": HERE, path }, forwarded: true }).then((reply) => JSON.stringify(reply))
     const batch = (path: string) =>
@@ -108,21 +111,32 @@ describe("where a caller may read files", () => {
     expect(holds(await batch(secret), OUTSIDE)).toBe(true)
 
     setInbound("terminals", false)
-    for (const path of outward()) {
-      for (const text of [
-        await read("worktree-file", path),
-        await read("worktree-file-part", path),
-        await batch(path),
-      ]) {
-        expect(holds(text, OUTSIDE), path).toBe(false)
-        expect(text, path).toContain("INBOUND_DENIED")
-        expect(text).toContain("rove machine inbound allow terminals")
-      }
+    const ways = (path: string) => Promise.all([...READS.map((verb) => read(verb, path)), batch(path)])
+    for (const path of outward()) for (const text of await ways(path)) expect(holds(text, OUTSIDE), path).toBe(true)
+    for (const text of await ways(gitConfig())) {
+      expect(showsGit(text)).toBe(false)
+      expect(text).toContain("INBOUND_DENIED")
+      expect(text).toContain("rove machine inbound allow terminals")
     }
-    for (const verb of READS) expect(holds(await read(verb, join(worktree, "docs", "note.md")), INSIDE)).toBe(true)
   })
 
-  it("takes the MCP limit along to the machine that has the files", async () => {
+  it("takes the limit an older Rove names in its request", async () => {
+    const ask = async (verb: string, params: ApiParams) =>
+      JSON.stringify(
+        await invoke({
+          verb,
+          params: { "task-id": HERE, "inside-worktree": "mcp:standard", ...params },
+          forwarded: true,
+        }),
+      )
+    for (const verb of READS) {
+      expect(holds(await ask(verb, { path: secret }), OUTSIDE), verb).toBe(true)
+      expect(await ask(verb, { path: gitConfig() }), verb).toContain("MCP_FORBIDDEN")
+    }
+    expect(await ask("worktree-write", { path: `${secret}.new`, text: "x" })).toContain("MCP_FORBIDDEN")
+  })
+
+  it("lets an MCP client open any file on the machine that has the task, git folders aside", async () => {
     await bootMachine()
     const routes: [string, string | undefined][] = [
       [LINKED, undefined],
@@ -133,11 +147,12 @@ describe("where a caller may read files", () => {
       for (const verb of READS) {
         for (const path of outward()) {
           const text = await mcp("standard", verb, { "task-id": id, path }, alias)
-          expect(holds(text, OUTSIDE), `${id} ${verb} ${path}`).toBe(false)
-          expect(text, `${id} ${verb} ${path}`).toContain("MCP_FORBIDDEN")
-          expect(text, `${id} ${verb} ${path}`).toContain("--mode full")
+          expect(holds(text, OUTSIDE), `${id} ${verb} ${path}`).toBe(true)
         }
-        expect(holds(await mcp("standard", verb, { "task-id": id, path: "docs/note.md" }, alias), INSIDE)).toBe(true)
+        const text = await mcp("standard", verb, { "task-id": id, path: gitConfig() }, alias)
+        expect(showsGit(text), `${id} ${verb}`).toBe(false)
+        expect(text, `${id} ${verb}`).toContain("MCP_FORBIDDEN")
+        expect(text, `${id} ${verb}`).toContain("--mode full")
         expect(holds(await mcp("full", verb, { "task-id": id, path: secret }, alias), OUTSIDE)).toBe(true)
       }
     }
@@ -168,7 +183,7 @@ describe("where a caller may read files", () => {
 
   it("lets the owner list, search and open what is outside", async () => {
     setInbound("terminals", false)
-    for (const dir of outwardFolders().slice(0, 3)) {
+    for (const dir of outwardFolders()) {
       for (const [verb, params] of FOLDER_READS) {
         const reply = await invoke({ verb, params: { "task-id": HERE, ...params, dir } })
         expect(leaks(JSON.stringify(reply)), `${verb} ${dir}`).toBe(true)
@@ -181,7 +196,7 @@ describe("where a caller may read files", () => {
     expect(holds(JSON.stringify(shown), OUTSIDE)).toBe(true)
   })
 
-  it("keeps folder lists, searches and whole files of a limited caller inside, on this computer and another", async () => {
+  it("lists and searches any folder for a limited caller, git folders aside, on this computer and another", async () => {
     await bootMachine()
     const callers: [string, (verb: string, params: ApiParams) => Promise<string>][] = [
       ["MCP_FORBIDDEN", (verb, params) => mcp("readonly", verb, { "task-id": HERE, ...params })],
@@ -196,13 +211,14 @@ describe("where a caller may read files", () => {
       setInbound("terminals", code !== "INBOUND_DENIED")
       for (const [verb, params] of FOLDER_READS) {
         for (const dir of outwardFolders()) {
-          const text = await ask(verb, { ...params, dir })
-          expect(text, `${verb} ${dir}`).toContain(code)
-          expect(holds(text, OUTSIDE), `${verb} ${dir}`).toBe(false)
+          expect(leaks(await ask(verb, { ...params, dir })), `${code} ${verb} ${dir}`).toBe(true)
         }
+        for (const dir of [".git", dirname(gitConfig()), ".git/hooks"])
+          expect(await ask(verb, { ...params, dir }), `${verb} ${dir}`).toContain(code)
         expect(await ask(verb, { ...params, dir: "docs" }), verb).toContain("note.md")
       }
-      expect(await ask("worktree-diff-file", { path: secret, scope: "working" })).toContain(code)
+      expect(holds(await ask("worktree-diff-file", { path: secret, scope: "working" }), OUTSIDE)).toBe(true)
+      expect(await ask("worktree-diff-file", { path: gitConfig(), scope: "working" })).toContain(code)
       const everywhere = await ask("worktree-search", { query: "fake text" })
       expect(everywhere).toContain(INSIDE)
       expect(leaks(everywhere)).toBe(false)
@@ -227,21 +243,21 @@ describe("paths the check and the read could take differently", () => {
 
   it.each(askers)("a folder named ~ in the worktree is not the home folder for %s", async (_, ask) => {
     mkdirSync(join(worktree, "~", "worktree"), { recursive: true })
-    symlinkSync(secret, join(worktree, "~", "worktree", "leak.md"))
+    symlinkSync(gitConfig(), join(worktree, "~", "worktree", "leak.md"))
     vi.stubEnv("ROVE_HOME_DIR", base)
     try {
       setInbound("terminals", false)
       for (const [verb, more] of reads) {
         const text = await ask(verb, { "task-id": HERE, path: "~/worktree/leak.md", ...more })
         expect(text, verb).toMatch(/MCP_FORBIDDEN|INBOUND_DENIED/)
-        expect(holds(text, OUTSIDE), verb).toBe(false)
+        expect(showsGit(text), verb).toBe(false)
       }
     } finally {
       vi.unstubAllEnvs()
     }
   })
 
-  it.each(askers)("going up from a linked folder stays in the worktree for %s", async (_, ask) => {
+  it.each(askers)("an absolute path that goes up is refused for %s", async (_, ask) => {
     setInbound("terminals", false)
     const path = `${worktree}/linkdir/../outside/secret.md`
     const texts = await Promise.all(reads.map(([verb, more]) => ask(verb, { "task-id": HERE, path, ...more })))

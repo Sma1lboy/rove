@@ -37,7 +37,7 @@ An agent that reads a space others could change is told that strangers may have 
 ## What it needs
 
 - Your computer on, with `rove --web` running.
-- On an iPhone, iOS 26. On a Mac, Safari 26 or another browser.
+- Through a relay that does not serve the current preview frame yet: on an iPhone, iOS 26; on a Mac, Safari 26 or another browser.
 - A decent upload: guests load everything from your computer. A large page opened by several people takes minutes on a slow line.
 
 ## See also

@@ -87,9 +87,10 @@ function migrateRenamedMod(oldId: string, newId: string): void {
 export async function updateMods(ids: readonly string[], opts: { all: boolean; yes: boolean }): Promise<void> {
   const rows = listOutdated()
   let targets: OutdatedRow[]
+  const unreachable = opts.all ? rows.filter((r) => r.remoteSha === null).map((r) => r.id) : []
   if (opts.all) {
     targets = rows.filter((r) => r.behind)
-    if (targets.length === 0) {
+    if (targets.length === 0 && unreachable.length === 0) {
       console.log("all mods up to date.")
       return
     }
@@ -107,5 +108,7 @@ export async function updateMods(ids: readonly string[], opts: { all: boolean; y
     const installedId = await installMod(target.spec, { yes: opts.yes })
     if (installedId !== target.id) migrateRenamedMod(target.id, installedId)
   }
-  listOutdated()
+  if (targets.length > 0) listOutdated()
+  if (unreachable.length > 0)
+    throw new ModCliError(`could not reach GitHub to check ${unreachable.join(", ")}; not updated`)
 }

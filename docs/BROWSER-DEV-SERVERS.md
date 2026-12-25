@@ -10,4 +10,43 @@ Over the relay, only the iPhone app opens these pages for now. In a browser or t
 
 - Only loopback ports are proxied.
 - A port you did not open yourself asks for confirmation once.
+- Links, forms, and Back and Forward stay in the project the preview shows, also with several previews open. In Safari, a form sent as `text/plain` is refused with a message.
 - Over the relay, a request body or WebSocket frame is capped at 512 KB.
+
+## Where a preview runs
+
+Where Rove can, it opens each preview at an address of its own, apart from Rove and from other previews.
+
+| You open Rove at | A preview opens at |
+| --- | --- |
+| `http://<name or IPv4 address>:<port>` | The same host on a port from 27800 to 28799. A dev port keeps the port it got |
+| `https://rove.example.com` with `--preview-host 'preview-*.example.com'` | `https://preview-5173.example.com` |
+| `https://rove.example.com` alone | Rove's address, in a sandbox. Browser storage doesn't work there, a local page embedded in another local page stays empty, and other parts may be missing; the panel says so. Add a preview name to lift that |
+| Rove's relay | `https://<32 characters>.shenyuanmc.com`, one name per computer and dev port |
+| Your own relay, with `--relay-preview-host '*.previews.example'` | `https://<32 characters>.previews.example` |
+| Your own relay alone | It doesn't open; the panel says where to open the page instead |
+| The iPhone app | The app's own view. Preview only pages you trust |
+
+- **Firewall:** allow incoming connections to 27800–28799 on the computer that runs Rove. Rove listens there only while a preview is open, on the addresses Rove itself listens on, and answers only a browser that Rove let in. It stops a minute after the last Rove page leaves, and at once when you sign that device out.
+- **Cookies:** what a dev server sets stays on the computer that runs Rove. The page still reads its plain cookies through `document.cookie`.
+- **Service workers:** a page can install its own where the preview has its own `https://` or `localhost` address, but not at a plain `http://` name or IP address, over the relay, in the sandbox or in the iPhone app. It survives reloads. When the preview opens again more than a minute after the last Rove page closed, or after Rove restarted, Rove unregisters it first; storage and cookies stay. If you switch projects on a port while Rove is open, close its pages for a minute or unregister the worker in the browser's developer tools.
+- **Over the relay:** a page a preview opens in a new window does not load, and there is no **Open in a new tab**. The browser has to allow storage for the preview name.
+- **IPv6:** a page opened at an IPv6 address cannot open previews. Use the computer's name or IPv4 address.
+
+### Preview names for your own domain
+
+```sh
+rove --web --public-host rove.example.com --preview-host 'preview-*.example.com'
+```
+
+Point the wildcard name (`*.example.com` in DNS and in the tunnel's ingress) at the same tunnel as Rove; the `*` becomes the dev server's port. The preview name must sit next to or under Rove's own name, or browsers drop its cookie. Safari also drops it on a made-up ending such as `.test`; use a real domain. With Cloudflare Access, cover the wildcard name with the same application. `previewHost` in `~/.rove/bridge/config.json` does the same as the flag.
+
+### Preview names over the relay
+
+Over Rove's relay there is nothing to set up. If the panel says the preview address did not load, allow `*.shenyuanmc.com` on that network. With a relay of your own:
+
+```sh
+rove --web --preset relay --relay-server https://relay.example.com --relay-preview-host '*.previews.example'
+```
+
+The names are served by a small Cloudflare Worker, [`packages/rove-preview`](../packages/rove-preview/README.md). It holds a few static files, the same for every name, and never sees a page: requests and WebSockets travel through Rove's encrypted relay connection. Deploy it on a domain that holds neither Rove nor the relay. `relayPreviewHost` in `~/.rove/bridge/config.json` does the same as the flag.

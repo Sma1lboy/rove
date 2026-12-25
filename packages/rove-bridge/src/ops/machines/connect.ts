@@ -113,7 +113,7 @@ async function explain(
     return { ...failed, command: { on: "here", text: quoteShellArgv(["ssh", ...port, target], { bareSafe: true }) } }
   }
   const fix = installFix(failure, config)
-  if (fix) return { ...failed, fix }
+  if (fix) return { ...failed, fix: { id: fix.id, runs: fix.runs } }
   if (reason === "ssh-failed" || reason === "no-daemon" || reason === "bad-status")
     return { ...failed, detail: tail(failure.message) }
   return failed
@@ -123,7 +123,9 @@ function installFix(failure: DiscoverFailure, config: MachineConfig) {
   if (failure.code !== "NO_ROVE" && failure.code !== "BAD_STATUS") return undefined
   const found = fixesFor(failure, sshTargetOf(config), config).find((one) => one.kind === "install")
   const id = MACHINE_FIXES.find((one) => one === found?.id)
-  return found?.kind === "install" && id && found.command ? { id, runs: found.command } : undefined
+  return found?.kind === "install" && id && found.command
+    ? { id, runs: found.display ?? found.command, command: found.command }
+    : undefined
 }
 
 export async function connectMachine(request: ConnectRequest, deps: ConnectDeps = DEPS): Promise<ConnectStep> {
@@ -147,7 +149,7 @@ export async function connectMachine(request: ConnectRequest, deps: ConnectDeps 
   if (!found.ok && request.fix) {
     const fix = installFix(found, config)
     if (fix?.id === request.fix) {
-      const out = await deps.run(target, config, fix.runs, { ...UNSHARED, timeoutMs: FIX_TIMEOUT_MS })
+      const out = await deps.run(target, config, fix.command, { ...UNSHARED, timeoutMs: FIX_TIMEOUT_MS })
       ran = tail(`${out.stdout}\n${out.stderr}`)
       found = await discover()
     }
