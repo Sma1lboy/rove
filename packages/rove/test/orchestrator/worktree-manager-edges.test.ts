@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { isDirtyOutput, parseDirtyPaths } from "@sma1lboy/rove-core/orchestrator/dirty-paths.ts"
 import { GitWorktreeManager } from "@sma1lboy/rove-core/orchestrator/worktree/manager.ts"
-import { afterAll, beforeAll, describe, expect, it } from "vitest"
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest"
 
 let root: string
 let repo: string
@@ -52,6 +52,29 @@ describe("create() conflicts", () => {
   it("rejects relative paths outright", async () => {
     await expect(manager.create("relative/repo", "b", join(root, "x"))).rejects.toThrow(/absolute path/)
     await expect(manager.create(repo, "b", "relative/wt")).rejects.toThrow(/absolute path/)
+  })
+})
+
+describe("while git is making another worktree", () => {
+  const halfMade = () => {
+    const admin = join(repo, ".git", "worktrees", "half")
+    mkdirSync(admin, { recursive: true })
+    writeFileSync(join(admin, "gitdir"), `${join(root, "half", ".git")}\n`)
+    writeFileSync(join(admin, "commondir"), "")
+    expect(() => execSync("git worktree list", { cwd: repo, stdio: "pipe" })).toThrow(/commondir/)
+    return setTimeout(() => writeFileSync(join(admin, "commondir"), "../..\n"), 300)
+  }
+  afterEach(() => rmSync(join(repo, ".git", "worktrees", "half"), { recursive: true, force: true }))
+
+  it("creates the session's worktree and its new branch", async () => {
+    halfMade()
+    const target = join(managedRoot, "beside-half")
+    expect(await manager.create(repo, "rove/beside-half", target, "main")).toMatchObject({ branch: "rove/beside-half" })
+  })
+
+  it("lists the worktrees", async () => {
+    halfMade()
+    expect((await manager.listAll(repo)).map((w) => w.branch)).toContain("rove/beside-half")
   })
 })
 

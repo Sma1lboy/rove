@@ -16,6 +16,18 @@ export interface GitRunResult {
   readonly exitCode: number
 }
 
+const HALF_MADE_WORKTREE = /worktrees[\\/][^\\/\n]+[\\/]commondir/
+const HALF_MADE_RETRIES = 40
+const HALF_MADE_WAIT_MS = 50
+
+export async function pastHalfMadeWorktree(run: () => Promise<GitRunResult>): Promise<GitRunResult> {
+  for (let left = HALF_MADE_RETRIES; ; left--) {
+    const result = await run()
+    if (result.exitCode === 0 || left === 0 || !HALF_MADE_WORKTREE.test(result.stderr)) return result
+    await new Promise((resolve) => setTimeout(resolve, HALF_MADE_WAIT_MS))
+  }
+}
+
 export class GitCommandError extends Error {
   readonly args: readonly string[]
   readonly cwd: string
