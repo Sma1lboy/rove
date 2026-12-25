@@ -14,7 +14,6 @@ export default function CalendarLimits() {
       min="2026-12-18"
       max="2027-01-15"
       unavailable={weekend}
-      weekStartsOn={1}
       className="bg-canvas"
     />
   )

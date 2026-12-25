@@ -25,13 +25,15 @@ const SECTIONS = [
 ] as const
 
 export default function CommandDemo() {
-  const [ran, setRan] = useState("Nothing yet")
+  const [ran, setRan] = useState<string | null>(null)
   return (
     <div className="flex w-full max-w-md flex-col gap-3">
       <div className="overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover shadow-popover">
-        <CommandMenu label="Commands" sections={SECTIONS} onRun={setRan} className="max-h-80" />
+        <CommandMenu label="Commands" sections={SECTIONS} onRun={setRan} className="max-h-[27rem]" />
       </div>
-      <p className="m-0 text-center font-sans text-meta text-subtle-foreground">Last run: {ran}</p>
+      <p className="m-0 text-center font-sans text-meta text-subtle-foreground">
+        {ran ? `You ran “${ran}”.` : "Pick a command and it runs."}
+      </p>
     </div>
   )
 }

@@ -140,10 +140,7 @@ export function FileDrop(props: {
                   {busy ? (
                     <>
                       <progress className="sr-only" aria-label={file.name} value={state?.progress ?? 0} max={1} />
-                      <span
-                        aria-hidden="true"
-                        className="my-2 h-1 overflow-hidden rounded-control bg-border-strong/25"
-                      >
+                      <span aria-hidden="true" className="my-2 h-1 overflow-hidden rounded-control bg-border-strong/25">
                         <span
                           className="block h-full rounded-control bg-primary transition-[width] duration-180 ease-out motion-reduce:transition-none"
                           style={{ width: `${(state?.progress ?? 0) * 100}%` }}
