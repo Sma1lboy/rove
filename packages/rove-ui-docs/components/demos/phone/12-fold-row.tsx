@@ -27,7 +27,9 @@ export default function PhoneFoldRowExample() {
         />
         <PhoneFoldRow
           label={open ? "Hide sub-sessions" : `Show ${CHILDREN.length} sub-sessions`}
-          a11y={open ? "Hide the sub-sessions of Fix the login redirect" : "Show the sub-sessions of Fix the login redirect"}
+          a11y={
+            open ? "Hide the sub-sessions of Fix the login redirect" : "Show the sub-sessions of Fix the login redirect"
+          }
           expanded={open}
           onToggle={() => setOpen(!open)}
         />

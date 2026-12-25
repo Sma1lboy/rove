@@ -43,7 +43,12 @@ export function ThemeBuilder() {
   return (
     <div className="not-prose my-6 flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <Segmented label={t.startFrom} value={start} picks={STARTS} onPick={setStart} />
+        <Segmented
+          label={t.startFrom}
+          value={start}
+          picks={STARTS.map((one) => (one.value === "shadcn" ? { ...one, label: t.shadcnDefault } : one))}
+          onPick={setStart}
+        />
         <Button tone="raised" size="lg" onClick={() => setEdits({ ...edits, [slot]: {} })}>
           {t.reset}
         </Button>
@@ -83,7 +88,12 @@ export function ThemeBuilder() {
       </div>
       <div className="dark relative rounded-panel bg-panel text-foreground">
         <pre className="max-h-80 overflow-auto p-5 font-mono text-body leading-relaxed">{css}</pre>
-        <CopyButton label={mode === "dark" ? t.copyDark : t.copyLight} tone="neutral" text={css} className="absolute! top-3 right-3" />
+        <CopyButton
+          label={mode === "dark" ? t.copyDark : t.copyLight}
+          tone="neutral"
+          text={css}
+          className="absolute! top-3 right-3"
+        />
       </div>
     </div>
   )

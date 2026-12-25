@@ -33,12 +33,21 @@ export function apiOf(path: string, code: string): Api {
 
   const typeText = (node: ts.TypeNode, depth = 0): string => {
     if (ts.isTypeOperatorNode(node) && node.operator === ts.SyntaxKind.KeyOfKeyword && ts.isTypeQueryNode(node.type)) {
-      const keys = objects.get(text(node.type.exprName))?.properties.map((p) => p.name && JSON.stringify(text(p.name)))
+      const keys = objects
+        .get(text(node.type.exprName))
+        ?.properties.map(
+          (p) =>
+            p.name &&
+            JSON.stringify(ts.isIdentifier(p.name) || ts.isStringLiteral(p.name) ? p.name.text : text(p.name)),
+        )
       if (keys?.length) return keys.join(" | ")
     }
     if (depth < 3 && ts.isTypeReferenceNode(node) && !node.typeArguments) {
       const target = types.get(text(node.typeName))
-      if (target && ts.isTypeNode(target) && !ts.isTypeLiteralNode(target)) return typeText(target, depth + 1)
+      if (target && ts.isTypeNode(target) && !ts.isTypeLiteralNode(target)) {
+        const wide = typeText(target, depth + 1)
+        return wide.length > 240 ? text(node) : wide
+      }
     }
     return text(node)
   }
