@@ -1,6 +1,6 @@
 import { SQUARE } from "@sma1lboy/rove-ui/glass.ts"
 import { GROW as GROWS } from "@sma1lboy/rove-ui/grow.ts"
-import { CLIP, MENU, popClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
+import { CLIP, DIM, MENU, popClass } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { COMPOSER_FRAME } from "../controls/text.ts"
 
 export const NEW_SESSION =

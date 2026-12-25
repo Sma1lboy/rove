@@ -1,6 +1,6 @@
 import { CLIP } from "@sma1lboy/rove-ui/popover-recipes.ts"
 import { type ReactNode, useState } from "react"
-import type { EngineChipCompare } from "../engine-pick/engine-chip.tsx"
+import type { EngineChipCompare } from "../engine-pick/engine-menu.tsx"
 import { TIGHT_MARK, TIGHT_WORD } from "../ui/chat/composer.ts"
 import { toggleEngine } from "./new-session.ts"
 
