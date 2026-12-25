@@ -46,7 +46,7 @@ export function InputOtp(props: {
     >
       {runs.map((run, i) => (
         <Fragment key={run[0]}>
-          {i > 0 && <OTPInputSeparator className="h-0.5 w-2 flex-none rounded-control bg-border-strong/50" />}
+          {i > 0 && <OTPInputSeparator className="h-0.5 w-2 flex-none rounded-full bg-border-strong/50" />}
           <OTPInputGroup className="flex min-w-0 items-center gap-1">
             {run.map((index) => (
               <OTPInputSlot

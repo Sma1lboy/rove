@@ -33,6 +33,12 @@
 @custom-variant w-narrow (@media (max-width: 559px));
 @custom-variant keyboard (html[data-keyboard] &);
 @custom-variant short (@media (max-height: 500px));
+@media (max-width: 559px),
+(hover: none) and (pointer: coarse) {
+  :root {
+    --radius-touch: 999px;
+  }
+}
 @layer base {
   html {
     -webkit-tap-highlight-color: transparent;

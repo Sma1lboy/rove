@@ -34,7 +34,7 @@ export const GROW = "flex-1"
 export const cardIcon = (on = false): string =>
   `flex h-7 min-w-7 touch:min-h-11 touch:min-w-11 narrow:min-h-11 narrow:min-w-11 cursor-pointer items-center justify-center rounded-control px-1 narrow:first:-ml-1 has-[:disabled]:opacity-60 disabled:opacity-60 hover:bg-accent hover:text-foreground ${on ? "text-primary" : "text-muted-foreground"}`
 export const cardKey = (): string =>
-  "flex size-7 touch:size-11 narrow:size-11 flex-none cursor-pointer items-center justify-center rounded-control bg-accent text-foreground hover:bg-selected disabled:opacity-60"
+  "flex size-7 touch:size-11 narrow:size-11 flex-none cursor-pointer items-center justify-center rounded-full bg-accent text-foreground hover:bg-selected disabled:opacity-60"
 
 export const CHIP_WORD = "narrow:sr-only"
 

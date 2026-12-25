@@ -21,14 +21,14 @@
     "action": "`action` adds a button that closes the toast and then calls `run`; a toast with an action stays for 6 seconds unless you set `duration`.",
     "duration": "`duration` is the second argument of `showToast`, in milliseconds; this one stays for 60 seconds or until it is pressed.",
     "icon": "`icon` in the second argument of `showToast` puts your own element where the tone dot would be.",
-    "long-and-mixed-text": "Text wider than 42 columns, counting a Chinese character as two, wraps onto several lines and the pill takes its rounder block shape.",
-    "pill": "`ToastPill` is the pill on its own, drawn in place with no `Toaster`; without an `action` the whole pill is the dismiss button.",
+    "long-and-mixed-text": "Text wider than 42 columns, counting a Chinese character as two, wraps onto several lines with more room above and below.",
+    "pill": "`ToastPill` is one toast on its own, drawn in place with no `Toaster`; without an `action` the whole toast is the dismiss button.",
     "dismiss": "`dismissToast(id)` takes down the toast that was shown with the same `id`, for when the work behind it ends before the timer."
   },
   "open": {"main": "repeat"},
   "openRoom": "sm",
   "zh": {
-    "description": "基于 sonner 的胶囊形轻提示：Toaster 是容器，showToast 弹出一条，可以带色调、一个可选的动作和你自己的图标，dismissToast 把它收起。ToastPill 是单独的胶囊。轻提示用来回应用户刚做的事，过一会儿自己消失；带动作的停留六秒。必须处理的问题写在出问题的那一项上，不放进轻提示。",
+    "description": "基于 sonner 的轻提示：Toaster 是容器，showToast 弹出一条，可以带色调、一个可选的动作和你自己的图标，dismissToast 把它收起。ToastPill 是单独的一条。轻提示用来回应用户刚做的事，过一会儿自己消失；带动作的停留六秒。必须处理的问题写在出问题的那一项上，不放进轻提示。",
     "use": "刚发生、不需要回答的短消息：已合并、已推送、失败了。挂一个 Toaster，之后在任何地方调用 showToast。一条轻提示可以带一个动作，比如 Retry。",
     "avoid": "错误就出在用户眼前的输入框或行上时，用 ErrorLine。必须回答的问题用 ConfirmInline 或 Dialog。",
     "keys": [
@@ -40,7 +40,7 @@
       "action": "带动作",
       "duration": "停留时间",
       "icon": "自定义图标",
-      "pill": "单独的胶囊",
+      "pill": "单独一条",
       "dismiss": "手动收起",
       "long-and-mixed-text": "长文字和中英混排"
     },
@@ -49,8 +49,8 @@
       "action": "`action` 加一个按钮，点击先收起提示再调用 `run`；带动作的提示默认停留 6 秒，除非另设 `duration`。",
       "duration": "`duration` 写在 `showToast` 的第二个参数里，单位毫秒；这条会停留 60 秒，或者点一下就收起。",
       "icon": "`showToast` 第二个参数里的 `icon` 会把你传的元素放在色调圆点的位置上。",
-      "long-and-mixed-text": "文字超过 42 列（一个汉字算两列）就折成多行，胶囊换成圆角更大的块状。",
-      "pill": "`ToastPill` 是单独的胶囊，不需要 `Toaster`，直接画在原地；没有 `action` 时整个胶囊就是收起按钮。",
+      "long-and-mixed-text": "文字超过 42 列（一个汉字算两列）就折成多行，上下留白也变大。",
+      "pill": "`ToastPill` 是单独的一条，不需要 `Toaster`，直接画在原地；没有 `action` 时整条就是收起按钮。",
       "dismiss": "`dismissToast(id)` 收起用同一个 `id` 显示的提示，适合背后的任务在计时结束前就完成的情况。"
     }
   }

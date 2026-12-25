@@ -27,7 +27,7 @@ const PICKED =
 const MIDDLE =
   "group-data-range-middle/day:group-data-selected/day:rounded-none group-data-range-middle/day:group-data-selected/day:bg-transparent group-data-range-middle/day:group-data-selected/day:font-normal group-data-range-middle/day:group-data-selected/day:text-foreground group-data-range-middle/day:group-data-selected/day:group-hover/day:bg-transparent"
 const TODAY =
-  "group-data-today/day:font-semibold group-data-today/day:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] group-data-today/day:after:absolute group-data-today/day:after:bottom-1 group-data-today/day:after:size-0.75 group-data-today/day:after:rounded-control group-data-today/day:after:bg-current group-data-today/day:group-data-selected/day:text-primary-foreground"
+  "group-data-today/day:font-semibold group-data-today/day:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] group-data-today/day:after:absolute group-data-today/day:after:bottom-1 group-data-today/day:after:size-0.75 group-data-today/day:after:rounded-full group-data-today/day:after:bg-current group-data-today/day:group-data-selected/day:text-primary-foreground"
 
 const JUMP =
   "cursor-pointer appearance-none rounded-control bg-transparent py-1 pr-6 pl-2 font-sans text-body font-semibold text-foreground outline-none transition-colors duration-120 ease-out hover:bg-control focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-disabled:cursor-default motion-reduce:transition-none"

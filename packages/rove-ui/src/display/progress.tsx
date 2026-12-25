@@ -59,15 +59,12 @@ export function Progress({
         </div>
       )}
       <progress className="sr-only" aria-label={label} max={max} value={waiting ? undefined : value} />
-      <div
-        aria-hidden="true"
-        className={cn("relative w-full overflow-hidden rounded-control bg-control", HEIGHT[size])}
-      >
+      <div aria-hidden="true" className={cn("relative w-full overflow-hidden rounded-full bg-control", HEIGHT[size])}>
         <span
           ref={fill}
           style={waiting ? undefined : { width: `${part * 100}%` }}
           className={cn(
-            "block h-full rounded-control transition-[width,background-color] duration-300 ease-snap motion-reduce:transition-none",
+            "block h-full rounded-full transition-[width,background-color] duration-300 ease-snap motion-reduce:transition-none",
             TONE[tone].fill,
             waiting && "w-2/5 motion-reduce:w-full motion-reduce:opacity-40",
           )}

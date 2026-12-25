@@ -185,7 +185,7 @@ export function SiteHeader() {
   return (
     <header
       id="nd-subnav"
-      className="sticky top-0 z-15 col-span-full w-full before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-20 before:bg-linear-to-b before:from-80% before:from-canvas before:to-transparent [grid-area:header]"
+      className="sticky top-0 z-15 col-span-full w-full [--radius-control:999px] before:pointer-events-none before:absolute before:inset-x-0 before:top-0 before:-z-10 before:h-20 before:bg-linear-to-b before:from-80% before:from-canvas before:to-transparent [grid-area:header]"
     >
       <div className="mx-auto grid h-16 w-full max-w-360 grid-cols-[1fr_auto_1fr] items-center gap-3 px-4 sm:px-6">
         <div className="flex">

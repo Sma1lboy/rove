@@ -22,7 +22,7 @@ export const PR_CHIP = "inline-flex items-center gap-1"
 export const PR_CHIP_COUNT = `min-w-[1ch] translate-y-px font-sans tabular-nums ${CAP_CENTRED}`
 export const PR_CHIP_HIT = "group -mx-2 -my-2 grid min-h-11 min-w-11 flex-none cursor-pointer place-items-center px-1"
 export const PR_CHIP_FACE =
-  "inline-flex items-center gap-1 whitespace-nowrap rounded-control px-2 py-0.5 font-mono text-body leading-[1.3] group-hover:bg-accent group-active:bg-accent motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
+  "inline-flex items-center gap-1 whitespace-nowrap rounded-full px-2 py-0.5 font-mono text-body leading-[1.3] group-hover:bg-accent group-active:bg-accent motion-safe:transition-transform motion-safe:duration-120 motion-safe:ease-out group-active:scale-97"
 export const PR_SHEET_LIST = "max-h-[60dvh] overscroll-contain"
 export const prListClass = (closing: boolean): string =>
   `fixed z-35 flex max-h-[min(380px,60vh)] w-85 max-w-[calc(100vw-24px)] animate-pr-list-in flex-col overflow-y-auto overscroll-contain rounded-overlay border-hairline border-border/60 bg-popover p-edge-1 shadow-popover transition-[opacity,translate] duration-120 ease-in motion-reduce:animate-none motion-reduce:transition-none ${closing ? "-translate-x-1 opacity-0" : ""}`
@@ -64,5 +64,5 @@ export const projectChevron = (folded: boolean): string =>
   folded ? "" : "opacity-0 group-hover/head:opacity-100 group-focus-visible/toggle:opacity-100 touch:opacity-100"
 export const PROJECT_TOOLS = "-mr-[4.5px] ml-auto flex shrink-0 items-center narrow:-mr-0.5"
 const HEAD_ACTION =
-  "flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-control border-none bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground touch:size-11"
+  "flex size-5 shrink-0 items-center justify-center cursor-pointer rounded-full border-none bg-transparent text-muted-foreground hover:bg-accent hover:text-foreground touch:size-11"
 export const PROJECT_ADD = `${HEAD_ACTION} opacity-0 group-hover/head:opacity-100 focus-visible:opacity-100 touch:opacity-100`

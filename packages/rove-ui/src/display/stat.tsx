@@ -62,7 +62,7 @@ export function Delta({
   return (
     <span
       className={cn(
-        "inline-flex h-5 flex-none items-center gap-0.5 rounded-control pr-2 pl-2 font-sans text-meta leading-none font-medium tabular-nums transition-[color,background-color] duration-180 ease-out motion-reduce:transition-none",
+        "inline-flex h-5 flex-none items-center gap-0.5 rounded-full pr-2 pl-2 font-sans text-meta leading-none font-medium tabular-nums transition-[color,background-color] duration-180 ease-out motion-reduce:transition-none",
         chipTint(tone),
       )}
     >

@@ -99,7 +99,7 @@ function Item(props: {
           </p>
         )}
       </div>
-      <span className="absolute top-1 right-1 flex items-start gap-0.5 rounded-control bg-popover opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 touch:static touch:flex-none touch:bg-transparent touch:opacity-100">
+      <span className="absolute top-1 right-1 flex items-start gap-0.5 rounded-full bg-popover opacity-0 transition-opacity group-hover/item:opacity-100 group-focus-within/item:opacity-100 touch:static touch:flex-none touch:bg-transparent touch:opacity-100">
         {item.from && (
           <Button
             variant="icon"

@@ -46,22 +46,26 @@ body {
 
 | 变量 | 默认值 | 用在哪 |
 | --- | --- | --- |
-| `--radius-control` | `999px` | 按钮、单行输入框、选择器、开关 |
-| `--radius-item` | 浮层圆角减 `4px`（`12px`） | 列表或菜单里的行 |
-| `--radius-overlay` | `16px` | 菜单、对话框、多行输入框 |
-| `--radius-panel` | `20px` | 页面上的卡片 |
+| `--radius-control` | `8px`，手机上是胶囊 | 按钮、输入框、选择器、chip、分段控件 |
+| `--radius-item` | 浮层圆角减 `4px`：`8px`，手机上 `12px` | 列表或菜单里的行 |
+| `--radius-overlay` | `12px`，手机上 `16px` | 菜单、对话框、轻提示 |
+| `--radius-panel` | `12px`，手机上 `20px` | 页面上的卡片 |
+
+「手机上」指窗口窄于 560px，或者是触屏。主题在这时设置 `--radius-touch`，默认值会读它：`clamp(8px, var(--radius-touch, 0px), 999px)`。
+
+开关、滑块和单选的圆点、头像、计数、状态角标，还有只放一个图标的按钮，始终是圆的，不受这些变量影响。
 
 在支持 `corner-shape` 的浏览器里，行、浮层和卡片用的是连续圆角。想全部用普通圆弧，设 `--corner-shape: round`。
 
-更喜欢方一点的控件，就在主题变量后面把第一个设成 6px：
+直接写一个数值，所有宽度都用它。想到处都是胶囊，就在主题变量后面这样设；想要方的，改成 `4px`：
 
 ```css
 :root {
-  --radius-control: 6px;
+  --radius-control: 999px;
 }
 ```
 
-圆角是嵌套的。里面的形状取外面的圆角减去两者的间距，所以 16px 的菜单里、离边 4px 的行大约是 12px。自己写标记时这样写：`rounded-[calc(var(--radius-overlay)-0.25rem)]`。
+圆角是嵌套的。里面的形状取外面的圆角减去两者的间距，所以 12px 的菜单里、离边 4px 的行是 8px。自己写标记时这样写：`rounded-[calc(var(--radius-overlay)-0.25rem)]`。
 
 ## 字号
 

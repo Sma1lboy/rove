@@ -1,6 +1,6 @@
 import { ROOMY_HIT } from "@sma1lboy/rove-ui/button.tsx"
 import { GLASS_HOVER_IN, PRESS, glass } from "@sma1lboy/rove-ui/glass.ts"
-import { EASE_COLORS, FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
+import { AREA_ROUND, EASE_COLORS, FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
 
 export const BOT_AVATAR = "block flex-none object-contain"
 export const BOT_AVATAR_ROW = `${BOT_AVATAR} size-8`
@@ -83,13 +83,13 @@ export const BOT_CONN_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.25]"
 export const BOT_CONN_SUB = "truncate text-meta text-subtle-foreground"
 export const BOT_FILE = "flex flex-col gap-1 rounded-panel outline-hairline outline-border/60 bg-panel px-4 py-2"
 export const BOT_FILE_TOP = "flex min-h-7 items-center justify-between gap-2"
-export const BOT_FILE_EDIT = `min-h-48 w-full resize-y rounded-overlay ${FIELD_EDGE} px-3 py-2 font-mono text-meta leading-[1.5] text-foreground outline-none`
+export const BOT_FILE_EDIT = `min-h-48 w-full resize-y ${AREA_ROUND} ${FIELD_EDGE} px-3 py-2 font-mono text-meta leading-[1.5] text-foreground outline-none`
 export const BOT_PAT = `relative flex-none cursor-pointer rounded-full ${EASE_COLORS} hover:scale-104 motion-reduce:hover:scale-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring`
 export const BOT_PAT_BODY = "block origin-bottom"
 export const BOT_PAT_HEART =
   "pointer-events-none absolute -top-1 left-[calc(50%-0.5rem)] text-destructive motion-safe:animate-bot-pat-heart motion-reduce:animate-fade-out"
 export const BOT_FILE_ACTIONS = "flex justify-end gap-1"
-export const BOT_FILE_ASK = `min-h-16 w-full resize-y rounded-overlay ${FIELD_EDGE} px-3 py-2 font-sans text-body leading-[1.4] text-foreground outline-none`
+export const BOT_FILE_ASK = `min-h-16 w-full resize-y ${AREA_ROUND} ${FIELD_EDGE} px-3 py-2 font-sans text-body leading-[1.4] text-foreground outline-none`
 export const BOT_FILE_NAME = "font-mono text-meta text-foreground"
 export const BOT_FILE_BODY = "m-0 wrap-anywhere whitespace-pre-wrap text-meta text-muted-foreground"
 

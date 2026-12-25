@@ -110,9 +110,9 @@ export const DISPLAY_THUMBS: Record<string, ReactNode> = {
   dashboard: (
     <div className="flex h-full w-full gap-1 self-end rounded-t-overlay bg-canvas p-2 pb-0">
       <div className="flex w-10 flex-col gap-2 pt-1">
-        <Skeleton className="h-2 w-full rounded-control motion-safe:animate-none" />
-        <Skeleton className="h-2 w-3/4 rounded-control motion-safe:animate-none" />
-        <Skeleton className="h-2 w-full rounded-control motion-safe:animate-none" />
+        <Skeleton className="h-2 w-full rounded-full motion-safe:animate-none" />
+        <Skeleton className="h-2 w-3/4 rounded-full motion-safe:animate-none" />
+        <Skeleton className="h-2 w-full rounded-full motion-safe:animate-none" />
       </div>
       <div className="flex min-w-0 flex-1 flex-col gap-2">
         <div className="grid grid-cols-2 gap-2">
@@ -149,7 +149,7 @@ export const DISPLAY_THUMBS: Record<string, ReactNode> = {
           </li>
         ))}
       </ul>
-      <span className="absolute top-3 right-1 h-10 w-1.5 rounded-control bg-border-strong/45" />
+      <span className="absolute top-3 right-1 h-10 w-1.5 rounded-full bg-border-strong/45" />
     </div>
   ),
   "empty-state": (

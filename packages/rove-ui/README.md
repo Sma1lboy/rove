@@ -28,14 +28,17 @@ Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch
 
 One look for every piece. A component picks from these and adds no radius, fill or shadow of its own.
 
+Radii are given for a desktop, then for a phone or a touch screen, where `--radius-touch` raises them.
+
 | What | Radius | Fill |
 | --- | --- | --- |
 | The page | none | `bg-canvas` |
-| A card on the page | `rounded-panel` (20px) | `bg-panel`, no shadow, at most an edge in `outline-hairline outline-border/60` (it takes no width, so text in the card starts under the label above it) |
-| A menu, popover, dialog or toast | `rounded-overlay` (16px), a one-line toast is a pill | `bg-popover`, `shadow-popover` or `shadow-dialog`, hairline in `border-border/60` |
-| A row inside a list or a menu, a thumbnail | `rounded-item` (12px, the overlay radius minus 4px) | nothing at rest, `bg-accent` on hover, `bg-selected` when current |
-| A button, field, select, chip, switch, segment | `rounded-control` (a pill) | `bg-control` with no border (`CONTROL_FILL`, `FIELD_EDGE` in `recipes.ts`); `bg-panel` when it sits straight on the canvas |
-| A field with more than one line | `rounded-overlay` | same as a field |
+| A card on the page | `rounded-panel` (12px, 20px) | `bg-panel`, no shadow, at most an edge in `outline-hairline outline-border/60` (it takes no width, so text in the card starts under the label above it) |
+| A menu, popover, dialog or toast | `rounded-overlay` (12px, 16px); a one-line toast is a pill on a phone | `bg-popover`, `shadow-popover` or `shadow-dialog`, hairline in `border-border/60` |
+| A row inside a list or a menu, a thumbnail | `rounded-item` (8px, 12px: the overlay radius minus 4px) | nothing at rest, `bg-accent` on hover, `bg-selected` when current |
+| A button, field, select, chip, segment | `rounded-control` (8px, a pill) | `bg-control` with no border (`CONTROL_FILL`, `FIELD_EDGE` in `recipes.ts`); `bg-panel` when it sits straight on the canvas |
+| A switch, a radio or slider mark, an avatar, a count, a status badge, a button with only an icon | `rounded-full` at every size | by meaning |
+| A field with more than one line | `AREA_ROUND` (8px, 16px) | same as a field |
 | The picked one of a few | `rounded-control` | a `bg-raised shadow-knob` thumb that slides inside a `bg-control` track |
 
 - Fill tells things apart, not lines. A line is for splitting rows in one surface, never for the edge of a control.
@@ -76,8 +79,8 @@ Radii nest: the inner radius is the outer one minus the gap between them, and ne
 
 | Outside | Gap | Inside |
 | --- | --- | --- |
-| a menu or popover, `rounded-overlay` (16px) | 4px (`p-edge-1`) | a row, `rounded-item` (12px) |
-| a card, `rounded-panel` (20px) | 8px (`p-2`, or `p-edge-2` with a hairline) | a row or a thumbnail, `rounded-item` (12px) |
+| a menu or popover, `rounded-overlay` (12px) | 4px (`p-edge-1`) | a row, `rounded-item` (8px) |
+| a card, `rounded-panel` (12px) | 8px (`p-2`, or `p-edge-2` with a hairline) | a row or a thumbnail, `rounded-item` (8px) |
 | a segmented track | 4px (`p-1`) | the thumb; the track's radius is the thumb's plus 4px |
 | a field (32px) | 4px | a stepper (24px) |
 | a one-line toast (36px) | 8px | its close button (20px) |

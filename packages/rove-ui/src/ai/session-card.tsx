@@ -144,7 +144,7 @@ export function SessionCard({
   )
 }
 
-const BONE = "rounded-control bg-foreground/8 motion-safe:animate-mark-pulse"
+const BONE = "rounded-full bg-foreground/8 motion-safe:animate-mark-pulse"
 
 export function SessionCardSkeleton({ label = "Loading session", className }: { label?: string; className?: string }) {
   return (

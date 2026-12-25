@@ -40,7 +40,7 @@ A theme package is a directory under `~/.rove/themes/<name>/` (overrides `<name>
 | `borderStyle` | `"hairline"`, `"solid"`, `"none"` |
 | `statusBar` | `"auto"` (disconnect only), `"always"`, `"hidden"` |
 
-`radius` rounds cards, dialogs and menus, `radiusSm` rounds buttons, fields and list rows, and `radiusXs` rounds the smallest marks. Leave them out to keep Rove's own shapes: pill buttons, 10px rows, 16px menus and 20px cards.
+`radius` rounds cards, dialogs and menus, `radiusSm` rounds buttons, fields and list rows, and `radiusXs` rounds the smallest marks. Leave them out to keep Rove's own shapes: 8px buttons and rows, 12px menus and cards, and on a phone or a touch screen pill buttons, 12px rows, 16px menus and 20px cards.
 
 Dragged column widths always take precedence over `railWidth` and `panelWidth`. The side panel's width is kept per session, so `panelWidth` still applies to a session whose panel was never dragged.
 

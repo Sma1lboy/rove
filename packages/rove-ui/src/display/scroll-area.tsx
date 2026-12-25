@@ -15,7 +15,7 @@ const FADE_X =
 const BAR =
   "flex touch-none p-0.5 opacity-0 transition-opacity duration-180 ease-out select-none data-dragging:opacity-100 data-visible:opacity-100 motion-reduce:transition-none data-[orientation=horizontal]:h-2.5 data-[orientation=vertical]:w-2.5 data-[orientation=vertical]:flex-col"
 const THUMB =
-  "relative rounded-control bg-border-strong/45 transition-colors duration-120 ease-out hover:bg-border-strong/70 data-dragging:bg-border-strong motion-reduce:transition-none"
+  "relative rounded-full bg-border-strong/45 transition-colors duration-120 ease-out hover:bg-border-strong/70 data-dragging:bg-border-strong motion-reduce:transition-none"
 
 export function ScrollArea({
   label,

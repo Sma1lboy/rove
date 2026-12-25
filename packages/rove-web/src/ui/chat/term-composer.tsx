@@ -29,7 +29,7 @@ const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items
 const QUEUE_ABOVE = "flex-none empty:hidden narrow:px-[calc(var(--spacing)+var(--hairline))]"
 const CHIPS = "basis-full px-2 pt-2 pb-1"
 const row = (faint: boolean): string =>
-  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[min(var(--radius-control),1.5rem)] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
+  `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[max(var(--radius-overlay),min(var(--radius-control),1.5rem))] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
 const FIELD_PAD = "py-[11px] pr-2 pl-1"
 const FIELD_TEXT = "relative flex min-w-0 flex-1 font-sans text-display leading-[22px] [&:has(+button)>*]:pr-0"
@@ -66,7 +66,7 @@ export function ClipGlyph() {
 }
 
 const CARD_SEND =
-  "flex size-7 flex-none items-center justify-center rounded-control touch:size-11 narrow:size-11 bg-primary text-primary-foreground transition-[scale] duration-120 active:scale-95 disabled:bg-accent disabled:text-muted-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
+  "flex size-7 flex-none items-center justify-center rounded-full touch:size-11 narrow:size-11 bg-primary text-primary-foreground transition-[scale] duration-120 active:scale-95 disabled:bg-accent disabled:text-muted-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export function SendButton(props: { label: string; disabled: boolean; card?: boolean }) {
   return (

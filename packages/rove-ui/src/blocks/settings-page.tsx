@@ -150,7 +150,7 @@ export function SettingsPage({ className }: { className?: string }) {
                           title={`Stop allowing ${command}`}
                           aria-label={`Stop allowing ${command}`}
                           className={cn(
-                            "grid size-7 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent text-subtle-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-accent hover:text-destructive active:scale-92 motion-reduce:transition-none touch:size-10",
+                            "grid size-7 flex-none cursor-pointer place-items-center rounded-full border-none bg-transparent text-subtle-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-accent hover:text-destructive active:scale-92 motion-reduce:transition-none touch:size-10",
                             AI_FOCUS,
                           )}
                           onClick={() => setAllowed(allowed.filter((c) => c !== command))}

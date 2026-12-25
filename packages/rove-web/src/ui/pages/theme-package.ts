@@ -7,7 +7,7 @@ import type {
 
 export const TP_ERROR_BANNER =
   "flex flex-wrap items-center gap-2 border-b-hairline border-destructive bg-card px-3 py-2 font-sans text-meta text-foreground"
-export const TP_ERROR_BADGE = "rounded-control bg-destructive px-2 py-0.5 font-semibold text-background"
+export const TP_ERROR_BADGE = "rounded-full bg-destructive px-2 py-0.5 font-semibold text-background"
 export const TP_ERROR_MSG = "min-w-0 flex-1 truncate text-destructive"
 export const TP_ERROR_ACTIONS = "ml-auto flex flex-none items-center gap-2"
 
@@ -23,7 +23,7 @@ export const TP_DECL_PRIMARY = "flex min-w-0 items-center gap-1 text-title text-
 export const TP_DECL_SECONDARY =
   "flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 font-sans text-meta text-muted-foreground"
 export const TP_DECL_PILL =
-  "inline-flex items-center gap-1 rounded-control bg-secondary px-2 py-0.5 font-sans text-meta text-muted-foreground"
+  "inline-flex items-center gap-1 rounded-full bg-secondary px-2 py-0.5 font-sans text-meta text-muted-foreground"
 
 export const TP_CARD_PANE = "rounded-md border-hairline border-border bg-card overflow-hidden"
 

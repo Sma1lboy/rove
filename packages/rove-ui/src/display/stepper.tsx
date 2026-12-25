@@ -36,7 +36,7 @@ const LAYOUT = {
 } as const
 
 const MARK =
-  "grid size-6 flex-none place-items-center rounded-control font-sans text-meta leading-none font-semibold tabular-nums transition-[color,background-color] duration-180 ease-out motion-reduce:transition-none"
+  "grid size-6 flex-none place-items-center rounded-full font-sans text-meta leading-none font-semibold tabular-nums transition-[color,background-color] duration-180 ease-out motion-reduce:transition-none"
 const STATE = {
   done: "bg-[color-mix(in_oklab,var(--primary)_16%,var(--panel))] text-primary",
   current: "bg-primary text-primary-foreground",
@@ -91,7 +91,7 @@ export function Stepper({
                 <button
                   type="button"
                   aria-label={`Back to ${step.label}`}
-                  className="relative cursor-pointer rounded-control transition-[scale] duration-120 ease-out active:scale-92 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:active:scale-none touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
+                  className="relative cursor-pointer rounded-full transition-[scale] duration-120 ease-out active:scale-92 focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring motion-reduce:transition-none motion-reduce:active:scale-none touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
                   onClick={() => onStep?.(i)}
                 >
                   {mark}
@@ -103,7 +103,7 @@ export function Stepper({
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "rounded-control bg-control bg-[linear-gradient(var(--primary),var(--primary))] bg-no-repeat transition-[background-size] duration-300 ease-snap motion-reduce:transition-none",
+                    "rounded-full bg-control bg-[linear-gradient(var(--primary),var(--primary))] bg-no-repeat transition-[background-size] duration-300 ease-snap motion-reduce:transition-none",
                     look.line,
                     i < current ? "bg-[length:100%_100%]" : look.fill,
                   )}
