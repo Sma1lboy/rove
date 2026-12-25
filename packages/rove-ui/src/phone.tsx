@@ -313,7 +313,7 @@ export function PhoneFoldRow(props: { label: string; a11y: string; expanded: boo
 const HEAD_BUTTON =
   "flex min-h-11 min-w-0 flex-1 cursor-pointer items-center gap-2 border-none bg-transparent p-0 text-left text-inherit [font:inherit] hover:text-foreground"
 const HEAD_ACTION =
-  "grid size-11 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground active:bg-accent active:text-foreground motion-reduce:transition-none"
+  "grid size-11 flex-none cursor-pointer place-items-center rounded-full border-none bg-transparent text-muted-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground active:bg-accent active:text-foreground motion-reduce:transition-none"
 
 export function PhoneGroupHead(props: {
   label: string

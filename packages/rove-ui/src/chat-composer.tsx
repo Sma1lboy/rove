@@ -14,7 +14,7 @@ export const CHAT_PANEL =
 export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-1 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-edge-2`
 export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-1 touch:gap-5 empty:min-w-0"
 export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-1 touch:ml-auto touch:gap-5"
-const CIRCLE = `grid size-8 flex-none cursor-pointer place-items-center rounded-control border-none p-0 ${HIT} ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
+const CIRCLE = `grid size-8 flex-none cursor-pointer place-items-center rounded-full border-none p-0 ${HIT} ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
 const TOOL = `${CIRCLE} disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40`
 export const chatTool = (on = false): string =>
   `${TOOL} ${on ? "bg-primary-soft text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]" : FILL}`
@@ -240,7 +240,7 @@ export const GATE_STACK = "flex flex-col gap-2 px-0.5 pb-2"
 
 const QUEUE_ROW =
   "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-control py-1 pl-3 font-sans text-meta text-foreground touch:min-h-10"
-const QUEUE_TOOL = `grid size-6 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent p-0 text-subtle-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
+const QUEUE_TOOL = `grid size-6 flex-none cursor-pointer place-items-center rounded-full border-none bg-transparent p-0 text-subtle-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]

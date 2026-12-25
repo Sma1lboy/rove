@@ -3,7 +3,7 @@ import { PhoneFoldRow, PhoneGroup, PhoneStatusRow } from "@sma1lboy/rove-ui/phon
 import { StatusDots } from "@sma1lboy/rove-ui/status-dots.tsx"
 import { useState } from "react"
 
-const MARK = "grid size-8 place-items-center rounded-control bg-control text-muted-foreground"
+const MARK = "grid size-8 place-items-center rounded-full bg-control text-muted-foreground"
 const CHILDREN = [
   { title: "Write the redirect test", line2: "fix/login-redirect-test" },
   { title: "Check the Safari cookie", line2: "fix/login-redirect-safari" },

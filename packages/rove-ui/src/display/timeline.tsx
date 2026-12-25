@@ -58,13 +58,13 @@ export function TimelineItem({
       <span aria-hidden="true" className="flex flex-col items-center">
         <span className="grid size-6 flex-none place-items-center">
           {icon ? (
-            <span className={cn("grid size-6 place-items-center rounded-control [&>svg]:size-3.5", TONE[tone].plate)}>
+            <span className={cn("grid size-6 place-items-center rounded-full [&>svg]:size-3.5", TONE[tone].plate)}>
               {icon}
             </span>
           ) : (
             <span
               className={cn(
-                "relative size-2 rounded-control",
+                "relative size-2 rounded-full",
                 TONE[tone].dot,
                 live &&
                   "after:absolute after:inset-0 after:rounded-[inherit] after:bg-inherit motion-safe:after:animate-ping",

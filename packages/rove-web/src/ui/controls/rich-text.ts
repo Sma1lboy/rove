@@ -20,7 +20,7 @@ export const RICH_TABLE = "my-[14px] w-fit max-w-full border-collapse text-meta"
 export const RICH_TABLE_BOX = "max-w-full overflow-x-auto"
 export const RICH_CHIP = "rounded-xs bg-secondary px-1 font-mono text-meta text-muted-foreground"
 export const RICH_PICTURE = "max-w-full rounded-[5px] align-top"
-export const RICH_PICTURE_NAME = "rounded-control bg-secondary px-2 py-0.5 text-meta"
+export const RICH_PICTURE_NAME = "rounded-full bg-secondary px-2 py-0.5 text-meta"
 
 export const RICH_CODE = "group/code relative my-[14px]"
 export const RICH_PRE = `${MD_PRE} mb-0! whitespace-pre pt-7! pb-1! touch:pt-9! touch:pb-2!`

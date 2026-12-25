@@ -1,4 +1,4 @@
-import { FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
+import { AREA_ROUND, FIELD_EDGE } from "@sma1lboy/rove-ui/recipes.ts"
 export const PEEK = "mx-2 mt-0.5 mb-2 flex min-w-0 flex-col gap-2 font-sans text-meta"
 export const PEEK_TAIL =
   "m-0 max-h-60 overflow-y-auto rounded-item bg-secondary px-3 py-2 text-foreground whitespace-pre-wrap wrap-anywhere"
@@ -11,4 +11,4 @@ export const PEEK_HANDOFF_STATS = "flex flex-none gap-1 tabular-nums"
 export const PEEK_QUESTION = "m-0 whitespace-pre-wrap wrap-anywhere text-foreground"
 export const PEEK_CHOICES = "flex flex-wrap items-center gap-x-3 gap-y-1"
 export const PEEK_REPLY = "flex min-w-0 items-end gap-2"
-export const PEEK_FIELD = `max-h-40 min-w-0 scroll-my-3 flex-1 rounded-overlay ${FIELD_EDGE} px-3 py-2 font-sans text-foreground focus-visible:outline-none touch:min-h-10 touch:text-display`
+export const PEEK_FIELD = `max-h-40 min-w-0 scroll-my-3 flex-1 ${AREA_ROUND} ${FIELD_EDGE} px-3 py-2 font-sans text-foreground focus-visible:outline-none touch:min-h-10 touch:text-display`

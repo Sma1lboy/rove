@@ -19,7 +19,7 @@ export function WhenTo({ use, avoid }: { use: string; avoid: string }) {
         .map((side) => (
           <div key={side.label} className="flex flex-col gap-2 rounded-panel bg-panel p-5">
             <dt className="flex items-center gap-2 font-medium text-body">
-              <span className={`grid size-5 flex-none place-items-center rounded-control ${side.tint}`}>
+              <span className={`grid size-5 flex-none place-items-center rounded-full ${side.tint}`}>
                 <Icon name={side.icon} size="xs" />
               </span>
               {side.label}

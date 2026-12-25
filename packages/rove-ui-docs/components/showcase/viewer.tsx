@@ -43,7 +43,7 @@ export function Viewer() {
   return (
     <div className="flex flex-col gap-3 text-body">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-        <div className="max-w-full min-w-0 overflow-x-auto rounded-control scrollbar-none" ref={strip}>
+        <div className="max-w-full min-w-0 overflow-x-auto rounded-[calc(var(--radius-control)_+_4px)] scrollbar-none" ref={strip}>
           <Tabs
             label={c.example}
             boxed

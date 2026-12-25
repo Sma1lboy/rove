@@ -75,7 +75,13 @@ export const ACCENTS = {
 
 export const RADII = {
   square: { label: "Square", control: "4px", item: "3px", overlay: "6px", panel: "8px" },
-  soft: { label: "Soft", control: "8px", item: "6px", overlay: "12px", panel: "14px" },
+  soft: {
+    label: "Soft",
+    control: themes.base.light["radius-control"],
+    item: themes.base.light["radius-item"],
+    overlay: themes.base.light["radius-overlay"],
+    panel: themes.base.light["radius-panel"],
+  },
   round: { label: "Round", control: "14px", item: "10px", overlay: "16px", panel: "20px" },
   pill: { label: "Pill", control: "999px", item: "10px", overlay: "16px", panel: "20px" },
 } as const
@@ -90,12 +96,12 @@ export interface Theme {
 }
 
 export const PRESETS = [
-  { id: "rove", label: "Rove", note: "Warm paper and clay", theme: { base: "paper", accent: "clay", radius: "pill" } },
+  { id: "rove", label: "Rove", note: "Warm paper and clay", theme: { base: "paper", accent: "clay", radius: "soft" } },
   {
     id: "shadcn",
     label: "shadcn default",
     note: "The neutral theme you start with",
-    theme: { base: "neutral", accent: "ink", radius: "pill" },
+    theme: { base: "neutral", accent: "ink", radius: "soft" },
   },
   { id: "graphite", label: "Graphite", note: "Cool grey, blue, small corners", theme: { base: "slate", accent: "blue", radius: "soft" } },
   { id: "moss", label: "Moss", note: "Green on a grey green page", theme: { base: "sage", accent: "green", radius: "round" } },

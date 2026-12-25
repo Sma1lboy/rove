@@ -40,7 +40,7 @@ export function MessageAvatar({
       role="img"
       aria-label={name}
       className={cn(
-        "grid size-7 flex-none place-items-center overflow-hidden rounded-control font-sans text-[11px] leading-none font-semibold select-none [&_svg]:size-4",
+        "grid size-7 flex-none place-items-center overflow-hidden rounded-full font-sans text-[11px] leading-none font-semibold select-none [&_svg]:size-4",
         AVATAR_TONE[tone],
         className,
       )}

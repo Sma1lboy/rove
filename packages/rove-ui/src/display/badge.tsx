@@ -51,7 +51,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        "inline-flex max-w-full flex-none items-center rounded-control align-middle font-sans text-meta leading-none font-medium whitespace-nowrap tabular-nums transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none [&>svg]:size-3 [&>svg]:flex-none",
+        "inline-flex max-w-full flex-none items-center rounded-full align-middle font-sans text-meta leading-none font-medium whitespace-nowrap tabular-nums transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none [&>svg]:size-3 [&>svg]:flex-none",
         SIZE[size],
         solid ? SOLID[tone] : chipTint(tone),
         className,
@@ -61,7 +61,7 @@ export function Badge({
         <span
           aria-hidden="true"
           className={cn(
-            "relative size-1.5 flex-none rounded-control",
+            "relative size-1.5 flex-none rounded-full",
             solid ? "bg-current" : DOT[tone],
             live &&
               "after:absolute after:inset-0 after:rounded-[inherit] after:bg-inherit motion-safe:after:animate-ping",

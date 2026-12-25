@@ -37,11 +37,11 @@ import { Button } from "@/components/ui/button"
 import { Button as RoveButton } from "@/components/ui/rove/button"
 ```
 
-多数项目会在一块区域里只用一种。Rove 的控件是无描边的填充胶囊，shadcn 的是带描边的矩形，混在同一条工具栏里会显得没做完。
+多数项目会在一块区域里只用一种。Rove 的控件有底色、无描边，shadcn 的是带描边的矩形，混在同一条工具栏里会显得没做完。
 
 ## 让 Rove UI 跟上 shadcn 的形状
 
-想用 Rove 的组件、但要 shadcn 那种更方的圆角，就在主题变量后面设置这几个圆角：
+想用 Rove 的组件、但要在所有宽度都用 shadcn 自己的圆角，就在主题变量后面设置这几个圆角：
 
 ```css
 :root {

@@ -10,13 +10,13 @@ import type { CSSProperties } from "react"
 import { cn } from "../cn"
 
 const CONTROL =
-  "group/slide relative flex h-5 w-full cursor-pointer touch-none items-center rounded-control bg-control transition-[background-color] duration-120 ease-out hover:bg-selected data-disabled:cursor-default data-disabled:hover:bg-control motion-reduce:transition-none touch:h-7"
+  "group/slide relative flex h-5 w-full cursor-pointer touch-none items-center rounded-full bg-control transition-[background-color] duration-120 ease-out hover:bg-selected data-disabled:cursor-default data-disabled:hover:bg-control motion-reduce:transition-none touch:h-7"
 const TRACK = "relative mx-0.5 h-4 flex-1 [--knob:1rem] touch:h-6 touch:[--knob:1.5rem]"
 const FILL =
-  "-my-0.5 box-content h-5! rounded-control bg-primary -ml-[calc(var(--knob)/2+2px)] px-[calc(var(--knob)/2+2px)] transition-[left,width,inset-inline-start] duration-150 ease-snap group-data-dragging/slide:transition-none motion-reduce:transition-none touch:h-7!"
+  "-my-0.5 box-content h-5! rounded-full bg-primary -ml-[calc(var(--knob)/2+2px)] px-[calc(var(--knob)/2+2px)] transition-[left,width,inset-inline-start] duration-150 ease-snap group-data-dragging/slide:transition-none motion-reduce:transition-none touch:h-7!"
 const THUMB =
-  "size-4 cursor-grab rounded-control bg-[oklch(from_var(--primary)_clamp(0.2,(0.85-l)*99,1)_0_0)] shadow-knob transition-[left,inset-inline-start,scale] duration-150 ease-snap has-focus-visible:outline-1 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring data-dragging:cursor-grabbing data-dragging:transition-[scale] motion-safe:data-dragging:scale-115 data-disabled:cursor-default motion-reduce:transition-none touch:size-6"
-const TICK = "pointer-events-none absolute top-1/2 size-0.75 -translate-1/2 rounded-control"
+  "size-4 cursor-grab rounded-full bg-[oklch(from_var(--primary)_clamp(0.2,(0.85-l)*99,1)_0_0)] shadow-knob transition-[left,inset-inline-start,scale] duration-150 ease-snap has-focus-visible:outline-1 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring data-dragging:cursor-grabbing data-dragging:transition-[scale] motion-safe:data-dragging:scale-115 data-disabled:cursor-default motion-reduce:transition-none touch:size-6"
+const TICK = "pointer-events-none absolute top-1/2 size-0.75 -translate-1/2 rounded-full"
 
 export interface SliderTick {
   readonly value: number

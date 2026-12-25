@@ -16,7 +16,7 @@ export const modBoxClass = (row: boolean, framed: boolean): string =>
 export const modPageBoxClass = (o: { row: boolean; framed: boolean; grow: boolean; tint: boolean }): string =>
   `flex min-w-0 ${o.row ? "flex-wrap items-baseline [&>form]:flex-[1_1_12em] [&>form]:self-center" : "items-stretch [&>button]:self-start"} ${o.framed ? "rounded-panel outline-hairline outline-border/60 bg-panel" : o.tint ? "rounded-panel bg-secondary/50" : ""} ${o.grow ? "flex-1 basis-0" : ""}`
 export const modPageTextClass = (o: { tone?: ModTone; bold: boolean; small: boolean; chip: boolean }): string =>
-  `wrap-anywhere ${o.tone ? MOD_TONE[o.tone] : "text-foreground"} ${o.bold ? "font-semibold" : ""} ${o.chip ? "flex-none self-start rounded-control bg-secondary px-2 py-px text-meta whitespace-nowrap" : `whitespace-pre-wrap ${o.small ? "text-meta" : ""}`}`
+  `wrap-anywhere ${o.tone ? MOD_TONE[o.tone] : "text-foreground"} ${o.bold ? "font-semibold" : ""} ${o.chip ? "flex-none self-start rounded-full bg-secondary px-2 py-px text-meta whitespace-nowrap" : `whitespace-pre-wrap ${o.small ? "text-meta" : ""}`}`
 export const MOD_BUTTON_CURSOR = "outline-1 outline-offset-1 outline-ring"
 export const modTextClass = (tone: ModTone | undefined, bold: boolean): string =>
   `whitespace-pre-wrap wrap-anywhere ${tone ? MOD_TONE[tone] : "text-foreground"} ${bold ? "font-semibold" : ""}`

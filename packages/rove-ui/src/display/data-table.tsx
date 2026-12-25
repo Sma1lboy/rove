@@ -161,7 +161,7 @@ export function DataTable<Row>({
                     <span
                       className={cn(
                         SKELETON,
-                        "h-3 rounded-control w-narrow:max-w-28",
+                        "h-3 rounded-full w-narrow:max-w-28",
                         i === 0 ? "w-3/4" : "w-1/2",
                         column.end && "ml-auto",
                       )}

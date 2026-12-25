@@ -2,9 +2,9 @@ import { Textarea } from "@ui-sdk/react/textarea"
 import type { CSSProperties, ReactNode, Ref } from "react"
 import { cn } from "../cn"
 import { GROW, useGrow } from "../grow"
-import { EASE_COLORS, FIELD_EDGE } from "../recipes"
+import { AREA_ROUND, EASE_COLORS, FIELD_EDGE } from "../recipes"
 
-const FRAME = `flex w-full min-w-0 flex-col rounded-overlay ${FIELD_EDGE} ${EASE_COLORS} has-disabled:opacity-50 has-disabled:hover:bg-control`
+const FRAME = `flex w-full min-w-0 flex-col ${AREA_ROUND} ${FIELD_EDGE} ${EASE_COLORS} has-disabled:opacity-50 has-disabled:hover:bg-control`
 const AREA = `${GROW} block w-full min-w-0 resize-none border-0 bg-transparent px-3 py-0 font-sans text-body leading-[1.45] text-foreground outline-none placeholder:text-subtle-foreground disabled:cursor-default`
 const FOOT = "flex min-h-7 items-center gap-2 pr-3 pb-2 pl-3 font-sans text-meta text-subtle-foreground"
 

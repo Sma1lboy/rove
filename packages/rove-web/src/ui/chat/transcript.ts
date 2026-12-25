@@ -222,7 +222,7 @@ export const LIVE_MENU_TITLE = "m-0 min-w-0 flex-1 px-2 pt-1 pb-0.5 font-semibol
 export const LIVE_MENU_OPTION =
   "flex min-w-0 cursor-pointer items-start gap-2 rounded-item px-2 py-2 text-left hover:bg-accent active:bg-selected active:scale-99 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring touch:min-h-11 touch:items-center"
 export const LIVE_MENU_BADGE =
-  "hidden size-6 flex-none place-items-center rounded-control bg-accent font-sans text-meta font-semibold text-muted-foreground group-data-bot/chat:grid"
+  "hidden size-6 flex-none place-items-center rounded-full bg-accent font-sans text-meta font-semibold text-muted-foreground group-data-bot/chat:grid"
 export const LIVE_MENU_GO = "ml-auto flex h-[1lh] flex-none items-center text-subtle-foreground touch:h-auto"
 export const LIVE_MENU_TEXT = "flex min-w-0 flex-1 flex-col items-start gap-0.5 group-data-bot/chat:pt-0.5"
 export const LIVE_MENU_DETAIL = "text-meta text-muted-foreground"

@@ -166,11 +166,12 @@
   --radius-sm: 6px;
   /* A small control inside a row or tab: a fold toggle, a close box. */
   --radius-xs: 4px;
-  /* Rove UI's shapes: a control is a pill, a row in a list, a floating surface, a card. */
-  --radius-control: 999px;
+  /* Rove UI's shapes: a control, a row in a list, a floating surface, a card. Small on a desktop; on a phone or a
+     touch screen `theme.css` sets --radius-touch, which takes each to its upper bound (a pill, 16px, 20px). */
+  --radius-control: clamp(8px, var(--radius-touch, 0px), 999px);
   --radius-item: max(4px, calc(var(--radius-overlay) - 4px));
-  --radius-overlay: 16px;
-  --radius-panel: 20px;
+  --radius-overlay: clamp(12px, var(--radius-touch, 0px), 16px);
+  --radius-panel: clamp(12px, var(--radius-touch, 0px), 20px);
   --corner-shape: superellipse(1.25);
   /* One line weight for every rule and outline: a device pixel's worth on a retina screen, 1px elsewhere. */
   --hairline: 1px;

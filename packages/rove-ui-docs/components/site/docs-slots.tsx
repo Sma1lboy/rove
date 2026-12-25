@@ -73,7 +73,7 @@ export function PageToc() {
               key={item.url}
               href={item.url}
               aria-current={item.url === `#${active}` ? "location" : undefined}
-              className={`relative py-1 text-meta text-muted-foreground transition-colors duration-120 before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-control before:bg-foreground before:opacity-0 before:transition-opacity before:duration-120 hover:text-foreground aria-[current=location]:font-medium aria-[current=location]:text-foreground aria-[current=location]:before:opacity-100 motion-reduce:transition-none motion-reduce:before:transition-none ${item.depth > 2 ? "pl-6" : "pl-3"}`}
+              className={`relative py-1 text-meta text-muted-foreground transition-colors duration-120 before:absolute before:inset-y-1 before:left-0 before:w-0.5 before:rounded-full before:bg-foreground before:opacity-0 before:transition-opacity before:duration-120 hover:text-foreground aria-[current=location]:font-medium aria-[current=location]:text-foreground aria-[current=location]:before:opacity-100 motion-reduce:transition-none motion-reduce:before:transition-none ${item.depth > 2 ? "pl-6" : "pl-3"}`}
             >
               {item.title}
             </a>

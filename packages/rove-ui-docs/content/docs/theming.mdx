@@ -46,22 +46,26 @@ There are four radii. Change one and everything that uses it follows.
 
 | Variable | Default | Used by |
 | --- | --- | --- |
-| `--radius-control` | `999px` | buttons, one-line fields, selects, switches |
-| `--radius-item` | the overlay radius minus `4px` (`12px`) | rows in a list or a menu |
-| `--radius-overlay` | `16px` | menus, dialogs, text areas |
-| `--radius-panel` | `20px` | cards on the page |
+| `--radius-control` | `8px`, a pill on a phone | buttons, fields, selects, chips, segments |
+| `--radius-item` | the overlay radius minus `4px`: `8px`, `12px` on a phone | rows in a list or a menu |
+| `--radius-overlay` | `12px`, `16px` on a phone | menus, dialogs, toasts |
+| `--radius-panel` | `12px`, `20px` on a phone | cards on the page |
+
+"On a phone" means a window under 560px wide or a touch screen. The theme sets `--radius-touch` there, and the defaults read it: `clamp(8px, var(--radius-touch, 0px), 999px)`.
+
+Switches, slider and radio marks, avatars, counts, status badges and buttons that hold only an icon are always round. No variable changes them.
 
 Rows, overlays and cards get continuous corners in a browser that draws them (`corner-shape`). Set `--corner-shape: round` to keep plain arcs everywhere.
 
-If you prefer square controls to pills, set the first one to 6px after the theme's variables:
+A plain value replaces the default at every width. For pills everywhere, set the first one after the theme's variables, or use `4px` for square controls:
 
 ```css
 :root {
-  --radius-control: 6px;
+  --radius-control: 999px;
 }
 ```
 
-Radii nest. A shape inside another takes the outer radius minus the gap between them, so a row 4px inside a 16px menu gets about 12px. In your own markup write it as `rounded-[calc(var(--radius-overlay)-0.25rem)]`.
+Radii nest. A shape inside another takes the outer radius minus the gap between them, so a row 4px inside a 12px menu gets 8px. In your own markup write it as `rounded-[calc(var(--radius-overlay)-0.25rem)]`.
 
 ## Text sizes
 

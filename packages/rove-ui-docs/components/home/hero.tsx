@@ -43,7 +43,7 @@ export function ThemeDots() {
             aria-label={preset.label}
             title={preset.label}
             onClick={() => withTransition(() => setHomeTheme(preset.theme))}
-            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control border-none bg-transparent px-1.5 font-medium text-foreground text-meta transition-[background-color,scale] duration-120 ease-out hover:bg-control focus-visible:outline-1 focus-visible:outline-ring active:scale-96 aria-pressed:bg-panel aria-pressed:pr-2.5 motion-reduce:transition-none motion-reduce:active:scale-none touch:h-9 touch:px-2"
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-full border-none bg-transparent px-1.5 font-medium text-foreground text-meta transition-[background-color,scale] duration-120 ease-out hover:bg-control focus-visible:outline-1 focus-visible:outline-ring active:scale-96 aria-pressed:bg-panel aria-pressed:pr-2.5 motion-reduce:transition-none motion-reduce:active:scale-none touch:h-9 touch:px-2"
           >
             <span
               aria-hidden="true"
@@ -65,7 +65,7 @@ export function Hero({ count }: { count: number }) {
       <div className="flex min-w-0 flex-col items-start gap-5">
         <Link
           href={to("/components")}
-          className="inline-flex min-h-7 items-center gap-2 rounded-control bg-panel py-1 pr-2.5 pl-3 font-medium text-body text-muted-foreground transition-colors duration-120 hover:text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
+          className="inline-flex min-h-7 items-center gap-2 rounded-full bg-panel py-1 pr-2.5 pl-3 font-medium text-body text-muted-foreground transition-colors duration-120 hover:text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none"
         >
           <span aria-hidden="true" className="size-1.5 rounded-full bg-primary" />
           {c.heroBadge(count)}
@@ -79,7 +79,7 @@ export function Hero({ count }: { count: number }) {
       </div>
       <div className="flex min-w-0 flex-col items-start gap-5 lg:pb-1.5">
         <p className="max-w-xl text-pretty text-lg text-muted-foreground leading-relaxed">{c.heroLead}</p>
-        <div className="flex max-w-full flex-wrap items-center gap-2.5">
+        <div className="flex max-w-full flex-wrap items-center gap-2.5 [--radius-control:999px]">
           <Link href={to("/installation")} className={buttonClass({ tone: "primary", size: "xl" })}>
             {c.getStarted}
           </Link>

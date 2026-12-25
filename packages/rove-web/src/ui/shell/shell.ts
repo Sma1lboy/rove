@@ -65,7 +65,7 @@ export const HINT_BAR =
   "inline-flex shrink-0 items-baseline gap-3 whitespace-nowrap text-meta text-muted-foreground *:relative [&_.link:disabled]:cursor-default [&_.link:disabled]:opacity-50"
 
 export const shortcutBadge = (head: boolean): string =>
-  `shortcut-badge absolute top-1/2 z-8 -translate-y-1/2 cursor-pointer rounded-control border-hairline border-primary/40 bg-popover px-2 py-px text-meta text-primary shadow-knob ${head ? "right-full mr-2" : "right-1"}`
+  `shortcut-badge absolute top-1/2 z-8 -translate-y-1/2 cursor-pointer rounded-full border-hairline border-primary/40 bg-popover px-2 py-px text-meta text-primary shadow-knob ${head ? "right-full mr-2" : "right-1"}`
 
 export const SPLIT = "relative min-w-0 flex-1"
 const EDGE = {
@@ -104,7 +104,7 @@ export const splitAlertRing = (tone: keyof typeof ALERT_RING, boxStyle: boolean)
 export const splitAlertWash = (tone: keyof typeof ALERT_WASH, boxStyle: boolean): string =>
   `pointer-events-none absolute inset-0 z-3 motion-safe:animate-pane-wash motion-reduce:hidden ${boxStyle ? "rounded-[calc(var(--radius)-1px)]" : "rounded-xs"} ${ALERT_WASH[tone]}`
 export const splitName = (rule: boolean, active: boolean, alert?: keyof typeof ALERT_LABEL): string =>
-  `absolute right-2 z-5 inline-flex items-center gap-1 bg-background font-sans text-meta ${FONT_RESET} ${rule ? "-top-2" : alert ? "top-1.5" : "top-0.5"} ${alert ? `rounded-control border-hairline px-2 ${ALERT_LABEL[alert]}` : `px-1 ${active ? "text-primary" : "text-subtle-foreground"}`}`
+  `absolute right-2 z-5 inline-flex items-center gap-1 bg-background font-sans text-meta ${FONT_RESET} ${rule ? "-top-2" : alert ? "top-1.5" : "top-0.5"} ${alert ? `rounded-full border-hairline px-2 ${ALERT_LABEL[alert]}` : `px-1 ${active ? "text-primary" : "text-subtle-foreground"}`}`
 
 export const TERM_SCROLLED =
   "absolute right-2.5 bottom-2.5 z-4 flex gap-3 rounded-control border-hairline border-border/60 bg-popover px-3 py-1 text-meta shadow-popover"
@@ -248,4 +248,4 @@ export const PHONE_BOT_TOP =
   "pointer-events-none absolute inset-x-1 top-0 z-20 pt-[calc(env(safe-area-inset-top)+--spacing(2))] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_[data-refresh-rove]]:bg-popover [&_[data-refresh-rove]]:shadow-popover"
 export const HEAD_ROW = "contents has-[>nav]:flex has-[>nav]:min-w-0 has-[>nav]:items-start [&>nav]:flex-1"
 export const HEAD_FLOAT =
-  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-control bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:panel-closed:mr-[var(--shell-inset-right,0px)]"
+  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-full bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:panel-closed:mr-[var(--shell-inset-right,0px)]"

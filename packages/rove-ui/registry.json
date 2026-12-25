@@ -7,7 +7,7 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the pill, row, overlay and panel radii, spacing steps counted from a hairline, continuous corners, the 12px and 13px text sizes, a hairline rule, and the motion.",
+      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the control, row, overlay and panel radii (small on a desktop, round on a phone), spacing steps counted from a hairline, continuous corners, the 12px and 13px text sizes, a hairline rule, and the motion.",
       "cssVars": {
         "theme": {
           "color-subtle-foreground": "var(--subtle-foreground)",
@@ -92,10 +92,10 @@
           "popover-selected": "var(--selected)",
           "popover-raised": "var(--raised)",
           "popover-subtle-foreground": "var(--subtle-foreground)",
-          "radius-control": "999px",
+          "radius-control": "clamp(8px, var(--radius-touch, 0px), 999px)",
           "radius-item": "max(4px, calc(var(--radius-overlay) - 4px))",
-          "radius-overlay": "16px",
-          "radius-panel": "20px",
+          "radius-overlay": "clamp(12px, var(--radius-touch, 0px), 16px)",
+          "radius-panel": "clamp(12px, var(--radius-touch, 0px), 20px)",
           "corner-shape": "superellipse(1.25)",
           "shadow-knob": "0 1px 3px rgb(0 0 0 / 14%)"
         },
@@ -123,6 +123,11 @@
         "@custom-variant w-narrow (@media (max-width: 559px))": {},
         "@custom-variant keyboard (html[data-keyboard] &)": {},
         "@custom-variant short (@media (max-height: 500px))": {},
+        "@media (max-width: 559px), (hover: none) and (pointer: coarse)": {
+          ":root": {
+            "--radius-touch": "999px"
+          }
+        },
         "@layer base": {
           "html": {
             "-webkit-tap-highlight-color": "transparent"
@@ -454,7 +459,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Button",
-      "description": "A pill button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle. Pass busy while its action runs: it keeps its width, stops taking presses, and after 300 ms dots take the place of the label.",
+      "description": "A button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle. Pass busy while its action runs: it keeps its width, stops taking presses, and after 300 ms dots take the place of the label.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/dots"],
       "files": [
         {
@@ -885,7 +890,7 @@
       "type": "registry:ui",
       "categories": ["feedback"],
       "title": "Toaster",
-      "description": "Pill toasts on sonner: Toaster is the host, showToast puts one up with a tone, an optional action and your own icon, dismissToast takes it down. ToastPill is the pill alone. A toast answers something the person just did and leaves by itself; one with an action stays six seconds. Something that must be fixed belongs on the item, not in a toast.",
+      "description": "Toasts on sonner: Toaster is the host, showToast puts one up with a tone, an optional action and your own icon, dismissToast takes it down. ToastPill is one toast alone. A toast answers something the person just did and leaves by itself; one with an action stays six seconds. Something that must be fixed belongs on the item, not in a toast.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
       "dependencies": ["sonner", "@tabler/icons-react"],
       "files": [
@@ -922,7 +927,7 @@
       "type": "registry:ui",
       "categories": ["feedback"],
       "title": "Chip",
-      "description": "A short label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title: a tinted pill, or coloured text alone with plain. className takes a colour of your own.",
+      "description": "A short label in one of six tones (primary, muted, danger, warning, info, success), for a count or a state beside a row title: on a tinted fill, or coloured text alone with plain. className takes a colour of your own.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -1332,7 +1337,7 @@
       "type": "registry:ui",
       "categories": ["display"],
       "title": "Card",
-      "description": "A white box with a big radius for one thing on the page: a title line, anything under it, and a bar of actions at the bottom. A block set into it gets the card's corner minus the gap, so the two curves stay parallel.",
+      "description": "A white box for one thing on the page: a title line, anything under it, and a bar of actions at the bottom. A block set into it gets the card's corner minus the gap, so the two curves stay parallel.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -1533,7 +1538,7 @@
       "type": "registry:ui",
       "categories": ["navigation"],
       "title": "Pagination",
-      "description": "Page numbers with previous and next. The dark pill slides to the page you pick, long ranges fold into gaps, and on a phone it becomes \"3 of 12\".",
+      "description": "Page numbers with previous and next. The dark mark slides to the page you pick, long ranges fold into gaps, and on a phone it becomes \"3 of 12\".",
       "dependencies": ["@tabler/icons-react"],
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
       "files": [
@@ -1893,7 +1898,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "ModelPicker",
-      "description": "The pill that says which model answers and opens a list to change it. With more than eight models the list gets a search field.",
+      "description": "The button that says which model answers and opens a list to change it. With more than eight models the list gets a search field.",
       "registryDependencies": [
         "@rove/theme",
         "@rove/chat-composer",

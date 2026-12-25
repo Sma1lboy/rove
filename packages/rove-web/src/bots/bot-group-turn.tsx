@@ -149,7 +149,7 @@ function Body({ m, ...speaker }: { m: GroupMsg } & Speaker) {
   return <ErrorLine>{t(key)}</ErrorLine>
 }
 
-const TOOL = `grid size-(--act) cursor-pointer place-items-center rounded-control text-subtle-foreground hover:text-muted-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`
+const TOOL = `grid size-(--act) cursor-pointer place-items-center rounded-full text-subtle-foreground hover:text-muted-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`
 
 function Tool(props: {
   label: string

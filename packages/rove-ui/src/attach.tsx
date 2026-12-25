@@ -73,7 +73,7 @@ function Item(props: { item: Thumb; removeLabel: (name: string) => string; onRem
         <button
           type="button"
           aria-label={props.removeLabel(item.name)}
-          className="absolute top-1 right-1 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-control border-none bg-raised p-0 text-meta leading-none text-foreground opacity-0 shadow-knob transition-[opacity,scale] duration-120 ease-snap group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:size-6 touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
+          className="absolute top-1 right-1 flex size-5 scale-75 cursor-pointer items-center justify-center rounded-full border-none bg-raised p-0 text-meta leading-none text-foreground opacity-0 shadow-knob transition-[opacity,scale] duration-120 ease-snap group-focus-within:scale-100 group-focus-within:opacity-100 group-hover:scale-100 group-hover:opacity-100 focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring active:scale-92 motion-reduce:transition-none touch:size-6 touch:scale-100 touch:opacity-100 touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
           onClick={() => onRemove(item.id)}
         >
           <Mark is="close" />
@@ -108,7 +108,7 @@ export function AttachThumbs({
 const HEADER = "grid grid-cols-[44px_1fr_44px] items-center gap-2 px-4 pt-2 pb-3"
 const HEADING = "m-0 truncate text-center font-sans text-title font-semibold text-foreground"
 const BODY = "flex flex-col gap-3 px-4 pb-2"
-const ROW_ICON = "grid size-9 flex-none place-items-center rounded-control bg-panel text-foreground"
+const ROW_ICON = "grid size-9 flex-none place-items-center rounded-full bg-panel text-foreground"
 const ROW =
   "flex min-h-14 cursor-pointer select-none items-center gap-3 px-3 py-2 text-left font-sans text-body font-medium text-foreground hover:bg-accent active:bg-accent focus-within:bg-accent focus-within:outline focus-within:outline-1 focus-within:-outline-offset-1 focus-within:outline-ring [--rule-x:--spacing(15)]"
 

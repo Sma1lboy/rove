@@ -69,7 +69,7 @@ function useStage() {
 function Tools({ name, stage }: { name: string; stage: ReturnType<typeof useStage> }) {
   const { t } = useLang()
   return (
-    <div className="flex items-center gap-0.5 rounded-control bg-panel p-0.5">
+    <div className="flex items-center gap-0.5 rounded-full bg-panel p-0.5">
       <Button variant="icon" aria-label={t.previewReset} title={t.previewReset} onClick={stage.reset}>
         <Icon name="refresh" />
       </Button>
@@ -98,7 +98,7 @@ function Tools({ name, stage }: { name: string; stage: ReturnType<typeof useStag
         rel="noreferrer"
         aria-label={t.previewOpen}
         title={t.previewOpen}
-        className="grid size-7 flex-none place-items-center rounded-control text-subtle-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none touch:size-10"
+        className="grid size-7 flex-none place-items-center rounded-full text-subtle-foreground transition-colors duration-120 hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:transition-none touch:size-10"
       >
         <Icon name="external" />
       </a>

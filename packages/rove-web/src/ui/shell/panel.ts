@@ -4,7 +4,7 @@ import { PANE_HAIRLINE, SIDE_PANEL_FRAME } from "./shell.ts"
 export const ICON_BUTTON_DOT = "absolute top-0.75 right-0.75 size-1.5 rounded-full bg-primary"
 
 export const RAIL_BAR =
-  "absolute top-2 left-[calc(--spacing(2)+var(--shell-inset-left,0px))] z-7 flex items-center gap-0.5 rounded-control rail-folded:bg-background rail-peek:bg-transparent"
+  "absolute top-2 left-[calc(--spacing(2)+var(--shell-inset-left,0px))] z-7 flex items-center gap-0.5 rounded-full rail-folded:bg-background rail-peek:bg-transparent"
 
 const RAIL_SPACE = "[--rail-tools-width:100px] touch:[--rail-tools-width:136px]"
 
@@ -39,7 +39,7 @@ export const ptabMainClass = (active: boolean): string =>
 export const PTAB_LABEL = "truncate"
 
 export const ptabCloseClass = (active: boolean): string =>
-  `touch:relative grid size-4 flex-none cursor-pointer place-items-center rounded-control border-none p-0 font-mono text-title leading-none text-subtle-foreground hover:bg-accent hover:text-foreground touch:after:absolute touch:after:-inset-1.5 touch:after:-left-1 touch:after:content-[''] ${active ? "mr-0.5 bg-transparent" : "absolute top-1/2 right-0.5 -translate-y-1/2 bg-background opacity-0 group-data-lifted/ptab:invisible group-hover/ptab:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
+  `touch:relative grid size-4 flex-none cursor-pointer place-items-center rounded-full border-none p-0 font-mono text-title leading-none text-subtle-foreground hover:bg-accent hover:text-foreground touch:after:absolute touch:after:-inset-1.5 touch:after:-left-1 touch:after:content-[''] ${active ? "mr-0.5 bg-transparent" : "absolute top-1/2 right-0.5 -translate-y-1/2 bg-background opacity-0 group-data-lifted/ptab:invisible group-hover/ptab:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"}`
 
 export const TAB_STRIP_RIGHT = "ml-auto flex min-w-0 items-center gap-1"
 export const PANEL_LAUNCH = "flex gap-0.5"
@@ -83,4 +83,4 @@ export const ANNOTATE_LAYER =
 export const ANNOTATE_INPUT =
   "absolute min-w-24 rounded-xs border-hairline border-primary bg-background px-1 font-sans text-body text-primary focus:outline-none"
 export const ANNOTATE_BAR =
-  "absolute bottom-3 left-1/2 flex w-max -translate-x-1/2 items-center whitespace-nowrap gap-0.5 rounded-control border-hairline border-border/60 bg-popover p-1 shadow-popover [&_svg]:flex-none"
+  "absolute bottom-3 left-1/2 flex w-max -translate-x-1/2 items-center whitespace-nowrap gap-0.5 rounded-[max(var(--radius-overlay),var(--radius-control))] border-hairline border-border/60 bg-popover p-1 shadow-popover [&_svg]:flex-none"

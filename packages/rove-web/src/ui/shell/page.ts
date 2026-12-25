@@ -44,7 +44,7 @@ export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-border px-2 p
 export const RAIL_FOOT_ROW = "relative flex flex-col"
 
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle-foreground"
-export const RAIL_NAV_BADGE = `ml-2 rounded-control px-2 py-0.5 font-sans text-meta leading-none uppercase ${chipTint("primary")}`
+export const RAIL_NAV_BADGE = `ml-2 rounded-full px-2 py-0.5 font-sans text-meta leading-none uppercase ${chipTint("primary")}`
 
 export const ISSUE_SHEET = "flex flex-col gap-2 px-5 pt-1"
 export const ISSUE_SHEET_TITLE = "m-0 font-sans text-display font-semibold text-foreground wrap-anywhere"

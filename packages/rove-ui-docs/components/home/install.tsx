@@ -25,7 +25,7 @@ export function Install() {
           {c.installTitle}
         </h2>
         <p className="max-w-sm text-pretty text-muted-foreground leading-relaxed">{c.installLead}</p>
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap gap-2.5 [--radius-control:999px]">
           <Link href={to("/installation")} className={buttonClass({ tone: "ink", size: "xl" })}>
             {c.installation}
           </Link>

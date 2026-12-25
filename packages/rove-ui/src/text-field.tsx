@@ -4,7 +4,7 @@ import { Icon } from "./icon"
 import { EASE_COLORS, FIELD_EDGE, FORM_HEIGHT, TOOLBAR_HEIGHT } from "./recipes"
 
 const SIDE =
-  "grid flex-none cursor-pointer place-items-center rounded-control text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground motion-reduce:transition-none"
+  "grid flex-none cursor-pointer place-items-center rounded-full text-subtle-foreground transition-colors duration-120 ease-out hover:text-foreground motion-reduce:transition-none"
 
 export function ClearButton(props: { label: string; className?: string; onClick: () => void }) {
   return (

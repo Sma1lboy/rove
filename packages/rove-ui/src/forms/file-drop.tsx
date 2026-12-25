@@ -39,13 +39,13 @@ function Thumb({ file }: { file: File }) {
 const ZONE =
   "group/zone flex w-full min-w-0 flex-col items-center gap-2 rounded-overlay bg-control px-4 py-6 text-center font-sans transition-[background-color] duration-150 ease-out data-drag-accept:bg-[color-mix(in_oklab,var(--primary)_14%,var(--panel))] data-drag-reject:bg-[color-mix(in_oklab,var(--destructive)_12%,var(--panel))] data-disabled:opacity-50 motion-reduce:transition-none"
 const BADGE =
-  "grid size-9 place-items-center rounded-control bg-raised text-muted-foreground shadow-knob transition-[translate,color] duration-180 ease-snap group-data-drag-accept/zone:-translate-y-1 group-data-drag-accept/zone:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] group-data-drag-reject/zone:text-destructive motion-reduce:transition-none"
+  "grid size-9 place-items-center rounded-full bg-raised text-muted-foreground shadow-knob transition-[translate,color] duration-180 ease-snap group-data-drag-accept/zone:-translate-y-1 group-data-drag-accept/zone:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] group-data-drag-reject/zone:text-destructive motion-reduce:transition-none"
 const BROWSE =
   "cursor-pointer rounded-control font-medium text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] underline decoration-current/40 underline-offset-2 hover:decoration-current focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring data-disabled:cursor-default data-disabled:no-underline"
 const ROW =
   "flex min-w-0 items-center gap-2 rounded-item bg-control py-2 pr-2 pl-2 font-sans animate-fade-in outline-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring motion-reduce:animate-none"
 const REMOVE =
-  "grid size-6 flex-none cursor-pointer place-items-center rounded-control text-subtle-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected hover:text-foreground active:scale-92 focus-visible:outline-1 focus-visible:outline-ring data-disabled:hidden motion-reduce:transition-none motion-reduce:active:scale-none touch:size-9"
+  "grid size-6 flex-none cursor-pointer place-items-center rounded-full text-subtle-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected hover:text-foreground active:scale-92 focus-visible:outline-1 focus-visible:outline-ring data-disabled:hidden motion-reduce:transition-none motion-reduce:active:scale-none touch:size-9"
 
 const WHY: Record<string, string> = {
   "file-type": "is not a type this takes",
@@ -140,9 +140,9 @@ export function FileDrop(props: {
                   {busy ? (
                     <>
                       <progress className="sr-only" aria-label={file.name} value={state?.progress ?? 0} max={1} />
-                      <span aria-hidden="true" className="my-2 h-1 overflow-hidden rounded-control bg-border-strong/25">
+                      <span aria-hidden="true" className="my-2 h-1 overflow-hidden rounded-full bg-border-strong/25">
                         <span
-                          className="block h-full rounded-control bg-primary transition-[width] duration-180 ease-out motion-reduce:transition-none"
+                          className="block h-full rounded-full bg-primary transition-[width] duration-180 ease-out motion-reduce:transition-none"
                           style={{ width: `${(state?.progress ?? 0) * 100}%` }}
                         />
                       </span>

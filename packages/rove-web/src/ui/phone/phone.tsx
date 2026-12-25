@@ -197,7 +197,7 @@ export function PhoneFootButton({ onClick, ...rest }: Omit<ComponentProps<"butto
   )
 }
 
-export const PHONE_FLOAT_SEARCH = `sticky bottom-0 z-2 mt-auto rounded-control ${glass()}`
+export const PHONE_FLOAT_SEARCH = `sticky bottom-0 z-2 mt-auto rounded-full ${glass()}`
 
 export const PHONE_UNDER_TABS = "relative -mb-(--tabs-h,0px) pb-0!"
 export const PHONE_UNDER_BARS = `${PHONE_UNDER_TABS} -mt-(--bar-top,0px) pt-0!`
