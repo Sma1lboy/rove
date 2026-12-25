@@ -1,5 +1,5 @@
 export const POPUP =
-  "z-30 m-0 flex flex-col overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover p-0 font-sans text-foreground shadow-popover origin-(--transform-origin) transition-[opacity,scale] duration-150 ease-snap data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-110 motion-reduce:transition-none"
+  "z-30 m-0 flex flex-col overflow-hidden rounded-overlay border-hairline border-border/60 bg-popover p-0 font-sans text-foreground shadow-popover origin-(--transform-origin) transition-[opacity,scale] duration-160 ease-arrive data-starting-style:scale-96 data-starting-style:opacity-0 data-ending-style:scale-97 data-ending-style:opacity-0 data-ending-style:duration-110 data-ending-style:ease-in motion-reduce:transition-none"
 export const POPUP_ROW =
   "flex min-h-8 w-full flex-none cursor-pointer items-center gap-2 rounded-item px-2.5 py-1.5 text-left font-sans text-body leading-[1.4] font-medium text-foreground transition-colors duration-120 ease-out select-none data-highlighted:bg-accent data-disabled:cursor-default data-disabled:opacity-50 motion-reduce:transition-none touch:min-h-10 w-narrow:min-h-11"
 export const POPUP_HEADING =
