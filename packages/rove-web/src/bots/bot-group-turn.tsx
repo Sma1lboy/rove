@@ -21,7 +21,7 @@ import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
 import { TaskTitlesFrom } from "../transcript/transcript-parts.tsx"
-import { type MenuItem, menu, toast } from "../ui.ts"
+import { type MenuItem, openMenu, toast } from "../ui.ts"
 import { memberTone } from "../ui/chat/bot.ts"
 import { CopyButton, writeClipboard } from "../ui/controls/copy-button.tsx"
 import { SentLinks } from "./bot-group-handoff.tsx"
@@ -183,20 +183,6 @@ function msgItems(m: GroupMsg, act: StreamActions, all: boolean): MenuItem[] {
   return items
 }
 
-const openMenu = (e: MouseEvent<HTMLElement>, items: readonly MenuItem[], at: "pointer" | "below") => {
-  e.preventDefault()
-  const box = e.currentTarget.getBoundingClientRect()
-  const pointed = at === "pointer" && (e.clientX || e.clientY)
-  menu.set({
-    x: pointed ? e.clientX : box.left,
-    y: pointed ? e.clientY : box.bottom + 2,
-    right: pointed ? undefined : box.right,
-    items,
-    target: e.currentTarget,
-    fromKeyboard: e.button !== 2,
-  })
-}
-
 const OWN_PRESS = "a, button, input, textarea, select, [data-msg-offer]"
 
 export function Row(props: {
@@ -226,14 +212,14 @@ export function Row(props: {
         menu
         label={t("menu.more")}
         icon={<Icon name="more" />}
-        onClick={(e) => openMenu(e, msgItems(m, act, false), "below")}
+        onClick={(e) => openMenu(e, msgItems(m, act, false))}
       />
     </div>
   )
   const onMenu = (e: MouseEvent<HTMLDivElement>) => {
     if (!said || window.getSelection()?.toString()) return
     if (e.target instanceof Element && e.target.closest(OWN_PRESS)) return
-    openMenu(e, msgItems(m, act, true), "pointer")
+    openMenu(e, msgItems(m, act, true))
   }
   const who = m.who
   const stop = m.live && who && act.stop && (
