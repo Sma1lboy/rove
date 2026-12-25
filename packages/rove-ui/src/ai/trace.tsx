@@ -113,13 +113,13 @@ export function Trace({
               {TICKS.map((tick) => (
                 <i
                   key={tick}
-                  className="absolute inset-y-0 border-0 border-l-[length:var(--hairline)] border-solid border-border/70"
+                  className="absolute inset-y-0 border-0 border-l-hairline border-solid border-border/70"
                   style={{ left: percent(tick) }}
                 />
               ))}
               {now !== undefined && total > 0 && (
                 <i
-                  className="absolute inset-y-0 border-0 border-l-[length:var(--hairline)] border-solid border-primary transition-[left] duration-120 ease-linear motion-reduce:transition-none"
+                  className="absolute inset-y-0 border-0 border-l-hairline border-solid border-primary transition-[left] duration-120 ease-linear motion-reduce:transition-none"
                   style={{ left: percent(now / total) }}
                 />
               )}
