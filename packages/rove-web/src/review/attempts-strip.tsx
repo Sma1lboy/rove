@@ -27,7 +27,7 @@ export function AttemptsStrip({ model, taskId, groupId }: { model: AppModel; tas
           {row.kept && <Mark is="check" className="text-primary" />}
         </Button>
       ))}
-      <Button hit="tight" className="ml-auto flex-none whitespace-nowrap" onClick={() => openCompare(groupId)}>
+      <Button variant="link" className="ml-auto flex-none whitespace-nowrap" onClick={() => openCompare(groupId)}>
         {t("compare.strip")}
       </Button>
     </nav>

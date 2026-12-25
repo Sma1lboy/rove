@@ -115,6 +115,7 @@ export const en = {
     answerFirst: "Answer it to clear it.",
     gateAnswer: "Answer",
     gateAnswered: "Answered: {answer}",
+    gateSelected: "Selected",
     phone: {
       title: "Inbox",
       ackAll: "Handle all",
@@ -246,6 +247,7 @@ export const zh: typeof en = {
     answerFirst: "回答之后它才会离开收件箱。",
     gateAnswer: "回答",
     gateAnswered: "已回答：{answer}",
+    gateSelected: "已选",
     phone: {
       title: "收件箱",
       ackAll: "全部处理",

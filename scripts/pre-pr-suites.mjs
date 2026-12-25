@@ -204,6 +204,8 @@ export function addWebWalks({ touched, job, bun, harness, site, add }) {
     )
   )
     walks.push(walk("web panel width", "e2e/web-panel-width.ts"))
+  if (touched.some((f) => /rove-web\/src\/(panels\/panel-tabs|lib\/(drag-pointer|slide-order))|e2e\/web-tab-drag/.test(f)))
+    walks.push(walk("web tab drag", "e2e/web-tab-drag.ts"))
   if (
     touched.some((f) =>
       /widget-(frame|sandbox|card)|frame-strangers|lib\/sandbox-frame|rove-bridge\/src\/transport\/web-static/.test(f),

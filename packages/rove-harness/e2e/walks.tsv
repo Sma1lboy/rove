@@ -66,6 +66,8 @@ rail-drag.chromium	chromium	site	53		bun e2e/web-rail-drag.ts
 rail-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-rail-drag.ts
 panel-width.chromium	chromium	site	28		bun e2e/web-panel-width.ts
 panel-width.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-panel-width.ts
+tab-drag.chromium	chromium	site			bun e2e/web-tab-drag.ts
+tab-drag.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-tab-drag.ts
 code-blocks.chromium	chromium	site	6		bun e2e/web-code-blocks.ts
 code-blocks.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-code-blocks.ts
 queue-rows.chromium	chromium	site	7		bun e2e/web-queue-rows.ts

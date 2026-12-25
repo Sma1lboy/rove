@@ -25,6 +25,7 @@
     "e2e:rail-drag": "bun e2e/web-rail-drag.ts",
     "e2e:bot-avatars": "bun e2e/web-bot-avatars.ts",
     "e2e:panel-width": "bun e2e/web-panel-width.ts",
+    "e2e:tab-drag": "bun e2e/web-tab-drag.ts",
     "e2e:files": "bun e2e/web-files.ts",
     "e2e:language": "bun e2e/web-language.ts",
     "e2e:file-edges": "bun e2e/web-file-edges.ts",

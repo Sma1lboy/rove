@@ -59,6 +59,14 @@ export const BOT_ASK_FACE = "flex items-center gap-3"
 export const BOT_ASK_LOOK = `${BOT_LOOK_BOX} [--sidebar:var(--card)]`
 export const BOT_ASK_ANSWERED = "m-0 flex items-baseline gap-1.5 pt-0.5 text-body text-foreground wrap-anywhere"
 export const BOT_ASK_CHOICES = "flex flex-wrap items-center gap-1.5 pt-0.5"
+export const ASK_OPTIONS = "flex flex-col gap-1 pt-0.5 touch:gap-2"
+export const askOptionClass = (picked: boolean): string =>
+  `flex min-h-9 w-full items-start gap-2 rounded-md px-2.5 py-2 text-left text-body ${EASE_COLORS} focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:cursor-default touch:min-h-11 touch:py-3 ${picked ? "bg-primary-soft" : "bg-secondary hover:bg-accent active:bg-selected disabled:opacity-50"}`
+export const ASK_OPTION_LEAD = "grid h-[1lh] w-3.5 flex-none place-items-center"
+export const ASK_OPTION_DOT = "size-1 rounded-full bg-border-strong"
+export const ASK_OPTION_TEXT = "min-w-0 flex-1 wrap-anywhere"
+export const ASK_OPTION_DETAIL = "block text-meta text-muted-foreground"
+export const ASK_OPTION_END = "flex h-[1lh] flex-none items-center text-subtle-foreground"
 export const BOT_PENDING_ROW = "h-6 touch:h-7"
 export const BOT_LINE = "flex min-h-6 touch:min-h-7 min-w-0 items-center justify-start gap-2 text-left leading-body"
 export const BOT_LINE_ROW = `${BOT_LINE} ${EASE_COLORS} hover:text-foreground`
