@@ -1,18 +1,24 @@
 import { flag, optShellLine } from "../ops/args.ts"
-import { optModel } from "../ops/tasks/tasks-shared.ts"
+import { optEffort, optModel } from "../ops/tasks/tasks-shared.ts"
 import type { Args } from "../ops/types.ts"
 import type { EngineRow } from "../rove-ops.ts"
 import { BridgeError, optBool, optStr } from "../transport/protocol.ts"
 
 export function validateHandoffTarget(tab: NewTabRequest, engines: readonly EngineRow[]): void {
   const target = engines.find((e) => e.id === tab.engine)
-  if (!target || target.ready === false || (tab.model && !target.acceptsModel))
+  if (
+    !target ||
+    target.ready === false ||
+    (tab.model && !target.acceptsModel) ||
+    (tab.effort && !target.effortLevels?.includes(tab.effort))
+  )
     throw new BridgeError("BAD_ARGS", "Handoff target unavailable")
 }
 
 export interface NewTabRequest {
   readonly kind: "shell" | "engine" | "handoff"
   readonly model?: string
+  readonly effort?: string
   readonly prompt?: string
   readonly type?: string
   readonly own?: boolean
@@ -27,6 +33,7 @@ export function newTabInvocation(
 ): { readonly verb: "add" | "send" | "tab-new"; readonly argv: readonly string[] } {
   const command = tab.engine ? [flag("command", tab.engine)] : []
   if (tab.model) command.push(flag("model", tab.model))
+  if (tab.effort) command.push(flag("effort", tab.effort))
   if (tab.prompt === undefined && !tab.engine && tab.latest) command.push("--latest")
   if (tab.replaceTab !== undefined) {
     return {
@@ -67,12 +74,10 @@ export function newTabRequest(a: Args): NewTabRequest {
   const engine = optStr(a, "engine")
   const latest = optBool(a, "latest")
   const replaceTab = optStr(a, "replaceTab")
-  const model = kind === "handoff" ? optModel(a) : undefined
-  if (kind === "handoff" && (!prompt?.trim() || !engine || latest || (replaceTab && model))) {
-    throw new BridgeError(
-      "BAD_ARGS",
-      "handoff needs an engine and a message. Replacement uses the engine default model",
-    )
+  const model = kind === "shell" ? undefined : optModel(a)
+  const effort = kind === "shell" ? undefined : optEffort(a)
+  if (kind === "handoff" && (!prompt?.trim() || !engine || latest)) {
+    throw new BridgeError("BAD_ARGS", "handoff needs an engine and a message")
   }
   if (kind === "shell" && (prompt !== undefined || engine !== undefined || latest || replaceTab !== undefined)) {
     throw new BridgeError("BAD_ARGS", "a shell tab takes no prompt or engine")
@@ -86,6 +91,7 @@ export function newTabRequest(a: Args): NewTabRequest {
     prompt,
     engine,
     ...(model ? { model } : {}),
+    ...(effort ? { effort } : {}),
     ...(type ? { type } : {}),
     ...(kind === "shell" && optBool(a, "own") ? { own: true } : {}),
     ...(latest ? { latest } : {}),
