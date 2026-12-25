@@ -29,6 +29,7 @@ export interface Card {
   readonly subtitle: string
   readonly at: number
   readonly attention?: AttentionRow
+  readonly owed?: boolean
   readonly bot?: TaskRow
   readonly task?: TaskRow
 }
@@ -45,6 +46,7 @@ const RECENT_MAX = 6
 export const PEEK_LABEL: Readonly<Record<PeekMode, string>> = {
   reply: "inbox.phone.reply",
   gate: "inbox.gateAnswer",
+  owed: "inbox.showOutput",
   menu: "inbox.gateAnswer",
   readonly: "inbox.showOutput",
 }
@@ -77,7 +79,9 @@ function buildAttentionCards(
       const task = row.taskId ? tasks.get(row.taskId) : undefined
       const bot = row.taskId ? owners.get(row.taskId) : undefined
       if (botId && bot?.id !== botId) return []
-      const group = gateOf(row)?.group
+      const gate = gateOf(row)
+      const owed = gate?.status === "answered"
+      const group = owed ? undefined : gate?.group
       if (group && shownGroups.has(group)) return []
       if (group) shownGroups.add(group)
       return {
@@ -88,9 +92,10 @@ function buildAttentionCards(
         taskId: row.taskId,
         tabId: row.tabId,
         ...identityOf(task, row.label ?? row.taskId ?? "", bot, nameOf),
-        subtitle: gateOf(row)?.question || tabTitle(row.taskId, row.tabId) || task?.branch || "",
+        subtitle: gate?.question || tabTitle(row.taskId, row.tabId) || task?.branch || "",
         at: row.at,
         attention: row,
+        owed,
       }
     },
   )
@@ -166,21 +171,22 @@ function buildPeek(
   const task = card.taskId ? tasks.get(card.taskId) : undefined
   const found = row?.gateId ? gatesList?.find((g) => g.id === row.gateId) : undefined
   const gate = found?.status === "open" ? found : undefined
-  const tabId = card.tabId ?? gate?.tabId ?? null
+  const owed = found?.status === "answered" ? found : undefined
+  const tabId = card.tabId ?? found?.tabId ?? null
   const peekable =
     !!row &&
     !!task &&
     !task.machine?.stale &&
     !row.pane &&
     !isRoutineState(row.state) &&
-    (!row.gateId || !!gate) &&
-    (!!tabId || !!gate)
+    (!row.gateId || !!found) &&
+    (!!tabId || !!found)
   if (!peekable) return null
   const atMenu = row?.state === "permission_needed" || tabAtMenu(task, tabId)
-  const mode: PeekMode = gate ? "gate" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
+  const mode: PeekMode = gate ? "gate" : owed ? "owed" : row?.state === "dead" ? "readonly" : atMenu ? "menu" : "reply"
   const gates = gate?.group
     ? (gatesList ?? []).filter((g) => g.group === gate.group && g.status === "open")
-    : gate && [gate]
+    : found && [found]
   return { id: card.key, tabId, mode, ...(gates ? { gates } : {}) }
 }
 

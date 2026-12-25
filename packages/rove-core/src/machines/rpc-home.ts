@@ -102,6 +102,7 @@ export const RPC_HOME: Readonly<Record<DaemonRequestName, RpcHome>> = {
   "gate.raise": "session",
   "gate.replace": "session",
   "gate.answer": "episode",
+  "gate.resend": "episode",
   "gate.withdraw": "episode",
   "gate.list": "session",
   "gate.takeUndelivered": "session",

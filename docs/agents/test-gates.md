@@ -30,6 +30,8 @@ A PR needs one green cloud check, `unit-gate`; then it merges. Before it opens, 
 | chat open (`e2e:chat-open`) | if a chat's loading code, the demo or the check changed | same | no | no | no |
 | bot return on a phone (`e2e:bot-return`) | if the phone list, a group chat, drafts, the demo or the check changed | same | no | no | no |
 | bot questions in one card (`e2e:bot-asks`) | if the question cards, the chat message box, the bot panel, the Inbox peek, the demo or the check changed | same | no | no | no |
+| question over a running session (`e2e:ask-running`) | if the question cards, the chat's floating status line, the demo or the check changed | same | no | no | no |
+| slow or failed question answers (`e2e:ask-delivery`) | if the question cards, `gate.answer`, the gate store or the check changed | same | no | no | no |
 | side panel width per session (`e2e:panel-width`) | if the side panel's layout or storage, `app.tsx`, the native Browser's placement or the check changed | same | no | no | no |
 | Diff toolbar (`e2e:diff-tools`) | if the Diff toolbar, its jumps or the check changed | same | no | no | no |
 | Browser tab drag (`e2e:tab-drag`) | if the Browser tab strip, the shared drag helpers or the check changed | same | no | no | no |

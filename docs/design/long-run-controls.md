@@ -276,6 +276,8 @@ interface Gate {
   status: "open" | "answered" | "withdrawn"
   answer?: { option?: string; text?: string; by: "tui" | "bridge" | "weixin" | "cli"; at: string }
   handoff?: "delivered" | "undelivered"          // answer → engine
+  sending?: boolean                  // being pasted now; found at start-up it becomes unsure
+  unsure?: boolean                   // may have arrived; never sent again without a press
   createdAt: string
 }
 ```
@@ -325,6 +327,11 @@ stateDiagram-v2
   whose only gate is answered but undelivered, so the next tick carries it.
   Until then the gate list and the owner's surfaces show "answered, engine not
   running".
+- **Send again:** rove-web passes `background: true`, so `gate.answer` returns
+  once the answer is saved and the paste runs afterwards. An answer that did not
+  land shows above the message box and in the Inbox with **Send again** (RPC
+  `gate.resend`). If the daemon stopped during the paste the answer is `unsure`:
+  it may have arrived, so only that button sends it again.
 - **Withdraw:** `rove api gate-withdraw --gate g-12`, or `d` on the Inbox row.
   Closes an open gate, or an answered one still `undelivered` (the owner's
   explicit close; the answer is dropped). Task deletion closes both kinds.
