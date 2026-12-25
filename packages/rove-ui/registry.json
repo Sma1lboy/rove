@@ -37,6 +37,7 @@
           "animate-fold-out": "fold-out 140ms ease-in forwards",
           "animate-mark-pulse": "mark-pulse 1.6s ease-in-out infinite",
           "animate-fade-in": "fade-in 140ms ease-out",
+          "animate-wait-in": "fade-in 140ms ease-out 300ms backwards",
           "animate-fade-out": "fade-out 140ms ease-in forwards",
           "animate-sheet-in": "sheet-in 260ms var(--ease-snap)",
           "animate-sheet-out": "sheet-out 180ms ease-in forwards",
