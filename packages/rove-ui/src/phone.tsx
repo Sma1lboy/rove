@@ -241,8 +241,9 @@ export function PhoneNavRow(
   )
 }
 
-const ROW =
-  "relative flex min-h-16 w-full items-stretch gap-3 rounded-none px-4 text-left active:not-has-[[data-pr-chip]:active]:bg-accent focus-visible:bg-accent focus-visible:outline-none [&>svg]:translate-y-0"
+const ROW = "relative flex min-h-16 w-full items-stretch gap-3 rounded-none px-4 text-left [&>svg]:translate-y-0"
+const ROW_PRESS =
+  "hover:bg-accent active:not-has-[[data-pr-chip]:active]:bg-accent focus-visible:bg-accent focus-visible:outline-none data-menu-open:bg-accent"
 const FLASH =
   "pointer-events-none absolute inset-0 rounded-[inherit] bg-accent animate-[fade-out_560ms_ease-in_forwards] motion-reduce:hidden"
 const LINE2 = `flex min-w-0 items-center gap-1 font-sans text-meta leading-[1.3] ${QUIET} empty:hidden`
@@ -260,8 +261,8 @@ export function PhoneStatusRow(
   },
 ) {
   const { lead, mark, title, dim, flash, line2, trail, status, ...rest } = props
-  return (
-    <button type="button" className={`${ROW} hover:bg-accent data-menu-open:bg-accent`} data-phone-row {...rest}>
+  const body = (
+    <>
       {!!flash && <span key={flash} className={FLASH} aria-hidden="true" data-row-flash />}
       {lead}
       <span className="grid w-8 flex-none items-center justify-items-start self-center">{mark}</span>
@@ -277,7 +278,16 @@ export function PhoneStatusRow(
           </span>
         )}
       </span>
+    </>
+  )
+  return rest.onClick ? (
+    <button type="button" className={`${ROW} ${ROW_PRESS}`} data-phone-row {...rest}>
+      {body}
     </button>
+  ) : (
+    <div className={ROW} data-phone-row {...(rest as object)}>
+      {body}
+    </div>
   )
 }
 
