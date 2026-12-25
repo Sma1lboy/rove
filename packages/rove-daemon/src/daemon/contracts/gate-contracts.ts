@@ -32,6 +32,11 @@ export interface GatePress {
   readonly run: string
 }
 
+export interface GateWorkflow {
+  readonly run: string
+  readonly step: string
+}
+
 export interface Gate {
   readonly inboxRead?: boolean
   readonly id: string
@@ -45,6 +50,7 @@ export interface Gate {
   readonly forward?: string
   readonly press?: GatePress
   readonly group?: string
+  readonly workflow?: GateWorkflow
   readonly look?: GateLook
   readonly replaces?: string
   readonly status: GateStatus

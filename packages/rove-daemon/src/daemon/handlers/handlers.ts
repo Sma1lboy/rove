@@ -69,6 +69,7 @@ import { GATE_HANDLERS } from "./work/handlers-gates.ts"
 import { ISSUE_HANDLERS } from "./work/handlers-issues.ts"
 import { PR_HANDLERS } from "./work/handlers-pr.ts"
 import { WORK_ITEM_HANDLERS } from "./work/handlers-work-items.ts"
+import { WORKFLOW_HANDLERS } from "./work/handlers-workflow.ts"
 import { CHECKPOINT_HANDLERS } from "./worktree/handlers-checkpoint.ts"
 import { WORKTREE_HANDLERS } from "./worktree/handlers-worktree.ts"
 
@@ -90,6 +91,7 @@ export interface DaemonHandlerContext {
   readonly inbox: AttentionInboxStore
   readonly gates: GatesStore
   readonly pages?: import("../stores/pages.ts").PagesStore
+  readonly workflows?: import("../workflow/workflows.ts").Workflows
   readonly spaces?: import("../spaces/spaces.ts").Spaces
   readonly gateway?: import("../../gateway/controller.ts").ProviderGatewayController
   readonly mcp?: import("../../mcp/controller.ts").McpServerController
@@ -381,6 +383,7 @@ export function createDaemonHandlerRegistry(): ReadonlyMap<DaemonRequestName, Da
     ...WORKTREE_HANDLERS,
     ...ATTENTION_HANDLERS,
     ...GATE_HANDLERS,
+    ...WORKFLOW_HANDLERS,
     ...DOC_HANDLERS,
     ...PAGE_HANDLERS,
     ...SPACE_HANDLERS,
