@@ -8,6 +8,7 @@ import { AI_BLOCK, AI_FOCUS, AI_TINT, CopyButton } from "./copy-button"
 import { type DiffRow, diffLines, diffStat, foldSame, parsePatch, splitPairs } from "./diff-lines"
 
 export type DiffMode = "unified" | "split"
+export type DiffVerdict = "kept" | "undone"
 
 const SPLIT_FROM = 560
 const SQUARES = [0, 1, 2, 3, 4] as const
@@ -68,6 +69,12 @@ export function DiffStat({
     </span>
   )
 }
+
+const VERDICT = `inline-flex min-h-6 cursor-pointer items-center gap-1 rounded-control border-none bg-transparent px-2 font-sans text-meta font-medium text-muted-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-foreground/8 hover:text-foreground active:scale-96 motion-reduce:transition-none motion-reduce:active:scale-none touch:min-h-10 touch:px-3 ${AI_FOCUS}`
+const VERDICT_ON = {
+  kept: `bg-[color-mix(in_oklab,var(--success)_16%,transparent)] hover:bg-[color-mix(in_oklab,var(--success)_22%,transparent)] ${AI_TINT.success}`,
+  undone: `bg-[color-mix(in_oklab,var(--destructive)_14%,transparent)] hover:bg-[color-mix(in_oklab,var(--destructive)_20%,transparent)] ${AI_TINT.danger}`,
+} as const
 
 function useUnder(ref: RefObject<HTMLElement | null>, width: number): boolean {
   const [under, setUnder] = useState(false)
@@ -207,6 +214,11 @@ export function DiffView({
   copyLabel = "Copy the new version",
   copiedLabel,
   statLabel,
+  review,
+  onReview,
+  changeLabel = (at, of) => `Change ${at} of ${of}`,
+  keepLabel = "Keep",
+  undoLabel = "Undo",
   className,
 }: {
   before?: string
@@ -227,6 +239,11 @@ export function DiffView({
   copyLabel?: string
   copiedLabel?: string
   statLabel?: (added: number, removed: number) => string
+  review?: Readonly<Record<number, DiffVerdict | undefined>>
+  onReview?: (change: number, verdict: DiffVerdict | undefined) => void
+  changeLabel?: (at: number, of: number) => string
+  keepLabel?: string
+  undoLabel?: string
   className?: string
 }) {
   const root = useRef<HTMLElement>(null)
@@ -240,6 +257,8 @@ export function DiffView({
   )
   const chunks = useMemo(() => foldSame(parsed.rows, Math.max(0, context)), [parsed, context])
   const stat = diffStat(parsed.rows)
+  const changes = chunks.filter((chunk) => !chunk.gap).length
+  const changeOf = (i: number) => chunks.slice(0, i).filter((chunk) => !chunk.gap).length
   const name = filename ?? parsed.filename
   const lang = language ?? (name?.includes(".") ? (name.split(".").pop() ?? "") : "")
   const mode = held ?? own
@@ -324,12 +343,47 @@ export function DiffView({
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: chunks of one diff never reorder
                   key={i}
+                  data-verdict={chunk.gap ? undefined : review?.[changeOf(i)]}
                   className={cn(
+                    "group/change",
                     split && "col-span-2 grid grid-cols-subgrid",
                     chunk.gap && "motion-safe:animate-fade-in",
                   )}
                 >
-                  <Rows rows={chunk.rows} split={split} language={lang} one={one} />
+                  {onReview && !chunk.gap && (
+                    <div
+                      className={cn(
+                        "flex min-h-8 items-center gap-1 bg-foreground/4 px-3.5 font-sans text-meta text-subtle-foreground touch:min-h-11",
+                        split && "col-span-2",
+                      )}
+                    >
+                      <span className="mr-1 tabular-nums">{changeLabel(changeOf(i) + 1, changes)}</span>
+                      {(["kept", "undone"] as const).map((verdict) => {
+                        const on = review?.[changeOf(i)] === verdict
+                        return (
+                          <button
+                            key={verdict}
+                            type="button"
+                            aria-pressed={on}
+                            className={cn(VERDICT, on && VERDICT_ON[verdict])}
+                            onClick={() => onReview(changeOf(i), on ? undefined : verdict)}
+                          >
+                            <Icon name={verdict === "kept" ? "check" : "undo"} />
+                            {verdict === "kept" ? keepLabel : undoLabel}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                  <div
+                    className={cn(
+                      "transition-opacity duration-180 ease-out motion-reduce:transition-none",
+                      split && "col-span-2 grid grid-cols-subgrid",
+                      "group-data-[verdict=undone]/change:opacity-40",
+                    )}
+                  >
+                    <Rows rows={chunk.rows} split={split} language={lang} one={one} />
+                  </div>
                 </div>
               ),
             )}
