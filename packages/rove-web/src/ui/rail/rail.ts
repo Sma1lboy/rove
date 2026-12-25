@@ -1,7 +1,7 @@
 import { CAP_CENTRED } from "@sma1lboy/rove-ui/button.tsx"
 import { railFrame } from "../shell/shell.ts"
 
-export const CHILD_INDENT = "-mr-0.5 narrow:mr-0 ml-0 flex flex-none self-stretch"
+export const CHILD_INDENT = "-mr-1 narrow:mr-0 ml-0 flex flex-none self-stretch"
 
 const LINE =
   "before:absolute before:top-0 before:ml-1 before:content-[''] before:[border-left:var(--hairline)_solid_var(--line-active)]"

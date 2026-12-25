@@ -264,7 +264,7 @@ const COMPONENTS: Components = {
   ),
   li: ({ node, children }) => <li className={isTask(node) ? "list-none" : undefined}>{useWords(children)}</li>,
   input: ({ checked }) => (
-    <span className="-ml-0.5">
+    <span className="-ml-1">
       <TaskBox done={checked === true} />
     </span>
   ),

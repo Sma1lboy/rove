@@ -137,7 +137,7 @@ A region that shows something read from the bridge has three looks and no others
 | Section head, row and foldable section in the Files panel (one left line, one right line, icon buttons in one column) | `PaneHead`, `PaneLine`, `PaneSection` | `packages/rove-web/src/ui/shell/pane.tsx` |
 | Page list row: title and when on the first line, details on the second (sessions, issues, PRs to review, routines) | `pgRowClass`, `PG_ROW_LINE`, `pgRowNameClass`, `PG_ROW_WHEN`, `PG_ROW_SUB` | `packages/rove-web/src/ui/shell/page.ts` |
 | First block under a page title (12px below it), and the tabs-and-search bar of a list page | `PG_LIST`, `PG_TOOLBAR` | `packages/rove-web/src/ui/shell/page.ts` |
-| Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (on the `5.5` / 22px rail); reply prose and its actions (`CHAT_SAID`, `CHAT_FOOT`) start on the row lead's edge, so the column is inset the same on both sides | `packages/rove-web/src/ui/chat/transcript.ts` |
+| Indent under a transcript row lead (fold bodies, markdown lists) | `CHAT_FOLD_BODY`, `MD_LIST` (on the `6` / 24px rail); reply prose and its actions (`CHAT_SAID`, `CHAT_FOOT`) start on the row lead's edge, so the column is inset the same on both sides | `packages/rove-web/src/ui/chat/transcript.ts` |
 | Composer queue strip and toolbar horizontal inset | `CHAT_BAR`, `QueueRows` (`BAR_INSET`, `px-1`) | `packages/rove-ui/src/chat-composer.tsx` |
 
 ## Evidence for a UI change
