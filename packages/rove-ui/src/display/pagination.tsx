@@ -6,7 +6,7 @@ import { iconButton } from "../recipes"
 
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
 const PAGE =
-  "relative grid h-7 min-w-7 flex-none cursor-pointer place-items-center rounded-control px-2 font-sans text-meta leading-none font-medium tabular-nums transition-[color,background-color,scale] duration-120 ease-out active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none touch:h-10 touch:min-w-10"
+  "relative grid h-7 min-w-7 flex-none cursor-pointer place-items-center rounded-control px-2 font-sans text-meta leading-none tabular-nums transition-[color,background-color,scale] duration-120 ease-out active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none touch:h-10 touch:min-w-10"
 
 export function pageList(page: number, pages: number, around = 1): (number | "gap")[] {
   const keep = new Set([1, pages])
@@ -99,7 +99,7 @@ export function Pagination({
                   FOCUS,
                   p === page
                     ? cn("font-semibold text-foreground", !thumb && "bg-selected")
-                    : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                    : "font-medium text-muted-foreground hover:bg-accent hover:text-foreground",
                 )}
                 onClick={() => p !== page && onPage(p)}
               >

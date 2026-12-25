@@ -88,7 +88,7 @@ export function DataTable<Row>({
       <thead>
         <tr>
           {picks && (
-            <th scope="col" className={cn(TABLE_HEAD_CELL, "w-10 pr-0")}>
+            <th scope="col" className={cn(TABLE_HEAD_CELL, "w-10 pr-0 text-left")}>
               <Checkbox
                 bare
                 label="Select every row"
@@ -105,7 +105,7 @@ export function DataTable<Row>({
                 scope="col"
                 aria-sort={column.sort ? (on ? (sort?.down ? "descending" : "ascending") : "none") : undefined}
                 style={{ width: column.width }}
-                className={cn(TABLE_HEAD_CELL, column.end && "text-right")}
+                className={cn(TABLE_HEAD_CELL, column.end ? "text-right" : "text-left")}
               >
                 {column.sort ? (
                   <button
@@ -146,7 +146,7 @@ export function DataTable<Row>({
                     <span
                       className={cn(
                         SKELETON,
-                        "inline-block h-3 rounded-control align-middle",
+                        "h-3 rounded-control",
                         i === 0 ? "w-3/4" : "w-1/2",
                         column.end && "ml-auto",
                       )}
