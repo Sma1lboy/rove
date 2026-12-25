@@ -16,7 +16,7 @@ const none = () => {}
 export const CONTROL_THUMBS: Record<string, ReactNode> = {
   button: (
     <div className="flex flex-wrap items-center justify-center gap-2">
-      <Button tone="primary">Create session</Button>
+      <Button tone="primary">Create</Button>
       <Button>Cancel</Button>
       <Button tone="dangerQuiet">Delete</Button>
     </div>

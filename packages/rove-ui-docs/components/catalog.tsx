@@ -40,9 +40,9 @@ export function Catalog({ groups }: { groups: readonly CatalogGroup[] }) {
             {lang === "zh" ? (GROUPS[group.id] ?? group.title) : group.title}
             <span className="font-mono font-normal text-body text-subtle-foreground">{group.items.length}</span>
           </h2>
-          <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(16rem,100%),1fr))] gap-3">
+          <ul className="flex flex-wrap gap-3">
             {group.items.map((item) => (
-              <li key={item.name} className={CARD}>
+              <li key={item.name} className={`${CARD} min-w-[min(16rem,100%)] flex-1 basis-64 sm:max-w-[calc(50%-0.375rem)]`}>
                 <Thumb name={item.name} className="h-40 px-4 pt-3" />
                 <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3 pb-4">
                   <Link href={to(`/components/${item.name}`)} className={`truncate font-medium text-title ${CARD_LINK}`}>

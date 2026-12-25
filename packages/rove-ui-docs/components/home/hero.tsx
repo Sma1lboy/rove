@@ -1,6 +1,9 @@
 "use client"
 import { CommandPill } from "@/components/site/command"
+import { setHomeTheme, useHomeTheme } from "@/lib/home-theme"
 import { useDark, useSetMode } from "@/lib/look"
+import { withTransition } from "@/lib/page-theme"
+import { PRESETS, paletteOf, sameTheme } from "@/lib/presets"
 import { useLang } from "@/lib/use-lang"
 import { buttonClass } from "@sma1lboy/rove-ui/button.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
@@ -21,6 +24,37 @@ export function ModeSwitch() {
       ]}
       onPick={setMode}
     />
+  )
+}
+
+export function ThemeDots() {
+  const { t: { site: c } } = useLang()
+  const theme = useHomeTheme()
+  const dark = useDark()
+  return (
+    <div role="group" aria-label={c.themes} className="flex items-center gap-0.5">
+      {PRESETS.map((preset) => {
+        const on = sameTheme(preset.theme, theme)
+        return (
+          <button
+            key={preset.id}
+            type="button"
+            aria-pressed={on}
+            aria-label={preset.label}
+            title={preset.label}
+            onClick={() => withTransition(() => setHomeTheme(preset.theme))}
+            className="inline-flex h-7 cursor-pointer items-center gap-1.5 rounded-control border-none bg-transparent px-1.5 font-medium text-foreground text-meta transition-[background-color,scale] duration-120 ease-out hover:bg-control focus-visible:outline-1 focus-visible:outline-ring active:scale-96 aria-pressed:bg-panel aria-pressed:pr-2.5 motion-reduce:transition-none motion-reduce:active:scale-none touch:h-9 touch:px-2"
+          >
+            <span
+              aria-hidden="true"
+              className="size-3.5 rounded-full"
+              style={{ backgroundColor: paletteOf(preset.theme, dark ? "dark" : "light").primary }}
+            />
+            {on && preset.label}
+          </button>
+        )
+      })}
+    </div>
   )
 }
 
@@ -67,7 +101,10 @@ export function StageCaption() {
         <span aria-hidden="true" className="mt-2.25 size-1.5 flex-none rounded-full bg-success motion-safe:animate-mark-pulse" />
         {c.stageCaption}
       </p>
-      <ModeSwitch />
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <ThemeDots />
+        <ModeSwitch />
+      </div>
     </div>
   )
 }

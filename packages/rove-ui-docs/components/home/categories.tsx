@@ -342,6 +342,23 @@ export function Categories({ groups, count }: { groups: readonly CatalogGroup[];
             </li>
           )
         })}
+        <li className="reveal flex min-w-0">
+          <Link
+            href={to("/components")}
+            className="dark group flex min-h-48 w-full flex-col justify-between gap-6 rounded-panel bg-panel p-5 text-foreground transition-[scale] duration-120 ease-out focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring active:scale-99 motion-reduce:transition-none motion-reduce:active:scale-none"
+          >
+            <span className="font-mono text-meta text-muted-foreground">@rove/*</span>
+            <span className="flex items-end justify-between gap-4">
+              <span className="flex min-w-0 flex-col gap-2">
+                <span className="font-semibold text-6xl leading-none tracking-[-0.04em] tabular-nums">{count}</span>
+                <span className="text-muted-foreground">{c.allPieces}</span>
+              </span>
+              <span className="grid size-10 flex-none place-items-center rounded-control bg-control transition-transform duration-120 ease-out group-hover:translate-x-0.5 motion-reduce:transition-none">
+                <Icon name="arrow-right" size="md" />
+              </span>
+            </span>
+          </Link>
+        </li>
       </ul>
     </section>
   )
