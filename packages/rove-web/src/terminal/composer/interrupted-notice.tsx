@@ -6,6 +6,8 @@ import { updateEpisode } from "../../inbox/inbox-open.ts"
 import { interruptedText, isResuming, useInterrupted, useResumeInterrupted } from "../../inbox/interrupted.ts"
 import type { AppModel } from "../../model.ts"
 import { useStore } from "../../store.ts"
+import { liveKey } from "../../transcript/headless-live.ts"
+import { useEngineStarting } from "../../transcript/live/engine-start.ts"
 import { toast } from "../../ui.ts"
 import { INTERRUPTED_NOTICE } from "../../ui/shell/shell.ts"
 import { EngineFailure, startFailureOf, useTabFailure } from "../failure/engine-failure.tsx"
@@ -19,10 +21,12 @@ export function InterruptedNotice({
   const row = useInterrupted(model, taskId, tabId)
   const { busy, resume, failure } = useResumeInterrupted(model)
   const exit = useTabFailure(model, taskId, tabId)
-  const alive = useStore(model.tabs)[taskId]?.find((tab) => tab.id === tabId)?.engineAlive === true
+  const tab = useStore(model.tabs)[taskId]?.find((row) => row.id === tabId)
+  const alive = tab?.engineAlive === true
+  const starting = useEngineStarting(liveKey(taskId, tabId), tab)
   const [reviving, setReviving] = useState(false)
   if (!row) {
-    if (!chat || !exit) return null
+    if (!chat || !exit || starting) return null
     const revive = () => {
       setReviving(true)
       model.client

@@ -18,6 +18,7 @@ import { type TermHandle, engineTabId, streamKey } from "../terminal/term-contra
 import { liveHandle } from "../terminal/term-pool.ts"
 import { liveKey } from "./headless-live.ts"
 import { HOLD_MS, createBusyHold } from "./live/busy-hold.ts"
+import { useEngineStarting } from "./live/engine-start.ts"
 import { type Pace, nextPace } from "./live/typing-pace.ts"
 import { type WatchedScreen, watchScreen } from "./live/watched-screen.ts"
 import { outbox } from "./outbox-store.ts"
@@ -291,8 +292,10 @@ export function useChatReadable(model: AppModel, taskId: string | undefined): bo
   const tab =
     tabs?.find((row) => row.id === picked && row.kind === "engine") ?? tabs?.find((row) => row.kind === "engine")
   const engine = useStore(model.tasks)?.tasks.find((row) => row.id === taskId)?.engine
-  const unsent = useStore(outbox)[liveKey(taskId ?? "", tab?.id ?? "")]
-  if (!tab || (tab.engineAlive === false && !unsent?.length)) return false
+  const key = liveKey(taskId ?? "", tab?.id ?? "")
+  const unsent = useStore(outbox)[key]
+  const starting = useEngineStarting(key, tab)
+  if (!tab || (tab.engineAlive === false && !starting && !unsent?.length)) return false
   return screenChatParser(tab.engineProtocol ?? engine?.protocol ?? engine?.id ?? undefined) !== null
 }
 
