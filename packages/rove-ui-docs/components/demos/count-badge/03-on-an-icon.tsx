@@ -9,7 +9,7 @@ const TABS = [
 
 export default function CountBadgeOnAnIcon() {
   return (
-    <div className="flex gap-9 rounded-control bg-secondary px-8 py-3 text-muted-foreground">
+    <div className="flex gap-9 rounded-control bg-control px-8 py-3 text-muted-foreground">
       {TABS.map(([icon, count]) => (
         <span key={icon} className="relative grid">
           <Icon name={icon} size="lg" />

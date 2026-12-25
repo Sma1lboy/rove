@@ -10,7 +10,7 @@ export default function CardHeadAction() {
     <div className="w-full max-w-md rounded-panel border-hairline border-border/60 bg-panel p-4">
       <CardHead
         mark={
-          <span className="grid size-10 flex-none place-items-center rounded-item bg-secondary">
+          <span className="grid size-10 flex-none place-items-center rounded-item bg-control">
             <Icon name="brand-github" size="lg" />
           </span>
         }

@@ -26,7 +26,7 @@ function bytes(n: number): string {
   return `${Number(oneDecimal) >= 100 ? Math.round(v) : oneDecimal} ${units[i]}`
 }
 
-const BLOCK = "size-14 rounded-item bg-secondary"
+const BLOCK = "size-14 rounded-item bg-control"
 const EDGE = "outline-1 -outline-offset-1 outline-foreground/10"
 
 function Face({ name, thumb }: Thumb) {

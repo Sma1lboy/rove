@@ -23,7 +23,7 @@ const ROW_TONE = {
   ink: `${ROW_WASH} text-foreground`,
   danger: "text-destructive hover:bg-destructive/10 active:bg-destructive/10 focus-visible:bg-destructive/10",
   muted: `${ROW_WASH} text-muted-foreground`,
-  cancel: `${ROW_PILL} bg-secondary text-foreground hover:bg-selected`,
+  cancel: `${ROW_PILL} bg-control text-foreground hover:bg-selected`,
   action: `${ROW_PILL} bg-primary text-primary-foreground hover:bg-primary/88`,
 } as const
 const STACK =

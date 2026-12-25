@@ -8,7 +8,7 @@ const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center gap
 const TONE = {
   primary: "border-transparent bg-primary text-primary-foreground not-disabled:hover:bg-primary/88",
   danger: "border-transparent bg-destructive text-background not-disabled:hover:bg-destructive/88",
-  neutral: `${CONTROL_FILL} text-foreground disabled:hover:bg-secondary`,
+  neutral: `${CONTROL_FILL} text-foreground disabled:hover:bg-control`,
   ink: "border-transparent bg-foreground text-background not-disabled:hover:bg-foreground/88",
   raised: "border-transparent bg-panel text-foreground not-disabled:hover:bg-selected",
   dangerQuiet: "border-transparent bg-destructive/10 text-destructive not-disabled:hover:bg-destructive/16",
@@ -34,7 +34,7 @@ const VARIANT = {
   row: "",
   pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-primary",
   mention:
-    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-control bg-secondary px-2 align-bottom text-foreground hover:bg-accent hover:text-primary",
+    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-control bg-control px-2 align-bottom text-foreground hover:bg-accent hover:text-primary",
   icon: `${iconButton({ small: true })} ${FOCUS}`,
   iconOn: `${iconButton({ small: true, on: true })} ${FOCUS}`,
   pillDrop:

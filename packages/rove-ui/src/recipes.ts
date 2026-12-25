@@ -8,7 +8,7 @@ export const TOOLBAR_HEIGHT = "min-h-8 touch:min-h-10 narrow:min-h-10"
 export const FORM_HEIGHT = "min-h-8 touch:min-h-11 w-narrow:min-h-11"
 
 export const CONTROL_FILL =
-  "border-hairline border-transparent bg-secondary hover:bg-selected motion-reduce:transition-none"
+  "border-hairline border-transparent bg-control hover:bg-selected motion-reduce:transition-none"
 export const FIELD_EDGE =
-  "border-hairline border-transparent bg-secondary hover:not-focus-within:bg-selected focus-within:border-ring focus-within:bg-panel"
+  "border-hairline border-transparent bg-control hover:not-focus-within:bg-selected focus-within:border-ring focus-within:bg-panel"
 export const FIELD_FRAME = `rounded-control ${FIELD_EDGE} text-foreground placeholder:text-subtle-foreground focus-visible:outline-none`

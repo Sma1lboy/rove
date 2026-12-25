@@ -83,7 +83,7 @@ export function PhoneGroup({ label, inset, children }: { label?: string; inset?:
     <section className="flex flex-col gap-2">
       {label && <h2 className="m-0 px-4 font-sans text-meta font-medium text-muted-foreground">{label}</h2>}
       <div
-        className={`flex flex-col overflow-hidden ${GROUP_RULES} ${inset ? "rounded-overlay bg-secondary" : "rounded-panel border-hairline border-border/60 bg-panel"}`}
+        className={`flex flex-col overflow-hidden ${GROUP_RULES} ${inset ? "rounded-overlay bg-control" : "rounded-panel border-hairline border-border/60 bg-panel"}`}
       >
         {children}
       </div>

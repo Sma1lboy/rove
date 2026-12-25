@@ -21,7 +21,7 @@ export default function TabsWithPanels() {
         ]}
         value={tab}
         onChange={setTab}
-        panelClassName="mt-3 w-full rounded-overlay bg-secondary px-4 py-3 text-muted-foreground"
+        panelClassName="mt-3 w-full rounded-overlay bg-control px-4 py-3 text-muted-foreground"
       >
         {TEXT[tab]}
       </Tabs>

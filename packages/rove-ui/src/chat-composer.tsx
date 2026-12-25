@@ -7,7 +7,7 @@ const PRESS_IN =
   "transition-[scale,background-color,color] duration-120 ease-snap active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none"
 const HIT = "relative touch:after:absolute touch:after:content-[''] touch:after:-inset-1.5"
 const FILL =
-  "bg-secondary text-muted-foreground enabled:hover:bg-selected enabled:hover:text-foreground has-[:enabled]:hover:bg-selected has-[:enabled]:hover:text-foreground"
+  "bg-control text-muted-foreground enabled:hover:bg-selected enabled:hover:text-foreground has-[:enabled]:hover:bg-selected has-[:enabled]:hover:text-foreground"
 export const CHAT_PANEL =
   "relative flex min-w-0 flex-col rounded-panel border-hairline border-border/60 bg-panel transition-[border-color] duration-120 has-[:is(input,textarea):focus]:border-ring motion-reduce:transition-none"
 export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-1 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-1.5`
@@ -20,7 +20,7 @@ export const chatMic = (recording: boolean): string =>
   recording
     ? `flex h-8 flex-none cursor-pointer items-center rounded-control border-none bg-primary-soft px-3 font-medium text-primary ${HIT} ${FOCUS} [&_svg]:size-4`
     : chatTool()
-const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border-none bg-secondary font-sans text-meta font-medium text-muted-foreground whitespace-nowrap touch:overflow-visible hover:bg-selected hover:text-foreground active:scale-97 aria-expanded:bg-selected aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
+const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1.5 overflow-hidden rounded-control border-none bg-control font-sans text-meta font-medium text-muted-foreground whitespace-nowrap touch:overflow-visible hover:bg-selected hover:text-foreground active:scale-97 aria-expanded:bg-selected aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
 export const CHAT_CHIP = `${CHIP} px-3 has-[>.sr-only]:w-8 has-[>.sr-only]:justify-center has-[>.sr-only]:px-0`
 export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
 export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
@@ -37,7 +37,7 @@ export function ChatChip(props: { icon: ReactNode; label: string; title: string;
 }
 const SEND = CIRCLE
 const SEND_TONE = {
-  idle: "bg-secondary text-subtle-foreground",
+  idle: "bg-control text-subtle-foreground",
   ready: "bg-primary text-primary-foreground hover:bg-primary/88",
   busy: "bg-primary text-primary-foreground opacity-60",
   stop: "bg-foreground text-background hover:bg-foreground/88 disabled:opacity-60",
@@ -219,7 +219,7 @@ export function PickerMenu(props: {
 export const GATE_STACK = "flex flex-col gap-1.5 px-0.5 pb-1.5"
 
 const QUEUE_ROW =
-  "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-secondary py-0.5 pl-3 font-sans text-meta text-foreground touch:min-h-10"
+  "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-control py-0.5 pl-3 font-sans text-meta text-foreground touch:min-h-10"
 const QUEUE_TOOL = `grid size-7 flex-none cursor-pointer place-items-center rounded-control border-none bg-transparent p-0 text-muted-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
@@ -296,7 +296,7 @@ export function QueueRows<T extends { readonly id: string; readonly text: string
   )
 }
 
-const JUMP = `mx-auto mb-2 flex h-8 cursor-pointer items-center gap-1.5 rounded-control border-hairline border-border/60 bg-popover pr-3.5 pl-3 font-sans text-meta font-medium text-foreground shadow-popover hover:bg-secondary ${HIT} transition-[scale,background-color] duration-120 ease-snap active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none motion-safe:animate-rise-in ${FOCUS} [&_svg]:size-3.5 [&_svg]:text-muted-foreground`
+const JUMP = `mx-auto mb-2 flex h-8 cursor-pointer items-center gap-1.5 rounded-control border-hairline border-border/60 bg-popover pr-3.5 pl-3 font-sans text-meta font-medium text-foreground shadow-popover hover:bg-control ${HIT} transition-[scale,background-color] duration-120 ease-snap active:scale-97 motion-reduce:transition-none motion-reduce:active:scale-none motion-safe:animate-rise-in ${FOCUS} [&_svg]:size-3.5 [&_svg]:text-muted-foreground`
 
 export function JumpToLatest(props: { label: string; onClick: () => void }) {
   return (

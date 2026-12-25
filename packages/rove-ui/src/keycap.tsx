@@ -5,9 +5,9 @@ import { Mark } from "./glyph"
 const CAP =
   "group/cap relative inline-flex flex-none items-stretch rounded-item border-hairline font-mono text-meta font-medium transition-[color,background-color,border-color] duration-120 ease-out motion-reduce:transition-none has-[:focus-visible]:outline-1 has-[:focus-visible]:outline-offset-1 has-[:focus-visible]:outline-ring"
 const TONE = {
-  idle: "border-transparent bg-secondary text-foreground hover:bg-selected",
+  idle: "border-transparent bg-control text-foreground hover:bg-selected",
   changed: "border-transparent bg-primary/12 text-primary hover:bg-primary/18",
-  empty: "border-transparent bg-secondary/55 text-subtle-foreground hover:bg-secondary hover:text-foreground",
+  empty: "border-transparent bg-control/55 text-subtle-foreground hover:bg-control hover:text-foreground",
   active: "border-ring bg-panel text-primary",
 } as const
 
