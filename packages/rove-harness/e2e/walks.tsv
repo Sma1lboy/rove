@@ -185,3 +185,6 @@ ask-again.chromium	chromium	web		72	bun e2e/web-ask-again.ts
 ask-again.webkit	webkit	web webkit		72	ROVE_WALK_BROWSER=webkit bun e2e/web-ask-again.ts
 phone-links.chromium	chromium	web			bun e2e/web-phone-links.ts
 phone-links.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-links.ts
+speed.chromium	chromium	site	180	30	bun e2e/speed/switches.ts
+speed.webkit	webkit	site webkit	180	30	ROVE_WALK_BROWSER=webkit bun e2e/speed/switches.ts
+speed-hundred.chromium	chromium	web	240	26	bun e2e/speed/hundred.ts
