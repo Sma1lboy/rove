@@ -19,6 +19,7 @@ export interface DaemonServerOptions {
   readonly worktreeChangesTickMs?: number
   readonly transcriptActivityTickMs?: number
   readonly lowDiskTickMs?: number
+  readonly isViewed?: (taskId: string) => boolean
   readonly mods?: { readonly binPath: string }
   readonly socketWatchMs?: number
   readonly keepAlive?: () => boolean
