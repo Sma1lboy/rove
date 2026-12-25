@@ -1,6 +1,7 @@
 import { join } from "node:path"
 import { errorMessage } from "@sma1lboy/rove-core/lib/pure/error-message.ts"
 import { CURRENT_VERSION } from "@sma1lboy/rove-core/version.ts"
+import { startFileWatchTrigger } from "@sma1lboy/rove-daemon/daemon/automations/file-watch-trigger.ts"
 import { GATE_REVIEW_MAX } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { DEFAULT_RELAY_SERVER } from "../cli-args.ts"
 import type { TranscriptFeed } from "../feeds/transcript-feed.ts"
@@ -9,7 +10,7 @@ import type { BridgeApi } from "../ops/types.ts"
 import { BridgeError, optStr, str } from "../transport/protocol.ts"
 import type { WebRoot } from "../transport/web-static.ts"
 import { relayLink } from "./auth.ts"
-import { readLinks, writeLinks } from "./link-file.ts"
+import { changeLinks, readLinks } from "./link-file.ts"
 import { type RoomHost, type RoomKey, type Visitor, newRoomKey, openRoom, roomHello } from "./room.ts"
 
 export const GUEST_TOKEN_PREFIX = "guest-"
@@ -17,6 +18,7 @@ export const GUEST_LINK_MS = 24 * 60 * 60 * 1000
 export const GUEST_ASK_MAX = GATE_REVIEW_MAX
 export const GUEST_PENDING_MAX = 5
 const GUEST_NAME_MAX = 40
+const FOLLOW_MS = 50
 const GUEST_OPS = new Set(["hello", "output.read", "transcript.subscribe", "transcript.unsubscribe", "guest.ask"])
 
 interface SavedLink extends RoomKey {
@@ -33,7 +35,6 @@ export interface GuestShare {
 }
 
 interface LiveLink {
-  readonly saved: SavedLink
   stop(): void
 }
 
@@ -76,29 +77,35 @@ export function guestAskGate(
 export class GuestLinks {
   private readonly live = new Map<string, LiveLink>()
   private readonly now: () => number
+  private readonly unfollow: () => void
 
   constructor(private readonly deps: GuestDeps) {
     this.now = deps.now ?? Date.now
-    for (const saved of readLinks<SavedLink>(deps.path, isSaved))
-      if (Date.parse(saved.expiresAt) > this.now()) this.open(saved)
-    this.write()
+    this.change((links) => links.filter((link) => this.lasts(link)))
+    this.unfollow = startFileWatchTrigger({
+      filePath: deps.path,
+      debounceMs: FOLLOW_MS,
+      onTrigger: () => this.follow(),
+      onError: (err) => (deps.log ?? console.error)(`[rove-bridge] guest links: ${errorMessage(err)}`),
+    })
+    for (const saved of this.saved()) this.open(saved)
   }
 
   list(): GuestShare[] {
-    return [...this.live.values()].map(({ saved }) => ({ taskId: saved.taskId, expiresAt: saved.expiresAt }))
+    return this.saved().map(({ taskId, expiresAt }) => ({ taskId, expiresAt }))
   }
 
   async share(taskId: string): Promise<GuestShare & { link: string }> {
     if ((await this.deps.titleOf(taskId)) === null) throw new BridgeError("TASK_NOT_FOUND", `no session ${taskId}`)
-    this.stop(taskId)
     const { key, token } = newRoomKey(GUEST_TOKEN_PREFIX)
     const saved: SavedLink = {
       taskId,
       ...key,
       expiresAt: new Date(this.now() + GUEST_LINK_MS).toISOString(),
     }
+    this.change((links) => [...links.filter((link) => link.taskId !== taskId), saved])
+    this.follow()
     this.open(saved)
-    this.write()
     return {
       taskId,
       expiresAt: saved.expiresAt,
@@ -107,40 +114,61 @@ export class GuestLinks {
   }
 
   stop(taskId: string): boolean {
-    const link = this.live.get(taskId)
-    if (!link) return false
-    link.stop()
-    this.live.delete(taskId)
-    this.write()
-    return true
+    return this.end((link) => link.taskId === taskId)
   }
 
   close(): void {
+    this.unfollow()
     for (const link of this.live.values()) link.stop()
     this.live.clear()
   }
 
-  private write(): void {
-    writeLinks(
-      this.deps.path,
-      [...this.live.values()].map((l) => l.saved),
-    )
+  private lasts(link: SavedLink): boolean {
+    return Date.parse(link.expiresAt) > this.now()
+  }
+
+  private saved(): SavedLink[] {
+    return readLinks<SavedLink>(this.deps.path, isSaved).filter((link) => this.lasts(link))
+  }
+
+  private change(change: (links: readonly SavedLink[]) => readonly SavedLink[]): void {
+    changeLinks<SavedLink>(this.deps.path, isSaved, change)
+  }
+
+  private end(ends: (link: SavedLink) => boolean): boolean {
+    let ended = false
+    this.change((links) => {
+      const left = links.filter((link) => !ends(link))
+      ended = left.length < links.length
+      return left
+    })
+    this.follow()
+    return ended
+  }
+
+  private follow(): void {
+    const codes = new Set(this.saved().map((link) => link.code))
+    for (const [code, link] of this.live) {
+      if (codes.has(code)) continue
+      link.stop()
+      this.live.delete(code)
+    }
   }
 
   private open(saved: SavedLink): void {
-    const { taskId } = saved
+    const endThis = () => this.end((link) => link.code === saved.code)
     const asked = new Set<string>()
     const room = openRoom(this.deps, saved, {
       ops: GUEST_OPS,
+      admits: () => this.saved().some((link) => link.code === saved.code),
       answer: (visitor, op, args) => this.handle(saved, asked, visitor, op, args),
       refused: (code) => {
-        if (code === "TASK_NOT_FOUND") this.stop(taskId)
+        if (code === "TASK_NOT_FOUND") endThis()
       },
     })
-    const timer = setTimeout(() => this.stop(taskId), Math.max(0, Date.parse(saved.expiresAt) - this.now()))
+    const timer = setTimeout(endThis, Math.max(0, Date.parse(saved.expiresAt) - this.now()))
     timer.unref?.()
-    this.live.set(taskId, {
-      saved,
+    this.live.set(saved.code, {
       stop: () => {
         clearTimeout(timer)
         room.stop()
