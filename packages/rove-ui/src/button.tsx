@@ -3,7 +3,8 @@ import { cn } from "./cn"
 import { CONTROL_FILL, EASE_COLORS, TOOLBAR_HEIGHT, iconButton } from "./recipes"
 
 const FOCUS = "focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring"
-const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} not-disabled:active:scale-97 motion-reduce:not-disabled:active:scale-none has-[>svg:only-child]:aspect-square has-[>svg:only-child]:px-0 disabled:cursor-default disabled:opacity-50 touch:min-h-10 ${FOCUS}`
+const ICON_ONLY = "has-[>svg:only-child]:aspect-square has-[>svg:only-child]:px-0"
+const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} not-disabled:active:scale-97 motion-reduce:not-disabled:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 ${FOCUS}`
 
 const TONE = {
   primary: "border-transparent bg-primary text-primary-foreground not-disabled:hover:bg-primary/88",
@@ -94,7 +95,7 @@ export function Button({
   const look = variant ? VARIANT[variant] : buttonClass({ tone, size: size ?? (h === "tight" ? "sm" : "md") })
   const hit = h ?? (variant === "link" || variant === "pill" ? "roomy" : "none")
   return (
-    <button type={type} className={cn(look, HIT[hit], className)} {...rest}>
+    <button type={type} className={cn(look, !variant && ICON_ONLY, HIT[hit], className)} {...rest}>
       {variant ? children : capCentred(children)}
     </button>
   )
