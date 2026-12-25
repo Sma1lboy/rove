@@ -1,0 +1,5 @@
+{
+  "use": "A few columns of facts you lay out yourself.",
+  "avoid": "When rows sort, select or load, use DataTable. For two columns of names and values, use Facts.",
+  "related": ["data-table", "facts", "scroll-area"]
+}

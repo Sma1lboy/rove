@@ -1626,6 +1626,21 @@
           "target": "@ui/rove/recipes.ts"
         }
       ]
+    },
+    {
+      "name": "dashboard",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Dashboard",
+      "description": "A whole overview page built from the display and navigation pieces: a sidebar that folds, number cards that roll when they change, a table you can sort, select and page through, an activity timeline, a release stepper and usage bars. It runs on made-up data so you can see every state before you connect yours.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/button", "@rove/chip", "@rove/icons", "@rove/tabs", "@rove/accordion", "@rove/alert", "@rove/avatar", "@rove/badge", "@rove/breadcrumb", "@rove/card", "@rove/data-table", "@rove/empty-state", "@rove/hover-card", "@rove/kbd", "@rove/pagination", "@rove/progress", "@rove/scroll-area", "@rove/separator", "@rove/sidebar", "@rove/spinner", "@rove/stat", "@rove/stepper", "@rove/timeline"],
+      "files": [
+        {
+          "path": "src/blocks/dashboard.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/dashboard.tsx"
+        }
+      ]
     }
   ]
 }

@@ -1,0 +1,5 @@
+{
+  "use": "Things that happened in order: what a session did, a deploy, a history.",
+  "avoid": "For the steps of a task that is still ahead, use Stepper.",
+  "related": ["stepper", "agent-status"]
+}

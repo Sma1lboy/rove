@@ -1,0 +1,6 @@
+{
+  "use": "One message about the page that stays until it is dealt with: a warning, an error, a tip.",
+  "avoid": "For news about something that just happened, use a toast. For an error under one field, use ErrorLine.",
+  "keys": [["Tab", "Move to the buttons and the close button"], ["Enter / Space", "Press the focused button"]],
+  "related": ["toaster", "error-line", "stale"]
+}

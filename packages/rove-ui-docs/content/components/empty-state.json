@@ -1,0 +1,5 @@
+{
+  "use": "A list, a table or a page with nothing in it yet, or nothing that matches.",
+  "avoid": "While content is loading, show a Skeleton. For an error with a retry inside a form, use ErrorLine.",
+  "related": ["skeleton", "data-table", "alert"]
+}

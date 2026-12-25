@@ -1,0 +1,6 @@
+{
+  "use": "A task with a few fixed steps where people need to know where they are.",
+  "avoid": "For a log of what already happened, use Timeline. For more than six steps, split the task.",
+  "keys": [["Tab", "Move to a finished step"], ["Enter / Space", "Go back to that step"]],
+  "related": ["timeline", "progress", "tabs"]
+}

@@ -1,0 +1,5 @@
+{
+  "use": "A starting point for an overview page, to copy and fill with your own data.",
+  "avoid": "It is an example, not a component. Take the pieces you need.",
+  "related": ["sidebar", "data-table", "stat"]
+}

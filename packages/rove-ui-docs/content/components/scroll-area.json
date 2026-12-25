@@ -1,0 +1,6 @@
+{
+  "use": "A box with its own scrolling that should match the app: a log, a list in a card.",
+  "avoid": "Let the page scroll when it can. Do not nest one inside another on the same axis.",
+  "keys": [["Tab", "Focus the box"], ["↑ ↓ / Space / Page Up / Page Down", "Scroll it"]],
+  "related": ["table", "card"]
+}
