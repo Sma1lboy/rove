@@ -2,7 +2,7 @@
   "use": "For code the reader may want to copy: a snippet in an answer, a file a tool read.",
   "avoid": "Not for a change to a file (DiffView) or for what a command printed (TerminalOutput).",
   "keys": [
-    ["Tab", "Focus the code so the arrow keys scroll it sideways"],
+    ["Tab", "Focus the code so the arrow keys scroll it sideways. Wrapped code takes no focus"],
     ["Enter / Space", "Copy, or show the rest of long code"]
   ],
   "related": ["diff-view", "terminal-output", "markdown"],
@@ -11,7 +11,7 @@
     "use": "读者可能想复制的代码：回答里的片段、工具读到的文件。",
     "avoid": "文件的改动用 DiffView，命令打印的内容用 TerminalOutput。",
     "keys": [
-      "让代码获得焦点，之后方向键可以左右滚动",
+      "让代码获得焦点，之后方向键可以左右滚动；开了换行的代码不接收焦点",
       "复制，或展开长代码剩下的部分"
     ],
     "examples": {
