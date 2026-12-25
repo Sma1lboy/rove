@@ -12,7 +12,7 @@ export function OtherViewLink(props: { taskId: string; path: string; file: boole
       ? openDiff({ taskId: props.taskId, path: props.path, scope: "working" })
       : openFile(props.taskId, props.path)
   return (
-    <div className="flex flex-none items-center gap-3 px-2 pt-1.5 font-sans text-meta">
+    <div className="flex flex-none items-center gap-3 px-2 pt-2 font-sans text-meta">
       <Button hit="tight" onClick={open}>
         {t(props.file ? "preview.modeDiff" : "preview.modeFile")}
       </Button>

@@ -83,7 +83,7 @@ export function Secret({ label, value }: { label: string; value: string }) {
     <div className={FIELD}>
       <span className={FIELD_LABEL}>{label}</span>
       <div className="flex min-w-0 items-start gap-2">
-        <code className="min-w-0 flex-1 select-all break-all rounded-item bg-inset px-2.5 py-1 text-meta">{value}</code>
+        <code className="min-w-0 flex-1 select-all break-all rounded-item bg-inset px-2 py-1 text-meta">{value}</code>
         <CopyButton label={c("inboxCopy")} text={value}>
           {c("inboxCopy")}
         </CopyButton>
@@ -255,7 +255,7 @@ export function EditButton({ model, row, onDone }: { model: AppModel; row: Chann
   return (
     <Button
       variant="icon"
-      className="-my-1.5 flex-none self-center"
+      className="-my-2 flex-none self-center"
       aria-label={c("inboxEdit", { name: row.name })}
       title={c("inboxEdit", { name: row.name })}
       onClick={() => dialog.set(<EditDialog model={model} row={row} onDone={onDone} />)}

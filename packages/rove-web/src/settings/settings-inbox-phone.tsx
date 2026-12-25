@@ -252,7 +252,7 @@ export function InboxConnectorPhone(props: {
                 </PhoneConnectorStackRow>
               </>
             ) : props.status ? (
-              <div className="px-3 py-2.5">
+              <div className="px-3 py-2">
                 <p className="m-0 font-sans text-meta text-muted-foreground">{c("inboxNone")}</p>
               </div>
             ) : (

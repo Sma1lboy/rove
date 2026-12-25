@@ -11,7 +11,7 @@ export function SpaceTool({ icon, label, onClick }: { icon: IconName; label: str
       </GlassButton>
     )
   return (
-    <Button size="lg" className="gap-1.5" onClick={onClick}>
+    <Button size="lg" className="gap-1" onClick={onClick}>
       <Icon name={icon} />
       {label}
     </Button>

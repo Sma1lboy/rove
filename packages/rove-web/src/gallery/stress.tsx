@@ -92,7 +92,7 @@ function Layers() {
       </span>
       {open && (
         <DialogShell title="Session settings" onClose={() => setOpen(false)}>
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             <Select label="Engine" value={engine} picks={ENGINES} onPick={setEngine} />
             <Popover label="Branch: main" title="Pick a branch">
               {(close) => (
@@ -219,7 +219,7 @@ function LongText() {
   const [on, setOn] = useState(true)
   return (
     <Tile name="Long text in two narrow boxes" from="packages/rove-ui/src" wide>
-      <div className="flex w-72 flex-col gap-2.5 self-start rounded-item bg-inset/50 p-2">
+      <div className="flex w-72 flex-col gap-2 self-start rounded-item bg-inset/50 p-2">
         <Button className="max-w-full">
           <span className="truncate">{LONG}</span>
         </Button>
@@ -244,7 +244,7 @@ function LongText() {
           </Fact>
         </Facts>
       </div>
-      <div className="flex w-72 flex-col gap-2.5 self-start rounded-item bg-inset/50 p-2">
+      <div className="flex w-72 flex-col gap-2 self-start rounded-item bg-inset/50 p-2">
         <PhoneGroup label={LONG}>
           <PhoneListRow title={LONG} subtitle={LONG} trailing={<Chip>2m</Chip>} onClick={() => {}} />
         </PhoneGroup>
@@ -281,7 +281,7 @@ function Loads() {
   return (
     <Tile name="Loading, empty, failed, stale" from="packages/rove-ui/src/stale.tsx">
       <Segmented label="State" value={load} picks={LOADS} onPick={setLoad} />
-      <div className="flex w-full flex-col gap-2.5">
+      <div className="flex w-full flex-col gap-2">
         {load === "loading" || load === "failed" ? (
           <>
             <SectionPending

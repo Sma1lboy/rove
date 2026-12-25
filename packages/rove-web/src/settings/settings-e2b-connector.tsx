@@ -124,13 +124,13 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
             </PhoneConnectorActionRow>
           )}
           {error && (
-            <div className="px-3 py-2.5">
+            <div className="px-3 py-2">
               <ErrorLine>{error}</ErrorLine>
             </div>
           )}
           {status?.key && status.github === null && (
             <>
-              <div className="px-3 py-2.5" data-field="e2b-github">
+              <div className="px-3 py-2" data-field="e2b-github">
                 <p className="m-0 font-sans text-meta text-muted-foreground">{c("e2bGithubAsk")}</p>
               </div>
               <PhoneConnectorActionRow tone="accent" disabled={busy} onClick={() => github(true)}>
@@ -142,7 +142,7 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
             </>
           )}
           {toggle && (
-            <div className="flex min-h-12 items-center gap-3 px-3 py-2.5" data-field="e2b-github">
+            <div className="flex min-h-12 items-center gap-3 px-3 py-2" data-field="e2b-github">
               <span className="min-w-0 flex-1 font-sans text-meta leading-snug text-muted-foreground">
                 {c(status.github ? "e2bGithubOn" : "e2bGithubOff")}
               </span>
@@ -182,7 +182,7 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
         note={c("e2bHint")}
       >
         {status?.key && (
-          <span className="flex flex-none items-center gap-2.5">
+          <span className="flex flex-none items-center gap-2">
             {toggle && (
               <Button disabled={busy} onClick={() => github(!status.github)}>
                 {c(status.github ? "e2bGithubStop" : "e2bGithubAllow")}
@@ -199,7 +199,7 @@ export function E2bConnector({ model, example }: { model: AppModel; example?: Re
       {example && <CardFold open={!status?.key}>{example}</CardFold>}
       {!status && <SectionPending failed={failed !== null} error={failed ?? ""} rows={1} row="h-8" onRetry={retry} />}
       <CardFold open={!!status && !status.key}>
-        <div className="flex min-w-0 items-stretch gap-2.5">
+        <div className="flex min-w-0 items-stretch gap-2">
           <input
             className={`${INPUT} min-w-0 flex-1`}
             type="password"

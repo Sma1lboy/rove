@@ -81,7 +81,7 @@ export function PortsStrip({ model, task }: { model: AppModel; task: TaskRow }) 
   if (ports.length === 0) return null
 
   return (
-    <div className="flex flex-wrap justify-end gap-x-3.5 gap-y-1 px-2 pb-2 font-mono text-meta whitespace-nowrap">
+    <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 px-2 pb-2 font-mono text-meta whitespace-nowrap">
       {ports.map((p) => (
         <Button
           key={p.port}

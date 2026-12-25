@@ -38,7 +38,7 @@ export function Members(props: SideProps) {
         <span className={COUNT}>{group.members.length + 1}</span>
       </h3>
       <ul className="m-0 flex list-none flex-col p-0">
-        <li className="flex min-h-11 items-center gap-2.5 py-1.5" data-group-owner="">
+        <li className="flex min-h-11 items-center gap-2 py-1" data-group-owner="">
           <OwnerAvatar className="block size-8 flex-none object-contain" />
           <span className="min-w-0 flex-auto truncate font-medium text-foreground">{t("bots.you")}</span>
           <span className="flex-none font-sans text-meta text-subtle-foreground">{t("bots.owner")}</span>
@@ -77,7 +77,7 @@ export function Members(props: SideProps) {
             >
               <Button
                 variant="row"
-                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2.5 rounded-item px-2 py-1.5 text-left"
+                className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-item px-2 py-2 text-left"
                 title={t("bots.memberMention", { name: member.name })}
                 data-member-mention={member.handle}
                 onClick={() => props.mention(member)}

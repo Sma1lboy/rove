@@ -74,7 +74,7 @@ export function CompareDiff(props: {
     <div key={scope} className={`${CMP_DIFF} ${staleClass(stale)}`} aria-busy={stale || undefined}>
       {loaded.kind === "text" &&
         (loaded.error ? (
-          <ErrorLine className="mx-2.5 my-3">{loaded.text}</ErrorLine>
+          <ErrorLine className="mx-2 my-3">{loaded.text}</ErrorLine>
         ) : (
           <p className={PLACEHOLDER_LINE}>{loaded.text}</p>
         ))}

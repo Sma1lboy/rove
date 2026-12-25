@@ -200,7 +200,7 @@ function MachineLinePhone(p: LineProps) {
           </div>
         )}
         {login && (
-          <div className="pt-1.5">
+          <div className="pt-2">
             <DeviceFlow login={login} onCancel={p.onCancel} />
           </div>
         )}
@@ -305,7 +305,7 @@ export function GithubCard({ model, example }: { model: AppModel; example?: Reac
             </CardFold>
           )}
           {!rove && local?.status?.login && (
-            <div className="px-3 py-2.5">
+            <div className="px-3 py-2">
               <DeviceFlow login={local.status.login} onCancel={() => void cancel(LOCAL)} />
             </div>
           )}
@@ -472,10 +472,10 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           />
         ))}
       </ul>
-      <div className="pt-2.5">
+      <div className="pt-2">
         <Button onClick={() => openMachines(model)}>{t("machines.manage")}</Button>
       </div>
-      {machines.length === 0 && example && <div className="pt-2.5">{example}</div>}
+      {machines.length === 0 && example && <div className="pt-2">{example}</div>}
     </section>
   )
 }

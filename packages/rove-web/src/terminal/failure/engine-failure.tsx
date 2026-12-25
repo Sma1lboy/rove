@@ -48,7 +48,7 @@ export function EngineFailure(props: {
   const fixes = label && fix && !far
   return (
     <div
-      className="flex min-w-0 flex-col items-start gap-1.5 text-left font-sans text-meta"
+      className="flex min-w-0 flex-col items-start gap-2 text-left font-sans text-meta"
       data-engine-failure={cause}
     >
       <ErrorLine className="m-0">{failureLine(failure)}</ErrorLine>

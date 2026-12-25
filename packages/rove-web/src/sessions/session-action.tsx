@@ -77,14 +77,14 @@ export function SessionAction({
   const from = t("taskops.fromSession", { name: source })
   return (
     <div className="order-first flex min-w-0 flex-col gap-1 font-sans text-meta">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
         <span
-          className={`inline-flex max-w-full items-center gap-1.5 rounded-control px-2.5 py-1 font-medium ${chipTint("primary")}`}
+          className={`inline-flex max-w-full items-center gap-1 rounded-control px-3 py-1 font-medium ${chipTint("primary")}`}
         >
           <Icon name={lead} />
           <span className="truncate">{badge}</span>
         </span>
-        <div className="flex min-w-0 flex-1 basis-60 items-center gap-1.5 narrow:order-last narrow:basis-full">
+        <div className="flex min-w-0 flex-1 basis-60 items-center gap-1 narrow:order-last narrow:basis-full">
           <span className="min-w-0 truncate text-muted-foreground" title={from}>
             {source}
           </span>

@@ -20,7 +20,7 @@ export function DiffToolbar(props: {
   return (
     <div
       data-align-controls
-      className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-1.5 font-sans text-meta"
+      className="flex flex-none flex-wrap items-center gap-x-3 gap-y-1 px-2 pt-2 font-sans text-meta"
     >
       {props.picker}
       <Button
@@ -34,7 +34,7 @@ export function DiffToolbar(props: {
       </Button>
       {props.search}
       {props.files > 0 && (
-        <span className="flex min-w-0 basis-full flex-wrap items-center gap-x-1.5 text-muted-foreground">
+        <span className="flex min-w-0 basis-full flex-wrap items-center gap-x-1 text-muted-foreground">
           {t(props.files === 1 ? "review.totalsOne" : "review.totals", {
             files: props.files,
             added: props.added,

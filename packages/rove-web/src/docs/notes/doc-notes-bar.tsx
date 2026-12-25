@@ -105,7 +105,7 @@ export function DocNotesBar({
       data-doc-notes=""
     >
       {count > 0 && (
-        <div className="flex items-center gap-2 px-3 py-1.5 narrow:gap-4 narrow:px-2">
+        <div className="flex items-center gap-2 px-3 py-2 narrow:gap-4 narrow:px-2">
           <Button
             variant="row"
             className="flex flex-none items-center gap-2 text-left text-ink"
@@ -155,7 +155,7 @@ export function DocNotesBar({
           </ul>
         </Fold>
         {writing && (
-          <div className="flex flex-col gap-1.5 px-3 pt-1.5 pb-2 narrow:px-2" data-doc-note-form="">
+          <div className="flex flex-col gap-2 px-3 pt-2 pb-2 narrow:px-2" data-doc-note-form="">
             <p className="m-0 line-clamp-2 border-l-2 border-border-strong pl-2 wrap-anywhere text-muted-foreground">
               {writing.text}
             </p>

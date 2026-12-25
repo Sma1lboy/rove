@@ -63,7 +63,7 @@ function Failed({ failure, onRetry }: { failure: Extract<Drawn, { error: string 
     <>
       {t("transcript.diagramFailed", { error: failure.error })}
       {failure.passing && (
-        <Button variant="link" className="ml-1.5" onClick={onRetry}>
+        <Button variant="link" className="ml-2" onClick={onRetry}>
           {t("transcript.retry")}
         </Button>
       )}

@@ -220,7 +220,7 @@ export function PreviewView({
         ref={scroller}
         data-diff-scroll
         data-quote-to={quotes ? scrollKey : undefined}
-        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1.5 font-mono text-meta/normal"
+        className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto py-1 font-mono text-meta/normal"
         onMouseUp={controls.selectDragged}
         onScroll={onScroll}
       >
@@ -229,7 +229,7 @@ export function PreviewView({
           <div className={staleClass(data.stale)} aria-busy={data.stale || undefined}>
             {data.loaded.kind === "text" &&
               (data.loaded.error ? (
-                <ErrorLine className="mx-2.5 my-3">{data.loaded.text}</ErrorLine>
+                <ErrorLine className="mx-2 my-3">{data.loaded.text}</ErrorLine>
               ) : (
                 <p className={PLACEHOLDER_LINE}>{data.loaded.text}</p>
               ))}
