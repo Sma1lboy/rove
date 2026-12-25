@@ -1,0 +1,42 @@
+name: Machines tests repeat
+on:
+  push:
+    branches: [ci/machines-repeat-4112]
+permissions:
+  contents: read
+jobs:
+  repeat:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { side: branch, sha: a5a68cc163a13e0a6af65f2b754cc0b8034d852b }
+          - { side: main, sha: 6cee01cf6d072d9b9eeb7c5c1d998861ec9b320c }
+    name: ${{ matrix.side }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ matrix.sha }}
+          fetch-depth: 0
+      - run: git submodule update --init --depth 1 $(git config -f .gitmodules --get-regexp 'path' | awk '$2 ~ /^vendor\//{print $2}')
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+      - run: bun install --frozen-lockfile
+      - name: Five runs
+        working-directory: packages/rove
+        run: |
+          bad=0
+          for i in 1 2 3 4 5; do
+            bun x vitest run test/machines > run$i.log 2>&1 || bad=1
+            echo "RESULT ${{ matrix.side }} run $i: $(grep -E ' Tests ' run$i.log)"
+            grep -E 'FAIL|Error:' run$i.log | sort | uniq -c || true
+          done
+          exit $bad
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: machines-${{ matrix.side }}
+          path: packages/rove/run*.log
