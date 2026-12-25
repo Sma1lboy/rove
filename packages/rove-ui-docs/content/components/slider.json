@@ -1,0 +1,10 @@
+{
+  "use": "A number where the feel of more or less matters more than the exact figure, or a range with two ends.",
+  "avoid": "An exact number someone will type is a number field. A few named steps read better as a segmented control.",
+  "keys": [
+    ["← → ↑ ↓", "Move one step"],
+    ["Shift + arrow, Page Up / Page Down", "Move a large step"],
+    ["Home / End", "Jump to the lowest or highest value"]
+  ],
+  "related": ["number-field", "segmented", "field"]
+}

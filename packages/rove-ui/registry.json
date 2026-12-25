@@ -1252,6 +1252,117 @@
           "target": "@ui/rove/celestial-scenes.ts"
         }
       ]
+    },
+    {
+      "name": "checkbox",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Checkbox",
+      "description": "A tick box with its label and an optional line under it, and a group of them with one box that ticks them all. Checked, unchecked and partly checked each draw their own mark.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/checkbox.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/checkbox.tsx"
+        }
+      ]
+    },
+    {
+      "name": "radio-group",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "RadioGroup",
+      "description": "Pick one of a few options that each need a line of text: a plain list, or cards with a price or a note on the right. Arrow keys move the choice.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion", "@rove/checkbox"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/radio-group.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/radio-group.tsx"
+        }
+      ]
+    },
+    {
+      "name": "textarea",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "TextArea",
+      "description": "A text box for more than one line. It grows with the text up to a limit, then scrolls, and can count characters against a maximum.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/textarea.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/textarea.tsx"
+        },
+        {
+          "path": "src/grow.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/grow.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "slider",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Slider",
+      "description": "A number or a range picked by dragging a knob inside a filled track, with the value written beside the label and optional named stops.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/slider.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/slider.tsx"
+        }
+      ]
+    },
+    {
+      "name": "toggle",
+      "type": "registry:ui",
+      "categories": ["controls"],
+      "title": "Toggle and ToggleGroup",
+      "description": "A button that stays pressed, and a row of them where any number, or only one, can be on.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion", "@rove/segmented"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/toggle.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/toggle.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "field",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Field and Label",
+      "description": "The label, the hint and the error around one control, stacked or as a settings row, wired so a screen reader reads all three. Fieldset groups several under one heading.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/field.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/field.tsx"
+        }
+      ]
     }
   ]
 }

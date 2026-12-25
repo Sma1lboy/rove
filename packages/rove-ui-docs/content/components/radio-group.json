@@ -1,0 +1,10 @@
+{
+  "use": "Two to five options where each needs a line of text and all should stay visible.",
+  "avoid": "Short one-word options fit a segmented control. Six or more, or a list that grows, is a select or a combobox.",
+  "keys": [
+    ["↑ ↓ ← →", "Move to the next option and pick it"],
+    ["Space", "Pick the focused option"],
+    ["Tab", "Enter or leave the group"]
+  ],
+  "related": ["segmented", "select", "checkbox", "field"]
+}

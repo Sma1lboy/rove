@@ -1,0 +1,5 @@
+{
+  "use": "Around every control in a form, so its label, hint and error line up the same way and are read with it.",
+  "avoid": "A settings page that saves each row as it changes already has settings rows.",
+  "related": ["text-field", "textarea", "error-line", "settings-rows"]
+}
