@@ -20,6 +20,7 @@ No AI/Anthropic/Claude/Codex attribution anywhere (AGENTS.md).
 
 <!-- Required when packages/rove/src/tui*/ or rove-harness/src/ changes.
      Harness only: /harness → xterm.js → PTY sidecar → real OpenTUI (docs/HARNESS.md).
+     Get image links from `node scripts/pr-images.mjs`, or drag the images in here; do not commit them.
      If no frame can change (dropped import, moved type), replace this section
      with one line: `ui-evidence: none — <reason>`.
      New or moved keybinding? Mark it PROPOSED — placement is the owner's call. -->
