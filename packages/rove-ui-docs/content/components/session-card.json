@@ -2,5 +2,15 @@
   "use": "For one session in a board, a grid or an inbox.",
   "avoid": "Not for a row in a narrow sidebar; use a NavRow with StatusDots.",
   "keys": [["Enter / Space", "Open the session"], ["Tab", "Reach the card's own buttons"]],
-  "related": ["status-dots", "token-usage", "agent-status"]
+  "related": ["status-dots", "token-usage", "agent-status"],
+  "zh": {
+    "description": "一眼看清一个 agent 会话：在干活、在等待还是已完成，标题、最后做的一件事、分支、模型、上下文和改动行数。SessionCardSkeleton 在会话加载时占位。",
+    "use": "看板、网格或收件箱里的一个会话。",
+    "avoid": "窄侧栏里的一行不用它，用 NavRow 配 StatusDots。",
+    "keys": ["打开会话", "移到卡片自己的按钮上"],
+    "examples": {
+      "states": "状态",
+      "loading": "加载中"
+    }
+  }
 }

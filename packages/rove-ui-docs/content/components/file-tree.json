@@ -9,5 +9,22 @@
     ["Enter / Space", "Pick the file, or open and close the folder"],
     ["A letter", "Jump to the next row that starts with it"]
   ],
-  "related": ["diff-view", "nav-row"]
+  "related": ["diff-view", "nav-row"],
+  "zh": {
+    "description": "文件夹和文件组成的树，用方向键展开，标出新增、修改和删除的文件，并告诉你选中了哪一个。treeFromPaths 能从一份平铺的路径列表生成它。",
+    "use": "显示一个项目的文件，或一个会话改过的文件。",
+    "avoid": "只有几个文件的平铺列表用不着它，普通的行就够了。",
+    "keys": [
+      "在各行之间移动",
+      "展开文件夹，或移到它的第一个文件",
+      "收起文件夹，或移到它的上一层",
+      "移到第一行或最后一行",
+      "选中文件，或展开、收起文件夹",
+      "跳到下一个以它开头的行"
+    ],
+    "examples": {
+      "changed-files": "改动的文件",
+      "from-paths": "从路径生成"
+    }
+  }
 }

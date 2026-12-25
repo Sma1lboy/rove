@@ -1,5 +1,16 @@
 {
   "use": "One thing on a page that stands apart from its neighbours: a session, a setting group, a number.",
   "avoid": "A row in a list is not a card, use a rounded row. For the head of a card you connect or configure, use CardHead.",
-  "related": ["card-head", "stat", "section"]
+  "related": ["card-head", "stat", "section"],
+  "zh": {
+    "description": "大圆角的白色盒子，装页面上的一样东西：一行标题，下面放任意内容，底部一条操作栏。嵌在里面的区块用卡片的圆角减去间距，两条弧线保持平行。",
+    "use": "页面上和旁边内容分开的一样东西：一个会话、一组设置、一个数字。",
+    "avoid": "列表里的一行不是卡片，用圆角行。要连接或配置的卡片，头部用 CardHead。",
+    "keys": [],
+    "examples": {
+      "inset": "内嵌区块",
+      "footer-line": "底栏分隔线",
+      "pressable": "可点击"
+    }
+  }
 }

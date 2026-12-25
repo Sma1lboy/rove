@@ -2,5 +2,15 @@
   "use": "For what a command printed, while it runs and after.",
   "avoid": "Not for source code (CodeBlock) or a full interactive terminal; it only shows output.",
   "keys": [["Tab", "Focus the output so the arrow keys scroll it"]],
-  "related": ["tool-call", "code-block", "approval"]
+  "related": ["tool-call", "code-block", "approval"],
+  "zh": {
+    "description": "命令打印出来的内容，ANSI 颜色用主题自己的颜色来画。显示命令、已经运行多久和退出码，在自己的框里滚动，命令运行时跟着新行走。",
+    "use": "显示一条命令打印的内容，运行中和结束后都用。",
+    "avoid": "不放源码（用 CodeBlock），也不是能交互的完整终端，它只显示输出。",
+    "keys": ["让输出获得焦点，方向键就能滚动它"],
+    "examples": {
+      "running": "运行中",
+      "failed": "失败"
+    }
+  }
 }

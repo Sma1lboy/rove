@@ -1,5 +1,15 @@
 {
   "use": "A short wait with no estimate, inside a button or next to a line of text.",
   "avoid": "For an agent thinking in a line of chat, use Dots. For a loading page, use Skeleton.",
-  "related": ["dots", "progress", "skeleton"]
+  "related": ["dots", "progress", "skeleton"],
+  "zh": {
+    "description": "一个转动的小圆环，用在按钮里或一行文字旁边的短暂等待。颜色跟随周围的文字。",
+    "use": "没有估计值的短暂等待，放在按钮里或一行文字旁边。",
+    "avoid": "聊天里 agent 正在思考的那一行用 Dots。加载中的页面用 Skeleton。",
+    "keys": [],
+    "examples": {
+      "sizes": "尺寸",
+      "or-dots": "还是用 Dots"
+    }
+  }
 }

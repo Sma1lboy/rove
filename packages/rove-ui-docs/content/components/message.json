@@ -2,5 +2,16 @@
   "use": "For each turn of a chat between a person and a model. A name too long for its row is cut and shows whole in a tip; pass nameTip when the name is not plain text.",
   "avoid": "Not for one step of an agent's work; that is a ToolCall or a ChatRow.",
   "keys": [["Tab", "Reach the copy and retry buttons, which show as soon as one has focus"]],
-  "related": ["conversation", "markdown", "chat-row"]
+  "related": ["conversation", "markdown", "chat-row"],
+  "zh": {
+    "description": "聊天里的一轮。用户说的话放在右侧的气泡里；助手说的话占满宽度，带名字、时间和一排操作（复制、重试），悬停或获得焦点时显示。组成部分有 MessageAvatar、MessageActions、MessageAction 和 MessagePending。",
+    "use": "人和模型聊天时的每一轮。",
+    "avoid": "不用来表示 agent 工作中的某一步，那是 ToolCall 或 ChatRow。",
+    "keys": ["移到复制和重试按钮，其中一个获得焦点时这排按钮就会显示"],
+    "examples": {
+      "waiting": "等待回复",
+      "without-avatars": "不带头像",
+      "long-text": "长文本"
+    }
+  }
 }

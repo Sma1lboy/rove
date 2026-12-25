@@ -2,5 +2,18 @@
   "use": "When an agent must not continue until someone answers, and the request deserves the whole screen.",
   "avoid": "Not when the agent can keep the request in the transcript; use Approval there.",
   "keys": [["Enter", "Allow"], ["Esc", "Close without answering"], ["← →", "Change how long to allow it"]],
-  "related": ["approval", "dialog"]
+  "related": ["approval", "dialog"],
+  "zh": {
+    "description": "让 agent 停下来等你回答的对话框：命令、它为什么要运行、允许多久，以及 Allow 和 Deny。有风险的命令会带警告和红色按钮，而且只能允许一次。",
+    "use": "agent 在有人回答之前不能继续，而且这个请求值得占满整个屏幕时用。",
+    "avoid": "agent 能把请求留在对话记录里时不用它，那里用 Approval。",
+    "keys": [
+      "允许",
+      "关闭，不回答",
+      "更改允许多久"
+    ],
+    "examples": {
+      "high-risk": "高风险"
+    }
+  }
 }

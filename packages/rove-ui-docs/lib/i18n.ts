@@ -133,6 +133,8 @@ export const GROUPS: Record<string, string> = {
   feedback: "反馈",
   phone: "手机",
   foundations: "基础",
+  display: "展示",
+  navigation: "导航",
   blocks: "区块",
 }
 

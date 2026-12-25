@@ -1,5 +1,17 @@
 {
   "use": "A wait with a known length, or a share of a limit: an upload, tests run, context used.",
   "avoid": "For a wait of a second or two, use Spinner. For a loading page, use Skeleton.",
-  "related": ["spinner", "skeleton", "stat"]
+  "related": ["spinner", "skeleton", "stat"],
+  "zh": {
+    "description": "某件事做到哪了，用进度条或圆环表示。没有估计值时不传 value，它会一直动。",
+    "use": "长度已知的等待，或某个上限用掉了多少：上传、已跑的测试、已用的上下文。",
+    "avoid": "一两秒的等待用 Spinner。加载中的页面用 Skeleton。",
+    "keys": [],
+    "examples": {
+      "ring": "圆环",
+      "waiting": "没有估计值",
+      "moving": "进度变化",
+      "sizes": "尺寸"
+    }
+  }
 }

@@ -2,5 +2,14 @@
   "use": "For the thinking a model sends before or between its answers.",
   "avoid": "Not for the answer itself (Markdown) or for a list of steps (Plan).",
   "keys": [["Enter / Space", "Open or close the thinking"]],
-  "related": ["tool-call", "plan", "agent-status"]
+  "related": ["tool-call", "plan", "agent-status"],
+  "zh": {
+    "description": "模型的思考过程。流式输出时这一行计秒，并显示刚到的最后三行；结束后折成“Thought for 12s”，点击展开。",
+    "use": "模型在回答之前或两次回答之间发来的思考过程。",
+    "avoid": "回答本身用 Markdown，步骤列表用 Plan。",
+    "keys": ["展开或收起思考过程"],
+    "examples": {
+      "live": "思考中"
+    }
+  }
 }

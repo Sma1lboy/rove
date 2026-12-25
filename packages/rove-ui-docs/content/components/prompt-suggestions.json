@@ -2,5 +2,15 @@
   "use": "To offer a few things to ask, on an empty chat or after an answer.",
   "avoid": "Not for commands that act at once without sending a message; those are buttons.",
   "keys": [["Tab", "Move through the suggestions"], ["Enter / Space", "Send the suggestion"]],
-  "related": ["chat-composer", "chip"]
+  "related": ["chat-composer", "chip"],
+  "zh": {
+    "description": "可以问的问题，点一下就发出：可以是输入框下面的标签、一行一条的列表，或空聊天里的一组卡片。",
+    "use": "在空聊天里或一条回答之后，给出几个可以问的问题。",
+    "avoid": "不发消息、点了就直接执行的命令不放这里，那些是按钮。",
+    "keys": ["在各条建议之间移动", "发送这条建议"],
+    "examples": {
+      "rows": "行",
+      "grid": "网格"
+    }
+  }
 }

@@ -6,5 +6,19 @@
     ["Enter / Space", "Sort by the focused heading: up, down, then off"],
     ["Space", "Tick or untick the focused row"]
   ],
-  "related": ["table", "pagination", "empty-state"]
+  "related": ["table", "pagination", "empty-state"],
+  "zh": {
+    "description": "用一份行数据和一份列定义生成的表格。点表头排序，行会滑到新位置；勾选行就是选中；加载时显示灰色线条，没有数据时显示你给的空状态。",
+    "use": "同一类的多行数据，要排序、勾选、再对它们执行操作时用。",
+    "avoid": "简短的固定表格用 Table。设置项用 SettingsRows。",
+    "keys": [
+      "在表头和勾选框之间移动",
+      "按焦点所在的表头排序：升序、降序、取消",
+      "勾选或取消焦点所在的行"
+    ],
+    "examples": {
+      "empty": "空状态",
+      "loading": "加载中"
+    }
+  }
 }
