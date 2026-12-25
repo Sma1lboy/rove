@@ -79,9 +79,7 @@ function SessionEngineChip({ model, task, tabId, label }: ChipProps) {
       label={<EngineChipLabel icon={now.row?.icon} text={text} />}
       onOpen={() => void loadSessionModel(model, task.id, tabId)}
     >
-      {(close) => (
-        <SessionEngine model={model} taskId={task.id} tabId={tabId} onDone={close} />
-      )}
+      {(close) => <SessionEngine model={model} taskId={task.id} tabId={tabId} onDone={close} />}
     </ChatChip>
   )
 }

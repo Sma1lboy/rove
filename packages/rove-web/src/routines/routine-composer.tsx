@@ -119,7 +119,7 @@ export function RoutineComposer(props: {
       setBusy(true)
       setError(null)
       try {
-        const pick = fresh && engine ? { engine, ...setPins(sets.set) } : {}
+        const pick: RoutineEngine = fresh && engine ? { engine, ...setPins(sets.set) } : {}
         await props.onSubmit(
           {
             name: draft.name.trim(),

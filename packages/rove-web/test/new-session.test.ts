@@ -23,11 +23,6 @@ test("a single stored image can be the entire first message", () => {
   expect(args.prompt).toBe("images[0]: /tmp/photo.png")
 })
 
-const engine = {
-  id: "alpha",
-  models: [{ id: "m-big", label: "Big" }, { id: "m-small" }],
-}
-
 describe("engines a picker offers", () => {
   const list = [
     { id: "claude", name: "Claude", enabled: true, ready: true },

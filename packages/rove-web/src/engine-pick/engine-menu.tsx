@@ -94,7 +94,9 @@ function ModelMenu(props: {
       placeholder={t(models.length > 0 ? "enginePick.search" : "enginePick.type")}
       empty={t("enginePick.needsModel")}
       rows={rows}
-      more={typed && !known.some((m) => m.id === typed) ? [{ key: typed, text: t("enginePick.use", { model: typed }) }] : []}
+      more={
+        typed && !known.some((m) => m.id === typed) ? [{ key: typed, text: t("enginePick.use", { model: typed }) }] : []
+      }
       query={query}
       onQuery={setQuery}
       autoFocus={!narrow || models.length <= LISTED}
@@ -151,7 +153,9 @@ export function EngineMenu(props: {
   const label = useId()
   const [view, setView] = useState<View | null>(null)
   const several = compare?.on === true
-  const shown = engines.filter((e) => (several ? compare.ids.includes(e.id) : e.id === sets.set.engine) && hasSettings(e))
+  const shown = engines.filter(
+    (e) => (several ? compare.ids.includes(e.id) : e.id === sets.set.engine) && hasSettings(e),
+  )
   const at = view && engines.find((e) => e.id === view.engine)
   const up = () => setView(several && view && view.part !== "engine" ? { ...view, part: "engine" } : null)
 
@@ -193,9 +197,7 @@ export function EngineMenu(props: {
           value=""
           onBack={up}
           onPick={() => {}}
-          footer={
-            <SettingRows engine={at} set={sets.of(at.id)} onOpen={(part) => setView({ engine: at.id, part })} />
-          }
+          footer={<SettingRows engine={at} set={sets.of(at.id)} onOpen={(part) => setView({ engine: at.id, part })} />}
         />
       )
     return (

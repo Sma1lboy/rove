@@ -141,7 +141,9 @@ export function BotEngine(props: {
                 aria-labelledby={maxId}
                 onClick={() => {
                   const window = runtime.compactWindow ? null : MAX_MODE_WINDOW
-                  void act("bots.setCompactWindow", { window }).then((ok) => ok && setObservedCompactWindow(key, window))
+                  void act("bots.setCompactWindow", { window }).then(
+                    (ok) => ok && setObservedCompactWindow(key, window),
+                  )
                 }}
               />
             </div>
@@ -161,7 +163,9 @@ export function BotEngine(props: {
                 </Button>
               )}
               <Button tone="primary" disabled={!!blocked} onClick={() => void apply()}>
-                {t(busy ? "enginePick.applying" : other ? "bots.engineSwitch" : "enginePick.applyBot", { engine: name })}
+                {t(busy ? "enginePick.applying" : other ? "bots.engineSwitch" : "enginePick.applyBot", {
+                  engine: name,
+                })}
               </Button>
             </div>
           </>
