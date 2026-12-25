@@ -232,8 +232,10 @@ export function AttentionInboxPane(props: {
   )
   const safeCursor = clampSelectableRow(rows, cursor)
   const { visible, hiddenAbove, hiddenBelow } = windowInboxRows(rows, safeCursor, maxVisibleCards)
-  const handoff = (task: Task | undefined) =>
-    task ? handoffOf(task.report, task.prStatus, props.worktreeChanges?.get(task.worktreePath)) : null
+  const handoff = (task: Task | undefined) => {
+    const changes = task && props.worktreeChanges?.get(task.worktreePath)
+    return task ? handoffOf(task.report, task.prStatus, changes === "no-repo" ? null : changes) : null
+  }
   const repos = [...new Set(props.tasks.map((task) => task.repo))]
 
   useEffect(() => {

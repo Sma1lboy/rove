@@ -140,7 +140,7 @@ export type RowChanges =
       readonly behind?: number
       readonly head?: string
     }
-  | { readonly unreadable: true }
+  | { readonly unreadable: true; readonly noRepo?: true }
 
 export interface RowTokenChip {
   readonly text: string

@@ -38,6 +38,7 @@ import { PairWaitScreen, usePairWait } from "./relay/pair-wait.tsx"
 import { PairingPrompt } from "./relay/pairing-prompt.tsx"
 import { relayed } from "./relay/relay-transport.ts"
 import { askFromTerminal, followTaskLinks, startPush } from "./relay/web-push.ts"
+import { showsView } from "./review/code-home.ts"
 import { usePrefsApply } from "./settings/prefs-apply.ts"
 import { resolveMode } from "./settings/prefs-theme.ts"
 import { setPref, usePrefs } from "./settings/prefs.ts"
@@ -354,7 +355,7 @@ function Shell({ model }: { model: AppModel }) {
           newSession.set(null)
           if (task) enterWorkspace()
         },
-        views: VIEWS.map((kind) => ({ kind, title: viewName(kind) })),
+        views: VIEWS.filter((kind) => showsView(task, kind)).map((kind) => ({ kind, title: viewName(kind) })),
         view,
         onShowView: (kind) => {
           if (!task || !(VIEWS as readonly string[]).includes(kind)) return

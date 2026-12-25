@@ -11,7 +11,7 @@
 
 ### Worktree reads
 
-1. "Could not read" is `null`, never zero counts. A missing repo, EACCES, git off PATH and a vanished worktree all return `null`; `+0 −0` means a clean worktree. Merging the two makes an unreadable worktree look safe to land or delete. `worktree.changes` carries the same split: a path in `unreadable` maps to `null`, an absent path means "not collected" and draws no chip.
+1. "Could not read" is `null`, never zero counts. A missing repo, EACCES, git off PATH and a vanished worktree all return `null`; `+0 −0` means a clean worktree. Merging the two makes an unreadable worktree look safe to land or delete. `worktree.changes` carries the same split: a path in `unreadable` maps to `null`, a path also in `noRepo` (the folder exists and neither it nor a parent has a `.git`) maps to `"no-repo"`, which hides Diff, an absent path means "not collected" and draws no chip.
 2. `readWorktreeChanges` is synchronous and for one-shot CLI use only. `git status` costs time in proportion to the repo; on a render path it froze the Tasks pane on a 30 GB repo. Render paths use the async poller and share only `parsePorcelain`.
 3. Every `git status` runs with `GIT_OPTIONAL_LOCKS=0`. Otherwise it may take `.git/index.lock` and race the engine's commits.
 4. In porcelain output a `D` in either column is a deletion and everything else an addition; a rename is one addition.

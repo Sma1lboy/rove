@@ -1,7 +1,7 @@
 import type { UsageSnapshotMap } from "@sma1lboy/rove-client/client/remote-orchestrator-payloads.ts"
 import type { RowTokenMap, TaskEngineState, TaskJobState } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { TaskSortMode } from "@sma1lboy/rove-client/sidebar/groups.ts"
-import type { WorktreeChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
+import type { PushedChanges } from "@sma1lboy/rove-client/worktree/worktree-changes.ts"
 import type { ReadableState } from "@sma1lboy/rove-core/lib/node/external-store.ts"
 import type { Task } from "@sma1lboy/rove-core/types/task.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
@@ -63,5 +63,5 @@ export type SidebarProps = SidebarTaskCallbacks & {
   engineLifecycle?: ReadonlyMap<string, { readonly subagents: number }>
   taskJobs?: ReadonlyMap<string, TaskJobState>
   rowTokens?: RowTokenMap
-  worktreeChanges?: ReadonlyMap<string, WorktreeChanges | null> | null
+  worktreeChanges?: ReadonlyMap<string, PushedChanges> | null
 }

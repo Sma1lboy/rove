@@ -10,7 +10,6 @@ import { t } from "../i18n/index.ts"
 import { useRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { askAgent } from "../new-session/engine-prefill.ts"
-import { openDiff } from "../panels/panel-state.ts"
 import { archiveFlow } from "../sessions/archive/archive-flow.tsx"
 import { fixChecksFlow, landFlow } from "../sessions/task-flows.tsx"
 import { tc } from "../shell/tui-copy.ts"
@@ -18,8 +17,9 @@ import { menu } from "../ui.ts"
 import { PHONE_ACTION_ROW } from "../ui/phone/phone.tsx"
 import { PaneSection } from "../ui/shell/pane.tsx"
 import { TONE } from "../ui/status/tone.ts"
-import { codeHost } from "./code-home.ts"
+import { codeHost, hasNoRepo } from "./code-home.ts"
 import { mergePrFlow } from "./merge-pr.tsx"
+import { openChanges } from "./open-changes.ts"
 import { type PrAction, asksForPr, prActions, prWait } from "./pr-strip.ts"
 
 const PR_READ_MS = 30_000
@@ -179,8 +179,8 @@ export function PrStrip({
     <div className={why ? "pl-0.5" : ""} data-pr-strip="" onKeyDown={(e) => e.stopPropagation()}>
       <PaneSection
         lead={<Icon name="file-diff" />}
-        title={waits ? <WaitLine task={task} className="" /> : <Changed task={task} />}
-        onPress={why ? undefined : () => openDiff({ taskId: task.id, path: ".", scope: "working" }, true)}
+        title={waits ? <WaitLine task={task} className="" /> : !hasNoRepo(task) && <Changed task={task} />}
+        onPress={why || hasNoRepo(task) ? undefined : () => openChanges(task, ".")}
         tools={tools}
       />
     </div>

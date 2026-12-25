@@ -22,9 +22,10 @@ import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import type { AppModel } from "../model.ts"
 import { narrowView } from "../panels/panel-layout.ts"
-import { openDiff, openFile } from "../panels/panel-state.ts"
+import { openFile } from "../panels/panel-state.ts"
 import { copy } from "../rail/row-actions.tsx"
 import { ChecksSection } from "../review/checks-section.tsx"
+import { changesItem, openChanges } from "../review/open-changes.ts"
 import { PrStrip } from "../review/pr-strip.tsx"
 import { BackgroundSection } from "../settings/background-section.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
@@ -287,7 +288,6 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     followLinkTo(model, task.id)
     openFile(task.id, path)
   }
-  const openChanges = (path: string) => openDiff({ taskId: task.id, path, scope: "working" }, true)
   const mention = (path: string) => {
     void deliverToSession(model, task.id, { text: `@${path} `, inline: true }).then(
       (delivered) => {
@@ -340,7 +340,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
             },
           ]
         : []),
-      { label: t("files.menu.diff"), key: "d", section: "open", run: () => openChanges(r.path) },
+      ...changesItem(task, r.path),
       ...(r.dir
         ? []
         : [{ label: t("files.menu.openExternal"), key: "o", section: "open", run: () => openExternal(r.path) }]),
@@ -378,8 +378,8 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       }
     } else if (key === "/") searchAsked.set(task.id)
     else if (key === "r") setNonce((n) => n + 1)
-    else if (key === "D" && e.shiftKey) openChanges(".")
-    else if (key === "d" && row) openChanges(row.path)
+    else if (key === "D" && e.shiftKey) openChanges(task, ".")
+    else if (key === "d" && row) openChanges(task, row.path)
     else if (key === "Enter" && row) {
       if (row.dir) toggle(row.path)
       else open(row.path)
