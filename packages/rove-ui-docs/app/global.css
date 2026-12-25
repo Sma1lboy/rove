@@ -82,6 +82,7 @@
 
 .prose :where(td code):not(:where(.not-prose, .not-prose *)) {
   box-decoration-break: slice;
+  overflow-wrap: anywhere;
 }
 
 .prose :where(table):not(:where(.not-prose, .not-prose *)) {
