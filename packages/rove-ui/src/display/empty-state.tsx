@@ -7,7 +7,7 @@ const SIZE = {
     plate: "size-7 rounded-item [&>svg]:size-4",
     title: "text-body font-medium",
     note: "text-meta",
-    actions: "ml-auto",
+    actions: "ml-auto max-w-[60%]",
   },
   md: {
     box: "flex-col items-center gap-3 px-4 py-8 text-center",
