@@ -211,7 +211,7 @@ test("the footer offers the focus chord instead of chords that cannot fire", asy
     height: 20,
     providers: { dialog: true, notifications: true },
   })
-  const idle = await waitForFrameText(unfocused.frame, "ctrl+q to focus")
+  const idle = await waitForFrameText(unfocused.frame, "to focus, then")
   expect(idle).not.toContain("s send · r reload")
 
   const focused = await renderComponent(<ReviewHarness kv={kv} deliver={false} focused={true} />, {

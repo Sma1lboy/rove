@@ -1,6 +1,7 @@
 /** @jsxImportSource @opentui/react */
 
 import { CodeRenderable, type DiffRenderable, type RGBA } from "@opentui/core"
+import { legendCap } from "@sma1lboy/rove-client/keys/help-groups.ts"
 import { bindByIds, findBinding } from "@sma1lboy/rove-client/keys/keybindings.ts"
 import {
   type DiffReviewApi,
@@ -99,7 +100,9 @@ function DiffReviewFooter(props: {
           : t("ops.preview.review.countElsewhere", { here, total: props.comments.length, unsent: props.unsent })}
       </text>
       <text fg={theme.textMuted} wrapMode="word">
-        {props.focused ? t("ops.preview.review.keysHint", reviewKeyCaps()) : t("ops.preview.review.focusHint")}
+        {props.focused
+          ? t("ops.preview.review.keysHint", reviewKeyCaps())
+          : t("ops.preview.review.focusHint", { key: legendCap("focus.next") ?? "f4" })}
       </text>
     </box>
   )

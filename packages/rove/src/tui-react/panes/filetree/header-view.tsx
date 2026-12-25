@@ -94,7 +94,7 @@ export function FileTreeHeaderView(props: FileTreeHeaderProps) {
               : t("files.scope.working")}
             {props.base != null ? `  ${t("files.scope.toggleHint")}` : `  ${t("files.scope.noBase")}`}
           </text>
-          <text fg={theme.textMuted} wrapMode="none">
+          <text fg={theme.textMuted} wrapMode="word">
             {t("files.legend.changes")}
           </text>
           <box flexDirection="row" flexWrap="wrap" columnGap={2}>

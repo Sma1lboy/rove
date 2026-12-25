@@ -2,11 +2,11 @@ export const en = {
   dev: {
     reset: "Reset UI state",
     resetHint:
-      "Clears ~/.config/rove/state.json and ~/.rove/tasks.json, then quits Rove — relaunch to start fresh. Session list, pane sizes, theme, model picks all reset. Worktrees on disk and engine history are not touched.",
+      "Clears saved settings and the session list, then quits Rove; worktrees stay.",
     resetButton: "[enter] Reset",
     restart: "Restart backend",
     restartHint:
-      "Stops the Rove daemon and relaunches this window on the installed build — picks up daemon / orchestrator / engine edits without quitting by hand. Running engine sessions live in the PTY host and survive it; other attached Rove windows reconnect on their own.",
+      "Restarts the daemon and this window; running sessions keep going.",
     restartButton: "[enter] Restart",
     reload: "Reload settings",
     reloadHint:
@@ -28,11 +28,11 @@ export const zh: typeof en = {
   dev: {
     reset: "重置 UI 状态",
     resetHint:
-      "清空 ~/.config/rove/state.json 和 ~/.rove/tasks.json，然后退出 Rove——重新启动即可从头开始。会话列表、面板尺寸、主题、模型选择都会重置。磁盘上的 worktree 和引擎历史记录不受影响。",
+      "清空设置和会话列表并退出 Rove，worktree 会保留。",
     resetButton: "[enter] 重置",
     restart: "重启后端",
     restartHint:
-      "停止 Rove daemon，并以已安装的版本重新启动当前窗口——无需手动退出即可应用 daemon / orchestrator / engine 的改动。正在运行的引擎会话由 PTY host 托管，不受影响；其他已连接的 Rove 窗口会自行重连。",
+      "重启 daemon 和当前窗口，运行中的会话不会中断。",
     restartButton: "[enter] 重启",
     reload: "重新加载设置",
     reloadHint: "把对 ~/.config/rove/state.json 的手动修改（来自 `rove config`）应用到当前窗口，无需重启。",

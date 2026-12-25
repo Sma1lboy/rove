@@ -88,7 +88,11 @@ export function FileTreeBodyView(props: {
           })}
           {rows.length > rowWindow.end ? <box flexShrink={0} height={rows.length - rowWindow.end} /> : null}
         </box>
-      ) : null}
+      ) : (
+        <box paddingTop={1} paddingLeft={1}>
+          <text fg={theme.textMuted}>{t("common.loading")}</text>
+        </box>
+      )}
     </scrollbox>
   )
 }

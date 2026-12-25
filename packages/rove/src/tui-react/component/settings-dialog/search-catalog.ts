@@ -92,7 +92,7 @@ function generalWorkspaceCatalogEntries(item: MakeCatalogItem, t: TuiTranslate):
       hint: t("settings.general.editorRowHint"),
       keywords: ["editor", "nvim", "vim", "emacs", "nano", "visual", "file", "编辑器"],
     }),
-    item("general", "editor-custom", `${t("settings.general.editor")} (custom)`, {
+    item("general", "editor-custom", t("settings.general.editorCustomTitle"), {
       groupLabel: gEditor,
       hint: t("settings.general.editorCustomTitle"),
       keywords: ["editor", "custom", "command", "自定义编辑器"],
@@ -102,7 +102,7 @@ function generalWorkspaceCatalogEntries(item: MakeCatalogItem, t: TuiTranslate):
       hint: t("settings.general.worktreeHint"),
       keywords: ["worktree", "location", "directory", "path", "git", "工作树"],
     }),
-    item("general", "worktree-custom", `${t("settings.general.worktree")} (custom)`, {
+    item("general", "worktree-custom", t("settings.general.worktreeCustomTitle"), {
       groupLabel: gWorktree,
       hint: t("settings.general.worktreeBaseHint"),
       keywords: ["worktree", "custom", "path", "$project_dir", "自定义工作树"],
