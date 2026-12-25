@@ -25,10 +25,10 @@ export const RICH_PICTURE_NAME = "rounded-full bg-secondary px-2 py-0.5 text-met
 export const RICH_CODE = "group/code relative my-[14px]"
 export const RICH_PRE = `${MD_PRE} mb-0! whitespace-pre pt-7! pb-1! touch:pt-9! touch:pb-2!`
 export const RICH_CODE_HEAD =
-  "absolute inset-x-1 top-0.5 z-1 flex items-center justify-between gap-2 font-sans text-meta text-subtle-foreground select-none"
-export const RICH_CODE_NAME = "truncate px-1.5 py-0.5 touch:px-2.5"
+  "absolute inset-x-1 top-0.5 z-1 flex items-center justify-between gap-2 font-sans text-meta text-subtle-foreground select-none touch:inset-x-0"
+export const RICH_CODE_NAME = "truncate px-1 py-0.5 touch:px-2"
 export const RICH_CODE_BUTTON =
-  "cursor-pointer rounded-control border-none bg-transparent px-2 py-0.5 font-sans text-meta text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring touch:min-h-8 touch:px-3"
+  "cursor-pointer rounded-control border-none bg-transparent px-1 py-0.5 font-sans text-meta text-subtle-foreground hover:bg-accent hover:text-foreground focus-visible:outline-1 focus-visible:outline-ring touch:min-h-8 touch:px-2"
 export const RICH_SOURCE = "my-[14px] rounded-sm border-hairline border-border border-dashed"
 export const RICH_SOURCE_NOTE = "px-2 pt-2 font-sans text-meta text-subtle-foreground select-none"
 export const RICH_SOURCE_TEXT =
