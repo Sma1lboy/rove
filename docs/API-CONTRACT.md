@@ -23,7 +23,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `BAD_DAEMON` | Daemon unreachable or failed to start. A daemon that accepts connections but does not answer gets about 20 seconds first; the verb itself has not been sent, so it is safe to run again |
 | `DAEMON_VERSION_SKEW` | Daemon build lacks this verb |
 | `DAEMON_UNREACHABLE` | Daemon socket refused connection (safe to retry) |
-| `CLI_ONLY_VERB` | Verb that only runs as a `rove api` command (`watch`, `pane-graphics`, `workflow-*`) called over a socket, bridge or `batch` |
+| `CLI_ONLY_VERB` | Streaming verb called over socket or bridge |
 | `UNKNOWN_MACHINE` | `--machine` names no registered machine |
 | `MACHINE_UNREACHABLE` | Remote machine unreachable over SSH or the relay. Also returned for a `--task-id` that no computer that answered holds, while another did not answer: the session may be there, so connect it and retry |
 | `MACHINE_NO_ANSWER` | The link dropped, or that Rove stopped responding, after the request was sent, so it may or may not have happened; check before retrying |
@@ -71,13 +71,6 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `GATE_NOT_FOUND` | Named gate id not found |
 | `GATE_NOT_OPEN` | Gate already answered or withdrawn |
 | `GATE_NOT_REPLACEABLE` | `gate-raise --replaces` named another session's or tab's gate, or one holding a message; nothing changed |
-| `BAD_SCRIPT` | `workflow-run` or `workflow-resume` got a script that does not parse |
-| `WORKFLOW_NOT_FOUND` | No workflow run with that `--run` id |
-| `WORKFLOW_NOT_RESUMABLE` | `workflow-resume` on a run that is still going or done |
-| `WORKFLOW_NOT_RUNNING` | `workflow-stop --step` on a run that is not running |
-| `WORKFLOW_STEP_NOT_ACTIVE` | `workflow-stop --step` names no unfinished step |
-| `WORKFLOW_STARTING` | The daemon is still loading saved runs; retry in a moment |
-| `WORKFLOW_LOCAL_ONLY` | Another computer asked for a workflow request |
 | `BAD_OPTION` | `gate-answer --option` not in gate options, or `--text` on a page-note or guest-question decision |
 | `PAGES_NOT_CONFIGURED` | `page-publish` with no `pages.server` set |
 | `PAGES_UNAUTHORIZED` | Page server refused `pages.token` |

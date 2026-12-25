@@ -16,7 +16,6 @@ import {
   type GateOption,
   type GatePress,
   type GateStatus,
-  type GateWorkflow,
 } from "../contracts/gate-contracts.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 
@@ -45,7 +44,6 @@ export interface RaiseGateInput {
   readonly context?: string
   readonly forward?: string
   readonly press?: GatePress
-  readonly workflow?: GateWorkflow
   readonly group?: string
   readonly look?: GateLook
   readonly replaces?: string
@@ -239,7 +237,6 @@ export class GatesStore {
         ...(input.context ? { context: input.context } : {}),
         ...(input.forward !== undefined ? { forward: input.forward } : {}),
         ...(input.press ? { press: input.press } : {}),
-        ...(input.workflow ? { workflow: input.workflow } : {}),
         ...(group ? { group: group.slice(0, 200) } : {}),
         ...(input.look ? { look: input.look } : {}),
         ...(old ? { replaces: old.id } : {}),
@@ -275,10 +272,7 @@ export class GatesStore {
       const next: Gate = {
         ...gate,
         status: "answered",
-        handoff:
-          gate.workflow || (isHeld(gate) && (gate.press || input.option !== GATE_FORWARD_SEND))
-            ? "delivered"
-            : "undelivered",
+        handoff: isHeld(gate) && (gate.press || input.option !== GATE_FORWARD_SEND) ? "delivered" : "undelivered",
         answer: {
           ...(input.option !== undefined ? { option: input.option } : {}),
           ...(text !== undefined ? { text } : {}),

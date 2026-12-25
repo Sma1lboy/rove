@@ -78,8 +78,6 @@ Set `ROVE_OPEN_EDITOR` (for example `ROVE_OPEN_EDITOR=zed`) to pick the GUI edit
 | `engineProtocol.<id>` | built-in id or `"acp"` | unset | Adapter borrowed by a custom engine |
 | `engineProfiles` | `{ [name]: ProfileConfig }` | `{}` | Named engine profiles for isolated accounts, env vars, and settings overrides ([Engine profiles](ENGINES-PROFILES.md)) |
 | `engine.maxLiveSessions` | positive integer | unset | Max concurrent `rove api` engine sessions |
-| `workflow.maxParallel` | positive integer | `16`, or CPU cores − 2 if lower | Max agents one [workflow](ORCHESTRATION-WORKFLOWS.md) runs at once |
-| `workflow.maxAgents` | positive integer | `100` | Max `agent()` calls in one workflow run |
 | `engine.idleEvictAbove` | positive integer | unset (off) | Above this many live engines, freeze and stop the least recently active safe ones ([Resume](SESSIONS-RESUME.md)) |
 | `engine.idleEvictAfterMinutes` | integer `1`–`10080` | `30` | Quiet time before an engine can be evicted |
 | `pty.restoreConcurrency` | integer `0`–`64` | `3` | Frozen tabs starting at once after a PTY host restart (`0` = no limit; read at PTY host start) |

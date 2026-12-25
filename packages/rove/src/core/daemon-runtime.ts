@@ -47,7 +47,6 @@ import { patchMcpConfig, readRawMcpConfig } from "@sma1lboy/rove-core/state/inte
 import { readRawProviderGatewayConfig } from "@sma1lboy/rove-core/state/integrations/provider-gateway.ts"
 import { preferredReleaseChannel, updateDelayHours } from "@sma1lboy/rove-core/state/prefs/update-channel.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
-import { workflowLimits } from "@sma1lboy/rove-core/state/prefs/workflow-limits.ts"
 import {
   getCustomEngineIds,
   getPersistedString,
@@ -404,7 +403,6 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   buildCIPrompt: (worktree, state) => buildCIPromptForWorktree(worktree, state as never),
   setPersistedString,
   getSavedRepos: () => [...getSavedRepos()],
-  workflowLimits: () => workflowLimits(),
   loadProviderGatewayConfig: readRawProviderGatewayConfig,
   loadMcpConfig: readRawMcpConfig,
   patchMcpConfig,
