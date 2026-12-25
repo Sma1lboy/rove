@@ -3,6 +3,7 @@ import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import type { Editor } from "@tiptap/core"
 import { useEffect, useState } from "react"
 import { t } from "../../../i18n/index.ts"
+import { FIND_HIT } from "../../../ui/controls/editor.ts"
 import { RICH_COUNT, RICH_FIND } from "../../../ui/controls/rich-text.ts"
 import { ToolbarSearch } from "../../../ui/controls/toolbar-search.tsx"
 import { endFind, find, findStep, foundIn } from "../plugins/find.ts"
@@ -62,6 +63,7 @@ export function FindBar({ editor, onClose }: { editor: Editor; onClose: () => vo
       </output>
       <Button
         variant="icon"
+        className={FIND_HIT}
         aria-label={t("rich.previous")}
         title={t("rich.previous")}
         disabled={hits.length === 0}
@@ -71,6 +73,7 @@ export function FindBar({ editor, onClose }: { editor: Editor; onClose: () => vo
       </Button>
       <Button
         variant="icon"
+        className={FIND_HIT}
         aria-label={t("rich.next")}
         title={t("rich.next")}
         disabled={hits.length === 0}
@@ -78,7 +81,13 @@ export function FindBar({ editor, onClose }: { editor: Editor; onClose: () => vo
       >
         <Icon name="chevron-down" />
       </Button>
-      <Button variant="icon" aria-label={t("dialog.close")} title={t("dialog.close")} onClick={close}>
+      <Button
+        variant="icon"
+        className={FIND_HIT}
+        aria-label={t("dialog.close")}
+        title={t("dialog.close")}
+        onClick={close}
+      >
         <Icon name="close" />
       </Button>
     </search>
