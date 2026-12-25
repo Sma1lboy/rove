@@ -22,7 +22,7 @@ export const en = {
   },
   toast: {
     answerFailed: "Could not send the answer: {error}",
-    withdrawFailed: "Could not close the decision: {error}",
+    skipFailed: "Could not skip the question: {error}",
   },
   spacePress:
     'A guest calling themselves {name} came in through a link to the space "{space}" and pressed "{job}". Run it?',
@@ -58,7 +58,7 @@ export const zh: typeof en = {
   },
   toast: {
     answerFailed: "回答发送失败：{error}",
-    withdrawFailed: "关闭决定失败：{error}",
+    skipFailed: "没能跳过这个问题：{error}",
   },
   spacePress: "一位自称 {name} 的访客通过链接进入空间「{space}」，按了「{job}」。要运行吗？",
   spacePressUnnamed: "一位没有留名字的访客通过链接进入空间「{space}」，按了「{job}」。要运行吗？",

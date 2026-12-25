@@ -60,6 +60,13 @@ function openInboxItemAction(args: InboxHostArgs, item: AttentionInboxItem, know
     void GateDecisionDialog.show(args.dialog, { gate, taskTitle }).then((answer) => {
       if (!answer) return
       const sent = sentDraft(gateDraftKey(gate.id))
+      if (answer.skip) {
+        orch
+          .skipGate(gate.id)
+          .then(sent)
+          .catch((err) => args.notifyError(t("gates.toast.skipFailed", { error: userFacingErrorMessage(err) })))
+        return
+      }
       orch
         .answerGate(gate.id, answer)
         .then(sent)

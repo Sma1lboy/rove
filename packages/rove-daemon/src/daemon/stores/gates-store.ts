@@ -9,6 +9,7 @@ import {
   GATE_FORWARD_SEND,
   GATE_OPTIONS_MAX,
   GATE_QUESTION_MAX,
+  GATE_UNDO_MS,
   type Gate,
   type GateAnswerSurface,
   type GateInboxDetail,
@@ -17,6 +18,7 @@ import {
   type GatePress,
   type GateStatus,
   type GateWorkflow,
+  gateIsHeld,
 } from "../contracts/gate-contracts.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
 
@@ -49,6 +51,7 @@ export interface RaiseGateInput {
   readonly group?: string
   readonly look?: GateLook
   readonly replaces?: string
+  readonly approval?: boolean
 }
 
 const CARRY_MS = 30_000
@@ -67,7 +70,8 @@ function isClosed(gate: Gate): boolean {
 const isWithdrawable = (gate: Gate): boolean =>
   gate.status === "open" || (gate.status === "answered" && gate.handoff === "undelivered")
 
-const isOwed = (gate: Gate): boolean => gate.status === "answered" && gate.handoff === "undelivered"
+const isOwed = (gate: Gate): boolean =>
+  (gate.status === "answered" || gate.skipped !== undefined) && gate.handoff === "undelivered"
 
 const settledAs = ({ sending: _sending, unsure: _unsure, ...gate }: Gate, end: GateSendEnd): Gate => ({
   ...gate,
@@ -198,6 +202,7 @@ export class GatesStore {
         ...(g.recommended ? { recommended: g.recommended } : {}),
         ...(g.context ? { context: g.context } : {}),
         ...(g.status === "answered" ? { undelivered: true } : {}),
+        ...(gateIsHeld(g) ? { held: true } : {}),
       }
       return {
         taskId: g.taskId,
@@ -243,6 +248,7 @@ export class GatesStore {
         ...(group ? { group: group.slice(0, 200) } : {}),
         ...(input.look ? { look: input.look } : {}),
         ...(old ? { replaces: old.id } : {}),
+        ...(input.approval ? { approval: true } : {}),
         status: "open",
         createdAt: old?.createdAt ?? this.now().toISOString(),
       }
@@ -345,6 +351,48 @@ export class GatesStore {
       const next: Gate = { ...gate, status: "withdrawn" }
       return { gates: gates.map((g) => (g === gate ? next : g)), result: next }
     })
+  }
+
+  async skip(ids: readonly string[]): Promise<Gate[]> {
+    return await this.mutate((gates) => {
+      for (const id of ids) {
+        const gate = gates.find((g) => g.id === id)
+        if (!gate) throw new Error(`GATE_NOT_FOUND: no gate ${id}`)
+        if (gate.status !== "open") throw new Error(`GATE_NOT_OPEN: ${id} is already ${gate.status}`)
+        if (gateIsHeld(gate)) throw new Error(`GATE_NOT_SKIPPABLE: ${id} takes one of its options`)
+      }
+      const skipped = this.now().toISOString()
+      const next = gates.map(
+        (g): Gate =>
+          ids.includes(g.id)
+            ? { ...g, status: "withdrawn", skipped, handoff: g.workflow ? "delivered" : "undelivered" }
+            : g,
+      )
+      return { gates: next, result: next.filter((g) => ids.includes(g.id)) }
+    })
+  }
+
+  async unskip(ids: readonly string[]): Promise<Gate[]> {
+    return await this.mutate((gates) => {
+      for (const id of ids) {
+        const gate = gates.find((g) => g.id === id)
+        if (!gate) throw new Error(`GATE_NOT_FOUND: no gate ${id}`)
+        const told = gate.workflow
+          ? this.now().getTime() >= Date.parse(gate.skipped ?? "") + GATE_UNDO_MS
+          : !isOwed(gate) || this.onItsWay(gate) || this.now().getTime() < (this.carried.get(id) ?? 0)
+        if (!gate.skipped || told) throw new Error(`GATE_NOT_OPEN: the session was already told that ${id} was skipped`)
+      }
+      const next = gates.map((g): Gate => {
+        if (!ids.includes(g.id)) return g
+        const { skipped: _skipped, handoff: _handoff, ...open } = g
+        return { ...open, status: "open" }
+      })
+      return { gates: next, result: next.filter((g) => ids.includes(g.id)) }
+    })
+  }
+
+  toldLater(): Gate[] {
+    return this.gates.filter((g) => g.skipped !== undefined && isOwed(g) && !g.unsure)
   }
 
   async withdrawTask(taskId: string): Promise<void> {

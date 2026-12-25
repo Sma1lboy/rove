@@ -5,11 +5,12 @@ import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Arrive } from "@sma1lboy/rove-ui/motion.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
-import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
+import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { BotLookPicker, LookSheet } from "../bots/bot-look.tsx"
 import { t } from "../i18n/index.ts"
+import { overlayOpen, plainEscape } from "../keys/esc-interrupt.ts"
 import type { AppModel } from "../model.ts"
 import { useNarrow } from "../shell/layout.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
@@ -27,12 +28,16 @@ import {
   BOT_ASK_ANSWERED,
   BOT_ASK_CONTEXT,
   BOT_ASK_FACE,
+  BOT_ASK_HEAD,
   BOT_ASK_LOOK,
+  BOT_ASK_TITLE,
   BOT_AVATAR_START,
   askOptionClass,
 } from "../ui/chat/bot.ts"
 import { halfRowCut } from "../ui/chat/half-row.ts"
+import { LIVE_MENU_SKIP } from "../ui/chat/transcript.ts"
 import { PEEK_QUESTION } from "../ui/pages/inbox-peek.ts"
+import { skipGates, useUnskipped } from "./gates/gate-skip.ts"
 import { answerGate } from "./inbox-peek.ts"
 import { OwedAnswer, pickedText } from "./owed-answer.tsx"
 
@@ -61,7 +66,8 @@ export function gateGroups(gates: readonly GateRow[]): GateRow[][] {
   return [...groups.values()]
 }
 
-export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
+export function useGateSteps(model: AppModel, given: readonly GateRow[]) {
+  const gates = useUnskipped(given)
   const [answered, setAnswered] = useState<ReadonlyMap<string, Answered>>(new Map())
   const [at, setAt] = useState<string | null>(null)
   const [last, setLast] = useState<string | null>(null)
@@ -111,6 +117,7 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
     } else moveOn()
     return true
   }
+  const skips = current?.held || sending || chosen ? [] : open.filter((g) => !g.held).map((g) => g.id)
   const slidFrom = at === null && !sending ? last : null
   return {
     steps,
@@ -121,6 +128,7 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
     chosen: chosen && chosen.gate === current?.id ? chosen.key : null,
     done,
     slidFrom,
+    skip: skips.length > 0 ? () => void skipGates(model, skips) : undefined,
     go: setAt,
     look: (current && picked[current.id]) ?? shownLook(current),
     setLook: (look: BotLook) => current && setPicked((prev) => ({ ...prev, [current.id]: look })),
@@ -129,7 +137,7 @@ export function useGateSteps(model: AppModel, gates: readonly GateRow[]) {
 
 export type GateSteps = ReturnType<typeof useGateSteps>
 
-export function GateStepTabs({ steps }: { steps: GateSteps }) {
+function GateStepTabs({ steps }: { steps: GateSteps }) {
   if (steps.steps.length < 2 || !steps.current) return null
   return (
     <Tabs
@@ -142,6 +150,30 @@ export function GateStepTabs({ steps }: { steps: GateSteps }) {
       value={steps.current.id}
       onChange={steps.go}
     />
+  )
+}
+
+export function GateHead({ steps, className }: { steps: GateSteps; className: string }) {
+  if (!steps.current) return null
+  return (
+    <div className={BOT_ASK_HEAD}>
+      <div className={BOT_ASK_TITLE}>
+        <GateStepTabs steps={steps} />
+        <p className={className}>{steps.current.question}</p>
+      </div>
+      {steps.skip && (
+        <Button
+          variant="icon"
+          className={LIVE_MENU_SKIP}
+          title={t("transcript.skipQuestion")}
+          aria-label={t("transcript.skipQuestion")}
+          data-ask-skip=""
+          onClick={steps.skip}
+        >
+          <Mark is="x" />
+        </Button>
+      )}
+    </div>
   )
 }
 
@@ -285,9 +317,16 @@ function GateCard({ steps }: { steps: GateSteps }) {
   const gate = steps.current
   if (!gate) return null
   return (
-    <div className={BOT_ASK} data-tp-part="gate-ask">
-      <GateStepTabs steps={steps} />
-      <p className={`${PEEK_QUESTION} leading-body`}>{gate.question}</p>
+    <div
+      className={BOT_ASK}
+      data-tp-part="gate-ask"
+      onKeyDown={(e) => {
+        if (!steps.skip || !plainEscape(e.nativeEvent) || overlayOpen()) return
+        e.preventDefault()
+        steps.skip()
+      }}
+    >
+      <GateHead steps={steps} className={`${PEEK_QUESTION} leading-body`} />
       <GateContext text={gate.context} className={BOT_ASK_CONTEXT} />
       <GateFace steps={steps} />
       <GateChoices steps={steps} />
@@ -322,12 +361,13 @@ export function AskStack(props: {
   gates: readonly GateRow[]
   chat: boolean
   together: boolean
+  stack?: Ref<HTMLDivElement>
 }) {
   const { model, chat } = props
   const mine = props.gates.filter((gate) => gate.taskId === props.taskId)
   const open = chat ? mine.filter((gate) => gate.status === "open") : NONE
   return (
-    <div className={`${GATE_STACK} ${ASK_OPTIONS_CAP} empty:hidden`}>
+    <div ref={props.stack} className={`${GATE_STACK} ${ASK_OPTIONS_CAP} empty:hidden`}>
       {mine
         .filter((gate) => gate.status === "answered")
         .map((gate) => (

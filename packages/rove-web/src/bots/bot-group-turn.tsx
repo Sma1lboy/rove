@@ -17,6 +17,7 @@ import { BotAvatar } from "../bot-avatar.tsx"
 import { t } from "../i18n/index.ts"
 import { clock } from "../lib/when.ts"
 import type { AppModel } from "../model.ts"
+import { skipOf } from "../transcript/headless-live.ts"
 import { MarkdownView } from "../transcript/markdown-view.tsx"
 import { ScreenBlocks } from "../transcript/screen-chat-view.tsx"
 import { ImageRef } from "../transcript/transcript-image.tsx"
@@ -287,7 +288,7 @@ export function Row(props: {
                 body: m.ask.body,
                 options: m.ask.options.map((option) => ({ ...option, keys: option.key })),
               }}
-              skip={m.ask.options.some((option) => option.key === "deny") ? undefined : "deny"}
+              skip={skipOf(m.ask)}
               onAnswer={(key) => act.answer?.(m, key)}
             />
           </div>

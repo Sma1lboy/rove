@@ -233,8 +233,8 @@ export const answerGateOp = async (
   delivered: (await client.request<{ delivered: boolean }>("gate.answer", { gateId, ...answer, by: "tui" })).delivered,
 })
 
-export const withdrawGateOp = async (client: RoveDaemonClient, gateId: string): Promise<void> => {
-  await client.request("gate.withdraw", { gateId })
+export const skipGateOp = async (client: RoveDaemonClient, gateId: string): Promise<void> => {
+  await client.request("gate.skip", { gateIds: [gateId] })
 }
 
 export const updateAttentionOp = async (

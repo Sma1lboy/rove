@@ -131,3 +131,27 @@ test("reading a question from another machine marks it there, even once its sess
   await pagesOps["attention.update"]?.run({ gateId: "g-1@mac", taskId: T, at: 5, action: "read" }, { api })
   expect(sent).toEqual([["attention.update", { action: "read", at: 5, gateId: "g-1" }, "mac"]])
 })
+
+describe("gate.skip and gate.unskip", () => {
+  test.each(["gate.skip", "gate.unskip"])(
+    "%s sends a card's questions together to the computer they are on",
+    async (op) => {
+      const { api, calls } = fakeApi({ [op]: {} })
+      await GATE_OPS[op]?.run({ gateIds: ["g-1", "g-2"] }, { api })
+      expect(calls).toEqual([{ rpc: op, payload: { gateIds: ["g-1", "g-2"] } }])
+      for (const gateIds of [[], "g-1", ["g-1", "g-2@deck"]])
+        await expect(GATE_OPS[op]?.run({ gateIds }, { api })).rejects.toMatchObject({ code: "BAD_ARGS" })
+    },
+  )
+
+  test("a permission card's refusal keeps its own code", async () => {
+    const { api } = fakeApi({
+      "gate.skip": () => {
+        throw new Error("GATE_NOT_SKIPPABLE: g-1 needs an answer")
+      },
+    })
+    await expect(GATE_OPS["gate.skip"]?.run({ gateIds: ["g-1"] }, { api })).rejects.toMatchObject({
+      code: "GATE_NOT_SKIPPABLE",
+    })
+  })
+})

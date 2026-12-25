@@ -4,6 +4,7 @@ export const GATE_OPTIONS_MAX = 6
 export const GATE_FORWARD_MAX = 20_000
 export const GATE_FORWARD_SEND = "send"
 export const GATE_REVIEW_MAX = 400
+export const GATE_UNDO_MS = 8000
 
 export type GateLook = Readonly<Record<string, unknown>>
 export const GATE_LOOK_MAX = 2000
@@ -53,7 +54,9 @@ export interface Gate {
   readonly workflow?: GateWorkflow
   readonly look?: GateLook
   readonly replaces?: string
+  readonly approval?: true
   readonly status: GateStatus
+  readonly skipped?: string
   readonly answer?: GateAnswer
   readonly handoff?: "delivered" | "undelivered"
   readonly sending?: boolean
@@ -68,11 +71,15 @@ export interface GateInboxDetail {
   readonly recommended?: string
   readonly context?: string
   readonly undelivered?: boolean
+  readonly held?: boolean
 }
 
 export interface GatesPayload {
   readonly gates: Gate[]
 }
+
+export const gateIsHeld = (gate: Pick<Gate, "forward" | "press" | "approval">): boolean =>
+  gate.forward !== undefined || gate.press !== undefined || gate.approval === true
 
 export function gateInboxKey(gateId: string): string {
   return `\u0000gate\u0000${gateId}`

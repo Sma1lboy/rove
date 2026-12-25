@@ -1252,3 +1252,11 @@ Use the same Return behavior as the message composer. Enter sends a ready draft 
 - In Continue, `tab` used to switch between the engine row and the handoff text only. The text is still the first stop after the engine.
 - No new global key: `v` and `ctrl+e` are unchanged.
 - Waiting on owner sign-off.
+
+## `esc` skips a question card in chat (2026-12-25, PROPOSED)
+
+- **`esc` skips the question above the message box** when the message box is empty or focus is on the card, and no menu or dialog is open. It picks no option, and Undo stays for a few seconds.
+- One press does one thing: with a question open the running turn goes on, and only the next `esc` stops it. Holding the key counts as one press.
+- Permission cards and space button cards are never skipped by `esc`. In the Inbox `esc` still folds the open row, and the card's × skips it there.
+- The TUI gets no key: its question dialog has a Skip row under the options.
+- Waiting on owner sign-off.

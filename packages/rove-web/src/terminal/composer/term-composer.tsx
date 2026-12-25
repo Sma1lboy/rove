@@ -11,6 +11,7 @@ import {
   focusAfterText,
   focusOwner,
   overlayOpen,
+  plainEscape,
   registerChatInterrupt,
   selectingText,
   typingGoesToComposer,
@@ -23,7 +24,14 @@ import { useLinkBadges } from "../../review/link-badges.tsx"
 import { useStore } from "../../store.ts"
 import { AttachPicker, AttachmentThumbs, useAttachments, useFileDrop, withRefs } from "../../transcript/attachments.tsx"
 import { EngineChips, ModeChip, useChatPicker } from "../../transcript/chat-tools.tsx"
-import { headlessLive, liveKey, questionNow, useHeadlessLive } from "../../transcript/headless-live.ts"
+import {
+  answerAsk,
+  headlessLive,
+  liveKey,
+  questionNow,
+  skipOf,
+  useHeadlessLive,
+} from "../../transcript/headless-live.ts"
 import { OutboxWaiting, type SendReply, deliver, sendError } from "../../transcript/outbox.tsx"
 import { usePromptField } from "../../transcript/prompt-field.ts"
 import { QueueList, reclaimQueued, useQueue } from "../../transcript/queue/queue-list.tsx"
@@ -104,6 +112,7 @@ export function TermComposer({
     if (stranded) void reclaimQueued(model, taskId, tabId).then(queue.refresh, () => {})
   }, [stranded, model, taskId, tabId, queue.refresh])
   const field = useRef<HTMLTextAreaElement>(null)
+  const stack = useRef<HTMLDivElement>(null)
   const submitting = useRef(false)
   const running = turn === "running" || live?.working === true
   const empty = text.trim() === "" && attachments.length === 0
@@ -274,11 +283,18 @@ export function TermComposer({
     field.current?.focus()
     if (aside) void queue.refresh()
   }
-  interruptRef.current = () => {
-    if (!running || stopping || !empty) return false
-    stop()
+  const onEscape = (): boolean => {
+    if (!empty) return false
+    const skip = [...(stack.current?.querySelectorAll<HTMLElement>("[data-ask-skip]") ?? [])]
+      .filter((x) => !x.closest("[aria-hidden]"))
+      .at(-1)
+    if (skip) skip.click()
+    else if (skipOf(live?.ask) !== undefined) answerAsk(model, taskId, tabId, live?.ask?.id, "deny")
+    else if (running && !stopping) stop()
+    else return false
     return true
   }
+  interruptRef.current = onEscape
   const onFiles = attach
   const talk = {
     client: model.client,
@@ -424,22 +440,8 @@ export function TermComposer({
       layer={badges.layer}
       onKeyDown={(e) => {
         if (picker.onKeyDown(e)) return
-        if (
-          chat &&
-          running &&
-          !stopping &&
-          empty &&
-          e.key === "Escape" &&
-          !e.defaultPrevented &&
-          !e.ctrlKey &&
-          !e.metaKey &&
-          !e.altKey &&
-          !e.shiftKey &&
-          !composing(e) &&
-          !overlayOpen()
-        ) {
+        if (chat && plainEscape(e.nativeEvent) && !composing(e) && !overlayOpen() && onEscape()) {
           e.preventDefault()
-          stop()
           return
         }
         if (chat && e.key === "Enter" && (e.metaKey || e.ctrlKey) && !composing(e)) {
@@ -470,6 +472,7 @@ export function TermComposer({
         gates={payload?.gates ?? []}
         chat={chat === true}
         together={bot}
+        stack={stack}
       />
       {bar}
     </>

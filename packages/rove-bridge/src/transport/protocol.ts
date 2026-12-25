@@ -1,5 +1,6 @@
 import type { RewindRow } from "@sma1lboy/rove-core/tabs/terminal-tab-shapes.ts"
 import type { EngineStartFailure } from "@sma1lboy/rove-core/types/start-failure.ts"
+import type { Gate } from "@sma1lboy/rove-daemon/daemon/contracts/gate-contracts.ts"
 import type { RowStatus, TabStatus } from "@sma1lboy/rove-daemon/daemon/tasks/row-status.ts"
 
 export type { RowStatus, TabStatus }
@@ -257,21 +258,10 @@ export interface AttentionRow {
   }
 }
 
-export interface GateRow {
-  readonly id: string
-  readonly taskId: string
-  readonly tabId: string | null
-  readonly question: string
-  readonly options: readonly { readonly key: string; readonly label: string; readonly detail?: string }[]
-  readonly recommended?: string
-  readonly context?: string
-  readonly group?: string
-  readonly look?: Readonly<Record<string, unknown>>
+export interface GateRow extends Omit<Gate, "status" | "answer" | "forward" | "press" | "workflow" | "skipped"> {
+  readonly held?: boolean
   readonly status: "open" | "answered"
-  readonly handoff?: "delivered" | "undelivered"
-  readonly unsure?: boolean
   readonly answer?: { readonly option?: string; readonly text?: string }
-  readonly createdAt: string
   readonly label: string
 }
 

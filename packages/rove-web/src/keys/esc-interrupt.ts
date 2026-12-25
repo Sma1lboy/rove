@@ -33,7 +33,16 @@ export interface EscapePress {
   readonly shiftKey: boolean
   readonly isComposing: boolean
   readonly defaultPrevented: boolean
+  readonly repeat?: boolean
 }
+
+export const plainEscape = (press: EscapePress): boolean =>
+  press.key === "Escape" &&
+  !press.defaultPrevented &&
+  !press.isComposing &&
+  press.keyCode !== 229 &&
+  !press.repeat &&
+  !(press.ctrlKey || press.metaKey || press.altKey || press.shiftKey)
 
 export interface EscapeScene {
   readonly overlay: boolean
@@ -52,8 +61,7 @@ export function escapeInterruptsChat(
   owner: FocusOwner,
   scene: { readonly overlay: boolean; readonly chat: boolean },
 ): boolean {
-  if (press.key !== "Escape" || press.defaultPrevented || press.isComposing || press.keyCode === 229) return false
-  if (press.ctrlKey || press.metaKey || press.altKey || press.shiftKey) return false
+  if (!plainEscape(press)) return false
   if (scene.overlay || !scene.chat) return false
   return owner === "none" || owner === "loose"
 }

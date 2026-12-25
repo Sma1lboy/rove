@@ -1,6 +1,7 @@
 import {
   GATE_LOOK_MAX,
   GATE_PRESS_RUN,
+  GATE_UNDO_MS,
   type Gate,
   type GateAnswerSurface,
   type GateLook,
@@ -58,7 +59,7 @@ async function pasteGateAnswer(ctx: DaemonHandlerContext, { id }: Gate): Promise
   try {
     const gate = ctx.gates.get(id)
     const task = gate && ctx.orch.getTask(gate.taskId)
-    if (!task || task.deletion || !task.worktreePath || gate.handoff !== "undelivered" || gate.status !== "answered")
+    if (!task || task.deletion || !task.worktreePath || gate.handoff !== "undelivered" || gate.status === "open")
       return false
     const owed = [...ctx.gates.undeliveredFor(gate.taskId, gate.tabId), gate]
     ids = owed.map((g) => g.id)
@@ -95,6 +96,34 @@ function sendInBackground(ctx: DaemonHandlerContext, gate: Gate): void {
   ctx.track?.(sent)
 }
 
+async function tellSkipped(ctx: DaemonHandlerContext, gates: readonly Gate[]): Promise<void> {
+  for (const { id, skipped } of gates) {
+    if (ctx.gates.get(id)?.skipped !== skipped) continue
+    const gate = await ctx.gates.claimAgain(id).catch(() => null)
+    if (gate) await deliverGateAnswer(ctx, gate)
+  }
+}
+
+export function tellSkippedLater(ctx: DaemonHandlerContext, gates: readonly Gate[] = ctx.gates.toldLater()): void {
+  const asking = gates.filter(
+    (gate) => gate.handoff === "undelivered" && ctx.orch.getTask(gate.taskId)?.connector !== "bot",
+  )
+  if (asking.length === 0) return
+  const last = Math.max(...asking.map((gate) => Date.parse(gate.skipped ?? "")))
+  const tell = () => {
+    const told = tellSkipped(ctx, asking).catch((err) => logDaemonError("gate-skip", err))
+    ctx.track?.(told)
+  }
+  setTimeout(tell, Math.max(0, last + GATE_UNDO_MS + 1000 - Date.now())).unref()
+}
+
+const gateIds = (payload: Record<string, unknown>): string[] => {
+  const ids = payload.gateIds
+  if (!Array.isArray(ids) || ids.length === 0 || ids.some((id) => typeof id !== "string"))
+    throw new Error("gateIds must be strings")
+  return ids as string[]
+}
+
 async function raiseGate(payload: Record<string, unknown>, ctx: DaemonHandlerContext, replaces: string | undefined) {
   const taskId = requireString(payload, "taskId")
   const task = ctx.orch.getTask(taskId)
@@ -114,6 +143,7 @@ async function raiseGate(payload: Record<string, unknown>, ctx: DaemonHandlerCon
     ...(group ? { group } : {}),
     ...optionalLook(payload),
     ...(replaces ? { replaces } : {}),
+    ...(payload.approval === true ? { approval: true } : {}),
   })
   const same = replaces || forward ? [] : ctx.gates.sameQuestionOpen(gate).map((g) => g.id)
   const extra = same.length ? { sameQuestionOpen: same } : {}
@@ -181,6 +211,20 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
     },
   },
   {
+    name: "gate.skip",
+    async handle(payload, ctx) {
+      const gates = await ctx.gates.skip(gateIds(payload))
+      tellSkippedLater(ctx, gates)
+      return { gates }
+    },
+  },
+  {
+    name: "gate.unskip",
+    async handle(payload, ctx) {
+      return { gates: await ctx.gates.unskip(gateIds(payload)) }
+    },
+  },
+  {
     name: "gate.list",
     handle(payload, ctx) {
       const status = optionalString(payload, "status") ?? "open"
@@ -208,9 +252,9 @@ export const GATE_HANDLERS: readonly DaemonRequestHandler[] = [
   {
     name: "gate.markDelivered",
     async handle(payload, ctx) {
-      const ids = payload.gateIds
-      if (!Array.isArray(ids) || ids.some((id) => typeof id !== "string")) throw new Error("gateIds must be strings")
-      await ctx.gates.markDelivered(ids as string[])
+      await ctx.gates.markDelivered(
+        Array.isArray(payload.gateIds) && payload.gateIds.length === 0 ? [] : gateIds(payload),
+      )
       return {}
     },
   },
