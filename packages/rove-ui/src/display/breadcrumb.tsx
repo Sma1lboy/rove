@@ -23,7 +23,9 @@ function Link({ crumb }: { crumb: Crumb }) {
   const inside = (
     <>
       {crumb.icon}
-      <span className="min-w-0 truncate">{crumb.label}</span>
+      <span className="min-w-0 truncate" data-tip={crumb.label} data-tip-cut="">
+        {crumb.label}
+      </span>
     </>
   )
   return crumb.href ? (
@@ -98,7 +100,9 @@ export function Breadcrumb({
                   className="inline-flex min-h-6 max-w-[32ch] min-w-0 items-center gap-1.5 px-1.5 font-medium text-foreground [&>svg]:flex-none"
                 >
                   {crumb.icon}
-                  <span className="min-w-0 truncate">{crumb.label}</span>
+                  <span className="min-w-0 truncate" data-tip={crumb.label} data-tip-cut="">
+                    {crumb.label}
+                  </span>
                 </span>
               ) : (
                 <Link crumb={crumb} />

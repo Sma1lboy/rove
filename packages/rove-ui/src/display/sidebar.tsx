@@ -155,7 +155,9 @@ export function Sidebar({
                             className={cn(navRowClass(value === kid.id), "w-full flex-none whitespace-nowrap")}
                             onClick={() => onSelect(kid.id)}
                           >
-                            <span className="flex-1 truncate">{kid.label}</span>
+                            <span className="flex-1 truncate" data-tip={kid.label} data-tip-cut="">
+                              {kid.label}
+                            </span>
                             {kid.count !== undefined && <span className={COUNT}>{kid.count}</span>}
                           </button>
                         ))}

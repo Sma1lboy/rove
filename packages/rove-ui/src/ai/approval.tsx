@@ -122,7 +122,11 @@ export function Approval({
             <span className="flex-none font-medium text-foreground">
               {state === "allowed" ? allowedLabel : deniedLabel}
             </span>
-            {tool && <span className="min-w-0 truncate font-mono text-meta">{tool}</span>}
+            {tool && (
+              <span className="min-w-0 truncate font-mono text-meta" data-tip={tool} data-tip-cut="">
+                {tool}
+              </span>
+            )}
           </span>
         )}
       </output>

@@ -50,7 +50,9 @@ export function Progress({
     <div className={cn("flex w-full min-w-0 flex-col gap-1.5 font-sans text-meta", className)}>
       {caption && (
         <div className="flex min-w-0 items-baseline justify-between gap-3">
-          <span className="min-w-0 truncate font-medium text-foreground">{label}</span>
+          <span className="min-w-0 truncate font-medium text-foreground" data-tip={label} data-tip-cut="">
+            {label}
+          </span>
           <span className="flex-none text-muted-foreground tabular-nums">
             {hint ?? (waiting ? "" : `${Math.round(part * 100)}%`)}
           </span>

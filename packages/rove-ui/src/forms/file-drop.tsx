@@ -112,7 +112,9 @@ export function FileDrop(props: {
                   <Icon name={file.type.startsWith("image/") ? "photo" : "file"} size="sm" />
                 </span>
                 <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <span className="truncate text-body font-medium text-foreground">{file.name}</span>
+                  <span className="truncate text-body font-medium text-foreground" data-tip={file.name} data-tip-cut="">
+                    {file.name}
+                  </span>
                   {busy ? (
                     <>
                       <progress className="sr-only" aria-label={file.name} value={state?.progress ?? 0} max={1} />

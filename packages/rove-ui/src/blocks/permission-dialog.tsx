@@ -43,7 +43,11 @@ export function PermissionDialog({
           <div className="flex min-w-0 items-center gap-2 font-sans text-meta text-subtle-foreground">
             <Icon name="terminal" />
             <span className="font-medium text-muted-foreground">{tool}</span>
-            {where && <span className="min-w-0 truncate font-mono">{where}</span>}
+            {where && (
+              <span className="min-w-0 truncate font-mono" data-tip={where} data-tip-cut="">
+                {where}
+              </span>
+            )}
           </div>
           <pre
             className={`${AI_BLOCK} m-0 max-h-40 overflow-auto px-3.5 py-3 font-mono text-meta leading-[1.6] wrap-anywhere whitespace-pre-wrap text-foreground`}

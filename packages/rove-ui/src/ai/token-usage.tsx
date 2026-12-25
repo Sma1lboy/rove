@@ -78,7 +78,13 @@ export function TokenUsage({
   return (
     <section className={cn("flex min-w-0 flex-col gap-2 font-sans", className)} data-usage={at}>
       <div className="flex min-w-0 items-baseline gap-2">
-        <h4 className="m-0 min-w-0 truncate text-meta font-medium text-subtle-foreground">{title}</h4>
+        <h4
+          className="m-0 min-w-0 truncate text-meta font-medium text-subtle-foreground"
+          data-tip={title}
+          data-tip-cut=""
+        >
+          {title}
+        </h4>
         <span className="ml-auto flex-none text-meta text-subtle-foreground tabular-nums">{cost}</span>
       </div>
       <p className="m-0 flex min-w-0 flex-wrap items-baseline gap-x-2 text-body text-muted-foreground tabular-nums">
