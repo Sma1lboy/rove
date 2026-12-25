@@ -104,6 +104,29 @@ it("a worktree git keeps locked is not removed, forced or not", async () => {
   expect(existsSync(join(wt, "note.txt"))).toBe(true)
 })
 
+it("the main checkout is never removed, forced or not", async () => {
+  for (const force of [true, false]) {
+    await expect(manager.remove(repo, { repo, force })).rejects.toThrow(/main working tree/)
+    expect(readFileSync(join(repo, "note.txt"), "utf8")).toBe("committed\n")
+    expect(existsSync(join(repo, ".git", "HEAD"))).toBe(true)
+    expect(readdirSync(root).sort()).toEqual(["repo", "wt"])
+  }
+})
+
+it("a worktree of a bare repository is removed, and the bare repository itself is not", async () => {
+  const bare = join(root, "bare.git")
+  const linked = join(root, "linked")
+  git(root, "clone", "-q", "--bare", repo, bare)
+  git(bare, "worktree", "add", "-q", linked, "topic")
+
+  await manager.remove(linked, { repo: bare, force: true })
+  await expect(manager.remove(bare, { repo: bare, force: true })).rejects.toThrow()
+
+  expect(readdirSync(root).sort()).toEqual(["bare.git", "repo", "wt"])
+  expect(git(bare, "worktree", "list", "--porcelain")).not.toContain(linked)
+  expect(existsSync(join(bare, "HEAD"))).toBe(true)
+})
+
 it("only the removed worktree goes: its neighbours and their leftovers stay", async () => {
   const other = join(root, "wt-2")
   git(repo, "worktree", "add", "-q", other, "-b", "other")

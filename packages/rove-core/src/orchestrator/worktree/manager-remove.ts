@@ -9,7 +9,7 @@ import { putBackUnchecked, setAside, wipeDeleted } from "./remove/set-aside.ts"
 import type { IgnoredWorkProbe, PendingWork } from "./salvage-ignored.ts"
 import { type SalvageRecord, salvageWorktree } from "./salvage.ts"
 import { runRepoTeardown } from "./teardown.ts"
-import { type RawWorktree, parseWorktreeListPorcelain } from "./worktree-list.ts"
+import { parseWorktreeListPorcelain } from "./worktree-list.ts"
 
 export interface WorktreeResidue {
   readonly path: string
@@ -40,7 +40,7 @@ async function registeredWorktree(
   exec: ExecHost,
   repo: string,
   worktreePath: string,
-): Promise<RawWorktree | undefined> {
+): Promise<{ readonly linked: boolean; readonly locked: boolean } | undefined> {
   const out = await deps.runGit(exec, ["worktree", "list", "--porcelain"], {
     cwd: repo,
     allowFail: true,
@@ -48,7 +48,9 @@ async function registeredWorktree(
   })
   if (out.exitCode !== 0) return undefined
   const same = (a: string, b: string) => (exec.isRemote ? a === b : canonicalize(a) === canonicalize(b))
-  return parseWorktreeListPorcelain(out.stdout).find((e) => e.path !== undefined && same(e.path, worktreePath))
+  const all = parseWorktreeListPorcelain(out.stdout)
+  const at = all.findIndex((e) => e.path !== undefined && same(e.path, worktreePath))
+  return at < 0 ? undefined : { linked: at > 0, locked: all[at]?.locked === true }
 }
 
 async function deregisteredWorktreeResidue(exec: ExecHost, worktreePath: string): Promise<boolean> {
@@ -150,6 +152,7 @@ async function removeWorktreeNow(deps: RemoveDeps, worktreePath: string, opts?: 
   if (teardown.kind === "failed") console.error(`[rove] teardown.sh in ${worktreePath} failed (${teardown.reason})`)
 
   const aside =
+    registered.linked &&
     !registered.locked &&
     (await setAside(
       gitIn(repo),
