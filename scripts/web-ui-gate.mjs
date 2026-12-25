@@ -77,6 +77,61 @@ export function checkIcons(files) {
   return errors
 }
 
+const BUTTON_RULES = "docs/design/web-buttons.md"
+const DANGER_TONE = /\btone=(?:"danger(?:Quiet)?"|\{[^}]*"danger(?:Quiet)?")/
+const PRIMARY_TONE = /\btone=(?:"primary"|\{[^}]*"primary")/
+const ROW_HOME = /ui\/shell\/pane\.tsx["']|\bpgRowClass\b/
+
+export function buttonTags(src) {
+  const tags = []
+  for (const m of (src ?? "").matchAll(/<Button\b/g)) {
+    let depth = 0
+    let end = m.index + m[0].length
+    for (; end < src.length; end++) {
+      const c = src[end]
+      if (c === "{") depth++
+      else if (c === "}") depth--
+      else if (c === ">" && depth === 0) break
+    }
+    const first = src.slice(0, m.index).split("\n").length
+    const props = src.slice(m.index, end)
+    const rest = src.slice(end, src.indexOf("\n", end) < 0 ? src.length : src.indexOf("\n", end))
+    if (!`${props}${rest}`.includes("ui-ok:")) tags.push({ first, last: first + props.split("\n").length - 1, props })
+  }
+  return tags
+}
+
+export function checkButtons(files) {
+  const errors = []
+  for (const { file, before, after, added } of files) {
+    if (!file.endsWith(".tsx") || !file.startsWith(WEB) || file.startsWith(UI)) continue
+    if (/^(?:gallery|demo|wall)\//.test(file.slice(WEB.length))) continue
+    const now = buttonTags(after)
+    const was = buttonTags(before)
+    for (const { first, last, props } of now) {
+      let touched = false
+      for (let l = first; l <= last && !touched; l++) touched = added.has(l)
+      if (!touched || !/\bvariant="icon"/.test(props) || /\{\.\.\./.test(props)) continue
+      if (!/\baria-label=/.test(props) || !/\btitle=/.test(props))
+        errors.push(`${file}:${first}: an icon button needs both aria-label and title (${BUTTON_RULES})`)
+    }
+    const count = (tags, hit) => tags.filter(({ props }) => hit(props)).length
+    const grew = (hit, floor = 0) => count(now, hit) > Math.max(count(was, hit), floor)
+    const dialog = /\bDialogShell\b/.test(after ?? "")
+    if (!dialog && grew((p) => DANGER_TONE.test(p)))
+      errors.push(
+        `${file}: a new red button outside a dialog; put it last behind "⋯" or use variant="linkDanger", and ask with ConfirmInline (${BUTTON_RULES})`,
+      )
+    if (!dialog && grew((p) => PRIMARY_TONE.test(p), 1))
+      errors.push(`${file}: a second solid primary button; a screen has one main action (${BUTTON_RULES})`)
+    if (ROW_HOME.test(after ?? "") && grew((p) => !/\bvariant=/.test(p)))
+      errors.push(
+        `${file}: a new boxed button in a panel or list row; use an icon button, variant="link" or a "⋯" menu (${BUTTON_RULES})`,
+      )
+  }
+  return errors
+}
+
 export function check(diff, sheets = []) {
   const errors = sheets
     .filter((f) => f.startsWith(WEB) && f !== SHEET)
@@ -165,7 +220,7 @@ export function gate(range = "origin/main...HEAD") {
     before: show(base, file),
     after: show(head, file),
   }))
-  return [...check(diff, sheets), ...checkIcons(files)]
+  return [...check(diff, sheets), ...checkIcons(files), ...checkButtons(files)]
 }
 
 if (realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

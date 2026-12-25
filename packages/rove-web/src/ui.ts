@@ -86,7 +86,15 @@ menu.subscribe(() => {
 
 export function openMenu(e: MouseEvent, items: readonly MenuItem[]): void {
   e.preventDefault()
-  menu.set({ x: e.clientX, y: e.clientY, items, target: e.currentTarget as Element, fromKeyboard: e.button !== 2 })
+  const target = e.currentTarget as Element
+  const fromKeyboard = e.button !== 2
+  if (e.type === "contextmenu" && (e.clientX || e.clientY)) {
+    menu.set({ x: e.clientX, y: e.clientY, items, target, fromKeyboard })
+    return
+  }
+  const box = target.getBoundingClientRect()
+  const atRight = box.left + box.width / 2 > window.innerWidth / 2
+  menu.set({ x: box.left, y: box.bottom + 2, ...(atRight ? { right: box.right } : {}), items, target, fromKeyboard })
 }
 export const dialog = createStore<ReactNode | null>(null)
 
