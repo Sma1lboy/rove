@@ -33,7 +33,7 @@ export function Wall() {
         style={style}
         className="-mx-3 rounded-[calc(var(--radius-panel)+12px)] bg-canvas p-3 text-body text-foreground transition-colors duration-200 motion-reduce:transition-none"
       >
-        <div className="grid gap-3 lg:grid-cols-12">
+        <div className="grid gap-3 lg:grid-cols-2 xl:grid-cols-12">
           <SessionCards />
           <StatesCard />
           <NavCard />

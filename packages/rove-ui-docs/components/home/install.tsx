@@ -35,7 +35,7 @@ export function Install() {
         <li className="flex min-w-0 flex-col gap-2">
           <p className="font-medium">1. Add the registry to components.json</p>
           <div className="relative rounded-overlay bg-canvas">
-            <pre className="overflow-x-auto py-3.5 pr-14 pl-4 font-mono text-body leading-relaxed scrollbar-none">
+            <pre className="mr-14 overflow-x-auto py-3.5 pl-4 font-mono text-body leading-relaxed scrollbar-none">
               {REGISTRY}
             </pre>
             <CopyButton
