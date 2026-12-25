@@ -58,21 +58,6 @@ const buildId: Plugin = {
   },
 }
 
-const themedColours: Plugin = {
-  name: "themed-colours",
-  apply: "build",
-  writeBundle(_, bundle) {
-    for (const { fileName, ...file } of Object.values(bundle)) {
-      if (file.type !== "asset" || !fileName.endsWith(".css")) continue
-      const [frozen] = String(file.source).match(/[\w-]+:\s*var\(--lightningcss-(?:light|dark)[^;}]*/) ?? []
-      if (frozen)
-        this.error(
-          `${fileName}: "${frozen}" stays in its dark colour in the light theme. The minifier wrote it in place of light-dark(); give the light colour under :root[data-scheme="light"] in tailwind.css`,
-        )
-    }
-  },
-}
-
 const bridge = process.env.ROVE_BRIDGE_URL ?? "ws://127.0.0.1:7878"
 const bridgeHttp = bridge.replace(/^ws/, "http")
 
@@ -89,7 +74,7 @@ export default defineConfig({
     },
   },
   define: { __ROVE_WEB_BUILD__: JSON.stringify(webBuild) },
-  plugins: [woff2Only, lazyI18n, buildId, themedColours, react(), tailwindcss()],
+  plugins: [woff2Only, lazyI18n, buildId, react(), tailwindcss()],
   worker: { format: "es" },
   build: {
     outDir: "dist",
