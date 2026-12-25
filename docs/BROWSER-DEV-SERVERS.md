@@ -22,7 +22,7 @@ Where Rove can, it opens each preview at an address of its own, apart from Rove 
 | `http://<name or IPv4 address>:<port>` | The same host on a port from 27800 to 28799. A dev port keeps the port it got |
 | `https://rove.example.com` with `--preview-host 'preview-*.example.com'` | `https://preview-5173.example.com` |
 | `https://rove.example.com` alone | Rove's address, in a sandbox. Browser storage doesn't work there, a local page embedded in another local page stays empty, and other parts may be missing; the panel says so. Add a preview name to lift that |
-| Rove's relay | `https://<32 characters>.shenyuanmc.com`, one name per computer and dev port |
+| Rove's relay | `https://<32 characters>.preview.rove.run`, one name per computer and dev port |
 | Your own relay, with `--relay-preview-host '*.previews.example'` | `https://<32 characters>.previews.example` |
 | Your own relay alone | It doesn't open; the panel says where to open the page instead |
 | The iPhone app | The app's own view. Preview only pages you trust |
@@ -43,10 +43,10 @@ Point the wildcard name (`*.example.com` in DNS and in the tunnel's ingress) at 
 
 ### Preview names over the relay
 
-Over Rove's relay there is nothing to set up. If the panel says the preview address did not load, allow `*.shenyuanmc.com` on that network. With a relay of your own:
+Over Rove's relay there is nothing to set up. If the panel says the preview address did not load, allow `*.preview.rove.run` on that network. With a relay of your own:
 
 ```sh
 rove --web --preset relay --relay-server https://relay.example.com --relay-preview-host '*.previews.example'
 ```
 
-The names are served by a small Cloudflare Worker, [`packages/rove-preview`](../packages/rove-preview/README.md). It holds a few static files, the same for every name, and never sees a page: requests and WebSockets travel through Rove's encrypted relay connection. Deploy it on a domain that holds neither Rove nor the relay. `relayPreviewHost` in `~/.rove/bridge/config.json` does the same as the flag.
+The names are served by [`packages/rove-preview`](../packages/rove-preview/README.md). It holds a few static files, the same for every name, and never sees a page: requests and WebSockets travel through Rove's encrypted relay connection. For your own relay, deploy it as a Cloudflare Worker on a domain that holds neither Rove nor the relay. `relayPreviewHost` in `~/.rove/bridge/config.json` does the same as the flag.

@@ -10,7 +10,7 @@ import { COOKIE_PATH, type PreviewSite } from "./preview-gate.ts"
 const NONCE = /^[0-9a-f]{32}$/
 const MAX_COOKIE_CHARS = 8192
 
-const HOSTED_PREVIEW_HOST = "*.shenyuanmc.com"
+export const HOSTED_PREVIEW_HOST = "*.preview.rove.run"
 
 export const PAGE_COOKIES_HEADER = "x-rove-cookies"
 

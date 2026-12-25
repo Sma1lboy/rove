@@ -123,7 +123,7 @@ describe("a preview over the relay", () => {
       const { outer } = ((await call("browser.proxyGrant", { port, own: true })).result ?? {}) as { outer?: string }
       return [relayPreviews, outer?.replace(/[0-9a-f]{32}/, "*") ?? null]
     }
-    expect(await offers(null, DEFAULT_RELAY_SERVER)).toEqual([true, "https://*.shenyuanmc.com"])
+    expect(await offers(null, DEFAULT_RELAY_SERVER)).toEqual([true, "https://*.preview.rove.run"])
     expect(await offers("*.previews.example.net", DEFAULT_RELAY_SERVER)).toEqual([
       true,
       "https://*.previews.example.net",
