@@ -6,6 +6,10 @@ export default function SeparatorLabelDemo() {
       <p className="m-0 text-muted-foreground">Ran the tests, 240 passed.</p>
       <Separator>Yesterday</Separator>
       <p className="m-0 text-muted-foreground">Opened a pull request.</p>
+      <Separator tip="Monday 21 December, in the billing workspace on the fix/refund-rounding branch">
+        <span>Monday 21 December, in the billing workspace on the fix/refund-rounding branch</span>
+      </Separator>
+      <p className="m-0 text-muted-foreground">Merged it.</p>
     </div>
   )
 }
