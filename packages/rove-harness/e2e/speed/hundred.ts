@@ -131,7 +131,7 @@ try {
   console.log(`100 sessions: scroll the list, per frame: ${JSON.stringify(scrolled)}`)
   if (!scrolled) failed.push("the session list has no scrolling box")
 
-  for (const id of live.slice(40, 70)) rove({ env: scale.env, roveDir }, ["api", "tab-revive", "--task-id", id, "--tab", "tab-1"])
+  for (const id of live.slice(40, 77)) rove({ env: scale.env, roveDir }, ["api", "tab-revive", "--task-id", id, "--tab", "tab-1"])
   for (const [label, lag] of [["no delay", 0], ["150 ms round trip", 75]] as const) {
     const far = await browser.newContext({ viewport: { width: 1440, height: 900 } })
     await watched(far)
