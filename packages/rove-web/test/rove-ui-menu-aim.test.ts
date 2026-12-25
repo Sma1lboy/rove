@@ -1,5 +1,5 @@
-import { aimsAt } from "@sma1lboy/rove-ui/menu.tsx"
 import { expect, test } from "bun:test"
+import { aimsAt } from "@sma1lboy/rove-ui/menu.tsx"
 
 const parent = { left: 100, right: 300, top: 100, bottom: 400 }
 const onRight = { left: 296, right: 480, top: 150, bottom: 380 }

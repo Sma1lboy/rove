@@ -47,10 +47,7 @@ export function EngineFailure(props: {
   const far = useStore(model.remote).some((task) => task.id === at?.taskId) || props.elsewhere === true
   const fixes = label && fix && !far
   return (
-    <div
-      className="flex min-w-0 flex-col items-start gap-2 text-left font-sans text-meta"
-      data-engine-failure={cause}
-    >
+    <div className="flex min-w-0 flex-col items-start gap-2 text-left font-sans text-meta" data-engine-failure={cause}>
       <ErrorLine className="m-0">{failureLine(failure)}</ErrorLine>
       {output && (
         <pre className="m-0 max-h-24 max-w-full overflow-y-auto whitespace-pre-wrap wrap-anywhere font-mono text-meta text-muted-foreground">

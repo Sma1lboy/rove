@@ -166,10 +166,7 @@ export function RoutineSheet(props: ComponentProps<typeof RoutineDetail> & { onC
                 </p>
               ) : (
                 responded.map((run) => (
-                  <div
-                    key={run.id}
-                    className={`flex flex-col gap-1 px-4 py-2 ${staleClass(props.runsStale === true)}`}
-                  >
+                  <div key={run.id} className={`flex flex-col gap-1 px-4 py-2 ${staleClass(props.runsStale === true)}`}>
                     <span className="font-sans text-meta text-muted-foreground">{`#${run.runNumber} · ${when(run.response?.at)}`}</span>
                     <p className="m-0 font-sans text-body whitespace-pre-wrap wrap-anywhere text-ink">
                       {responseText(run.response?.text ?? "")}

@@ -192,8 +192,7 @@ export const CARD_STEP_NO = "flex-none font-mono text-meta font-normal text-subt
 export const CARD_DRAFT = "min-h-24 rounded-item bg-secondary px-3 py-2 text-body select-text"
 export const CARD_DRAFT_SUBJECT = "m-0 mb-2 border-b border-border pb-2 font-semibold"
 export const CARD_DRAFT_TEXT = "m-0 whitespace-pre-wrap wrap-anywhere"
-export const CHART_GRID =
-  "grid h-full grid-cols-[2.5rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_1rem] gap-x-2 gap-y-2"
+export const CHART_GRID = "grid h-full grid-cols-[2.5rem_minmax(0,1fr)] grid-rows-[minmax(0,1fr)_1rem] gap-x-2 gap-y-2"
 export const CHART_HIT = "min-w-0 flex-1 hover:bg-foreground/6 aria-[describedby]:bg-foreground/6"
 export const CHART_LEGEND = "flex min-h-4 flex-wrap gap-x-3 gap-y-1 text-meta text-muted-foreground"
 
