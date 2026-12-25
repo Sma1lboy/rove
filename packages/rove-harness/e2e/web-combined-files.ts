@@ -193,7 +193,7 @@ const changing = (phone: boolean) => async (context: BrowserContext, A: string, 
         check(`${on}: ${sample.name} can be played before the connection is cut`, await until(() => panel(page).locator("audio").first().evaluate((el: HTMLAudioElement) => el.readyState > 0)))
       await offline(async () => {
         await page.waitForTimeout(1500)
-        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0 || (safari && sample.ready === "audio" && /not connected|connection lost/.test(await said(page))), await said(page))
+        check(`${on}: ${sample.name} stays on screen offline`, (await panel(page).locator(sample.ready).filter({ visible: true }).count()) > 0 || (safari && sample.ready === "audio" && /not connected|connection dropped/i.test(await said(page))), await said(page))
         await put(work, sample, ++n)
       })
       const now = await until(() => sample.shows(page, n), 25_000)
