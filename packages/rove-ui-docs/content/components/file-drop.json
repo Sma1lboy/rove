@@ -2,27 +2,12 @@
   "use": "Taking files in a form: drop them, paste them, or browse.",
   "avoid": "Attaching to a chat message is the composer's attach button.",
   "keys": [
-    [
-      "Enter / Space",
-      "Open the file picker"
-    ],
-    [
-      "↑ ↓",
-      "Move between the listed files"
-    ],
-    [
-      "Backspace / Delete",
-      "Remove the focused file"
-    ],
-    [
-      "⌘ V / Ctrl V",
-      "Paste a file while focus is in the box"
-    ]
+    ["Enter / Space", "Open the file picker"],
+    ["↑ ↓", "Move between the listed files"],
+    ["Backspace / Delete", "Remove the focused file"],
+    ["⌘ V / Ctrl V", "Paste a file while focus is in the box"]
   ],
-  "related": [
-    "attach",
-    "field"
-  ],
+  "related": ["attach", "field"],
   "lines": {
     "with-files": "`stateOf` returns a state per file: `progress` below 1 draws a bar, `error` replaces the file size with red text.",
     "one-image": "`single` keeps one file, `accept` and `maxSize` refuse the rest and say why below the zone; `disabled` turns the whole zone off."
@@ -32,22 +17,10 @@
     "use": "表单里收文件：拖进来、粘贴或浏览。",
     "avoid": "给聊天消息加附件用输入框的附件按钮。",
     "keys": [
-      [
-        "Enter / Space",
-        "打开文件选择"
-      ],
-      [
-        "↑ ↓",
-        "在已列出的文件间移动"
-      ],
-      [
-        "Backspace / Delete",
-        "移除当前文件"
-      ],
-      [
-        "⌘ V / Ctrl V",
-        "焦点在区域内时粘贴文件"
-      ]
+      ["Enter / Space", "打开文件选择"],
+      ["↑ ↓", "在已列出的文件间移动"],
+      ["Backspace / Delete", "移除当前文件"],
+      ["⌘ V / Ctrl V", "焦点在区域内时粘贴文件"]
     ],
     "examples": {
       "with-files": "已有文件",

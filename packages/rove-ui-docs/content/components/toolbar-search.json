@@ -1,10 +1,7 @@
 {
   "use": "For filtering a list as the reader types. The toolbar size matches the other controls in a toolbar and the form size matches the fields in a form. The label is also the placeholder.",
   "avoid": "For text that is not a search use TextField. For a command list that opens over the page use OptionList inside a Dialog or a Popover.",
-  "keys": [
-    ["Esc", "Empty the field and keep focus in it"],
-    ["Tab", "Move to the next control"]
-  ],
+  "keys": [["Esc", "Empty the field and keep focus in it"], ["Tab", "Move to the next control"]],
   "related": ["text-field", "option-list", "select", "number-field"],
   "lines": {
     "size": "`size=\"toolbar\"`, the default, uses the smaller meta text; `size=\"form\"` uses body text so the box matches other form fields.",

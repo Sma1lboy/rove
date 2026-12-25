@@ -6,16 +6,9 @@
       "Enter / Space",
       "On a toast without an action: dismiss it. On a toast with an action: press the focused button, the action or Dismiss"
     ],
-    [
-      "Tab / Shift+Tab",
-      "Move between the action and Dismiss"
-    ]
+    ["Tab / Shift+Tab", "Move between the action and Dismiss"]
   ],
-  "related": [
-    "error-line",
-    "confirm-inline",
-    "dialog"
-  ],
+  "related": ["error-line", "confirm-inline", "dialog"],
   "lines": {
     "tone": "`tone` only sets the colour of the dot before the text: `info` has none, and `question` shares the `warning` colour.",
     "action": "`action` adds a button that closes the toast and then calls `run`; a toast with an action stays for 6 seconds unless you set `duration`.",
@@ -25,16 +18,13 @@
     "pill": "`ToastPill` is the pill on its own, drawn in place with no `Toaster`; without an `action` the whole pill is the dismiss button.",
     "dismiss": "`dismissToast(id)` takes down the toast that was shown with the same `id`, for when the work behind it ends before the timer."
   },
-  "open": {"main": "repeat"},
+  "open": { "main": "repeat" },
   "openRoom": "sm",
   "zh": {
     "description": "基于 sonner 的胶囊形轻提示：Toaster 是容器，showToast 弹出一条，可以带色调、一个可选的动作和你自己的图标，dismissToast 把它收起。ToastPill 是单独的胶囊。轻提示用来回应用户刚做的事，过一会儿自己消失；带动作的停留六秒。必须处理的问题写在出问题的那一项上，不放进轻提示。",
     "use": "刚发生、不需要回答的短消息：已合并、已推送、失败了。挂一个 Toaster，之后在任何地方调用 showToast。一条轻提示可以带一个动作，比如 Retry。",
     "avoid": "错误就出在用户眼前的输入框或行上时，用 ErrorLine。必须回答的问题用 ConfirmInline 或 Dialog。",
-    "keys": [
-      "不带动作的轻提示：收起它。带动作的轻提示：按下有焦点的按钮，动作或 Dismiss",
-      "在动作和 Dismiss 之间移动"
-    ],
+    "keys": ["不带动作的轻提示：收起它。带动作的轻提示：按下有焦点的按钮，动作或 Dismiss", "在动作和 Dismiss 之间移动"],
     "examples": {
       "tone": "色调",
       "action": "带动作",

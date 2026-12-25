@@ -1,10 +1,7 @@
 {
   "use": "For the pages listed in a sidebar. Set active on the row for the page that is open. Add plus to the row that creates something, such as a new session.",
   "avoid": "To switch views inside one page, use Tabs or Segmented. For a list of choices in a popover, use OptionList.",
-  "keys": [
-    ["Enter / Space", "Open the row's page"],
-    ["Tab", "Move to the next row"]
-  ],
+  "keys": [["Enter / Space", "Open the row's page"], ["Tab", "Move to the next row"]],
   "related": ["tabs", "option-list", "status-dots", "icons"],
   "lines": {
     "active": "`active` fills the row and sets `aria-current=\"page\"`; you hold which row is current and update it in `onSelect`.",

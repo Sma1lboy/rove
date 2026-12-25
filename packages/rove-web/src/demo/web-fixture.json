@@ -1,4 +1,5 @@
 {
+  "bots.avatar": { "images": {} },
   "theme.packages": { "dir": "", "active": null, "light": "", "dark": "", "packs": [], "errors": [] },
   "mods.demo": {
     "panes": [

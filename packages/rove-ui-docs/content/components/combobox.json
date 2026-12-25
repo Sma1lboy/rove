@@ -2,33 +2,13 @@
   "use": "A long list, or one that changes, where typing a few letters is faster than scrolling. Pick one option or several.",
   "avoid": "Under about six fixed options a select is quicker. For free text with a few suggestions use a tags input or a text field.",
   "keys": [
-    [
-      "↓ ↑",
-      "Open the list and move through it"
-    ],
-    [
-      "Enter",
-      "Pick the highlighted option"
-    ],
-    [
-      "Escape",
-      "Close the list"
-    ],
-    [
-      "Backspace",
-      "Remove the last pick, when the field is empty"
-    ],
-    [
-      "← →",
-      "Move between picks"
-    ]
+    ["↓ ↑", "Open the list and move through it"],
+    ["Enter", "Pick the highlighted option"],
+    ["Escape", "Close the list"],
+    ["Backspace", "Remove the last pick, when the field is empty"],
+    ["← →", "Move between picks"]
   ],
-  "related": [
-    "select",
-    "option-list",
-    "tags-input",
-    "field"
-  ],
+  "related": ["select", "option-list", "tags-input", "field"],
   "lines": {
     "groups": "An entry with `heading` and `options` becomes a group; each option can carry an `icon`, a `detail` line or `disabled`.",
     "pick-several": "Passing `values` and `onChange` makes each pick a removable tag; `keywords` let chen wei find 陈伟.",
@@ -41,26 +21,11 @@
     "use": "选项很多或会变化，打几个字比滚动快。",
     "avoid": "固定的六个以内用下拉；自由输入加少量建议用标签输入或文本框。",
     "keys": [
-      [
-        "↓ ↑",
-        "打开列表并移动"
-      ],
-      [
-        "Enter",
-        "选中高亮的选项"
-      ],
-      [
-        "Escape",
-        "关闭列表"
-      ],
-      [
-        "Backspace",
-        "输入为空时删掉最后一个已选"
-      ],
-      [
-        "← →",
-        "在已选项之间移动"
-      ]
+      ["↓ ↑", "打开列表并移动"],
+      ["Enter", "选中高亮的选项"],
+      ["Escape", "关闭列表"],
+      ["Backspace", "输入为空时删掉最后一个已选"],
+      ["← →", "在已选项之间移动"]
     ],
     "examples": {
       "groups": "分组",

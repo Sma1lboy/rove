@@ -1,12 +1,7 @@
 {
   "use": "Around every control in a form, so its label, hint and error line up the same way and are read with it.",
   "avoid": "A settings page that saves each row as it changes already has settings rows.",
-  "related": [
-    "text-field",
-    "textarea",
-    "error-line",
-    "settings-rows"
-  ],
+  "related": ["text-field", "textarea", "error-line", "settings-rows"],
   "lines": {
     "sign-in-card": "`side` puts a note at the label's right, and each error shows under its own field after a failed submit.",
     "settings-rows": "`row` puts the label and hint on the left and the control on the right, with the error across the full width below.",

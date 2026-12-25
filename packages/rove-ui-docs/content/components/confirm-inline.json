@@ -1,10 +1,7 @@
 {
   "use": "To confirm an action right under the thing it is about, without covering the page: a sentence, Cancel and the action. It scrolls itself into view when it opens.",
   "avoid": "When the answer must come before anything else can happen, or the action can fail and needs to show an error, use ConfirmDialog from Dialog.",
-  "keys": [
-    ["Tab / Shift+Tab", "Move between Cancel and the action"],
-    ["Enter / Space", "Press the focused button"]
-  ],
+  "keys": [["Tab / Shift+Tab", "Move between Cancel and the action"], ["Enter / Space", "Press the focused button"]],
   "related": ["dialog", "button", "toaster"],
   "lines": {
     "tone": "`tone` colours the confirm button with any Button tone; the default is `danger`.",

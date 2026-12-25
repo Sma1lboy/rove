@@ -1,10 +1,7 @@
 {
   "use": "For one line of an agent transcript: a tool call, a note, a step. Use ChatFoldRow when the line has output the reader may want to open.",
   "avoid": "For the agent's current state outside the transcript, use AgentStatus. For a message waiting to be sent, use QueueRows from Chat composer.",
-  "keys": [
-    ["Enter / Space", "Open or close a ChatFoldRow"],
-    ["Tab", "Move to the next ChatFoldRow"]
-  ],
+  "keys": [["Enter / Space", "Open or close a ChatFoldRow"], ["Tab", "Move to the next ChatFoldRow"]],
   "related": ["agent-status", "chat-composer", "task-box"],
   "lines": {
     "lead": "`lead` sets what stands before the text: a dot for `ok` or `failed`, a moving glyph for `running`.",

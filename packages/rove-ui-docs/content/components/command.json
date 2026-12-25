@@ -2,29 +2,12 @@
   "use": "One place to run any action or jump anywhere by typing, opened with ⌘K.",
   "avoid": "Picking a value for a field is a combobox. A handful of actions on one thing is a menu.",
   "keys": [
-    [
-      "⌘ K / Ctrl K",
-      "Open or close the palette, with useCommandKey"
-    ],
-    [
-      "↓ ↑",
-      "Move through the commands"
-    ],
-    [
-      "Enter",
-      "Run the highlighted command"
-    ],
-    [
-      "Escape",
-      "Close the palette"
-    ]
+    ["⌘ K / Ctrl K", "Open or close the palette, with useCommandKey"],
+    ["↓ ↑", "Move through the commands"],
+    ["Enter", "Run the highlighted command"],
+    ["Escape", "Close the palette"]
   ],
-  "related": [
-    "menu",
-    "combobox",
-    "option-list",
-    "dialog"
-  ],
+  "related": ["menu", "combobox", "option-list", "dialog"],
   "lines": {
     "palette": "`useCommandKey` opens it on Cmd or Ctrl K; typing filters with fuzzy matching, and running an item closes it and calls `onRun`.",
     "remote-search": "`onType` hands each keystroke to you and turns the built-in filter off, so the rows are whatever the server sent; `loading` shows the dots while it answers."
@@ -35,22 +18,10 @@
     "use": "一个地方打字就能执行任何操作或跳到任何地方。",
     "avoid": "给字段选值用可搜索下拉；针对一个对象的几个操作用菜单。",
     "keys": [
-      [
-        "⌘ K / Ctrl K",
-        "打开或关闭面板（配合 useCommandKey）"
-      ],
-      [
-        "↓ ↑",
-        "在命令间移动"
-      ],
-      [
-        "Enter",
-        "执行高亮的命令"
-      ],
-      [
-        "Escape",
-        "关闭面板"
-      ]
+      ["⌘ K / Ctrl K", "打开或关闭面板（配合 useCommandKey）"],
+      ["↓ ↑", "在命令间移动"],
+      ["Enter", "执行高亮的命令"],
+      ["Escape", "关闭面板"]
     ],
     "examples": {
       "palette": "命令面板",

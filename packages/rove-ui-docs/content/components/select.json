@@ -17,7 +17,7 @@
     "long-label": "The button never grows past its container; the chosen label is cut with an ellipsis and shown in full in a tooltip.",
     "shared-menu": "`openMenu` sends the menu state to a `Menu` you render yourself, so several selects share one menu element."
   },
-  "open": {"main": "press"},
+  "open": { "main": "press" },
   "openRoom": "md",
   "zh": {
     "description": "单选控件，用我们自己的外观：桌面上是按钮下方的菜单，手机上是底部面板。它自己画菜单，除非用 openMenu 把菜单交给应用。",

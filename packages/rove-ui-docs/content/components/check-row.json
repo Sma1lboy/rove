@@ -1,10 +1,7 @@
 {
   "use": "For a list where you tick any number of things: repositories to add, branches to delete. The right slot holds one small button for that row.",
   "avoid": "For a setting that takes effect at once, use Switch or the Toggle row in Settings rows. To pick only one from a list, use OptionList.",
-  "keys": [
-    ["Space", "Tick or untick the row"],
-    ["Tab", "Move to the next row, or to the button on the right"]
-  ],
+  "keys": [["Space", "Tick or untick the row"], ["Tab", "Move to the next row, or to the button on the right"]],
   "related": ["task-box", "switch", "option-list", "settings-rows"],
   "lines": {
     "list": "The whole row is the label, so a press anywhere on it calls `onToggle`; the parent keeps the list of checked names.",

@@ -1,7 +1,10 @@
 {
   "use": "When an agent has to stop and ask before it runs a command or changes something.",
   "avoid": "Not for a question about your own action, such as deleting a session; that is ConfirmInline or ConfirmDialog.",
-  "keys": [["Tab", "Move between Deny, Always allow (when you pass onAllowAlways) and Allow"], ["Enter / Space", "Answer with the focused button"]],
+  "keys": [
+    ["Tab", "Move between Deny, Always allow (when you pass onAllowAlways) and Allow"],
+    ["Enter / Space", "Answer with the focused button"]
+  ],
   "related": ["tool-call", "confirm-inline", "dialog"],
   "lines": {
     "high-risk": "`risk=\"high\"` turns the shield red, adds the warning line and makes the allow button red; answer it to see the card fold away.",

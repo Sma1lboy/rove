@@ -1,10 +1,7 @@
 {
   "use": "For a setting that is either on or off and takes effect the moment it is flipped. Give it an aria-label or put it in a labelled row, because it draws no text itself.",
   "avoid": "For one of several choices use Segmented or Select. For ticking items in a list use CheckRow, and for an action that runs once use Button.",
-  "keys": [
-    ["Enter / Space", "Flip the switch"],
-    ["Tab", "Move to the next control"]
-  ],
+  "keys": [["Enter / Space", "Flip the switch"], ["Tab", "Move to the next control"]],
   "related": ["check-row", "segmented", "settings-rows"],
   "lines": {
     "states": "`on` is controlled, so flip it in `onClick`; the switch has no text of its own and needs an `aria-label`.",

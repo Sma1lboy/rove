@@ -6,7 +6,7 @@
     ["Enter", "Open the page in a new tab"],
     ["Enter / Space", "On the sources row, open or close the list"]
   ],
-  "open": {"inline": "hover"},
+  "open": { "inline": "hover" },
   "related": ["markdown", "tool-call"],
   "lines": {
     "inline": "`Citation` is a numbered chip in the sentence; hover it for a card with the site, title and `snippet`, or click to open the source."
@@ -15,11 +15,7 @@
     "description": "回答的出处。Citation 是正文里的小数字，悬停或获得焦点时显示对应的页面；Sources 是回答下方折叠起来的列表，列出每一个页面。",
     "use": "回答用到了网页或文档，读者可能想去核对时用。",
     "avoid": "模型自己写在正文里的链接不归它管，Markdown 会画。",
-    "keys": [
-      "让一个引用获得焦点，显示它的页面",
-      "在新标签页打开页面",
-      "在来源那一行上按，展开或收起列表"
-    ],
+    "keys": ["让一个引用获得焦点，显示它的页面", "在新标签页打开页面", "在来源那一行上按，展开或收起列表"],
     "examples": {
       "inline": "行内"
     },

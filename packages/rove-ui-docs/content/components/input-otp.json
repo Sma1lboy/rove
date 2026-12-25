@@ -2,28 +2,12 @@
   "use": "A short code sent by email or text message, or shown on another device.",
   "avoid": "A password or a long key is a text field. A code that is only displayed is pair digits.",
   "keys": [
-    [
-      "0–9, A–Z",
-      "Fill the next box"
-    ],
-    [
-      "Backspace",
-      "Clear the last box"
-    ],
-    [
-      "← →",
-      "Move between boxes"
-    ],
-    [
-      "⌘ V / Ctrl V",
-      "Paste the whole code"
-    ]
+    ["0–9, A–Z", "Fill the next box"],
+    ["Backspace", "Clear the last box"],
+    ["← →", "Move between boxes"],
+    ["⌘ V / Ctrl V", "Paste the whole code"]
   ],
-  "related": [
-    "pair-digits",
-    "text-field",
-    "field"
-  ],
+  "related": ["pair-digits", "text-field", "field"],
   "lines": {
     "verify": "`onComplete` fires when the last box fills; `state` then locks the boxes while `busy` and colours them for `valid` or `invalid`.",
     "letters-and-masked": "`pattern=\"alphanumeric\"` accepts letters and uppercases them, `length` above 4 splits into two groups, and `mask` shows a dot per character."
@@ -33,22 +17,10 @@
     "use": "邮件、短信发来的短码，或另一台设备上显示的码。",
     "avoid": "密码或很长的密钥用文本框；只是展示的码用配对数字。",
     "keys": [
-      [
-        "0–9, A–Z",
-        "填入下一格"
-      ],
-      [
-        "Backspace",
-        "清掉最后一格"
-      ],
-      [
-        "← →",
-        "在格子间移动"
-      ],
-      [
-        "⌘ V / Ctrl V",
-        "粘贴整段验证码"
-      ]
+      ["0–9, A–Z", "填入下一格"],
+      ["Backspace", "清掉最后一格"],
+      ["← →", "在格子间移动"],
+      ["⌘ V / Ctrl V", "粘贴整段验证码"]
     ],
     "examples": {
       "verify": "校验",

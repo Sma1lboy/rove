@@ -2,25 +2,11 @@
   "use": "A button that stays on, like bold or a filter, alone or in a row where any number can be on.",
   "avoid": "A setting in a form is a switch or a checkbox. A view that must always have one choice is a segmented control.",
   "keys": [
-    [
-      "Enter / Space",
-      "Press or release the toggle"
-    ],
-    [
-      "← →",
-      "Move between toggles in a group"
-    ],
-    [
-      "Home / End",
-      "Go to the first or last toggle"
-    ]
+    ["Enter / Space", "Press or release the toggle"],
+    ["← →", "Move between toggles in a group"],
+    ["Home / End", "Go to the first or last toggle"]
   ],
-  "related": [
-    "segmented",
-    "switch",
-    "button",
-    "checkbox"
-  ],
+  "related": ["segmented", "switch", "button", "checkbox"],
   "lines": {
     "single-toggle": "`pressed` is controlled; `iconOnly` hides the text and uses `label` as the accessible name and tooltip. The two Watch toggles share one state.",
     "filters": "`ToggleGroup` lets any number of picks be on at once by default; `value` is the array of the ones that are pressed.",
@@ -30,20 +16,7 @@
     "description": "按下后保持按下的按钮，以及可多选或单选的一排。",
     "use": "像加粗、筛选这样保持开启的按钮，单个或一排。",
     "avoid": "表单里的设置用开关或复选框；必须始终有一个选中的视图用分段控件。",
-    "keys": [
-      [
-        "Enter / Space",
-        "按下或松开"
-      ],
-      [
-        "← →",
-        "在一组里移动"
-      ],
-      [
-        "Home / End",
-        "到第一个或最后一个"
-      ]
-    ],
+    "keys": [["Enter / Space", "按下或松开"], ["← →", "在一组里移动"], ["Home / End", "到第一个或最后一个"]],
     "examples": {
       "single-toggle": "单个开关按钮",
       "filters": "筛选",

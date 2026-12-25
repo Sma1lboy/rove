@@ -1,9 +1,7 @@
 {
   "use": "For content that is still loading. Use Pending when there is nothing to show yet, Stale when you have the last known value, and SectionPending when the load can fail and needs a Retry.",
   "avoid": "For a short wait next to a label use Dots. For an error that is not about loading use ErrorLine.",
-  "keys": [
-    ["Enter / Space", "SectionPending after a failure: press Retry"]
-  ],
+  "keys": [["Enter / Space", "SectionPending after a failure: press Retry"]],
   "related": ["dots", "error-line", "status-dots"],
   "lines": {
     "toggle": "`stale` dims and blurs the old content in place, makes it unselectable and sets `aria-busy`, so the layout holds while fresh data loads.",

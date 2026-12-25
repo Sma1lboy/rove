@@ -1,4 +1,5 @@
 import { type Ref, useState } from "react"
+import { CAP_CENTRED } from "./button"
 import { Chevron } from "./chevron"
 import { Menu } from "./menu"
 import type { MenuState } from "./menu-items"
@@ -65,6 +66,7 @@ export function Select<T extends string | number>({
         aria-label={`${label}: ${shown}`}
         aria-haspopup="menu"
         data-field-frame=""
+        data-plain-select={filled ? undefined : ""}
         className={`${FORM_HEIGHT} ${CONTROL_FILL} ${EASE_COLORS} relative inline-flex max-w-full min-w-0 cursor-pointer items-center rounded-control py-1 pr-8 pl-3 text-left font-sans text-meta text-foreground focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring data-menu-open:bg-selected ${filled ? "" : PLAIN_WHEN_NARROW}`}
         onClick={(e) => open(e.currentTarget)}
         onKeyDown={(e) => {
@@ -73,7 +75,7 @@ export function Select<T extends string | number>({
           open(e.currentTarget)
         }}
       >
-        <span className="min-w-0 truncate" data-tip={String(shown)} data-tip-cut="">
+        <span className={`-my-1 min-w-0 truncate py-1 ${CAP_CENTRED}`} data-tip={String(shown)} data-tip-cut="">
           {shown}
         </span>
         <Chevron

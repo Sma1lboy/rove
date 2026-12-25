@@ -2,11 +2,7 @@
   "use": "For the one line that says what an agent is doing right now, with a word next to the glyph. Use AgentGlyph alone where there is no room for the word, and agentStateFor to get the state from a tool name.",
   "avoid": "For the state of a whole session in a list, use StatusDots. For a plain loading mark with no meaning, use Dots.",
   "keys": [],
-  "related": [
-    "status-dots",
-    "chat-row",
-    "dots"
-  ],
+  "related": ["status-dots", "chat-row", "dots"],
   "lines": {
     "working": "Every `state` that means work is going on has its own moving glyph, a shimmering label and trailing dots.",
     "settled": "`done` and `error` draw once and stop: no dots, a green check for `done`, red text for `error`.",

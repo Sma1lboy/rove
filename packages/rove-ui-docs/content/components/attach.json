@@ -2,24 +2,11 @@
   "use": "AttachThumbs shows the files attached to a message, above the input. Leave out onRemove to show them read-only. AttachSheet is what a phone opens to add photos, take a picture or choose files.",
   "avoid": "On a computer, do not open AttachSheet: open the file chooser from a button. For any other bottom sheet, use Sheet.",
   "keys": [
-    [
-      "Tab",
-      "Move to a file's remove button, which shows when it has focus"
-    ],
-    [
-      "Enter / Space",
-      "Remove the file, or open the chooser for the focused row of the sheet"
-    ],
-    [
-      "Esc",
-      "Close the sheet"
-    ]
+    ["Tab", "Move to a file's remove button, which shows when it has focus"],
+    ["Enter / Space", "Remove the file, or open the chooser for the focused row of the sheet"],
+    ["Esc", "Close the sheet"]
   ],
-  "related": [
-    "chat-composer",
-    "sheet",
-    "phone"
-  ],
+  "related": ["chat-composer", "sheet", "phone"],
   "lines": {
     "pending": "An item with `pending` is half transparent and pulses until the upload ends; `onRemove` adds the remove button shown on hover.",
     "read-only": "Leave out `onRemove` and the tiles have no remove button, as in a message that was already sent.",
