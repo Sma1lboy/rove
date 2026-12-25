@@ -121,9 +121,8 @@ const botUnread = (task: TaskRow, asks = 0, status = task.rowStatus): boolean =>
   botAction(status?.kind, asks) === "done" && task.botSaid?.fresh === true
 
 export type BotLine = {
-  readonly kind: "waiting" | "working" | "said" | "about" | "none"
+  readonly kind: "waiting" | "working" | "said" | "none"
   readonly text: string
-  readonly about?: string
   readonly trouble: string | undefined
   readonly unread: boolean
 }
@@ -131,10 +130,7 @@ export type BotLine = {
 export function botLine(task: TaskRow, asks = 0, status = task.rowStatus): BotLine {
   const mood = botMood(task, asks, status)
   const base = { trouble: botTrouble(task, status), unread: botUnread(task, asks, status) }
-  const about = task.botAbout?.text
-  if (mood === "waiting" || mood === "working")
-    return { kind: mood, text: t(`bots.${mood}`), ...(about ? { about } : {}), ...base }
-  if (about && !base.unread) return { kind: "about", text: about, ...base }
+  if (mood === "waiting" || mood === "working") return { kind: mood, text: t(`bots.${mood}`), ...base }
   const said = task.botSaid?.text
   if (!said) return { kind: "none", text: "", ...base }
   return { kind: "said", text: task.botSaid?.from === "you" ? t("bots.saidYou", { text: said }) : said, ...base }

@@ -1,12 +1,8 @@
 import { statSync } from "node:fs"
 import { join } from "node:path"
-import { describeBot } from "@sma1lboy/rove-core/bots/home/describe.ts"
-import { botTab } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
 import { type BotRecord, listBots } from "@sma1lboy/rove-core/bots/store.ts"
 import { ROVE_STATE_DIR_BASENAME } from "@sma1lboy/rove-daemon/compat-env.ts"
-import { chatMovedAt } from "@sma1lboy/rove-daemon/daemon/automations/owner-activity.ts"
 import { resolveDaemonHomeDir } from "@sma1lboy/rove-daemon/daemon/infra/paths.ts"
-import type { BotAbout } from "../transport/bot-about.ts"
 
 const BOTS_TTL_MS = 2_000
 
@@ -19,33 +15,6 @@ interface BotsCache {
 }
 
 let cache: BotsCache | null = null
-let abouts: { readonly bots: readonly BotRecord[]; readonly byTask: ReadonlyMap<string, BotAbout> } | null = null
-
-export function botAboutOf(taskId: string): { botAbout?: BotAbout } {
-  const bots = cachedListBots()
-  if (abouts?.bots !== bots)
-    abouts = {
-      bots,
-      byTask: new Map(
-        bots.flatMap((bot): [string, BotAbout][] => {
-          if (!bot.taskId) return []
-          const { description, descriptionSource } = describeBot(bot)
-          const activeAt = chatMovedAt(bot.taskId, botTab(bot.taskId))
-          return [
-            [
-              bot.taskId,
-              {
-                ...(description ? { text: description, source: descriptionSource } : {}),
-                ...(activeAt ? { activeAt: Math.floor(activeAt / 60_000) * 60_000 } : {}),
-              },
-            ],
-          ]
-        }),
-      ),
-    }
-  const botAbout = abouts.byTask.get(taskId)
-  return botAbout ? { botAbout } : {}
-}
 
 export function invalidateBotsCache(): void {
   cache = null

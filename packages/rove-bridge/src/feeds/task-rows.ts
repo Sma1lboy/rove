@@ -29,7 +29,7 @@ import type {
   TaskRow,
   TaskRowPr,
 } from "../transport/protocol.ts"
-import { botAboutOf, cachedListBots } from "./bot-cache.ts"
+import { cachedListBots } from "./bot-cache.ts"
 
 export type EngineIdentityRow = Pick<EngineRow, "id" | "name" | "command" | "protocol" | "builtin">
 
@@ -257,7 +257,6 @@ export function taskRows(
         ...(task.routine ? { routine: true } : {}),
         ...(task.noProject ? { noProject: true } : {}),
         ...(task.connector ? { connector: task.connector } : {}),
-        ...(task.connector === BOT_CONNECTOR && !machineOf(task).machine ? botAboutOf(task.id) : {}),
         order: orderOf.get(task.id) ?? 0,
         createdAt: task.createdAt,
         updatedAt: task.updatedAt,

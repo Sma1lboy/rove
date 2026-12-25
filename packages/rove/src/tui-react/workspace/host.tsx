@@ -52,7 +52,6 @@ import { NarrowBackBar } from "./panes/narrow-back-bar"
 import { runningPaneTitle } from "./panes/running-pane-chrome"
 import { WorkspacePaneFrame } from "./panes/workspace-frame"
 import { ShowWorkspace } from "./show-workspace"
-import { useWaitingBotsSync } from "./sidebar/bot-waiting"
 import { HostSidebarMount } from "./sidebar/host-sidebar-mount"
 import { useOwnerActivity, useRowStatusSync } from "./sidebar/row-status-sync"
 import { useSidebarResizeGesture } from "./sidebar/sidebar-resize-gesture"
@@ -200,7 +199,6 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
   useTabsSync(orch.tabs, orch.connectionStateSignal())
   useRowStatusSync(orch.rowStatus, orch.connectionStateSignal())
   useOwnerActivity(orch.rowStatus)
-  useWaitingBotsSync(orch)
 
   const pages = useHostPagesState(focus, props)
   const newTaskPage = useNewTaskPage(pages, () => focus.setFocused("workspace"))

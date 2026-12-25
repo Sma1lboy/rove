@@ -55,7 +55,6 @@ import {
 } from "../ui/chat/bot.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
 import { StatusGlyph } from "../ui/status/status-orb.tsx"
-import { BotAboutLine } from "./bot-about.tsx"
 import { connectorBotName } from "./bot-directory.ts"
 import { BotFile } from "./bot-file.tsx"
 import { useBotRuntime } from "./bot-model.ts"
@@ -269,7 +268,6 @@ export function BotPanel({ model, task }: { model: AppModel; task: TaskRow }) {
         </BotPat>
         <div className="min-w-0">
           <h2 className={BOT_NAME}>{task.label}</h2>
-          <BotAboutLine model={model} task={task} />
           {stateLabel && (
             <div className={BOT_STATE}>
               {(state === "working" || state === "waiting") && (

@@ -43,11 +43,3 @@ test("a failure keeps the preview and says what happened in people's words; dele
   expect(botLine(bot({ kind: "busy", reason: "deleting" }, said)).kind).toBe("said")
   expect(botStateLabel(bot({ kind: "idle" }, said))).toBe("")
 })
-
-test("a bot's line is its description, beside replying or waiting, and gives way only to a new reply", () => {
-  locale.set("zh")
-  const about = { ...said, botAbout: { text: "盯着 iOS 发布", source: "auto" as const } }
-  expect(botLine(bot({ kind: "idle" }, about))).toMatchObject({ kind: "about", text: "盯着 iOS 发布" })
-  expect(botLine(bot({ kind: "running" }, about))).toMatchObject({ text: "正在回复…", about: "盯着 iOS 发布" })
-  expect(botLine(bot({ kind: "unseen" }, about))).toMatchObject({ kind: "said", text: "The deploy is green." })
-})

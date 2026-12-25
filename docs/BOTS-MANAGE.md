@@ -26,10 +26,10 @@ A bot renames itself only when you ask it to. `rove api update --title` run insi
 
 ## Description
 
-Every bot has one line, at most 60 characters, that says what it does or is busy with. It shows beside the bot's name in `rove bot list`, the terminal sidebar, the web sidebar, the Bots page and the bot's panel.
+Every bot has one line, at most 60 characters, that says what it does or is busy with. `rove bot list` shows it beside the bot's name, and `rove api bots` returns it.
 
 - **Automatic.** A new bot starts with the first sentence of what its `SOUL.md` says it is for. When you give it a job, or its work clearly changes, the bot rewrites the line itself, in the same turn.
-- **Yours.** Choose **Edit description** in the bot's menu or panel, or use the shell. The bot no longer replaces your line. Save an empty line to let the bot write it again.
+- **Yours.** Write the line with `rove bot set`, and the bot no longer replaces it. Set an empty one to let the bot write it again.
 
 ```bash
 rove bot set scout --description "Watches the iOS release"
@@ -38,7 +38,7 @@ rove api bot-describe --id scout --text "Watches the iOS release"
 rove api bots                    # description, descriptionSource, state, lastActiveAt
 ```
 
-Every client that can see your bots shows this line, so keep keys, account names and private details out of it. In the web sidebar a new reply takes its place until you have read it. Bots on another computer show no description yet.
+Scripts and other tools can read this line, so keep keys, account names and private details out of it.
 
 ## Change look from a shell
 
