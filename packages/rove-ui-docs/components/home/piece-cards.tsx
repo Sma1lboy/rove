@@ -34,7 +34,7 @@ const PAGES = [
 export function StatesCard() {
   const [state, setState] = useState<AgentState>("thinking")
   return (
-    <Card title="Agent status" className="lg:col-span-3" aside={<AgentStatus state={state} />}>
+    <Card title="Agent status" className="xl:col-span-3" aside={<AgentStatus state={state} />}>
       <div className="grid grid-cols-4 gap-1">
         {AGENT_STATES.map((each) => (
           <button
@@ -44,7 +44,7 @@ export function StatesCard() {
             aria-label={each}
             aria-pressed={each === state}
             onClick={() => setState(each)}
-            className="grid aspect-square place-items-center rounded-item transition-colors duration-120 hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring aria-pressed:bg-control motion-reduce:transition-none"
+            className="grid h-15 place-items-center rounded-item transition-colors duration-120 hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring aria-pressed:bg-control motion-reduce:transition-none"
           >
             <AgentGlyph state={each} className={`size-6 ${each === "error" ? "text-destructive" : "text-primary"}`} />
           </button>
@@ -57,7 +57,7 @@ export function StatesCard() {
 export function NavCard() {
   const [page, setPage] = useState<string>("Sessions")
   return (
-    <Card title="Navigation" className="lg:col-span-3">
+    <Card title="Navigation" className="xl:col-span-3">
       <nav aria-label="Example" className="flex flex-col gap-0.5">
         {PAGES.map(([name, icon]) => (
           <NavRow key={name} icon={icon} active={page === name} onSelect={() => setPage(name)}>
@@ -75,7 +75,7 @@ export function SettingsCard() {
   const [density, setDensity] = useState<string>("roomy")
   const [size, setSize] = useState(13)
   return (
-    <Card title="Settings" className="lg:col-span-5">
+    <Card title="Settings" className="xl:col-span-5">
       <Group>
         <Toggle label="Notify when a session finishes" checked={notify} onChange={setNotify} />
         <Choice label="Default engine" value={engine} picks={ENGINES} onPick={setEngine} />
@@ -95,7 +95,7 @@ export function WorktreeCard() {
     else setDraft(branch)
   }
   return (
-    <Card title="Worktree" className="lg:col-span-4" aside={<Chip tone="success">clean</Chip>}>
+    <Card title="Worktree" className="xl:col-span-4" aside={<Chip tone="success">clean</Chip>}>
       <div className="[&>*]:w-full">
         <TextField
           label="Branch"
@@ -152,13 +152,13 @@ export function WorktreeCard() {
 export function PairCard() {
   const [linked, setLinked] = useState(false)
   return (
-    <Card title="Phone" className="lg:col-span-3" aside={linked && <Chip tone="success">paired</Chip>}>
+    <Card title="Phone" className="lg:col-span-2 xl:col-span-3" aside={linked && <Chip tone="success">paired</Chip>}>
       <CardHead
         mark={<Icon name="device-mobile" size="lg" className="flex-none text-muted-foreground" />}
         name="Pair your phone"
         note="Type this code on it."
       />
-      <div className="grid flex-1 place-items-center py-6">
+      <div className="grid flex-1 place-items-center py-6 [zoom:0.9]">
         <PairDigits label="Pairing code" verify="482915" />
       </div>
       <Button size="lg" tone={linked ? "neutral" : "primary"} onClick={() => setLinked(!linked)}>

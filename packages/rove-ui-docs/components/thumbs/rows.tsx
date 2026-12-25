@@ -21,7 +21,7 @@ const FOLDER = <Icon name="folder" size="md" className="flex-none text-muted-for
 
 export const ROW_THUMBS: Record<string, ReactNode> = {
   "settings-rows": (
-    <div className="w-62 flex-none divide-y divide-border/60">
+    <div className="w-63 flex-none divide-y divide-border/60 [zoom:0.9]">
       <Toggle label="Notify when done" checked onChange={none} />
       <Toggle label="Sound" checked={false} onChange={none} />
     </div>
