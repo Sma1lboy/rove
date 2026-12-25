@@ -1,7 +1,7 @@
 import type { DndContextProps } from "@dnd-kit/core"
 import { reducedMotion } from "@sma1lboy/rove-ui/motion.tsx"
 import { type RefObject, useLayoutEffect, useRef, useState } from "react"
-import { POINTER_DRAG, edgeScrollX, hitOf, usePointerDrag } from "../lib/drag-pointer.ts"
+import { POINTER_DRAG, type PointerHit, edgeScrollX, hitOf, releaseOf, usePointerDrag } from "../lib/drag-pointer.ts"
 import { type Slot, moveTo, slideOffsets, slotAt } from "../lib/slide-order.ts"
 
 export interface TabPlace {
@@ -22,6 +22,10 @@ export function useTabDrag(
   const offsets = drag ? slideOffsets(ids, moveTo(ids, drag.id, drag.to), slots.current) : new Map<string, number>()
   const inStrip = (el: HTMLElement, x: number) => x - el.getBoundingClientRect().left + el.scrollLeft
   const tabEl = (id: string) => strip.current?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(id)}"]`)
+  const slotUnder = (hit: PointerHit | null): number | null => {
+    const el = strip.current
+    return hit && el ? slotAt(slots.current, inStrip(el, hit.x)) : null
+  }
   const settle = () => {
     const el = drag && tabEl(drag.id)
     if (el) letGo.current = { id: drag.id, left: el.getBoundingClientRect().left }
@@ -50,14 +54,11 @@ export function useTabDrag(
       setDrag({ id, to: ids.indexOf(id) })
     },
     onDragMove: (e) => {
-      const hit = hitOf(e)
-      const el = strip.current
-      if (!drag || !hit || !el) return
-      const to = slotAt(slots.current, inStrip(el, hit.x))
-      if (to !== drag.to) setDrag({ id: drag.id, to })
+      const to = slotUnder(hitOf(e))
+      if (drag && to !== null && to !== drag.to) setDrag({ id: drag.id, to })
     },
-    onDragEnd: () => {
-      if (drag) onMove(drag.id, drag.to)
+    onDragEnd: (e) => {
+      if (drag) onMove(drag.id, slotUnder(releaseOf(e)) ?? drag.to)
       settle()
     },
     onDragCancel: settle,
