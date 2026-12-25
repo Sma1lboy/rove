@@ -87,7 +87,13 @@ export function ContextWedge(props: { percent: number }) {
   const share = Math.max(0, Math.min(100, props.percent))
   const tone = share >= 90 ? "text-destructive" : share >= 70 ? "text-warning" : ""
   return (
-    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 transition-colors duration-180 ease-out motion-reduce:transition-none ${tone}`} fill="none" stroke="currentColor">
+    <svg
+      viewBox="0 0 18 18"
+      aria-hidden="true"
+      className={`-rotate-90 transition-colors duration-180 ease-out motion-reduce:transition-none ${tone}`}
+      fill="none"
+      stroke="currentColor"
+    >
       <circle cx="9" cy="9" r={RING_R} strokeWidth={RING_W} opacity="0.25" />
       {share > 0 && (
         <circle
@@ -114,7 +120,7 @@ export function ContextRing(props: { percent: number; label: string; onClick: ()
 }
 
 const PICKER_BOX =
-  "absolute z-20 flex flex-col overflow-y-auto overscroll-contain rounded-overlay border-hairline border-border/60 bg-popover p-edge-1 font-sans text-body shadow-popover motion-safe:animate-rise-in"
+  "absolute z-20 flex flex-col overflow-y-auto scrollbar-thin overscroll-contain rounded-overlay border-hairline border-border/60 bg-popover p-edge-1 font-sans text-body shadow-popover motion-safe:animate-rise-in"
 const PICKER = `${PICKER_BOX} inset-x-0 bottom-[calc(100%+8px)] max-h-72`
 const PICKER_AT = `${PICKER_BOX} max-h-60 w-72 max-w-full`
 const PICKER_HEAD = "px-3 pt-2 pb-1 font-sans text-meta font-medium text-subtle-foreground"
