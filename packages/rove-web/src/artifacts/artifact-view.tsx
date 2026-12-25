@@ -1,3 +1,4 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { LINK } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
@@ -33,7 +34,7 @@ type Load =
 
 const FILE_FRESH_MS = 5_000
 
-function useFile(model: AppModel, taskId: string, path: string, asked: string): Load {
+function useFile(model: AppModel, taskId: string, path: string, asked: string): Load & { readonly readAgain: () => void } {
   const { again, failed, readAgain } = useReadAgain(model.client)
   const reloadAt = `${asked}|${again}`
   const key = `${taskId}\0${path}`
@@ -88,7 +89,7 @@ function useFile(model: AppModel, taskId: string, path: string, asked: string): 
       live = false
     }
   }, [model, taskId, path, key, reloadAt, failed])
-  return load
+  return { ...load, readAgain }
 }
 
 export function useBlobUrl(base64: string | null, type: string): string | null {
@@ -191,7 +192,13 @@ function ArtifactBody({
   )
 
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
-  if (load.kind === "failed") return <ErrorLine className="mx-2.5 my-3">{load.text}</ErrorLine>
+  if (load.kind === "failed")
+    return (
+      <ErrorLine className="mx-2.5 my-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+        <span className="min-w-0">{load.text}</span>
+        <Button onClick={load.readAgain}>{t("settings.retry")}</Button>
+      </ErrorLine>
+    )
   if (kind === "md" || kind === "mermaid") {
     return (
       <div

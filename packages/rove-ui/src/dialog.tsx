@@ -250,6 +250,8 @@ export function TextDialog(
     submitLabel: string
     allowEmpty?: boolean
     multiline?: boolean
+    fileName?: boolean
+    placeholder?: string
     cancelLabel?: string
     onSubmit: (value: string) => Promise<void>
   } & DialogChrome,
@@ -290,10 +292,15 @@ export function TextDialog(
             ref={line}
             className={INPUT}
             aria-label={props.title}
+            placeholder={props.placeholder}
             spellCheck={false}
+            {...(props.fileName ? { autoCapitalize: "off", autoCorrect: "off" } : {})}
             value={value}
             onChange={(e) => setValue(e.target.value)}
-            onFocus={(e) => e.currentTarget.select()}
+            onFocus={(e) => {
+              const dot = props.fileName ? value.lastIndexOf(".") : -1
+              e.currentTarget.setSelectionRange(0, dot > 0 ? dot : value.length)
+            }}
           />
         )}
         <ErrorLine>{error}</ErrorLine>

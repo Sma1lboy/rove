@@ -1,5 +1,6 @@
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
-import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
@@ -11,6 +12,7 @@ import { QuickOpenButton } from "../files/quick-open.tsx"
 import { searchAsked } from "../files/search-asked.ts"
 import { SearchHead } from "../files/search-head.tsx"
 import { SearchResults, useSearchResults } from "../files/search-results.tsx"
+import { useShownFile } from "../files/shown-file.ts"
 import { askSearch, useTextSearch } from "../files/text-search.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
@@ -19,6 +21,7 @@ import { useKeptScroll } from "../lib/kept/scroll-hold.ts"
 import { lastReply, recall, remember, replyAge, requestRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
+import { narrowView } from "../panels/panel-layout.ts"
 import { openDiff, openFile } from "../panels/panel-state.ts"
 import { copy } from "../rail/row-actions.tsx"
 import { ChecksSection } from "../review/checks-section.tsx"
@@ -27,11 +30,11 @@ import { BackgroundSection } from "../settings/background-section.tsx"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { useStore } from "../store.ts"
 import { type MenuItem, openMenu, toast } from "../ui.ts"
-import { Pending } from "../ui/controls/stale.tsx"
+import { Pending, SectionPending } from "../ui/controls/stale.tsx"
 import { GLYPH, ROW_TITLE, rowClass } from "../ui/rail/row.ts"
 import { PANE, PANE_HINT, PANE_INSET, PANE_LEAD, PANE_REST, PaneHead } from "../ui/shell/pane.tsx"
 import { TONE } from "../ui/status/tone.ts"
-import { buildFileTree, flattenFileTree } from "./file-tree.ts"
+import { buildFileTree, flattenFileTree, foldersAbove, parentRow } from "./file-tree.ts"
 import { PortsStrip } from "./ports-strip.tsx"
 
 const FILES_FRESH_MS = 10_000
@@ -45,6 +48,7 @@ interface FilesViewMemory {
   readonly expanded: ReadonlySet<string>
   readonly cursor: number
   readonly scrollTop: number
+  readonly revealed?: string
 }
 type Kept = Omit<FilesViewMemory, "expanded"> & { readonly expanded: readonly string[] }
 
@@ -222,6 +226,20 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
   const at = Math.min(cursor, Math.max(0, rows.length - 1))
   const row = rows[at]
 
+  const { file: shownFile } = useShownFile(task.id)
+  const view = useStore(narrowView)
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a phone shows the list again only when its view changes
+  useEffect(() => {
+    if (!shownFile || !files || searching || !pane.current?.offsetParent) return
+    if (readFilesMemory(task.id).revealed === shownFile) return
+    writeFilesMemory(task.id, { revealed: shownFile })
+    if (!files.includes(shownFile)) return
+    const next = new Set([...expanded, ...foldersAbove(shownFile)])
+    if (next.size > expanded.size) setExpanded(() => next)
+    keyNav.current = true
+    setCursor(flattenFileTree(tree, next).findIndex(({ path }) => path === shownFile))
+  }, [shownFile, files, searching, task.id, view])
+
   const onScroll = useKeptScroll(
     scroller,
     task.id,
@@ -243,6 +261,11 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       else next.delete(path)
       return next
     })
+  const collapseAll = () => {
+    const top = row ? `${row.path.split("/")[0]}` : ""
+    setExpanded(() => new Set())
+    setCursor(Math.max(0, tree.children.findIndex(({ name }) => name === top)))
+  }
   const open = (path: string) => {
     followLinkTo(model, task.id)
     openFile(task.id, path)
@@ -269,10 +292,17 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       .request("file.openTerminal", { taskId: task.id, path })
       .catch((e) => toast(e instanceof Error ? e.message : String(e), "error"))
 
-  const menuFor = (r: Row): MenuItem[] => {
+  const menuFor = (r: Pick<Row, "path" | "label" | "dir">): MenuItem[] => {
     const rel = r.dir ? r.path.slice(0, -1) : r.path
+    const attach: MenuItem = { label: t("files.menu.attach"), key: "a", run: () => mention(r.path) }
+    if (rel.startsWith("/"))
+      return [
+        attach,
+        { label: t("files.menu.copyAbsolute"), run: () => void copy(rel, rel) },
+        { label: t("files.menu.copyName"), run: () => void copy(r.label, rel) },
+      ]
     return [
-      { label: t("files.menu.attach"), key: "a", run: () => mention(r.path) },
+      attach,
       {
         label: t("files.menu.copy"),
         children: [
@@ -317,8 +347,20 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
     } else if (key === "k" || key === "ArrowUp") {
       keyNav.current = true
       setCursor(Math.max(0, at - 1))
-    } else if ((key === "l" || key === "ArrowRight") && row?.dir) toggle(row.path, true)
-    else if ((key === "h" || key === "ArrowLeft") && row?.dir) toggle(row.path, false)
+    } else if ((key === "l" || key === "ArrowRight") && row?.dir) {
+      if (!row.open) toggle(row.path, true)
+      else if (at + 1 < rows.length) {
+        keyNav.current = true
+        setCursor(at + 1)
+      }
+    }
+    else if ((key === "h" || key === "ArrowLeft") && row) {
+      if (row.open) toggle(row.path, false)
+      else {
+        keyNav.current = true
+        setCursor(parentRow(rows, at))
+      }
+    }
     else if (key === "/") searchAsked.set(task.id)
     else if (key === "r") setNonce((n) => n + 1)
     else if (key === "D" && e.shiftKey) openChanges(".")
@@ -341,7 +383,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       onKeyDown={onKey}
     >
       <SearchHead model={model} taskId={task.id} onLeave={() => pane.current?.focus()} />
-      {searching && <SearchResults model={model} taskId={task.id} narrow={narrow} results={results} />}
+      {searching && <SearchResults model={model} taskId={task.id} narrow={narrow} results={results} menuFor={menuFor} />}
       <div className={searching ? "hidden" : "contents"}>
         {!narrow && <PrStrip model={model} task={task} />}
         <ChecksSection model={model} task={task} />
@@ -352,7 +394,22 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
           title={t("files.all")}
           open={listed}
           onPress={() => setListed(!listed)}
-          tools={<QuickOpenButton model={model} taskId={task.id} />}
+          tools={
+            <>
+              {listed && rows.some((one) => one.open) && (
+                <Button
+                  variant="icon"
+                  title={t("find.foldAll")}
+                  aria-label={t("find.foldAll")}
+                  data-fold-tree=""
+                  onClick={collapseAll}
+                >
+                  <Icon name="fold" />
+                </Button>
+              )}
+              <QuickOpenButton model={model} taskId={task.id} />
+            </>
+          }
         />
         <div
           ref={scroller}
@@ -360,7 +417,11 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
           inert={!listed}
           onScroll={onScroll}
         >
-          <ErrorLine className={PANE_INSET}>{error}</ErrorLine>
+          {error && (
+            <div className={PANE_INSET}>
+              <SectionPending failed error={error} onRetry={() => setNonce((n) => n + 1)} />
+            </div>
+          )}
           {!error && loaded && rows.length === 0 && <p className={PANE_HINT}>{t("files.emptyAll")}</p>}
           {!loaded && !error && <Pending rows={8} row={narrow ? "h-9" : "h-6"} className={PANE_INSET} />}
           {loaded && (

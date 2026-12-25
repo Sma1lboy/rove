@@ -28,15 +28,16 @@ const nameFrom = (path: string): string => {
 
 function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow; onDone: (name: string) => void }) {
   const [path, setPath] = useState("")
+  const [typed, setTyped] = useState("")
   const [typedName, setTypedName] = useState<string | null>(null)
   const { busy, error, submit } = useSubmit()
   const files = useRemembered<{ files: readonly string[] }>(model, "files.list", { taskId: task.id })
   const name = typedName ?? nameFrom(path)
   const found = useMemo(() => {
-    const words = path.trim().toLowerCase()
+    const words = typed.trim().toLowerCase()
     const docs = (files.value?.files ?? []).filter((file) => /\.(?:md|markdown)$/i.test(file))
-    return docs.filter((file) => file !== path && file.toLowerCase().includes(words)).slice(0, SHOWN)
-  }, [files.value, path])
+    return docs.filter((file) => file.toLowerCase().includes(words)).slice(0, SHOWN)
+  }, [files.value, typed])
   return (
     <DialogShell title={t("docs.importTitle")} wide>
       <form
@@ -57,10 +58,15 @@ function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow;
           <input
             className={INPUT}
             spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
             // biome-ignore lint/a11y/noAutofocus: the dialog has one thing to fill in first
             autoFocus
             value={path}
-            onChange={(e) => setPath(e.target.value)}
+            onChange={(e) => {
+              setPath(e.target.value)
+              setTyped(e.target.value)
+            }}
           />
         </label>
         <div className={DOC_FILES} data-doc-files="">
@@ -74,8 +80,9 @@ function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow;
                 <Button
                   key={file}
                   variant="row"
-                  className={rowClass({ size: "file" })}
+                  className={rowClass({ selected: file === path, size: "file" })}
                   title={file}
+                  aria-pressed={file === path}
                   onClick={() => setPath(file)}
                 >
                   <span className={ROW_TITLE}>{file}</span>
@@ -86,7 +93,14 @@ function ImportDialog({ model, task, onDone }: { model: AppModel; task: TaskRow;
         </div>
         <label className={FIELD}>
           <span className={FIELD_LABEL}>{t("docs.importName")}</span>
-          <input className={INPUT} spellCheck={false} value={name} onChange={(e) => setTypedName(e.target.value)} />
+          <input
+            className={INPUT}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
+            value={name}
+            onChange={(e) => setTypedName(e.target.value)}
+          />
         </label>
         <ErrorLine>{error}</ErrorLine>
         <DialogActions busy={busy || !path.trim()} submitLabel={t("docs.import")} />
@@ -143,6 +157,8 @@ function ExportDialog({ model, task, name }: { model: AppModel; task: TaskRow; n
           <input
             className={INPUT}
             spellCheck={false}
+            autoCapitalize="off"
+            autoCorrect="off"
             value={typed ?? shown?.path ?? ""}
             onChange={(e) => {
               setError(null)

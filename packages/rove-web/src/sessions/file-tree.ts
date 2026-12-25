@@ -63,6 +63,15 @@ export function flattenFileTree(root: FileTreeNode, expanded: ReadonlySet<string
   return rows
 }
 
+export const foldersAbove = (path: string): string[] =>
+  [...path.matchAll(/\//g)].map(({ index }) => path.slice(0, index + 1)).filter((folder) => folder !== path)
+
+export function parentRow(rows: readonly Pick<TreeRow, "path" | "depth">[], at: number): number {
+  const depth = rows[at]?.depth ?? 0
+  for (let i = at - 1; i >= 0 && depth > 0; i--) if (rows[i]?.depth === depth - 1) return i
+  return at
+}
+
 export function visibleTree(files: readonly string[], expanded: ReadonlySet<string>): TreeRow[] {
   return flattenFileTree(buildFileTree(files), expanded)
 }
