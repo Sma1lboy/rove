@@ -66,6 +66,13 @@ export const KEEPS: readonly Scenario[] = [
         await gone.waitFor()
       })
       await Bun.sleep(600)
+      await run.step("the files column fills the side panel", async () => {
+        const spare = await page.locator('section[data-kind="files"]').filter({ visible: true }).evaluate((el) => {
+          const panel = el.closest("aside")!
+          return Math.round(panel.getBoundingClientRect().right - el.getBoundingClientRect().right)
+        })
+        must(spare < 12, `${spare}px beside it are empty`)
+      })
       await page.screenshot({ path: join(w.out, "folder-gone-1440.png") })
       const again = page.getByRole("button", { name: "Make it again", exact: true }).filter({ visible: true })
       await run.step("a phone says it too, with the same button", async () => {

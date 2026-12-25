@@ -8,7 +8,7 @@ import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { toast } from "../ui.ts"
 import { SectionPending } from "../ui/controls/stale.tsx"
-import { PANE_INSET } from "../ui/shell/pane.tsx"
+import { PANE_HINT, PANE_INSET } from "../ui/shell/pane.tsx"
 
 export const isFolderGone = (err: unknown): boolean => err instanceof BridgeRequestError && err.code === "WORKTREE_GONE"
 
@@ -49,11 +49,9 @@ function FolderGone({ model, task, onBack }: { model: AppModel; task: TaskRow; o
       .finally(() => setBusy(false))
   }
   return (
-    <div className={`${PANE_INSET} flex flex-col items-start gap-2 pt-1 pb-2`} data-folder-gone="">
-      <p className="m-0 max-w-full text-muted-foreground wrap-anywhere">
-        {t("files.remakeHint", { branch: task.branch })}
-      </p>
-      <Button size="sm" className="touch:min-h-11 narrow:min-h-11" disabled={busy} onClick={remake}>
+    <div data-folder-gone="">
+      <p className={`${PANE_HINT} wrap-anywhere`}>{t("files.remakeHint", { branch: task.branch })}</p>
+      <Button size="sm" className="mt-1 mb-2 ml-7 touch:min-h-11 narrow:min-h-11" disabled={busy} onClick={remake}>
         {t(busy ? "files.remaking" : "files.remake")}
       </Button>
     </div>
