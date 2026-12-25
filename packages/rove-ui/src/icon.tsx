@@ -78,7 +78,9 @@ import {
   IconItalic,
   IconKeyboard,
   IconKeyboardHide,
+  IconLayoutColumns,
   IconLayoutKanban,
+  IconLayoutRows,
   IconLayoutSidebar,
   IconLayoutSidebarRight,
   IconLeaf,
@@ -291,6 +293,8 @@ const ICONS = {
   "users-plus": IconUsersPlus,
   trophy: IconTrophy,
   world: IconWorld,
+  "layout-columns": IconLayoutColumns,
+  "layout-rows": IconLayoutRows,
 } as const
 
 export type IconName = keyof typeof ICONS
