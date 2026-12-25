@@ -5,6 +5,7 @@ import {
   type FocusProbe,
   escapeGoesToTerminal,
   focusOwner,
+  giveTerminalFocus,
   selectingText,
   terminalMayFocus,
 } from "../src/keys/esc-interrupt.ts"
@@ -82,6 +83,30 @@ describe("a terminal that is ready late", () => {
     expect(terminalMayFocus(shown("BUTTON", [".rail"]), idle)).toBe(true)
     expect(terminalMayFocus(shown("TEXTAREA", [".xterm"]), idle)).toBe(true)
     expect(terminalMayFocus(shown("TEXTAREA", [], false, 0), idle)).toBe(true)
+  })
+
+  test("does not bring up a phone's keyboard before the page was touched", () => {
+    const real = (["window", "navigator", "document"] as const).map(
+      (key) => [key, Object.getOwnPropertyDescriptor(globalThis, key)] as const,
+    )
+    const set = (key: string, value: unknown) =>
+      Object.defineProperty(globalThis, key, { configurable: true, writable: true, value })
+    set("document", { querySelectorAll: () => [] })
+    const asked: string[] = []
+    const ask = (touch: boolean, touched?: boolean) => {
+      set("window", { matchMedia: () => ({ matches: touch }) })
+      set("navigator", touched === undefined ? {} : { userActivation: { hasBeenActive: touched } })
+      giveTerminalFocus(`${touch} ${touched}`, false, () => asked.push(`${touch} ${touched}`))
+      return terminalMayFocus(null, idle)
+    }
+    try {
+      expect([ask(true, false), ask(true, true), ask(true), ask(false, false)]).toEqual([false, true, true, true])
+      expect(asked).toEqual(["true true", "true undefined", "false false"])
+    } finally {
+      for (const [key, was] of real)
+        if (was) Object.defineProperty(globalThis, key, was)
+        else Reflect.deleteProperty(globalThis, key)
+    }
   })
 
   const page = (scene: { pressed?: boolean; collapsed?: boolean; leaving?: boolean; boxes?: number }) =>

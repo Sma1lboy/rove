@@ -62,6 +62,7 @@
     "e2e:typing-crash": "bun e2e/web-typing-crash.ts",
     "e2e:file-list": "bun e2e/web-file-list.ts",
     "e2e:system-back": "bun e2e/web-system-back.ts",
+    "e2e:phone-return": "bun e2e/web-phone-return.ts",
     "e2e:combined-guard": "bun e2e/web-combined-guard.ts",
     "e2e:doc-rich": "bun e2e/web-doc-rich.ts",
     "e2e:doc-long": "bun e2e/web-doc-long.ts",

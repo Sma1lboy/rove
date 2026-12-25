@@ -224,6 +224,7 @@ async function states(context: BrowserContext, A: string, phone = false): Promis
   check(`${where}: and says so once`, (await readOnly(page).count()) <= 1, await readOnly(page).allInnerTexts())
   await chmod(join(dir, names.locked), 0o644)
 
+  await page.evaluate(() => sessionStorage.removeItem("rove.web.phoneChat"))
   await page.goto(page.url())
   if (phone) {
     await pick(page, A, true)
