@@ -21,6 +21,7 @@ import {
   resolveFontFamily,
   resolveMode,
   sansFontStack,
+  showScheme,
   terminalFontFamily,
   terminalFontSize,
   terminalFontStack,
@@ -46,8 +47,7 @@ export function applyCachedTheme(): void {
   const root = document.documentElement
   const vars = cssVars(palette, state.prefs)
   for (const [name, value] of Object.entries(vars)) root.style.setProperty(name, value)
-  root.style.colorScheme = mode
-  root.dataset.mode = mode
+  showScheme(root, mode)
   for (const key of ATTRS) root.dataset[key] = String(state.prefs[key])
   terminalTheme.set(xtermTheme(palette))
   const themeFont = fontFamilyFor(state.themes, themeName)
@@ -121,8 +121,7 @@ export function usePrefsApply(model: AppModel): void {
     if (uiFont) root.style.setProperty("--sans", sansFontStack(uiFont))
     else root.style.removeProperty("--sans")
     applyThemePackage(root, preview && preview.name !== themeName ? null : pack, vars)
-    root.style.colorScheme = shown
-    root.dataset.mode = shown
+    showScheme(root, shown)
     for (const key of ATTRS) root.dataset[key] = String(state.prefs[key])
     terminalTheme.set(palette ? xtermTheme(palette) : null)
     let stale = false

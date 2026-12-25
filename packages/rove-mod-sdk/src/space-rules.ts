@@ -55,7 +55,7 @@ export function checkSpaceWrites(raw: unknown, actor: SpaceActor): SpaceWrite[] 
     if (key.startsWith(SPACE_EXTERNAL_PREFIX) && actor.by.kind !== "mod" && actor.by.kind !== "agent")
       throw new SpaceError(
         "SPACE_FORBIDDEN",
-        `a page cannot write ${key}: ${SPACE_EXTERNAL_PREFIX} is for outside data`,
+        `${key} is not written: only an agent or the space's own process ([process] in rove-mod.toml) can write keys under ${SPACE_EXTERNAL_PREFIX}. Use a key that does not start with ${SPACE_EXTERNAL_PREFIX}, e.g. card/1`,
       )
     if (ifRev !== undefined && (!Number.isSafeInteger(ifRev) || (ifRev as number) < 0))
       return bad(`${key}: ifRev is a rev, or 0 for "not there yet"`)

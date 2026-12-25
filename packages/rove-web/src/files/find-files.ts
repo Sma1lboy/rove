@@ -1,14 +1,17 @@
 import { type FileHit, rankFiles } from "@sma1lboy/rove-core/lib/pure/files/file-find.ts"
 import { parseFileQuery } from "@sma1lboy/rove-core/lib/pure/files/file-query.ts"
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { BridgeClient } from "../bridge.ts"
 import { pathFrom } from "../browser/browser-url.ts"
 import { type FilePlace, placeOf } from "../browser/file-jump.ts"
+import { lastReply, useRemembered } from "../lib/remembered.ts"
 import { requestErrorText } from "../lib/request-error.ts"
 import { recentFiles } from "./recent-files.ts"
 
 const TYPING_MS = 40
 const MAX_ROWS = 100
+const HELD_FILES = 5000
+const HELD_FRESH_MS = 10_000
 const ELSEWHERE = /^(?:\/|~(?:\/|$)|\.\.(?:\/|$))/
 
 export interface FoundFile extends FileHit {
@@ -57,6 +60,21 @@ export function folderRows(listing: Listing, rest: string, folders: boolean): Fo
   )
 }
 
+interface FileList {
+  readonly files: readonly string[]
+  readonly truncated?: boolean
+}
+
+export function heldRows(
+  list: FileList | undefined,
+  text: string,
+  recent: readonly string[],
+  changed: Iterable<string>,
+): FoundFile[] {
+  if (!list || list.truncated || !text.trim()) return []
+  return rankFiles(list.files, text, { recent, changed }).map((hit) => ({ ...hit, open: hit.path }))
+}
+
 export function useFoundFiles(client: BridgeClient, taskId: string, raw: string, folders: boolean): FoundFiles {
   const { text, line, column } = parseFileQuery(raw)
   const split = splitFolder(text, folders)
@@ -66,6 +84,11 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
   const [failed, setFailed] = useState<{ readonly text: string; readonly error: string } | null>(null)
   const asked = useRef(false)
   const listed = useRef(new Map<string, Listing>())
+  const changed = useRef(new Set<string>())
+  const [small, setSmall] = useState(() => lastReply(client, "files.list", { taskId }) !== undefined)
+  const held = useRemembered<FileList>(client, "files.list", small && !folders ? { taskId } : null, {
+    freshMs: HELD_FRESH_MS,
+  })
 
   useEffect(() => {
     if (typed !== null) return
@@ -74,7 +97,7 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
       const refresh = !asked.current
       asked.current = true
       client
-        .request<{ hits: FileHit[]; more?: true }>("files.find", {
+        .request<{ hits: FileHit[]; total: number; more?: true }>("files.find", {
           taskId,
           query: text,
           recent: recentFiles(taskId),
@@ -84,6 +107,8 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
         .then(
           (reply) => {
             if (!live) return
+            for (const hit of reply.hits) if (hit.changed) changed.current.add(hit.path)
+            if (reply.total <= HELD_FILES) setSmall(true)
             setHits({ text, rows: reply.hits.map((hit) => ({ ...hit, open: hit.path })) })
             setFailed(null)
             if (reply.more && !ignored) find(true)
@@ -118,6 +143,12 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
     }
   }, [client, taskId, typed])
 
+  const answered = hits?.text === text
+  const early = useMemo(
+    () => (answered || typed !== null ? [] : heldRows(held.value, text, recentFiles(taskId), changed.current)),
+    [answered, typed, held.value, text, taskId],
+  )
+
   const error = failed && failed.text === (typed ?? text) ? failed.error : null
   const place = placeOf(line, column)
   const asking = { text, ...(place ? { place } : {}), error }
@@ -131,5 +162,9 @@ export function useFoundFiles(client: BridgeClient, taskId: string, raw: string,
       ...(here ? { dir: here.dir } : {}),
     }
   }
-  return { ...asking, rows: error ? [] : (hits?.rows ?? []), waiting: hits?.text !== text && !error }
+  return {
+    ...asking,
+    rows: error ? [] : early.length > 0 ? early : (hits?.rows ?? []),
+    waiting: !answered && !error && (early.length === 0 || held.stale),
+  }
 }

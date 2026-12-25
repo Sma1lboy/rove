@@ -28,7 +28,7 @@ rove api routine-create --repo . --name "CI trend" \
   --schedule "0 9 * * MON-FRI" --persistent-session
 ```
 
-Between runs, Rove stops the engine and resumes its conversation on the next run (`revived`). Add `--new-conversation` with `--persistent-session` to keep the same worktree but start a fresh conversation each run. Changing vendor, model or effort updates the standing task in place. The next run starts a new conversation in the same worktree. Switching vendors clears omitted model and effort settings. Rove also replaces a live engine in the standing tab if its protocol differs from the configured engine.
+Between runs, Rove stops the engine and resumes its conversation on the next run (`revived`). Add `--new-conversation` with `--persistent-session` to keep the same worktree but start a fresh conversation each run. Changing vendor, model or effort updates the standing session in place. The next run starts a new conversation in the same worktree. Switching vendors clears omitted model and effort settings. Rove also replaces a live engine in the standing tab if its protocol differs from the configured engine.
 
 ## Engine fallback
 

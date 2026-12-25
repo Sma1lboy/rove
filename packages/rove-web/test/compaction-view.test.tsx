@@ -35,6 +35,9 @@ const { BotPanel } = await import("../src/bots/bot-panel.tsx")
 const { doing, headlessLive, liveKey } = await import("../src/transcript/headless-live.ts")
 const { locale } = await import("../src/i18n/index.ts")
 const { useLiveChat } = await import("../src/transcript/transcript-live.tsx")
+const { rememberTranscript } = await import("../src/lib/transcript-cache.ts")
+const { openedWith, openingWords } = await import("../src/new-session/opening-session.ts")
+const { leaveUnsent, outbox } = await import("../src/transcript/outbox-store.ts")
 const { TranscriptView } = await import("../src/transcript/transcript-view.tsx")
 
 function makeModel(task: TaskRow): AppModel {
@@ -231,5 +234,36 @@ test("every recently opened bot's conversation shows at once on a fresh page, no
     expect(html).not.toContain("later bot")
   } finally {
     Object.assign(globalThis, { localStorage: prevStorage })
+  }
+})
+
+test("the first message of a new session is on screen while it is being sent, before the engine has written any history", () => {
+  const session = { id: "NEW-SESSION", label: "New", repo: "/r", engine: { protocol: "codex" } } as unknown as TaskRow
+  rememberTranscript(session.id, { kind: "terminal", tail: ["engine start-up text"] })
+  const view = () => renderToStaticMarkup(<TranscriptView model={makeModel(session)} task={session} active />)
+  try {
+    expect(view()).toContain("engine start-up text")
+    leaveUnsent(session.id, "tab-1", { text: "my first words", sending: true, at: Date.now() })
+    const html = view()
+    expect(html).toContain("my first words")
+    expect(html).toContain('data-tp-part="unsent"')
+    expect(html).not.toContain("engine start-up text")
+  } finally {
+    outbox.set({})
+  }
+})
+
+test("the message a session was started with shows in Chat until the engine has history, and never hides what it asks", () => {
+  const session = { id: "STARTED", label: "New", repo: "/r", engine: { protocol: "claude" } } as unknown as TaskRow
+  const asks = { ...session, rowStatus: { kind: "needs-input" } } as unknown as TaskRow
+  rememberTranscript(session.id, { kind: "terminal", tail: ["engine start-up text"] })
+  const view = (task: TaskRow) => renderToStaticMarkup(<TranscriptView model={makeModel(task)} task={task} active />)
+  try {
+    openedWith(session.id, "my first words")
+    expect(view(session)).toContain("my first words")
+    expect(view(session)).not.toContain("engine start-up text")
+    expect(view(asks)).toContain("engine start-up text")
+  } finally {
+    openingWords.set({})
   }
 })

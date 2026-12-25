@@ -4,7 +4,7 @@ import registry from "@sma1lboy/rove-ui/registry.json"
 import { Segmented } from "@sma1lboy/rove-ui/segmented.tsx"
 import { type ReactNode, useEffect, useRef, useState } from "react"
 import fixture from "../demo/web-fixture.json"
-import { type Mode, cssVars, paletteFor } from "../settings/prefs-theme.ts"
+import { type Mode, cssVars, paletteFor, showScheme } from "../settings/prefs-theme.ts"
 import type { ThemeEntry } from "../settings/prefs.ts"
 import { Overlays } from "../shell/overlays.tsx"
 import { SECTIONS } from "./gallery.tsx"
@@ -81,8 +81,7 @@ function paint(mode: Mode): void {
   const root = document.documentElement
   for (const [name, value] of Object.entries(cssVars(palette, { focusAccent: "primary", colorblind: "off" })))
     root.style.setProperty(name, value)
-  root.style.colorScheme = mode
-  root.dataset.mode = mode
+  showScheme(root, mode)
 }
 
 function Kind({ title, children, columns }: { title: string; children: ReactNode; columns?: boolean }) {

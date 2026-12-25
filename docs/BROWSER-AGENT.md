@@ -7,11 +7,11 @@ Rove Desktop only.
 ![In Rove Desktop, you sign in on the native Chromium tab, hand it to the agent with zero reload so it drives over local IPC, then take control back](assets/clients/browser-agent-handoff.svg)
 
 ```bash
-rove api web nav http://localhost:5173          # open/reuse task tab and reveal once (--background stays hidden)
+rove api web nav http://localhost:5173          # open/reuse session tab and reveal once (--background stays hidden)
 rove api web snap --interactive
 rove api web screenshot                         # capture PNG for visual inspection
 rove api web tab list
-rove api web tab focus                          # optional --id defaults to the task's active tab
+rove api web tab focus                          # optional --id defaults to the session's active tab
 rove api web handoff --owner human --reason "Complete 2FA login"
 ```
 

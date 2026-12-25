@@ -2,7 +2,7 @@
 
 Flags and usage for every top-level `rove` subcommand beyond `rove api` and daemon management.
 
-## Managing projects
+## Managing workspaces
 
 ```bash
 rove add [path]                                            # save repo (default .) and import linked worktrees
@@ -13,13 +13,13 @@ rove adopt [glob] [--repo <path>] [--vendor <engine>] [--yes]   # import existin
 
 `--purge-credentials` accepts `true`/`1`/`yes` or `false`/`0`/`no`. `rove adopt` previews matches unless `--yes` (`-y`) is passed.
 
-**Remote projects (experimental):** enable **Settings → Dev → Experimental** first:
+**Remote workspaces (experimental):** enable **Settings → Dev → Experimental** first:
 
 ```bash
 rove add --remote --host <host> --user <user> --path <basePath> [--port N] [--key [path] | --password]
 ```
 
-Password auth is macOS-only (stored in Keychain); Linux and Windows require `--key` or `ssh-agent`. Remote projects do not yet wrap engine execution over SSH; do not treat them as a remote execution boundary.
+Password auth is macOS-only (stored in Keychain); Linux and Windows require `--key` or `ssh-agent`. Remote workspaces do not yet wrap engine execution over SSH; do not treat them as a remote execution boundary.
 
 ## completions
 
@@ -31,7 +31,7 @@ rove completions zsh --path             # print pre-generated file path
 source <(rove completions zsh)          # generate dynamically
 ```
 
-Completes top-level commands and subcommand verbs (`api`, `daemon`, `gateway`, `mcp`, `machine`, `mod`, `repo`, `skill`, `theme`, `weixin`, `lark`, `inbox`). Re-run after upgrading Rove to pick up new verbs.
+Completes top-level commands and subcommand verbs (`api`, `bot`, `daemon`, `gateway`, `mcp`, `machine`, `mod`, `repo`, `skill`, `theme`, `weixin`, `lark`, `inbox`). Re-run after upgrading Rove to pick up new verbs.
 
 ## export
 

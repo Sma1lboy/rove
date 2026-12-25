@@ -11,12 +11,14 @@ import type { AppModel } from "../model.ts"
 import { codeHost } from "../review/code-home.ts"
 import { useStore } from "../store.ts"
 import { HINT } from "../ui/controls/text.ts"
+import { PANE_INSET, PANE_SEARCH, PaneTools } from "../ui/shell/pane.tsx"
 import { savedFiles } from "./file-source.ts"
-import { openFolderPick, openQuickOpen } from "./quick-open.tsx"
+import { QuickOpenButton, openFolderPick } from "./quick-open.tsx"
 import { searchAsked } from "./search-asked.ts"
 import {
   askSearch,
   countHits,
+  editSearch,
   refreshSearch,
   resumeSearch,
   retrySearch,
@@ -80,6 +82,7 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
   const input = useRef<HTMLInputElement>(null)
   const { client } = model
   const active = search.query !== ""
+  const folded = search.files.length > 0 && search.files.every(({ path }) => search.closed.has(path))
 
   const row = useRow(model, taskId)
   const far = row !== undefined && (codeHost(row) !== undefined || row.repo.startsWith("ssh://"))
@@ -105,10 +108,11 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
 
   return (
     <div className="flex-none pb-2">
-      <div className="flex items-center gap-1" data-align-controls>
+      <div className="flex items-center">
         <ToolbarSearch
           ref={input}
-          className="min-w-0 flex-1"
+          className={`min-w-0 flex-1 ${PANE_SEARCH}`}
+          data-align-left="pane-text"
           label={t("find.searchText")}
           clearLabel={t("find.clear")}
           value={search.query}
@@ -124,18 +128,9 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
             else onLeave()
           }}
         />
-        <Button
-          variant="icon"
-          className="min-h-8 min-w-8 touch:size-11"
-          title={t("find.openTitle")}
-          aria-label={t("find.openTitle")}
-          onClick={() => openQuickOpen(model, taskId)}
-        >
-          <Icon name="file-search" narrow="md" />
-        </Button>
       </div>
       <Fold open={active}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pt-2">
+        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 ${PANE_INSET}`}>
           {OPTIONS.map((option) => (
             <Button
               key={option}
@@ -161,9 +156,35 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
             </span>
           </Button>
         </div>
-        <p className={`${HINT} m-0 flex min-h-6 flex-wrap items-center gap-x-2 px-2 pt-1`} aria-live="polite">
-          <SearchStatus model={model} taskId={taskId} />
-        </p>
+        <div className="flex items-center">
+          <p
+            className={`${HINT} m-0 flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2 ${PANE_INSET}`}
+            aria-live="polite"
+          >
+            <SearchStatus model={model} taskId={taskId} />
+          </p>
+          {active && (
+            <PaneTools>
+              {search.files.length > 1 && (
+                <Button
+                  variant="icon"
+                  title={t(folded ? "find.unfoldAll" : "find.foldAll")}
+                  aria-label={t(folded ? "find.unfoldAll" : "find.foldAll")}
+                  data-fold-results=""
+                  onClick={() =>
+                    editSearch(taskId, {
+                      closed: new Set(folded ? [] : search.files.map(({ path }) => path)),
+                      cursor: 0,
+                    })
+                  }
+                >
+                  <Icon name={folded ? "list-tree" : "fold"} />
+                </Button>
+              )}
+              <QuickOpenButton model={model} taskId={taskId} />
+            </PaneTools>
+          )}
+        </div>
       </Fold>
     </div>
   )

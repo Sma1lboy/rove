@@ -42,7 +42,7 @@ For a computer [paired through the relay](MACHINES-RELAY-ACCESS.md), which has n
 - Writing files outside a session's worktree, and reading or writing Git folders, for every other machine.
 - Files sent by path, such as `--prompt-file`, unless they are in the session's worktree.
 - `integrate --check`, because it runs a command.
-- Adopting or removing worktrees of projects that are not in your sidebar.
+- Adopting or removing worktrees of workspaces that are not in your sidebar.
 
 **Reading stays open.** Other machines can still read any file your account can read, keys and passwords in your home folder included. Deny `read` to stop that.
 

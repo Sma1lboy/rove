@@ -42,7 +42,7 @@
     <string name="settings_usage_no_quota_detail">你的引擎均未上报配额</string>
 
     <string name="settings_banners">横幅</string>
-    <string name="settings_banners_hint">任务等你处理或完成时弹出横幅。仅作用于这台手机。</string>
+    <string name="settings_banners_hint">会话等你处理或完成时弹出横幅。仅作用于这台手机。</string>
     <string name="settings_permission_denied">Android 通知已对 rove 关闭</string>
     <string name="settings_permission_prompt">Android 尚未询问通知权限</string>
     <string name="settings_open_settings">打开 Android 设置</string>
@@ -53,7 +53,7 @@
     <string name="settings_repo">仓库</string>
     <string name="settings_window">时段</string>
     <string name="settings_digest">摘要</string>
-    <string name="settings_tasks_touched">涉及任务</string>
+    <string name="settings_tasks_touched">涉及会话</string>
     <string name="settings_routine_runs">例行任务运行</string>
     <string name="settings_turns">轮次</string>
     <string name="settings_turns_none">无轮次记录</string>
@@ -80,7 +80,7 @@
     <string name="settings_app">应用</string>
     <string name="settings_host">主机</string>
     <string name="settings_uptime">运行时长</string>
-    <string name="settings_tasks">任务</string>
+    <string name="settings_tasks">会话</string>
     <string name="settings_about_language">语言跟随 Android 设置</string>
     <string name="settings_about_mac_side">单独重启 daemon（上面的「重启 Rove」只在更新后出现）、重置 UI 状态和安装模组都在 Mac 端操作——手机通过 bridge 与 daemon 通信，daemon 一旦停止，手机无法恢复它</string>
     <string name="settings_privacy">隐私政策</string>

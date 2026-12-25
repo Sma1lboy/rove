@@ -63,12 +63,12 @@
         }
       }
     },
-    "%@ tasks" : {
+    "%@ sessions" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ 个任务"
+            "value" : "%@ 个会话"
           }
         }
       }
@@ -316,12 +316,12 @@
         }
       }
     },
-    "%lld task(s) not searched: another machine's, or an engine rove cannot read." : {
+    "%lld session(s) not searched: another machine's, or an engine rove cannot read." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "有 %lld 个任务没搜：在别的机器上，或 Rove 读不了它的引擎记录。"
+            "value" : "有 %lld 个会话没搜：在别的机器上，或 Rove 读不了它的引擎记录。"
           }
         }
       }
@@ -978,22 +978,22 @@
         }
       }
     },
-    "Delete task" : {
+    "Delete session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除任务"
+            "value" : "删除会话"
           }
         }
       }
     },
-    "Delete this task?" : {
+    "Delete this session?" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除这个任务？"
+            "value" : "删除这个会话？"
           }
         }
       }
@@ -1008,12 +1008,12 @@
         }
       }
     },
-    "Deletes the routine and its run history. Tasks it already created stay." : {
+    "Deletes the routine and its run history. Sessions it already created stay." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将删除该例行任务及其执行记录。它已经创建的任务不受影响。"
+            "value" : "将删除该例行任务及其执行记录。它已经创建的会话不受影响。"
           }
         }
       }
@@ -1198,12 +1198,12 @@
         }
       }
     },
-    "Filter by project" : {
+    "Filter by workspace" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "按项目筛选"
+            "value" : "按工作区筛选"
           }
         }
       }
@@ -1268,22 +1268,22 @@
         }
       }
     },
-    "Forget project" : {
+    "Forget workspace" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘记项目"
+            "value" : "忘记工作区"
           }
         }
       }
     },
-    "Forget this project?" : {
+    "Forget this workspace?" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘记这个项目？"
+            "value" : "忘记这个工作区？"
           }
         }
       }
@@ -1298,12 +1298,12 @@
         }
       }
     },
-    "Fork a child task…" : {
+    "Fork a child session…" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "派生子任务…"
+            "value" : "派生子会话…"
           }
         }
       }
@@ -1368,12 +1368,12 @@
         }
       }
     },
-    "Keeps the task and its branch." : {
+    "Keeps the session and its branch." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保留任务及其分支。"
+            "value" : "保留会话及其分支。"
           }
         }
       }
@@ -1398,12 +1398,12 @@
         }
       }
     },
-    "Land this task" : {
+    "Land this session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "合入此任务"
+            "value" : "合入此会话"
           }
         }
       }
@@ -1448,22 +1448,22 @@
         }
       }
     },
-    "Makes %@ the engine new tasks start with." : {
+    "Makes %@ the engine new sessions start with." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将 %@ 设为新任务默认启动的引擎。"
+            "value" : "将 %@ 设为新会话默认启动的引擎。"
           }
         }
       }
     },
-    "Makes %@ the engine new tasks start with. It is switched off, so this switches it back on." : {
+    "Makes %@ the engine new sessions start with. It is switched off, so this switches it back on." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "将 %@ 设为新任务默认启动的引擎。它当前已停用，此操作会同时将其启用。"
+            "value" : "将 %@ 设为新会话默认启动的引擎。它当前已停用，此操作会同时将其启用。"
           }
         }
       }
@@ -1548,32 +1548,32 @@
         }
       }
     },
-    "Move project down" : {
+    "Move workspace down" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目下移"
+            "value" : "工作区下移"
           }
         }
       }
     },
-    "Move project to top" : {
+    "Move workspace to top" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目移到顶部"
+            "value" : "工作区移到顶部"
           }
         }
       }
     },
-    "Move project up" : {
+    "Move workspace up" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目上移"
+            "value" : "工作区上移"
           }
         }
       }
@@ -1648,12 +1648,12 @@
         }
       }
     },
-    "New task" : {
+    "New session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "新建任务"
+            "value" : "新建会话"
           }
         }
       }
@@ -1698,12 +1698,12 @@
         }
       }
     },
-    "No pull request for this task yet." : {
+    "No pull request for this session yet." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此任务还没有拉取请求。"
+            "value" : "此会话还没有拉取请求。"
           }
         }
       }
@@ -1948,22 +1948,22 @@
         }
       }
     },
-    "Project" : {
+    "Workspace" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目"
+            "value" : "工作区"
           }
         }
       }
     },
-    "Project actions" : {
+    "Workspace actions" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目操作"
+            "value" : "工作区操作"
           }
         }
       }
@@ -2038,12 +2038,12 @@
         }
       }
     },
-    "Remove project" : {
+    "Remove workspace" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除项目"
+            "value" : "移除工作区"
           }
         }
       }
@@ -2058,12 +2058,12 @@
         }
       }
     },
-    "Remove this project?" : {
+    "Remove this workspace?" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除这个项目？"
+            "value" : "移除这个工作区？"
           }
         }
       }
@@ -2088,12 +2088,12 @@
         }
       }
     },
-    "Removes only the story record. A linked task, its branch and its worktree are left alone." : {
+    "Removes only the story record. A linked session, its branch and its worktree are left alone." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只移除 story 记录。已关联的任务、分支和 worktree 不受影响。"
+            "value" : "只移除 story 记录。已关联的会话、分支和 worktree 不受影响。"
           }
         }
       }
@@ -2128,32 +2128,32 @@
         }
       }
     },
-    "Removes the task and its worktree." : {
+    "Removes the session and its worktree." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除任务及其 worktree。"
+            "value" : "移除会话及其 worktree。"
           }
         }
       }
     },
-    "Removes the task and its worktree. The git branch stays, so committed work is not lost." : {
+    "Removes the session and its worktree. The git branch stays, so committed work is not lost." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "移除任务及其 worktree。git 分支保留，已提交的工作不会丢失。"
+            "value" : "移除会话及其 worktree。git 分支保留，已提交的工作不会丢失。"
           }
         }
       }
     },
-    "Removes the worktree directory only. The task and its git branch stay, and creating the worktree again brings the files back." : {
+    "Removes the worktree directory only. The session and its git branch stay, and creating the worktree again brings the files back." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "只移除 worktree 目录。任务及其 git 分支保留，重新创建 worktree 即可恢复文件。"
+            "value" : "只移除 worktree 目录。会话及其 git 分支保留，重新创建 worktree 即可恢复文件。"
           }
         }
       }
@@ -2258,22 +2258,22 @@
         }
       }
     },
-    "Rove stops listing it. The repo and its tasks stay on disk." : {
+    "Rove stops listing it. The repo and its sessions stay on disk." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rove 不再列出它。仓库及其任务仍保留在磁盘上。"
+            "value" : "Rove 不再列出它。仓库及其会话仍保留在磁盘上。"
           }
         }
       }
     },
-    "Rove stops tracking this project. The repo and its tasks stay on disk, and adding the folder again brings it back." : {
+    "Rove stops tracking this workspace. The repo and its sessions stay on disk, and adding the folder again brings it back." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Rove 不再跟踪这个项目。仓库及其任务仍保留在磁盘上，再次添加该文件夹即可恢复。"
+            "value" : "Rove 不再跟踪这个工作区。仓库及其会话仍保留在磁盘上，再次添加该文件夹即可恢复。"
           }
         }
       }
@@ -2488,22 +2488,22 @@
         }
       }
     },
-    "Switches %@ off: the TUI stops offering it and new tasks stop defaulting to it. Its settings stay." : {
+    "Switches %@ off: the TUI stops offering it and new sessions stop defaulting to it. Its settings stay." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停用 %@：TUI 不再提供它，新任务不再默认使用它。其设置保留。"
+            "value" : "停用 %@：TUI 不再提供它，新会话不再默认使用它。其设置保留。"
           }
         }
       }
     },
-    "Switches %@ off: the TUI stops offering it and new tasks stop defaulting to it. Its settings stay. It is the default, so another enabled engine takes over as default." : {
+    "Switches %@ off: the TUI stops offering it and new sessions stop defaulting to it. Its settings stay. It is the default, so another enabled engine takes over as default." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "停用 %@：TUI 不再提供它，新任务不再默认使用它。其设置保留。它当前是默认引擎，将由另一个已启用的引擎接任默认。"
+            "value" : "停用 %@：TUI 不再提供它，新会话不再默认使用它。其设置保留。它当前是默认引擎，将由另一个已启用的引擎接任默认。"
           }
         }
       }
@@ -2518,12 +2518,12 @@
         }
       }
     },
-    "Switches %@ on: the TUI offers it again and new tasks can default to it." : {
+    "Switches %@ on: the TUI offers it again and new sessions can default to it." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "启用 %@：TUI 重新提供它，新任务可默认使用它。"
+            "value" : "启用 %@：TUI 重新提供它，新会话可默认使用它。"
           }
         }
       }
@@ -2608,12 +2608,12 @@
         }
       }
     },
-    "The base checkout has uncommitted changes — commit them, then land. Never `git stash` here: the stash stack lives in the repo's common dir and is shared by every linked worktree, so a stash can entangle other tasks' work." : {
+    "The base checkout has uncommitted changes — commit them, then land. Never `git stash` here: the stash stack lives in the repo's common dir and is shared by every linked worktree, so a stash can entangle other sessions' work." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "基础检出有未提交改动——请先提交再合入。绝不要在这里 `git stash`：stash 栈存放在仓库的 common dir 中，该仓库所有 linked worktree 共享，一次 stash 可能纠缠其他任务的工作。"
+            "value" : "基础检出有未提交改动——请先提交再合入。绝不要在这里 `git stash`：stash 栈存放在仓库的 common dir 中，该仓库所有 linked worktree 共享，一次 stash 可能纠缠其他会话的工作。"
           }
         }
       }
@@ -2623,7 +2623,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "子任务从 %@ 分出：已提交的工作会带过去，未提交的改动留在原处。"
+            "value" : "子会话从 %@ 分出：已提交的工作会带过去，未提交的改动留在原处。"
           }
         }
       }
@@ -2688,12 +2688,12 @@
         }
       }
     },
-    "They go to the task's engine as one message." : {
+    "They go to the session's engine as one message." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "它们会合并为一条消息发给该任务的引擎。"
+            "value" : "它们会合并为一条消息发给该会话的引擎。"
           }
         }
       }
@@ -2870,22 +2870,22 @@
     "]" : {
       "shouldTranslate" : false
     },
-    "a new tab on the project checkout, no worktree" : {
+    "a new tab on the workspace checkout, no worktree" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在项目主目录新开标签页，不建 worktree"
+            "value" : "在工作区主目录新开标签页，不建 worktree"
           }
         }
       }
     },
-    "a task needs a first prompt" : {
+    "a session needs a first prompt" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务需要首条提示词"
+            "value" : "会话需要首条提示词"
           }
         }
       }
@@ -2940,12 +2940,12 @@
         }
       }
     },
-    "add a project on the mac first" : {
+    "add a workspace on the mac first" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "请先在 Mac 上添加项目"
+            "value" : "请先在 Mac 上添加工作区"
           }
         }
       }
@@ -3060,12 +3060,12 @@
         }
       }
     },
-    "all projects" : {
+    "all workspaces" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "全部项目"
+            "value" : "全部工作区"
           }
         }
       }
@@ -3270,12 +3270,12 @@
         }
       }
     },
-    "banners when a task needs you or finishes. only on this phone." : {
+    "banners when a session needs you or finishes. only on this phone." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务等你处理或完成时弹出横幅。仅作用于这台手机。"
+            "value" : "会话等你处理或完成时弹出横幅。仅作用于这台手机。"
           }
         }
       }
@@ -3760,12 +3760,12 @@
         }
       }
     },
-    "could not link #%lld to its task" : {
+    "could not link #%lld to its session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "无法把 #%lld 关联到它的任务"
+            "value" : "无法把 #%lld 关联到它的会话"
           }
         }
       }
@@ -3830,12 +3830,12 @@
         }
       }
     },
-    "create %lld tasks" : {
+    "create %lld sessions" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创建 %lld 个任务"
+            "value" : "创建 %lld 个会话"
           }
         }
       }
@@ -3850,12 +3850,12 @@
         }
       }
     },
-    "create task" : {
+    "create session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "创建任务"
+            "value" : "创建会话"
           }
         }
       }
@@ -4010,12 +4010,12 @@
         }
       }
     },
-    "delete task" : {
+    "delete session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除任务"
+            "value" : "删除会话"
           }
         }
       }
@@ -4050,12 +4050,12 @@
         }
       }
     },
-    "delete this task?" : {
+    "delete this session?" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "删除这个任务？"
+            "value" : "删除这个会话？"
           }
         }
       }
@@ -4250,12 +4250,12 @@
         }
       }
     },
-    "drive your mac's tasks from here" : {
+    "drive your mac's sessions from here" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在这里操控你 Mac 上的任务"
+            "value" : "在这里操控你 Mac 上的会话"
           }
         }
       }
@@ -4310,12 +4310,12 @@
         }
       }
     },
-    "edits not committed yet in this task's worktree" : {
+    "edits not committed yet in this session's worktree" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此任务 worktree 中尚未提交的改动"
+            "value" : "此会话 worktree 中尚未提交的改动"
           }
         }
       }
@@ -4480,12 +4480,12 @@
         }
       }
     },
-    "every worktree of this repo is already a task." : {
+    "every worktree of this repo is already a session." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此仓库的所有 worktree 都已是任务。"
+            "value" : "此仓库的所有 worktree 都已是会话。"
           }
         }
       }
@@ -4620,12 +4620,12 @@
         }
       }
     },
-    "find something said in any task" : {
+    "find something said in any session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在所有任务的对话里找"
+            "value" : "在所有会话的对话里找"
           }
         }
       }
@@ -4750,42 +4750,42 @@
         }
       }
     },
-    "forget project" : {
+    "forget workspace" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘记项目"
+            "value" : "忘记工作区"
           }
         }
       }
     },
-    "forget this project?" : {
+    "forget this workspace?" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "忘记这个项目？"
+            "value" : "忘记这个工作区？"
           }
         }
       }
     },
-    "fork child task" : {
+    "fork child session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "派生子任务"
+            "value" : "派生子会话"
           }
         }
       }
     },
-    "fork task" : {
+    "fork session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "派生任务"
+            "value" : "派生会话"
           }
         }
       }
@@ -4820,12 +4820,12 @@
         }
       }
     },
-    "git clone runs on the Mac. then the checkout opens in the new-task form." : {
+    "git clone runs on the Mac. then the checkout opens in the new-session form." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "git clone 在 Mac 上运行，完成后检出会在新建任务表单中打开。"
+            "value" : "git clone 在 Mac 上运行，完成后检出会在新建会话表单中打开。"
           }
         }
       }
@@ -5330,12 +5330,12 @@
         }
       }
     },
-    "linked task" : {
+    "linked session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "关联任务"
+            "value" : "关联会话"
           }
         }
       }
@@ -5380,12 +5380,12 @@
         }
       }
     },
-    "loading task" : {
+    "loading session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "加载任务中…"
+            "value" : "加载会话中…"
           }
         }
       }
@@ -5660,16 +5660,6 @@
         }
       }
     },
-    "new task" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "新建任务"
-          }
-        }
-      }
-    },
     "new worktree" : {
       "localizations" : {
         "zh-Hans" : {
@@ -5930,22 +5920,22 @@
         }
       }
     },
-    "no project path for this task" : {
+    "no workspace path for this session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此任务没有项目路径"
+            "value" : "此会话没有工作区路径"
           }
         }
       }
     },
-    "no projects" : {
+    "no workspaces" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有项目"
+            "value" : "没有工作区"
           }
         }
       }
@@ -6060,12 +6050,12 @@
         }
       }
     },
-    "no tasks" : {
+    "no sessions" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有任务"
+            "value" : "没有会话"
           }
         }
       }
@@ -6170,12 +6160,12 @@
         }
       }
     },
-    "not a tracked task branch — only removal is available" : {
+    "not a tracked session branch — only removal is available" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不是已跟踪的任务分支——只能删除"
+            "value" : "不是已跟踪的会话分支——只能删除"
           }
         }
       }
@@ -6210,12 +6200,12 @@
         }
       }
     },
-    "not in the task list" : {
+    "not in the session list" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "不在任务列表中"
+            "value" : "不在会话列表中"
           }
         }
       }
@@ -6315,7 +6305,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有进行中的任务"
+            "value" : "没有进行中的会话"
           }
         }
       }
@@ -6440,12 +6430,12 @@
         }
       }
     },
-    "nothing was removed — the task has no worktree on disk" : {
+    "nothing was removed — the session has no worktree on disk" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "没有移除任何内容 —— 任务在磁盘上没有 worktree"
+            "value" : "没有移除任何内容 —— 会话在磁盘上没有 worktree"
           }
         }
       }
@@ -6570,12 +6560,12 @@
         }
       }
     },
-    "open an engine tab to give this task its next message" : {
+    "open an engine tab to give this session its next message" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开一个引擎标签页，给此任务发下一条消息"
+            "value" : "打开一个引擎标签页，给此会话发下一条消息"
           }
         }
       }
@@ -6590,22 +6580,22 @@
         }
       }
     },
-    "open latest run's task" : {
+    "open latest run's session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开最近一次执行的任务"
+            "value" : "打开最近一次执行的会话"
           }
         }
       }
     },
-    "open project" : {
+    "open workspace" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开项目"
+            "value" : "打开工作区"
           }
         }
       }
@@ -6620,12 +6610,12 @@
         }
       }
     },
-    "open task" : {
+    "open session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开任务"
+            "value" : "打开会话"
           }
         }
       }
@@ -6640,12 +6630,12 @@
         }
       }
     },
-    "opens task" : {
+    "opens session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "打开任务"
+            "value" : "打开会话"
           }
         }
       }
@@ -6910,12 +6900,12 @@
         }
       }
     },
-    "project" : {
+    "workspace" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目"
+            "value" : "工作区"
           }
         }
       }
@@ -7180,12 +7170,12 @@
         }
       }
     },
-    "rename task" : {
+    "rename session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "重命名任务"
+            "value" : "重命名会话"
           }
         }
       }
@@ -7450,12 +7440,12 @@
         }
       }
     },
-    "rove keeps all your coding agents in one place — when one runs out of quota, switch to another, and every task gets its own git worktree and branch." : {
+    "rove keeps all your coding agents in one place — when one runs out of quota, switch to another, and every session gets its own git worktree and branch." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "rove 把所有编程 agent 放在一个地方：一个额度用完了，换另一个接着干，每个任务都有独立的 git worktree 和分支。"
+            "value" : "rove 把所有编程 agent 放在一个地方：一个额度用完了，换另一个接着干，每个会话都有独立的 git worktree 和分支。"
           }
         }
       }
@@ -7535,7 +7525,7 @@
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "同一提示词，%lld 个并行任务"
+            "value" : "同一提示词，%lld 个并行会话"
           }
         }
       }
@@ -7560,22 +7550,22 @@
         }
       }
     },
-    "save a project in rove and its worktrees list here" : {
+    "save a workspace in rove and its worktrees list here" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "在 rove 中保存项目后，其 worktree 会列在这里"
+            "value" : "在 rove 中保存工作区后，其 worktree 会列在这里"
           }
         }
       }
     },
-    "save a project or open a task and its stories appear here" : {
+    "save a workspace or open a session and its stories appear here" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "保存一个项目或打开一个任务，它的 story 会显示在这里"
+            "value" : "保存一个工作区或打开一个会话，它的 story 会显示在这里"
           }
         }
       }
@@ -7670,12 +7660,12 @@
         }
       }
     },
-    "searches what you and the agents wrote, newest first; tool output is left out. a hit opens its task." : {
+    "searches what you and the agents wrote, newest first; tool output is left out. a hit opens its session." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "搜你和 agent 写过的话，新的在前；不含工具输出。点结果打开那个任务。"
+            "value" : "搜你和 agent 写过的话，新的在前；不含工具输出。点结果打开那个会话。"
           }
         }
       }
@@ -7880,22 +7870,22 @@
         }
       }
     },
-    "single task only" : {
+    "single session only" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "仅限单个任务"
+            "value" : "仅限单个会话"
           }
         }
       }
     },
-    "skipped (task can't use it)" : {
+    "skipped (session can't use it)" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已跳过（任务暂不能接收）"
+            "value" : "已跳过（会话暂不能接收）"
           }
         }
       }
@@ -7950,12 +7940,12 @@
         }
       }
     },
-    "spawned, but the bridge returned no task" : {
+    "spawned, but the bridge returned no session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "已派生，但 bridge 没有返回任务"
+            "value" : "已派生，但 bridge 没有返回会话"
           }
         }
       }
@@ -8040,12 +8030,12 @@
         }
       }
     },
-    "start one with the new task bar below." : {
+    "start one with the new session bar below." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "点下方的新建任务栏即可开始。"
+            "value" : "点下方的新建会话栏即可开始。"
           }
         }
       }
@@ -8056,16 +8046,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "启动会话"
-          }
-        }
-      }
-    },
-    "start task" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "启动任务"
           }
         }
       }
@@ -8250,62 +8230,62 @@
         }
       }
     },
-    "task" : {
+    "session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务"
+            "value" : "会话"
           }
         }
       }
     },
-    "task branch" : {
+    "session branch" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务分支"
+            "value" : "会话分支"
           }
         }
       }
     },
-    "task info" : {
+    "session info" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务信息"
+            "value" : "会话信息"
           }
         }
       }
     },
-    "task title" : {
+    "session title" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务标题"
+            "value" : "会话标题"
           }
         }
       }
     },
-    "tasks" : {
+    "sessions" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "任务"
+            "value" : "会话"
           }
         }
       }
     },
-    "tasks touched" : {
+    "sessions touched" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "涉及任务"
+            "value" : "涉及会话"
           }
         }
       }
@@ -8380,12 +8360,12 @@
         }
       }
     },
-    "the engine has not written a transcript for this task" : {
+    "the engine has not written a transcript for this session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "引擎尚未为该任务写入记录"
+            "value" : "引擎尚未为该会话写入记录"
           }
         }
       }
@@ -8430,22 +8410,22 @@
         }
       }
     },
-    "the project checkout" : {
+    "the workspace checkout" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "项目检出"
+            "value" : "工作区检出"
           }
         }
       }
     },
-    "the project checkout itself, no new worktree." : {
+    "the workspace checkout itself, no new worktree." : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "直接使用项目检出，不新建 worktree。"
+            "value" : "直接使用工作区检出，不新建 worktree。"
           }
         }
       }
@@ -8560,12 +8540,12 @@
         }
       }
     },
-    "this project has no tasks — clear the filter above" : {
+    "this workspace has no sessions — clear the filter above" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此项目没有任务，请清除上方筛选"
+            "value" : "此工作区没有会话，请清除上方筛选"
           }
         }
       }
@@ -8590,42 +8570,42 @@
         }
       }
     },
-    "this task" : {
+    "this session" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此任务"
+            "value" : "此会话"
           }
         }
       }
     },
-    "this task has no branch" : {
+    "this session has no branch" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此任务没有分支"
+            "value" : "此会话没有分支"
           }
         }
       }
     },
-    "this task has no terminal tabs" : {
+    "this session has no terminal tabs" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此任务没有终端标签页"
+            "value" : "此会话没有终端标签页"
           }
         }
       }
     },
-    "this task's branch" : {
+    "this session's branch" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "此任务的分支"
+            "value" : "此会话的分支"
           }
         }
       }
@@ -8830,12 +8810,12 @@
         }
       }
     },
-    "waiting for the task list" : {
+    "waiting for the session list" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "等待任务列表"
+            "value" : "等待会话列表"
           }
         }
       }
@@ -8926,16 +8906,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "这个会话要做什么"
-          }
-        }
-      }
-    },
-    "what should this task work on" : {
-      "localizations" : {
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "这个任务要做什么"
           }
         }
       }
@@ -9050,12 +9020,12 @@
         }
       }
     },
-    "worktree removed · task and branch kept" : {
+    "worktree removed · session and branch kept" : {
       "localizations" : {
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "worktree 已移除 · 任务和分支保留"
+            "value" : "worktree 已移除 · 会话和分支保留"
           }
         }
       }

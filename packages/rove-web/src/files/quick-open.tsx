@@ -8,7 +8,7 @@ import type { FilePlace } from "../browser/file-jump.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
 import type { AppModel } from "../model.ts"
-import { openFile } from "../panels/panel-state.ts"
+import { openFile, showPanel } from "../panels/panel-state.ts"
 import { enterWorkspace } from "../shell/layout.ts"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { composing } from "../terminal/composer/ime.ts"
@@ -18,9 +18,24 @@ import { Pending } from "../ui/controls/stale.tsx"
 import { FILE_LIST, PALETTE_INPUT, paletteRow } from "../ui/shell/shell.ts"
 import { type FoundFile, useFoundFiles } from "./find-files.ts"
 import { Marked, shiftRanges } from "./marked.tsx"
+import { searchAsked } from "./search-asked.ts"
+import { askSearch } from "./text-search.ts"
 
 export function openQuickOpen(model: AppModel, taskId: string): void {
   dialog.set(<FileDialog model={model} taskId={taskId} />)
+}
+
+export function QuickOpenButton({ model, taskId }: { model: AppModel; taskId: string }) {
+  return (
+    <Button
+      variant="icon"
+      title={t("find.openTitle")}
+      aria-label={t("find.openTitle")}
+      onClick={() => openQuickOpen(model, taskId)}
+    >
+      <Icon name="file-search" />
+    </Button>
+  )
 }
 
 export function openFolderPick(model: AppModel, taskId: string, onPick: (dir: string | null) => void): void {
@@ -31,6 +46,7 @@ type Row =
   | { readonly kind: "session" }
   | { readonly kind: "use"; readonly dir: string }
   | { readonly kind: "file"; readonly file: FoundFile }
+  | { readonly kind: "text"; readonly text: string }
 
 function FileName({ file, text, place }: { file: FoundFile; text: string; place?: FilePlace }) {
   const cut = file.path.lastIndexOf("/") + 1
@@ -67,10 +83,14 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
   const input = useRef<HTMLInputElement>(null)
   const list = useRef<HTMLDivElement>(null)
   const listId = useId()
+  const nothing = found.rows.length === 0 && !found.waiting && !found.error
   const rows: readonly Row[] = [
     ...(folders && query === "" ? [{ kind: "session" as const }] : []),
     ...(folders && query !== "" && found.text === "" && found.dir ? [{ kind: "use" as const, dir: found.dir }] : []),
     ...found.rows.map((file) => ({ kind: "file" as const, file })),
+    ...(nothing && !folders && found.dir === undefined && query.trim()
+      ? [{ kind: "text" as const, text: query.trim() }]
+      : []),
   ]
   const index = Math.min(selected, Math.max(0, rows.length - 1))
 
@@ -91,15 +111,22 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
       return
     }
     closeDialog()
-    if (row.kind === "file") {
+    if (row.kind === "file" || row.kind === "text") {
       model.select(taskId, model.selection.get().tabId)
       enterWorkspace()
+    }
+    if (row.kind === "text") {
+      showPanel(taskId, "files")
+      askSearch(model.client, taskId, { query: row.text, dir: null })
+      searchAsked.set(taskId)
+    } else if (row.kind === "file") {
       followLinkTo(model, taskId)
       openFile(taskId, row.file.open, found.place)
     } else onPick?.(row.kind === "use" ? row.dir : null)
   }
   const enter = useHeldEnter(query, found.waiting, (_, held) => {
-    if (folders || query.trim() || !held) take(rows[held ? 0 : index])
+    const row = rows[held ? 0 : index]
+    if ((folders || query.trim() || !held) && !(held && row?.kind === "text")) take(row)
   })
   const onKeyDown = (e: KeyboardEvent) => {
     if (composing(e)) return
@@ -135,8 +162,8 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
         <div id={listId} ref={list} className={FILE_LIST} aria-busy={found.waiting}>
           <ErrorLine>{found.error}</ErrorLine>
           {rows.length === 0 && found.waiting && <Pending rows={5} />}
-          {rows.length === 0 && !found.waiting && !found.error && (
-            <p className="text-muted-foreground">{t(query === "" ? "find.noRecent" : "find.noFiles")}</p>
+          {nothing && !rows.some(({ kind }) => kind === "session" || kind === "use") && (
+            <p className="px-1.5 pb-2 text-muted-foreground">{t(query === "" ? "find.noRecent" : "find.noFiles")}</p>
           )}
           {rows.map((row, i) => (
             <Button
@@ -152,6 +179,8 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
                   t("find.thisSession")
                 ) : row.kind === "use" ? (
                   <span className="truncate">{t("find.useFolder", { dir: row.dir })}</span>
+                ) : row.kind === "text" ? (
+                  <span className="truncate">{t("find.inText", { text: row.text })}</span>
                 ) : (
                   <FileName file={row.file} text={found.text} place={i === index ? found.place : undefined} />
                 )}

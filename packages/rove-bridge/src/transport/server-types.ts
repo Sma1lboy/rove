@@ -20,6 +20,7 @@ import type { BridgeApi, OpTable } from "../ops/types.ts"
 import type { RoveOps } from "../rove-ops.ts"
 import type { WidgetHub } from "../widgets/hub.ts"
 import type { LocalPortProxy, ProxyWsConn } from "./local-proxy.ts"
+import type { MediaBudget } from "./media-budget.ts"
 import type { Peer } from "./peer.ts"
 import type { PairedPhone } from "./protocol.ts"
 import type { Credential, PushHub } from "./push.ts"
@@ -71,6 +72,7 @@ export interface BridgeDeps {
   readonly push?: Pick<PushHub, "publicKey" | "subscribe" | "unsubscribe" | "subscribed" | "setVisible">
   readonly widgets?: Pick<WidgetHub, "subscribe" | "allow" | "stop" | "refresh">
   readonly tokenInQuery?: boolean
+  readonly mediaBudget?: MediaBudget
   readonly localProxy?: LocalPortProxy
 }
 
@@ -82,6 +84,7 @@ export interface Conn {
   readonly who: string
   readonly device: string
   readonly credential: Credential
+  readonly pageOrigin: string | null
   readonly openedAt: number
   readonly closed: AbortController
   lastOp: string

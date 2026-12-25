@@ -8,8 +8,8 @@ export const RT_ROW_SUB = "truncate text-meta text-muted-foreground"
 export const RT_ROW_FAIL = "flex min-w-0 gap-1 text-meta"
 export const RT_DETAIL =
   "flex min-h-0 flex-col gap-2 overflow-y-auto py-0 pr-0 pl-4 [border-left:var(--hairline)_solid_var(--line)] [&_h2]:m-0 [&_p]:m-0 [&>*]:shrink-0 [&>h2]:mt-2 rt-narrow:shrink-0 rt-narrow:overflow-visible rt-narrow:pt-3 rt-narrow:pl-0 rt-narrow:[border-left:none] rt-narrow:[border-top:var(--hairline)_solid_var(--line)]"
-export const RT_HEAD = "flex flex-wrap items-baseline justify-between gap-3"
-export const RT_NAME = "font-sans text-display font-semibold normal-nums wrap-anywhere"
+export const RT_HEAD = "flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5"
+export const RT_NAME = "min-w-0 flex-[1_1_12rem] font-sans text-display font-semibold normal-nums wrap-anywhere"
 export const RT_META =
   "mx-0 mt-1 mb-0 grid grid-cols-[max-content_minmax(0,1fr)] items-baseline gap-x-4 gap-y-1 [&_dd]:m-0 [&_dd]:wrap-anywhere [&_dd_.mono]:whitespace-pre"
 export const rtPromptClass = (open: boolean): string =>

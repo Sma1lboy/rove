@@ -1,9 +1,11 @@
+import { isLoopbackHost } from "@sma1lboy/rove-daemon/daemon/infra/frame-check.ts"
 import type { Server, ServerWebSocket } from "bun"
 import { admit, logDisconnect } from "../auth/admit.ts"
 import { WEB_SUBPROTOCOL, offersWebSubprotocol } from "../auth/auth.ts"
 import { LOCAL_CREDENTIAL } from "../auth/local-access.ts"
 import { pairHello } from "../auth/pair-code.ts"
 import { computerName } from "../computer-name.ts"
+import { EVERY_INTERFACE } from "../feeds/spaces/space-presence.ts"
 import { AREA_OPS } from "../ops/index.ts"
 import { serveThemeBundle } from "../theme/theme-bundle.ts"
 import { inboxHook } from "./inbox-hook.ts"
@@ -76,6 +78,7 @@ function createConnectionData(
     who: `device=${who.name} from=${from}`,
     device: who.name,
     credential: who.credential,
+    pageOrigin: deps.tokenInQuery === true ? null : req.headers.get("origin"),
     openedAt: Date.now(),
     closed: new AbortController(),
     lastOp: "",
@@ -116,7 +119,7 @@ async function handleNonUpgradeHttp(
   if (req.method === "GET" && new URL(req.url).pathname === "/auth") {
     return Response.json({ open: local }, { headers: { "Cache-Control": "no-store" } })
   }
-  const media = await localProxy.media.serve(req, () => server.timeout(req, 0))
+  const media = await localProxy.media.serve(req, () => server.timeout(req, 0), deps.mediaBudget)
   if (media) return media
   const bundle = await serveThemeBundle(req)
   if (bundle) return bundle
@@ -144,6 +147,13 @@ async function handleFetch(
       log(`[rove-bridge] 401 from ${from}: Cloudflare Access — ${err instanceof Error ? err.message : String(err)}`)
       return new Response("unauthorized\n", { status: 401 })
     }
+  }
+  const previewed = localProxy.previews.portOfHost(req.headers.get("host"))
+  if (previewed !== null) {
+    return localProxy.previews.answer(req, server, previewed, `https://${req.headers.get("host")?.toLowerCase()}`)
+  }
+  if (localProxy.previews.isStray(req.headers.get("host"), deps.publicHost ?? null)) {
+    return new Response("not found\n", { status: 404 })
   }
   const upgrade = req.headers.get("upgrade")?.toLowerCase() === "websocket"
   const peer = server.requestIP(req)?.address
@@ -275,5 +285,10 @@ export function startBridgeServer(deps: BridgeDeps, listen: { hostname: string; 
     },
   })
   localProxy.blockPort(srv.port)
+  if (deps.tokenInQuery !== true) {
+    localProxy.previews.serveOn(listen.hostname)
+    if (isLoopbackHost(listen.hostname) || EVERY_INTERFACE.includes(listen.hostname))
+      localProxy.localhostPort = srv.port
+  }
   return srv
 }

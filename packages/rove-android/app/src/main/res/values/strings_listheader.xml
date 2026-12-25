@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="listheader_attention_a11y">Attention, %1$d unread</string>
-    <string name="listheader_filter_a11y">Filter by project</string>
-    <string name="listheader_all_projects">all projects</string>
+    <string name="listheader_filter_a11y">Filter by workspace</string>
+    <string name="listheader_all_projects">all workspaces</string>
     <string name="listheader_search_a11y">Search</string>
     <string name="listheader_search_placeholder">search title, repo, branch, tab</string>
     <string name="listheader_search_clear">Clear search</string>
@@ -18,25 +18,25 @@
     <string name="listheader_page_worktrees">worktrees</string>
     <string name="listheader_settings_a11y">Settings</string>
     <string name="listheader_no_matches">no matches</string>
-    <string name="listheader_no_matches_filter">this project has no tasks — clear the filter above</string>
+    <string name="listheader_no_matches_filter">this workspace has no sessions — clear the filter above</string>
     <string name="listheader_no_matches_search">nothing matches “%1$s” — clear the search</string>
     <string name="listheader_engines">engines</string>
     <string name="listheader_cancel">cancel</string>
 
-    <string name="listheader_project_actions">Project actions</string>
+    <string name="listheader_project_actions">Workspace actions</string>
     <string name="listheader_order_section">Order (default sort)</string>
-    <string name="listheader_move_up">Move project up</string>
-    <string name="listheader_move_down">Move project down</string>
-    <string name="listheader_move_top">Move project to top</string>
+    <string name="listheader_move_up">Move workspace up</string>
+    <string name="listheader_move_down">Move workspace down</string>
+    <string name="listheader_move_top">Move workspace to top</string>
     <string name="listheader_field_notes_item">Field notes</string>
-    <string name="listheader_remove_project">Remove project</string>
-    <string name="listheader_forget_dialog_title">Remove this project?</string>
-    <string name="listheader_forget_dialog_message">Rove stops listing it. The repo and its tasks stay on disk.</string>
+    <string name="listheader_remove_project">Remove workspace</string>
+    <string name="listheader_forget_dialog_title">Remove this workspace?</string>
+    <string name="listheader_forget_dialog_message">Rove stops listing it. The repo and its sessions stay on disk.</string>
     <string name="listheader_forget_dialog_button">Forget…</string>
-    <string name="listheader_forget_title">forget this project?</string>
-    <string name="listheader_forget_kicker">forget project</string>
-    <string name="listheader_forget_body">Rove stops tracking this project. The repo and its tasks stay on disk, and adding the folder again brings it back.</string>
-    <string name="listheader_forget_confirm">forget project</string>
+    <string name="listheader_forget_title">forget this workspace?</string>
+    <string name="listheader_forget_kicker">forget workspace</string>
+    <string name="listheader_forget_body">Rove stops tracking this workspace. The repo and its sessions stay on disk, and adding the folder again brings it back.</string>
+    <string name="listheader_forget_confirm">forget workspace</string>
 
     <string name="listheader_notes_title">field notes</string>
     <string name="listheader_notes_empty">no field notes</string>
@@ -49,5 +49,5 @@
     <string name="listheader_note_delete_hint">Fresh sessions on this repo stop receiving it. This cannot be undone.</string>
     <string name="listheader_page_search">search</string>
     <string name="listheader_ungrouped">Ungrouped</string>
-    <string name="listheader_new_task_in">New task in %1$s</string>
+    <string name="listheader_new_task_in">New session in %1$s</string>
 </resources>

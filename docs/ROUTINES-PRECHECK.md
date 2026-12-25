@@ -23,10 +23,10 @@ By default the precheck has no memory: exit `0` runs, anything else skips. `--pr
 
 ```bash
 # Service Watch: one session when the site goes down, one when it comes back
-rove api routine-create --name "site down" --schedule '*/5 * * * *' --prompt "Find out why it is down" \
+rove api routine-create --no-repo --name "site down" --schedule '*/5 * * * *' --prompt "Find out why it is down" \
   --precheck "curl -fsS https://example.com/health" --precheck-fire-on break
 # Issue Triage: run only when the open-issue list changed
-rove api routine-create --name triage --schedule '0 * * * *' --prompt "Triage the new issues" \
+rove api routine-create --repo . --name triage --schedule '0 * * * *' --prompt "Triage the new issues" \
   --precheck "gh issue list --state open --json number --jq '.[].number'" --precheck-fire-on change
 ```
 

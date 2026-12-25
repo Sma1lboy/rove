@@ -5,7 +5,7 @@
 ![Trust boundaries for rove --web: local loopback, Tailscale or Cloudflare Access, and the E2E encrypted relay with match-code approval all pass through rove-bridge token, Origin, lockout, and audit gates before reaching daemon.sock or pty.sock](assets/clients/web-security-boundary.svg)
 
 - Tokens ride in the URL `#fragment` (never sent to servers), and cross-origin WebSocket upgrades are refused even with a valid token.
-- Destructive actions (delete, land, close tab, remove worktree, delete routine) log to stderr with timestamp and device name ([Troubleshooting](TROUBLESHOOTING-SESSIONS.md#who-deleted-my-task)).
+- Destructive actions (delete, land, close tab, remove worktree, delete routine) log to stderr with timestamp and device name ([Troubleshooting](TROUBLESHOOTING-SESSIONS.md#who-deleted-my-session)).
 
 | Flag | What it does |
 |---|---|
@@ -15,6 +15,8 @@
 | `--list-devices` / `--revoke-device phone` | List device tokens or revoke one |
 | `--rotate-token` | Revoke shared and device tokens (keeps password) |
 | `--frame-ancestors <origin>` | Let one site [embed Rove](WEB-EMBED.md) in an iframe (repeatable) |
+| `--preview-host <pattern>` | Give each previewed dev server [a name of its own](BROWSER-DEV-SERVERS.md#where-a-preview-runs) on your domain |
+| `--relay-preview-host <pattern>` | The same [over a relay of your own](BROWSER-DEV-SERVERS.md#preview-names-over-the-relay) |
 
 ## Sign-in modes
 
@@ -22,9 +24,9 @@ Pick a mode in **Settings → About → Sign-in** (applies to new connections im
 
 | Mode | Browser without a token | Available on |
 |---|---|---|
-| `open` | Enters directly from this computer; remote needs a token | Plain loopback runs only |
-| `password` | Signs in with your password | Every run |
-| `token` | Must open a token link; password sign-in is off | Every run |
+| **None** (`open`) | Enters directly from this computer; remote needs a token | Plain loopback runs only |
+| **Password** (`password`) | Signs in with your password | Every run |
+| **Token link** (`token`) | Must open a token link; password sign-in is off | Every run |
 
 Plain `rove --web` starts in `open`; remote presets start in `token`. Setting a password switches either to `password`.
 
@@ -90,6 +92,6 @@ rove --web --preset relay --relay-server https://your-worker.your-account.worker
 
 Run `rove --web --rotate-relay` to mint a new pairing code and disconnect every relayed browser.
 
-Hosted relay limits: 60 connections/min per IP, 8 browsers per pairing, and 2 GB relayed per pairing per UTC day. The relay cannot read content, but it can drop or delay traffic and observe sizes and timing.
+Hosted relay limits: 60 connections/min per IP, 8 browsers per pairing, and 2 GB relayed per pairing per UTC day. Recordings may use half of that; when all of it is used, the relay disconnects every browser until 00:00 UTC. The relay cannot read content, but it can drop or delay traffic and observe sizes and timing.
 
 The same relay carries the encrypted external inbox (`rove inbox`). See [Routines → the inbox](ROUTINES-INBOX.md).

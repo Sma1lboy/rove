@@ -34,7 +34,7 @@ Hover a message (tap it on a phone, or Tab to it) for five actions:
 - **Reply** quotes the message in one line. Replying to a bot's message reaches that bot.
 - **Thread** opens the message in the side panel with its own replies and composer.
 - **Add to board** keeps the message on the group's board.
-- **Hand off** sends that one message to a Kanban card or a session.
+- **Hand off…** sends that one message to a Kanban card or a session.
 - **Copy** copies its text.
 
 To answer only part of a message, select the words (hold them on a phone) and click **Quote** beside them. They go into the message box as a quote.

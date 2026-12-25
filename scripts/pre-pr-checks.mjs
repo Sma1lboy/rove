@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process"
 import { existsSync, readdirSync, statSync } from "node:fs"
-import { availableParallelism } from "node:os"
+import { availableParallelism, loadavg } from "node:os"
 import { join } from "node:path"
 import { promisify } from "node:util"
 import { leadingClientTags } from "../.changeset/changelog.mjs"
@@ -44,6 +44,10 @@ export async function collectDiffState(root, base, range) {
   }
 }
 
+export function jobsFor(cpus, load) {
+  return Math.max(1, Math.round(Math.max(4, Math.floor(cpus / 2)) * (1 - load / cpus)))
+}
+
 export function parseArgs(argv) {
   const opts = {
     base: "main",
@@ -52,7 +56,7 @@ export function parseArgs(argv) {
     full: false,
     fetch: true,
     cache: true,
-    jobs: Math.max(4, Math.floor(availableParallelism() / 2)),
+    jobs: jobsFor(availableParallelism(), loadavg()[0]),
     wsl: true,
     suitesOnly: false,
     touchedFile: null,
@@ -83,7 +87,7 @@ const SDK_BUILD_PREFIXES = ["bun --filter @sma1lboy/rove-mod-sdk build && ", "no
 
 export function missingChangeset(changedFiles, addedFiles) {
   const userFacing = changedFiles.some(
-    (f) => /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f) || f === "vendor/opentui",
+    (f) => /^packages\/(rove|rove-core|rove-client|rove-api|rove-daemon)\/src\//.test(f) || f === "vendor/opentui" || f === "vendor/relay-kit",
   )
   const added = addedFiles.some((f) => /^\.changeset\/[^/]+\.md$/.test(f) && !f.endsWith("README.md"))
   return userFacing && !added

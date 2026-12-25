@@ -1,12 +1,13 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useEffect, useState } from "react"
 import type { TaskRow } from "rove-bridge/protocol"
-import { approveProxyPort } from "../browser/local-proxy-client.ts"
+import { approveProxyPort } from "../browser/preview/approved-ports.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import { everyVisible } from "../lib/every-visible.ts"
 import type { AppModel } from "../model.ts"
 import { openBrowser } from "../panels/panel-state.ts"
 import { useStore } from "../store.ts"
+import { PaneLine } from "../ui/shell/pane.tsx"
 
 export interface PagePort {
   readonly port: number
@@ -81,17 +82,18 @@ export function PortsStrip({ model, task }: { model: AppModel; task: TaskRow }) 
   if (ports.length === 0) return null
 
   return (
-    <div className="flex flex-wrap justify-end gap-x-4 gap-y-1 px-2 pb-2 font-mono text-meta whitespace-nowrap">
+    <div className="flex-none pb-2" onKeyDown={(e) => e.stopPropagation()}>
       {ports.map((p) => (
-        <Button
+        <PaneLine
           key={p.port}
-          onClick={() => {
+          lead={<Icon name="world" />}
+          text={t("files.openPort", { port: p.port })}
+          hint={p.command}
+          onPress={() => {
             approveProxyPort(p.port, hostKey)
             openBrowser(taskId, p.url)
           }}
-        >
-          {t("files.openPort", { port: p.port })}
-        </Button>
+        />
       ))}
     </div>
   )

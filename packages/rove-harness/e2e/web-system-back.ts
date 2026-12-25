@@ -119,9 +119,16 @@ async function fast(context: BrowserContext, A: string): Promise<void> {
 async function reload(context: BrowserContext, A: string): Promise<void> {
   const page = await visit(context, A, true)
   await page.reload()
+  await page.locator('[data-nav="back"]').filter({ visible: true }).first().waitFor()
+  await rest(page)
+  say("a reload stays in the session", inRove(page) && !(await onList(page)), await place(page))
+  await toList(page)
+  await staysOnList(page, "Back from a session after a reload")
+  await page.reload()
   await rows(page).first().waitFor()
   await rest(page)
-  await leaves(page, "reloaded onto the list")
+  await staysOnList(page, "a reload on the list")
+  await leaves(page, "reloaded on the list")
   const inbox = await visit(context, A, true)
   await toList(inbox)
   await tab(inbox, "inbox").click()
@@ -157,6 +164,32 @@ async function link(context: BrowserContext, A: string): Promise<void> {
   await back(page)
   await staysOnList(page, "Back from a session opened by a link")
   await leaves(page, "then")
+}
+
+async function anchors(context: BrowserContext, A: string): Promise<void> {
+  await put("a.ts", long("alpha"))
+  const page = await visit(context, A, true)
+  await openFile(page, "a.ts")
+  const { origin } = new URL(address())
+  const go = async (hash: string) => {
+    await page.goto(`${origin}/${hash}`)
+    await rest(page)
+  }
+  for (const [hash, what] of [["#one", "an address that differs only after the #"], ["#one", "the same address again"], ["#two", "another one"]] as const) {
+    await go(hash)
+    say(`${what} keeps the open file`, (await panel(page).count()) === 1 && !(await onList(page)), await place(page))
+  }
+  await back(page)
+  say("Back then closes the file", inRove(page) && (await panel(page).count()) === 0, await place(page))
+  await toList(page)
+  await staysOnList(page, "Back after those addresses")
+  await go("#three")
+  await staysOnList(page, "such an address opened on the list")
+  await pick(page, A, true)
+  await rest(page)
+  say("a session still opens from there", !(await onList(page)), await place(page))
+  await toList(page)
+  await leaves(page, "after all of them")
 }
 
 async function dialogs(context: BrowserContext, A: string): Promise<void> {
@@ -361,6 +394,7 @@ const steps: Step[] = [
   ["fast", PHONE, fast],
   ["reload", PHONE, reload],
   ["link", PHONE, link],
+  ["anchors", PHONE, anchors],
   ["dialogs", PHONE, dialogs],
   ["frames", PHONE, frames],
   ["apps", PHONE, apps],

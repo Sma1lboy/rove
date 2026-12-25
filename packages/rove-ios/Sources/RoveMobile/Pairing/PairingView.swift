@@ -77,7 +77,7 @@ struct PairingView: View {
     private var intro: some View {
         VStack(alignment: .leading, spacing: 8) {
             Theme.kicker(model.pairing == nil ? String(localized: "pair · remote control") : String(localized: "settings · bridge"))
-            Text(model.pairing == nil ? String(localized: "drive your mac's tasks from here") : String(localized: "this phone's bridge"))
+            Text(model.pairing == nil ? String(localized: "drive your mac's sessions from here") : String(localized: "this phone's bridge"))
                 .font(Theme.face(24, .semibold))
                 .foregroundStyle(Theme.ink)
             // Prose, so the system face; ink, because this line is the instructions.

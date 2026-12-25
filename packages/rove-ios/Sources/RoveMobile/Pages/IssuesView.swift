@@ -101,7 +101,7 @@ struct IssuesView: View {
         if let reposFailure {
             failureView(reposFailure, id: "issuesReposRetry") { await loadRepos() }
         } else if let repos, repos.isEmpty {
-            EmptyState(title: String(localized: "no repos"), detail: String(localized: "add a project on the mac first"))
+            EmptyState(title: String(localized: "no repos"), detail: String(localized: "add a workspace on the mac first"))
                 .padding(.horizontal, 4).padding(.top, 12)
         } else if let failure {
             failureView(failure, id: "issuesRetry") { await load() }
@@ -152,9 +152,9 @@ struct IssuesView: View {
                     .multilineTextAlignment(.leading).lineLimit(2)
                 if let linkedTask {
                     HStack(spacing: 6) {
-                        Text("task").font(Theme.mono(11, .medium)).foregroundStyle(Theme.muted)
+                        Text("session").font(Theme.mono(11, .medium)).foregroundStyle(Theme.muted)
                         if let task = model.store.task(id: linkedTask) { StatusTag(group: task.group) }
-                        Text("opens task").font(Theme.mono(11)).foregroundStyle(Theme.muted)
+                        Text("opens session").font(Theme.mono(11)).foregroundStyle(Theme.muted)
                     }
                 }
             }

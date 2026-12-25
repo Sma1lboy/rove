@@ -29,7 +29,7 @@ function EngineChoiceRow(props: {
         <span className="mr-2 text-meta text-muted-foreground">{label}</span>
         {value}
       </Swap>
-      <Button hit="tight" disabled={busy} onClick={props.onChange}>
+      <Button variant="link" disabled={busy} onClick={props.onChange}>
         {t("pages.routineChangeEngine")}
       </Button>
       {total > 1 && (

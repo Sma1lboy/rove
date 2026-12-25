@@ -4877,7 +4877,51 @@
     "panes": []
   },
   "pr.checks": {
-    "outcome": "none"
+    "$by": "taskId",
+    "*": { "outcome": "none" },
+    "T-REV": {
+      "outcome": "ok",
+      "total": 4,
+      "mergeable": "MERGEABLE",
+      "mergeState": "BLOCKED",
+      "review": "REVIEW_REQUIRED",
+      "draft": false,
+      "checks": [
+        {
+          "name": "docs-links",
+          "state": "fail",
+          "durationMs": 48000,
+          "url": "https://github.com/example/payments-api/actions/runs/7101",
+          "runId": "7101"
+        },
+        {
+          "name": "browser-tests (chromium, checkout and refunds)",
+          "state": "pending",
+          "durationMs": null,
+          "startedAt": { "$ago_min": 2, "$as": "ms" },
+          "url": "https://github.com/example/payments-api/actions/runs/7102",
+          "runId": "7102"
+        },
+        {
+          "name": "unit",
+          "state": "pass",
+          "durationMs": 94000,
+          "url": "https://github.com/example/payments-api/actions/runs/7103",
+          "runId": "7103"
+        },
+        {
+          "name": "deploy-preview",
+          "state": "skipped",
+          "durationMs": null,
+          "url": "https://github.com/example/payments-api/actions/runs/7104",
+          "runId": "7104"
+        }
+      ]
+    }
+  },
+  "pr.checkLog": {
+    "outcome": "ok",
+    "tail": "docs/api.md:41  #idempotency-key  no such heading\n1 broken link in 12 files"
   },
   "repo.probe": {
     "ok": true,
@@ -4921,25 +4965,32 @@
     }
   },
   "browser.ports": {
-    "ports": []
+    "$by": "taskId",
+    "*": { "ports": [] },
+    "T-IDLE": { "ports": [{ "port": 4321, "url": "http://localhost:4321/", "command": "astro dev" }] }
   },
   "background.list": {
-    "commands": [
-      {
-        "id": "b7k2",
-        "command": "bun test --watch test/refunds",
-        "startedAt": { "$ago_min": 9, "$as": "ms" },
-        "status": "failed",
-        "exitCode": 1,
-        "endedAt": { "$ago_min": 3, "$as": "ms" }
-      },
-      {
-        "id": "b9q4",
-        "command": "bun run dev --port 5173 --host 0.0.0.0",
-        "startedAt": { "$ago_min": 4, "$as": "ms" },
-        "status": "running"
-      }
-    ]
+    "$by": "taskId",
+    "T-OPENING": { "commands": [] },
+    "T-IDLE": { "commands": [] },
+    "*": {
+      "commands": [
+        {
+          "id": "b7k2",
+          "command": "bun test --watch test/refunds",
+          "startedAt": { "$ago_min": 9, "$as": "ms" },
+          "status": "failed",
+          "exitCode": 1,
+          "endedAt": { "$ago_min": 3, "$as": "ms" }
+        },
+        {
+          "id": "b9q4",
+          "command": "bun run dev --port 5173 --host 0.0.0.0",
+          "startedAt": { "$ago_min": 4, "$as": "ms" },
+          "status": "running"
+        }
+      ]
+    }
   },
   "background.output": {
     "text": "$ vite dev --port 5173\n\n  VITE v6.0.3  ready in 412 ms\n\n  ➜  Local:   http://localhost:5173/\n  ➜  Network: http://192.168.1.20:5173/\n10:42:07 [vite] hmr update /src/refunds/webhook.ts\n10:42:31 [vite] hmr update /src/refunds/webhook.ts",

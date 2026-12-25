@@ -20,7 +20,7 @@
     <string name="routines_status_revived">已重启会话</string>
     <string name="routines_status_skipped_cancelled">交付前已取消</string>
     <string name="routines_status_skipped_precheck">已跳过（预检）</string>
-    <string name="routines_status_skipped_blocked">已跳过（任务暂不能接收）</string>
+    <string name="routines_status_skipped_blocked">已跳过（会话暂不能接收）</string>
     <string name="routines_status_skipped_missed">已跳过（错过时间）</string>
     <string name="routines_status_skipped_unavailable">已跳过（不可用）</string>
     <string name="routines_status_dispatch_failed">派发失败</string>
@@ -41,12 +41,12 @@
     <string name="routines_last_runs">最近执行</string>
     <string name="routines_no_runs">尚未执行</string>
     <string name="routines_no_runs_hint">立即运行会马上触发一次，不等调度</string>
-    <string name="routines_open_task">打开任务</string>
+    <string name="routines_open_task">打开会话</string>
     <string name="routines_actions">操作</string>
     <string name="routines_pause">暂停</string>
     <string name="routines_resume">恢复</string>
     <string name="routines_skips_precheck">跳过预检</string>
-    <string name="routines_open_latest">打开最近一次执行的任务</string>
+    <string name="routines_open_latest">打开最近一次执行的会话</string>
     <string name="routines_edit">编辑</string>
     <string name="routines_edit_detail">名称、提示词、调度</string>
     <string name="routines_delete">删除</string>
@@ -72,5 +72,5 @@
 
     <string name="routines_delete_title">删除这条例行任务？</string>
     <string name="routines_delete_confirm">删除例行任务</string>
-    <string name="routines_delete_body">将删除该例行任务及其执行记录。它已经创建的任务不受影响。</string>
+    <string name="routines_delete_body">将删除该例行任务及其执行记录。它已经创建的会话不受影响。</string>
 </resources>

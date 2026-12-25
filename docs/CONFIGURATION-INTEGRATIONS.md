@@ -4,7 +4,7 @@ Register custom engine CLIs, switch between settings hooks and the Claude Code p
 
 ## Custom engines
 
-Built-in engines are `claude`, `codex`, `bob`, `copilot`, `kimi`, `pi`, and `omp` (plus 15 shipped contrib engines detected on `PATH`). Add any other CLI in **Settings → Engines → + Add engine** or in `state.json`:
+Built-in engines are `claude`, `codex`, `bob`, `copilot`, `kimi`, `pi`, and `omp` (plus 20 shipped contrib engines detected on `PATH`). Add any other CLI in **Settings → Engines → + Add engine** or in `state.json`:
 
 ```json
 {

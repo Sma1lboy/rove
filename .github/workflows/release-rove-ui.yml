@@ -37,8 +37,8 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: Init OpenTUI submodule
-        run: git submodule update --init --depth 1 vendor/opentui
+      - name: Init submodules
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
 
       - name: Pick the version
         id: version

@@ -1,6 +1,6 @@
 import { type Browser, type Page, chromium, devices, webkit } from "@playwright/test"
 import { type Held, LINE_END, LINE_START, TEXT, saved, settleTo, settled, shots } from "./rich/page.ts"
-import { escapes, foldedTools, outline } from "./rich/tools.ts"
+import { escapes, foldedTools } from "./rich/tools.ts"
 import { aboveKeyboard, ime, paste } from "./rich/typing.ts"
 import { step } from "./steps.ts"
 import { openWebSite } from "./web-site.ts"
@@ -227,8 +227,8 @@ async function walk(browser: Browser, phone: boolean) {
 
   if (phone) await foldedTools(page, press, item, at, expectText, check, shot)
   const tool = async (name: string) => {
-    if (phone) await press("More")
-    await (phone ? item(name) : press(name))
+    await press(phone ? "More" : "View or edit")
+    await item(name)
   }
   await tool("Find in document")
   await page.getByRole("searchbox", { name: "Find in document" }).fill("on a")
@@ -241,18 +241,14 @@ async function walk(browser: Browser, phone: boolean) {
 
   const title = safari ? "Release plan" : "Release plan 2"
   await tool("Outline")
-  if (phone) await page.getByRole("menuitem", { name: title, exact: true }).waitFor()
-  else await page.getByRole("navigation", { name: "Outline" }).waitFor()
+  await page.getByRole("menuitem", { name: title, exact: true }).waitFor()
   await shot("outline")
-  if (phone) {
-    await item(title)
-    await page.waitForTimeout(400)
-    check(await page.evaluate((text) => document.activeElement?.matches(text) === true, TEXT), "a heading from More took the focus out of the text")
-  } else {
-    await press("Outline")
-    await page.getByRole("navigation", { name: "Outline" }).waitFor({ state: "detached" })
-    await outline(page, mod, at, press, check)
-  }
+  await item(title)
+  await page.waitForTimeout(400)
+  check(await page.evaluate((text) => document.activeElement?.matches(text) === true, TEXT), "a heading from the outline took the focus out of the text")
+  await page.keyboard.press(`${mod}+f`)
+  await page.locator("[data-rich-find]").waitFor()
+  await page.keyboard.press("Escape")
   await escapes(page, phone, at, tool, check)
 
   await page.locator(`${TEXT} pre`).first().scrollIntoViewIfNeeded()

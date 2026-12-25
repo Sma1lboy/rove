@@ -26,6 +26,7 @@ import { DesktopGhosttyTerminal } from "./desktop/desktop-ghostty-terminal.tsx"
 import { useNativeGhosttyEnabled } from "./desktop/desktop-terminal.ts"
 import { MacTerminal } from "./desktop/mac-terminal.tsx"
 import { startFailureOf } from "./failure/engine-failure.tsx"
+import { useEarlyKeys } from "./input/early-keys.ts"
 import { type Notice, SCROLL_PAGE_LINES, type TermHandle, streamKey } from "./term-contract.ts"
 import { focusedTerm, registerTerm, termFor } from "./term-control.ts"
 import { dropFiles } from "./term-drop.ts"
@@ -237,6 +238,11 @@ function WebTerminal(props: TerminalViewProps) {
   }, [handle, client, taskId, tabId, leafId])
 
   const shouldFocus = props.focused === true && props.shown !== false && !quiet
+  useEarlyKeys(client, streamKey(taskId, tabId, leafId), handle, {
+    mine: shouldFocus,
+    failed: notice.kind === "failed",
+    asking: atMenu,
+  })
   const arrived = useRef<TermHandle | null>(null)
   useEffect(() => {
     if (!handle) return
@@ -314,6 +320,7 @@ function WebTerminal(props: TerminalViewProps) {
           model={props.model}
           taskId={taskId}
           tabId={tabId}
+          leafId={leafId}
           revive={revive}
           onReopen={ownSession && handle ? (restartExited) => void reopen(handle, restartExited) : undefined}
           onRetryAttach={() => {

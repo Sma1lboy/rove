@@ -17,13 +17,4 @@ Self-packaged macOS builds are ad-hoc signed. If macOS quarantines one, right-cl
 xattr -d com.apple.quarantine /Applications/Rove.app
 ```
 
-## Native terminal preview on macOS
-
-On macOS 14+ with Xcode 26 and Swift 6.2+, preview the WebKit + libghostty shell from a checkout:
-
-```sh
-bun run build
-bun --filter @sma1lboy/rove-desktop native:preview
-```
-
-Set `ROVE_DESKTOP_URL` to attach to an existing local bridge. Packaged downloads remain Electron builds.
+On macOS, `bun run build` also compiles the native `libghostty` addon when Swift 6.0+ is installed; set `ROVE_DESKTOP_URL` to attach `bun run start` to an existing local bridge.

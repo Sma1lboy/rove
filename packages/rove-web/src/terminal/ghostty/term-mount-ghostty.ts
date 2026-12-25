@@ -6,6 +6,7 @@ import { terminalFontFamily, terminalTheme } from "../../settings/prefs-theme.ts
 import { prefsStore } from "../../settings/prefs.ts"
 import { activeStream, layoutMoving } from "../../ui.ts"
 import { attachDictationGuard } from "../composer/term-dictation.ts"
+import { type StreamHold, holdStream } from "../stream/stream-hold.ts"
 import { type TermHandle, streamKey } from "../term-contract.ts"
 import { termScrollbackRows } from "../term-engine.ts"
 import { ctrlChord } from "../term-keys.ts"
@@ -13,6 +14,7 @@ import { FONT_FAMILY, XTERM_THEME, syncTermColors, termFontSize, termLook } from
 import { createResizeSender } from "../term-wire.ts"
 import { reclaimTerminalSize } from "../xterm/term-focus.ts"
 import type { MountOpts } from "../xterm/term-mount.ts"
+import { openTerminalLink } from "../xterm/term-open-link.ts"
 import { attachGhosttyCopy } from "./term-ghostty-copy.ts"
 import { createGhosttyCover } from "./term-ghostty-cover.ts"
 import { attachGhosttyImages } from "./term-ghostty-images.ts"
@@ -20,7 +22,6 @@ import { attachGhosttyLinks } from "./term-ghostty-links.ts"
 import { createReveal } from "./term-ghostty-reveal.ts"
 import {
   bindGhosttyAppearance,
-  claimGhosttyStream,
   createGhosttyFacade,
   paintGhosttyHost,
   preloadGhosttyRuntime,
@@ -242,7 +243,8 @@ function bindGhosttyLayout(d: {
   let attachWhenSized = false
   const offOpen = o.client.onOpen(() => {
     attachWhenSized = !sized()
-    if (!attachWhenSized) void io.attach()
+    if (attachWhenSized) io.lapse()
+    else void io.attach()
   })
   const claimSize = () => {
     const { cols, rows } = gterm.geometry
@@ -312,7 +314,7 @@ function buildGhosttyHandle(d: {
   links: ReturnType<typeof attachGhosttyLinks>
   images: ReturnType<typeof attachGhosttyImages>
   io: ReturnType<typeof createGhosttyStream>
-  ownership: ReturnType<typeof claimGhosttyStream>
+  ownership: StreamHold
   writeListeners: Set<() => void>
   markDisposed: () => void
 }): TermHandle {
@@ -363,8 +365,9 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   const { client, el, taskId, tabId } = o
   const sized = () => el.clientWidth > 0 && el.clientHeight > 0
   const expected = streamKey(taskId, tabId, o.leafId)
-  const ownership = claimGhosttyStream(client, expected)
+  const ownership = holdStream(client, expected)
   const early = startEarlyGhosttyAttach(o, expected, sized)
+  if (early) ownership.hold()
   let gterm: GhosttyTerminal
   try {
     gterm = await openGhostty(el, sized)
@@ -415,12 +418,7 @@ export async function mountGhosttyTerminal(o: MountOpts): Promise<TermHandle> {
   forwardReply = io.replies.forward
   const resizer = createResizeSender(client, io.getStream, io.isAlive)
   const selection = bindGhosttySelection(el, gterm, () => disposed)
-  const links = attachGhosttyLinks(
-    el,
-    gterm,
-    (uri) => void window.open(uri, "_blank", "noopener"),
-    () => selection.get().length > 0,
-  )
+  const links = attachGhosttyLinks(el, gterm, openTerminalLink, () => selection.get().length > 0)
   const layout = bindGhosttyLayout({
     o,
     el,

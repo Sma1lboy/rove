@@ -3,6 +3,7 @@ import type { SessionTask } from "@sma1lboy/rove-core/usage-stats/by-session.ts"
 import fixture from "../../../rove-ios/Sources/RoveMobile/Demo/demo-fixture.json"
 import { sessionStarting } from "../new-session/opening-session.ts"
 import type { RelayTransport } from "../relay/relay-transport.ts"
+import { demoNoBoard, demoNoWorkspace } from "./bare.ts"
 import bots from "./bots-fixture.json"
 import { demoImageReply } from "./demo-images.ts"
 import { demoMediaReply } from "./demo-media.ts"
@@ -11,6 +12,7 @@ import { demoBrowse, demoFile, demoFind, demoSearch, demoTextFile } from "./file
 import { demoKanban } from "./group-archive.ts"
 import { demoGroups } from "./groups.ts"
 import { LONG_CHAT, longChatAdd, longChatRead, longChatSay, quietEnd, quietStart } from "./long-chat.ts"
+import { createDemoPose } from "./poses.ts"
 import { demoSpaces, spaceNews } from "./spaces.ts"
 import { demoOutcomes, demoReceipt, demoUsageSessions, demoUsageStats } from "./usage-stats.ts"
 import extras from "./web-fixture.json"
@@ -75,6 +77,7 @@ if (query.has("bots")) {
       label: "Add retry backoff",
       title: "Add retry backoff",
       branch: "feat/retry-backoff",
+      changes: { added: 0, deleted: 0, ahead: 0, behind: 0 },
       createdAt: new Date().toISOString(),
     },
     {
@@ -112,6 +115,8 @@ if (query.has("bots")) {
   if (isObj(ops["task.tabs"]))
     ops["task.tabs"] = { ...ops["task.tabs"], ...extra.tabs, "T-MERGED": { tabs: [] }, "T-OPENING": { tabs: [] } }
   sessionStarting("T-OPENING")
+  if (isObj(ops["diff.files"]))
+    ops["diff.files"] = { ...ops["diff.files"], "T-OPENING": { files: [] }, "T-MERGED": { files: [] } }
   Object.assign(ops, extra.ops)
   if (unreadDemo && isObj(ops["task.tabs"])) {
     const yuzu = extra.tasks.find((task) => isObj(task) && task.id === "B-MOMO")
@@ -195,6 +200,8 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
     op.startsWith("bots.owner")
   )
     return demoGroups(op, args) as unknown as Json
+  const none = demoNoBoard(op, args)
+  if (none) return none as unknown as Json
   if (query.has("archive") && ["builtinMods.list", "repos.list", "issue.repos", "issue.list"].includes(op))
     return demoKanban(op, args) as unknown as Json
   if (op.startsWith("doc.")) return demoDocs(op, args, now) as unknown as Json
@@ -298,8 +305,11 @@ export function answer(op: string, args: Obj = {}, now = Date.now()): Json {
   }
   if (op === "tasks.subscribe" && isObj(entry) && entry.attention)
     entry = { ...entry, attention: resolve(entry.attention, openedAt) }
+  if (op === "tasks.subscribe" && isObj(entry)) entry = demoNoWorkspace(entry) as unknown as Json
   return resolve(entry, now)
 }
+
+export const demoPose = createDemoPose(ops)
 
 export type DemoLoad = "live" | "slow" | "hold" | "fail"
 const LOAD_KEY = "rove.demo.load"
@@ -366,6 +376,7 @@ class DemoSocket {
       answer,
       reads,
       load: demoLoad,
+      pose: demoPose,
       put: (op: string, value: Json) => {
         ops[op] = value
         placed.add(op)
@@ -378,6 +389,9 @@ class DemoSocket {
         this.onmessage?.({ data: JSON.stringify({ event: "transcript.update", data }) })
       },
     })
+    demoPose.watch(() =>
+      this.onmessage?.({ data: JSON.stringify({ event: "tasks", data: answer("tasks.subscribe") }) }),
+    )
     queueMicrotask(() => {
       this.readyState = 1
       this.onopen?.(new Event("open"))

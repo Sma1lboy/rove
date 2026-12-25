@@ -17,7 +17,7 @@ struct TaskInfoSheet: View {
     private var report: TaskReport? { detail?.report ?? row?.report }
 
     var body: some View {
-        SheetScaffold(title: row?.displayTitle ?? detail?.title ?? String(localized: "task info"), kicker: String(localized: "info")) {
+        SheetScaffold(title: row?.displayTitle ?? detail?.title ?? String(localized: "session info"), kicker: String(localized: "info")) {
             if loading { BrailleSpinner(size: 13) }
             if let detailError { ErrorLine(text: detailError) }
             if let infoError { ErrorLine(text: infoError) }
@@ -26,7 +26,7 @@ struct TaskInfoSheet: View {
                     card(TaskActionLogic.prLines(pr).map { InfoRow(label: $0.label, value: $0.value) })
                 }
             } else if !loading, detail != nil {
-                FormSection(label: String(localized: "pull request")) { Hint(text: String(localized: "No pull request for this task yet.")) }
+                FormSection(label: String(localized: "pull request")) { Hint(text: String(localized: "No pull request for this session yet.")) }
             }
             if let report {
                 FormSection(label: String(localized: "worker's claim"), trailing: report.at) {
@@ -44,7 +44,7 @@ struct TaskInfoSheet: View {
                 }
                 FormSection(label: String(localized: "tabs"), trailing: "\(info.tabs.count)") {
                     if info.tabs.isEmpty {
-                        EmptyState(title: String(localized: "no tabs"), detail: String(localized: "this task has no terminal tabs"))
+                        EmptyState(title: String(localized: "no tabs"), detail: String(localized: "this session has no terminal tabs"))
                     } else {
                         VStack(spacing: 8) { ForEach(info.tabs) { tabCard($0) } }
                     }

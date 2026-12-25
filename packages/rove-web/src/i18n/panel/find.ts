@@ -1,8 +1,11 @@
 export const en = {
   openTitle: "Open a file",
-  openHint: "File name, path:line, or ~/ for another folder",
+  openHint: "Name, path:line, or ~/ for elsewhere",
   noRecent: "Files you open or change show up here.",
   noFiles: "No file matches.",
+  inText: "Search the text of files for “{text}”",
+  foldAll: "Collapse all",
+  unfoldAll: "Expand all",
   recent: "Recent",
   changed: "Changed",
   folderTitle: "Search in a folder",
@@ -35,9 +38,12 @@ export const en = {
 
 export const zh: typeof en = {
   openTitle: "打开文件",
-  openHint: "文件名、路径:行号，或用 ~/ 打开别处的文件",
+  openHint: "文件名、路径:行号，或 ~/ 打开别处",
   noRecent: "打开过和改过的文件会列在这里。",
   noFiles: "没有匹配的文件。",
+  inText: "在文件内容里搜索“{text}”",
+  foldAll: "全部收起",
+  unfoldAll: "全部展开",
   recent: "最近打开",
   changed: "有改动",
   folderTitle: "选择搜索的文件夹",

@@ -17,7 +17,7 @@ struct NotificationsView: View {
                     set: { enabled = $0; NotificationPrefs.enabled = $0 }
                 ), label: { $0 ? String(localized: "on") : String(localized: "off") })
                 .accessibilityIdentifier("notificationsToggle")
-                Hint(text: String(localized: "banners when a task needs you or finishes. only on this phone."))
+                Hint(text: String(localized: "banners when a session needs you or finishes. only on this phone."))
             }
             if authorization == .denied {
                 permissionTile(text: String(localized: "ios notifications are off for rove"), action: String(localized: "open ios settings")) {

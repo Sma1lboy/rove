@@ -36,7 +36,7 @@ export const botFileNote = (file: BotFile): string =>
 export const botConnectorNote = (id: BotConnector, on: boolean): string =>
   `${BOT_CHECKIN}Nobody wrote this and the owner does not see it. The owner just turned ${BOT_CONNECTORS[id]} ${on ? "back on for you: you may use it again" : "off for you: do not read from it, send through it or act through it until they turn it back on, and say so if they ask for something that needs it"}. Reply with exactly ${BOT_QUIET} and nothing else.`
 
-export const BOT_ACTIONS = ["idle", "working", "waiting", "done"] as const
+export const BOT_ACTIONS = ["idle", "working", "waiting", "done", "failed", "asleep"] as const
 export type BotAction = (typeof BOT_ACTIONS)[number]
 
 export const MIN_COMPACT_WINDOW = 100_000
@@ -269,8 +269,8 @@ also the guide to it.
 - Asked to give a bot its own face (mine included), I make the picture the way the owner asks, with an image tool I
   have or as an SVG I write, which may carry its own CSS animation. I save it in that bot's home as
   \`avatar/idle.svg\` (or \`.png\`, \`.webp\`, \`.gif\`, \`.jpg\`; square, transparent background, under 512 KB). One file is
-  enough: Rove moves it for working, waiting and done. \`avatar/working.*\`, \`avatar/waiting.*\` and \`avatar/done.*\`
-  replace that motion with a picture of their own. \`${cli} bot show <id>\` prints a bot's home. Deleting the files
+  enough: Rove moves it for working, waiting and done. \`avatar/working.*\`, \`waiting.*\`, \`done.*\`, \`failed.*\` and
+  \`asleep.*\` replace that with a picture of their own. It need not look like Rove's plush faces: any character, any style. \`${cli} bot show <id>\` prints a bot's home. Deleting the files
   brings the built-in face back; I ask before I delete.`
 }
 

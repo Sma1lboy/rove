@@ -9,6 +9,7 @@ const task = (id: string) => ({ id, kind: "task" }) as SerializedTask
 describe("listing sessions across machines", () => {
   it("a machine that never answers is named, and its request is let go, instead of holding the list up", async () => {
     let hung: AbortSignal | undefined
+    const rechecked: string[] = []
     const merged = await mergeTaskList(
       { tasks: [task("here")] },
       {
@@ -19,6 +20,7 @@ describe("listing sessions across machines", () => {
           return new Promise(() => {})
         },
         deadlineMs: 20,
+        recheck: (alias) => rechecked.push(alias),
       },
     )
 
@@ -28,5 +30,6 @@ describe("listing sessions across machines", () => {
     ])
     expect(merged.unreachableMachines).toEqual(["hung"])
     expect(hung?.aborted).toBe(true)
+    expect(rechecked).toEqual(["hung"])
   })
 })

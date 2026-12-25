@@ -8,7 +8,8 @@ import { openSettings } from "../shell/open-actions.ts"
 import { openNewSessionFor, openNewSessionFrom, toast } from "../ui.ts"
 import { termNotice } from "../ui/shell/shell.ts"
 import { EngineFailure, type StartFailure, useTabFailure } from "./failure/engine-failure.tsx"
-import type { Notice } from "./term-contract.ts"
+import { KeysHeld } from "./input/keys-held.tsx"
+import { type Notice, streamKey } from "./term-contract.ts"
 
 export interface EngineExit {
   readonly code: number | null
@@ -42,6 +43,7 @@ export function TermNotice(props: {
   readonly taskId: string
   readonly revive: { readonly busy: boolean; readonly error: string | null }
   readonly tabId?: string
+  readonly leafId?: string
   readonly onReopen?: (restartExited: boolean) => void
   readonly onRetryAttach?: () => void
   readonly usageLimit?: boolean
@@ -57,7 +59,8 @@ export function TermNotice(props: {
   const [resuming, setResuming] = useState(false)
   const interrupted = useInterrupted(model, taskId, tabId ?? null)
   const exit = useTabFailure(model, taskId, tabId ?? null)
-  if (notice.kind === "none" && !lostEngine && !limited) return null
+  if (notice.kind === "none" && !lostEngine && !limited)
+    return tabId ? <KeysHeld stream={streamKey(taskId, tabId, props.leafId)} /> : null
   if (props.composer && interrupted && notice.kind !== "failed" && !revive.error) return null
   const resumeAt = limited
     ? model.tasks.get()?.attention.find((row) => row.taskId === taskId && row.state === "rate_limited")?.resumeAt

@@ -19,7 +19,7 @@ macOS builds are signed and notarized. The Windows installer is unsigned, so Sma
 
 ## First launch
 
-If Rove is not installed, the app shows an **Install Rove** button that runs the official installer (`curl -fsSL https://rove.run/install.sh | sh`, or `npm install -g bun @sma1lboy/rove` on Windows) and opens Rove when done. Use **choose the rove program…** if `rove` lives in a custom path.
+If Rove is not installed, the app shows an **Install Rove** button that runs the official installer (`curl -fsSL https://rove.run/install.sh | sh`, or `npm install -g bun @sma1lboy/rove` on Windows) and opens Rove when done. Use **I already have it: choose the rove program…** if `rove` lives in a custom path.
 
 With no sessions yet, an onboarding checklist lets you set up an engine, sign in, and pick a workspace in place.
 

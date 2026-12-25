@@ -95,7 +95,7 @@ struct DiffFilesView: View {
     private var scopeHeader: some View {
         VStack(alignment: .leading, spacing: 8) {
             ChoiceTiles(options: base == nil ? ["working"] : ["working", "branch"], selection: $scope) { DiffScope.title($0, base: base) }
-            Text(scope == "working" ? String(localized: "edits not committed yet in this task's worktree") : String(localized: "commits on this branch since it left \(base ?? String(localized: "its base")); uncommitted edits are under the other tab"))
+            Text(scope == "working" ? String(localized: "edits not committed yet in this session's worktree") : String(localized: "commits on this branch since it left \(base ?? String(localized: "its base")); uncommitted edits are under the other tab"))
                 .font(Theme.mono(12)).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
         }
     }

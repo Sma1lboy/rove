@@ -1,6 +1,6 @@
 {
   "name": "rove-web",
-  "version": "0.0.40",
+  "version": "0.0.42",
   "description": "Browser client for Rove, served by `rove --web` through rove-bridge. Bundled into the rove npm package; not published on its own.",
   "private": true,
   "type": "module",
@@ -27,6 +27,7 @@
     "@fontsource/maple-mono": "^5.3.0",
     "@gespenst/core": "0.2.0",
     "@lezer/highlight": "^1",
+    "@meowsora/bloub": "1.0.0",
     "@noble/hashes": "^2.4.0",
     "@sma1lboy/rove-client": "workspace:*",
     "@sma1lboy/rove-ui": "workspace:*",
@@ -34,6 +35,7 @@
     "@streamdown/math": "^1.1.0",
     "@tabler/icons-react": "^3.55.0",
     "@tiptap/core": "3.31.3",
+    "@tiptap/extension-bubble-menu": "3.31.3",
     "@tiptap/extension-list": "3.31.3",
     "@tiptap/extension-placeholder": "3.31.3",
     "@tiptap/extension-table": "3.31.3",
@@ -69,7 +71,7 @@
     "yet-another-react-lightbox": "3.33.2"
   },
   "devDependencies": {
-    "@hsinsekai-nanami/client": "0.2.4",
+    "@hsinsekai-nanami/client": "workspace:*",
     "@sma1lboy/rove-api": "workspace:*",
     "@sma1lboy/rove-core": "workspace:*",
     "@sma1lboy/rove-mod-sdk": "workspace:*",
@@ -83,7 +85,7 @@
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^6.0.4",
     "rove-branding": "workspace:*",
-    "rove-bridge": "0.0.109",
+    "rove-bridge": "0.0.111",
     "tailwindcss": "^4.3.3",
     "typescript": "5.8.2",
     "vite": "^8.2.2"

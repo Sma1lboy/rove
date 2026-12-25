@@ -14,7 +14,7 @@ import {
   touchedAreas,
   untaggedChangesets,
 } from './pre-pr.mjs'
-import { ALWAYS, badBranchName, badCommitSubjects, prBodyWords, unjustifiedBumps } from './pre-pr-checks.mjs'
+import { ALWAYS, badBranchName, badCommitSubjects, jobsFor, prBodyWords, unjustifiedBumps } from './pre-pr-checks.mjs'
 import { deadRefs, hobbles } from './agent-text-gate.mjs'
 import { addWebWalks, createPool } from './pre-pr-suites.mjs'
 import { pickDistro, toWslPath, wslScript } from './pre-pr-wsl.mjs'
@@ -65,6 +65,7 @@ test('published-package source needs an added changeset', () => {
   assert.equal(missingChangeset(['packages/rove-daemon/src/a.ts'], []), true)
   assert.equal(missingChangeset(['packages/rove/src/a.ts'], ['.changeset/README.md']), true)
   assert.equal(missingChangeset(['vendor/opentui'], []), true)
+  assert.equal(missingChangeset(['vendor/relay-kit'], []), true)
   assert.equal(missingChangeset(['vendor/opentui', '.changeset/x.md'], ['.changeset/x.md']), false)
   assert.equal(missingChangeset(['packages/rove/src/a.ts', '.changeset/x.md'], ['.changeset/x.md']), false)
   assert.equal(missingChangeset(['packages/rove/test/a.test.ts', 'packages/rove-web/src/a.ts'], []), false)
@@ -204,6 +205,11 @@ test('an added minor or major changeset needs a bump line in the PR body', () =>
   assert.equal(unjustifiedBumps(['.changeset/a.md'], read, 'What changed').length, 1)
   assert.deepEqual(unjustifiedBumps(['.changeset/a.md'], read, 'x\nbump: minor — owner asked for a feature release'), [])
   assert.deepEqual(unjustifiedBumps(['.changeset/a.md'], () => '---\n"@sma1lboy/rove": patch\n---\n', null), [])
+})
+
+test('a busy computer gets fewer jobs, never none', () => {
+  assert.deepEqual([0, 7, 14, 90].map((load) => jobsFor(14, load)), [7, 4, 1, 1])
+  assert.equal(jobsFor(4, 0), 4)
 })
 
 test('the browser walks wait for one web build and all open that one; a failed build runs none of them', async () => {

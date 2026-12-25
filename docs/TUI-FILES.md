@@ -13,4 +13,4 @@ Browse repository files, inspect working-tree or branch diffs, and attach images
 
 ## Attachments: drag and drop, paste
 
-Drop an image (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) or `.pdf` onto an engine pane to paste its path (unsent), or into New session / Kanban drawers to attach an `images[N]: /path` line. `ctrl+v` attaches clipboard files or saves screenshots under `~/.rove/attachments/`. Multi-line text arrives via bracketed paste without premature submission.
+Drop an image (`.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`) or `.pdf` onto an engine pane to paste its path (unsent), or into New session / Kanban drawers to attach an `images[N]: /path` or `pdf[N]: /path` line. `ctrl+v` attaches clipboard files or saves screenshots under `~/.rove/attachments/`. Multi-line text arrives via bracketed paste without premature submission.

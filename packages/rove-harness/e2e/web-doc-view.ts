@@ -53,7 +53,9 @@ async function staysPut(page: Page, root: string, file: string, at: string): Pro
   await whole(page, root)
   await scrollTo(page, root, 90_000)
   await Bun.sleep(600)
-  const [, top, before] = (await shown(page, root)).rows
+  const { rows, box } = await shown(page, root)
+  const next = rows.findIndex((row) => row.top > box)
+  const [top, before] = rows.slice(next)
   await shoot(page, `before-${at.replace(" ", "-")}`)
   const far = (row: number) =>
     page.evaluate(
@@ -90,6 +92,11 @@ async function openIndex(page: Page, phone: boolean, index: string): Promise<voi
   await Bun.sleep(1200)
 }
 
+const answered = (message: string | Buffer): unknown => {
+  const piece = /^~(\d+) /.exec(String(message).slice(0, 24))?.[1]
+  return piece ? Number(piece) : parsed(message).id
+}
+
 async function unseen(context: BrowserContext, task: string): Promise<void> {
   const [name, index] = ["view.md", "index.md"]
   let held: (() => void)[] | null = []
@@ -102,7 +109,7 @@ async function unseen(context: BrowserContext, task: string): Promise<void> {
       server.send(message)
     })
     server.onMessage((message) => {
-      if (held && asked.has(parsed(message).id)) held.push(() => ws.send(message))
+      if (held && asked.has(answered(message))) held.push(() => ws.send(message))
       else ws.send(message)
     })
   })

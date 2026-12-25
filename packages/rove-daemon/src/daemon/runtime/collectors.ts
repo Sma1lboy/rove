@@ -40,6 +40,7 @@ import { type DeliveryDeps, sweepStalledDeliveries } from "../stores/delivery-op
 import type { SharedTabs } from "../stores/tabs-ops.ts"
 import { resolvePtyOwner } from "../worktree/cwd-task.ts"
 import { DEFAULT_LOW_DISK_TICK_MS, readDisk, startLowDiskWatch } from "../worktree/low-disk-watch.ts"
+import { startRemountWatch } from "../worktree/remount-watch.ts"
 import {
   DEFAULT_WORKTREE_CHANGES_TICK_MS,
   startWorktreeChangesCollector,
@@ -320,6 +321,13 @@ function startWatcherAndTelemetryCollectors(
       options.lowDiskTickMs ?? DEFAULT_LOW_DISK_TICK_MS,
       () => hasSubscribersFor("notice.event"),
     ),
+    startRemountWatch({
+      listTasks: () => orch.listTasks(),
+      remount: (id) => orch.remountWorkspace(id),
+      publish: (n) => bus.publish("notice.event", n),
+      heard: () => hasSubscribersFor("notice.event"),
+      now: Date.now,
+    }),
     startTranscriptActivityCollector(
       orch,
       runtime,

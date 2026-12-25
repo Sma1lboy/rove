@@ -2,6 +2,8 @@ interface Scene {
   readonly name: string
   readonly steps: readonly string[]
   readonly phone?: readonly string[] | null
+  readonly query?: string
+  readonly shows?: string
 }
 
 const UNDER_MORE = new Set(["Routines", "Connectors", "Settings"])
@@ -22,6 +24,10 @@ const ALL: readonly Scene[] = [
   { name: "memory-append", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "memory-filter", steps: ["Alfred", "Bot", "Expand MEMORY.md"] },
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
+  { name: "panel-files-changes", steps: ["Fix flaky refund webhook test", "Files"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files"] },
+  { name: "panel-files-checks", steps: ["Retry failed charges", "Files"], phone: ["Retry failed charges", "Views: Terminal", "Files"] },
+  { name: "panel-files-failed", steps: ["Document idempotency keys", "Files", "docs-links"], phone: ["Document idempotency keys", "Views: Terminal", "Files", "docs-links"] },
+  { name: "panel-files-failed-beside-doc", steps: ["Document idempotency keys", "Files", "payment-retries.md"], phone: null },
   { name: "file-table", steps: ["Alfred", "orders.csv", "state", "Filter this column"] },
   { name: "file-json", steps: ["Alfred", "Files", "settings.json"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "settings.json"] },
   { name: "file-notebook", steps: ["Alfred", "Files", "orders.ipynb"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "orders.ipynb"] },
@@ -34,14 +40,14 @@ const ALL: readonly Scene[] = [
   { name: "file-edit", steps: ["Verify refund webhook signatures", "Files", "type:Search text in files:retryCharge(", "event.chargeId", "type:Search text in files:", "Edit"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "type:Search text in files:retryCharge(", "event.chargeId", "More", "Edit"] },
   { name: "quick-open", steps: ["Add pagination to invoices", "Files", "Open a file", "type:Open a file:retry"], phone: ["Add pagination to invoices", "Views: Terminal", "Files", "Open a file", "type:Open a file:retry"] },
   { name: "doc-view", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md"] },
-  { name: "doc-edit", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "Edit"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "Edit"] },
-  { name: "doc-markdown", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "Edit", "Edit Markdown"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "Edit", "Edit Markdown"] },
-  { name: "doc-history", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "History", "Not sure who"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "History", "Not sure who"] },
+  { name: "doc-edit", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "doc:Edit"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "doc:Edit"] },
+  { name: "doc-markdown", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "doc:Edit", "View or edit", "Edit Markdown"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "doc:Edit", "View or edit", "Edit Markdown"] },
+  { name: "doc-history", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "View or edit", "History", "Not sure who"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "View or edit", "History", "Not sure who"] },
   { name: "doc-import", steps: ["Fix flaky refund webhook test", "Files", "Import a file"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "Import a file"] },
   { name: "doc-export", steps: ["Fix flaky refund webhook test", "Files", "menu:payment-retries.md", "Save a copy to…"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "menu:payment-retries.md", "Save a copy to…"] },
   { name: "doc-share", steps: ["Fix flaky refund webhook test", "Files", "menu:payment-retries.md", "Share…"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "menu:payment-retries.md", "Share…"] },
   { name: "doc-notes", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "note:A failed charge is tried", "1 note", "note:Who owns a charge"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "note:A failed charge is tried", "1 note", "note:Who owns a charge"] },
-  { name: "doc-followers", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "2 following"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "2 following"] },
+  { name: "doc-followers", steps: ["Fix flaky refund webhook test", "Files", "payment-retries.md", "View or edit", "2 following"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files", "payment-retries.md", "View or edit", "2 following"] },
   { name: "session-overlap", steps: ["Fix flaky refund webhook test", "Diff"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Diff"] },
   { name: "panel-diff", steps: ["Alfred", "Diff"], phone: null },
   { name: "bot-file-draft", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
@@ -81,6 +87,8 @@ const ALL: readonly Scene[] = [
   { name: "new-mode", steps: ["Advanced", "Default"], phone: null },
   { name: "new-error", steps: [] },
   { name: "kanban", steps: ["Kanban"], phone: ["More", "Kanban"] },
+  { name: "kanban-no-workspace", steps: ["Kanban"], phone: ["More", "Kanban"], query: "&bare", shows: "Start a session in a folder to get a board for it." },
+  { name: "kanban-empty", steps: ["Kanban"], phone: ["More", "Kanban"], query: "&empty", shows: "No issues in this workspace yet." },
   { name: "routines", steps: ["Routines"] },
   { name: "routine-edit", steps: ["Routines", "docs link check", "Edit"], phone: ["More", "Routines", "docs link check", "More actions", "Edit routine"] },
   { name: "routine-delivery", steps: ["Routines", "Morning brief: PRs, CI, inbox", "Routine-owned standing session"] },

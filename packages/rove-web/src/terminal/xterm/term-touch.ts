@@ -1,4 +1,5 @@
 import type { Terminal } from "@xterm/xterm"
+import { forgetHover } from "./term-links.ts"
 import { wheelOwner } from "./term-scroll.ts"
 import type { SmoothScroll } from "./term-smooth.ts"
 
@@ -10,6 +11,7 @@ export function attachTouchScroll(el: HTMLElement, term: Terminal, scroll: Smoot
   const onStart = (e: TouchEvent) => {
     touchY = e.touches.length === 1 ? e.touches[0].clientY : null
     swiping = false
+    forgetHover(term)
   }
   const onMove = (e: TouchEvent) => {
     if (touchY === null || e.touches.length !== 1) return

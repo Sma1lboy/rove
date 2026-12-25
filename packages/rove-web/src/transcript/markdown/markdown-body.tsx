@@ -1,8 +1,9 @@
 import type { CardKind } from "@sma1lboy/rove-core/cards/cards.ts"
 import { Children, type MouseEvent, type ReactNode, createContext, useSyncExternalStore } from "react"
-import { isLoopbackHost } from "../../browser/browser-url.ts"
+import { isLoopbackHost, localAddress } from "../../browser/browser-url.ts"
 import type { OpenPath } from "../../editor/rich/links.ts"
 import { openActiveBrowser } from "../../panels/panel-state.ts"
+import { isNarrow } from "../../shell/layout.ts"
 import * as s from "../../ui/chat/transcript.ts"
 import { SEARCH_MARK } from "../../ui/shell/search.ts"
 import type { Part } from "./pieces.ts"
@@ -36,12 +37,7 @@ export const LocalLinkContext = createContext<((href: string) => boolean) | null
 export const ImagesContext = createContext<((href: string, fallback: ReactNode) => ReactNode | null) | null>(null)
 
 export function isLocalBrowserHref(href: string): boolean {
-  try {
-    const parsed = new URL(href)
-    return (parsed.protocol === "http:" || parsed.protocol === "https:") && isLoopbackHost(parsed.hostname)
-  } catch {
-    return false
-  }
+  return localAddress(href) !== null && (isLoopbackHost(new URL(href).hostname) || isNarrow())
 }
 
 export function handleLocalBrowserClick(

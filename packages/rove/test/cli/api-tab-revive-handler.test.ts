@@ -17,7 +17,7 @@ async function revive(args: string[], rows: TaskTabRow[]) {
     runtime: stubRuntime({
       taskTabs: async () => ({ tabs: rows, running: true }),
       reviveTab: async (_client, _target, _tabId, _worktree, opts) => {
-        asked.push(opts)
+        asked.push({ replaceExited: opts?.replaceExited })
         return { revived: true, resumed: false }
       },
     }),

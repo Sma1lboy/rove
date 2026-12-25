@@ -11,7 +11,7 @@ export const TAB_REVIVE_VERB: VerbSpec = {
   brief: "Reopen one Terminal Tab's session when no process runs in it.",
   group: "drive",
   summary:
-    "Reopen one Terminal Tab's own session when no PTY runs in it: a dead or freeze-restored tab, or one whose key the PTY host lost (a host restart that dropped its freeze records). A running tab is left alone (`revived: false, alive: true`). With --restart-exited, an engine tab whose session is alive but whose engine has exited (get-task .tabs[].engineAlive false: only the fallback shell is left) is closed and relaunched like a dead one; an engine still running, or a shell tab, is still left alone. An engine tab resumes its persisted conversation (`resumed: true`) or, with none recorded, starts a fresh one with no first message (an engine that takes no session id at launch, such as codex, antigravity or cursor, first resumes the newest conversation it saved for the worktree, unless another session shares that directory) — the task's original prompt is never replayed; it respects engine.maxLiveSessions. A shell or command tab runs its recorded command in the task's worktree. Refused: a tab id the task does not hold (TAB_NOT_FOUND), a split leaf (`tab-split --action reset` is its reopen), viewport or preview tabs (TAB_NOT_REVIVABLE), and any tab of an archived task (TASK_ARCHIVED). A task on another registered machine runs there, like every verb. Returns { taskId, tabId, revived, resumed, sessionId? }.",
+    "Reopen one Terminal Tab's own session when no PTY runs in it: a dead or freeze-restored tab, or one whose key the PTY host lost (a host restart that dropped its freeze records). A running tab is left alone (`revived: false, alive: true`). With --restart-exited, an engine tab whose session is alive but whose engine has exited (get-task .tabs[].engineAlive false: only the fallback shell is left) is closed and relaunched like a dead one; an engine still running, or a shell tab, is still left alone. An engine tab resumes its persisted conversation (`resumed: true`, said once the engine shows its input box or has stayed up for five seconds; one that exits first is SESSION_FAILED with what it printed) or, with none recorded, starts a fresh one with no first message (an engine that takes no session id at launch, such as codex, antigravity or cursor, first resumes the newest conversation it saved for the worktree, unless another session shares that directory) — the task's original prompt is never replayed; it respects engine.maxLiveSessions. A shell or command tab runs its recorded command in the task's worktree. Refused: a tab id the task does not hold (TAB_NOT_FOUND), a split leaf (`tab-split --action reset` is its reopen), viewport or preview tabs (TAB_NOT_REVIVABLE), and any tab of an archived task (TASK_ARCHIVED). A task on another registered machine runs there, like every verb. Returns { taskId, tabId, revived, resumed, sessionId? }.",
   flags: [
     F.taskId(true),
     {
@@ -83,7 +83,7 @@ export const TAB_REVIVE_VERB: VerbSpec = {
       promptTargetOf(task, { worktreePath: worktree }),
       tabId,
       worktree,
-      { replaceExited: exited },
+      { replaceExited: exited, ...(ctx.caller.cli ? { confirmResume: true } : {}) },
     )
     return { ok: true, taskId, tabId, ...revived }
   },

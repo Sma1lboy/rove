@@ -45,10 +45,10 @@ final class TaskActionsTests: XCTestCase {
             XCTAssertNotNil(t.forceToggleLabel)
             XCTAssertTrue(t.retriesWithForce)
             XCTAssertEqual(t.dialogButton, "Delete…")
-            XCTAssertEqual(t.menuTitle, "Delete task")
+            XCTAssertEqual(t.menuTitle, "Delete session")
         }
         XCTAssertEqual(L.removeWorktreePlan().flow.op, "task.removeWorktree")
-        XCTAssertTrue(L.removeWorktreePlan().body.contains("task and its git branch stay"))
+        XCTAssertTrue(L.removeWorktreePlan().body.contains("session and its git branch stay"))
     }
 
     func testArgsForceOnlyWhereItRetries() {

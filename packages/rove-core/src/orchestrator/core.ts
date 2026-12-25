@@ -219,6 +219,7 @@ export class Orchestrator {
       return path
     }
     if (task.worktreePath) {
+      await this.checkpoints.ensureMounted(task.id)
       if (await this.worktrees.pathExists(task.worktreePath)) {
         return task.extraRepos?.length ? this.worktreeCoordinator.ensure(task, opts?.onProgress) : task.worktreePath
       }
@@ -238,6 +239,7 @@ export class Orchestrator {
     this.checkpoints.rewindToCheckpoint(id, req)
   settleRewinds = () => this.checkpoints.settleRewinds()
   exportBranch = (id: TaskId | string) => this.checkpoints.exportBranch(id)
+  remountWorkspace = (id: TaskId | string) => this.checkpoints.remountWorkspace(id)
 
   async clearWorktreePath(id: TaskId | string): Promise<void> {
     const task = this.store.get(id)

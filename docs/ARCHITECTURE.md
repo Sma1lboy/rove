@@ -221,6 +221,7 @@ To find the file for one change, use [Where to look](./agents/where-to-look.md).
 - `packages/rove-android/`, `packages/rove-ios/` — the native phone apps.
 - `packages/rove-landing/` — the rove.run landing page.
 - `packages/rove-relay/` — the hosted end-to-end encrypted relay at `relay.sma1lboy.me`: relay-kit's Cloudflare Worker (vendored, MIT) with per-IP, per-pairing and daily byte limits. `bun run deploy` there ships it with `rove-web`'s loader page.
+- `packages/rove-preview/` — static files that give each local preview opened over the relay an address of its own ([ADR 0035](adr/0035-relay-previews-on-their-own-address.md)).
 - `packages/promo-kit/` — the team's promo asset site.
 - `packages/branding/` — Remotion assets and checked-in replay rendering.
 - `packages/rove-docs/` — public docs site (Fumadocs on Next.js, static
@@ -229,6 +230,7 @@ To find the file for one change, use [Where to look](./agents/where-to-look.md).
   never the generated copies.
 - `packages/rove-ui-docs/` — Rove UI's site for `ui.rove.run` (Fumadocs on Next.js, static export). `packages/rove-ui-docs/scripts/gen.ts` writes one page per component from `packages/rove-ui/registry.json`, the stylesheet from the two theme items, and the shadcn registry into `public/r`. Deployed by the Release Rove UI workflow (`docs/RELEASING.md`).
 - `vendor/opentui/` — git submodule tracking Rove's maintained OpenTUI fork (`Sma1lboy/opentui-rove`, branch `rove`). Its `core` and `react` packages join the Bun workspace as `@opentui/core` and `@opentui/react` and are bundled into `@sma1lboy/rove`'s `dist/cli/` at build time; native libraries ship as platform `optionalDependencies` (`@sma1lboy/opentui-rove-*`, with upstream `@opentui/core-*` on uncovered platforms; covered platforms ship no stock library, and `ROVE_STOCK_OPENTUI=1` uses one only if installed separately). `bun run setup` initializes the submodule and installs dependencies in a fresh worktree; this repo ships no `.rove/init.sh`.
+- `vendor/relay-kit/` — git submodule tracking Rove's fork of relay-kit (`Sma1lboy/relay-kit`, branch `rove`, MIT). Its `agent`, `client` and `core` packages join the Bun workspace as `@hsinsekai-nanami/*` and are bundled from source. `bun run setup` checks out both submodules.
 - Official mods live in the separate
   [Sma1lboy/rove-mods](https://github.com/Sma1lboy/rove-mods) repo
   (`rove mod install Sma1lboy/rove-mods/<name>`). New mods use

@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
 import { ensureLocale, locale } from "../src/i18n/index.ts"
-import { type CheckRow, checkTiming, duration, hasChecks, mergeParts } from "../src/review/checks-data.ts"
+import { type CheckRow, checkTiming, duration, hasChecks, mergeParts, mostUrgent } from "../src/review/checks-data.ts"
 
 const pr = (over: Partial<TaskRowPr> = {}): TaskRowPr => ({
   number: 7,
@@ -85,6 +85,14 @@ describe("checks section", () => {
       "files.merge.blocked",
       "files.merge.reviewRequired",
     ])
+  })
+
+  test("the title keeps a conflict over a missing review, and a missing review over an approval", () => {
+    const [blocked, approved] = mergeParts({ ...view, mergeState: "BLOCKED", review: "APPROVED" })
+    const conflict = mergeParts({ ...view, mergeable: "CONFLICTING" })[0]
+    expect(mostUrgent([approved!, blocked!])?.key).toBe("files.merge.blocked")
+    expect(mostUrgent([approved!, blocked!, conflict!])?.key).toBe("files.merge.conflicts")
+    expect(mostUrgent([])).toBeUndefined()
   })
 
   test("a draft is never called mergeable", () => {

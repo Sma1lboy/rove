@@ -6,7 +6,7 @@ Reopen an engine's native conversation history on restart, fork it natively, or 
 
 ## Resuming and forking
 
-**Resume:** restarting a tab reopens the same conversation on `claude`, `codex`, `kimi`, `pi`, `omp`, `acp`, `antigravity`, `cursor`, `qodercli`, `qwen`, `codebuddy`, `vibe`, `crush`, `dcode`, and `gemini` engines. `copilot`, `bob`, and generic custom engines launch fresh. Tabs that never sent a message start fresh.
+**Resume:** restarting a tab reopens the same conversation on `claude`, `codex`, `kimi`, `pi`, `omp`, `acp`, `antigravity`, `cursor`, `droid`, `amp`, `devin`, `qodercli`, `qwen`, `codebuddy`, `vibe`, `crush`, `dcode`, and `gemini` engines. `copilot`, `bob`, and generic custom engines launch fresh. Tabs that never sent a message start fresh.
 
 Some engines take a session id at launch. The rest (`codex`, `antigravity`, `cursor` among them) pick their own, so Rove reads it back from the engine's saved conversations for the worktree. When a tab is reopened before that happened, Rove resumes the newest conversation saved for the worktree, and only when no other session shares that directory.
 
@@ -19,6 +19,8 @@ Some engines take a session id at launch. The rest (`codex`, `antigravity`, `cur
 | `claude` | Yes | `--resume <src> --fork-session` |
 | `codex` | Yes | `codex fork <src>` |
 | `pi` | Yes | `--fork <src>` |
+| `droid` | Yes | `--fork <src>` |
+| `qodercli`, `codebuddy` | Yes | `--resume <src> --fork-session` |
 | `omp`, `copilot`, `kimi` | No | Fresh session with transcript handoff |
 | Custom | Depends | Forks if using a built-in protocol; else refused |
 
@@ -36,4 +38,5 @@ Engines own their transcripts; Rove only reads them, so history survives crashes
 | `kimi` | `~/.kimi-code/session_index.jsonl` → `wire.jsonl` |
 | `bob` | `~/.bob/db/bob.db` (SQLite) |
 | `pi`, `omp` | `<agent-dir>/sessions/<encoded-cwd>/*.jsonl` |
+| `antigravity` | `~/.gemini/antigravity-cli/brain/<id>/.system_generated/logs/transcript.jsonl` |
 | `acp` | `~/.rove/acp-sessions/<encoded-cwd>/<sessionId>.jsonl` |

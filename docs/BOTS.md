@@ -43,7 +43,7 @@ Use its Chat tab, or a shell:
 rove api send --task-id "$(rove bot open scout)" --prompt "what is waiting on me today?"
 ```
 
-`rove bot open` prints the bot's task id.
+`rove bot open` prints the bot's session id.
 
 ## Reuse a purpose as your own role
 

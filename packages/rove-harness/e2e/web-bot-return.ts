@@ -211,7 +211,10 @@ try {
     await row(page, "Add retry backoff").click()
     await hidden(list(page))
     await reload(page)
-    check(await shown(list(page)), "reloading in an ordinary session no longer returns to the list")
+    check(await hidden(list(page)), "reloading in an ordinary session went back to the list")
+    check(await shown(title(page, "Add retry backoff")), "reloading in an ordinary session opened another one")
+    await page.locator("[data-nav=back]").filter({ visible: true }).first().click()
+    await shown(list(page))
     check(((await recent(page).textContent()) ?? "").includes("Add retry backoff"), "Recent lost the ordinary session")
   }, "ordinary session")
 
@@ -250,17 +253,15 @@ try {
         },
         [status, gates] as const,
       )
-    const DRAWN: Record<string, string | null> = { working: "bot-working", waiting: "bot-waiting", idle: null }
     const becomes = (want: string) =>
       page
         .waitForFunction(
-          ([want, drawn]) => {
+          (want) => {
             const face = document.querySelector("[data-bot-head]")
-            const parts = [...(face?.querySelectorAll("[data-tp-part]") ?? [])].map((el) => el.getAttribute("data-tp-part"))
-            const acts = parts.filter((part) => part === "bot-working" || part === "bot-waiting")
-            return face?.getAttribute("data-mood") === want && (drawn ? acts.join() === drawn : acts.length === 0)
+            const drawn = face?.querySelector("[data-bot-pose]")?.getAttribute("data-bot-pose")
+            return face?.getAttribute("data-mood") === want && drawn === want
           },
-          [want, DRAWN[want]] as const,
+          want,
         )
         .then(
           () => true,
@@ -394,5 +395,5 @@ if (failures.length) {
   process.exit(1)
 }
 console.log(
-  "bot return on a phone: a reload inside a group or a bot's chat stays there with the draft; after leaving by hand a reload stays on the list and Recent names and opens the last chat, group or bot; a dissolved group shows the unsent draft, none of its old messages, and leaves Recent; a read that fails keeps the messages and offers a retry; a bot that is gone falls back to the list; an ordinary session still reloads to the list; a bot's chat shows that bot's face in a round disc centred in the top bar with its name in a pill under it, acting out its state and opening its panel; the desktop keeps the group and has no Recent row; two browser tabs each keep their own session through a reload, and a new one opens on the last session used",
+  "bot return on a phone: a reload inside a group or a bot's chat stays there with the draft; after leaving by hand a reload stays on the list and Recent names and opens the last chat, group or bot; a dissolved group shows the unsent draft, none of its old messages, and leaves Recent; a read that fails keeps the messages and offers a retry; a bot that is gone falls back to the list; a reload in an ordinary session stays in it; a bot's chat shows that bot's face in a round disc centred in the top bar with its name in a pill under it, acting out its state and opening its panel; the desktop keeps the group and has no Recent row; two browser tabs each keep their own session through a reload, and a new one opens on the last session used",
 )

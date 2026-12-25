@@ -16,11 +16,11 @@ When you ask a bot for tasks or a plan, its list shows under the reply as a sugg
 
 Saying yes in your next message ("可以", "加上吧", "go ahead") does the same as the button, as long as that suggestion is the only one open. "好的", "收到" and "ok" are not a yes.
 
-On the board, tick todos off, remove items, or click one to jump to the message it came from. Finished todos fold under **Done**. A board holds 100 items; lines that did not fit stay on the suggestion until you make room.
+On the board, tick todos off, remove items, or click one to jump to the message it came from. Finished todos fold under **Done · N**. A board holds 100 items; lines that did not fit stay on the suggestion until you make room.
 
 ## Hand off a message or an item
 
-1. Click **Hand off** on a message or an open board item.
+1. Click **Hand off…** on a message or an open board item.
 2. Pick **Kanban card** and a workspace, or **A session**.
 3. Read the text in the dialog, then confirm.
 

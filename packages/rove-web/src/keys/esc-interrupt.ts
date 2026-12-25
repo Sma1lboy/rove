@@ -4,6 +4,7 @@ import { shownTerminalInput } from "../shell/pane-focus.ts"
 import { termFor } from "../terminal/term-control.ts"
 import { TERMINAL } from "../terminal/xterm/term-focus.ts"
 import { dialog, menu, newSession, page } from "../ui.ts"
+import { isTouch } from "./key-hints.ts"
 
 export type FocusOwner = "none" | "loose" | "terminal" | "field" | "pane"
 
@@ -86,10 +87,13 @@ export function selectingText(doc: Document = document): boolean {
   return sel.getRangeAt(0).getClientRects().length > 0
 }
 
+const phoneUntouched = (): boolean => isTouch() && navigator.userActivation?.hasBeenActive === false
+
 export function terminalMayFocus(
   el: Element | null = document.activeElement,
   selecting: () => boolean = selectingText,
 ): boolean {
+  if (phoneUntouched()) return false
   if (typedIn(el) || el?.closest(".side-panel :focus-visible")) return el?.getClientRects().length === 0
   return !selecting()
 }
@@ -99,6 +103,7 @@ let holder: string | null = null
 export function giveTerminalFocus(stream: string, fresh: boolean, focus: () => void): (() => void) | undefined {
   const again = holder === stream
   holder = stream
+  if (phoneUntouched()) return
   if (covered()) return onceUncovered(() => (again ? focusIsLoose() : terminalMayFocus()) && focus())
   if (!fresh || terminalMayFocus()) focus()
 }

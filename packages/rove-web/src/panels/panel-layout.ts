@@ -1,6 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { keepOwnTab, ownTab } from "../lib/kept/own-tab.ts"
-import { CELL_PX, MIN_WORKSPACE_WIDTH } from "../shell/layout.ts"
+import { CELL_PX, MIN_WORKSPACE_WIDTH, returnedPlace } from "../shell/layout.ts"
 import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { createStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
@@ -53,12 +53,22 @@ interface Shown {
   readonly tabId: string | null
 }
 
+const home = (chatFirst: boolean): NarrowView => (chatFirst ? "chat" : "terminal")
+
 export const reopened = createStore(false)
 let onScreen: Shown | null = null
+let returned = returnedPlace
 
-export function openNarrowView(taskId: string | null, tabId: string | null): void {
+function viewOf(taskId: string | null, tabId: string | null, chatFirst: boolean): NarrowView {
+  if (!taskId || !tabId) return "terminal"
+  if (returned?.taskId !== taskId || returned.tabId !== tabId) returned = null
+  const views: readonly NarrowView[] = ["terminal", ...LAUNCHED_KINDS]
+  return views.find((view) => view === returned?.view) ?? phoneViews()[`${taskId}::${tabId}`] ?? home(chatFirst)
+}
+
+export function openNarrowView(taskId: string | null, tabId: string | null, chatFirst = false): void {
   onScreen = { taskId, tabId }
-  const view = (taskId && tabId && phoneViews()[`${taskId}::${tabId}`]) || "terminal"
+  const view = viewOf(taskId, tabId, chatFirst)
   reopened.set(view === "browser")
   narrowView.set(view)
   forgetTrail()
@@ -102,23 +112,29 @@ const mainKey = (key: string): string => `${key}::main`
 
 function keepView(taskId: string, tabId: string | null, view: NarrowView): void {
   reopened.set(false)
+  returned = null
   if (!tabId) return
   const key = `${taskId}::${tabId}`
   const { [key]: old, [mainKey(key)]: before, ...rest } = phoneViews()
-  const main = isMain(old) ? old : before
+  const main = isMain(old) ? old : (before ?? trail.find(isMain))
   const now = isMain(view) || !main ? { [key]: view } : { [mainKey(key)]: main, [key]: view }
   const kept = Object.entries({ ...rest, ...now }).slice(-PHONE_VIEW_KEPT)
   storage()?.setItem(PHONE_VIEW_KEY, JSON.stringify(Object.fromEntries(kept)))
 }
 
-export function followNarrowView(last: Shown, next: Shown): void {
+export function forgetTerminalPicks(): void {
+  const kept = Object.entries(phoneViews()).filter(([, view]) => view !== "terminal")
+  storage()?.setItem(PHONE_VIEW_KEY, JSON.stringify(Object.fromEntries(kept)))
+}
+
+export function followNarrowView(last: Shown, next: Shown, chatFirst = false): void {
   if (next.taskId === last.taskId && next.tabId === last.tabId) return
   const view = narrowView.get()
   const tabArrived = next.taskId === last.taskId && !last.tabId
   if (next.taskId && tabArrived && view !== "terminal") {
     onScreen = next
     narrowTo(next.taskId, view)
-  } else openNarrowView(next.taskId, next.tabId)
+  } else openNarrowView(next.taskId, next.tabId, chatFirst)
 }
 
 export const PANEL_MIN_PX = 280

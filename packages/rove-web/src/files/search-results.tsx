@@ -1,7 +1,16 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
-import { Fragment, type KeyboardEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import {
+  Fragment,
+  type KeyboardEvent,
+  type MouseEvent,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react"
 import { pathFrom } from "../browser/browser-url.ts"
 import { t } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
@@ -9,16 +18,16 @@ import type { AppModel } from "../model.ts"
 import { openFile } from "../panels/panel-state.ts"
 import { followLinkTo } from "../shell/nav-history.ts"
 import { composing } from "../terminal/composer/ime.ts"
+import { type MenuItem, openMenu } from "../ui.ts"
 import { Pending, SectionPending } from "../ui/controls/stale.tsx"
-import { HINT } from "../ui/controls/text.ts"
-import { CHEVRON_CELL, rowClass } from "../ui/rail/row.ts"
-import { SEARCH_LINE_NO } from "../ui/shell/search.ts"
+import { rowClass } from "../ui/rail/row.ts"
+import { PANE_HINT, PANE_INSET, PANE_LEAD, PANE_NOTE } from "../ui/shell/pane.tsx"
 import { Marked } from "./marked.tsx"
 import { type ResultRow, editSearch, hitText, resultRows, retrySearch, useTextSearch } from "./text-search.ts"
 
 const DRAW_STEP = 300
 const CHAR_PX = 7.5
-const ROW_EXTRA_PX = 64
+const ROW_EXTRA_PX = 80
 
 export function useSearchResults(model: AppModel, taskId: string, root: string | null) {
   const { files, closed, cursor, dir, stale, state, query, matchCase, wholeWord, regex } = useTextSearch(taskId)
@@ -29,12 +38,12 @@ export function useSearchResults(model: AppModel, taskId: string, root: string |
     if (!next.delete(path)) next.add(path)
     editSearch(taskId, { closed: next })
   }
+  const pathOf = ({ file }: ResultRow) => (dir ? pathFrom(`${dir}/${file.path}`, root ?? undefined) : file.path)
   const take = (row: ResultRow | undefined) => {
     if (!row) return
     if (row.kind === "file") return fold(row.file.path)
-    const path = dir ? pathFrom(`${dir}/${row.file.path}`, root ?? undefined) : row.file.path
     followLinkTo(model, taskId)
-    openFile(taskId, path, { line: row.hit.line, hit: row.hit })
+    openFile(taskId, pathOf(row), { line: row.hit.line, hit: row.hit })
   }
   const waiting = state === "running" && (stale || rows.length === 0)
   const typed = JSON.stringify([query, dir, matchCase, wholeWord, regex])
@@ -50,7 +59,7 @@ export function useSearchResults(model: AppModel, taskId: string, root: string |
     else return
     e.preventDefault()
   }
-  return { rows, at, take, onKeyDown }
+  return { rows, at, take, pathOf, onKeyDown }
 }
 
 export function SearchResults(props: {
@@ -58,9 +67,10 @@ export function SearchResults(props: {
   taskId: string
   narrow: boolean
   results: ReturnType<typeof useSearchResults>
+  menuFor: (file: { path: string; label: string; dir: boolean }) => MenuItem[]
 }) {
-  const { model, taskId, narrow, results } = props
-  const { rows, at, take } = results
+  const { model, taskId, narrow, results, menuFor } = props
+  const { rows, at, take, pathOf } = results
   const search = useTextSearch(taskId)
   const box = useRef<HTMLDivElement>(null)
   const end = useRef<HTMLDivElement>(null)
@@ -99,7 +109,7 @@ export function SearchResults(props: {
     return <SectionPending failed error={search.error ?? ""} onRetry={() => retrySearch(model.client, taskId)} />
   return (
     <div ref={box} className="min-h-0 flex-1 overflow-y-auto">
-      {rows.length === 0 && search.state === "running" && <Pending rows={6} row="h-6" className="px-2" />}
+      {rows.length === 0 && search.state === "running" && <Pending rows={6} row="h-6" className={PANE_INSET} />}
       <div className={staleClass(search.stale)} aria-busy={search.stale || undefined}>
         {rows.slice(0, upTo).map((row, i) => {
           const pick = () => {
@@ -107,6 +117,10 @@ export function SearchResults(props: {
             take(row)
           }
           const { path, hits, more = 0 } = row.file
+          const showMenu = (e: MouseEvent<HTMLElement>) => {
+            editSearch(taskId, { cursor: i })
+            openMenu(e, menuFor({ path: pathOf(row), label: path.slice(path.lastIndexOf("/") + 1), dir: false }))
+          }
           if (row.kind === "file") {
             const cut = path.lastIndexOf("/") + 1
             return (
@@ -114,21 +128,24 @@ export function SearchResults(props: {
                 variant="row"
                 key={path}
                 data-hit={i}
-                className={rowClass({ selected: i === at, size })}
+                className={rowClass({ selected: i === at, size, pane: true })}
                 title={path}
                 aria-expanded={row.open}
                 onClick={pick}
+                onContextMenu={showMenu}
               >
-                <span className={CHEVRON_CELL}>
+                <span className={PANE_LEAD} data-align-left="panel">
                   <Chevron right={!row.open} />
                 </span>
-                <span className="flex min-w-0 flex-1 items-baseline gap-2">
+                <span className="flex min-w-0 flex-1 items-baseline gap-2" data-align-left="pane-text">
                   <span className="max-w-full flex-none truncate">{path.slice(cut)}</span>
                   <span className="min-w-0 truncate text-meta text-subtle-foreground">
                     {path.slice(0, Math.max(0, cut - 1))}
                   </span>
                 </span>
-                <span className="flex-none text-meta text-subtle-foreground tabular-nums">{hits.length + more}</span>
+                <span className={PANE_NOTE} data-align-right="pane-end">
+                  {hits.length + more}
+                </span>
               </Button>
             )
           }
@@ -138,17 +155,24 @@ export function SearchResults(props: {
               <Button
                 variant="row"
                 data-hit={i}
-                className={rowClass({ selected: i === at, size })}
+                className={rowClass({ selected: i === at, size, pane: true })}
                 title={`${path}:${row.hit.line}`}
                 onClick={pick}
+                onContextMenu={showMenu}
               >
-                <span className={SEARCH_LINE_NO}>{row.hit.line}</span>
-                <span className="min-w-0 flex-1 truncate font-mono text-meta whitespace-pre">
+                <span className={PANE_LEAD} data-align-left="panel" />
+                <span
+                  className="min-w-0 flex-1 truncate font-mono text-meta whitespace-pre"
+                  data-align-left="pane-text"
+                >
                   <Marked text={text} ranges={ranges} />
+                </span>
+                <span className={PANE_NOTE} data-align-right="pane-end">
+                  {row.hit.line}
                 </span>
               </Button>
               {more > 0 && row.hit === hits.at(-1) && (
-                <p className={`${HINT} m-0 px-2 py-0.5`}>{t("find.more", { count: more.toLocaleString() })}</p>
+                <p className={PANE_HINT}>{t("find.more", { count: more.toLocaleString() })}</p>
               )}
             </Fragment>
           )

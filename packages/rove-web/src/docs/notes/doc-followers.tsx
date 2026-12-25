@@ -1,14 +1,14 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { DIALOG_BODY } from "@sma1lboy/rove-ui/dialog-recipes.ts"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
-import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { useState } from "react"
 import type { DocFollowWhy, DocSession } from "rove-bridge/protocol"
 import { t, useLocale } from "../../i18n/index.ts"
 import { useRemembered } from "../../lib/remembered.ts"
 import type { AppModel } from "../../model.ts"
-import { dialog, toast } from "../../ui.ts"
+import { type MenuItem, dialog, toast } from "../../ui.ts"
 import { DialogShell } from "../../ui/controls/dialogs.tsx"
+import { DocTool } from "../../ui/controls/doc-bar.tsx"
 import { SectionPending } from "../../ui/controls/stale.tsx"
 import { HINT } from "../../ui/controls/text.ts"
 import { docErrorText } from "../doc-source.ts"
@@ -123,25 +123,34 @@ function FollowersDialog({ model, taskId, name }: { model: AppModel; taskId: str
   )
 }
 
-export function FollowersButton(props: {
-  model: AppModel
-  taskId: string
-  name: string
-  sessions: readonly DocSession[] | undefined
-}) {
+interface Following {
+  readonly model: AppModel
+  readonly taskId: string
+  readonly name: string
+  readonly sessions: readonly DocSession[] | undefined
+}
+
+const openFollowers = ({ model, taskId, name }: Following) =>
+  dialog.set(<FollowersDialog model={model} taskId={taskId} name={name} />)
+
+export function followersItem(props: Following): MenuItem[] {
+  if (!props.sessions?.some((row) => row.follow)) return []
+  const count = props.sessions.filter((row) => row.follow?.on).length
+  return [{ label: t("docFollow.count", { count }), section: "message", run: () => openFollowers(props) }]
+}
+
+export function FollowersButton(props: Following) {
   const following = props.sessions?.filter((row) => row.follow?.on) ?? []
   if (!props.sessions?.some((row) => row.follow)) return null
   const label = t("docFollow.count", { count: following.length })
   return (
-    <Button
-      variant="pill"
-      aria-label={label}
-      title={label}
+    <DocTool
+      look="words"
+      icon="eye"
+      label={label}
+      text={String(following.length)}
       aria-current={following.some((row) => row.follow?.behind) || undefined}
-      onClick={() => dialog.set(<FollowersDialog model={props.model} taskId={props.taskId} name={props.name} />)}
-    >
-      <Icon name="eye" />
-      {following.length}
-    </Button>
+      onClick={() => openFollowers(props)}
+    />
   )
 }

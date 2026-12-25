@@ -6,7 +6,7 @@ export interface AlignBox {
   readonly h: number
 }
 export interface AlignFinding {
-  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line" | "overflow" | "ink"
+  readonly rule: "left" | "right" | "center" | "height" | "gap" | "title" | "rows" | "line" | "overflow" | "ink" | "wrap"
   readonly region: string
   readonly delta: number
   readonly a: AlignBox
@@ -75,10 +75,10 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
     }
     return el
   }
-  const add = (el: Element, kind: Mark["kind"], own: DOMRect) => {
+  const add = (el: Element, kind: Mark["kind"], own: DOMRect, art = false) => {
     const held = kind === "icon" ? slot(el) : el
     const r = held === el ? own : held.getBoundingClientRect()
-    if (!inView(r) || skip(el) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return
+    if (!inView(r) || (art ? skip(el.parentElement ?? el) : skip(el)) || !el.checkVisibility({ opacityProperty: true, visibilityProperty: true })) return
     if (!onTop(el, r)) return
     marks.push({
       el,
@@ -102,6 +102,7 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
   for (const el of document.querySelectorAll("svg,img")) {
     if (!el.parentElement?.closest("svg")) add(el, "icon", el.getBoundingClientRect())
   }
+  for (const el of document.querySelectorAll("[data-bot-pose]")) add(el, "icon", el.getBoundingClientRect(), true)
   for (const el of document.querySelectorAll("span,i,div")) {
     if (el.childElementCount || el.textContent?.trim()) continue
     if (getComputedStyle(el).position === "absolute") continue
@@ -251,20 +252,35 @@ export function measureAlignment({ min, max, wide }: { min: number; max: number;
         out.push({ rule: "rows", region, delta: bad.d, a: box(bad.p), b: box(bad.q) })
     }
   }
+  for (const row of document.querySelectorAll("[data-align-one-line]")) {
+    const parts = [...row.children].filter((el) => inView(el.getBoundingClientRect()))
+    const first = parts[0]?.getBoundingClientRect()
+    const low = parts.find((el) => first && el.getBoundingClientRect().top >= first.bottom)
+    if (first && low) out.push({ rule: "wrap", region: box(row).what, delta: low.getBoundingClientRect().top - first.top, a: box(parts[0]!), b: box(low) })
+  }
+  const LINE = 0.1
   const declared = new Map<string, Element[]>()
-  for (const el of document.querySelectorAll("[data-align-left]")) {
+  const marked = (side: "left" | "right") => [...document.querySelectorAll(`[data-align-${side}]`)].map((el) => ({ el, side }))
+  for (const { el, side } of [...marked("left"), ...marked("right")]) {
     const r = el.getBoundingClientRect()
     if (!inView(r) || !onTop(el, r)) continue
     const scope = el.closest("[data-align-scope]") ?? document.body
     const scopes = [...document.querySelectorAll("[data-align-scope]")]
-    const key = `${scopes.indexOf(scope)}:${el.getAttribute("data-align-left")}`
+    const key = `${scopes.indexOf(scope)}:${side}:${el.getAttribute(`data-align-${side}`)}`
     declared.set(key, [...(declared.get(key) ?? []), el])
   }
-  const inner = (el: Element) => el.getBoundingClientRect().left + Number.parseFloat(getComputedStyle(el).paddingLeft)
+  const inner = (el: Element, right: boolean) => {
+    const at = (right && [...el.querySelectorAll("svg")].at(-1)) || el
+    const [r, css] = [at.getBoundingClientRect(), getComputedStyle(at)]
+    return right
+      ? r.right - Number.parseFloat(css.paddingRight) - Number.parseFloat(css.borderRightWidth)
+      : r.left + Number.parseFloat(css.paddingLeft) + Number.parseFloat(css.borderLeftWidth)
+  }
   for (const [key, els] of declared) {
     for (const el of els.slice(1)) {
-      const d = inner(el) - inner(els[0]!)
-      if (Math.abs(d) > min) out.push({ rule: "line", region: key, delta: d, a: box(els[0]!), b: box(el) })
+      const right = key.includes(":right:")
+      const d = inner(el, right) - inner(els[0]!, right)
+      if (Math.abs(d) > LINE) out.push({ rule: "line", region: key, delta: d, a: box(els[0]!), b: box(el) })
     }
   }
   return out
@@ -371,4 +387,36 @@ export function measureIconInk({ ratio }: { ratio: number }): AlignFinding[] {
     out.push({ rule: "ink", region: what(bar), delta: hi.amount / lo.amount, a: box(lo), b: box(hi) })
   }
   return out
+}
+
+export function measurePaper(scheme: "light" | "dark"): string[] {
+  const doc = [...document.querySelectorAll<HTMLElement>("[data-doc]")].find((one) => one.getClientRects().length > 0)
+  if (!doc) return ["no document is on screen"]
+  const probe = doc.appendChild(document.createElement("i"))
+  const light = (color: string) => {
+    probe.style.color = color
+    const [r = 0, g = 0, b = 0] = (getComputedStyle(probe).color.match(/[\d.]+/g) ?? []).map((n) => {
+      const c = Number(n) / 255
+      return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+    })
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const { backgroundColor, color } = getComputedStyle(doc)
+  const paper = light(backgroundColor)
+  const contrast = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+  const [control, inset] = [light("var(--doc-control)"), light("var(--doc-inset)")]
+  const wrong = paper > 0.5 === (scheme === "light") ? [] : [`the ${scheme} theme shows a document on ${backgroundColor}`]
+  for (const [what, ink, under, least] of [
+    ["text", light(color), paper, 7],
+    ["quiet text", light("var(--doc-quiet)"), paper, 4.5],
+    ["text on a button", light(color), control, 7],
+    ["text in a code box", light(color), inset, 7],
+    ["selected text", light(color), light("var(--doc-selection)"), 7],
+    ["the block handle", light("var(--doc-grip)"), paper, 3],
+  ] as const) {
+    const got = contrast(ink, under)
+    if (got < least) wrong.push(`${scheme}: ${what} has a contrast of ${got.toFixed(1)}, below ${least}`)
+  }
+  probe.remove()
+  return wrong
 }

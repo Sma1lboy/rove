@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import { test } from "node:test"
-import { check, checkIcons, tablerNames } from "./web-ui-gate.mjs"
+import { check, checkButtons, checkIcons, tablerNames } from "./web-ui-gate.mjs"
 
 const diff = (file, ...lines) => `+++ b/${file}\n${lines.join("\n")}\n`
 
@@ -12,6 +12,7 @@ test("tailwind.css is the only stylesheet", () => {
 test("tailwind.css takes tokens, reset, xterm and at-rules, not a component's class", () => {
   const sheet = (...l) => check(diff("packages/rove-web/src/tailwind.css", ...l))
   assert.equal(sheet("+.muted {").length, 1)
+  assert.equal(sheet("+  --paper: light-dark(#fff, #000);").length, 1)
   assert.deepEqual(sheet("+.term-host .xterm {", "+  --ink: #000;", "+@utility x {", "+  &:hover {", "+  50% {"), [])
 })
 
@@ -122,4 +123,35 @@ test("Nerd Font characters are refused in rove-web and rove-ui", () => {
   assert.equal(check(diff("packages/rove-web/src/x.ts", '+const pr = "\\u{f407}"')).length, 1)
   assert.equal(check(diff("packages/rove-ui/src/x.tsx", "+<span>\u{f419}</span>")).length, 1)
   assert.deepEqual(check(diff("packages/rove-web/src/x.ts", "+const WIDE = /[\\uf900-\\ufaff\\uff00-\\uffef]/")), [])
+})
+
+test("buttons follow docs/design/web-buttons.md; what is already there may stay but not grow", () => {
+  const buttons = (before, after, added = [], file = "packages/rove-web/src/x.tsx") =>
+    checkButtons([{ file, before, after, added: new Set(added) }]).length
+  const icon = '<Button variant="icon" onClick={() => go(a > b)}>'
+  assert.equal(buttons("", icon, [1]), 1)
+  assert.equal(buttons("", icon, []), 0)
+  assert.equal(
+    buttons("", '<Button\n  variant="icon"\n  title={name}\n  aria-label={name}\n  onClick={() => go()}\n>', [2]),
+    0,
+  )
+  assert.equal(buttons("", '<Button variant="icon" {...rest}>', [1]), 0)
+
+  const red = '<Button tone="dangerQuiet">'
+  assert.equal(buttons("", red), 1)
+  assert.equal(buttons(red, red), 0)
+  assert.equal(buttons(`${red}${red}`, red), 0)
+  assert.equal(buttons("", `<DialogShell>${red}</DialogShell>`), 0)
+  assert.equal(buttons("", `${red} {/* ui-ok: the only way out of a broken install */}`), 0)
+
+  const solid = '<Button tone="primary">'
+  assert.equal(buttons("", solid), 0)
+  assert.equal(buttons("", `${solid}${solid}`), 1)
+  assert.equal(buttons(`${solid}${solid}`, `${solid}<Button tone={busy ? "neutral" : "primary"}>`), 0)
+
+  const row = 'import { PaneLine } from "../ui/shell/pane.tsx"\n'
+  assert.equal(buttons(row, `${row}<Button size="sm">`), 1)
+  assert.equal(buttons(row, `${row}<Button variant="link">`), 0)
+  assert.equal(buttons("", '<Button size="sm">'), 0)
+  assert.equal(buttons("", red, [], "packages/rove-web/src/ui/controls/x.tsx"), 0)
 })

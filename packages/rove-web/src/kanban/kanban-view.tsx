@@ -3,7 +3,6 @@ import {
   applyBoardAttention,
   buildIssueBoard,
 } from "@sma1lboy/rove-core/state/issues/issue-board.ts"
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { useEffect, useMemo, useRef, useState } from "react"
 import { t } from "../i18n/index.ts"
@@ -28,6 +27,7 @@ import {
 } from "../ui/pages/kanban.ts"
 
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
+import { ProjectPick } from "../ui/shell/project-pick.tsx"
 
 import { useKanbanActions, useKanbanKeys } from "./kanban-actions.tsx"
 import type { Issue } from "./kanban-drawer.tsx"
@@ -195,7 +195,7 @@ export function KanbanView({ model }: { model: AppModel }) {
     boards === null ? (
       <Pending rows={6} row="h-14" />
     ) : !board ? (
-      <PageEmpty>{kanban.noRepos}</PageEmpty>
+      <PageEmpty>{t("pages.kanbanNoWorkspace")}</PageEmpty>
     ) : (
       <>
         {board.readError ? (
@@ -246,18 +246,17 @@ export function KanbanView({ model }: { model: AppModel }) {
   return (
     <Page
       title={nav.kanban}
-      note={board && board.issues.length === 0 && !board.readError ? kanban.empty : undefined}
+      note={board && board.issues.length === 0 && !board.readError ? t("pages.kanbanEmpty") : undefined}
       tools={
         board && (
-          <Button
-            size="lg"
-            className="max-w-60 gap-1 narrow:max-w-full narrow:self-start"
-            title={board.repoRoot}
-            onClick={() => cycleProject(1)}
-          >
-            <span className="truncate">{projectLabel(board.repoRoot, repoRoots)}</span>
-            {list.length > 1 && <span className="text-subtle">{`${index + 1}/${list.length}`}</span>}
-          </Button>
+          <ProjectPick
+            repos={repoRoots}
+            value={board.repoRoot}
+            onPick={(repo) => {
+              setActiveRepo(repo)
+              setSelectedId(null)
+            }}
+          />
         )
       }
       primary={{ label: t("pages.newCard"), onClick: openIntake, disabled: !board }}

@@ -18,6 +18,7 @@ import { type AttachResult, TerminalForwarder } from "../feeds/terminal.ts"
 import { subscription } from "../feeds/transcript-subs.ts"
 import { oneOf } from "../ops/args.ts"
 import { AREA_OPS, servedOp } from "../ops/index.ts"
+import { claimInput } from "../ops/session/input-once.ts"
 import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
 import { listBuiltinMods } from "../ops/settings/settings.ts"
 import { taskOpDeps } from "../ops/tasks/tasks-shared.ts"
@@ -177,7 +178,14 @@ async function handleTermOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, req: Re
     case "term.input": {
       const data = a.data
       if (typeof data !== "string") throw new BridgeError("BAD_ARGS", "data must be a string")
-      await owner(str(a, "stream")).input(str(a, "stream"), data)
+      const undo = claimInput(optStr(a, "from"), optInt(a, "seq", 1, 1e12), a.again === true)
+      if (undo === "done") return {}
+      await owner(str(a, "stream"))
+        .input(str(a, "stream"), data)
+        .catch((err: unknown) => {
+          undo()
+          throw err
+        })
       deps.rowStatus?.noteInput(str(a, "stream"), data)
       return {}
     }
@@ -350,17 +358,29 @@ export async function handleRequest(
         name: await warmComputerName(),
         peer: conn.peer,
         localProxy: true,
+        inputOnce: true,
+        relayPreviews: deps.tokenInQuery === true && localProxy.relayPreviews.offered(),
         ...(deps.relayOrigin ? { relay: deps.relayOrigin() } : {}),
       }
     }
     case "browser.proxyGrant": {
       const port = optInt(a, "port", 1, 65535)
       if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
-      return localProxy.grant(conn.credential, port)
+      return localProxy.openFor(conn.credential, port, {
+        origin: conn.pageOrigin,
+        own: a.own === true,
+        relayed: deps.tokenInQuery === true,
+        closed: conn.closed.signal,
+      })
+    }
+    case "browser.previewProof": {
+      const port = optInt(a, "port", 1, 65535)
+      if (port === undefined) throw new BridgeError("BAD_ARGS", "port must be an integer in 1..65535")
+      return localProxy.relayPreviews.prove(port, str(a, "nonce"))
     }
     case "media.open": {
       const [taskId, path] = [str(a, "taskId"), str(a, "path")]
-      return localProxy.media.open(
+      const file = await localProxy.media.open(
         conn.credential,
         taskId,
         path,
@@ -376,6 +396,7 @@ export async function handleRequest(
           return here && !isRemoteWorkspace(here) ? openFileHere(here, path) : null
         },
       )
+      return { ...file, ...deps.mediaBudget?.of(file.size) }
     }
     case "api.invoke":
       return handleApiInvoke(deps, conn, a)
@@ -427,6 +448,8 @@ export async function handleRequest(
     case "widgets.refresh":
       return widgetOp(deps, ws, req.op, a)
     default:
+      if (req.op === "file.part" && deps.mediaBudget)
+        return deps.mediaBudget.spend(() => handleAreaOp(deps, ws, req) as Promise<{ mime: string; base64: string }>)
       return handleAreaOp(deps, ws, req)
   }
 }

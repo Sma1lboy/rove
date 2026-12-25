@@ -1,15 +1,15 @@
 import { type BrowserColumn, activateTab, blankBrowser, closeTab } from "../browser/browser-tabs.ts"
-import { loopbackPort } from "../browser/browser-url.ts"
+import { localAddress, loopbackPort } from "../browser/browser-url.ts"
 import {
   browserPanelKey,
   clearNativeTabTitle,
   closeNativePanelTab,
   queueAdoptedTab,
 } from "../browser/desktop-browser.ts"
-import { approveProxyPort } from "../browser/local-proxy-client.ts"
+import { approveProxyPort } from "../browser/preview/approved-ports.ts"
 import { openedAgain } from "../files/open-again.ts"
 import { rememberFile } from "../files/recent-files.ts"
-import { isNarrow } from "../shell/layout.ts"
+import { isNarrow, returnedPlace } from "../shell/layout.ts"
 import { createStore, useStore } from "../store.ts"
 import { chatSidebar, sideColumns } from "../transcript/chat-mode.ts"
 import { type Preview, newSession, page } from "../ui.ts"
@@ -39,9 +39,11 @@ import {
   showFile,
   showKind,
 } from "./panel-model.ts"
-import { readPanels, remember, savePanels } from "./panel-storage.ts"
+import { readPanels, remember, savePanels, withPanel } from "./panel-storage.ts"
 
-const panels = createStore(readPanels())
+const panels = createStore(
+  returnedPlace ? withPanel(readPanels(), returnedPlace.taskId, returnedPlace.panel) : readPanels(),
+)
 const unsaved = new Set<string>()
 const FRESH: TaskPanel = { columns: [], weights: {} }
 const parkedBrowsers = createStore<Readonly<Record<string, BrowserColumn>>>({})
@@ -122,6 +124,8 @@ export function panelShown(taskId: string | null): boolean {
   if (!panelOpen.get() || newSession.get() !== null || page.get() !== null) return false
   return taskId === null || sideColumns((panels.get()[taskId] ?? FRESH).columns, isNarrow()).length > 0
 }
+
+export const keptPanel = (taskId: string): TaskPanel => panels.get()[taskId] ?? FRESH
 
 export const onPanelsChange = (fn: () => void): (() => void) => panels.subscribe(fn)
 
@@ -249,9 +253,10 @@ export function openActiveBrowser(url: string): boolean {
   } catch {
     return false
   }
-  const port = loopbackPort(url)
+  const address = localAddress(url) ?? url
+  const port = loopbackPort(address)
   if (port !== null) approveProxyPort(port, activeHostKey)
-  openBrowser(activeTaskId, url)
+  openBrowser(activeTaskId, address)
   return true
 }
 

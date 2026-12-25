@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test"
 import { engine } from "./browser.ts"
 import { matching, step } from "./steps.ts"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
-import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
+import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measurePaper, measureRowInk } from "./web-align-page.ts"
 import { SCENES } from "./web-align-scenes.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -42,6 +42,11 @@ async function click(page: Page, label: string): Promise<void> {
     await form.getByRole("button", { name: "Add note" }).click({ timeout: STEP_MS })
     return
   }
+  if (label.startsWith("doc:")) {
+    await page.locator("[data-doc]").getByRole("button", { name: label.slice(4), exact: true }).filter({ visible: true }).click({ timeout: STEP_MS })
+    await page.waitForTimeout(350)
+    return
+  }
   if (label.startsWith("pick:")) {
     const id = label.slice(5)
     await page.locator(`[data-pick="${id}"]`).click({ timeout: STEP_MS })
@@ -77,6 +82,7 @@ async function click(page: Page, label: string): Promise<void> {
   const exact = { name: label, exact: true }
   const tries = [
     page.getByRole("menuitem", exact),
+    page.getByRole("menuitemradio", exact),
     page.getByRole("radio", exact),
     page.getByRole("button", exact),
     page.getByRole("tab", exact),
@@ -149,6 +155,7 @@ const sizes: readonly Size[] = AUDIT ? [1440, 1280, 760, 390, 320] : [1440, 390]
 const schemes = AUDIT ? (["light", "dark"] as const) : (["light"] as const)
 const report: { scene: string; size: Size; scheme: string; shot: string; findings: AlignFinding[] }[] = []
 const unreached: string[] = []
+const paper: string[] = []
 await mkdir(OUT, { recursive: true })
 const browser = await engine.launch()
 const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => matching(SCENES, ONLY, (scene, only) => scene.name === only).map((scene) => ({ size, scheme, scene }))))
@@ -166,14 +173,15 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
   try {
     const page = await context.newPage()
     page.setDefaultTimeout(30_000)
-    const fixture = scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : ""
+    const fixture = scene.query ?? (scene.name === "session-recap" ? "&recap" : scene.name === "bot-unread" ? "&unread" : "")
     await page.goto(PAGE + fixture)
-    await page.getByText("payments-api").first().waitFor()
+    await page.getByText(scene.query === "&bare" ? "Alfred" : "payments-api").first().waitFor()
     try {
       if (scene.name === "session-recap" && size <= 390) {
         await page.getByText("payments-api", { exact: true }).first().click({ button: "right", timeout: STEP_MS })
       }
       for (const step of steps) await click(page, step)
+      if (scene.shows) await page.getByText(scene.shows).first().waitFor({ timeout: STEP_MS })
       if (scene.name === "bot-group-invite") {
         const dialog = page.getByRole("dialog", { name: "New group" })
         await dialog.getByText("Choose 2–6 bots.").waitFor({ timeout: STEP_MS })
@@ -372,6 +380,12 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     ]
     const shot = join(OUT, `${id}.png`)
     await page.screenshot({ path: shot })
+    if (scene.name === "doc-edit")
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme })
+        await page.waitForFunction((want) => document.documentElement.style.colorScheme === want, colorScheme, { timeout: STEP_MS })
+        paper.push(...(await page.evaluate(measurePaper, colorScheme)).map((wrong) => `${id}: ${wrong}`))
+      }
     if (scene.name === "bot-panel" && !findings.length) await checkBotComposition(page)
     if (findings.length) {
       await annotate(page, findings)
@@ -446,6 +460,7 @@ for (const { scene, size, scheme, findings } of report) {
     )
   }
 }
+for (const wrong of paper) console.log(`✗ ${wrong}`)
 if (unreached.length) console.log(`could not open: ${unreached.join(", ")}`)
 console.log(`${total} misalignment(s), ${known} known, across ${report.length} view(s); screenshots in ${OUT}`)
 if (total && !AUDIT)
@@ -454,4 +469,4 @@ if (total && !AUDIT)
   )
 const fixed = AUDIT ? [] : KNOWN_ON_MAIN_ONLY_SHRINKS.filter((k) => !hit.has(k))
 for (const k of fixed) console.log(`fixed, delete its KNOWN_ON_MAIN_ONLY_SHRINKS entry in web-align.ts: ${k.why}`)
-process.exit((total || unreached.length || fixed.length) && !AUDIT ? 1 : 0)
+process.exit((total || paper.length || unreached.length || fixed.length) && !AUDIT ? 1 : 0)

@@ -74,9 +74,9 @@ describe("a machine whose ssh never answers", { timeout: 25_000 }, () => {
     "rove api list exits soon after its deadline instead of waiting on the %s probe it started",
     async (transport) => {
       const run = await runAgainstHungMachine(
-        `await mergeTaskList({ tasks: [] }, { machines: () => [hung], deadlineMs: 300 })
+        `await mergeTaskList({ tasks: [] }, { machines: () => [hung], deadlineMs: 300, recheck: () => {} })
          const again = performance.now()
-         const merged = await mergeTaskList({ tasks: [] }, { machines: () => [hung] })
+         const merged = await mergeTaskList({ tasks: [] }, { machines: () => [hung], recheck: () => {} })
          return { ...merged, againMs: performance.now() - again }`,
         transport,
       )

@@ -23,6 +23,8 @@ export function newDoc(model: AppModel, task: TaskRow, changed: () => void): voi
   dialog.set(
     <TextDialog
       title={t("docs.new")}
+      fileName
+      placeholder={t("docs.nameHint")}
       submitLabel={t("docs.create")}
       onSubmit={async (typed) => {
         const asked = { taskId: task.id, name: withExtension(typed) }
@@ -52,6 +54,7 @@ export function renameDoc(model: AppModel, task: TaskRow, from: string, changed:
     <TextDialog
       title={t("docs.renameTitle")}
       initial={from}
+      fileName
       submitLabel={t("docs.renameSubmit")}
       onSubmit={async (typed) => {
         const asked = { taskId: task.id, name: from, to: withExtension(typed) }
@@ -99,23 +102,29 @@ export async function whySaveFirst(key: string): Promise<string | null> {
   return t(left.held ? "editor.held" : "docs.openFirst")
 }
 
+const saved = (task: TaskRow, name: string, run: () => void) => () =>
+  void whySaveFirst(docKey(task, name)).then((why) => (why ? toast(why, "error") : run()))
+
+export const shareSaved = (model: AppModel, task: TaskRow, name: string) =>
+  saved(task, name, () => shareDoc(model, task, name))
+
 export function docMenu(
   model: AppModel,
   task: TaskRow,
   doc: Pick<DocRow, "name" | "path">,
   changed: () => void,
 ): MenuItem[] {
-  const saved = (run: () => void) => () =>
-    void whySaveFirst(docKey(task, doc.name)).then((why) => (why ? toast(why, "error") : run()))
   return [
     { label: t("docs.mention"), run: () => void addToMessage(model, task, `${doc.path} `, true) },
     { label: t("docs.copyPath"), run: () => void copy(doc.path, doc.name) },
-    { label: t("docs.share"), section: "out", run: saved(() => shareDoc(model, task, doc.name)) },
-    { label: t("docs.export"), section: "out", run: saved(() => exportDoc(model, task, doc.name)) },
+    { label: t("docs.share"), section: "out", run: shareSaved(model, task, doc.name) },
+    { label: t("docs.export"), section: "out", run: saved(task, doc.name, () => exportDoc(model, task, doc.name)) },
     {
       label: t("docs.download"),
       section: "out",
       run: saved(
+        task,
+        doc.name,
         () => void downloadDoc(model, task, doc.name).catch((err: unknown) => toast(docErrorText(err), "error")),
       ),
     },

@@ -1,3 +1,4 @@
+import { SendOrStop } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { useGrow } from "@sma1lboy/rove-ui/grow.ts"
 import { useEffect, useRef, useState } from "react"
 import { t, useLocale } from "../i18n/index.ts"
@@ -60,6 +61,13 @@ import { REPO_CAP, canDismissNewSession, modelChoices, startsInPlace, toggleRepo
 import { PreparingWorktree } from "./preparing-worktree.tsx"
 
 export { startNewTask, startNewUngrouped }
+
+function StartButton(props: { talks: boolean; label: string; ready: boolean }) {
+  if (props.talks) return <SendButton label={props.label} disabled={!props.ready} />
+  return (
+    <SendOrStop stops={false} ready={props.ready} busy={false} sendLabel={props.label} stopLabel="" onStop={() => {}} />
+  )
+}
 
 export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessionStart }) {
   useLocale()
@@ -311,10 +319,10 @@ export function StartComposer({ model, seed }: { model: AppModel; seed: NewSessi
               onRecording={setListening}
             />
             {!(listening && !talks) && (
-              <SendButton
+              <StartButton
+                talks={talks}
                 label={t("newSession.start")}
-                disabled={blocked || busy || !(prompt.trim() || sh.on || attachments.length)}
-                card={!talks}
+                ready={!(blocked || busy || !(prompt.trim() || sh.on || attachments.length))}
               />
             )}
           </div>
