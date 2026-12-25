@@ -14,7 +14,10 @@ const row = (n: number) =>
     branch: `private-branch-${n}`,
     baseRef: `private-base-${n}`,
     engine: n % 2 ? { id: "claude", name: `private engine ${n}` } : null,
-    changes: n % 4 ? { added: n, deleted: 1, head: `private head ${n}` } : { unreadable: true },
+    changes:
+      n % 4
+        ? { added: n, deleted: 1, head: `private head ${n}` }
+        : { unreadable: true, ...(n % 8 ? {} : { noRepo: true }) },
     repo: "/work/payments-api",
     status: "running",
     activity: null,

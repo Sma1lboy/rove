@@ -29,6 +29,7 @@ import { SidePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
 import { AttemptsStrip } from "../review/attempts-strip.tsx"
+import { hasNoRepo } from "../review/code-home.ts"
 import { composerKey } from "../sessions/retry-seed.ts"
 import { useMode, useTaskColor } from "../sessions/task-colors.ts"
 import { openTab } from "../sessions/task-dialogs.tsx"
@@ -325,6 +326,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
                 client={model.client}
                 taskId={task?.id}
                 tabId={selection.tabId}
+                noRepo={hasNoRepo(task)}
                 title={browserTab ? tabName(browserTab.tab) : task?.label}
                 onTitle={
                   task && !bot && !browserTab
