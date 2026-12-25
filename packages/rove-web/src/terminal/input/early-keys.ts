@@ -32,7 +32,7 @@ export class EarlyKeys {
   }
 
   hand(stream: string, type: (key: string) => void): void {
-    if (stream !== this.stream || Date.now() - this.since > HELD_MS) return this.drop()
+    if (stream !== this.stream || Date.now() - this.since > HELD_MS) this.drop()
     const keys = this.held
     this.held = []
     for (const key of keys) type(key)
