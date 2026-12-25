@@ -55,6 +55,8 @@ themes.chromium	chromium	site	60	56	ROVE_THEMES_DIR=/tmp/shots bun e2e/web-theme
 themes.webkit	webkit	site webkit	90	56	ROVE_WALK_BROWSER=webkit ROVE_THEMES_DIR=/tmp/shots bun e2e/web-themes.ts
 chat-open.chromium	chromium	site	138		bun e2e/web-chat-open.ts
 chat-open.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-chat-open.ts
+chat-start.chromium	chromium	site	60	6	ROVE_START_SHOTS=/tmp/shots bun e2e/web-chat-start.ts
+chat-start.webkit	webkit	site webkit	70	6	ROVE_WALK_BROWSER=webkit ROVE_START_SHOTS=/tmp/shots bun e2e/web-chat-start.ts
 bot-return.chromium	chromium	site	22		bun e2e/web-bot-return.ts
 bot-return.webkit	webkit	site webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-bot-return.ts
 phone-tabs.chromium	chromium	site	48		bun e2e/web-phone-tabs.ts
