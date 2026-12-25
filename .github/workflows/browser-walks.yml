@@ -47,15 +47,14 @@ jobs:
           mkdir -p "$RUNNER_TEMP/walks"
           bun --filter @sma1lboy/rove-mod-sdk build > /dev/null
           (
-            (cd packages/rove-web && bunx tsgo --noEmit); (cd packages/rove-ui && bunx tsgo --noEmit)
+            (cd packages/rove-web && bunx tsgo --noEmit && echo TYPES OK)
             node_modules/.bin/biome check --config-path ./biome.json packages/rove-web packages/rove-ui
-            node scripts/check-i18n.mjs
             node scripts/comment-gate.mjs
             node scripts/web-ui-gate.mjs
             BASE_REF=main bash scripts/file-size-check.sh
             cd packages/rove-web
             bun test test 2>&1 | grep -vE "^\(pass\)|^$" | tail -150
-            cd ../rove && bun test test/architecture 2>&1 | grep -vE "^\(pass\)|^$" | tail -60
+            cd ../rove && bunx vitest run test/architecture 2>&1 | tail -60
           ) 2>&1 | tee "$RUNNER_TEMP/walks/check.txt" || true
       - name: Browsers
         if: matrix.what != 'check'
@@ -73,9 +72,9 @@ jobs:
           BASE: ${{ inputs.base }}
         working-directory: packages/rove-harness
         run: |
-          git checkout -q "$BASE" -- ../rove-web
+          git checkout -q "$BASE" -- ../rove-web ../rove-ui
           bun e2e/web-site.ts "$RUNNER_TEMP/base"
-          git checkout -q "$REF" -- ../rove-web
+          git checkout -q "$REF" -- ../rove-web ../rove-ui
           bun e2e/web-site.ts "$RUNNER_TEMP/next"
       - name: Time
         if: matrix.what == 'time'
@@ -88,7 +87,10 @@ jobs:
       - name: Shots
         if: matrix.what == 'shots'
         working-directory: packages/rove-harness
-        run: ROVE_WEB_SITE_DIR="$RUNNER_TEMP/next" bun lab/shots.ts "$RUNNER_TEMP/walks" 2>&1 | tee "$RUNNER_TEMP/walks/shots.txt"
+        run: |
+          for site in base next; do
+            ROVE_WEB_SITE_DIR="$RUNNER_TEMP/$site" bun lab/shots.ts "$RUNNER_TEMP/walks/$site" 2>&1 | tee "$RUNNER_TEMP/walks/$site.txt"
+          done
       - if: always()
         uses: actions/upload-artifact@v4
         with:

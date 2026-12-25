@@ -30,6 +30,7 @@ const quick = (words: string): Act => async (page) => {
   await page.locator('input[aria-label="Open a file"]').fill(words)
   await page.waitForTimeout(700)
 }
+const edit = (page: Page) => seen(page, "[data-doc]").getByRole("button", { name: "Edit", exact: true }).first().click()
 const doc = (more: Act = async () => {}): Act => async (page, phone) => {
   await press(page, "payment-retries.md")
   await more(page, phone)
@@ -51,19 +52,39 @@ const FLOWS: Record<string, Act> = {
     await press(page, "settings.json")
     await press(page, "Edit")
   },
-  "12-file-more": async (page) => {
-    await press(page, "settings.json")
-    await press(page, "More")
+  "13-tree-follows": async (page, phone) => {
+    await quick("retry.ts")(page, phone)
+    await page.keyboard.press("Enter")
+    await page.waitForTimeout(900)
+    if (phone) await page.getByRole("button", { name: "Back", exact: true }).filter({ visible: true }).first().click()
+    await page.waitForTimeout(700)
+  },
+  "14-results-folded": async (page, phone) => {
+    await search("charge")(page, phone)
+    await seen(page, "[data-fold-results]").first().click({ timeout: 3000 })
+    await page.waitForTimeout(400)
+  },
+  "15-result-menu": async (page, phone) => {
+    await search("charge")(page, phone)
+    await seen(page, "[data-hit]").first().click({ button: "right" })
+    await page.waitForTimeout(400)
+  },
+  "16-import": async (page) => {
+    await press(page, "Import a file")
+    await page.waitForTimeout(600)
   },
   "20-doc": doc(),
-  "21-doc-edit": doc((page) => press(page, "Edit")),
+  "21-doc-edit": doc(async (page) => {
+    await edit(page)
+    await page.waitForTimeout(800)
+  }),
   "22-doc-edit-select": doc(async (page) => {
-    await press(page, "Edit")
+    await edit(page)
     await seen(page, "[data-rich-editor] [contenteditable=true] p").first().dblclick()
     await page.waitForTimeout(600)
   }),
   "23-doc-slash": doc(async (page) => {
-    await press(page, "Edit")
+    await edit(page)
     await seen(page, "[data-rich-editor] [contenteditable=true] p").first().click()
     await page.keyboard.press("End")
     await page.keyboard.press("Enter")
@@ -71,7 +92,7 @@ const FLOWS: Record<string, Act> = {
     await page.waitForTimeout(600)
   }),
   "24-doc-find": doc(async (page) => {
-    await press(page, "Edit")
+    await edit(page)
     await seen(page, "[data-rich-editor] [contenteditable=true] p").first().click()
     await page.keyboard.press("ControlOrMeta+f")
     await page.waitForTimeout(300)
@@ -118,6 +139,7 @@ for (const [size, scheme] of [["desktop", "dark"], ["phone", "dark"], ["desktop"
       reducedMotion: "reduce",
     })
     const page = await context.newPage()
+    page.setDefaultTimeout(6000)
     page.on("pageerror", (err) => console.log(size, id, String(err).slice(0, 200)))
     try {
       await page.goto(`${site.origin}/demo.html?bots`)
