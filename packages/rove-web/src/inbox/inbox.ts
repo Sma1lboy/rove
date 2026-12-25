@@ -10,7 +10,8 @@ export interface InboxBadge {
   readonly stateKey: string
 }
 
-export function inboxBadge(state: string, interrupted = false): InboxBadge {
+export function inboxBadge(state: string, interrupted = false, owed = false): InboxBadge {
+  if (owed) return { glyph: "!", mark: "alert", tone: "warning", stateKey: "inbox.state.answerWaiting" }
   if (interrupted) return { glyph: "!", mark: "alert", tone: "attention", stateKey: "inbox.state.interrupted" }
   switch (state) {
     case "permission_needed":

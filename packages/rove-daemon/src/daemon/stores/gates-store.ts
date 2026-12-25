@@ -49,6 +49,10 @@ export interface RaiseGateInput {
   readonly replaces?: string
 }
 
+const CARRY_MS = 30_000
+
+export type GateSendEnd = "delivered" | "undelivered" | "unsure"
+
 export interface GateFilter {
   readonly taskId?: string
   readonly status?: GateStatus | "all"
@@ -61,6 +65,14 @@ function isClosed(gate: Gate): boolean {
 const isWithdrawable = (gate: Gate): boolean =>
   gate.status === "open" || (gate.status === "answered" && gate.handoff === "undelivered")
 
+const isOwed = (gate: Gate): boolean => gate.status === "answered" && gate.handoff === "undelivered"
+
+const settledAs = ({ sending: _sending, unsure: _unsure, ...gate }: Gate, end: GateSendEnd): Gate => ({
+  ...gate,
+  handoff: end === "delivered" ? "delivered" : "undelivered",
+  ...(end === "unsure" ? { unsure: true } : {}),
+})
+
 const isHeld = (gate: Pick<Gate, "forward" | "press">): boolean =>
   gate.forward !== undefined || gate.press !== undefined
 
@@ -72,7 +84,8 @@ function normalizeGate(value: unknown): Gate | null {
   if (typeof g.id !== "string" || typeof g.taskId !== "string" || typeof g.question !== "string") return null
   if (g.status !== "open" && g.status !== "answered" && g.status !== "withdrawn") return null
   if (typeof g.createdAt !== "string") return null
-  return { ...(g as Gate), tabId: typeof g.tabId === "string" ? g.tabId : null, options: g.options ?? [] }
+  const gate: Gate = { ...(g as Gate), tabId: typeof g.tabId === "string" ? g.tabId : null, options: g.options ?? [] }
+  return isOwed(gate) && gate.sending ? settledAs(gate, "unsure") : gate
 }
 
 async function readStore(path: string): Promise<GatesFile | null> {
@@ -135,6 +148,8 @@ export class GatesStore {
   private gates: Gate[] = []
   private nextId = 1
   private loaded = false
+  private readonly claimed = new Set<string>()
+  private readonly carried = new Map<string, number>()
   private onChange: () => void = () => {}
 
   constructor(
@@ -169,7 +184,7 @@ export class GatesStore {
   }
 
   active(): Gate[] {
-    return this.gates.filter((g) => !isClosed(g))
+    return this.gates.filter((g) => !isClosed(g) && !this.onItsWay(g))
   }
 
   inboxItems(): AttentionInboxItem[] {
@@ -191,6 +206,10 @@ export class GatesStore {
         at: Date.parse(g.createdAt),
       }
     })
+  }
+
+  private onItsWay(gate: Gate): boolean {
+    return isOwed(gate) && (gate.sending === true || this.claimed.has(gate.id))
   }
 
   async markInboxRead(id: string, at: number): Promise<boolean> {
@@ -232,7 +251,7 @@ export class GatesStore {
 
   async answer(
     id: string,
-    input: { option?: string; text?: string; look?: GateLook; by: GateAnswerSurface },
+    input: { option?: string; text?: string; look?: GateLook; by: GateAnswerSurface; claim?: boolean },
   ): Promise<Gate> {
     const text = input.text?.trim() || undefined
     if (input.option === undefined && text === undefined) throw new Error("answer needs an option or text")
@@ -262,8 +281,43 @@ export class GatesStore {
           at: this.now().toISOString(),
         },
       }
+      if (input.claim && isOwed(next)) this.claimed.add(id)
       return { gates: gates.map((g) => (g === gate ? next : g)), result: next }
     })
+  }
+
+  async claimAgain(id: string): Promise<Gate> {
+    return await this.mutate((gates) => {
+      const gate = gates.find((g) => g.id === id)
+      if (!gate) throw new Error(`GATE_NOT_FOUND: no gate ${id}`)
+      if (!isOwed(gate)) throw new Error(`GATE_NOT_OPEN: ${id} has no answer waiting to be sent`)
+      if (this.onItsWay(gate) || this.now().getTime() < (this.carried.get(id) ?? 0))
+        throw new Error(`GATE_NOT_OPEN: the answer to ${id} is already being sent`)
+      this.claimed.add(id)
+      const next = settledAs(gate, "undelivered")
+      return { gates: gates.map((g) => (g === gate ? next : g)), result: next }
+    })
+  }
+
+  async startSending(ids: readonly string[]): Promise<void> {
+    await this.mutate((gates) => ({
+      gates: gates.map((g): Gate => (ids.includes(g.id) && isOwed(g) ? { ...g, sending: true } : g)),
+      result: undefined,
+    }))
+  }
+
+  async endSending(ids: readonly string[], end: GateSendEnd): Promise<void> {
+    try {
+      await this.mutate((gates) => {
+        for (const id of ids) this.claimed.delete(id)
+        return {
+          gates: gates.map((g): Gate => (ids.includes(g.id) && isOwed(g) ? settledAs(g, end) : g)),
+          result: undefined,
+        }
+      })
+    } finally {
+      for (const id of ids) this.claimed.delete(id)
+    }
   }
 
   async attachDelivery(id: string, deliveryId: string): Promise<Gate> {
@@ -279,6 +333,7 @@ export class GatesStore {
     return await this.mutate((gates) => {
       const gate = gates.find((g) => g.id === id)
       if (!gate) throw new Error(`GATE_NOT_FOUND: no gate ${id}`)
+      if (this.onItsWay(gate)) throw new Error(`GATE_NOT_OPEN: the answer to ${id} is already being sent`)
       if (!isWithdrawable(gate))
         throw new Error(`GATE_NOT_OPEN: ${id} is already ${gate.status === "answered" ? "delivered" : gate.status}`)
       const next: Gate = { ...gate, status: "withdrawn" }
@@ -306,17 +361,22 @@ export class GatesStore {
 
   undeliveredFor(taskId: string, tabId: string | null | undefined): Gate[] {
     return this.gates.filter(
-      (g) =>
-        g.taskId === taskId && g.status === "answered" && g.handoff === "undelivered" && norm(g.tabId) === norm(tabId),
+      (g) => g.taskId === taskId && isOwed(g) && !g.unsure && !this.onItsWay(g) && norm(g.tabId) === norm(tabId),
     )
+  }
+
+  carryWithSend(ids: readonly string[]): void {
+    const until = this.now().getTime() + CARRY_MS
+    for (const id of ids) this.carried.set(id, until)
   }
 
   async markDelivered(ids: readonly string[]): Promise<void> {
     await this.mutate((gates) => {
-      const hit = (g: Gate) => ids.includes(g.id) && g.status === "answered" && g.handoff === "undelivered"
+      for (const id of ids) this.carried.delete(id)
+      const hit = (g: Gate) => ids.includes(g.id) && isOwed(g)
       if (!gates.some(hit)) return { result: undefined }
       return {
-        gates: gates.map((g): Gate => (hit(g) ? { ...g, handoff: "delivered" } : g)),
+        gates: gates.map((g): Gate => (hit(g) ? settledAs(g, "delivered") : g)),
         result: undefined,
       }
     })

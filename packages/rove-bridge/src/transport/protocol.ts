@@ -268,6 +268,8 @@ export interface GateRow {
   readonly look?: Readonly<Record<string, unknown>>
   readonly status: "open" | "answered"
   readonly handoff?: "delivered" | "undelivered"
+  readonly unsure?: boolean
+  readonly answer?: { readonly option?: string; readonly text?: string }
   readonly createdAt: string
   readonly label: string
 }
