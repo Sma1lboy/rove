@@ -35,15 +35,18 @@ afterEach(() => {
 })
 
 describe("bot store", () => {
-  it("keeps both clients' changes when two processes update one bot at once", async () => {
+  it("keeps both clients' changes when processes update one bot at once, and the owner's line beats the bot's", async () => {
     const h = home()
     createBot({ name: "b" }, h)
     const codes = await Promise.all([
       client(h, "{ model: `m${i}` }"),
       client(h, "{ look: { color: `#${String(i).padStart(6, '0')}` } }"),
+      client(h, "{ describe: { description: `auto ${i}`, descriptionSource: 'auto' } }"),
+      client(h, "i === 100 ? { describe: { description: 'mine', descriptionSource: 'manual' } } : {}"),
     ])
-    expect(codes).toEqual([0, 0])
+    expect(codes).toEqual([0, 0, 0, 0])
     const bot = getBot("b", h)
+    expect(bot).toMatchObject({ description: "mine", descriptionSource: "manual" })
     expect([bot?.model, bot?.look?.color]).toEqual(["m200", "#000200"])
   }, 30_000)
 

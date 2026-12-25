@@ -24,6 +24,22 @@ rove api bot-rename --id scout --name "Pathfinder"
 
 A bot renames itself only when you ask it to. `rove api update --title` run inside a bot's own session is refused with `BOT_RENAME_REFUSED`. If the row and the name ever differ, `rove bot open scout` puts the name back on the row.
 
+## Description
+
+Every bot has one line, at most 60 characters, that says what it does or is busy with. `rove bot list` shows it beside the bot's name, and `rove api bots` returns it.
+
+- **Automatic.** A new bot starts with the first sentence of what its `SOUL.md` says it is for. When you give it a job, or its work clearly changes, the bot rewrites the line itself, in the same turn.
+- **Yours.** Write the line with `rove bot set`, and the bot no longer replaces it. Set an empty one to let the bot write it again.
+
+```bash
+rove bot set scout --description "Watches the iOS release"
+rove bot set scout --description ""
+rove api bot-describe --id scout --text "Watches the iOS release"
+rove api bots                    # description, descriptionSource, state, lastActiveAt
+```
+
+Scripts and other tools can read this line, so keep keys, account names and private details out of it.
+
 ## Change look from a shell
 
 ```bash

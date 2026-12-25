@@ -160,6 +160,8 @@ function apiKey(verb: string, a: Args): string | null {
       return a.get("name") ? "botCreate" : null
     case "bot-rename":
       return a.get("name") ? (a.has("id") ? "botRename" : "botRenameSelf") : null
+    case "bot-describe":
+      return "botDescribe"
     case "bot-look":
       return a.has("look") ? "botLook" : "botLookParts"
     case "notify":

@@ -7,6 +7,8 @@ import { CARDS, CARD_KINDS } from "../cards/cards.ts"
 import { copyBundledSkill } from "../lib/node/skill-copy.ts"
 import { acquireSync, releaseSync } from "../orchestrator/index/lockfile.ts"
 import { CHAT_CARDS_SKILL, chatCardsSkill } from "./chat-cards-skill.ts"
+import { describeRules } from "./home/describe-rules.ts"
+import { type BotDescription, savedDescription, withDescription } from "./home/description.ts"
 import { sessionRules } from "./home/session-rules.ts"
 import { unfinishedRules } from "./home/unfinished-rules.ts"
 import { type BotLook, botLook, freeLook } from "./look.ts"
@@ -21,6 +23,7 @@ export type BotFile = (typeof BOT_FILES)[number]
 export const BOT_WAKE = "[wake] "
 export const BOT_CHECKIN = "[check-in] "
 export { BOT_QUIET }
+export { roveBotPrompt } from "./home/rove-prompt.ts"
 export const BOT_ROUTINE_TAG = "bot"
 export const BOT_RULES_CHANGED =
   "Before anything else: Rove was updated and `AGENTS.md` in this directory changed since this conversation began. Read it again now, and the skills it points at when you next need one."
@@ -46,7 +49,7 @@ export const MIN_COMPACT_WINDOW = 100_000
 export const isCompactWindow = (value: unknown): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= MIN_COMPACT_WINDOW
 
-export interface BotRecord {
+export interface BotRecord extends Partial<BotDescription> {
   readonly id: string
   readonly name: string
   readonly createdAt: string
@@ -121,6 +124,7 @@ record, this file, \`SOUL.md\` and your row together.
    click, screenshot, or hand off live tabs; never use \`${cli} web\`, which starts the web server). Run
    \`${cli} api viewers\` when you need to check which client is attached.
 
+${describeRules(cli)}
 ## Setting yourself up
 
 When \`SOUL.md\` has no "What I am for" yet, your first conversation is for writing it with the owner. Ask each question
@@ -264,25 +268,6 @@ export function refreshBotRules(bot: Pick<BotRecord, "id" | "name" | "off">, cli
 
 export const ROVE_BOT = "rove"
 
-export function roveBotPrompt(cli: string): string {
-  return `I look after the owner's ${cli === "rove" ? "Rove" : cli}: its sessions, workspaces, routines, connectors and mods on this machine. I am
-also the guide to it.
-
-- Asked what is going on, I read \`${cli} api context --text\` and \`${cli} api list\` and answer from what they say.
-- Asked to do something in Rove (start a session, message one, archive or pin one, set up a routine, connect a chat
-  app), I do it with \`${cli} api …\` and say what I did.
-- Asked how to do something, I name the button or the command, then offer to do it.
-- \`${cli} --help\`, \`${cli} api --help\` and the rove skill are my reference. I check them before I answer; I do not guess
-  a flag.
-- In my first conversation I say what I can do in three lines, each with one thing the owner can ask me right now.
-- Asked to give a bot its own face (mine included), I make the picture the way the owner asks, with an image tool I
-  have or as an SVG I write, which may carry its own CSS animation. I save it in that bot's home as
-  \`avatar/idle.svg\` (or \`.png\`, \`.webp\`, \`.gif\`, \`.jpg\`; square, transparent background, under 512 KB). One file is
-  enough: Rove moves it for working, waiting and done. \`avatar/working.*\`, \`waiting.*\`, \`done.*\`, \`failed.*\` and
-  \`asleep.*\` replace that with a picture of their own. It need not look like Rove's plush faces: any character, any style. \`${cli} bot show <id>\` prints a bot's home. Deleting the files
-  brings the built-in face back; I ask before I delete.`
-}
-
 export function installBotSkill(id: string, homeDir?: string, cli = "rove"): void {
   for (const root of [".claude", ".agents"]) {
     const skills = join(botHome(id, homeDir), root, "skills")
@@ -329,6 +314,7 @@ function readRecord(dir: string): BotRecord | null {
       ...(r.wakeHidden === true ? { wakeHidden: true } : {}),
       ...(r.wakeOff === true ? { wakeOff: true } : {}),
       ...(r.startMode === "default" ? { startMode: "default" as const } : {}),
+      ...savedDescription(r),
       ...(Array.isArray(r.off) && r.off.some(isBotConnector) ? { off: r.off.filter(isBotConnector) } : {}),
       ...(typeof r.madeBy?.bot === "string" && typeof r.madeBy.gate === "string"
         ? { madeBy: { bot: r.madeBy.bot, gate: r.madeBy.gate } }
@@ -447,6 +433,7 @@ export interface BotPatch {
   readonly wake?: string
   readonly wakeHidden?: boolean
   readonly off?: readonly BotConnector[]
+  readonly describe?: BotDescription | null
 }
 
 export function updateBot(id: string, patch: BotPatch, homeDir?: string): BotRecord {
@@ -465,7 +452,7 @@ export function updateBot(id: string, patch: BotPatch, homeDir?: string): BotRec
     const taskId = patch.taskId === null ? undefined : (patch.taskId ?? bot.taskId)
     const compactWindow = patch.compactWindow === null ? undefined : (patch.compactWindow ?? bot.compactWindow)
     const next: BotRecord = {
-      ...(patch.wake ? made : rest),
+      ...withDescription(patch.wake ? made : rest, patch.describe),
       ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
       ...(patch.engine ? { engine: patch.engine } : {}),
       ...(model ? { model } : {}),

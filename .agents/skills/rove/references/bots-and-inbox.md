@@ -8,7 +8,8 @@ rove api bot-create --name Scout --prompt "Each morning, tell me which of my pul
 
 One command makes it, opens its pinned session and sends its first message, so it is in the
 sidebar and greets the owner with no `send` from you. Returns `bot.id`, `home`, `taskId`.
-`rove api bots` lists them.
+`rove api bots` lists them, each with its one-line `description`, `state` and `lastActiveAt`.
+`rove api bot-describe --id BOT --text "…"` (at most 60 characters) writes that line when the owner asks.
 
 - `--soul-file PATH` gives its whole SOUL.md in place of `--prompt`.
 - `--hello TEXT` is its first thing to do; `--no-hello` when you will send it yourself.
