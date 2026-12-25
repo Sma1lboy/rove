@@ -54,6 +54,6 @@ A [space](SPACES.md) is named `<mod>/<space>`. These verbs answer only on the co
 - `space-list`: names, titles, versions, the `page` and `manifest` files to edit, and two addresses of each: `url` for a browser on this computer while `rove --web` runs, and `relayUrl` for a paired phone or another paired computer while the relay runs.
 - `space-check --space S`: opens the newest page out of sight in an open web page and returns its errors. `clients: 0` means nothing was tried.
 - `space-get --space S [--key K]`: the data, or one row. `warning` means strangers may have written it.
-- `space-set --space S --key K (--value JSON | --remove) [--if-rev N]`: writes one row. Only this can write keys under `ext/`.
+- `space-set --space S --key K (--value JSON | --remove) [--if-rev N]`: writes one row. A key is up to 128 letters, digits and `. _ : / -`, starting with a letter or digit. Keys under `ext/` hold outside data: an agent and the space's own process can write them, a page and your own terminal get `SPACE_FORBIDDEN`.
 - `space-versions --space S`, `space-restore --space S --version N [--data]`: earlier pages, and going back to one.
 - `space-share --space S --role view|operate`, `space-unshare --space S --role view|operate`: the link other people come in through.

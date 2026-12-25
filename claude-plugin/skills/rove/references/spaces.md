@@ -120,7 +120,8 @@ the page only shows. Both files are already there:
 3. The page: `rove.data.on("ext/", draw)`. The release board already draws `ext/npm` and `ext/ci`.
 
 Then `rove api space-get --space <space> --key ext/npm` has to show the value. If it is `null` after a
-few seconds, `rove mod log <mod>` says why. Only this process and agents can write keys under `ext/`.
+few seconds, `rove mod log <mod>` says why. Only this process and agents can write keys under `ext/`:
+the page and the user's own terminal get `SPACE_FORBIDDEN`, so give them a key without it.
 
 ## Going back, and other people
 

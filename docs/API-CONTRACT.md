@@ -186,7 +186,7 @@ How `rove api` formats JSON responses, sets exit codes, and reports structured e
 | `GROUP_GONE` | `group-*` / `memory*` from a group session: the group was dissolved or deleted |
 | `NOT_A_BOT` | `memory*`: not run from a bot's own session |
 | `SPACE_EXISTS` | `space-create`: a folder or mod of that name is already there; nothing was written |
-| `SPACE_FORBIDDEN` | `space-*`: the call came from another machine, or may not do this |
+| `SPACE_FORBIDDEN` | `space-*`: the call came from another machine, or may not do this. `space-set`: a key under `ext/`, written from your own terminal; use another key |
 | `SPACE_NOT_FOUND` | `space-*`: there is no space of that name; `space-list` has the names |
 | `SPACE_CONFLICT` | `space-set --if-rev`: the row changed since; `rows` holds it as it is now, and nothing was written |
 | `SPACE_BAD_WRITE` | `space-set`: a key with characters it may not have, or a value over 32 KB |
