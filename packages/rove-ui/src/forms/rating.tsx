@@ -5,7 +5,7 @@ import { Icon } from "../icon"
 const STAR =
   "relative grid flex-none cursor-pointer place-items-center text-border-strong/40 transition-[scale,color] duration-150 ease-snap has-focus-visible:rounded-control has-focus-visible:outline-1 has-focus-visible:outline-offset-1 has-focus-visible:outline-ring motion-safe:data-highlighted:scale-112 motion-safe:active:scale-90 data-readonly:cursor-default data-readonly:data-highlighted:scale-none data-readonly:active:scale-none data-disabled:cursor-default motion-reduce:transition-none"
 const LIT =
-  "pointer-events-none absolute inset-0 grid place-items-center text-primary [clip-path:inset(0_calc(100%_-_var(--rating-fill,0)_*_100%)_0_0)]"
+  "pointer-events-none absolute inset-0 grid place-items-center text-primary *:[clip-path:inset(0_calc(100%_-_var(--rating-fill,0)_*_100%)_0_0)]"
 const SIZE = { sm: "size-5 touch:size-9", md: "size-7 touch:size-10" } as const
 
 export function Rating(props: {
