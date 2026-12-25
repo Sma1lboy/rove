@@ -265,7 +265,7 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
               {option.detail && <span className={ASK_OPTION_DETAIL}>{option.detail}</span>}
             </span>
             <span className={ASK_OPTION_END}>
-              <Chevron right />
+              <Chevron right className={option.key === steps.chosen ? "invisible" : ""} />
             </span>
             {option.key === steps.chosen && <span className={ASK_OPTION_PICKED}>{t("inbox.gateSelected")}</span>}
           </Button>
