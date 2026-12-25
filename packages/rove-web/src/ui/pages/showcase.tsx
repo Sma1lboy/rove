@@ -169,7 +169,7 @@ export function ExampleBoard(props: { name: string; note: string; hint: string; 
               <Button
                 variant="card"
                 aria-pressed={at === n}
-                className={`flex-1 justify-between ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none ${at === n ? "border-border-strong bg-selected" : "border-transparent bg-secondary hover:bg-selected"}`}
+                className={`flex-1 justify-between ${EASE_COLORS} active:scale-97 motion-reduce:active:scale-none ${at === n ? "border-border-strong bg-selected" : "border-transparent bg-control hover:bg-selected"}`}
                 onClick={() => setAt(at === n ? null : n)}
               >
                 <span className={SETTINGS_NAME}>{card.title}</span>

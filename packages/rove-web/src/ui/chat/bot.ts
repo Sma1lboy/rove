@@ -70,7 +70,7 @@ export const BOT_REPORT = "truncate text-meta text-muted-foreground"
 export const BOT_LINE_META = "ml-auto flex flex-none items-center gap-2 text-meta text-subtle-foreground"
 export const BOT_FOLD_TOGGLE = `${BOT_LINE} text-meta text-subtle-foreground ${EASE_COLORS} hover:text-foreground`
 export const BOT_FOLD_LIST = "flex flex-col gap-1 pt-1"
-export const BOT_MADE = `ml-5.5 w-fit max-w-[calc(100%-1.375rem)] rounded-control bg-secondary py-1.5 pr-3.5 pl-1.5 font-sans text-body text-foreground ${EASE_COLORS} animate-rise-in hover:bg-selected active:scale-97 motion-reduce:animate-none motion-reduce:active:scale-none`
+export const BOT_MADE = `ml-5.5 w-fit max-w-[calc(100%-1.375rem)] rounded-control bg-control py-1.5 pr-3.5 pl-1.5 font-sans text-body text-foreground ${EASE_COLORS} animate-rise-in hover:bg-selected active:scale-97 motion-reduce:animate-none motion-reduce:active:scale-none`
 export const BOT_AVATAR_LAND = "motion-safe:animate-bot-land"
 const WHEN = "flex-none whitespace-nowrap text-meta text-muted-foreground tabular-nums"
 export const BOT_WHEN = `min-w-16 ${WHEN}`
@@ -147,7 +147,7 @@ export const BOT_LOOK_ON = "border-border-strong bg-selected"
 export const BOT_LOOK_GRID = "grid grid-cols-[repeat(auto-fill,minmax(2.625rem,1fr))] gap-1.5"
 export const BOT_LOOK_SWATCHES = "flex flex-wrap items-center gap-1.5 py-0.5"
 export const botLookPart = (on: boolean): string =>
-  `block aspect-square w-full rounded-item bg-secondary p-0.5 ${EASE_COLORS} hover:bg-accent active:scale-95 motion-reduce:active:scale-none ${
+  `block aspect-square w-full rounded-item bg-control p-0.5 ${EASE_COLORS} hover:bg-accent active:scale-95 motion-reduce:active:scale-none ${
     on ? "outline-2 outline-border-strong" : ""
   }`
 export const botLookSwatch = (on: boolean): string =>
