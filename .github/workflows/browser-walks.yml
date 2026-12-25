@@ -12,6 +12,9 @@ on:
       jobs:
         description: a list
         default: '["shots","check"]'
+      only:
+        description: which shots
+        default: ""
 
 
 permissions:
@@ -51,6 +54,7 @@ jobs:
             node_modules/.bin/biome check --config-path ./biome.json packages/rove-web packages/rove-ui
             node scripts/comment-gate.mjs
             node scripts/web-ui-gate.mjs
+            node --test scripts/web-ui-gate.test.mjs 2>&1 | tail -12
             BASE_REF=main bash scripts/file-size-check.sh
             cd packages/rove-web
             bun test test 2>&1 | grep -vE "^\(pass\)|^$" | tail -150
@@ -84,9 +88,32 @@ jobs:
             echo "$browser $site"
             BROWSER=$browser KIND=$kind bun lab/open-long.ts "$RUNNER_TEMP/$site" 500 1
           done; done; done 2>&1 | tee "$RUNNER_TEMP/walks/time.txt"
+      - name: Paper
+        if: matrix.what == 'paper'
+        env:
+          REF: ${{ inputs.ref }}
+        working-directory: packages/rove-harness
+        run: |
+          git checkout -q "$REF" -- e2e
+          (
+          for site in base next; do for only in doc-edit doc-markdown; do
+            echo "== align $only on $site"
+            ROVE_WEB_SITE_DIR="$RUNNER_TEMP/$site" ROVE_ALIGN_DIR="$RUNNER_TEMP/walks/align-$site" bun e2e/web-align.ts --only=$only; echo "exit $?"
+          done; done
+          for site in base next; do
+            [ $site = base ] && at="${{ inputs.base }}" || at="$REF"
+            git checkout -q "$at" -- ../rove-web ../rove-ui
+            printf 'import walks from "./vite.walks.config.ts"\nexport default { ...walks, build: { ...walks.build, cssMinify: false } }\n' > ../rove-web/vite.plain.config.ts
+            (cd ../rove-web && bun x vite build --config vite.plain.config.ts --outDir "$RUNNER_TEMP/$site-plain" --emptyOutDir > /dev/null)
+            echo "== $site: the build against the same build with its stylesheet left alone"
+            bun lab/same-css.ts "$RUNNER_TEMP/$site-plain" "$RUNNER_TEMP/$site"
+          done
+          ) 2>&1 | tee "$RUNNER_TEMP/walks/paper.txt"
       - name: Shots
         if: matrix.what == 'shots'
         working-directory: packages/rove-harness
+        env:
+          ONLY: ${{ inputs.only }}
         run: |
           for site in base next; do
             ROVE_WEB_SITE_DIR="$RUNNER_TEMP/$site" bun lab/shots.ts "$RUNNER_TEMP/walks/$site" 2>&1 | tee "$RUNNER_TEMP/walks/$site.txt"

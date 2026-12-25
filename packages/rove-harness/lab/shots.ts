@@ -124,11 +124,11 @@ const FLOWS: Record<string, Act> = {
     await page.waitForTimeout(400)
   },
 }
-const only = process.argv[3]
-for (const [size, scheme] of [["desktop", "dark"], ["phone", "dark"], ["desktop", "light"]] as const)
+const only = process.argv[3] || process.env.ONLY
+for (const [size, scheme] of [["desktop", "dark"], ["phone", "dark"], ["desktop", "light"], ["phone", "light"]] as const)
   for (const [id, act] of Object.entries(FLOWS)) {
     if (only && !new RegExp(only).test(id)) continue
-    if (scheme === "light" && !/^(01|02|20|21|22)/.test(id)) continue
+    if (scheme === "light" && !/^(01|02|2)/.test(id)) continue
     const phone = size === "phone"
     const context = await browser.newContext({
       viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
