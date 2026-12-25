@@ -191,6 +191,8 @@ On macOS APFS volumes, Rove copy-on-write clones `node_modules`, `.venv`, `targe
 
 A comment-only `.rove/clone-dirs` clones nothing for that repository. Only gitignored directories containing no tracked files on the same APFS volume are cloned. Default cloned directories do not block deleting a clean worktree without `--force`; custom names in `.rove/clone-dirs` still do.
 
+A [LayerFS](WORKTREES-LAYERFS.md) session follows the same two settings on Linux and macOS, once, when its repo is first imported. Its default is `node_modules` and `.venv` only.
+
 ## Pre-warmed worktrees
 
 After Rove creates a session's worktree, it prepares spare checkouts of that workspace in the background (`worktree.poolSize`, default `2`, at most `8`; `0` turns it off, and the `ROVE_WORKTREE_POOL_SIZE` environment variable overrides the setting). The next new session takes one, switches it to its branch with `git checkout -B`, and starts without waiting for a full checkout. Spares sit in `<worktree root>/.rove-pool/` with their records in `~/.rove/worktree-pool/`.
@@ -324,4 +326,4 @@ Off by default and subject to change:
 | `experimental.remoteProjects` | Allow `rove add --remote` to register new SSH projects |
 | `experimental.autoStatus` | Auto-move sessions between `in_progress` and `in_review` |
 | `experimental.dispatcher` | Share repo field notes across new sessions |
-| `experimental.layerfs` | Path to a LayerFS env file for `--workspace layerfs` (Linux; [Worktrees](./WORKTREES-LAYERFS.md)) |
+| `experimental.layerfs` | Path to a LayerFS env file for `--workspace layerfs` (Linux, macOS 26 or later; [Worktrees](./WORKTREES-LAYERFS.md)) |
