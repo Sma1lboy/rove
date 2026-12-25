@@ -97,10 +97,7 @@ export function DatePicker(props: Shared & (One | Span)) {
       />
       {props.range && (
         <>
-          <span
-            aria-hidden="true"
-            className="grid flex-none place-items-center px-2 text-meta text-subtle-foreground"
-          >
+          <span aria-hidden="true" className="grid flex-none place-items-center px-2 text-meta text-subtle-foreground">
             –
           </span>
           <DatePickerInput
