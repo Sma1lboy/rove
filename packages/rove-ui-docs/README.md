@@ -39,7 +39,10 @@ API Reference comes from the component's source (`scripts/api.ts`): one props ta
 ## How the pages are put together
 
 - `components/site/` has the header, sidebar, contents list and footer. They are passed to Fumadocs through its `slots`, so its search, page tree and scroll tracking stay in use.
-- `components/home/` is the home page. Its cards are the real components with state, not pictures.
+- `components/home/` is the home page. Its cards are the real components with state, not pictures. `stage.tsx` is the block under the headline; the conversation in it plays a script from `sessions.ts` (`live-chat.tsx`) while it is on screen, and shows the finished conversation when the system asks for less motion.
+- `/themes` (`components/themes/`) puts a theme on the whole page while you are on it (`lib/page-theme.ts`). A theme is a page colour, an accent and a corner size from `lib/presets.ts`, which also writes the CSS to copy.
+- `/showcase` (`components/showcase/`) shows whole pages. Each one is its own route, `/showcase/<name>`, and the viewer loads it in an iframe, so the phone width gets the phone layout. A new page is a file there, an id in `ids.ts`, a line in `index.tsx` and its name in `lib/site-copy.ts`.
+- The words on these three pages are in `lib/site-copy.ts`, English and Chinese; `useSite()` picks by the `/zh` prefix.
 - `components/mdx.tsx` lists what an `.mdx` page can use: `<Command run="add @rove/button" />`, `<Example>`, `<ByHand>`, `<PropsTable>`.
 - The Rove / shadcn default switch puts shadcn's neutral colours (`lib/shadcn-neutral.ts`) on that box only. One choice covers every preview, and the browser remembers it. The package manager choice works the same way.
 

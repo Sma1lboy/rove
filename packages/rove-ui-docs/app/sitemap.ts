@@ -5,5 +5,5 @@ import type { MetadataRoute } from "next"
 export const dynamic = "force-static"
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  return ["", "/components", ...source.getPages().map((page) => page.url)].map((url) => ({ url: `${SITE}${url}` }))
+  return ["", "/components", "/themes", "/showcase", ...source.getPages().map((page) => page.url)].map((url) => ({ url: `${SITE}${url}` }))
 }
