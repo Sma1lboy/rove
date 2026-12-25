@@ -102,7 +102,7 @@ export function Popover(props: {
           size({
             padding: POP_PAD,
             apply: ({ availableHeight }) => {
-              el.style.maxHeight = `min(${Math.floor(availableHeight)}px, ${props.tall ? "600px" : "50vh, 420px"})`
+              el.style.maxHeight = `min(${Math.floor(availableHeight)}px, ${props.tall ? "680px" : "50vh, 420px"})`
             },
           }),
         ],

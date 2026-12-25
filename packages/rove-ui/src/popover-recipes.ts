@@ -13,7 +13,7 @@ export const popClass = (
   } = {},
 ): string =>
   `fixed top-0 left-0 z-30 flex w-max max-w-[min(52ch,calc(100vw-16px))] min-w-[min(34ch,calc(100vw-16px))] flex-col overflow-hidden ${SURFACE} ${
-    o.tall ? "max-h-[600px]" : "max-h-[min(50vh,420px)]"
+    o.tall ? "max-h-[680px]" : "max-h-[min(50vh,420px)]"
   } ${
     o.sans
       ? "font-sans text-body leading-[1.4]"

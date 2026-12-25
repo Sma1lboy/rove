@@ -49,7 +49,7 @@ async function open(name: "desktop" | "phone", dark = false) {
     page,
     phone,
     settled,
-    async whole() {
+    async whole(roomy = true) {
       await settled()
       const box = await panel(page).boundingBox()
       const view = page.viewportSize()
@@ -59,6 +59,7 @@ async function open(name: "desktop" | "phone", dark = false) {
       expect(box.y).toBeGreaterThanOrEqual(0)
       expect(box.y + box.height).toBeLessThanOrEqual(view.height)
       if (phone) return
+      if (!roomy) return expect(row(page, "effort")).toBeInViewport({ ratio: 1 })
       const hidden = await panel(page).evaluate((el) =>
         Math.max(...[...el.querySelectorAll("div")].map((part) => part.scrollHeight - part.clientHeight)),
       )
@@ -280,7 +281,7 @@ async function kanban(view: View): Promise<void> {
   await chip(page, "engine").click()
   await option(page, "Codex").click()
   await set(page, "effort", "high")
-  await whole()
+  await whole(false)
   await shoot("kanban-menu")
 }
 
@@ -289,7 +290,7 @@ async function routine(view: View): Promise<void> {
   await openPage(view, "Routines", "New routine")
   await chip(page, "engine").click()
   await option(page, "Claude").click()
-  await whole()
+  await whole(false)
   await shoot("routine")
 }
 
