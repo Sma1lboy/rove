@@ -19,7 +19,7 @@ export default function TableStackDemo() {
         <tbody>
           {ROWS.map((row) => (
             <TableRow key={row.name}>
-              <TableCell label="Engine" className="font-medium">
+              <TableCell label="Engine" lead className="font-medium">
                 {row.name}
               </TableCell>
               <TableCell label="Version" className="font-mono text-meta">
