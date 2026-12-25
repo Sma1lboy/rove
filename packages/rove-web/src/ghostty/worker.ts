@@ -10,6 +10,7 @@ import { type CellGeometry, type GhosttyExt, extendGhostty } from "./ghostty-ext
 import { ImageFilter, type PixelSource } from "./images.ts"
 import type { MainToWorker, WorkerToMain } from "./protocol.ts"
 import { GhosttyRenderer } from "./renderer.ts"
+import { selectFromCellMiddle } from "./selection-point.ts"
 import { SmoothScrollController, edgeRowSpec } from "./smooth-scroll.ts"
 import { SyncOutputGate } from "./sync-gate.ts"
 
@@ -288,7 +289,8 @@ async function handleInputMessage(
     const offsetY = smoothScroll.pixelOffset(r.cellHeight)
     const input =
       offsetY !== 0 ? { ...msg.input, y: Math.max(0, Math.min(r.height - 1, msg.input.y - offsetY)) } : msg.input
-    t.pointer(input)
+    const selecting = input.forceSelection || (t.bufferState().modes?.mouseTrackingMode ?? "none") === "none"
+    t.pointer(selecting ? selectFromCellMiddle(input, geometry.cellWidth) : input)
   } else if (msg.type === "wheel") {
     smoothScroll.reset()
     clearEdgeCache()
