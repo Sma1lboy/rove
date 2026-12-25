@@ -29,7 +29,7 @@ export function Pending({
 }: { rows?: number; row?: string; className?: string; label?: string }) {
   const bars = Array.from({ length: rows }, (_, n) => n)
   return (
-    <output className={`flex flex-col [animation:fade-in_140ms_ease-out_300ms_backwards] ${className}`} aria-busy aria-label={label} data-pending>
+    <output className={`flex flex-col animate-wait-in ${className}`} aria-busy aria-label={label} data-pending>
       {bars.map((bar) => (
         <span key={bar} className={`flex items-center ${row}`}>
           <span className={`h-3 ${PENDING_WIDTHS[bar % PENDING_WIDTHS.length]} ${PENDING_BLOCK}`} />
