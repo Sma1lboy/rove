@@ -244,7 +244,7 @@ export function MessageNotice({
       )}
     >
       <Icon name={NOTICE[tone].icon} className={cn("flex-none", NOTICE[tone].tint)} />
-      <span className="min-w-0 flex-1 basis-40 wrap-anywhere">{children}</span>
+      <span className="min-w-0 grow basis-40 wrap-anywhere">{children}</span>
       {action}
     </div>
   )

@@ -44,7 +44,7 @@ function Bar({ span, total, order, drawn }: { span: TraceSpan; total: number; or
       <span className="absolute inset-x-0 top-1/2 h-2.5 -translate-y-1/2 rounded-full bg-control" />
       <span
         className="absolute top-1/2 h-2.5 min-w-1 -translate-y-1/2"
-        style={{ left: percent(from), width: percent(to - from) }}
+        style={{ left: percent(from), width: percent(Math.min(1, to) - Math.min(1, Math.max(0, from))) }}
       >
         <span
           className={cn(
@@ -59,7 +59,19 @@ function Bar({ span, total, order, drawn }: { span: TraceSpan; total: number; or
   )
 }
 
-function Cells({ span, total, order, drawn }: { span: TraceSpan; total: number; order: number; drawn: boolean }) {
+function Cells({
+  span,
+  total,
+  order,
+  drawn,
+  state,
+}: {
+  span: TraceSpan
+  total: number
+  order: number
+  drawn: boolean
+  state?: string
+}) {
   const failed = span.state === "error"
   return (
     <>
@@ -79,16 +91,21 @@ function Cells({ span, total, order, drawn }: { span: TraceSpan; total: number; 
             !span.depth && "font-medium",
             failed ? AI_TINT.danger : !span.depth && "text-foreground",
           )}
-          data-tip={span.name}
-          data-tip-cut=""
+          data-tip={span.note ? `${span.name} · ${span.note}` : span.name}
+          data-tip-cut={span.note ? undefined : ""}
         >
           {span.name}
         </span>
+        {state && <span className="sr-only">{state}</span>}
       </span>
       <Bar span={span} total={total} order={order} drawn={drawn} />
       <span className={END}>
-        {span.meta && <span className="text-subtle-foreground @max-[30rem]/trace:hidden">{span.meta}</span>}
-        <span className={cn("font-medium", failed ? AI_TINT.danger : "text-foreground")}>{clock(span.duration)}</span>
+        {span.meta && (
+          <span className="min-w-0 truncate text-subtle-foreground @max-[30rem]/trace:hidden">{span.meta}</span>
+        )}
+        <span className={cn("flex-none font-medium", failed ? AI_TINT.danger : "text-foreground")}>
+          {clock(span.duration)}
+        </span>
       </span>
     </>
   )
@@ -104,6 +121,7 @@ export function Trace({
   onSelect,
   legend,
   spanLabel = (span) => `${span.name}, starts at ${clock(span.start)}, takes ${clock(span.duration)}`,
+  stateLabel = { error: "failed", running: "still running" },
   rangeLabel = (span) => `${clock(span.start)} to ${clock(span.start + span.duration)}`,
   emptyLabel = "Nothing ran yet",
   className,
@@ -117,6 +135,7 @@ export function Trace({
   onSelect?: (id: string) => void
   legend?: readonly { readonly tone: TraceTone; readonly label: string }[]
   spanLabel?: (span: TraceSpan) => string
+  stateLabel?: { readonly error: string; readonly running: string }
   rangeLabel?: (span: TraceSpan) => string
   emptyLabel?: string
   className?: string
@@ -125,6 +144,8 @@ export function Trace({
   useEffect(() => setDrawn(true), [])
   const total = held ?? spans.reduce((most, span) => Math.max(most, span.start + span.duration), 0)
   const picked = spans.find((span) => span.id === selected)
+  const stateOf = (span: TraceSpan) =>
+    span.state === "error" || span.state === "running" ? stateLabel[span.state] : undefined
   return (
     <section className={cn("@container/trace flex min-w-0 flex-col font-sans text-body", className)} data-trace="">
       <div className="flex min-w-0 items-baseline gap-3 pb-2">
@@ -148,7 +169,7 @@ export function Trace({
                   )}
                   style={tick === 0 || tick === 1 ? undefined : { left: percent(tick) }}
                 >
-                  {tick === 0 ? "0s" : clock(total * tick)}
+                  {tick === 0 ? "0" : clock(total * tick)}
                 </span>
               ))}
             </span>
@@ -182,14 +203,14 @@ export function Trace({
                       type="button"
                       className={cn(ROW_FRAME, ROW_PICK)}
                       aria-pressed={selected === span.id}
-                      aria-label={spanLabel(span)}
+                      aria-label={[spanLabel(span), stateOf(span), span.meta].filter(Boolean).join(", ")}
                       onClick={() => onSelect(span.id)}
                     >
                       <Cells span={span} total={total} order={i} drawn={drawn} />
                     </button>
                   ) : (
                     <div className={cn(ROW_FRAME, ROW_STILL)}>
-                      <Cells span={span} total={total} order={i} drawn={drawn} />
+                      <Cells span={span} total={total} order={i} drawn={drawn} state={stateOf(span)} />
                     </div>
                   )}
                 </li>
@@ -201,12 +222,10 @@ export function Trace({
       {picked && (
         <output
           key={picked.id}
-          className="mt-2 flex min-w-0 items-baseline gap-2 rounded-item bg-control px-3 py-2 text-meta motion-safe:animate-fade-in"
+          className="mt-2 flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1 rounded-item bg-control px-3 py-2 text-meta motion-safe:animate-fade-in"
         >
-          <span className="max-w-2/5 flex-none truncate font-medium text-foreground">{picked.name}</span>
-          <span className="min-w-0 flex-1 truncate text-muted-foreground" data-tip={picked.note} data-tip-cut="">
-            {picked.note}
-          </span>
+          <span className="min-w-0 font-medium text-foreground wrap-anywhere">{picked.name}</span>
+          <span className="min-w-0 grow basis-40 text-muted-foreground wrap-anywhere">{picked.note}</span>
           <span className="flex-none text-subtle-foreground tabular-nums">{rangeLabel(picked)}</span>
         </output>
       )}
