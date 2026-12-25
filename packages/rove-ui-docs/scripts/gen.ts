@@ -38,7 +38,7 @@ await Bun.write(
   JSON.stringify({ base: { light: base?.light, dark: base?.dark }, rove: { light: rove?.light, dark: rove?.dark } }),
 )
 
-const local = (code: string) => code.replace(/@sma1lboy\/rove-ui\/([\w-]+)\.tsx?/g, "@/components/ui/rove/$1").trim()
+const local = (code: string) => code.replace(/@sma1lboy\/rove-ui\/([\w/-]+)\.tsx?/g, "@/components/ui/rove/$1").trim()
 const fence = (lang: string, code: string, title?: string) =>
   `\`\`\`\`${lang}${title ? ` title="${title}"` : ""}\n${code.trim()}\n\`\`\`\``
 const heading = (slug: string) =>
