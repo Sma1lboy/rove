@@ -107,6 +107,21 @@ describe("EnginePickerDialogView", () => {
     expect(p.picked).toEqual([{ vendor: "claude", effort: "", model: "opus" }])
   })
 
+  test("arrow keys walk the whole model list, not just the first match", async () => {
+    const p = mount("claude")
+    const { mockInput } = await p
+    await settle()
+    act(() => mockInput.pressTab())
+    for (let i = 0; i < 2; i++) {
+      await settle()
+      act(() => mockInput.pressArrow("down"))
+    }
+    await settle()
+    act(() => mockInput.pressEnter())
+    await settle()
+    expect(p.picked[0]?.model).toBe("opus")
+  })
+
   test("stepping back up past the first model returns to the engine's default", async () => {
     const p = mount("claude")
     const { frame, mockInput } = await p
