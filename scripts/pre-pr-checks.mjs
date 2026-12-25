@@ -1,6 +1,6 @@
 import { execFile } from "node:child_process"
 import { existsSync, readdirSync, statSync } from "node:fs"
-import { availableParallelism } from "node:os"
+import { availableParallelism, loadavg } from "node:os"
 import { join } from "node:path"
 import { promisify } from "node:util"
 import { leadingClientTags } from "../.changeset/changelog.mjs"
@@ -44,6 +44,10 @@ export async function collectDiffState(root, base, range) {
   }
 }
 
+export function jobsFor(cpus, load) {
+  return Math.max(1, Math.round(Math.max(4, Math.floor(cpus / 2)) * (1 - load / cpus)))
+}
+
 export function parseArgs(argv) {
   const opts = {
     base: "main",
@@ -52,7 +56,7 @@ export function parseArgs(argv) {
     full: false,
     fetch: true,
     cache: true,
-    jobs: Math.max(4, Math.floor(availableParallelism() / 2)),
+    jobs: jobsFor(availableParallelism(), loadavg()[0]),
     wsl: true,
     suitesOnly: false,
     touchedFile: null,
