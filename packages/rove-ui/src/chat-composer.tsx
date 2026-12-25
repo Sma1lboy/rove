@@ -87,7 +87,7 @@ export function ContextWedge(props: { percent: number }) {
   const share = Math.max(0, Math.min(100, props.percent))
   const tone = share >= 90 ? "text-destructive" : share >= 70 ? "text-warning" : ""
   return (
-    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 ${tone}`} fill="none" stroke="currentColor">
+    <svg viewBox="0 0 18 18" aria-hidden="true" className={`-rotate-90 transition-colors duration-180 ease-out motion-reduce:transition-none ${tone}`} fill="none" stroke="currentColor">
       <circle cx="9" cy="9" r={RING_R} strokeWidth={RING_W} opacity="0.25" />
       {share > 0 && (
         <circle
