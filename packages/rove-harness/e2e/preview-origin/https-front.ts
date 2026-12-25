@@ -21,7 +21,7 @@ export async function httpsFront(root: string, bridgePort: number) {
   const tlsPort = await listening(tls)
   const proxy = createServer((_, res) => void res.writeHead(502).end())
   proxy.on("connect", (req, from, head) => {
-    const mine = /\.example\.com:443$/.test(req.url ?? "")
+    const mine = /\.example\.(com|net):443$/.test(req.url ?? "")
     if (!mine) return void from.end("HTTP/1.1 502 Not Here\r\n\r\n")
     const to = connect(tlsPort, "127.0.0.1", () => {
       from.write("HTTP/1.1 200 OK\r\n\r\n")

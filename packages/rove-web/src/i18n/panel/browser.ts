@@ -29,6 +29,7 @@ export const en = {
     "This browser can't reach port {port} on {host}, where the preview is served. Check that computer's firewall.",
   previewSealed: "Browser storage and embedded local pages don't work in this preview, and other parts may be missing.",
   previewCookies: "This browser blocks the cookie a preview needs. Allow cookies for {host}.",
+  previewAway: "Previews open under {host}, and it did not load. Check that this network allows it.",
   previewAddress:
     "{host} can't open while Rove is at an IPv6 address. Open Rove by the computer's name or IPv4 address.",
   annotate: "Mark up this page",
@@ -111,6 +112,7 @@ export const zh: typeof en = {
   previewPort: "这个浏览器连不上 {host} 的 {port} 端口，预览从那里打开。请检查那台电脑的防火墙。",
   previewSealed: "这个预览里用不了浏览器存储，页面里嵌的本地页面不显示，其他内容也可能不全。",
   previewCookies: "这个浏览器拦截了预览需要的 cookie。请允许 {host} 使用 cookie。",
+  previewAway: "预览要用到 {host}，但它没有加载出来。请确认当前网络允许访问它。",
   previewAddress: "用 IPv6 地址打开 Rove 时无法打开 {host}。请改用这台电脑的名字或 IPv4 地址打开 Rove。",
   annotate: "在页面上标注",
   pen: "画笔",
