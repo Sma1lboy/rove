@@ -38,7 +38,7 @@ export function recorder(): void {
       stop: [...document.querySelectorAll('button[aria-label="Stop"]')].some(vis),
       menu: [...document.querySelectorAll('[data-tp-part="live-menu"]')].some(vis),
       input: ([...document.querySelectorAll('[data-tp-part="composer-input"]')].find(vis) as HTMLTextAreaElement | undefined)?.value.length ?? -1,
-      row: [...document.querySelectorAll("[data-row-state],[data-kind]")].map((e) => e.getAttribute("data-row-state") ?? e.getAttribute("data-kind")).join(","),
+      row: [...document.querySelectorAll("[data-row] span.inline-grid")].filter(vis).map((e) => /text-(info|warning|destructive|success|muted)/.exec(e.className)?.[1] ?? "?").join(","),
     }
     const s = JSON.stringify(f)
     if (s !== prev) { prev = s; log.push({ t: now(), k: "dom", ...f }) }

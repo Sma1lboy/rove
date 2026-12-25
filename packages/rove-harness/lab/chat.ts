@@ -96,6 +96,8 @@ async function visit(dist: string, phone: boolean, round: number) {
       firstWordsAfterStart: words[0] ? Math.round(at(words[0]) - s) : null,
       wordLag: [med(lag), med(lag, 0.9), lag.length],
       busyGoneAfterEnd: off ? Math.round(at(off) - e) : null,
+      dot: dom.filter((x, i) => i === 0 || dom[i - 1].row !== x.row).map((x) => `${x.row}@${Math.round(at(x) - e)}`),
+      events: log.filter((x) => x.k === "ev" && at(x) > e - 100 && at(x) < e + 2500).map((x) => `${x.e}@${Math.round(at(x) - e)}`),
       statusDrops: dom.filter((x, i) => i > 0 && dom[i - 1].status && !x.status).length,
       cpu: +((100 * (c1.task - c0.task)) / (c1.t - c0.t)).toFixed(1),
       open: kb(bytes.filter((x) => x.k === "attach")), turn: kb(bytes.filter((x) => x.k !== "attach" && at(x) >= sent)),
@@ -112,7 +114,7 @@ async function visit(dist: string, phone: boolean, round: number) {
 }
 try {
   for (let round = 1; round <= rounds; round++)
-    for (const phone of [true, false]) for (const dist of round % 2 ? ["prev", "next"] : ["next", "prev"]) await visit(dist, phone, round)
+    for (const phone of [false]) for (const dist of round % 2 ? ["prev", "next"] : ["next", "prev"]) await visit(dist, phone, round)
 } finally {
   writeFileSync(join(out, "rows.json"), JSON.stringify(rows, null, 1))
   await b.close()

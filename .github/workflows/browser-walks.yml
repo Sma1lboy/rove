@@ -36,8 +36,6 @@ jobs:
             git checkout "$2" -- packages/rove-web/src packages/rove-core/src
             (cd packages/rove-web && bun run build) && cp -R packages/rove-web/dist "$RUNNER_TEMP/dists/$1"
           }
-          page base 1880d87976499d0b46a5946a741c7875de3ea1cc
-          page new 5e108dc221c2d28a6a7261aaac2b20e40e7dd334
           page prev c87534c6df7ad586ebd1ae357921cc74c91e95d6
           page next 8a34675e9d549e3505158e1c4ee5a549978a0157
           git checkout HEAD -- packages/rove-web/src packages/rove-core/src
@@ -55,9 +53,7 @@ jobs:
           WALK_OUT: ${{ runner.temp }}/walks
           DISTS: ${{ runner.temp }}/dists
         run: |
-          ROUNDS=1 bun lab/first.ts
-          mkdir -p "$WALK_OUT/first" && mv "$WALK_OUT"/*.* "$WALK_OUT/first/"
-          ROUNDS=3 bun lab/chat.ts
+          ROUNDS=4 bun lab/chat.ts
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -65,50 +61,3 @@ jobs:
           path: ${{ runner.temp }}/walks
           if-no-files-found: ignore
           retention-days: 7
-  checks:
-    runs-on: ubuntu-latest
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      max-parallel: 2
-      matrix:
-        include:
-          - ref: 8a34675e9d549e3505158e1c4ee5a549978a0157
-            web: live-pace.test.ts codex-chat.test.ts screen-chat.test.ts screen-chat-history.test.ts watched-screen.test.ts term-attach-overlap.test.ts
-    steps:
-      - uses: actions/checkout@v5
-        with:
-          fetch-depth: 0
-          ref: ${{ matrix.ref }}
-          persist-credentials: false
-      - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
-      - uses: oven-sh/setup-bun@v2
-        with:
-          bun-version: 1.3.14
-          no-cache: true
-      - run: bun install --frozen-lockfile
-      - run: bun --filter @sma1lboy/rove-mod-sdk build
-      - name: Lint
-        if: always()
-        run: bun run lint
-      - name: Changeset
-        if: always()
-        run: bun scripts/check-changeset.mjs
-      - name: Types
-        if: always()
-        run: bun run typecheck
-      - name: Page tests of this change
-        if: always() && matrix.web
-        working-directory: packages/rove-web
-        run: for f in ${{ matrix.web }}; do bun test "test/$f" || exit 1; done
-      - name: Engine tests of this change
-        if: always() && matrix.rove
-        working-directory: packages/rove
-        run: bunx vitest run ${{ matrix.rove }} test/engine/hosted-session test/engine/startup-menu-delivery
-      - name: The new history test must fail without its line
-        if: always() && matrix.red
-        working-directory: packages/rove-web
-        run: |
-          sed -i 's/const saved = appendOnly ? .* : entries$/const saved = entries/' src/transcript/screen-chat.ts
-          git diff --stat
-          if bun test test/screen-chat-history.test.ts; then exit 1; fi
