@@ -11,8 +11,12 @@ const SILENT_MS = 8000
 export type PreviewTrouble = "port" | "cookies"
 
 export interface PreviewWatch {
-  readonly grant: PreviewGrant
-  readonly renew: () => Promise<PreviewGrant>
+  readonly origin: string
+  readonly own?: {
+    readonly ticket: string
+    readonly asked: number
+    readonly renew: () => Promise<PreviewGrant>
+  }
   readonly onTrouble: (what: PreviewTrouble) => void
 }
 
@@ -93,7 +97,7 @@ function watchOwn(frame: HTMLIFrameElement, page: Page): () => void {
 }
 
 function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page): () => void {
-  const { origin, asked } = preview.grant
+  const { origin, own } = preview
   let heard = false
   let over = false
   let loading = false
@@ -107,9 +111,9 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
     clearTimeout(silent)
     if (!loading) drop()
     loading = false
-    if (heard || over) return
-    void preview.renew().then(
-      (now) => !heard && !over && now.asked === asked && preview.onTrouble("port"),
+    if (heard || over || !own) return
+    void own.renew().then(
+      (now) => !heard && !over && now.asked === own.asked && preview.onTrouble("port"),
       () => {},
     )
   }
@@ -136,9 +140,9 @@ function watchOther(frame: HTMLIFrameElement, preview: PreviewWatch, page: Page)
     const type = e.data?.type
     if (type === "rove.preview.page" && e.ports[0]) connect(e.ports[0])
     else if (type === "rove.preview.refused") preview.onTrouble("cookies")
-    else if (type === "rove.preview.open") {
+    else if (type === "rove.preview.open" && own) {
       drop()
-      void preview.renew().then(
+      void own.renew().then(
         ({ ticket }) => frame.contentWindow?.postMessage({ type: "rove.preview.ticket", ticket }, origin),
         () => {},
       )

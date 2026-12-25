@@ -284,3 +284,79 @@ describe("a preview on its own host name", () => {
     expect(() => previewHostOf("*.example.com", null)).toThrow("--public-host")
   })
 })
+
+describe("a preview that has to share Rove's address", () => {
+  async function shared() {
+    const [a, b] = [devServer("a"), devServer("b")]
+    const page = "https://rove.example.com"
+    const { bridge, localProxy, call } = await rove({}, { publicHost: "rove.example.com" }, page)
+    const http = bridge.url.replace("ws:", "http:").replace(/\/$/, "")
+    const { result } = await call("browser.proxyGrant", { port: a.port, own: true })
+    const { basePath, sealed } = result as { basePath: string; sealed?: boolean }
+    return { a, b, http, localProxy, basePath, sealed }
+  }
+
+  test("every answer is sandboxed, sets no cookie, and is readable by the sandboxed page only", async () => {
+    const { a, http, basePath, sealed } = await shared()
+    expect(sealed).toBe(true)
+    for (const path of ["", "login"]) {
+      const res = await fetch(`${http}${basePath}${path}`, { headers: { Origin: "null", Cookie: "rove_session=x" } })
+      const policy = res.headers.get("content-security-policy") ?? ""
+      expect(policy).toStartWith("sandbox allow-scripts ")
+      expect(policy).not.toMatch(/allow-same-origin|allow-top-navigation|escape-sandbox/)
+      expect(res.headers.get("access-control-allow-origin")).toBe("null")
+      expect(res.headers.getSetCookie()).toEqual([])
+    }
+    expect(a.asked.join()).not.toContain("rove_session")
+    const html = await (await fetch(`${http}${basePath}`)).text()
+    expect(html).toContain(`href="${basePath}x"`)
+    expect(html).not.toContain("<meta")
+    expect((await fetch(`${http}${basePath}`, { headers: { Origin: "https://evil.example" } })).status).toBe(403)
+
+    const rooted = await fetch(`${http}/src/app.js?v=1`, {
+      headers: { Origin: "null", Referer: `${http}${basePath}main.js` },
+      redirect: "manual",
+    })
+    expect(rooted.status).toBe(307)
+    expect(rooted.headers.get("location")).toBe(`${basePath}src/app.js?v=1`)
+    expect(rooted.headers.get("access-control-allow-origin")).toBe("null")
+
+    const before = a.asked.length
+    const preflight = await fetch(`${http}${basePath}api`, {
+      method: "OPTIONS",
+      headers: {
+        Origin: "null",
+        "Access-Control-Request-Method": "PUT",
+        "Access-Control-Request-Headers": "content-type",
+      },
+    })
+    expect(preflight.status).toBe(204)
+    expect(preflight.headers.get("access-control-allow-methods")).toBe("PUT")
+    expect(preflight.headers.get("access-control-allow-headers")).toBe("content-type")
+    expect(a.asked.length).toBe(before)
+  })
+
+  test("its grant opens one port only and stops at once when the credential is revoked", async () => {
+    const { a, b, http, localProxy, basePath } = await shared()
+    for (const path of [`//localhost:${b.port}/`, `http://localhost:${b.port}/`, "../../__port/x/", "%2e%2e/"])
+      await fetch(`${http}${basePath}${path}`)
+    expect(b.asked).toEqual([])
+    expect(a.asked.length).toBeGreaterThan(0)
+
+    const live = new WebSocket(`${http.replace("http", "ws")}${basePath}ws`, {
+      headers: { Origin: "null" },
+    } as unknown as string[])
+    const dropped = new Promise((resolve) => {
+      live.onclose = resolve
+    })
+    live.onopen = () => live.send("hi")
+    await new Promise((resolve) => {
+      live.onmessage = resolve
+    })
+    localProxy.revokeCredential(OWNER)
+    await dropped
+    const before = a.asked.length
+    expect((await fetch(`${http}${basePath}`)).status).toBe(401)
+    expect(a.asked.length).toBe(before)
+  })
+})

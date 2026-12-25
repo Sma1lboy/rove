@@ -43,6 +43,16 @@ export function entryPage(req: Request, roves: readonly string[]): Response {
   )
 }
 
+const linkScript = (rove: string): string => `if(parent===window)return;
+try{if(parent.document)return}catch(_){}
+var ch=new MessageChannel();
+ch.port1.onmessage=function(e){
+  var d=e.data||{};
+  if(typeof d.ticket==="string")fetch("${OPEN_PATH}",{method:"POST",body:d.ticket}).catch(function(){});
+  if(typeof d.run==="string")new Function("rovePort",d.run)(ch.port1);
+};
+parent.postMessage({type:"rove.preview.page"},${rove},[ch.port2]);`
+
 const pageScript = ({ own, rove }: PreviewSite, port: number): string => `(function(){
 var OWN=${JSON.stringify(own)},ROVE=${JSON.stringify(rove)},LOOP=/^https?:\\/\\/(localhost|127\\.0\\.0\\.1|\\[::1\\]):${port}(?=[\\/?#]|$)/i;
 [["HTMLScriptElement","src"],["HTMLLinkElement","href"],["HTMLImageElement","src"],["HTMLAnchorElement","href"],["HTMLFormElement","action"],["HTMLIFrameElement","src"]].forEach(function(p){
@@ -54,28 +64,33 @@ var at=function(){var m=kept.get.call(document).match(/(?:^|; )${revisionName(ow
 var ask=function(method,body){try{var x=new XMLHttpRequest();open.call(x,method,"${COOKIE_PATH}?path="+encodeURIComponent(location.pathname),false);send.call(x,body);if(x.status===200){text=x.responseText;seen=at()}}catch(_){}};
 Object.defineProperty(document,"cookie",{configurable:true,get:function(){if(at()!==seen)ask("GET");return text},set:function(v){ask("POST",String(v))}});
 if("cookieStore" in window)Object.defineProperty(window,"cookieStore",{configurable:true,value:undefined});
-if(parent===window)return;
-try{if(parent.document)return}catch(_){}
-var ch=new MessageChannel();
-ch.port1.onmessage=function(e){
-  var d=e.data||{};
-  if(typeof d.ticket==="string")fetch("${OPEN_PATH}",{method:"POST",body:d.ticket}).catch(function(){});
-  if(typeof d.run==="string")new Function("rovePort",d.run)(ch.port1);
-};
-parent.postMessage({type:"rove.preview.page"},ROVE,[ch.port2]);
+${linkScript("ROVE")}
 })();`
 
 const POLICY_META =
   /<meta\b[^>]*(?:\bhttp-equiv\s*=\s*["']?content-security-policy|\bname\s*=\s*["']?referrer\b)[^>]*>/gi
 
-export function previewHtml(html: string, site: PreviewSite, port: number): string {
-  const local = new RegExp(
+const localLinks = (port: number): RegExp =>
+  new RegExp(
     `(\\s(?:src|href|action|formaction|poster)\\s*=\\s*["']?)https?://(?:localhost|127\\.0\\.0\\.1|\\[::1\\]):${port}(?=[/?#"'\\s>])`,
     "gi",
   )
-  const text = html.replace(POLICY_META, "").replace(local, `$1${site.own}`)
+
+const ROOTED_LINK = /(\s(?:src|href|action|formaction|poster)\s*=\s*["']?)(?=\/(?!\/))/gi
+
+export function previewHtml(html: string, site: PreviewSite, port: number): string {
+  const text = html.replace(POLICY_META, "").replace(localLinks(port), `$1${site.own}`)
   return injectHtmlShim(
     text,
     `${buildLocalProxyShim({ port, relayed: false })}<script>${pageScript(site, port)}</script>`,
   )
+}
+
+export function sealedHtml(html: string, grant: string, prefix: string, port: number): string {
+  const text = html
+    .replace(POLICY_META, "")
+    .replace(ROOTED_LINK, `$1${prefix}`)
+    .replace(localLinks(port), `$1${prefix}`)
+  const link = `<script>(function(){${linkScript("location.origin")}})();</script>`
+  return injectHtmlShim(text, `${buildLocalProxyShim({ grant, port, relayed: false })}${link}`)
 }
