@@ -71,6 +71,7 @@ async function readLocalDiffFile(
 function changesStamp(changes: WorktreeChangesMap | null | undefined, worktreePath: string): string {
   if (!changes || !changes.has(worktreePath)) return ""
   const c = changes.get(worktreePath)
+  if (c === "no-repo") return c
   return c ? `${c.added}:${c.deleted}:${c.ahead ?? ""}:${c.behind ?? ""}` : "err"
 }
 

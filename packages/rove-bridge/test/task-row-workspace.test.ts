@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test"
+import type { WorktreeChangesMap } from "@sma1lboy/rove-client/client/remote-orchestrator.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { taskRows } from "../src/feeds/task-rows.ts"
 
@@ -42,4 +43,24 @@ test("exposes dispatcherTaskId from task.dispatcher for dispatched workers", () 
   } as SerializedTask
   const [row] = taskRows([source], null, [], Date.now())
   expect(row?.dispatcherTaskId).toBe("bot-1")
+})
+
+test("a row says its folder is outside git only when the daemon said so", () => {
+  const source = {
+    id: "t",
+    title: "Notes",
+    repo: "/notes",
+    kind: "dir",
+    branch: "",
+    status: "in_progress",
+    pinned: false,
+    worktreePath: "/notes",
+    createdAt: new Date(0).toISOString(),
+    updatedAt: new Date(0).toISOString(),
+  } as SerializedTask
+  const changes = (map: WorktreeChangesMap | null) =>
+    taskRows([source], null, [], Date.now(), { changes: map, tokens: new Map() })[0]?.changes
+  expect(changes(new Map([["/notes", "no-repo"]]))).toEqual({ unreadable: true, noRepo: true })
+  expect(changes(new Map([["/notes", null]]))).toEqual({ unreadable: true })
+  expect(changes(new Map())).toBeUndefined()
 })

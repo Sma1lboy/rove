@@ -1,6 +1,6 @@
 
-import { readFileSync, statSync } from "node:fs"
-import { isAbsolute, join, resolve } from "node:path"
+import { lstatSync, readFileSync, realpathSync, statSync } from "node:fs"
+import { dirname, isAbsolute, join, resolve } from "node:path"
 
 export const DEFAULT_BASE_REF_CANDIDATES = ["origin/main", "origin/master", "main", "master"] as const
 
@@ -19,6 +19,20 @@ function readText(path: string): string | null {
     return readFileSync(path, "utf8")
   } catch {
     return null
+  }
+}
+
+export function outsideGit(path: string): boolean {
+  try {
+    let dir = realpathSync(path)
+    while (!lstatSync(join(dir, ".git"), { throwIfNoEntry: false })) {
+      const up = dirname(dir)
+      if (up === dir) return true
+      dir = up
+    }
+    return false
+  } catch {
+    return false
   }
 }
 

@@ -429,6 +429,7 @@ export function WorkspaceRoot(props: { orchestrator: RemoteOrchestrator } & Boot
           prBaseRef={selectedTask?.prStatus?.baseRef}
           focused={activePane === "files"}
           actions={filesActions}
+          noRepo={worktree !== null && worktreeChanges?.get(worktree) === "no-repo"}
           remoteHost={
             selectedTask?.origin && selectedTask.origin.machineId !== "local"
               ? selectedTask.origin.hostLabel

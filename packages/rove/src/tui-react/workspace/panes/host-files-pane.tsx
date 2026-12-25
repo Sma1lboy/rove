@@ -21,6 +21,7 @@ export const HostFilesPane = memo(function HostFilesPane(props: {
   readonly prBaseRef: string | undefined
   readonly focused: boolean
   readonly actions: FilesPaneActions
+  readonly noRepo?: boolean
   readonly remoteHost?: string
   readonly remote?: { readonly machine: string; readonly taskId: string }
 }) {
@@ -58,7 +59,7 @@ export const HostFilesPane = memo(function HostFilesPane(props: {
               remote={props.remote}
               focused={props.focused}
               onOpenFile={props.actions.onOpenFile}
-              onOpenDiff={props.actions.onOpenDiff}
+              onOpenDiff={props.noRepo ? undefined : props.actions.onOpenDiff}
               onMention={props.actions.onMention}
             />
           )}

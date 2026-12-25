@@ -1,6 +1,6 @@
 import { nothingSinceMerge } from "@sma1lboy/rove-core/lib/pure/pr/pr-settled.ts"
 import type { TaskRow, TaskRowPr } from "rove-bridge/protocol"
-import { codeAway, ownsCode } from "./code-home.ts"
+import { codeAway, hasNoRepo, ownsCode } from "./code-home.ts"
 
 export type PrAction =
   | "commit"
@@ -35,7 +35,8 @@ export function prSettled(task: TaskRow, rows: readonly TaskRow[]): boolean {
   return !task.extraRepoCount && nothingSinceMerge(task.pr, changes, task.repo, there)
 }
 
-export const asksForPr = (task: TaskRow): boolean => !task.pr && ownsWorktree(task) && !task.sessionPrs?.length
+export const asksForPr = (task: TaskRow): boolean =>
+  !task.pr && ownsWorktree(task) && !hasNoRepo(task) && !task.sessionPrs?.length
 
 export function prActions(task: TaskRow, prRead = true): readonly PrAction[] {
   if (codeAway(task)) return []
