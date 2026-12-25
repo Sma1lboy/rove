@@ -190,3 +190,4 @@ phone-links.chromium	chromium	web			bun e2e/web-phone-links.ts
 phone-links.webkit	webkit	web webkit			ROVE_WALK_BROWSER=webkit bun e2e/web-phone-links.ts
 update-notes.chromium	chromium	web	60		ROVE_UPDATE_SHOTS=/tmp/shots bun e2e/web-update-notes.ts
 update-notes.webkit	webkit	web webkit	70		ROVE_WALK_BROWSER=webkit ROVE_UPDATE_SHOTS=/tmp/shots bun e2e/web-update-notes.ts
+faces-cost.chromium	chromium	site	535	8	ROVE_FACES_SHOTS=/tmp/shots bun e2e/speed-faces.ts
