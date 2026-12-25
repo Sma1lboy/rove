@@ -78,6 +78,8 @@ mermaid.chromium	chromium	site web			bun e2e/web-mermaid.ts
 mermaid.webkit	webkit	site web webkit			bun e2e/web-mermaid.ts webkit
 media.chromium	chromium	site web			bun e2e/web-media.ts
 media.webkit	webkit	site web webkit			bun e2e/web-media.ts webkit
+media-relay.chromium	chromium	web			bun e2e/web-media-relay.ts --out /tmp/shots/media-relay
+media-relay.webkit	webkit	web webkit			bun e2e/web-media-relay.ts --engine webkit --out /tmp/shots/media-relay
 artifact-sandbox.chromium	chromium	web			bun e2e/artifact-sandbox.ts
 artifact-sandbox-old.chromium	chromium	web			bun e2e/artifact-sandbox.ts no-trusted-types
 artifact-sandbox.webkit	webkit	web webkit			bun e2e/artifact-sandbox.ts webkit
