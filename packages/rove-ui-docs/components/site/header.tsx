@@ -122,7 +122,7 @@ function LangButton() {
       lang={other}
       aria-label={t.languageLabel}
       onClick={() => rememberLang(other)}
-      className={`${PILL} min-w-10 px-3! font-medium`}
+      className={`${PILL} min-w-10 flex-none px-3! font-medium whitespace-nowrap`}
     >
       {t.language}
     </Link>

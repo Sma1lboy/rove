@@ -229,7 +229,7 @@ const en = {
 
   showcaseTitle: "Whole pages",
   showcaseLead:
-    "Five pages put together from the components, with made-up data. Each one runs in its own frame, so the phone width is the real phone layout.",
+    "Pages put together from the components and blocks, with made-up data. Each one runs in its own frame, so the phone width is the real phone layout.",
   example: "Example",
   width: "Width",
   desktop: "Desktop",
@@ -478,7 +478,7 @@ const zh: typeof en = {
   copyCss: "复制 CSS",
 
   showcaseTitle: "整页示例",
-  showcaseLead: "用这些组件拼出来的五个页面，数据是编的。每个示例跑在自己的框里，所以切到手机宽度时看到的就是真实的手机版。",
+  showcaseLead: "用这些组件和区块拼出来的页面，数据是编的。每个示例跑在自己的框里，所以切到手机宽度时看到的就是真实的手机版。",
   example: "示例",
   width: "宽度",
   desktop: "桌面",
