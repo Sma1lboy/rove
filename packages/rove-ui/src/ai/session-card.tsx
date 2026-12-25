@@ -91,7 +91,6 @@ export function SessionCard({
         <span className="ml-auto flex flex-none items-center gap-2">
           {updated && <span className="text-meta text-subtle-foreground tabular-nums">{updated}</span>}
           {unread ? <CountPill count={unread} /> : null}
-          {actions && <span className="relative z-1 -my-1 -mr-1.5 flex items-center">{actions}</span>}
         </span>
       </div>
       <h3
@@ -113,7 +112,7 @@ export function SessionCard({
         </p>
       )}
       {(branch || model || usage || changed) && (
-        <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1 pt-1">
+        <div className="flex min-w-0 items-center gap-3 pt-1">
           {branch && (
             <span className={cn(FACT, "shrink")} title={branch}>
               <Icon name="git-branch" size="xs" />
@@ -130,13 +129,14 @@ export function SessionCard({
             </span>
           )}
           {changed && (
-            <span className="ml-auto flex flex-none items-center gap-1.5 font-mono text-meta tabular-nums">
-              <span className={AI_TINT.success}>+{added ?? 0}</span>
-              <span className={AI_TINT.danger}>−{removed ?? 0}</span>
+            <span className="ml-auto flex flex-none items-center gap-1.5 pl-1 font-mono text-meta tabular-nums">
+              {(added ?? 0) > 0 && <span className={AI_TINT.success}>+{added}</span>}
+              {(removed ?? 0) > 0 && <span className={AI_TINT.danger}>−{removed}</span>}
             </span>
           )}
         </div>
       )}
+      {actions && <div className="relative z-1 flex min-w-0 flex-wrap justify-end gap-2 pt-2">{actions}</div>}
     </article>
   )
 }
