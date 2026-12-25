@@ -13,21 +13,13 @@ const column = { kind: "browser", active: "t1", recent: ["t1"], next: 2, tabs: [
 const row = (page: Page, id: string) => page.locator(`[data-row='${id}']`).filter({ visible: true }).first()
 const back = (page: Page) => page.locator('[data-nav="back"]').filter({ visible: true }).last()
 
-const inPreview = (page: Page, press = "") =>
-  page.evaluate(
-    ([css, press]) => {
-      const frame = [...document.querySelectorAll<HTMLIFrameElement>(css as string)].find((el) => el.clientHeight > 0)
-      try {
-        const win = frame?.contentWindow
-        if (!win?.document.querySelector("p")) return ""
-        if (press) win.document.querySelector<HTMLElement>(press)?.click()
-        return win.location.pathname.replace(/^\/__port\/[^/]+/, "")
-      } catch {
-        return ""
-      }
-    },
-    [FRAME, press],
-  )
+const inPreview = async (page: Page, press = "") => {
+  const shown = await page.locator(FRAME).filter({ visible: true }).first().elementHandle({ timeout: 1000 })
+  const frame = await shown?.contentFrame()
+  if (!frame || !(await frame.locator("p").count())) throw new Error("the preview has no page")
+  if (press) await frame.locator(press).click()
+  return new URL(frame.url()).pathname.replace(/^\/__port\/[^/]+/, "")
+}
 
 const starts = (page: Page) => page.evaluate(() => JSON.parse(sessionStorage.getItem("walk.starts") ?? "[]") as string[])
 
@@ -52,8 +44,8 @@ export async function previews(context: BrowserContext, A: string, B: string): P
   )
   const page = await context.newPage()
   page.setDefaultTimeout(15_000)
-  const shows = async (path: string) => {
-    if (!(await until(async () => (await inPreview(page).catch(() => "")) === path))) throw new Error(`the preview never showed ${path}`)
+  const shows = async (path: string, when = "") => {
+    if (!(await until(async () => (await inPreview(page).catch(() => "")) === path))) throw new Error(`the preview never showed ${path}${when}`)
     await page.waitForTimeout(700)
   }
   const list = async (id: string) => {
@@ -99,9 +91,10 @@ export async function previews(context: BrowserContext, A: string, B: string): P
   await open(B)
   await open(A)
   await inPreview(page, "#next")
-  await page.waitForTimeout(1500)
+  await shows("/next", " after its link was pressed")
   await go("/next")
   await reload("after a link in a preview")
+  await shows("/next", " again after a reload")
   await go("/long")
   await inPreview(page, "#anchor")
   await page.waitForTimeout(1500)
