@@ -15,7 +15,7 @@ import {
   openHostedSessionHost,
   pastePromptWhenEngineUp,
 } from "@sma1lboy/rove-core/engine/session/hosted-session.ts"
-import { enginePresence, noEngineMessage } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
+import { engineNotUpMessage, enginePresence, noEngineMessage } from "@sma1lboy/rove-core/engine/session/session-engine-presence.ts"
 import {
   type EngineSessionLaunch,
   initMarkerSaysFinished,
@@ -79,20 +79,32 @@ export function engineProbeFailedError(subject: string): ApiError {
   )
 }
 
-export async function deliverOnceInitDone(
+export async function deliverOnceStarted(
   rpc: PtyHostRpc,
-  key: string,
+  { key, launchRunning }: PtySessionInfo,
   engineBin: string | undefined,
   cwd: string,
   prompt: string,
   opts: { readonly snapshot?: PsSnapshot; readonly vendor?: VendorId } = {},
 ): Promise<DeliveredPrompt | null> {
-  if (!repoInitRunning(cwd)) return null
+  const init = repoInitRunning(cwd)
+  if (!init && !launchRunning) return null
   const outcome = await pastePromptWhenEngineUp(rpc, key, engineBin, prompt, {
-    initMarkerPath: worktreeInitMarkerPath(cwd),
+    ...(init ? { initMarkerPath: worktreeInitMarkerPath(cwd) } : { whileLaunching: true }),
     ...opts,
   })
   if (outcome) return { session: key, pane: key, started: false, ...outcomeFields(outcome) }
+  if (!init) {
+    const session = (await listSessions(rpc)).find((row) => row.key === key)
+    if (!session?.alive || !session.launchRunning) return null
+    const [taskId, tabId] = key.split("::")
+    throw new ApiError(engineNotUpMessage(`${tabId} of task ${taskId}`), "ENGINE_NOT_RUNNING", {
+      taskId,
+      tabId,
+      hint: "look at the session's terminal; if the engine is starting, send the same prompt again",
+      nextCommandArgs: ["api", "read-output", "--task-id", taskId, "--tab", tabId, "--source", "terminal"],
+    })
+  }
   throw new ApiError(
     `${key} is still starting: its repo init script has not handed over to the engine yet — nothing was sent`,
     "ENGINE_NOT_RUNNING",
@@ -109,16 +121,15 @@ async function deliverToExistingEngine(
   prompt: string,
   snapshot?: PsSnapshot,
 ): Promise<DeliveredPrompt> {
-  const pid = sessions.find((s) => s.key === existingKey)?.pid
-  const presence = await enginePresence(pid, target.engineBin, snapshot)
+  const session = sessions.find((s) => s.key === existingKey)
+  const presence = await enginePresence(session?.pid, target.engineBin, snapshot)
   if (presence.kind === "unknown") {
     throw engineProbeFailedError(`task ${target.id}'s engine tab (${existingKey})`)
   }
   if (presence.kind !== "engine") {
-    const waited = await deliverOnceInitDone(rpc, existingKey, target.engineBin, cwd, prompt, {
-      snapshot,
-      vendor: target.vendor,
-    })
+    const waited =
+      session &&
+      (await deliverOnceStarted(rpc, session, target.engineBin, cwd, prompt, { snapshot, vendor: target.vendor }))
     if (waited) return waited
     const { failure } = await hostedStartFailure(rpc, existingKey, target.vendor ?? DEFAULT_TASK_VENDOR)
     throw new ApiError(
