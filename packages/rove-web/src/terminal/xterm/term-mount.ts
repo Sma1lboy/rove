@@ -12,7 +12,6 @@ import { type Notice, type TermHandle, streamKey } from "../term-contract.ts"
 import { termScrollbackRows } from "../term-engine.ts"
 import { ctrlChord } from "../term-keys.ts"
 import { FONT_FAMILY, XTERM_THEME, followFontSize, syncTermColors, termFontSize, termLook } from "../term-look.ts"
-import { openTerminalLink } from "../term-open-link.ts"
 import {
   type AttachReply,
   bindTermStreamEvents,
@@ -32,6 +31,7 @@ import { reclaimTerminalSize } from "./term-focus.ts"
 import { attachKittyImages } from "./term-images.ts"
 import { linkProvider } from "./term-links.ts"
 import { type XtermScrollController, bindXtermScroll } from "./term-mount-scroll.ts"
+import { openTerminalLink } from "./term-open-link.ts"
 import { withExtendedAnsi } from "./term-palette.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { linesFromBottom } from "./term-scroll.ts"

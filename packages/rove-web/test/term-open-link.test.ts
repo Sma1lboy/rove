@@ -20,7 +20,7 @@ give("window", {
   matchMedia: () => ({ matches: phone, addEventListener() {}, removeEventListener() {} }),
   open: (url: string) => void left.push(url),
 })
-const { openTerminalLink } = await import("../src/terminal/term-open-link.ts")
+const { openTerminalLink } = await import("../src/terminal/xterm/term-open-link.ts")
 const { setActiveBrowserContext } = await import("../src/panels/panel-state.ts")
 const { panelOpen } = await import("../src/panels/panel-layout.ts")
 const { isLocalBrowserHref } = await import("../src/transcript/markdown/markdown-body.tsx")
