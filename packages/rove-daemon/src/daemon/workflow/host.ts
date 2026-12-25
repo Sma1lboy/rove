@@ -25,6 +25,12 @@ export interface SessionFacts {
   readonly dirty: boolean
 }
 
+export interface KnownPr {
+  readonly name: string
+  readonly state: string
+  readonly headSha?: string
+}
+
 export interface WorkflowHost {
   readonly timing: WorkflowTiming
   readonly gates: Pick<GatesStore, "get" | "list" | "raise" | "withdraw">
@@ -37,6 +43,7 @@ export interface WorkflowHost {
   deliveries(taskId: string, machine?: string): Promise<readonly Delivery[]>
   findTask(groupId: string, machine?: string): Promise<string | undefined>
   facts(taskId: string, machine?: string): Promise<SessionFacts>
+  pullRequests(taskId: string, machine?: string): Promise<readonly KnownPr[]>
   stopEngine(taskId: string): Promise<void>
   engineBusy(taskId: string): boolean
   limits(): WorkflowLimits

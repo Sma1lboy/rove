@@ -94,11 +94,14 @@ Rove checks a `write` step that ran before against its old session, report, comm
 
 | What Rove finds | What it does |
 |---|---|
-| Same input, reported done, same commit | Keeps the old result, even if the step moved in the script |
-| Changed input, old step reported done, worktree as recorded | A new session goes on in the same worktree and gets the old report |
+| Same input, reported done, and the same commit is still there or its pull request was merged and the worktree removed | Keeps the old result, even if the step moved in the script |
+| Changed input, and the old session has a pull request | Pauses and lists the pull requests with their state. Look, then resume to go on |
+| Changed input, old step reported done, worktree as recorded, no pull request known | A new session goes on in the same worktree and gets the old report |
 | No report from the old step, or a worktree that is not as recorded | Pauses and shows what is there. Look, then resume to go on |
 
-Rove sees commits, uncommitted files and reports. It **cannot see** a pull request, message or deployment that an agent made. A step that never reported may have made one, so Rove pauses instead of starting it again. If you change a step that already published something, its new session is told what the old one reported, but nothing stops it from publishing again. Give publishing its own last step and leave that step unchanged.
+Rove knows the pull requests on a session's row and the GitHub links in its report. It asks once for each pull request, and again if its state changed while the run was paused.
+
+Rove **cannot see** anything else an agent did outside the worktree: a message, a deployment, or a pull request that is neither on the row nor in the report. If you change a step that did one of those and reported done, its new session is told what the old one reported, but nothing stops it from doing it again. Have the agent put links in `report --evidence`, give publishing its own last step, and leave that step unchanged.
 
 Files, network calls and commands in the script itself run again on every resume. Leave work that must happen once to an agent.
 

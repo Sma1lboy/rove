@@ -2,11 +2,14 @@ import { execFile } from "node:child_process"
 import { promisify } from "node:util"
 import { resolveRoveSpawn } from "../../client/daemon-process.ts"
 import type { Delivery } from "../contracts/delivery-contracts.ts"
-import type { ApiEnvelope } from "../contracts/protocol.ts"
+import type { ApiEnvelope, SerializedTask } from "../contracts/protocol.ts"
 import type { DaemonHandlerContext } from "../handlers/handlers.ts"
+import { logDaemonError } from "../infra/crash-log.ts"
+import { prSettledInto, readPrNow } from "../pr/pr-now.ts"
 import { ptyScopeFor } from "../pty/pty-alias.ts"
 import { gitBinary } from "../worktree/git-binary.ts"
 import { type SessionFacts, WORKFLOW_TIMING, type WorkflowHost } from "./host.ts"
+import { prsOfTask } from "./pull-requests.ts"
 
 const ENGINE_TAB = "tab-1"
 const GIT_OUTPUT_MAX = 32 * 1024 * 1024
@@ -59,6 +62,17 @@ export function daemonWorkflowHost(context: () => DaemonHandlerContext): Workflo
       const inside = await git(path, "rev-parse", "--is-inside-work-tree").catch(() => "false")
       if (inside !== "true") return { head: null, dirty: false }
       return { head: await git(path, "rev-parse", "HEAD"), dirty: (await git(path, "status", "--porcelain")) !== "" }
+    },
+    async pullRequests(taskId, machine) {
+      if (machine) {
+        const { task } = await api("get-task", { "task-id": taskId }, { machine })
+        return prsOfTask(task as SerializedTask)
+      }
+      await readPrNow(orch, runtime, taskId, prSettledInto(context().outcomes)).catch((err) =>
+        logDaemonError("workflow-pr", err),
+      )
+      const task = orch.getTask(taskId)
+      return task ? prsOfTask(task) : []
     },
     async stopEngine(taskId) {
       if (!orch.getTask(taskId)) return

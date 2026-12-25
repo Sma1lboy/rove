@@ -1,6 +1,7 @@
 import type { WorkflowAgent, WorkflowFact, WorkflowRun, WorkflowStep } from "../contracts/workflow-contracts.ts"
 import type { SessionFacts, WorkflowHost } from "./host.ts"
 import { earlierRuns, replaced, treeName } from "./prompts.ts"
+import { knownPrs, mergedAs, prText } from "./pull-requests.ts"
 import { readResult } from "./result-shape.ts"
 
 const NOTE_MAX = 2_000
@@ -111,29 +112,44 @@ export async function vetReplay(
       return { value }
     }
   }
-  const mark = markOf(now)
+  const places = new Set(earlier.map((s) => placeOf(run, s)))
+  const prs = await knownPrs(
+    host,
+    earlier,
+    run.steps.filter((s) => s !== step && writes(s) && places.has(placeOf(run, s))),
+  )
+  const done = twin?.status === "done" ? (twin.value as StepValue) : undefined
+  if (twin && done && !now?.head && mergedAs(prs, done.head)) {
+    step.taskId = twin.taskId
+    step.machine = twin.machine
+    return { value: done }
+  }
+  const worktree = markOf(now)
+  const mark = prs.length > 0 ? `${worktree}; pull requests: ${prText(prs)}` : worktree
   const known = knownFact(run, last)
-  const expected = now !== undefined && known !== undefined && markOf(known) === mark
+  const expected = now !== undefined && known !== undefined && markOf(known) === worktree
   const reported = earlier.every((s) => s.status === "done" || s.cleared)
   const samePlace =
     JSON.stringify(agentOf(step)?.tree) === JSON.stringify(agentOf(last)?.tree) &&
     agentOf(step)?.machine === agentOf(last)?.machine
-  if (!(expected && reported && samePlace)) {
+  const checked = new Set(earlier.flatMap((s) => s.cleared ?? []))
+  const reasons = [
+    ...(prs.some((pr) => !checked.has(pr.name)) ? ["starting it again could publish the same work twice"] : []),
+    ...(expected ? [] : ["the worktree is not what the run has on record"]),
+    ...(reported ? [] : ["it never reported back, so it may have published or sent something Rove cannot see"]),
+    ...(samePlace ? [] : ["this step now asks for another worktree"]),
+  ]
+  if (reasons.length > 0) {
     if (!(step.again && step.shown === mark)) {
       step.shown = mark
-      const why = !expected
-        ? "that is not what the run has on record"
-        : reported
-          ? "this step now asks for another worktree"
-          : "it never reported back, so it may have published or sent something Rove cannot see"
       const where = last.taskId ? `session ${last.taskId}` : `a session on ${last.machine} that Rove could not find`
       block(
         step,
-        `an earlier version of this step worked in ${where}. Its worktree: ${mark}; ${why}. Check what it already did, then resume to go on from there`,
+        `an earlier version of this step worked in ${where}: ${reasons.join("; ")}. Check what it already did, then resume to go on from there. Its worktree: ${mark}`,
       )
       return "wait"
     }
-    for (const s of earlier) s.cleared = true
+    for (const s of earlier) s.cleared = prs.map((pr) => pr.name)
   }
   if (now && samePlace && tree === undefined) step.from = last.id
   step.shown = mark

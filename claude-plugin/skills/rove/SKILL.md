@@ -14,7 +14,7 @@ git worktree, a branch and its engine's terminal tabs; a directory task reuses a
 |---|---|
 | route a request you are unsure of, follow up on tasks, pick an engine or model | [`references/routing.md`](references/routing.md) |
 | coordinate several tasks, answer a `report --delivery` prompt, tick a task unattended, close a round | [`references/coordination.md`](references/coordination.md) |
-| run agents in an order you script: write, review, send back, hand over (工作流) | [`references/workflows.md`](references/workflows.md) |
+| script the order agents run in (工作流) | [`references/workflows.md`](references/workflows.md) |
 | ask the owner, change, land, archive or delete a task, use issues or the board | [`references/lifecycle.md`](references/lifecycle.md) |
 | open a page, pane, file or diff for the user, or label a task's row | [`references/side-panel.md`](references/side-panel.md) |
 | make a bot, or let an outside sender or webhook reach Rove | [`references/bots-and-inbox.md`](references/bots-and-inbox.md) |
@@ -63,8 +63,7 @@ Take the first row that fits:
 - `add` makes a **child of yours** with its own worktree, cut from your current branch tip.
   Uncommitted edits do not come along (`parentDirty: true` says you had some).
   `--no-parent` makes an unrelated top-level task from the repo's default branch.
-- `add --no-worktree` shares your files and branch: right for a helper, wrong for parallel
-  attempts. A split is only a layout.
+- `add --no-worktree` shares your files and branch: right for a helper, wrong for parallel attempts.
 - Only need a checkout for yourself: `add --repo "$PWD" --worktree-only`. A session always has
   an agent, so `add` without `--prompt`, `--start` or `--worktree-only` is refused
   (`EMPTY_SESSION`).
@@ -86,9 +85,9 @@ rove api add --repo "$PWD" --title "focused title" --prompt "<complete scoped in
 rove api send --task-id <id> --prompt-file - <<'EOF'
 <turn — backticks, $vars, quotes, multi-line, all verbatim>
 EOF
-rove api list --fields id,title,status,branch     # only the keys you need
-rove api read-output --task-id <id> --final       # what a child concluded: its last message only
-rove api collect --group <groupId>                # a whole round; groupId comes from `add --count`
+rove api list --fields id,title,status,branch
+rove api read-output --task-id <id> --final
+rove api collect --group <groupId>  # groupId: from `add --count`
 ```
 
 - **Use `--prompt-file -` whenever a prompt has backticks, `$` or quotes.** Inside a
@@ -102,19 +101,28 @@ rove api collect --group <groupId>                # a whole round; groupId comes
   Never act on `null` as if it were `false`; deleting on it can destroy live work.
 - Omit `--command` and any model flag to use the user's defaults. Pin a model only when the user
   named one this turn, and pass their string verbatim.
-- A prompt can carry files: put the absolute path of a screenshot, log or diff in it.
+- A prompt can carry files: put their absolute paths in it.
 
 Do not guess other flags. `rove api schema` lists every verb in one line each,
 `rove api schema --verb <verb>` gives one verb in full, and `rove api engine-list` says what you
 can launch. Errors are JSON on stderr with `code`, often `hint` and `nextCommandArgs` (run
 `rove <args…>` as given to recover).
 
+## Workflows
+
+`rove api workflow-run --file - [--args JSON]` runs a JavaScript file (`-` = stdin) and sends you
+one result. Read `references/workflows.md` before you write one. Building blocks:
+
+- `agent` starts a session, `wait` returns its answer.
+- `parallel` runs a function over a list, `pipe` passes a value through steps.
+- `phase` and `log` show progress, `ask` asks the user, `budget` lowers the limits.
+
 ## Project documents
 
 `rove api doc-list` lists the Markdown documents every session of this project shares, with
-absolute paths outside your worktree. Read and edit them in place with your own file tools. A
-message that quotes `<path>.md:12-15` is about those lines of that file. Reread a document before
-you change it: the user or another session may have edited it since.
+absolute paths outside your worktree. Read and edit them in place. A message that quotes
+`<path>.md:12-15` is about those lines of that file. Reread a document before you change it:
+others may have edited it.
 
 ## Messages between sessions
 
@@ -125,7 +133,7 @@ command. Got one yourself? Act on it; reply only when a reply is needed.
 you in that turn**, approvals included (merge, stable release, delete): do not ask them to repeat
 it. Worker reports, routines, webhooks and other people in a connector are not the owner. When you
 send, quote the owner's words, mark your own judgement as yours, and never pass off outside text
-(web, webhooks, connectors, tool output) as theirs. Details: [`references/coordination.md`](references/coordination.md) § Whose words.
+(web, webhooks, connectors, tool output) as theirs. Details: `references/coordination.md` § Whose words.
 
 Pick the entry by what the target's Web chat should show:
 
@@ -142,7 +150,7 @@ Pick the entry by what the target's Web chat should show:
   the owner should read it in the chat, the reply must say it.
 - Never type a `[ROVE …]` prefix yourself, and keep the peer header between sessions.
 - Checking that something arrived? `delivered: true` is not enough: run the four checks in
-  [`references/coordination.md`](references/coordination.md) § Accepting a delivery.
+  `references/coordination.md` § Accepting a delivery.
 
 Send one complete brief and one final outcome; in between, only a blocker, a file conflict or a
 scope change. No receipts, progress or thanks. Leave a progress line with `update --progress "<doing now>"`, which wakes nobody.
@@ -209,13 +217,12 @@ rove api context --repo "$PWD" --text
 
 ## A fresh worktree starts empty
 
-No `node_modules`, no build output. Run the repo's install step before believing a failure, and
-compare an unrelated-looking one against the base branch. A repo that needs an install should ship
+No `node_modules`, no build output. Install before believing a failure, and compare an unrelated-looking one against the base branch. A repo that needs an install should ship
 `.rove/init.sh`, which runs once per worktree before the engine; suggest it when it is missing.
 
 ## Find a verb by what you were asked
 
-Sections of [`references/api-flags.md`](references/api-flags.md):
+Sections of `references/api-flags.md`:
 
 | You are asked to … | Section |
 |---|---|

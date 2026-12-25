@@ -10,7 +10,7 @@ import type {
 } from "@sma1lboy/rove-daemon/daemon/contracts/workflow-contracts.ts"
 import { DeliveriesStore } from "@sma1lboy/rove-daemon/daemon/stores/deliveries-store.ts"
 import { GatesStore } from "@sma1lboy/rove-daemon/daemon/stores/gates-store.ts"
-import type { WorkflowHost } from "@sma1lboy/rove-daemon/daemon/workflow/host.ts"
+import type { KnownPr, WorkflowHost } from "@sma1lboy/rove-daemon/daemon/workflow/host.ts"
 import { Workflows } from "@sma1lboy/rove-daemon/daemon/workflow/workflows.ts"
 import { expect } from "vitest"
 import { waitFor } from "./harness.ts"
@@ -33,6 +33,7 @@ export interface Turn {
 export interface Reply {
   readonly outcome?: DeliveryOutcome
   readonly summary: string
+  readonly evidence?: readonly string[]
 }
 
 export class WorkflowWorld {
@@ -42,6 +43,8 @@ export class WorkflowWorld {
   readonly stoppedEngines: string[] = []
   readonly limits = { parallel: 4, agents: 100 }
   readonly dirty = new Set<string>()
+  readonly prs = new Map<string, readonly KnownPr[]>()
+  readonly removed = new Set<string>()
   readonly timing = { tickMs: 15, idleMs: 60_000, settleMs: 60, retryMs: 30, closeMs: 60_000 }
   answer: ((turn: Turn) => Reply | undefined) | undefined
   beforeAdd: ((params: Params) => void) | undefined
@@ -121,10 +124,10 @@ export class WorkflowWorld {
     return this.turns[n - 1] as Turn
   }
 
-  async reply(turn: Turn, { outcome = "done", summary }: Reply): Promise<void> {
+  async reply(turn: Turn, { outcome = "done", summary, evidence = [] }: Reply): Promise<void> {
     turn.answered = true
     if (outcome === "done" && this.tasks.get(turn.taskId)?.writes) this.commit(turn.taskId)
-    await this.deliveries.setReport(turn.deliveryId, { outcome, summary, evidence: [] })
+    await this.deliveries.setReport(turn.deliveryId, { outcome, summary, evidence })
   }
 
   commit(taskId: string): string {
@@ -192,8 +195,9 @@ export class WorkflowWorld {
       },
       deliveries: async (taskId) => this.deliveries.listForTask(taskId),
       findTask: async (groupId) => [...this.tasks].find(([, task]) => task.groupId === groupId)?.[0],
+      pullRequests: async (taskId) => this.prs.get(taskId) ?? [],
       facts: async (taskId) => ({
-        head: this.heads.get(this.treeOf(taskId)) ?? "abc00000",
+        head: this.removed.has(this.treeOf(taskId)) ? null : (this.heads.get(this.treeOf(taskId)) ?? "abc00000"),
         dirty: this.dirty.has(this.treeOf(taskId)),
       }),
       stopEngine: async (taskId) => {

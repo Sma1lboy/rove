@@ -86,7 +86,7 @@ export interface WorkflowStep {
   shown?: string
   from?: string
   vetted?: boolean
-  cleared?: boolean
+  cleared?: readonly string[]
   retryAt?: number
   closeAt?: number
   gateId?: string

@@ -11,7 +11,7 @@ const SKILL_DIR = join(ROOT, ".agents", "skills", "rove")
 const FINGERPRINT = {
   version: 229,
   sha256: {
-    "SKILL.md": "55b588933cf62666b6ee9ed6934ddcf09318bdd206c5dcc8afba609dce91e123",
+    "SKILL.md": "32ebf4fa7d573bd35b02666deb2657a5a6ccca8010e1917d1d1bbcb4a62a78e4",
     "references/api-flags.md": "ca3986687d82a4a318dcd3778ea76cdbf0377e2722a45fdff7db0e34c6fe3201",
     "references/bots-and-inbox.md": "4493f0a56eedea73c341d534c1276486420a28d40659381c683097d045b0a05d",
     "references/coordination.md": "34430b7ef008a08bfaa7d2ffd6a30b193016f569a1f2c0f816e3121a1f5b231e",
@@ -21,7 +21,7 @@ const FINGERPRINT = {
     "references/side-panel.md": "d81b3f5550e5ce72ef8f11eccb537dab1fcd516b36199bad092445e0065e298f",
     "references/spaces.md": "9b4bdd313a08b5b6d5dcbdc259ccb130dbf7260bc6003ec47e5610e5ef5d2a0e",
     "references/themes.md": "3a6117f3c94f488b8a514909dba39d672ca346be701374c493ae5a11b92032e8",
-    "references/workflows.md": "5add5f9b59c40888d83ffc2c5c59244e79ef136898d513198210b94029874e34",
+    "references/workflows.md": "cd92c438c64fced981ac11408bdd37023123b0d4bc691c4fa221b3de974c9779",
   },
 } as const
 

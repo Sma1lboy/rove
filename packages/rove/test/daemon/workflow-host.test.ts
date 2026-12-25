@@ -31,6 +31,21 @@ describe("workflows inside the daemon", () => {
     expect((await host.facts("t1")).dirty).toBe(true)
   })
 
+  it("lists the pull requests Rove has on record for a session, with their state", async () => {
+    const status = { provider: "github", checkState: "passing" } as const
+    const task = {
+      ...TASK,
+      branch: "",
+      prStatus: { ...status, lifecycle: "merged", number: 7, url: "https://github.com/o/r/pull/7", headSha: "abc" },
+      sessionPrs: [{ url: "https://github.com/o/r/pull/8", addedAt: "2026-01-01T00:00:00.000Z" }],
+    } as const
+    const { ctx } = fakeCtx({ getTask: () => task })
+    expect(await daemonWorkflowHost(() => ctx).pullRequests("t1")).toEqual([
+      { name: "https://github.com/o/r/pull/7", state: "merged", headSha: "abc" },
+      { name: "https://github.com/o/r/pull/8", state: "unknown" },
+    ])
+  })
+
   it("keeps the error code of a refused verb, so a full machine means wait and not failure", async () => {
     const selfLink = {
       request: async () => ({ apiVersion: 1, ok: false, error: { code: "ENGINE_LIMIT", message: "full" } }),

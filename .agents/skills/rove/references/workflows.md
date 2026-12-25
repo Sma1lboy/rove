@@ -99,8 +99,12 @@ rove api workflow-resume --run <id> [--file changed.js] [--args JSON]
   files. Same input, reported done, same commit: the old result is kept. Changed input: a new session
   goes on in the same worktree with the old report. No report from the old step, or a worktree that is not
   as recorded: the run pauses and says what is there; look, then resume.
-- Rove cannot see pull requests, messages or deployments. Changing a step that already published can
-  publish twice, so give publishing its own last step and leave it unchanged.
+- Before a changed `write` step starts again, Rove also looks for pull requests of the old session: the ones
+  on its Rove row, and GitHub links in its report. If there are any, the run pauses and lists them with their
+  state. Look, then resume. A changed step that made only local commits goes on without asking.
+- Rove **cannot see** other outside actions: messages, deployments, or a pull request that is neither on the
+  row nor in the report. Have a publishing agent put the link in `report --evidence`, and give publishing its
+  own last step and leave it unchanged.
 - Files, network calls and commands in the script itself **do run again**. Leave such work to an agent.
 - Before a session is started again, Rove looks for the one it already started. If it cannot tell,
   the run pauses: check that session's commits and pull requests, then resume.
