@@ -1252,6 +1252,145 @@
           "target": "@ui/rove/celestial-scenes.ts"
         }
       ]
+    },
+    {
+      "name": "message",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Message",
+      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction and MessagePending are the parts.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
+      "files": [
+        {
+          "path": "src/ai/message.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/message.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "markdown",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Markdown",
+      "description": "Draws a model's Markdown answer: headings, lists, task lists, tables, quotes, links, inline code and fenced code in a CodeBlock. While the answer streams it holds back half-written syntax (an open **bold**, a link without its end, a table header without its rule) so the text never jumps, and only the last block draws again.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/task-box", "@rove/code-block"],
+      "files": [
+        {
+          "path": "src/ai/markdown.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/markdown.tsx"
+        },
+        {
+          "path": "src/ai/markdown-parse.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/markdown-parse.ts"
+        }
+      ]
+    },
+    {
+      "name": "code-block",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "CodeBlock",
+      "description": "A block of code with its language or file name, a copy button, optional line numbers and light syntax colours that follow the theme. Long code folds to a few lines with a button that shows the rest.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/ai/code-block.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/code-block.tsx"
+        },
+        {
+          "path": "src/ai/code-tokens.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/code-tokens.ts"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "tool-call",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "ToolCall",
+      "description": "One tool the agent ran, as a single row: a live glyph while it runs, a tick or a cross when it ends, what it was called with and how long it took. The row opens to show the input, the output and the error. ToolGroup folds several calls under one line.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/agent-status",
+        "@rove/motion",
+        "@rove/code-block"
+      ],
+      "files": [
+        {
+          "path": "src/ai/tool-call.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/tool-call.tsx"
+        },
+        {
+          "path": "src/ai/elapsed.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/elapsed.ts"
+        }
+      ]
+    },
+    {
+      "name": "reasoning",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Reasoning",
+      "description": "The model's thinking. While it streams the row counts the seconds and shows the last three lines as they arrive; when it ends it folds to \"Thought for 12s\" and opens on a click.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/agent-status",
+        "@rove/motion",
+        "@rove/tool-call"
+      ],
+      "files": [
+        {
+          "path": "src/ai/reasoning.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/reasoning.tsx"
+        }
+      ]
+    },
+    {
+      "name": "conversation",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Conversation",
+      "description": "The scrolling list of messages. It stays at the bottom while new text arrives, lets go as soon as the reader scrolls up, and shows a button that jumps back to the latest. useStickToBottom is the same behaviour for your own scroller.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/chat-composer", "@rove/motion"],
+      "files": [
+        {
+          "path": "src/ai/conversation.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/conversation.tsx"
+        }
+      ]
     }
   ]
 }
