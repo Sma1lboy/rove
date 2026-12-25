@@ -164,6 +164,14 @@
           "border-bottom-width": "var(--hairline)",
           "border-bottom-style": "solid"
         },
+        "@utility border-l-hairline": {
+          "border-left-width": "var(--hairline)",
+          "border-left-style": "solid"
+        },
+        "@utility border-r-hairline": {
+          "border-right-width": "var(--hairline)",
+          "border-right-style": "solid"
+        },
         "@utility scrollbar-none": {
           "scrollbar-width": "none"
         },
