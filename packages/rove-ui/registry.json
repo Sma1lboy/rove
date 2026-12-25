@@ -91,7 +91,7 @@
           "radius-item": "max(4px, calc(var(--radius-overlay) - 4px))",
           "radius-overlay": "16px",
           "radius-panel": "20px",
-          "corner-shape": "squircle",
+          "corner-shape": "superellipse(1.25)",
           "shadow-knob": "0 1px 3px rgb(0 0 0 / 14%)"
         },
         "dark": {
