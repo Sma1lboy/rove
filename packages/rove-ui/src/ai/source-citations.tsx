@@ -45,29 +45,34 @@ export function SourceMark({ source, className }: { source: Source; className?: 
   )
 }
 
+const WORD_JOINER = "\u2060"
+
 export function Citation({ index, source }: { index: number; source: Source }) {
   return (
-    <HoverCard
-      href={safe(source.url)}
-      {...OUT}
-      side="top"
-      align="center"
-      delay={300}
-      className={`mx-0.5 inline-grid h-4.5 min-w-4.5 -translate-y-px place-items-center rounded-control! bg-control px-1 align-middle font-sans text-[11px] leading-none font-medium! text-muted-foreground! no-underline! tabular-nums transition-colors duration-120 ease-out hover:bg-selected hover:text-foreground! data-open:bg-selected data-open:text-foreground! motion-reduce:transition-none ${AI_FOCUS}`}
-      cardClassName="w-64 gap-1"
-      card={
-        <>
-          <span className="flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground">
-            <SourceMark source={source} className="size-4" />
-            <span className="min-w-0 truncate">{sourceHost(source.url)}</span>
-          </span>
-          <span className="line-clamp-2 text-body font-medium text-foreground wrap-anywhere">{source.title}</span>
-          {source.snippet && <span className="line-clamp-2 text-meta text-muted-foreground">{source.snippet}</span>}
-        </>
-      }
-    >
-      {index}
-    </HoverCard>
+    <>
+      {WORD_JOINER}
+      <HoverCard
+        href={safe(source.url)}
+        {...OUT}
+        side="top"
+        align="center"
+        delay={300}
+        className={`mr-px ml-0.5 inline-grid h-4.5 min-w-4.5 -translate-y-px place-items-center rounded-control! bg-control px-1 align-middle font-sans text-[11px] leading-none font-medium! text-muted-foreground! no-underline! tabular-nums transition-colors duration-120 ease-out hover:bg-selected hover:text-foreground! data-open:bg-selected data-open:text-foreground! motion-reduce:transition-none ${AI_FOCUS}`}
+        cardClassName="w-64 gap-1"
+        card={
+          <>
+            <span className="flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground">
+              <SourceMark source={source} className="size-4" />
+              <span className="min-w-0 truncate">{sourceHost(source.url)}</span>
+            </span>
+            <span className="line-clamp-2 text-body font-medium text-foreground wrap-anywhere">{source.title}</span>
+            {source.snippet && <span className="line-clamp-2 text-meta text-muted-foreground">{source.snippet}</span>}
+          </>
+        }
+      >
+        {index}
+      </HoverCard>
+    </>
   )
 }
 
