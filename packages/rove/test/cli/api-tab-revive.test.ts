@@ -8,6 +8,13 @@ const host = vi.hoisted(() => ({
   calls: [] as Array<{ name: string; payload: Record<string, unknown> }>,
   created: true,
   screen: "",
+  screens: [] as string[],
+  afterOpen: null as unknown[] | null,
+  engine: "none",
+}))
+vi.mock("@sma1lboy/rove-core/engine/session/session-engine-presence.ts", async (original) => ({
+  ...(await original<object>()),
+  enginePresence: async () => ({ kind: host.engine, vendor: "claude" }),
 }))
 vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original) => ({
   ...(await original<object>()),
@@ -16,8 +23,10 @@ vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original)
       request: async (name: string, payload: Record<string, unknown> = {}) => {
         host.calls.push({ name, payload })
         if (name === "pty.list") return { sessions: host.sessions, admissionToken: "test" }
+        if (name.startsWith("pty.open") && host.afterOpen) host.sessions = host.afterOpen
         if (name === "pty.open") return { replay: "", alive: true, created: host.created, respawned: !host.created }
-        if (name === "pty.peek") return { alive: true, data: Buffer.from(host.screen).toString("base64") }
+        if (name === "pty.peek")
+          return { alive: true, data: Buffer.from(host.screens.shift() ?? host.screen).toString("base64") }
         return {}
       },
     },
@@ -27,8 +36,10 @@ vi.mock("@sma1lboy/rove-core/engine/session/hosted-session.ts", async (original)
 vi.mock("@sma1lboy/rove-core/engine/core/trust-worktree.ts", () => ({ trustEngineWorktree() {} }))
 
 import { ApiError, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { runVerb } from "@sma1lboy/rove-api/cli/api/runtime/invoke.ts"
 import { defaultApiRuntime } from "@sma1lboy/rove-api/cli/api/runtime/runtime.ts"
 import { SAID, SAID_AT, linkedWorktree, recordConversation } from "../engine/history-fixtures.ts"
+import { INPUT_SCREEN } from "../engine/input-screen.ts"
 import { FakeClient, stubRuntime } from "./api-handler-fixtures.ts"
 import { tabsDaemon } from "./tabs-daemon-fake.ts"
 
@@ -46,6 +57,10 @@ beforeEach(() => {
   host.sessions = []
   host.calls = []
   host.created = true
+  host.screen = ""
+  host.screens = []
+  host.afterOpen = null
+  host.engine = "none"
   mkdirSync(join(home, ".config/rove"), { recursive: true })
   writeFileSync(join(home, ".config/rove/state.json"), "{}")
 })
@@ -100,6 +115,52 @@ it("an engine tab whose key the host lost resumes its persisted conversation, ne
   expect(opened()?.payload).toMatchObject({ key: "t::tab-1", cwd: home })
   expect(launchLine()).toContain("--resume abc-123")
   expect(daemon.tabs("t")?.tabs[0]).toMatchObject({ sessionId: "abc-123", spawned: true })
+})
+
+const NO_CONVERSATION =
+  "No conversation found with session ID: abc-123\r\n\r\n  ⚠ Engine exited (code 1). Check Settings → Engines and fix the launch command.\r\n"
+const cli = { cli: true } as const
+const web = { cli: false, daemon: true } as const
+const reviveVerb = (caller: typeof cli | typeof web) => {
+  const daemon = tabsDaemon({
+    seed: { t: state(engineRow({ sessionId: "abc-123", spawned: true })) },
+    extra: { "task.get": () => ({ task: target() }), "task.list": () => ({ tasks: [target()] }) },
+  })
+  const argv = ["--task-id", "t", "--tab", "tab-1"]
+  return runVerb("tab-revive", { argv }, { client: daemon.client, runtime: defaultApiRuntime, caller })
+}
+
+it("an engine that gives up after it reopened is an error that says why, not resumed", async () => {
+  host.screen = NO_CONVERSATION
+  await expect(reviveVerb(cli)).rejects.toMatchObject({
+    code: "SESSION_FAILED",
+    message: expect.stringContaining("No conversation found"),
+  })
+})
+
+const RUNNING = [{ key: "t::tab-1", pid: 123, alive: true, command: ["claude"], title: "" }]
+
+it("an engine that is up for a moment and then gives up is an error too", async () => {
+  host.engine = "engine"
+  host.afterOpen = RUNNING
+  host.screens = ["Loading", "Loading"]
+  host.screen = NO_CONVERSATION
+  await expect(reviveVerb(cli)).rejects.toMatchObject({ code: "SESSION_FAILED" })
+})
+
+it("a terminal that closes without a word is an error, and one showing its input box is resumed", async () => {
+  await expect(reviveVerb(cli)).rejects.toMatchObject({ code: "SESSION_FAILED" })
+
+  host.engine = "engine"
+  host.afterOpen = RUNNING
+  host.screen = INPUT_SCREEN
+  expect(await reviveVerb(cli)).toMatchObject({ revived: true, resumed: true })
+})
+
+it("the web opens the terminal at once and shows what the engine printed", async () => {
+  host.screen = NO_CONVERSATION
+  expect(await reviveVerb(web)).toMatchObject({ revived: true, resumed: true })
+  expect(host.calls.map((call) => call.name)).not.toContain("pty.peek")
 })
 
 it("a freeze-restored engine tab is respawned in place with the resume launch", async () => {
