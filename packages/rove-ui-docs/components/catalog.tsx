@@ -1,7 +1,7 @@
 "use client"
 import { Thumb } from "@/components/thumbs"
 import type { CatalogGroup } from "@/lib/catalog"
-import { GROUPS } from "@/lib/i18n"
+import { GROUPS, titled } from "@/lib/i18n"
 import { useLang } from "@/lib/use-lang"
 import { ToolbarSearch } from "@sma1lboy/rove-ui/toolbar-search.tsx"
 import Link from "next/link"
@@ -46,7 +46,7 @@ export function Catalog({ groups }: { groups: readonly CatalogGroup[] }) {
                 <Thumb name={item.name} className="h-40 px-4 pt-3" />
                 <div className="flex min-w-0 flex-col gap-0.5 px-4 pt-3 pb-4">
                   <Link href={to(`/components/${item.name}`)} className={`truncate font-medium text-title ${CARD_LINK}`}>
-                    {item.title}
+                    {titled(lang, item.title)}
                   </Link>
                   <code className="truncate font-mono text-meta text-subtle-foreground">@rove/{item.name}</code>
                 </div>

@@ -167,6 +167,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
             aria-label={props.label}
             aria-invalid={props.invalid || undefined}
             spellCheck={false}
+            onFocus={(e) => e.currentTarget.select()}
           />
           <ComboboxClear
             aria-label={props.clearLabel ?? "Clear"}
@@ -187,7 +188,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         align="start"
         className={cn(
           POPUP,
-          "max-h-[min(var(--available-height),320px)] w-(--anchor-width) min-w-56 max-w-[calc(100vw-16px)]",
+          "max-h-[min(var(--available-height),320px)] w-max min-w-[max(var(--anchor-width),14rem)] max-w-[min(22rem,calc(100vw-16px))]",
         )}
       >
         <ComboboxEmpty className={POPUP_EMPTY}>{props.empty ?? "Nothing matches."}</ComboboxEmpty>

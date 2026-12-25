@@ -23,7 +23,8 @@
       "status-row": "状态行",
       "bar-center": "标题居中",
       "busy-action": "执行中的动作",
-      "nav-row": "导航行"
+      "nav-row": "导航行",
+      "fold-row": "折叠子行"
     }
   }
 }

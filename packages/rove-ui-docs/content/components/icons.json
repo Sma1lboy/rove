@@ -15,7 +15,8 @@
       "colour": "颜色",
       "icon-sizes": "Icon 尺寸",
       "pull-request-marks": "PR 符号",
-      "change": "切换图标"
+      "change": "切换图标",
+      "narrow": "窄屏尺寸"
     }
   }
 }

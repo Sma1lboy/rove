@@ -13,25 +13,25 @@ import { iconButton } from "../recipes"
 const TONE = {
   neutral: { box: "bg-control", mark: "text-muted-foreground", Glyph: IconInfoCircleFilled, role: "note" },
   info: {
-    box: "bg-[color-mix(in_oklab,var(--info)_10%,var(--panel))]",
+    box: "bg-[color-mix(in_oklab,var(--info)_15%,var(--panel))]",
     mark: "text-info",
     Glyph: IconInfoCircleFilled,
     role: "note",
   },
   success: {
-    box: "bg-[color-mix(in_oklab,var(--success)_11%,var(--panel))]",
+    box: "bg-[color-mix(in_oklab,var(--success)_16%,var(--panel))]",
     mark: "text-success",
     Glyph: IconCircleCheckFilled,
     role: "status",
   },
   warning: {
-    box: "bg-[color-mix(in_oklab,var(--warning)_13%,var(--panel))]",
+    box: "bg-[color-mix(in_oklab,var(--warning)_20%,var(--panel))]",
     mark: "text-warning",
     Glyph: IconAlertTriangleFilled,
     role: "alert",
   },
   danger: {
-    box: "bg-[color-mix(in_oklab,var(--destructive)_10%,var(--panel))]",
+    box: "bg-[color-mix(in_oklab,var(--destructive)_15%,var(--panel))]",
     mark: "text-destructive",
     Glyph: IconAlertCircleFilled,
     role: "alert",

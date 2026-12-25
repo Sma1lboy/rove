@@ -1,12 +1,40 @@
 {
   "use": "A choice that takes effect when the form is saved, or several choices that can all be on at once.",
   "avoid": "A setting that applies the moment it changes is a switch. Exactly one of a few is a radio group. A row in a list you tick is a check row, which has its own bare box.",
-  "keys": [["Space", "Tick or untick the box"], ["Tab", "Move to the next box"]],
-  "related": ["switch", "radio-group", "check-row", "field"],
+  "keys": [
+    [
+      "Space",
+      "Tick or untick the box"
+    ],
+    [
+      "Tab",
+      "Move to the next box"
+    ]
+  ],
+  "related": [
+    "switch",
+    "radio-group",
+    "check-row",
+    "field"
+  ],
   "zh": {
-    "description": "带标签和说明的勾选框，以及一组勾选框加一个全选。",
+    "description": "带标签和说明的复选框，以及一组复选框加一个全选。",
     "use": "保存表单时才生效的选项，或者可以同时勾多个的选项。",
-    "avoid": "改了立刻生效的设置用开关；几个里只能选一个用单选组；列表里整行可勾的用 CheckRow，它自带一个不带标签的原生勾选框。",
-    "keys": [["Space", "勾选或取消"], ["Tab", "移到下一个勾选框"]]
+    "avoid": "改了立刻生效的设置用开关；几个里只能选一个用单选组；列表里整行可勾的用 CheckRow，它自带一个不带标签的原生复选框。",
+    "keys": [
+      [
+        "Space",
+        "勾选或取消"
+      ],
+      [
+        "Tab",
+        "移到下一个复选框"
+      ]
+    ],
+    "examples": {
+      "group": "一组",
+      "select-all": "全选",
+      "states": "状态"
+    }
   }
 }

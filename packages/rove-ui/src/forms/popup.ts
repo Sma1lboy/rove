@@ -5,7 +5,7 @@ export const POPUP_ROW =
 export const POPUP_HEADING =
   "px-2.5 pt-2 pb-1 font-sans text-meta leading-[1.4] font-medium text-muted-foreground select-none"
 export const POPUP_RULE = "mx-2.5 my-1 h-(--hairline) flex-none bg-border"
-export const POPUP_EMPTY = "m-0 px-2.5 py-5 text-center font-sans text-meta text-muted-foreground"
+export const POPUP_EMPTY = "m-0 px-2.5 py-5 empty:hidden text-center font-sans text-meta text-muted-foreground"
 export const MATCH =
   "[&_mark]:bg-transparent [&_mark]:font-semibold [&_mark]:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]"
 export const TAG =

@@ -92,7 +92,8 @@ export function DatePicker(props: Shared & (One | Span)) {
         aria-label={props.range ? `${props.label}, from` : props.label}
         aria-invalid={props.invalid || undefined}
         placeholder={props.placeholder ?? (props.range ? "Start" : "Pick a date")}
-        className={cn(INPUT, "pl-3.5")}
+        size={props.range ? 10 : undefined}
+        className={cn(INPUT, "pl-3.5", props.range && "grow-0 basis-auto field-sizing-content")}
       />
       {props.range && (
         <>

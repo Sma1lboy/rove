@@ -2,13 +2,26 @@
   "use": "AttachThumbs shows the files attached to a message, above the input. Leave out onRemove to show them read-only. AttachSheet is what a phone opens to add photos, take a picture or choose files.",
   "avoid": "On a computer, do not open AttachSheet: open the file chooser from a button. For any other bottom sheet, use Sheet.",
   "keys": [
-    ["Tab", "Move to a file's remove button, which shows when it has focus"],
-    ["Enter / Space", "Remove the file, or open the chooser for the focused row of the sheet"],
-    ["Esc", "Close the sheet"]
+    [
+      "Tab",
+      "Move to a file's remove button, which shows when it has focus"
+    ],
+    [
+      "Enter / Space",
+      "Remove the file, or open the chooser for the focused row of the sheet"
+    ],
+    [
+      "Esc",
+      "Close the sheet"
+    ]
   ],
-  "related": ["chat-composer", "sheet", "phone"],
+  "related": [
+    "chat-composer",
+    "sheet",
+    "phone"
+  ],
   "zh": {
-    "description": "把附加的文件排成一行缩略图，可以逐个移除；另外还有手机上用来添加照片、拍照或选文件的底部面板。",
+    "description": "把附加的文件排成一行缩略图，可以逐个移除；另外还有手机上用来添加照片、拍照或选文件的底部面板。图片加载完才淡入方格，加载失败的按文件显示。",
     "use": "AttachThumbs 放在输入框上方，显示这条消息附带的文件；不传 onRemove 就只读。AttachSheet 是手机上打开的底部面板，用来添加照片、拍照或选文件。",
     "avoid": "电脑上不要打开 AttachSheet，用按钮直接打开文件选择框。其他用途的底部面板，用 Sheet。",
     "keys": [
@@ -19,7 +32,8 @@
     "examples": {
       "pending": "上传中",
       "read-only": "只读",
-      "sheet": "底部面板"
+      "sheet": "底部面板",
+      "loading-a-thumbnail": "缩略图加载中"
     }
   }
 }

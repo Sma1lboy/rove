@@ -16,7 +16,7 @@ export function Separator({
     return (
       <div
         className={cn(
-          "flex w-full min-w-0 items-center gap-3 font-sans text-meta font-medium text-subtle-foreground before:h-(--hairline) before:min-w-4 before:flex-1 before:bg-border/60 after:h-(--hairline) after:min-w-4 after:flex-1 after:bg-border/60",
+          "flex w-full min-w-0 items-center gap-3 font-sans text-meta font-medium text-subtle-foreground before:h-(--hairline) before:min-w-8 before:flex-1 before:bg-border/60 after:h-(--hairline) after:min-w-8 after:flex-1 after:bg-border/60",
           className,
         )}
       >

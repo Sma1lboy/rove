@@ -53,9 +53,9 @@ export function Keys({ rows }: { rows: readonly (readonly [string, string])[] })
             <td className="rounded-l-item px-4 py-2 align-top group-hover/row:bg-accent">
               <span className="flex flex-wrap items-center gap-1">
                 {(keys.match(/Page Up|Page Down|\S+/g) ?? []).map((part, i) =>
-                  part === "/" ? (
+                  part === "/" || part === "+" ? (
                     <span key={`${i}-or`} className="text-subtle-foreground">
-                      /
+                      {part}
                     </span>
                   ) : (
                     <kbd key={`${i}-${part}`} className={KEY}>
