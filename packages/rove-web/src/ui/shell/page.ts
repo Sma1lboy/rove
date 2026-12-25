@@ -37,7 +37,8 @@ export const pgRowActionsClass = (cursor: boolean): string =>
   `flex flex-none items-center gap-0.5 transition-opacity duration-120 motion-reduce:transition-none touch:opacity-100 ${cursor ? "" : "opacity-0 group-hover/row:opacity-100 focus-within:opacity-100"}`
 export const PG_GROW = "min-w-0 flex-1 truncate"
 
-export const RAIL_NAV = "flex max-h-[max(5rem,calc(100dvh-320px))] flex-col overflow-y-auto px-1.5 pb-2 narrow:px-2"
+export const RAIL_NAV =
+  "flex max-h-[max(5rem,calc(100dvh-320px))] flex-col overflow-y-auto scrollbar-none px-1.5 pb-2 narrow:px-2"
 export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-border px-1.5 py-1.5"
 export const RAIL_FOOT_ROW = "relative flex flex-col"
 

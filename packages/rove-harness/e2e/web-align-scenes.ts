@@ -24,6 +24,7 @@ const ALL: readonly Scene[] = [
   { name: "memory-append", steps: ["Alfred", "Bot", "Edit MEMORY.md"] },
   { name: "memory-filter", steps: ["Alfred", "Bot", "Expand MEMORY.md"] },
   { name: "panel-files", steps: ["Alfred", "Files"], phone: null },
+  { name: "panel-files-many", steps: ["Add pagination to invoices", "Files"], phone: ["Add pagination to invoices", "Views: Terminal", "Files"], query: "&many", shows: ".dockerignore" },
   { name: "panel-files-changes", steps: ["Fix flaky refund webhook test", "Files"], phone: ["Fix flaky refund webhook test", "Views: Terminal", "Files"] },
   { name: "panel-files-checks", steps: ["Retry failed charges", "Files"], phone: ["Retry failed charges", "Views: Terminal", "Files"] },
   { name: "panel-files-failed", steps: ["Document idempotency keys", "Files", "docs-links"], phone: ["Document idempotency keys", "Views: Terminal", "Files", "docs-links"] },
