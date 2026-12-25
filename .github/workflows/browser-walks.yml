@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          ref: d2f5bb3742881cff9a06aebb27053d426cc112a0
+          ref: ca8b188362d44e27c77418362841f0782e716ae7
           persist-credentials: false
       - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
       - uses: oven-sh/setup-bun@v2
@@ -80,23 +80,25 @@ jobs:
       - name: Types
         if: always()
         run: bun run typecheck
-      - name: Page tests of this change
-        if: always()
-        working-directory: packages/rove-web
-        run: for f in stop-then-send.test.ts chat-onboarding-polish.test.tsx busy-followups.test.tsx composer-input.test.tsx rewind-set-aside.test.tsx voice-composer.test.tsx; do bun test "test/$f" || exit 1; done
-      - name: Folder size tests
+      - name: Tests of this change
         if: always()
         working-directory: packages/rove
-        run: bunx vitest run test/architecture
-      - name: The new tests must fail without their fixes
+        run: bunx vitest run test/cli/exact-tab-delivery.test.ts test/cli/pty-delivery.test.ts test/cli/codex-submit.test.ts test/engine test/daemon/sent-means-sent.test.ts test/architecture
+      - name: Start a session and send to it at once
         if: always()
-        working-directory: packages/rove-web
+        timeout-minutes: 6
         run: |
-          sed -i 's/ : stops.get()\[key\]?.then(() => ask(true))$/ : undefined/' src/transcript/outbox-store.ts
-          git diff --quiet && exit 1
-          bun test test/stop-then-send.test.ts > /tmp/a.txt 2>&1 && exit 1
-          git checkout -q -- src
-          sed -i '/now.queued < queued/d' src/terminal/composer/stop-turn.ts
-          git diff --quiet && exit 1
-          bun test test/stop-then-send.test.ts > /tmp/b.txt 2>&1 && exit 1
-          grep -q "1 fail" /tmp/b.txt && echo "as expected, both are red on the old code"
+          git show origin/ci/chat-latency:packages/rove-harness/lab/send-start.ts > /tmp/send-start.ts
+          mkdir -p packages/rove-harness/lab
+          cp /tmp/send-start.ts packages/rove-harness/lab/
+          git restore --source origin/perf/stop-frees-send -- packages/rove-harness/e2e/stop
+          cd packages/rove-harness && bun lab/send-start.ts
+      - name: The same on main, where the first sends must be refused
+        if: always()
+        timeout-minutes: 6
+        run: |
+          git restore --source origin/main -- packages/rove-api/src packages/rove-core/src
+          (cd packages/rove-harness && bun lab/send-start.ts) || echo "as expected, main refuses sends"
+          cd packages/rove
+          bunx vitest run test/cli/exact-tab-delivery.test.ts > /tmp/old.txt 2>&1 && exit 1
+          grep -E "Tests " /tmp/old.txt
