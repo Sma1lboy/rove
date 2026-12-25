@@ -319,7 +319,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
         ([id, p, col]) => {
           const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
           all[id as string] = { columns: [JSON.parse(col as string)], weights: {} }
-          localStorage.setItem("rove.web.panels", JSON.stringify(all))
+          localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
           return p
         },
         [B, path, JSON.stringify(browserColumn(`file:${path}`))] as const,
@@ -387,7 +387,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
         ([id, col]) => {
           const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
           all[id as string] = { columns: [JSON.parse(col as string)], weights: {} }
-          localStorage.setItem("rove.web.panels", JSON.stringify(all))
+          localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
         },
         [B, JSON.stringify(browserColumn(`file:${path}`))] as const,
       )
@@ -417,7 +417,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     await page.evaluate((id) => {
       const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
       all[id] = { columns: [{ kind: "files" }], weights: {} }
-      localStorage.setItem("rove.web.panels", JSON.stringify(all))
+      localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "files" }))
     }, B)
     const row = page.locator("section[data-kind='files'] [data-row][title^='many/']")
