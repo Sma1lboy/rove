@@ -6,7 +6,7 @@ import { hop } from "./proxy.ts"
 
 const REPO = resolve(import.meta.dirname, "../../../..")
 
-export async function localRelay(root: string): Promise<number> {
+export async function localWorker(name: string, assets: string, root: string): Promise<number> {
   const port = await freePort()
   const inspector = await freePort()
   const server = `http://127.0.0.1:${port}`
@@ -14,13 +14,15 @@ export async function localRelay(root: string): Promise<number> {
     "bunx",
     [
       ...["wrangler@4", "dev", "--local", "--port", String(port), "--inspector-port", String(inspector)],
-      ...["--assets", join(REPO, "packages/rove-web/dist/relay"), "--persist-to", join(root, "relay")],
+      ...["--assets", join(REPO, "packages", assets), "--persist-to", join(root, name)],
     ],
-    { cwd: join(REPO, "packages/rove-relay"), env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, stdio: "ignore" },
+    { cwd: join(REPO, "packages", name), env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, stdio: "ignore" },
   )
-  if (!(await until(async () => (await fetch(server)).ok, 90_000))) throw new Error("the local relay did not start")
+  if (!(await until(async () => (await fetch(server)).status < 500, 90_000))) throw new Error(`the local ${name} did not start`)
   return port
 }
+
+export const localRelay = (root: string): Promise<number> => localWorker("rove-relay", "rove-web/dist/relay", root)
 
 export async function overRelay(w: World, root: string): Promise<World> {
   const port = await localRelay(root)

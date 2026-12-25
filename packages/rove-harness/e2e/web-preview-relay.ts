@@ -1,9 +1,9 @@
-import { spawn } from "node:child_process"
 import { mkdir, mkdtemp, readFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Browser, type Frame, type Page, chromium, webkit } from "@playwright/test"
 import { PREFIX, claim, release, sweepStale } from "./away/cleanup.ts"
+import { localRelay, localWorker } from "./away/relay.ts"
 import { httpsFront } from "./preview-origin/https-front.ts"
 import { innerPage, installWorker, plainSite, strangerSite, viteSite } from "./preview-origin/sites.ts"
 import { step } from "./steps.ts"
@@ -24,17 +24,6 @@ async function until(what: string, done: () => Promise<boolean>, ms = 25_000): P
   for (const end = Date.now() + ms; Date.now() < end; await Bun.sleep(50)) if (await done().catch(() => false)) return true
   console.log(`  never: ${what}`)
   return false
-}
-
-async function worker(dir: string, assets: string, root: string): Promise<number> {
-  const [port, inspector] = [await freePort(), await freePort()]
-  spawn(
-    "bunx",
-    ["wrangler@4", "dev", "--local", "--port", String(port), "--inspector-port", String(inspector), "--assets", assets, "--persist-to", join(root, dir)],
-    { cwd: join(REPO, "packages", dir), env: { ...process.env, CI: "1", WRANGLER_SEND_METRICS: "false" }, stdio: "ignore" },
-  )
-  if (!(await until(`the local ${dir}`, async () => (await fetch(`http://127.0.0.1:${port}/`)).status < 500, 90_000))) throw new Error(`${dir} did not start`)
-  return port
 }
 
 const root = await mkdtemp(join(tmpdir(), PREFIX))
@@ -323,8 +312,8 @@ try {
   const tasks = (api(home, ["list"]) as { tasks: { id: string; title: string }[] }).tasks
   const task = tasks.find((t) => t.title === "Fix login redirect loop")?.id as string
   const [relayPort, previewPort] = await Promise.all([
-    worker("rove-relay", join(REPO, "packages/rove-web/dist/relay"), root),
-    worker("rove-preview", join(REPO, "packages/rove-preview/public"), root),
+    localRelay(root),
+    localWorker("rove-preview", "rove-preview/public", root),
   ])
   front = await httpsFront(root, previewPort)
   const relay = `http://127.0.0.1:${relayPort}`

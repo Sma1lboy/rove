@@ -48,6 +48,9 @@ const level = (): number => {
   return typeof at === "number" ? at : 0
 }
 
+const marked = (): boolean => typeof history.state?.[KEY] === "number"
+const mark = (at: number) => history.replaceState({ ...history.state, [KEY]: at }, "")
+
 const concernsBack = ({ type, addedNodes, removedNodes }: MutationRecord): boolean =>
   type === "attributes" ||
   [...addedNodes, ...removedNodes].some(
@@ -57,6 +60,7 @@ const concernsBack = ({ type, addedNodes, removedNodes }: MutationRecord): boole
 export function followSystemBack(): () => void {
   if (appShell()) return () => {}
   let seen = level()
+  let hash = location.hash
   let going: number | null = null
   let looking: ReturnType<typeof setTimeout> | undefined
   let lost: ReturnType<typeof setTimeout> | undefined
@@ -74,8 +78,10 @@ export function followSystemBack(): () => void {
     clearTimeout(looking)
     looking = undefined
     if (going !== null) return
+    if (isNarrow() && !marked()) mark(0)
     const wanted = isNarrow() && wayBack() !== null
     if (!wanted) return goTo(0)
+    if (level() >= TOP) return
     if (level() > 0) return goTo(TOP)
     for (let at = 1; at <= TOP; at++) history.pushState({ [KEY]: at }, "")
     seen = TOP
@@ -84,7 +90,20 @@ export function followSystemBack(): () => void {
     looking ??= setTimeout(settle, LOOK_MS)
   }
   const onTap = () => void setTimeout(settle)
+  const levelOfNew = (moved: boolean): number => {
+    if (moved) return seen + 1
+    return going === null && seen >= TOP ? seen : 0
+  }
   const onPop = () => {
+    const moved = location.hash !== hash
+    hash = location.hash
+    if (isNarrow() && !marked()) {
+      mark(levelOfNew(moved))
+      if (level() > 0) {
+        seen = level()
+        return later()
+      }
+    }
     const at = level()
     const from = seen
     const to = going
@@ -92,7 +111,8 @@ export function followSystemBack(): () => void {
     going = null
     clearTimeout(lost)
     if (at === to) return onTap()
-    if (to !== null && Math.sign(at - from) === Math.sign(to - from)) return goTo(to)
+    if (to !== null && Math.sign(at - from) === Math.sign(to - from))
+      return Math.sign(to - at) === Math.sign(to - from) ? goTo(to) : onTap()
     if (!isNarrow()) return at < from ? goTo(-1) : later()
     if (at > from) {
       if (!wayBack()) enterWorkspace()

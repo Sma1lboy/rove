@@ -32,6 +32,7 @@ import { reclaimTerminalSize } from "./term-focus.ts"
 import { attachKittyImages } from "./term-images.ts"
 import { linkProvider } from "./term-links.ts"
 import { type XtermScrollController, bindXtermScroll } from "./term-mount-scroll.ts"
+import { openTerminalLink } from "./term-open-link.ts"
 import { withExtendedAnsi } from "./term-palette.ts"
 import { createReplyGate } from "./term-replies.ts"
 import { linesFromBottom } from "./term-scroll.ts"
@@ -133,9 +134,8 @@ function openXterm(o: MountOpts) {
   term.loadAddon(serialize)
   term.loadAddon(new Unicode11Addon())
   term.unicode.activeVersion = "11"
-  const openLink = (uri: string) => void window.open(uri, "_blank", "noopener")
-  term.options.linkHandler = { activate: (_e, uri) => openLink(uri) }
-  term.registerLinkProvider(linkProvider(term, openLink))
+  term.options.linkHandler = { activate: (_e, uri) => openTerminalLink(uri) }
+  term.registerLinkProvider(linkProvider(term, openTerminalLink))
   term.open(o.el)
   return { term, fit, serialize }
 }
