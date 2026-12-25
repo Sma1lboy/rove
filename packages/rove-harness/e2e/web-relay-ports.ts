@@ -73,6 +73,7 @@ async function walk(browser: Browser, phone: boolean, url: string, task: string,
         const column = { kind: "browser", active: "t1", recent: ["t1"], next: 2, tabs: [tab] }
         localStorage.setItem("rove.web.panels", JSON.stringify({ [id as string]: { columns: [column], weights: {} } }))
         sessionStorage.setItem("rove.web.panelOpen", "1")
+        sessionStorage.removeItem("rove.web.phonePlace")
         localStorage.setItem("rove.web.panelWidth", "700")
         localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "browser" }))
         localStorage.setItem("rove.proxyPorts.v1", JSON.stringify({ default: [port] }))
@@ -80,7 +81,8 @@ async function walk(browser: Browser, phone: boolean, url: string, task: string,
       [task, urls, site.port] as const,
     )
     await page.reload()
-    await row.click()
+    await row.or(panel).first().waitFor()
+    if (await row.isVisible()) await row.click()
   }
   const panel = page.locator("section[data-kind='browser']").filter({ visible: true }).first()
   const stopped = async (what: string) => {
