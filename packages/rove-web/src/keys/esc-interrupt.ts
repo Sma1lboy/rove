@@ -87,7 +87,7 @@ export function selectingText(doc: Document = document): boolean {
   return sel.getRangeAt(0).getClientRects().length > 0
 }
 
-const phoneUntouched = (): boolean => isTouch() && navigator.userActivation?.hasBeenActive === false
+const phoneUntouched = (): boolean => isTouch() && navigator.userActivation?.hasBeenActive === null
 
 export function terminalMayFocus(
   el: Element | null = document.activeElement,
