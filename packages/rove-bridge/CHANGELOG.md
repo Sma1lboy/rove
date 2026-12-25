@@ -1,5 +1,16 @@
 # rove-bridge
 
+## 0.0.110
+
+### Patch Changes
+
+- Updated dependencies []:
+  - @sma1lboy/rove-core@0.0.40
+  - rove-lark@0.0.45
+  - @sma1lboy/rove-api@0.0.40
+  - @sma1lboy/rove-client@0.0.40
+  - rove-weixin@0.0.110
+
 ## 0.0.109
 
 ### Patch Changes
