@@ -11,6 +11,7 @@ import {
   liveSessions,
   replaySnapshot,
   taskRollup,
+  runningTaskIds,
   workingTaskIds,
 } from "./activity-readers.ts"
 import {
@@ -420,6 +421,10 @@ export class DaemonActivityRegistry {
 
   workingTaskIds(): string[] {
     return workingTaskIds(this.activity, this.tabActivity)
+  }
+
+  runningTaskIds(): string[] {
+    return runningTaskIds(this.activity, this.tabActivity)
   }
 
   liveSessions(): EngineStatePayload[] {

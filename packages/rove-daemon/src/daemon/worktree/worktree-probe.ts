@@ -56,11 +56,14 @@ function refNameCandidates(ref: string): string[] {
   return [`refs/remotes/${ref}`, `refs/heads/${ref}`]
 }
 
+const OWN_REFS = /^refs\/(bisect|worktree|rewritten)\//
+
 function looseRefPaths(dirs: GitDirs, ref: string): string[] {
   const out: string[] = []
+  const linked = dirs.commonDir !== dirs.gitDir
   for (const name of refNameCandidates(ref)) {
-    out.push(join(dirs.gitDir, name))
-    if (dirs.commonDir !== dirs.gitDir) out.push(join(dirs.commonDir, name))
+    if (!linked || OWN_REFS.test(name)) out.push(join(dirs.gitDir, name))
+    if (linked) out.push(join(dirs.commonDir, name))
   }
   return out
 }
@@ -89,26 +92,37 @@ export function readHeadSha(dirs: GitDirs): string | null {
   return ref ? readRefSha(dirs, ref) : null
 }
 
-export function worktreeFingerprint(worktreePath: string, baseRef?: string): string | null {
+export type SharedMtimes = Map<string, number | null>
+
+export function worktreeFingerprint(worktreePath: string, baseRef?: string, seen?: SharedMtimes): string | null {
   try {
     const dirs = resolveGitDirs(worktreePath)
     if (!dirs) return null
     const head = readText(join(dirs.gitDir, "HEAD"))?.trim()
     if (!head) return null
+    const shared = (path: string): number | null => {
+      if (!seen) return mtime(path)
+      let at = seen.get(path)
+      if (at === undefined) {
+        at = mtime(path)
+        seen.set(path, at)
+      }
+      return at
+    }
     const parts: (number | string | null)[] = [
       head,
       mtime(worktreePath),
       mtime(join(dirs.gitDir, "index")),
       mtime(join(dirs.gitDir, "HEAD")),
       mtime(join(dirs.gitDir, "FETCH_HEAD")),
-      mtime(join(dirs.commonDir, "FETCH_HEAD")),
-      mtime(join(dirs.commonDir, "packed-refs")),
+      shared(join(dirs.commonDir, "FETCH_HEAD")),
+      shared(join(dirs.commonDir, "packed-refs")),
     ]
     const headRef = head.match(/^ref:\s*(.+)$/)?.[1]?.trim()
-    if (headRef) for (const path of looseRefPaths(dirs, headRef)) parts.push(mtime(path))
-    parts.push(mtime(join(dirs.commonDir, "refs/remotes/origin/HEAD")))
-    for (const ref of baseRef ? [baseRef] : DEFAULT_BASE_REF_CANDIDATES) {
-      for (const path of looseRefPaths(dirs, ref)) parts.push(mtime(path))
+    if (headRef) for (const path of looseRefPaths(dirs, headRef)) parts.push(shared(path))
+    parts.push(shared(join(dirs.commonDir, "refs/remotes/origin/HEAD")))
+    for (const name of baseRef ? [baseRef] : DEFAULT_BASE_REF_CANDIDATES) {
+      for (const path of looseRefPaths(dirs, name)) parts.push(shared(path))
     }
     return parts.join("|")
   } catch {

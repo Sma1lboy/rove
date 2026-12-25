@@ -49,6 +49,14 @@ export function workingTaskIds(tabless: TablessLedger, tabs: TabLedger): string[
   return out
 }
 
+export function runningTaskIds(tabless: TablessLedger, tabs: TabLedger): string[] {
+  const out: string[] = []
+  for (const taskId of ledgerTaskIds(tabless, tabs)) {
+    if (rollupCandidates(tabless.get(taskId), tabs.get(taskId)).some((one) => one.state === "running")) out.push(taskId)
+  }
+  return out
+}
+
 export function liveSessions(tabs: TabLedger): EngineStatePayload[] {
   const out: EngineStatePayload[] = []
   for (const [taskId, entries] of tabs) {

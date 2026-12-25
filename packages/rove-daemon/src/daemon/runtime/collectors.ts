@@ -314,7 +314,7 @@ function startWatcherAndTelemetryCollectors(
       bus,
       options.worktreeChangesTickMs ?? DEFAULT_WORKTREE_CHANGES_TICK_MS,
       () => hasSubscribersFor("worktree.changes"),
-      activity ? () => activity.workingTaskIds() : undefined,
+      activity ? () => activity.runningTaskIds() : undefined,
     ),
     startLowDiskWatch(
       { listTasks: () => orch.listTasks(), readDisk, publish: (n) => bus.publish("notice.event", n), now: Date.now },

@@ -106,6 +106,23 @@ describe("worktreeFingerprint", () => {
     expect(readHeadSha(probeDirs as NonNullable<typeof probeDirs>)).toBe(git(linked, "rev-parse", "HEAD"))
     git(repo, "worktree", "remove", "--force", linked)
   })
+
+  test("a linked worktree moves when its own branch or the shared base moves, read through one pass's shared files", () => {
+    const linked = join(repo, "..", `linked-moves-${Date.now()}`)
+    git(repo, "worktree", "add", "-q", "-b", "linkedmoves", linked)
+    dirs.push(linked)
+    const before = worktreeFingerprint(linked, undefined, new Map())
+    pause()
+    writeFileSync(join(linked, "new.txt"), "x\n")
+    git(linked, "add", "-A")
+    git(linked, ...AUTHOR, "commit", "-qm", "in the linked worktree")
+    const committed = worktreeFingerprint(linked, undefined, new Map())
+    expect(committed).not.toBe(before)
+    pause()
+    git(repo, "update-ref", "refs/remotes/origin/main", git(linked, "rev-parse", "HEAD"))
+    expect(worktreeFingerprint(linked, undefined, new Map())).not.toBe(committed)
+    git(repo, "worktree", "remove", "--force", linked)
+  })
 })
 
 describe("ref reads", () => {

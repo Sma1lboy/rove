@@ -193,6 +193,19 @@ describe("activity readers", () => {
     }
   }
 
+  it("a task that finished its turn or asks for permission is not running, one in a turn is", () => {
+    const { registry } = world()
+    for (const id of ["done", "asks", "busy"]) {
+      registry.report(id, "turn-start", undefined, "tab-1", { id: `s-${id}`, transcriptPath: `/${id}` }, "claude")
+    }
+    registry.report("done", "turn-complete", undefined, "tab-1")
+    registry.report("asks", "awaiting-input", undefined, "tab-1")
+
+    expect(registry.runningTaskIds()).toEqual(["busy"])
+    expect(registry.workingTaskIds().sort()).toEqual(["asks", "busy", "done"])
+    registry.close()
+  })
+
   it("a task whose only tab was observed idle is not a working task", () => {
     const { registry, tick } = world()
     registry.report("quiet", "turn-start", undefined, "tab-1", { id: "s1", transcriptPath: "/s1" }, "claude")
