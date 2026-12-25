@@ -5200,6 +5200,62 @@
     "device": "demo-mac"
   },
   "guest.list": { "links": [] },
+  "worktrees.list": {
+    "projects": [
+      {
+        "repo": "/work/payments-api",
+        "worktrees": [
+          {
+            "path": "/Users/demo/.rove/worktrees/payments-api/otter",
+            "branch": "feat/invoice-pagination",
+            "dirty": true,
+            "roveManaged": true,
+            "createdAtMs": { "$ago_min": 240, "$as": "ms" },
+            "branchOnRemote": false,
+            "verdict": "active",
+            "verdictReason": "dirty",
+            "taskId": "T-WORK"
+          },
+          {
+            "path": "/Users/demo/.rove/worktrees/payments-api/heron",
+            "branch": "fix/invoice-labels",
+            "dirty": false,
+            "roveManaged": true,
+            "createdAtMs": { "$ago_min": 2880, "$as": "ms" },
+            "branchOnRemote": true,
+            "verdict": "merged",
+            "verdictReason": "prMerged",
+            "taskId": "T-MERGED"
+          },
+          {
+            "path": "/work/payments-api-spike",
+            "branch": "spike/ledger",
+            "dirty": false,
+            "roveManaged": false,
+            "createdAtMs": { "$ago_min": 30240, "$as": "ms" },
+            "branchOnRemote": false,
+            "verdict": "stale",
+            "verdictReason": "idle"
+          }
+        ]
+      },
+      {
+        "repo": "/work/marketing-site",
+        "worktrees": [
+          {
+            "path": "/Users/demo/.rove/worktrees/marketing-site/finch",
+            "branch": "fix/pricing-layout-shift",
+            "dirty": false,
+            "roveManaged": true,
+            "createdAtMs": { "$ago_min": 90, "$as": "ms" },
+            "branchOnRemote": true,
+            "verdict": "active",
+            "verdictReason": "prOpen"
+          }
+        ]
+      }
+    ]
+  },
   "mcp.status": {
     "enabled": false,
     "running": false,
