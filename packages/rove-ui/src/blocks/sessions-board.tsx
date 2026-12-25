@@ -113,7 +113,7 @@ export function SessionsBoard({
           New session
         </Button>
       </header>
-      <div className="grid min-h-0 flex-1 auto-cols-[minmax(17rem,1fr)] grid-flow-col gap-4 overflow-x-auto scrollbar-none @max-[36rem]/board:auto-cols-[100%] @max-[36rem]/board:snap-x @max-[36rem]/board:snap-mandatory">
+      <div className="grid min-h-0 flex-1 auto-cols-[minmax(17rem,1fr)] grid-flow-col gap-4 overflow-x-auto scrollbar-thin @max-[36rem]/board:auto-cols-[100%] @max-[36rem]/board:snap-x @max-[36rem]/board:snap-mandatory">
         {LANES.map((lane) => {
           const mine = cards.filter((card) => laneOf(card.state) === lane.id)
           return (
@@ -124,7 +124,7 @@ export function SessionsBoard({
                   {loading ? "" : mine.length}
                 </span>
               </h3>
-              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-none pb-1">
+              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin pb-1">
                 {loading ? (
                   <>
                     <SessionCardSkeleton />
