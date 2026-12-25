@@ -374,7 +374,7 @@ export function IssueDrawer(props: {
                   >
                     {kanban.detail.openAction}
                   </Button>
-                  <Button ref={at("unlink")} onClick={() => leave({ kind: "unlink", ...draft() })}>
+                  <Button variant="link" ref={at("unlink")} onClick={() => leave({ kind: "unlink", ...draft() })}>
                     {kanban.detail.unlinkAction}
                   </Button>
                 </div>
