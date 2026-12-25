@@ -111,7 +111,9 @@ export function SessionCard({
           {branch && (
             <span className={cn(FACT, "shrink")} title={branch}>
               <Icon name="git-branch" size="xs" />
-              <span className="min-w-0 truncate font-mono">{branch}</span>
+              <span className="min-w-0 truncate font-mono" data-tip={branch} data-tip-cut="">
+                {branch}
+              </span>
             </span>
           )}
           {model && <span className={cn(FACT, "flex-none")}>{model}</span>}
