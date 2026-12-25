@@ -1,12 +1,14 @@
 import { execFile, spawnSync } from "node:child_process"
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from "node:fs"
 import { dirname, join, relative, resolve, sep } from "node:path"
 import { promisify } from "node:util"
+import { SUBMODULES } from "./ensure-submodules.mjs"
 
 const execFileAsync = promisify(execFile)
 
 const CACHE_SCHEMA = "pre-pr-cache-v1"
+const SUBMODULE_KEY = "__submodule__/"
 const ENV_KEYS = [
   "NODE_ENV",
   "CI",
@@ -103,7 +105,10 @@ function diskEntry(abs, staged) {
   return `disk:${createHash("sha256").update(bytes).digest("hex")}`
 }
 
-function assembleTreeIndex(root, lsOut, diffOut, othersOut, opentuiDir, subHead, subStatus) {
+const checkedOutSubmodules = (root) =>
+  SUBMODULES.map(({ path }) => ({ path, dir: join(root, path) })).filter(({ dir }) => existsSync(join(dir, ".git")))
+
+function assembleTreeIndex(root, lsOut, diffOut, othersOut, submodules) {
   const entries = new Map()
   for (const rec of lsOut.split("\0")) {
     if (!rec) continue
@@ -124,19 +129,19 @@ function assembleTreeIndex(root, lsOut, diffOut, othersOut, opentuiDir, subHead,
     const staged = entries.get(rel)
     entries.set(rel, existsSync(abs) ? diskEntry(abs, staged) : "deleted")
   }
-  if (subHead !== null) {
-    const subHash = createHash("sha256").update(subHead).update("\0").update(subStatus)
-    for (const line of subStatus.split("\0")) {
+  for (const { path, head, status } of submodules) {
+    const subHash = createHash("sha256").update(head).update("\0").update(status)
+    for (const line of status.split("\0")) {
       if (line.length > 3) {
         const subRel = line.slice(3)
         subHash
           .update("\0")
           .update(subRel)
           .update(":")
-          .update(sha256File(join(opentuiDir, subRel)))
+          .update(sha256File(join(root, path, subRel)))
       }
     }
-    entries.set("__submodule__/vendor/opentui", `sub:${subHash.digest("hex")}`)
+    entries.set(`${SUBMODULE_KEY}${path}`, `sub:${subHash.digest("hex")}`)
   }
   return [...entries.entries()].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
 }
@@ -152,11 +157,12 @@ export function buildTreeIndex(root) {
     "--",
     ":(exclude)packages/rove-desktop/macos/.build",
   ])
-  const opentuiDir = join(root, "vendor", "opentui")
-  const hasSub = existsSync(join(opentuiDir, ".git"))
-  const subHead = hasSub ? runGit(opentuiDir, ["rev-parse", "HEAD"]).trim() : null
-  const subStatus = hasSub ? runGit(opentuiDir, ["status", "--porcelain", "-z"]) : ""
-  return assembleTreeIndex(root, lsOut, diffOut, othersOut, opentuiDir, subHead, subStatus)
+  const submodules = checkedOutSubmodules(root).map(({ path, dir }) => ({
+    path,
+    head: runGit(dir, ["rev-parse", "HEAD"]).trim(),
+    status: runGit(dir, ["status", "--porcelain", "-z"]),
+  }))
+  return assembleTreeIndex(root, lsOut, diffOut, othersOut, submodules)
 }
 
 export function computeEnvFingerprint(root, env = process.env, toolVersions = null, base = "main", manifests = {}) {
@@ -187,9 +193,6 @@ export function computeEnvFingerprint(root, env = process.env, toolVersions = nu
   ]) {
     h.update(`${rel}:${sha256File(join(root, rel))}\0`)
   }
-  const patches = join(root, "patches")
-  for (const file of existsSync(patches) ? readdirSync(patches).sort() : [])
-    h.update(`patches/${file}:${sha256File(join(patches, file))}\0`)
   const envCandidates = [".env", ".env.local", ".env.test"]
   for (const dir of Object.keys(manifests).sort()) {
     for (const f of [".env", ".env.local", ".env.test"]) envCandidates.push(`packages/${dir}/${f}`)
@@ -325,7 +328,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     const closure = closureOf(dir)
     const prefixes = closure.map((d) => `packages/${d}/`)
     prefixes.push(...externalInputs(closure, dir))
-    return (rel) => rel === "__submodule__/vendor/opentui" || prefixes.some((p) => rel.startsWith(p))
+    return (rel) => rel.startsWith(SUBMODULE_KEY) || prefixes.some((p) => rel.startsWith(p))
   }
 
   function keyFor(name, kind, target) {
@@ -358,13 +361,13 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     if (kind === "agent-text") {
       return hashScopedInputs(tree, envFp, name, () => true, ["scripts/agent-text-gate.mjs"])
     }
-    if (kind === "opentui-submodule") {
+    if (kind === "submodules") {
       return hashScopedInputs(
         tree,
         envFp,
         name,
-        (rel) => rel === "vendor/opentui" || rel === "__submodule__/vendor/opentui",
-        ["scripts/ensure-opentui-submodule.mjs", ".gitmodules"],
+        (rel) => rel.startsWith(SUBMODULE_KEY) || SUBMODULES.some(({ path }) => rel === path),
+        ["scripts/ensure-submodules.mjs", ".gitmodules"],
       )
     }
     return null
@@ -405,7 +408,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
     const config = /^packages\/[^/]+\/(package\.json|tsconfig[^/]*\.json)$/
     const h = createHash("sha256")
     h.update(`${envFp}\0typecheck-program\0${pkgName}\0`)
-    for (const rel of ["scripts/ensure-sdk.mjs", "__submodule__/vendor/opentui"])
+    for (const rel of ["scripts/ensure-sdk.mjs", ...SUBMODULES.map(({ path }) => `${SUBMODULE_KEY}${path}`)])
       h.update(`${rel}:${treeMap.get(rel)}\0`)
     for (const [rel, val] of tree) {
       if (fileSet.has(rel) || (config.test(rel) && listed(rel))) h.update(`${rel}:${val}\0`)
@@ -462,9 +465,7 @@ export function createPrePrCache(root, manifests, enabled, base = "main", precom
 
 export async function createPrePrCacheAsync(root, manifests, enabled, base = "main") {
   if (!enabled) return createPrePrCache(root, manifests, false, base)
-  const opentuiDir = join(root, "vendor", "opentui")
-  const hasSub = existsSync(join(opentuiDir, ".git"))
-  const [lsOut, diffOut, othersOut, mergeBase, subHead, subStatus] = await Promise.all([
+  const [lsOut, diffOut, othersOut, mergeBase, submodules] = await Promise.all([
     runGitAsync(root, ["ls-files", "-s", "-z"]),
     runGitAsync(root, ["diff-files", "--name-only", "-z"]),
     runGitAsync(root, [
@@ -476,18 +477,17 @@ export async function createPrePrCacheAsync(root, manifests, enabled, base = "ma
       ":(exclude)packages/rove-desktop/macos/.build",
     ]),
     runGitAsync(root, ["merge-base", `origin/${base}`, "HEAD"]),
-    hasSub ? runGitAsync(opentuiDir, ["rev-parse", "HEAD"]) : Promise.resolve(null),
-    hasSub ? runGitAsync(opentuiDir, ["status", "--porcelain", "-z"]) : Promise.resolve(""),
+    Promise.all(
+      checkedOutSubmodules(root).map(async ({ path, dir }) => {
+        const [head, status] = await Promise.all([
+          runGitAsync(dir, ["rev-parse", "HEAD"]),
+          runGitAsync(dir, ["status", "--porcelain", "-z"]),
+        ])
+        return { path, head: head.trim(), status }
+      }),
+    ),
   ])
-  const tree = assembleTreeIndex(
-    root,
-    lsOut,
-    diffOut,
-    othersOut,
-    opentuiDir,
-    subHead === null ? null : subHead.trim(),
-    subStatus,
-  )
+  const tree = assembleTreeIndex(root, lsOut, diffOut, othersOut, submodules)
   const envFp = computeEnvFingerprint(root, process.env, { mergeBase: mergeBase.trim() }, base, manifests)
   return createPrePrCache(root, manifests, true, base, { tree, envFp })
 }

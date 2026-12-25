@@ -55,9 +55,9 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v5
 
-      - name: Init OpenTUI submodule
+      - name: Init submodules
         working-directory: .
-        run: git submodule update --init --depth 1 vendor/opentui
+        run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
 
       - name: Setup JDK 17
         uses: actions/setup-java@v4
