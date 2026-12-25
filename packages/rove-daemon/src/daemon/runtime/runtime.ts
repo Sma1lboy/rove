@@ -245,6 +245,10 @@ export interface DaemonRuntimeAdapter {
     socketPath: string,
   ): Promise<unknown | null>
   engineEntry(vendor: VendorId): { effortLevels?: readonly string[] }
+  inheritedEffort?(
+    from: { readonly vendor?: VendorId; readonly modelEffort?: string },
+    engine: string,
+  ): string | undefined
   prStatus: {
     viewFields: string
     mapView(view: unknown, at: string): NonNullable<DaemonTask["prStatus"]> | null

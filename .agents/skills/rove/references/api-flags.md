@@ -162,8 +162,8 @@ needs numbers, not when you want to know what a task is doing.
 <!-- generated:begin drive -->
 ```text
 send                 --task-id --repo --prompt|--prompt-file --tab --replace
-                     --reviewed-handoff --command --respawn --plain --ask --allow-empty
-                     --expect-report --if-runnable --queue --interrupt
+                     --reviewed-handoff --command --model --effort --respawn --plain --ask
+                     --allow-empty --expect-report --if-runnable --queue --interrupt
 dispatch             --task-id(REQ) --prompt|--prompt-file(REQ) --tab
 interrupt            --task-id --task-ids <a,b,c> --group --all --tab
 resume-quota         --task-id --all
@@ -182,8 +182,8 @@ pane-close           --task-id --title(REQ) --tab
 pane-graphics        --task-id --tab(REQ) --image-id
 tab-close            --task-id(REQ) --tab(REQ)
 tab-new              --task-id(REQ) --kind{shell|engine|editor|pane|viewport}(REQ)
-                     --command --latest --file --line --pane --tab --view-task --type
-                     --own
+                     --command --model --effort --latest --file --line --pane --tab
+                     --view-task --type --own
 tab-split            --task-id(REQ) --tab(REQ) --action{open|close|rename|reset}(REQ)
                      --direction{right|down}(right) --leaf --title --cols --rows
 tab-revive           --task-id(REQ) --tab(REQ) --restart-exited
@@ -315,6 +315,8 @@ add               --repo(REQ) --clone --fork --workspace{layerfs} --workspace-on
                   --no-worktree --handoff-from --no-dispatcher --isolate-in --title
                   --branch --base-branch --base-for --worktree-name --command --effort
                   --model --profile --count --agents <claude:2,codex:1>
+                  --agent-models <claude=opus,codex=gpt-5.2>
+                  --agent-efforts <claude=high,codex=xhigh>
                   --status{backlog|in_progress|in_review|done|canceled|error}(backlog)
                   --pin --require-report --expect-report --activate(false) --worktree-only
                   --start --prompt|--prompt-file
@@ -326,8 +328,8 @@ update            --task-id --task-ids <a,b,c> --title --tab --branch --parent -
                   --report-branch --report-pr --report-summary --progress
 theme-import      --list --terminal{ghostty|kitty|alacritty|wezterm} --name --force
                   --no-switch
-bot-create        --name --id --engine --model --look --prompt --soul-file --gate --from
-                  --template{rove} --hello --no-hello
+bot-create        --name --id --engine --model --effort --look --prompt --soul-file --gate
+                  --from --template{rove} --hello --no-hello
 bot-rename        --name --id
 bot-look          --id --look
 group-board-add   --kind{point|todo|decision|link}(REQ) --text(REQ) --url

@@ -21,7 +21,7 @@ import { AREA_OPS, servedOp } from "../ops/index.ts"
 import { claimInput } from "../ops/session/input-once.ts"
 import { preferredOfferableEngine } from "../ops/settings/settings-engines.ts"
 import { listBuiltinMods } from "../ops/settings/settings.ts"
-import { taskOpDeps } from "../ops/tasks/tasks-shared.ts"
+import { optEffort, optModel, taskOpDeps } from "../ops/tasks/tasks-shared.ts"
 import { widgetOp } from "../widgets/widget-ops.ts"
 import type { LocalPortProxy } from "./local-proxy.ts"
 import { isDesktopUserAgent, sendFrame, viewingFields } from "./peer.ts"
@@ -259,6 +259,8 @@ async function handleTaskAndDiffOp(deps: BridgeDeps, ws: ServerWebSocket<Conn>, 
         engine: optStr(a, "engine"),
         prompt: optStr(a, "prompt"),
         title: optStr(a, "title"),
+        model: optModel(a),
+        effort: optEffort(a),
       })
     case "task.delete":
       return ops.deleteTask(str(a, "taskId"), optBool(a, "force"), optBool(a, "cascade"))

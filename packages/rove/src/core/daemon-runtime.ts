@@ -1,6 +1,11 @@
 import { hostname } from "node:os"
 import { getBot, listBots } from "@sma1lboy/rove-core/bots/store.ts"
-import { engineProtocolKey, engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
+import {
+  engineProtocolKey,
+  engineResumeArgv,
+  inheritedPins,
+  sessionProtocol,
+} from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { MAGPIE_ENGINE, magpieQuotaOverlay } from "@sma1lboy/rove-core/engine/core/magpie.ts"
 import {
   protocolUpgradeFromLiveSession,
@@ -359,6 +364,7 @@ export const daemonRuntime: DaemonRuntimeAdapter = {
   engineDisplayName,
   roveApiInvocation,
   engineEntry,
+  inheritedEffort: (from, engine) => inheritedPins(from, { command: engine }).modelEffort,
   ensureTaskSession: ensureTaskSessionAdapter,
   startTaskSessionWithPrompt: startTaskSessionWithPromptAdapter,
   tearDownTaskSession: tearDownTaskSessionAdapter,

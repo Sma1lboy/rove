@@ -12,13 +12,13 @@ import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 import { applyPostCreateFlags, deliverArmed, persistPrompt } from "./add-delivery.ts"
 import {
   type EngineChoice,
-  effortFor,
+  type EnginePins,
   engineChoice,
   enginePayload,
   foreignModelWarnings,
   launchedEngine,
-  modelFor,
   profileFor,
+  roundPins,
 } from "./add-engine-fields.ts"
 import { type Placement, placedRequest } from "./add-parent.ts"
 
@@ -82,8 +82,7 @@ async function createParallelTasks(
     readonly placement: Placement
     readonly agentsSpec: string | undefined
     readonly choice: EngineChoice
-    readonly effort: string | undefined
-    readonly model: string | undefined
+    readonly pins: ReadonlyMap<VendorId, EnginePins>
     readonly profile: string | undefined
     readonly dispatcher: Record<string, unknown>
   },
@@ -96,7 +95,7 @@ async function createParallelTasks(
       repo: opts.repo,
       groupId: opts.groupId,
       ...opts.dispatcher,
-      ...enginePayload(engine, opts.effort, opts.model, opts.profile),
+      ...enginePayload(engine, opts.pins.get(vendor)?.effort, opts.pins.get(vendor)?.model, opts.profile),
     }
     if (opts.title) payload.title = plan.length > 1 ? `${opts.title} #${i + 1}/${plan.length}` : opts.title
     if (opts.baseRef) payload.baseRef = opts.baseRef
@@ -135,6 +134,8 @@ async function collectParallelOutcomes(
         branch: task.branch,
         vendor,
         engine: launchedEngine(task),
+        ...(task.model ? { model: task.model } : {}),
+        ...(task.modelEffort ? { effort: task.modelEffort } : {}),
         started: r.value.started,
         engineReady: r.value.engineReady,
         session: r.value.session,
@@ -185,10 +186,9 @@ export async function addParallel(
       "BAD_FLAG",
     )
   }
-  const effort = effortFor(ctx, plan)
-  const model = modelFor(ctx, plan)
+  const pins = roundPins(ctx, plan)
   const profile = profileFor(ctx, plan)
-  const warnings = foreignModelWarnings(plan, model)
+  const warnings = [...pins].flatMap(([engine, pin]) => foreignModelWarnings([engine], pin.model))
   const groupId = ulid()
 
   const dispatcher = args.bool("no-dispatcher") === true ? {} : await dispatcherEnvPayload(daemon)
@@ -201,8 +201,7 @@ export async function addParallel(
     placement,
     agentsSpec,
     choice,
-    effort,
-    model,
+    pins,
     profile,
     dispatcher,
   })

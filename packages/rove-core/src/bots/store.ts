@@ -51,6 +51,7 @@ export interface BotRecord {
   readonly paused?: boolean
   readonly engine?: string
   readonly model?: string
+  readonly effort?: string
   readonly compactWindow?: number
   readonly taskId?: string
   readonly look?: BotLook
@@ -312,6 +313,7 @@ function readRecord(dir: string): BotRecord | null {
       ...(r.paused === true ? { paused: true } : {}),
       ...(typeof r.engine === "string" && r.engine ? { engine: r.engine } : {}),
       ...(typeof r.model === "string" && r.model ? { model: r.model } : {}),
+      ...(typeof r.effort === "string" && r.effort ? { effort: r.effort } : {}),
       ...(isCompactWindow(r.compactWindow) ? { compactWindow: r.compactWindow } : {}),
       ...(typeof r.taskId === "string" && r.taskId ? { taskId: r.taskId } : {}),
       ...(look ? { look } : {}),
@@ -430,6 +432,7 @@ export interface BotPatch {
   readonly paused?: boolean
   readonly engine?: string
   readonly model?: string | null
+  readonly effort?: string | null
   readonly compactWindow?: number | null
   readonly taskId?: string | null
   readonly look?: BotLook | null
@@ -442,8 +445,10 @@ export function updateBot(id: string, patch: BotPatch, homeDir?: string): BotRec
   return lockedBot(id, homeDir, () => {
     const bot = getBot(id, homeDir)
     if (!bot) throw new Error(`no bot "${id}"`)
-    const { paused: _p, model: _m, compactWindow: _c, taskId: _t, look: _l, off: _o, wakeHidden: _w, ...rest } = bot
+    const { paused: _p, model: _m, effort: _e, compactWindow: _c, taskId: _t, ...others } = bot
+    const { look: _l, off: _o, wakeHidden: _w, ...rest } = others
     const { wakeOff: _f, ...made } = rest
+    const effort = patch.effort === null ? undefined : patch.effort?.trim() || bot.effort
     const wakeHidden = patch.wakeHidden ?? bot.wakeHidden
     const off = patch.off ?? bot.off
     const look = patch.look === null ? undefined : (patch.look ?? bot.look)
@@ -456,6 +461,7 @@ export function updateBot(id: string, patch: BotPatch, homeDir?: string): BotRec
       ...(patch.name?.trim() ? { name: patch.name.trim() } : {}),
       ...(patch.engine ? { engine: patch.engine } : {}),
       ...(model ? { model } : {}),
+      ...(effort ? { effort } : {}),
       ...(isCompactWindow(compactWindow) ? { compactWindow } : {}),
       ...(look ? { look } : {}),
       ...(paused ? { paused: true } : {}),
