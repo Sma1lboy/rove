@@ -118,6 +118,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     } else await ready("switching session")
     await goTo(other)
     await goTo(chat.task)
+    if (phone) await quick(page, `${p}a.ts`)
     await mineStays(phone ? "a reload and another session" : "switching session")
   })
   await step(page, "switch tab with unsaved text", async () => {
