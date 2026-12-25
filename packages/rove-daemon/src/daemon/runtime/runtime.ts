@@ -13,6 +13,7 @@ import type {
   VendorId,
   WorktreeChanges,
 } from "../contracts/contracts.ts"
+import type { WorkflowLimits } from "../contracts/workflow-contracts.ts"
 import type { PtyScope, TeardownScope } from "../pty/pty-alias.ts"
 
 export type ProjectUse = "asks" | "adopts" | "removes"
@@ -236,6 +237,7 @@ export interface DaemonRuntimeAdapter {
   getPersistedString(key: string): string | undefined
   setPersistedString(key: string, value: string): void
   getSavedRepos(): readonly string[]
+  workflowLimits(): WorkflowLimits
   loadProviderGatewayConfig?(): unknown
   loadMcpConfig?(): unknown
   patchMcpConfig?(patch: import("../../mcp/types.ts").McpConfigurePatch): unknown

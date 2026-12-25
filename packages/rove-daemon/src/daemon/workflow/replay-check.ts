@@ -1,0 +1,133 @@
+import type { WorkflowAgent, WorkflowFact, WorkflowRun, WorkflowStep } from "../contracts/workflow-contracts.ts"
+import type { SessionFacts, WorkflowHost } from "./host.ts"
+import { treeName } from "./prompts.ts"
+import { readResult } from "./result-shape.ts"
+
+const NOTE_MAX = 2_000
+
+interface StepValue {
+  readonly taskId: string
+  readonly head: string | null
+  readonly data: unknown
+}
+
+export function block(step: WorkflowStep, note: string): void {
+  step.status = "blocked"
+  step.note = note.slice(0, NOTE_MAX)
+}
+
+const agentOf = (step: WorkflowStep): WorkflowAgent | undefined =>
+  step.call.kind === "agent" ? step.call.agent : undefined
+
+const writes = (step: WorkflowStep): boolean => agentOf(step)?.mode === "write"
+
+const markOf = (facts: SessionFacts | undefined): string =>
+  facts
+    ? `${facts.head ? `commit ${facts.head}` : "no commit"}, ${facts.dirty ? "with uncommitted changes" : "clean"}`
+    : "not readable"
+
+async function look(host: WorkflowHost, step: WorkflowStep): Promise<SessionFacts | undefined> {
+  return step.taskId ? host.facts(step.taskId, step.machine).catch(() => undefined) : undefined
+}
+
+function placeOf(run: WorkflowRun, step: WorkflowStep): string {
+  const tree = treeName(step)
+  if (tree !== undefined) return `tree ${tree}`
+  const from = run.steps.find((s) => s.id === step.from)
+  return from ? placeOf(run, from) : step.id
+}
+
+function knownFact(run: WorkflowRun, step: WorkflowStep): WorkflowFact | undefined {
+  const place = placeOf(run, step)
+  const facts = run.steps.flatMap((s) => (s.fact && placeOf(run, s) === place ? [s.fact] : []))
+  return facts.reduce<WorkflowFact | undefined>((last, fact) => (last && last.at > fact.at ? last : fact), undefined)
+}
+
+export async function recordFact(host: WorkflowHost, step: WorkflowStep, owner: WorkflowStep): Promise<void> {
+  if (!writes(step)) return
+  const facts = await look(host, owner)
+  step.fact = facts && { ...facts, at: Date.now() }
+}
+
+export async function showFacts(host: WorkflowHost, step: WorkflowStep): Promise<void> {
+  if (!writes(step) || !step.taskId) return
+  step.shown = markOf(await look(host, step))
+  step.note = `${(step.note ?? "").slice(0, NOTE_MAX - 200)}; its worktree: ${step.shown}`
+}
+
+export async function blockWithFacts(host: WorkflowHost, step: WorkflowStep, note: string): Promise<void> {
+  step.note = note
+  await showFacts(host, step)
+  block(step, step.note)
+}
+
+export async function sameAsShown(
+  { run, host }: { readonly run: WorkflowRun; readonly host: WorkflowHost },
+  step: WorkflowStep,
+): Promise<boolean> {
+  if (!writes(step)) return true
+  const mark = markOf(await look(host, step))
+  const known = knownFact(run, step)
+  if (mark === step.shown || (known && mark === markOf(known))) return true
+  step.shown = mark
+  block(step, `its worktree changed since it stopped: ${mark}. Check session ${step.taskId}, then resume again`)
+  return false
+}
+
+async function finishedValue(
+  host: WorkflowHost,
+  step: WorkflowStep,
+  now: SessionFacts,
+): Promise<StepValue | undefined> {
+  if (step.status === "done") return step.value as StepValue
+  const taskId = step.taskId ?? ""
+  const rows = await host.deliveries(taskId, step.machine).catch(() => [])
+  const report = rows.find((row) => row.id === step.deliveryId && row.status === "reported")?.report
+  if (report?.outcome !== "done") return undefined
+  const { data, problem } = readResult(agentOf(step)?.schema, report.summary)
+  return problem === undefined ? { taskId, head: now.head, data } : undefined
+}
+
+export async function vetReplay(
+  { run, host }: { readonly run: WorkflowRun; readonly host: WorkflowHost },
+  step: WorkflowStep,
+): Promise<"start" | "wait" | { readonly value: StepValue }> {
+  if (step.vetted || step.taskId || !writes(step)) return "start"
+  const tree = treeName(step)
+  const earlier = run.steps.filter(
+    (s) =>
+      s.superseded && s.taskId && writes(s) && (s.key === step.key || (tree !== undefined && treeName(s) === tree)),
+  )
+  const last = earlier.at(-1)
+  if (!last) return "start"
+  const now = await look(host, last)
+  const twin = earlier.filter((s) => s.key === step.key && s.print === step.print).at(-1)
+  if (twin && now && !now.dirty && placeOf(run, twin) === placeOf(run, last)) {
+    const value = await finishedValue(host, twin, now)
+    if (value && value.head === now.head) {
+      step.taskId = twin.taskId
+      step.machine = twin.machine
+      return { value }
+    }
+  }
+  const mark = markOf(now)
+  const known = knownFact(run, last)
+  const samePlace =
+    JSON.stringify(agentOf(step)?.tree) === JSON.stringify(agentOf(last)?.tree) &&
+    agentOf(step)?.machine === agentOf(last)?.machine
+  const untouched = last.status !== "done" && last.fact !== undefined && markOf(last.fact) === mark
+  const expected = now !== undefined && known !== undefined && markOf(known) === mark
+  if (!(expected && (samePlace || untouched)) && !(step.again && step.shown === mark)) {
+    step.shown = mark
+    const why = expected ? "this step now asks for another worktree" : "that is not what the run has on record"
+    block(
+      step,
+      `an earlier version of this step worked in session ${last.taskId}. Its worktree: ${mark}; ${why}. Check what it already did, then resume to go on from there`,
+    )
+    return "wait"
+  }
+  if (now && samePlace && tree === undefined) step.from = last.id
+  step.shown = mark
+  step.vetted = true
+  return "start"
+}
