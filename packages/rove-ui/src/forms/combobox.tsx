@@ -17,7 +17,7 @@ import {
   ComboboxValue,
   Combobox as Root,
 } from "@ui-sdk/react/combobox"
-import { Fragment, type ReactNode } from "react"
+import { Fragment, type ReactNode, useState } from "react"
 import { Chevron } from "../chevron"
 import { cn } from "../cn"
 import { Dots } from "../dots"
@@ -107,6 +107,7 @@ function Item<T extends string>({ option, multi }: { option: ComboOption<T>; mul
 
 export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)) {
   const multi = props.values !== undefined
+  const [frame, setFrame] = useState<HTMLElement | null>(null)
   const flat = props.options.flatMap((entry) => (isGroup(entry) ? entry.options : [entry]))
   const labelOf = (value: T) => flat.find((option) => option.value === value)?.label ?? value
   const placeholder = props.placeholder ?? "Search"
@@ -154,6 +155,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         </ComboboxChips>
       ) : (
         <div
+          ref={setFrame}
           data-field-frame=""
           className={cn(
             "flex min-w-0 items-stretch rounded-control",
@@ -187,6 +189,7 @@ export function Combobox<T extends string>(props: Shared<T> & (One<T> | Many<T>)
         </div>
       )}
       <ComboboxContent
+        anchor={frame}
         sideOffset={6}
         align="start"
         className={cn(
