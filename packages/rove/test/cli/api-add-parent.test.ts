@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { join } from "node:path"
 import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
 import {
   type SelfSessionProbe,
@@ -31,6 +34,7 @@ function createClient(tasks: Record<string, unknown>[] = [root, kid], spawnTask?
       state: { tabs: [{ kind: "engine", id: "tab-1", spawned: true }], activeId: "tab-1" },
       rev: 1,
     }),
+    "task.openDir": () => ({ taskId: "d1", task: taskFixture({ id: "d1", kind: "dir" }) }),
     "task.create": (_p, i) => ({ taskId: `c${i + 1}`, task: taskFixture({ id: `c${i + 1}` }) }),
     "task.spawn": (_p, i) => ({
       taskId: spawnTask ? String(spawnTask.id) : `s${i + 1}`,
@@ -43,11 +47,12 @@ function createClient(tasks: Record<string, unknown>[] = [root, kid], spawnTask?
   })
 }
 
-const run = (client: FakeClient, argv: string[], deliver = recordingDelivery().deliver) =>
+const run = (client: FakeClient, argv: string[], deliver = recordingDelivery().deliver, isRepo = true) =>
   invokeVerb("add", RUNS.some((flag) => argv.includes(flag)) ? argv : [...argv, "--start"], {
     client,
     runtime: stubRuntime({
       deliverPrompt: deliver,
+      isUsableRepo: async () => isRepo,
       openTab: async () => ({
         tab: { kind: "engine" as const, id: "tab-1", title: null, ordinal: 1 },
         session: "t1::tab-1",
@@ -148,6 +153,49 @@ describe("add from a verified rove session", () => {
       sibling,
       sibling,
     ])
+  })
+})
+
+describe("add from a bot", () => {
+  const home = "/home/me/.rove/bots/scout"
+  const saved = taskFixture({ id: "web", repo: "/work/web" })
+  const asBot = (vendor: string) => {
+    const bot = taskFixture({ id: "bot", kind: "dir", repo: home, connector: "bot", vendor })
+    const probe: SelfSessionProbe = {
+      pid: 500,
+      sessions: async () => [{ key: "bot::tab-1", pid: 100, alive: true }],
+      ps: async () => ["  100     1 /bin/zsh -il", "  500   100 bun rove api add"].join("\n"),
+    }
+    return verifiedSelfSession({ ROVE_TASK_ID: "bot", ROVE_TAB_ID: "tab-1" }, probe).then(() => bot)
+  }
+  const plain = mkdtempSync(join(tmpdir(), "rove-try-"))
+
+  it.each(["claude", "codex"])("a %s bot keeps a folder that is not a project under itself", async (vendor) => {
+    const client = createClient([await asBot(vendor), saved])
+    await run(client, ["--repo", "/work/new-idea"])
+    expect(client.requests.find((r) => r.name === "task.create")?.payload).toMatchObject({
+      parentTaskId: "bot",
+      dispatcherTaskId: "bot",
+    })
+
+    const opened = createClient([await asBot(vendor), saved])
+    await run(opened, ["--repo", plain], undefined, false)
+    expect(opened.requests.find((r) => r.name === "task.openDir")?.payload).toMatchObject({
+      dir: plain,
+      parentTaskId: "bot",
+      dispatcherTaskId: "bot",
+    })
+  })
+
+  it("leaves a session for an existing project, or with --no-parent, at the top level", async () => {
+    for (const argv of [
+      ["--repo", "/work/web"],
+      ["--repo", "/work/new-idea", "--no-parent"],
+    ]) {
+      const client = createClient([await asBot("codex"), saved])
+      await run(client, argv)
+      expect(client.requests.find((r) => r.name === "task.create")?.payload).not.toHaveProperty("parentTaskId")
+    }
   })
 })
 

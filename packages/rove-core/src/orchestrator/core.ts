@@ -22,6 +22,7 @@ import type {
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
 import { readLastActiveTaskId, writeLastActiveTaskId } from "../state/sidebar/last-active.ts"
+import { isUngrouped } from "../types/task-scratch.ts"
 import type { AdoptableWorktree } from "../types/worktree.ts"
 import { WorkspaceCheckpoints } from "./checkpoints.ts"
 import { type OpenDirectoryTaskInput, openDirectoryTaskRow } from "./core-create.ts"
@@ -270,8 +271,12 @@ export class Orchestrator {
     this.editor.setConnector(id, connector)
   updateNotes = (id: TaskId | string, edit: Parameters<TaskEditor["updateNotes"]>[1]) =>
     this.editor.updateNotes(id, edit)
-  setParent = (id: TaskId | string, parentId: string | null, replyTab?: string): Promise<ReparentResult> =>
-    this.editor.setParent(id, parentId, replyTab)
+  setParent = async (id: TaskId | string, parentId: string | null, replyTab?: string): Promise<ReparentResult> => {
+    const result = await this.editor.setParent(id, parentId, replyTab)
+    const task = this.store.get(id)
+    if (parentId === null && task && !isUngrouped(task)) this.projects.ensureIfEligible(task.repo, "explicit")
+    return result
+  }
   setArchived = (id: TaskId | string, archived: boolean): Promise<void> => this.editor.setArchived(id, archived)
   promoteChildren = (id: TaskId | string): Promise<void> => this.deletions.promoteChildrenOf(id)
   adoptChildren = (id: TaskId | string, childIds: readonly string[]): Promise<void> =>

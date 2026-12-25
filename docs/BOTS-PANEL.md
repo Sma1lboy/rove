@@ -8,6 +8,12 @@ Each sidebar row shows the bot's face and one status line: working, idle, or how
 
 Bots keep the order you give them: drag a bot up or down on a computer and it stays there after a reload, whatever the sidebar's sort and however busy the bots are. Bots show no pin mark. On a computer the new-group button next to **+** shows when you point at or tab to the Bots heading; on a phone it is always there.
 
+## Sessions a bot starts
+
+A session a bot starts in a folder that is not a workspace yet sits under the bot, so trying something out does not add a workspace to your sidebar. A session it starts in one of your existing workspaces goes there. Bots keep small one-off attempts in `work/` inside their own folder unless you name a place.
+
+To keep one, right-click it (long-press on a phone) and choose **Move out to its own workspace**, or run `rove api update --task-id ID --parent none`. Sessions started before this rule stay where they are.
+
 ## Faces and custom avatars
 
 A bot's face is a plush character that acts out what the bot is doing: idle, working (dots over its head), waiting on you (wide eyes and a question mark), done with a reply you have not read (a blue dot), failed (a red warning mark) or asleep. It falls asleep after 30 idle minutes, or while it is paused until its usage limit resets, and wakes when it starts working.

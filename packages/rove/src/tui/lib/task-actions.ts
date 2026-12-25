@@ -204,6 +204,17 @@ export async function copyTaskFieldFlow(
 export async function moveToProjectFlow(ctx: TaskActionContext, taskId: string): Promise<void> {
   const task = ctx.tasks().find((candidate) => candidate.id === taskId)
   if (!task || !ctx.orch || !ctx.pickProject) return
+  if (task.parentTaskId) {
+    try {
+      await ctx.orch.setParent(taskId, null)
+    } catch (err) {
+      ctx.logger.error(`${ctx.logPrefix} task.setParent failed:`, err)
+      ctx.notifyError?.(t("tasks.toast.moveToProjectFailed", { error: errorMessage(err) }))
+      return
+    }
+    await ctx.reload?.()
+    return
+  }
   const ungrouped = isUngrouped(task)
   const offerUngrouped = task.kind === "dir" && !ungrouped
   const projects = getSavedRepos().filter((repo) => !isRemoteRepoKey(repo) && (ungrouped || !samePath(repo, task.repo)))

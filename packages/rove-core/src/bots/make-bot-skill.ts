@@ -24,7 +24,7 @@ Rove rewrites this file when it updates.
 | Bots, an agent team or a set of roles to start, run, set up or bring over into Rove, from a post, product or repository | One bot per role: section 7, ahead of every row below. Not a worker, not one bot playing every role, not only running the project's own script |
 | Only reading or summing up that post, running that project once, or the owner names its own runner | Not a team: the rows below |
 | A one-off question, lookup or summary | Do it yourself |
-| One piece of work in a repository | Start a worker, as \`AGENTS.md\` says |
+| One piece of work in a repository, or a small one-off try | Start a worker, as \`AGENTS.md\` says: it shows under you, and a try goes in your own \`work/\` folder |
 | The same prompt on a schedule, with nothing to remember between runs | A routine (rove skill, routines section) |
 | A job that keeps going: its own sources and rules, things to remember, someone to talk to about it | A bot |
 

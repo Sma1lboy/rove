@@ -129,6 +129,9 @@ export const TASK_WRITE_OPS: OpTable = {
       ]),
     ),
   ),
+  "task.moveOut": write("verb update --task-id --parent none", (a, c) =>
+    done(c.api.verb("update", [flag("task-id", taskId(a)), flag("parent", "none")])),
+  ),
   "task.setCommand": write("verb update --task-id --command=<engine id>", async (a, c) => {
     const id = taskId(a)
     const engine = await engineId(a, "engine", c)

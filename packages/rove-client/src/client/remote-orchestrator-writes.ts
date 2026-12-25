@@ -88,6 +88,9 @@ export async function moveTaskToProjectOp(
   return { repo: res.repo, moved: res.moved }
 }
 
+export const setParentOp = (client: RoveDaemonClient, id: TaskId | string, parentId: string | null): Promise<void> =>
+  taskReq(client, "task.setParent", id, { parentTaskId: parentId })
+
 export const ensureWorktreeOp = async (client: RoveDaemonClient, id: TaskId | string): Promise<string> =>
   (await client.request<{ worktreePath: string }>("task.ensureWorktree", { taskId: String(id) })).worktreePath
 

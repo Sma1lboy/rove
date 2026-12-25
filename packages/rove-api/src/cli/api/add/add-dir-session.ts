@@ -5,10 +5,11 @@ import { deriveTitleFromPrompt } from "@sma1lboy/rove-core/orchestrator/title.ts
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { daemonOf } from "../handlers/handler-helpers.ts"
-import { withPeerProvenance } from "../runtime/dispatcher.ts"
+import { dispatcherEnvPayload, withPeerProvenance } from "../runtime/dispatcher.ts"
 import { ApiError, type VerbContext, helpStep } from "../verbs/types.ts"
 import { applyPostCreateFlags, deliverArmed, persistPrompt } from "./add-delivery.ts"
 import { effortFor, engineChoice, launchedEngine, modelFor, profileFor } from "./add-engine-fields.ts"
+import { type ParentFlags, resolveAddParent } from "./add-parent.ts"
 
 const NEEDS_GIT = [
   "branch",
@@ -21,7 +22,6 @@ const NEEDS_GIT = [
   "fork",
   "count",
   "agents",
-  "parent",
   "no-worktree",
   "isolate-in",
   "handoff-from",
@@ -40,7 +40,7 @@ export async function openDirSession(
   daemon: DaemonRpc,
   dir: string,
   title: string,
-  remote = false,
+  extra: Record<string, unknown> = {},
 ): Promise<SerializedTask> {
   const choice = await engineChoice(ctx)
   const engines = choice.vendor ? [choice.vendor] : []
@@ -49,7 +49,7 @@ export async function openDirSession(
   const profile = profileFor(ctx, engines)
   const opened = await daemon.request<{ task: SerializedTask }>("task.openDir", {
     dir,
-    ...(remote ? { remote: true } : {}),
+    ...extra,
     ...(choice.vendor ? { vendor: choice.vendor } : {}),
     ...(title ? { title } : {}),
     ...(model ? { model } : {}),
@@ -107,7 +107,7 @@ export async function startDirSession(
   }
 }
 
-export async function addInPlainFolder(ctx: VerbContext, dir: string): Promise<unknown> {
+export async function addInPlainFolder(ctx: VerbContext, dir: string, flags: ParentFlags): Promise<unknown> {
   const { args } = ctx
   const clash = NEEDS_GIT.find((flag) => args.str(flag) !== undefined)
   if (clash || args.list("repo").length > 1) {
@@ -127,6 +127,10 @@ export async function addInPlainFolder(ctx: VerbContext, dir: string): Promise<u
   }
   const daemon = daemonOf(ctx)
   const title = args.str("title") || (prompt ? deriveTitleFromPrompt(prompt) : "")
-  const task = await openDirSession(ctx, daemon, dir, title)
+  const parent = await resolveAddParent(ctx, daemon, flags, dir)
+  const task = await openDirSession(ctx, daemon, dir, title, {
+    ...(args.bool("no-dispatcher") === true ? {} : await dispatcherEnvPayload(daemon)),
+    ...(parent ? { parentTaskId: parent.id } : {}),
+  })
   return startDirSession(ctx, daemon, task, dir, { home: homeDir(), worktree: false })
 }

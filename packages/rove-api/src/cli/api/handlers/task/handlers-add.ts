@@ -51,7 +51,7 @@ export async function add(ctx: VerbContext): Promise<unknown> {
   const requestedRepo = inherited ? inherited.repo : fork ? fork.repo : await resolveRepoFlag(ctx, refs[0] ?? "")
   const repo = inherited ? inherited.repo : await runtime.resolveRepoRoot(requestedRepo)
   if (!inherited && !(await runtime.isUsableRepo(repo))) {
-    if (!fork && isDirectory(repo)) return addInPlainFolder(ctx, repo)
+    if (!fork && isDirectory(repo)) return addInPlainFolder(ctx, repo, flags)
     throw new ApiError(
       `--repo ${repo} is neither a git repository nor a directory on this machine — point --repo at a checkout, or at a folder to run a session in`,
       "NOT_A_REPO",

@@ -69,11 +69,11 @@ describe("child tasks in the rail", () => {
     ])
   })
 
-  test("a child nests under a parent in another project", () => {
+  test("a child nests under a parent in another project, which keeps no empty heading", () => {
     const ids = rows([task("kid", { parentTaskId: "parent" }), task("parent", { repo: "/r/other" })]).map(
       (row) => row.id,
     )
-    expect(ids).toEqual(["project:/r/app", "project:/r/other", "parent", "kid"])
+    expect(ids).toEqual(["project:/r/other", "parent", "kid"])
   })
 
   test("a folded parent hides its whole subtree and counts every descendant, not just direct children", () => {

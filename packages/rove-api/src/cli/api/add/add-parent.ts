@@ -1,5 +1,7 @@
+import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { type DaemonRpc, taskRows } from "@sma1lboy/rove-core/client/daemon-session.ts"
-import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { isRemoteRepoKey, storedRepos } from "@sma1lboy/rove-core/state/repos/repos.ts"
+import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
 import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { resolvePtyOwner } from "@sma1lboy/rove-daemon/daemon/worktree/cwd-task.ts"
 import { samePath } from "@sma1lboy/rove-daemon/path-identity.ts"
@@ -60,9 +62,7 @@ export async function resolveAddParent(
   if (!ctx.caller.cli || ctx.caller.forwarded) return requireOrNull(flags)
   const self = await verifiedSelfSession()
   if (!self) return requireOrNull(flags)
-  const tasks = await taskRows(daemon, ["id", "ptyAlias", "parentTaskId", "archived", "routine", "repo"]).catch(
-    () => [],
-  )
+  const tasks = await taskRows(daemon, CALLER_FIELDS).catch(() => [])
   const caller = tasks.find((task) => task.id === resolvePtyOwner(tasks, self.taskId, self.tabId))
   if (!caller) return requireOrNull(flags)
   if ([caller, tasks.find((task) => task.id === lineageRootId(tasks, caller.id))].some((t) => t?.archived)) {
@@ -71,7 +71,36 @@ export async function resolveAddParent(
   if (flags.takesParentRepo) return getParent(daemon, caller.id)
   const root = tasks.find((task) => task.id === lineageRootId(tasks, caller.id))
   if (!root || root.routine || isRemoteRepoKey(root.repo) || repo === undefined) return null
-  return samePath(await ctx.runtime.resolveRepoRoot(root.repo), repo) ? getParent(daemon, caller.id) : null
+  const ownRepo = samePath(await ctx.runtime.resolveRepoRoot(root.repo), repo)
+  const botScratch = root.connector === BOT_CONNECTOR && !isSidebarProject(tasks, repo)
+  return ownRepo || botScratch ? getParent(daemon, caller.id) : null
+}
+
+const CALLER_FIELDS = [
+  "id",
+  "ptyAlias",
+  "parentTaskId",
+  "archived",
+  "routine",
+  "repo",
+  "connector",
+  "kind",
+  "noProject",
+] as const
+
+type CallerRow = Pick<SerializedTask, "id" | "repo"> & Partial<SerializedTask>
+
+function isSidebarProject(tasks: readonly CallerRow[], repo: string): boolean {
+  if (storedRepos().some((saved) => samePath(saved, repo))) return true
+  return tasks.some(
+    (task) =>
+      !task.parentTaskId &&
+      !task.archived &&
+      !task.routine &&
+      task.connector !== BOT_CONNECTOR &&
+      !isUngrouped(task) &&
+      samePath(task.repo, repo),
+  )
 }
 
 function requireOrNull(flags: ParentFlags): null {

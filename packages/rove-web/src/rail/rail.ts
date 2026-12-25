@@ -294,7 +294,7 @@ export function navRows(
       base,
       false,
     )
-    if (under.length === 0 && !projectHit) continue
+    if (under.length === 0) continue
     rows.push(
       {
         id: `project:${key}`,
