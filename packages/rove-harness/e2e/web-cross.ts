@@ -118,6 +118,7 @@ const walkOn = (phone: boolean) => async (context: BrowserContext) => {
     } else await ready("switching session")
     await goTo(other)
     await goTo(chat.task)
+    if (phone) await quick(page, `${p}a.ts`)
     await mineStays(phone ? "a reload and another session" : "switching session")
   })
   await step(page, "switch tab with unsaved text", async () => {
@@ -295,7 +296,7 @@ const docOn = (phone: boolean) => async (context: BrowserContext) => {
   await doc.getByText("Cross plan").waitFor()
   await shoot(page, `${tag}-doc-links`)
   if ((await doc.locator("a, button").filter({ hasText: /path/ }).count()) === 0) console.log(`note: ${on}: links to files are plain text`)
-  await page.getByRole("radio", { name: "Edit", exact: true }).filter({ visible: true }).click()
+  await page.locator("[data-doc]").getByRole("button", { name: "Edit", exact: true }).filter({ visible: true }).click()
   await end(page)
   await page.keyboard.type(`\nDOC-${tag}`)
   if (phone) {
@@ -440,7 +441,7 @@ const keys = async (context: BrowserContext) => {
   await step("edit a project document", async () => {
     await field(page).fill("")
     await list(page).getByRole("button", { name: "cross.md" }).tap()
-    await page.getByRole("radio", { name: "Edit", exact: true }).filter({ visible: true }).tap()
+    await page.locator("[data-doc]").getByRole("button", { name: "Edit", exact: true }).filter({ visible: true }).tap()
     await editor(page).waitFor()
     await editor(page).tap()
     await page.keyboard.press("ControlOrMeta+End")

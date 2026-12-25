@@ -79,23 +79,18 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     await page.reload()
     await open(id)
   }
-  const inFrame = <T>(fn: (win: Window, arg: unknown) => T, arg: unknown = null): Promise<T | null> =>
-    page.evaluate(
-      ([source, value]) => {
-        const frame = [...document.querySelectorAll<HTMLIFrameElement>("section[data-kind='browser'] iframe")].find(
-          (el) => el.clientHeight > 0,
-        )
-        let win: Window | null | undefined = null
-        try {
-          win = frame?.contentWindow
-          if (!win?.document?.querySelector("p")) return null
-        } catch {
-          return null
-        }
-        return new Function("win", "arg", `return (${source})(win, arg)`)(win, value) as T
-      },
-      [fn.toString(), arg] as const,
-    )
+  const inFrame = async <T>(fn: (win: Window, arg: unknown) => T, arg: unknown = null): Promise<T | null> => {
+    const frames = page.locator("section[data-kind='browser'] iframe").filter({ visible: true })
+    const frame = await (await frames.first().elementHandle({ timeout: 1000 }).catch(() => null))?.contentFrame()
+    if (!frame || frame.url().includes(`:${elsewhere.port}/`)) return null
+    return frame
+      .evaluate(
+        ([source, value]) =>
+          document.querySelector("p:not([id])") ? (new Function("win", "arg", `return (${source})(win, arg)`)(window, value) as T) : null,
+        [fn.toString(), arg] as const,
+      )
+      .catch(() => null)
+  }
   const shows = async (path: string) => {
     for (let i = 0; i < 200; i++) {
       const here = await inFrame((win) => win.location.pathname + win.location.search)
@@ -319,7 +314,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
         ([id, p, col]) => {
           const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
           all[id as string] = { columns: [JSON.parse(col as string)], weights: {} }
-          localStorage.setItem("rove.web.panels", JSON.stringify(all))
+          localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
           return p
         },
         [B, path, JSON.stringify(browserColumn(`file:${path}`))] as const,
@@ -387,7 +382,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
         ([id, col]) => {
           const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
           all[id as string] = { columns: [JSON.parse(col as string)], weights: {} }
-          localStorage.setItem("rove.web.panels", JSON.stringify(all))
+          localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
         },
         [B, JSON.stringify(browserColumn(`file:${path}`))] as const,
       )
@@ -417,7 +412,7 @@ async function run(viewport: Viewport, worker: boolean, url: string, A: string, 
     await page.evaluate((id) => {
       const all = JSON.parse(localStorage.getItem("rove.web.panels") ?? "{}")
       all[id] = { columns: [{ kind: "files" }], weights: {} }
-      localStorage.setItem("rove.web.panels", JSON.stringify(all))
+      localStorage.setItem("rove.web.panels", JSON.stringify(all)); sessionStorage.removeItem("rove.web.phonePlace")
       localStorage.setItem("rove.web.phoneView", JSON.stringify({ [`${id}::tab-1`]: "files" }))
     }, B)
     const row = page.locator("section[data-kind='files'] [data-row][title^='many/']")

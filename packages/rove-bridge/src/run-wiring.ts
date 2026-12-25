@@ -58,7 +58,7 @@ import type { SpaceFeed } from "./ops/spaces/space-feed.ts"
 import type { BridgeApi } from "./ops/types.ts"
 import { type RoveOps, createRoveOps } from "./rove-ops.ts"
 import { watchThemePick } from "./theme/theme-watch.ts"
-import { LocalPortProxy } from "./transport/local-proxy.ts"
+import { LocalPortProxy, proxyFiles } from "./transport/local-proxy.ts"
 import { BridgeError, pushEvent } from "./transport/protocol.ts"
 import { PushHub } from "./transport/push.ts"
 import {
@@ -318,7 +318,7 @@ export interface BuildBridgeDepsInput {
 }
 
 function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSockets) {
-  const { args, web, bridgeDir, devicesPath, sharedToken, runtime } = input
+  const { args, web, bridgeDir, devicesPath, sharedToken, runtime, relayRef } = input
   const credentialValid = (credential: string) =>
     stillAdmitted(credential, {
       token: sharedToken,
@@ -351,7 +351,7 @@ function createAuthAndProxy(input: BuildBridgeDepsInput, sockets: CredentialSock
       })
     : null
   const localProxy = new LocalPortProxy({
-    cookieJarPath: join(bridgeDir, "local-proxy-cookies.json"),
+    ...proxyFiles(bridgeDir, args, () => relayRef.current?.server),
     credentialValid,
     log: (line) => console.error(line),
   })

@@ -148,7 +148,7 @@ try {
   await inner.locator("a").click()
   await works.page.waitForTimeout(300)
   const heard = await works.direct()
-  expect((await works.page.frames().at(-1)?.evaluate(() => Boolean(window.trustedTypes))) === !OLD, `the browser ${OLD ? "lacks" : "has"} Trusted Types`)
+  expect((await works.page.frames().at(-1)?.evaluate(() => Boolean(Reflect.get(window, "trustedTypes")))) === !OLD, `the browser ${OLD ? "lacks" : "has"} Trusted Types`)
   for (const m of ["dcl 1", "deferred late", "module", "svg script", "onload", "click 1 b click"])
     expect(heard.includes(m), `an ordinary page works: ${m}`)
   const scrolls = (await works.said()) as { scroll?: number }[]

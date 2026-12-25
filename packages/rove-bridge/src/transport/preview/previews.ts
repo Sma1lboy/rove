@@ -1,0 +1,284 @@
+import { randomBytes } from "node:crypto"
+import { HERE_PATH, OPEN_PATH } from "@sma1lboy/rove-core/lib/pure/preview/preview-pass.ts"
+import type { Server, ServerWebSocket } from "bun"
+import type { LocalCookieJar } from "../local-proxy-cookies.ts"
+import type { LocalProxySockets, ProxyWsConn } from "../local-proxy-ws.ts"
+import { BridgeError } from "../protocol.ts"
+import {
+  COOKIE_PATH,
+  type PreviewSite,
+  TO_PATH,
+  comesFromItself,
+  holdsPass,
+  mayAsk,
+  opensPage,
+  passCookie,
+  revisionCookie,
+} from "./preview-gate.ts"
+import { entryPage } from "./preview-page.ts"
+import { type PortRange, PreviewPorts } from "./preview-ports.ts"
+
+const TICKET_MS = 30_000
+const AFTER_LAST_VIEWER_MS = 60_000
+const IDLE_SECONDS = 255
+const MAX_BODY_BYTES = 2 * 1024 * 1024
+const MAX_COOKIE_CHARS = 8192
+
+export interface PreviewTarget {
+  readonly port: number
+  readonly credential: string
+  readonly targetPath: string
+  readonly site: PreviewSite
+}
+
+export interface PreviewOptions {
+  readonly host?: string | null
+  readonly portsPath?: string
+  readonly portRange?: PortRange
+  readonly afterLastViewerMs?: number
+}
+
+interface PreviewDeps extends PreviewOptions {
+  readonly cookies: LocalCookieJar
+  readonly sockets: LocalProxySockets
+  readonly blocked: (port: number) => boolean
+  readonly credentialValid: (credential: string) => boolean
+  readonly http: (req: Request, target: PreviewTarget) => Promise<Response>
+  readonly now: () => number
+}
+
+interface Preview {
+  readonly credential: string
+  readonly port: number
+  readonly secret: string
+  readonly roveBySite: Map<string, string>
+  readonly viewers: Set<AbortSignal>
+  closing?: ReturnType<typeof setTimeout>
+}
+
+interface Ticket {
+  readonly preview: Preview
+  readonly own: string
+  readonly expiresAt: number
+}
+
+type AnyServer = Server<ProxyWsConn>
+
+interface Upgrader {
+  timeout(req: Request, seconds: number): void
+  upgrade(req: Request, options: { data: ProxyWsConn; headers?: Record<string, string> }): boolean
+}
+
+const inUse = (err: unknown): boolean =>
+  typeof err === "object" && err !== null && "code" in err && err.code === "EADDRINUSE"
+
+const text = (body: string, status: number): Response =>
+  new Response(`${body}\n`, { status, headers: { "Cache-Control": "no-store" } })
+
+export class Previews {
+  private readonly open = new Map<string, Preview>()
+  private readonly tickets = new Map<string, Ticket>()
+  private readonly listeners = new Map<number, { readonly listen: number; readonly servers: readonly AnyServer[] }>()
+  private readonly asked = new Map<number, number>()
+  private readonly addresses = new Set<string>()
+  private readonly ports: PreviewPorts
+
+  constructor(private readonly deps: PreviewDeps) {
+    this.ports = new PreviewPorts(deps.portsPath, deps.portRange)
+  }
+
+  serveOn(address: string): void {
+    this.addresses.add(address)
+  }
+
+  owns(port: number): boolean {
+    return [...this.listeners.values()].some((l) => l.listen === port)
+  }
+
+  offers(rove: string): boolean {
+    return rove.startsWith("http:") ? this.addresses.size > 0 : Boolean(this.deps.host)
+  }
+
+  grant(credential: string, port: number, rove: string, viewer: AbortSignal) {
+    const own = this.siteFor(rove, port)
+    const key = `${credential}\0${port}`
+    let preview = this.open.get(key)
+    if (!preview) {
+      preview = {
+        credential,
+        port,
+        secret: randomBytes(32).toString("base64url"),
+        roveBySite: new Map(),
+        viewers: new Set(),
+      }
+      this.open.set(key, preview)
+    }
+    preview.roveBySite.set(own, rove)
+    this.watch(preview, viewer)
+    const now = this.deps.now()
+    for (const [id, old] of this.tickets) if (old.expiresAt <= now) this.tickets.delete(id)
+    const ticket = randomBytes(24).toString("base64url")
+    this.tickets.set(ticket, { preview, own, expiresAt: now + TICKET_MS })
+    return { port, origin: own, ticket, asked: this.asked.get(port) ?? 0 }
+  }
+
+  revokeCredential(credential: string): void {
+    for (const preview of [...this.open.values()]) if (preview.credential === credential) this.close(preview)
+  }
+
+  portOfHost(host: string | null): number | null {
+    if (!this.deps.host || host === null) return null
+    const [before, after] = this.deps.host.split("*") as [string, string]
+    const name = host.toLowerCase().replace(/:\d+$/, "")
+    if (!name.startsWith(before) || !name.endsWith(after)) return null
+    const label = name.slice(before.length, name.length - after.length)
+    return /^[1-9]\d{0,4}$/.test(label) && Number(label) <= 65_535 ? Number(label) : null
+  }
+
+  async answer(req: Request, server: Upgrader, port: number, own: string): Promise<Response | undefined> {
+    this.asked.set(port, (this.asked.get(port) ?? 0) + 1)
+    server.timeout(req, IDLE_SECONDS)
+    const { pathname, search, searchParams } = new URL(req.url)
+    if (pathname === OPEN_PATH) return this.redeem(req, port, own)
+    const preview = this.passed(req, port, own)
+    const rove = preview?.roveBySite.get(own)
+    const site = { own, rove: rove ?? "" }
+    if (!preview || !rove || pathname === TO_PATH || !mayAsk(req, site)) {
+      if (opensPage(req)) return entryPage(req, this.rovesOf(port, own))
+      return preview ? text("forbidden", 403) : text("unauthorized", 401)
+    }
+    if (this.deps.blocked(port)) return text("port blocked", 403)
+    if (pathname === HERE_PATH) return new Response(null, { status: 204, headers: { "Cache-Control": "no-store" } })
+    if (pathname === COOKIE_PATH) return this.pageCookies(req, preview, own, searchParams.get("path") ?? "/")
+    const target = { port, credential: preview.credential, targetPath: `${pathname}${search}`, site }
+    if (req.headers.get("upgrade")?.toLowerCase() !== "websocket") return this.deps.http(req, target)
+    const up = this.deps.sockets.prepare(req, target, { relayed: false })
+    return server.upgrade(req, { data: up.data, headers: up.headers })
+      ? undefined
+      : text("websocket upgrade failed", 400)
+  }
+
+  private siteFor(rove: string, port: number): string {
+    const page = new URL(rove)
+    if (page.protocol === "https:") {
+      return `https://${(this.deps.host ?? "").replace("*", String(port))}${page.port && `:${page.port}`}`
+    }
+    if (page.hostname.startsWith("[")) {
+      throw new BridgeError("PREVIEW_ADDRESS", "a page opened at an IPv6 address cannot show another port")
+    }
+    return `http://${page.hostname}:${this.listenFor(port)}`
+  }
+
+  private listenFor(port: number): number {
+    const running = this.listeners.get(port)
+    if (running) return running.listen
+    for (const listen of this.ports.candidates(port)) {
+      if (this.deps.blocked(listen)) continue
+      const servers: AnyServer[] = []
+      try {
+        for (const hostname of this.addresses) servers.push(this.serve(hostname, listen, port))
+      } catch (err) {
+        for (const server of servers) void server.stop(true)
+        if (inUse(err)) continue
+        throw err
+      }
+      this.ports.keep(listen, port)
+      this.listeners.set(port, { listen, servers })
+      return listen
+    }
+    throw new BridgeError("PREVIEW_PORTS_FULL", "no free port for a preview")
+  }
+
+  private serve(hostname: string, listen: number, port: number): AnyServer {
+    const { sockets } = this.deps
+    return Bun.serve<ProxyWsConn, never>({
+      hostname,
+      port: listen,
+      idleTimeout: IDLE_SECONDS,
+      maxRequestBodySize: MAX_BODY_BYTES,
+      fetch: (req, server) => this.answer(req, server, port, `http://${(req.headers.get("host") ?? "").toLowerCase()}`),
+      websocket: {
+        maxPayloadLength: 8 * 1024 * 1024,
+        open: (ws: ServerWebSocket<ProxyWsConn>) => sockets.open(ws),
+        message: (ws, message) => sockets.message(ws, message),
+        close: (ws, code, reason) => sockets.close(ws, code, reason),
+      },
+    })
+  }
+
+  private async redeem(req: Request, port: number, own: string): Promise<Response> {
+    if (req.method !== "POST" || !comesFromItself(req, own)) return text("forbidden", 403)
+    const id = (await req.text()).slice(0, 100)
+    const ticket = this.tickets.get(id)
+    this.tickets.delete(id)
+    const live = ticket && this.open.get(`${ticket.preview.credential}\0${port}`) === ticket.preview
+    if (!ticket || !live || ticket.own !== own || ticket.expiresAt <= this.deps.now())
+      return text("ticket expired", 403)
+    return new Response(null, {
+      status: 204,
+      headers: { "Cache-Control": "no-store", "Set-Cookie": passCookie(own, ticket.preview.secret) },
+    })
+  }
+
+  private async pageCookies(req: Request, preview: Preview, own: string, path: string): Promise<Response> {
+    if (!comesFromItself(req, own)) return text("forbidden", 403)
+    const { cookies } = this.deps
+    const headers = new Headers({ "Cache-Control": "no-store", "Content-Type": "text/plain; charset=utf-8" })
+    if (req.method === "POST") {
+      cookies.storeFromPage(preview.credential, preview.port, (await req.text()).slice(0, MAX_COOKIE_CHARS), path)
+      headers.set("Set-Cookie", revisionCookie(own, cookies.revision()))
+    }
+    return new Response(cookies.pageCookies(preview.credential, preview.port, path), { headers })
+  }
+
+  private passed(req: Request, port: number, own: string): Preview | null {
+    for (const preview of this.open.values()) {
+      if (preview.port !== port || !holdsPass(req, own, preview.secret)) continue
+      if (this.deps.credentialValid(preview.credential)) return preview
+      this.close(preview)
+      return null
+    }
+    return null
+  }
+
+  private rovesOf(port: number, own: string): string[] {
+    const roves = [...this.open.values()].filter((p) => p.port === port).map((p) => p.roveBySite.get(own))
+    return [...new Set(roves.filter((r) => r !== undefined))]
+  }
+
+  private watch(preview: Preview, viewer: AbortSignal): void {
+    if (viewer.aborted) {
+      this.leaveIfEmpty(preview)
+      return
+    }
+    clearTimeout(preview.closing)
+    if (preview.viewers.has(viewer)) return
+    preview.viewers.add(viewer)
+    viewer.addEventListener(
+      "abort",
+      () => {
+        preview.viewers.delete(viewer)
+        this.leaveIfEmpty(preview)
+      },
+      { once: true },
+    )
+  }
+
+  private leaveIfEmpty(preview: Preview): void {
+    if (preview.viewers.size > 0) return
+    clearTimeout(preview.closing)
+    preview.closing = setTimeout(() => this.close(preview), this.deps.afterLastViewerMs ?? AFTER_LAST_VIEWER_MS)
+    preview.closing.unref?.()
+  }
+
+  private close(preview: Preview): void {
+    clearTimeout(preview.closing)
+    const key = `${preview.credential}\0${preview.port}`
+    if (this.open.get(key) !== preview) return
+    this.open.delete(key)
+    this.deps.sockets.closePreview(preview.credential, preview.port)
+    if ([...this.open.values()].some((p) => p.port === preview.port)) return
+    for (const server of this.listeners.get(preview.port)?.servers ?? []) void server.stop(true)
+    this.listeners.delete(preview.port)
+  }
+}

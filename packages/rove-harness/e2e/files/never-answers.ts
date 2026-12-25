@@ -49,7 +49,11 @@ async function holder(context: BrowserContext, url: string): Promise<Page> {
           return { slot, at, chars: text.length, starts: text.slice(0, 12) }
         }))
         db.close()
-        return all
+        const here = Object.keys(localStorage).filter((key) => key.startsWith("rove.web.textDraft ")).map((slot) => {
+          const { text, at } = JSON.parse(localStorage.getItem(slot) ?? "{}") as { text: string; at: number }
+          return { slot, at, chars: text.length, starts: text.slice(0, 12) }
+        })
+        return [...all, ...here]
       },
     }
     Object.assign(window, { it })
@@ -110,7 +114,8 @@ const silent = (connected: boolean): Scene => [
     check(`${how}: opened once more, the ${connected ? "earlier" : "newest"} text is there`, back, await seen())
     if (!connected) check(`${how}: and the earlier one is still stored`, old(await storage.kept()) !== undefined, await storage.kept())
     await Bun.sleep(6000)
-    check(`${how}: and the file is not written over unasked`, (await utf8(path)) === disk, (await utf8(path))?.slice(0, 12))
+    if (connected) check(`${how}: and the file is not written over unasked`, (await utf8(path)) === disk, (await utf8(path))?.slice(0, 12))
+    else check(`${how}: and is saved, as nobody else changed the file`, (await utf8(path)) === later, (await utf8(path))?.slice(0, 12))
   },
 ]
 
@@ -119,9 +124,11 @@ const small: Scene = ["long text, storage that never answers, a small file", asy
   const long = await openEditor(context, at, await file("never-answers-long.txt", BEFORE))
   await long.cut(true)
   await long.type("early ", "Home")
-  const storage = its(await holder(context, at.url))
+  const holding = await holder(context, at.url)
+  const storage = its(holding)
   check("a small file: a long text of another file is stored first", await until(async () => (await storage.kept()).length > 0, 30_000))
   await long.page.close()
+  await holding.evaluate(() => localStorage.removeItem("rove.web.panels"))
   await storage.hold()
   const path = await file("never-answers-small.txt", "one")
   const first = await openEditor(context, at, path)

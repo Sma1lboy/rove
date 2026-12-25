@@ -6,7 +6,7 @@ import {
   closeNativePanelTab,
   queueAdoptedTab,
 } from "../browser/desktop-browser.ts"
-import { approveProxyPort } from "../browser/local-proxy-client.ts"
+import { approveProxyPort } from "../browser/preview/approved-ports.ts"
 import { openedAgain } from "../files/open-again.ts"
 import { rememberFile } from "../files/recent-files.ts"
 import { isNarrow, returnedPlace } from "../shell/layout.ts"
