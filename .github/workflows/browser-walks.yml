@@ -1,183 +1,109 @@
-# Browser walks (packages/rove-harness/e2e), started by hand only:
-#   gh workflow run browser-walks.yml -f ref=<full commit> -f only='^docs' -f browser=webkit -f repeat=5
-# Fake data and fake engines only: logs and artifacts here are public.
-# ref is a commit of this repository, never one from an outside pull request: its code runs with sudo.
-# This workflow writes no cache, because CI would then use what that commit left there.
 name: Browser walks
 
 on:
   workflow_dispatch:
-    inputs:
-      ref:
-        description: Full 40-character commit of this repository, never one from an outside pull request (empty = the branch chosen above)
-        default: ""
-      only:
-        description: Walk names, as a regular expression (empty = all)
-        default: ""
-      browser:
-        description: Browser
-        type: choice
-        options: [all, chromium, webkit]
-        default: all
-      repeat:
-        description: Times each (1-10)
-        default: "1"
-      machines:
-        description: Machines at once (the account has 20 for everything)
-        type: choice
-        options: ["1", "2", "4", "8"]
-        default: "2"
-
-concurrency:
-  group: browser-walks-${{ github.run_id }}
 
 permissions:
   contents: read
 
 jobs:
-  plan:
+  lab:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      shards: ${{ steps.plan.outputs.shards }}
+    timeout-minutes: 40
     steps:
-      - name: Take only a full commit
-        env:
-          REF: ${{ inputs.ref }}
-        run: |
-          if [[ -n "$REF" && ! "$REF" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::ref must be a full 40-character commit, or empty"
-            exit 1
-          fi
-
-      - name: Checkout
-        uses: actions/checkout@v5
+      - uses: actions/checkout@v5
         with:
+          fetch-depth: 0
           persist-credentials: false
-
-      - name: Checkout the walks of the commit under test
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.ref }}
-          path: .walk-ref
-          sparse-checkout: packages/rove-harness/e2e
-          persist-credentials: false
-
-      - name: Split the walks
-        id: plan
-        env:
-          ONLY: ${{ inputs.only }}
-          BROWSER: ${{ inputs.browser }}
-          REPEAT: ${{ inputs.repeat }}
-          TESTED: .walk-ref
-        run: node scripts/browser-walks.mjs
-
-  walk:
-    name: walks ${{ matrix.shard.id }}
-    needs: plan
-    runs-on: ubuntu-latest
-    timeout-minutes: 45
-    strategy:
-      fail-fast: false
-      max-parallel: ${{ fromJSON(inputs.machines) }}
-      matrix:
-        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v5
-        with:
-          ref: ${{ inputs.ref }}
-          persist-credentials: false
-
-      - name: Checkout the runner script
-        uses: actions/checkout@v5
-        with:
-          path: .walk-tools
-          sparse-checkout: scripts
-          persist-credentials: false
-
-      - name: Init submodules
-        run: git submodule update --init --depth 1 $(git ls-files vendor/opentui vendor/relay-kit )
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.3.14
           no-cache: true
-
-      - name: Install dependencies
-        run: bun install --frozen-lockfile
-
-      # CI fills this with Chromium; WebKit is downloaded each time.
-      - name: Restore Playwright browsers
-        uses: actions/cache/restore@v4
+      - run: bun install --frozen-lockfile
+      - uses: actions/cache/restore@v4
         with:
           path: ~/.cache/ms-playwright
           key: ${{ runner.os }}-playwright-${{ hashFiles('bun.lock') }}
-
-      - name: Install browsers, fonts and ffmpeg
-        timeout-minutes: 10
+      - name: Browser
         working-directory: packages/rove-harness
-        env:
-          WEBKIT: ${{ contains(matrix.shard.needs, ' webkit ') && 'webkit' || '' }}
-          X: ${{ contains(matrix.shard.needs, ' x ') && 'xvfb xdotool' || '' }}
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq fonts-noto-cjk ffmpeg elfutils $X > /dev/null
-          bunx playwright install --with-deps chromium $WEBKIT
-
-      - name: Build what these walks open
-        env:
-          NEEDS: ${{ matrix.shard.needs }}
+        run: bunx playwright install --with-deps chromium
+      - name: Build the old page and the new one
         run: |
           bun --filter @sma1lboy/rove-mod-sdk build
-          case "$NEEDS" in *" web "*) (cd packages/rove-web && bun run build) ;; esac
-          case "$NEEDS" in *" site "*) (cd packages/rove-harness && bun e2e/web-site.ts "$RUNNER_TEMP/site"); echo "ROVE_WEB_SITE_DIR=$RUNNER_TEMP/site" >> "$GITHUB_ENV" ;; esac
-          case "$NEEDS" in *" built "*) bun run build ;; esac
-          case "$NEEDS" in *" far "*) bash packages/rove-harness/e2e/far/setup.sh ;; esac
-
-      # Rove shows the machine's name, and pictures are public.
-      - name: Give the machine a made-up name
+          mkdir -p "$RUNNER_TEMP/dists"
+          page() {
+            git checkout "$2" -- packages/rove-web/src packages/rove-core/src
+            (cd packages/rove-web && bun run build) && cp -R packages/rove-web/dist "$RUNNER_TEMP/dists/$1"
+          }
+          page base 1880d87976499d0b46a5946a741c7875de3ea1cc
+          page new 5e108dc221c2d28a6a7261aaac2b20e40e7dd334
+          git checkout HEAD -- packages/rove-web/src packages/rove-core/src
+      - name: Made-up machine name and engine
         run: |
           echo "127.0.0.1 walk-machine" | sudo tee -a /etc/hosts > /dev/null
           sudo hostname walk-machine
-
-      - name: Put the fake engine on PATH
-        run: |
-          printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/packages/rove-harness/e2e/away/claude.mjs" | sudo tee /usr/local/bin/claude > /dev/null
-          sudo chmod +x /usr/local/bin/claude
-
-      # A crash can jump into a library that is already unloaded, so note where each one was.
-      - name: Watch for browser crashes, and try it on a crash made on purpose
-        timeout-minutes: 4
-        env:
-          WALK_OUT: ${{ runner.temp }}/walks
-        run: |
-          nohup node .walk-tools/scripts/walk-crashes.mjs watch > /dev/null 2>&1 &
-          node .walk-tools/scripts/walk-crashes.mjs try
-
-      - name: Walk
-        timeout-minutes: 32
-        env:
-          WALKS: ${{ toJSON(matrix.shard.walks) }}
-          WALK_OUT: ${{ runner.temp }}/walks
-        run: node .walk-tools/scripts/browser-walks.mjs run
-
-      - name: Note the commit, and take this machine's paths out of the logs
+          printf '#!/bin/sh\nexec node "%s" "$@"\n' "$PWD/packages/rove-harness/lab/codex.mjs" | sudo tee /usr/local/bin/codex > /dev/null
+          sudo chmod +x /usr/local/bin/codex
+      - name: Measure
         if: always()
-        timeout-minutes: 3
+        timeout-minutes: 20
+        working-directory: packages/rove-harness
         env:
           WALK_OUT: ${{ runner.temp }}/walks
-        run: |
-          mkdir -p "$WALK_OUT"
-          git rev-parse HEAD > "$WALK_OUT/commit.txt"
-          grep -rlIZ "$HOME" "$WALK_OUT" | xargs -0 -r sed -i "s#$GITHUB_WORKSPACE#.#g; s#$HOME#~#g"
-
-      - name: Upload pictures and logs
+          DISTS: ${{ runner.temp }}/dists
+        run: bun lab/first.ts
+      - uses: actions/upload-artifact@v4
         if: always()
-        uses: actions/upload-artifact@v4
         with:
-          name: walks-${{ matrix.shard.id }}
+          name: lab
           path: ${{ runner.temp }}/walks
           if-no-files-found: ignore
           retention-days: 7
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        include:
+          - ref: 5e108dc221c2d28a6a7261aaac2b20e40e7dd334
+            web: compaction-view.test.tsx opening-session.test.ts new-session.test.ts new-session-reload.test.ts outbox.test.ts outbox-direct.test.ts
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          ref: ${{ matrix.ref }}
+          persist-credentials: false
+      - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.14
+          no-cache: true
+      - run: bun install --frozen-lockfile
+      - run: bun --filter @sma1lboy/rove-mod-sdk build
+      - name: Lint
+        if: always()
+        run: bun run lint
+      - name: Changeset
+        if: always()
+        run: bun scripts/check-changeset.mjs
+      - name: Types
+        if: always()
+        run: bun run typecheck
+      - name: Page tests of this change
+        if: always() && matrix.web
+        working-directory: packages/rove-web
+        run: for f in ${{ matrix.web }}; do bun test "test/$f" || exit 1; done
+      - name: Engine tests of this change
+        if: always() && matrix.rove
+        working-directory: packages/rove
+        run: bunx vitest run ${{ matrix.rove }} test/engine/hosted-session test/engine/startup-menu-delivery
+      - name: The new history test must fail without its line
+        if: always() && matrix.red
+        working-directory: packages/rove-web
+        run: |
+          sed -i 's/const saved = appendOnly ? .* : entries$/const saved = entries/' src/transcript/screen-chat.ts
+          git diff --stat
+          if bun test test/screen-chat-history.test.ts; then exit 1; fi
