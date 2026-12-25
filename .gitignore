@@ -98,3 +98,8 @@ packages/rove-daemon/.cache/
 # Python bytecode.
 __pycache__/
 *.pyc
+
+# Pull request images and local test output. Images go up with scripts/pr-images.mjs.
+/pr-evidence/
+/docs/assets/reviews/
+/mod-evidence/
