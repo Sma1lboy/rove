@@ -34,7 +34,12 @@ type Load =
 
 const FILE_FRESH_MS = 5_000
 
-function useFile(model: AppModel, taskId: string, path: string, asked: string): Load & { readonly readAgain: () => void } {
+function useFile(
+  model: AppModel,
+  taskId: string,
+  path: string,
+  asked: string,
+): Load & { readonly readAgain: () => void } {
   const { again, failed, readAgain } = useReadAgain(model.client)
   const reloadAt = `${asked}|${again}`
   const key = `${taskId}\0${path}`

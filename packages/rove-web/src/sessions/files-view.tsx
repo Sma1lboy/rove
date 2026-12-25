@@ -262,9 +262,9 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       return next
     })
   const collapseAll = () => {
-    const top = row ? `${row.path.split("/")[0]}` : ""
+    const top = tree.children.findIndex(({ name }) => name === row?.path.split("/")[0])
     setExpanded(() => new Set())
-    setCursor(Math.max(0, tree.children.findIndex(({ name }) => name === top)))
+    setCursor(Math.max(0, top))
   }
   const open = (path: string) => {
     followLinkTo(model, task.id)
@@ -353,15 +353,13 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
         keyNav.current = true
         setCursor(at + 1)
       }
-    }
-    else if ((key === "h" || key === "ArrowLeft") && row) {
+    } else if ((key === "h" || key === "ArrowLeft") && row) {
       if (row.open) toggle(row.path, false)
       else {
         keyNav.current = true
         setCursor(parentRow(rows, at))
       }
-    }
-    else if (key === "/") searchAsked.set(task.id)
+    } else if (key === "/") searchAsked.set(task.id)
     else if (key === "r") setNonce((n) => n + 1)
     else if (key === "D" && e.shiftKey) openChanges(".")
     else if (key === "d" && row) openChanges(row.path)
@@ -383,7 +381,9 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
       onKeyDown={onKey}
     >
       <SearchHead model={model} taskId={task.id} onLeave={() => pane.current?.focus()} />
-      {searching && <SearchResults model={model} taskId={task.id} narrow={narrow} results={results} menuFor={menuFor} />}
+      {searching && (
+        <SearchResults model={model} taskId={task.id} narrow={narrow} results={results} menuFor={menuFor} />
+      )}
       <div className={searching ? "hidden" : "contents"}>
         {!narrow && <PrStrip model={model} task={task} />}
         <ChecksSection model={model} task={task} />

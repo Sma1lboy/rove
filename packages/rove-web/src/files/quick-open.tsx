@@ -88,7 +88,9 @@ function FileDialog(props: { model: AppModel; taskId: string; onPick?: (dir: str
     ...(folders && query === "" ? [{ kind: "session" as const }] : []),
     ...(folders && query !== "" && found.text === "" && found.dir ? [{ kind: "use" as const, dir: found.dir }] : []),
     ...found.rows.map((file) => ({ kind: "file" as const, file })),
-    ...(nothing && !folders && found.dir === undefined && query.trim() ? [{ kind: "text" as const, text: query.trim() }] : []),
+    ...(nothing && !folders && found.dir === undefined && query.trim()
+      ? [{ kind: "text" as const, text: query.trim() }]
+      : []),
   ]
   const index = Math.min(selected, Math.max(0, rows.length - 1))
 
