@@ -114,6 +114,8 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
   const io = createHostIO(name)
   const reporter = createDaemonReporter(cwd, engine, group)
   const live = createLiveState(engine, modes, livePath)
+  live.set({ starting: true })
+  live.writeNow()
   const turn: HostTurnState = {
     sessionId: "",
     interrupted: false,
@@ -193,7 +195,7 @@ export async function runHeadlessSubcommand(argv: readonly string[]): Promise<vo
     io,
   })
   stopControl = controlPath ? watchControl(controlPath, control) : () => {}
-  if (controlPath) live.set({ took: [] })
+  live.set({ starting: undefined, ...(controlPath ? { took: [] } : {}) })
   wireHostStdin({ io, live, turn, modes, locked, setMode, defer: bridge.defer, shutdown })
 
   io.say(`${name} (headless). Type a message and press Enter.\n`)

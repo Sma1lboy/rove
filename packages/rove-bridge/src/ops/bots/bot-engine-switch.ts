@@ -10,13 +10,19 @@ import {
   threadKey,
   updateThread,
 } from "@sma1lboy/rove-core/bots/chat-chain.ts"
+import { segmentEnd } from "@sma1lboy/rove-core/bots/home/running-engine.ts"
 import { botEngine, ensureBotSession } from "@sma1lboy/rove-core/bots/session.ts"
 import { type BotRecord, botHome, getBot, updateBot } from "@sma1lboy/rove-core/bots/store.ts"
 import { engineResumeArgv, sessionProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { MAGPIE_ENGINE } from "@sma1lboy/rove-core/engine/core/magpie-bot.ts"
 import { magpieSessions } from "@sma1lboy/rove-core/engine/core/magpie-sessions.ts"
 import { protocolEntry } from "@sma1lboy/rove-core/engine/core/registry.ts"
-import { type HeadlessLive, headlessLivePath, readHeadlessLive } from "@sma1lboy/rove-core/engine/headless/live.ts"
+import {
+  type HeadlessLive,
+  headlessLivePath,
+  headlessPid,
+  readHeadlessLive,
+} from "@sma1lboy/rove-core/engine/headless/live.ts"
 import { patchSeededTab, readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
 import type { VendorId } from "@sma1lboy/rove-core/types/vendor.ts"
 import { invalidateBotsCache } from "../../feeds/bot-cache.ts"
@@ -28,7 +34,10 @@ const REWRITTEN = [...OLD_CONVERSATION, "vendor", "engineCommand"] as const
 const TERM_MS = 5000
 const KILL_MS = 2000
 const SETTLE_MS = 1500
-const START_MS = 12_000
+const RESUME_MS = 12_000
+const LAUNCH_MS = 12_000
+const LOOK_MS = 1000
+const STOP_MS = 30_000
 
 const processDeps = {
   sleep: (ms: number): Promise<void> => new Promise((done) => setTimeout(done, ms)),
@@ -49,10 +58,14 @@ const processDeps = {
 
 export const switchDeps = {
   ...processDeps,
-  confirm: (task: string, tab: string, expected: string | null) => confirmStarted(task, tab, expected),
+  confirm: (task: string, tab: string, expected: string | null, api: BridgeApi) =>
+    confirmStarted(task, tab, expected, () => engineRuns(api, task, tab)),
 }
 
-const switching = new Set<string>()
+const switching = new Map<string, Promise<void>>()
+
+export const switchSettled = (task: string, tab: string): Promise<void> | undefined =>
+  switching.get(threadKey(task, tab))
 
 export const isBusy = (live: HeadlessLive | null): boolean =>
   !!live &&
@@ -83,15 +96,6 @@ export function resumable(bot: Pick<BotRecord, "id">, segment: ChainSegment): bo
   return segment.engine === MAGPIE_ENGINE ? magpie.ids.has(segment.sessionId) : !magpie.ids.has(segment.sessionId)
 }
 
-async function endOf(segment: ChainSegment | undefined, home: string): Promise<ChainPos | null> {
-  if (!segment?.sessionId) return null
-  const path = await protocolEntry(segment.protocol as VendorId)
-    .history.transcriptPath(segment.sessionId, home)
-    .catch(() => null)
-  const size = path ? (await stat(path).catch(() => null))?.size : undefined
-  return size === undefined ? null : { id: size, line: size }
-}
-
 interface Snapshot {
   readonly bot: BotRecord
   readonly thread: ChatThread
@@ -120,13 +124,49 @@ async function patchTab(
     throw new Error(`the daemon did not record ${tab}'s conversation`)
 }
 
-const revive = (api: BridgeApi, task: string, tab: string) =>
-  api.verb("tab-revive", [flag("task-id", task), flag("tab", tab), "--restart-exited"])
+async function revive(api: BridgeApi, task: string, tab: string): Promise<void> {
+  for (let waited = 0; waited < LAUNCH_MS; waited += LOOK_MS) {
+    const reply = await api.verb<{ revived?: boolean } | undefined>("tab-revive", [
+      flag("task-id", task),
+      flag("tab", tab),
+      "--restart-exited",
+    ])
+    if (reply?.revived !== false || headlessPid(headlessLivePath(task, tab)) !== null) return
+    await switchDeps.sleep(LOOK_MS)
+  }
+}
 
-export async function confirmStarted(task: string, tab: string, expected: string | null): Promise<void> {
+async function engineRuns(api: BridgeApi, task: string, tab: string): Promise<boolean> {
+  const { tabs = [] } =
+    (await api.verb<{ tabs?: { id: string; alive?: boolean; engineAlive?: boolean | null }[] }>("get-task", [
+      flag("task-id", task),
+    ])) ?? {}
+  const row = tabs.find((t) => t.id === tab)
+  return row?.alive === true && row.engineAlive !== false
+}
+
+async function stopTab(api: BridgeApi, task: string, tab: string): Promise<void> {
+  const path = headlessLivePath(task, tab)
+  for (let waited = 0; waited < STOP_MS; waited += LOOK_MS) {
+    const pid = headlessPid(path)
+    if (pid !== null) return stopEngine(pid)
+    if (!(await engineRuns(api, task, tab))) return
+    await switchDeps.sleep(LOOK_MS)
+  }
+  throw new Error("the running engine did not stop")
+}
+
+export async function confirmStarted(
+  task: string,
+  tab: string,
+  expected: string | null,
+  runs: () => Promise<boolean>,
+): Promise<void> {
   const path = headlessLivePath(task, tab)
   let seen = -1
-  for (let waited = 0; waited < START_MS; waited += 100) {
+  let up = false
+  let absent = 0
+  for (let waited = 0; seen < 0 || waited - seen < RESUME_MS; waited += 100) {
     const live = readHeadlessLive(path)
     if (live) {
       const sid = live.sessionId ?? null
@@ -135,9 +175,15 @@ export async function confirmStarted(task: string, tab: string, expected: string
       if (seen < 0) seen = waited
       if (waited - seen >= SETTLE_MS && (!expected || sid === expected)) return
     } else if (seen >= 0) throw new Error("the engine stopped right after it started")
+    else if (waited % LOOK_MS === 0) {
+      const held = headlessPid(path) !== null
+      absent = held || (await runs()) ? 0 : absent + LOOK_MS
+      if ((up && !held) || absent > LAUNCH_MS) throw new Error("the engine did not start")
+      up = held
+    }
     await switchDeps.sleep(100)
   }
-  throw new Error(expected ? `the engine did not confirm it resumed ${expected}` : "the engine did not start")
+  throw new Error(`the engine did not confirm it resumed ${expected}`)
 }
 
 export async function transcriptExists(segment: ChainSegment, home: string): Promise<boolean> {
@@ -149,8 +195,7 @@ export async function transcriptExists(segment: ChainSegment, home: string): Pro
 }
 
 async function restore(api: BridgeApi, task: string, tab: string, before: Snapshot): Promise<void> {
-  const live = readHeadlessLive(headlessLivePath(task, tab))
-  if (live) await stopEngine(live.pid)
+  await stopTab(api, task, tab)
   const set: Record<string, unknown> = {}
   const unset: string[] = []
   for (const field of REWRITTEN) {
@@ -161,7 +206,7 @@ async function restore(api: BridgeApi, task: string, tab: string, before: Snapsh
   await applyEngine(api, before.bot, botEngine(before.bot), before.bot.model ?? null)
   updateThread(before.bot.id, threadKey(task, tab), () => before.thread)
   await revive(api, task, tab)
-  await switchDeps.confirm(task, tab, (before.fields.sessionId as string | undefined) ?? null)
+  await switchDeps.confirm(task, tab, (before.fields.sessionId as string | undefined) ?? null, api)
 }
 
 export interface EngineMove {
@@ -177,7 +222,8 @@ export interface EngineMove {
 export async function moveBotEngine(api: BridgeApi, task: string, tab: string, bot: BotRecord, move: EngineMove) {
   const key = threadKey(task, tab)
   if (switching.has(key)) throw new BridgeError("BUSY", "This bot is already switching. Wait for it to finish.")
-  switching.add(key)
+  const { promise, resolve: settled } = Promise.withResolvers<void>()
+  switching.set(key, promise)
   try {
     const live = readHeadlessLive(headlessLivePath(task, tab))
     if (isBusy(live)) throw new BridgeError("BUSY", "This bot is busy. Stop it first, then switch.")
@@ -200,7 +246,7 @@ export async function moveBotEngine(api: BridgeApi, task: string, tab: string, b
     const present = new Set<string>()
     for (const segment of thread.chain)
       if (segment.sessionId && (await transcriptExists(segment, home))) present.add(segment.sessionId)
-    const planned = move.plan(thread, await endOf(thread.chain.at(-1), home), present)
+    const planned = move.plan(thread, await segmentEnd(thread.chain.at(-1), home), present)
     if (
       planned.resume &&
       !present.has(planned.resume.sessionId ?? "") &&
@@ -212,13 +258,13 @@ export async function moveBotEngine(api: BridgeApi, task: string, tab: string, b
       )
     const resume = planned.resume?.sessionId ?? null
     try {
-      if (live) await stopEngine(live.pid)
+      await stopTab(api, task, tab)
       const keep = resume ? OLD_CONVERSATION.filter((f) => f !== "sessionId" && f !== "spawned") : OLD_CONVERSATION
       await patchTab(api, task, tab, resume ? { sessionId: resume, spawned: true } : {}, keep)
       await applyEngine(api, bot, move.engine, move.model ?? planned.resume?.model ?? null)
       updateThread(bot.id, key, () => planned.thread)
       await revive(api, task, tab)
-      await switchDeps.confirm(task, tab, resume)
+      await switchDeps.confirm(task, tab, resume, api)
     } catch (err) {
       const why = err instanceof Error ? err.message : String(err)
       try {
@@ -234,6 +280,7 @@ export async function moveBotEngine(api: BridgeApi, task: string, tab: string, b
     return { resumed: resume !== null }
   } finally {
     switching.delete(key)
+    settled()
   }
 }
 

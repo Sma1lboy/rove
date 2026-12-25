@@ -39,6 +39,7 @@ export interface HeadlessTaken {
 export interface HeadlessLive {
   readonly pid: number
   readonly engine: string
+  readonly starting?: true
   readonly working: boolean
   readonly progress?: TurnProgress | null
   readonly checkin?: boolean
@@ -110,13 +111,22 @@ function alive(pid: number): boolean {
 export function readHeadlessLive(path: string): HeadlessLive | null {
   try {
     const live = JSON.parse(readFileSync(path, "utf8")) as HeadlessLive
-    if (typeof live.pid !== "number" || !alive(live.pid)) return null
+    if (typeof live.pid !== "number" || !alive(live.pid) || live.starting) return null
     if (live.engine !== "codex") return live
     return {
       ...live,
       text: withoutMemoryCitations(live.text ?? "", true),
       settled: withoutMemoryCitations(live.settled ?? ""),
     }
+  } catch {
+    return null
+  }
+}
+
+export function headlessPid(path: string): number | null {
+  try {
+    const { pid } = JSON.parse(readFileSync(path, "utf8")) as HeadlessLive
+    return typeof pid === "number" && alive(pid) ? pid : null
   } catch {
     return null
   }

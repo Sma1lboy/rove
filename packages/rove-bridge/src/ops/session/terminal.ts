@@ -55,6 +55,7 @@ import {
   taskWorktree,
   text,
 } from "../args.ts"
+import { switchSettled } from "../bots/bot-engine-switch.ts"
 import { type AttachmentDeps, attachmentOps } from "../files/attachments.ts"
 import { optEffort, optModel, promptOn, remoteRepoRef, taskOpDeps } from "../tasks/tasks-shared.ts"
 import type { Args, BridgeApi, OpContext, OpTable } from "../types.ts"
@@ -325,6 +326,8 @@ async function sendByVerb(a: Args, prompt: string, api: BridgeApi) {
 export async function runTabSend(a: Args, ctx: OpContext) {
   const id = taskId(a)
   const typed = text(a, "prompt", PROMPT_MAX)
+  const switching = a.tabId != null ? switchSettled(id, tabId(a)) : undefined
+  if (switching) await switching
   const once = typeof a.once === "string" && a.once !== "" ? a.once : undefined
   const before = once === undefined ? null : claimSend("bridge", once)
   const tab = once !== undefined && a.tabId != null && !ctx.api.machineOf?.(id) ? tabId(a) : null
