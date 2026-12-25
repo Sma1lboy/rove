@@ -37,7 +37,7 @@ export function PhoneConnectorHeader(props: {
 }) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-2">
+      <div className="flex min-w-0 items-center gap-2.5">
         {props.icon}
         <span className="min-w-0 flex-1 truncate font-sans text-title font-medium text-foreground">{props.title}</span>
         {props.badge && (

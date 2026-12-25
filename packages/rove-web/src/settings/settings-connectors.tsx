@@ -435,7 +435,9 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
             {t("machines.manage")}
           </PhoneConnectorActionRow>
         </PhoneGroup>
-        {machines.length === 0 && example && <div className="[--example-x:--spacing(4)]">{example}</div>}
+        {machines.length === 0 && example && (
+          <div className="[--example-x:calc(--spacing(4)-var(--hairline))]">{example}</div>
+        )}
       </PhoneConnectorSection>
     )
   }
@@ -488,7 +490,9 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           {t("machines.manage")}
         </Button>
       </div>
-      {machines.length === 0 && example && <div className="pt-2 [--example-x:--spacing(4)]">{example}</div>}
+      {machines.length === 0 && example && (
+        <div className="pt-2 [--example-x:calc(--spacing(4)-var(--hairline))]">{example}</div>
+      )}
     </section>
   )
 }

@@ -66,6 +66,13 @@ test("a toast moves past the controls it would cover, and stays put when there i
   expect(clearOf(16, 32, 120, [[0, 110]])).toBe(16)
 })
 
+test("a toast on a crowded form fits a tight gap, and with no gap at all still leaves the first button free", () => {
+  const close = [37, 81] as const
+  const title = [114, 158] as const
+  expect(clearOf(52, 36, 300, [close, title, [195, 300]])).toBe(158)
+  expect(clearOf(52, 60, 300, [close, title, [195, 300]])).toBe(81)
+})
+
 test("a notice about one file is dropped alone, even beside another file of the same name", () => {
   for (const { id } of toasts.get()) dismissToast(id)
   toast("notes.md isn't saved", "error", undefined, undefined, "file:one/notes.md")

@@ -91,10 +91,14 @@ export function measureAlignment({ min, max, wide, touch = false }: { min: numbe
       centered: isCentered(held === el ? el : (held.parentElement ?? held)),
     })
   }
+  const midSentence = (el: Element) => {
+    const before = el.previousSibling
+    return before?.nodeType === Node.TEXT_NODE && !!before.textContent?.trim() && getComputedStyle(el).display === "inline"
+  }
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
   const range = document.createRange()
   for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-    if (!n.textContent?.trim() || !n.parentElement || n.parentElement.closest("svg")) continue
+    if (!n.textContent?.trim() || !n.parentElement || n.parentElement.closest("svg") || midSentence(n.parentElement)) continue
     range.selectNodeContents(n)
     const first = [...range.getClientRects()].find((r) => r.width > 1)
     if (first) add(n.parentElement, "text", first)

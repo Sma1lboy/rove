@@ -176,6 +176,8 @@ export async function restoreStaysClear(page: Page, origin: string) {
 export async function restoreStaysClearOnPhone(page: Page, origin: string) {
   page.setDefaultTimeout(4_000)
   await page.goto(`${origin}/demo.html?bots&archive`)
+  const asWideAsOnLinux = "[data-pill-toast]{letter-spacing:0.4px}"
+  await page.addStyleTag({ content: asWideAsOnLinux })
   await page.locator('[data-tab="more"]').tap()
   await page.locator('[data-more-row="routines"]').tap()
   const dialog = page.locator(".overlay:not(.is-leaving) > dialog")
