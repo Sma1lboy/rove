@@ -17,6 +17,7 @@ const SHOWN = [
   "border",
   "muted-foreground",
   "radius-control",
+  "radius-icon",
   "radius-item",
   "radius-overlay",
   "radius-panel",

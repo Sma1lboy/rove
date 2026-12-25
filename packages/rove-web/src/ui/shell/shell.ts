@@ -248,4 +248,4 @@ export const PHONE_BOT_TOP =
   "pointer-events-none absolute inset-x-1 top-0 z-20 pt-[calc(env(safe-area-inset-top)+--spacing(2))] [&_a]:pointer-events-auto [&_button]:pointer-events-auto [&_[data-refresh-rove]]:bg-popover [&_[data-refresh-rove]]:shadow-popover"
 export const HEAD_ROW = "contents has-[>nav]:flex has-[>nav]:min-w-0 has-[>nav]:items-start [&>nav]:flex-1"
 export const HEAD_FLOAT =
-  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-full bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:panel-closed:mr-[var(--shell-inset-right,0px)]"
+  "absolute top-2 right-1 panel-closed:right-[calc(--spacing(1)+var(--shell-inset-right,0px))] z-20 rounded-icon bg-background has-[+nav]:static has-[+nav]:order-1 has-[+nav]:flex-none has-[+nav]:panel-closed:mr-[var(--shell-inset-right,0px)]"

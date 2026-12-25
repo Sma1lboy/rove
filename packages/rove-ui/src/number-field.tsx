@@ -10,7 +10,7 @@ import { Icon } from "./icon"
 import { EASE_COLORS, FIELD_EDGE, FORM_HEIGHT } from "./recipes"
 
 const STEP =
-  "grid size-6 flex-none cursor-pointer place-items-center rounded-full bg-raised text-muted-foreground shadow-knob transition-[color,background-color,opacity,scale] duration-120 ease-out hover:text-foreground not-data-disabled:active:scale-92 data-disabled:cursor-default data-disabled:opacity-45 data-disabled:hover:text-muted-foreground motion-reduce:transition-none motion-reduce:not-data-disabled:active:scale-none touch:size-9 w-narrow:size-9"
+  "grid size-6 flex-none cursor-pointer place-items-center rounded-icon bg-raised text-muted-foreground shadow-knob transition-[color,background-color,opacity,scale] duration-120 ease-out hover:text-foreground not-data-disabled:active:scale-92 data-disabled:cursor-default data-disabled:opacity-45 data-disabled:hover:text-muted-foreground motion-reduce:transition-none motion-reduce:not-data-disabled:active:scale-none touch:size-9 w-narrow:size-9"
 
 const PLAIN = { useGrouping: false } as const
 const STEPPED = new Set(["increment-press", "decrement-press", "step-key", "wheel"])

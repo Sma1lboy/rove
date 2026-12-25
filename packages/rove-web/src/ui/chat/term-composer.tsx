@@ -66,7 +66,7 @@ export function ClipGlyph() {
 }
 
 const CARD_SEND =
-  "flex size-7 flex-none items-center justify-center rounded-full touch:size-11 narrow:size-11 bg-primary text-primary-foreground transition-[scale] duration-120 active:scale-95 disabled:bg-accent disabled:text-muted-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
+  "flex size-7 flex-none items-center justify-center rounded-icon touch:size-11 narrow:size-11 bg-primary text-primary-foreground transition-[scale] duration-120 active:scale-95 disabled:bg-accent disabled:text-muted-foreground motion-reduce:transition-none motion-reduce:active:scale-none"
 
 export function SendButton(props: { label: string; disabled: boolean; card?: boolean }) {
   return (

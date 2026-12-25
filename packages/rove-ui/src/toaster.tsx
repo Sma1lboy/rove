@@ -24,9 +24,9 @@ const PILL_BUTTON =
 const PILL_ACTION_LOOK =
   "flex-none whitespace-nowrap rounded-control bg-control px-3 py-1 font-sans text-meta leading-4 font-medium text-foreground"
 const PILL_ACTION = `${PILL_BUTTON} ${PILL_ACTION_LOOK} -my-1 hover:bg-selected active:scale-97`
-const PILL_CLOSE = `${PILL_BUTTON} grid size-5 rounded-full place-items-center text-muted-foreground hover:bg-accent hover:text-foreground active:scale-92`
+const PILL_CLOSE = `${PILL_BUTTON} grid size-5 rounded-icon place-items-center text-muted-foreground hover:bg-accent hover:text-foreground active:scale-92`
 const PILL_CLOSE_MARK =
-  "grid size-5 flex-none place-items-center rounded-full text-muted-foreground transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none group-hover:bg-accent group-hover:text-foreground"
+  "grid size-5 flex-none place-items-center rounded-icon text-muted-foreground transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none group-hover:bg-accent group-hover:text-foreground"
 const PILL_TEXT = "min-w-0 flex-1 text-pretty wrap-anywhere"
 
 export const TOAST_TILE_CARD = `${PILL_SURFACE} ${PILL_LINE} gap-2`

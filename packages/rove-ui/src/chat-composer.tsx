@@ -14,7 +14,7 @@ export const CHAT_PANEL =
 export const CHAT_BAR = `@container/chatbar flex min-w-0 basis-full items-center gap-1 touch:flex-wrap touch:gap-5 ${BAR_INSET} pb-edge-2`
 export const CHAT_BAR_START = "flex min-w-8 flex-1 items-center gap-1 touch:gap-5 empty:min-w-0"
 export const CHAT_BAR_END = "flex min-w-0 flex-initial items-center gap-1 touch:ml-auto touch:gap-5"
-const CIRCLE = `grid size-8 flex-none cursor-pointer place-items-center rounded-full border-none p-0 ${HIT} ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
+const CIRCLE = `grid size-8 flex-none cursor-pointer place-items-center rounded-icon border-none p-0 ${HIT} ${PRESS_IN} ${FOCUS} [&_svg]:size-4`
 const TOOL = `${CIRCLE} disabled:cursor-default disabled:opacity-40 has-[:disabled]:opacity-40`
 export const chatTool = (on = false): string =>
   `${TOOL} ${on ? "bg-primary-soft text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]" : FILL}`
@@ -23,7 +23,7 @@ export const chatMic = (recording: boolean): string =>
     ? `flex h-8 flex-none cursor-pointer items-center rounded-control border-none bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] px-3 font-medium text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] ${HIT} ${FOCUS} [&_svg]:size-4`
     : chatTool()
 const CHIP = `flex h-8 min-w-0 max-w-full flex-initial cursor-pointer items-center gap-1 overflow-hidden rounded-control border-none bg-control font-sans text-meta font-medium text-subtle-foreground whitespace-nowrap touch:overflow-visible hover:bg-selected hover:text-foreground active:scale-97 aria-expanded:bg-selected aria-expanded:text-foreground disabled:cursor-default disabled:opacity-60 ${HIT} transition-[scale,background-color,color] duration-120 ease-snap motion-reduce:transition-none motion-reduce:active:scale-none ${FOCUS} [&_svg]:block [&_svg]:size-4 [&_svg]:flex-none`
-export const CHAT_CHIP = `${CHIP} px-3 has-[>.sr-only]:w-8 has-[>.sr-only]:flex-none has-[>.sr-only]:justify-center has-[>.sr-only]:px-0`
+export const CHAT_CHIP = `${CHIP} px-3 has-[>.sr-only]:w-8 has-[>.sr-only]:rounded-icon has-[>.sr-only]:flex-none has-[>.sr-only]:justify-center has-[>.sr-only]:px-0`
 export const CHAT_CHIP_WRAP = "group/chip relative inline-flex min-w-0 max-w-full flex-initial"
 export const CHAT_ENGINE_TEXT = "min-w-0 truncate font-sans text-meta leading-4"
 export const CHAT_ENGINE_FULL = `${CHAT_ENGINE_TEXT} @max-[30rem]/chatbar:hidden`
@@ -240,7 +240,7 @@ export const GATE_STACK = "flex flex-col gap-2 px-0.5 pb-2"
 
 const QUEUE_ROW =
   "flex min-h-8 min-w-0 items-center gap-1 rounded-control bg-control py-1 pl-3 font-sans text-meta text-foreground touch:min-h-10"
-const QUEUE_TOOL = `grid size-6 flex-none cursor-pointer place-items-center rounded-full border-none bg-transparent p-0 text-subtle-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
+const QUEUE_TOOL = `grid size-6 flex-none cursor-pointer place-items-center rounded-icon border-none bg-transparent p-0 text-subtle-foreground hover:bg-selected hover:text-foreground ${HIT} touch:size-8 ${PRESS_IN} ${FOCUS} [&_svg]:size-3.5`
 
 export function QueueRows<T extends { readonly id: string; readonly text: string; readonly pending?: boolean }>(props: {
   items: readonly T[]
