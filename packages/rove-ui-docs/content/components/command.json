@@ -28,6 +28,7 @@
   "lines": {
     "palette": "`useCommandKey` opens it on Cmd or Ctrl K; typing filters with fuzzy matching, and running an item closes it and calls `onRun`."
   },
+  "open": { "palette": "press" },
   "zh": {
     "description": "可搜索的命令列表：放在卡片里，或用 ⌘K 打开的命令面板。",
     "use": "一个地方打字就能执行任何操作或跳到任何地方。",

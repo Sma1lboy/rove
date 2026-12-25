@@ -26,6 +26,7 @@ export function TagsInput(props: {
   suggestions?: readonly string[]
   max?: number
   check?: (tag: string) => boolean
+  onType?: (text: string) => void
   invalid?: boolean
   disabled?: boolean
   name?: string
@@ -58,7 +59,10 @@ export function TagsInput(props: {
         if (add(added.join(","))) setQuery("")
       }}
       query={query}
-      onQueryChange={(next) => setQuery(next)}
+      onQueryChange={(next) => {
+        setQuery(next)
+        props.onType?.(next)
+      }}
       maxSelected={props.max}
       disabled={props.disabled}
       name={props.name}

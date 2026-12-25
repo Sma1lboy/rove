@@ -19,6 +19,7 @@ export default function TagsInputEmails() {
           setBad(!EMAIL.test(tag))
           return EMAIL.test(tag)
         }}
+        onType={() => setBad(false)}
         onChange={(next) => {
           setBad(false)
           setPeople(next)
