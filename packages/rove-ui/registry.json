@@ -1549,7 +1549,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Message",
-      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction and MessagePending are the parts.",
+      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction and MessagePending are the parts; MessageBranch pages between the versions of an answer, MessageQuote is the passage a reply is about, and MessageQueued is a message waiting for the current turn to end.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
       "files": [
         {
@@ -1673,7 +1673,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Conversation",
-      "description": "The scrolling list of messages. It stays at the bottom while new text arrives, lets go as soon as the reader scrolls up, and shows a button that jumps back to the latest. useStickToBottom is the same behaviour for your own scroller.",
+      "description": "The scrolling list of messages. It stays at the bottom while new text arrives, lets go as soon as the reader scrolls up, and shows a button that jumps back to the latest. useStickToBottom is the same behaviour for your own scroller, and ConversationDivider marks a new day, a summed-up stretch or a checkpoint to go back to.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/chat-composer", "@rove/motion"],
       "files": [
         {
@@ -1688,7 +1688,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "DiffView",
-      "description": "What changed in a file, unified or side by side, from two texts or from a patch. It counts the added and removed lines, marks the changed words inside a line, and folds long runs of unchanged lines. DiffStat is the +12 −3 count alone.",
+      "description": "What changed in a file, unified or side by side, from two texts or from a patch. It counts the added and removed lines, marks the changed words inside a line, and folds long runs of unchanged lines. With onReview each change gets Keep and Undo. DiffStat is the +12 −3 count alone.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/code-block"],
       "files": [
         {
@@ -1913,7 +1913,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Trace",
-      "description": "Where the time of a turn went: every model call, tool and command is a bar on one time line, indented under the step that started it. A failed step is red and a running one breathes.",
+      "description": "Where the time of a turn went: every model call, tool and command is a bar on one time line, indented under the step that started it. A failed step is red, a running one breathes, and a line marks the present while the turn runs.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
       "files": [
         {
