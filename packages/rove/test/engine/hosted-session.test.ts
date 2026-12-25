@@ -217,6 +217,21 @@ describe("deliverToHostedKey", () => {
     ])
   })
 
+  it("sees Chinese text arrive although the engine moves the cursor before every character", async () => {
+    let drawn = ""
+    const rpc: HostedSessionRpc = {
+      request: async <T>(name: string, payload?: unknown): Promise<T> => {
+        if (name === "pty.write")
+          for (const char of (payload as { data: string }).data.replace(/\x1b\[20[01]~|\r/g, ""))
+            drawn += `\x1b[3;${drawn.length}H${char}`
+        const data = Buffer.from(`\x1b[?2004h\u276f ${drawn}`, "utf8").toString("base64")
+        return { exists: true, alive: true, pid: 42, offset: 0, data, sinceValid: false, exit: null } as T
+      },
+    }
+    const outcome = await deliverToHostedKey(rpc, "t1::tab-1", "\u8bf7\u53ea\u56de\u590d\u4e00\u4e2a\u5b57")
+    expect(outcome).toMatchObject({ confirmed: true })
+  })
+
   it("delivers even when the composer already holds text", async () => {
     const { rpc, writes } = echoingRpc("\u276f hello")
     const outcome = await deliverToHostedKey(rpc, "t1::tab-1", "go")

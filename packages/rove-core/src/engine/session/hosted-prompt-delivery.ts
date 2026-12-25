@@ -17,7 +17,7 @@ import { awaitEngineInput, inputBoxShown } from "./hosted-screen-readiness.ts"
 import { type HostedSessionRpc, listHostedSessionsOrNull, writeHosted } from "./hosted-session-host.ts"
 import { PASTE_READY_POLL_MS, PASTE_READY_TIMEOUT_MS, bracketedPasteActive, encodePaste } from "./paste-readiness.ts"
 import { type EnginePresence, enginePresence, noEngineMessage } from "./session-engine-presence.ts"
-import { untilTypedTextSeen } from "./typed-text-seen.ts"
+import { squash, untilTypedTextSeen } from "./typed-text-seen.ts"
 
 export interface HostedPromptDeliveryOpts {
   readonly images?: readonly string[]
@@ -37,23 +37,19 @@ const CONFIRM_TAIL_CHARS = 24
 const CONFIRM_TIMEOUT_MS = 2_000
 const CONFIRM_POLL_MS = 100
 
-function flatten(text: string): string {
-  return text.replace(/\s+/g, " ")
-}
-
 async function confirmPromptLanded(
   rpc: HostedSessionRpc,
   key: string,
   prompt: string,
   sinceOffset: number,
 ): Promise<boolean> {
-  const tail = flatten(prompt).trim().slice(-CONFIRM_TAIL_CHARS)
+  const tail = squash(prompt).slice(-CONFIRM_TAIL_CHARS)
   if (tail.length === 0) return false
   const deadline = Date.now() + CONFIRM_TIMEOUT_MS
   for (;;) {
     const peek = await rpc.request<PtyPeekResult>("pty.peek", { key, sinceOffset })
     if (!peek.alive) return false
-    if (flatten(Buffer.from(peek.data, "base64").toString("utf8")).includes(tail)) return true
+    if (squash(Buffer.from(peek.data, "base64").toString("utf8")).includes(tail)) return true
     if (Date.now() >= deadline) return false
     await new Promise((resolve) => setTimeout(resolve, CONFIRM_POLL_MS))
   }

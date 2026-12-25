@@ -7,7 +7,7 @@ const LOOK_MS = 15
 const TAIL_CHARS = 24
 const TELLING_CHARS = 8
 
-const squash = (text: string): string => stripVTControlCharacters(text).replace(/\s+/g, "")
+export const squash = (text: string): string => stripVTControlCharacters(text).replace(/\s+/g, "")
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 
 function tellingTail(prompt: string): string | null {
