@@ -104,6 +104,7 @@ jobs:
         working-directory: packages/rove-harness
         run: |
           git checkout -q "$REF" -- e2e
+          set +e
           (
           for site in base next; do for only in doc-edit doc-markdown; do
             echo "== align $only on $site"
