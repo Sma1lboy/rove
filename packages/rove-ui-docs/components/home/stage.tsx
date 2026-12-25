@@ -164,7 +164,7 @@ export function Stage() {
       <ControlsCard />
       <MenuCard />
       <StatesCard />
-      <SettingsCard />
+      <SettingsCard short />
 
       <Menu state={menu} onClose={() => setMenu(null)} />
       {asking && (

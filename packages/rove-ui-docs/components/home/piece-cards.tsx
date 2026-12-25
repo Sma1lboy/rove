@@ -27,11 +27,11 @@ const ENGINES = [
   { value: "opencode", label: "OpenCode" },
 ] as const
 
-export function StatesCard({ className = "xl:col-span-2" }: { className?: string }) {
+export function StatesCard({ className = "xl:col-span-2", named }: { className?: string; named?: boolean }) {
   const [state, setState] = useState<AgentState>("thinking")
   const { c } = useSite()
   return (
-    <Card title={c.agentStatus} className={className} aside={<AgentStatus state={state} />}>
+    <Card title={c.agentStatus} className={className} aside={named && <AgentStatus state={state} />}>
       <div className="grid grid-cols-4 gap-1">
         {AGENT_STATES.map((each) => (
           <button
@@ -41,7 +41,7 @@ export function StatesCard({ className = "xl:col-span-2" }: { className?: string
             aria-label={each}
             aria-pressed={each === state}
             onClick={() => setState(each)}
-            className="grid h-15 place-items-center rounded-item transition-colors duration-120 hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring aria-pressed:bg-control motion-reduce:transition-none"
+            className="grid h-11 place-items-center rounded-item transition-colors duration-120 hover:bg-accent focus-visible:outline-1 focus-visible:outline-ring aria-pressed:bg-control motion-reduce:transition-none"
           >
             <AgentGlyph state={each} className={`size-6 ${each === "error" ? "text-destructive" : "text-primary"}`} />
           </button>
@@ -184,7 +184,10 @@ export function MenuCard({ className = "xl:col-span-2" }: { className?: string }
   )
 }
 
-export function SettingsCard({ className = "lg:col-span-2 xl:col-span-4" }: { className?: string }) {
+export function SettingsCard({
+  className = "lg:col-span-2 xl:col-span-4",
+  short,
+}: { className?: string; short?: boolean }) {
   const [notify, setNotify] = useState(true)
   const [engine, setEngine] = useState<string>("claude")
   const [rows, setRows] = useState<string>("roomy")
@@ -200,7 +203,9 @@ export function SettingsCard({ className = "lg:col-span-2 xl:col-span-4" }: { cl
         <Toggle label={c.notifyDone} checked={notify} onChange={setNotify} />
         <Choice label={c.defaultEngine} value={engine} picks={ENGINES} onPick={setEngine} />
         <Choice label={c.rows} value={rows} picks={density} onPick={setRows} />
-        <IntRow settingId="home-font-size" label={c.fontSize} value={size} min={10} max={24} onCommit={setSize} />
+        {!short && (
+          <IntRow settingId="home-font-size" label={c.fontSize} value={size} min={10} max={24} onCommit={setSize} />
+        )}
       </Group>
     </Card>
   )
