@@ -47,6 +47,8 @@ function UpdatePrompt(props: { current: string; latest: string; notes: readonly 
         {props.notes.length === 1 && only ? <ReleaseNotes body={only.body} /> : <NotesRange notes={props.notes} />}
         <div className={ACTIONS}>
           <Button
+            variant="link"
+            className="mr-auto"
             onClick={() => {
               localStorage.setItem(SKIP_KEY, props.latest)
               closeDialog()
