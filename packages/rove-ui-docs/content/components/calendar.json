@@ -1,0 +1,13 @@
+{
+  "use": "Picking a day or a span of days where seeing the month helps: a release day, a code freeze.",
+  "avoid": "In a form, a date picker takes less room and can be typed into. A date far from today, like a birthday, is quicker to type.",
+  "keys": [
+    ["← → ↑ ↓", "Move by a day or a week"],
+    ["Page Up / Page Down", "Move by a month"],
+    ["Shift + Page Up / Page Down", "Move by a year"],
+    ["Home / End", "Go to the start or end of the week"],
+    ["Enter / Space", "Pick the focused day"],
+    ["Escape", "Drop a range that has only its start"]
+  ],
+  "related": ["date-picker", "field"]
+}

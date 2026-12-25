@@ -1,0 +1,11 @@
+{
+  "use": "A short code sent by email or text message, or shown on another device.",
+  "avoid": "A password or a long key is a text field. A code that is only displayed is pair digits.",
+  "keys": [
+    ["0–9, A–Z", "Fill the next box"],
+    ["Backspace", "Clear the last box"],
+    ["← →", "Move between boxes"],
+    ["⌘ V / Ctrl V", "Paste the whole code"]
+  ],
+  "related": ["pair-digits", "text-field", "field"]
+}

@@ -1412,6 +1412,69 @@
       ]
     },
     {
+      "name": "calendar",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Calendar",
+      "description": "A month of days for picking one date or a range, one month or two side by side, with days you can rule out.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/calendar.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/calendar.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "date-picker",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "DatePicker",
+      "description": "A date you can type or pick from a calendar that opens under the field: one day, or a start and an end with quick ranges.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/calendar"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/date-picker.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/date-picker.tsx"
+        },
+        {
+          "path": "src/forms/popup.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/popup.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "input-otp",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "InputOtp",
+      "description": "A one-time code typed into separate boxes that are one real input, so paste and autofill from a text message work.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/input-otp.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/input-otp.tsx"
+        }
+      ]
+    },
+    {
       "name": "tags-input",
       "type": "registry:ui",
       "categories": ["fields"],
@@ -1434,6 +1497,38 @@
           "path": "src/recipes.ts",
           "type": "registry:ui",
           "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "file-drop",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "FileDrop",
+      "description": "A box you drop files on or browse from, with the chosen files listed under it, each with its size, progress or error.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/file-drop.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/file-drop.tsx"
+        }
+      ]
+    },
+    {
+      "name": "rating",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Rating",
+      "description": "A row of stars to give a score in whole or half steps, or to show an average that cannot be changed.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/rating.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/rating.tsx"
         }
       ]
     }
