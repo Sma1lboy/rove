@@ -39,7 +39,7 @@ export function PhoneChat({
   return (
     <div
       className={cn(
-        "relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[calc(var(--radius-panel)*2)] bg-canvas text-left font-sans text-body text-foreground outline-hairline outline-border/60 [--conversation-width:100%]",
+        "relative flex h-full min-h-0 w-full min-w-0 flex-col overflow-hidden rounded-[calc(var(--radius-panel)*2)] bg-panel text-left font-sans text-body text-foreground outline-hairline outline-border/60 [--conversation-width:100%]",
         className,
       )}
     >
@@ -47,7 +47,7 @@ export function PhoneChat({
         <PhoneBar
           back={{ label: "Back to sessions", onClick: () => {} }}
           center={
-            <span className="my-2 flex min-h-11 min-w-0 items-center gap-2 rounded-control bg-panel px-4 text-body font-medium">
+            <span className="my-2 flex min-h-11 min-w-0 items-center gap-2 rounded-control bg-control px-4 text-body font-medium">
               <StatusDots look={state} />
               <span className="min-w-0 truncate" data-tip={title} data-tip-cut="">
                 {title}

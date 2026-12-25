@@ -309,10 +309,15 @@ export function DiffView({
             {actions}
             {!tight && !empty && (held === undefined || onModeChange) && (
               <>
-                <ModeButton on={mode === "unified"} icon="list" label={unifiedLabel} onClick={() => pick("unified")} />
+                <ModeButton
+                  on={mode === "unified"}
+                  icon="layout-rows"
+                  label={unifiedLabel}
+                  onClick={() => pick("unified")}
+                />
                 <ModeButton
                   on={mode === "split"}
-                  icon="layout-sidebar-right"
+                  icon="layout-columns"
                   label={splitLabel}
                   onClick={() => pick("split")}
                 />
