@@ -289,6 +289,7 @@ function Pages() {
   const [name, setName] = useState("demo-mac")
   const [keep, setKeep] = useState(14)
   const [did, setDid] = useState("")
+  const [project, setProject] = useState("/work/storefront")
   return (
     <>
       <Tile
@@ -386,7 +387,6 @@ function Pages() {
 
 function Phone() {
   const [did, setDid] = useState("")
-  const [project, setProject] = useState("/work/storefront")
   return (
     <>
       <Tile name="PhoneGroup · PhoneListRow" from="ui/phone/phone.tsx">
