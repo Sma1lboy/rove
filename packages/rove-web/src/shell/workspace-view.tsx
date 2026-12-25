@@ -22,6 +22,7 @@ import {
 } from "../panels/panel-layout.ts"
 import type { PanelKind } from "../panels/panel-model.ts"
 import { showPanel } from "../panels/panel-state.ts"
+import { followPhonePlace } from "../panels/phone-place.ts"
 import { SidePanel } from "../panels/side-panel.tsx"
 import { NarrowBackBar, VIEWS, showNarrowView } from "../rail/rail-chrome.tsx"
 import { sessionRowMenu } from "../rail/rail-row-handlers.ts"
@@ -190,6 +191,7 @@ function CurrentWorkspace({ model, narrow, composerKept }: WorkspaceProps & { co
     })
   }, [model])
   useEffect(() => trackNav(model), [model])
+  useEffect(() => followPhonePlace(model), [model])
   useEffect(() => onNarrowChange(forgetTrail), [])
   if (settingsOn) {
     return (

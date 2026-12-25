@@ -1,6 +1,6 @@
 import type { TaskRow } from "rove-bridge/protocol"
 import { keepOwnTab, ownTab } from "../lib/kept/own-tab.ts"
-import { CELL_PX, MIN_WORKSPACE_WIDTH } from "../shell/layout.ts"
+import { CELL_PX, MIN_WORKSPACE_WIDTH, returnedPlace } from "../shell/layout.ts"
 import { tabAtMenu } from "../split/tab-at-menu.ts"
 import { createStore } from "../store.ts"
 import { dragLayout } from "../ui.ts"
@@ -55,10 +55,18 @@ interface Shown {
 
 export const reopened = createStore(false)
 let onScreen: Shown | null = null
+let returned = returnedPlace
+
+function viewOf(taskId: string | null, tabId: string | null): NarrowView {
+  if (!taskId || !tabId) return "terminal"
+  if (returned?.taskId !== taskId || returned.tabId !== tabId) returned = null
+  const views: readonly NarrowView[] = ["terminal", ...LAUNCHED_KINDS]
+  return views.find((view) => view === returned?.view) ?? phoneViews()[`${taskId}::${tabId}`] ?? "terminal"
+}
 
 export function openNarrowView(taskId: string | null, tabId: string | null): void {
   onScreen = { taskId, tabId }
-  const view = (taskId && tabId && phoneViews()[`${taskId}::${tabId}`]) || "terminal"
+  const view = viewOf(taskId, tabId)
   reopened.set(view === "browser")
   narrowView.set(view)
   forgetTrail()
@@ -102,6 +110,7 @@ const mainKey = (key: string): string => `${key}::main`
 
 function keepView(taskId: string, tabId: string | null, view: NarrowView): void {
   reopened.set(false)
+  returned = null
   if (!tabId) return
   const key = `${taskId}::${tabId}`
   const { [key]: old, [mainKey(key)]: before, ...rest } = phoneViews()
