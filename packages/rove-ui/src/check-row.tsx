@@ -47,13 +47,13 @@ export function CheckRow({
   return (
     <div
       className={cn(
-        "flex items-center gap-2.5 rounded-item px-2.5 py-2 transition-colors duration-120 ease-out motion-reduce:transition-none",
+        "flex items-center gap-2 rounded-item px-2 py-2 transition-colors duration-120 ease-out motion-reduce:transition-none",
         !disabled && "hover:bg-accent",
       )}
     >
       <label
         className={cn(
-          "flex min-w-0 flex-1 items-center gap-2.5 text-left",
+          "flex min-w-0 flex-1 items-center gap-2 text-left",
           disabled ? "cursor-default *:not-first:opacity-60" : "cursor-pointer",
         )}
       >
@@ -70,7 +70,7 @@ export function CheckRow({
           )}
         </span>
       </label>
-      {right && <div className="flex flex-none items-center gap-1.5">{right}</div>}
+      {right && <div className="flex flex-none items-center gap-1">{right}</div>}
     </div>
   )
 }

@@ -13,7 +13,7 @@ type ButtonExtras = Omit<ComponentProps<"button">, "children" | "className" | "o
 
 const POP_LEAVE_MS = 140
 const POP_PAD = 8
-const POP_GAP = 6
+const POP_GAP = 4
 
 function clipRightEdge(el: HTMLElement): number {
   let edge = window.innerWidth - POP_PAD

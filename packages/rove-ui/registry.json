@@ -7,7 +7,7 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the pill, row, overlay and panel radii, the 12px and 13px text sizes, a hairline rule, and the motion.",
+      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the pill, row, overlay and panel radii, spacing steps counted from a hairline, continuous corners, the 12px and 13px text sizes, a hairline rule, and the motion.",
       "cssVars": {
         "theme": {
           "color-subtle-foreground": "var(--subtle-foreground)",
@@ -58,7 +58,13 @@
           "radius-item": "var(--radius-item)",
           "radius-overlay": "var(--radius-overlay)",
           "radius-panel": "var(--radius-panel)",
-          "shadow-knob": "var(--shadow-knob)"
+          "shadow-knob": "var(--shadow-knob)",
+          "spacing-edge-1": "calc(var(--spacing) * 1 - var(--hairline))",
+          "spacing-edge-2": "calc(var(--spacing) * 2 - var(--hairline))",
+          "spacing-edge-3": "calc(var(--spacing) * 3 - var(--hairline))",
+          "spacing-edge-4": "calc(var(--spacing) * 4 - var(--hairline))",
+          "spacing-edge-5": "calc(var(--spacing) * 5 - var(--hairline))",
+          "spacing-edge-6": "calc(var(--spacing) * 6 - var(--hairline))"
         },
         "light": {
           "subtle-foreground": "color-mix(in oklab, var(--muted-foreground) 85%, var(--foreground))",
@@ -82,9 +88,10 @@
           "panel": "#ffffff",
           "raised": "#ffffff",
           "radius-control": "999px",
-          "radius-item": "10px",
+          "radius-item": "max(4px, calc(var(--radius-overlay) - 4px))",
           "radius-overlay": "16px",
           "radius-panel": "20px",
+          "corner-shape": "squircle",
           "shadow-knob": "0 1px 3px rgb(0 0 0 / 14%)"
         },
         "dark": {
@@ -143,6 +150,11 @@
           "border-width": "var(--hairline)",
           "border-style": "solid"
         },
+        "@utility outline-hairline": {
+          "outline-width": "var(--hairline)",
+          "outline-style": "solid",
+          "outline-offset": "calc(-1 * var(--hairline))"
+        },
         "@utility border-t-hairline": {
           "border-top-width": "var(--hairline)",
           "border-top-style": "solid"
@@ -153,6 +165,11 @@
         },
         "@utility scrollbar-none": {
           "scrollbar-width": "none"
+        },
+        "@supports (corner-shape: squircle)": {
+          "[class*=\"rounded-item\"], [class*=\"rounded-overlay\"], [class*=\"rounded-panel\"]": {
+            "corner-shape": "var(--corner-shape)"
+          }
         },
         "@keyframes shimmer": {
           "from": {
@@ -1261,6 +1278,245 @@
           "path": "src/celestial-scenes.ts",
           "type": "registry:ui",
           "target": "@ui/rove/celestial-scenes.ts"
+        }
+      ]
+    },
+    {
+      "name": "card",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "Card",
+      "description": "A white box with a big radius for one thing on the page: a title line, anything under it, and a bar of actions at the bottom. A block set into it gets the card's corner minus the gap, so the two curves stay parallel.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/card.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/card.tsx"
+        }
+      ]
+    },
+    {
+      "name": "avatar",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "Avatar",
+      "description": "A person or a bot as a round or square picture, with initials when there is no picture or it fails to load. A status dot sits in a notch cut out of the picture, and a group overlaps the same way, so both work on any background.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/chip"],
+      "files": [
+        {
+          "path": "src/display/avatar.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/avatar.tsx"
+        }
+      ]
+    },
+    {
+      "name": "badge",
+      "type": "registry:ui",
+      "categories": ["feedback"],
+      "title": "Badge",
+      "description": "A small label for a state, with a dot, a pulsing dot for something live, or an icon, in a soft or a solid colour. For a bare fact about a row, such as a branch name, use Chip.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/chip"],
+      "files": [
+        {
+          "path": "src/display/badge.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/badge.tsx"
+        }
+      ]
+    },
+    {
+      "name": "alert",
+      "type": "registry:ui",
+      "categories": ["feedback"],
+      "title": "Alert",
+      "description": "A tinted box that tells the reader one thing about the page: a note, good news, a warning or an error. It takes a title, a sentence, buttons, and a close button that folds it away.",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion"],
+      "files": [
+        {
+          "path": "src/display/alert.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/alert.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "skeleton",
+      "type": "registry:ui",
+      "categories": ["feedback"],
+      "title": "Skeleton",
+      "description": "Grey shapes that hold the place of content that is loading. One light sweeps across every shape on the page together, and stops when the system asks for less motion.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/skeleton.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/skeleton.tsx"
+        }
+      ]
+    },
+    {
+      "name": "progress",
+      "type": "registry:ui",
+      "categories": ["feedback"],
+      "title": "Progress",
+      "description": "How far along something is, as a bar or a ring. Leave the value out when there is no estimate and it keeps moving instead.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion"],
+      "files": [
+        {
+          "path": "src/display/progress.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/progress.tsx"
+        }
+      ]
+    },
+    {
+      "name": "spinner",
+      "type": "registry:ui",
+      "categories": ["feedback"],
+      "title": "Spinner",
+      "description": "A small turning ring for a short wait inside a button or next to a line of text. It takes the colour of the text around it.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/spinner.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/spinner.tsx"
+        }
+      ]
+    },
+    {
+      "name": "separator",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "Separator",
+      "description": "A hairline between rows or between items in a bar, across or upright, with an optional word in the middle.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/separator.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/separator.tsx"
+        }
+      ]
+    },
+    {
+      "name": "stat",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "Stat",
+      "description": "One number with its name, how much it moved and a small chart. When the number changes, each digit rolls to its new value, the ones place first.",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/chip", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/display/stat.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/stat.tsx"
+        }
+      ]
+    },
+    {
+      "name": "timeline",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "Timeline",
+      "description": "Events in order down a line, newest first or last: a dot or an icon, a title, a time and a sentence. A live dot pulses.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/timeline.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/timeline.tsx"
+        }
+      ]
+    },
+    {
+      "name": "stepper",
+      "type": "registry:ui",
+      "categories": ["navigation"],
+      "title": "Stepper",
+      "description": "The steps of a task in a row, with the done ones ticked and the line between them filling as you go. On a phone the row turns into a column, and a finished step can take you back.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/display/stepper.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/stepper.tsx"
+        }
+      ]
+    },
+    {
+      "name": "empty-state",
+      "type": "registry:ui",
+      "categories": ["feedback"],
+      "title": "EmptyState",
+      "description": "What a list, a table or a page shows when it has nothing: an icon, a title, one sentence and what to do next. Three sizes, from one line inside a menu to a whole page.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/empty-state.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/empty-state.tsx"
+        }
+      ]
+    },
+    {
+      "name": "kbd",
+      "type": "registry:ui",
+      "categories": ["display"],
+      "title": "Kbd",
+      "description": "Keys to press, shown as caps. Write a shortcut as text, mod+shift+p or g i, and it draws the right symbols for a Mac and the right words elsewhere. To let people change a shortcut, use Keycap.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "files": [
+        {
+          "path": "src/display/kbd.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/kbd.tsx"
+        }
+      ]
+    },
+    {
+      "name": "pagination",
+      "type": "registry:ui",
+      "categories": ["navigation"],
+      "title": "Pagination",
+      "description": "Page numbers with previous and next. The dark pill slides to the page you pick, long ranges fold into gaps, and on a phone it becomes \"3 of 12\".",
+      "dependencies": ["@tabler/icons-react"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/display/pagination.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/pagination.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "breadcrumb",
+      "type": "registry:ui",
+      "categories": ["navigation"],
+      "title": "Breadcrumb",
+      "description": "The path to the current page. A long path keeps its first and last parts and folds the middle into a menu, and long names cut off instead of wrapping.",
+      "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/menu"],
+      "files": [
+        {
+          "path": "src/display/breadcrumb.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/display/breadcrumb.tsx"
         }
       ]
     }

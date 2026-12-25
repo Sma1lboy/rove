@@ -1,4 +1,5 @@
 import { ChatBar } from "@sma1lboy/rove-ui/chat-composer.tsx"
+import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 import { Dots } from "@sma1lboy/rove-ui/dots.tsx"
 import { PRESS, SQUARE, glassSurface } from "@sma1lboy/rove-ui/glass.ts"
 import { GROW, useGrow } from "@sma1lboy/rove-ui/grow.ts"
@@ -25,7 +26,7 @@ const BAR = `relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end ${BA
 const BAR_JOINED =
   "narrow:has-[+.term-keys]:h-[calc(54px+2*var(--hairline))] narrow:has-[+.term-keys]:pb-0 narrow:has-[+.term-keys]:[&>div]:rounded-b-none"
 const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-1.5`
-const QUEUE_ABOVE = "flex-none empty:hidden narrow:px-[calc(var(--spacing)*0.5+var(--hairline))]"
+const QUEUE_ABOVE = "flex-none empty:hidden narrow:px-[calc(var(--spacing)+var(--hairline))]"
 const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
 const row = (faint: boolean): string =>
   `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[min(var(--radius-control),1.5rem)] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
@@ -55,7 +56,7 @@ export const composerMic = (recording: boolean): string =>
 const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control px-3.5 font-sans touch-manipulation disabled:text-muted-foreground ${PRESS_WIDE}`
 
 export const composerHold = (recording: boolean): string =>
-  `${HOLD} ${recording ? "bg-primary-soft text-primary" : "bg-transparent text-muted-foreground"}`
+  `${HOLD} ${recording ? chipTint("primary") : "bg-transparent text-muted-foreground"}`
 
 export const composerHoldInBar = (recording: boolean): string =>
   `${HOLD} ${recording ? "text-primary" : "text-muted-foreground"}`

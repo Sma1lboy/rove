@@ -1,8 +1,8 @@
 import type { ReactNode } from "react"
 import { cn } from "./cn"
 
-export const SECTION = "flex flex-col gap-1 px-3.5 pt-4"
-export const SECTION_HEAD = "m-0 mb-1 flex items-center gap-1.5 font-sans text-meta font-medium text-muted-foreground"
+export const SECTION = "flex flex-col gap-1 px-3 pt-4"
+export const SECTION_HEAD = "m-0 mb-1 flex items-center gap-1 font-sans text-meta font-medium text-muted-foreground"
 
 export function Section({
   title,

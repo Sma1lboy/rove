@@ -14,7 +14,7 @@ export function Fact({ term, warn = false, children }: { term: string; warn?: bo
   return (
     <>
       <dt className={FACT_TERM}>{term}</dt>
-      <dd className={`${factClass(warn)} flex min-w-0 flex-wrap items-baseline gap-x-2.5 gap-y-1`}>{children}</dd>
+      <dd className={`${factClass(warn)} flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1`}>{children}</dd>
     </>
   )
 }

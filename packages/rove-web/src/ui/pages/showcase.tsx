@@ -39,7 +39,7 @@ export function PickGroup({ label, children }: { label: string; children: ReactN
       <h2 className="m-0 animate-blur-in px-2 @max-[40rem]:px-4 font-sans text-meta font-medium text-muted-foreground normal-nums motion-reduce:animate-none">
         {label}
       </h2>
-      <div className="flex flex-col gap-0.5 @max-[40rem]:gap-0 @max-[40rem]:overflow-hidden @max-[40rem]:rounded-panel @max-[40rem]:border-hairline @max-[40rem]:border-border/60 @max-[40rem]:bg-panel @max-[40rem]:[&>*+*]:before:pointer-events-none @max-[40rem]:[&>*+*]:before:absolute @max-[40rem]:[&>*+*]:before:top-0 @max-[40rem]:[&>*+*]:before:right-0 @max-[40rem]:[&>*+*]:before:left-15 @max-[40rem]:[&>*+*]:before:border-t-hairline @max-[40rem]:[&>*+*]:before:border-t-border">
+      <div className="flex flex-col gap-0.5 @max-[40rem]:gap-0 @max-[40rem]:overflow-hidden @max-[40rem]:rounded-panel @max-[40rem]:outline-hairline @max-[40rem]:outline-border/60 @max-[40rem]:bg-panel @max-[40rem]:[&>*+*]:before:pointer-events-none @max-[40rem]:[&>*+*]:before:absolute @max-[40rem]:[&>*+*]:before:top-0 @max-[40rem]:[&>*+*]:before:right-0 @max-[40rem]:[&>*+*]:before:left-15 @max-[40rem]:[&>*+*]:before:border-t-hairline @max-[40rem]:[&>*+*]:before:border-t-border">
         {children}
       </div>
     </section>

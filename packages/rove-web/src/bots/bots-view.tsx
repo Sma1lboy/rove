@@ -178,7 +178,7 @@ function TryRole({ names, open }: { names: readonly string[]; open: () => void }
   return (
     <div className={`${bentoCardClass()} mt-4 animate-blur-in motion-reduce:animate-none`} data-try-role={role}>
       <CardHead
-        mark={<RoleFace look={ROLES[role]} name={name} className={`${BOT_AVATAR_ROW} mr-px w-narrow:mr-1`} />}
+        mark={<RoleFace look={ROLES[role]} name={name} className={`${BOT_AVATAR_ROW} w-narrow:mr-1`} />}
         name={t("bots.tryRole", { name })}
         note={t("bots.quoted", { text: t(`bots.ask_${role}`) })}
       >

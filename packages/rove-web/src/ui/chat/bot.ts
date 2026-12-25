@@ -81,7 +81,7 @@ export const botConn = (on: boolean): string =>
   `flex min-h-12 min-w-0 items-center gap-2 rounded-item px-2.5 py-2 ${on ? "bg-secondary" : "bg-secondary/50 text-muted-foreground"}`
 export const BOT_CONN_TEXT = "flex min-w-0 flex-auto flex-col leading-[1.25]"
 export const BOT_CONN_SUB = "truncate text-meta text-subtle-foreground"
-export const BOT_FILE = "flex flex-col gap-1 rounded-panel border-hairline border-border/60 bg-panel px-3.5 py-2.5"
+export const BOT_FILE = "flex flex-col gap-1 rounded-panel outline-hairline outline-border/60 bg-panel px-3.5 py-2.5"
 export const BOT_FILE_TOP = "flex min-h-7 items-center justify-between gap-2"
 export const BOT_FILE_EDIT = `min-h-48 w-full resize-y rounded-overlay ${FIELD_EDGE} px-3 py-2 font-mono text-meta leading-[1.5] text-foreground outline-none`
 export const BOT_PAT = `relative flex-none cursor-pointer rounded-full ${EASE_COLORS} hover:scale-104 motion-reduce:hover:scale-none focus-visible:outline-1 focus-visible:outline-offset-2 focus-visible:outline-ring`

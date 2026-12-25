@@ -11,7 +11,9 @@ export const TP_ERROR_BADGE = "rounded-control bg-destructive px-2 py-0.5 font-s
 export const TP_ERROR_MSG = "min-w-0 flex-1 truncate text-destructive"
 export const TP_ERROR_ACTIONS = "ml-auto flex flex-none items-center gap-2"
 
-export const TP_ERROR_BOX = "flex flex-col gap-2 rounded-item bg-destructive/10 p-3 font-sans text-meta text-foreground"
+export const TP_ERROR_BOX =
+  "flex flex-col gap-2 rounded-item bg-[color-mix(in_oklab,var(--destructive)_10%,var(--panel))] p-3 font-sans text-meta text-foreground"
+export const TP_ERROR_TITLE = "font-semibold text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]"
 export const TP_ERROR_STACK =
   "m-0 max-h-40 overflow-auto whitespace-pre-wrap break-all rounded-xs bg-background p-2 font-mono text-meta text-muted-foreground"
 

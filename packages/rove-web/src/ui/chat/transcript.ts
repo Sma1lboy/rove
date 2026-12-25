@@ -156,7 +156,7 @@ export const MD_CELL =
 export const MD_RULE = "my-2 border-0 border-t border-border"
 
 export const CARD =
-  "@container m-0 mb-2 flex w-full min-w-0 flex-col gap-2.5 rounded-panel border-hairline border-border/60 bg-panel p-4 font-sans last:mb-0"
+  "@container m-0 mb-2 flex w-full min-w-0 flex-col gap-2.5 rounded-panel outline-hairline outline-border/60 bg-panel p-4 font-sans last:mb-0"
 export const CARD_LIVE = `${CARD} motion-safe:animate-fade-in`
 export const CARD_HEAD = "flex min-h-7 min-w-0 items-start justify-between gap-2 @max-[22rem]:flex-col"
 export const CARD_TITLE = "m-0 line-clamp-2 min-w-0 flex-1 self-center text-title font-semibold @max-[22rem]:self-start"
@@ -214,7 +214,7 @@ export const LIVE_STATUS_COUNTS = "flex flex-none gap-2.5"
 export const LIVE_STATUS_PLAN_QUIET = "narrow:hidden"
 export const LIVE_STATUS_QUIET = "flex-none text-warning tabular-nums"
 
-export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-panel border-hairline border-border/60 bg-panel p-2.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:p-3`
+export const LIVE_MENU = `mt-3 flex flex-col gap-1 rounded-panel outline-hairline outline-border/60 bg-panel p-2.5 ${BOT_WIDTH} group-data-bot/chat:min-w-[min(100%,22rem)] group-data-bot/chat:p-3`
 export const LIVE_MENU_TABS =
   "mx-1 mt-1 mb-1 flex-wrap group-data-bot/chat:mt-0 group-data-bot/chat:mx-2 group-data-bot/chat:mb-2"
 export const LIVE_MENU_HEAD = "flex items-start gap-1"

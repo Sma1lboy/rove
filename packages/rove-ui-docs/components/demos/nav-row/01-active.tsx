@@ -4,7 +4,7 @@ import { useState } from "react"
 export default function NavRowActive() {
   const [at, setAt] = useState("kanban")
   return (
-    <nav className="flex w-56 flex-col gap-0.5 rounded-panel border border-border/60 bg-panel p-2.5">
+    <nav className="flex w-56 flex-col gap-0.5 rounded-panel border border-border/60 bg-panel p-edge-2">
       <NavRow icon="layout-kanban" active={at === "kanban"} onSelect={() => setAt("kanban")}>
         Kanban
       </NavRow>

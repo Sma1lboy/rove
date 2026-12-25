@@ -5,10 +5,13 @@ const LEADS = {
   fields: "text-field",
   overlays: "menu",
   "lists-and-rows": "settings-rows",
+  display: "card",
+  navigation: "sidebar",
   "chat-and-agents": "agent-status",
   feedback: "toaster",
   phone: "phone",
   foundations: "icons",
+  blocks: "chat-page",
 } as const
 type GroupId = keyof typeof LEADS
 const ORDER = Object.keys(LEADS) as GroupId[]
@@ -25,7 +28,9 @@ export interface CatalogGroup {
   readonly items: readonly CatalogItem[]
 }
 
-export const COMPONENTS: readonly RegistryItem[] = registry.items.filter((item) => item.type === "registry:ui")
+export const COMPONENTS: readonly RegistryItem[] = registry.items.filter(
+  (item) => item.type === "registry:ui" || item.type === "registry:block",
+)
 const groupOf = (item: RegistryItem) => ORDER.find((id) => item.categories?.[0] === id)
 
 const lost = COMPONENTS.filter((item) => !groupOf(item)).map((item) => item.name)

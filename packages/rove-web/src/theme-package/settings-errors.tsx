@@ -2,7 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { SETTINGS_NOTE } from "@sma1lboy/rove-ui/settings-recipes.ts"
 import { t, useLocale } from "../i18n/index.ts"
 import type { AppModel } from "../model.ts"
-import { TP_ERROR_BOX, TP_ERROR_STACK } from "../ui/pages/theme-package.ts"
+import { TP_ERROR_BOX, TP_ERROR_STACK, TP_ERROR_TITLE } from "../ui/pages/theme-package.ts"
 import { switchToDefaultTheme, useThemePackages } from "./runtime.ts"
 
 export function ThemePackageNotes({ model }: { readonly model: AppModel }) {
@@ -17,7 +17,7 @@ export function ThemePackageNotes({ model }: { readonly model: AppModel }) {
       {latestError && (
         <div className={TP_ERROR_BOX} data-theme-package-last-error>
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold text-error">
+            <span className={TP_ERROR_TITLE}>
               {t("settings.appearance.themeLastError", { theme: latestError.packId })}
               {latestError.slot ? ` · ${latestError.slot}` : ""}
               {latestError.file ? ` (${latestError.file})` : ""}
@@ -36,7 +36,7 @@ export function ThemePackageNotes({ model }: { readonly model: AppModel }) {
           <span className={SETTINGS_NOTE}>{t("settings.appearance.themeInvalidHeading")}</span>
           {state.loadErrors.map((err) => (
             <div key={err.id} className={TP_ERROR_BOX}>
-              <span className="font-semibold text-error">
+              <span className={TP_ERROR_TITLE}>
                 {err.id} · {err.file}
                 {err.slot ? ` (${err.slot})` : ""}
               </span>

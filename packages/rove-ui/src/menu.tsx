@@ -9,7 +9,7 @@ import { ROW, RULE, SURFACE } from "./popover-recipes"
 export * from "./menu-items"
 
 export const menuClass = (sub = false): string =>
-  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto p-1.5 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
+  `menu fixed z-40 flex max-h-[calc(100vh-16px)] max-w-[min(26rem,calc(100vw-16px))] ${sub ? "min-w-40" : "min-w-50"} origin-top-left flex-col gap-0.5 overflow-y-auto p-edge-1 ${SURFACE} motion-safe:animate-menu-in [&.is-leaving]:pointer-events-none [&.is-leaving]:animate-sink-out`
 
 export const menuItemClass = (s: {
   selected?: boolean
@@ -36,7 +36,7 @@ const SUB_OPEN_MS = 220
 const AIM_CHECK_MS = 80
 const AIM_MAX_MS = 1200
 const SUB_GAP = 4
-const SUB_RISE = 7
+const SUB_RISE = 4
 const SUB_FROM = { "--menu-from": "0.96 0.99" } as CSSProperties
 
 type Spot = { readonly x: number; readonly y: number }

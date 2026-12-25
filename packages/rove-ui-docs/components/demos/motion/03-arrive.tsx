@@ -16,12 +16,12 @@ export default function MotionArrive() {
       >
         Add a session
       </Button>
-      <div className="flex flex-col rounded-overlay border-hairline border-border/60 bg-panel p-1.5">
+      <div className="flex flex-col rounded-overlay border-hairline border-border/60 bg-panel p-edge-1">
         {rows.map((row, i) => (
           <Arrive key={row.id} fresh={i > 0} leave={() => true}>
             <button
               type="button"
-              className="min-h-8 rounded-item px-2.5 py-1 text-left font-medium hover:bg-accent"
+              className="min-h-8 rounded-item px-3 py-1 text-left font-medium hover:bg-accent"
               onClick={() => setRows(rows.filter((each) => each.id !== row.id))}
             >
               {row.name}

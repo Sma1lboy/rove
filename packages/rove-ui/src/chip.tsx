@@ -22,6 +22,8 @@ const PILL =
 
 export type ChipTone = keyof typeof TONE
 
+export const chipTint = (tone: ChipTone): string => `${FILL[tone]} ${TONE[tone]}`
+
 export function Chip({
   tone,
   plain,

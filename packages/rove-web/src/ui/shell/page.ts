@@ -1,3 +1,4 @@
+import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 export const PAGE = "page min-h-0 flex-1 px-5.5 pt-5.5 pb-4.5 focus:outline-none narrow:px-3 narrow:pt-0 narrow:pb-8"
 export const PAGE_SCROLL = `${PAGE} overflow-y-auto`
 export const PAGE_TITLE =
@@ -17,7 +18,7 @@ export const PAGE_NOTE = "m-0 text-body text-muted-foreground"
 export const PG_SUB = "m-0 text-meta text-muted-foreground"
 export const PG_ACTIONS = "flex flex-wrap items-center gap-2"
 export const PG_CARD =
-  "narrow:flex-none narrow:overflow-hidden narrow:rounded-panel narrow:border-hairline narrow:border-border/60 narrow:bg-panel"
+  "narrow:flex-none narrow:overflow-hidden narrow:rounded-panel narrow:outline-hairline narrow:outline-border/60 narrow:bg-panel"
 export const PG_CARD_ROW =
   "narrow:not-first:before:pointer-events-none narrow:not-first:before:absolute narrow:not-first:before:top-0 narrow:not-first:before:right-0 narrow:not-first:before:border-t-hairline narrow:not-first:before:border-border narrow:relative narrow:rounded-none narrow:border-0"
 export const PG_LIST = `flex flex-col ${PG_CARD}`
@@ -42,8 +43,7 @@ export const RAIL_FOOT = "flex flex-col border-t-hairline border-t-border px-1.5
 export const RAIL_FOOT_ROW = "relative flex flex-col"
 
 export const RAIL_NAV_CUE = "ml-2 min-w-0 truncate text-meta text-subtle-foreground"
-export const RAIL_NAV_BADGE =
-  "ml-1.5 rounded-control bg-primary-soft px-1.5 py-0.5 font-sans text-meta leading-none text-primary uppercase"
+export const RAIL_NAV_BADGE = `ml-1.5 rounded-control px-1.5 py-0.5 font-sans text-meta leading-none uppercase ${chipTint("primary")}`
 
 export const ISSUE_SHEET = "flex flex-col gap-1.5 px-5 pt-1"
 export const ISSUE_SHEET_TITLE = "m-0 font-sans text-display font-semibold text-foreground wrap-anywhere"

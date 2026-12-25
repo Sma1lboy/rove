@@ -37,7 +37,7 @@ export const USG_QUOTA_HEAD = "mb-2 flex flex-wrap items-center justify-between 
 export const USG_QUOTA_TOOLS = "flex items-center gap-[1ch]"
 export const USG_CARDS = "columns-[56ch] gap-4"
 export const USG_CARD =
-  "mb-4 flex min-w-0 break-inside-avoid flex-col gap-1.5 rounded-panel border-hairline border-border/60 bg-panel p-4"
+  "mb-4 flex min-w-0 break-inside-avoid flex-col gap-1.5 rounded-panel outline-hairline outline-border/60 bg-panel p-4"
 export const USG_CARD_HEAD = "flex items-baseline justify-between gap-[2ch]"
 const USG_ROW = "flex w-full flex-wrap items-center gap-x-[2ch] rounded-item py-0.5 text-left whitespace-nowrap"
 export const USG_ROW_OPEN = `${USG_ROW} hover:bg-accent`

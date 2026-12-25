@@ -1,14 +1,14 @@
 export const SETTINGS_GROUP = "flex flex-col"
-export const SETTINGS_SAMPLE = "mt-1.5 flex min-w-0"
+export const SETTINGS_SAMPLE = "mt-2 flex min-w-0"
 export const SETTINGS_GROUP_LABEL = "m-0 px-4 pb-2 font-sans text-meta font-medium normal-nums text-subtle-foreground"
 export const SETTINGS_GROUP_HINT =
-  "m-0 px-4 pb-2.5 text-meta leading-body text-subtle-foreground w-narrow:order-last w-narrow:pt-2 w-narrow:pb-0"
+  "m-0 px-4 pb-2 text-meta leading-body text-subtle-foreground w-narrow:order-last w-narrow:pt-2 w-narrow:pb-0"
 const RULES =
   "[&>*]:relative [&>*+*]:before:pointer-events-none [&>*+*]:before:absolute [&>*+*]:before:top-0 [&>*+*]:before:right-4 [&>*+*]:before:left-4 [&>*+*]:before:border-t-hairline [&>*+*]:before:border-t-border/60 w-narrow:[&>*+*]:before:right-0"
-export const SETTINGS_ROWS = `flex flex-col overflow-hidden rounded-panel border-hairline border-border/60 bg-panel [&>*]:px-4 [&>[data-setting-flash=true]]:rounded-none! [&>[data-setting-flash=true]]:shadow-none! ${RULES}`
+export const SETTINGS_ROWS = `flex flex-col overflow-hidden rounded-panel outline-hairline outline-border/60 bg-panel [&>*]:px-4 [&>[data-setting-flash=true]]:rounded-none! [&>[data-setting-flash=true]]:shadow-none! ${RULES}`
 const ROW_GRID =
   "w-narrow:grid w-narrow:grid-cols-[minmax(0,1fr)_auto] w-narrow:items-center w-narrow:gap-x-3 w-narrow:gap-y-0.5"
-export const SETTINGS_ROW = `flex flex-wrap items-center justify-between gap-x-6 gap-y-2.5 min-h-12 py-3 ${ROW_GRID}`
+export const SETTINGS_ROW = `flex flex-wrap items-center justify-between gap-x-6 gap-y-2 min-h-12 py-3 ${ROW_GRID}`
 export const SETTINGS_ROW_INLINE = `flex min-h-12 items-center justify-between gap-x-6 py-3 ${ROW_GRID}`
 export const ROW_NAME =
   "w-narrow:col-start-1 w-narrow:row-start-1 w-narrow:line-clamp-2 w-narrow:has-data-full:line-clamp-none"
