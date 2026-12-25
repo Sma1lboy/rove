@@ -27,13 +27,13 @@ export function IndexList() {
   const [open, setOpen] = useState<readonly string[]>([])
   const all = [...INVENTORY.values()].flat()
   return (
-    <section data-tile="index" className="flex flex-col gap-2.5 rounded-panel bg-panel px-4 py-3.5">
-      <header className="flex flex-wrap items-center gap-2.5">
+    <section data-tile="index" className="flex flex-col gap-2 rounded-panel bg-panel px-4 py-4">
+      <header className="flex flex-wrap items-center gap-2">
         <h2 className="m-0 font-mono text-body font-medium">Every component in rove-web</h2>
         <span className="font-mono text-meta text-subtle">
           {all.length} components, {all.filter((entry) => entry.shown).length} in the gallery
         </span>
-        <span className="ml-auto flex flex-wrap items-center gap-2.5">
+        <span className="ml-auto flex flex-wrap items-center gap-2">
           <Segmented label="Which components" value={which} picks={WHICH} onPick={setWhich} />
           <ToolbarSearch label="Find a component" value={find} onChange={setFind} />
         </span>

@@ -1,0 +1,5 @@
+{
+  "use": "For text a model wrote, settled or still streaming.",
+  "avoid": "Not for your own static pages; render those at build time. For one line with `code` in it, codeText is enough.",
+  "related": ["code-block", "message"]
+}

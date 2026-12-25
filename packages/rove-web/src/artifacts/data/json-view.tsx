@@ -86,7 +86,7 @@ export function JsonView({ file, viewKey, path, notice }: DataProps) {
     if (hits && hits.length > 0) showRef.current(hits[0] as number)
   }, [hits])
 
-  if (read.error) return <ErrorLine className="mx-2.5 my-3">{read.error}</ErrorLine>
+  if (read.error) return <ErrorLine className="mx-2 my-3">{read.error}</ErrorLine>
   if (!state || !rows) return <Pending rows={8} className="px-3 py-2" />
   const { tree: shown, open } = state
   const setAll = (on: boolean) => {
@@ -112,7 +112,7 @@ export function JsonView({ file, viewKey, path, notice }: DataProps) {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="flex flex-none items-center gap-2 px-3 py-1.5" data-align-controls>
+      <div className="flex flex-none items-center gap-2 px-3 py-2" data-align-controls>
         <ToolbarSearch
           className="min-w-0 flex-1"
           label={t("dataView.searchTree")}

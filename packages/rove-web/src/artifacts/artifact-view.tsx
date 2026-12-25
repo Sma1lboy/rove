@@ -191,7 +191,7 @@ function ArtifactBody({
   )
 
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
-  if (load.kind === "failed") return <ErrorLine className="mx-2.5 my-3">{load.text}</ErrorLine>
+  if (load.kind === "failed") return <ErrorLine className="mx-2 my-3">{load.text}</ErrorLine>
   if (kind === "md" || kind === "mermaid") {
     return (
       <div

@@ -104,7 +104,7 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
   }, [asked, taskId])
 
   return (
-    <div className="flex-none pb-1.5">
+    <div className="flex-none pb-2">
       <div className="flex items-center gap-1" data-align-controls>
         <ToolbarSearch
           ref={input}
@@ -135,7 +135,7 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
         </Button>
       </div>
       <Fold open={active}>
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pt-1.5">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-1 px-2 pt-2">
           {OPTIONS.map((option) => (
             <Button
               key={option}

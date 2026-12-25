@@ -1,0 +1,39 @@
+{
+  "use": "For a question or a short form that must be answered before going on: rename, confirm a delete, pick one of a few. TextDialog, ConfirmDialog and ChoiceDialog run your async action, show its error and close when it succeeds.",
+  "avoid": "For a small confirm next to the thing it is about use ConfirmInline. For news that needs no answer use a toast from Toaster.",
+  "keys": [
+    ["Esc", "Close the dialog. With unsaved set, it asks first when text was changed"],
+    ["Enter", "TextDialog: submit. ConfirmDialog: press the confirm button, which has focus when it opens. ChoiceDialog: pick the highlighted choice"],
+    ["Ctrl+Enter / Cmd+Enter", "TextDialog with multiline: submit"],
+    ["↑ ↓ / J K", "ChoiceDialog: move the highlight, stopping at the ends"],
+    ["Tab / Shift+Tab", "Move between the controls in the dialog"]
+  ],
+  "related": ["confirm-inline", "sheet", "popover", "toaster"],
+  "zh": {
+    "description": "居中的对话框，按 Escape、点遮罩或点关闭按钮时通过你传入的 onClose 关闭。DialogShell 是外壳，里面放你自己的内容；TextDialog、ConfirmDialog 和 ChoiceDialog 是完整的对话框，会执行一个异步动作，失败时显示错误，成功后关闭。在手机上它是贴着底边的全宽面板，关闭按钮更大、带玻璃质感，可以下拉关闭，followVisualViewport() 让它和正在输入的那一行留在键盘上方。传入 unsaved 文案后，关闭前如果文字改过，会先问一句。",
+    "use": "必须先回答才能继续的问题或短表单：重命名、确认删除、几个里选一个。TextDialog、ConfirmDialog 和 ChoiceDialog 会执行你的异步动作，失败时显示错误，成功后关闭。",
+    "avoid": "紧挨着对象的小确认用 ConfirmInline。不需要回答的消息用 Toaster 的轻提示。",
+    "keys": [
+      "关闭对话框；传了 unsaved 且文字改过时，会先询问",
+      "TextDialog：提交。ConfirmDialog：按下确认按钮，打开时焦点就在它上面。ChoiceDialog：选中高亮的那一项",
+      "多行的 TextDialog：提交",
+      "ChoiceDialog：移动高亮，到头就停",
+      "在对话框里的控件之间移动"
+    ],
+    "examples": {
+      "shell": "外壳",
+      "wide": "加宽",
+      "text": "单行输入",
+      "text-multiline": "多行输入",
+      "confirm": "确认",
+      "secondary": "第二个动作",
+      "escalate": "升级确认",
+      "choice": "选一个",
+      "error": "出错",
+      "scrolling": "内容滚动",
+      "unsaved": "未保存的改动",
+      "primary-tone": "primary 色调",
+      "busy": "执行中"
+    }
+  }
+}

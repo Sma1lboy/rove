@@ -123,7 +123,7 @@ export function routineEngineEditor(props: {
     void save(next).catch((err) => toast(errorMessage(err), "error"))
   }
   const list = (
-    <div className="flex min-w-0 flex-col gap-1.5">
+    <div className="flex min-w-0 flex-col gap-2">
       {choices.map((row, i) => {
         const label = i === 0 ? t("pages.routinePrimary") : t("pages.routineBackup", { n: i })
         const name = props.engineNames.find((e) => e.id === row.vendor)?.name ?? row.vendor

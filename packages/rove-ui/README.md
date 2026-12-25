@@ -10,7 +10,7 @@ The registry and the docs are at https://ui.rove.run ; a project adds `"@rove": 
 
 Rove imports these files directly (`@sma1lboy/rove-ui/button.tsx`), so there is one copy. `registry.json` lists what gets published; `bun run registry` turns it into the JSON files a registry serves.
 
-Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch`, `Keycap`, `Dots`, `ErrorLine`, `Fold`, `Swap`, `Arrive`, `ConfirmInline`, `TextField`, `NumberField`, `ToolbarSearch`, `Pending`, `Stale`, `Popover`, `OptionList`, `SearchList`, `Chip`, `Toaster`, the tooltip (`installTooltips`), `DialogShell`, `TextDialog`, `ConfirmDialog`, `ChoiceDialog`, `Sheet`, `PickSheet`, `SwipeRow`, `followVisualViewport`, `usePullDown`, `Select`, the settings rows (`Group`, `Row`, `Toggle`, `Choice`, `TextRow`, `IntRow`, `ReadOnlyRow`), `Chevron`, `Mark`, the transcript rows (`ChatRow`, `ChatFoldRow`) and the chat composer pieces (`ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`), `CheckRow`, `NavRow`, `ResizeGrip`, `TaskBox`, `PairDigits`, `CountBadge`, `Legend`, `Facts`, `CardHead` and `Section` live here. The rest of `packages/rove-web/src/ui` moves over in later steps.
+Today `Button`, `AgentStatus`, `Menu`, `MenuSheet`, `Segmented`, `Tabs`, `Switch`, `Keycap`, `Dots`, `ErrorLine`, `Fold`, `Swap`, `Arrive`, `ConfirmInline`, `TextField`, `NumberField`, `ToolbarSearch`, `Pending`, `Stale`, `Popover`, `OptionList`, `SearchList`, `Chip`, `Toaster`, the tooltip (`installTooltips`), `DialogShell`, `TextDialog`, `ConfirmDialog`, `ChoiceDialog`, `Sheet`, `PickSheet`, `SwipeRow`, `followVisualViewport`, `usePullDown`, `Select`, the settings rows (`Group`, `Row`, `Toggle`, `Choice`, `TextRow`, `IntRow`, `ReadOnlyRow`), `Chevron`, `Mark`, the transcript rows (`ChatRow`, `ChatFoldRow`) and the chat composer pieces (`ChatBar`, `ChatChip`, `SendOrStop`, `ContextRing`, `PickerMenu`, `QueueRows`, `JumpToLatest`), `CheckRow`, `NavRow`, `ResizeGrip`, `TaskBox`, `PairDigits`, `CountBadge`, `Legend`, `Facts`, `CardHead`, `Section` and the form controls in `src/forms` (`Checkbox`, `CheckboxGroup`, `RadioGroup`, `TextArea`, `Slider`, `Toggle`, `ToggleGroup`, `Label`, `Field`, `Fieldset`, `Combobox`, `TagsInput`, `CommandMenu`, `CommandPalette`, `Calendar`, `DatePicker`, `InputOtp`, `FileDrop`, `Rating`) live here. The rest of `packages/rove-web/src/ui` moves over in later steps.
 
 ## Behaviour from UI SDK
 
@@ -33,7 +33,7 @@ One look for every piece. A component picks from these and adds no radius, fill 
 | The page | none | `bg-canvas` |
 | A card on the page | `rounded-panel` (20px) | `bg-panel`, no shadow, at most an edge in `outline-hairline outline-border/60` (it takes no width, so text in the card starts under the label above it) |
 | A menu, popover, dialog or toast | `rounded-overlay` (16px), a one-line toast is a pill | `bg-popover`, `shadow-popover` or `shadow-dialog`, hairline in `border-border/60` |
-| A row inside a list or a menu, a thumbnail | `rounded-item` (10px) | nothing at rest, `bg-accent` on hover, `bg-selected` when current |
+| A row inside a list or a menu, a thumbnail | `rounded-item` (12px, the overlay radius minus 4px) | nothing at rest, `bg-accent` on hover, `bg-selected` when current |
 | A button, field, select, chip, switch, segment | `rounded-control` (a pill) | `bg-control` with no border (`CONTROL_FILL`, `FIELD_EDGE` in `recipes.ts`); `bg-panel` when it sits straight on the canvas |
 | A field with more than one line | `rounded-overlay` | same as a field |
 | The picked one of a few | `rounded-control` | a `bg-raised shadow-knob` thumb that slides inside a `bg-control` track |
@@ -42,8 +42,51 @@ One look for every piece. A component picks from these and adds no radius, fill 
 - One `primary` action per surface. `ink` is the current page in a navigation bar, or the main action where the brand colour already appears.
 - A tint carries meaning: `bg-success/12 text-success`, `bg-destructive/10 text-destructive`. No colour for decoration.
 - Focus is always visible: `outline-ring` on a button, a `border-ring` edge on a field.
-- Radii nest: the inner one is the outer one minus the gap between them.
 - Control heights stay 24, 28 and 32px (`sm`, `md`, `lg`), because Rove's toolbars line up on them. `xl` (40px) is for a page's main action.
+
+## Spacing and size
+
+Every distance is a step of 4px, written with Tailwind's own scale. Nothing in `src/` uses a half step such as `1.5`, `2.5` or `3.5`.
+
+| Step | Class | Where |
+| --- | --- | --- |
+| 4px | `1` | an icon and its label, a thumb inside its track, a row inside a menu |
+| 8px | `2` | buttons side by side, a row's icon and its text, a row inside a card |
+| 12px | `3` | the text of a row or a field from its own edge, parts of one group |
+| 16px | `4` | the text of a card, a menu or a settings row from the edge, one group from the next |
+| 20px | `5` | a sheet's text from the screen edge |
+| 24px | `6` | a dialog's content from its edge |
+
+| Height | Class | What |
+| --- | --- | --- |
+| 16px | `4` | a switch's knob, a badge on an icon |
+| 20px | `5` | a chip, a switch, a count, a toast's close button |
+| 24px | `6` | a small button, a thumb in a segmented track, a stepper in a number field |
+| 28px | `7` | a button, an icon button, a keycap |
+| 32px | `8` | a toolbar or form control, a row in a menu |
+| 40px | `10` | a page's main action, a row or an icon button on a touch screen |
+| 44px | `11` | anything pressed on a phone |
+| 52px | `13` | a phone's bars and list rows |
+
+Measure from the edge you can see. A surface with a hairline pads with `p-edge-N`, which is N steps minus the line, so its content sits N steps from the painted edge. Text inside a button or a field is the exception: it is counted from inside the control's 1px edge.
+
+Content sits the same distance from all four sides of its container, measured to the letters and not to the line box: a menu's text is 16px from the top, the bottom and the sides. A dialog's title is trimmed to its capitals (`text-box`) so it starts 24px down, the same as it starts 24px in. Siblings of one level share one gap.
+
+Radii nest: the inner radius is the outer one minus the gap between them, and never less than 4px.
+
+| Outside | Gap | Inside |
+| --- | --- | --- |
+| a menu or popover, `rounded-overlay` (16px) | 4px (`p-edge-1`) | a row, `rounded-item` (12px) |
+| a card, `rounded-panel` (20px) | 8px (`p-2`, or `p-edge-2` with a hairline) | a row or a thumbnail, `rounded-item` (12px) |
+| a segmented track | 4px (`p-1`) | the thumb; the track's radius is the thumb's plus 4px |
+| a field (32px) | 4px | a stepper (24px) |
+| a one-line toast (36px) | 8px | its close button (20px) |
+
+A pill or a circle stays round and takes no part in this, and so does anything a full corner radius away from the corner. A component writes no radius number: it uses the four names, or `calc(var(--radius-…) ± a step)`.
+
+`rounded-item`, `rounded-overlay` and `rounded-panel` get continuous corners (`corner-shape: var(--corner-shape)`, a squircle) in a browser that draws them. The rule sits in `@supports`, so Safari and Firefox keep the plain radius. Pills and circles are left round.
+
+2px is allowed in four places only: between rows stacked in a list and between segments in a track, between the two lines of one label, around the knob of a switch, and as room for a focus ring inside a scroller. Three things are sized by other rules: a glyph follows its text (10, 12, 14 or 16px), an unseen hit area grows a small control to 44px on a touch screen, and a task box in running text lines up with the letters beside it. A dialog's close button keeps a 3px overlap in a browser without `text-box`, and the distance a thumb moves under a press belongs to motion, not to spacing.
 
 ## Checking an install
 
@@ -53,7 +96,33 @@ One look for every piece. A component picks from these and adds no radius, fill 
 
 Components read shadcn's colour names plus eleven of ours (`subtle-foreground`, `border-strong`, `primary-soft`, `selected`, `success`, `warning`, `info`, `canvas`, `panel`, `raised`, `control`). Two registry items cover them:
 
-- `theme` is what every component depends on. It adds the eleven names with defaults worked out from the project's own shadcn colours, and never sets a name shadcn owns, so a project keeps the theme it has. It also carries the control, row, overlay and panel radii, the 12px and 13px text sizes, the hairline rule, the `touch`, `narrow`, `w-narrow`, `keyboard` and `short` variants, the 14px and 16px text sizes, the scrim colour behind a sheet (half-black unless the project sets `--scrim`) and the motion.
+- `theme` is what every component depends on. It adds the eleven names with defaults worked out from the project's own shadcn colours, and never sets a name shadcn owns, so a project keeps the theme it has. It also carries the control, row, overlay and panel radii, the `edge` spacing steps, continuous corners, the 12px and 13px text sizes, the hairline rule, the `touch`, `narrow`, `w-narrow`, `keyboard` and `short` variants, the 14px and 16px text sizes, the scrim colour behind a sheet (half-black unless the project sets `--scrim`) and the motion.
 - `theme-rove` is Rove's own colours as a shadcn theme: light on `:root`, dark under `.dark`. A project without a shadcn theme installs it; a project with one can skip it. `packages/rove-web/test/rove-ui-theme.test.ts` fails when these values drift from Rove's bundled `claude` theme.
 
 Rove's stylesheet does not take colours from here, a Rove theme sets them at run time. It does import `theme.css`, which `bun scripts/theme-css.ts` writes from the `theme` item: the motion, `border-hairline`, `outline-hairline`, `touch`, `w-narrow`, `keyboard` and `short`. Run the script after editing that item; the same test fails when the file is out of date. `narrow` is left out of `theme.css` because Rove's follows its own layout class, not the viewport.
+
+## Motion and timing
+
+Four curves, picked by what moves:
+
+| What moves | Curve | Length |
+| --- | --- | --- |
+| Something arriving: a menu, a popover, a tip, a toast | `ease-arrive`, `cubic-bezier(0.22, 1, 0.36, 1)` | 140–180 ms |
+| Something leaving | `ease-in` | 70–140 ms, always shorter than its entrance |
+| Something moving in place: a thumb, a highlight, a fold, a sheet | `ease-snap`, `cubic-bezier(0.2, 0, 0, 1)` | 120–260 ms |
+| Something that loops: a spinner, a shimmer | `linear` or `ease-in-out` | 1 s and up |
+
+A menu grows from 0.96 along the way it opens and 0.99 across it, and its opacity is done by 60% of the way. Nothing overshoots. Every animation is off under `prefers-reduced-motion`.
+
+The waits, in one place:
+
+| Where | Wait |
+| --- | --- |
+| A submenu opens after the pointer rests on its row | 220 ms |
+| A submenu stays while the pointer slides toward it, checked every 80 ms | 1200 ms at most |
+| The first tip | 500 ms; the next within 400 ms shows at once; keyboard focus never waits |
+| A busy button's dots, and `Pending` bars | 300 ms, so a quick answer never flashes them |
+| A toast | 4 s; 6 s when it has an action |
+| An agent glyph changing state | 240 ms fade, then 420 ms to write a tick or a cross |
+
+The theme also sets three things on the page itself: no grey box on a tap, a little air between Chinese and Latin text under `:lang(zh)`, `:lang(ja)` and `:lang(ko)`, and none of that air inside code and inputs. Mark a cut-off label with `data-tip` and `data-tip-cut` and its full text shows in a tip only while it is cut.

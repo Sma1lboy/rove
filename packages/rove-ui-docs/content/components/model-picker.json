@@ -1,0 +1,11 @@
+{
+  "use": "To choose which model answers, in a chat input or a settings row.",
+  "avoid": "Not for a choice of two or three fixed options (Segmented) or a plain list of values (Select).",
+  "keys": [
+    ["Enter / Space", "Open the list"],
+    ["↑ ↓", "Move through the models"],
+    ["Enter", "Pick the model"],
+    ["Esc", "Close without changing"]
+  ],
+  "related": ["select", "popover", "option-list"]
+}

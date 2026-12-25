@@ -6,8 +6,7 @@ import { Icon } from "../icon"
 const DIGITS = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9"] as const
 const WINDOW =
   "inline-block h-[1lh] overflow-hidden align-bottom [mask-image:linear-gradient(to_bottom,transparent,#000_14%,#000_86%,transparent)]"
-const REEL =
-  "flex flex-col transition-transform duration-700 ease-[cubic-bezier(0.3,1.12,0.4,1)] motion-reduce:transition-none"
+const REEL = "flex flex-col transition-transform duration-500 ease-arrive motion-reduce:transition-none"
 
 export function RollingNumber({ value, className }: { value: string | number; className?: string }) {
   const text = String(value)
@@ -159,7 +158,9 @@ export function Stat({
     <div className={cn("flex min-w-0 flex-col gap-2 font-sans", className)}>
       <div className="flex min-w-0 items-center gap-1.5 text-meta font-medium text-muted-foreground [&>svg]:flex-none">
         {icon}
-        <span className="min-w-0 truncate">{label}</span>
+        <span className="min-w-0 truncate" data-tip={label} data-tip-cut="">
+          {label}
+        </span>
       </div>
       <div className="flex min-w-0 flex-wrap items-end gap-x-2 gap-y-1">
         <span className="flex min-w-0 items-baseline gap-1 text-[1.75rem] leading-[1.15] font-semibold tracking-[-0.02em] text-foreground">

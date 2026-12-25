@@ -17,7 +17,7 @@ export default function Layout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" suppressHydrationWarning>
       <body className="flex min-h-screen flex-col">
-        <Provider tree={source.getPageTree()}>{children}</Provider>
+        <Provider trees={{ en: source.getPageTree("en"), zh: source.getPageTree("zh") }}>{children}</Provider>
       </body>
     </html>
   )

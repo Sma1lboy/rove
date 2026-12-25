@@ -152,9 +152,10 @@
   --radius-xs: 4px;
   /* Rove UI's shapes: a control is a pill, a row in a list, a floating surface, a card. */
   --radius-control: 999px;
-  --radius-item: 10px;
+  --radius-item: max(4px, calc(var(--radius-overlay) - 4px));
   --radius-overlay: 16px;
   --radius-panel: 20px;
+  --corner-shape: squircle;
   /* One line weight for every rule and outline: a device pixel's worth on a retina screen, 1px elsewhere. */
   --hairline: 1px;
   /* A growing text field stops here and scrolls: ten lines of the phone composer, never past half of what the keyboard leaves. */

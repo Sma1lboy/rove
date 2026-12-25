@@ -374,8 +374,8 @@ function InlineConfirm() {
   }
   return (
     <Tile name="ConfirmInline" from="ui/controls/confirm-inline.tsx">
-      <div className="flex w-full flex-col gap-2.5">
-        <div className="flex gap-2.5">
+      <div className="flex w-full flex-col gap-2">
+        <div className="flex gap-2">
           <Button onClick={() => setAsking(true)}>Disconnect…</Button>
           <Button onClick={() => setTitle(!title)}>{title ? "Without a title" : "With a title"}</Button>
         </div>
@@ -421,7 +421,7 @@ function Errors() {
   const [failed, setFailed] = useState(true)
   return (
     <Tile name="ErrorLine" from="packages/rove-ui/src/error-line.tsx">
-      <div className="flex w-full flex-col items-start gap-2.5">
+      <div className="flex w-full flex-col items-start gap-2">
         <Button onClick={() => setFailed(!failed)}>{failed ? "Clear the error" : "Fail"}</Button>
         <ErrorLine>{failed && "Could not reach GitHub: the token was rejected."}</ErrorLine>
         <ErrorLine>{failed && "The same line, small, inside a settings card."}</ErrorLine>

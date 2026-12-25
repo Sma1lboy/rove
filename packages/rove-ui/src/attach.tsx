@@ -30,7 +30,23 @@ const BLOCK = "size-14 rounded-item bg-control"
 const EDGE = "outline-1 -outline-offset-1 outline-foreground/10"
 
 function Face({ name, thumb }: Thumb) {
-  if (thumb) return <img src={thumb} alt="" draggable={false} className={`${BLOCK} ${EDGE} object-cover`} />
+  const [state, setState] = useState<"loading" | "shown" | "failed">("loading")
+  if (thumb && state !== "failed")
+    return (
+      <span className={`${BLOCK} block overflow-hidden`}>
+        <img
+          ref={(img) => {
+            if (img?.complete) setState(img.naturalWidth > 0 ? "shown" : "failed")
+          }}
+          src={thumb}
+          alt=""
+          draggable={false}
+          onLoad={() => setState("shown")}
+          onError={() => setState("failed")}
+          className={`size-full rounded-[inherit] ${EDGE} object-cover transition-opacity duration-180 ease-out motion-reduce:transition-none ${state === "shown" ? "" : "opacity-0"}`}
+        />
+      </span>
+    )
   const ext = name.includes(".") ? (name.split(".").pop() ?? "") : ""
   return (
     <span className={`${BLOCK} flex flex-col items-start justify-between p-2 text-subtle-foreground`}>

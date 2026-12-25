@@ -43,7 +43,7 @@ export function RailHead({
         <span className={BRACKET}>[</span> rove <span className={BRACKET}>]</span>
       </span>
       <PhoneComputer model={model} />
-      <div className="ml-auto flex shrink-0 items-center gap-2 narrow:gap-1.5">
+      <div className="ml-auto flex shrink-0 items-center gap-2 narrow:gap-1">
         {!narrow && (
           <span className="relative">
             <button

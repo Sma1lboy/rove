@@ -1,0 +1,37 @@
+{
+  "use": "For the list inside a Popover. OptionList picks one or several from a short list; SearchList is for a list long enough to need a search field.",
+  "avoid": "For actions that run and leave nothing chosen use Menu. For a pick-one that needs no custom button use Select.",
+  "keys": [
+    ["↑ ↓", "Move through the rows. SearchList wraps at the ends and keeps typing in its field"],
+    ["A–Z", "OptionList: move to the row with that name. SearchList: type into the search field"],
+    ["Enter / Space", "OptionList: pick the highlighted row"],
+    ["Enter", "SearchList: pick the highlighted row"],
+    ["1–9", "OptionList with digits: pick the row with that number"],
+    ["Esc / ←", "OptionList with onBack: go back"]
+  ],
+  "related": ["popover", "select", "menu", "check-row"],
+  "zh": {
+    "description": "放在 Popover 里的内容。OptionList 用方向键、输入名字、Enter 和数字键选一个或多个，还可以带一个返回入口。SearchList 让输入一直留在搜索框里，方向键在行之间移动，到头后绕回。OptionRow 和 MenuBackRow 是它们的行。键盘和 ARIA 来自 @ui-sdk/react。",
+    "use": "放在 Popover 里的列表。OptionList 从一小列里选一个或多个；列表长到需要搜索框时用 SearchList。",
+    "avoid": "执行完不留下选中项的动作用 Menu。不需要自定义按钮的几选一用 Select。",
+    "keys": [
+      "在行之间移动；SearchList 到头后绕回，输入仍留在搜索框里",
+      "OptionList：移到叫这个名字的行。SearchList：输入到搜索框",
+      "OptionList：选中高亮的行",
+      "SearchList：选中高亮的行",
+      "开了 digits 的 OptionList：选中对应编号的行",
+      "传了 onBack 的 OptionList：返回"
+    ],
+    "examples": {
+      "single": "单选",
+      "multi-with-digits": "多选和数字键",
+      "detail-note-disabled": "说明、备注和禁用",
+      "back-and-footer": "返回和页脚",
+      "search-list": "搜索列表",
+      "menu-back-row": "返回行",
+      "empty-search": "搜不到",
+      "pinned-and-dim": "固定项和弱化项",
+      "search-groups": "分组搜索"
+    }
+  }
+}

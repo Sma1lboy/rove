@@ -61,7 +61,7 @@ export function GoneDraft({ text }: { text: string }) {
   return (
     <div className="flex w-full flex-col items-center gap-2" data-gone-draft="">
       <p className="m-0 text-meta text-subtle-foreground">{t("bots.goneDraft")}</p>
-      <p className="m-0 w-full select-text whitespace-pre-wrap break-words rounded-overlay bg-secondary px-3.5 py-2.5 text-left text-body text-foreground">
+      <p className="m-0 w-full select-text whitespace-pre-wrap break-words rounded-overlay bg-secondary px-4 py-2 text-left text-body text-foreground">
         {text}
       </p>
       <CopyButton label={t("bots.copy")} text={text}>

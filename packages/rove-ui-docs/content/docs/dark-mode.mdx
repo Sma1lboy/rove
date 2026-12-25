@@ -1,0 +1,69 @@
+---
+title: Dark mode
+description: Dark values live under the .dark class. Switch the whole page, or one part of it.
+---
+
+Rove UI follows shadcn: light values are on `:root`, dark ones under `.dark`. Components have no `dark:` classes of their own. They read variables, so whatever sets the variables sets the mode.
+
+## Switch the whole page
+
+Put `class="dark"` on `<html>`. With [next-themes](https://github.com/pacocoursey/next-themes) that is:
+
+```tsx title="app/layout.tsx"
+import { ThemeProvider } from "next-themes"
+
+export default function Layout({ children }: { children: React.ReactNode }) {
+  return (
+    <html lang="en" suppressHydrationWarning>
+      <body>
+        <ThemeProvider attribute="class" defaultTheme="system" enableSystem>
+          {children}
+        </ThemeProvider>
+      </body>
+    </html>
+  )
+}
+```
+
+Without a library, follow the system setting with three lines before the page paints:
+
+```html
+<script>
+  const dark = matchMedia("(prefers-color-scheme: dark)")
+  const follow = () => document.documentElement.classList.toggle("dark", dark.matches)
+  follow()
+  dark.addEventListener("change", follow)
+</script>
+```
+
+## Make one part dark
+
+`.dark` works on any element. The install command box on this site is dark on a light page that way:
+
+```tsx
+<div className="dark rounded-panel bg-panel p-4 text-foreground">
+  <Button tone="primary">Create session</Button>
+</div>
+```
+
+Set `text-foreground` on the same element, because text colour is inherited from outside the box otherwise. Menus, dialogs and toasts are drawn at the end of `<body>`, so they follow the page and not the box.
+
+## What changes in the dark
+
+Surfaces turn around. In light mode a card is white on a tinted page. In dark mode the page is the darkest thing and each layer above it is lighter:
+
+| Name | Light | Dark |
+| --- | --- | --- |
+| `canvas` | 3.5% of the text colour over the background | the background |
+| `panel` | white | 6% lighter than the background |
+| `control` | 8% | 14% |
+| `selected` | 12% | 20% |
+| `raised` | white | 24% |
+
+`success`, `warning` and `info` have lighter dark values, and the three shadows are stronger, since a soft shadow does not show on a dark page.
+
+## Checking it
+
+Every example on this site has a moon button that turns that one example dark, and the sun and moon button in the header switches the whole site. The [theme builder](/theme-builder) edits the light and dark sets separately.
+
+All text in both modes is checked to a contrast of 4.5 or more against the fill it sits on.

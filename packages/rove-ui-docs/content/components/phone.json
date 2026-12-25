@@ -1,0 +1,29 @@
+{
+  "use": "To build a phone screen: a top bar with back or close, a large title, grouped cards of rows, and a bottom row of big actions. The pieces are sized for a thumb.",
+  "avoid": "On a desktop use NavRow, the settings rows and Button instead. For something that rises from the bottom edge use Sheet.",
+  "keys": [
+    ["Tab / Shift+Tab", "Move between the buttons and rows"],
+    ["Enter / Space", "Press the focused button or row"],
+    ["Enter", "Follow a PhoneActions item that has an href"]
+  ],
+  "related": ["sheet", "swipe-row", "nav-row", "settings-rows"],
+  "zh": {
+    "description": "拼出一个手机页面的各个部件：浮在内容上方的磨砂玻璃按钮、带返回或关闭的顶栏、大标题、分组卡片、列表行、可以点开的信息行、底部一排大按钮，以及可以折叠的分组标题。",
+    "use": "搭手机页面时用：带返回或关闭的顶栏、大标题、分组卡片里的行、底部一排大按钮。这些部件的尺寸按拇指来定。",
+    "avoid": "桌面上改用 NavRow、设置行和 Button。要从底边升起的东西用 Sheet。",
+    "keys": ["在按钮和行之间移动", "按下有焦点的按钮或行", "打开带 href 的 PhoneActions 项"],
+    "examples": {
+      "glass-buttons": "玻璃按钮",
+      "bar": "顶栏",
+      "title": "大标题",
+      "group": "分组",
+      "facts": "信息行",
+      "actions": "底部动作",
+      "group-head": "分组标题",
+      "status-row": "状态行",
+      "bar-center": "标题居中",
+      "busy-action": "执行中的动作",
+      "nav-row": "导航行"
+    }
+  }
+}

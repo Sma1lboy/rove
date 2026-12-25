@@ -1,0 +1,9 @@
+{
+  "use": "For the steps an agent says it will take, updated as it works.",
+  "avoid": "Not for tool calls that already happened (ToolCall) or for a settings checklist (CheckRow).",
+  "keys": [
+    ["Space", "Tick or untick a step, when the list can be edited"],
+    ["Enter / Space", "On the header, fold the list"]
+  ],
+  "related": ["tool-call", "reasoning", "task-box"]
+}

@@ -1,0 +1,12 @@
+{
+  "use": "Text that can run past one line: a brief, a commit message, a note.",
+  "avoid": "A name, a branch or anything that must stay on one line is a text field.",
+  "keys": [["Enter", "Start a new line"], ["⌘ Enter / Ctrl Enter", "Submit, when onSubmit is set"]],
+  "related": ["text-field", "field", "chat-composer"],
+  "zh": {
+    "description": "多行文本框，跟着内容变高，到上限后滚动，可以计字数。",
+    "use": "可能超过一行的文字：任务说明、提交信息、备注。",
+    "avoid": "名字、分支名这类只有一行的用单行文本框。",
+    "keys": [["Enter", "换行"], ["⌘ Enter / Ctrl Enter", "提交（传了 onSubmit 时）"]]
+  }
+}

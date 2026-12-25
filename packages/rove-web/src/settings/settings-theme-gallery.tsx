@@ -257,7 +257,7 @@ export function ThemeGallery(props: {
         <div className={staleClass(false)}>
           <Button
             variant="link"
-            className={narrow ? THEME_BROWSE_PHONE : "inline-flex items-center gap-1.5"}
+            className={narrow ? THEME_BROWSE_PHONE : "inline-flex items-center gap-1"}
             aria-expanded={browsing}
             onClick={() => setBrowsing(!browsing)}
           >
@@ -267,7 +267,7 @@ export function ThemeGallery(props: {
           </Button>
           {browsing && (
             <>
-              <p className={`${THEME_GROUP_LABEL} mt-2.5`}>{t("prefs.themeMoreHint")}</p>
+              <p className={`${THEME_GROUP_LABEL} mt-2`}>{t("prefs.themeMoreHint")}</p>
               <Grid>
                 {more.map((theme) => (
                   <Card
@@ -294,7 +294,7 @@ export function ThemeGallery(props: {
         </div>
       )}
       {dir && (
-        <div className="flex flex-wrap items-center gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => askForTheme(dir)}>{t("prefs.themeAgent")}</Button>
           <span className={SETTINGS_NOTE}>{askFailed ? t("prefs.themeAgentFailed") : t("prefs.themeAgentHint")}</span>
         </div>

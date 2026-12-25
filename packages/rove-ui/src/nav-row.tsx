@@ -3,7 +3,7 @@ import { cn } from "./cn"
 import { Icon, type IconName } from "./icon"
 
 export const navRowClass = (active: boolean): string =>
-  `flex min-h-[var(--rail-row,2rem)] cursor-pointer items-center rounded-item px-2 py-0.5 text-left transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring touch:min-h-10 narrow:min-h-13 narrow:text-(length:--fs-title) ${active ? "bg-selected text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`
+  `flex min-h-[var(--rail-row,2rem)] cursor-pointer items-center rounded-item px-2 py-0 text-left transition-[color,background-color] duration-120 ease-out motion-reduce:transition-none focus-visible:outline-1 focus-visible:-outline-offset-1 focus-visible:outline-ring touch:min-h-10 narrow:min-h-13 narrow:text-(length:--fs-title) ${active ? "bg-selected text-foreground" : "text-muted-foreground hover:bg-accent hover:text-foreground"}`
 
 export const NAV_ROW_ICON = "mr-2 size-4 flex-none"
 
@@ -38,7 +38,7 @@ export function NavRow({
       ) : null}
       {children}
       {plus ? (
-        <span className="ml-auto -mr-[4.5px] grid size-5 flex-none place-items-center text-primary" aria-hidden="true">
+        <span className="ml-auto -mr-1 grid size-5 flex-none place-items-center text-primary" aria-hidden="true">
           <Icon name="add" />
         </span>
       ) : null}

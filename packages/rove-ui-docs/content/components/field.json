@@ -1,0 +1,10 @@
+{
+  "use": "Around every control in a form, so its label, hint and error line up the same way and are read with it.",
+  "avoid": "A settings page that saves each row as it changes already has settings rows.",
+  "related": ["text-field", "textarea", "error-line", "settings-rows"],
+  "zh": {
+    "description": "一个控件外面的标签、说明和错误信息，竖排或设置行。",
+    "use": "表单里的每个控件都包一层，标签、说明、错误的排法就一致，读屏也会一起读。",
+    "avoid": "每行改了就保存的设置页已经有设置行。"
+  }
+}

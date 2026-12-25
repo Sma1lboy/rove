@@ -7,7 +7,7 @@
       "name": "theme",
       "type": "registry:theme",
       "title": "Rove UI tokens",
-      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the pill, row, overlay and panel radii, the 12px and 13px text sizes, a hairline rule, and the motion.",
+      "description": "What Rove UI components need on top of a shadcn theme: eleven more colour names with defaults worked out from the theme's own colours, the pill, row, overlay and panel radii, spacing steps counted from a hairline, continuous corners, the 12px and 13px text sizes, a hairline rule, and the motion.",
       "cssVars": {
         "theme": {
           "color-subtle-foreground": "var(--subtle-foreground)",
@@ -21,12 +21,13 @@
           "text-meta": "var(--fs-meta)",
           "text-meta--line-height": "normal",
           "shadow-popover": "var(--shadow-popover)",
-          "animate-shimmer": "shimmer 2.4s linear infinite",
+          "animate-shimmer": "shimmer 2.2s linear infinite",
           "text-body": "var(--fs-body)",
           "text-body--line-height": "normal",
           "animate-sink-out": "sink-out 140ms ease-in forwards",
-          "animate-menu-in": "menu-in 120ms cubic-bezier(0.16, 1, 0.3, 1)",
+          "animate-menu-in": "menu-in 160ms var(--ease-arrive)",
           "ease-snap": "cubic-bezier(0.2, 0, 0, 1)",
+          "ease-arrive": "cubic-bezier(0.22, 1, 0.36, 1)",
           "animate-dot": "dot 1s ease-in-out infinite",
           "animate-blur-in": "blur-in 260ms ease-out",
           "animate-row-in": "row-in 320ms var(--ease-snap) both",
@@ -37,18 +38,18 @@
           "animate-mark-pulse": "mark-pulse 1.6s ease-in-out infinite",
           "animate-fade-in": "fade-in 140ms ease-out",
           "animate-fade-out": "fade-out 140ms ease-in forwards",
-          "animate-sheet-in": "sheet-in 260ms cubic-bezier(0.2, 0, 0, 1)",
+          "animate-sheet-in": "sheet-in 260ms var(--ease-snap)",
           "animate-sheet-out": "sheet-out 180ms ease-in forwards",
           "shadow-dialog": "var(--shadow-dialog)",
           "text-title": "var(--fs-title)",
           "text-title--line-height": "normal",
           "text-display": "var(--fs-display)",
           "text-display--line-height": "normal",
-          "animate-rise-in": "rise-in 180ms cubic-bezier(0.16, 1, 0.3, 1)",
-          "animate-pop-in": "pop-in 170ms cubic-bezier(0.16, 1, 0.3, 1)",
-          "animate-pop-out": "pop-out 110ms ease-in forwards",
+          "animate-rise-in": "rise-in 180ms var(--ease-arrive)",
+          "animate-pop-in": "pop-in 170ms var(--ease-arrive)",
+          "animate-pop-out": "pop-out 120ms ease-in forwards",
           "leading-body": "1.4",
-          "animate-pop": "pop 260ms cubic-bezier(0.16, 1, 0.3, 1)",
+          "animate-pop": "pop 260ms var(--ease-arrive)",
           "color-canvas": "var(--canvas)",
           "color-control": "var(--control)",
           "color-panel": "var(--panel)",
@@ -57,7 +58,13 @@
           "radius-item": "var(--radius-item)",
           "radius-overlay": "var(--radius-overlay)",
           "radius-panel": "var(--radius-panel)",
-          "shadow-knob": "var(--shadow-knob)"
+          "shadow-knob": "var(--shadow-knob)",
+          "spacing-edge-1": "calc(var(--spacing) * 1 - var(--hairline))",
+          "spacing-edge-2": "calc(var(--spacing) * 2 - var(--hairline))",
+          "spacing-edge-3": "calc(var(--spacing) * 3 - var(--hairline))",
+          "spacing-edge-4": "calc(var(--spacing) * 4 - var(--hairline))",
+          "spacing-edge-5": "calc(var(--spacing) * 5 - var(--hairline))",
+          "spacing-edge-6": "calc(var(--spacing) * 6 - var(--hairline))"
         },
         "light": {
           "subtle-foreground": "color-mix(in oklab, var(--muted-foreground) 85%, var(--foreground))",
@@ -81,9 +88,10 @@
           "panel": "#ffffff",
           "raised": "#ffffff",
           "radius-control": "999px",
-          "radius-item": "10px",
+          "radius-item": "max(4px, calc(var(--radius-overlay) - 4px))",
           "radius-overlay": "16px",
           "radius-panel": "20px",
+          "corner-shape": "squircle",
           "shadow-knob": "0 1px 3px rgb(0 0 0 / 14%)"
         },
         "dark": {
@@ -106,6 +114,18 @@
         "@custom-variant w-narrow (@media (max-width: 559px))": {},
         "@custom-variant keyboard (html[data-keyboard] &)": {},
         "@custom-variant short (@media (max-height: 500px))": {},
+        "@layer base": {
+          "html": {
+            "-webkit-tap-highlight-color": "transparent"
+          },
+          ":lang(zh), :lang(ja), :lang(ko)": {
+            "text-autospace": "normal",
+            "text-spacing-trim": "trim-start"
+          },
+          ":is(code,pre,kbd,samp,input,textarea,.font-mono)": {
+            "text-autospace": "no-autospace"
+          }
+        },
         "@keyframes pop-in": {
           "from": {
             "opacity": "0",
@@ -146,6 +166,11 @@
         "@utility scrollbar-none": {
           "scrollbar-width": "none"
         },
+        "@supports (corner-shape: squircle)": {
+          "[class*=\"rounded-item\"], [class*=\"rounded-overlay\"], [class*=\"rounded-panel\"]": {
+            "corner-shape": "var(--corner-shape)"
+          }
+        },
         "@keyframes shimmer": {
           "from": {
             "background-position": "100% 0"
@@ -163,7 +188,10 @@
         "@keyframes menu-in": {
           "from": {
             "opacity": "0",
-            "transform": "scale(0.96)"
+            "scale": "var(--menu-from, 0.99 0.96)"
+          },
+          "60%": {
+            "opacity": "1"
           }
         },
         "@keyframes dot": {
@@ -380,8 +408,8 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Button",
-      "description": "A pill button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle.",
-      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "description": "A pill button in four heights (24, 28, 32, 40) and six tones, plus the link, icon and pill kinds. A button that holds only an icon is a circle. Pass busy while its action runs: it keeps its width, stops taking presses, and after 300 ms dots take the place of the label.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/dots"],
       "files": [
         {
           "path": "src/button.tsx",
@@ -400,7 +428,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Agent status",
-      "description": "One line that says what an agent is doing: a moving dot-matrix glyph, a label with a sweep of light and cycling dots. Twelve states from thinking to done and error.",
+      "description": "One line that says what an agent is doing: a moving dot-matrix glyph, a label with a sweep of light and cycling dots. Twelve states from thinking to done and error. A change of state fades one glyph into the next, and done and error write their mark in.",
       "registryDependencies": ["@rove/theme", "@rove/cn"],
       "files": [
         {
@@ -440,7 +468,7 @@
       "type": "registry:ui",
       "categories": ["overlays"],
       "title": "Menu",
-      "description": "A context or dropdown menu at a point on screen: sections, submenus inside submenus, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. You hold the open state and pass it in.",
+      "description": "A context or dropdown menu at a point on screen: sections, submenus inside submenus, checked items, shortcut hints, arrow and vim keys, type-ahead, and it flips to stay inside the window. A submenu opens after 220 ms on its row and stays while the pointer slides toward it, so the rows crossed on the way do nothing. You hold the open state and pass it in.",
       "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/motion"],
       "dependencies": ["@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -471,7 +499,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Segmented",
-      "description": "A short row of choices where one is picked; the highlight slides to the new pick. It is one Tab stop and the arrow keys move the pick. Keyboard and ARIA from @ui-sdk/react.",
+      "description": "A short row of choices where one is picked; the highlight slides to the new pick. Use it for two to five short, fixed choices; six or more, long names or a list that can grow belong in a Select. It is one Tab stop and the arrow keys move the pick. Keyboard and ARIA from @ui-sdk/react.",
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -503,7 +531,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Switch",
-      "description": "An on/off switch.",
+      "description": "An on/off switch for a setting that takes effect the moment it is flipped, with no Save button near it. For an answer that waits for a form to be submitted, use the checkbox in Check row.",
       "registryDependencies": ["@rove/theme", "@rove/motion"],
       "files": [
         {
@@ -656,7 +684,7 @@
       "type": "registry:ui",
       "categories": ["feedback"],
       "title": "Pending and Stale",
-      "description": "The two looks of content that is still loading: Pending is pulsing bars where it will be; Stale shows the last known value dimmed and slightly blurred, and brings it into focus when the fresh one lands. SectionPending adds the failed state with a Retry.",
+      "description": "The two looks of content that is still loading: Pending is pulsing bars where it will be, held back 300 ms so a quick answer never flashes them; Stale shows the last known value dimmed and slightly blurred, and brings it into focus when the fresh one lands. SectionPending adds the failed state with a Retry.",
       "registryDependencies": ["@rove/theme", "@rove/button", "@rove/error-line"],
       "files": [
         {
@@ -686,7 +714,7 @@
       "type": "registry:ui",
       "categories": ["controls"],
       "title": "Select",
-      "description": "A pick-one control in our own look: a menu under the button on a desktop, a bottom sheet on a phone. It draws its own menu unless openMenu hands the menu to the app.",
+      "description": "A pick-one control in our own look: a menu under the button on a desktop, a bottom sheet on a phone. It holds a value: the button shows the pick and the list ticks it. Use it for six or more choices, long names or a list that can grow; a list of actions is a Menu. It draws its own menu unless openMenu hands the menu to the app.",
       "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/menu", "@rove/sheet"],
       "files": [
         {
@@ -811,7 +839,7 @@
       "type": "registry:ui",
       "categories": ["feedback"],
       "title": "Toaster",
-      "description": "Pill toasts on sonner: Toaster is the host, showToast puts one up with a tone, an optional action and your own icon, dismissToast takes it down. ToastPill is the pill alone.",
+      "description": "Pill toasts on sonner: Toaster is the host, showToast puts one up with a tone, an optional action and your own icon, dismissToast takes it down. ToastPill is the pill alone. A toast answers something the person just did and leaves by itself; one with an action stays six seconds. Something that must be fixed belongs on the item, not in a toast.",
       "registryDependencies": ["@rove/theme", "@rove/icons"],
       "dependencies": ["sonner", "@tabler/icons-react"],
       "files": [
@@ -832,7 +860,7 @@
       "type": "registry:ui",
       "categories": ["overlays"],
       "title": "Tip",
-      "description": "One tooltip for the whole page. Call installTooltips() once and every title or data-tip attribute shows as a tip on hover or keyboard focus; showTip and hideTip place one by hand.",
+      "description": "One tooltip for the whole page. Call installTooltips() once and every title or data-tip attribute shows as a tip on hover or keyboard focus; showTip and hideTip place one by hand. The first tip waits 500 ms, the next one within 400 ms shows at once in the same place, keyboard focus never waits, and a pressed button keeps quiet until the pointer leaves it. Add data-tip-cut and the tip shows only while that text is cut short.",
       "registryDependencies": ["@rove/theme"],
       "dependencies": ["@floating-ui/dom", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -863,7 +891,7 @@
       "type": "registry:ui",
       "categories": ["overlays"],
       "title": "Popover",
-      "description": "A button with a floating panel that holds anything: it opens above the button, flips and shifts to stay on screen, closes on Escape or a press outside, and becomes a bottom sheet on a phone.",
+      "description": "A button with a floating panel that holds anything: it opens above the button, flips and shifts to stay on screen, scrolls inside when the window is too short for it, closes on Escape or a press outside, and becomes a bottom sheet on a phone.",
       "registryDependencies": ["@rove/theme", "@rove/button", "@rove/sheet", "@rove/motion"],
       "dependencies": ["@floating-ui/dom", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
@@ -1008,7 +1036,7 @@
       "type": "registry:ui",
       "categories": ["lists-and-rows"],
       "title": "CheckRow",
-      "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label.",
+      "description": "A row you tick: a checkbox, an icon, a name with an optional second line, and room on the right for a button. The whole row is the label. Use it for answers that are sent with a form, or to pick any number from a list; a setting that saves by itself is a Switch. A name too long for its row is cut and shows whole in a tip. Its own `Checkbox` is the bare native box for a row in a list; a labelled box in a form is the `checkbox` component.",
       "dependencies": ["@tabler/icons-react"],
       "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/task-box"],
       "files": [
@@ -1192,7 +1220,7 @@
       "type": "registry:ui",
       "categories": ["chat-and-agents"],
       "title": "Attachments",
-      "description": "A row of attached files as thumbnails you can remove, and the bottom sheet a phone opens to add photos, take a picture or choose files.",
+      "description": "A row of attached files as thumbnails you can remove, and the bottom sheet a phone opens to add photos, take a picture or choose files. A picture fades into its square once loaded, and one that fails to load shows as a file.",
       "dependencies": ["@tabler/icons-react"],
       "registryDependencies": ["@rove/theme", "@rove/icons", "@rove/phone", "@rove/sheet"],
       "files": [
@@ -1493,6 +1521,901 @@
       ]
     },
     {
+      "name": "message",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Message",
+      "description": "One turn of a chat. What the user said sits in a bubble on the right; what the assistant said runs the full width with a name, a time and a row of actions (copy, try again) that shows on hover or focus. MessageAvatar, MessageActions, MessageAction and MessagePending are the parts.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
+      "files": [
+        {
+          "path": "src/ai/message.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/message.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "markdown",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Markdown",
+      "description": "Draws a model's Markdown answer: headings, lists, task lists, tables, quotes, links, inline code and fenced code in a CodeBlock. While the answer streams it holds back half-written syntax (an open **bold**, a link without its end, a table header without its rule) so the text never jumps, and only the last block draws again.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/task-box", "@rove/code-block"],
+      "files": [
+        {
+          "path": "src/ai/markdown.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/markdown.tsx"
+        },
+        {
+          "path": "src/ai/markdown-parse.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/markdown-parse.ts"
+        }
+      ]
+    },
+    {
+      "name": "code-block",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "CodeBlock",
+      "description": "A block of code with its language or file name, a copy button, optional line numbers and light syntax colours that follow the theme. Long code folds to a few lines with a button that shows the rest.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/ai/code-block.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/code-block.tsx"
+        },
+        {
+          "path": "src/ai/code-tokens.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/code-tokens.ts"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "tool-call",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "ToolCall",
+      "description": "One tool the agent ran, as a single row: a live glyph while it runs, a tick or a cross when it ends, what it was called with and how long it took. The row opens to show the input, the output and the error. ToolGroup folds several calls under one line.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/agent-status",
+        "@rove/motion",
+        "@rove/code-block"
+      ],
+      "files": [
+        {
+          "path": "src/ai/tool-call.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/tool-call.tsx"
+        },
+        {
+          "path": "src/ai/elapsed.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/elapsed.ts"
+        }
+      ]
+    },
+    {
+      "name": "reasoning",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Reasoning",
+      "description": "The model's thinking. While it streams the row counts the seconds and shows the last three lines as they arrive; when it ends it folds to \"Thought for 12s\" and opens on a click.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/agent-status",
+        "@rove/motion",
+        "@rove/tool-call"
+      ],
+      "files": [
+        {
+          "path": "src/ai/reasoning.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/reasoning.tsx"
+        }
+      ]
+    },
+    {
+      "name": "conversation",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Conversation",
+      "description": "The scrolling list of messages. It stays at the bottom while new text arrives, lets go as soon as the reader scrolls up, and shows a button that jumps back to the latest. useStickToBottom is the same behaviour for your own scroller.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/chat-composer", "@rove/motion"],
+      "files": [
+        {
+          "path": "src/ai/conversation.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/conversation.tsx"
+        }
+      ]
+    },
+    {
+      "name": "diff-view",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "DiffView",
+      "description": "What changed in a file, unified or side by side, from two texts or from a patch. It counts the added and removed lines, marks the changed words inside a line, and folds long runs of unchanged lines. DiffStat is the +12 −3 count alone.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/code-block"],
+      "files": [
+        {
+          "path": "src/ai/diff-view.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/diff-view.tsx"
+        },
+        {
+          "path": "src/ai/diff-lines.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/diff-lines.ts"
+        }
+      ]
+    },
+    {
+      "name": "terminal-output",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "TerminalOutput",
+      "description": "What a command printed, with its ANSI colours drawn in the theme's own. It shows the command, how long it has run and its exit code, scrolls inside its box and follows new lines while the command runs.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/agent-status",
+        "@rove/chip",
+        "@rove/code-block",
+        "@rove/tool-call"
+      ],
+      "files": [
+        {
+          "path": "src/ai/terminal-output.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/terminal-output.tsx"
+        },
+        {
+          "path": "src/ai/ansi.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/ansi.ts"
+        }
+      ]
+    },
+    {
+      "name": "file-tree",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "FileTree",
+      "description": "A tree of folders and files that opens with the arrow keys, marks added, changed and deleted files, and tells you which one was picked. treeFromPaths builds it from a flat list of paths.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/ai/file-tree.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/file-tree.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"]
+    },
+    {
+      "name": "plan",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Plan",
+      "description": "The agent's to-do list: what is done, what it is doing now and what is left, with a count and a bar that fills. Give it onToggle and the reader can tick steps too.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/agent-status",
+        "@rove/icons",
+        "@rove/motion",
+        "@rove/task-box",
+        "@rove/tool-call"
+      ],
+      "files": [
+        {
+          "path": "src/ai/plan.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/plan.tsx"
+        }
+      ]
+    },
+    {
+      "name": "approval",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Approval",
+      "description": "The card an agent shows when it needs a yes before it runs a command or changes a file: what it wants to do, Allow, Always allow and Deny. Once answered it folds to one quiet line.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/button", "@rove/icons", "@rove/motion"],
+      "files": [
+        {
+          "path": "src/ai/approval.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/approval.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "prompt-suggestions",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "PromptSuggestions",
+      "description": "Things to ask, one click each: as chips under the input, as rows, or as a grid of cards on an empty chat.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "files": [
+        {
+          "path": "src/ai/prompt-suggestions.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/prompt-suggestions.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "model-picker",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "ModelPicker",
+      "description": "The pill that says which model answers and opens a list to change it. With more than eight models the list gets a search field.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/chat-composer",
+        "@rove/icons",
+        "@rove/option-list",
+        "@rove/popover"
+      ],
+      "files": [
+        {
+          "path": "src/ai/model-picker.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/model-picker.tsx"
+        }
+      ]
+    },
+    {
+      "name": "token-usage",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "TokenUsage",
+      "description": "How full the context is: a small ring with a percentage for a toolbar, or a bar split by what is using the tokens, with the cost. It turns amber at 70% and red at 90%.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/chat-composer"],
+      "files": [
+        {
+          "path": "src/ai/token-usage.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/token-usage.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "source-citations",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "Sources",
+      "description": "Where an answer came from. Citation is the small number in the text that shows the page on hover or focus; Sources is the folded list of every page under the answer.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/motion",
+        "@rove/tool-call",
+        "@rove/hover-card"
+      ],
+      "files": [
+        {
+          "path": "src/ai/source-citations.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/source-citations.tsx"
+        }
+      ]
+    },
+    {
+      "name": "session-card",
+      "type": "registry:ui",
+      "categories": ["chat-and-agents"],
+      "title": "SessionCard",
+      "description": "One agent session at a glance: whether it is working, waiting or done, its title, the last thing it did, its branch, model, context and lines changed. SessionCardSkeleton stands in while sessions load.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/chat-composer",
+        "@rove/count-badge",
+        "@rove/icons",
+        "@rove/status-dots",
+        "@rove/tool-call"
+      ],
+      "files": [
+        {
+          "path": "src/ai/session-card.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/session-card.tsx"
+        }
+      ]
+    },
+    {
+      "name": "chat-page",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Chat page",
+      "description": "A whole agent chat: the list of sessions on the left, the conversation with thinking, tool calls, a plan, a diff, a permission request and a test run in the middle, and the input at the bottom. It plays a scripted session so you can see every state before you connect your own data.",
+      "registryDependencies": [
+        "@rove/message",
+        "@rove/markdown",
+        "@rove/reasoning",
+        "@rove/tool-call",
+        "@rove/plan",
+        "@rove/approval",
+        "@rove/diff-view",
+        "@rove/terminal-output",
+        "@rove/model-picker",
+        "@rove/chat-composer",
+        "@rove/icons",
+        "@rove/cn",
+        "@rove/theme",
+        "@rove/conversation",
+        "@rove/prompt-suggestions",
+        "@rove/token-usage",
+        "@rove/celestial",
+        "@rove/count-badge",
+        "@rove/status-dots"
+      ],
+      "files": [
+        {
+          "path": "src/blocks/chat-page.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/chat-page.tsx"
+        },
+        {
+          "path": "src/blocks/playback.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/playback.ts"
+        },
+        {
+          "path": "src/blocks/demo-data.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/demo-data.ts"
+        },
+        {
+          "path": "src/blocks/turn.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/turn.tsx"
+        },
+        {
+          "path": "src/blocks/agent-turn.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/agent-turn.tsx"
+        },
+        {
+          "path": "src/blocks/composer.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/composer.tsx"
+        },
+        {
+          "path": "src/grow.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/grow.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "sessions-board",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Sessions board",
+      "description": "Every session of a project in three columns: working, needs you and done. Cards move between columns as agents finish or ask for permission, and you can answer from the card.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/button",
+        "@rove/icons",
+        "@rove/motion",
+        "@rove/session-card"
+      ],
+      "files": [
+        {
+          "path": "src/blocks/sessions-board.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/sessions-board.tsx"
+        },
+        {
+          "path": "src/blocks/demo-data.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/demo-data.ts"
+        },
+        {
+          "path": "src/blocks/playback.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/playback.ts"
+        }
+      ]
+    },
+    {
+      "name": "settings-page",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Settings page",
+      "description": "Settings for an agent app: look, models, what agents may do without asking, and usage. A side list on a wide screen, a row of tabs on a narrow one.",
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/button",
+        "@rove/icons",
+        "@rove/nav-row",
+        "@rove/settings-rows",
+        "@rove/model-picker",
+        "@rove/token-usage"
+      ],
+      "files": [
+        {
+          "path": "src/blocks/settings-page.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/settings-page.tsx"
+        },
+        {
+          "path": "src/blocks/demo-data.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/demo-data.ts"
+        },
+        {
+          "path": "src/blocks/playback.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/playback.ts"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "permission-dialog",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Permission dialog",
+      "description": "The dialog that stops an agent until you answer: the command, why it wants to run it, how long to allow it, Allow and Deny. A risky command gets a warning and a red button, and can only be allowed once.",
+      "registryDependencies": ["@rove/theme", "@rove/button", "@rove/dialog", "@rove/icons", "@rove/segmented"],
+      "files": [
+        {
+          "path": "src/blocks/permission-dialog.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/permission-dialog.tsx"
+        },
+        {
+          "path": "src/ai/copy-button.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/ai/copy-button.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "phone-chat",
+      "type": "registry:block",
+      "categories": ["blocks"],
+      "title": "Phone chat",
+      "description": "The agent chat at phone width: a glass bar with the session's state, the conversation, suggestions for what to ask next and an input you can reach with a thumb.",
+      "registryDependencies": [
+        "@rove/message",
+        "@rove/markdown",
+        "@rove/reasoning",
+        "@rove/tool-call",
+        "@rove/plan",
+        "@rove/approval",
+        "@rove/diff-view",
+        "@rove/terminal-output",
+        "@rove/model-picker",
+        "@rove/chat-composer",
+        "@rove/icons",
+        "@rove/cn",
+        "@rove/theme",
+        "@rove/conversation",
+        "@rove/prompt-suggestions",
+        "@rove/phone",
+        "@rove/status-dots"
+      ],
+      "files": [
+        {
+          "path": "src/blocks/phone-chat.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/phone-chat.tsx"
+        },
+        {
+          "path": "src/blocks/playback.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/playback.ts"
+        },
+        {
+          "path": "src/blocks/demo-data.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/demo-data.ts"
+        },
+        {
+          "path": "src/blocks/turn.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/turn.tsx"
+        },
+        {
+          "path": "src/blocks/agent-turn.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/agent-turn.tsx"
+        },
+        {
+          "path": "src/blocks/composer.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/blocks/composer.tsx"
+        },
+        {
+          "path": "src/grow.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/grow.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "checkbox",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Checkbox",
+      "description": "A tick box with its label and an optional line under it, and a group of them with one box that ticks them all. Checked, unchecked and partly checked each draw their own mark. This is the labelled box for a form; a box inside a list row is `CheckRow`, which keeps its own bare native `Checkbox`.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/checkbox.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/checkbox.tsx"
+        }
+      ]
+    },
+    {
+      "name": "radio-group",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "RadioGroup",
+      "description": "Pick one of a few options that each need a line of text: a plain list, or cards with a price or a note on the right. Arrow keys move the choice.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion", "@rove/checkbox"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/radio-group.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/radio-group.tsx"
+        }
+      ]
+    },
+    {
+      "name": "textarea",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "TextArea",
+      "description": "A text box for more than one line. It grows with the text up to a limit, then scrolls, and can count characters against a maximum.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/textarea.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/textarea.tsx"
+        },
+        {
+          "path": "src/grow.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/grow.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "slider",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Slider",
+      "description": "A number or a range picked by dragging a knob inside a filled track, with the value written beside the label and optional named stops.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/slider.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/slider.tsx"
+        }
+      ]
+    },
+    {
+      "name": "toggle",
+      "type": "registry:ui",
+      "categories": ["controls"],
+      "title": "Toggle and ToggleGroup",
+      "description": "A button that stays pressed, and a row of them where any number, or only one, can be on.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion", "@rove/segmented"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/toggle.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/toggle.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "field",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Field and Label",
+      "description": "The label, the hint and the error around one control, stacked or as a settings row, wired so a screen reader reads all three. Fieldset groups several under one heading.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/motion"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/field.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/field.tsx"
+        }
+      ]
+    },
+    {
+      "name": "combobox",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Combobox",
+      "description": "A field you type in to narrow a list, then pick one option or several. Options can sit under headings, carry an icon and a second line, and the part that matched is marked.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/combobox.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/combobox.tsx"
+        },
+        {
+          "path": "src/forms/popup.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/popup.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "command",
+      "type": "registry:ui",
+      "categories": ["overlays"],
+      "title": "CommandMenu and CommandPalette",
+      "description": "A searchable list of commands with headings, icons and shortcut keys: inline in a card, or as the palette that opens over the page on ⌘K.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/command.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/command.tsx"
+        },
+        {
+          "path": "src/forms/popup.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/popup.ts"
+        }
+      ]
+    },
+    {
+      "name": "calendar",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Calendar",
+      "description": "A month of days for picking one date or a range, one month or two side by side, with days you can rule out.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/calendar.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/calendar.tsx"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "date-picker",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "DatePicker",
+      "description": "A date you can type or pick from a calendar that opens under the field: one day, or a start and an end with quick ranges.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/calendar"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/date-picker.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/date-picker.tsx"
+        },
+        {
+          "path": "src/forms/popup.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/popup.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "input-otp",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "InputOtp",
+      "description": "A one-time code typed into separate boxes that are one real input, so paste and autofill from a text message work.",
+      "registryDependencies": ["@rove/theme", "@rove/cn"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/input-otp.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/input-otp.tsx"
+        }
+      ]
+    },
+    {
+      "name": "tags-input",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "TagsInput",
+      "description": "A field that turns what you type into tags on Enter or a comma, takes a pasted list, and can suggest known tags.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/tags-input.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/tags-input.tsx"
+        },
+        {
+          "path": "src/forms/popup.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/popup.ts"
+        },
+        {
+          "path": "src/recipes.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/recipes.ts"
+        }
+      ]
+    },
+    {
+      "name": "file-drop",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "FileDrop",
+      "description": "A box you drop files on or browse from, with the chosen files listed under it, each with its size, progress or error.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/file-drop.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/file-drop.tsx"
+        }
+      ]
+    },
+    {
+      "name": "rating",
+      "type": "registry:ui",
+      "categories": ["fields"],
+      "title": "Rating",
+      "description": "A row of stars to give a score in whole or half steps, or to show an average that cannot be changed.",
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
+      "files": [
+        {
+          "path": "src/forms/rating.tsx",
+          "type": "registry:ui",
+          "target": "@ui/rove/forms/rating.tsx"
+        }
+      ]
+    },
+    {
       "name": "accordion",
       "type": "registry:ui",
       "categories": ["display"],
@@ -1530,7 +2453,15 @@
       "title": "DataTable",
       "description": "A table from a list of rows and a list of columns. Click a heading to sort and the rows slide to their new places, tick rows to select them, and it shows grey lines while loading and your empty state when there is nothing.",
       "dependencies": ["@tabler/icons-react"],
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/motion", "@rove/task-box", "@rove/table", "@rove/skeleton"],
+      "registryDependencies": [
+        "@rove/theme",
+        "@rove/cn",
+        "@rove/icons",
+        "@rove/motion",
+        "@rove/task-box",
+        "@rove/table",
+        "@rove/skeleton"
+      ],
       "files": [
         {
           "path": "src/display/data-table.tsx",

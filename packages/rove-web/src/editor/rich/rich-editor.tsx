@@ -46,7 +46,7 @@ export function RichEditor(props: RichEditorProps) {
   if (!why) return <Rich {...props} />
   return (
     <div className={RICH}>
-      <p className={`${PANEL_BANNER} mx-2 mt-0 mb-1.5`}>{t(`rich.sourceOnly.${why}`)}</p>
+      <p className={`${PANEL_BANNER} mx-2 mt-0 mb-2`}>{t(`rich.sourceOnly.${why}`)}</p>
       <SourceEditor {...props} />
     </div>
   )

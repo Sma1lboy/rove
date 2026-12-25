@@ -96,7 +96,7 @@ export function JsonRows(props: {
                 aria-expanded={branch ? open[node] === 1 : undefined}
                 aria-selected={node === cursor}
                 tabIndex={-1}
-                className={`flex cursor-pointer items-center gap-1.5 pr-3 ${node === cursor ? "bg-primary-soft" : "hover:bg-accent"}`}
+                className={`flex cursor-pointer items-center gap-1 pr-3 ${node === cursor ? "bg-primary-soft" : "hover:bg-accent"}`}
                 style={{ height: rowHeight, paddingLeft: 12 + Math.min(depth, MOST_INDENT) * INDENT_PX }}
                 onClick={() => {
                   scroller.current?.focus({ preventScroll: true })

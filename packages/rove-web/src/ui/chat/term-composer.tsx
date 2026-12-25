@@ -22,12 +22,12 @@ import { GUTTER } from "../review/link-badge.ts"
 import { cardKey } from "./composer.ts"
 
 const BAR_SIDE = "px-0.5"
-const BAR = `relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-1.5 touch:flex`
+const BAR = `relative z-5 hidden h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-2 touch:flex`
 const BAR_JOINED =
-  "narrow:has-[+.term-keys]:h-[calc(54px+2*var(--hairline))] narrow:has-[+.term-keys]:pb-0 narrow:has-[+.term-keys]:[&>div]:rounded-b-none"
-const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-1.5`
+  "narrow:has-[+.term-keys]:h-[calc(52px+2*var(--hairline))] narrow:has-[+.term-keys]:pb-0 narrow:has-[+.term-keys]:[&>div]:rounded-b-none"
+const BAR_ALWAYS = `relative z-5 flex min-h-[calc(60px+2*var(--hairline))] items-end ${BAR_SIDE} py-2`
 const QUEUE_ABOVE = "flex-none empty:hidden narrow:px-[calc(var(--spacing)+var(--hairline))]"
-const CHIPS = "basis-full px-1.5 pt-1.5 pb-1"
+const CHIPS = "basis-full px-2 pt-2 pb-1"
 const row = (faint: boolean): string =>
   `relative flex min-w-0 flex-1 flex-wrap items-end gap-0.5 rounded-[min(var(--radius-control),1.5rem)] p-0.5 ${glassSurface(faint ? "faint" : "neutral")} focus-within:border-border-strong transition-colors duration-120 has-[[data-recording]]:border-primary has-[[data-recording=on]]:bg-primary-soft has-[[data-recording=on]]:text-primary has-[[data-recording]]:*:text-inherit`
 const FIELD_BOX = "flex min-h-11 min-w-0 flex-1 items-end has-[textarea:disabled]:opacity-60"
@@ -53,7 +53,7 @@ export const composerAttach = (on = false): string => `${KEY} ${on ? "text-prima
 export const composerMic = (recording: boolean): string =>
   `${KEY} ${recording ? "text-primary" : "text-muted-foreground"}`
 
-const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2.5 rounded-control px-3.5 font-sans touch-manipulation disabled:text-muted-foreground ${PRESS_WIDE}`
+const HOLD = `relative z-6 flex h-11 min-w-0 flex-1 items-center gap-2 rounded-control px-4 font-sans touch-manipulation disabled:text-muted-foreground ${PRESS_WIDE}`
 
 export const composerHold = (recording: boolean): string =>
   `${HOLD} ${recording ? chipTint("primary") : "bg-transparent text-muted-foreground"}`
@@ -134,7 +134,7 @@ interface Bubble {
 }
 
 const BUBBLE =
-  "pointer-events-none absolute inset-x-0 bottom-full z-6 mb-2.5 flex min-h-17 origin-bottom items-center rounded-overlay border-hairline bg-popover px-4 py-3 text-left shadow-dialog transition-colors duration-120"
+  "pointer-events-none absolute inset-x-0 bottom-full z-6 mb-2 flex min-h-17 origin-bottom items-center rounded-overlay border-hairline bg-popover px-4 py-3 text-left shadow-dialog transition-colors duration-120"
 function HoldBubble({ bubble, leaving }: { bubble: Bubble; leaving: boolean }) {
   return (
     <span
@@ -163,7 +163,7 @@ function HoldBubble({ bubble, leaving }: { bubble: Bubble; leaving: boolean }) {
   )
 }
 
-const FACE = "flex min-w-0 flex-1 items-center gap-2.5 motion-safe:animate-fade-in"
+const FACE = "flex min-w-0 flex-1 items-center gap-2 motion-safe:animate-fade-in"
 
 export function HoldFace(props: { state: DictationFace; idle: string; working: string; bubble?: boolean }) {
   const { state } = props

@@ -45,7 +45,7 @@ const contentKey = (spec: PhoneBarSpec): string =>
 function BarContent({ spec }: { spec: PhoneBarSpec }) {
   if (spec.wide)
     return (
-      <span className="flex h-full min-w-0 items-center gap-1.5 px-3 font-sans">
+      <span className="flex h-full min-w-0 items-center gap-1 px-3 font-sans">
         <span className="flex flex-none text-primary">
           <PlusGlyph />
         </span>
@@ -344,7 +344,7 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
       {at >= 0 && (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0 left-1 flex justify-center pt-1.75 transition-transform duration-280 ease-snap motion-reduce:transition-none"
+          className="pointer-events-none absolute top-0 left-1 flex justify-center pt-2 transition-transform duration-280 ease-snap motion-reduce:transition-none"
           style={{ width: `calc((100% - 8px) / ${tabs.length})`, transform: `translateX(${at * 100}%)` }}
           data-tab-pill
         >
@@ -358,7 +358,7 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
           aria-label={tab.count ? `${tab.label}, ${tab.count}` : tab.label}
           title={tab.label}
           aria-current={tab.active ? "page" : undefined}
-          className={`relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center border-none bg-transparent p-0 pt-1.75 font-sans ${EASE_COLORS} active:scale-94 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
+          className={`relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center border-none bg-transparent p-0 pt-2 font-sans ${EASE_COLORS} active:scale-94 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
           data-tab={tab.id}
           onClick={(event) => {
             haptic()

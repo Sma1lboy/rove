@@ -1,0 +1,19 @@
+{
+  "use": "For a setting that is either on or off and takes effect the moment it is flipped. Give it an aria-label or put it in a labelled row, because it draws no text itself.",
+  "avoid": "For one of several choices use Segmented or Select. For ticking items in a list use CheckRow, and for an action that runs once use Button.",
+  "keys": [
+    ["Enter / Space", "Flip the switch"],
+    ["Tab", "Move to the next control"]
+  ],
+  "related": ["check-row", "segmented", "settings-rows"],
+  "zh": {
+    "description": "开关，只有开和关两种状态。",
+    "use": "设置项只有开和关、拨一下立刻生效时用。它自己不画文字，所以要传 aria-label，或者放进带标签的行里。",
+    "avoid": "几个里选一个用 Segmented 或 Select。在列表里勾选用 CheckRow，只执行一次的动作用 Button。",
+    "keys": ["拨动开关", "移到下一个控件"],
+    "examples": {
+      "states": "开和关",
+      "disabled": "禁用"
+    }
+  }
+}

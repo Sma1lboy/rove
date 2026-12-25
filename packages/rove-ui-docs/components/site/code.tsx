@@ -1,10 +1,12 @@
 "use client"
 import { CopyButton } from "@/components/site/copy-button"
 import { CodeBlock, Pre } from "fumadocs-ui/components/codeblock"
+import { useLang } from "@/lib/use-lang"
 import { type ComponentProps, useRef } from "react"
 
 export function Code({ children, className = "", ...props }: ComponentProps<typeof CodeBlock>) {
   const box = useRef<HTMLElement>(null)
+  const { t } = useLang()
   return (
     <CodeBlock
       {...props}
@@ -13,7 +15,7 @@ export function Code({ children, className = "", ...props }: ComponentProps<type
       viewportProps={props.title ? undefined : { className: "fade-end mr-11 touch:mr-12" }}
       Actions={() => (
         <CopyButton
-          label="Copy"
+          label={t.copy}
           bare
           tone="neutral"
           size="md"

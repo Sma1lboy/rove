@@ -200,7 +200,7 @@ export function PhoneBotIdentity(props: {
           onChange={(e) => props.onName(e.target.value)}
         />
       </div>
-      <div className="flex flex-col gap-1.5">
+      <div className="flex flex-col gap-2">
         <PhoneGroup label={t("bots.whatItDoes")}>
           <textarea
             ref={grow}

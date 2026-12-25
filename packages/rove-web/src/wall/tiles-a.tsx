@@ -214,7 +214,7 @@ export function SwitchTile() {
   const t = useT(900)
   const on = [t > 1200 && t < 6800, t < 3600 || t > 7200, t > 2600]
   return (
-    <div className="flex h-full flex-col justify-center gap-2.5">
+    <div className="flex h-full flex-col justify-center gap-2">
       <p className={`${KICKER} text-muted-foreground`}>Appearance</p>
       {PREFS.map((label, i) => (
         <div key={label} className="flex items-center justify-between gap-3 font-sans text-body">

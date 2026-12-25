@@ -1,0 +1,26 @@
+{
+  "use": "Picking a day or a span of days where seeing the month helps: a release day, a code freeze.",
+  "avoid": "In a form, a date picker takes less room and can be typed into. A date far from today, like a birthday, is quicker to type.",
+  "keys": [
+    ["← → ↑ ↓", "Move by a day or a week"],
+    ["Page Up / Page Down", "Move by a month"],
+    ["Shift + Page Up / Page Down", "Move by a year"],
+    ["Home / End", "Go to the start or end of the week"],
+    ["Enter / Space", "Pick the focused day"],
+    ["Escape", "Drop a range that has only its start"]
+  ],
+  "related": ["date-picker", "field"],
+  "zh": {
+    "description": "选一天或一段日期的月历，可并排两个月。",
+    "use": "看着月份选更方便的日期：发版日、封版期。",
+    "avoid": "表单里用日期选择器更省地方还能输入；离今天很远的日期直接输入更快。",
+    "keys": [
+      ["← → ↑ ↓", "按天或按周移动"],
+      ["Page Up / Page Down", "按月移动"],
+      ["Shift + Page Up / Page Down", "按年移动"],
+      ["Home / End", "到本周第一天或最后一天"],
+      ["Enter / Space", "选中当前日期"],
+      ["Escape", "放弃只选了起点的范围"]
+    ]
+  }
+}

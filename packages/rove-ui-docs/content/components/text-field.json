@@ -1,0 +1,21 @@
+{
+  "use": "For one line of free text in a form or a toolbar: a branch name, a path, a title. Pass onOpen to add a chevron that opens a list of suggestions you draw yourself.",
+  "avoid": "For search use ToolbarSearch, and for whole numbers use NumberField. When the value must come from a fixed list use Select. For a message with several lines use ChatComposer.",
+  "keys": [
+    ["Tab", "Move to the field, then to the clear button and the chevron when they are shown"],
+    ["Enter / Space", "On the clear button, empty the field; on the chevron, open the suggestions"]
+  ],
+  "related": ["toolbar-search", "number-field", "select", "error-line"],
+  "zh": {
+    "description": "单行文本输入框，带清除按钮，还可以加一个箭头，点开由你自己画的建议列表。",
+    "use": "表单或工具栏里填一行自由文本时用：分支名、路径、标题。传 onOpen 会多一个箭头，点开你自己画的建议列表。",
+    "avoid": "搜索用 ToolbarSearch，整数用 NumberField。值只能从固定列表里选时用 Select。多行消息用 ChatComposer。",
+    "keys": ["移到输入框，清除按钮和箭头显示时再依次移过去", "在清除按钮上清空输入框；在箭头上打开建议列表"],
+    "examples": {
+      "placeholder": "占位文字",
+      "toolbar": "工具栏高度",
+      "suggestions": "建议列表",
+      "invalid": "校验出错"
+    }
+  }
+}

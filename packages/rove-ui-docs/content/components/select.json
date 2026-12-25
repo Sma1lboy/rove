@@ -1,0 +1,34 @@
+{
+  "use": "For picking one value from a list that is too long or too wordy to lay out in a row: an engine, a branch, a count. On a phone the list opens as a bottom sheet.",
+  "avoid": "With two to five short choices use Segmented, so they all stay visible. For a menu of actions use Menu, and for free text with suggestions use TextField with onOpen.",
+  "keys": [
+    ["Enter / Space", "Open the menu"],
+    ["↑ ↓", "Open the menu from the button; in the menu, move through the picks and wrap at the ends"],
+    ["Home", "In the menu, move to the first pick"],
+    ["End", "In the menu, move to the last pick"],
+    ["A–Z", "In the menu, jump to the pick that starts with what you type"],
+    ["Enter", "Choose the highlighted pick and return focus to the button"],
+    ["Esc", "Close the menu or the sheet without changing the pick"]
+  ],
+  "related": ["segmented", "menu", "sheet", "text-field"],
+  "zh": {
+    "description": "单选控件，用我们自己的外观：桌面上是按钮下方的菜单，手机上是底部面板。它自己画菜单，除非用 openMenu 把菜单交给应用。",
+    "use": "从一个列表里选一个值、而选项太多或太长排不成一行时用：引擎、分支、数量。在手机上列表以底部面板打开。",
+    "avoid": "两到五个短选项用 Segmented，这样全都看得见。一组动作用 Menu，带建议的自由输入用 TextField 加 onOpen。",
+    "keys": [
+      "打开菜单",
+      "在按钮上打开菜单；在菜单里上下移动，到头会绕回去",
+      "在菜单里移到第一项",
+      "在菜单里移到最后一项",
+      "在菜单里跳到以输入内容开头的那一项",
+      "选中高亮的那一项，焦点回到按钮",
+      "关闭菜单或底部面板，不改选中项"
+    ],
+    "examples": {
+      "number-values": "数字值",
+      "phone-sheet": "手机底部面板",
+      "long-label": "长标签",
+      "shared-menu": "共用菜单"
+    }
+  }
+}

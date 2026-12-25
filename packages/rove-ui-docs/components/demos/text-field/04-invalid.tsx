@@ -6,7 +6,7 @@ export default function TextFieldInvalid() {
   const [value, setValue] = useState("fix login")
   const spaced = value.includes(" ")
   return (
-    <div className="flex flex-col gap-1.5">
+    <div className="flex flex-col gap-2">
       <TextField
         label="Branch"
         value={value}
@@ -18,7 +18,7 @@ export default function TextFieldInvalid() {
         onKeyDown={() => {}}
         onClear={() => setValue("")}
       />
-      {spaced && <ErrorLine className="pl-3.5">A branch name cannot have a space.</ErrorLine>}
+      {spaced && <ErrorLine className="pl-3">A branch name cannot have a space.</ErrorLine>}
     </div>
   )
 }

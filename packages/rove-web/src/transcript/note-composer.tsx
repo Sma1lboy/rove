@@ -221,7 +221,7 @@ function NoteComposer(props: {
       <span className="text-primary">
         <Mark is="dot" />
       </span>
-      <div className="flex min-w-0 flex-col gap-1.5 whitespace-normal">
+      <div className="flex min-w-0 flex-col gap-2 whitespace-normal">
         {props.adrift && (
           <div className="flex min-w-0 flex-col gap-0.5 text-muted-foreground">
             <span className="font-sans wrap-anywhere">{t("review.adrift", { location })}</span>
