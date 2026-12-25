@@ -6,7 +6,7 @@ import { useState } from "react"
 export default function ConversationDividers() {
   const [restored, setRestored] = useState(false)
   return (
-    <div className="flex h-96 w-full max-w-xl flex-col rounded-panel bg-canvas">
+    <div className="flex h-96 w-full max-w-xl flex-col rounded-panel bg-panel outline-hairline outline-border/60">
       <Conversation>
         <ConversationDivider>Yesterday</ConversationDivider>
         <Message from="user">Why does a partial refund lose a cent?</Message>

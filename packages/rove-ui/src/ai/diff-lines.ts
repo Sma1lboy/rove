@@ -14,6 +14,9 @@ export interface DiffPair {
 
 const TABLE_LIMIT = 4_000_000
 const MIN_FOLD = 3
+const WORD = /"[^"\s]*"|'[^'\s]*'|`[^`\s]*`|\w+|\s+|[^\w\s]/gu
+const words = (text: string): string[] => text.match(WORD) ?? []
+const size = (parts: readonly string[]): number => parts.reduce((sum, part) => sum + part.length, 0)
 const split = (text: string): string[] => (text === "" ? [] : text.replace(/\n$/, "").split("\n"))
 
 function runs(rows: readonly DiffRow[]): DiffRow[][] {
@@ -37,17 +40,19 @@ export function markPairs(rows: readonly DiffRow[]): DiffRow[] {
     const marked = dels.map((del, k) => {
       const add = adds[k]
       if (!add) return [del, add] as const
-      const a = del.text
-      const b = add.text
+      const a = words(del.text)
+      const b = words(add.text)
       const most = Math.min(a.length, b.length)
       let head = 0
       while (head < most && a[head] === b[head]) head++
       let tail = 0
       while (tail < most - head && a[a.length - 1 - tail] === b[b.length - 1 - tail]) tail++
-      if (head + tail < Math.max(a.length, b.length) * 0.25) return [del, add] as const
+      const from = size(a.slice(0, head))
+      const same = from + size(a.slice(a.length - tail))
+      if (same < Math.max(del.text.length, add.text.length) * 0.25) return [del, add] as const
       return [
-        { ...del, mark: [head, a.length - tail] as const },
-        { ...add, mark: [head, b.length - tail] as const },
+        { ...del, mark: [from, del.text.length - same + from] as const },
+        { ...add, mark: [from, add.text.length - same + from] as const },
       ] as const
     })
     return [...marked.map(([del]) => del), ...marked.flatMap(([, add]) => (add ? [add] : []))]

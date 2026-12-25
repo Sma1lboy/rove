@@ -3,7 +3,7 @@ import { CelestialPlate } from "@sma1lboy/rove-ui/celestial.tsx"
 
 export default function ConversationEmpty() {
   return (
-    <div className="flex h-80 w-full max-w-xl flex-col rounded-panel bg-canvas">
+    <div className="flex h-80 w-full max-w-xl flex-col rounded-panel bg-panel outline-hairline outline-border/60">
       <Conversation
         empty={
           <>

@@ -6,7 +6,6 @@ import { Mark } from "../glyph"
 import { Fold } from "../motion"
 import { tickBox } from "../task-box"
 import { AI_FOCUS } from "./copy-button"
-import { TOOL_RUNNING } from "./tool-call"
 
 export type PlanState = "todo" | "doing" | "done" | "skipped"
 export interface PlanItem {
@@ -48,7 +47,7 @@ function Words({ item }: { item: PlanItem }) {
         <span
           className={cn(
             item.state === "doing"
-              ? `font-medium ${TOOL_RUNNING}`
+              ? "font-medium text-foreground"
               : cn(STRIKE, item.state === "done" ? "bg-[length:100%_1px] text-muted-foreground" : "bg-[length:0%_1px]"),
             item.state === "skipped" && "text-subtle-foreground",
             item.state === "todo" && "text-foreground",
@@ -128,23 +127,27 @@ export function Plan({
           >
             {title}
           </span>
-          <span className="flex-none text-meta text-subtle-foreground tabular-nums">
-            {countLabel(done, counted.length)}
-          </span>
+          {counted.length > 0 && (
+            <span className="flex-none text-meta text-subtle-foreground tabular-nums">
+              {countLabel(done, counted.length)}
+            </span>
+          )}
           <Chevron className={cn("ml-auto text-subtle-foreground", open ? "" : "-rotate-90")} />
         </button>
         {trailing}
       </div>
       {description && <p className="m-0 pb-1 font-sans text-meta text-subtle-foreground">{description}</p>}
-      <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-control">
-        <div
-          className={cn(
-            "h-full origin-left rounded-full transition-[scale,background-color] duration-300 ease-snap motion-reduce:transition-none",
-            share === 1 ? "bg-success" : "bg-primary",
-          )}
-          style={{ scale: `${share} 1` }}
-        />
-      </div>
+      {counted.length > 0 && (
+        <div aria-hidden="true" className="mt-1 h-1 overflow-hidden rounded-full bg-control">
+          <div
+            className={cn(
+              "h-full origin-left rounded-full transition-[scale,background-color] duration-300 ease-snap motion-reduce:transition-none",
+              share === 1 ? "bg-success" : "bg-primary",
+            )}
+            style={{ scale: `${share} 1` }}
+          />
+        </div>
+      )}
       <Fold open={open}>
         <div id={body} className="pt-2">
           {items.length === 0 ? (
@@ -168,7 +171,7 @@ export function Plan({
                         <Took item={item} />
                       </label>
                     ) : (
-                      <div className={ROW}>
+                      <div className={cn(ROW, item.state === "doing" && "bg-control/60")}>
                         <Lead state={item.state} />
                         <Words item={item} />
                         <Took item={item} />

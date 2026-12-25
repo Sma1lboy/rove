@@ -119,7 +119,9 @@ export function ToolCall({
   const took = duration ?? (state === "running" && live !== undefined ? clock(live) : undefined)
   const folds = input !== undefined || output !== undefined || !!error || !!children
   const says =
-    stateLabel ?? { waiting: "waiting", running: "running", ok: "done", failed: "failed", denied: "not allowed" }[state]
+    stateLabel ??
+    { waiting: "waiting for you", running: "running", ok: "done", failed: "failed", denied: "not allowed" }[state]
+  const told = !took && (state === "waiting" || state === "denied")
   return (
     <div className={cn("flex min-w-0 flex-col", className)} data-tool={name} data-state={state}>
       <button
@@ -157,11 +159,21 @@ export function ToolCall({
             {summary}
           </span>
         )}
-        <span className="sr-only">{says}</span>
+        {!told && <span className="sr-only">{says}</span>}
         <span className={cn("flex flex-none items-center gap-2", !summary && "ml-auto")}>
           {took && (
             <span className="flex-none font-sans text-meta whitespace-nowrap text-subtle-foreground tabular-nums">
               {took}
+            </span>
+          )}
+          {told && (
+            <span
+              className={cn(
+                "inline-block font-sans text-meta whitespace-nowrap first-letter:uppercase",
+                state === "waiting" ? AI_TINT.warning : "text-subtle-foreground",
+              )}
+            >
+              {says}
             </span>
           )}
           {folds ? (

@@ -101,10 +101,7 @@ export function SessionCard({
       </h3>
       {preview && (
         <p
-          className={cn(
-            "m-0 truncate font-mono text-meta",
-            state === "working" ? TOOL_RUNNING : "text-muted-foreground",
-          )}
+          className={cn("m-0 truncate text-meta", state === "working" ? TOOL_RUNNING : "text-muted-foreground")}
           data-tip={typeof preview === "string" ? preview : undefined}
           data-tip-cut=""
         >

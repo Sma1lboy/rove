@@ -101,7 +101,7 @@ export function SessionsBoard({
   return (
     <div
       className={cn(
-        "@container/board flex h-full min-h-0 w-full min-w-0 flex-col gap-4 overflow-hidden rounded-[calc(var(--radius-panel)+16px)] bg-canvas p-4 text-left font-sans text-body text-foreground",
+        "@container/board flex h-full min-h-0 w-full min-w-0 flex-col gap-4 overflow-hidden rounded-[calc(var(--radius-panel)+16px)] bg-canvas px-4 pt-4 text-left font-sans text-body text-foreground",
         className,
       )}
     >
@@ -113,7 +113,7 @@ export function SessionsBoard({
           New session
         </Button>
       </header>
-      <div className="grid min-h-0 flex-1 auto-cols-[minmax(13rem,1fr)] grid-flow-col gap-4 overflow-x-auto scrollbar-thin @max-[42rem]/board:grid-flow-row @max-[42rem]/board:auto-rows-max @max-[42rem]/board:overflow-x-hidden @max-[42rem]/board:overflow-y-auto">
+      <div className="grid min-h-0 flex-1 auto-cols-[minmax(13rem,1fr)] grid-flow-col gap-4 overflow-x-auto scrollbar-thin @max-[42rem]/board:grid-flow-row @max-[42rem]/board:auto-rows-max @max-[42rem]/board:overflow-x-hidden @max-[42rem]/board:overflow-y-auto @max-[42rem]/board:pb-4">
         {LANES.map((lane) => {
           const mine = cards.filter((card) => laneOf(card.state) === lane.id)
           return (
@@ -124,7 +124,7 @@ export function SessionsBoard({
                   {loading ? "" : mine.length}
                 </span>
               </h3>
-              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin pb-1">
+              <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto scrollbar-thin pb-4 @max-[42rem]/board:pb-0">
                 {loading ? (
                   <SessionCardSkeleton />
                 ) : mine.length ? (

@@ -68,7 +68,7 @@ export function Approval({
               className={cn(
                 "grid size-8 flex-none place-items-center rounded-full",
                 high
-                  ? `bg-[color-mix(in_oklab,var(--warning)_14%,var(--panel))] ${AI_TINT.warning}`
+                  ? `bg-[color-mix(in_oklab,var(--destructive)_14%,var(--panel))] ${AI_TINT.danger}`
                   : `bg-primary-soft ${AI_TINT.primary}`,
               )}
               aria-hidden="true"
@@ -85,7 +85,7 @@ export function Approval({
           {detail !== undefined &&
             (typeof detail === "string" ? <pre className={APPROVAL_DETAIL}>{detail}</pre> : detail)}
           {high && (
-            <p className={`m-0 flex items-start gap-1 font-sans text-meta ${AI_TINT.warning}`}>
+            <p className={`m-0 flex items-start gap-1 font-sans text-meta ${AI_TINT.danger}`}>
               <Icon name="alert-triangle" className="mt-px flex-none" />
               {riskLabel}
             </p>

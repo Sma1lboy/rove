@@ -4,7 +4,7 @@ import { cn } from "../cn"
 import { HoverCard } from "../display/hover-card"
 import { Icon } from "../icon"
 import { Fold } from "../motion"
-import { AI_FOCUS, AI_TINT } from "./copy-button"
+import { AI_FOCUS } from "./copy-button"
 import { TOOL_ROW } from "./tool-call"
 
 export interface Source {
@@ -24,6 +24,13 @@ export function sourceHost(url: string): string {
   }
 }
 
+function sourceLetter(url: string): string {
+  const parts = sourceHost(url).split(".")
+  const second = parts.at(-2) ?? ""
+  const name = second.length <= 3 && parts.length > 2 ? parts.at(-3) : second || parts[0]
+  return [...(name ?? "")][0] ?? ""
+}
+
 const safe = (url: string): string | undefined => (/^https?:\/\//i.test(url) ? url : undefined)
 const OUT = { target: "_blank", rel: "noreferrer noopener" } as const
 
@@ -32,14 +39,14 @@ export function SourceMark({ source, className }: { source: Source; className?: 
     <span
       aria-hidden="true"
       className={cn(
-        `grid size-4.5 flex-none place-items-center overflow-hidden rounded-full bg-primary-soft font-sans text-[10px] leading-none font-semibold uppercase ${AI_TINT.primary}`,
+        "grid size-4.5 flex-none place-items-center overflow-hidden rounded-full bg-control font-sans text-[10px] leading-none font-semibold text-muted-foreground uppercase",
         className,
       )}
     >
       {source.icon ? (
         <img src={source.icon} alt="" draggable={false} className="size-full object-cover" />
       ) : (
-        [...sourceHost(source.url)][0]
+        sourceLetter(source.url)
       )}
     </span>
   )

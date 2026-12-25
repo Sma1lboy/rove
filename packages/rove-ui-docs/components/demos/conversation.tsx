@@ -16,7 +16,7 @@ export default function ConversationDemo() {
   const [turns, setTurns] = useState(3)
   return (
     <div className="flex w-full max-w-xl flex-col gap-3">
-      <div className="flex h-80 flex-col rounded-panel bg-canvas">
+      <div className="flex h-80 flex-col rounded-panel bg-panel outline-hairline outline-border/60">
         <Conversation>
           {Array.from({ length: turns }, (_, i) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: turns only grow at the end

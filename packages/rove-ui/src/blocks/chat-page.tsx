@@ -206,6 +206,7 @@ export function ChatPage({
               ask={turn.ask}
               steps={turn.steps}
               start={turn.start}
+              avatars={false}
               playing={i < list.length - 1 || state !== "paused"}
               time={i === 0 ? session.updated : "now"}
               onDone={() => mark("done")}
