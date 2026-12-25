@@ -1,3 +1,4 @@
+import { statSync } from "node:fs"
 import { OWNER_BACK } from "@sma1lboy/rove-daemon/daemon/automations/automation-event-contracts.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 import type { DaemonRpc } from "../../client/daemon-session.ts"
@@ -5,6 +6,7 @@ import { headlessLivePath, readHeadlessLive } from "../../engine/headless/live.t
 import { roveCliInvocation } from "../../lib/node/process/invocation.ts"
 import { quoteShellArg } from "../../lib/pure/shell-command.ts"
 import { readTabsSnapshot } from "../../tabs/tab-snapshot.ts"
+import { editMemory, readMemory } from "../bot-files.ts"
 import { BOT_QUIET } from "../quiet.ts"
 import { UNFINISHED } from "./unfinished-rules.ts"
 
@@ -58,7 +60,29 @@ function readLine(line: string): OpenLine {
   }
 }
 
-const openLines = (text: string): string[] => text.split("\n").filter((line) => /^\s*[-*+]\s+\S/.test(line))
+const isOpen = (line: string): boolean =>
+  /^\s*[-*+]\s+\S/.test(line) || (/^[^\s#<]/.test(line) && /[\p{L}\p{N}]/u.test(line))
+
+const openLines = (text: string): string[] => text.split("\n").filter(isOpen)
+
+export const dateOpen = (text: string, at: number): string =>
+  text
+    .split("\n")
+    .map((line) => {
+      const { since, asked, from } = readLine(line)
+      return !isOpen(line) || since !== null || asked > 0 || from !== null
+        ? line
+        : `- ${what(line)} (since ${minute(at)}; asked 0)`
+    })
+    .join("\n")
+
+const nextDue = (text: string): number =>
+  Math.min(
+    ...openLines(text)
+      .map(readLine)
+      .filter((line) => line.asked < MAX_ASKS)
+      .map(({ since, from }) => from ?? (since ?? 0) + QUIET_MS),
+  )
 
 export const stillOpen = (text: string): boolean => openLines(text).some((line) => readLine(line).asked < MAX_ASKS)
 
@@ -83,7 +107,9 @@ export function noteOpen(
 ): string {
   const name = what(entry.replace(/\n+/g, " "))
   if (!name) throw new Error("nothing to add")
-  const lines = text.split("\n").filter((line) => line.trim())
+  const lines = dateOpen(text, now)
+    .split("\n")
+    .filter((line) => line.trim())
   const at = lines.findIndex((line) => what(line) === name)
   const old = at < 0 ? null : readLine(lines[at] as string)
   if (opts.asked && !old) throw new Error("no line in memory/open.md has that text; read it with `memory --topic open`")
@@ -151,9 +177,9 @@ export async function remind(client: Rpc, bot: BotLike, text: string, at?: numbe
   }
   if (mine && at === undefined) return
   const taken = reminders.flatMap((row) => (row !== mine && row.nextRunAt ? [Date.parse(row.nextRunAt)] : []))
-  let when = at ?? Date.now() + QUIET_MS
+  let when = Math.max(at ?? Date.now() + QUIET_MS, Date.now() + 60_000)
   while (taken.some((t) => Math.abs(t - when) < APART_MS)) when += APART_MS
-  const schedule = cronAt(Math.max(when, Date.now() + 60_000))
+  const schedule = cronAt(when)
   if (mine) {
     await client.request("automation.update", { id: mine.id, schedule })
     return
@@ -176,7 +202,14 @@ export async function moveReminder(client: Rpc, bot: BotLike, at: number): Promi
   if (mine) await client.request("automation.update", { id: mine.id, schedule: cronAt(at) })
 }
 
-export async function refreshReminder(client: Rpc, bot: BotLike): Promise<void> {
+export async function settleReminder(client: Rpc, bot: BotLike): Promise<void> {
+  const { path, text } = readMemory(bot.id, OPEN_TOPIC)
+  if (!bot.taskId || !text.trim()) return
+  const undated = dateOpen(text, 0) !== text
+  const dated = undated
+    ? editMemory(bot.id, OPEN_TOPIC, (now) => dateOpen(now, Math.min(statSync(path).mtimeMs, Date.now()))).text
+    : text
   const mine = await reminderOf(client, bot)
   if (mine) await client.request("automation.update", { id: mine.id, ...reminderRun(bot) })
+  await remind(client, bot, dated, undated || !mine ? nextDue(dated) : undefined)
 }

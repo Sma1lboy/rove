@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto"
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { ENGINE_ACTIVITY_KINDS } from "@sma1lboy/rove-core/engine/hooks/hook-events.ts"
 import { HOOK_ENV_NAMES } from "@sma1lboy/rove-core/engine/hooks/hook-report.ts"
@@ -81,6 +81,14 @@ function shimmable(invocation: readonly string[]): boolean {
   return process.platform !== "win32" && invocation.length >= 2 && /\.[jt]s$/.test(invocation.at(-1) ?? "")
 }
 
+function adoptOlderShims(bin: string, invocation: readonly string[]): void {
+  try {
+    for (const name of readdirSync(bin))
+      if (/^[0-9a-f]{8}$/.test(name) && existsSync(join(bin, name, "rove")))
+        ensureRoveCliShim(join(bin, name), invocation)
+  } catch {}
+}
+
 export function keepSharedRoveCliShim(
   invocation: readonly string[] = roveCliInvocation({ sameInstall: true }),
 ): () => void {
@@ -93,6 +101,7 @@ export function keepSharedRoveCliShim(
   }
   claim()
   roveCliShimExport(invocation)
+  adoptOlderShims(dir, invocation)
   return startFileWatchTrigger({ filePath: join(dir, "rove"), debounceMs: 50, onTrigger: claim, onError: () => {} })
 }
 

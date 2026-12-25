@@ -1,4 +1,4 @@
-import { dueNow, noteOpen, parseAt, remind, stillOpen } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
+import { dateOpen, dueNow, noteOpen, parseAt, remind, stillOpen } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
 import { describe, expect, it } from "vitest"
 
 const MIN = 60_000
@@ -17,6 +17,22 @@ describe("a bot's list of unfinished things", () => {
     text = noteOpen(text, "Essay; written; next: publish; work/essay.md", T + DAY, { asked: true })
     expect(dueNow(text, T + 30 * DAY)).toBe(false)
     expect(stillOpen(text)).toBe(false)
+  })
+
+  it("counts a line with no dash or date, from an older Rove or a hand, and dates it", () => {
+    const bare = "# Left with the owner\n\nEssay; written; work/essay.md\n- Poster\n  a detail of it\n"
+    expect(stillOpen("# Left with the owner\n\n---\n")).toBe(false)
+    expect(stillOpen(bare)).toBe(true)
+    const dated = dateOpen(bare, T)
+    expect(dated).toBe(
+      "# Left with the owner\n\n- Essay; written; work/essay.md (since 2026-12-25 14:30; asked 0)\n- Poster (since 2026-12-25 14:30; asked 0)\n  a detail of it\n",
+    )
+    expect(dateOpen(dated, T + DAY)).toBe(dated)
+    expect(dueNow(dated, T + 59 * MIN)).toBe(false)
+    expect(dueNow(dated, T + 60 * MIN)).toBe(true)
+    expect(noteOpen("Essay", "Essay", T, { asked: true })).toBe(
+      "- Essay (since 2026-12-25 14:30; asked 1 on 2026-12-25)\n",
+    )
   })
 
   it("waits for the time the owner named and starts counting again", () => {

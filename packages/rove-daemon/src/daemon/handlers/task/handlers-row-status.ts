@@ -43,9 +43,10 @@ export const ROW_STATUS_HANDLERS: readonly DaemonRequestHandler[] = [
     handle(_payload, ctx) {
       const { back } = markOwnerActive(ctx.daemon.homeDir, Date.now())
       if (back)
-        void dispatchOwnerBack(runnerDepsOf(ctx), (taskId, tabId) =>
-          chatMovedAt(taskId, tabId, ctx.daemon.homeDir),
-        ).catch((err) => logDaemonError("owner-back", err))
+        void (async () => {
+          await ctx.runtime.settleReminders?.(ctx.daemon.socketPath)
+          await dispatchOwnerBack(runnerDepsOf(ctx), (taskId, tabId) => chatMovedAt(taskId, tabId, ctx.daemon.homeDir))
+        })().catch((err) => logDaemonError("owner-back", err))
       return { ok: true }
     },
   },
