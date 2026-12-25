@@ -2,7 +2,7 @@ import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { CardHead } from "@sma1lboy/rove-ui/card-head.tsx"
 import { PhoneGroup } from "@sma1lboy/rove-ui/phone.tsx"
 import {
-  SETTINGS_GROUP_HINT,
+  SETTINGS_GROUP_FOOT,
   SETTINGS_GROUP_LABEL,
   SETTINGS_NOTE,
   SETTINGS_VALUE,
@@ -446,7 +446,6 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           </Button>
         )}
       </div>
-      <p className={SETTINGS_GROUP_HINT}>{c("machinesHint")}</p>
       <ul className={MACHINE_LIST}>
         <MachineLine
           name={c("thisMachine")}
@@ -472,6 +471,7 @@ export function MachinesConnector({ model, example }: { model: AppModel; example
           />
         ))}
       </ul>
+      <p className={SETTINGS_GROUP_FOOT}>{c("machinesHint")}</p>
       <div className="pt-2">
         <Button onClick={() => openMachines(model)}>{t("machines.manage")}</Button>
       </div>
