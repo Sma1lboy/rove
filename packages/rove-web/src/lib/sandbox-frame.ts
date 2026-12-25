@@ -1,8 +1,5 @@
 import { type RefObject, useEffect, useRef, useState } from "react"
 
-export const framePage = (name: "artifact-frame.html" | "widget-frame.html"): string =>
-  `${import.meta.env.BASE_URL ?? "/"}${name}`
-
 export const SANDBOX_FRAME = { sandbox: "allow-scripts", referrerPolicy: "no-referrer" } as const
 
 export function useFrameMessages(frame: RefObject<HTMLIFrameElement | null>, hear: (data: unknown) => void): void {
