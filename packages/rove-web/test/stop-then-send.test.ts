@@ -12,8 +12,8 @@ import { toasts } from "../src/ui.ts"
 const [taskId, tabId] = ["halt", "tab-1"]
 const box = draftKey(taskId, tabId)
 const key = liveKey(taskId, tabId)
-const engine = (working: boolean, draft = "") =>
-  screenFacts.set({ [`${taskId}/${tabId}`]: { mode: undefined, working, draft } })
+const engine = (working: boolean, draft = "", queued = 0) =>
+  screenFacts.set({ [`${taskId}/${tabId}`]: { mode: undefined, working, draft, queued } })
 
 function fixture(interrupt: () => Promise<unknown> = async () => ({})) {
   const log: string[] = []
@@ -130,6 +130,25 @@ test("an engine that never stops gives Stop back, says so, and the waiting messa
   expect(getDraft(box)).toBe("half typed")
   expect(toasts.get().map((item) => item.tone)).toEqual(["error"])
   expect(stops.get()).toEqual({})
+})
+
+test("a message that was already waiting starts after Stop, and that is not taken for an engine that never stopped", async () => {
+  const ui = fixture()
+  engine(true, "", 1)
+  let waits = 0
+  const step = steps([() => engine(true, "", 1), () => engine(true)])
+  const stopped = stopTurn(ui.model, taskId, tabId, "waiting message", (ms) => {
+    if (ms !== ANSWER_MS) waits += ms
+    return step(ms)
+  })
+  const sent = deliver(ui.model, taskId, tabId, "new message", true)
+  setDraft(box, "half typed")
+  await stopped
+  await sent
+  expect(waits).toBe(300)
+  expect(ui.log).toEqual(["tab.send new message"])
+  expect(getDraft(box)).toBe("half typed")
+  expect(toasts.get()).toEqual([])
 })
 
 test("a Stop nobody answers does not hold the next message for ever", async () => {

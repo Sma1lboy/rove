@@ -23,6 +23,7 @@ export async function reclaimStopped(
   taskId: string,
   tabId: string,
   wait = pause,
+  queued = 0,
 ): Promise<string | null> {
   if (headlessLive.get()[liveKey(taskId, tabId)]) return null
   const facts = () => screenFacts.get()[`${taskId}/${tabId}`]
@@ -32,6 +33,7 @@ export async function reclaimStopped(
   for (let waited = 0; waited < RECLAIM_MS; waited += STEP_MS) {
     await wait(STEP_MS)
     const now = facts()
+    if (now?.working && now.queued < queued) return null
     if (!now || now.working) continue
     if (now.draft === "") {
       quiet += STEP_MS
@@ -58,6 +60,7 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
   const at = liveKey(taskId, tabId)
   const going = stops.get()[at]
   if (going) return going
+  const queued = screenFacts.get()[`${taskId}/${tabId}`]?.queued ?? 0
   let left: string | null = null
   const run = async () => {
     try {
@@ -65,7 +68,7 @@ export function stopTurn(model: AppModel, taskId: string, tabId: string, sent: s
       const asked = model.client.request("tab.interrupt", { taskId, tabId })
       if ((await Promise.race([asked, wait(ANSWER_MS).then(() => unanswered)])) === unanswered)
         return toast(t("chatbar.stillWorking"), "error")
-      left = await reclaimStopped(model, taskId, tabId, wait)
+      left = await reclaimStopped(model, taskId, tabId, wait, queued)
     } catch (e) {
       toast(e instanceof Error ? e.message : String(e), "error")
     }
