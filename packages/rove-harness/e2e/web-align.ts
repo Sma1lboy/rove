@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test"
 import { engine } from "./browser.ts"
 import { matching, step } from "./steps.ts"
 import { expectExternalOnBotSide } from "./web-align-chat.ts"
-import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measureRowInk } from "./web-align-page.ts"
+import { type AlignFinding, measureAlignment, measureIconInk, measureOverflow, measurePaper, measureRowInk } from "./web-align-page.ts"
 import { SCENES } from "./web-align-scenes.ts"
 import { openWebSite } from "./web-site.ts"
 
@@ -155,6 +155,7 @@ const sizes: readonly Size[] = AUDIT ? [1440, 1280, 760, 390, 320] : [1440, 390]
 const schemes = AUDIT ? (["light", "dark"] as const) : (["light"] as const)
 const report: { scene: string; size: Size; scheme: string; shot: string; findings: AlignFinding[] }[] = []
 const unreached: string[] = []
+const paper: string[] = []
 await mkdir(OUT, { recursive: true })
 const browser = await engine.launch()
 const jobs = sizes.flatMap((size) => schemes.flatMap((scheme) => matching(SCENES, ONLY, (scene, only) => scene.name === only).map((scene) => ({ size, scheme, scene }))))
@@ -379,6 +380,12 @@ async function run({ size, scheme, scene }: (typeof jobs)[number]): Promise<void
     ]
     const shot = join(OUT, `${id}.png`)
     await page.screenshot({ path: shot })
+    if (scene.name === "doc-edit")
+      for (const colorScheme of ["dark", "light"] as const) {
+        await page.emulateMedia({ colorScheme })
+        await page.waitForFunction((want) => document.documentElement.style.colorScheme === want, colorScheme, { timeout: STEP_MS })
+        paper.push(...(await page.evaluate(measurePaper, colorScheme)).map((wrong) => `${id}: ${wrong}`))
+      }
     if (scene.name === "bot-panel" && !findings.length) await checkBotComposition(page)
     if (findings.length) {
       await annotate(page, findings)
@@ -453,6 +460,7 @@ for (const { scene, size, scheme, findings } of report) {
     )
   }
 }
+for (const wrong of paper) console.log(`✗ ${wrong}`)
 if (unreached.length) console.log(`could not open: ${unreached.join(", ")}`)
 console.log(`${total} misalignment(s), ${known} known, across ${report.length} view(s); screenshots in ${OUT}`)
 if (total && !AUDIT)
@@ -461,4 +469,4 @@ if (total && !AUDIT)
   )
 const fixed = AUDIT ? [] : KNOWN_ON_MAIN_ONLY_SHRINKS.filter((k) => !hit.has(k))
 for (const k of fixed) console.log(`fixed, delete its KNOWN_ON_MAIN_ONLY_SHRINKS entry in web-align.ts: ${k.why}`)
-process.exit((total || unreached.length || fixed.length) && !AUDIT ? 1 : 0)
+process.exit((total || paper.length || unreached.length || fixed.length) && !AUDIT ? 1 : 0)

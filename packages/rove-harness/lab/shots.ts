@@ -73,6 +73,11 @@ const FLOWS: Record<string, Act> = {
     await press(page, "Import a file")
     await page.waitForTimeout(600)
   },
+  "16b-import-none": async (page) => {
+    await press(page, "Import a file")
+    await page.getByLabel("File", { exact: true }).fill("zzqq")
+    await page.waitForTimeout(600)
+  },
   "20-doc": doc(),
   "21-doc-edit": doc(async (page) => {
     await edit(page)
@@ -98,6 +103,32 @@ const FLOWS: Record<string, Act> = {
     await page.waitForTimeout(300)
     await page.keyboard.type("retry")
     await page.waitForTimeout(600)
+  }),
+  "24b-doc-find-top": doc(async (page) => {
+    await edit(page)
+    await seen(page, "[data-rich-editor] [contenteditable=true] :is(h1,h2,h3)").first().click()
+    await page.keyboard.press("ControlOrMeta+f")
+    await page.waitForTimeout(600)
+  }),
+  "21b-doc-code": doc(async (page) => {
+    await seen(page, "[data-doc-text] pre").first().evaluate((el) => el.scrollIntoView({ block: "center" }))
+    await page.waitForTimeout(900)
+  }),
+  "21c-doc-edit-code": doc(async (page) => {
+    await edit(page)
+    await page.waitForTimeout(800)
+    await seen(page, "[data-rich-editor] pre").first().evaluate((el) => el.scrollIntoView({ block: "center" }))
+    await page.waitForTimeout(900)
+  }),
+  "21d-doc-tasks": doc(async (page) => {
+    await seen(page, "[data-doc-text] li:has(svg)").first().evaluate((el) => el.scrollIntoView({ block: "center" }))
+    await page.waitForTimeout(500)
+  }),
+  "21e-doc-edit-tasks": doc(async (page) => {
+    await edit(page)
+    await page.waitForTimeout(800)
+    await seen(page, "[data-rich-editor] li[data-task]").first().evaluate((el) => el.scrollIntoView({ block: "center" }))
+    await page.waitForTimeout(500)
   }),
   "25-doc-mode": doc(async (page) => {
     await seen(page, "[data-doc] button").first().click()

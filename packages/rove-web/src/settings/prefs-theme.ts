@@ -183,6 +183,11 @@ export function cssVars(palette: Palette, prefs: Pick<Prefs, "focusAccent" | "co
   } as Record<string, string>
 }
 
+export function showScheme(root: HTMLElement, mode: Mode): void {
+  root.style.colorScheme = mode
+  root.dataset.scheme = mode
+}
+
 export function xtermTheme(palette: Palette): Record<string, string> {
   return {
     background: palette.background,

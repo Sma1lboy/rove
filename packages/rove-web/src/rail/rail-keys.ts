@@ -12,6 +12,7 @@ import { focusActiveTerminal } from "../shell/pane-focus.ts"
 import { tc } from "../shell/tui-copy.ts"
 import { useStore } from "../store.ts"
 import { composing } from "../terminal/composer/ime.ts"
+import { cancelWarmTranscript, warmTranscript } from "../transcript/transcript-load.ts"
 import { findBinding, toast } from "../ui.ts"
 import { talksFirst } from "../voice/dictation-button.tsx"
 import { moveMode, moveRow, setMoveMode } from "./move-mode.ts"
@@ -290,6 +291,12 @@ export function useRailKeys(
   const cursorRow = rows[at]
   const cursorTaskId = cursorRow?.kind === "task" || cursorRow?.kind === "pane" ? cursorRow.task.id : null
   useEffect(() => railCursorTask.set(cursorTaskId), [cursorTaskId])
+  const warmId = cursorTaskId === opts.selectedId ? null : cursorTaskId
+  useEffect(() => {
+    if (warmId === null) return
+    warmTranscript(model, warmId)
+    return () => cancelWarmTranscript(warmId)
+  }, [model, warmId])
   const firstId = rows[0]?.id ?? null
   useEffect(() => {
     void search.query
