@@ -1,4 +1,5 @@
 import type { DaemonRpc } from "@sma1lboy/rove-core/client/daemon-session.ts"
+import { resolveCommandProtocol } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { taskCwd } from "@sma1lboy/rove-core/orchestrator/task-tree.ts"
 import { SHELL_TASK_TITLE } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
@@ -20,6 +21,7 @@ import type { SplitEdit } from "../../tabs/tab-split.ts"
 import { F } from "../../verbs/flags.ts"
 import { ApiError, type VerbContext, type VerbSpec, helpStep } from "../../verbs/types.ts"
 import { daemonOf, requireTargetTaskId, simpleRpc, taskToActOn } from "../handler-helpers.ts"
+import { assertEngineAcceptsEffort, assertEngineAcceptsModel } from "./handlers-engines.ts"
 
 export const PANE_VERB: VerbSpec = {
   name: "pane-open",
@@ -238,6 +240,20 @@ export const TAB_NEW_VERB: VerbSpec = {
         "Engine only: run the new child task on this engine (an engine id from `engine-list` or a full command line), as `add --no-worktree --command` does. Omitted = the task's own engine.",
     },
     {
+      name: "model",
+      type: "string",
+      placeholder: "MODEL",
+      description:
+        "Engine only: the model for the new conversation. Omitted = the task's own model when the tab runs the task's engine, else that engine's default.",
+    },
+    {
+      name: "effort",
+      type: "string",
+      placeholder: "LEVEL",
+      description:
+        "Engine only: the reasoning effort for the new conversation, one of the engine's levels (`engine-list`). Omitted = the task's own level, or the nearest one the tab's engine declares.",
+    },
+    {
       name: "latest",
       type: "bool",
       description:
@@ -296,9 +312,11 @@ export const TAB_NEW_VERB: VerbSpec = {
     if (ctx.args.str("line") !== undefined && kind !== "editor") {
       throw new ApiError("--line only applies to an editor tab; pass --kind editor", "BAD_FLAG", helpStep("tab-new"))
     }
-    if ((ctx.args.str("command") || latest) && kind !== "engine") {
+    const model = ctx.args.str("model")?.trim() || undefined
+    const effort = ctx.args.str("effort")?.trim() || undefined
+    if ((ctx.args.str("command") || latest || model || effort) && kind !== "engine") {
       throw new ApiError(
-        "--command and --latest only apply to an engine tab; pass --kind engine",
+        "--command, --model, --effort and --latest only apply to an engine tab; pass --kind engine",
         "BAD_FLAG",
         helpStep("tab-new"),
       )
@@ -317,8 +335,15 @@ export const TAB_NEW_VERB: VerbSpec = {
     const command = ctx.args.str("command") || (preferred && preferred !== task.vendor ? preferred : undefined)
     if (kind === "editor" || kind === "pane" || kind === "viewport") return launchKind(ctx, daemon, task, kind)
     if (kind === "engine") {
+      const engine = (command ? resolveCommandProtocol(command) : undefined) ?? (task.vendor as VendorId | undefined)
+      const recover = ["api", "engine-list"]
+      if (engine && model) assertEngineAcceptsModel(engine, model, recover)
+      if (engine && effort) assertEngineAcceptsEffort(engine, effort, recover)
       return withFirstConversationLock(taskId, async () => {
-        const home = await conversationHome(daemon, ctx.runtime, task, command)
+        const home = await conversationHome(daemon, ctx.runtime, task, command, {
+          ...(effort ? { effort } : {}),
+          ...(model ? { model } : {}),
+        })
         const target = {
           id: home.task.id,
           worktreePath: taskCwd(home.task),

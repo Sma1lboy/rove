@@ -52,6 +52,28 @@ describe("tab-new handler", () => {
     expect(client.requestNames).not.toContain("terminalTab.add")
   })
 
+  it("--model and --effort go to the new conversation, checked against its engine first", async () => {
+    const client = new FakeClient({
+      "task.get": () => ({ task: taskFixture({ id: "abc", worktreePath: "/wt/abc" }) }),
+      "tabs.get": withConversation,
+      "task.spawn": () => ({ taskId: "kid", task: taskFixture({ id: "kid", worktreePath: "/wt/abc" }) }),
+    })
+    const open = (effort: string) =>
+      invokeVerb(
+        "tab-new",
+        ["--task-id", "abc", "--kind", "engine", "--command", "codex", "--model", "gpt-6", "--effort", effort],
+        { client, runtime: stubRuntime({ openTab: async (_client, target) => opened(target.id) }) },
+      )
+    await expectApiError(() => open("bogus"), "BAD_EFFORT")
+    expect(client.requestNames).not.toContain("task.spawn")
+    await open("ultra")
+    expect(client.requests.find((r) => r.name === "task.spawn")?.payload).toMatchObject({
+      command: "codex",
+      model: "gpt-6",
+      effort: "ultra",
+    })
+  })
+
   it("--kind engine on a task with no conversation starts the task's own tab-1 and spawns no child", async () => {
     const client = new FakeClient({
       "task.get": () => ({ task: taskFixture({ id: "abc", worktreePath: "/wt/abc" }) }),

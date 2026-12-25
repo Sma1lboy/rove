@@ -1,4 +1,5 @@
 import { isAbsolute, relative, resolve, sep } from "node:path"
+import { inheritedPins } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { isGitRepo, isRemoteRepoKey, resolveMainRepoRoot } from "@sma1lboy/rove-core/state/repos/repos.ts"
 import { isUngrouped } from "@sma1lboy/rove-core/types/task-scratch.ts"
@@ -88,15 +89,17 @@ export async function spawnChildTaskRow(deps: SpawnChildDeps, input: SpawnChildI
   const links = scanLinkedRepos(cwd)
 
   const inherit = !input.vendor && !input.command
+  const vendor = input.vendor ?? parent.vendor
+  const pins = input.worktree ? {} : inheritedPins(parent, input)
   const common = {
     parentTaskId: lineageRootId(deps.store.list(), parent.id),
     title: sanitizeTaskTitle(input.title ?? PLACEHOLDER_TASK_TITLE) || PLACEHOLDER_TASK_TITLE,
-    vendor: input.vendor ?? parent.vendor,
+    vendor,
     command: input.command ?? (inherit ? parent.command : undefined),
     dispatcher: input.dispatcher as TaskDispatcher | undefined,
     prompt: input.prompt,
-    modelEffort: input.modelEffort,
-    model: input.model,
+    modelEffort: input.modelEffort ?? pins.modelEffort,
+    model: input.model ?? pins.model,
     profile: input.profile ?? (inherit ? parent.profile : undefined),
     groupId: input.groupId,
   }

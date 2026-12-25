@@ -7,6 +7,7 @@ import { absPath, flag, isAbsPath, optOneOf, optShellLine, optText, text } from 
 import type { Args, OpContext } from "../types.ts"
 import { commandFromTask } from "./tasks-command-from.ts"
 import {
+  agentPins,
   checkAgentEngines,
   cloneTargets,
   effortLevel,
@@ -119,6 +120,8 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
   if (agentsGiven && engineGiven) throw new BridgeError("BAD_ARGS", "engine conflicts with agents")
   const plan = agentsGiven ? parseAgents(args) : undefined
   if (plan && !machine) await checkAgentEngines(plan, ctx)
+  const agentModels = agentPins(args, "agentModels", plan)
+  const agentEfforts = agentPins(args, "agentEfforts", plan)
   const engine = !engineGiven ? undefined : there ? text(args, "engine", 64) : await engineId(args, "engine", ctx)
   const carried = await commandFromTask(args, ctx, { engine, machine, parallel })
   return {
@@ -147,6 +150,8 @@ async function resolveSpawnPlan(raw: Args, ctx: OpContext) {
     shell,
     shellLine,
     plan,
+    agentModels,
+    agentEfforts,
     engine,
     carried,
     sentBefore: optBool(args, "sentBefore") ? (path: string) => !taskOpDeps.isHere(path) : undefined,
@@ -171,6 +176,8 @@ async function buildSpawnArgv(p: SpawnPlan): Promise<string[]> {
   if (p.mdl) argv.push(flag("model", p.mdl))
   if (p.count !== undefined) argv.push(flag("count", p.count))
   if (p.plan) argv.push(flag("agents", p.plan.map((entry) => `${entry.id}:${entry.n}`).join(",")))
+  if (p.agentModels) argv.push(flag("agent-models", p.agentModels))
+  if (p.agentEfforts) argv.push(flag("agent-efforts", p.agentEfforts))
   if (p.status) argv.push(flag("status", p.status))
   if (p.pin) argv.push(flag("pin", "true"))
   if (p.prompt) argv.push(flag("prompt", p.there ? await promptOn(p.there, p.prompt, p.sentBefore) : p.prompt))

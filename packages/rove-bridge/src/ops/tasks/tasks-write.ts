@@ -13,6 +13,7 @@ import {
   gitRef,
   knownRepo,
   model,
+  optEffort,
   optGitRef,
   optModel,
   taskOpDeps,
@@ -255,6 +256,7 @@ export const TASK_WRITE_OPS: OpTable = {
     const engineGiven = a.engine !== undefined && a.engine !== null && a.engine !== ""
     const engine = engineGiven ? await engineId(a, "engine", c) : undefined
     const mdl = optModel(a)
+    const effort = optEffort(a)
     const prompt = optText(a, "prompt", PROMPT_MAX)
     if (clones.length > 0 && !prompt && !a.scheduleAt)
       throw new BridgeError("BAD_ARGS", "a repo to clone needs a prompt")
@@ -272,6 +274,7 @@ export const TASK_WRITE_OPS: OpTable = {
           project: !problem,
           ...(vendor ? { vendor } : {}),
           ...(mdl ? { model: mdl } : {}),
+          ...(effort ? { effort } : {}),
         },
         ...(clones.length > 0 ? { clones } : {}),
         ...(!a.scheduleAt ? { launch: true } : {}),
@@ -285,6 +288,7 @@ export const TASK_WRITE_OPS: OpTable = {
       vendor: engine ?? taskOpDeps.preferredEngine(),
       ...(title ? { title } : {}),
       ...(mdl ? { model: mdl } : {}),
+      ...(effort ? { effort } : {}),
     })
     if (engine) taskOpDeps.rememberEngine(engine)
     return { taskId: res.taskId }

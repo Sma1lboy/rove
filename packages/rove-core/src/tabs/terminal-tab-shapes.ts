@@ -43,6 +43,8 @@ export interface EngineTab extends TabBase {
   readonly kind: "engine"
   readonly vendor?: VendorId
   readonly engineCommand?: string
+  readonly model?: string
+  readonly modelEffort?: string
   readonly sessionId?: string | null
   readonly spawned?: boolean
   readonly forkFrom?: string | null

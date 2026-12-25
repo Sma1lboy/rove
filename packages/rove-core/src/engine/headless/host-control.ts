@@ -123,6 +123,7 @@ export function createControlDispatch(opts: {
           live.set({ modelError: message })
         },
       )
+    else if (got.op === "effort" && typeof got.effort === "string" && got.effort) session.setEffort?.(got.effort)
     else if (
       got.op === "compactWindow" &&
       (got.window === null || typeof got.window === "number") &&

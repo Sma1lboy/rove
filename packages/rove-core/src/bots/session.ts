@@ -2,11 +2,12 @@ import { spawn } from "node:child_process"
 import { existsSync, readdirSync, writeFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { type DaemonRpc, taskRows } from "../client/daemon-session.ts"
-import { engineProtocolKey, sessionProtocol } from "../engine/core/engine-presets.ts"
-import { engineSpec } from "../engine/core/engine-spec.ts"
+import { commandSetsPins, engineProtocolKey, sessionProtocol } from "../engine/core/engine-presets.ts"
+import { engineSpec, nearestEffort } from "../engine/core/engine-spec.ts"
 import { MAGPIE_ENGINE } from "../engine/core/magpie.ts"
 import {
   HEADLESS_SUBCOMMAND,
+  type HeadlessControl,
   headlessControlPath,
   headlessLivePath,
   readHeadlessLive,
@@ -78,6 +79,7 @@ interface TaskRow {
   readonly vendor?: string
   readonly command?: string
   readonly model?: string
+  readonly modelEffort?: string
   readonly deletion?: { readonly phase?: string }
 }
 
@@ -128,6 +130,11 @@ export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<v
   }
 }
 
+export function botEffortLevels(engine: string): readonly string[] {
+  const spec = engineSpec(sessionProtocol(engine))
+  return spec.headless?.effort ? (spec.effortLevels ?? []) : []
+}
+
 export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: BotRecord): Promise<string> {
   const engine = botEngine(bot)
   if (bot.engine !== engine) updateBot(bot.id, { engine })
@@ -135,17 +142,26 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
   refreshBotFiles(bot)
   const command = botCommand(engine)
   const vendor = sessionProtocol(engine)
+  const effort = (botEffortLevels(engine).length > 0 && nearestEffort(vendor, bot.effort)) || ""
   if (bot.taskId) {
-    const tasks: TaskRow[] = await taskRows(client, ["id", "title", "vendor", "command", "model", "deletion"])
+    const fields = ["id", "title", "vendor", "command", "model", "modelEffort", "deletion"] as const
+    const tasks: TaskRow[] = await taskRows(client, fields)
     const task = tasks.find((t) => t.id === bot.taskId)
     if (task && task.deletion?.phase !== "queued" && task.deletion?.phase !== "running") {
       if (task.title !== bot.name) await client.request("task.rename", { taskId: task.id, title: bot.name })
       const vendorChanged = task.vendor !== vendor
       if (task.command !== command || vendorChanged)
         await client.request("task.setCommand", { taskId: task.id, command, vendor })
+      const cleared = vendorChanged || (task.command !== command && commandSetsPins(command))
       const wantModel = bot.model ?? ""
-      if ((vendorChanged ? "" : (task.model ?? "")) !== wantModel)
-        await client.request("task.setVendor", { taskId: task.id, vendor, model: wantModel })
+      const effortChanged = (cleared ? "" : (task.modelEffort ?? "")) !== effort
+      if (effortChanged || (cleared ? "" : (task.model ?? "")) !== wantModel)
+        await client.request("task.setVendor", {
+          taskId: task.id,
+          vendor,
+          model: wantModel,
+          ...(effortChanged ? { effort } : {}),
+        })
       await ensureBotWake(client, bot, task.id)
       return task.id
     }
@@ -156,12 +172,30 @@ export async function ensureBotSession(client: Pick<DaemonRpc, "request">, bot: 
     vendor,
   })
   await client.request("task.setCommand", { taskId, command, vendor })
-  if (bot.model) await client.request("task.setVendor", { taskId, vendor, model: bot.model })
+  if (bot.model || effort)
+    await client.request("task.setVendor", {
+      taskId,
+      vendor,
+      ...(bot.model ? { model: bot.model } : {}),
+      ...(effort ? { effort } : {}),
+    })
   await client.request("task.pin", { taskId, pinned: true })
   await client.request("task.connector", { taskId, connector: BOT_CONNECTOR })
   updateBot(bot.id, { taskId })
   await ensureBotWake(client, bot, taskId)
   return taskId
+}
+
+function controlBot(taskId: string, tab: string, control: HeadlessControl, groupsOnly = false): boolean {
+  const live = readHeadlessLive(headlessLivePath(taskId, tab)) !== null
+  if (live && !groupsOnly) sendHeadlessControl(headlessControlPath(taskId, tab), control)
+  const dir = dirname(headlessLivePath(taskId, tab))
+  for (const file of existsSync(dir) ? readdirSync(dir) : []) {
+    const group = file.match(new RegExp(`^${taskId}\\.(${GROUP_TAB_PREFIX}[0-9a-f-]{36})\\.json$`))?.[1]
+    if (group && readHeadlessLive(headlessLivePath(taskId, group)))
+      sendHeadlessControl(headlessControlPath(taskId, group), control)
+  }
+  return live
 }
 
 export async function setBotModel(
@@ -171,16 +205,26 @@ export async function setBotModel(
   tab = "tab-1",
 ): Promise<{ taskId: string; live: boolean }> {
   const taskId = await ensureBotSession(client, updateBot(bot.id, { model }))
-  const live = readHeadlessLive(headlessLivePath(taskId, tab)) !== null
-  if (live && botEngine(bot) !== MAGPIE_ENGINE)
-    sendHeadlessControl(headlessControlPath(taskId, tab), { op: "model", model })
-  const dir = dirname(headlessLivePath(taskId, tab))
-  for (const file of existsSync(dir) ? readdirSync(dir) : []) {
-    const group = file.match(new RegExp(`^${taskId}\\.(${GROUP_TAB_PREFIX}[0-9a-f-]{36})\\.json$`))?.[1]
-    if (group && readHeadlessLive(headlessLivePath(taskId, group)))
-      sendHeadlessControl(headlessControlPath(taskId, group), { op: "model", model })
-  }
-  return { taskId, live }
+  return { taskId, live: controlBot(taskId, tab, { op: "model", model }, botEngine(bot) === MAGPIE_ENGINE) }
+}
+
+export async function setBotEffort(
+  client: Pick<DaemonRpc, "request">,
+  bot: BotRecord,
+  effort: string | null,
+  tab = "tab-1",
+): Promise<{ taskId: string; live: boolean }> {
+  const engine = botEngine(bot)
+  const levels = botEffortLevels(engine)
+  if (effort && !levels.includes(effort))
+    throw new Error(
+      levels.length > 0
+        ? `${engine} takes ${levels.join(", ")}, not ${effort}`
+        : `${engine} bots have no effort setting`,
+    )
+  const taskId = await ensureBotSession(client, updateBot(bot.id, { effort }))
+  if (!effort || engineSpec(sessionProtocol(engine)).headless?.effort !== "live") return { taskId, live: false }
+  return { taskId, live: controlBot(taskId, tab, { op: "effort", effort }) }
 }
 
 interface RoutineRow {

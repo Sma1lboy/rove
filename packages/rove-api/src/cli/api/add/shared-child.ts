@@ -7,12 +7,14 @@ import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/prot
 import { dispatcherEnvPayload } from "../runtime/dispatcher.ts"
 import { ptyScopeOf } from "../tabs/pty-scope.ts"
 import { ApiError, type ApiRuntime } from "../verbs/types.ts"
+import type { EnginePins } from "./add-engine-fields.ts"
 
 export async function spawnSharedChild(
   daemon: DaemonRpc,
   parentTaskId: string,
   command: string | undefined,
   title?: string,
+  pins: EnginePins = {},
 ): Promise<SerializedTask> {
   const vendor = command ? resolveCommandProtocol(command) : undefined
   const res = await daemon.request<{ task: SerializedTask }>("task.spawn", {
@@ -21,6 +23,7 @@ export async function spawnSharedChild(
     ...(title ? { title } : {}),
     ...(command ? { command } : {}),
     ...(vendor ? { vendor } : {}),
+    ...pins,
     ...(await dispatcherEnvPayload(daemon)),
   })
   return res.task
@@ -70,9 +73,13 @@ export async function conversationHome(
   runtime: ApiRuntime,
   task: SerializedTask,
   command: string | undefined,
+  pins: EnginePins = {},
 ): Promise<ConversationHome> {
   const own = await ownConversation(daemon, runtime, task, command, "")
-  return own ? { task: own, child: false } : { task: await spawnSharedChild(daemon, task.id, command), child: true }
+  if (!own) return { task: await spawnSharedChild(daemon, task.id, command, undefined, pins), child: true }
+  if (!pins.effort && !pins.model) return { task: own, child: false }
+  await daemon.request("task.setVendor", { taskId: own.id, vendor: own.vendor, ...pins })
+  return { task: (await daemon.request<{ task: SerializedTask }>("task.get", { taskId: own.id })).task, child: false }
 }
 
 const ENGINE_REFUSALS: Record<string, true> = {

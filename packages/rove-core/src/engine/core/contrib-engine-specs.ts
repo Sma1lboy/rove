@@ -40,7 +40,7 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     trustWorktree: trustAntigravityWorktree,
     listModels: listModelLines("agy", ["models"]),
     modelArgv: (base, model) => [...base, "--model", model],
-    effortLevels: ["low", "medium", "high", "xhigh", "max"],
+    effortLevels: ["none", "low", "medium", "high", "xhigh", "max"],
     effortArgv: (base, level) => [...base, "--effort", level],
     permissionBypass: bypassFlag("--dangerously-skip-permissions"),
     capabilities: antigravityCapabilities,
@@ -60,6 +60,7 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     firstMessageDelivery: "paste",
     listModels: listModelLines("opencode", ["models"]),
     modelArgv: (base, model) => [...base, "--model", model],
+    ownPinArg: /^-m/,
   },
   cursor: {
     displayName: "Cursor Agent",
@@ -171,6 +172,7 @@ export const CONTRIB_ENGINE_SPECS: Record<string, ContribEngineSpec> = {
     screenManifest: GEMINI,
     firstMessageArgv: (argv, text) => [...argv, "-i", text],
     modelArgv: (base, model) => [...base, "--model", model],
+    ownPinArg: /^-m/,
     permissionBypass: bypassFlag("--yolo", "-y"),
     sessionIdentity: {
       sessionControlFlags: ["--session-id", "-r", "--resume", "-c", "--continue"],

@@ -226,7 +226,13 @@ export async function dispatchAndRecordRoutine(opts: {
       logDaemonError("routine-fallback", error)
     }
     if (queue.length) {
-      routeRef.current = chooseEngine(automation, queue, now(), (vendor) => deps.runnability?.freshQuota(vendor)?.until)
+      routeRef.current = chooseEngine(
+        automation,
+        queue,
+        now(),
+        (vendor) => deps.runnability?.freshQuota(vendor)?.until,
+        (vendor) => deps.runtime.inheritedEffort?.(automation, vendor),
+      )
       if (!routeRef.current) return await record("skipped_blocked", { blocked: { run: false, reason: "quota" } })
     }
     outcome = await dispatchAutomation(
