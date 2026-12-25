@@ -9,7 +9,7 @@ export default function ResizeGripLeftEdge() {
   return (
     <div className="flex h-32 w-full max-w-md overflow-hidden rounded-panel border-hairline border-border/60 bg-panel">
       <div className="min-w-0 flex-1 p-4 text-meta text-muted-foreground tabular-nums">{Math.round(width)}px</div>
-      <div className="relative flex-none bg-canvas p-4 text-meta text-muted-foreground" style={{ width }}>
+      <div className="relative flex-none bg-canvas p-4 text-meta text-subtle-foreground" style={{ width }}>
         Drag my left edge
         <ResizeGrip
           edge="left"

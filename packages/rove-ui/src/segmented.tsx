@@ -46,7 +46,7 @@ export function Segmented<T extends string | number>({
           className={cn(
             PICK,
             "min-h-6.5 flex-auto px-3 py-1 text-meta tabular-nums w-narrow:min-h-10 touch:min-h-11 w-narrow:touch:min-h-11 touch:min-w-11",
-            "data-checked:bg-raised data-checked:text-foreground data-unchecked:text-muted-foreground data-unchecked:hover:text-foreground",
+            "data-checked:bg-raised data-checked:text-foreground data-unchecked:text-subtle-foreground data-unchecked:hover:text-foreground",
           )}
         >
           {pick.label}

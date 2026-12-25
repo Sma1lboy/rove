@@ -7,8 +7,10 @@ const ICON_ONLY = "has-[>svg:only-child]:aspect-square has-[>svg:only-child]:px-
 const BUTTON_FRAME = `inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-control border-hairline text-center font-sans text-meta font-medium not-italic normal-nums no-underline ${EASE_COLORS} not-disabled:active:scale-97 motion-reduce:not-disabled:active:scale-none disabled:cursor-default disabled:opacity-50 touch:min-h-10 ${FOCUS}`
 
 const TONE = {
-  primary: "border-transparent bg-primary text-primary-foreground not-disabled:hover:bg-primary/88",
-  danger: "border-transparent bg-destructive text-background not-disabled:hover:bg-destructive/88",
+  primary:
+    "border-transparent bg-primary text-primary-foreground not-disabled:hover:bg-[color-mix(in_oklab,var(--primary)_88%,var(--foreground))]",
+  danger:
+    "border-transparent bg-destructive text-background not-disabled:hover:bg-[color-mix(in_oklab,var(--destructive)_88%,var(--foreground))]",
   neutral: `${CONTROL_FILL} text-foreground disabled:hover:bg-control`,
   ink: "border-transparent bg-foreground text-background not-disabled:hover:bg-foreground/88",
   raised: "border-transparent bg-panel text-foreground not-disabled:hover:bg-selected",
@@ -36,7 +38,7 @@ const VARIANT = {
   row: "",
   pill: "transition-colors duration-120 motion-reduce:transition-none inline-flex flex-none items-center gap-1.5 whitespace-nowrap font-sans text-meta text-muted-foreground hover:text-foreground aria-[current=true]:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
   mention:
-    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-control bg-control px-2 align-bottom text-foreground hover:bg-accent hover:text-primary",
+    "transition-colors duration-120 motion-reduce:transition-none inline-flex max-w-full items-center gap-1.5 rounded-control bg-control px-2 align-bottom text-foreground hover:bg-accent hover:text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))]",
   icon: `${iconButton({ small: true })} ${FOCUS}`,
   iconOn: `${iconButton({ small: true, on: true })} ${FOCUS}`,
   pillDrop:

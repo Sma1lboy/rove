@@ -3,7 +3,7 @@ import { Button, type ButtonTone } from "./button"
 import { Arrive } from "./motion"
 
 export const CONFIRM_INLINE =
-  "flex flex-col gap-1 rounded-overlay border-hairline border-border/60 bg-canvas px-4 py-3.5 font-sans text-body [&_p]:m-0 [&_p]:text-meta [&_p]:leading-[1.5] [&_p]:text-pretty [&_p]:text-muted-foreground"
+  "flex flex-col gap-1 rounded-overlay border-hairline border-border/60 bg-canvas px-4 py-3.5 font-sans text-body [&_p]:m-0 [&_p]:text-meta [&_p]:leading-[1.5] [&_p]:text-pretty [&_p]:text-subtle-foreground"
 const ACTIONS = "mt-2.5 flex flex-wrap items-center justify-end gap-2"
 
 export function ConfirmInline(props: {

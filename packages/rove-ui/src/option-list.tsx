@@ -19,7 +19,6 @@ import {
   NAME,
   OPTION_DETAIL,
   OPTION_TEXT,
-  QUIET,
   ROW,
   ROWS,
   RULE,
@@ -150,7 +149,7 @@ export function SearchList(props: {
         <span className={NAME}>{item.text}</span>
       )}
       {item.dim && (
-        <span className={`${DIM} text-meta ${QUIET} ${item.dimPath ? CLIP_HEAD : CLIP}`}>
+        <span className={`${DIM} text-meta text-subtle-foreground ${item.dimPath ? CLIP_HEAD : CLIP}`}>
           {item.dimPath ? <bdi>{item.dim}</bdi> : item.dim}
         </span>
       )}

@@ -20,11 +20,11 @@ export const menuItemClass = (s: {
 }): string =>
   `${ROW} justify-between focus-visible:outline-none ${
     s.danger && s.selected ? "bg-destructive/10" : s.checked ? "bg-selected" : s.selected || s.open ? "bg-accent" : ""
-  } ${s.off ? "cursor-default text-muted-foreground" : s.danger ? "text-destructive" : "text-foreground"} ${s.selected ? "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid" : ""}`
+  } ${s.off ? "cursor-default text-muted-foreground" : s.danger ? "text-[color-mix(in_oklab,var(--destructive)_85%,var(--foreground))]" : "text-foreground"} ${s.selected ? "forced-colors:outline-2 forced-colors:-outline-offset-2 forced-colors:outline-[Highlight] forced-colors:outline-solid" : ""}`
 
 const MENU_META = "flex-none pl-4 font-mono text-meta font-normal normal-nums"
 export const menuKeyClass = (s: { selected?: boolean; danger?: boolean }): string =>
-  `${MENU_META} ${s.danger && s.selected ? "text-inherit" : s.selected ? "text-muted-foreground" : "text-subtle-foreground"} touch:hidden!`
+  `${MENU_META} ${s.danger && s.selected ? "text-inherit" : "text-subtle-foreground"} touch:hidden!`
 export const menuChevronClass = (lit: boolean): string => `ml-4 ${lit ? "text-foreground" : "text-subtle-foreground"}`
 export const MENU_CHECK = "flex-none pl-4 text-title leading-none text-primary"
 

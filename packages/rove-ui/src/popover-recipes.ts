@@ -33,14 +33,12 @@ export const rowClass = (o: { readonly cursor: boolean; readonly dim?: boolean; 
     o.dim ? "text-subtle-foreground" : "text-foreground"
   } ${o.on ? "bg-selected" : o.cursor ? "bg-accent" : ""}`
 export const DIM = "ml-auto pl-3 font-normal"
-export const QUIET =
-  "text-muted-foreground in-[.bg-selected]:text-[color-mix(in_oklab,var(--muted-foreground)_85%,var(--foreground))]"
 export const CHECK_AFTER = "flex-none text-title leading-none text-primary"
 export const CHECK = `ml-auto pl-3 ${CHECK_AFTER}`
 export const CLIP = "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap"
 export const CLIP_HEAD = `${CLIP} [direction:rtl]`
 export const OPTION_TEXT = "flex min-w-0 flex-col"
-export const OPTION_DETAIL = `max-w-[34ch] whitespace-normal text-meta font-normal ${QUIET}`
+export const OPTION_DETAIL = "max-w-[34ch] whitespace-normal text-meta font-normal text-subtle-foreground"
 export const NAME = "flex-none whitespace-nowrap"
 export const EMPTY_NOTE = "mx-2.5 my-1.5"
 export const GROUP = "mx-2.5 mt-2 mb-1 font-medium"

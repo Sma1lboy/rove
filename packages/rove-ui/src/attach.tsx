@@ -35,9 +35,7 @@ function Face({ name, thumb }: Thumb) {
   return (
     <span className={`${BLOCK} flex flex-col items-start justify-between p-2 text-subtle-foreground`}>
       <Icon name="file" size="md" />
-      <span className="font-mono text-meta leading-none text-muted-foreground uppercase">
-        {ext.slice(0, 4) || "file"}
-      </span>
+      <span className="font-mono text-meta leading-none uppercase">{ext.slice(0, 4) || "file"}</span>
     </span>
   )
 }
