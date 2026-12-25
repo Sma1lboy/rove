@@ -49,3 +49,15 @@ export const pick = async (look: Look, page: Page, id: string) => {
   await page.locator(look.phone ? `[data-row="${id}"]` : `[data-rail-body] [data-row="${id}"]`).filter({ visible: true }).first().click()
 }
 export const seen = (run: () => Promise<unknown>) => run().then(() => true, () => false)
+
+export async function showsChat(page: Page): Promise<void> {
+  const chat = page.locator('[data-tp-part="transcript"]').filter({ visible: true }).first()
+  if (!(await seen(() => chat.waitFor()))) await page.locator("button:has(svg.tabler-icon-message-circle)").filter({ visible: true }).first().click()
+}
+
+export async function stuck(page: Page | undefined, path: string): Promise<string> {
+  const answers = page?.evaluate(() => `${document.visibilityState}, ${document.body.innerText.length} letters`).catch(String)
+  const said = await Promise.race([answers, Bun.sleep(5000).then(() => "the page does not answer")])
+  await page?.screenshot({ path, timeout: 10_000 }).catch(() => {})
+  return ` [${said}]`
+}
