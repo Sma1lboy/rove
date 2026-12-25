@@ -140,6 +140,7 @@ export function Stat({
   delta,
   good,
   hint,
+  hintTip,
   icon,
   className,
   children,
@@ -150,6 +151,7 @@ export function Stat({
   delta?: number
   good?: "up" | "down"
   hint?: ReactNode
+  hintTip?: string
   icon?: ReactNode
   className?: string
   children?: ReactNode
@@ -170,7 +172,15 @@ export function Stat({
         {delta !== undefined && (
           <span className="mb-1.5 flex min-w-0 items-center gap-1.5">
             <Delta value={delta} good={good} />
-            {hint && <span className="min-w-0 truncate text-meta text-subtle-foreground">{hint}</span>}
+            {hint && (
+              <span
+                className="min-w-0 truncate text-meta text-subtle-foreground"
+                data-tip={hintTip ?? (typeof hint === "string" ? hint : undefined)}
+                data-tip-cut=""
+              >
+                {hint}
+              </span>
+            )}
           </span>
         )}
       </div>
