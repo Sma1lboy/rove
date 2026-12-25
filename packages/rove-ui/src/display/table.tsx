@@ -12,7 +12,7 @@ export const TABLE_HEAD_CELL =
 export const TABLE_ROW =
   "group/row [&>td]:border-t-hairline [&>td]:border-t-border/60 first:[&>td]:border-t-transparent hover:[&>td]:border-t-transparent [&:hover+tr>td]:border-t-transparent aria-selected:[&>td]:border-t-transparent [&[aria-selected=true]+tr>td]:border-t-transparent"
 export const TABLE_CELL =
-  "h-10 px-3 py-1.5 align-middle transition-[background-color] duration-120 ease-out group-hover/row:bg-accent group-aria-selected/row:bg-selected first:rounded-l-item last:rounded-r-item motion-reduce:transition-none touch:h-11"
+  "h-10 px-3 py-1.5 align-middle transition-[background-color] duration-120 ease-out group-hover/row:bg-accent group-hover/row:first:rounded-l-item group-hover/row:last:rounded-r-item group-aria-selected/row:bg-selected group-aria-selected/row:first:rounded-l-item group-aria-selected/row:last:rounded-r-item motion-reduce:transition-none touch:h-11"
 
 export function Table({
   label,
