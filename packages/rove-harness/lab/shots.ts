@@ -1,6 +1,6 @@
 import { mkdir } from "node:fs/promises"
 import { type Page, chromium } from "@playwright/test"
-import { openWebSite } from "../../e2e/web-site.ts"
+import { openWebSite } from "../e2e/web-site.ts"
 
 const out = process.argv[2] as string
 await mkdir(out, { recursive: true })

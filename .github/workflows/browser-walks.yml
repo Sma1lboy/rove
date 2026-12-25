@@ -10,8 +10,9 @@ on:
         description: Full commit to compare with
         default: ""
       jobs:
-        description: time, shots or both
-        default: "time shots"
+        description: a list
+        default: '["shots","check"]'
+
 
 permissions:
   contents: read
@@ -25,7 +26,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        what: [time, shots]
+        what: ${{ fromJSON(inputs.jobs) }}
     steps:
       - uses: actions/checkout@v5
         with:
@@ -37,7 +38,27 @@ jobs:
           bun-version: 1.3.14
           no-cache: true
       - run: bun install --frozen-lockfile
+      - name: Check
+        if: matrix.what == 'check'
+        env:
+          REF: ${{ inputs.ref }}
+        run: |
+          git checkout -q "$REF"
+          mkdir -p "$RUNNER_TEMP/walks"
+          bun --filter @sma1lboy/rove-mod-sdk build > /dev/null
+          (
+            (cd packages/rove-web && bunx tsgo --noEmit); (cd packages/rove-ui && bunx tsgo --noEmit)
+            node_modules/.bin/biome check --config-path ./biome.json packages/rove-web packages/rove-ui
+            node scripts/check-i18n.mjs
+            node scripts/comment-gate.mjs
+            node scripts/web-ui-gate.mjs
+            BASE_REF=main bash scripts/file-size-check.sh
+            cd packages/rove-web
+            bun test test 2>&1 | grep -vE "^\(pass\)|^$" | tail -150
+            cd ../rove && bun test test/architecture 2>&1 | grep -vE "^\(pass\)|^$" | tail -60
+          ) 2>&1 | tee "$RUNNER_TEMP/walks/check.txt" || true
       - name: Browsers
+        if: matrix.what != 'check'
         working-directory: packages/rove-harness
         run: |
           sudo apt-get update -qq
@@ -46,6 +67,7 @@ jobs:
           bun --filter @sma1lboy/rove-mod-sdk build
           mkdir -p "$RUNNER_TEMP/walks"
       - name: Build both
+        if: matrix.what != 'check'
         env:
           REF: ${{ inputs.ref }}
           BASE: ${{ inputs.base }}
@@ -56,7 +78,7 @@ jobs:
           git checkout -q "$REF" -- ../rove-web
           bun e2e/web-site.ts "$RUNNER_TEMP/next"
       - name: Time
-        if: matrix.what == 'time' && contains(inputs.jobs, 'time')
+        if: matrix.what == 'time'
         working-directory: packages/rove-harness
         run: |
           for browser in chromium webkit; do for kind in list mixed; do for site in base next base next; do
@@ -64,7 +86,7 @@ jobs:
             BROWSER=$browser KIND=$kind bun lab/open-long.ts "$RUNNER_TEMP/$site" 500 1
           done; done; done 2>&1 | tee "$RUNNER_TEMP/walks/time.txt"
       - name: Shots
-        if: matrix.what == 'shots' && contains(inputs.jobs, 'shots')
+        if: matrix.what == 'shots'
         working-directory: packages/rove-harness
         run: ROVE_WEB_SITE_DIR="$RUNNER_TEMP/next" bun lab/shots.ts "$RUNNER_TEMP/walks" 2>&1 | tee "$RUNNER_TEMP/walks/shots.txt"
       - if: always()
