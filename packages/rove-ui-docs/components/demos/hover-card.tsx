@@ -9,7 +9,7 @@ export default function HoverCardDemo() {
         href="#ada"
         card={
           <>
-            <span className="flex items-center gap-2.5">
+            <span className="flex items-center gap-2">
               <Avatar name="Ada Lovelace" tone="primary" size="lg" status="online" />
               <span className="flex min-w-0 flex-col">
                 <span className="truncate font-semibold">Ada Lovelace</span>

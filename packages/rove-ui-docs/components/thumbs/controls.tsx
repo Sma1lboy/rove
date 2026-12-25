@@ -62,7 +62,7 @@ export const CONTROL_THUMBS: Record<string, ReactNode> = {
     </div>
   ),
   "resize-grip": (
-    <div className="flex h-20 w-44 gap-1.5">
+    <div className="flex h-20 w-44 gap-1">
       <div className="w-14 rounded-item bg-control" />
       <div className="w-0.5 rounded-full bg-primary" />
       <div className="flex-1 rounded-item bg-control" />

@@ -13,7 +13,7 @@ const ITEMS = [
 
 export default function ChatComposerQueuePending() {
   return (
-    <div className={`${CHAT_PANEL} w-full max-w-md pb-1.5`}>
+    <div className={`${CHAT_PANEL} w-full max-w-md pb-2`}>
       <QueueRows
         items={ITEMS}
         tag={(item) => (item.pending ? "Sending" : "Next")}

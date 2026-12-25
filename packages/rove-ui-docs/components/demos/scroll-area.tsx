@@ -7,7 +7,7 @@ export default function ScrollAreaDemo() {
     <ScrollArea label="Releases" className="h-56 w-full max-w-56 rounded-overlay bg-canvas" contentClassName="p-2">
       <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
         {TAGS.map((tag) => (
-          <li key={tag} className="rounded-item px-2.5 py-1.5 font-mono text-meta hover:bg-accent">
+          <li key={tag} className="rounded-item px-3 py-2 font-mono text-meta hover:bg-accent">
             {tag}
           </li>
         ))}

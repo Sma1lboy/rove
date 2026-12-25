@@ -10,7 +10,7 @@ export default function CardInsetDemo() {
   return (
     <div className="w-full max-w-sm rounded-overlay bg-canvas p-4">
       <Card>
-        <CardInset className="px-3 py-2.5 font-mono text-meta leading-[1.7]">
+        <CardInset className="px-3 py-2 font-mono text-meta leading-[1.7]">
           {LINES.map((line) => (
             <div key={line.text} className={`flex gap-2 whitespace-pre ${line.tone}`}>
               <span aria-hidden="true">{line.sign}</span>

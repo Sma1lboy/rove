@@ -111,9 +111,9 @@ export function DashboardPage() {
             <li key={t.stats[i]} className="flex min-w-0 flex-col gap-2 rounded-panel bg-panel p-4">
               <span className="truncate pl-1 text-muted-foreground">{t.stats[i]}</span>
               {loading ? (
-                <span className={`my-1.5 ml-1 h-7 w-20 ${PENDING_BLOCK}`} />
+                <span className={`my-2 ml-1 h-7 w-20 ${PENDING_BLOCK}`} />
               ) : (
-                <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 pl-1">
+                <span className="flex flex-wrap items-baseline gap-x-2 gap-y-1 pl-1">
                   <span className="font-semibold text-4xl tabular-nums tracking-tight">{value}</span>
                   <Chip tone={delta >= 0 ? "success" : "danger"}>
                     {delta >= 0 ? "+" : "−"}

@@ -8,7 +8,7 @@ export default function KbdGhostDemo() {
         Merge
         <Keys combo="mod+enter" tone="ghost" />
       </Button>
-      <span className="inline-flex items-center gap-2 rounded-item bg-foreground px-3 py-1.5 text-meta font-medium text-background">
+      <span className="inline-flex items-center gap-2 rounded-item bg-foreground px-3 py-2 text-meta font-medium text-background">
         Search
         <Keys combo="/" tone="ghost" />
       </span>
