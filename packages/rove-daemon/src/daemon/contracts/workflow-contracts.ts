@@ -4,6 +4,7 @@ export const WORKFLOW_ITEMS_MAX = 4096
 export const WORKFLOW_AGENTS_DEFAULT = 100
 export const WORKFLOW_ASKS_MAX = 100
 export const WORKFLOW_CALLS_MAX = 20_000
+export const WORKFLOW_CLOCK_MAX = 10_000
 
 export type WorkflowRunStatus = "running" | "paused" | "stopping" | "stopped" | "failed" | "done"
 
@@ -85,6 +86,7 @@ export interface WorkflowStep {
   shown?: string
   from?: string
   vetted?: boolean
+  cleared?: boolean
   retryAt?: number
   closeAt?: number
   gateId?: string

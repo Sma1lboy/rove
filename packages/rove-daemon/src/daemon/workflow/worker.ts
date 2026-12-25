@@ -4,6 +4,7 @@ import { Worker } from "node:worker_threads"
 import {
   WORKFLOW_ASKS_MAX,
   WORKFLOW_CALLS_MAX,
+  WORKFLOW_CLOCK_MAX,
   WORKFLOW_ITEMS_MAX,
   type WorkerMessage,
   type WorkerOrder,
@@ -13,7 +14,6 @@ import {
 import { isAfter } from "./call-path.ts"
 import { plainJson, readAgent, readQuestion, tighten } from "./call-spec.ts"
 
-const CLOCK_READS_MAX = 10_000
 const ERROR_TEXT_MAX = 4_000
 const NOTES_MAX = 10_000
 const NOTE_TEXT_MAX = 2_000
@@ -148,8 +148,8 @@ class Replay {
     const known = this.clock.get(key)
     this.used.add(key)
     if (known !== undefined) return known
-    if (this.clock.size >= CLOCK_READS_MAX)
-      throw new Error(`the script read the clock or Math.random() more than ${CLOCK_READS_MAX} times`)
+    if (this.clock.size >= WORKFLOW_CLOCK_MAX)
+      throw new Error(`the script read the clock or Math.random() more than ${WORKFLOW_CLOCK_MAX} times`)
     const value = read()
     this.clock.set(key, value)
     this.send({ t: "clock", key, value })

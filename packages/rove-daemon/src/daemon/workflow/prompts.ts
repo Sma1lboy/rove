@@ -1,18 +1,37 @@
 import type { WorkflowRun, WorkflowStep } from "../contracts/workflow-contracts.ts"
 import { shapeText } from "./result-shape.ts"
 
+const REPORT_MAX = 1_500
+
 export const treeName = (step: WorkflowStep): string | undefined =>
   step.call.kind === "agent" && typeof step.call.agent.tree === "string" ? step.call.agent.tree : undefined
 
-function earlierWork(run: WorkflowRun, step: WorkflowStep): string[] {
+export const replaced = (step: WorkflowStep): boolean => step.superseded === true || step.stale === true
+
+export function earlierRuns(run: WorkflowRun, step: WorkflowStep): WorkflowStep[] {
   const tree = treeName(step)
-  const earlier = run.steps.filter(
-    (s) => s.superseded && s.taskId && (s.key === step.key || (tree !== undefined && treeName(s) === tree)),
+  return run.steps.filter(
+    (s) =>
+      s !== step &&
+      replaced(s) &&
+      s.attempted &&
+      (s.taskId || s.machine) &&
+      (s.key === step.key || s.print === step.print || (tree !== undefined && treeName(s) === tree)),
   )
+}
+
+function lastReport(step: WorkflowStep, earlier: readonly WorkflowStep[]): string {
+  if (step.call.kind !== "agent" || step.call.agent.mode !== "write") return ""
+  const value = earlier.findLast((s) => s.status === "done")?.value as { readonly data?: unknown } | undefined
+  return value?.data ? ` Its last report: ${JSON.stringify(value.data).slice(0, REPORT_MAX)}` : ""
+}
+
+function earlierWork(run: WorkflowRun, step: WorkflowStep): string[] {
+  const earlier = earlierRuns(run, step).filter((s) => s.taskId)
   if (earlier.length === 0) return []
   const names = earlier.map((s) => (s.machine ? `${s.taskId} on ${s.machine}` : s.taskId)).join(", ")
   return [
-    `- An earlier version of this step already ran in session ${names}. Before you change or publish anything, check git log, git status, and any branch or pull request it made. Keep what is already done and do not repeat it.${step.shown ? ` Rove just checked that worktree: ${step.shown}.` : ""}`,
+    `- An earlier version of this step already ran in session ${names}. Before you change or publish anything, check git log, git status, and any branch or pull request it made. Keep what is already done and do not repeat it.${step.shown ? ` Rove just checked that worktree: ${step.shown}.` : ""}${lastReport(step, earlier)}`,
   ]
 }
 

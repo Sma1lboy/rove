@@ -21,7 +21,7 @@ const FINGERPRINT = {
     "references/side-panel.md": "d81b3f5550e5ce72ef8f11eccb537dab1fcd516b36199bad092445e0065e298f",
     "references/spaces.md": "9b4bdd313a08b5b6d5dcbdc259ccb130dbf7260bc6003ec47e5610e5ef5d2a0e",
     "references/themes.md": "3a6117f3c94f488b8a514909dba39d672ca346be701374c493ae5a11b92032e8",
-    "references/workflows.md": "c3fa87a2d2b5d2399c6a127ae2d09204e6be1f52ac89d2dbf5971643c02cc944",
+    "references/workflows.md": "5add5f9b59c40888d83ffc2c5c59244e79ef136898d513198210b94029874e34",
   },
 } as const
 

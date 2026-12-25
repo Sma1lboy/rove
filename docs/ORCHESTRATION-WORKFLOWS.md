@@ -2,29 +2,52 @@
 
 A workflow is a short JavaScript file that says which agents run, in what order, and what happens with their answers. An agent usually writes it on the spot. Rove runs it in the background, starts every step as a session you can open, and sends the calling session one message when it ends.
 
+This one has DeepSeek write a story and GPT review it. After three rejections GPT takes over in the same worktree, and a new GPT session checks the result. Only `PASS` counts. Save it as `review-loop.js` and run:
+
 ```bash
 rove api workflow-run --file review-loop.js --args '{"topic":"tides"}'
 ```
 
 ```js
-let notes = null
-for (let round = 1; round <= 3; round++) {
-  phase(`Round ${round}`)
-  const draft = await wait(agent({ engine: "omp" }, {
+const writer = {
+  engine: "omp",
+  model: "magpie/fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1017",
+  effort: "low",
+}
+const reviewer = { engine: "codex" }
+
+const write = (config, notes) =>
+  wait(agent(config, {
     tree: "story", mode: "write", input: { topic: args.topic, notes },
     prompt: "Write story.md about the topic. If there are notes, fix exactly those.",
   }))
-  const review = await wait(agent({ engine: "codex" }, {
-    tree: { at: draft.head }, mode: "read", schema: "review",
-    prompt: "Review story.md. BLOCK with reasons if it needs another round.",
-  }))
-  if (review.data.verdict !== "BLOCK") return { round, taskId: draft.taskId, head: draft.head }
-  notes = review.data
+const review = async (draft) =>
+  (await wait(agent(reviewer, {
+    tree: { at: draft.head }, mode: "read", schema: "review", input: { topic: args.topic },
+    prompt: "Review story.md: is it correct, on topic and a story? PASS only if it is ready, else BLOCK with reasons.",
+  }))).data
+
+let notes = null
+for (let round = 1; round <= 3; round++) {
+  phase(`Round ${round}`)
+  const draft = await write(writer, notes)
+  const check = await review(draft)
+  if (check.verdict === "PASS") return { passed: true, by: writer.engine, round, ...draft }
+  notes = check
 }
-return { rejected: notes }
+phase("Takeover")
+const draft = await write(reviewer, notes)
+const check = await review(draft)
+return { passed: check.verdict === "PASS", by: reviewer.engine, ...draft, check }
 ```
 
-The script runs with your account's permissions, like the agent that wrote it. It is **not a sandbox**: it can read and write files and use the network.
+`engine` is an id from `rove api engine-list`; the `agy` CLI, for example, is `antigravity`. Model ids depend on how you set up that engine, so replace the DeepSeek id with the one your OMP lists. Without `model`, the engine uses its default.
+
+## Permissions
+
+The script runs with your account's permissions, like the agent that wrote it. It is **not a sandbox**: it can read and write files, run commands and use the network. Rove does not ask before each step.
+
+Each session uses the permission settings you already have for its engine. A script cannot raise them.
 
 ## Building blocks
 
@@ -52,7 +75,7 @@ The script runs with your account's permissions, like the agent that wrote it. I
 | `agent()` calls per run | 100 | `workflow.maxAgents` in `state.json` |
 | Entries in one `parallel` or `pipe` | 4096 | Fixed |
 
-At the call limit Rove ends the script, lets started sessions finish, and pauses the run with its results; raise the limit and resume. There is no limit on time or tokens. A script that neither starts nor awaits anything for 30 minutes is ended.
+Sessions of steps you later changed still count. At the call limit Rove ends the script, lets started sessions finish, and pauses the run with its results; raise the limit and resume. There is no limit on time or tokens. A script that neither starts nor awaits anything for 30 minutes is ended.
 
 ## Follow, stop and continue a run
 
@@ -67,7 +90,15 @@ Runs are saved in `~/.rove/workflows/runs`, and a daemon restart continues them.
 
 To continue, Rove runs the script again from the top. A step with the same place and input returns its saved result, and `Date.now()` and `Math.random()` return their earlier values. After the first step you changed, reading steps run anew.
 
-Rove checks a `write` step that ran before against its old session, report, commit and uncommitted files. With the same input and commit it keeps the old result. With a changed input, a new session goes on in the same worktree. If the worktree is not what the run recorded, or a report was lost, the run pauses and says what is there. Look, then resume to go on.
+Rove checks a `write` step that ran before against its old session, report, commit and uncommitted files:
+
+| What Rove finds | What it does |
+|---|---|
+| Same input, reported done, same commit | Keeps the old result, even if the step moved in the script |
+| Changed input, old step reported done, worktree as recorded | A new session goes on in the same worktree and gets the old report |
+| No report from the old step, or a worktree that is not as recorded | Pauses and shows what is there. Look, then resume to go on |
+
+Rove sees commits, uncommitted files and reports. It **cannot see** a pull request, message or deployment that an agent made. A step that never reported may have made one, so Rove pauses instead of starting it again. If you change a step that already published something, its new session is told what the old one reported, but nothing stops it from publishing again. Give publishing its own last step and leave that step unchanged.
 
 Files, network calls and commands in the script itself run again on every resume. Leave work that must happen once to an agent.
 

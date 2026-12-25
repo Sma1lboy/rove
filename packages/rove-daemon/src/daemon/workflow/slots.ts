@@ -1,16 +1,21 @@
 import type { WorkflowRun, WorkflowStep } from "../contracts/workflow-contracts.ts"
-import { treeName } from "./prompts.ts"
+import { replaced, treeName } from "./prompts.ts"
 import { treeOwner } from "./session.ts"
 
 export const inFlight = (step: WorkflowStep): boolean =>
   step.status === "launching" || step.status === "running" || step.status === "stopping"
 
-export function launches(run: WorkflowRun): number {
-  return run.steps.filter((s) => s.call.kind === "agent" && s.status !== "held" && (s.attempted || !s.superseded))
-    .length
-}
-
 const reads = (step: WorkflowStep): boolean => step.call.kind === "agent" && step.call.agent.mode === "read"
+
+export function launches(run: WorkflowRun, nextPrint?: string): number {
+  const agents = run.steps.filter((s) => s.call.kind === "agent" && s.status !== "held")
+  const current = agents.filter((s) => !replaced(s))
+  const kept = new Set(current.map((s) => s.taskId))
+  const old = agents.filter(
+    (s) => replaced(s) && s.attempted && !(s.taskId && kept.has(s.taskId)) && (reads(s) || s.print !== nextPrint),
+  )
+  return current.length + old.length
+}
 
 function treeHolder(run: WorkflowRun, seen: ReadonlySet<string>, step: WorkflowStep): WorkflowStep | undefined {
   const tree = treeName(step)
@@ -38,7 +43,7 @@ export function nextToLaunch(
       !step.superseded &&
       seen.has(step.id) &&
       (step.retryAt ?? 0) <= now &&
-      !run.steps.some((old) => old.superseded && old.key === step.key && inFlight(old)) &&
+      !run.steps.some((old) => replaced(old) && (old.key === step.key || old.print === step.print) && inFlight(old)) &&
       !treeHolder(run, seen, step),
   )
 }

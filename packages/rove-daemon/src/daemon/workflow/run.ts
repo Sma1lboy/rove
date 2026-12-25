@@ -1,9 +1,12 @@
-import type {
-  WorkerMessage,
-  WorkflowLimits,
-  WorkflowRun,
-  WorkflowRunStatus,
-  WorkflowStep,
+import {
+  WORKFLOW_ASKS_MAX,
+  WORKFLOW_CALLS_MAX,
+  WORKFLOW_CLOCK_MAX,
+  type WorkerMessage,
+  type WorkflowLimits,
+  type WorkflowRun,
+  type WorkflowRunStatus,
+  type WorkflowStep,
 } from "../contracts/workflow-contracts.ts"
 import { logDaemonError } from "../infra/crash-log.ts"
 import { serialized, writeJsonAtomic } from "../infra/json-file.ts"
@@ -15,6 +18,7 @@ import { block, vetReplay } from "./replay-check.ts"
 import { checkSession, haltSession, openFailed, openSession } from "./session.ts"
 import { inFlight, isMoving, launches, nextToLaunch } from "./slots.ts"
 import { type WorkerLink, startWorker } from "./worker-link.ts"
+import { readWorkerMessage } from "./worker-message.ts"
 
 const LOGS_MAX = 500
 const LOG_TEXT_MAX = 2_000
@@ -33,6 +37,8 @@ export class WorkflowRunner {
   private idleFor = 0
   private quietFor = 0
   private unsaved = false
+  private greeted = false
+  private atLimit = false
   private closed = false
 
   constructor(
@@ -61,6 +67,8 @@ export class WorkflowRunner {
     const { run } = this
     this.seen.clear()
     this.limits = null
+    this.greeted = false
+    this.atLimit = false
     this.idleFor = 0
     this.quietFor = 0
     for (const step of run.steps) {
@@ -85,7 +93,12 @@ export class WorkflowRunner {
     if (run.status !== "running" || this.closed) return
     const link = startWorker(this.host.workerArgv(run.id), run.cwd, {
       message: (message) => {
-        if (this.worker === link) this.hear(message)
+        if (this.worker !== link) return
+        try {
+          this.hear(readWorkerMessage(message))
+        } catch (err) {
+          this.end("failed", `the script process sent a message Rove cannot use: ${textOf(err)}`)
+        }
       },
       output: (text) => {
         if (this.worker !== link) return
@@ -156,6 +169,8 @@ export class WorkflowRunner {
     const { run } = this
     this.unsaved = true
     if (message.t === "ready") {
+      if (this.greeted) throw new Error("it said ready twice")
+      this.greeted = true
       const { script, args, clock } = run
       const link = this.worker
       this.save().then(
@@ -166,8 +181,11 @@ export class WorkflowRunner {
     else if (message.t === "budget") this.limits = message.limits
     else if (message.t === "phase") run.phase = message.title.slice(0, LOG_TEXT_MAX)
     else if (message.t === "log") this.log(message.text)
-    else if (message.t === "clock") run.clock[message.key] = message.value
-    else if (message.t === "unclock") for (const key of message.keys) delete run.clock[key]
+    else if (message.t === "clock") {
+      if (!(message.key in run.clock) && Object.keys(run.clock).length >= WORKFLOW_CLOCK_MAX)
+        throw new RangeError(`more than ${WORKFLOW_CLOCK_MAX} clock values`)
+      run.clock[message.key] = message.value
+    } else if (message.t === "unclock") for (const key of message.keys) delete run.clock[key]
     else if (message.t === "failed") this.end("failed", message.error)
     else {
       run.result = message.result
@@ -180,15 +198,17 @@ export class WorkflowRunner {
     const { key, print, call, phase } = message
     this.idleFor = 0
     const known = run.steps.find((step) => step.key === key && !step.superseded)
-    const full = call.kind === "agent" && (message.over || launches(run) >= this.effectiveLimits().agents)
+    const full = call.kind === "agent" && (message.over || launches(run, print) >= this.effectiveLimits().agents)
     if (known && known.print === print && !known.stale) {
       known.rev = run.rev
       this.seen.add(known.id)
       if (known.status === "held" && !full) known.status = "queued"
-      if (known.status === "held") this.endWorker()
-      if (known.status === "done") this.worker?.tell({ t: "settled", key, value: known.value ?? null })
+      if (message.over && known.status === "queued" && !known.attempted) known.status = "held"
+      if (message.over || known.status === "held") this.reachLimit()
+      else if (known.status === "done") this.worker?.tell({ t: "settled", key, value: known.value ?? null })
       return
     }
+    this.checkRoom(call.kind)
     for (const step of run.steps) {
       if (this.seen.has(step.id) || (!known && step.rev === run.rev)) continue
       if (isAfter(step.key, key)) step.stale = true
@@ -208,8 +228,20 @@ export class WorkflowRunner {
     run.nextStep += 1
     run.steps.push(step)
     this.seen.add(step.id)
-    if (step.status === "held") this.endWorker()
+    if (step.status === "held") this.reachLimit()
     else this.worker?.tell({ t: "fresh", key })
+  }
+
+  private checkRoom(kind: WorkflowStep["call"]["kind"]): void {
+    if (this.seen.size >= WORKFLOW_CALLS_MAX) throw new RangeError(`more than ${WORKFLOW_CALLS_MAX} workflow calls`)
+    if (kind !== "ask") return
+    const asked = this.run.steps.filter((step) => step.call.kind === "ask" && this.seen.has(step.id))
+    if (asked.length >= WORKFLOW_ASKS_MAX) throw new RangeError(`more than ${WORKFLOW_ASKS_MAX} questions`)
+  }
+
+  private reachLimit(): void {
+    this.atLimit = true
+    this.endWorker()
   }
 
   private supersede(step: WorkflowStep): void {
@@ -314,7 +346,7 @@ export class WorkflowRunner {
   private watchForRest(): void {
     const { tickMs, idleMs, settleMs } = this.host.timing
     const open = this.run.steps.filter((s) => this.seen.has(s.id) && !s.superseded && s.status !== "done")
-    this.idleFor = open.length === 0 ? this.idleFor + tickMs : 0
+    this.idleFor = open.length === 0 && !this.atLimit ? this.idleFor + tickMs : 0
     if (this.idleFor >= idleMs) {
       this.end(
         "failed",
@@ -322,13 +354,13 @@ export class WorkflowRunner {
       )
       return
     }
-    const resting = open.length > 0 && !this.run.steps.some((step) => isMoving(this.run, this.seen, step))
+    const resting =
+      (open.length > 0 || this.atLimit) && !this.run.steps.some((step) => isMoving(this.run, this.seen, step))
     this.quietFor = resting ? this.quietFor + tickMs : 0
     if (this.quietFor < settleMs) return
-    const held = open.find((step) => step.status === "held")
     const stuck = open.filter((step) => step.status === "blocked" || step.status === "stopped")
     const reasons = stuck.map((step) => `step ${step.key}: ${step.note ?? step.status}`)
-    if (held)
+    if (this.atLimit)
       reasons.push(
         `reached the limit of ${this.effectiveLimits().agents} agent() calls; raise workflow.maxAgents, or budget() in the script, then resume`,
       )

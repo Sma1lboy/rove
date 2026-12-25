@@ -7,30 +7,43 @@ same steps over a list. For one task use `add`; for attempts at one prompt use `
 
 ```bash
 rove api workflow-run --args '{"topic":"tides"}' --file - <<'EOF_JS'
-const review = (draft) =>
-  wait(agent({ engine: "codex" }, {
-    tree: { at: draft.head }, mode: "read", schema: "review",
-    prompt: "Review story.md: is it correct, and is it a story? BLOCK with reasons if not.",
-  }))
+const writer = {
+  engine: "omp",
+  model: "magpie/fireworks/accounts/fireworks/models/deepseek-v4p1-flash-1017",
+  effort: "low",
+}
+const reviewer = { engine: "codex" }
+
 const write = (config, notes) =>
   wait(agent(config, {
     tree: "story", mode: "write", input: { topic: args.topic, notes },
     prompt: "Write story.md about the topic. If there are notes, fix exactly those.",
   }))
+const review = async (draft) =>
+  (await wait(agent(reviewer, {
+    tree: { at: draft.head }, mode: "read", schema: "review", input: { topic: args.topic },
+    prompt: "Review story.md: is it correct, on topic and a story? PASS only if it is ready, else BLOCK with reasons.",
+  }))).data
 
 let notes = null
 for (let round = 1; round <= 3; round++) {
   phase(`Round ${round}`)
-  const draft = await write({ engine: "omp", model: args.model }, notes)
-  const { verdict, summary, findings } = (await review(draft)).data
-  if (verdict !== "BLOCK") return { by: "omp", round, ...draft }
-  notes = { summary, findings }
+  const draft = await write(writer, notes)
+  const check = await review(draft)
+  if (check.verdict === "PASS") return { passed: true, by: writer.engine, round, ...draft }
+  notes = check
 }
 phase("Takeover")
-const draft = await write({ engine: "codex" }, notes)
-return { by: "codex", ...draft, review: (await review(draft)).data }
+const draft = await write(reviewer, notes)
+const check = await review(draft)
+return { passed: check.verdict === "PASS", by: reviewer.engine, ...draft, check }
 EOF_JS
 ```
+
+A complete example: DeepSeek writes, GPT reviews, and after three rejections GPT takes over in the same
+worktree and a new GPT session checks it. Only `PASS` counts. Model ids depend on the user's own engine
+setup: check `rove api engine-list` for engines (`agy` is `antigravity`), and replace the OMP model id with
+one the user has. Without `model`, the engine uses its default.
 
 It prints a size estimate on stderr and `{ runId, status, limits }` on stdout. Then end your
 turn. `[ROVE WORKFLOW] <runId> done|failed|paused` arrives in this tab with the result or reason.
@@ -58,7 +71,8 @@ turn. `[ROVE WORKFLOW] <runId> done|failed|paused` arrives in this tab with the 
 - An answer that does not fit gets one request to fix it. If it still does not fit, or the session
   fails, is lost or reports `blocked`, the run pauses with the reason. That is never a review verdict.
 - Write plain JavaScript with top-level `await` and `return`, no `import`. The script and its agents
-  have your own permissions: it is **not a sandbox**. It can read and write files and use the network.
+  have your own permissions: it is **not a sandbox**. It can read and write files, run commands and use
+  the network. Each session keeps the user's permission settings for its engine; a script cannot raise them.
 
 ## Limits
 
@@ -82,8 +96,11 @@ rove api workflow-resume --run <id> [--file changed.js] [--args JSON]
   saved result, and `Date.now()` and `Math.random()` return what they returned before. After the first
   changed step, reading steps run anew; the old sessions stay listed as `superseded`.
 - A `write` step that ran before is checked first: its old session, report, commit and uncommitted
-  files. Same input and same commit: the old result is kept. Changed input: a new session goes on in
-  the same worktree. Anything unexpected pauses the run and says what is there; look, then resume.
+  files. Same input, reported done, same commit: the old result is kept. Changed input: a new session
+  goes on in the same worktree with the old report. No report from the old step, or a worktree that is not
+  as recorded: the run pauses and says what is there; look, then resume.
+- Rove cannot see pull requests, messages or deployments. Changing a step that already published can
+  publish twice, so give publishing its own last step and leave it unchanged.
 - Files, network calls and commands in the script itself **do run again**. Leave such work to an agent.
 - Before a session is started again, Rove looks for the one it already started. If it cannot tell,
   the run pauses: check that session's commits and pull requests, then resume.

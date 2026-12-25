@@ -33,11 +33,15 @@ const TWO_ROUNDS = `
 `
 
 const ENGINE = `#!/bin/sh
+[ -n "$ROVE_TASK_ID" ] || exit 0
+hear() { printf '%s\\n' "$1" >> "$HOME/heard-$ROVE_TASK_ID.log"; }
+first=
+for first in "$@"; do :; done
+hear "$first"
 echo "fake-claude ready"
 while :; do
   printf '\\342\\235\\257\\n'
-  read -r line || sleep 600
-  printf '%s\\n' "$line" >> "$HOME/heard-$ROVE_TASK_ID.log"
+  if read -r line; then hear "$line"; else sleep 600; fi
 done
 `
 
@@ -105,6 +109,7 @@ describe("a workflow when its daemon is killed (behavior)", () => {
 
   it("goes on with the delivered second round, sends nothing twice, and reports the end once", async () => {
     const caller = api<{ taskId: string }>("add", "--repo", repo, "--prompt", "wait for the workflow").taskId
+    await vi.waitFor(() => expect(heard(caller)).toContain("wait for the workflow"), patience)
     const client = new RoveDaemonClient(defaultDaemonSocketPath(env.home))
     const { runId } = await client
       .request<Run>("workflow.run", {

@@ -62,6 +62,13 @@ export function readAgent(engine: unknown, work: unknown): WorkflowAgent {
   }
 }
 
+export function recheckAgent(value: unknown): WorkflowAgent {
+  const all = fieldsOf(value, "agent", [...ENGINE_FIELDS, ...WORK_FIELDS])
+  const pick = (keys: readonly string[]) =>
+    Object.fromEntries(keys.flatMap((key) => (all[key] === undefined ? [] : [[key, all[key]]])))
+  return readAgent(pick(ENGINE_FIELDS), pick(WORK_FIELDS))
+}
+
 export function readQuestion(question: unknown, options: unknown = []): WorkflowQuestion {
   if (typeof question !== "string" || !question.trim()) throw new TypeError("ask needs a question")
   if (!Array.isArray(options) || options.length > GATE_OPTIONS_MAX)
@@ -75,6 +82,12 @@ export function readQuestion(question: unknown, options: unknown = []): Workflow
     return { key: row.key, label: row.label, ...(typeof row.detail === "string" ? { detail: row.detail } : {}) }
   })
   return { question, options: rows, answersWithLabel }
+}
+
+export function recheckQuestion(value: unknown): WorkflowQuestion {
+  const { question, options, answersWithLabel } = fieldsOf(value, "ask", ["question", "options", "answersWithLabel"])
+  if (typeof answersWithLabel !== "boolean") throw new TypeError("ask must say how it is answered")
+  return { ...readQuestion(question, options), answersWithLabel }
 }
 
 export function tighten(limits: WorkflowLimits, asked: unknown): WorkflowLimits {

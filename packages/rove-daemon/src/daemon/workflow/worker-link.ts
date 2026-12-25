@@ -1,5 +1,5 @@
 import { execFileSync, spawn } from "node:child_process"
-import type { WorkerMessage, WorkerOrder } from "../contracts/workflow-contracts.ts"
+import type { WorkerOrder } from "../contracts/workflow-contracts.ts"
 import { isProcessAlive } from "../infra/process-alive.ts"
 
 export interface WorkerLink {
@@ -18,7 +18,7 @@ export function startWorker(
   argv: readonly string[],
   cwd: string,
   on: {
-    readonly message: (message: WorkerMessage) => void
+    readonly message: (message: unknown) => void
     readonly output: (text: string) => void
     readonly gone: (why: string) => void
   },
@@ -36,7 +36,7 @@ export function startWorker(
     on.gone(why)
   }
   child.on("message", (message) => {
-    if (!over) on.message(message as WorkerMessage)
+    if (!over) on.message(message)
   })
   for (const stream of [child.stdout, child.stderr]) {
     stream?.setEncoding("utf8")

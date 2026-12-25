@@ -186,7 +186,9 @@ export class Workflows {
   private async read(id: string): Promise<WorkflowRun | null> {
     try {
       const path = this.pathOf(id)
-      return JSON.parse(await serialized(path, () => readFile(path, "utf8"))) as WorkflowRun
+      const run = JSON.parse(await serialized(path, () => readFile(path, "utf8"))) as WorkflowRun | null
+      if (run?.version === 1 && Array.isArray(run.steps)) return run
+      throw new Error(`${path} is not a workflow run this version can read`)
     } catch (err) {
       if ((err as NodeJS.ErrnoException).code !== "ENOENT") logDaemonError("workflow-read", err)
       return null

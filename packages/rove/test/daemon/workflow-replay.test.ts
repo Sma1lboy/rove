@@ -25,6 +25,53 @@ describe("work that was already done", { timeout: 60_000 }, () => {
     expect(names()).toEqual(["Read A", "Publish", "Read B"])
   })
 
+  it("finds a finished writing step again when the edited script puts another step before it", async () => {
+    world.answer = (turn) => ({ summary: `did ${turn.prompt.split("\n", 1)[0]}` })
+    const id = await world.run(publish("Publish") + FAIL)
+    await world.reaches(id, "failed")
+    await world.workflows.resume(id, { script: `${look("Read A")}${publish("Publish")}return out` })
+    expect((await world.reaches(id, "done")).result).toBe("did Publish")
+    expect(names()).toEqual(["Publish", "Read A"])
+  })
+
+  it("waits for the user when an earlier version never reported, even if its worktree is untouched", async () => {
+    const id = await world.run(`${publish("Open a PR")}return out`)
+    await world.turn(1)
+    await world.shows(id, (view) => agentSteps(view)[0]?.status === "running")
+    await world.workflows.stop(id)
+    await world.reaches(id, "stopped")
+    await world.workflows.resume(id, { script: `${publish("Open a better PR")}return out` })
+    expect((await world.reaches(id, "paused")).reason).toContain("never reported back")
+    expect(world.turns).toHaveLength(1)
+    world.answer = () => ({ summary: "PR 12" })
+    await world.workflows.resume(id, {})
+    expect((await world.reaches(id, "done")).result).toBe("PR 12")
+    expect(world.turns).toHaveLength(2)
+  })
+
+  it("pauses, and does not fail, when the agent limit is lowered below the finished steps", async () => {
+    world.limits.agents = 3
+    world.answer = () => ({ summary: "ok" })
+    const id = await world.run(look("A") + look("B") + look("C") + FAIL)
+    await world.reaches(id, "failed")
+    world.limits.agents = 2
+    await world.workflows.resume(id, {})
+    expect((await world.reaches(id, "paused")).reason).toContain("workflow.maxAgents")
+    world.limits.agents = 3
+    await world.workflows.resume(id, {})
+    expect((await world.reaches(id, "failed")).reason).toContain("stop here")
+    expect(world.turns).toHaveLength(3)
+  })
+
+  it("does not count a finished step twice toward the limit when an edited script keeps it", async () => {
+    world.limits.agents = 2
+    world.answer = (turn) => ({ summary: `did ${turn.prompt.split("\n", 1)[0]}` })
+    const id = await world.run(publish("Publish") + FAIL)
+    await world.reaches(id, "failed")
+    await world.workflows.resume(id, { script: `${look("Read A")}${publish("Publish")}return out` })
+    expect((await world.reaches(id, "done")).agents).toBe(2)
+  })
+
   it("hands a changed writing step the worktree and commit of its earlier version", async () => {
     world.answer = () => ({ summary: "ok" })
     const id = await world.run(publish("Publish") + FAIL)
@@ -34,6 +81,7 @@ describe("work that was already done", { timeout: 60_000 }, () => {
     expect(world.turns).toHaveLength(2)
     expect(world.turns[1]?.params).toMatchObject({ parent: "task-1", "no-worktree": true })
     expect(world.turns[1]?.prompt).toContain("commit abc00001, clean")
+    expect(world.turns[1]?.prompt).toContain('Its last report: "ok"')
   })
 
   it("stops for a check when the worktree is not as recorded, and starts once after the resume", async () => {

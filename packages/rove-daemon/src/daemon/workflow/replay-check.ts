@@ -1,6 +1,6 @@
 import type { WorkflowAgent, WorkflowFact, WorkflowRun, WorkflowStep } from "../contracts/workflow-contracts.ts"
 import type { SessionFacts, WorkflowHost } from "./host.ts"
-import { treeName } from "./prompts.ts"
+import { earlierRuns, replaced, treeName } from "./prompts.ts"
 import { readResult } from "./result-shape.ts"
 
 const NOTE_MAX = 2_000
@@ -74,6 +74,9 @@ export async function sameAsShown(
   return false
 }
 
+const isTaken = (run: WorkflowRun, old: WorkflowStep): boolean =>
+  run.steps.some((s) => s !== old && !replaced(s) && s.taskId === old.taskId)
+
 async function finishedValue(
   host: WorkflowHost,
   step: WorkflowStep,
@@ -94,37 +97,43 @@ export async function vetReplay(
 ): Promise<"start" | "wait" | { readonly value: StepValue }> {
   if (step.vetted || step.taskId || !writes(step)) return "start"
   const tree = treeName(step)
-  const earlier = run.steps.filter(
-    (s) =>
-      s.superseded && s.taskId && writes(s) && (s.key === step.key || (tree !== undefined && treeName(s) === tree)),
-  )
-  const last = earlier.at(-1)
+  const earlier = earlierRuns(run, step).filter(writes)
+  const twin = earlier.findLast((s) => s.print === step.print && s.taskId && !isTaken(run, s))
+  const last = (tree === undefined ? twin : undefined) ?? earlier.at(-1)
   if (!last) return "start"
   const now = await look(host, last)
-  const twin = earlier.filter((s) => s.key === step.key && s.print === step.print).at(-1)
-  if (twin && now && !now.dirty && placeOf(run, twin) === placeOf(run, last)) {
+  if (twin && now && !now.dirty) {
     const value = await finishedValue(host, twin, now)
     if (value && value.head === now.head) {
       step.taskId = twin.taskId
       step.machine = twin.machine
+      step.fact = { ...now, at: Date.now() }
       return { value }
     }
   }
   const mark = markOf(now)
   const known = knownFact(run, last)
+  const expected = now !== undefined && known !== undefined && markOf(known) === mark
+  const reported = earlier.every((s) => s.status === "done" || s.cleared)
   const samePlace =
     JSON.stringify(agentOf(step)?.tree) === JSON.stringify(agentOf(last)?.tree) &&
     agentOf(step)?.machine === agentOf(last)?.machine
-  const untouched = last.status !== "done" && last.fact !== undefined && markOf(last.fact) === mark
-  const expected = now !== undefined && known !== undefined && markOf(known) === mark
-  if (!(expected && (samePlace || untouched)) && !(step.again && step.shown === mark)) {
-    step.shown = mark
-    const why = expected ? "this step now asks for another worktree" : "that is not what the run has on record"
-    block(
-      step,
-      `an earlier version of this step worked in session ${last.taskId}. Its worktree: ${mark}; ${why}. Check what it already did, then resume to go on from there`,
-    )
-    return "wait"
+  if (!(expected && reported && samePlace)) {
+    if (!(step.again && step.shown === mark)) {
+      step.shown = mark
+      const why = !expected
+        ? "that is not what the run has on record"
+        : reported
+          ? "this step now asks for another worktree"
+          : "it never reported back, so it may have published or sent something Rove cannot see"
+      const where = last.taskId ? `session ${last.taskId}` : `a session on ${last.machine} that Rove could not find`
+      block(
+        step,
+        `an earlier version of this step worked in ${where}. Its worktree: ${mark}; ${why}. Check what it already did, then resume to go on from there`,
+      )
+      return "wait"
+    }
+    for (const s of earlier) s.cleared = true
   }
   if (now && samePlace && tree === undefined) step.from = last.id
   step.shown = mark

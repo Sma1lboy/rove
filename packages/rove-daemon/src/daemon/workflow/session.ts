@@ -133,7 +133,8 @@ export async function openSession(ctx: SessionContext, step: WorkflowStep, tried
     throw new Error(`the start on ${step.machine} was cut off and no session was found there; check it, then resume`)
   step.again = undefined
   const route = { ...(step.machine ? { machine: step.machine } : {}) }
-  const prompt = textToSend(run, step)
+  step.say ??= firstPrompt(run, step)
+  const prompt = step.say
   const owner = step.taskId ? step : treeOwner(run, step)
   if (owner) await recordFact(host, step, owner)
   await ctx.save()
