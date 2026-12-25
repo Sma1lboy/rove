@@ -5,7 +5,7 @@ const none = () => {}
 export default function ContextMenuDemo() {
   return (
     <ContextMenu
-      className="flex w-full max-w-xs items-center justify-between gap-2 rounded-item px-3 py-2 hover:bg-accent"
+      className="flex w-full max-w-sm items-center justify-between gap-2 rounded-item px-3 py-2 hover:bg-accent"
       tabIndex={0}
       items={[
         { label: "Open", key: "↵", run: none },
@@ -21,7 +21,7 @@ export default function ContextMenuDemo() {
       ]}
     >
       <span className="min-w-0 truncate font-medium">Refunds round to the cent</span>
-      <span className="flex-none text-meta text-subtle-foreground">Right-click, or hold on a phone</span>
+      <span className="flex-none text-meta text-subtle-foreground">Right-click, or hold</span>
     </ContextMenu>
   )
 }

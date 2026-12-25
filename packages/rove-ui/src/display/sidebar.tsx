@@ -83,7 +83,7 @@ export function Sidebar({
       onKeyDown={move}
     >
       {(header || onCollapse) && (
-        <div className="flex h-8 flex-none items-center gap-2 touch:h-10">
+        <div className={cn("flex h-8 flex-none items-center touch:h-10", !collapsed && "gap-2")}>
           {header && (
             <div className={cn("flex min-w-0 items-center gap-2", HIDE, collapsed ? "w-0 flex-none" : "flex-1 pl-2")}>
               {header}
@@ -145,7 +145,7 @@ export function Sidebar({
                       if (collapsed ? !open.has(item.id) : true) toggle(item.id)
                     }}
                   >
-                    <Icon name={item.icon} size="md" className="mr-2" />
+                    <Icon name={item.icon} size="md" className={cn("mr-2", collapsed && "touch:ml-1")} />
                     <span className={cn("flex-1 truncate", HIDE)} data-tip={item.label} data-tip-cut="">
                       {item.label}
                     </span>

@@ -1549,6 +1549,11 @@
           "path": "src/display/breadcrumb.tsx",
           "type": "registry:ui",
           "target": "@ui/rove/display/breadcrumb.tsx"
+        },
+        {
+          "path": "src/phone-wide.ts",
+          "type": "registry:ui",
+          "target": "@ui/rove/phone-wide.ts"
         }
       ]
     },

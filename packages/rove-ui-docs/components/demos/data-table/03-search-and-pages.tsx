@@ -43,7 +43,7 @@ export default function DataTableSearchDemo() {
       <ToolbarSearch
         label="Find a branch"
         placeholder="Find a branch"
-        className="w-56 max-w-full"
+        className="w-56 max-w-full w-narrow:w-full"
         value={query}
         onChange={(next) => {
           setQuery(next)
