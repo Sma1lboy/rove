@@ -1,7 +1,7 @@
 import type { ReactNode } from "react"
 import { SETTINGS_NAME, SETTINGS_NOTE } from "./settings-recipes"
 
-export const CARD_NAME_LINE = "flex min-w-0 items-baseline gap-2"
+export const CARD_NAME_LINE = "flex min-w-0 items-baseline gap-2 [&>:nth-child(2)]:max-w-[50%]"
 export const CARD_HEAD = "flex min-w-0 flex-wrap items-center justify-end gap-x-3 gap-y-2"
 export const CARD_HEAD_TITLE = "flex min-w-0 grow basis-60 items-center gap-3"
 

@@ -32,7 +32,7 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
   )
   const node = (n: TaskRow) =>
     n.id === taskId && stack.kids.length > 0 ? (
-      <span key={n.id} className="flex flex-none items-center gap-x-3.5">
+      <span key={n.id} className="flex flex-none items-center gap-x-4">
         {pill(n)}
         <Mark is="left" className="text-subtle" />
         <Group nodes={stack.kids} render={pill} />
@@ -42,17 +42,17 @@ export function StackStrip({ model, taskId }: { model: AppModel; taskId: string 
     )
   return (
     <nav
-      className="flex min-w-0 items-center gap-x-3.5 px-2.5 py-1 font-sans text-meta"
+      className="flex min-w-0 items-center gap-x-4 px-2 py-1 font-sans text-meta"
       aria-label={t("compare.stackLabel")}
     >
-      <div ref={scroller} className="flex min-w-0 flex-1 items-center gap-x-3.5 overflow-x-auto scrollbar-none">
+      <div ref={scroller} className="flex min-w-0 flex-1 items-center gap-x-4 overflow-x-auto scrollbar-none">
         {stack.base && (
           <span className="flex-none text-subtle">
             {stack.base} <Mark is="left" />
           </span>
         )}
         {stack.path.map((n) => (
-          <span key={n.id} className="flex flex-none items-center gap-x-3.5">
+          <span key={n.id} className="flex flex-none items-center gap-x-4">
             {node(n)}
             <Mark is="left" className="text-subtle" />
           </span>

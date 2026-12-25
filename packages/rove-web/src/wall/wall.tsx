@@ -47,12 +47,12 @@ const TILES: readonly (readonly [string, ReactNode])[] = [
 
 export function Wall() {
   return (
-    <main className="grid h-225 w-300 grid-cols-12 grid-rows-10 gap-2.5 overflow-hidden bg-paper p-4">
+    <main className="grid h-225 w-300 grid-cols-12 grid-rows-10 gap-2 overflow-hidden bg-paper p-4">
       {TILES.map(([area, tile], i) => (
         <section
           key={area}
           style={{ gridArea: area, animationDelay: `${i * 40}ms` }}
-          className="wall-tile min-h-0 min-w-0 overflow-hidden rounded-md border-hairline border-line bg-surface px-3 py-2.5"
+          className="wall-tile min-h-0 min-w-0 overflow-hidden rounded-panel bg-panel px-4 py-4"
         >
           <div className="wall-body h-full min-h-0" style={{ animationDelay: `${650 + i * 40}ms` }}>
             {tile}

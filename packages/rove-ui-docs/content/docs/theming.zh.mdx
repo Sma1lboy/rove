@@ -1,0 +1,123 @@
+---
+title: 主题和 token
+description: 组件读取的颜色、层级、圆角、字号和动效，以及怎么改它们。
+---
+
+组件用的是 shadcn 的颜色名（`bg-background`、`text-foreground`、`border-border`、`bg-primary`）。项目已经有 shadcn 主题的话，样子保持不变。
+
+## 会加进样式表的东西
+
+每个组件都依赖 `@rove/theme`，所以装第一个组件时 CLI 会一起装上它。里面是 shadcn 没有的名字。每个都有默认值，大多数是从你自己的颜色算出来的。它不会设置任何 shadcn 自己的名字。
+
+| 名字 | 用途 |
+| --- | --- |
+| `canvas` | 页面本身 |
+| `panel` | 页面上的卡片 |
+| `control` | 按钮、输入框、选择器、分段控件的轨道 |
+| `raised` | 标出选中项的滑块 |
+| `selected` | 列表里的当前行 |
+| `subtle-foreground` | 占位文字、提示和未选中的标签，放在 `control` 和 `selected` 上也看得清 |
+| `border-strong` | 需要显眼的线 |
+| `primary-soft` | `primary` 的浅色调 |
+| `success`、`warning`、`info` | 状态色，和 shadcn 的 `destructive` 并列 |
+| `scrim` | 底部面板或对话框后面的遮罩 |
+
+每个名字都是一个 CSS 变量（`--canvas`），也是一个 Tailwind 颜色（`bg-canvas`、`text-subtle-foreground`）。
+
+## 层级
+
+每一层有自己的填充色和一条细边。页面是 `canvas`，就是你的 `background`。上面的卡片是 `panel`，就是你的 `card`。按钮是 `control`。输入框只有边线、没有填充，底下是什么颜色就是什么颜色。菜单和对话框用 `popover`，加细边和阴影。
+
+<Surfaces />
+
+想让组件在你的页面上和这个站点一样，把背景设置一次：
+
+```css
+body {
+  background-color: var(--canvas);
+}
+```
+
+## 圆角
+
+一共五个圆角。改一个，用到它的地方全都跟着变。
+
+| 变量 | 默认值 | 用在哪 |
+| --- | --- | --- |
+| `--radius-control` | `8px`，手机上是胶囊 | 按钮、输入框、选择器、chip、分段控件 |
+| `--radius-icon` | `999px` | 只放一个图标的按钮 |
+| `--radius-item` | 浮层圆角减 `4px`：`8px`，手机上 `12px` | 列表或菜单里的行 |
+| `--radius-overlay` | `12px`，手机上 `16px` | 菜单、对话框、轻提示 |
+| `--radius-panel` | `12px`，手机上 `20px` | 页面上的卡片 |
+
+「手机上」指窗口窄于 560px，或者是触屏。主题在这时设置 `--radius-touch`，默认值会读它：`clamp(8px, var(--radius-touch, 0px), 999px)`。
+
+开关、滑块和单选的圆点、头像、计数和状态角标始终是圆的，不受这些变量影响。
+
+在支持 `corner-shape` 的浏览器里，行、浮层和卡片用的是连续圆角。想全部用普通圆弧，设 `--corner-shape: round`。
+
+直接写一个数值，所有宽度都用它。想到处都是胶囊，就在主题变量后面这样设；想要方的，改成 `4px`，`--radius-icon` 也写成一样：
+
+```css
+:root {
+  --radius-control: 999px;
+}
+```
+
+圆角是嵌套的。里面的形状取外面的圆角减去两者的间距，所以 12px 的菜单里、离边 4px 的行是 8px。自己写标记时这样写：`rounded-[calc(var(--radius-overlay)-0.25rem)]`。
+
+## 字号
+
+| 类名 | 大小 | 用在哪 |
+| --- | --- | --- |
+| `text-meta` | 12px | 控件上的文字、提示、计数 |
+| `text-body` | 13px | 行、菜单、面板里的正文 |
+| `text-title` | 14px | 行标题、大按钮上的文字 |
+| `text-display` | 16px | 对话框或卡片的标题 |
+
+它们是变量（`--fs-meta`、`--fs-body`、`--fs-title`、`--fs-display`），想让应用更紧凑或更宽松，改四个数字就行。
+
+## 高度
+
+控件有 24、28、32px 三种高度（`sm`、`md`、`lg`），这样工具栏能对齐；40px（`xl`）留给页面的主要操作。在触屏上，每个控件至少 40px 高。
+
+## 阴影
+
+| 变量 | 用在哪 |
+| --- | --- |
+| `--shadow-knob` | 开关和分段控件的滑块 |
+| `--shadow-popover` | 菜单、浮层、轻提示 |
+| `--shadow-dialog` | 对话框和底部面板 |
+
+卡片没有阴影。深色模式有自己的一组更重的值。
+
+## 动效
+
+状态变了要让人看见过程，不是一下跳过去。时长是主题的一部分：
+
+| 什么 | 时长 | 缓动 |
+| --- | --- | --- |
+| 颜色变化、按下 | 120ms | ease-out |
+| 滑块滑到新的选中项 | 180ms | `--ease-snap` |
+| 菜单或浮层打开 | 120 到 180ms | ease-out，落点放缓 |
+| 底部面板升起 | 260ms | `--ease-snap` |
+| 一块内容折叠展开 | 180ms | `--ease-snap` |
+
+`--ease-snap` 是 `cubic-bezier(0.2, 0, 0, 1)`。系统要求减弱动效时，所有动画都会停：东西照样变，只是不再移动。
+
+## 变体
+
+| 变体 | 什么时候生效 |
+| --- | --- |
+| `touch:` | 设备没有悬停、指针是粗的 |
+| `narrow:` | 视口宽度不超过 559px；看的是窗口，不是组件所在的容器 |
+| `short:` | 窗口高度小于 500px |
+| `keyboard:` | `<html data-keyboard>` 被设置时；手机键盘打开期间 `followVisualViewport()` 会设置它 |
+
+## Rove 的配色
+
+`@rove/theme-rove` 是 Rove 自己的样子做成的 shadcn 主题：暖纸色、深墨色、陶土色的品牌色，带一组深色。这个站点用的就是它。项目还没有主题的话可以装：
+
+<Command run="add @rove/theme-rove" />
+
+想先试试别的颜色，用[主题生成器](/zh/theme-builder)。深色的值见[深色模式](/zh/dark-mode)。

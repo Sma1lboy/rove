@@ -1,0 +1,32 @@
+{
+  "use": "A page that sits inside others, so people can see where it is and go up.",
+  "avoid": "For pages side by side, use Tabs or a Sidebar.",
+  "keys": [
+    ["Tab", "Move between the links"],
+    ["Enter / Space", "Follow a link, or open the folded middle"],
+    ["↑ ↓", "Move through the folded links"],
+    ["Esc", "Close the folded links"]
+  ],
+  "related": ["sidebar", "tabs", "menu"],
+  "lines": {
+    "short": "Items with `onSelect` are buttons; the last item is the current page, so it is plain text marked `aria-current`.",
+    "long-names": "In a narrow space the earlier names shrink first and every cut name shows in full on hover."
+  },
+  "zh": {
+    "description": "通往当前页面的路径。路径太长时保留头尾，中间折进一个菜单；名称太长时截断，不换行。",
+    "use": "嵌在其他页面里面的页面，让人看出它在哪，并能往上走。",
+    "avoid": "并列的页面用 Tabs 或 Sidebar。",
+    "keys": ["在链接之间移动", "打开链接，或展开折起来的中间部分", "在折起来的链接里移动", "关闭折起来的链接"],
+    "examples": {
+      "short": "短路径",
+      "long-names": "长名称"
+    },
+    "lines": {
+      "short": "带 `onSelect` 的项是按钮；最后一项是当前页面，只是带 `aria-current` 的文字。",
+      "long-names": "空间窄的时候前面的名字先被压缩，被截断的名字悬停时显示全文。"
+    }
+  },
+  "open": {
+    "main": "press"
+  }
+}

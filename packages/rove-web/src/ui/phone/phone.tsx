@@ -53,7 +53,7 @@ const contentKey = (spec: PhoneBarSpec): string =>
 function BarContent({ spec }: { spec: PhoneBarSpec }) {
   if (spec.wide)
     return (
-      <span className="flex h-full min-w-0 items-center gap-1.5 px-3 font-sans">
+      <span className="flex h-full min-w-0 items-center gap-1 px-3 font-sans">
         <span className="flex flex-none text-primary">
           <PlusGlyph />
         </span>
@@ -181,6 +181,8 @@ export const PHONE_FLOAT_BUTTON =
 const PHONE_FOOT =
   "pointer-events-none absolute inset-x-3 bottom-[calc(var(--tabs-h,0px)+--spacing(3))] z-2 flex keyboard:hidden"
 
+export const PHONE_FOOT_SWITCH = `pointer-events-auto w-full overflow-hidden rounded-[min(var(--radius-control)_+_4px,var(--radius-panel)_+_6px)] ${glass()}`
+
 export function PhoneFootButton({ onClick, ...rest }: Omit<ComponentProps<"button">, "type" | "className">) {
   return (
     <button
@@ -195,7 +197,7 @@ export function PhoneFootButton({ onClick, ...rest }: Omit<ComponentProps<"butto
   )
 }
 
-export const PHONE_FLOAT_SEARCH = `sticky bottom-0 z-2 mt-auto rounded-lg ${glass()}`
+export const PHONE_FLOAT_SEARCH = `sticky bottom-0 z-2 mt-auto rounded-full ${glass()}`
 
 export const PHONE_UNDER_TABS = "relative -mb-(--tabs-h,0px) pb-0!"
 export const PHONE_UNDER_BARS = `${PHONE_UNDER_TABS} -mt-(--bar-top,0px) pt-0!`
@@ -367,7 +369,7 @@ export interface PhoneTab {
   readonly lead?: boolean
   readonly onClick: () => void
 }
-const TAB_BAR = `relative z-3 -mb-[env(safe-area-inset-bottom)] flex h-[calc(--spacing(13.75)+env(safe-area-inset-bottom))] flex-none items-center justify-around border-t-hairline border-border px-1 pb-[env(safe-area-inset-bottom)] keyboard:hidden ${BAR_GLASS}`
+const TAB_BAR = `relative z-3 -mb-[env(safe-area-inset-bottom)] flex h-[calc(--spacing(14)+env(safe-area-inset-bottom))] flex-none items-center justify-around border-t-hairline border-border px-1 pb-[env(safe-area-inset-bottom)] keyboard:hidden ${BAR_GLASS}`
 const afterPillPainted = (go: () => void) => requestAnimationFrame(() => requestAnimationFrame(go))
 
 export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly PhoneTab[] }) {
@@ -378,7 +380,7 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
       {at >= 0 && (
         <span
           aria-hidden
-          className="pointer-events-none absolute top-0 left-1 flex justify-center pt-1.75 transition-transform duration-280 ease-snap motion-reduce:transition-none"
+          className="pointer-events-none absolute top-0 left-1 flex justify-center pt-2 transition-transform duration-280 ease-snap motion-reduce:transition-none"
           style={{ width: `calc((100% - 8px) / ${tabs.length})`, transform: `translateX(${at * 100}%)` }}
           data-tab-pill
         >
@@ -392,7 +394,7 @@ export function PhoneTabBar({ label, tabs }: { label: string; tabs: readonly Pho
           aria-label={tab.count ? `${tab.label}, ${tab.count}` : tab.label}
           title={tab.label}
           aria-current={tab.active ? "page" : undefined}
-          className={`relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center border-none bg-transparent p-0 pt-1.75 font-sans ${EASE_COLORS} active:scale-94 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
+          className={`relative flex h-full min-w-0 flex-1 cursor-pointer flex-col items-center border-none bg-transparent p-0 pt-2 font-sans ${EASE_COLORS} active:scale-94 motion-reduce:active:scale-none ${tab.active ? "text-foreground" : tab.lead ? "text-primary" : "text-muted-foreground"}`}
           data-tab={tab.id}
           onClick={(event) => {
             haptic()

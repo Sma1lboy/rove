@@ -1,0 +1,30 @@
+{
+  "use": "For a count of things waiting, on the corner of a button or an icon. The parent needs position relative. Use CountPill for the same count inside a row.",
+  "avoid": "Do not render it for zero; leave it out. For a label with words in it use Chip.",
+  "keys": [],
+  "related": ["chip", "button", "tabs"],
+  "lines": {
+    "count": "`CountBadge` hangs on the top right corner of a `relative` parent, and any `count` above 99 reads 99+.",
+    "live": "The badge pops each time `count` changes; it does not hide at zero, so render it only when the count is above zero.",
+    "on-an-icon": "`onIcon` moves the badge further out, so it does not cover a small icon.",
+    "in-a-row": "`CountPill` is the same count laid out in the flow, for the end of a row."
+  },
+  "zh": {
+    "description": "一个小圆形数字，贴在按钮的角上，数字变化时会弹一下。超过 99 显示 99+。",
+    "use": "表示有多少东西在等着处理，贴在按钮或图标的角上。父元素要有 position: relative。同样的数字放在行里用 CountPill。",
+    "avoid": "数字是 0 时别渲染，直接不放。带文字的标签用 Chip。",
+    "keys": [],
+    "examples": {
+      "count": "数字",
+      "live": "数字变化",
+      "on-an-icon": "放在图标上",
+      "in-a-row": "放在行里"
+    },
+    "lines": {
+      "count": "`CountBadge` 挂在带 `relative` 的父元素右上角，`count` 超过 99 时显示 99+。",
+      "live": "`count` 每变一次徽标就弹一下；到 0 它不会自己消失，要自己判断大于 0 才渲染。",
+      "on-an-icon": "`onIcon` 把徽标往外挪一点，不会盖住小图标。",
+      "in-a-row": "`CountPill` 是同样的数字，但跟着正常布局走，适合放在一行的末尾。"
+    }
+  }
+}

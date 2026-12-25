@@ -33,7 +33,7 @@ function NeedAnotherBot({ addBot }: { addBot: () => void }) {
   return (
     <div className="flex flex-col items-start gap-2">
       <p className="text-muted-foreground">{t("bots.needAnother")}</p>
-      <Button tone="primary" className="gap-1.5" onClick={addBot}>
+      <Button tone="primary" className="gap-1" onClick={addBot}>
         <Icon name="add" />
         {t("bots.fresh")}
       </Button>
@@ -235,7 +235,7 @@ function InviteDialog({ model, task }: { model: AppModel; task: TaskRow }) {
           <p className={BOT_ROW_SUB}>{t("bots.alreadyIn", { names: joined.map((g) => g.name).join(" · ") })}</p>
         )}
         {open.length > 0 && <p className="text-muted-foreground">{t("bots.joinNote", { name: task.label })}</p>}
-        <Button className="gap-1.5 self-start" onClick={() => newGroup(model, [task.id])}>
+        <Button className="gap-1 self-start" onClick={() => newGroup(model, [task.id])}>
           <Icon name="add" />
           {t("bots.newGroupWith", { name: task.label })}
         </Button>

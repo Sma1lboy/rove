@@ -1,0 +1,13 @@
+{
+  "use": "As the starting point for an agent chat on a phone.",
+  "avoid": "Not for a wide screen; start from Chat page.",
+  "keys": [["Enter", "Send the message"]],
+  "related": ["chat-page", "phone", "conversation"],
+  "zh": {
+    "description": "手机宽度的 agent 聊天：一条显示会话状态的玻璃栏、对话、接下来可以问什么的建议，以及拇指够得着的输入区。",
+    "use": "手机上的 agent 聊天，从这里起步。",
+    "avoid": "宽屏上不用它，从 Chat page 起步。",
+    "keys": ["发送消息"],
+    "examples": {}
+  }
+}

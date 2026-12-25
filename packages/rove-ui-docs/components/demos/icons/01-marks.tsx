@@ -2,7 +2,7 @@ import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 
 export default function IconsMarks() {
   return (
-    <span className="inline-flex flex-wrap items-center gap-3 text-title">
+    <span className="flex max-w-sm flex-wrap justify-center gap-5 text-title">
       <Mark is="x" />
       <Mark is="close" />
       <Mark is="check" />

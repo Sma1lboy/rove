@@ -6,6 +6,7 @@ export default function TabsBoxed() {
   return (
     <Tabs
       boxed
+      label="Session"
       tabs={[
         { id: "chat", label: "Chat" },
         { id: "diff", label: "Diff" },

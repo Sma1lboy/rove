@@ -1,4 +1,5 @@
 import { Button } from "@sma1lboy/rove-ui/button.tsx"
+import { chipTint } from "@sma1lboy/rove-ui/chip.tsx"
 import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { FORM_HEIGHT } from "@sma1lboy/rove-ui/recipes.ts"
 import { useEffect } from "react"
@@ -76,12 +77,14 @@ export function SessionAction({
   const from = t("taskops.fromSession", { name: source })
   return (
     <div className="order-first flex min-w-0 flex-col gap-1 font-sans text-meta">
-      <div className="flex min-w-0 flex-wrap items-center gap-1.5">
-        <span className="inline-flex max-w-full items-center gap-1.5 rounded-sm bg-accent-soft px-2 py-1 font-medium text-primary">
+      <div className="flex min-w-0 flex-wrap items-center gap-1">
+        <span
+          className={`inline-flex max-w-full items-center gap-1 rounded-control px-3 py-1 font-medium ${chipTint("primary")}`}
+        >
           <Icon name={lead} />
           <span className="truncate">{badge}</span>
         </span>
-        <div className="flex min-w-0 flex-1 basis-60 items-center gap-1.5 narrow:order-last narrow:basis-full">
+        <div className="flex min-w-0 flex-1 basis-60 items-center gap-1 narrow:order-last narrow:basis-full">
           <span className="min-w-0 truncate text-muted-foreground" title={from}>
             {source}
           </span>

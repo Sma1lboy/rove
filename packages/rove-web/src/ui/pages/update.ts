@@ -1,4 +1,4 @@
-export const UPDATE_VERSIONS = "select-text [&_b]:mr-2.5"
+export const UPDATE_VERSIONS = "select-text [&_b]:mr-2"
 export const UPDATE_BODY = "[&>p]:my-0 [&>p+*]:mt-3"
 export const UPDATE_SCROLL = `min-h-0 flex-1 overflow-y-auto ${UPDATE_BODY}`
 export const UPDATE_OUTPUT =
@@ -8,23 +8,23 @@ export const updateStepClass = (state: "done" | "now" | "todo"): string =>
   `h-1 flex-1 rounded-full ${state === "done" ? "bg-primary" : state === "now" ? "bg-primary motion-safe:animate-mark-pulse" : "bg-border"}`
 export const UPDATE_LOG_TOGGLE =
   "cursor-pointer select-none py-1 font-sans text-meta text-muted-foreground hover:text-foreground"
-export const RELEASE_NOTES = "[&_h2]:mx-0 [&_h2]:mt-3.5 [&_h2]:mb-1 [&_h2]:text-[length:var(--fs-body)]"
+export const RELEASE_NOTES = "[&_h2]:mx-0 [&_h2]:mt-4 [&_h2]:mb-1 [&_h2]:text-[length:var(--fs-body)]"
 export const RELEASE_OTHER =
-  "mt-4 [&>summary]:cursor-pointer [&>summary]:select-none [&>summary]:py-1 [&>summary]:text-meta [&>summary]:text-muted-foreground [&>summary]:hover:text-foreground touch:[&>summary]:py-2.5"
+  "mt-4 [&>summary]:cursor-pointer [&>summary]:select-none [&>summary]:py-1 [&>summary]:text-meta [&>summary]:text-muted-foreground [&>summary]:hover:text-foreground touch:[&>summary]:py-3"
 export const RELEASE_OTHER_BODY = "mt-2"
 export const RELEASE_BUMP = "mt-5 first:mt-0"
 export const RELEASE_BUMP_HEAD = "mx-0 mt-0 mb-2 font-sans text-[length:var(--fs-body)] font-semibold text-primary"
 export const RELEASE_SCOPE = "mt-4 first:mt-0"
-export const RELEASE_SCOPE_HEAD = "mx-0 mt-0 mb-1.5 flex items-baseline gap-2"
+export const RELEASE_SCOPE_HEAD = "mx-0 mt-0 mb-2 flex items-baseline gap-2"
 export const RELEASE_SCOPE_TITLE = "font-sans text-meta font-semibold text-foreground"
 export const RELEASE_SCOPE_COUNT =
-  "rounded-xs bg-secondary px-1.5 font-sans text-meta font-normal text-muted-foreground"
+  "rounded-full bg-secondary px-2 font-sans text-meta font-normal text-muted-foreground"
 export const WHATS_NEW_BODY = "max-h-[55vh] overflow-x-hidden overflow-y-auto"
 export const WHATS_NEW_KEYS = "mr-auto text-[length:var(--fs-meta)]"
 export const WHATS_NEW_SHEET_BODY =
   "flex min-h-0 flex-1 flex-col gap-3 overflow-x-hidden overflow-y-auto px-5 pt-1 pb-3 [&_p]:m-0"
 export const WHATS_NEW_SHEET_FOOT = "flex flex-none px-3 pt-2"
 export const RELEASE_MD =
-  "text-[length:var(--fs-body)] leading-[1.55] select-text wrap-anywhere [&_div]:leading-[inherit] [&_ul]:m-0 [&_ul]:gap-0 [&_ul]:pl-4.5 [&_li+li]:mt-2 [&_h4]:font-sans [&_h4]:text-meta [&_h4]:font-medium [&_h4]:normal-nums [&_h4]:text-muted-foreground [&_p]:mx-0 [&_p]:mt-0 [&_p]:mb-2 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded-sm [&_code]:bg-secondary [&_code]:px-1 [&_code]:py-0 [&_code]:font-mono [&_code]:text-meta [&_code]:font-normal [&_code]:normal-nums"
+  "text-[length:var(--fs-body)] leading-[1.55] select-text wrap-anywhere [&_div]:leading-[inherit] [&_ul]:m-0 [&_ul]:gap-0 [&_ul]:pl-4 [&_li+li]:mt-2 [&_h4]:font-sans [&_h4]:text-meta [&_h4]:font-medium [&_h4]:normal-nums [&_h4]:text-muted-foreground [&_p]:mx-0 [&_p]:mt-0 [&_p]:mb-2 [&_a]:text-primary [&_a]:underline [&_a]:underline-offset-2 [&_code]:rounded-sm [&_code]:bg-secondary [&_code]:px-1 [&_code]:py-0 [&_code]:font-mono [&_code]:text-meta [&_code]:font-normal [&_code]:normal-nums"
 export const UPDATE_SKIP =
   "mr-auto w-narrow:col-span-2 w-narrow:col-start-1 w-narrow:row-start-2 w-narrow:mr-0 w-narrow:border-0! w-narrow:bg-transparent! w-narrow:text-muted-foreground!"

@@ -1,0 +1,30 @@
+{
+  "use": "For a short label beside a row title: a branch name, a state, a count of files. Use plain for coloured text with no fill, such as added and removed lines.",
+  "avoid": "A chip cannot be pressed; for something to press use Button. For a count on the corner of a button use CountBadge, and for the state of a session use StatusDots.",
+  "keys": [],
+  "related": ["count-badge", "status-dots", "keycap"],
+  "lines": {
+    "tone": "`tone` sets a tinted fill and matching text; without it the chip is grey and takes the surrounding text colour.",
+    "plain": "`plain` drops the fill and padding and keeps the `tone` colour, which suits numbers such as added and removed lines.",
+    "own-colour": "Leave out `tone` and pass colour classes in `className` when none of the six tones fits.",
+    "long-label": "A chip never grows wider than its container; the label is cut with an ellipsis on one line."
+  },
+  "zh": {
+    "description": "一个短标签，有六种色调（primary、muted、danger、warning、info、success），放在行标题旁边表示数量或状态：带底色，或者用 plain 只留彩色文字。className 可以传你自己的颜色。",
+    "use": "行标题旁边的短标签：分支名、状态、文件数。只要彩色文字、不要底色时用 plain，比如新增和删除的行数。",
+    "avoid": "Chip 不能点；要点的用 Button。按钮角上的数字用 CountBadge，会话的状态用 StatusDots。",
+    "keys": [],
+    "examples": {
+      "tone": "色调",
+      "plain": "纯文字",
+      "own-colour": "自定义颜色",
+      "long-label": "长标签"
+    },
+    "lines": {
+      "tone": "`tone` 给出带颜色的浅底和对应的字色；不传时是灰底，字色跟随周围文字。",
+      "plain": "`plain` 去掉底色和内边距，只保留 `tone` 的字色，适合增删行数这类数字。",
+      "own-colour": "六种色调都不合适时，不传 `tone`，在 `className` 里自己写颜色。",
+      "long-label": "Chip 不会比容器更宽，放不下的文字在一行内用省略号截断。"
+    }
+  }
+}

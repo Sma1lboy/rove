@@ -9,7 +9,7 @@ const BRANCHES = [
 export default function OptionListBackAndFooter() {
   const [branch, setBranch] = useState("main")
   return (
-    <div className="w-64">
+    <div className="w-64 rounded-overlay border-hairline border-border/60 bg-popover shadow-popover">
       <OptionList
         autoFocus={false}
         heading="Base branch"
@@ -17,7 +17,11 @@ export default function OptionListBackAndFooter() {
         value={branch}
         onPick={setBranch}
         onBack={() => {}}
-        footer={<p className="m-0 px-2 py-1 text-meta text-muted-foreground">New worktrees start from this branch.</p>}
+        footer={
+          <p className="m-0 px-3 pt-1 pb-2 text-meta text-muted-foreground">
+            New worktrees start from this branch.
+          </p>
+        }
       />
     </div>
   )

@@ -199,7 +199,7 @@ function ArtifactBody({
   if (load.kind === "loading") return <Pending rows={6} className="px-3 py-2" />
   if (load.kind === "failed")
     return (
-      <ErrorLine className="mx-2.5 my-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+      <ErrorLine className="mx-2 my-3 flex flex-wrap items-center gap-x-3 gap-y-2">
         <span className="min-w-0">{load.text}</span>
         <Button onClick={load.retry}>{t("settings.retry")}</Button>
       </ErrorLine>

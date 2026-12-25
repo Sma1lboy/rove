@@ -1,4 +1,19 @@
 {
   "title": "Rove UI",
-  "pages": ["introduction", "installation", "theming", "theme-builder", "---Components---", "...components"]
+  "pages": [
+    "---Get started---",
+    "introduction",
+    "installation",
+    "shadcn",
+    "---Theming---",
+    "theming",
+    "dark-mode",
+    "theme-builder",
+    "---More---",
+    "rove-web",
+    "changelog",
+    "---Components---",
+    "[All components](/components)",
+    "...components"
+  ]
 }

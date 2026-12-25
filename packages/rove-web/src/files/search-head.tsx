@@ -130,7 +130,7 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
         />
       </div>
       <Fold open={active}>
-        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 pt-1.5 ${PANE_INSET}`}>
+        <div className={`flex flex-wrap items-center gap-x-2 gap-y-1 pt-2 ${PANE_INSET}`}>
           {OPTIONS.map((option) => (
             <Button
               key={option}

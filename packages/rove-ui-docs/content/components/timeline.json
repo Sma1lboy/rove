@@ -1,0 +1,23 @@
+{
+  "use": "Things that happened in order: what a session did, a deploy, a history.",
+  "avoid": "For the steps of a task that is still ahead, use Stepper.",
+  "related": ["stepper", "agent-status"],
+  "lines": {
+    "tone": "`tone` tints the plate behind an item's `icon`; an item without an icon gets a small dot in that colour instead.",
+    "long-text": "Long titles and file paths wrap at any character inside a narrow column, and `time` stays in one piece, dropping to its own line if needed."
+  },
+  "zh": {
+    "description": "沿一条线按顺序排列的事件，最新的在前或在后：一个圆点或图标、标题、时间和一句话。进行中的圆点会脉冲。",
+    "use": "按顺序发生过的事：一个会话做了什么、一次部署、一段历史。",
+    "avoid": "还没做的任务步骤用 Stepper。",
+    "keys": [],
+    "examples": {
+      "tone": "色调",
+      "long-text": "长文本"
+    },
+    "lines": {
+      "tone": "`tone` 给 `icon` 后面的底块上色；没有图标的条目则是一个同色的小圆点。",
+      "long-text": "窄列里的长标题和文件路径可以在任意字符处折行，`time` 保持完整，放不下时另起一行。"
+    }
+  }
+}

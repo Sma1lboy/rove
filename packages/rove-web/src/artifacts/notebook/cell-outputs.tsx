@@ -57,7 +57,7 @@ const TextOutput = memo(function TextOutput({ text, error }: { text: string; err
   const cut = !all && text.length > FIRST_SHOWN
   const pieces = useMemo(() => ansiPieces(cut ? text.slice(0, FIRST_SHOWN) : text), [text, cut])
   return (
-    <div className={error ? "border-l-2 border-destructive/60 pl-2.5" : undefined}>
+    <div className={error ? "border-l-2 border-destructive/60 pl-2" : undefined}>
       <pre className={NOTEBOOK_TEXT}>
         {pieces.map((piece, i) => {
           const look = lookOf(piece)

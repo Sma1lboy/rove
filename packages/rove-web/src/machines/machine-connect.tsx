@@ -62,7 +62,7 @@ export function ConnectSteps({ connect, onStart }: { connect: Connect; onStart: 
   if (!state) return null
   return (
     <Arrive fresh plain>
-      <div className={`${INSET_BOX} mt-1.5`} data-field="machine-connect" aria-live="polite">
+      <div className={`${INSET_BOX} mt-2`} data-field="machine-connect" aria-live="polite">
         {state.doing ? (
           <p className="m-0 flex items-center gap-2 text-muted-foreground">
             <BusyDots />
@@ -225,7 +225,7 @@ function AddForm(props: { model: AppModel; first: boolean; onStart: (alias: stri
   const id = useId()
   return (
     <Arrive fresh plain>
-      <section className={`${MC_SECTION} gap-2.5 py-1.5`}>
+      <section className={`${MC_SECTION} gap-2 py-2`}>
         <form
           className={FIELD}
           onSubmit={(e) => {

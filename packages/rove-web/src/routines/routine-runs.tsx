@@ -40,7 +40,7 @@ export function RoutineRuns(props: {
       )}
 
       <h2 className={`${KICKER} text-muted-foreground`}>{t("pages.routineResponses")}</h2>
-      <Stale key={props.of} stale={stale} className="flex flex-col gap-1.5">
+      <Stale key={props.of} stale={stale} className="flex flex-col gap-2">
         {responded.length === 0 ? (
           <p className="text-muted-foreground">{props.notice ?? codeText(auto.noResponses)}</p>
         ) : (

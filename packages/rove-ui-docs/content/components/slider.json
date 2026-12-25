@@ -1,0 +1,38 @@
+{
+  "use": "A number where the feel of more or less matters more than the exact figure, or a range with two ends.",
+  "avoid": "An exact number someone will type is a number field. A few named steps read better as a segmented control.",
+  "keys": [
+    ["← → ↑ ↓", "Move one step"],
+    ["Shift + ← → / Page Up / Page Down", "Move a large step"],
+    ["Home / End", "Jump to the lowest or highest value"]
+  ],
+  "related": ["number-field", "segmented", "field"],
+  "lines": {
+    "range": "A two-number `value` gives two thumbs; `thumbLabels` names each one for screen readers and `format` turns the numbers into hours.",
+    "ticks": "`ticks` draws a dot at each stop and prints its `label` under the track; `format` shows the name instead of the number.",
+    "states": "`bare` drops the visible label and value row but keeps the label for screen readers; `disabled` dims the slider and stops dragging.",
+    "live-preview": "`onChange` fires while the knob moves, so what the number controls can follow the drag; use `onCommit` for work that should wait until release."
+  },
+  "zh": {
+    "description": "在填充的轨道里拖动滑块选一个数或一段范围。",
+    "use": "多一点少一点比精确数字更重要的数，或者有两端的范围。",
+    "avoid": "要输入精确数字用数字框；几个有名字的档位用分段控件。",
+    "keys": [
+      ["← → ↑ ↓", "移动一步"],
+      ["Shift + ← → / Page Up / Page Down", "移动一大步"],
+      ["Home / End", "跳到最小或最大值"]
+    ],
+    "examples": {
+      "range": "范围",
+      "ticks": "刻度",
+      "states": "状态",
+      "live-preview": "实时预览"
+    },
+    "lines": {
+      "range": "`value` 传两个数就有两个滑块；`thumbLabels` 给读屏软件分别命名，`format` 把数字显示成钟点。",
+      "ticks": "`ticks` 在每个档位画一个点，并把 `label` 写在轨道下方；`format` 让右上角显示档位名而不是数字。",
+      "states": "`bare` 去掉可见的标签和数值那一行，读屏软件仍能读到标签；`disabled` 让滑块变淡且拖不动。",
+      "live-preview": "拖动过程中 `onChange` 一直触发，被控制的东西可以跟着动；要等松手再做的事放在 `onCommit`。"
+    }
+  }
+}

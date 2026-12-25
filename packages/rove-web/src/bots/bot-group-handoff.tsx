@@ -54,7 +54,7 @@ function Sent(props: { h: GroupHandoff; where: string; open: (h: GroupHandoff) =
     <Button
       variant="link"
       hit="tight"
-      className="text-left touch:py-1.5"
+      className="text-left touch:py-2"
       data-sent={h.id}
       title={h.to.kind === "issue" ? h.to.repo : t("bots.handOpen")}
       onClick={() => props.open(h)}

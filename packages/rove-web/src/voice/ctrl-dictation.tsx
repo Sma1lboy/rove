@@ -228,7 +228,7 @@ export function CtrlDictation(props: {
   const pill = (
     <output className={PILL} aria-label={recording ? undefined : t("voice.working")}>
       {!recording ? (
-        <span className="flex items-center gap-1.5 px-2 text-meta text-muted-foreground">
+        <span className="flex items-center gap-1 px-2 text-meta text-muted-foreground">
           <Dots />
           {stageLabel(landing?.stage)}
         </span>

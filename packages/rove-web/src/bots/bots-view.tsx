@@ -44,7 +44,7 @@ function DirectoryRow({ children, open, action }: { children: ReactNode; open?: 
       {open ? (
         <Button
           variant="row"
-          className={`${row} ${EASE_COLORS} rounded-sm narrow:rounded-none hover:bg-hover active:scale-99 motion-reduce:active:scale-none`}
+          className={`${row} ${EASE_COLORS} rounded-item narrow:rounded-none hover:bg-hover active:scale-99 motion-reduce:active:scale-none`}
           onClick={open}
         >
           {children}
@@ -178,7 +178,7 @@ function TryRole({ names, open }: { names: readonly string[]; open: () => void }
   return (
     <div className={`${bentoCardClass()} mt-4 animate-blur-in motion-reduce:animate-none`} data-try-role={role}>
       <CardHead
-        mark={<RoleFace look={ROLES[role]} name={name} className={`${BOT_AVATAR_ROW} mr-px w-narrow:mr-1`} />}
+        mark={<RoleFace look={ROLES[role]} name={name} className={`${BOT_AVATAR_ROW} w-narrow:mr-1`} />}
         name={t("bots.tryRole", { name })}
         note={t("bots.quoted", { text: t(`bots.ask_${role}`) })}
       >

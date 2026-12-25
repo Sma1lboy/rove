@@ -32,7 +32,7 @@ export function NotebookView({ model, taskId, file, viewKey, path, notice }: Dat
   const scroller = useRef<HTMLDivElement>(null)
   const onScroll = useKeptScroll(scroller, viewKey, book !== undefined, readArtifactScroll, writeArtifactScroll)
 
-  if (read.error) return <ErrorLine className="mx-2.5 my-3">{read.error}</ErrorLine>
+  if (read.error) return <ErrorLine className="mx-2 my-3">{read.error}</ErrorLine>
   if (!book) return <Pending rows={8} className="px-3 py-2" />
   const { cells, fault, problem } = book
   const place = { line: fault?.line ?? 1, column: fault?.column ?? 1 }

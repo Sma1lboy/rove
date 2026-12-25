@@ -1,0 +1,42 @@
+{
+  "use": "Use Icon for a named icon next to a label or alone in a Button. Use Mark for a small symbol inside a line of text, where it takes the size of the text. Use Chevron for the arrow on something that folds or opens.",
+  "avoid": "All three are hidden from screen readers, so the control around them needs its own label. For an agent's state use AgentStatus or StatusDots, not an icon you colour yourself.",
+  "keys": [],
+  "related": ["button", "chip", "agent-status", "status-dots"],
+  "lines": {
+    "marks": "Every name `Mark` accepts for `is`; these are the small bold glyphs for inline text, apart from the larger `Icon` set.",
+    "chevron": "`right` turns the chevron to point right and animates the turn; tie it to the closed state of what it folds.",
+    "size": "A `Mark` is 1em square, so it grows and shrinks with the font size of the text around it.",
+    "colour": "Marks draw in `currentColor`; set a text colour class through `className` to tint one.",
+    "icon-sizes": "`size` on `Icon` takes `xs`, `sm`, `md`, `lg` or `xl`: 12, 14, 16, 22 and 28px; the default is `sm`.",
+    "pull-request-marks": "`pr-open`, `pr-merged` and `pr-closed` draw slightly larger than other marks, and the colour is yours to set.",
+    "change": "Changing `name` on a mounted `Icon` morphs the old shape into the new one; press the button to see copy become a check.",
+    "narrow": "`narrow` sets a second size used when the window is 559px wide or less; it follows the viewport, not the container."
+  },
+  "zh": {
+    "description": "Icon 按名字画图标，五种尺寸（12、14、16、22、28px），每种尺寸的线宽都是 1.33px；Chevron 是会转向的折叠箭头；Mark 是一组行内小符号（对勾、关闭、更多、返回…），大小跟着周围的文字走。",
+    "use": "标签旁边或 Button 里单独放一个有名字的图标，用 Icon。一行文字里的小符号用 Mark，它的大小跟着文字。能折叠或展开的东西上的箭头用 Chevron。",
+    "avoid": "这三个对读屏软件都是隐藏的，所以外面的控件要有自己的标签。agent 的状态用 AgentStatus 或 StatusDots，别自己给图标上色。",
+    "keys": [],
+    "examples": {
+      "marks": "Mark 符号",
+      "chevron": "折叠箭头",
+      "size": "跟随字号",
+      "colour": "颜色",
+      "icon-sizes": "Icon 尺寸",
+      "pull-request-marks": "PR 符号",
+      "change": "切换图标",
+      "narrow": "窄屏尺寸"
+    },
+    "lines": {
+      "marks": "`Mark` 的 `is` 能取的全部名字；它们是放在文字里的小号粗线符号，和更大的 `Icon` 是两套。",
+      "chevron": "`right` 让箭头转向右边，转动带过渡；把它和折叠内容的收起状态绑在一起。",
+      "size": "`Mark` 的边长是 1em，周围文字多大它就多大。",
+      "colour": "Mark 用 `currentColor` 绘制，通过 `className` 加一个文字颜色的类就能上色。",
+      "icon-sizes": "`Icon` 的 `size` 可取 `xs`、`sm`、`md`、`lg`、`xl`，对应 12、14、16、22、28px，默认 `sm`。",
+      "pull-request-marks": "`pr-open`、`pr-merged`、`pr-closed` 比其他 Mark 画得略大一点，颜色由你自己指定。",
+      "change": "已挂载的 `Icon` 换 `name` 时，旧图形会变形成新图形；点按钮看复制图标变成对勾。",
+      "narrow": "`narrow` 指定窗口宽度不超过 559px 时用的另一个尺寸；它看的是视口宽度，不是容器宽度。"
+    }
+  }
+}

@@ -1,0 +1,13 @@
+{
+  "use": "For showing a six-digit code that the reader compares with the one on another device. A screen reader hears the label and the whole code as one image.",
+  "avoid": "It only shows a code; nothing can be typed into it. It is laid out for six digits, with the gap after the third. For other read-only values use Facts.",
+  "keys": [],
+  "related": ["facts", "dialog", "phone"],
+  "zh": {
+    "description": "六位数字码，分成两组、每组三个格子显示，用于配对设备或确认登录。",
+    "use": "展示一个六位数字码，让人和另一台设备上的对一下时用。读屏软件会把 label 和整串数字当成一张图读出来。",
+    "avoid": "它只展示，不能往里输入。排版按六位来，间隔在第三位后面。其他只读的值用 Facts。",
+    "keys": [],
+    "examples": {}
+  }
+}

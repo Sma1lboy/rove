@@ -2,13 +2,13 @@ import { type Placement, autoUpdate, computePosition, flip, offset, shift } from
 import { isFocusFromKeyboard, sourceOf } from "@ui-sdk/core"
 
 export const TIP =
-  "pointer-events-none fixed top-0 left-0 z-35 max-w-80 rounded-sm border-hairline border-border bg-secondary px-2.5 py-1.5 font-sans text-meta leading-[1.4] whitespace-normal wrap-anywhere text-foreground shadow-popover transition-[opacity,translate,scale] duration-120 ease-[cubic-bezier(0.16,1,0.3,1)] data-[side=top]:origin-bottom data-[side=bottom]:origin-top data-[side=left]:origin-right data-[side=right]:origin-left data-[open=true]:opacity-100 data-[open=true]:scale-100 data-[open=true]:translate-none data-[open=false]:opacity-0 data-[open=false]:scale-[0.96] data-[open=false]:duration-120 data-[open=false]:ease-in data-[open=false]:data-[side=top]:translate-y-1 data-[open=false]:data-[side=bottom]:-translate-y-1 data-[open=false]:data-[side=left]:translate-x-1 data-[open=false]:data-[side=right]:-translate-x-1 motion-reduce:transition-none"
+  "pointer-events-none fixed top-0 left-0 z-60 max-w-80 rounded-item border-hairline border-border bg-secondary px-3 py-2 font-sans text-meta leading-4 font-medium whitespace-normal wrap-anywhere text-foreground shadow-popover transition-[opacity,translate,scale] duration-140 ease-arrive data-[side=top]:origin-bottom data-[side=bottom]:origin-top data-[side=left]:origin-right data-[side=right]:origin-left data-[open=true]:opacity-100 data-[open=true]:scale-100 data-[open=true]:translate-none data-[open=false]:opacity-0 data-[open=false]:scale-[0.97] data-[open=false]:duration-70 data-[open=false]:ease-in data-[open=false]:data-[side=top]:translate-y-1 data-[open=false]:data-[side=bottom]:-translate-y-1 data-[open=false]:data-[side=left]:translate-x-1 data-[open=false]:data-[side=right]:-translate-x-1 motion-reduce:transition-none"
 
 const reducedMotion = (): boolean => matchMedia("(prefers-reduced-motion: reduce)").matches
 
 const SHOW_MS = 500
 const WARM_MS = 400
-const HIDE_MS = 120
+const HIDE_MS = 70
 const ID = "rove-tip"
 
 let card: HTMLDivElement | null = null
@@ -18,6 +18,14 @@ let timer: number | null = null
 let hideTimer: number | null = null
 let closedAt = 0
 let seq = 0
+let pressed: HTMLElement | null = null
+
+export const cutTip = (text: string): { "data-tip": string; "data-tip-cut": string } => ({
+  "data-tip": text,
+  "data-tip-cut": "",
+})
+
+const isCut = (el: HTMLElement): boolean => el.scrollWidth > el.clientWidth || el.scrollHeight > el.clientHeight + 1
 
 export const lastInputWasKey = (): boolean => sourceOf() === "keyboard"
 
@@ -54,8 +62,9 @@ export function showTip(el: HTMLElement, text: string, placement: Placement = "t
   }
   const run = ++seq
   const tip = cardEl()
+  const inPlace = !tip.hidden
   tip.textContent = text
-  tip.dataset.open = "false"
+  if (!inPlace) tip.dataset.open = "false"
   tip.hidden = false
   anchor = el
   el.setAttribute("aria-describedby", ID)
@@ -72,6 +81,10 @@ export function showTip(el: HTMLElement, text: string, placement: Placement = "t
       tip.style.left = `${Math.round(x)}px`
       tip.style.top = `${Math.round(y)}px`
       tip.dataset.side = actual.split("-")[0]
+      if (!revealed && inPlace) {
+        revealed = true
+        tip.dataset.open = "true"
+      }
       if (!revealed) {
         revealed = true
         tip.style.transition = "none"
@@ -120,14 +133,18 @@ function tipped(target: EventTarget | null): HTMLElement | null {
     if (!el.hasAttribute("aria-label") && !el.textContent?.trim()) el.setAttribute("aria-label", title)
   }
   if (el.getAttribute("aria-expanded") === "true") return null
+  if (el.dataset.tipCut !== undefined && !isCut(el)) return null
   return el.dataset.tip ? el : null
 }
 
-function showSoon(el: HTMLElement): void {
+function showSoon(el: HTMLElement, now = false): void {
   if (el === anchor) return
   cancel()
-  const warm = anchor !== null || performance.now() - closedAt < WARM_MS
-  const show = () => el.isConnected && el.dataset.tip && showTip(el, el.dataset.tip)
+  const warm = now || anchor !== null || performance.now() - closedAt < WARM_MS
+  const show = () =>
+    el.isConnected &&
+    el.dataset.tip &&
+    showTip(el, el.dataset.tip, el.dataset.tipCut === undefined ? "top" : "top-start")
   if (warm) show()
   else timer = window.setTimeout(show, SHOW_MS)
 }
@@ -142,12 +159,15 @@ export function installTooltips(): void {
   document.addEventListener("pointerover", (e) => {
     if (e.pointerType === "touch" || e.buttons !== 0) return
     const el = tipped(e.target)
+    if (el && el === pressed) return
     if (el) showSoon(el)
     else if (!(anchor && e.target instanceof Node && anchor.contains(e.target))) hideTip()
   })
   document.addEventListener("pointerout", (e) => {
     const from = tipped(e.target)
-    if (from && !(e.relatedTarget instanceof Node && from.contains(e.relatedTarget))) hideTip()
+    if (!from || (e.relatedTarget instanceof Node && from.contains(e.relatedTarget))) return
+    if (from === pressed) pressed = null
+    hideTip()
   })
   document.addEventListener(
     "keydown",
@@ -161,13 +181,14 @@ export function installTooltips(): void {
     "pointerdown",
     (e) => {
       touched = e.pointerType === "touch"
+      pressed = touched ? null : tipped(e.target)
       hideTip()
     },
     true,
   )
   document.addEventListener("focusin", (e) => {
     const el = !touched && isFocusFromKeyboard() ? tipped(e.target) : null
-    if (el) showSoon(el)
+    if (el) showSoon(el, true)
   })
   document.addEventListener("focusout", (e) => {
     if (e.target === anchor) hideTip()

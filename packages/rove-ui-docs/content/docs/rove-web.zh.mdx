@@ -1,0 +1,64 @@
+---
+title: Rove UI 和 Rove
+description: Rove 网页端引用的就是这些文件。这对你意味着什么。
+---
+
+[Rove](https://rove.run) 是一个并排跑多个编程 agent 的应用。它的网页端 rove-web 是这里每个组件最初做出来的地方，现在也天天在用。
+
+## 源码只有一份
+
+没有分叉。rove-web 直接引用这个 registry 里的文件：
+
+```tsx
+import { Button } from "@sma1lboy/rove-ui/button.tsx"
+```
+
+registry 发给 shadcn CLI 的也是同一份。所以：
+
+- 在 Rove 里发现的 bug，修的就是你装的那个文件。
+- 一个组件在这里，是因为 Rove 用得上它：桌面和手机，浅色和深色。
+- Rove 自己不跑的东西，不会发出来。
+
+## 哪些搬过来了，哪些没有
+
+一个东西不依赖 Rove 也能用时才搬进 Rove UI：不读 store、不带翻译、不依赖应用布局。
+
+| 在 Rove UI 里 | 留在 rove-web 里 |
+| --- | --- |
+| 控件、输入框、浮层、行 | 把 Rove 的翻译文案填进去的包装层 |
+| agent 状态、对话记录行、输入区的各个部件 | 对话记录本身，它读的是 Rove 的会话流 |
+| 手机上的底部面板、滑动行、玻璃按钮 | 应用外框、侧栏和标签栏 |
+| 动效包装和 token | Rove 的主题，它们在运行时设置颜色 |
+
+## 状态从属性传进来
+
+没有哪个组件会读 store。菜单接收它的打开状态，对话框接收 `onClose`，输入区接收队列。状态放在你的应用本来放状态的地方。
+
+```tsx
+const [menu, setMenu] = useState<MenuState | null>(null)
+
+<Menu state={menu} onClose={() => setMenu(null)} />
+```
+
+## 文字从属性传进来
+
+自己会显示文字的组件，有一个英文默认值和一个用来替换的属性。Rove 从一层很薄的包装里把翻译传进去，你也可以这么做：
+
+```tsx
+<ConfirmDialog
+  title="删除这个 worktree？"
+  body="分支会保留。"
+  confirmLabel="删除"
+  cancelLabel="先留着"
+  onConfirm={remove}
+  onClose={close}
+/>
+```
+
+## 发版
+
+Rove UI 单独发版，按月份命名（`2026.12`）。组件的改动合并后就进了 Rove，到下一次发版才进 registry。每一版改了什么见[更新日志](/zh/changelog)。
+
+## 报告问题
+
+在 [GitHub](https://github.com/Sma1lboy/rove/issues) 上开一个 issue，写明是哪个组件。修复会同时落到两边。

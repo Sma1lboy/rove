@@ -81,7 +81,7 @@ function Transcript() {
   return (
     <>
       <Tile name="MarkdownView" from="markdown-view.tsx" wide>
-        <div className="flex w-full flex-col gap-2.5">
+        <div className="flex w-full flex-col gap-2">
           <Segmented
             label="Highlight"
             value={needle}
@@ -96,7 +96,7 @@ function Transcript() {
       </Tile>
       <DiagramTile />
       <Tile name="CardView and the six cards" from="cards/card-view.tsx" wide>
-        <div className="flex w-full flex-col gap-2.5">
+        <div className="flex w-full flex-col gap-2">
           <Segmented
             label="Card"
             value={kind}
@@ -249,7 +249,7 @@ function More() {
           </span>
           {rows.map((row, i) => (
             <Arrive key={row} fresh={i === rows.length - 1 && row > 2}>
-              <div className="rounded-sm bg-raised px-2 py-1">Row {row}</div>
+              <div className="rounded-item bg-inset px-2 py-1">Row {row}</div>
             </Arrive>
           ))}
         </div>

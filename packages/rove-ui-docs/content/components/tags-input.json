@@ -1,0 +1,35 @@
+{
+  "use": "A list of short free-text values: labels, email addresses, branch names.",
+  "avoid": "When every value must come from a known list, use a combobox that picks several.",
+  "keys": [
+    ["Enter / ,", "Turn the text into a tag"],
+    ["Backspace", "Remove the last tag, when the field is empty"],
+    ["← →", "Move between tags"],
+    ["↓ ↑", "Move through the suggestions"]
+  ],
+  "related": ["combobox", "chip", "text-field", "field"],
+  "lines": {
+    "suggestions": "`suggestions` lists the tags not yet picked and filters as you type, new tags can still be typed, and `max={4}` stops additions at four.",
+    "email-addresses": "`check` rejects a tag that is not an email; a comma, a paste or leaving the field commits, and a pasted list is split on commas."
+  },
+  "open": { "suggestions": "type" },
+  "zh": {
+    "description": "按回车或逗号把输入变成标签，能粘贴一串，也能给建议。",
+    "use": "一串简短的自由文本：标签、邮箱、分支名。",
+    "avoid": "每个值都必须来自已知列表时，用可多选的可搜索下拉。",
+    "keys": [
+      ["Enter / ,", "把文字变成标签"],
+      ["Backspace", "输入为空时删掉最后一个标签"],
+      ["← →", "在标签间移动"],
+      ["↓ ↑", "在建议里移动"]
+    ],
+    "examples": {
+      "suggestions": "建议项",
+      "email-addresses": "邮箱地址"
+    },
+    "lines": {
+      "suggestions": "`suggestions` 列出还没选的标签，边输入边筛选，也可以直接输入新标签；`max={4}` 到四个就不能再加。",
+      "email-addresses": "`check` 拒绝不是邮箱的标签；输入逗号、粘贴或离开输入框时提交，粘贴的一串地址按逗号拆开。"
+    }
+  }
+}

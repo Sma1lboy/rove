@@ -1,0 +1,24 @@
+{
+  "use": "For each tool an agent runs in a turn, in the order it ran them. A summary or a group label too long for its row is cut and shows whole in a tip; pass summaryTip or labelTip when it is not plain text.",
+  "avoid": "Not for a command's full output (TerminalOutput) or a request that needs an answer first (Approval).",
+  "keys": [["Enter / Space", "Open or close the input and output"]],
+  "related": ["chat-row", "reasoning", "approval", "terminal-output"],
+  "lines": {
+    "one-after-another": "`state` moves each row from `waiting` to `running` to `ok`; the running row counts up from `since`, and finished rows open to show `output`.",
+    "grouped": "`ToolGroup` folds several calls under one `label` with a `count`, closed until pressed; `labelTip` and `summaryTip` give the tooltip text when those are elements."
+  },
+  "zh": {
+    "description": "agent 跑过的一个工具，占一行：运行时是一个会动的字形，结束时是勾或叉，后面是调用参数和耗时。展开这一行可以看输入、输出和错误。ToolGroup 把多次调用折在一行下面。",
+    "use": "agent 在一轮里跑的每个工具，按运行顺序排列。摘要或组名太长时会截断，悬停显示全文；不是纯文本时传 summaryTip 或 labelTip。",
+    "avoid": "命令的完整输出用 TerminalOutput，要先得到答复的请求用 Approval。",
+    "keys": ["展开或收起输入和输出"],
+    "examples": {
+      "one-after-another": "依次运行",
+      "grouped": "合并成组"
+    },
+    "lines": {
+      "one-after-another": "`state` 让每一行从 `waiting` 到 `running` 再到 `ok`；运行中的行从 `since` 开始计时，完成的行可以展开看 `output`。",
+      "grouped": "`ToolGroup` 把几次调用收到一个 `label` 下面并显示 `count`，点击才展开；标签或摘要是元素时，用 `labelTip` 和 `summaryTip` 提供悬浮提示的文字。"
+    }
+  }
+}

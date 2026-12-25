@@ -53,7 +53,7 @@ export function PaneHead(props: {
       {props.onPress ? (
         <Button
           variant="row"
-          className={`${box} rounded-sm hover:text-foreground ${EASE_COLORS}`}
+          className={`${box} rounded-item hover:text-foreground ${EASE_COLORS}`}
           title={props.hint}
           aria-expanded={props.open}
           onClick={props.onPress}
@@ -118,7 +118,7 @@ export function PaneLine(props: {
     </>
   )
   return (
-    <div className={`flex items-center rounded-sm ${EASE_COLORS} ${props.onPress ? "hover:bg-accent" : ""}`}>
+    <div className={`flex items-center rounded-item ${EASE_COLORS} ${props.onPress ? "hover:bg-accent" : ""}`}>
       {props.onPress ? (
         <Button variant="row" className={box} title={props.hint} aria-expanded={props.open} onClick={props.onPress}>
           {inside}

@@ -173,7 +173,7 @@ function ChatCard({
             </CardFold>
           )}
           {!row.connected && (next ?? !row.connectable) && (
-            <div className="px-3 py-2.5">
+            <div className="px-3 py-2">
               <p className="m-0 font-sans text-meta text-muted-foreground">
                 {c("chatRunInTerminal", { command: next ?? meta.command })}
               </p>
@@ -192,7 +192,7 @@ function ChatCard({
                 </PhoneFact>
               )}
               {health?.fix && (
-                <div className="px-3 py-2.5">
+                <div className="px-3 py-2">
                   <p className={`m-0 font-sans text-meta wrap-anywhere ${TONE.warning}`}>{health.fix}</p>
                 </div>
               )}
@@ -207,7 +207,7 @@ function ChatCard({
                 <BotPick model={model} row={row} onPick={setBot} />
               </PhoneFact>
               {!row.botTaskId && (
-                <div className="px-3 py-2.5">
+                <div className="px-3 py-2">
                   <p className={`m-0 font-sans text-meta ${TONE.warning}`}>{c("chatNoBotNote")}</p>
                 </div>
               )}
@@ -221,7 +221,7 @@ function ChatCard({
                   )
                 }
               >
-                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
                   <span>{row.owner ? c("chatYouNamed", { name: row.owner }) : c("chatYou")}</span>
                   {allow.map((id) => (
                     <span key={id} className="inline-flex min-w-0 items-center gap-1 text-muted-foreground">

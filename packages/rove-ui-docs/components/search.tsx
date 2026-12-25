@@ -12,22 +12,22 @@ import {
   SearchDialogOverlay,
   type SharedProps,
 } from "fumadocs-ui/components/dialog/search"
-import { useI18n } from "fumadocs-ui/contexts/i18n"
+import { useLang } from "@/lib/use-lang"
 
 export default function DefaultSearchDialog(props: SharedProps) {
-  const { locale } = useI18n()
+  const { lang: locale } = useLang()
   const { search, setSearch, query } = useDocsSearch({
     client: oramaStaticClient({ locale }),
   })
 
   return (
     <SearchDialog search={search} onSearchChange={setSearch} isLoading={query.isLoading} {...props}>
-      <SearchDialogOverlay />
-      <SearchDialogContent>
-        <SearchDialogHeader>
+      <SearchDialogOverlay className="bg-(--scrim) backdrop-blur-none" />
+      <SearchDialogContent className="rounded-panel! border-hairline border-border/60 shadow-dialog">
+        <SearchDialogHeader className="gap-3 px-4">
           <SearchDialogIcon />
           <SearchDialogInput />
-          <SearchDialogClose />
+          <SearchDialogClose className="rounded-control! border-none bg-control px-2.5" />
         </SearchDialogHeader>
         <SearchDialogList items={query.data !== "empty" ? query.data : null} />
       </SearchDialogContent>

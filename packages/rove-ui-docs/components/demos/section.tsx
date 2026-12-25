@@ -2,10 +2,10 @@ import { Section } from "@sma1lboy/rove-ui/section.tsx"
 
 export default function SectionDemo() {
   return (
-    <div className="w-full max-w-sm">
+    <div className="w-full max-w-sm rounded-panel border-hairline border-border/60 bg-panel pb-3">
       <Section title="Open sessions">
-        <span>Refunds round to the cent</span>
-        <span>Search box in the session list</span>
+        <span className="py-1 font-medium">Refunds round to the cent</span>
+        <span className="py-1 font-medium">Search box in the session list</span>
       </Section>
     </div>
   )

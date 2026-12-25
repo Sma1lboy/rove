@@ -25,7 +25,7 @@ export function RestingPane({ model, task }: { model: AppModel; task: TaskRow })
     <div className="flex min-w-0 flex-1 flex-col pt-2">
       <div className={CHAT_BAR}>
         {gone ? (
-          <span className="min-w-0 py-1.5 text-muted-foreground">
+          <span className="min-w-0 py-2 text-muted-foreground">
             {t("workspace.worktreeGone", { branch: task.branch })}
           </span>
         ) : (

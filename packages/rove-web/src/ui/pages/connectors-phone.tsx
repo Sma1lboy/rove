@@ -37,7 +37,7 @@ export function PhoneConnectorHeader(props: {
 }) {
   return (
     <div className="flex flex-col gap-1 px-4 py-3">
-      <div className="flex min-w-0 items-center gap-2.5">
+      <div className="flex min-w-0 items-center gap-2">
         {props.icon}
         <span className="min-w-0 flex-1 truncate font-sans text-title font-medium text-foreground">{props.title}</span>
         {props.badge && (
@@ -62,7 +62,7 @@ export function PhoneConnectorRow(props: {
       <span className="flex-none font-sans text-body text-muted-foreground">{props.label}</span>
       <span
         className={cn(
-          "ml-auto flex min-w-0 items-center gap-1.5 font-sans text-body",
+          "ml-auto flex min-w-0 items-center gap-1 font-sans text-body",
           props.accent ? "font-medium text-primary" : "text-foreground",
         )}
       >
@@ -126,7 +126,7 @@ export function PairCodeButton(props: { label: string; onClick: () => void; chil
       title={props.label}
       className={cn(
         PAIR_SHORT_CODE,
-        "-mx-1.5 cursor-pointer rounded-xs px-1.5 hover:bg-accent active:bg-accent focus-visible:outline-1 focus-visible:outline-ring",
+        "-mx-2 cursor-pointer rounded-control px-2 hover:bg-accent active:bg-accent focus-visible:outline-1 focus-visible:outline-ring",
       )}
       onClick={props.onClick}
     >
@@ -146,7 +146,7 @@ export function PhoneConnectorLink(props: {
       type="button"
       disabled={props.disabled}
       className={cn(
-        "-mx-1.5 inline-flex min-h-9 flex-none items-center rounded-xs px-1.5 font-sans text-meta font-medium hover:bg-accent active:bg-accent focus-visible:outline-1 focus-visible:outline-ring disabled:opacity-50",
+        "-mx-2 inline-flex min-h-9 flex-none items-center rounded-control px-2 font-sans text-meta font-medium hover:bg-accent active:bg-accent focus-visible:outline-1 focus-visible:outline-ring disabled:opacity-50",
         LINK_TONE[props.tone ?? "accent"],
       )}
       onClick={props.onClick}
@@ -162,7 +162,7 @@ export function PhoneConnectorStackRow(props: {
   children?: ReactNode
 }) {
   return (
-    <div className="flex flex-col gap-1 px-4 py-2.5">
+    <div className="flex flex-col gap-1 px-4 py-2">
       <div className="flex min-w-0 items-center justify-between gap-3">
         <span className="min-w-0 font-sans text-meta text-muted-foreground">{props.label}</span>
         {props.trailing}
@@ -188,7 +188,7 @@ export function PhoneConnectorInlineEdit(props: {
       <input
         // biome-ignore lint/a11y/noAutofocus: opened by the tap that asked for it
         autoFocus
-        className={`w-full min-w-0 rounded-sm ${FIELD_EDGE} bg-card/65 px-2.5 py-2 font-sans text-display text-foreground focus:outline-none`}
+        className={`w-full min-w-0 rounded-control ${FIELD_EDGE} bg-card/65 px-3 py-2 font-sans text-display text-foreground focus:outline-none`}
         placeholder={props.placeholder}
         value={value}
         spellCheck={false}

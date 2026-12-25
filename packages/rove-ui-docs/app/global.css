@@ -7,15 +7,15 @@
 
 :root,
 .dark {
-  --color-fd-background: var(--background);
+  --color-fd-background: var(--canvas);
   --color-fd-foreground: var(--foreground);
   --color-fd-muted: var(--muted);
   --color-fd-muted-foreground: var(--muted-foreground);
   --color-fd-popover: var(--popover);
   --color-fd-popover-foreground: var(--popover-foreground);
-  --color-fd-card: var(--card);
-  --color-fd-card-foreground: var(--card-foreground);
-  --color-fd-border: var(--border);
+  --color-fd-card: var(--panel);
+  --color-fd-card-foreground: var(--foreground);
+  --color-fd-border: color-mix(in srgb, var(--border) 60%, transparent);
   --color-fd-primary: var(--primary);
   --color-fd-primary-foreground: var(--primary-foreground);
   --color-fd-secondary: var(--secondary);
@@ -23,4 +23,104 @@
   --color-fd-accent: var(--accent);
   --color-fd-accent-foreground: var(--accent-foreground);
   --color-fd-ring: var(--ring);
+}
+
+@theme inline {
+  --animate-page-in: page-in 260ms cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+
+@keyframes page-in {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+@keyframes reveal {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+@utility reveal {
+  @media (prefers-reduced-motion: no-preference) {
+    @supports (animation-timeline: view()) {
+      animation: reveal linear both;
+      animation-timeline: view();
+      animation-range: entry 0% entry 35%;
+    }
+  }
+}
+
+@utility fade-end {
+  mask-image: linear-gradient(to left, transparent, black 1rem);
+}
+
+@layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in oklab, var(--foreground) 28%, transparent) transparent;
+  }
+
+  body {
+    background-color: var(--canvas);
+  }
+}
+
+.prose :where(code):not(:where(.not-prose, .not-prose *, pre *)) {
+  padding: 0.15em 0.4em;
+  border: 0;
+  border-radius: 6px;
+  background: var(--secondary);
+  box-decoration-break: clone;
+}
+
+.prose :where(td code):not(:where(.not-prose, .not-prose *)) {
+  box-decoration-break: slice;
+  overflow-wrap: anywhere;
+}
+
+.prose :where(table):not(:where(.not-prose, .not-prose *)) {
+  border: 0;
+  border-radius: var(--radius-panel);
+
+  & :is(th, td) {
+    padding: 0.7rem 1.25rem;
+    border-inline: 0;
+  }
+
+  & th {
+    background: transparent;
+    color: var(--muted-foreground);
+    white-space: nowrap;
+  }
+
+  @media (max-width: 639px) {
+    display: block;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  ::view-transition-old(root),
+  ::view-transition-new(root) {
+    animation-duration: 180ms;
+  }
+}
+
+section[aria-live][aria-label^="Notifications"] {
+  position: absolute;
+}
+
+@media (min-width: 560px) {
+  html[data-opened] .overlay {
+    align-items: center;
+    padding-top: 0;
+  }
 }

@@ -1,0 +1,21 @@
+{
+  "use": "For the line of key hints at the bottom of a menu, a dialog or a list. Write all the hints as one string with a middle dot between them.",
+  "avoid": "To show one shortcut next to a button or a menu item, use Keycap. For a longer explanation, use Tooltip.",
+  "keys": [],
+  "related": ["keycap", "tooltip"],
+  "lines": {
+    "in-a-footer": "`text` is split at each `·`; every hint stays whole, so a narrow footer wraps between hints and never inside one."
+  },
+  "zh": {
+    "description": "一行按键说明。整行写成一个字符串，各条之间用中间点隔开；换行时每一条保持完整，不会从中间断开。",
+    "use": "菜单、对话框或列表底部的那行按键说明用它。所有说明写成一个字符串，中间用「·」隔开。",
+    "avoid": "只在按钮或菜单项旁边标一个快捷键，用 Keycap。要解释得更长，用 Tooltip。",
+    "keys": [],
+    "examples": {
+      "in-a-footer": "放在底栏"
+    },
+    "lines": {
+      "in-a-footer": "`text` 按 `·` 拆开，每条提示保持完整；底栏变窄时只在两条提示之间换行，不会从中间断开。"
+    }
+  }
+}

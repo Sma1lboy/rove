@@ -59,7 +59,7 @@ const FACE = "block size-8 flex-none object-contain"
 const NOTE = "m-0 font-sans text-meta text-subtle-foreground"
 const META = "mt-0.5 flex flex-wrap items-center gap-x-3 font-sans text-meta"
 const FILE =
-  "flex min-w-0 max-w-full items-center gap-1 rounded-full border-hairline border-border px-2 py-px text-meta text-muted-foreground"
+  "flex min-w-0 max-w-full items-center gap-1 rounded-control border-hairline border-border px-3 py-0.5 text-meta text-muted-foreground"
 
 function Files({ files, bot, model }: { files: readonly GroupFile[]; bot: boolean; model?: AppModel }) {
   return (
@@ -149,7 +149,7 @@ function Body({ m, ...speaker }: { m: GroupMsg } & Speaker) {
   return <ErrorLine>{t(key)}</ErrorLine>
 }
 
-const TOOL = `grid size-(--act) cursor-pointer place-items-center rounded-sm text-subtle-foreground hover:text-muted-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`
+const TOOL = `grid size-(--act) cursor-pointer place-items-center rounded-icon text-subtle-foreground hover:text-muted-foreground focus-visible:outline-1 focus-visible:outline-ring ${EASE_COLORS}`
 
 function Tool(props: {
   label: string
@@ -243,7 +243,7 @@ export function Row(props: {
       data-msg={m.ref}
       tabIndex={-1}
       onContextMenu={onMenu}
-      className={`group/msg relative flex gap-2.5 rounded-md px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2.5 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
+      className={`group/msg relative flex gap-2 rounded-item px-2 [--act:1.25rem] touch:[--act:2.25rem] ${head ? "mt-2 pt-1" : ""} pb-0.5 outline-none focus-visible:bg-accent/50 transition-colors duration-120 motion-safe:animate-fade-in data-flash:bg-primary-soft`}
     >
       <div className="w-8 flex-none">{head && <Face m={m} task={props.task} me={act.me} />}</div>
       <div className="min-w-0 flex-1">
@@ -266,7 +266,7 @@ export function Row(props: {
           <Button
             variant="row"
             data-msg-quote={m.quote.ref}
-            className="mt-0.5 flex max-w-full cursor-pointer items-center gap-1.5 border-l-2 border-border pl-2 text-left font-sans text-meta text-muted-foreground hover:border-primary hover:text-foreground"
+            className="mt-0.5 flex max-w-full cursor-pointer items-center gap-1 border-l-2 border-border pl-2 text-left font-sans text-meta text-muted-foreground hover:border-primary hover:text-foreground"
             onClick={() => act.reveal(m.quote?.ref ?? "")}
           >
             <Icon name="reply" />

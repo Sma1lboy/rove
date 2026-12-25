@@ -1,0 +1,24 @@
+{
+  "use": "For filtering a list as the reader types. The toolbar size matches the other controls in a toolbar and the form size matches the fields in a form. The label is also the placeholder.",
+  "avoid": "For text that is not a search use TextField. For a command list that opens over the page use OptionList inside a Dialog or a Popover.",
+  "keys": [["Esc", "Empty the field and keep focus in it"], ["Tab", "Move to the next control"]],
+  "related": ["text-field", "option-list", "select", "number-field"],
+  "lines": {
+    "size": "`size=\"toolbar\"`, the default, uses the smaller meta text; `size=\"form\"` uses body text so the box matches other form fields.",
+    "in-a-toolbar": "With the default `size`, the search box sits in one row with `Select`, `NumberField` and a `size=\"lg\"` `Button`, and the row wraps when space runs out."
+  },
+  "zh": {
+    "description": "搜索输入框，带放大镜和清除按钮，高度和工具栏里的其他控件一致。按 Esc 或点清除按钮会清空，焦点留在输入框里。行为来自 @ui-sdk/react。",
+    "use": "边输入边筛选列表时用。toolbar 尺寸和工具栏里的其他控件一样高，form 尺寸和表单里的输入框一样高。label 同时也是占位文字。",
+    "avoid": "不是搜索的文本用 TextField。盖在页面上的命令列表用 Dialog 或 Popover 里的 OptionList。",
+    "keys": ["清空输入框，焦点留在里面", "移到下一个控件"],
+    "examples": {
+      "size": "尺寸",
+      "in-a-toolbar": "放进工具栏"
+    },
+    "lines": {
+      "size": "默认的 `size=\"toolbar\"` 用较小的 meta 字号；`size=\"form\"` 用正文字号，和其他表单输入框一致。",
+      "in-a-toolbar": "用默认 `size` 时，搜索框和 `Select`、`NumberField`、`size=\"lg\"` 的 `Button` 排在同一行，空间不够时整行折行。"
+    }
+  }
+}

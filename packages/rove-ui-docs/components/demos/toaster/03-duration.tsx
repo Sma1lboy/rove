@@ -7,7 +7,7 @@ export default function ToasterDuration() {
       <Button
         onClick={() =>
           showToast(
-            { id: Date.now(), tone: "info", text: "Indexing the repository. This stays until you dismiss it." },
+            { id: Date.now(), tone: "info", text: "Indexing the repository. This stays for a minute, or until you dismiss it." },
             { duration: 60000 },
           )
         }

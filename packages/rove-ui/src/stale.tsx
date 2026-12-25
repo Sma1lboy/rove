@@ -2,7 +2,7 @@ import type { ReactNode } from "react"
 import { Button } from "./button"
 import { ErrorLine } from "./error-line"
 
-export const PENDING_BLOCK = "rounded-xs bg-accent motion-safe:animate-mark-pulse"
+export const PENDING_BLOCK = "rounded-item bg-accent motion-safe:animate-mark-pulse"
 
 export const staleClass = (stale: boolean): string =>
   `motion-safe:animate-blur-in transition-[opacity,filter] duration-180 ease-out motion-reduce:transition-none ${stale ? "stale-on select-none opacity-50 blur-[1.5px] in-[.stale-on]:opacity-100 in-[.stale-on]:blur-none" : ""}`
@@ -29,7 +29,7 @@ export function Pending({
 }: { rows?: number; row?: string; className?: string; label?: string }) {
   const bars = Array.from({ length: rows }, (_, n) => n)
   return (
-    <output className={`flex flex-col ${className}`} aria-busy aria-label={label} data-pending>
+    <output className={`flex flex-col animate-wait-in ${className}`} aria-busy aria-label={label} data-pending>
       {bars.map((bar) => (
         <span key={bar} className={`flex items-center ${row}`}>
           <span className={`h-3 ${PENDING_WIDTHS[bar % PENDING_WIDTHS.length]} ${PENDING_BLOCK}`} />
