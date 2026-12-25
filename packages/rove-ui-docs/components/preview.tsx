@@ -29,15 +29,29 @@ function useStage() {
   const { look, dark: pageDark } = useLook()
   const [flipped, setFlipped] = useState(false)
   const [phone, setPhone] = useState(false)
+  const [run, setRun] = useState(0)
   const dark = pageDark !== flipped
   const style = flipped || look === "shadcn" ? lookStyle(look, dark) : undefined
-  return { look, dark, style, flipped, phone, flip: () => setFlipped((on) => !on), turn: () => setPhone((on) => !on) }
+  return {
+    look,
+    dark,
+    style,
+    flipped,
+    phone,
+    run,
+    flip: () => setFlipped((on) => !on),
+    turn: () => setPhone((on) => !on),
+    reset: () => setRun((n) => n + 1),
+  }
 }
 
 function Tools({ name, stage }: { name: string; stage: ReturnType<typeof useStage> }) {
   const { t } = useLang()
   return (
     <div className="flex items-center gap-0.5 rounded-control bg-panel p-0.5">
+      <Button variant="icon" aria-label={t.previewReset} title={t.previewReset} onClick={stage.reset}>
+        <Icon name="refresh" />
+      </Button>
       <Button
         variant={stage.flipped ? "iconOn" : "icon"}
         aria-pressed={stage.flipped}
@@ -82,7 +96,7 @@ function Shown({ name, tall, stage }: { name: string; tall?: boolean; stage: Ret
     return (
       <div className="flex justify-center rounded-panel bg-panel p-4">
         <iframe
-          key={frameUrl(name, stage)}
+          key={`${frameUrl(name, stage)}#${stage.run}`}
           src={frameUrl(name, stage)}
           title={t.previewFrame}
           className="h-140 w-97.5 max-w-full rounded-[calc(var(--radius-panel)_-_1rem)] outline-hairline outline-border/60"
@@ -91,7 +105,7 @@ function Shown({ name, tall, stage }: { name: string; tall?: boolean; stage: Ret
     )
   return (
     <Stage style={stage.style} tall={tall}>
-      <Demo />
+      <Demo key={stage.run} />
     </Stage>
   )
 }
