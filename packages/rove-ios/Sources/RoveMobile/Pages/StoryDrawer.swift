@@ -138,14 +138,14 @@ struct StoryDrawer: View {
 
     private func linkedTask(_ id: String) -> some View {
         let task = model.store.task(id: id)
-        return FormSection(label: String(localized: "task")) {
+        return FormSection(label: String(localized: "session")) {
             VStack(spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 10) {
                     VStack(alignment: .leading, spacing: 2) {
-                        Text(task?.displayTitle ?? String(localized: "linked task")).font(Theme.face(15, .semibold))
+                        Text(task?.displayTitle ?? String(localized: "linked session")).font(Theme.face(15, .semibold))
                             .foregroundStyle(Theme.ink).lineLimit(2)
                         if task == nil {
-                            Text(model.store.loaded ? String(localized: "not in the task list") : String(localized: "waiting for the task list"))
+                            Text(model.store.loaded ? String(localized: "not in the session list") : String(localized: "waiting for the session list"))
                                 .font(Theme.mono(12)).foregroundStyle(Theme.muted)
                         }
                     }
@@ -156,7 +156,7 @@ struct StoryDrawer: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
                 if let task {
                     Rectangle().fill(Theme.line).frame(height: 1)
-                    ActionRow(title: String(localized: "open task"), detail: task.engine?.name.lowercased()) { openTask(task.id) }
+                    ActionRow(title: String(localized: "open session"), detail: task.engine?.name.lowercased()) { openTask(task.id) }
                         .accessibilityIdentifier("openTask")
                 }
             }
@@ -288,7 +288,7 @@ struct DeleteStorySheet: View {
         SheetScaffold(title: String(localized: "delete this story?"), kicker: "#\(story.id)", error: error,
                       primary: PrimaryBar(label: String(localized: "delete story"), destructive: true, busy: busy,
                                           identifier: "confirmDeleteStory") { Task { await run() } }) {
-            Text("Removes only the story record. A linked task, its branch and its worktree are left alone.")
+            Text("Removes only the story record. A linked session, its branch and its worktree are left alone.")
                 .font(Theme.face(16)).foregroundStyle(Theme.ink)
                 .fixedSize(horizontal: false, vertical: true)
         }

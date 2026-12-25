@@ -5,8 +5,8 @@
     <string name="worktrees_refresh">Refresh</string>
     <string name="worktrees_loading">asking the remotes</string>
     <string name="worktrees_retry">retry</string>
-    <string name="worktrees_no_projects">no projects</string>
-    <string name="worktrees_no_projects_detail">save a project in rove and its worktrees list here</string>
+    <string name="worktrees_no_projects">no workspaces</string>
+    <string name="worktrees_no_projects_detail">save a workspace in rove and its worktrees list here</string>
     <string name="worktrees_none">no worktrees</string>
     <string name="worktrees_detached">detached</string>
     <string name="worktrees_age_m">%1$dm</string>
@@ -24,10 +24,10 @@
     <string name="worktrees_tag_in_main">in main</string>
     <string name="worktrees_tag_pr_closed">PR closed</string>
     <string name="worktrees_tag_idle">idle</string>
-    <string name="worktrees_open_task">open task</string>
+    <string name="worktrees_open_task">open session</string>
     <string name="worktrees_land">land branch</string>
     <string name="worktrees_land_detail">merge or squash into main</string>
-    <string name="worktrees_untracked">not a tracked task branch — only removal is available</string>
+    <string name="worktrees_untracked">not a tracked session branch — only removal is available</string>
     <string name="worktrees_remove">remove worktree</string>
     <string name="worktrees_remove_detail">has uncommitted work</string>
     <string name="worktrees_working">working</string>

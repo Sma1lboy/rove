@@ -119,7 +119,7 @@ final class TerminalFlowTests: XCTestCase {
         waitFor(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'scratch run'")).firstMatch, "renamed tab")
 
         // S2-S5: the new-session sheet.
-        menuItem("Fork a child task…").tap()
+        menuItem("Fork a child session…").tap()
         waitFor(element("startSessionButton"), "new session sheet")
         app.buttons["3"].firstMatch.tap()
         shot("09-new-session-fork")

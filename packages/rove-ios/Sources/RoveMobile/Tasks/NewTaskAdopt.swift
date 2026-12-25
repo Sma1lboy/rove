@@ -37,7 +37,7 @@ struct NewTaskAdoptForm: View {
             if !draft.adoptLoaded {
                 BrailleSpinner(size: 13)
             } else if draft.adoptable.isEmpty {
-                EmptyState(title: String(localized: "nothing to adopt"), detail: String(localized: "every worktree of this repo is already a task."))
+                EmptyState(title: String(localized: "nothing to adopt"), detail: String(localized: "every worktree of this repo is already a session."))
             } else {
                 VStack(spacing: 6) {
                     ForEach(draft.adoptable) { wt in
