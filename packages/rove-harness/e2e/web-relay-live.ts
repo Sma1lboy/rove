@@ -199,7 +199,7 @@ async function talking(name: string, look: Look, page: Page, chat: Chat): Promis
 
 async function recording(name: string, look: Look, page: Page, chat: Chat): Promise<void> {
   const chatBox = page.locator('[data-tp-part="transcript"]').filter({ visible: true })
-  const load = chatBox.locator('[data-media="tap"] button', { hasText: "Load and play" })
+  const player = chatBox.locator('[data-media="ready"]').frameLocator('iframe[src^="/relay-media/"]').locator("video")
   await step(page, `${name}: 8 recording: a page of its own offers it in the chat`, async () => {
     mkdirSync(join(chat.cwd, "out"), { recursive: true })
     const clip = join(chat.cwd, "out", "clip.webm")
@@ -207,13 +207,10 @@ async function recording(name: string, look: Look, page: Page, chat: Chat): Prom
     await say(chat, "assistant", `Here is the recording: [clip.webm](${clip})`)
     await page.goto(look.url)
     await openChat(look, page, chat)
-    await load.waitFor()
+    await player.waitFor()
   })
-  await step(page, `${name}: 9 recording: it is downloaded over the relay and plays`, async () => {
-    await load.click()
-    const video = chatBox.locator('[data-media="ready"] video')
-    await video.waitFor()
-    const saw = await video.evaluate(async (el: HTMLVideoElement) => {
+  await step(page, `${name}: 9 recording: it plays over the relay`, async () => {
+    const saw = await player.evaluate(async (el: HTMLVideoElement) => {
       el.muted = true
       await el.play()
       const from = el.currentTime
