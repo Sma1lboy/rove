@@ -8,6 +8,7 @@ export interface TurnIngestInput {
   readonly tabId?: string
   readonly vendor?: string
   readonly transcriptPath?: string
+  readonly sessionId?: string
 }
 
 export type LatestTurn = Pick<AgentTurnRecord, "id" | "model" | "usage" | "startedAt" | "endedAt"> | undefined
@@ -18,11 +19,16 @@ export async function ingestAgentTurns(
   orch: DaemonOrchestrator,
   input: TurnIngestInput,
 ): Promise<{ recorded: number; latest: LatestTurn }> {
-  if (!input.transcriptPath) return { recorded: 0, latest: undefined }
   const task = orch.getTask(input.taskId)
   const vendor = (input.vendor ?? task?.vendor) as VendorId | undefined
   if (!vendor) return { recorded: 0, latest: undefined }
-  const turns = await runtime.readEngineTurns(vendor, input.transcriptPath)
+  const path =
+    input.transcriptPath ??
+    (input.sessionId && task?.worktreePath
+      ? await runtime.sessionTranscript?.(vendor, input.sessionId, task.worktreePath)
+      : undefined)
+  if (!path) return { recorded: 0, latest: undefined }
+  const turns = await runtime.readEngineTurns(vendor, path)
   if (turns.length === 0) return { recorded: 0, latest: undefined }
   const records: AgentTurnRecord[] = turns.map((turn) => ({
     ...turn,

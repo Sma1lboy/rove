@@ -1,4 +1,4 @@
-import { mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { join } from "node:path"
 import { daemonRuntime } from "@/core/daemon-runtime"
@@ -10,11 +10,12 @@ import type {
   DaemonOrchestrator,
 } from "@sma1lboy/rove-daemon/daemon/contracts/contracts.ts"
 import type { DaemonRuntimeAdapter } from "@sma1lboy/rove-daemon/daemon/runtime/runtime.ts"
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 
 let dir: string | null = null
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   if (dir) await rm(dir, { recursive: true, force: true })
   dir = null
 })
@@ -168,6 +169,47 @@ describe("ingestAgentTurns", () => {
     ).toBe(0)
     expect(asked).toEqual([])
     expect(store.list()).toEqual([])
+  })
+
+  it("a report without a transcript path, as a bot's chat sends, finds the conversation by its session id", async () => {
+    const { store } = await createStore()
+    const worktree = join(dir as string, "bots", "otto")
+    const project = join(dir as string, "claude", "projects", worktree.replace(/[^a-zA-Z0-9]/g, "-"))
+    await mkdir(project, { recursive: true })
+    await writeFile(
+      join(project, "sess-bot.jsonl"),
+      `${[
+        {
+          type: "user",
+          uuid: "u1",
+          sessionId: "sess-bot",
+          timestamp: "2026-09-02T06:38:09.000Z",
+          message: { role: "user", content: "hi" },
+        },
+        {
+          type: "assistant",
+          uuid: "a1",
+          sessionId: "sess-bot",
+          timestamp: "2026-09-02T06:38:11.000Z",
+          message: {
+            id: "msg_bot",
+            role: "assistant",
+            model: "claude-opus-5",
+            stop_reason: "end_turn",
+            content: [{ type: "text", text: "hello" }],
+            usage: { input_tokens: 10, output_tokens: 5 },
+          },
+        },
+      ]
+        .map((line) => JSON.stringify(line))
+        .join("\n")}\n`,
+    )
+    vi.stubEnv("CLAUDE_CONFIG_DIR", join(dir as string, "claude"))
+    const orch = { getTask: () => ({ vendor: "claude", worktreePath: worktree }) } as unknown as DaemonOrchestrator
+
+    await ingestAgentTurns(store, daemonRuntime, orch, { taskId: "bot", tabId: "tab-1", sessionId: "sess-bot" })
+
+    expect(store.list()).toMatchObject([{ taskId: "bot", sessionId: "sess-bot", usage: { output_tokens: 5 } }])
   })
 
   it("records codex turns through the real runtime adapter", async () => {
