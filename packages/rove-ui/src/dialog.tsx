@@ -405,9 +405,11 @@ export function ChoiceDialog(
   const pick = (value: string) => void submit(() => props.onPick(value))
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "ArrowDown" || e.key === "j") setIndex((i) => Math.min(props.choices.length - 1, i + 1))
-      else if (e.key === "ArrowUp" || e.key === "k") setIndex((i) => Math.max(0, i - 1))
+      const last = props.choices.length - 1
+      if (e.key === "ArrowDown" || e.key === "j") setIndex((i) => (i >= last ? 0 : i + 1))
+      else if (e.key === "ArrowUp" || e.key === "k") setIndex((i) => (i <= 0 ? last : i - 1))
       else if (e.key === "Enter") {
+        if (e.target instanceof Element && e.target.closest("button, a")) return
         const choice = props.choices[index]
         if (choice) pick(choice.value)
       } else return
