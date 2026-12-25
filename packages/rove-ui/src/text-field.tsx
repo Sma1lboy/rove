@@ -23,6 +23,7 @@ export function ClearButton(props: { label: string; className?: string; onClick:
 export function TextField(props: {
   toolbar?: boolean
   invalid?: boolean
+  disabled?: boolean
   label: string
   value: string
   placeholder?: string
@@ -41,13 +42,14 @@ export function TextField(props: {
     <div
       ref={frame}
       data-field-frame=""
-      className={`flex min-w-0 items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} ${props.toolbar ? TOOLBAR_HEIGHT : FORM_HEIGHT} ${props.invalid ? "border-destructive!" : ""} ${props.className ?? "w-56 w-narrow:w-full"}`}
+      className={`flex min-w-0 items-stretch rounded-control ${FIELD_EDGE} ${EASE_COLORS} ${props.toolbar ? TOOLBAR_HEIGHT : FORM_HEIGHT} ${props.invalid ? "border-destructive!" : ""} ${props.disabled ? "opacity-50 hover:bg-control!" : ""} ${props.className ?? "w-56 w-narrow:w-full"}`}
     >
       <input
         ref={props.inputRef}
         size={17}
         className="min-w-0 flex-1 border-0 bg-transparent py-1 pr-1 pl-3 font-sans text-meta text-foreground outline-none placeholder:text-subtle-foreground"
         value={props.value}
+        disabled={props.disabled}
         spellCheck={false}
         autoComplete="off"
         placeholder={props.placeholder}
@@ -57,14 +59,14 @@ export function TextField(props: {
         onBlur={props.onBlur}
         onKeyDown={props.onKeyDown}
       />
-      {props.value.length > 0 && (
+      {props.value.length > 0 && !props.disabled && (
         <ClearButton
           label={props.clearLabel}
           className="last:mr-2"
           onClick={props.onClear ?? (() => props.onChange(""))}
         />
       )}
-      {props.onOpen && (
+      {props.onOpen && !props.disabled && (
         <button
           type="button"
           aria-label={props.openLabel ?? props.label}

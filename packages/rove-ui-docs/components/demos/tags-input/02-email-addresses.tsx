@@ -25,7 +25,7 @@ export default function TagsInputEmails() {
           setPeople(next)
         }}
       />
-      {bad && <ErrorLine className="pl-4">That is not an email address.</ErrorLine>}
+      {bad && <ErrorLine className="pl-3">That is not an email address.</ErrorLine>}
     </div>
   )
 }
