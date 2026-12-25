@@ -4,6 +4,7 @@ const CAUSES = [
   [/\bENOSPC\b|no space left on device/i, "connect.diskFull"],
   [/\bRove is not allowed to (?:read|do this with) (.+)/, "connect.noPermission"],
   [/\b(?:EACCES|EPERM)\b/, "connect.noPermission"],
+  [/\bWORKTREE_PATH_TAKEN: .*: (.+)/, "connect.folderTaken"],
   [/\bEROFS\b/, "connect.readOnlyDisk"],
 ] as const
 

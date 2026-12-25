@@ -107,6 +107,42 @@ test("a worktree deleted from disk comes back at the same path with what was com
   expect(orch.getTask(task.id)?.worktreePath).toBe(made)
 })
 
+test.each([
+  ["a plain folder", () => {}],
+  ["a repository of its own", (dir: string) => void spawnSync("git", ["init", "-q", dir])],
+])("%s standing where the worktree was is reported and left alone", async (_what, prepare) => {
+  const task = await orch.createTask({ repo, branch: "feat" })
+  const made = await orch.ensureWorktree(task.id)
+  fs.rmSync(made, { recursive: true })
+  fs.mkdirSync(made)
+  prepare(made)
+  fs.writeFileSync(path.join(made, "mine.txt"), "mine\n")
+  const before = fs.readdirSync(made)
+
+  await expect(orch.ensureWorktree(task.id)).rejects.toThrow("WORKTREE_PATH_TAKEN")
+  expect(fs.readdirSync(made)).toEqual(before)
+
+  fs.renameSync(made, `${made}-moved`)
+  expect(await orch.ensureWorktree(task.id)).toBe(made)
+  expect(fs.existsSync(path.join(made, "mine.txt"))).toBe(false)
+})
+
+test("a path another session's worktree now stands at is left to it, and this one gets a new folder", async () => {
+  const task = await orch.createTask({ repo, branch: "feat", worktreeName: "first" })
+  const made = await orch.ensureWorktree(task.id)
+  fs.rmSync(made, { recursive: true })
+  spawnSync("git", ["worktree", "prune"], { cwd: repo })
+  spawnSync("git", ["worktree", "add", "-q", "-b", "other", made], { cwd: repo })
+  const other = await orch.createTask({ repo, branch: "other" })
+  await store.update(other.id, { worktreePath: made })
+
+  const mine = await orch.ensureWorktree(task.id)
+  expect(mine).not.toBe(made)
+  expect(await new GitWorktreeManager().currentBranch(mine)).toBe("feat")
+  expect(await orch.ensureWorktree(other.id)).toBe(made)
+  expect(await new GitWorktreeManager().currentBranch(made)).toBe("other")
+})
+
 describe("ensureWorktree — partial-failure cleanup (no orphans)", () => {
   test("a failed worktreePath write rolls back the just-created worktree + frees the slug", async () => {
     const task = await orch.createTask({ repo })

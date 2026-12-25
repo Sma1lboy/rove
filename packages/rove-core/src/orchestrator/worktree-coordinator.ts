@@ -9,7 +9,7 @@ import { isRemoteRepoKey } from "../state/repos/repos.ts"
 import type { AdoptableWorktree } from "../types/worktree.ts"
 import { deriveRepoBranch } from "./branch-prefix.ts"
 import { uniqueBranchName } from "./branch-style.ts"
-import { ForkUnsupportedError, InvalidWorktreeNameError } from "./errors.ts"
+import { ForkUnsupportedError, InvalidWorktreeNameError, WorktreePathTakenError } from "./errors.ts"
 import type { TaskIndexStore } from "./index/store.ts"
 import {
   type MaterialisedExtras,
@@ -78,12 +78,35 @@ export class WorktreeCoordinator {
     return await this.slugs.claim(repo, name)
   }
 
-  nameToReuse(task: Task): string | undefined {
+  private heldByAnother(task: Task): boolean {
+    return this.store
+      .list()
+      .some(
+        (t) =>
+          t.id !== task.id && t.kind === "task" && !t.sharesWorkspaceOf && samePath(t.worktreePath, task.worktreePath),
+      )
+  }
+
+  async standsAt(task: Task): Promise<boolean> {
+    const at = task.worktreePath
+    if (!(await this.worktrees.pathExists(at))) return false
+    const backend = workspaceBackendId(task)
+    if (backend !== "git-worktree" && backend !== "cow-clone") return true
+    const linked =
+      (await this.worktrees.pathExists(`${at}/.git`)) && !(await this.worktrees.pathExists(`${at}/.git/HEAD`))
+    if (!linked) throw new WorktreePathTakenError(at)
+    if (!this.heldByAnother(task)) return true
+    return (await this.worktrees.currentBranch(at).catch(() => "")) === task.branch
+  }
+
+  toRemake(task: Task): Task {
+    const missing = { ...task, worktreePath: "" }
+    if (this.heldByAnother(task)) return { ...missing, worktreeName: undefined }
     const repo = gitRepoOf(task)
     const name = basename(task.worktreePath)
-    if (isRemoteRepoKey(repo) || workspaceBackendId(task) === "layerfs" || !WORKTREE_NAME_RE.test(name))
-      return undefined
-    return samePath(worktreePathFor(repo, name, task.worktreeRoot), task.worktreePath) ? name : undefined
+    if (isRemoteRepoKey(repo) || workspaceBackendId(task) === "layerfs" || !WORKTREE_NAME_RE.test(name)) return missing
+    const same = samePath(worktreePathFor(repo, name, task.worktreeRoot), task.worktreePath)
+    return same ? { ...missing, worktreeName: name } : missing
   }
 
   beingMade(id: TaskId): Promise<string> | undefined {

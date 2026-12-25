@@ -222,14 +222,11 @@ export class Orchestrator {
     if (making) return making
     if (task.worktreePath) {
       await this.checkpoints.ensureMounted(task.id)
-      if (await this.worktrees.pathExists(task.worktreePath)) {
+      if (await this.worktreeCoordinator.standsAt(task)) {
         return task.extraRepos?.length ? this.worktreeCoordinator.ensure(task, opts?.onProgress) : task.worktreePath
       }
       await this.worktrees.pruneWorktrees(gitRepoOf(task))
-      const worktreeName = this.worktreeCoordinator.nameToReuse(task)
-      if (!worktreeName) await this.store.update(task.id, { worktreePath: "" })
-      const missing = { ...task, worktreePath: "", ...(worktreeName ? { worktreeName } : {}) }
-      return this.worktreeCoordinator.ensure(missing, opts?.onProgress)
+      return this.worktreeCoordinator.ensure(this.worktreeCoordinator.toRemake(task), opts?.onProgress)
     }
     return this.worktreeCoordinator.ensure(task, opts?.onProgress)
   }
