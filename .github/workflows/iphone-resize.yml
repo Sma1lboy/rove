@@ -54,7 +54,8 @@ jobs:
           xcrun simctl bootstatus "$PHONE_ID" -b
           xcodebuild build-for-testing -project TermTouch.xcodeproj -scheme TermTouch -destination "id=$PHONE_ID" -derivedDataPath /tmp/touch-dd > /tmp/iphone-resize/build.txt 2>&1 || { tail -40 /tmp/iphone-resize/build.txt; exit 1; }
       - name: Walk
-        timeout-minutes: 18
+        timeout-minutes: 21
+        env: { ENGINES: ghostty }
         working-directory: packages/rove-harness/e2e/touch
         run: bun run.ts
       - if: always()

@@ -10,10 +10,14 @@ const REPO = resolve(import.meta.dirname, "../../../..")
 const OUT = "/tmp/iphone-resize"
 const ID = process.env.PHONE_ID as string
 const STEP_MS = 90_000
+const LAUNCH_MS = 11 * 60_000
 const ENGINE_MS = 7 * 60_000
 const BLANK = 200
+const ROW_PX = 15
+const INK_PER_ROW = 2000
+const ENGINES = (process.env.ENGINES ?? "ghostty xterm").split(" ")
 const STEPS = ["1-printed", "2-keyboard-up", "3-keyboard-down", "4-landscape", "5-portrait", "6-much-output", "7-much-output-keyboard-up", "8-output-ended"]
-type Look = { terminal: boolean; engine?: string; ink?: number; page?: [number, number]; seen?: [number, number]; canvases?: { name: string; ink?: number }[] }
+type Look = { terminal: boolean; engine?: string; ink?: number; page?: [number, number]; seen?: [number, number]; canvases?: { name: string; ink?: number; shown?: [number, number] }[] }
 
 await mkdir(OUT, { recursive: true })
 const log = (line: string) => {
@@ -40,7 +44,7 @@ const bridge = await startBridge(home)
 const up = new URL(bridge.url)
 const lines = join(root, "lines.sh")
 const flood = join(root, "flood.sh")
-await writeFile(lines, `clear\ni=0\nwhile [ $i -lt 40 ]; do echo "line $i of the terminal"; i=$((i+1)); done\n`)
+await writeFile(lines, `clear\ni=0\nwhile [ $i -lt 40 ]; do echo "line $i of the terminal"; i=$((i+1)); done\ntouch '${join(root, "printed-")}'"$1"\n`)
 
 const inject = readFileSync(join(import.meta.dirname, "inject.js"), "utf8")
 let walk = 0
@@ -48,6 +52,7 @@ let engine = ""
 let asked = 0
 let base: Look | null = null
 let ended = ""
+let began = 0
 let running: { step: string; from: number } | null = null
 let finished = false
 const results = new Map<string, string>()
@@ -80,7 +85,7 @@ async function open(): Promise<string> {
       last = JSON.stringify(got).slice(0, 200)
       if (!got.terminal) continue
       await Bun.sleep(3000)
-      await page("type", `bash ${lines}\r`)
+      await page("type", `bash ${lines} ${engine}\r`)
       return "opened, 40 lines asked for"
     } catch (err) {
       last = String(err)
@@ -115,7 +120,13 @@ async function check(q: URLSearchParams): Promise<string> {
     const covered = (base.seen as [number, number])[1] - (got.seen as [number, number])[1]
     const want = q.get("want")
     if (got.engine !== engine) wrong.push(`the engine is ${got.engine}`)
+    const tall = Math.max(0, ...(got.canvases ?? []).map((one) => one.shown?.[1] ?? 0))
+    const least = Math.floor(tall / ROW_PX) * INK_PER_ROW
     if (first < BLANK) wrong.push(`BLANK text canvas, ink ${first}, 3 s later ${got.ink}`)
+    else if (first < least) wrong.push(`THIN, ink ${first} where a full screen has at least ${least}`)
+    if (!existsSync(join(root, `printed-${engine}`))) wrong.push("the 40 lines never ran")
+    if (/^[678]/.test(step) && !existsSync(`${ended}-began`)) wrong.push("the heavy output never began")
+    if (step.startsWith("8") && !existsSync(ended)) wrong.push("the heavy output did not end")
     if (want === "up" && covered < 150) wrong.push(`the keyboard covers only ${covered} px`)
     if (want === "down" && covered > 150) wrong.push(`the keyboard still covers ${covered} px`)
     if (want === "landscape" && w <= h) wrong.push(`not landscape, ${w}x${h}`)
@@ -132,6 +143,7 @@ async function check(q: URLSearchParams): Promise<string> {
 
 async function desk(verb: string, q: URLSearchParams): Promise<string> {
   if (verb === "begin") {
+    began ||= Date.now()
     running = { step: q.get("step") as string, from: Date.now() }
     return "go"
   }
@@ -140,7 +152,7 @@ async function desk(verb: string, q: URLSearchParams): Promise<string> {
   if (verb === "blur") return page<string>("blur")
   if (verb === "flood") {
     ended = join(root, `ended-${engine}`)
-    await writeFile(flood, `end=$((SECONDS+55))\ni=0\nwhile [ $SECONDS -lt $end ]; do echo "much output, line $i, and some more words"; i=$((i+1)); [ $((i%15)) -eq 0 ] && sleep 0.05; done\ntouch '${ended}'\n`)
+    await writeFile(flood, `touch '${ended}-began'\nend=$((SECONDS+55))\ni=0\nwhile [ $SECONDS -lt $end ]; do echo "much output, line $i, and some more words"; i=$((i+1)); [ $((i%15)) -eq 0 ] && sleep 0.05; done\ntouch '${ended}'\n`)
     await page("type", `bash ${flood}\r`)
     return "output runs for 55 s"
   }
@@ -222,15 +234,17 @@ const server = Bun.serve<{ far: WebSocket; wait: (string | Uint8Array)[] }>({
   },
 })
 
-for (const [name, test] of [["ghostty", "testGhostty"], ["xterm", "testXterm"]] as const) {
+for (const name of ENGINES) {
+  const test = name === "ghostty" ? "testGhostty" : "testXterm"
   engine = name
   ended = ""
   running = null
   finished = false
+  began = 0
   log(`ENGINE ${name}`)
   const proc = Bun.spawn(
     ["xcodebuild", "test-without-building", "-project", "TermTouch.xcodeproj", "-scheme", "TermTouch", "-destination", `id=${ID}`, "-derivedDataPath", "/tmp/touch-dd", "-resultBundlePath", `/tmp/touch-${name}.xcresult`, `-only-testing:TouchTests/TouchTests/${test}`],
-    { cwd: import.meta.dirname, env: { ...process.env, TEST_RUNNER_DESK: `http://localhost:${server.port}` }, stdout: Bun.file(join(OUT, `xcodebuild-${name}.txt`)), stderr: "inherit" },
+    { cwd: import.meta.dirname, env: { ...process.env, TEST_RUNNER_DESK: `http://127.0.0.1:${server.port}` }, stdout: Bun.file(join(OUT, `xcodebuild-${name}.txt`)), stderr: "inherit" },
   )
   const from = Date.now()
   let over = false
@@ -241,8 +255,8 @@ for (const [name, test] of [["ghostty", "testGhostty"], ["xterm", "testXterm"]] 
     await Bun.sleep(500)
     const now = running as { step: string; from: number } | null
     const late = now && Date.now() - now.from > STEP_MS
-    if (!late && Date.now() - from < ENGINE_MS) continue
-    const why = late ? `RED no result within ${STEP_MS / 1000} s` : `RED the whole walk of ${name} passed ${ENGINE_MS / 60_000} minutes`
+    if (!late && (began ? Date.now() - began < ENGINE_MS : Date.now() - from < LAUNCH_MS)) continue
+    const why = late ? `RED no result within ${STEP_MS / 1000} s` : began ? `RED the whole walk of ${name} passed ${ENGINE_MS / 60_000} minutes` : `RED Xcode did not start the test in ${LAUNCH_MS / 60_000} minutes, the page was never opened`
     if (now) results.set(`${name}-${now.step}`, why)
     log(`STEP ${name}-${now?.step ?? "between steps"} ${why}`)
     await sim(30_000, "io", ID, "screenshot", join(OUT, `${name}-stopped.png`))
@@ -255,14 +269,14 @@ for (const [name, test] of [["ghostty", "testGhostty"], ["xterm", "testXterm"]] 
 
 let good = 0
 log("RESULT")
-for (const name of ["ghostty", "xterm"])
+for (const name of ENGINES)
   for (const step of STEPS) {
     const verdict = results.get(`${name}-${step}`) ?? "RED never reached"
     if (verdict === "ok") good++
     log(`  ${name}-${step}: ${verdict}`)
   }
-log(`${good} of ${STEPS.length * 2} steps ok`)
+log(`${good} of ${STEPS.length * ENGINES.length} steps ok`)
 await stopBridge(bridge)
 stopHome(home)
 await release(root, false)
-process.exit(good === STEPS.length * 2 ? 0 : 1)
+process.exit(good === STEPS.length * ENGINES.length ? 0 : 1)

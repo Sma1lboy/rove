@@ -61,7 +61,10 @@
       if (ghostty) {
         ghostty.value = text
         ghostty.dispatchEvent(new InputEvent("input", { bubbles: true }))
-      } else if (xterm) xterm.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }))
+      } else if (xterm) {
+        xterm.value += text
+        xterm.dispatchEvent(new InputEvent("input", { bubbles: true, data: text, inputType: "insertText" }))
+      }
       else throw new Error("no terminal input")
       return ghostty ? "ghostty" : "xterm"
     },
