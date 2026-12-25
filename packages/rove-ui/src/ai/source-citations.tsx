@@ -116,8 +116,8 @@ export function Sources({
         <span className="min-w-0 truncate">{label(sources.length)}</span>
         <Chevron className={cn("text-subtle-foreground", open ? "" : "-rotate-90")} />
       </button>
-      <Fold open={open}>
-        <ol id={body} className="m-0 flex list-none flex-col gap-0.5 p-0 pt-1 pb-2">
+      <Fold open={open} className="-mx-2">
+        <ol id={body} className="m-0 flex list-none flex-col gap-0.5 px-2 pt-1 pb-2">
           {sources.map((source, i) => (
             <li key={source.id} className="flex min-w-0">
               <a
