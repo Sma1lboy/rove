@@ -3,7 +3,7 @@ name: rove
 description: Use when controlling Rove tasks, parallel coding attempts, hosted agent sessions, task lifecycle, or the daemon-owned issue tracker from a shell. Also use inside a Rove session ($ROVE_TASK_ID set) whenever opening, previewing, inspecting, or verifying a localhost dev server, web page, dashboard, or UI change — prefer Rove's side-panel Browser (`rove api web` in Desktop or `rove api panel-show --view browser` in Web) so the user can watch live and hand off logins or markup. Also use when asked to build or change a Rove mod (模组): actions, events, panes, settings, a native panel, built in one turn from a one-line request. Also use to make the user a page or board that keeps data (空间, 看板): a space. Also use to run agents in a scripted order (workflow, 工作流). Also use when asked to change how Rove looks (外观, 主题, a theme): write the theme and switch Rove to it in the same turn. Also the ONLY channel for messaging another agent session on this machine — `rove api send`, never a peer/MCP side channel.
 ---
 
-<!-- rove-skill-version: 230 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
+<!-- rove-skill-version: 231 — bump in lockstep with ROVE_SKILL_VERSION (src/lib/skill-install.ts). -->
 
 # Rove shell control
 
@@ -62,7 +62,8 @@ Take the first row that fits:
 
 - `add` makes a **child of yours** with its own worktree, cut from your current branch tip.
   Uncommitted edits do not come along (`parentDirty: true` says you had some).
-  `--no-parent` makes an unrelated top-level task from the repo's default branch.
+  `--no-parent` makes a top-level task from the default branch.
+- From a bot, a `--repo` that is no project yet stays under the bot.
 - `add --no-worktree` shares your files and branch: right for a helper, wrong for parallel attempts.
 - Only need a checkout for yourself: `add --repo "$PWD" --worktree-only`. A session always has
   an agent, so `add` without `--prompt`, `--start` or `--worktree-only` is refused
@@ -93,7 +94,7 @@ rove api collect --group <groupId>  # from `add --count`
 - **Use `--prompt-file -` whenever a prompt has backticks, `$` or quotes.** Inside a
   double-quoted `--prompt` the shell runs the backticks and the words vanish.
 - **Reads cost you tokens.** Always give `list` its `--fields`. It leaves out `prompt`, `prStatus` and `sessionPrs` unless
-  you name one in `--fields` or pass `--full`. Read a child's conclusion with
+  named there or with `--full`. Read a child's conclusion with
   `read-output --final`; page through its transcript only when the conclusion is not enough.
 - Give an explicit `--task-id` for unattended work. Omitting only `--task-id` while giving
   `--tab tab-N` inside a dispatched task reaches tab-N of the dispatcher's task, not yours.
@@ -101,7 +102,7 @@ rove api collect --group <groupId>  # from `add --count`
   Never act on `null` as if it were `false`; deleting on it can destroy live work.
 - Omit `--command` and any model flag to use the user's defaults. Pin a model only when the user
   named one this turn, and pass their string verbatim.
-- To send a file, put its absolute path in the prompt.
+- To send a file, give its absolute path.
 
 Do not guess other flags. `rove api schema` lists every verb in one line each,
 `rove api schema --verb <verb>` gives one verb in full, and `rove api engine-list` says what you

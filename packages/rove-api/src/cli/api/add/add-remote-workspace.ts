@@ -96,7 +96,7 @@ export async function addOnMachine(ctx: VerbContext, alias: string, forced: ApiP
 
   let task: SerializedTask
   try {
-    task = await openDirSession(ctx, daemon, dir, title, true)
+    task = await openDirSession(ctx, daemon, dir, title, { remote: true })
   } catch (err) {
     if (!shared) removeRemoteLink(dir)
     await undo()

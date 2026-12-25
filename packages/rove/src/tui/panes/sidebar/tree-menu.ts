@@ -101,6 +101,7 @@ export interface TreeMenuContext {
   readonly settled?: boolean
   readonly codeAway?: "session" | "files"
   readonly scratchSection?: boolean
+  readonly movesOut?: boolean
 }
 
 function newTabVerbs(ctx: TreeMenuContext): TreeMenuItem[] {
@@ -163,6 +164,7 @@ function taskVerbs(task: Task, ctx: TreeMenuContext): TreeMenuItem[] {
     action: "muteNotifications",
     labelKey: ctx.notificationsMuted === true ? "tasks.menu.unmuteNotifications" : "tasks.menu.muteNotifications",
   })
+  if (ctx.movesOut) verbs.push({ action: "moveToProject", labelKey: "tasks.menu.moveOut" })
   if (canMoveToProject(task)) verbs.push({ action: "moveToProject", labelKey: "tasks.menu.moveToProject" })
   verbs.push({ action: "copyId", labelKey: "tasks.menu.copyId" })
   if (task.branch !== "") verbs.push({ action: "copyBranch", labelKey: "tasks.menu.copyBranch" })

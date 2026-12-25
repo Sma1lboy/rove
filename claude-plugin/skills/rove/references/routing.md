@@ -32,7 +32,10 @@ top-level task and its worktree is cut from your CURRENT branch tip, so it
 builds on what you committed (uncommitted edits do not come along —
 `parentDirty: true` in the reply says you had some; commit first if the child
 needs them). It nests only in your own repo; another `--repo` stays a
-top-level task. `--no-parent` is the unrelated top-level task cut from the repo
+top-level task. **A bot is different:** a `--repo` that is not yet a project in
+the sidebar stays under the bot and adds no project; one that is a project goes
+there. The owner turns such a session into a project with **Move out to its own
+workspace** in its row menu (`update --parent none`). `--no-parent` is the unrelated top-level task cut from the repo
 default, `--parent ID` nests under another task. Whether it has a parent and
 what passes between you are separate choices: `--handoff-from tab-N` (with
 `--no-worktree`) hands that tab's conversation to the child; the reply address

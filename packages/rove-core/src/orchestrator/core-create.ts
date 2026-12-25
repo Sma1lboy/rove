@@ -1,8 +1,9 @@
+import { BOT_CONNECTOR } from "@sma1lboy/rove-core/bots/store.ts"
 import { PLACEHOLDER_TASK_TITLE, sanitizeTaskTitle } from "@sma1lboy/rove-core/orchestrator/title.ts"
 import { resolvePreferredVendor } from "@sma1lboy/rove-core/state/prefs/vendor-prefs.ts"
 import { isHomeDir } from "@sma1lboy/rove-core/state/repos/project-eligibility.ts"
 import { isRemoteRepoKey } from "@sma1lboy/rove-core/state/repos/repos.ts"
-import type { Task, TaskId, TaskRoutineLink, VendorId } from "@sma1lboy/rove-core/types/task.ts"
+import type { Task, TaskDispatcher, TaskId, TaskRoutineLink, VendorId } from "@sma1lboy/rove-core/types/task.ts"
 import { DEFAULT_TASK_VENDOR, toTaskId } from "@sma1lboy/rove-core/types/task.ts"
 import { lineageRootId } from "@sma1lboy/rove-daemon/task-tree.ts"
 import type { TaskWorkspace } from "@sma1lboy/rove-daemon/workspace.ts"
@@ -32,6 +33,8 @@ export interface OpenDirectoryTaskInput {
   readonly profile?: string
   readonly routine?: TaskRoutineLink
   readonly workspace?: TaskWorkspace
+  readonly parentTaskId?: string
+  readonly dispatcher?: TaskDispatcher
 }
 
 function nestingParent(store: TaskIndexStore, id: string): TaskId {
@@ -51,8 +54,9 @@ export async function createTaskRow(deps: CreateDeps, input: CreateTaskInput): P
     )
   }
   const parentTaskId = input.parentTaskId ? nestingParent(deps.store, input.parentTaskId) : undefined
-  const repo =
-    deps.projects.ensureIfEligible(input.repo, input.projectIntent ?? "explicit") ?? normalizeMainRepo(input.repo).repo
+  const underBot = parentTaskId !== undefined && deps.store.get(parentTaskId)?.connector === BOT_CONNECTOR
+  const project = underBot ? null : deps.projects.ensureIfEligible(input.repo, input.projectIntent ?? "explicit")
+  const repo = project ?? normalizeMainRepo(input.repo).repo
   const title = sanitizeTaskTitle(input.title ?? PLACEHOLDER_TASK_TITLE) || PLACEHOLDER_TASK_TITLE
   const worktreeName = input.worktreeName?.trim()
   if (worktreeName) await deps.claimWorktreeName(repo, worktreeName)
@@ -88,6 +92,7 @@ export async function openDirectoryTaskRow(deps: StoreDeps, input: OpenDirectory
   const remote = isRemoteRepoKey(input.dir)
   const dir = remote ? input.dir : canonPath(input.dir)
   const explicitTitle = input.title ? sanitizeTaskTitle(input.title) : ""
+  const parentTaskId = input.parentTaskId ? nestingParent(deps.store, input.parentTaskId) : undefined
   const title = explicitTitle || (input.noProject ? "" : `${titleFromRepo(dir)}-${randomDirTaskSuffix()}`)
   return deps.store.create({
     repo: dir,
@@ -97,6 +102,8 @@ export async function openDirectoryTaskRow(deps: StoreDeps, input: OpenDirectory
     status: "backlog",
     kind: "dir",
     ...(input.noProject ? { noProject: true } : {}),
+    ...(parentTaskId ? { parentTaskId } : {}),
+    ...(input.dispatcher ? { dispatcher: input.dispatcher } : {}),
     ...(input.routine ? { routine: input.routine } : {}),
     ...(input.workspace ? { workspace: input.workspace } : {}),
     ...(input.modelEffort ? { modelEffort: input.modelEffort } : {}),

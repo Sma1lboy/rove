@@ -365,6 +365,15 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
       },
     })
   }
+  const parent = task.parentTaskId ? everyRow(model).find((row) => row.id === task.parentTaskId) : undefined
+  if (local && parent && parent.repo !== task.repo) {
+    items.push({
+      label: tc("tasks", "menu.moveOut"),
+      section: "edit",
+      phoneTop: true,
+      run: () => void model.act("task.moveOut", { taskId: task.id }),
+    })
+  }
   if (local && !task.routine && !task.parentTaskId && !task.extraRepoCount) {
     items.push({
       label: tc("tasks", "menu.moveToProject"),
