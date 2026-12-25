@@ -8,6 +8,7 @@ import { t } from "../i18n/index.ts"
 import { useHeldEnter } from "../keys/held-enter.ts"
 import { caretPoint } from "../lib/caret.ts"
 import { everyVisible } from "../lib/every-visible.ts"
+import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { ChipPopover, ChoiceMenu } from "../new-session/new-session-menus.tsx"
 import { useSelector, useStore } from "../store.ts"
@@ -100,7 +101,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
     const reply = await model.client
       .request<{ cancelled?: boolean; reason?: string }>("queue.cancel", { id, taskId })
       .catch((e) => {
-        toast(String(e), "error")
+        toast(requestErrorText(e), "error")
         return null
       })
     if (reply && !reply.cancelled)
@@ -112,7 +113,7 @@ export function useQueue(model: AppModel, taskId: string, tabId: string, status:
     const reply = await model.client
       .request<{ sending?: boolean; reason?: string }>("queue.send", { id, taskId })
       .catch((e) => {
-        toast(String(e), "error")
+        toast(requestErrorText(e), "error")
         return null
       })
     if (reply?.sending === false)
@@ -263,7 +264,7 @@ export function ModeChip({ model, task, tabId }: { model: AppModel; task: TaskRo
         onClick={() =>
           void model.client
             .request("term.input", { stream: streamKey(task.id, tabId), data: SHIFT_TAB })
-            .catch((e) => toast(String(e), "error"))
+            .catch((e) => toast(requestErrorText(e), "error"))
         }
       />
     )

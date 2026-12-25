@@ -10,6 +10,7 @@ import { isBot, isRoveBot } from "../bots/bots.ts"
 import { t } from "../i18n/index.ts"
 import { prefixHint } from "../keys/user-keys.ts"
 import { everyRow } from "../lib/every-row.ts"
+import { requestErrorText } from "../lib/request-error.ts"
 import type { AppModel } from "../model.ts"
 import { openChangeEngine } from "../new-session/engine-dialog.tsx"
 import { GuestShareDialog } from "../relay/guest-share-dialog.tsx"
@@ -110,7 +111,7 @@ export function ungroupedMenu(model: AppModel): MenuItem[] {
     {
       label: t("menu.newShell"),
       section: "open",
-      run: () => void openScratchShell(model).catch((e) => toast(String(e), "error")),
+      run: () => void openScratchShell(model).catch((e) => toast(requestErrorText(e), "error")),
     },
   ]
 }
@@ -148,7 +149,9 @@ export function rowSwipe(model: AppModel, task: TaskRow): { left?: SwipeAction; 
       label: task.pinned ? t("menu.unpin") : t("menu.pin"),
       tone: "accent",
       run: () =>
-        void model.act("task.pin", { taskId: task.id, pinned: !task.pinned }).catch((e) => toast(String(e), "error")),
+        void model
+          .act("task.pin", { taskId: task.id, pinned: !task.pinned })
+          .catch((e) => toast(requestErrorText(e), "error")),
     },
   }
 }
@@ -177,7 +180,9 @@ function pinItem(model: AppModel, task: TaskRow): MenuItem {
     phoneTop: true,
     ...bound("sidebar.pin"),
     run: () =>
-      void model.act("task.pin", { taskId: task.id, pinned: !task.pinned }).catch((e) => toast(String(e), "error")),
+      void model
+        .act("task.pin", { taskId: task.id, pinned: !task.pinned })
+        .catch((e) => toast(requestErrorText(e), "error")),
   }
 }
 
@@ -185,7 +190,7 @@ const copyPath = (model: AppModel, task: TaskRow, what: string): void =>
   void model.client
     .request<{ task: { worktreePath?: string } }>("task.get", { taskId: task.id })
     .then((res) => copy(res.task.worktreePath, what))
-    .catch((e) => toast(String(e), "error"))
+    .catch((e) => toast(requestErrorText(e), "error"))
 
 export function botManagementItems(model: AppModel, task: TaskRow): MenuItem[] {
   const items: MenuItem[] = []
@@ -267,7 +272,7 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): Menu
   items.push({
     label: t("menu.newShell"),
     section: "open",
-    run: () => void openTab(model, task.id, { kind: "shell" }).catch((e) => toast(String(e), "error")),
+    run: () => void openTab(model, task.id, { kind: "shell" }).catch((e) => toast(requestErrorText(e), "error")),
   })
   if (
     task.kind === "task" &&
@@ -291,7 +296,7 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): Menu
       run: () =>
         void model.client
           .request("task.startScheduledNow", { taskId: task.id })
-          .catch((e) => toast(String(e), "error")),
+          .catch((e) => toast(requestErrorText(e), "error")),
     })
     items.push({
       label: t("menu.cancelStart"),
@@ -299,7 +304,7 @@ function openMenuItems(model: AppModel, task: TaskRow, tab: TabRow | null): Menu
       run: () =>
         void model.client
           .request("task.cancelScheduledStart", { taskId: task.id })
-          .catch((e) => toast(String(e), "error")),
+          .catch((e) => toast(requestErrorText(e), "error")),
     })
   }
   const host = codeHost(task)
@@ -372,7 +377,7 @@ function editMenuItems(model: AppModel, task: TaskRow, local: boolean): MenuItem
             const picker = moveToProjectDialog(model, task, res.repos)
             if (picker) dialog.set(picker)
           })
-          .catch((e) => toast(String(e), "error")),
+          .catch((e) => toast(requestErrorText(e), "error")),
     })
   }
   if (local) {
