@@ -6,7 +6,7 @@ Create, search, rename, continue, or fork sessions from the TUI sidebar without 
 
 ## Creating a session
 
-Press `n` in the sidebar (or `ctrl+t` from any pane) to open **New session**. Type your prompt and press `enter` to start with defaults, `tab` to move between fields (and complete paths), `ctrl+e` to cycle engines, and `ctrl+[` / `ctrl+]` to switch modes:
+Press `n` in the sidebar, `ctrl+t` in the workspace pane, or `ctrl+a` `n` / `ctrl+a` `t` from any pane to open **New session**. Type your prompt and press `enter` to start with defaults, `tab` to move between fields (and complete paths), `ctrl+e` to cycle engines, and `ctrl+[` / `ctrl+]` to switch modes:
 
 - **For Existing:** pick a saved workspace (or **+ Open folder…** to browse with `↑`/`↓`/`←`/`→`, or paste a path) and base branch. Choose **a new session worktree** for isolation, or **the workspace itself** to work in place.
 - **For New Repo:** clone a Git URL into a parent folder and start a session.
@@ -40,5 +40,5 @@ It works the same for a session on another machine. If Rove can't reach that mac
 
 ## Continuing and forking a conversation
 
-- `ctrl+a` `c` (**Continue**): pick an engine to continue the conversation in a child session sharing the same directory. Same-engine continues fork natively on Claude, Codex, and Pi; Copilot, Kimi, OMP, and cross-engine continues pass the transcript to a new session.
+- `ctrl+a` `c` (**Continue**): pick an engine to continue the conversation in a child session sharing the same directory. Same-engine continues fork natively on Claude, Codex, Pi, Droid, Qoder, and CodeBuddy; Copilot, Kimi, OMP, and cross-engine continues pass the transcript to a new session.
 - `ctrl+a` `f` (**Fork**): opens the quick composer branching from the session's current branch (committed work only). Set **Attempts** (1–5) to fan one prompt out into parallel siblings without leaving your current session.

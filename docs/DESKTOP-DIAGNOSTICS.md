@@ -9,7 +9,7 @@ Find desktop logs, export a diagnostics bundle for bug reports, or override how 
 
 ## Finding Rove and environment variables
 
-On launch, the app searches for `rove` in this order: the path set in **Rove › Set Rove program…**, `ROVE_DESKTOP_BIN`, `PATH`, common install directories (Homebrew, `~/.bun/bin`, `~/.local/bin`, nvm, Volta, asdf; `%APPDATA%\npm` on Windows), and `zsh -lc 'command -v rove'`.
+On launch, the app searches for `rove` in this order: the path set in **Rove › Set Rove program…**, `ROVE_DESKTOP_BIN`, `PATH`, common install directories (Homebrew, `~/.bun/bin`, `~/.local/bin`, `~/.npm-global/bin`, nvm, Volta, asdf; `%APPDATA%\npm` and `~/.bun/bin` on Windows), and `${SHELL:-/bin/zsh} -lc 'command -v rove'` on macOS and Linux.
 
 | Variable | Effect |
 |---|---|

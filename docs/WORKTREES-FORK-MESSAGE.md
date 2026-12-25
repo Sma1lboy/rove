@@ -25,7 +25,7 @@ It opens in its own worktree and branch. The original session keeps running.
 
 If no checkpoint is left from then, the fork gets the files as they are now, and says so.
 
-**A session in your main checkout, a plain folder or several repositories forks into the same folder**, because it has no checkpoints. Both sessions then edit the same files. A session in the main checkout of an SSH project cannot be forked.
+**A session in your main checkout, a plain folder or several repositories forks into the same folder**, because it has no checkpoints. Both sessions then edit the same files. A session in the main checkout of an SSH workspace cannot be forked.
 
 ## From a shell
 

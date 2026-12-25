@@ -4,7 +4,7 @@ Engine transcripts live in the engine's own files and outlive every Rove process
 
 ![A restored tab keeps its engine transcript on disk, resuming the same engine with its session ID or handing the brief to another engine](assets/sessions/session-resume.svg)
 
-- **Automatic resume:** Claude pins its conversation ID up front; Codex and Kimi are discovered and reopened with each engine's resume verb. Copilot and custom engines relaunch fresh. A dead resumable tab gets one automatic resume attempt on attach.
+- **Automatic resume:** Claude, Pi, OMP, Gemini, and Vibe pin their conversation ID up front; Codex, Kimi, and other resumable engines are discovered and reopened with each engine's resume verb ([Resume and handoff](ENGINES-RESUME.md)). Copilot and custom engines relaunch fresh. A dead resumable tab gets one automatic resume attempt on attach.
 - **Manual resume:** open the engine's own picker (such as `/resume` in Claude Code) inside a fresh tab, or read a tab's recorded `sessionId` with `rove api get-task --task-id <id>`.
 - **Headless revival:** a frozen tab refuses normal `send` with `TAB_RESTORED` until you explicitly pass `--respawn`:
 
@@ -21,7 +21,7 @@ rove api send --task-id <id> --tab tab-1 --respawn --prompt "Continue from where
 
 Move a conversation to a different engine in the same directory using **Continue in another engine** (shown in tab menus, on exited-engine notices, and on the rate-limit banner):
 
-On Web and Desktop, choose the destination engine and review the editable first message. For a live session you can pick a suggested model when available. Replacement uses the destination engine’s default. The review shows up to 8,000 characters of recent conversation (up to 1,500 per turn) and the last request (up to 4,000), or the end of the selected terminal when history is unavailable. These are excerpt limits. The actual model context window depends on the engine.
+On Web and Desktop, choose the destination engine and review the editable first message. For a live session you can pick a suggested model when available. Replacement uses the destination engine's default. The review shows up to 8,000 characters of recent conversation (up to 1,500 per turn) and the last request (up to 4,000), or the end of the selected terminal when history is unavailable. These are excerpt limits. The actual model context window depends on the engine.
 
 Remove sensitive text before sending. The destination shares the working directory. Rove omits the transcript link and sends your edited message with any attachments, without regenerating the brief. If preview fails, retry or type your own. Closing the form keeps your text for next time. In the browser, **Cancel** drops it and offers **Restore**. A failed send keeps it open. Check for a newly created session before retrying.
 

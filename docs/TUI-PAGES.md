@@ -4,7 +4,7 @@ Pages replace the workspace pane while keeping the sidebar visible (`esc` or `q`
 
 ## Kanban (`ctrl+a` `1`)
 
-![The Kanban board: Backlog, In progress and Done for one project, with the card cursor on an in-progress story](assets/kanban.png)
+![The Kanban board: Backlog, In progress and Done for one workspace, with the card cursor on an in-progress story](assets/kanban.png)
 
 Local [issue store](CONCEPTS.md#the-issue-store) per workspace (`tab` switches workspace) across four columns: **Backlog** (`open`), **In progress** (`doing` or linked to a session, with attention badges floated to the top), **Hold** (`hold`), and **Done** (`done`).
 

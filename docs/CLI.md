@@ -47,7 +47,7 @@ rove api session-move --task-id ID --to narwhal             # copy it there; the
 rove api session-move --task-id ID --to local --delete-source
 ```
 
-Moves a stopped single-repo task, with its commits, uncommitted files and engine transcript, between this machine and a registered one. See [Machines](MACHINES.md#move-a-session-to-another-machine).
+Moves a stopped single-repo session, with its commits, uncommitted files and engine transcript, between this machine and a registered one. See [Machines](MACHINES.md#move-a-session-to-another-machine).
 
 ## All commands
 
@@ -71,16 +71,16 @@ Commands:
   gateway <verb>          Optional local loopback provider gateway (status|enable|disable|list|…)
   mcp <verb>              Opt-in MCP server for external clients (serve|status|enable|disable|token|config|tools)
   machine <verb>          Other computers running Rove (add|doctor|update|remove|…)
-  weixin <verb>           Talk to Rove from WeChat (login|logout|status|allow|deny|send|agent)
-  lark <verb>             Talk to Rove from Lark (connect|disconnect|status|allow|deny|tone)
+  weixin <verb>           Talk to Rove from WeChat (login|logout|status|allow|deny|send|bot)
+  lark <verb>             Talk to Rove from Lark (connect|disconnect|status|allow|deny|tone|bot)
   inbox <verb>            Webhooks: events from assistants and other apps (token|rotate|send)
-  bot <verb>              Standing personal agents (create|list|show|open|pause|resume)
+  bot <verb>              Standing personal agents (create|install|list|show|…)
   doctor [--report|--fix] Diagnose daemon/PTY/engines/git; --fix walks the remedies
   config [--path]         Open rove's config file (state.json) in your editor
   reset [--hard]          Stop runtimes; optionally wipe task/UI state
   theme <verb>            Manage user themes (list|add|import|use|remove)
   skill <verb>            Install the rove agent skill (install|status|print)
-  mod <verb>           Install and run mods (install|link|list|search|…)
+  mod <verb>              Install and run mods (install|link|list|search|…)
   web [bridge flags]      Serve the browser client on 127.0.0.1 and print its link
   feedback                File a GitHub issue on the Rove repo
   update [version|channel|list]   Self-update rove, switch channel, or list versions

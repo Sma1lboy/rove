@@ -24,7 +24,7 @@ Row verbs (`b`, `v`, `o`, `d`, `r`, `shift+p`, `shift+m`) act on the highlighted
 
 Right-click any workspace, session, or tab row for its context menu (`j`/`k` move, `enter` runs, `esc` closes; web menus also accept letter shortcuts):
 
-- **Session rows:** New session (child in same directory), New shell, New session from this branch, Continue in another engine, Copy session ID / branch / path, Run again, Land into base branch, Open in editor, Rename branch, Change engine, Mute notifications, Delete.
+- **Session rows:** New session (child in same directory), New shell, New session from this branch, Continue in another engine…, Copy session ID / branch name / path, Run again, Land into base branch, Open in editor, Rename branch, Change engine, Mute notifications, Remove session.
 - **Workspace headers:** Group and sort, Move to top / up / down, Field notes (`rove api note`).
 - **Tab strip:** Rename tab (`F2`), Close tab (`ctrl+w` / `ctrl+a` `w`), Copy tab address (`--task-id <id> --tab <tab>`), Close other tabs.
 
@@ -97,9 +97,9 @@ Every page closes with `q`, `esc`, or `ctrl+c`:
 
 | Page | Keys |
 |---|---|
-| Kanban | `h`/`l` move; `tab` repo; `enter` open; `n` new; `d` delete; `r` refresh |
+| Kanban | `h`/`l` move; `tab` workspace; `enter` open; `n` new; `d` delete; `r` refresh |
 | Routines | `j`/`k` move; `n` new; `e` pause; `s` run; `d` delete; `r` refresh; `enter` open; `/` filter, `enter` keep, `esc` clear (proposed) |
-| GitHub Issues | `j`/`k` move; `tab` repo; `a` assigned to me; `r` refresh; `enter` start |
+| GitHub Issues | `j`/`k` move; `tab` workspace; `a` assigned to me; `r` refresh; `enter` start |
 | Worktrees | `j`/`k` select; `l` land; `d` remove ([Worktrees](WORKTREES.md)) |
 | Update | `j`/`k` select; `u` update; `r` release page; `enter` run |
 | Settings | `j`/`k` move; `h`/`l` sections; `/` search settings (proposed) |

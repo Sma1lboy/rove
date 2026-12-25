@@ -11,7 +11,7 @@ Run prompts or shell scripts automatically on a schedule or when events arrive. 
 ### From the TUI or web
 
 1. Press `ctrl+a` `2` (or click **Routines** in the sidebar) to open the page.
-2. Press `n` (or click **New routine**). Fill in **name**, **workspace**, **deliver to**, **prompt**, and either a **schedule** or an **event** trigger.
+2. Press `n` (or click **New routine**). Fill in **name**, **REPO** (workspace), **deliver to**, **prompt**, and either a **schedule** or an **event** trigger.
 3. Press `s` (or click **Run now**) to test it once right away without shifting the next scheduled run.
 4. Press `enter` (or click a run) to open the session it created.
 
@@ -23,7 +23,7 @@ A run shown as **sent to a session** means the prompt reached a session, not tha
 
 Each new Git worktree resolves a local `--base-branch` at run time using the [same upstream check as session creation](./API-CREATE.md#create). A routine that reuses an existing worktree keeps its checkout.
 
-The web detail panel lets you change engine, model, and effort via **Change**. All other edits (`--precheck`, `--base-branch`, `--grace`, `--persistent-session`, `--new-conversation`, `--scrub-env`, `--env-allow`, `--enabled false` to pause) use `rove api routine-update`.
+The web detail panel lets you edit name, prompt, and schedule via **Edit**, pause or resume via **Pause** / **Enable**, and change engine, model, effort, and backups via **Change** / **Add backup**. All other edits (`--precheck`, `--base-branch`, `--grace`, `--persistent-session`, `--new-conversation`, `--scrub-env`, `--env-allow`) use `rove api routine-update`.
 
 ![Walking the routines, pausing one, and composing a new one as the cron preview follows each cell](assets/routines.gif)
 

@@ -30,7 +30,7 @@ Add the **Rove sessions** widget (small or medium) to see how many sessions are 
 
 It shows the computer that is open in the app, as of the last time the app was open: the page reports its sessions to the app, and iOS doesn't let the app update it in the background.
 
-**From your mods** shows what a [mod on your computer draws](MOD-WIDGETS.md): a to-do list, a countdown, anything. It comes in small, medium and a Lock Screen rectangle, and shows only what you turned on in Settings → Widgets.
+**From your mods** shows what a [mod on your computer draws](MOD-WIDGETS.md): a to-do list, a countdown, anything. It comes in small, medium, large, and a Lock Screen rectangle, and shows only what you turned on in Settings → Widgets.
 
 ## Security
 
@@ -66,6 +66,7 @@ Requires Xcode and `xcodegen` (iOS 17+):
 
 ```bash
 cd packages/rove-ios
+./scripts/build-demo-web.sh
 xcodegen generate
 xcodebuild -scheme RoveMobile -destination 'platform=iOS Simulator,name=iPhone 17 Pro' build test
 ```

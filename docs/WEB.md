@@ -30,7 +30,7 @@ Open the first link on this computer. No token is needed. The second link pairs 
 | **Files** | Browse, find and search files ([Find and open files](WEB-FILES.md)) |
 | **Chat** message buttons | Take work back or try another way ([Go back](WORKTREES-REWIND.md), [Fork](WORKTREES-FORK-MESSAGE.md)) |
 | **Diff** | Review changes ([Diff review](REVIEW.md)) |
-| **Files** → **Project docs** | Write documents every session of a project shares ([Project docs](WEB-DOCS.md)) |
+| **Files** → **Project docs** | Write documents every session of a workspace shares ([Project docs](WEB-DOCS.md)) |
 | **Browser** | Open your dev server beside the agent ([Side-panel browser](BROWSER.md)) |
 | **Context** | See what fills the engine's context window |
 | **Inbox** | Sessions that need you ([Inbox](TUI-INBOX.md)) |

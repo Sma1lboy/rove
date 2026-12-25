@@ -4,7 +4,7 @@ Sidebar badges show **working**, **done**, or **needs input** automatically usin
 
 ![Engine hooks, OSC 7501 escape sequences, and attached TUI screen rules all feed the daemon to update sidebar activity badges](assets/sessions/engine-activity.svg)
 
-- **Full badges (hooks):** `claude`, `kimi`, `omp`, `opencode`, `kilo`, `mastracode`.
+- **Full badges (hooks and plugins):** `claude`, `kimi`, `omp`, `mastracode` (hooks), and `opencode`, `kilo` (plugins with screen rules).
 - **Codex:** reports working and done once you approve Rove's hooks in Codex via `/hooks`. Codex has no needs-input hook; it reports approval prompts, their answer, and failed turns through OSC 7501, and Rove takes the reason for a failure (signed out, usage limit) from Codex's own session log. Claude reports its prompts and their answer the same way alongside its hooks.
 - **Screen-based engines:** `copilot`, `bob`, `pi` (for modals), and most contrib engines rely on screen rules. An attached TUI tab reads the screen within 6 s; with none attached the daemon reads it itself, every 10 s while any client is connected and every 60 s otherwise. A prompt on screen shows needs input even while a hook still says working; a done, error or limit report from a hook wins.
 - **Amp:** Rove's plugin in `~/.config/amp/plugins/` reports working and done; needs input still comes from the screen, since Amp's plugin API has no permission event.

@@ -23,7 +23,7 @@ They are under **Deleted documents** at the end of the list, and come back with 
 ## Limits
 
 - The last 200 versions of a document are kept.
-- A project keeps 5,000 versions or 256 MB, then loses the oldest.
+- A workspace keeps 5,000 versions or 256 MB, then loses the oldest.
 - A replaced file over 4 MB, or not UTF-8, has no copy here and no **Undo**. Rove moves it to `.trash` in the documents' folder and shows the path.
 
 ## See also

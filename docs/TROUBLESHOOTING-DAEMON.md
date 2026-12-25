@@ -40,7 +40,7 @@ jq -r .site /tmp/rove-spawns.log | sort | uniq -c | sort -rn
 
 Include the counts (and `cwd` fields if one repo dominates) in a bug report. When unset, `ROVE_SPAWN_PROFILE` has no overhead.
 
-## Processes keep running days after their task is gone
+## Processes keep running days after their session is gone
 
 If an engine or PTY host is killed externally (`kill -9`, OOM, crash), child processes (dev servers, test runners, browsers) can reparent to init and keep running.
 

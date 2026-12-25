@@ -16,7 +16,7 @@ where.exe git
 
 Install missing runtimes. If `SHELL` points to an MSYS path like `/usr/bin/bash`, point it to a real Windows path such as `C:\Program Files\Git\bin\bash.exe`.
 
-Remote-project `--password` auth is macOS-only; on Windows use `--key` or `ssh-agent`.
+Remote-workspace `--password` auth is macOS-only; on Windows use `--key` or `ssh-agent`.
 
 ## Windows: `rove update` fails with `EBUSY` on `opentui.dll`
 

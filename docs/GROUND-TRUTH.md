@@ -27,7 +27,7 @@ A golden is a plain text file that a test generates and compares against the com
   - persisted `TaskStatus` × daemon row status, and board status never reaching the rail
   - PR chip order: conflict, then failing, then passing
   - `tabRowActivity`: which entry a tab row can read
-- **Frame goldens.** `sidebar-frames.test.tsx` renders the real `SidebarTree` at 30×22 cells for each scene in `sidebar-scenes.tsx`, wrapping the captured frame in `|` borders. Scenes cover every session state (running, idle, turn complete, error, permission needed, rate limited), tab rows, child sessions, long labels, search, move mode, the recent-jump row, No folder rows, machine rows, worktree chips, and the empty rail.
+- **Frame goldens.** `sidebar-frames.test.tsx` renders the real `SidebarTree` at 30×22 cells for each scene in `sidebar-scenes.tsx`, wrapping the captured frame in `|` borders. Scenes cover every session state (running, idle, turn complete, error, permission needed, rate limited), tab rows, child sessions, long labels, search, move mode, the recent-jump row, Ungrouped rows, machine rows, worktree chips, and the empty rail.
 
 ### Rules
 
@@ -55,7 +55,8 @@ A golden is a plain text file that a test generates and compares against the com
 |  Issues                      |
 |                              |
 |  rove                        |
-| ▌alpha                    ~~ |
+|  alpha                     ~ |
+|  Claude · working · 22m      |
 ```
 
 ### Updating a golden
