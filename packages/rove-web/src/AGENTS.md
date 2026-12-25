@@ -89,6 +89,7 @@ When adding or changing anything in the chat transcript or composer, pick from t
 | Pick one of two or three | `<Segmented>` | Never two buttons with one coloured |
 | Pick one of a few, or of a set that wraps | `<ChipRow>` (`ui/controls/chip-row.tsx`) | One tab stop; arrows and `h` / `l` move the pick |
 | Pick one of many | `<Select>`, or `PickerMenu` in the composer | Never a native `<select>` |
+| Pick the workspace a page shows | `<ProjectPick>` (`ui/shell/project-pick.tsx`) in `tools` | A `Select` when there are two or more, plain text when there is one. Never a button that steps to the next one |
 | Phone page | `<Page>`, or `<PhoneScreen>` for a settings overlay | Large title that shrinks into the top bar as the list scrolls; content runs under both bars; every left edge at 16px. A page never draws its own title or back button |
 | Phone list | `<PhoneGroup label>` with `<PhoneListRow>`, `<PhoneNavRow>` or `<PhoneStatusRow>`; shared desktop rows get the same card from `PG_LIST` / `SETTINGS_ROWS` | One card per group. Mark, text and trailing value each keep a column; separators start at the text (`data-rule`, or `--rule-x` on a hand-made row) and run to the right edge. Only a row that opens something ends in `<PhoneChevron>` |
 | Phone row text | Title first, up to two lines; then what happened, then where | Never a path before the title, a text bullet, or a state its group label already says |

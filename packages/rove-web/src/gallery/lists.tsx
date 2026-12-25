@@ -20,6 +20,7 @@ import { projectHead } from "../ui/rail/rail.ts"
 import { CHIPS, ROW_TITLE_RAIL, rowClass } from "../ui/rail/row.ts"
 import { Page, PageEmpty } from "../ui/shell/page-frame.tsx"
 import { PG_GROW, PG_LIST, PG_ROW_LINE, PG_ROW_SUB, PG_ROW_WHEN, pgRowClass, pgRowNameClass } from "../ui/shell/page.ts"
+import { ProjectPick } from "../ui/shell/project-pick.tsx"
 import { SEARCH_HEAD } from "../ui/shell/search.ts"
 import { StatusDots } from "../ui/status/status-dots.tsx"
 import { Tile } from "./tile.tsx"
@@ -288,6 +289,7 @@ function Pages() {
   const [name, setName] = useState("demo-mac")
   const [keep, setKeep] = useState(14)
   const [did, setDid] = useState("")
+  const [project, setProject] = useState("/work/storefront")
   return (
     <>
       <Tile
@@ -351,12 +353,18 @@ function Pages() {
           ))}
         </div>
       </Tile>
-      <Tile name="Page (title, note, tools, primary) · PageEmpty" from="ui/shell/page-frame.tsx" wide>
+      <Tile
+        name="Page (title, note, tools, primary) · PageEmpty · ProjectPick"
+        from="ui/shell/page-frame.tsx, ui/shell/project-pick.tsx"
+        wide
+      >
         <div className="flex h-72 w-full">
           <Page
             title="Routines"
             note="1 of 4 needs you"
-            tools={<Button size="lg">storefront</Button>}
+            tools={
+              <ProjectPick repos={["/work/storefront", "/work/payments-api"]} value={project} onPick={setProject} />
+            }
             primary={{ label: "New routine", onClick: () => setDid("new routine") }}
           >
             <PageEmpty action={{ label: "New routine", onClick: () => setDid("new routine") }}>
