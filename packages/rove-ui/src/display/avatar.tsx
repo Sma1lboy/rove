@@ -1,0 +1,140 @@
+import { useState } from "react"
+import { type ChipTone, chipTint } from "../chip"
+import { cn } from "../cn"
+
+const SIZE = {
+  xs: "[--av:1.25rem]",
+  sm: "[--av:1.5rem]",
+  md: "[--av:2rem]",
+  lg: "[--av:2.5rem]",
+  xl: "[--av:3.5rem]",
+} as const
+const STATUS = {
+  online: "bg-success",
+  busy: "bg-destructive",
+  away: "bg-warning",
+  offline: "bg-border-strong",
+} as const
+const DOT_HOLE =
+  "[mask-image:radial-gradient(circle_at_var(--at)_var(--at),transparent_calc(var(--av)*0.14_+_1.5px),#000_calc(var(--av)*0.14_+_2px))]"
+const LAP_HOLE =
+  "-ml-(--lap) [mask-image:radial-gradient(circle_at_calc(var(--lap)_-_var(--av)/2)_50%,transparent_calc(var(--av)/2_+_1.5px),#000_calc(var(--av)/2_+_2px))]"
+
+export type AvatarSize = keyof typeof SIZE
+export type AvatarStatus = keyof typeof STATUS
+
+export interface Person {
+  readonly name: string
+  readonly src?: string
+  readonly status?: AvatarStatus
+  readonly tone?: ChipTone
+}
+
+export function initials(name: string): string {
+  const words = name.trim().split(/\s+/).filter(Boolean)
+  const first = words[0] ?? ""
+  if (words.length > 1) return `${[...first][0] ?? ""}${[...(words.at(-1) ?? "")][0] ?? ""}`.toUpperCase()
+  const letters = [...first]
+  return ((letters[0]?.codePointAt(0) ?? 0) > 0x2e7f ? (letters[0] ?? "") : letters.slice(0, 2).join("")).toUpperCase()
+}
+
+export function Avatar({
+  name,
+  src,
+  size = "md",
+  square,
+  status,
+  statusLabel,
+  tone,
+  className,
+}: Person & {
+  size?: AvatarSize
+  square?: boolean
+  statusLabel?: string
+  className?: string
+}) {
+  const [failed, setFailed] = useState<string>()
+  return (
+    <span
+      role="img"
+      aria-label={status ? `${name}, ${statusLabel ?? status}` : name}
+      className={cn(
+        "relative inline-grid size-(--av) flex-none align-middle",
+        SIZE[size],
+        square ? "[--at:93%]" : "[--at:85.4%]",
+        className,
+      )}
+    >
+      <span
+        className={cn(
+          "grid size-full place-items-center overflow-hidden font-sans text-[calc(var(--av)*0.38)] leading-none font-semibold select-none",
+          square ? "rounded-[min(var(--radius-item),calc(var(--av)*0.3))]" : "rounded-control",
+          status && DOT_HOLE,
+          tone ? chipTint(tone) : "bg-control text-muted-foreground",
+        )}
+      >
+        {src && failed !== src ? (
+          <img
+            src={src}
+            alt=""
+            draggable={false}
+            className="size-full object-cover motion-safe:animate-fade-in"
+            onError={() => setFailed(src)}
+          />
+        ) : (
+          <span aria-hidden="true">{initials(name)}</span>
+        )}
+      </span>
+      {status && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "absolute top-[calc(var(--at)-var(--av)*0.14)] left-[calc(var(--at)-var(--av)*0.14)] size-[calc(var(--av)*0.28)] rounded-control transition-colors duration-180 ease-out motion-reduce:transition-none",
+            STATUS[status],
+          )}
+        />
+      )}
+    </span>
+  )
+}
+
+export function AvatarGroup({
+  people,
+  max = 4,
+  size = "md",
+  label,
+}: {
+  people: readonly Person[]
+  max?: number
+  size?: AvatarSize
+  label?: string
+}) {
+  const shown = people.length > max ? people.slice(0, max - 1) : people
+  const rest = people.slice(shown.length)
+  return (
+    <span
+      role="group"
+      aria-label={label}
+      className={cn("inline-flex flex-none items-center align-middle [--lap:calc(var(--av)*0.28)]", SIZE[size])}
+    >
+      {shown.map((person, i) => (
+        <span key={person.name} className={cn("grid flex-none", i > 0 && LAP_HOLE)}>
+          <Avatar {...person} size={size} />
+        </span>
+      ))}
+      {rest.length > 0 && (
+        <span
+          role="img"
+          aria-label={`and ${rest.length} more`}
+          data-tip={rest.map((person) => person.name).join(", ")}
+          className={cn(
+            "grid size-(--av) flex-none place-items-center rounded-control bg-control font-sans text-[calc(var(--av)*0.36)] leading-none font-semibold text-muted-foreground tabular-nums",
+            LAP_HOLE,
+          )}
+        >
+          +{rest.length}
+        </span>
+      )}
+    </span>
+  )
+}
