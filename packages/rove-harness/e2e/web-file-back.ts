@@ -105,8 +105,10 @@ const openFromFiles = async (page: Page, who: Who, name = FILE) => {
 }
 
 const edit = async (page: Page) => {
-  await text(page, "Edit").tap()
-  await seen(page, '[contenteditable="true"] p').first().tap()
+  const words = seen(page, '[contenteditable="true"] p')
+  await words.or(text(page, "Edit")).first().waitFor()
+  if ((await words.count()) === 0) await text(page, "Edit").tap()
+  await words.first().tap()
   await rest(page)
 }
 
