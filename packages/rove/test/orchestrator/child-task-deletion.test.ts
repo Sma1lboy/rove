@@ -28,7 +28,7 @@ beforeEach(async () => {
     pendingWork: vi.fn(async () => ({ dirty: [], ignored: [] })),
     remove: vi.fn(async () => {}),
     renameBranch: vi.fn(async () => {}),
-    pathExists: vi.fn(async () => true),
+    pathExists: vi.fn(async (at: string) => !at.endsWith("/.git/HEAD")),
   }
   orch = new Orchestrator({ store, worktrees: worktrees as unknown as GitWorktreeManager })
 })

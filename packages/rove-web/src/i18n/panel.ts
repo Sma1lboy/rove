@@ -83,6 +83,10 @@ export const en = {
     landChecking: "Checking the pull request on GitHub",
     landTodos: "{count} todo(s) on this session are still unchecked.",
     emptyAll: "(empty worktree)",
+    remakeHint: "Brings back what was committed to {branch}. Uncommitted changes are lost.",
+    remake: "Recreate folder",
+    remaking: "Recreating…",
+    remade: "The folder is back. Restart the agent so it works in it.",
     truncated: "Only the first {count} files are listed.",
     state: {
       conflict: "conflict",
@@ -307,6 +311,10 @@ export const zh: typeof en = {
     landChecking: "正在 GitHub 上核对 PR",
     landTodos: "此会话还有 {count} 条待办未完成。",
     emptyAll: "（空工作区）",
+    remakeHint: "会恢复已提交到 {branch} 的内容，未提交的改动已丢失。",
+    remake: "重建目录",
+    remaking: "正在重建…",
+    remade: "目录已重建。重启 agent 后它才会在新目录里工作。",
     truncated: "只列出了前 {count} 个文件。",
     state: {
       conflict: "有冲突",

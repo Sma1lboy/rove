@@ -218,14 +218,15 @@ export class Orchestrator {
       }
       return path
     }
+    const making = this.worktreeCoordinator.beingMade(task.id)
+    if (making) return making
     if (task.worktreePath) {
       await this.checkpoints.ensureMounted(task.id)
-      if (await this.worktrees.pathExists(task.worktreePath)) {
+      if (await this.worktreeCoordinator.standsAt(task)) {
         return task.extraRepos?.length ? this.worktreeCoordinator.ensure(task, opts?.onProgress) : task.worktreePath
       }
       await this.worktrees.pruneWorktrees(gitRepoOf(task))
-      await this.store.update(task.id, { worktreePath: "" })
-      return this.worktreeCoordinator.ensure({ ...task, worktreePath: "" }, opts?.onProgress)
+      return this.worktreeCoordinator.ensure(this.worktreeCoordinator.toRemake(task), opts?.onProgress)
     }
     return this.worktreeCoordinator.ensure(task, opts?.onProgress)
   }
