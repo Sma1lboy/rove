@@ -59,7 +59,7 @@ export function Citation({ index, source }: { index: number; source: Source }) {
       <span
         id={card}
         role="tooltip"
-        className="pointer-events-none invisible absolute bottom-[calc(100%+6px)] left-1/2 z-20 flex w-64 max-w-[min(16rem,70vw)] -translate-x-1/2 translate-y-1 flex-col gap-1 rounded-overlay border-hairline border-border/60 bg-popover p-3 text-left font-sans opacity-0 shadow-popover transition-[opacity,translate,visibility] duration-120 ease-out group-focus-within/cite:visible group-focus-within/cite:translate-y-0 group-focus-within/cite:opacity-100 group-hover/cite:visible group-hover/cite:translate-y-0 group-hover/cite:opacity-100 motion-reduce:translate-y-0 motion-reduce:transition-none"
+        className="pointer-events-none invisible absolute bottom-[calc(100%+6px)] left-1/2 z-20 flex w-64 max-w-[min(16rem,70vw)] -translate-x-1/2 translate-y-1 flex-col gap-1 rounded-overlay border-hairline border-border/60 bg-popover p-3 text-left font-sans opacity-0 shadow-popover transition-[opacity,translate,visibility] duration-120 ease-out group-focus-within/cite:visible group-focus-within/cite:translate-y-0 group-focus-within/cite:opacity-100 group-hover/cite:visible group-hover/cite:translate-y-0 group-hover/cite:opacity-100 group-hover/cite:delay-300 motion-reduce:translate-y-0 motion-reduce:transition-none"
       >
         <span className="flex min-w-0 items-center gap-1.5 text-meta text-subtle-foreground">
           <SourceMark source={source} className="size-4" />
