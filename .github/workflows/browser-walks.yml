@@ -62,7 +62,7 @@ jobs:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
-          ref: bdc393685f16ce4edf1774c84fbfa8f8323e4e24
+          ref: 1d615824cb27e7eac712c32dcbda3436c19efd01
           persist-credentials: false
       - run: git submodule update --init --depth 1 vendor/opentui vendor/relay-kit
       - uses: oven-sh/setup-bun@v2
