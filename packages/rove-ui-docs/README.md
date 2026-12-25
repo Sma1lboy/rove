@@ -70,7 +70,7 @@ A page for something that opens (a dialog, a menu, a sheet, a tip) shows it open
 { "open": { "main": "press", "confirm": "press" }, "openNarrow": true }
 ```
 
-The keys are `main` for the first example or an example's file name without its number. `press` clicks the example's first visible button, `repeat` clicks it again every few seconds (toasts), `hover` points at its first element with a `title` or `data-tip`, or its first link, and `context` right-clicks its first element with a `tabindex`. An element marked `data-opens` is used ahead of all of those. `openNarrow` draws it at phone width. The stage then holds the example opened inside a frame nobody can focus or click, and the live example under it, so the page neither scrolls nor moves focus on load. The example needs no change, as long as the thing that opens it comes first.
+The keys are `main` for the first example or an example's file name without its number. `press` clicks the example's first visible button, `repeat` clicks it again every few seconds (toasts), `hover` points at its first element with a `title` or `data-tip`, or its first link, `context` right-clicks its first element with a `tabindex`, and `type` sends focus and the Down arrow to its first input. An element marked `data-opens` is used ahead of all of those. `openNarrow` draws it at phone width. The stage then holds the example opened inside a frame nobody can focus or click, and the live example under it, so the page neither scrolls nor moves focus on load. The example needs no change, as long as the thing that opens it comes first.
 
 ## Two languages
 

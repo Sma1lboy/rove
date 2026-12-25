@@ -7,6 +7,7 @@ const FIRST: Record<string, string> = {
   press: "main button",
   hover: "main [title], main [data-tip], main a",
   context: "main [tabindex]",
+  type: "main input[role=combobox], main input",
 }
 
 export function Frame({ name }: { name: string }) {
@@ -45,7 +46,13 @@ export function Frame({ name }: { name: string }) {
           on.dispatchEvent(new MouseEvent(name, { bubbles, ...at }))
       } else if (how === "context")
         on.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, ...at }))
-      else on.click()
+      else if (how === "type") {
+        on.dispatchEvent(new FocusEvent("focus"))
+        on.dispatchEvent(new FocusEvent("focusin", { bubbles: true }))
+        on.dispatchEvent(
+          new KeyboardEvent("keydown", { key: "ArrowDown", code: "ArrowDown", bubbles: true, cancelable: true }),
+        )
+      } else on.click()
     }
     setOpened(true)
     const first = window.setTimeout(act, 60)
