@@ -53,12 +53,14 @@ API Reference comes from the component's source (`scripts/api.ts`): one props ta
     "use": "…",
     "avoid": "…",
     "keys": ["按下按钮", "在行之间移动"],
-    "examples": { "with-an-icon": "带图标" }
-  }
+    "examples": { "with-an-icon": "带图标" },
+    "lines": { "with-an-icon": "…" }
+  },
+  "lines": { "with-an-icon": "One sentence shown under that example's heading." }
 }
 ```
 
-Every field is optional. `keys` lists only keys the code handles; leave it out for a piece with no keyboard use. `zh.keys` is the second column again, in the same order. `zh.examples` maps an example's file name without its number to a Chinese heading. Whatever `zh` lacks shows in English on the Chinese page, so a new component can ship before it is translated.
+Every field is optional. `keys` lists only keys the code handles; leave it out for a piece with no keyboard use. `zh.keys` is the second column again, in the same order. `zh.examples` maps an example's file name without its number to a Chinese heading. `lines` and `zh.lines` use the same keys and put one sentence under the heading; write plain text or Markdown, no JSX. Whatever `zh` lacks shows in English on the Chinese page, so a new component can ship before it is translated.
 
 ## Two languages
 
