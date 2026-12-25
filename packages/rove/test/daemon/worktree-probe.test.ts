@@ -107,7 +107,7 @@ describe("worktreeFingerprint", () => {
     git(repo, "worktree", "remove", "--force", linked)
   })
 
-  test("a linked worktree moves when its own branch or the shared base moves, read through one pass's shared files", () => {
+  test("a linked worktree moves when its own branch or the shared base ref moves", () => {
     const linked = join(repo, "..", `linked-moves-${Date.now()}`)
     git(repo, "worktree", "add", "-q", "-b", "linkedmoves", linked)
     dirs.push(linked)

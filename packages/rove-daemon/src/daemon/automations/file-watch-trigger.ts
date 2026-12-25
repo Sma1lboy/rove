@@ -20,11 +20,46 @@ export function fileStamp(path: string): string {
   }
 }
 
+const lookers = new Set<() => void>()
+const seen = new Map<string, string>()
+let beat: { readonly timer: ReturnType<typeof setInterval>; readonly clock: typeof setInterval } | null = null
+
+function stampOnce(path: string): string {
+  let stamp = seen.get(path)
+  if (stamp === undefined) {
+    stamp = fileStamp(path)
+    seen.set(path, stamp)
+  }
+  return stamp
+}
+
+function onBeat(look: () => void): () => void {
+  lookers.add(look)
+  if (beat && beat.clock !== setInterval) {
+    clearInterval(beat.timer)
+    beat = null
+  }
+  if (!beat) {
+    const timer = setInterval(() => {
+      seen.clear()
+      for (const each of [...lookers]) each()
+    }, POLL_MS)
+    timer.unref?.()
+    beat = { timer, clock: setInterval }
+  }
+  return () => {
+    lookers.delete(look)
+    if (lookers.size > 0 || !beat) return
+    clearInterval(beat.timer)
+    beat = null
+  }
+}
+
 export function startFileWatchTrigger(opts: FileWatchTriggerOptions): () => void {
   if (opts.debounceMs <= 0) return () => {}
 
   const dir = dirname(opts.filePath)
-  const names = [...new Set([basename(opts.filePath), ...(opts.matchBasenames ?? [])])]
+  const paths = [...new Set([basename(opts.filePath), ...(opts.matchBasenames ?? [])])].map((name) => join(dir, name))
 
   let timer: ReturnType<typeof setTimeout> | null = null
 
@@ -45,23 +80,20 @@ export function startFileWatchTrigger(opts: FileWatchTriggerOptions): () => void
     timer.unref?.()
   }
 
-  const stampOf = (name: string): string => fileStamp(join(dir, name))
-
   const stamps = new Map<string, string>()
-  for (const name of names) stamps.set(name, stampOf(name))
+  for (const path of paths) stamps.set(path, fileStamp(path))
 
-  const poll = setInterval(() => {
-    for (const name of names) {
-      const stamp = stampOf(name)
-      if (stamp === stamps.get(name)) continue
-      stamps.set(name, stamp)
+  const leave = onBeat(() => {
+    for (const path of paths) {
+      const stamp = stampOnce(path)
+      if (stamp === stamps.get(path)) continue
+      stamps.set(path, stamp)
       schedule()
     }
-  }, POLL_MS)
-  poll.unref?.()
+  })
 
   return () => {
-    clearInterval(poll)
+    leave()
     if (timer) {
       clearTimeout(timer)
       timer = null

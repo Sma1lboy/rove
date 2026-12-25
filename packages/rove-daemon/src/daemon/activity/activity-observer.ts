@@ -198,8 +198,10 @@ function reconcileSessionTracks(
   }
   state.listedBefore = true
 
+  const alive = new Set<string>()
+  for (const s of sessions) if (s.alive) alive.add(s.key)
   for (const [key, track] of state.tracks) {
-    if (seen.has(key) && sessions.some((s) => s.key === key && s.alive)) continue
+    if (seen.has(key) && alive.has(key)) continue
     applyRestObservation(state, track, "session gone")
     void readScreen(state, track, null).catch(() => {})
     state.tracks.delete(key)
@@ -323,8 +325,10 @@ function evaluateLiveTracks(
   now: number,
   effects: Array<void | Promise<void>>,
 ): void {
+  const byKey = new Map<string, (typeof sessions)[number]>()
+  for (const s of sessions) if (!byKey.has(s.key)) byKey.set(s.key, s)
   for (const track of live) {
-    const session = sessions.find((s) => s.key === track.key)
+    const session = byKey.get(track.key)
     if (!session || track.vendor === undefined) continue
     if (!track.pane)
       effects.push(

@@ -96,6 +96,21 @@ describe("startFileWatchTrigger", () => {
     expect(w.triggers()).toBe(1)
   })
 
+  test("two triggers on one file both fire, and stopping one leaves the other firing", () => {
+    const first = watch({ debounceMs: 25 })
+    const stopFirst = stop
+    const second = watch({ debounceMs: 25 })
+
+    fs.writeFileSync(filePath, "{}", "utf8")
+    vi.advanceTimersByTime(SETTLE_MS)
+    expect([first.triggers(), second.triggers()]).toEqual([1, 1])
+
+    stopFirst?.()
+    fs.writeFileSync(filePath, '{"x":1}', "utf8")
+    vi.advanceTimersByTime(SETTLE_MS)
+    expect([first.triggers(), second.triggers()]).toEqual([1, 2])
+  })
+
   test("stop() clears a pending debounce and the poll — no triggers after stop", () => {
     const w = watch({ debounceMs: 25 })
     fs.writeFileSync(filePath, "{}", "utf8")

@@ -4,7 +4,7 @@ import { tmpdir } from "node:os"
 import { join, resolve } from "node:path"
 import { type Page, chromium } from "@playwright/test"
 import { claim, release } from "./away/cleanup.ts"
-import { type Group, type Sample, groupOf, newPids, perMinute, ptyHost, sample, spawnsBySite, traceCalls, traceFiles } from "./idle/proc.ts"
+import { type Group, type Sample, groupOf, newPids, perMinute, ptyHost, sample, spawnsBySite, traceCalls, traceFiles, traceWrites } from "./idle/proc.ts"
 import { done, plan } from "./steps.ts"
 import { type Home, seedHome, stopHome } from "./tour/seed.ts"
 import { startBridge, stopBridge } from "./tour/shoot.ts"
@@ -190,7 +190,7 @@ try {
   done()
 
   await sleep(30_000)
-  const left = BUDGET_SECONDS - (Date.now() - began) / 1000 - (TRACE_SECONDS + CALLS_SECONDS + 4) * (watched ? 4 : 3) - 40
+  const left = BUDGET_SECONDS - (Date.now() - began) / 1000 - (TRACE_SECONDS + CALLS_SECONDS * 2 + 6) * (watched ? 4 : 3) - 40
   const seconds = Math.max(30, Math.min(SECONDS, Math.floor(left)))
   if (seconds < SECONDS) log(`window cut to ${seconds} s: seeding left too little of the walk's time`)
   const roots = { self: process.pid, bridge: bridge.proc.pid ?? 0, tui: tui?.pid ?? null, host: ptyHost() }
@@ -242,6 +242,8 @@ try {
     parts.push(`### ${name}: file system calls per minute (strace, ${TRACE_SECONDS} s)`, rows ? table(["call", "per minute"], rows.slice(0, 25).map(([what, n]) => [what, perMinute(n, TRACE_SECONDS)])) : "strace could not attach")
     const calls = traceCalls(pid, CALLS_SECONDS, join(out, `${name}.calls`))
     if (calls) parts.push(`### ${name}: every system call per minute (strace, ${CALLS_SECONDS} s)`, table(["call", "per minute"], calls.slice(0, 12).map(([what, n]) => [what, perMinute(n, CALLS_SECONDS)])))
+    const writes = traceWrites(pid, CALLS_SECONDS, join(out, `${name}.writes`))
+    if (writes) parts.push(`### ${name}: what it wrote per minute, by message (strace, ${CALLS_SECONDS} s)`, table(["message", "per minute"], writes.slice(0, 15).map(([what, n]) => [what, perMinute(n, CALLS_SECONDS)])))
   }
   const text = `${parts.join("\n\n")}\n`
   await writeFile(join(out, `idle-cost-${watched ? "watched" : "quiet"}.md`), text)

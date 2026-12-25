@@ -149,3 +149,20 @@ export function traceCalls(pid: number, seconds: number, file: string): [string,
   }
   return rows.sort((a, b) => b[1] - a[1])
 }
+
+export function traceWrites(pid: number, seconds: number, file: string): [string, number][] | null {
+  const args = ["-f", "-qq", "-e", "trace=write,writev,sendto,sendmsg", "-s", "200", "-o", file, "-p", String(pid)]
+  spawnSync("sudo", ["timeout", "-s", "INT", String(seconds), "strace", ...args], { stdio: "ignore", timeout: (seconds + 20) * 1000 })
+  if (!existsSync(file)) return null
+  spawnSync("sudo", ["chmod", "a+r", file])
+  const counts = new Map<string, number>()
+  for (const line of read(file).split("\n")) {
+    const call = /^\d+\s+(\w+)\((\d+)/.exec(line)
+    if (!call) continue
+    const said = /\\"(name|channel|event|op|type|method)\\":\\"([\w.:-]+)/.exec(line)
+    const key = said ? `${said[1]} ${said[2]}` : `${call[1]} with no name`
+    counts.set(key, (counts.get(key) ?? 0) + 1)
+  }
+  spawnSync("sudo", ["rm", "-f", file])
+  return top(counts)
+}
