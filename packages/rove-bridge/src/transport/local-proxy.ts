@@ -14,8 +14,9 @@ import { PROXY_MAX_RELAY_FRAME_BYTES, buildLocalProxyShim, injectHtmlShim } from
 import { LocalProxySockets, type ProxyWsConn } from "./local-proxy-ws.ts"
 import { MediaLinks } from "./media.ts"
 import { revisionCookie } from "./preview/preview-gate.ts"
-import { framedBy, previewHtml } from "./preview/preview-page.ts"
+import { framedBy, previewHtml, sealedHtml } from "./preview/preview-page.ts"
 import { type PreviewOptions, type PreviewTarget, Previews } from "./preview/previews.ts"
+import { seal, sealedPreflight, sealedRedirect } from "./preview/sealed.ts"
 import { BridgeError } from "./protocol.ts"
 
 export type { ProxyWsConn } from "./local-proxy-ws.ts"
@@ -162,7 +163,9 @@ export class LocalPortProxy {
 
   openFor(credential: string, port: number, page: { origin: string | null; own: boolean; closed: AbortSignal }) {
     this.checkPort(port)
-    if (page.origin === null || !this.previews.offers(page.origin)) return this.grant(credential, port)
+    if (page.origin === null || !this.previews.offers(page.origin)) {
+      return { ...this.grant(credential, port), sealed: page.origin !== null }
+    }
     if (!page.own) throw new BridgeError("CLIENT_OUTDATED", "this page is older than Rove here; reload it")
     return this.previews.grant(credential, port, page.origin, page.closed)
   }
@@ -241,7 +244,8 @@ export class LocalPortProxy {
       opts.publicHost ?? null,
       opts.relayed === true,
     )
-    return verified instanceof Response ? null : verified
+    if (verified instanceof Response) return null
+    return req.method === "GET" ? sealedRedirect(`${prefixOf(verified)}${verified.targetPath}`) : verified
   }
 
   private verifyGrant(
@@ -252,7 +256,12 @@ export class LocalPortProxy {
     relayed: boolean,
   ): ResolvedProxyTarget | Response {
     const origin = req.headers.get("origin")
-    if (!relayed && origin !== null && !browserOriginAllowed(origin, req.headers.get("host"), publicHost)) {
+    if (
+      !relayed &&
+      origin !== null &&
+      origin !== "null" &&
+      !browserOriginAllowed(origin, req.headers.get("host"), publicHost)
+    ) {
       return new Response("forbidden\n", { status: 403 })
     }
     this.pruneExpired()
@@ -270,6 +279,9 @@ export class LocalPortProxy {
   }
 
   async handleHttp(req: Request, target: HttpTarget, opts: { readonly relayed: boolean }): Promise<Response> {
+    const sealed = "grant" in target && !opts.relayed
+    const preflight = sealed ? sealedPreflight(req) : null
+    if (preflight) return preflight
     const method = req.method.toUpperCase()
     const maxBody = opts.relayed ? PROXY_MAX_RELAY_FRAME_BYTES : MAX_DIRECT_BODY_BYTES
     const contentLength = Number(req.headers.get("content-length") ?? "0")
@@ -284,7 +296,7 @@ export class LocalPortProxy {
       }
       if (buf.byteLength > 0) body = buf
     }
-    const headers = this.buildUpstreamHeaders(req, target, method)
+    const headers = this.buildUpstreamHeaders(req, target, method, sealed)
     let upstream: Response
     try {
       upstream = await this.fetchLoopback(target.port, target.targetPath, {
@@ -321,7 +333,8 @@ export class LocalPortProxy {
       resHeaders.set("content-security-policy", framedBy([site.rove]))
       if (setCookies.length > 0) resHeaders.append("set-cookie", revisionCookie(site.own, this.cookies.revision()))
     }
-    for (const raw of site ? [] : setCookies) {
+    if (sealed) seal(resHeaders)
+    for (const raw of site || sealed ? [] : setCookies) {
       const clientCookie = stripClientSetCookie(raw)
       if (clientCookie) resHeaders.append("set-cookie", clientCookie)
     }
@@ -337,7 +350,9 @@ export class LocalPortProxy {
       const rewritten =
         "site" in target
           ? previewHtml(html, target.site, target.port)
-          : injectHtmlShim(html, buildLocalProxyShim({ ...target, relayed: opts.relayed }))
+          : sealed
+            ? sealedHtml(html, target.grant, prefixOf(target), target.port)
+            : injectHtmlShim(html, buildLocalProxyShim({ ...target, relayed: true }))
       resHeaders.delete("content-length")
       resHeaders.delete("content-encoding")
       return new Response(rewritten, { status: upstream.status, headers: resHeaders })
@@ -371,7 +386,7 @@ export class LocalPortProxy {
     this.wsProxy.close(ws, code, reason)
   }
 
-  private buildUpstreamHeaders(req: Request, target: HttpTarget, method: string): Headers {
+  private buildUpstreamHeaders(req: Request, target: HttpTarget, method: string, sealed: boolean): Headers {
     const out = new Headers()
     req.headers.forEach((value, name) => {
       const lower = name.toLowerCase()
@@ -401,7 +416,7 @@ export class LocalPortProxy {
       target.credential,
       target.port,
       pathname,
-      siteOf(target) ? null : req.headers.get("cookie"),
+      sealed || siteOf(target) ? null : req.headers.get("cookie"),
       this.now(),
     )
     if (cookie) out.set("cookie", cookie)

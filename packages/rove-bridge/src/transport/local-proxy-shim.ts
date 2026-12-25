@@ -20,7 +20,8 @@ function matchLocal(raw){
     return{path:p+u.search,proxyPath:PRE+p+u.search,url:u.href};
   }catch(_){return null}
 }
-var hasSw=!!(PRE&&navigator.serviceWorker&&navigator.serviceWorker.controller);
+var hasSw=false;
+try{hasSw=!!(PRE&&navigator.serviceWorker&&navigator.serviceWorker.controller)}catch(_){}
 if(hasSw&&(location.pathname===PRE||location.pathname.startsWith(PRE+"/"))){
   var real=(location.pathname.slice(PRE.length)||"/")+location.search+location.hash;
   try{history.replaceState(history.state,"",real)}catch(_){}

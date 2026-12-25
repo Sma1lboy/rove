@@ -15,6 +15,7 @@ import {
   BROWSER_STAGE,
   BROWSER_TOOLS,
   BROWSER_URL,
+  PANEL_BANNER,
   SIDE_EMPTY,
 } from "../ui/shell/panel.ts"
 import { BrowserAnnotate } from "./browser-annotate.tsx"
@@ -130,7 +131,7 @@ export function BrowserView({
   const { pending, probe } = useFrameProbe(model.client, url, needsProbe)
   const loopbackStatus = useLoopbackProbe(model.client, url, isLoopbackWeb, reloads)
   const proxy = useLocalProxyFrame(model.client, url, verdict === "proxy" && path === null, reloads, hello?.host)
-  const { preview, trouble } = usePreview(model.client, proxy, reloads)
+  const { preview, sealed, trouble } = usePreview(model.client, proxy, reloads)
   const note = url && verdict ? frameNote(url, verdict, probe) : null
   const loopbackUnreachable = isLoopbackWeb && loopbackStatus === "unreachable"
   const loopbackRefused = isLoopbackWeb && loopbackStatus === "refuses"
@@ -338,7 +339,7 @@ export function BrowserView({
         />
       )}
       {isNative && path === null && <CookieImportButton url={url} nativeId={native?.state?.id} />}
-      <OpenTabLink href={path === null ? externalHref : null} own={preview !== null} />
+      <OpenTabLink href={path === null ? externalHref : null} own={Boolean(preview?.own)} />
     </>
   )
 
@@ -377,6 +378,11 @@ export function BrowserView({
           onDismiss={() => setDismissedHandoffAt(native.state?.handoffAt ?? 0)}
         />
       )}
+      {sealed && framed && path === null && (
+        <output className={PANEL_BANNER} data-browser-sealed="">
+          <span className="min-w-0 flex-1">{t("browser.previewSealed")}</span>
+        </output>
+      )}
       {path !== null ? (
         reader && (
           <PreviewHost
@@ -407,7 +413,7 @@ export function BrowserView({
               src={frameSrc}
               title={url}
               sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-              referrerPolicy={preview ? "origin" : verdict === "proxy" ? "same-origin" : "no-referrer"}
+              referrerPolicy={preview?.own ? "origin" : verdict === "proxy" ? "same-origin" : "no-referrer"}
               onLoad={() => {
                 setIframeLoading(false)
                 setIframePainted(true)
