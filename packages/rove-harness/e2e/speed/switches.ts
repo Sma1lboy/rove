@@ -1,0 +1,273 @@
+import { mkdirSync, writeFileSync } from "node:fs"
+import { join } from "node:path"
+import type { Page } from "@playwright/test"
+import { engine } from "../browser.ts"
+import { matching, step } from "../steps.ts"
+import { openWebSite } from "../web-site.ts"
+import { type Seen, type Timing, settle, table, timed, watched } from "./timing.ts"
+
+const ROUNDS = Number(process.env.ROVE_SPEED_ROUNDS ?? 7)
+const OUT = process.env.ROVE_SPEED_OUT
+const only = process.argv[2]
+
+const rows: Timing[] = []
+const failed: string[] = []
+
+type Each = Parameters<typeof timed>[3]
+async function measure(page: Page, name: string, each: Each): Promise<void> {
+  step()
+  try {
+    rows.push(await timed(page, name, ROUNDS, each))
+  } catch (err) {
+    failed.push(`${name}: ${String(err).split("\n")[0]}`)
+    console.log(`✗ ${name} never showed: ${String(err).split("\n")[0]}`)
+    await page.keyboard.press("Escape").catch(() => {})
+  }
+}
+
+const row = (page: Page, id: string) => page.locator(`[data-rail-body] [data-row="${id}"], [data-row="${id}"]`).filter({ visible: true }).first()
+const terminal = (id: string, tab = "tab-1"): Seen => ({ sel: `[data-stream="${id}::${tab}"] [data-term-painted="1"]` })
+const chat = (id: string, tab = "tab-1"): Seen => ({ sel: `[data-quote-to="${id}/${tab}"] [data-tp-part="entry"]` })
+const launcher = (page: Page, name: string) => page.locator(`button[aria-label="${name}"]`).filter({ visible: true }).first()
+const panel = (kind: string): Seen => ({ sel: `[data-tp-region="panel"] section[data-kind="${kind}"] .side-view > *` })
+const closePanels = async (page: Page) => {
+  for (let i = 0; i < 6; i++) {
+    const close = page.locator('[data-tp-region="panel"] button[aria-label="Close"]').filter({ visible: true }).first()
+    if (!(await close.count())) return
+    await close.click()
+    await settle(page, 200)
+  }
+}
+const keys = async (page: Page, ...list: string[]) => {
+  for (const key of list) await page.keyboard.press(key)
+}
+const escape = (page: Page) => async () => {
+  await page.keyboard.press("Escape")
+  await page.locator("dialog[open], [role='menu']").first().waitFor({ state: "detached" }).catch(() => {})
+}
+
+async function desktop(origin: string): Promise<void> {
+  const browser = await engine.launch()
+  try {
+    const context = await browser.newContext({ viewport: { width: 1440, height: 900 } })
+    await watched(context)
+    const page = await context.newPage()
+    page.setDefaultTimeout(12_000)
+    await page.goto(`${origin}/demo.html?bots&long=200`)
+    await row(page, "T-LAND").waitFor()
+    await row(page, "T-LAND").click()
+    await row(page, "T-WORK").click()
+    await settle(page, 800)
+
+    await measure(page, "desktop: switch session (terminal, seen before)", (i) => {
+      const id = i % 2 ? "T-WORK" : "T-LAND"
+      return { act: () => row(page, id).click(), seen: terminal(id) }
+    })
+    await measure(page, "desktop: switch session (terminal, first time)", (i) => {
+      const id = ["T-REV", "T-WAIT", "T-IDLE", "T-SETUP", "T-OPENING", "T-MERGED", "B-W1", "B-W2", "B-W3", "B-W4"][i] as string
+      return { act: () => row(page, id).click(), seen: { sel: `[data-stream^="${id}::"]` } }
+    })
+    await measure(page, "desktop: switch session (long chat <-> chat)", (i) => {
+      const id = i % 2 ? "B-ALFRED" : "B-MOMO"
+      return { act: () => row(page, id).click(), seen: chat(id) }
+    })
+    await row(page, "T-IDLE").click()
+    await settle(page, 600)
+    await measure(page, "desktop: switch tab (ctrl+a 1 / 2)", (i) => {
+      const [key, tab] = i % 2 ? ["1", "tab-1"] : ["2", "tab-3"]
+      return { act: () => keys(page, "Control+a", key as string), seen: terminal("T-IDLE", tab) }
+    })
+    await row(page, "T-LAND").click()
+    await settle(page, 600)
+    await measure(page, "desktop: Terminal -> Chat", () => ({
+      before: async () => {
+        if ((await launcher(page, "Chat").getAttribute("aria-pressed")) === "true") await launcher(page, "Chat").click()
+      },
+      act: () => launcher(page, "Chat").click(),
+      seen: chat("T-LAND"),
+    }))
+    await measure(page, "desktop: Chat -> Terminal", () => ({
+      before: async () => {
+        if ((await launcher(page, "Chat").getAttribute("aria-pressed")) !== "true") await launcher(page, "Chat").click()
+      },
+      act: () => launcher(page, "Chat").click(),
+      seen: { sel: `[data-quote-to="T-LAND/tab-1"]`, gone: true },
+    }))
+    if ((await launcher(page, "Chat").getAttribute("aria-pressed")) === "true") await launcher(page, "Chat").click()
+    for (const [name, kind] of [["Files", "files"], ["Diff", "diff"], ["Context", "quota"], ["Browser", "browser"]] as const) {
+      await measure(page, `desktop: open the ${name} panel`, () => ({
+        before: () => closePanels(page),
+        act: () => launcher(page, name).click(),
+        seen: panel(kind),
+      }))
+    }
+    await measure(page, "desktop: close a panel", () => ({
+      before: async () => {
+        await closePanels(page)
+        await launcher(page, "Files").click()
+      },
+      act: () => page.locator('[data-tp-region="panel"] button[aria-label="Close"]').first().click(),
+      seen: { sel: '[data-tp-region="panel"] section', gone: true },
+    }))
+    await closePanels(page)
+
+    await measure(page, "desktop: session menu (right click)", () => ({
+      before: escape(page),
+      act: () => row(page, "T-WORK").click({ button: "right" }),
+      seen: { sel: '[role="menu"] [role="menuitem"]' },
+    }))
+    await escape(page)()
+    await measure(page, "desktop: group and sort menu", () => ({
+      before: escape(page),
+      act: () => page.locator('button[aria-label="Group and sort"]').last().click(),
+      seen: { sel: '[role="menu"] [role^="menuitem"]' },
+    }))
+    await escape(page)()
+    await measure(page, "desktop: close a menu", () => ({
+      before: async () => {
+        await row(page, "T-WORK").click({ button: "right" })
+        await page.locator('[role="menu"]').waitFor()
+      },
+      act: () => page.keyboard.press("Escape"),
+      seen: { sel: '[role="menu"]', gone: true },
+    }))
+    await measure(page, "desktop: quick open (ctrl+a g)", () => ({
+      before: escape(page),
+      act: () => keys(page, "Control+a", "g"),
+      seen: { sel: 'dialog[open] input[aria-label="Open a file"]' },
+    }))
+    await escape(page)()
+    await measure(page, "desktop: command search (cmd+k)", () => ({
+      before: escape(page),
+      act: () => keys(page, "Control+a", "/"),
+      seen: { sel: 'dialog[open][aria-label="Search commands"] input' },
+    }))
+    await measure(page, "desktop: close command search", () => ({
+      before: async () => {
+        await keys(page, "Control+a", "/")
+        await page.locator('dialog[open][aria-label="Search commands"] input').waitFor()
+      },
+      act: () => page.keyboard.press("Escape"),
+      seen: { sel: "dialog[open]", gone: true },
+    }))
+    for (const name of ["Kanban", "Routines", "Mods", "Connectors"]) {
+      await measure(page, `desktop: open ${name}`, () => ({
+        before: () => row(page, "T-LAND").click(),
+        act: () => page.getByRole("button", { name, exact: true }).first().click(),
+        seen: { sel: '[data-tp-region="workspace"] [data-page-head]', text: name },
+      }))
+    }
+    await measure(page, "desktop: open Settings", () => ({
+      before: escape(page),
+      act: () => page.getByRole("button", { name: "Settings", exact: true }).first().click(),
+      seen: { sel: ".overlay [data-page-head], .overlay h1, .overlay h2, dialog[open] h2" },
+    }))
+    await escape(page)()
+    await measure(page, "desktop: open Inbox", () => ({
+      before: escape(page),
+      act: () => page.locator(".inbox-chip").first().click(),
+      seen: { sel: ".overlay *, dialog[open] *" },
+    }))
+    await escape(page)()
+    await row(page, "T-LAND").click()
+
+    const fold = page.locator('button[aria-label="Fold the session list"], button[aria-label="Unfold the session list"]').first()
+    const rail: Seen = { sel: '[data-tp-region="rail"]', under: 270 }
+    const unfold = async () => {
+      if ((await fold.getAttribute("aria-label"))?.startsWith("Unfold")) await fold.click()
+      await settle(page, 500)
+    }
+    await measure(page, "desktop: fold the session list (button)", () => ({ before: unfold, act: () => fold.click(), seen: rail }))
+    await unfold()
+    await measure(page, "desktop: fold the session list (click its edge)", () => ({
+      before: unfold,
+      act: () => page.locator('[role="separator"][aria-label^="Drag to resize the session list"]').first().click(),
+      seen: rail,
+    }))
+    await unfold()
+
+    await row(page, "B-MOMO").click()
+    const box = page.locator('form[data-composer="B-MOMO/tab-1"] textarea').first()
+    await box.waitFor()
+    await box.click()
+    await measure(page, "desktop: type one letter in a long chat's message box", (i) => ({
+      act: () => page.keyboard.press("abcdefghij"[i] as string),
+      seen: { sel: 'form[data-composer="B-MOMO/tab-1"] [data-typed], form[data-composer="B-MOMO/tab-1"] textarea' },
+    }))
+    step()
+    const scrolled = await page.evaluate(async () => {
+      let box = document.querySelector<HTMLElement>('[data-tp-part="transcript-thread"] [data-tp-part="entry"]')
+      while (box && !(box.scrollHeight > box.clientHeight + 40 && /auto|scroll/.test(getComputedStyle(box).overflowY))) box = box.parentElement
+      if (!box) return null
+      const gaps: number[] = []
+      let last = performance.now()
+      for (let i = 0; i < 200; i++) {
+        box.scrollTop -= 240
+        await new Promise((done) => requestAnimationFrame(done))
+        const now = performance.now()
+        gaps.push(now - last)
+        last = now
+      }
+      gaps.sort((a, b) => a - b)
+      return { p50: gaps[100], worst: gaps[199], slow: gaps.filter((g) => g > 34).length }
+    })
+    console.log(`desktop: scroll a 200-turn chat up, per frame: ${JSON.stringify(scrolled)}`)
+    if (!scrolled) failed.push("the long chat has no scrolling box")
+    await context.close()
+  } finally {
+    await browser.close()
+  }
+}
+
+async function phone(origin: string): Promise<void> {
+  const browser = await engine.launch()
+  try {
+    const context = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 })
+    await watched(context)
+    const page = await context.newPage()
+    page.setDefaultTimeout(12_000)
+    await page.goto(`${origin}/demo.html?bots`)
+    await row(page, "T-LAND").waitFor()
+    const back = page.locator('button[aria-label="Back"], button[aria-label="Sessions"], [data-nav="back"]').filter({ visible: true }).first()
+    await measure(page, "phone: open a session from the list", (i) => {
+      const id = i % 2 ? "T-WORK" : "T-LAND"
+      return {
+        before: async () => {
+          if (!(await row(page, id).isVisible().catch(() => false))) await back.click()
+          await row(page, id).waitFor()
+        },
+        act: () => row(page, id).tap(),
+        seen: { sel: `[data-stream^="${id}::"], [data-quote-to^="${id}/"]` },
+      }
+    })
+    await measure(page, "phone: back to the list", () => ({
+      before: async () => {
+        if (await row(page, "T-LAND").isVisible().catch(() => false)) await row(page, "T-LAND").tap()
+        await back.waitFor()
+      },
+      act: () => back.tap(),
+      seen: { sel: '[data-row="T-LAND"]' },
+    }))
+    await context.close()
+  } finally {
+    await browser.close()
+  }
+}
+
+const site = await openWebSite(process.env.ROVE_SPEED_URL)
+try {
+  const parts = matching([["desktop", desktop], ["phone", phone]] as const, only, ([name], asked) => name === asked)
+  for (const [, run] of parts) await run(site.origin)
+} finally {
+  site.close()
+}
+const report = table(rows)
+console.log(`\n${report}\n\nover 100 ms:\n${rows.filter((r) => r.p50 > 100 || r.worst > 100).map((r) => `  ${r.name}: ${r.p50} / ${r.worst}`).join("\n") || "  none"}`)
+if (OUT) {
+  mkdirSync(OUT, { recursive: true })
+  writeFileSync(join(OUT, "speed.json"), `${JSON.stringify(rows, null, 2)}\n`)
+}
+if (failed.length) {
+  console.error(`\n${failed.length} never showed:\n${failed.join("\n")}`)
+  process.exit(1)
+}
