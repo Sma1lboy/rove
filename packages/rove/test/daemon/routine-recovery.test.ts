@@ -49,7 +49,9 @@ it("advances through quota and startup failures, then returns to the preferred e
     store: h.automations,
     start: async () => (created.length === 2 ? { started: false, error: "engine unavailable" } : { started: true }),
   })
-  const a = await h.automations.create(automation({ engineFallback: "codex:astra,claude:sonnet,antigravity" }))
+  const a = await h.automations.create(
+    automation({ engineFallback: "codex:astra,claude:sonnet,antigravity", modelEffort: "ultra" }),
+  )
   const notices: string[] = []
   const runtime = { ...deps.runtime, getPersistedString: () => "kimi,claude" }
   const inbox = {
@@ -77,11 +79,11 @@ it("advances through quota and startup failures, then returns to the preferred e
   expect(await fire(15)).toBe("dispatched")
   expect(await fire(30)).toBe("dispatched")
   expect(created).toMatchObject([
-    { vendor: "codex", model: "astra" },
-    { vendor: "claude", model: "sonnet" },
-    { vendor: "antigravity" },
-    { vendor: "antigravity" },
-    { vendor: "codex", model: "astra" },
+    { vendor: "codex", model: "astra", modelEffort: "ultra" },
+    { vendor: "claude", model: "sonnet", modelEffort: "max" },
+    { vendor: "antigravity", modelEffort: "max" },
+    { vendor: "antigravity", modelEffort: "max" },
+    { vendor: "codex", model: "astra", modelEffort: "ultra" },
   ])
   expect(h.automations.runsFor(a.id).map((r) => [r.engine, r.engineModel, r.engineSwitch])).toEqual([
     ["codex", "astra", "recovered"],

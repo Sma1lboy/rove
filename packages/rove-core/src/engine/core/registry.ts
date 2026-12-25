@@ -92,6 +92,7 @@ export interface EngineRegistryEntry {
   readonly effortArgv?: (base: readonly string[], level: string) => readonly string[]
   readonly listModels?: () => Promise<readonly EngineModel[]>
   readonly modelArgv?: (base: readonly string[], model: string) => readonly string[]
+  readonly ownPinArg?: RegExp
   readonly addDirArgv?: (base: readonly string[], dirs: readonly string[]) => readonly string[]
   readonly remoteWorkspace?: {
     readonly argv: (base: readonly string[], linkDir: string) => readonly string[]
@@ -171,6 +172,7 @@ const magpieEntry = (): EngineRegistryEntry => ({
   icon: MAGPIE_ICON,
   headless: {
     modes: HEADLESS_MODES,
+    effort: "restart",
     load: () => import("./magpie-bot.ts").then((m) => m.runMagpieHeadless),
   },
 })

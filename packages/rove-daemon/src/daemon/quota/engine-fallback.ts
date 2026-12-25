@@ -1,3 +1,4 @@
+import { inheritedPins } from "@sma1lboy/rove-core/engine/core/engine-presets.ts"
 import type { Automation } from "../automations/automation-contracts.ts"
 
 export interface EngineChoice {
@@ -47,7 +48,7 @@ export function chooseEngine(
     ...a,
     vendor: choice.vendor,
     model: choice.model,
-    modelEffort: choice.vendor === a.vendor ? a.modelEffort : undefined,
+    modelEffort: inheritedPins(a, { command: choice.vendor }).modelEffort,
   }
   return {
     selected,

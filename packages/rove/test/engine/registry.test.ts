@@ -125,7 +125,16 @@ describe("vendorsWithTurnReader", () => {
 describe("vendorsWithEffortLevels", () => {
   it("lists every engine that declares reasoning levels, so the effort error can name them", () => {
     const vendors = vendorsWithEffortLevels()
-    expect([...vendors].sort()).toEqual(["claude", "codex", "omp", "pi"])
+    expect([...vendors].sort()).toEqual([
+      "antigravity",
+      "claude",
+      "codebuddy",
+      "codex",
+      "omp",
+      "pi",
+      "qodercli",
+      "vibe",
+    ])
     expect(vendors.filter((vendor) => !engineEntry(vendor).effortLevels?.length)).toEqual([])
   })
 

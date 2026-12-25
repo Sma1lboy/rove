@@ -132,7 +132,7 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         type: "string",
         placeholder: "LEVEL",
         description:
-          "Reasoning effort for the FIRST session, not just later ones. Validated against the engine's declared levels (codex: none/low/medium/high/xhigh/max; pi and OMP: off/minimal/low/medium/high/xhigh/max; claude declares none) — free-form, since a mod engine may declare its own. With --agents, every engine in the plan must declare it.",
+          "Reasoning effort for the FIRST session, not just later ones. Validated against the engine's declared levels (claude: low/medium/high/xhigh/max; codex: low/medium/high/xhigh/max/ultra/persistent; pi: off/minimal/low/medium/high/xhigh/max; omp adds persistent and auto; `engine-list` shows every engine's) — free-form, since a mod engine may declare its own. With --agents naming several engines, one that declares no levels starts without one and one that lacks this level takes its nearest; `effort` on each task in the reply says which.",
       },
       {
         name: "model",
@@ -160,6 +160,20 @@ export const CREATE_VERBS: readonly VerbSpec[] = [
         placeholder: "claude:2,codex:1",
         description:
           "Per-ENGINE counts for a mixed parallel round (alternative to --count). Engine ids only — see `engine-list`.",
+      },
+      {
+        name: "agent-models",
+        type: "string",
+        placeholder: "claude=opus,codex=gpt-5.2",
+        description:
+          "With --agents: a model per engine, as engine=model pairs. An engine not named here takes --model when it accepts one.",
+      },
+      {
+        name: "agent-efforts",
+        type: "string",
+        placeholder: "claude=high,codex=xhigh",
+        description:
+          "With --agents: a reasoning effort per engine, as engine=level pairs, each checked against that engine's levels. An engine not named here takes --effort, or its nearest level.",
       },
       {
         name: "status",
