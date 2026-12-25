@@ -2398,7 +2398,7 @@
       "categories": ["overlays"],
       "title": "CommandMenu and CommandPalette",
       "description": "A searchable list of commands with headings, icons and shortcut keys: inline in a card, or as the palette that opens over the page on ⌘K.",
-      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons"],
+      "registryDependencies": ["@rove/theme", "@rove/cn", "@rove/icons", "@rove/dots"],
       "dependencies": ["@ui-sdk/react@0.1.0-beta.25", "@ui-sdk/core@0.1.0-beta.25"],
       "files": [
         {
