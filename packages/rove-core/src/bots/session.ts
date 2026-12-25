@@ -20,7 +20,8 @@ import { quoteShellArg } from "../lib/pure/shell-command.ts"
 import { ROVE_PRODUCT_NAME } from "../product.ts"
 import { getCustomEngineIds } from "../state/repos/repos.ts"
 import { patchStateFile } from "../state/store.ts"
-import { readBotFile, writeBotFile } from "./bot-files.ts"
+import { readBotFile, readMemory, writeBotFile } from "./bot-files.ts"
+import { OPEN_TOPIC, refreshReminder } from "./home/unfinished.ts"
 import { soulIntro } from "./soul.ts"
 import {
   BOT_CHECKIN_SCHEDULE,
@@ -127,6 +128,7 @@ export async function refreshBots(client: Pick<DaemonRpc, "request">): Promise<v
   for (const bot of listBots()) {
     refreshBotFiles(bot)
     if (bot.taskId && bot.wake) await ensureBotWake(client, bot, bot.taskId)
+    if (bot.taskId && readMemory(bot.id, OPEN_TOPIC).text) await refreshReminder(client, bot).catch(() => null)
   }
 }
 

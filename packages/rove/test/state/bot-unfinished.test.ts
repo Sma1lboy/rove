@@ -1,0 +1,62 @@
+import { dueNow, noteOpen, parseAt, remind, stillOpen } from "@sma1lboy/rove-core/bots/home/unfinished.ts"
+import { describe, expect, it } from "vitest"
+
+const MIN = 60_000
+const T = parseAt("2026-12-25 14:30") as number
+const DAY = 24 * 60 * MIN
+
+describe("a bot's list of unfinished things", () => {
+  it("is due after an hour, not twice on one day, and at most twice in all", () => {
+    let text = noteOpen("", "Essay; written; next: publish; work/essay.md", T)
+    expect(text).toBe("- Essay; written; next: publish; work/essay.md (since 2026-12-25 14:30; asked 0)\n")
+    expect(dueNow(text, T + 59 * MIN)).toBe(false)
+    expect(dueNow(text, T + 60 * MIN)).toBe(true)
+    text = noteOpen(text, "Essay; written; next: publish; work/essay.md", T + 60 * MIN, { asked: true })
+    expect(dueNow(text, T + 5 * 60 * MIN)).toBe(false)
+    expect(dueNow(text, T + DAY)).toBe(true)
+    text = noteOpen(text, "Essay; written; next: publish; work/essay.md", T + DAY, { asked: true })
+    expect(dueNow(text, T + 30 * DAY)).toBe(false)
+    expect(stillOpen(text)).toBe(false)
+  })
+
+  it("waits for the time the owner named and starts counting again", () => {
+    const asked = noteOpen(noteOpen("", "Essay", T), "Essay", T, { asked: true })
+    const later = noteOpen(asked, "Essay", T, { at: T + 3 * DAY })
+    expect(later).toBe("- Essay (since 2026-12-25 14:30; not before 2026-12-28 14:30; asked 0)\n")
+    expect(dueNow(later, T + 2 * DAY)).toBe(false)
+    expect(dueNow(later, T + 3 * DAY)).toBe(true)
+    expect(parseAt("2026-02-30 10:00")).toBeNull()
+  })
+
+  it("keeps one routine per bot, five minutes from another bot's, and none for an empty list", async () => {
+    const rows: Record<string, unknown>[] = []
+    const client = {
+      request: async (name: string, p: Record<string, unknown> = {}) => {
+        const at = rows.findIndex((row) => row.id === p.id)
+        if (name === "automation.list") return { automations: rows }
+        const cron = String(p.schedule ?? "0 0 1 1 *")
+          .split(" ")
+          .map(Number)
+        const nextRunAt = new Date(2026, (cron[3] ?? 1) - 1, cron[2], cron[1], cron[0]).toISOString()
+        if (name === "automation.create") rows.push({ ...p, id: `A${rows.length}`, enabled: true, nextRunAt })
+        if (name === "automation.update") rows[at] = { ...rows[at], ...p, nextRunAt }
+        if (name === "automation.delete") rows.splice(at, 1)
+        return { automations: rows }
+      },
+    } as unknown as Parameters<typeof remind>[0]
+    const at = new Date(2099, 11, 25, 15, 30).getTime()
+    const open = noteOpen("", "Essay", T)
+    const [one, two] = ["one", "two"].map((id) => ({ id, name: id, taskId: `T-${id}` })) as [
+      Parameters<typeof remind>[1],
+      Parameters<typeof remind>[1],
+    ]
+    await remind(client, one, open, at)
+    await remind(client, one, open, at)
+    expect(rows.map((row) => row.schedule)).toEqual(["30 15 25 12 *"])
+    rows[0] = { ...rows[0], nextRunAt: new Date(at).toISOString() }
+    await remind(client, two, open, at)
+    expect(rows.map((row) => row.schedule)).toEqual(["30 15 25 12 *", "35 15 25 12 *"])
+    await remind(client, one, "")
+    expect(rows.map((row) => row.name)).toEqual(["two: unfinished things"])
+  })
+})

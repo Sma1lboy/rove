@@ -1,7 +1,19 @@
 import { parseArgs } from "node:util"
-import { invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { defaultApiRuntime, invokeVerb } from "@sma1lboy/rove-api/cli/api-cmd.ts"
+import { wakeExitedBot } from "@sma1lboy/rove-api/cli/api/runtime/bot-wake.ts"
 import { SUBCOMMAND_VERBS } from "@sma1lboy/rove-api/cli/subcommands.ts"
+import { readMemory } from "@sma1lboy/rove-core/bots/bot-files.ts"
 import {
+  OPEN_TOPIC,
+  PRESENT_MS,
+  QUIET_MS,
+  botTab,
+  dueByDate,
+  dueNow,
+  moveReminder,
+} from "@sma1lboy/rove-core/bots/home/unfinished.ts"
+import {
+  botCheckins,
   botEffortLevels,
   botEngine,
   ensureBotSession,
@@ -13,6 +25,8 @@ import { openDaemonSession } from "@sma1lboy/rove-core/client/daemon-session.ts"
 import { hasHelpFlag } from "@sma1lboy/rove-core/lib/pure/argv.ts"
 import { ROVE_PRODUCT_NAME } from "@sma1lboy/rove-core/product.ts"
 import { readTabsSnapshot } from "@sma1lboy/rove-core/tabs/tab-snapshot.ts"
+import { chatMovedAt } from "@sma1lboy/rove-daemon/daemon/automations/owner-activity.ts"
+import type { SerializedTask } from "@sma1lboy/rove-daemon/daemon/contracts/protocol.ts"
 import { canonicalEngineTab } from "@sma1lboy/rove-daemon/daemon/stores/engine-tabs.ts"
 
 const CLI = `${ROVE_PRODUCT_NAME} bot`
@@ -34,6 +48,8 @@ export const USAGE = `Usage:
                                       running conversation switches model at once; a Codex bot
                                       also switches effort at once, others at their next start
   ${CLI} pause ID | resume ID
+  ${CLI} due ID [--json]              say whether to bring up unfinished things now; exits 3
+                                      when not. Rove runs this before it wakes the bot
 
 A bot is a standing personal agent: a home directory under ~/.rove/bots/<id>/ with SOUL.md (who it
 is), MEMORY.md (what it has learned) and AGENTS.md (how it works), plus one pinned session there.
@@ -131,6 +147,31 @@ async function runBotSet(bot: BotRecord, values: BotParsedValues): Promise<void>
   }
 }
 
+async function notDue(bot: BotRecord): Promise<string | null> {
+  const now = Date.now()
+  if (!bot.taskId || bot.paused) return "the bot is paused or has no session"
+  const { text } = readMemory(bot.id, OPEN_TOPIC)
+  if (!dueNow(text, now)) return "nothing is due"
+  const session = await openDaemonSession()
+  try {
+    const { client } = session
+    if ((await botCheckins(client, bot.id)) === false) return "its check-ins are off"
+    const { ownerActiveAt } = await client.request<{ ownerActiveAt?: string }>("ui.viewers", {})
+    if (!ownerActiveAt || now - Date.parse(ownerActiveAt) > PRESENT_MS) return "the owner is not using Rove"
+    const still = now - (chatMovedAt(bot.taskId, botTab(bot.taskId)) ?? 0)
+    if (still < QUIET_MS && !dueByDate(text, now)) {
+      await moveReminder(client, bot, now - still + QUIET_MS)
+      return "its chat was active within the hour"
+    }
+    const { tasks } = await client.request<{ tasks: SerializedTask[] }>("task.list", {})
+    const task = tasks.find((row) => row.id === bot.taskId)
+    if (task) await wakeExitedBot(client, defaultApiRuntime, task)
+    return null
+  } finally {
+    session.close()
+  }
+}
+
 export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
   const [verb, ...rest] = argv
   try {
@@ -178,6 +219,12 @@ export async function runBotSubcommand(argv: readonly string[]): Promise<void> {
       return
     }
     if (verb === "set") return await runBotSet(bot, values)
+    if (verb === "due") {
+      const why = await notDue(bot)
+      print(values.json, { due: why === null, ...(why ? { why } : {}) }, why ?? "due")
+      if (why) process.exit(3)
+      return
+    }
     const next = updateBot(bot.id, { paused: verb === "pause" })
     print(values.json, { bot: next }, line(next))
   } catch (err) {

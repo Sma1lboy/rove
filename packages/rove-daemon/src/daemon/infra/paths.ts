@@ -93,6 +93,9 @@ export function resolveDaemonHomeDir(homeDir?: string): string {
   return explicit && explicit.length > 0 ? explicit : homedir()
 }
 
+export const headlessLiveDir = (homeDir?: string): string =>
+  join(resolveDaemonHomeDir(homeDir), ROVE_STATE_DIR_BASENAME, "headless-live")
+
 export function defaultDaemonPidPath(homeDir = readRoveHomeDirEnv() ?? homedir()): string {
   const override = readRoveEnv("DAEMON_PID_PATH")
   if (override) return override

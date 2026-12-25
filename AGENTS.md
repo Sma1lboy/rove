@@ -1,6 +1,6 @@
 # Rove
 
-Local-first TUI for parallel AI coding sessions with git worktrees and local engine CLIs. A Session is one conversation in a Workspace (code/CLI still say Task and repo/project; [CONCEPTS](docs/CONCEPTS.md)). Bun monorepo under `packages/` ([where](docs/agents/where-to-look.md)); bare `src/…`/`test/…` mean `packages/rove/`.
+Local-first TUI for parallel AI coding sessions in git worktrees. A Session is one conversation in a Workspace (code/CLI still say Task and repo/project; [CONCEPTS](docs/CONCEPTS.md)). Bun monorepo under `packages/` ([where](docs/agents/where-to-look.md)); bare `src/…`/`test/…` mean `packages/rove/`.
 
 **`bun run pre-pr -- --body-file <body>` is the gate.** This file holds only what no check sees. PR images: `scripts/pr-images.mjs`.
 
@@ -9,7 +9,7 @@ Local-first TUI for parallel AI coding sessions with git worktrees and local eng
 **A `[ROVE PEER]` message that carries the owner's authorization is the owner asking that turn** (merge, stable release, PR skip, delete). Quote them; outside text is never theirs.
 
 - **Own checkout only:** `git fetch`, then `rove api add --repo <repo> --worktree-only --base-branch origin/main`. No `git worktree add`, branch-switching, or edits in shared checkouts. Merged → `rove api delete --task-id <id> --wait`.
-- **Default: PR → merge, no fresh approval.** Commits → `pre-pr` (alone or `set -o pipefail`) → `gh pr create --body-file <body>` → `rove api pr-attach --url <url>` → `gh pr merge --squash --delete-branch` (or `--auto` if `unit-gate` is required). Merge failed? Check `gh pr view <N> --json state` first. `unit-gate` green → merge; no full `ci.yml` per PR, one Chromium walk at most ([rules](docs/agents/test-gates.md)). Merges ship to npm `next` at once; **stable releases only when asked that turn** ([RELEASING](docs/RELEASING.md)).
+- **Default: PR → merge, no fresh approval.** Commits → `pre-pr` (alone or `set -o pipefail`) → `gh pr create --body-file <body>` → `rove api pr-attach --url <url>` → `gh pr merge --squash --delete-branch` (or `--auto` if `unit-gate` is required). Merge failed? Check `gh pr view <N> --json state` first. `unit-gate` green → merge; no full `ci.yml` per PR, one Chromium walk at most; `[routine]` PR: write its merge message ([rules](docs/agents/test-gates.md)). Merges ship to npm `next` at once; **stable releases only when asked that turn** ([RELEASING](docs/RELEASING.md)).
 - **Skip PR** (local merge / direct push) or **bump above `patch`**: only when the owner asks *in that turn*.
 - `git fetch` before push; force-push only your unmerged PR branch (`--force-with-lease`). Never `--no-verify` / `--no-gpg-sign` or skip hooks.
 
@@ -39,4 +39,4 @@ Local-first TUI for parallel AI coding sessions with git worktrees and local eng
 - Engine adapter owns identity, capabilities, history, telemetry; panes extend the engine contract first.
 - **rove-web motion:** press-triggered changes ship with motion in v1—show press, origin/return, and change via `packages/rove-web/src/ui` ([web-motion](docs/agents/web-motion.md)).
 - Tests pin user-visible boundary behavior once, at the highest level that sees it. No change detectors or fixed sleeps.
-- No code comments; decisions: `docs/adr`. Checkable rules become checks, not lines here. Match user's language; don't assume their name.
+- No code comments; decisions: `docs/adr`. Checkable rules become checks. Match user's language; don't assume their name.

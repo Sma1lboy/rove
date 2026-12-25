@@ -343,7 +343,7 @@ bot-rename        --name --id
 bot-look          --id --look
 group-board-add   --kind{point|todo|decision|link}(REQ) --text(REQ) --url
 group-board-done  --item(REQ)
-memory-add        --text --text-file --topic
+memory-add        --text --text-file --topic --at <"YYYY-MM-DD HH:MM"> --asked
 memory-save       --text --text-file --topic --expect(REQ)
 todo              --task-id --add --check --uncheck --edit --text --remove --notes
                   --clear-notes
