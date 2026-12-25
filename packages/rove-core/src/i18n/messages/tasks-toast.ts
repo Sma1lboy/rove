@@ -55,7 +55,7 @@ export const zh: typeof en = {
     "该工作区尚非 git 仓库——会话需要 git 分支。请在工作区中执行 `git init`（+ 首次提交）后再打开会话。非 git 工作区的支持即将推出。",
   worktreeErrorGeneric: "无法创建 worktree：{message}",
   noDiskSpace: "磁盘空间不足，没法创建工作目录。清理出一些空间后再重试。",
-  scratchOpenFailed: "无法打开临时 Shell:{message}",
+  scratchOpenFailed: "无法打开临时 Shell：{message}",
   worktreeGoneTitle: '"{title}" 的 worktree 已消失',
   worktreeGoneBody: "已关闭 {count} 个标签页。分支 {branch} 仍在——重新打开该会话会重建 worktree。",
   checksPassingTitle: "「{title}」的 PR 检查已通过",
