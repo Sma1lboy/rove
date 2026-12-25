@@ -4,7 +4,7 @@ import { GATE_STACK } from "@sma1lboy/rove-ui/chat-composer.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { Mark } from "@sma1lboy/rove-ui/glyph.tsx"
 import { Tabs } from "@sma1lboy/rove-ui/tabs.tsx"
-import { useEffect, useRef, useState } from "react"
+import { type ReactNode, useEffect, useLayoutEffect, useRef, useState } from "react"
 import type { GateRow } from "rove-bridge/protocol"
 import { BotAvatar } from "../bot-avatar.tsx"
 import { BotLookPicker, LookSheet } from "../bots/bot-look.tsx"
@@ -19,6 +19,7 @@ import {
   ASK_OPTION_DOT,
   ASK_OPTION_END,
   ASK_OPTION_LEAD,
+  ASK_OPTION_PICKED,
   ASK_OPTION_TEXT,
   BOT_ASK,
   BOT_ASK_ANSWERED,
@@ -173,6 +174,27 @@ export function GateFace({ steps }: { steps: GateSteps }) {
   )
 }
 
+function AskOptions({ children }: { children: ReactNode }) {
+  const list = useRef<HTMLDivElement>(null)
+  const measure = () => {
+    const el = list.current
+    el?.style.setProperty("--below", `${Math.max(0, el.scrollHeight - el.clientHeight - el.scrollTop)}px`)
+  }
+  useLayoutEffect(() => {
+    const el = list.current
+    if (!el) return
+    const sizes = new ResizeObserver(measure)
+    for (const box of [el, ...el.children]) sizes.observe(box)
+    measure()
+    return () => sizes.disconnect()
+  }, [])
+  return (
+    <div ref={list} className={ASK_OPTIONS} data-ask-options="" onScroll={measure}>
+      {children}
+    </div>
+  )
+}
+
 export function GateChoices({ steps }: { steps: GateSteps }) {
   const firstPress = useRef<{ gate: string; at: number } | null>(null)
   const gate = steps.current
@@ -180,7 +202,9 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
   const done = steps.answered.get(gate.id)
   if (done && steps.chosen === null) {
     const picked =
-      "option" in done ? (gate.options.find((o) => o.key === done.option)?.label ?? done.option) : done.text
+      "option" in done
+        ? askLabel(gate.options.find((o) => o.key === done.option)?.label ?? done.option).text
+        : done.text
     return (
       <output className={BOT_ASK_ANSWERED}>
         <Mark is="check" className="text-success" />
@@ -189,7 +213,7 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
     )
   }
   return (
-    <div className={ASK_OPTIONS} data-ask-options="">
+    <AskOptions key={gate.id}>
       {gate.options.map((option, at) => {
         const { text, best } = askLabel(option.label, option.key === gate.recommended)
         return (
@@ -215,20 +239,19 @@ export function GateChoices({ steps }: { steps: GateSteps }) {
               <span className={best ? "font-semibold" : undefined}>{text}</span>
               {option.detail && <span className={ASK_OPTION_DETAIL}>{option.detail}</span>}
             </span>
-            {option.key === steps.chosen ? (
-              <span className={`${ASK_OPTION_END} gap-1 text-meta text-success`}>
+            <span className={ASK_OPTION_END}>
+              <Chevron right />
+            </span>
+            {option.key === steps.chosen && (
+              <span className={ASK_OPTION_PICKED}>
                 <Mark is="check" />
                 {t("inbox.gateSelected")}
-              </span>
-            ) : (
-              <span className={ASK_OPTION_END}>
-                <Chevron right />
               </span>
             )}
           </Button>
         )
       })}
-    </div>
+    </AskOptions>
   )
 }
 

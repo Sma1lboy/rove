@@ -58,13 +58,13 @@ export function DiffToolbar(props: {
             </span>
           )}
           <span className="ml-auto flex flex-none items-center">
-            {props.files > 1 && <Tool icon="chevron-down" label={t("review.nextFile")} onPress={props.onNextFile} />}
+            {props.files > 1 && <Tool icon="file-next" label={t("review.nextFile")} onPress={props.onNextFile} />}
             {props.onNextComment && (
-              <Tool icon="message" label={t("review.nextComment")} onPress={props.onNextComment} />
+              <Tool icon="message-next" label={t("review.nextComment")} onPress={props.onNextComment} />
             )}
             {props.files > 1 && (
               <Tool
-                icon={props.allFolded ? "expand" : "collapse"}
+                icon={props.allFolded ? "list-tree" : "fold"}
                 label={props.allFolded ? t("review.unfoldAll") : t("review.foldAll")}
                 onPress={props.onFoldAll}
               />

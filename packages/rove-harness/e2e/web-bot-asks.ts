@@ -377,17 +377,35 @@ async function run(name: string, opts: { width: number; height: number; touch: b
       return {
         height: box.height,
         scrolls: el.scrollHeight > el.clientHeight + 1,
-        cut: rows.some((row) => row.top < box.bottom - 8 && row.bottom > box.bottom + 8),
+        fades: Number.parseFloat(getComputedStyle(el).getPropertyValue("--below")) > 1 && getComputedStyle(el).maskImage !== "none",
+        whole: [...el.querySelectorAll("button *")].every((part) => part.scrollWidth <= part.clientWidth + 1 || getComputedStyle(part).display === "inline"),
         lowest: Math.min(...rows.map((row) => row.height)),
       }
     })
     await shot("many-options")
     if (opts.touch) {
       check(area.height <= opts.height * 0.4 + 1, `the options take ${area.height}px of a ${opts.height}px phone`)
-      check(area.scrolls && area.cut, "no option is cut at the edge, so nothing says the list scrolls")
+      check(area.scrolls && area.fades, "the list does not fade at its foot, so nothing says it scrolls")
       check(area.lowest >= 44, `an option is ${area.lowest}px tall, want 44`)
     } else check(!area.scrolls, "the options scroll on a desktop")
+    check(area.whole, "an option's description is cut short")
+    if (opts.touch) {
+      const end = await c.locator("[data-ask-options]").evaluate(async (el) => {
+        el.scrollTo(0, el.scrollHeight)
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)))
+        return Number.parseFloat(getComputedStyle(el).getPropertyValue("--below"))
+      })
+      check(end <= 1, `the end of the list still fades, ${end}px`)
+      await shot("many-options-end")
+    }
+    await load(page, "hold")
+    const last = c.getByRole("button", { name: "方案 7", exact: true })
+    const tall = (await last.boundingBox())?.height
     await press(c, "方案 7")
+    await c.getByText("Selected").waitFor()
+    await shot("many-options-picked")
+    check((await last.boundingBox())?.height === tall, "the pressed option changed height")
+    await load(page, "live")
     await c.waitFor({ state: "detached" })
     check((await asks(page)).at(-1)?.option === "k7", "the last option was not the one sent")
 
