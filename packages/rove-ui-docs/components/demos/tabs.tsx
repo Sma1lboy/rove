@@ -5,6 +5,7 @@ export default function TabsDemo() {
   const [tab, setTab] = useState("chat")
   return (
     <Tabs
+      label="Session"
       tabs={[
         { id: "chat", label: "Chat" },
         { id: "diff", label: "Diff" },
