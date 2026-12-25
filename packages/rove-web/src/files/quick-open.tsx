@@ -23,6 +23,19 @@ export function openQuickOpen(model: AppModel, taskId: string): void {
   dialog.set(<FileDialog model={model} taskId={taskId} />)
 }
 
+export function QuickOpenButton({ model, taskId }: { model: AppModel; taskId: string }) {
+  return (
+    <Button
+      variant="icon"
+      title={t("find.openTitle")}
+      aria-label={t("find.openTitle")}
+      onClick={() => openQuickOpen(model, taskId)}
+    >
+      <Icon name="file-search" />
+    </Button>
+  )
+}
+
 export function openFolderPick(model: AppModel, taskId: string, onPick: (dir: string | null) => void): void {
   dialog.set(<FileDialog model={model} taskId={taskId} onPick={onPick} />)
 }

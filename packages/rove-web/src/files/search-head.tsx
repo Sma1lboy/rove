@@ -11,9 +11,9 @@ import type { AppModel } from "../model.ts"
 import { codeHost } from "../review/code-home.ts"
 import { useStore } from "../store.ts"
 import { HINT } from "../ui/controls/text.ts"
-import { PANE_INSET, PANE_SEARCH } from "../ui/shell/pane.tsx"
+import { PANE_INSET, PANE_SEARCH, PaneTools } from "../ui/shell/pane.tsx"
 import { savedFiles } from "./file-source.ts"
-import { openFolderPick } from "./quick-open.tsx"
+import { QuickOpenButton, openFolderPick } from "./quick-open.tsx"
 import { searchAsked } from "./search-asked.ts"
 import {
   askSearch,
@@ -154,9 +154,19 @@ export function SearchHead({ model, taskId, onLeave }: { model: AppModel; taskId
             </span>
           </Button>
         </div>
-        <p className={`${HINT} m-0 flex min-h-6 flex-wrap items-center gap-x-2 pt-1 ${PANE_INSET}`} aria-live="polite">
-          <SearchStatus model={model} taskId={taskId} />
-        </p>
+        <div className="flex items-center">
+          <p
+            className={`${HINT} m-0 flex min-h-6 min-w-0 flex-1 flex-wrap items-center gap-x-2 ${PANE_INSET}`}
+            aria-live="polite"
+          >
+            <SearchStatus model={model} taskId={taskId} />
+          </p>
+          {active && (
+            <PaneTools>
+              <QuickOpenButton model={model} taskId={taskId} />
+            </PaneTools>
+          )}
+        </div>
       </Fold>
     </div>
   )

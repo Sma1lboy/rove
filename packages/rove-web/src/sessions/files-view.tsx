@@ -1,7 +1,5 @@
-import { Button } from "@sma1lboy/rove-ui/button.tsx"
 import { Chevron } from "@sma1lboy/rove-ui/chevron.tsx"
 import { ErrorLine } from "@sma1lboy/rove-ui/error-line.tsx"
-import { Icon } from "@sma1lboy/rove-ui/icon.tsx"
 import { staleClass } from "@sma1lboy/rove-ui/stale.tsx"
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react"
 import type { DiffFileRow, TaskRow } from "rove-bridge/protocol"
@@ -9,7 +7,7 @@ import { rereadEvery } from "../artifacts/live-reload.ts"
 import { deliverToSession } from "../browser/browser-deliver.ts"
 import { type FileState, STATE_LETTER, STATE_TONE, treeStates } from "../diff/file-status.ts"
 import { DocsSection } from "../docs/docs-section.tsx"
-import { openQuickOpen } from "../files/quick-open.tsx"
+import { QuickOpenButton } from "../files/quick-open.tsx"
 import { searchAsked } from "../files/search-asked.ts"
 import { SearchHead } from "../files/search-head.tsx"
 import { SearchResults, useSearchResults } from "../files/search-results.tsx"
@@ -354,16 +352,7 @@ export function FilesView({ model, task, narrow = false }: { model: AppModel; ta
           title={t("files.all")}
           open={listed}
           onPress={() => setListed(!listed)}
-          tools={
-            <Button
-              variant="icon"
-              title={t("find.openTitle")}
-              aria-label={t("find.openTitle")}
-              onClick={() => openQuickOpen(model, task.id)}
-            >
-              <Icon name="file-search" />
-            </Button>
-          }
+          tools={<QuickOpenButton model={model} taskId={task.id} />}
         />
         <div
           ref={scroller}
