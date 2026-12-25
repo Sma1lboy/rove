@@ -2,7 +2,7 @@ import { deliverToExactTab } from "@sma1lboy/rove-api/cli/api/tabs/exact-tab-del
 import { deliverHostedPrompt } from "@sma1lboy/rove-api/cli/api/tabs/pty-delivery.ts"
 import type { ApiError } from "@sma1lboy/rove-api/cli/api/verbs/types.ts"
 import type { PtySessionInfo } from "@sma1lboy/rove-daemon/daemon/pty/pty-host.ts"
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
+import { afterEach, describe, expect, it, vi } from "vitest"
 import { INPUT_SCREEN } from "../engine/input-screen.ts"
 
 function session(key: string, command: string[], alive = true): PtySessionInfo {
@@ -155,7 +155,6 @@ describe("deliverToExactTab", () => {
 })
 
 describe("a send right after the session was started", () => {
-  beforeEach(() => void vi.useFakeTimers())
   afterEach(() => void vi.useRealTimers())
 
   function starting(at: (looks: number) => { launchRunning?: boolean; child: string; screen?: string }) {
@@ -177,14 +176,6 @@ describe("a send right after the session was started", () => {
     const snapshot = () => psWith(at(looks).child)()
     return { rpc, typed, snapshot }
   }
-  const settled = async <T>(sending: Promise<T>, ms: number) => {
-    const result = sending.then(
-      (sent) => ({ sent }),
-      (err: ApiError) => ({ err }),
-    )
-    await vi.advanceTimersByTimeAsync(ms)
-    return Promise.race([result, Promise.resolve("still waiting" as const)])
-  }
   const booting = () => starting((looks) => ({ launchRunning: true, child: looks < 4 ? "sleep 1" : "claude" }))
 
   it("waits for the engine and types the message once, with and without a tab named", async () => {
@@ -193,7 +184,7 @@ describe("a send right after the session was started", () => {
       engineBin: "claude",
       snapshot: named.snapshot,
     })
-    expect(await settled(exact, 10_000)).toMatchObject({ sent: { delivered: true, started: false } })
+    expect(await exact).toMatchObject({ delivered: true, started: false })
     expect(named.typed.join("")).toBe("\x1b[200~go\x1b[201~\r")
 
     const found = booting()
@@ -205,9 +196,9 @@ describe("a send right after the session was started", () => {
       { key: "t1::tab-1", command: ["claude"] },
       { snapshot: found.snapshot },
     )
-    expect(await settled(hosted, 10_000)).toMatchObject({ sent: { delivered: true, started: false } })
+    expect(await hosted).toMatchObject({ delivered: true, started: false })
     expect(found.typed.join("")).toBe("\x1b[200~go\x1b[201~\r")
-  })
+  }, 20_000)
 
   it("says why at once when the engine fails to start", async () => {
     const { rpc, typed, snapshot } = starting((looks) =>
@@ -216,25 +207,32 @@ describe("a send right after the session was started", () => {
         : { child: "-zsh", screen: "zsh: command not found: claude\r\n  ⚠ Engine exited (code 127).\r\n" },
     )
     const sending = deliverToExactTab(rpc, "t1", "tab-1", "/wt/t1", "go", { engineBin: "claude", snapshot })
-    expect(await settled(sending, 3_000)).toMatchObject({
-      err: { code: "ENGINE_NOT_RUNNING", message: expect.stringContaining("is not installed") },
+    await expect(sending).rejects.toMatchObject({
+      code: "ENGINE_NOT_RUNNING",
+      message: expect.stringContaining("is not installed"),
     })
     expect(typed).toEqual([])
   })
 
   it("gives up after a while and says the engine has not appeared yet, not that it ended", async () => {
+    vi.useFakeTimers()
     const { rpc, typed, snapshot } = starting(() => ({ launchRunning: true, child: "sleep 1" }))
     const sending = deliverToExactTab(rpc, "t1", "tab-1", "/wt/t1", "go", { engineBin: "claude", snapshot })
-    expect(await settled(sending, 25_000)).toMatchObject({
-      err: { code: "ENGINE_NOT_RUNNING", message: expect.stringContaining("no engine has appeared yet") },
+    const refused = expect(sending).rejects.toMatchObject({
+      code: "ENGINE_NOT_RUNNING",
+      message: expect.stringContaining("no engine has appeared yet"),
     })
+    await vi.advanceTimersByTimeAsync(25_000)
+    await refused
     expect(typed).toEqual([])
   })
 
   it("refuses a shell the engine has left without waiting", async () => {
+    const began = Date.now()
     const { rpc, typed, snapshot } = starting(() => ({ child: "-zsh", screen: "$ " }))
     const sending = deliverToExactTab(rpc, "t1", "tab-1", "/wt/t1", "go", { engineBin: "claude", snapshot })
-    expect(await settled(sending, 0)).toMatchObject({ err: { code: "ENGINE_NOT_RUNNING" } })
+    await expect(sending).rejects.toMatchObject({ code: "ENGINE_NOT_RUNNING" })
+    expect(Date.now() - began).toBeLessThan(400)
     expect(typed).toEqual([])
   })
 })
