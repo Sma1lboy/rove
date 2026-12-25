@@ -95,6 +95,11 @@ async function press(page: Page, link: string, phone: boolean): Promise<void> {
   await page.mouse.click(x, y)
 }
 
+const anywhere = async (page: Page, words: RegExp) => {
+  if (await inRove(page).getByText(words).filter({ visible: true }).first().isVisible().catch(() => false)) return true
+  for (const frame of page.frames().slice(1)) if (await frame.getByText(words).first().isVisible().catch(() => false)) return true
+  return false
+}
 const shoot = async (page: Page, name: string) => {
   if (!SHOTS) return
   await mkdir(SHOTS, { recursive: true })
@@ -113,7 +118,7 @@ async function phone(where: string, url: string, task: string, opens: boolean): 
   const says = async (what: string, link: string, words: RegExp, shot: string) => {
     left.length = 0
     await press(page, link, true)
-    const told = await until(() => inRove(page).getByText(words).filter({ visible: true }).first().isVisible(), 30_000)
+    const told = await until(() => anywhere(page, words), 30_000)
     check(`${where}: ${what}`, told && left.length === 0, { left, shown: (await inRove(page).innerText().catch(() => "nothing")).slice(0, 200) })
     await shoot(page, `${where}-390-${shot}`)
     await comesBack(what)
@@ -122,16 +127,13 @@ async function phone(where: string, url: string, task: string, opens: boolean): 
     for (const [link, path] of [[APP, "/app"], [EVERY, "/every"]] as const) {
       left.length = 0
       await press(page, link, true)
-      const shown = await until(async () => {
-        for (const frame of page.frames().slice(1)) if (await frame.getByText(`the dev server ${path}`).isVisible().catch(() => false)) return true
-        return false
-      })
+      const shown = await until(() => anywhere(page, new RegExp(`the dev server ${path}`)))
       check(`${where}: ${new URL(link).hostname} opens the computer's page in Rove's Browser`, shown && left.length === 0, { left, shown: (await inRove(page).innerText().catch(() => "nothing")).slice(0, 200) })
       await shoot(page, `${where}-390-${path.slice(1)}`)
       await comesBack(`the page from ${new URL(link).hostname}`)
     }
-    await says("a server that is not running is named", GONE, /localhost:\d+/, "gone")
-    await says("an https address says why it does not open", SAFE, /runs on the machine Rove is on/, "https")
+    await says("a server that is not running is named", GONE, /Could not reach localhost:\d+/, "gone")
+    await says("an https address says why it does not open", SAFE, /runs on the Rove machine/, "https")
   } else await says("without a preview address the panel says where to open the page", APP, /does not open over the relay for now/, "off")
   left.length = 0
   await press(page, OTHER, true)
