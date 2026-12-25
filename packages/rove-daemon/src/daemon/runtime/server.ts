@@ -27,7 +27,6 @@ import { closeDaemonStores, initDaemonStores } from "../stores/stores.ts"
 import { TabCloseBroker } from "../stores/tab-close-broker.ts"
 import { WorkerStops } from "../stores/worker-stops.ts"
 import { createDirectLink } from "../tasks/direct-link.ts"
-import { daemonWorkflowHost } from "../workflow/daemon-host.ts"
 import { type ClientState, broadcast } from "./client-connection.ts"
 import { DaemonEventBus } from "./event-bus.ts"
 import { DaemonLifetime, FIRST_GUI_GRACE_MS, resolveIdleGraceMs } from "./lifetime.ts"
@@ -96,11 +95,7 @@ async function initServerRuntimeState(
     idleGraceMs: resolveIdleGraceMs(),
     ...(process.env.ROVE_DAEMON_AUTOSPAWNED === "1" ? { firstGuiGraceMs: FIRST_GUI_GRACE_MS } : {}),
     keepAlive: () =>
-      stores.automations.hasEnabled() ||
-      ptyHold.isHeld() ||
-      stores.mcp.isRunning() ||
-      stores.workflows.isActive() ||
-      (options.keepAlive?.() ?? false),
+      stores.automations.hasEnabled() || ptyHold.isHeld() || stores.mcp.isRunning() || (options.keepAlive?.() ?? false),
     resident,
     onIdleStop: () => void stopSoon("idle").catch((err) => logDaemonError("daemon-idle-shutdown", err)),
   })
@@ -311,12 +306,5 @@ async function startOwnedServer(
     if (report) await dispatchDaemonRequest(handlers, "engine.reportEvent", { ...report, at }, handlerContext(0))
   }, socketPath)
   ptyHold.start()
-  resources.defer("workflows", () => stores.workflows.close())
-  await stores.workflows
-    .start(
-      daemonWorkflowHost(() => handlerContext(0)),
-      () => lifetime.reevaluateIdle(),
-    )
-    .catch((err) => logDaemonError("workflows-start", err))
   return serverApi
 }

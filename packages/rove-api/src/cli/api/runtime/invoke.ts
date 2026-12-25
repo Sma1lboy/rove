@@ -43,7 +43,7 @@ export async function runVerb(verbName: string, input: VerbInput, deps: VerbDeps
   const verb = findVerb(verbName)
   if (!verb) throw unknownVerbError(verbName)
   if (verb.cliOnly && !(deps.caller ?? cliCaller()).cli) {
-    throw new ApiError(`"${verbName}" runs only as a \`rove api\` command on this machine`, "CLI_ONLY_VERB", {
+    throw new ApiError(`"${verbName}" streams over stdout/stdin, so only \`rove api\` can run it`, "CLI_ONLY_VERB", {
       hint: "run it as a CLI command on the machine whose daemon you are talking to",
     })
   }
