@@ -1,4 +1,5 @@
 import { SITE } from "./links"
+import { SITE_COPY } from "./site-copy"
 
 export const LANGS = ["en", "zh"] as const
 export type Lang = (typeof LANGS)[number]
@@ -13,6 +14,9 @@ const en = {
   docs: "Docs",
   components: "Components",
   themeBuilder: "Theme builder",
+  themes: "Themes",
+  showcase: "Showcase",
+  site: SITE_COPY.en,
   search: "Search",
   mode: "Switch between light and dark",
   language: "中文",
@@ -66,6 +70,9 @@ const zh: typeof en = {
   docs: "文档",
   components: "组件",
   themeBuilder: "主题生成器",
+  themes: "主题",
+  showcase: "整页示例",
+  site: SITE_COPY.zh,
   search: "搜索",
   mode: "切换浅色和深色",
   language: "EN",

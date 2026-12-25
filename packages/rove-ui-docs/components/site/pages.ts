@@ -3,7 +3,8 @@ export const GUIDES = ["introduction", "installation", "theming", "dark-mode", "
 export const PAGES = [
   { text: "docs", url: "/introduction", under: GUIDES.map((slug) => `/${slug}`) },
   { text: "components", url: "/components", under: ["/components"] },
-  { text: "themeBuilder", url: "/theme-builder", under: ["/theme-builder"] },
+  { text: "themes", url: "/themes", under: ["/themes", "/theme-builder"] },
+  { text: "showcase", url: "/showcase", under: ["/showcase"] },
 ] as const
 
 export const pageAt = (path: string) =>

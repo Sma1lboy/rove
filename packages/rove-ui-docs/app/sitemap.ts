@@ -5,7 +5,7 @@ import type { MetadataRoute } from "next"
 export const dynamic = "force-static"
 
 export default function sitemap(): MetadataRoute.Sitemap {
-  const urls = ["/", "/components", ...source.getPages("en").map((page) => page.url)]
+  const urls = ["/", "/components", "/themes", "/showcase", ...source.getPages("en").map((page) => page.url)]
   return urls.flatMap((url) =>
     LANGS.map((lang) => {
       const { canonical, languages } = alternates(lang, url)
