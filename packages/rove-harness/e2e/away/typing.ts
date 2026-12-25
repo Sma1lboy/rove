@@ -22,10 +22,29 @@ export const TYPING: Scenario = {
       await term.waitFor()
     })
     await run.step("a command typed before the restart runs", async () => {
+      await page.evaluate(() => {
+        const seen: string[] = []
+        Reflect.set(window, "__seen", seen)
+        const send = WebSocket.prototype.send
+        WebSocket.prototype.send = function (data) {
+          const text = String(data)
+          if (text.includes("term.input")) seen.push(`sent ${text.slice(0, 160)}`)
+          return send.call(this, data)
+        }
+        const at = () => {
+          const el = document.activeElement
+          return `${el?.tagName}.${String(el?.className).slice(0, 40)}`
+        }
+        document.addEventListener("keydown", (e) => seen.push(`key ${e.key} @ ${at()} prevented=${e.defaultPrevented}`), true)
+        document.addEventListener("focusin", () => seen.push(`focus -> ${at()}`), true)
+      })
       await term.click()
       await page.keyboard.type(`echo before >> ${log}`)
       await page.keyboard.press("Enter")
-      must(await until(async () => (await ran(log)) === 1), "the shell never ran it")
+      const ok = await until(async () => (await ran(log)) === 1, 5000)
+      const seen = await page.evaluate(() => Reflect.get(window, "__seen") as string[])
+      const engine = await term.getAttribute("data-term-engine")
+      must(ok, `the shell never ran it; engine=${engine}\n${seen.slice(0, 70).join("\n")}`)
     })
     await run.step("the bridge restarts, a command is typed while it is down", () =>
       restartBridge(w, async () => {
