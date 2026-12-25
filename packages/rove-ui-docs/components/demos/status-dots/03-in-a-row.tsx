@@ -12,7 +12,7 @@ export default function StatusDotsInARow() {
       <StatusDots key={done} look={done ? "done" : "working"} since={done || Date.now()} />
       <span className="flex min-w-0 flex-col gap-1">
         <span className="truncate text-body font-medium">Fix the login redirect</span>
-        <span className="truncate text-meta text-muted-foreground">
+        <span className="truncate text-meta text-subtle-foreground">
           {done ? "Finished. Press to run it again." : "Editing auth.test.ts. Press to finish."}
         </span>
       </span>

@@ -8,7 +8,7 @@ export default function ResizeGripEdge() {
   const from = useRef(width)
   return (
     <div className="flex h-32 w-full max-w-md overflow-hidden rounded-panel border-hairline border-border/60 bg-panel">
-      <div className="relative flex-none bg-canvas p-4 text-meta text-muted-foreground" style={{ width }}>
+      <div className="relative flex-none bg-canvas p-4 text-meta text-subtle-foreground" style={{ width }}>
         Drag my right edge
         <ResizeGrip
           edge="right"

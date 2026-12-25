@@ -12,13 +12,13 @@ export const DIALOG_HEAD = "flex items-center justify-between gap-3"
 export const DIALOG_TITLE =
   "m-0 min-w-0 font-sans text-display leading-[1.4] font-semibold w-narrow:text-title normal-nums text-foreground wrap-anywhere"
 export const DIALOG_CLOSE =
-  "grid size-7 flex-none place-items-center -my-0.75 rounded-control bg-control text-display leading-none text-muted-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected hover:text-foreground active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring touch:relative touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
+  "grid size-7 flex-none place-items-center -my-0.75 rounded-control bg-control text-display leading-none text-subtle-foreground transition-[color,background-color,scale] duration-120 ease-out hover:bg-selected hover:text-foreground active:scale-92 motion-reduce:transition-none motion-reduce:active:scale-none focus-visible:outline-1 focus-visible:outline-offset-1 focus-visible:outline-ring touch:relative touch:after:absolute touch:after:-inset-2.5 touch:after:content-['']"
 export const DIALOG_CLOSE_GLASS =
   "grid size-11 flex-none cursor-pointer place-items-center rounded-control border-hairline border-[color-mix(in_srgb,var(--foreground)_12%,transparent)] bg-[color-mix(in_srgb,var(--control)_60%,transparent)] text-[22px] text-foreground backdrop-blur-md backdrop-saturate-150 [box-shadow:inset_0_1px_0_color-mix(in_srgb,white_14%,transparent),var(--shadow-popover)] transition-transform duration-120 active:scale-95 motion-reduce:transition-none motion-reduce:active:scale-none"
 export const DIALOG_BODY =
   "dialog-body -m-0.5 flex min-h-0 flex-col gap-3 overflow-y-auto p-0.5 has-[>.actions]:scroll-pb-18 [&_p]:m-0 [&>.actions]:sticky [&>.actions]:bottom-0 [&>.actions]:-mt-3 [&>.actions]:bg-[linear-gradient(to_bottom,transparent,var(--popover)_0.75rem)] [&>.actions]:shadow-[0_2px_0_var(--popover)] [&>.actions]:contain-layout [&>.actions]:pt-5 [&>.actions]:pb-0.5 [.dialog-body+div>&]:mt-3.5 in-data-pressed:flex-1 in-data-pressed:[&>.actions]:mt-auto! in-data-pressed:[&>.actions]:pt-2!"
 export const LINK =
-  "link text-primary hover:underline touch:relative touch:after:absolute touch:after:-inset-x-1.5 touch:after:-inset-y-3 touch:after:content-['']"
+  "link text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] hover:underline touch:relative touch:after:absolute touch:after:-inset-x-1.5 touch:after:-inset-y-3 touch:after:content-['']"
 export const INPUT_FRAME = `${FIELD_FRAME} aria-invalid:border-destructive! font-sans text-meta font-normal normal-nums`
 export const INPUT = `${INPUT_FRAME} ${FORM_HEIGHT} w-full px-3.5 py-1.5`
 export const ACTIONS =

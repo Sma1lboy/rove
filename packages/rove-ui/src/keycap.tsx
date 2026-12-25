@@ -8,8 +8,7 @@ const TONE = {
   idle: "border-transparent bg-control text-foreground hover:bg-selected",
   changed:
     "border-transparent bg-[color-mix(in_oklab,var(--primary)_12%,var(--panel))] text-[color-mix(in_oklab,var(--primary)_85%,var(--foreground))] hover:bg-[color-mix(in_oklab,var(--primary)_18%,var(--panel))]",
-  empty:
-    "border-transparent bg-control/55 text-[color-mix(in_oklab,var(--subtle-foreground)_85%,var(--foreground))] hover:bg-control hover:text-foreground",
+  empty: "border-transparent bg-control/55 text-subtle-foreground hover:bg-control hover:text-foreground",
   active: "border-ring bg-panel text-primary",
 } as const
 

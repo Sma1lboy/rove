@@ -62,7 +62,7 @@ export function Tabs<Id extends string>({
             key={tab.id}
             value={tab.id}
             {...PRESS}
-            className={cn(PICK, look.tab, "text-muted-foreground hover:text-foreground data-selected:text-foreground")}
+            className={cn(PICK, look.tab, "text-subtle-foreground hover:text-foreground data-selected:text-foreground")}
           >
             {tab.label}
           </TabsTab>
